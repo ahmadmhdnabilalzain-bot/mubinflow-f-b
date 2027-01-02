@@ -308,4 +308,22 @@ describe('bringing back, cancelling and no-shows are as they were promised', () 
     expect((await v.books())[HELD]).toBeUndefined()
     expect((await v.books())['VAT collected on sales']).toBe(-381)
   })
+  it('gives everything left back when a party brought back is cancelled by the venue after all', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    t.clock.set('2027-01-03T18:00:00Z')
+    await act(v, 'no_show')
+    await act(v, 'restore')
+    expect((await v.books())[HELD]).toBe(-8_000)
+    await v.company.owner.call(api.setStatus, {
+      params: { id: await v.id() },
+      body: { action: 'cancel', waiveFee: true },
+    })
+    expect((await v.books())[HELD]).toBeUndefined()
+    const back = await t.as(v.company, (ctx) =>
+      ctx.tx.selectFrom('payments.refund').select('amountFils').where('method', '=', 'online').execute(),
+    )
+    expect(back.map((r) => r.amountFils).sort()).toEqual([2_000, 8_000])
+  })
 })
