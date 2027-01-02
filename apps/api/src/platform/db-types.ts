@@ -143,6 +143,9 @@ export interface CatalogItem {
   proteinG: number | null
   raw: Generated<boolean>
   noDiscounts: Generated<boolean>
+  portionGrams: number | null
+  pieces: number | null
+  sizePhotoFileId: string | null
 }
 
 export interface CatalogItemOptionGroup {
@@ -224,6 +227,7 @@ export interface CatalogOptionGroup {
   status: Generated<'active' | 'archived'>
   allergensChecked: Generated<boolean>
   onMenu: Generated<boolean>
+  spice: Generated<boolean>
 }
 
 export interface CatalogOrderCode {
@@ -7409,6 +7413,7 @@ export interface ReservationsReservation {
   blind: Generated<boolean>
   declined: Generated<boolean>
   allergyConsentAt: string | null
+  needs: Generated<string[]>
 }
 
 export interface ReservationsRules {

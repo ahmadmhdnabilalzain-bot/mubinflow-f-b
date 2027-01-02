@@ -182,6 +182,11 @@ const itemShape = {
   /** The health authority's approval of this healthy option. Cleared when the recipe changes. */
   healthyApproval: z.object({ on: IsoDate, reference: z.string().trim().max(60).default('') }).nullish(),
   nutriMark: NutriMark.nullish(),
+  /** What comes: the weight of one portion, how many pieces, for how many people. Left out keeps what was there. */
+  portionGrams: z.int().min(1).max(100_000).nullish(),
+  pieces: z.int().min(1).max(1_000).nullish(),
+  /** The venue's own photo with a hand or a fork beside the dish. */
+  sizePhotoFileId: Id.nullish(),
   prepMinutes: z.int().min(0).max(600).nullable(),
   barcode: z.string().trim().max(60).nullable(),
   sku: z.string().trim().max(60).nullable(),
@@ -361,6 +366,8 @@ export const GroupInput = inEitherLanguage(
       allergensChecked: z.boolean().optional(),
       /** Its choices are written on the menu itself, such as "make it double +25". */
       onMenu: z.boolean().optional(),
+      /** Asks how hot, lowest first. A guest's phone remembers the answer. */
+      spice: z.boolean().optional(),
       options: z.array(GroupOption).min(1).max(40),
     })
     .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] }),
@@ -376,6 +383,7 @@ export const OptionGroup = z.object({
   max: z.int(),
   allergensChecked: z.boolean(),
   onMenu: z.boolean().optional(),
+  spice: z.boolean().default(false),
   options: z.array(
     z.object(optionShape).extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() }),
   ),
