@@ -3154,6 +3154,22 @@ export interface OrderingOrderTable {
   clearedAt: string | null
 }
 
+export interface OrderingPack {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  checked: DefaultedJson
+  bags: Generated<number>
+  packedBy: string | null
+  packedAt: string | null
+  prints: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingReason {
   id: string
   companyId: string
@@ -5951,6 +5967,7 @@ export interface DB {
   'ordering.guestVisit': OrderingGuestVisit
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
+  'ordering.pack': OrderingPack
   'ordering.reason': OrderingReason
   'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop

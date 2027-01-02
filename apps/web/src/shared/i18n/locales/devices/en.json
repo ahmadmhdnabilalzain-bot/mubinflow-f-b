@@ -184,5 +184,7 @@
   "field.practice_hint": "Nothing is printed. The pages can be looked at on screen.",
   "recent": "Latest pages",
   "recent_look": "Look",
-  "labels.empty_action": "Open the menu items"
+  "labels.empty_action": "Open the menu items",
+  "paper.bag": "Bag",
+  "paper.of": "of"
 }

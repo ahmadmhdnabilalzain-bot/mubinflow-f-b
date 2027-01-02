@@ -184,5 +184,7 @@
   "field.practice_hint": "لا يُطبع شيء. يمكن الاطلاع على الصفحات على الشاشة.",
   "recent": "أحدث الصفحات",
   "recent_look": "اعرض",
-  "labels.empty_action": "افتح أصناف القائمة"
+  "labels.empty_action": "افتح أصناف القائمة",
+  "paper.bag": "كيس",
+  "paper.of": "من"
 }

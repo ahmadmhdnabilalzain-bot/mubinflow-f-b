@@ -16,6 +16,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { assertIdChecked } from './id-check.ts'
+import { assertPacked, stillToPack } from './packing.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
 import { readSettings } from './settings.ts'
@@ -387,6 +388,7 @@ export async function bumpTicket(
   }
   const to = cancelled ? 'served' : nextState(ticket.state)
   if (!to) throw conflict('ticket_held', 'This ticket has not been fired yet')
+  if (to === 'served' && !cancelled) await assertPacked(ctx, order)
   const now = ctx.now.toISOString()
   await ctx.tx
     .updateTable('ordering.ticket')
@@ -463,6 +465,7 @@ export async function recallTicket(ctx: Ctx, ticketId: string): Promise<void> {
 
 /** Everything ready for one order was handed to the guest. */
 export async function serveOrder(ctx: Ctx, order: OrderRow): Promise<void> {
+  await assertPacked(ctx, order)
   const ready = await ctx.tx
     .selectFrom('ordering.ticket')
     .selectAll()
@@ -526,7 +529,12 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     .execute()
   const stations = await listStations(ctx)
   const names = await tableNames(ctx)
-  const { lateAfterMinutes, cookTogether } = await readSettings(ctx)
+  const settings = await readSettings(ctx)
+  const { lateAfterMinutes, cookTogether } = settings
+  const unpacked = new Set<string>()
+  for (const order of settings.packCheck ? orders : []) {
+    if (await stillToPack(ctx, order, settings)) unpacked.add(order.id)
+  }
   const allergies = new Map<string, Ticket['allergies']>()
   for (const order of orders) {
     allergies.set(order.id, await allergiesOf(ctx, order))
@@ -593,6 +601,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       releaseAt: ticket.releaseAt,
       readyAt: ticket.readyAt,
       startedAt: ticket.startedAt,
+      toPack: unpacked.has(order.id),
       dueBy: ticket.firedAt ? dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes) : null,
       lines: own.map(
         (l, index): TicketLine => ({

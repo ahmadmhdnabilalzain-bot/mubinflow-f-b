@@ -369,6 +369,17 @@ export const OrderingSettings = z.object({
   recipeCards: z.boolean().default(false),
   /** The kitchen screen says when to start each dish of a ticket, so that they are ready together. */
   cookTogether: z.boolean().default(false),
+  /** A takeaway or delivery order is ticked item by item before it can be handed over. */
+  packCheck: z.boolean().default(false),
+  /** What else goes into every bag, such as cutlery and sauces. */
+  packExtras: z
+    .array(z.object({ name: Name, nameAr: z.string().trim().max(120).nullable() }))
+    .max(12)
+    .default([
+      { name: 'Cutlery', nameAr: 'أدوات المائدة' },
+      { name: 'Napkins', nameAr: 'مناديل' },
+      { name: 'Sauces', nameAr: 'الصلصات' },
+    ]),
 })
 export type OrderingSettings = z.infer<typeof OrderingSettings>
 
@@ -422,6 +433,8 @@ export const Ticket = z.object({
   releaseAt: IsoDateTime.nullable(),
   readyAt: IsoDateTime.nullable(),
   startedAt: IsoDateTime.nullable().default(null),
+  /** Its bag still has to be ticked before it can be handed over. */
+  toPack: z.boolean().default(false),
   /** Late once the clock passes this. */
   dueBy: IsoDateTime.nullable(),
   lines: z.array(TicketLine),
@@ -448,6 +461,34 @@ export const RecipeCard = z.object({
   steps: z.array(z.string()),
 })
 export type RecipeCard = z.infer<typeof RecipeCard>
+
+const PackItem = z.object({
+  /** The line, or "extra:<name>" for what goes into every bag. */
+  key: z.string(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  checked: z.boolean(),
+})
+export const Packing = z.object({
+  orderId: Id,
+  orderNumber: z.int(),
+  customerName: z.string().nullable(),
+  channel: Channel,
+  allergies: z.array(Allergen),
+  items: z.array(
+    PackItem.extend({
+      qty: z.int(),
+      soldBy: z.enum(['portion', 'weight', 'open']),
+      detail: z.string(),
+      detailAr: z.string(),
+    }),
+  ),
+  extras: z.array(PackItem),
+  bags: z.int(),
+  /** Everything there now was ticked and the bag closed. */
+  packed: z.boolean(),
+})
+export type Packing = z.infer<typeof Packing>
 
 export const KitchenBoard = z.object({
   recipeCards: z.boolean(),
@@ -879,6 +920,35 @@ export const orderingApi = {
     access: 'ordering.run_kitchen',
     query: z.object({ stationId: Id.optional() }),
     response: KitchenBoard,
+  }),
+  packing: endpoint({
+    method: 'GET',
+    path: '/ordering/orders/:id/packing',
+    summary: 'What goes into the bag of an order',
+    ...branch,
+    access: 'session',
+    params: IdParams,
+    response: Packing,
+  }),
+  tickPacking: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/packing/tick',
+    summary: 'Something is in the bag, or out again',
+    ...branch,
+    access: 'session',
+    params: IdParams,
+    body: z.object({ key: z.string().min(1).max(130), checked: z.boolean() }),
+    response: Packing,
+  }),
+  finishPacking: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/packing/done',
+    summary: 'The bag is closed: print its labels',
+    ...branch,
+    access: 'session',
+    params: IdParams,
+    body: z.object({ bags: z.int().min(1).max(12) }),
+    response: Packing,
   }),
   recipeCard: endpoint({
     method: 'GET',

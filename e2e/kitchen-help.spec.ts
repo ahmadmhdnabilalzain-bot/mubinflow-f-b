@@ -114,3 +114,67 @@ for (const lang of ['en', 'ar'] as const) {
     await page.screenshot({ path: `.data/shots/cook-${lang}.png` })
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a takeaway bag is ticked and labelled before it is handed over (${lang})`, async ({ page }) => {
+    const company = await signUp(page)
+    const { menu } = await stockVenue(company)
+    const branchId = company.branchId
+    const now = await api(page.request, orderingApi.settings, { branchId })
+    await api(page.request, orderingApi.saveSettings, { body: { ...now, packCheck: true }, branchId })
+    const order = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'takeaway', customerName: 'Noor' },
+      branchId,
+    })
+    await api(page.request, orderingApi.updateOrder, {
+      params: { id: order.id },
+      body: { allergies: ['peanuts'] },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: { send: true, holdCourses: [], lines: [{ menuItemId: menu.items.latte, qty: 2_000 }] },
+      branchId,
+    })
+    const board = await api(page.request, orderingApi.kitchen, { branchId })
+    const id = board.tickets[0]?.id ?? ''
+    for (const from of ['new', 'new', 'preparing'] as const) {
+      await api(page.request, orderingApi.bumpTicket, {
+        params: { id },
+        body: { from, sawAllergies: ['peanuts'] },
+        branchId,
+      })
+    }
+    const ar = lang === 'ar'
+    if (ar) await useArabic(page)
+    await page.goto('/pos/kitchen')
+    await page.getByRole('button', { name: ar ? /راجع الكيس/ : /Check the bag/ }).click()
+    const bag = page.getByRole('dialog')
+    await expect(bag.getByRole('alert')).toContainText(ar ? 'الفول السوداني' : /peanuts/i)
+    const close = bag.getByRole('button', {
+      name: ar ? 'إغلاق الكيس وطباعة الملصقات' : 'Close the bag and print labels',
+    })
+    await expect(close).toBeDisabled()
+    const boxes = bag.getByRole('checkbox')
+    await expect(boxes).toHaveCount(4)
+    for (let i = 0; i < 4; i++) {
+      await boxes.nth(i).click()
+      await expect(boxes.nth(i)).toBeChecked()
+    }
+    await bag.getByRole('button', { name: ar ? 'كيس إضافي' : 'One bag more' }).click()
+    await expectGoodPage(page)
+    await page.screenshot({ path: `.data/shots/pack-${lang}.png` })
+    await close.click()
+    await bag
+      .getByRole('link', { name: ar ? 'طباعة الملصقات من هذه الشاشة' : 'Print labels from this screen' })
+      .click()
+    await expect(page.getByText('Bag 2 of 2')).toBeVisible()
+    await expect(page.getByText('كيس 1 من 2')).toBeVisible()
+    await expectGoodPage(page)
+    await page.screenshot({ path: `.data/shots/label-${lang}.png` })
+
+    await page.goto('/pos/kitchen')
+    await page.getByRole('button', { name: /Latte|لاتيه/ }).click()
+    await expect(page.getByRole('button', { name: /Latte|لاتيه/ })).toHaveCount(0)
+  })
+}

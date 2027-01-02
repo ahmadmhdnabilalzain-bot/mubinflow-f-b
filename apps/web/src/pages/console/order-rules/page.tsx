@@ -86,6 +86,8 @@ function Limits({ current }: { current: OrderingSettings }) {
     accept: current.acceptGuestOrders,
     recipeCards: current.recipeCards,
     cookTogether: current.cookTogether,
+    packCheck: current.packCheck,
+    packExtras: current.packExtras,
   })
   const number = (key: 'staff' | 'manager' | 'late' | 'table' | 'lead', label: string, hint: string) => (
     <TextField
@@ -113,6 +115,8 @@ function Limits({ current }: { current: OrderingSettings }) {
               acceptGuestOrders: form.accept,
               recipeCards: form.recipeCards,
               cookTogether: form.cookTogether,
+              packCheck: form.packCheck,
+              packExtras: form.packExtras.filter((e) => e.name.trim()),
             },
           })
         }}
@@ -144,6 +148,59 @@ function Limits({ current }: { current: OrderingSettings }) {
           checked={form.cookTogether}
           onChange={(cookTogether) => setForm({ ...form, cookTogether })}
         />
+        <Toggle
+          label={t('rules.pack_check')}
+          checked={form.packCheck}
+          onChange={(packCheck) => setForm({ ...form, packCheck })}
+        />
+        {form.packCheck && (
+          <fieldset className="grid gap-3">
+            <legend className="mb-2 font-semibold">{t('rules.pack_extras')}</legend>
+            {form.packExtras.map((extra, i) => {
+              const change = (more: Partial<typeof extra>) =>
+                setForm({
+                  ...form,
+                  packExtras: form.packExtras.map((e, j) => (j === i ? { ...e, ...more } : e)),
+                })
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows are only added and removed at the end
+                <div key={i} className="grid gap-3 sm:grid-cols-2">
+                  <TextField
+                    label={t('stations.name')}
+                    value={extra.name}
+                    onChange={(e) => change({ name: e.target.value })}
+                  />
+                  <TextField
+                    label={t('stations.name_ar')}
+                    dir="rtl"
+                    value={extra.nameAr ?? ''}
+                    onChange={(e) => change({ nameAr: e.target.value || null })}
+                  />
+                </div>
+              )
+            })}
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={form.packExtras.length >= 12}
+                onClick={() =>
+                  setForm({ ...form, packExtras: [...form.packExtras, { name: '', nameAr: null }] })
+                }
+              >
+                {t('rules.pack_add')}
+              </Button>
+              <Button
+                variant="quiet"
+                size="sm"
+                disabled={form.packExtras.length === 0}
+                onClick={() => setForm({ ...form, packExtras: form.packExtras.slice(0, -1) })}
+              >
+                {t('rules.pack_remove')}
+              </Button>
+            </div>
+          </fieldset>
+        )}
         <div>
           <Button type="submit" busy={save.isPending}>
             {t('common:save')}

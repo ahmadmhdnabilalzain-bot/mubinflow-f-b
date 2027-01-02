@@ -14,6 +14,7 @@ import {
 } from '../../ordering/index.ts'
 import { creditNoteReceipt, receiptDocument } from '../../tax/index.ts'
 import {
+  bagLabelRows,
   labelRows,
   receiptRows,
   reportRows,
@@ -313,6 +314,22 @@ export async function printReport(
     doc: { rows: reportRows(input.report, ctx.now.toISOString()) },
   })
   return { jobIds: [id] }
+}
+
+/** One label for each bag of a packed order, on the label printer, or the receipt printer where there is none. */
+export async function printBagLabels(ctx: Ctx, payload: EventPayload<'ordering.bag_packed'>): Promise<void> {
+  const all = await printers(ctx)
+  const found = printerForTill(all, 'label', null) ?? printerForTill(all, 'receipt', null)
+  if (!found) return
+  for (let bag = 1; bag <= payload.bags; bag++) {
+    await queue(ctx, {
+      peripheralId: found.printer.id,
+      kind: 'label',
+      title: `#${payload.orderNumber} ${bag}/${payload.bags}`,
+      sourceKey: `bag:${payload.orderId}:${payload.print}:${bag}`,
+      doc: { rows: bagLabelRows(payload, bag, words) },
+    })
+  }
 }
 
 export async function printLabel(ctx: Ctx, input: LabelInput): Promise<{ jobIds: string[] }> {

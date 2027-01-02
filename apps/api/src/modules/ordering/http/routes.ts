@@ -40,6 +40,7 @@ import {
   setTables,
   updateOrder,
 } from '../application/orders.ts'
+import { finishPacking, packingOf, tickPacking } from '../application/packing.ts'
 import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
@@ -174,6 +175,9 @@ export function orderingRoutes(implement: Implement): void {
   })
 
   implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.packing, (ctx, { params }) => packingOf(ctx, params.id))
+  implement(api.tickPacking, (ctx, { params, body }) => tickPacking(ctx, params.id, body))
+  implement(api.finishPacking, (ctx, { params, body }) => finishPacking(ctx, params.id, body))
   implement(api.recipeCard, (ctx, { params }) => recipeCard(ctx, params.id))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
     await bumpTicket(ctx, params.id, body.from, body.sawAllergies)

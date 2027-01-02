@@ -30,6 +30,7 @@ Each is off until a branch switches it on under Settings, Order rules.
 | --- | --- |
 | Recipe card | One tap beside a dish on a ticket. One portion (or the weight sold) as it was ordered: sizes, extras, swaps and things left out counted by stock's own rule (`recipeAsOrdered`), prepared items named as they are, packaging not listed, no cost. Steps are the lines of the recipe's method. The ticket's allergy warning stays on top. |
 | Cooking together | Each dish of a ticket says when to start it: the longest first, the others by the difference in the items' preparation minutes, counted from when the ticket is started (`ticket.started_at`). Dishes without a time are left to the cook. Only within one ticket: two stations are not lined up. |
+| Bag check | Takeaway, own delivery, delivery-app, phone and online orders with no table (not counter sales, which are often eaten in). Every sent line and each extra the branch lists is ticked, then the number of bags chosen. Until then no ticket of the order can be handed out (`pack_check`), by anybody, a delivery app included. Something sent later opens the bag again. `ordering.bag_packed` prints one label per bag (devices: label printer, else receipt printer); `/print/bag/:orderId` prints them from a browser. The cloud kitchen pack has its own packing screen (`segments.md`): a venue uses one of the two. |
 
 ## Guests' phones
 

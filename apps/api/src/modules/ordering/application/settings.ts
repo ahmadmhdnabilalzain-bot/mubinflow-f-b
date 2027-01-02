@@ -10,6 +10,12 @@ const DEFAULTS: OrderingSettings = {
   releaseLeadMinutes: 20,
   recipeCards: false,
   cookTogether: false,
+  packCheck: false,
+  packExtras: [
+    { name: 'Cutlery', nameAr: 'أدوات المائدة' },
+    { name: 'Napkins', nameAr: 'مناديل' },
+    { name: 'Sauces', nameAr: 'الصلصات' },
+  ],
 }
 const KEY = 'ordering.settings'
 

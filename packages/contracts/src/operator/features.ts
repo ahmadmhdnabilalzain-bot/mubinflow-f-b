@@ -183,6 +183,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'pos/sales',
   'pos/shift',
   'pos/till',
+  'print/bag/:orderId',
   'print/bill/:checkId',
   'print/credit-note/:id',
   'print/invoice/:id',

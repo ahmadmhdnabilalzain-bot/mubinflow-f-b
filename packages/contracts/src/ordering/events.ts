@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { EventDefs } from '../shared/event.ts'
 import { Channel, Id, IsoDate } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 /** What was sold, in the form stock needs to work out ingredients. qty is in thousandths of a portion, or grams x 1000. */
 export const SoldItem = z.object({
@@ -31,6 +32,16 @@ export const orderingEvents = {
    * Kitchen tickets that the kitchen may start on now: just sent, or held and fired since. Kitchen paper is printed from
    * this. Held tickets are not in it until they fire.
    */
+  /** A takeaway or delivery bag was ticked and closed. Labels are printed from this; `print` counts the times. */
+  'ordering.bag_packed': z.object({
+    orderId: Id,
+    orderNumber: z.int(),
+    customerName: z.string().nullable(),
+    channel: Channel,
+    bags: z.int(),
+    allergens: z.array(Allergen),
+    print: z.int(),
+  }),
   'ordering.tickets_fired': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),
   /** An allergy is known now that may not have been when these tickets reached the kitchen. */
   'ordering.allergy_told': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),
