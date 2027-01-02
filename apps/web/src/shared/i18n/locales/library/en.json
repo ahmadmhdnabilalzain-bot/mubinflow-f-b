@@ -93,5 +93,6 @@
   "done.incomplete_other": "{count} recipes are missing an ingredient. Finish them under Stock, Recipes.",
   "done.skipped_one": "{count} dish was already on your list",
   "done.skipped_other": "{count} dishes were already on your list",
-  "audit.dishes_added": "Added dishes from the dish library"
+  "audit.dishes_added": "Added dishes from the dish library",
+  "review.new_menu": "A new menu: Main menu"
 }

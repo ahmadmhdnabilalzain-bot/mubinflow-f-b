@@ -149,5 +149,6 @@
   "done.skipped_few": "{count} أطباق كانت موجودة لديك",
   "done.skipped_many": "{count} طبقًا كان موجودًا لديك",
   "done.skipped_other": "{count} طبق كان موجودًا لديك",
-  "audit.dishes_added": "أضاف أطباقًا من مكتبة الأطباق"
+  "audit.dishes_added": "أضاف أطباقًا من مكتبة الأطباق",
+  "review.new_menu": "قائمة جديدة: القائمة الرئيسية"
 }
