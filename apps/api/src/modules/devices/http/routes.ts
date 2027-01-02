@@ -24,6 +24,7 @@ import {
 import { receiptChoices, saveReceiptChoice } from '../application/receipt-choice.ts'
 import { saveScaleLabels, scaleLabels } from '../application/scale-labels.ts'
 import { scanned } from '../application/scan.ts'
+import { becomeSpare, endSpare, spares } from '../application/spare.ts'
 import { replaceable, takeOverDevice } from '../application/take-over.ts'
 
 export function devicesRoutes(implement: Implement): void {
@@ -67,6 +68,9 @@ export function devicesRoutes(implement: Implement): void {
 
   implement(api.replaceable, (ctx) => replaceable(ctx))
   implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body))
+  implement(api.spares, (ctx) => spares(ctx))
+  implement(api.becomeSpare, (ctx, { body }, http) => becomeSpare(ctx, http, body))
+  implement(api.endSpare, (ctx, { params, body }) => endSpare(ctx, params.id, body.pin))
 
   implement(api.buzzers, (ctx) => buzzers(ctx))
   implement(api.giveBuzzer, (ctx, { params, body }) => giveBuzzer(ctx, params.id, body.number))

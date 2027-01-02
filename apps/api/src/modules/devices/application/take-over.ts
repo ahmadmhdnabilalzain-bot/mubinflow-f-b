@@ -13,11 +13,27 @@ import { type PeripheralRow, rowsOfBranch } from './hardware.ts'
 
 const routesOf = (row: PeripheralRow) => row.routes as PrintRoute[]
 
-const isFor = (row: PeripheralRow, deviceId: string) =>
+export const isFor = (row: PeripheralRow, deviceId: string) =>
   row.tillId === deviceId || routesOf(row).some((route) => route.tillIds.includes(deviceId))
 
 const working = async (ctx: Ctx) =>
   (await listDevices(ctx)).filter((d) => d.pairedAt && (d.kind === 'till' || d.kind === 'waiter'))
+
+/** Points what is set up for one till at another: the routes of printers, and the till of a drawer or terminal. */
+export async function moveHardware(ctx: Ctx, rows: readonly PeripheralRow[], from: string, to: string) {
+  for (const row of rows) {
+    const routes = routesOf(row).map((route) =>
+      route.tillIds.includes(from)
+        ? { ...route, tillIds: [...new Set(route.tillIds.map((id) => (id === from ? to : id)))] }
+        : route,
+    )
+    await ctx.tx
+      .updateTable('devices.peripheral')
+      .set({ tillId: row.tillId === from ? to : row.tillId, routes: json(routes) })
+      .where('id', '=', row.id)
+      .execute()
+  }
+}
 
 export async function replaceable(ctx: Ctx): Promise<ReplaceableDevice[]> {
   const rows = await rowsOfBranch(ctx)
@@ -83,20 +99,8 @@ export async function takeOverDevice(
     throw invalid('take_over_on_a_till', 'Do this on the till that takes over, not in the office')
   }
   const confirmedBy = from.kind === 'till' ? await confirmed(ctx, from, input.pin) : ctx.actor.name
-  const moved: string[] = []
-  for (const row of theirs) {
-    const routes = routesOf(row).map((route) =>
-      route.tillIds.includes(from.id)
-        ? { ...route, tillIds: [...new Set(route.tillIds.map((id) => (id === from.id ? to.id : id)))] }
-        : route,
-    )
-    await ctx.tx
-      .updateTable('devices.peripheral')
-      .set({ tillId: row.tillId === from.id ? to.id : row.tillId, routes: json(routes) })
-      .where('id', '=', row.id)
-      .execute()
-    moved.push(row.name)
-  }
+  await moveHardware(ctx, theirs, from.id, to.id)
+  const moved = theirs.map((r) => r.name)
   const baskets = await takeOverUnsent(ctx, { deviceId: from.id, holder: input.holder })
   await revokeDevice(ctx, from.id)
   const id = ctx.newId()

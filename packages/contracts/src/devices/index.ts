@@ -397,6 +397,19 @@ export const MenuBoardView = z.object({
 })
 export type MenuBoardView = z.infer<typeof MenuBoardView>
 
+export const Spare = z.object({
+  id: Id,
+  /** The screen standing in. */
+  name: z.string(),
+  /** The till it stands in for. */
+  for: z.string().nullable(),
+  /** What it has of that till's. */
+  hardware: z.array(z.string()),
+  /** It is the screen asking. */
+  here: z.boolean(),
+})
+export type Spare = z.infer<typeof Spare>
+
 export const devicesApi = {
   receiptChoices: endpoint({
     method: 'GET',
@@ -685,6 +698,49 @@ export const devicesApi = {
       pin: Pin.optional(),
     }),
     response: z.object({ moved: z.array(z.string()), baskets: z.array(TakenBasket) }),
+  }),
+  /** Screens that stand in for a till right now. */
+  spares: endpoint({
+    method: 'GET',
+    path: '/devices/spares',
+    summary: 'Phones and tablets standing in for a till',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    response: z.array(Spare),
+  }),
+  becomeSpare: endpoint({
+    method: 'POST',
+    path: '/devices/spare',
+    summary: 'Make this phone or tablet a till, in place of one that broke',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    secret: true,
+    body: z.object({
+      /** The till it stands in for. Left out: one more till. */
+      deviceId: Id.optional(),
+      /** This browser's name for the baskets it holds. */
+      holder: Id,
+      /** A manager's. */
+      pin: Pin,
+    }),
+    response: z.object({
+      /** For a phone that was set up as nothing: its person signed in on the new till. Else empty. */
+      token: z.string(),
+      deviceToken: z.string(),
+      moved: z.array(z.string()),
+      baskets: z.array(TakenBasket),
+    }),
+  }),
+  endSpare: endpoint({
+    method: 'POST',
+    path: '/devices/spare/:id/end',
+    summary: 'The till is back: give it its printers and drawer again',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    secret: true,
+    params: IdParams,
+    body: z.object({ pin: Pin }),
+    response: z.object({ moved: z.array(z.string()) }),
   }),
   buzzers: endpoint({
     method: 'GET',

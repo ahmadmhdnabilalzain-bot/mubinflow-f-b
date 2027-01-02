@@ -1787,6 +1787,23 @@ export interface DevicesPeripheral {
   testMode: Generated<boolean>
 }
 
+export interface DevicesSpare {
+  id: string
+  companyId: string
+  branchId: string
+  deviceId: string
+  fromDevice: string | null
+  fromName: string | null
+  wasKind: string | null
+  moved: DefaultedJson
+  startedAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesTakeOver {
   id: string
   companyId: string
@@ -9191,6 +9208,7 @@ export interface DB {
   'devices.menuBoard': DevicesMenuBoard
   'devices.menuBoardScreen': DevicesMenuBoardScreen
   'devices.peripheral': DevicesPeripheral
+  'devices.spare': DevicesSpare
   'devices.takeOver': DevicesTakeOver
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
