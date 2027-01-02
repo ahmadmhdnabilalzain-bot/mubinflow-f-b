@@ -62,7 +62,7 @@ describe('the money of a random day with a server in the venue', () => {
       },
     }
     clock.set('2027-01-01T06:00:00Z')
-    const set = await furnish(cloud, company, rng)
+    const set = await furnish(cloud, company, menu, rng)
     await servers.connect()
     const login = await venue.anonymous().call(identityApi.login, {
       body: { email: 'owner1@example.com', password: 'correct horse battery' },
@@ -83,6 +83,10 @@ describe('the money of a random day with a server in the venue', () => {
       await servers.settled()
       await cloud.drainEvents()
     }
+    const night = async () => {
+      await venue.app.worker.runDueSchedules()
+      await cloud.app.worker.runDueSchedules()
+    }
     const line = {
       down: async () => {
         await servers.unplug()
@@ -95,7 +99,7 @@ describe('the money of a random day with a server in the venue', () => {
         await servers.settled()
       },
     }
-    const here: Venue = { t: venue, till, clock, settle, line, guests: false, company, menu, ...set }
+    const here: Venue = { t: venue, till, clock, settle, night, line, guests: false, company, menu, ...set }
     try {
       await check(here, await playDays(here, rng))
       expect(cuts).toBe(2)

@@ -1,8 +1,10 @@
-import { identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import { identityApi, ledgerApi, paymentsApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { seedMenu } from '../../../test/menu-fixture.ts'
+import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
 import { saveFile } from '../../platform/files.ts'
 import { noteCreditNote, noteSale, remindExpiringDocuments, remindWages } from './application/reminders.ts'
 
@@ -677,6 +679,54 @@ describe('sales per person and checklists', () => {
     const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
     const earned = (kind: string) => draft.lines[0]?.earnings.find((i) => i.kind === kind)?.amountFils
     expect([earned('service_charge'), earned('tips')]).toEqual([3_000, 1_000])
+  })
+
+  it('does not pay staff a card tip that was given back to the guest', async () => {
+    t.clock.set('2027-06-07T08:00:00Z')
+    const company = await t.company()
+    const menu = await seedMenu(t, company)
+    await giveTrn(company)
+    const sara = await member(company, 'Sara')
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { tipsThroughPayroll: true, shareBy: 'equal' },
+    })
+    const till = await onTill(company, sara.client.userId)
+    await till.call(peopleApi.clock, { body: { kind: 'in' } })
+    t.clock.advance({ hours: 4 })
+    await till.call(peopleApi.clock, { body: { kind: 'out' } })
+    const cardSale = async () => {
+      const order = await counterOrder(company.owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+      const paymentId = newId()
+      await company.owner.call(paymentsApi.startCard, {
+        params: { id: order.checkId },
+        body: { paymentId, amountFils: order.totalFils, tipFils: 500, tipFor: sara.client.userId },
+      })
+      const done = await company.owner.call(paymentsApi.cardResult, {
+        params: { id: paymentId },
+        body: { result: 'approved' },
+      })
+      return done.invoiceId as string
+    }
+    await cardSale()
+    const back = await cardSale()
+    await company.owner.call(paymentsApi.refund, {
+      params: { id: back },
+      body: { refundId: newId(), reason: 'Left', tips: true, cardDone: true },
+    })
+    await t.drainEvents()
+
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
+    expect(draft.lines[0]?.earnings.find((i) => i.kind === 'tips')?.amountFils).toBe(500)
+    await company.owner.call(peopleApi.approvePayroll, {
+      params: { id: draft.id },
+      body: { netFils: draft.netFils },
+    })
+    await t.drainEvents()
+    const { trialBalance } = await company.owner.call(ledgerApi.statements, {
+      query: { from: '2027-06-01', to: '2027-06-30' },
+    })
+    const tips = trialBalance.find((a) => a.name === 'Tips belonging to staff')
+    expect((tips?.creditFils ?? 0) - (tips?.debitFils ?? 0)).toBe(0)
   })
 
   it('needs a photo where asked and keeps the first of two ticks', async () => {
