@@ -1,4 +1,5 @@
 {
+  "errors.mobile_needed": "أدخل رقم هاتف متحرك.",
   "errors.allergy_consent_needed": "ضع علامة للموافقة على أن نحتفظ بمعلومات الحساسية، أو احذفها.",
   "audit.health_consent": "وافق الضيف على حفظ الحساسية",
   "guest.minimum": "يوجد حد أدنى للطلب قدره {amount} لكل ضيف.",

@@ -221,6 +221,14 @@ export const listeners: EventHandler[] = [
           .where('phone', 'is not', null)
           .execute()
       : []
+    // The "tell me" list holds a name and a number too.
+    if (gone.size) {
+      const wanted = await ctx.tx.selectFrom('reservations.wanted').select(['id', 'phone']).execute()
+      for (const row of wanted) {
+        if (!gone.has(await ctx.keyedHash(`guests.erased_phone:${row.phone}`))) continue
+        await ctx.tx.deleteFrom('reservations.wanted').where('id', '=', row.id).execute()
+      }
+    }
     const theirs: string[] = []
     for (const row of unlinked) {
       if (gone.has(await ctx.keyedHash(`guests.erased_phone:${row.phone}`))) theirs.push(row.id)

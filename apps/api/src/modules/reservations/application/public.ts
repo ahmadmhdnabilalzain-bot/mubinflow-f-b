@@ -340,7 +340,13 @@ export async function mustBeOffered(
 }
 
 /** A few upcoming bookings for one number, and a few made in a day: each one sends it messages. */
-export async function limitPerPhone(ctx: Ctx, phone: string, source: 'web' | 'partner'): Promise<void> {
+export async function limitPerPhone(
+  ctx: Ctx,
+  phone: string,
+  source: 'web' | 'partner',
+  // Who shows the number is theirs is not held back by what somebody else typed it into.
+  proven = false,
+): Promise<void> {
   const dayAgo = new Date(ctx.now.getTime() - 86_400_000).toISOString()
   const { upcoming, today } = await ctx.tx
     .selectFrom('reservations.reservation')
@@ -352,6 +358,7 @@ export async function limitPerPhone(ctx: Ctx, phone: string, source: 'web' | 'pa
     ])
     .where('branchId', '=', ctx.branch)
     .where('phone', '=', phone)
+    .$if(proven, (q) => q.where((eb) => eb.or([eb('source', '!=', source), eb('phoneProven', '=', true)])))
     .executeTakeFirstOrThrow()
   if (Number(upcoming) >= MAX_PER_PHONE || Number(today) >= MAX_MADE_PER_DAY) {
     throw invalid('online_closed', 'We cannot take this booking online. Please call us')
@@ -413,14 +420,14 @@ export async function onlineWait(
         ]),
       )
       .executeTakeFirst()
-    // Somebody else's place is never handed to whoever types their number.
-    if (before && before.requestKey !== requestKey) {
-      throw conflict('already_waiting', 'This number is on the list already. Ask the host')
-    }
-    if (before) return { token: token(before), booking: await guestView(c, before) }
+    if (before?.requestKey === requestKey)
+      return { token: token(before), booking: await guestView(c, before) }
+    // Asked first: a closed list says nothing about who is on it.
     if (!(await waitlistOpen(c))) {
       throw invalid('waitlist_closed', 'The waiting list is not open now. Please ask the host')
     }
+    // Somebody else's place is never handed to whoever types their number.
+    if (before) throw conflict('already_waiting', 'This number is on the list already. Ask the host')
     const { count } = await c.tx
       .selectFrom('reservations.reservation')
       .select((eb) => eb.fn.countAll<string>().as('count'))
@@ -517,7 +524,7 @@ export async function onlineBook(
     ageNeeded(picked ? picked.table.ageAsk : (await planAt(c, { ...input })).door, confirmedAge)
     // One number however it is written, or "+971 50..." and "050..." would each have a limit of their own.
     const phone = normalisePhone(input.phone) ?? input.phone
-    await limitPerPhone(c, phone, 'web')
+    await limitPerPhone(c, phone, 'web', proven)
     const madeFrom = await addressHash(c, ctx.request.ip)
     if (!proven) await assertMayBookUnproven(c, rules, input.date, madeFrom)
     const terms = await onlineTerms(
