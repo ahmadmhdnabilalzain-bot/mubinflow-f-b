@@ -46,6 +46,12 @@ export async function matchDepositInvoice(ctx: Ctx, depositId: string, received 
     await note(invoice.invoiceId, -invoice.fils)
   }
   if (left <= 0) return
+  const treat = await ctx.tx
+    .selectFrom('payments.payment as p')
+    .innerJoin('payments.treat as t', 't.id', 'p.referenceId')
+    .select('t.id')
+    .where('p.id', '=', depositId)
+    .executeTakeFirst()
   const invoice = await issueAdvanceInvoice(ctx, {
     checkId: ctx.newId(),
     orderId: null,
@@ -62,8 +68,8 @@ export async function matchDepositInvoice(ctx: Ctx, depositId: string, received 
       {
         lineId: ctx.newId(),
         menuItemId: null,
-        name: 'Deposit for a booking',
-        nameAr: 'عربون حجز',
+        name: treat ? 'Paid ahead as a treat' : 'Deposit for a booking',
+        nameAr: treat ? 'مدفوع مقدماً كضيافة' : 'عربون حجز',
         type: 'service',
         qty: 1_000,
         soldBy: 'portion',
