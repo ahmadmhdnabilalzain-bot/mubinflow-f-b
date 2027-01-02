@@ -18,7 +18,13 @@ const SCHEMES: [RegExp, CardScheme][] = [
   [/^discover/, 'discover'],
   [/^mada/, 'mada'],
 ]
-const UAE = ['ae', 'are', 'unitedarabemirates', '784']
+const UAE = ['ae', 'are', 'uae', 'unitedarabemirates', '784']
+
+/** Puts the card beside a company's answer, when it is about money that was paid and the company named the card. */
+export function paidWith<T extends { state: string }>(status: T, brand: unknown, country?: unknown) {
+  const card = status.state === 'paid' ? cardSeen(brand, country) : undefined
+  return card ? { ...status, card } : status
+}
 
 /**
  * Reads a company's words for a card. A way of paying that is no card, and a word we do not know as one of the

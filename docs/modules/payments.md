@@ -137,3 +137,10 @@ withdrawn link takes nothing. The guest's page is `/pay/<token>`; it needs no si
 money is for and the sum. Staff make, send (WhatsApp or text message through the inbox), show as a code and withdraw
 links from the till's pay screen, a booking on the host screen and a house account. A deposit link does not check
 that the booking still stands: money for a cancelled booking is settled by reservations as any late deposit.
+
+## Fees and missing money
+
+- Money, Fees and missing money (`payments.settle`): agreed fees per way of paying, company, card and where the card is from. The most precise rule counts; VAT on the fee is 5%.
+- A payout that kept more than agreed (beyond a fils per payment) is listed with a claim letter and what became of it. A payout holding a payment no rule covers is never claimed.
+- Money past its agreed day and in no payout is listed with a letter. Delivery app statements with open differences get their letter there too.
+- The card comes from the company's answer or the machine (`infrastructure/card.ts`). Nothing said is nothing recorded.

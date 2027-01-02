@@ -1,4 +1,4 @@
-import type { Callback, Fetch, PayPage } from '../infrastructure/gateway.ts'
+import type { Callback, Fetch, GatewayCompany, PayPage } from '../infrastructure/gateway.ts'
 
 /**
  * A stand-in behaves like one payment company, as far as its driver talks to it: it checks the keys, refuses what the
@@ -75,3 +75,27 @@ export const jsonCallback = (body: unknown, headers: Record<string, string> = {}
   headers: { 'content-type': 'application/json', ...headers },
   query: '',
 })
+
+/** One payment through a stand-in: what status() says about the card once it is paid. Before that, it says none. */
+export async function cardThatPaid(company: GatewayCompany, standin: Standin) {
+  const world = standin.open()
+  const now = new Date('2027-01-01T09:00:00Z')
+  const gateway = company.connect({ values: standin.values, testMode: true }, { send: world.send, now })
+  const created = await gateway.createPayment({
+    paymentId: '0192f0c1-0000-7000-8000-000000000001',
+    amountFils: 12_345,
+    tipFils: 0,
+    description: 'Bill 12',
+    successUrl: 'https://venue.example/ok',
+    cancelUrl: 'https://venue.example/no',
+    returnUrl: 'https://venue.example/back',
+    notifyUrl: 'https://venue.example/hook',
+    language: 'en',
+    expiresAt: new Date(now.getTime() + 31 * 60_000),
+    phone: '+971501234567',
+  })
+  if ('page' in created) world.submit?.(created.page)
+  if ((await gateway.status(created.ref)).card) throw new Error('A card before anything was paid')
+  world.pay(created.ref)
+  return (await gateway.status(created.ref)).card
+}

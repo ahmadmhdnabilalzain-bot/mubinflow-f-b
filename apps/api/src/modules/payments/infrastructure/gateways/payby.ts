@@ -1,5 +1,6 @@
 import { createPrivateKey, createPublicKey, createSign, createVerify } from 'node:crypto'
 import { formatAed, parseAed } from '@mubinflow/core'
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   BadSignature,
@@ -41,6 +42,7 @@ interface Order {
   status?: string
   totalAmount?: Money
   revoked?: boolean
+  paymentInfo?: { cardInfo?: { brand?: string; issueCountry?: string } }
 }
 
 interface Answer {
@@ -76,12 +78,15 @@ function statusOf(order: Order): GatewayStatus {
   // The order's own amount: a discount PayBy gives the payer changes what they paid, not what was asked.
   const amountFils = filsOf(order.totalAmount?.amount)
   const currency = order.totalAmount?.currency
-  return {
+  const status: GatewayStatus = {
     // Revoked: paid and then taken back.
     state: order.revoked ? 'failed' : (STATE[order.status ?? ''] ?? 'pending'),
     amountFils,
     ...(currency ? { currency } : {}),
   }
+  const card = order.paymentInfo?.cardInfo
+  // PayBy writes American Express as "AE".
+  return paidWith(status, card?.brand === 'AE' ? 'amex' : card?.brand, card?.issueCountry)
 }
 
 const der = (key: string) => Buffer.from(key.replace(/-----[^-]+-----/g, '').replace(/\s/g, ''), 'base64')
@@ -256,6 +261,8 @@ const company: GatewayCompany = {
   confirmed: false,
   sources: [
     "PayBy's developer documentation, its own repository github.com/PayBy/payby-developer-doc (create, retrieve, cancel, refund, notification, response codes), read 2027-01-02",
+    'paymentInfo.cardInfo.brand: the same repository (commit d895379, _card-info.mdx, retrieve-order-detail.mdx), seen 2027-01-02',
+    'paymentInfo.cardInfo.issueCountry: developers.payby.com and developers.botim.money order pages, search excerpts only, seen 2027-01-02',
   ],
   connect: (account, deps) => paybyGateway(account, deps),
 }

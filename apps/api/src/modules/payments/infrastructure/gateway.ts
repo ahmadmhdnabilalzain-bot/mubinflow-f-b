@@ -29,6 +29,8 @@ export interface GatewayCompany {
   confirmed: boolean
   /** Where the interface was taken from, with the date it was read. */
   sources: string[]
+  /** Its "paid" callback does not name the card, and asking about the payment does. */
+  cardOnlyWhenAsked?: boolean
   /** What the company wants to read back when it calls us. Without it: {"ok":true}. */
   callbackAnswer?: Record<string, string>
   /** Only offered outside a live system. */

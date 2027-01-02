@@ -1,4 +1,5 @@
 import { formatAed, parseAed } from '@mubinflow/core'
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   callGateway,
@@ -6,6 +7,7 @@ import {
   type GatewayCompany,
   GatewayRefused,
   type GatewayStatus,
+  GatewayUnreachable,
   type PaymentGateway,
 } from '../gateway.ts'
 
@@ -28,6 +30,7 @@ const BASE = 'https://api.nomod.com/v1'
 interface Charge {
   id?: string
   status?: string
+  source?: { scheme?: string; issuer_country?: string }
 }
 
 interface Checkout {
@@ -74,7 +77,23 @@ export function nomodGateway(key: string, send: Fetch, address = BASE): PaymentG
     })
   const checkout = async (ref: string) =>
     (await call('GET', `/checkout/${encodeURIComponent(ref)}`)) as Checkout
-  const status = async (ref: string) => statusOf(await checkout(ref))
+  const chargeOf = ({ charges = [] }: Checkout) =>
+    charges.find((c) => TOOK_MONEY.includes((c.status ?? '').toLowerCase())) ??
+    (charges.length === 1 ? charges[0] : undefined)
+  /** The card is only on the charge itself. Not getting it leaves a paid checkout paid. */
+  const status = async (ref: string) => {
+    const found = await checkout(ref)
+    const answer = statusOf(found)
+    const id = chargeOf(found)?.id
+    if (answer.state !== 'paid' || !id) return answer
+    try {
+      const { source } = (await call('GET', `/charges/${encodeURIComponent(id)}`)) as Charge
+      return paidWith(answer, source?.scheme, source?.issuer_country)
+    } catch (error) {
+      if (!(error instanceof GatewayRefused || error instanceof GatewayUnreachable)) throw error
+      return answer
+    }
+  }
 
   return {
     async check() {
@@ -107,10 +126,7 @@ export function nomodGateway(key: string, send: Fetch, address = BASE): PaymentG
     // No call that closes a checkout could be confirmed: it runs out by itself.
     cancel: status,
     async refund({ ref, refundId, amountFils }) {
-      const charges = (await checkout(ref)).charges ?? []
-      const charge =
-        charges.find((c) => TOOK_MONEY.includes((c.status ?? '').toLowerCase())) ??
-        (charges.length === 1 ? charges[0] : undefined)
+      const charge = chargeOf(await checkout(ref))
       if (!charge?.id) throw new GatewayRefused('Nomod shows no charge for this payment')
       await call('POST', `/charges/${encodeURIComponent(charge.id)}/refund`, {
         amount: formatAed(amountFils),
@@ -155,6 +171,7 @@ const company: GatewayCompany = {
   sources: [
     'nomod.com/docs/api-reference (create, retrieve checkout, refund charge), as summarised by web search, read 2027-01-02',
     'github.com/flexprice/flexprice internal/integration/nomod, github.com/peterk1122/vantratours, github.com/Prichuprabha/pavnika: requests and answers, read 2027-01-02',
+    'source.scheme and source.issuer_country: nomod.com/docs/api-reference/retrieve-charge, search excerpts, seen 2027-01-02',
   ],
   connect: (account, { send }) =>
     nomodGateway(account.values.secretKey ?? '', send, addressOf(company, account)),
