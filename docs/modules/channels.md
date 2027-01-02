@@ -15,6 +15,23 @@
 - Own drivers work on any order with an address, whichever module took it. Cash at the door is rounded to the till's coin and held by the driver until someone counts it in. Counting in takes a cash payment (`takePayment` of payments) into that person's own open shift, so it is in their blind drawer count. A short handover shows as a short drawer, and the handover record names the driver.
 - When a driver leaves, a guest with a phone number gets the tracking link by WhatsApp or SMS (`sendTrackingLink` of inbox, text `driver_on_way`), where a channel is connected. Guests of delivery apps get nothing from us. Links use the address guests can open (`services.guestUrl()`), also on a venue server.
 
+## Couriers of other companies
+
+- One adapter per company (`infrastructure/couriers.ts`): quote, order, cancel, where the rider is, proof. Only the practice courier exists; it moves by the clock, and is refused on a live system.
+- Booked per order at the price shown, or by itself when a courier is set so and no own driver is free (paid orders, about 40 minutes before a wanted time). Unpaid orders are refused: couriers here bring no cash back.
+- The delivery row is the one own drivers use, so the board and the guest's tracking page follow either. The booking keeps the sale without VAT, the food cost and the rider's price, which is the order's profit on `/drivers?tab=couriers`.
+- A courier's invoice file is compared line by line with the bookings (unknown, other amount, invoiced before). It books nothing: the invoice is entered as a supplier bill in purchasing.
+- The app profit report of insights does not include the rider's price.
+
+### What a real courier needs
+
+None of these was connected or tried; each needs an account with the company before its documents can be tested.
+
+- Uber Direct: public documentation (developer.uber.com, quote then create, proof of delivery). Whether it serves the UAE has to be confirmed with them.
+- Lalamove: public documentation (developers.lalamove.com). Whether it serves the UAE has to be confirmed with them.
+- Quiqup (Dubai): no official public documentation was found; ask them for partner access.
+- Careem and Talabat couriers: no official public documentation was found.
+
 ## A driver's day
 
 - `pos/my-deliveries` is the driver's phone: start and end work, leave with one or all ready orders, map, call, what to collect, delivered with a name or picture (`channels.delivery_proof` can require one), or why not.

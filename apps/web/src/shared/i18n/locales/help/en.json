@@ -172,5 +172,7 @@
   "menu/suggestions.body": "Choose what the till offers after a dish or a category, such as a pastry with a coffee. Nothing is offered until you choose. A dish the guest is allergic to is never offered.",
   "menu/suggestions.first": "Press “Add a suggestion” and pick your best selling coffee.",
   "money/chargebacks.body": "Money a card company takes back from you is kept here with its evidence. The receipt and the order are collected for you. Answer the company in time, then record how it ended.",
-  "money/chargebacks.first": "When the company writes to you, press “Record a chargeback”."
+  "money/chargebacks.first": "When the company writes to you, press “Record a chargeback”.",
+  "pos/my-deliveries.body": "The deliveries given to you are listed with the address, the phone number and the money to collect. Mark each one delivered, with a photo or name if the venue asks for proof.",
+  "pos/my-deliveries.first": "Open the first delivery and check the address."
 }

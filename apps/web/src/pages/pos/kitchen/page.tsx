@@ -8,6 +8,7 @@ import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { RecipeDialog } from '@/features/ordering/recipe-dialog.tsx'
 import { TicketCard } from '@/features/ordering/ticket-card.tsx'
+import { SubstituteBanner } from '@/features/stock/substitute-banner'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, Dialog, EmptyState, QueryView, useErrorText, useToast } from '@/shared/ui'
@@ -118,6 +119,7 @@ export default function KitchenPage() {
           {t('kds.done')}
         </Button>
       </PosHeader>
+      <SubstituteBanner />
       {stations.length > 1 && (
         <fieldset className="flex min-w-0 gap-2 overflow-x-auto p-2">
           <legend className="sr-only">{t('kds.station')}</legend>

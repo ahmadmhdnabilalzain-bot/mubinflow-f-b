@@ -1,6 +1,7 @@
 import type { AppModule } from '../../platform/module.ts'
 import { venueLink } from '../sync/index.ts'
 import { addHealthCheck } from '../upkeep/index.ts'
+import { watchCouriers } from './application/couriers.ts'
 import { checkDocuments } from './application/drivers.ts'
 import { deliveryHealth } from './application/health.ts'
 import { everyMinuteCloud, listeners } from './application/listeners.ts'
@@ -8,7 +9,7 @@ import { watchOrders } from './application/schedules.ts'
 import { channelsRoutes } from './http/routes.ts'
 import { channelsWebhooks } from './http/webhooks.ts'
 
-addHealthCheck((ctx) => deliveryHealth(ctx, async () => !(await venueLink(ctx.services)).online))
+addHealthCheck((ctx) => deliveryHealth(ctx, async () => !(await venueLink(ctx.services, ctx)).online))
 
 export const channelsModule: AppModule = {
   name: 'channels',
@@ -17,6 +18,7 @@ export const channelsModule: AppModule = {
   handlers: listeners,
   schedules: [
     { name: 'channels.watch_orders', every: { minutes: 1 }, each: 'branch', run: watchOrders },
+    { name: 'channels.watch_couriers', every: { minutes: 1 }, each: 'branch', run: watchCouriers },
     // Company work: where the apps are answered from.
     { name: 'channels.line_and_sold_out', every: { minutes: 1 }, run: everyMinuteCloud },
     { name: 'channels.driver_documents', every: { day: '08:00' }, run: checkDocuments },

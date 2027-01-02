@@ -1,5 +1,7 @@
 {
   "list_comma": "، ",
+  "nav.sound_on": "تشغيل الصوت",
+  "nav.sound_off": "إيقاف الصوت",
   "nav.screens": "شاشات العمل",
   "nav.tables": "الطاولات",
   "nav.kitchen": "المطبخ",
@@ -11,6 +13,7 @@
   "new.delivery": "توصيل",
   "new.phone": "طلب بالهاتف",
   "new.start": "بدء الطلب",
+  "tables.guest_news": "جديد من الضيف",
   "tables.without": "طلبات بلا طاولة",
   "tables.empty": "لا توجد طاولات بعد",
   "tables.empty_hint": "تُضاف الطاولات من مخطط الصالة. طلبات السفري والتوصيل لا تحتاج إليها.",
@@ -809,5 +812,8 @@
   "deposit.amount": "مبلغ العربون",
   "deposit.held": "عربون محفوظ: {amount}",
   "menu.offer_until": "{name} حتى {time}",
-  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}"
+  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}",
+  "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}",
+  "errors.guest_unknown": "أكّدوا رقم جوالكم أولًا.",
+  "errors.offers_off": "العروض غير متاحة هنا."
 }

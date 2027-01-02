@@ -93,6 +93,8 @@ export const SellableItem = z.object({
   /** Shown with the picture when its licence asks for it. */
   pictureCredit: z.string().nullable(),
   allergens: z.array(Allergen),
+  /** Of those, the ones that are there only because the kitchen is using something else today. */
+  substituteAllergens: z.array(Allergen).default([]),
   diets: z.array(Diet),
   tags: z.array(FoodTag),
   containsAlcohol: z.boolean(),

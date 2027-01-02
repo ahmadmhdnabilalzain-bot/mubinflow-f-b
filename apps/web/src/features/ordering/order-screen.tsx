@@ -231,6 +231,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         },
       },
     )
+  // Opening the order is seeing what the guest ordered: the bells stop.
+  const { mutate: markSeen } = useAction(orderingApi.guestSeen, { refreshes: [orderingApi.board] })
+  useEffect(() => {
+    if (order.guestNewsAt) markSeen({ params: { id: order.id } })
+  }, [order.id, order.guestNewsAt, markSeen])
   const carHere = useAction(orderingApi.updateOrder, { refreshes })
   const fire = useAction(orderingApi.fire, {
     refreshes,

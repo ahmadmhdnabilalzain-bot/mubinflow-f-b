@@ -207,7 +207,8 @@ async function writeRefund(
 /** Puts gift card or credit money back: on the same card when all of it goes back, else on a new one. */
 async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | null> {
   const { source, amountFils, tipFils } = part
-  if (!source.valueAccountId) return null
+  // A deposit names itself there, not a card: what is left of it is counted from its payments and refunds.
+  if (!source.valueAccountId || source.method === 'deposit') return null
   const whole = amountFils + tipFils
   if (whole === source.amountFils + source.tipFils) {
     await giveBack(ctx, { accountId: source.valueAccountId, sourceId: source.id })

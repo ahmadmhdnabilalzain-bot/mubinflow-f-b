@@ -360,3 +360,19 @@ export async function writeOff(ctx: Ctx, id: string): Promise<void> {
   })
   await ctx.live('nightlife')
 }
+
+export async function assertNotWalkedOut(ctx: Ctx, orderId: string): Promise<void> {
+  const debt = await ctx.tx
+    .selectFrom('nightlife.walkOutDebt as d')
+    .innerJoin('nightlife.tab as t', 't.id', 'd.tabId')
+    .select('d.id')
+    .where('t.orderId', '=', orderId)
+    .where('t.branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (debt) {
+    throw conflict(
+      'walked_out_bill',
+      'This bill was walked out on. Settle the debt instead of opening it again',
+    )
+  }
+}

@@ -5,6 +5,10 @@ import { Channel, Id, IsoDate } from '../shared/fields.ts'
 /** Events this module announces. Names start with "stock.". */
 export const stockEvents = {
   /** Crossed its reorder level on the way down. Quantities in milli base units. */
+  /** A branch started or stopped using a stand-in. added: what its dishes contain now, for those that changed. */
+  'stock.substitutes_changed': z.object({
+    added: z.array(z.object({ menuItemId: Id, allergens: z.array(z.string()) })),
+  }),
   'stock.low': z.object({ ingredientId: Id, name: z.string(), onHandQty: z.int(), reorderQty: z.int() }),
   /** Nothing left. These menu items cannot be made. */
   'stock.depleted': z.object({ ingredientId: Id, menuItemIds: z.array(Id) }),
