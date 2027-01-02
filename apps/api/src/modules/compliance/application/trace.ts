@@ -6,19 +6,21 @@ import type {
   EventPayload,
   RecallContact,
 } from '@mubinflow/contracts'
-import { addDays, localDate } from '@mubinflow/core'
+import { addDays, businessDay, localDate } from '@mubinflow/core'
 import { deliveryLimits, outside } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
 import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { runsCompanyWork, runsThisBranch } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { guestContact } from '../../guests/index.ts'
+import { getBranch } from '../../identity/index.ts'
 import { ingredientsOfDishes } from '../../stock/index.ts'
 import { idOf } from './setup.ts'
-import { own, today } from './shared.ts'
+import { own, PENALTY_PARAMS, today } from './shared.ts'
 
 type Row = Selectable<DB['compliance.batch']>
 
@@ -508,6 +510,7 @@ export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.g
   for (const [lineNo, line] of payload.lines.entries()) {
     const temp = line.temperatureTenthC
     // Without knowing how it is kept, only warmer than chilled food may be is certainly wrong for a cold item.
+    // A lower bound is judged at receipt, where the person is told.
     const tooWarm = temp !== null && outside(temp, deliveryLimits(line.storage ?? 'chilled')) === 'too_warm'
     const inserted = await ctx.tx
       .insertInto('compliance.batch')
@@ -544,6 +547,7 @@ export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.g
         params: {
           name: line.ingredientName ?? line.batchCode ?? '',
           temp: (temp ?? 0) / 10,
+          ...PENALTY_PARAMS,
         },
         link: '/compliance/trace',
         permission: 'compliance.manage',
@@ -599,4 +603,69 @@ export async function noteSentLines(ctx: Ctx, payload: EventPayload<'ordering.li
     )
     .onConflict((c) => c.columns(['companyId', 'lineId', 'part']).doNothing())
     .execute()
+}
+
+const DEVIATION_ACTIONS = {
+  refused: 'Refused at the door',
+  too_warm: 'Accepted although too warm',
+  too_cold: 'Accepted although too cold',
+  expired: 'Accepted although past its date',
+  supplier_licence: 'Accepted from a supplier whose licence has run out',
+} as const
+
+/** Refused goods and what was taken in spite of a problem are food safety records of the delivery. */
+export async function noteDeviations(ctx: Ctx, payload: EventPayload<'purchasing.goods_deviation'>) {
+  const branchId = ctx.branchId
+  if (!branchId) return
+  const { closingHour } = await getBranch(ctx, branchId)
+  for (const line of payload.lines) {
+    await ctx.tx
+      .insertInto('compliance.safetyLog')
+      .values({
+        // The same event twice makes the same row.
+        id: idOf(ctx, branchId, 'deviation', payload.receiptId, String(line.lineNo), line.problem),
+        companyId: ctx.companyId,
+        branchId,
+        kind: 'delivery',
+        subject: `${line.ingredientName}: ${payload.supplierName}`,
+        businessDay: businessDay(ctx.now, closingHour),
+        tempTenthC: line.temperatureTenthC,
+        data: json({ receiptId: payload.receiptId, batchCode: line.batchCode }),
+        result: 'fail',
+        problem: line.problem,
+        correctiveAction: line.note ?? DEVIATION_ACTIONS[line.problem],
+        userId: ctx.actor.kind === 'user' ? ctx.actor.id : null,
+        userName: ctx.actor.name,
+        recordedAt: ctx.now.toISOString(),
+      })
+      .onConflict((c) => c.doNothing())
+      .execute()
+  }
+  await ctx.live('compliance.checks', { branchId })
+}
+
+/** A delivery to a guest that took too long is a deviation in the food safety records. */
+export async function noteSlowDelivery(ctx: Ctx, payload: EventPayload<'channels.delivery_overtime'>) {
+  const branchId = ctx.branchId
+  if (!branchId) return
+  const { closingHour } = await getBranch(ctx, branchId)
+  await ctx.tx
+    .insertInto('compliance.safetyLog')
+    .values({
+      id: idOf(ctx, branchId, 'slow_delivery', payload.deliveryId, String(payload.minutes)),
+      companyId: ctx.companyId,
+      branchId,
+      kind: 'delivery',
+      subject: `#${payload.orderNumber}: ${payload.driverName}`,
+      businessDay: businessDay(ctx.now, closingHour),
+      data: json({ deliveryId: payload.deliveryId, minutes: payload.minutes }),
+      result: 'fail',
+      problem: 'too_long',
+      correctiveAction: `Out for ${payload.minutes} minutes without temperature control`,
+      userName: ctx.actor.name,
+      recordedAt: ctx.now.toISOString(),
+    })
+    .onConflict((c) => c.doNothing())
+    .execute()
+  await ctx.live('compliance.checks', { branchId })
 }

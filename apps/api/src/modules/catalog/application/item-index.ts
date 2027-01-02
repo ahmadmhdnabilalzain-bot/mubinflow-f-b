@@ -57,3 +57,15 @@ export async function barcodeOfItem(ctx: Ctx, itemId: string): Promise<string | 
     .executeTakeFirst()
   return found?.barcode ?? null
 }
+
+/** Which of these items are alcoholic or made with alcohol. */
+export async function alcoholicItems(ctx: Ctx, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const found = await ctx.tx
+    .selectFrom('catalog.item')
+    .select('id')
+    .where('id', 'in', ids)
+    .where((eb) => eb.or([eb('containsAlcohol', '=', true), eb('type', '=', 'alcohol')]))
+    .execute()
+  return new Set(found.map((i) => i.id))
+}

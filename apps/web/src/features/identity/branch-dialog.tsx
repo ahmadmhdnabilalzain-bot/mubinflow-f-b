@@ -76,6 +76,12 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
             />
           )}
         />
+        <TextField
+          type="date"
+          label={t('branch.openedOn')}
+          hint={t('branch.openedOn_hint')}
+          {...form.register('openedOn', { setValueAs: (v) => v || null })}
+        />
         <TextField {...text('area')} />
         <TextField {...text('address')} />
         <TextField {...text('addressAr')} dir="rtl" lang="ar" />

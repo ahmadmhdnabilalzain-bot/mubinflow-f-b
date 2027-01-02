@@ -86,6 +86,7 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
     bottleFullG: data.bottleFullG ?? null,
     bottleTareG: data.bottleTareG ?? null,
     plasticItem: data.plasticItem ?? null,
+    thicknessMicrons: data.thicknessMicrons ?? null,
   }
   await ctx.tx
     .insertInto('stock.ingredient')

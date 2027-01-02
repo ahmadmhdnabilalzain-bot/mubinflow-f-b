@@ -1,4 +1,11 @@
-import { channelsApi, inboxApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  channelsApi,
+  complianceApi,
+  inboxApi,
+  ledgerApi,
+  orderingApi,
+  paymentsApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { registerForVat, seedApp } from '../../../test/channels-fixture.ts'
@@ -290,4 +297,37 @@ it('keeps a driver with a lapsed vehicle registration at home', async () => {
     }),
     'driver_registration_expired',
   )
+})
+
+it('flags food out for more than 30 minutes without temperature control, in the safety records', async () => {
+  t.clock.set('2027-01-11T08:00:00Z')
+  const rider = newId()
+  await company.owner.call(channelsApi.saveDriver, {
+    params: { id: rider },
+    body: { name: 'Sami', expires: { rider_permit: '2027-06-01' } },
+  })
+  const run = async () => {
+    const taken = await order()
+    const params = { id: taken.orderId as string }
+    await company.owner.call(channelsApi.assign, { params, body: { driverId: rider } })
+    await company.owner.call(channelsApi.deliveryState, { params, body: { state: 'out' } })
+    t.clock.advance({ minutes: 31 })
+    const out = (await board()).deliveries.find((d) => d.orderId === params.id)
+    await company.owner.call(channelsApi.deliveryState, { params, body: { state: 'delivered' } })
+    await t.drainEvents()
+    return out?.overTime
+  }
+  const records = async () =>
+    (
+      await company.owner.call(complianceApi.records, {
+        query: { from: '2027-01-11', to: '2027-01-11', kind: 'delivery' },
+      })
+    ).entries
+  expect(await run()).toBe(true)
+  expect(await records()).toMatchObject([{ problem: 'too_long', result: 'fail' }])
+  await company.owner.call(channelsApi.saveDriverRules, {
+    body: { permitNeeded: true, temperatureControlled: true },
+  })
+  expect(await run()).toBe(false)
+  expect(await records()).toHaveLength(1)
 })

@@ -555,5 +555,12 @@
   "orders.why.preferred": "Your preferred supplier",
   "orders.why.backup": "Your backup supplier: the preferred one has no price for it",
   "errors.same_supplier_twice": "The backup has to be another supplier.",
-  "audit.preference_saved": "Chose whom to buy an ingredient from"
+  "audit.preference_saved": "Chose whom to buy an ingredient from",
+  "errors.too_cold": "Chilled goods are colder than allowed here. Refuse them, or write in the note why you accept them.",
+  "errors.supplier_licence_lapsed": "The supplier’s licence has run out. Only someone who may approve orders can go on, and has to write why.",
+  "licence.lapsed": "The licence of this supplier ran out on {date}.",
+  "licence.lapsed_blocked": "The licence of this supplier ran out on {date}. In Dubai you may only buy from approved suppliers.",
+  "licence.override": "Why are you buying anyway?",
+  "orders.banned_thin": "Bags under {microns} microns are banned since {date} ({source}).",
+  "orders.banned_unknown": "Check its thickness: bags under {microns} microns are banned since {date} ({source}). Write the thickness on the item."
 }

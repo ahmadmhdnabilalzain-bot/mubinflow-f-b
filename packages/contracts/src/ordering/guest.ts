@@ -247,6 +247,8 @@ export const GuestMenu = z.object({
   ),
   /** Every item above, and the items that only appear inside set menus. */
   items: z.array(GuestItem),
+  /** The daily energy figures to quote when dishes show calories. */
+  dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullish(),
 })
 export type GuestMenu = z.infer<typeof GuestMenu>
 

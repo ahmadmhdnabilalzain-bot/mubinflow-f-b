@@ -82,6 +82,7 @@ export interface CatalogItem {
   rowVersion: Generated<number>
   rowNode: string | null
   notInBranches: Generated<string[]>
+  calorieMethod: string | null
 }
 
 export interface CatalogItemOptionGroup {
@@ -763,6 +764,27 @@ export interface ChannelsStore {
   rowNode: string | null
 }
 
+export interface ComplianceAlcoholSale {
+  id: string
+  companyId: string
+  branchId: string
+  documentId: string
+  lineId: string
+  documentNumber: string
+  credit: boolean
+  soldAt: string
+  businessDay: string
+  itemName: string
+  itemNameAr: string | null
+  qty: number
+  netFils: number
+  vatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceBatch {
   id: string
   companyId: string
@@ -954,6 +976,24 @@ export interface ComplianceItemRecord {
   recordedByName: string
   recordedAt: string
   deviceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceOilCollection {
+  id: string
+  companyId: string
+  branchId: string
+  collectedOn: string
+  litresMilli: number
+  manifestNo: string
+  collector: string
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  recordedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1810,6 +1850,7 @@ export interface IdentityBranch {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  openedOn: string | null
 }
 
 export interface IdentityBranchEntity {
@@ -6220,6 +6261,7 @@ export interface StockIngredient {
   bottleFullG: number | null
   bottleTareG: number | null
   containsPork: Generated<boolean>
+  thicknessMicrons: number | null
 }
 
 export interface StockLevel {
@@ -6877,6 +6919,7 @@ export interface DB {
   'channels.statement': ChannelsStatement
   'channels.statementLine': ChannelsStatementLine
   'channels.store': ChannelsStore
+  'compliance.alcoholSale': ComplianceAlcoholSale
   'compliance.batch': ComplianceBatch
   'compliance.checkPlan': ComplianceCheckPlan
   'compliance.chemical': ComplianceChemical
@@ -6887,6 +6930,7 @@ export interface DB {
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
   'compliance.itemRecord': ComplianceItemRecord
+  'compliance.oilCollection': ComplianceOilCollection
   'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile
   'compliance.recall': ComplianceRecall

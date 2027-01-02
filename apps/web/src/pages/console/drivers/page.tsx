@@ -141,6 +141,7 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
         </p>
       )}
       {d.foodReady && d.state !== 'delivered' && <Badge tone="good">{t('delivery.food_ready')}</Badge>}
+      {d.overTime && <Badge tone="warn">{t('drivers.over_time')}</Badge>}
       {d.courier && <CourierState orderId={d.orderId} job={d.courier} />}
       {can('channels.dispatch') && movable && !d.courier && !d.driverId && <CallCourier delivery={d} />}
       {can('channels.dispatch') && movable && !d.courier ? (
@@ -226,9 +227,15 @@ function PermitRule() {
       <Toggle
         label={t('drivers.permit_needed')}
         checked={rules.data.permitNeeded}
-        onChange={(permitNeeded) => save.mutate({ body: { permitNeeded } })}
+        onChange={(permitNeeded) => save.mutate({ body: { ...rules.data, permitNeeded } })}
       />
       <p className="text-sm text-ink-soft">{t('drivers.permit_hint')}</p>
+      <Toggle
+        label={t('drivers.controlled')}
+        checked={rules.data.temperatureControlled ?? false}
+        onChange={(temperatureControlled) => save.mutate({ body: { ...rules.data, temperatureControlled } })}
+      />
+      <p className="text-sm text-ink-soft">{t('drivers.controlled_hint')}</p>
     </div>
   )
 }

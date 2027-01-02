@@ -13,6 +13,7 @@ import {
   type Tracking,
 } from '@mubinflow/contracts'
 import { businessDay, localDate } from '@mubinflow/core'
+import { deliveryOverTime } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -185,6 +186,12 @@ export async function board(ctx: Ctx) {
       return byOrder.has(d.orderId) || order?.status === 'open' || order?.gone === false
     })
     .filter((d) => all || (me !== null && d.driverId === me.id))
+  const lateness = await transitRule(ctx)
+  for (const d of deliveries) {
+    if (!d.outAt || d.courier) continue
+    const until = d.deliveredAt ? Date.parse(d.deliveredAt) : d.state === 'out' ? ctx.now.getTime() : null
+    if (until !== null) d.overTime = lateness(minutesBetween(d.outAt, until))
+  }
   const views = await driverViews(ctx, drivers, rows)
   return {
     proofRequired: await proofRequired(ctx),
@@ -207,6 +214,15 @@ async function orderOf(ctx: Ctx, orderId: string): Promise<DeliveryOrder> {
   const [order] = await deliveryOrders(ctx, { businessDay: await today(ctx), ids: [orderId] })
   if (!order) throw notFound('Order')
   return order
+}
+
+const minutesBetween = (from: string, until: number) => Math.floor((until - Date.parse(from)) / 60_000)
+
+/** Whether a delivery out for this many minutes breaks the rule in this branch. */
+async function transitRule(ctx: Ctx): Promise<(minutes: number) => boolean> {
+  const { emirate } = await getBranch(ctx, ctx.branch)
+  const { temperatureControlled } = await driverRules(ctx)
+  return (minutes) => deliveryOverTime(emirate, minutes, temperatureControlled ?? false)
 }
 
 export async function assign(ctx: Ctx, orderId: string, driverId: string | null): Promise<void> {
@@ -347,6 +363,23 @@ export async function setState(
         guestId: order.guestId,
         link: trackingUrl(ctx.services.guestUrl(), row.trackingToken),
         key: row.id,
+      })
+    }
+  }
+  // The food was out from the moment it left until it was handed over or brought back.
+  if (state !== 'out' && row.outAt) {
+    const minutes = minutesBetween(row.outAt, ctx.now.getTime())
+    if ((await transitRule(ctx))(minutes)) {
+      const driver = await ctx.tx
+        .selectFrom('channels.driver')
+        .select('name')
+        .where('id', '=', row.driverId)
+        .executeTakeFirst()
+      await ctx.emit('channels.delivery_overtime', {
+        deliveryId: row.id,
+        orderNumber: row.orderNumber,
+        minutes,
+        driverName: driver?.name ?? '',
       })
     }
   }

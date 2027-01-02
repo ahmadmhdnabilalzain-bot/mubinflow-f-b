@@ -255,6 +255,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['compliance', 'compliance'],
   ['safety', 'compliance'],
   ['print/label', 'compliance'],
+  ['print/sign', 'compliance'],
   ['host', 'reservations'],
   ['book', 'reservations'],
   ['settings/bookings', 'reservations'],

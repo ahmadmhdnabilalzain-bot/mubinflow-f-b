@@ -137,6 +137,10 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
   const actual = input.actualQty ?? input.plannedQty
   const value = costOf(actual, book.unit(item.id).cost)
   const expiresOn = input.expiresOn ?? (item.shelfLifeDays ? addDays(day, item.shelfLifeDays) : null)
+  // Chilled food that is ready to eat and held more than 6 hours carries a date (Dubai Food Code).
+  if (item.storage === 'chilled' && !expiresOn) {
+    throw invalid('chilled_expiry_needed', 'Chilled prepared food needs a use-by date')
+  }
   const batchId = ctx.newId()
   await ctx.tx
     .insertInto('stock.batch')

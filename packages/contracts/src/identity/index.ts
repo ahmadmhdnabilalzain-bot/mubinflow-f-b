@@ -70,6 +70,8 @@ export const Branch = z.object({
   tradeLicenceNo: z.string().nullable(),
   venueTypes: z.array(VenueType),
   insideHotel: z.boolean(),
+  /** The day it opened to the public, where that matters: new outlets are let off some duties. */
+  openedOn: IsoDate.nullable().optional(),
   alcoholLicensed: z.boolean(),
   shishaLicensed: z.boolean(),
   seats: z.number().nullable(),
@@ -93,6 +95,7 @@ export const BranchInput = z
     tradeLicenceNo: OptionalText,
     venueTypes: z.array(VenueType).min(1),
     insideHotel: z.boolean().default(false),
+    openedOn: IsoDate.nullish(),
     alcoholLicensed: z.boolean().default(false),
     shishaLicensed: z.boolean().default(false),
     seats: z.int().min(0).max(20_000).nullish(),

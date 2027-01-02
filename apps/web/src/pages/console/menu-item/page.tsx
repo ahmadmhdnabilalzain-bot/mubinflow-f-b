@@ -1,4 +1,5 @@
 import {
+  CalorieMethod,
   catalogApi,
   type ItemDetail,
   ItemInput,
@@ -132,6 +133,7 @@ function Editor({
     containsPork: item?.containsPork ?? false,
     minAge: item?.minAge ?? null,
     calories: item?.calories ?? null,
+    calorieMethod: item?.calorieMethod ?? null,
     prepMinutes: item?.prepMinutes ?? null,
     barcode: item?.barcode ?? null,
     sku: item?.sku ?? null,
@@ -606,6 +608,13 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
             dir="ltr"
             error={errors.calories?.message}
             {...form.register('calories', numberOrNull)}
+          />
+          <SelectField
+            label={t('field.calorieMethod')}
+            hint={t('field.calorieMethod_hint')}
+            placeholder={t('calorie_method.none')}
+            options={CalorieMethod.options.map((m) => ({ value: m, label: t(`calorie_method.${m}`) }))}
+            {...form.register('calorieMethod', { setValueAs: (v) => v || null })}
           />
           <TextField
             label={t('field.minAge')}

@@ -1,10 +1,15 @@
 import type { Channel, ServeKind, ServeReason } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict } from '../../../platform/errors.ts'
-import { alcoholOnlyInLicensedArea, mayServe } from '../../compliance/index.ts'
+import { alcoholOnlyInLicensedArea, mayServe, ramadanStop } from '../../compliance/index.ts'
 import { tablesOutsideLicence } from '../../floor/index.ts'
 import { tableIdsOf } from './shared.ts'
 import type { OrderRow } from './state.ts'
+
+const RAMADAN = {
+  ramadan_dine_in: 'No dine-in at this hour in Ramadan',
+  ramadan_permit: 'Takeaway at this hour in Ramadan needs the daytime permit',
+}
 
 const WHY: Record<ServeReason, string> = {
   emirate_ban: 'Alcohol and shisha may not be sold in this emirate',
@@ -30,10 +35,13 @@ export async function checkServing(
     alcohol: (l) => l.containsAlcohol === true || l.itemType === 'alcohol',
     shisha: (l) => l.itemType === 'shisha' || l.prepArea === 'shisha',
   }
+  const when = order.dueAt ? new Date(Math.max(Date.parse(order.dueAt), ctx.now.getTime())) : ctx.now
+  const stop = lines.length > 0 ? await ramadanStop(ctx, { channel: channel as Channel, at: when }) : null
+  if (stop) throw conflict(stop, RAMADAN[stop])
   for (const kind of ['alcohol', 'shisha'] as const) {
     const names = lines.filter(of[kind]).map((l) => l.name)
     if (names.length === 0) continue
-    const at = order.dueAt ? new Date(Math.max(Date.parse(order.dueAt), ctx.now.getTime())) : ctx.now
+    const at = when
     const { allowed, reason } = await mayServe(ctx, { kind, at, channel: channel as Channel })
     if (!allowed && reason) throw conflict(`serve_${reason}`, WHY[reason], { kind, names })
     if (kind === 'alcohol') await checkArea(ctx, await tableIdsOf(ctx, order.id), lines)

@@ -58,6 +58,7 @@ export function IngredientForm({
     bottleTareG: ingredient?.bottleTareG ?? null,
     plasticItem: ingredient?.plasticItem ?? null,
     recycled: ingredient?.recycled ?? false,
+    thicknessMicrons: ingredient?.thicknessMicrons ?? null,
     containsPork: ingredient?.containsPork ?? false,
     status: ingredient?.status ?? ('active' as Ingredient['status']),
     packs: (ingredient?.packs ?? []).map((p) => ({ ...p, key: p.id, qty: p.qty as number | null })),
@@ -267,6 +268,15 @@ export function IngredientForm({
               placeholder={t('ingredient.not_plastic')}
               options={PLASTIC_ITEMS.map((p) => ({ value: p, label: t(`plastic.${p}`) }))}
             />
+            {form.plasticItem === 'paper_bag' && (
+              <TextField
+                label={t('ingredient.microns')}
+                inputMode="numeric"
+                dir="ltr"
+                value={form.thicknessMicrons ?? ''}
+                onChange={(e) => set({ thicknessMicrons: Number(e.target.value.replace(/\D/g, '')) || null })}
+              />
+            )}
             <Toggle
               label={t('ingredient.recycled')}
               checked={form.recycled}

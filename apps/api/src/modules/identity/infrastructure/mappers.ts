@@ -35,6 +35,7 @@ export const toBranch = (r: Selectable<IdentityBranch>): Branch => ({
   tradeLicenceNo: r.tradeLicenceNo,
   venueTypes: r.venueTypes as Branch['venueTypes'],
   insideHotel: r.insideHotel,
+  openedOn: r.openedOn,
   alcoholLicensed: r.alcoholLicensed,
   shishaLicensed: r.shishaLicensed,
   seats: r.seats,

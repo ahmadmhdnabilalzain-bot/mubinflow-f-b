@@ -473,5 +473,8 @@
   "ads.take_back": "عكس القيد",
   "errors.already_reversed": "سبق عكس هذا القيد.",
   "audit.ad_spend_added": "سُجّل إعلان",
-  "audit.ad_spend_reversed": "عُكس قيد إعلان"
+  "audit.ad_spend_reversed": "عُكس قيد إعلان",
+  "drivers.controlled": "الحقائب تحافظ على الطعام ساخناً أو بارداً بشكل فعّال",
+  "drivers.controlled_hint": "مزودة بتسخين أو تبريد، لا معزولة فقط. بدون ذلك تسمح دبي بـ 30 دقيقة في الطريق.",
+  "drivers.over_time": "تجاوز 30 دقيقة"
 }
