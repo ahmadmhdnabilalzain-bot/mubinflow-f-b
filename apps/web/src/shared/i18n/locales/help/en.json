@@ -5,7 +5,7 @@
   "close": "Close help",
   "title": "About this page",
   "first": "First step:",
-  "home.body": "This is today at a glance for the branch you are in: sales, what needs you and how the day compares. The figures update by themselves as the team works. Choose another branch at the top of the menu.",
+  "home.body": "This is today at a glance for the branch you are in: sales, what needs you and how the day compares. The figures update by themselves as the team works. Choose another branch at the top of the menu. The three things at the top are the ones with the most money behind them: do one, or leave it until tomorrow.",
   "home.first": "Open the setup guide if the branch is not selling yet.",
   "setup.body": "This guide asks what the system needs to know about the branch, one step at a time. You can leave at any point and carry on later. Steps you do not need can be skipped.",
   "setup.first": "Open the first step that is not ticked.",

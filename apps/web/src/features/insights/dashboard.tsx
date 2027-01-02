@@ -11,6 +11,7 @@ import { Card, ChipGroup, EmptyState, LinkButton, QueryView, SelectField, Stat }
 import { BarList, ColumnChart } from './charts.tsx'
 import { changeBp } from './format.ts'
 import { ActAndAsk, ProfitSoFar, Staff, Tonight, Yesterday } from './home-cards.tsx'
+import { ThreeThings } from './three-things.tsx'
 
 /** The day at a glance, made for a phone held in one hand. */
 export function Dashboard() {
@@ -54,6 +55,7 @@ export function Dashboard() {
           ]}
         />
       )}
+      <ThreeThings branchId={branchId} />
       <QueryView query={query}>{(home) => <Today home={home} />}</QueryView>
     </div>
   )

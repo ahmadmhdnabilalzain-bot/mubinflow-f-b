@@ -33,6 +33,13 @@
 - Lost sales (`/reports/lost`): three things the system sees. A dish off sale, from `insights.outage` (written from `catalog.availability_changed`): what it usually sold in those hours on that weekday over four weeks, at its own net price, leaving out days it was off too. Food cancelled after the kitchen kept it past its time plus 10 minutes (`ordering/application/lost.ts`). Parties who left the waiting list, at the usual spend per table guest. Not seen: a dish that was never marked sold out, a caller told the evening is full, a party that turned away at the door without being written down.
 - Plans (`/reports/plans`, needs `ledger.view`): against the last four full weeks of one branch's books. Opening hours are read from what sold (an hour counts when it sold on a quarter of the trading days). Wages are spread evenly over the selling hours. Earlier hours get a sales figure only from a branch already open then; otherwise only the added wages and the daily sales that pay for them. A new branch is a share of an existing one, with its own rent and set-up cost if typed. Nothing is saved.
 
+## Three things today (E77)
+
+- The home page shows at most three things, most money first (`domain/three.ts`, `application/three.ts`): a price to raise or a dish to take off (the suggested actions, worth a month), a company late paying (the overdue figure of its account), somebody to send home before extra time (tonight's hint), a dish off sale (lost sales of today) and cash missing at yesterday's count.
+- Each figure is the one its own page shows. Under 5 dirhams nothing is listed. "Not today" (setting `insights.put_off_today`) hides a thing until the next trading day, for everybody.
+- The price and take-off buttons change the menu through the same rules as the suggested actions. The others open the page where it is done.
+- Each person sees only what their rights allow. Money owed and the send-home hint are worked out in the cloud.
+
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
 `ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.

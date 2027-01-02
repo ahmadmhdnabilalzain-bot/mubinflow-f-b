@@ -172,6 +172,40 @@ export const BestSeller = z.object({
 })
 export type BestSeller = z.infer<typeof BestSeller>
 
+export const TODAY_KINDS = [
+  'raise_price',
+  'take_off',
+  'collect',
+  'send_home',
+  'sold_out',
+  'cash_short',
+] as const
+
+/** One thing worth an owner's time this morning, with what is behind it in money. */
+export const TodayThing = z.object({
+  /** Names this thing today, so that it can be put off until tomorrow. */
+  key: z.string(),
+  kind: z.enum(TODAY_KINDS),
+  /** What is at stake. Each kind says over what time, in its sentence. */
+  worthFils: z.int(),
+  /** Numbers and names for the sentence. */
+  params: z.record(z.string(), z.union([z.string(), z.number()])),
+  /** Where it is done. */
+  link: z.string(),
+  /** Set for a price or a dish the button changes at once. */
+  menuItemId: Id.nullable(),
+  /** The new price of a price rise. */
+  priceFils: z.int().nullable(),
+})
+export type TodayThing = z.infer<typeof TodayThing>
+
+export const TodayThree = z.object({
+  things: z.array(TodayThing).max(3),
+  /** How many more are worth something, beyond the three. */
+  more: z.int(),
+})
+export type TodayThree = z.infer<typeof TodayThree>
+
 export const OwnerHome = z.object({
   businessDay: IsoDate,
   /** Sales without VAT and charges, after refunds. */
@@ -745,6 +779,22 @@ export const insightsApi = {
     wholeCompany: true,
     only: 'cloud',
     params: IdParams,
+    response: Ok,
+  }),
+  today: endpoint({
+    method: 'GET',
+    path: '/insights/home/three',
+    summary: 'The three things worth most money this morning',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: TodayThree,
+  }),
+  putOffToday: endpoint({
+    method: 'POST',
+    path: '/insights/home/three/later',
+    summary: 'Leave one of the three things until tomorrow',
+    access: 'insights.view',
+    body: z.object({ key: z.string().min(1).max(100) }),
     response: Ok,
   }),
   home: endpoint({
