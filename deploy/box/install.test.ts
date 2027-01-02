@@ -114,6 +114,31 @@ describe('a computer in a venue', () => {
     expect(await signIn()).toBeTruthy()
   }, 60_000)
 
+  it('is also the printing computer, connected without anybody typing a code', async () => {
+    await supervisor.tick()
+    const branches = await call<{ branches: { id: string }[] }>('/identity/me', undefined, await signIn())
+    let online = false
+    for (let i = 0; i < 100 && !online; i++) {
+      const token = await signIn()
+      const hardware = (await fetch(`${url()}/devices/hardware`, {
+        headers: { authorization: `Bearer ${token}`, 'x-branch-id': branches.branches[0]?.id ?? '' },
+      }).then((r) => r.json())) as { bridges: { online: boolean }[] }
+      online = hardware.bridges[0]?.online === true
+      if (!online) await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    expect(online).toBe(true)
+    const bridges = await query(
+      settings,
+      "select name from identity.device where kind = 'bridge' and paired_at is not null",
+    )
+    expect(bridges).toBe('This computer')
+    // Disconnected by the owner, it is not connected again by itself.
+    await query(settings, "update identity.device set revoked_at = now() where kind = 'bridge'")
+    await supervisor.tick()
+    expect(await query(settings, "select count(*) from identity.device where kind = 'bridge'")).toBe('1')
+    await query(settings, "update identity.device set revoked_at = null where kind = 'bridge'")
+  }, 60_000)
+
   it('makes the nightly backup, tries it, copies it away encrypted, and the app shows it', async () => {
     await supervisor.tick()
     const [name = ''] = backupsIn(folders(settings.home).backups)
@@ -225,6 +250,9 @@ describe('a computer in a venue', () => {
     await healthy()
     expect(await signIn()).toBeTruthy()
     await startCluster(settings)
+    expect(
+      await query(settings, 'select datlocprovider from pg_database where datname = current_database()'),
+    ).toBe('i')
     // Invoices go on with a new series: sales after the copy may have used the next numbers.
     expect(
       await query(settings, "select count(*) from platform.audit where action = 'sync.backup_restored'"),

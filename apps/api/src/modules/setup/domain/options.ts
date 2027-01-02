@@ -1,9 +1,26 @@
+import type { Allergen } from '@mubinflow/contracts'
 import { plain, readNumber, same } from './parse.ts'
 
 /**
  * Sizes, a choice and extras as people write them in one cell: "Small 18, Large 22", "Side: Rice, Fries +3",
  * "Extra cheese 4, Avocado +6". Commas, semicolons and bars all separate.
  */
+
+/** Arabic and allergens for the answers that come up in every café, whoever typed them. */
+const KNOWN: Record<string, { nameAr: string; adds?: Allergen[] }> = {
+  milk: { nameAr: 'الحليب' },
+  regular: { nameAr: 'عادي' },
+  small: { nameAr: 'صغير' },
+  medium: { nameAr: 'وسط' },
+  large: { nameAr: 'كبير' },
+  'full fat milk': { nameAr: 'حليب كامل الدسم', adds: ['milk'] },
+  'low fat milk': { nameAr: 'حليب قليل الدسم', adds: ['milk'] },
+  'oat milk': { nameAr: 'حليب الشوفان', adds: ['gluten'] },
+  'almond milk': { nameAr: 'حليب اللوز', adds: ['tree_nuts'] },
+  'soy milk': { nameAr: 'حليب الصويا', adds: ['soy'] },
+}
+
+export const knownAnswer = (name: string) => KNOWN[name.trim().toLowerCase()]
 
 export interface CellOption {
   name: string

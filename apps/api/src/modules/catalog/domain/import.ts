@@ -11,7 +11,7 @@ import {
   type PrepArea,
   type SoldBy,
 } from '@mubinflow/contracts'
-import { type Fils, parseAed } from '@mubinflow/core'
+import { type Fils, parseAed, plainDecimal } from '@mubinflow/core'
 
 export interface ImportValues {
   section?: string
@@ -81,10 +81,10 @@ export function readRow(row: Partial<Record<ImportField, string>>): {
   for (const field of ['barcode', 'sku'] as const) text(field, 60)
   for (const field of ['description', 'descriptionAr'] as const) text(field, 500)
 
-  const price = cell('price').replace(/aed|درهم|,|\s/gi, '')
+  const price = cell('price').replace(/aed|درهم|\s/gi, '')
   if (price) {
     try {
-      const fils = parseAed(price)
+      const fils = parseAed(plainDecimal(price) ?? price)
       if (fils < 0 || fils > 100_000_000) bad('price', 'not_a_price')
       else values.priceFils = fils
     } catch {

@@ -29,6 +29,8 @@ services:
       POSTGRES_USER: mubinflow
       POSTGRES_PASSWORD: ${MF_ADMIN_PASSWORD:?Run install.sh first}
       POSTGRES_DB: mubinflow
+      # Lists sort the way people read, in Arabic too. Only read when the database is first made.
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=en-US
     volumes: [db:/var/lib/postgresql/data]
     shm_size: 256m
     stop_grace_period: 1m
@@ -69,6 +71,20 @@ services:
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+
+  # In a venue the server is also the printing computer, for printers on the network. It connects itself once the
+  # restaurant is set up.
+  bridge:
+    <<: *app
+    restart: unless-stopped
+    command: [node, deploy/box/bridge-service.ts]
+    environment:
+      <<: *settings
+    volumes: [bridge:/bridge]
+    healthcheck:
+      disable: true
+    depends_on:
+      app: { condition: service_healthy }
 
   # Every night, and whenever backup.sh is run.
   backup:
@@ -151,4 +167,5 @@ volumes:
   certificates:
   certificates-venue:
   certificates-cloud:
+  bridge:
   copy-unused:
