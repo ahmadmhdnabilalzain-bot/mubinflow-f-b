@@ -298,5 +298,7 @@
   "schedules.to": "يُرسل إلى",
   "schedules.add": "أرسل هذا التقرير",
   "schedules.stop": "إيقاف",
-  "schedules.saved": "سيُرسل التقرير"
+  "schedules.saved": "سيُرسل التقرير",
+  "compare.holiday": "العطلة نفسها العام الماضي",
+  "report.no_holiday": "اختر أياماً تتضمن عطلة رسمية. العطلات مدرجة ضمن الفريق، الإجازات."
 }

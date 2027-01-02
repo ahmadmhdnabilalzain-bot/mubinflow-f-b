@@ -25,8 +25,11 @@ export const REPORT_KINDS = [
 export const ReportKind = z.enum(REPORT_KINDS)
 export type ReportKind = z.infer<typeof ReportKind>
 
-/** What a period is set beside. ramadan: the same days of the Ramadan before. */
-export const COMPARE_WITH = ['none', 'week', 'month', 'year', 'ramadan'] as const
+/**
+ * What a period is set beside. ramadan: the same days of the Ramadan before. holiday: the days around the same public
+ * holiday a year before.
+ */
+export const COMPARE_WITH = ['none', 'week', 'month', 'year', 'ramadan', 'holiday'] as const
 export const CompareWith = z.enum(COMPARE_WITH)
 export type CompareWith = z.infer<typeof CompareWith>
 

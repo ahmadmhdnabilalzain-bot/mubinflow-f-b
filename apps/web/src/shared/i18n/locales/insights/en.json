@@ -298,5 +298,7 @@
   "schedules.to": "Send to",
   "schedules.add": "Send this report",
   "schedules.stop": "Stop",
-  "schedules.saved": "The report will be sent"
+  "schedules.saved": "The report will be sent",
+  "compare.holiday": "The same holiday last year",
+  "report.no_holiday": "Choose days that include a public holiday. Holidays are listed under Team, Leave."
 }
