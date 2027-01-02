@@ -73,6 +73,33 @@ test('the menu unfolds one group at a time and finds a page by its name', async 
   await expectGoodPage(page)
 })
 
+test('a lost password is set again with a recovery code', async ({ page }) => {
+  const { email } = await signUp(page)
+  await page.goto('/account')
+  await page.getByLabel('Password').fill('correct horse battery')
+  await page.getByRole('button', { name: 'Make new codes' }).click()
+  const code = (await page.getByTestId('recovery-codes').locator('li').first().innerText()).trim()
+  await api(page.request, identityApi.logout)
+
+  await page.goto('/login')
+  await page.getByRole('link', { name: 'Forgot your password?' }).click()
+  await expect(page.getByRole('heading', { name: 'Get back in' })).toBeVisible()
+  await page.getByLabel('Email').fill(email)
+  await page.getByRole('button', { name: 'Email me a link' }).click()
+  await expect(page.getByRole('status')).toContainText('If that address has an account')
+  await page.getByLabel('Recovery code').fill(code)
+  await page.getByLabel('New password').fill('a brand new password')
+  await page.getByRole('button', { name: 'Set the new password' }).click()
+  await expect(page.getByText('The password is changed')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Back to sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill('a brand new password')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: /^Hello/ })).toBeVisible()
+})
+
 test('company details are checked and saved', async ({ page }) => {
   await signUp(page)
   await page.goto('/settings/company')
@@ -109,7 +136,7 @@ const PAGES = [
 for (const lang of ['en', 'ar'] as const) {
   test(`every screen is accessible and fits a phone (${lang})`, async ({ page }) => {
     if (lang === 'ar') await useArabic(page)
-    for (const path of ['/login', '/sign-up', '/device']) {
+    for (const path of ['/login', '/sign-up', '/device', '/forgot-password', '/reset-password']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expectGoodPage(page)

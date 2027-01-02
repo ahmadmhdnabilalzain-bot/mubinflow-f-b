@@ -23,6 +23,7 @@ Needs: 64-bit Linux, 4 GB of memory, 40 GB of disk, [Docker](https://docs.docker
 | --- | --- |
 | Back up now (also runs each night at 04:30, keeps 14 days) | `./backup.sh` |
 | Put a backup back | `./restore.sh <name>` |
+| The owner is locked out: no password, no phone, no recovery codes | `docker compose exec app node apps/api/src/cli.ts recover <email>` prints a temporary password |
 | New version. Backs up first, and a version that cannot start leaves the old one running | `./update.sh image.tar` or `./update.sh <image>` |
 | What is wrong | `docker compose ps`, `docker compose logs --tail 100` |
 

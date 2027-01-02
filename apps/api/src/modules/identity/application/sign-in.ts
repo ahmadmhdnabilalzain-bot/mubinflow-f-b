@@ -1,12 +1,14 @@
 import type { BodyOf, identityApi, ResponseInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
+import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { companyKey } from '../../../platform/company-key.ts'
 import { hashSecret, unseal, verifySecret, verifyTotp } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
-import type { PublicCtx } from '../../../platform/http.ts'
+import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { createSession, setSessionCookie } from '../../../platform/session.ts'
 import { clearFailures, noteFailure, refuseIfGuessing } from './guard.ts'
+import { endSessions, useRecoveryCode } from './recovery.ts'
 
 const SESSION_DAYS = 30
 let decoy: string | null = null
@@ -69,8 +71,22 @@ export async function signIn(
   }
   if (user.totpSecret) {
     if (!input.code) return { next: 'code' }
-    const key = await withSystem(db, (tx) => companyKey(tx, ctx.services, user.companyId))
-    if (!verifyTotp(unseal(user.totpSecret, key, user.companyId), input.code, ctx.now)) throw await fail()
+    if (/^\d{6}$/.test(input.code)) {
+      const key = await withSystem(db, (tx) => companyKey(tx, ctx.services, user.companyId))
+      if (!verifyTotp(unseal(user.totpSecret, key, user.companyId), input.code, ctx.now)) throw await fail()
+    } else {
+      // The phone is gone: a recovery code, which also throws out whoever has the old sessions.
+      const used = await runAs(
+        ctx.services,
+        { companyId: user.companyId, actor: { ...SYSTEM_ACTOR, name: input.email } },
+        async (c) => {
+          if (!(await useRecoveryCode(c, user.id, input.code as string))) return false
+          await endSessions(c, user.id)
+          return true
+        },
+      )
+      if (!used) throw await fail()
+    }
   }
   await clearFailures(db, subject)
   return { next: 'done', ...(await openUserSession(ctx, user)) }

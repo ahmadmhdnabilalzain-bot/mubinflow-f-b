@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { newTotpSecret, verifyTotp } from '../../../platform/crypto.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { getCompany, listBranches, listBrands } from './branches.ts'
+import { makeRecoveryCodes } from './recovery.ts'
 
 const ok = { ok: true as const }
 
@@ -68,5 +69,6 @@ export async function confirmTwoStep(ctx: Ctx, input: BodyOf<typeof identityApi.
     entity: 'user',
     ...(ctx.actor.id ? { entityId: ctx.actor.id } : {}),
   })
-  return ok
+  // For the day the phone is lost. Shown once.
+  return { ok: true as const, recoveryCodes: await makeRecoveryCodes(ctx, ctx.actor.id as string) }
 }

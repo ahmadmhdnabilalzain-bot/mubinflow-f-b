@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashSecret } from '../../../platform/crypto.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { endSessions } from './recovery.ts'
 
 export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
   let query = ctx.tx.selectFrom('identity.appUser').selectAll().where('deletedAt', 'is', null).orderBy('name')
@@ -28,6 +29,7 @@ export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
     status: u.status,
     hasPassword: u.passwordHash !== null,
     hasPin: u.pinHash !== null,
+    hasTwoStep: u.totpSecret !== null,
     roles: roles
       .filter((r) => r.userId === u.id)
       .map((r) => ({
@@ -141,6 +143,7 @@ export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promis
     .where('id', '=', id)
     .execute()
   await saveRoles(ctx, id, input)
+  if (input.password && id !== ctx.actor.id) await endSessions(ctx, id)
   if (input.status === 'disabled' || input.password || input.pin) {
     await ctx.tx
       .updateTable('platform.session')

@@ -1,7 +1,7 @@
 import { identityApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { renderSVG } from 'uqr'
-import { useAction } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, Card, PageHeader, TextField, useErrorText, useToast } from '@/shared/ui'
 
@@ -12,6 +12,9 @@ export default function AccountPage() {
       <PageHeader title={t('account.title')} />
       <Card title={t('account.two_step')} className="max-w-xl">
         <TwoStep />
+      </Card>
+      <Card title={t('account.recovery')} className="max-w-xl">
+        <Recovery />
       </Card>
     </>
   )
@@ -24,11 +27,13 @@ function TwoStep() {
   const [code, setCode] = useState('')
   const start = useAction(identityApi.startTwoStep)
   const confirm = useAction(identityApi.confirmTwoStep, {
+    refreshes: [identityApi.recoveryStatus],
     onDone: () => {
       toast('done', t('account.two_step_done'))
       start.reset()
     },
   })
+  if (confirm.data) return <Codes codes={confirm.data.recoveryCodes} />
   if (!start.data) {
     return (
       <div className="grid justify-items-start gap-4">
@@ -69,6 +74,57 @@ function TwoStep() {
       />
       <Button type="submit" busy={confirm.isPending} disabled={code.length !== 6}>
         {t('common:confirm')}
+      </Button>
+    </form>
+  )
+}
+
+/** Codes for the day the phone or the password is gone. Shown once. */
+function Codes({ codes }: { codes: string[] }) {
+  const t = useT('identity')
+  return (
+    <div className="grid gap-3" role="status">
+      <p className="font-medium">{t('account.codes_keep')}</p>
+      <ul className="grid grid-cols-2 gap-1 font-mono text-lg" dir="ltr" data-testid="recovery-codes">
+        {codes.map((code) => (
+          <li key={code}>{code}</li>
+        ))}
+      </ul>
+      <Button variant="secondary" className="justify-self-start" onClick={() => window.print()}>
+        {t('common:print')}
+      </Button>
+    </div>
+  )
+}
+
+function Recovery() {
+  const t = useT('identity')
+  const errorText = useErrorText('identity')
+  const [password, setPassword] = useState('')
+  const status = useApi(identityApi.recoveryStatus)
+  const make = useAction(identityApi.newRecoveryCodes, { refreshes: [identityApi.recoveryStatus] })
+  if (make.data) return <Codes codes={make.data.codes} />
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        make.mutate({ body: { password } })
+      }}
+    >
+      <p>{t('account.recovery_body')}</p>
+      {status.data && <p className="text-ink-soft">{t('account.codes_left', { count: status.data.left })}</p>}
+      <TextField
+        label={t('login.password')}
+        type="password"
+        autoComplete="current-password"
+        dir="ltr"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        error={make.error ? errorText(make.error) : undefined}
+      />
+      <Button type="submit" className="justify-self-start" busy={make.isPending} disabled={!password}>
+        {t('account.codes_make')}
       </Button>
     </form>
   )
