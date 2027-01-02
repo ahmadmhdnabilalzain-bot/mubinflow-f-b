@@ -26,7 +26,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
 | 7.8 Own online ordering, kiosk and phone | 8 | 0 | 6 | 2 | 0 |
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
-| 7.10 Own delivery and drivers | 5 | 0 | 4 | 1 | 0 |
+| 7.10 Own delivery and drivers | 5 | 4 | 0 | 1 | 0 |
 | 7.11 Reservations, waitlist and events | 9 | 3 | 5 | 1 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 7 | 7 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 15 | 3 | 0 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 145 | 124 | 27 | 2 |
+| **Total** | 298 | 149 | 120 | 27 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 66 | 16 | 1 |
+| Should | 148 | 69 | 62 | 16 | 1 |
 | Differentiator | 28 | 7 | 11 | 10 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -218,11 +218,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.10.1 | S | Driver app, assignment, batching, status, proof of delivery | partly | console/drivers; drivers.test.ts:53,155; e2e/channels.spec.ts:127 | No batching; no proof of delivery; the "app" is a console web page |
-| 7.10.2 | S | Cash float and settlement per driver | partly | handInCash into the counter's till shift; drivers.test.ts:117; e2e/channels.spec.ts:127 | No float issued to a driver |
-| 7.10.3 | S | Tracking link; zones; pay per trip or hour | partly | guest/track; link sent by WhatsApp or SMS; drivers.test.ts:117; e2e:127; shop zones | No driver pay per trip or hour |
+| 7.10.1 | S | Driver app, assignment, batching, status, proof of delivery | done | pos/my-deliveries, console/drivers; leave with several; name or picture as proof; drivers.test "gives change out of a drawer..."; e2e/channels.spec.ts "a driver works from their own phone..." | A web page on the phone, not an app from a store; no live position |
+| 7.10.2 | S | Cash float and settlement per driver | done | change given from a drawer and counted back with the cash; drivers.test.ts "gives an order to a driver..." and "gives change out of a drawer..."; e2e/channels.spec.ts | - |
+| 7.10.3 | S | Tracking link; zones; pay per trip or hour | done | guest/track; shop zones and fees; pay per trip and hour (drivers.test "gives change out of a drawer...") | Pay is a report for payroll, not booked. Live map position needs the phone to share it |
 | 7.10.4 | S | Third-party courier dispatch | missing | nothing in either tree | All of it |
-| 7.10.5 | S | Vehicle, licence, permit expiry | partly | licence, registration, insurance, visa, health card on console/drivers; drivers.test.ts:182 | No delivery permit type; plate only for the vehicle; only an expired licence blocks |
+| 7.10.5 | S | Vehicle, licence, permit expiry | done | licence, registration, permit, insurance, visa, health card; drivers.test "keeps a driver with a lapsed permit at home", "warns about papers..." | The vehicle is its plate; vehicles shared between drivers are not listed |
 
 ## 7.11 Reservations, waitlist and events
 

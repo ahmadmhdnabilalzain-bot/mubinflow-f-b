@@ -352,6 +352,8 @@ export interface ChannelsDelivery {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  proofName: string | null
+  proofFileId: string | null
 }
 
 export interface ChannelsDifference {
@@ -382,6 +384,35 @@ export interface ChannelsDriver {
   plate: string | null
   expires: DefaultedJson
   active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  payPerTripFils: Generated<number>
+  payPerHourFils: Generated<number>
+}
+
+export interface ChannelsDriverDuty {
+  id: string
+  companyId: string
+  branchId: string
+  driverId: string
+  startedAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDriverFloat {
+  id: string
+  companyId: string
+  branchId: string
+  driverId: string
+  amountFils: number
+  takenBy: string | null
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5796,6 +5827,8 @@ export interface DB {
   'channels.delivery': ChannelsDelivery
   'channels.difference': ChannelsDifference
   'channels.driver': ChannelsDriver
+  'channels.driverDuty': ChannelsDriverDuty
+  'channels.driverFloat': ChannelsDriverFloat
   'channels.inbound': ChannelsInbound
   'channels.itemMatch': ChannelsItemMatch
   'channels.menuItem': ChannelsMenuItem
