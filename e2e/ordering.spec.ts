@@ -1,6 +1,7 @@
 import {
   catalogApi,
   floorApi,
+  guestOrderingApi,
   type GroupInput,
   identityApi,
   ledgerApi,
@@ -727,4 +728,48 @@ test('a table order is saved without sending, favourites come first and a left s
 
   await phone.clock.fastForward('03:00')
   await expect(phone.getByRole('button', { name: 'Sara' })).toBeVisible()
+})
+
+test('the counter hears a table that ordered by phone, and adds a first-time guest', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page, { venueTypes: ['cafe'] })
+  const { tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const cards = await api(page.request, floorApi.qrCards, { branchId })
+  const address = new URL(cards.find((c) => c.tableId === tables.T1)?.url ?? '').pathname
+  await api(page.request, guestOrderingApi.saveSettings, {
+    body: { tableCheck: 'none', defaultMode: 'order', areaModes: {}, callWaiter: true },
+    branchId,
+  })
+  await page.goto('/pos/counter')
+  await expect(page.getByRole('button', { name: 'Turn the sound off' })).toBeVisible()
+  // Somebody else's phone, at table T1: nothing has to be accepted.
+  const guest = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await guest.goto(address)
+  await guest.getByRole('button', { name: /^Latte/ }).click()
+  await guest.getByRole('dialog').getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await guest
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  await expect(page.getByRole('link', { name: '1 table is waiting' })).toBeVisible()
+  await page.goto('/pos')
+  await expect(table(page, 'T1')).toContainText('New from the guest')
+  await table(page, 'T1').click()
+  await expect(page.getByRole('link', { name: /is waiting/ })).toHaveCount(0)
+
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Latte').click()
+  await page.getByLabel('Name for the cup').fill('Rashed')
+  await page.getByRole('button', { name: /guest/i }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Phone, name or regular number').fill('050 765 4321')
+  await dialog.getByLabel('Name', { exact: true }).fill('Rashed')
+  await dialog.getByRole('button', { name: 'Add this guest' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByLabel('Name for the cup')).toHaveValue('Rashed')
 })

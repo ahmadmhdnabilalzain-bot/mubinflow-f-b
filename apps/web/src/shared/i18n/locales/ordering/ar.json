@@ -1,5 +1,7 @@
 {
   "list_comma": "، ",
+  "nav.sound_on": "تشغيل الصوت",
+  "nav.sound_off": "إيقاف الصوت",
   "nav.screens": "شاشات العمل",
   "nav.tables": "الطاولات",
   "nav.kitchen": "المطبخ",
@@ -11,6 +13,7 @@
   "new.delivery": "توصيل",
   "new.phone": "طلب بالهاتف",
   "new.start": "بدء الطلب",
+  "tables.guest_news": "جديد من الضيف",
   "tables.without": "طلبات بلا طاولة",
   "tables.empty": "لا توجد طاولات بعد",
   "tables.empty_hint": "تُضاف الطاولات من مخطط الصالة. طلبات السفري والتوصيل لا تحتاج إليها.",

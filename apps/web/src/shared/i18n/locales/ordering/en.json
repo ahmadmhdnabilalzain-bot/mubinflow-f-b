@@ -1,5 +1,7 @@
 {
   "list_comma": ", ",
+  "nav.sound_on": "Turn the sound on",
+  "nav.sound_off": "Turn the sound off",
   "nav.screens": "Work screens",
   "nav.tables": "Tables",
   "nav.kitchen": "Kitchen",
@@ -11,6 +13,7 @@
   "new.delivery": "Delivery",
   "new.phone": "Phone order",
   "new.start": "Start the order",
+  "tables.guest_news": "New from the guest",
   "tables.without": "Without a table",
   "tables.empty": "No tables yet",
   "tables.empty_hint": "Tables are added in the floor plan. Takeaway and delivery orders work without them.",
