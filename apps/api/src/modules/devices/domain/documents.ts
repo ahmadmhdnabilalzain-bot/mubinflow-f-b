@@ -11,6 +11,9 @@ const when = (iso: string) =>
     timeStyle: 'short',
     timeZone: 'Asia/Dubai',
   }).format(new Date(iso))
+/** A date with no time, written as the other dates on paper are. */
+const day = (date: string) =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(date))
 const clock = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Asia/Dubai' }).format(new Date(iso))
 const quantity = (thousandths: number) => String(thousandths / 1_000)
@@ -274,7 +277,7 @@ export function labelRows(input: LabelInput, packedAt: string, words: Words): Ro
     label('paper.price_kg', `AED ${aed(input.pricePerKgFils)}`),
     pair(both(words, 'paper.price'), `AED ${aed(price)}`, { size: 2, bold: true }),
     label('paper.packed', when(packedAt)),
-    ...(input.useBy ? [label('paper.use_by', input.useBy)] : []),
+    ...(input.useBy ? [label('paper.use_by', day(input.useBy))] : []),
     ...(input.plu ? [{ type: 'barcode' as const, digits: weightBarcode(input.plu, input.grams) }] : []),
   ]
 }

@@ -179,5 +179,6 @@
   "field.practice_hint": "Nothing is printed. The pages can be looked at on screen.",
   "recent": "Latest pages",
   "recent_look": "Look",
-  "errors.test_terminal_live": "The test terminal cannot be used where real money is taken"
+  "errors.test_terminal_live": "The test terminal cannot be used where real money is taken",
+  "labels.empty_action": "Open the menu items"
 }
