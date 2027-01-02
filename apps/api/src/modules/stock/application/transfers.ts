@@ -40,7 +40,22 @@ export async function listTransfers(ctx: Ctx): Promise<Transfer[]> {
     .orderBy('i.name')
     .execute()
   const linesOf = Map.groupBy(lines, (l) => l.transferId)
+  const refusals = new Map(
+    (
+      await ctx.tx
+        .selectFrom('stock.transferRefusal')
+        .select(['transferId', 'reason', 'photoFileIds', 'byName'])
+        .where(
+          'transferId',
+          'in',
+          rows.map((r) => r.id),
+        )
+        .orderBy('createdAt')
+        .execute()
+    ).map(({ transferId, ...r }) => [transferId, r]),
+  )
   return rows.map((r) => ({
+    refusal: refusals.get(r.id) ?? null,
     id: r.id,
     number: r.number,
     fromBranchId: r.fromBranchId,
@@ -240,6 +255,7 @@ async function takeBack(ctx: Ctx, transferId: string, lines: Line[]): Promise<vo
  * even if a request for them was dropped in the meantime.
  */
 export async function onTransfersArrived(ctx: Ctx, event: EventPayload<'sync.rows_arrived'>): Promise<void> {
+  if (event.table === 'stock.transfer_refusal') return onRefusalsArrived(ctx, event.ids)
   if (event.table !== 'stock.transfer' && event.table !== 'stock.transfer_line') return
   const ids =
     event.table === 'stock.transfer'
@@ -292,6 +308,19 @@ export async function onTransfersArrived(ctx: Ctx, event: EventPayload<'sync.row
   }
 }
 
+async function onRefusalsArrived(ctx: Ctx, ids: readonly string[]): Promise<void> {
+  const rows = await ctx.tx
+    .selectFrom('stock.transferRefusal as r')
+    .innerJoin('stock.transfer as t', 't.id', 'r.transferId')
+    .select(['t.id', 't.fromBranchId', 't.toBranchId', 'r.reason'])
+    .where('r.id', 'in', [...ids])
+    .execute()
+  for (const row of rows) {
+    if (await runsThisBranch(ctx.inBranch(row.fromBranchId))) await announceRefused(ctx, row, row.reason)
+  }
+  await ctx.live('stock', { branchId: null })
+}
+
 const announceRequested = (ctx: Ctx, transferId: string, askedBranchId: string, branch: string) =>
   ctx.notify({
     kind: 'stock.transfer_requested',
@@ -312,11 +341,49 @@ const announceSent = (ctx: Ctx, transfer: { id: string; toBranchId: string }, br
     dedupeKey: `stock.transfer_sent:${transfer.id}`,
   })
 
+export interface Refusal {
+  reason?: string | null | undefined
+  photoFileIds: string[]
+}
+
+/** Keeps the receiving branch's reason and pictures, and tells the sending branch when this server runs it. */
+async function recordRefusal(ctx: Ctx, transfer: Moving, refusal: Refusal): Promise<void> {
+  if (!refusal.reason && refusal.photoFileIds.length === 0) return
+  await ctx.tx
+    .insertInto('stock.transferRefusal')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
+      transferId: transfer.id,
+      refusedBranchId: transfer.toBranchId,
+      reason: refusal.reason ?? '',
+      photoFileIds: refusal.photoFileIds,
+      byName: ctx.actor.name,
+    })
+    .execute()
+  if (await runsThisBranch(ctx.inBranch(transfer.fromBranchId))) {
+    await announceRefused(ctx, transfer, refusal.reason ?? '')
+  }
+}
+
+const announceRefused = async (ctx: Ctx, transfer: Moving, reason: string) =>
+  ctx.notify({
+    kind: 'stock.transfer_refused',
+    severity: 'warning',
+    branchId: transfer.fromBranchId,
+    params: { branch: (await getBranch(ctx, transfer.toBranchId)).name, reason },
+    link: '/stock/transfers',
+    permission: 'stock.transfer',
+    dedupeKey: `stock.transfer_refused:${transfer.id}`,
+  })
+
 export async function moveTransfer(
   ctx: Ctx,
   id: string,
   action: 'send' | 'receive' | 'cancel',
   given: Lines,
+  refusal: Refusal = { photoFileIds: [] },
 ) {
   const transfer = await ctx.tx
     .selectFrom('stock.transfer')
@@ -352,6 +419,7 @@ export async function moveTransfer(
     // Nothing of it was taken: the same as refusing it.
     if (sent.every((l) => given.find((g) => g.ingredientId === l.ingredientId)?.qty === 0)) {
       await refuse(ctx, transfer, lines)
+      await recordRefusal(ctx, transfer, refusal)
       await ctx.audit('stock.transfer_cancel', { entity: 'transfer', entityId: id })
       await ctx.live('stock', { branchId: null })
       return { ok: true as const }
@@ -388,6 +456,8 @@ export async function moveTransfer(
       })
     }
     await set('received')
+    if (arrived.some(({ line, qty }) => qty < (line.sentQty ?? 0)))
+      await recordRefusal(ctx, transfer, refusal)
   } else if (transfer.status === 'requested') {
     // A request can be dropped by either side.
     await set('cancelled')
@@ -402,6 +472,7 @@ export async function moveTransfer(
       )
     }
     await refuse(ctx, transfer, lines)
+    if (!sender) await recordRefusal(ctx, transfer, refusal)
   } else {
     throw conflict('transfer_state', 'This transfer can no longer be cancelled')
   }

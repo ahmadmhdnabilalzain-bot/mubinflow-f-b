@@ -1,6 +1,6 @@
 import { stockApi as api, purchasingApi as buy, type EventPayload, identityApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { allergensOf, expectedCost } from './index.ts'
 
@@ -234,6 +234,79 @@ describe('selling takes ingredients out of stock', () => {
     expect(alerts.items.filter((n) => n.kind === 'stock.low')).toHaveLength(1)
   })
 
+  it('says at once that meat fell under 5 kg, once for each fall', async () => {
+    const level = (id: string, reorderQty: number) =>
+      w.company.owner.call(api.saveLevel, { params: { id }, body: { reorderQty } })
+    await level(w.beef, 5_000_000)
+    const told = async () =>
+      (await w.company.owner.call(identityApi.listNotifications, { query: {} })).items.filter(
+        (n) => n.kind === 'stock.low',
+      )
+    const sell = (pizzas: number) => send(w.company, sold(w.menu.items.margherita, pizzas * 1_000))
+    // 10 kg of mince, 100 g a pizza. 50 pizzas leave exactly 5 kg, which is not under it.
+    await sell(50)
+    expect(await told()).toEqual([])
+    await sell(1)
+    expect(await told()).toMatchObject([
+      {
+        params: { name: 'Beef mince', onHand: '4.9 kg', level: '5 kg' },
+        link: `/stock?item=${w.beef}`,
+      },
+    ])
+    await sell(10)
+    expect(await told()).toHaveLength(1)
+    // Filled up again, then sold down again: that is a new fall.
+    await bill(w, 'B3', [[w.beef, 8_000_000, 32_000]])
+    await sell(75)
+    expect(await told()).toHaveLength(2)
+  })
+
+  it('names everything one sale takes under its level in one message', async () => {
+    const level = (id: string, reorderQty: number) =>
+      w.company.owner.call(api.saveLevel, { params: { id }, body: { reorderQty } })
+    await level(w.beef, 9_950_000)
+    await level(w.cheese, 9_950_000)
+    await send(w.company, sold(w.menu.items.margherita))
+    const alerts = await w.company.owner.call(identityApi.listNotifications, { query: {} })
+    const low = alerts.items.filter((n) => n.kind.startsWith('stock.low'))
+    expect(low).toMatchObject([{ kind: 'stock.low_several', link: '/stock?show=low' }])
+    expect(String(low[0]?.params.names).split(', ').sort()).toEqual([
+      'Beef mince (9.9 kg)',
+      'Mozzarella (9.88 kg)',
+    ])
+  })
+
+  it('tells the branch once each morning, in one message, everything that has to be ordered', async () => {
+    const level = (id: string, reorderQty: number) =>
+      w.company.owner.call(api.saveLevel, { params: { id }, body: { reorderQty } })
+    await level(w.beef, 20_000_000)
+    await level(w.cheese, 30_000_000)
+    const lowList = async () =>
+      (await w.company.owner.call(identityApi.listNotifications, { query: {} })).items.filter(
+        (n) => n.kind === 'stock.low_list',
+      )
+    // 08:00, before the message goes out.
+    t.clock.set('2027-01-02T04:00:00Z')
+    await t.app.worker.runDueSchedules()
+    expect(await lowList()).toEqual([])
+    t.clock.set('2027-01-02T05:30:00Z')
+    await t.app.worker.runDueSchedules()
+    await t.app.worker.runDueSchedules()
+    expect(await lowList()).toMatchObject([
+      { kind: 'stock.low_list', params: { count: 2 }, link: '/stock?show=low' },
+    ])
+    expect(
+      String((await lowList())[0]?.params.names)
+        .split(', ')
+        .sort(),
+    ).toEqual(['Beef mince', 'Mozzarella'])
+    // The next morning it is said again, as long as it is still low.
+    t.clock.set('2027-01-03T05:30:00Z')
+    await t.app.worker.runDueSchedules()
+    expect(await lowList()).toHaveLength(2)
+    t.clock.set('2027-01-01T08:00:00Z')
+  })
+
   it('leaves a café without recipes completely alone', async () => {
     await send(w.company, sold(w.menu.items.latte))
     expect(await events(w.company, 'stock.sale_costed')).toEqual([])
@@ -415,6 +488,50 @@ describe('counting, waste, preparation and transfers', () => {
     expect(there.find((r) => r.id === w.beef)?.onHandQty).toBe(1_900_000)
     const values = (await events(w.company, 'stock.value_changed')).map((e) => Number(e.valueFils))
     expect(values.sort((a, b) => a - b)).toEqual([-8_000, 7_600])
+  })
+
+  it('keeps the reason and pictures of goods a branch refuses, and tells the sender', async () => {
+    const { owner } = w.company
+    const other = await owner.call(identityApi.createBranch, {
+      body: { name: 'Marina', emirate: 'DXB', venueTypes: ['restaurant'] },
+    })
+    const there = new Client(t.app, { ...w.company, token: owner.token, branchId: other.id })
+    const { id } = await owner.call(api.createTransfer, {
+      body: { direction: 'send', otherBranchId: other.id, lines: [{ ingredientId: w.beef, qty: 2_000_000 }] },
+    })
+    await there.call(api.moveTransfer, {
+      params: { id },
+      body: { action: 'cancel', reason: 'Warm and smells', photoFileIds: [] },
+    })
+    await t.drainEvents()
+    const [transfer] = await owner.call(api.transfers)
+    expect(transfer).toMatchObject({ status: 'cancelled', refusal: { reason: 'Warm and smells' } })
+    expect((await row(w.company, w.beef)).onHandQty).toBe(10_000_000)
+    const told = await owner.call(identityApi.listNotifications, { query: {} })
+    expect(told.items.filter((n) => n.kind === 'stock.transfer_refused')).toMatchObject([
+      { params: { branch: 'Marina', reason: 'Warm and smells' } },
+    ])
+  })
+
+  it('moves stock between the store rooms of a branch without changing what there is', async () => {
+    const { owner } = w.company
+    const [store] = await owner.call(api.places)
+    const cold = await owner.call(api.savePlace, {
+      params: { id: crypto.randomUUID() },
+      body: { name: 'Cold room' },
+    })
+    const move = (qty: number) =>
+      owner.call(api.movePlace, {
+        body: { ingredientId: w.beef, fromPlaceId: store?.id ?? '', toPlaceId: cold.id, qty },
+      })
+    await expect(move(11_000_000)).rejects.toMatchObject({ code: 'not_enough_there' })
+    await move(4_000_000)
+    const detail = await owner.call(api.detail, { params: { id: w.beef } })
+    expect(detail.ingredient.onHandQty).toBe(10_000_000)
+    expect(Object.fromEntries(detail.places.map((p) => [p.placeId, p.qty]))).toEqual({
+      [store?.id ?? '']: 6_000_000,
+      [cold.id]: 4_000_000,
+    })
   })
 
   it('tells the allergens of a dish from its recipe, also what is inside prepared items', async () => {

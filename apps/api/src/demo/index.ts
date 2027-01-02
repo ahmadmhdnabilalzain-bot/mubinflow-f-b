@@ -16,6 +16,7 @@ import { openForPhones } from './phones.ts'
 import { writeUpTheWeek } from './reports.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
+import { buyingToday } from './supply.ts'
 import { ATTENDANCE_DAYS, announce, hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
@@ -85,6 +86,7 @@ export async function seedDemo(
     await holdTonight(venue, now)
     await venue.settle()
     await finishSetup(venue)
+    await buyingToday(venue, today)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

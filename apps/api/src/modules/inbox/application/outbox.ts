@@ -171,3 +171,62 @@ export async function sendReceiptLink(
     expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
   })
 }
+
+/** Whether this branch can write to a supplier by WhatsApp. */
+export async function canMessageSupplier(ctx: Ctx): Promise<boolean> {
+  return (await connectedChannels(ctx)).whatsapp
+}
+
+/**
+ * For purchasing: a WhatsApp message to a supplier's number. It appears in the inbox like any other conversation, so a
+ * reply is seen there. Returns the message, whose state `messageStates` tells. Needs a ctx with a branch.
+ */
+export async function sendSupplierMessage(
+  ctx: Ctx,
+  input: {
+    /** International form. */
+    phone: string
+    name: string
+    text: string
+    dedupeKey: string
+    /** An approved text, needed when the supplier has not written to us in the last 24 hours. */
+    template?: Extra['template']
+  },
+): Promise<string | null> {
+  const threadId = await ensureThread(ctx, input.phone, { name: input.name })
+  return queueMessage(ctx, {
+    threadId,
+    channel: 'whatsapp',
+    kind: 'supplier_order',
+    body: input.text,
+    dedupeKey: input.dedupeKey,
+    expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
+    extra: input.template ? { template: input.template } : {},
+    sentBy: ctx.actor.name,
+  })
+}
+
+/** How far each message got. One that gave up waiting counts as failed. */
+export async function messageStates(
+  ctx: Ctx,
+  ids: readonly string[],
+): Promise<
+  Map<
+    string,
+    { status: 'queued' | 'sending' | 'sent' | 'delivered' | 'read' | 'failed'; problem: string | null }
+  >
+> {
+  if (ids.length === 0) return new Map()
+  const rows = await ctx.tx
+    .selectFrom('inbox.message')
+    .select(['id', 'status', 'problem'])
+    .where('id', 'in', [...ids])
+    .execute()
+  const known = ['queued', 'sending', 'sent', 'delivered', 'read'] as const
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      { status: known.find((s) => s === r.status) ?? ('failed' as const), problem: r.problem },
+    ]),
+  )
+}

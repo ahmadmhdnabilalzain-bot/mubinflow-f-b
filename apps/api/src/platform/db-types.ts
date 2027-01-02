@@ -3442,6 +3442,25 @@ export interface PurchasingBill {
   rowNode: string | null
 }
 
+export interface PurchasingBillDraft {
+  id: string
+  companyId: string
+  branchId: string
+  fileId: string
+  fileMime: string
+  status: 'waiting' | 'reading' | 'ready' | 'failed' | 'posted' | 'discarded'
+  problem: string | null
+  reading: NullableJson
+  reader: string | null
+  billId: string | null
+  claimedAt: string | null
+  madeBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingBillLine {
   id: string
   companyId: string
@@ -3459,6 +3478,7 @@ export interface PurchasingBillLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  writeOffMonths: number | null
 }
 
 export interface PurchasingCredit {
@@ -3486,6 +3506,34 @@ export interface PurchasingCreditLine {
   netFils: number
   vatFils: number
   returnedQty: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingLineAlias {
+  id: string
+  companyId: string
+  supplierId: string
+  textKey: string
+  account: string
+  ingredientId: string | null
+  perUnitQty: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingMailAccount {
+  id: string
+  companyId: string
+  provider: 'http' | 'test'
+  url: Generated<string>
+  fromAddress: Generated<string>
+  fromName: Generated<string>
+  sealedToken: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3527,6 +3575,29 @@ export interface PurchasingOrderLine {
   rowNode: string | null
 }
 
+export interface PurchasingOrderSend {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  channel: 'email' | 'whatsapp'
+  recipient: string
+  subject: Generated<string>
+  body: string
+  status: 'queued' | 'sending' | 'sent' | 'failed'
+  problem: string | null
+  linkKey: string
+  messageId: string | null
+  claimedAt: string | null
+  sentBy: string | null
+  openedAt: string | null
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPayment {
   id: string
   companyId: string
@@ -3550,6 +3621,17 @@ export interface PurchasingPrice {
   priceFils: number
   validFrom: string
   recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingReaderAccount {
+  id: string
+  companyId: string
+  provider: 'claude' | 'test'
+  sealedKey: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3620,6 +3702,7 @@ export interface PurchasingSupplier {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  orderLanguage: Generated<'en' | 'ar'>
 }
 
 export interface ReservationsOccupancy {
@@ -4202,6 +4285,17 @@ export interface StockCountLine {
   rowNode: string | null
 }
 
+export interface StockDecision {
+  id: string
+  companyId: string
+  key: string
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockIngredient {
   id: string
   companyId: string
@@ -4224,6 +4318,7 @@ export interface StockIngredient {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  mergedInto: string | null
 }
 
 export interface StockLevel {
@@ -4267,7 +4362,7 @@ export interface StockMovement {
   placeId: string
   ingredientId: string
   batchId: string | null
-  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out'
+  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out' | 'join' | 'move'
   qty: number
   valueMicro: Generated<number>
   sourceId: string
@@ -4401,6 +4496,20 @@ export interface StockTransferLine {
   sentQty: number | null
   receivedQty: number | null
   unitCostMicro: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockTransferRefusal {
+  id: string
+  companyId: string
+  transferId: string
+  refusedBranchId: string
+  reason: string
+  photoFileIds: Generated<string[]>
+  byName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4859,13 +4968,18 @@ export interface DB {
   'platform.syncWaiting': PlatformSyncWaiting
   'platform.tableRegistry': PlatformTableRegistry
   'purchasing.bill': PurchasingBill
+  'purchasing.billDraft': PurchasingBillDraft
   'purchasing.billLine': PurchasingBillLine
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
+  'purchasing.lineAlias': PurchasingLineAlias
+  'purchasing.mailAccount': PurchasingMailAccount
   'purchasing.order': PurchasingOrder
   'purchasing.orderLine': PurchasingOrderLine
+  'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.price': PurchasingPrice
+  'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
   'purchasing.supplier': PurchasingSupplier
@@ -4903,6 +5017,7 @@ export interface DB {
   'stock.branchIngredient': StockBranchIngredient
   'stock.count': StockCount
   'stock.countLine': StockCountLine
+  'stock.decision': StockDecision
   'stock.ingredient': StockIngredient
   'stock.level': StockLevel
   'stock.log': StockLog
@@ -4915,6 +5030,7 @@ export interface DB {
   'stock.saleVoid': StockSaleVoid
   'stock.transfer': StockTransfer
   'stock.transferLine': StockTransferLine
+  'stock.transferRefusal': StockTransferRefusal
   'tax.cashPayment': TaxCashPayment
   'tax.creditNote': TaxCreditNote
   'tax.creditNoteLine': TaxCreditNoteLine
