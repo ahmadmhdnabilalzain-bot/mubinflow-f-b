@@ -10,6 +10,7 @@ export const REPORT_KINDS = [
   'weekdays',
   'items',
   'sections',
+  'brands',
   'channels',
   'staff',
   'tables',

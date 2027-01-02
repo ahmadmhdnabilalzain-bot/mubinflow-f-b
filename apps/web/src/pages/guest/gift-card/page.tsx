@@ -7,7 +7,16 @@ import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
-import { BrandArea, Button, EmptyState, Loading, MoneyField, TextField, useErrorText } from '@/shared/ui'
+import {
+  AddToWallet,
+  BrandArea,
+  Button,
+  EmptyState,
+  Loading,
+  MoneyField,
+  TextField,
+  useErrorText,
+} from '@/shared/ui'
 
 export default function GiftCardPage() {
   const { branchId = '' } = useParams()
@@ -22,6 +31,10 @@ function Status({ branchId, id }: { branchId: string; id: string }) {
   const t = useT('payments')
   const format = useFormat()
   const status = useApi(giftPublicApi.status, { params: { branchId, id }, every: 3_000 })
+  const wallet = useApi(giftPublicApi.wallet, {
+    params: { branchId, id },
+    enabled: Boolean(status.data?.code),
+  })
   if (status.error) return <EmptyState title={t('gift_online.closed')} />
   if (!status.data) return <Loading />
   const s = status.data
@@ -36,6 +49,7 @@ function Status({ branchId, id }: { branchId: string; id: string }) {
           <Code value={s.code} printable />
         </div>
       )}
+      {s.code && <AddToWallet links={wallet.data} file="gift-card" />}
       <p className="text-ink-soft">{t(`gift_online.hint.${s.state}`)}</p>
     </div>
   )

@@ -476,5 +476,7 @@
   "home.missing": "لم يحضر: {name}، موعده {from}.",
   "home.attendance_link": "فتح الحضور",
   "home.actions": "التغييرات المقترحة: {count}، بقيمة نحو {amount}",
-  "home.ask": "اسأل عن نشاطك"
+  "home.ask": "اسأل عن نشاطك",
+  "report.brands": "حسب العلامة التجارية",
+  "about.brands": "مبيعات كل علامة تجارية."
 }
