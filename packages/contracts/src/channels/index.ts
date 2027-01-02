@@ -411,6 +411,95 @@ export type Driver = z.infer<typeof Driver>
 export const DeliveryState = z.enum(['waiting', 'assigned', 'out', 'delivered', 'failed'])
 export type DeliveryState = z.infer<typeof DeliveryState>
 
+export const CourierProvider = z.enum(['practice'])
+export type CourierProvider = z.infer<typeof CourierProvider>
+
+export const CourierAccountInput = z.object({
+  name: z.string().trim().min(1).max(60),
+  provider: CourierProvider,
+  /** Called by itself when no driver of our own is free. */
+  auto: z.boolean().default(false),
+  active: z.boolean().default(true),
+})
+export type CourierAccountInput = z.input<typeof CourierAccountInput>
+export const CourierAccount = z.object({
+  id: Id,
+  name: z.string(),
+  provider: CourierProvider,
+  auto: z.boolean(),
+  active: z.boolean(),
+  /** False for the practice courier on a live system. */
+  usable: z.boolean(),
+})
+export type CourierAccount = z.infer<typeof CourierAccount>
+
+export const CourierJobState = z.enum([
+  'booked',
+  'rider_assigned',
+  'picked_up',
+  'delivered',
+  'cancelled',
+  'failed',
+])
+export type CourierJobState = z.infer<typeof CourierJobState>
+export const CourierJob = z.object({
+  courierId: Id,
+  courierName: z.string(),
+  /** The courier's own number for the booking. */
+  reference: z.string(),
+  state: CourierJobState,
+  quotedFils: z.int(),
+  costFils: z.int(),
+  riderName: z.string().nullable(),
+  riderPhone: z.string().nullable(),
+  lat: z.number().nullable(),
+  lng: z.number().nullable(),
+  trackingUrl: z.string().nullable(),
+  proofReceivedBy: z.string().nullable(),
+  proofAt: IsoDateTime.nullable(),
+})
+export type CourierJob = z.infer<typeof CourierJob>
+
+export const CourierCost = z.object({
+  orderId: Id,
+  orderNumber: z.int(),
+  businessDay: IsoDate,
+  courierName: z.string(),
+  reference: z.string(),
+  /** Without VAT. */
+  salesFils: z.int(),
+  foodFils: z.int(),
+  courierFils: z.int(),
+  profitFils: z.int(),
+  /** Some dishes have no full recipe, so the food cost is too low. */
+  costIncomplete: z.boolean(),
+  invoiceNumber: z.string().nullable(),
+  invoicedFils: z.int().nullable(),
+})
+export type CourierCost = z.infer<typeof CourierCost>
+
+export const CourierInvoiceInput = z.object({
+  invoiceId: Id,
+  number: z.string().trim().min(1).max(60),
+  /** As they stand in the file: the booking's number and the amount in dirhams. */
+  lines: z
+    .array(z.object({ reference: z.string().trim().min(1).max(100), amount: z.string().max(20) }))
+    .min(1)
+    .max(2_000),
+})
+export type CourierInvoiceInput = z.input<typeof CourierInvoiceInput>
+export const CourierInvoiceResult = z.object({
+  matched: z.int(),
+  differences: z.array(
+    z.object({
+      reference: z.string(),
+      problem: z.enum(['unknown', 'amount', 'billed_before']),
+      billedFils: z.int(),
+      expectedFils: z.int().nullable(),
+    }),
+  ),
+})
+export type CourierInvoiceResult = z.infer<typeof CourierInvoiceResult>
 export const DriverPay = z.object({
   driverId: Id,
   name: z.string(),
@@ -444,6 +533,8 @@ export const Delivery = z.object({
   deliveredAt: IsoDateTime.nullable(),
   /** Where the guest follows it: a whole address that opens outside the venue. */
   trackingUrl: z.string().nullable(),
+  /** The other company's rider who has it, when not a driver of our own. */
+  courier: CourierJob.nullable(),
   /** Who took it at the door, and the picture of it left there. */
   proofName: z.string().nullable(),
   proofFileId: Id.nullable(),
@@ -736,6 +827,72 @@ export const channelsApi = {
       proofFileId: Id.nullish(),
     }),
     response: Ok,
+  }),
+  couriers: endpoint({
+    method: 'GET',
+    path: '/channels/couriers',
+    summary: 'Courier companies this branch can call',
+    ...branch,
+    access: 'channels.deliveries',
+    response: z.array(CourierAccount),
+  }),
+  saveCourier: endpoint({
+    method: 'PUT',
+    path: '/channels/couriers/:id',
+    summary: 'Add or change a courier company',
+    ...branch,
+    access: 'channels.manage',
+    params: IdParams,
+    body: CourierAccountInput,
+    response: Ok,
+  }),
+  courierQuote: endpoint({
+    method: 'POST',
+    path: '/channels/deliveries/:id/courier-quote',
+    summary: 'Ask a courier what an order would cost',
+    ...branch,
+    access: 'channels.dispatch',
+    params: IdParams,
+    body: z.object({ courierId: Id }),
+    response: z.object({ feeFils: z.int(), etaMinutes: z.int() }),
+  }),
+  bookCourier: endpoint({
+    method: 'POST',
+    path: '/channels/deliveries/:id/courier',
+    summary: 'Book a rider at the price shown',
+    ...branch,
+    access: 'channels.dispatch',
+    params: IdParams,
+    body: z.object({ courierId: Id, feeFils: z.int().min(0) }),
+    response: Ok,
+  }),
+  cancelCourier: endpoint({
+    method: 'POST',
+    path: '/channels/deliveries/:id/courier/cancel',
+    summary: 'Cancel the rider before the food is picked up',
+    ...branch,
+    access: 'channels.dispatch',
+    params: IdParams,
+    response: Ok,
+  }),
+  courierCosts: endpoint({
+    method: 'GET',
+    path: '/channels/courier-costs',
+    summary: 'What each delivery by a courier cost and earned',
+    ...branch,
+    access: 'channels.money',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: z.array(CourierCost),
+  }),
+  checkCourierInvoice: endpoint({
+    method: 'POST',
+    path: '/channels/couriers/:id/invoices',
+    summary: 'Compare a courier invoice with what was booked',
+    ...branch,
+    access: 'channels.money',
+    params: IdParams,
+    body: CourierInvoiceInput,
+    response: CourierInvoiceResult,
   }),
   handInCash: endpoint({
     method: 'POST',

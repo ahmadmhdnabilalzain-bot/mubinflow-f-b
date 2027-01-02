@@ -2,12 +2,12 @@
  * What the channels module needs from ordering: orders that come from a delivery app, priced as the app priced them,
  * and the orders with an address that own drivers take out.
  */
-import { OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
+import { type EventPayload, OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
 import { applyRate, type FeeProfile } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { sendLines, serveOrder } from './kitchen.ts'
+import { sendLines, serveOrder, soldItems } from './kitchen.ts'
 import { insertLines, linesById, priceLines } from './lines.ts'
 import { openOrder } from './orders.ts'
 import { touched } from './shared.ts'
@@ -109,6 +109,8 @@ export interface OrderProgress {
   started: boolean
   /** Every ticket is finished. False when nothing needed making. */
   ready: boolean
+  /** Everything made for it has left the kitchen. */
+  gone: boolean
 }
 
 export async function orderProgress(ctx: Ctx, orderId: string): Promise<OrderProgress | null> {
@@ -127,6 +129,7 @@ export async function orderProgress(ctx: Ctx, orderId: string): Promise<OrderPro
     status: order.status as OrderProgress['status'],
     started: tickets.some((t) => t.state !== 'new' && t.state !== 'held'),
     ready: tickets.length > 0 && tickets.every((t) => t.state === 'ready' || t.state === 'served'),
+    gone: tickets.length > 0 && tickets.every((t) => t.state === 'served'),
   }
 }
 
@@ -146,6 +149,12 @@ export interface DeliveryOrder {
   /** The check that takes the money, while something is open. */
   checkId: string | null
   ready: boolean
+  /** Its food has left: nobody is waiting to take it anywhere. */
+  gone: boolean
+  /** The sale without VAT. */
+  netFils: number
+  /** What was ordered, for working out what the food cost. */
+  sold: EventPayload<'ordering.lines_sent'>['lines']
 }
 
 /** Orders with an address to take them to, whoever took them: of this business day, or still open. */
@@ -168,8 +177,9 @@ export async function deliveryOrders(
   return Promise.all(
     states
       .filter((s) => s.lines.some((l) => l.state !== 'removed' && l.state !== 'cancelled'))
-      .map(async ({ order, checks }) => {
+      .map(async ({ order, checks, lines }) => {
         const open = checks.filter((c) => c.row.status === 'open' && c.shares.length > 0)
+        const progress = await orderProgress(ctx, order.id)
         return {
           id: order.id,
           number: order.number,
@@ -181,9 +191,12 @@ export async function deliveryOrders(
           address: order.address as string,
           dueAt: order.dueAt,
           totalFils: sumTotals(checks).totalFils,
+          netFils: sumTotals(checks).netFils,
+          sold: lines.filter((l) => l.state !== 'removed' && l.state !== 'cancelled').flatMap(soldItems),
           openFils: open.reduce((s, c) => s + c.openFils, 0),
           checkId: open[0]?.row.id ?? null,
-          ready: (await orderProgress(ctx, order.id))?.ready ?? false,
+          ready: progress?.ready ?? false,
+          gone: progress?.gone ?? false,
         }
       }),
   )

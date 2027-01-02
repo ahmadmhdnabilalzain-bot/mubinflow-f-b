@@ -1,4 +1,12 @@
-import { guestsApi, identityApi, insightsApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import {
+  guestsApi,
+  identityApi,
+  insightsApi,
+  ledgerApi,
+  orderingApi,
+  paymentsApi,
+  taxApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -321,5 +329,85 @@ describe('re-opening, and money taken and partly given back afterwards', () => {
     const { methods } = await sales(v)
     // 2,000 and 3,000 taken, 1,000 given back.
     expect(methods[0]?.values).toContain(4_000)
+  })
+})
+
+describe('re-opening a bill paid from something else', () => {
+  it('leaves an account owing exactly what the corrected bill came to', async () => {
+    const v = await venue()
+    const accountId = id()
+    await v.company.owner.call(ledgerApi.saveHouseAccount, {
+      params: { id: accountId },
+      body: { name: 'Creek Offices', limitFils: 500_000, termsDays: 30 },
+    })
+    const owed = async () => {
+      await t.drainEvents()
+      const all = await v.company.owner.call(ledgerApi.houseAccounts, {})
+      return all.find((a) => a.id === accountId)?.owedFils
+    }
+    const bill = await order(v, ['margherita', 'latte'])
+    const first = await v.manager.call(paymentsApi.pay, {
+      params: { id: bill.checkId },
+      body: {
+        paymentId: id(),
+        method: 'house_account',
+        amountFils: bill.totalFils,
+        accountId,
+        detail: 'Noura',
+      },
+    })
+    expect(await owed()).toBe(6_500)
+    await reopen(v, first.invoiceId as string)
+    await cancel(v, bill.order.id, 'latte')
+    await v.manager.call(paymentsApi.giveBackExcess, {
+      params: { id: bill.checkId },
+      body: { refundId: id(), cardDone: false },
+    })
+    expect(await owed()).toBe(4_500)
+    expect((await closeBooks(v))['Bills not yet matched to a payment']).toBeUndefined()
+  })
+
+  it('puts back on a deposit what the corrected bill no longer needs', async () => {
+    const v = await venue()
+    const depositId = id()
+    await v.cashier.call(paymentsApi.takeDeposit, {
+      body: { paymentId: depositId, method: 'cash', amountFils: 10_000, detail: 'Omar, Friday' },
+    })
+    const left = async () => (await v.cashier.call(paymentsApi.deposits, {}))[0]?.leftFils
+    const bill = await order(v, ['margherita', 'latte'])
+    const first = await v.cashier.call(paymentsApi.pay, {
+      params: { id: bill.checkId },
+      body: { paymentId: id(), method: 'deposit', depositId, amountFils: bill.totalFils },
+    })
+    expect(await left()).toBe(3_500)
+    await reopen(v, first.invoiceId as string)
+    await cancel(v, bill.order.id, 'latte')
+    await v.manager.call(paymentsApi.giveBackExcess, {
+      params: { id: bill.checkId },
+      body: { refundId: id(), cardDone: false },
+    })
+    expect(await left()).toBe(5_500)
+    expect((await closeBooks(v))['Bills not yet matched to a payment']).toBeUndefined()
+  })
+})
+
+describe('a partial refund of a bill paid from a deposit', () => {
+  it('goes back onto the deposit', async () => {
+    const v = await venue()
+    const depositId = id()
+    await v.cashier.call(paymentsApi.takeDeposit, {
+      body: { paymentId: depositId, method: 'cash', amountFils: 10_000, detail: 'Omar, Friday' },
+    })
+    const bill = await order(v, ['margherita', 'latte'])
+    const paid = await v.cashier.call(paymentsApi.pay, {
+      params: { id: bill.checkId },
+      body: { paymentId: id(), method: 'deposit', depositId, amountFils: bill.totalFils },
+    })
+    const latte = bill.order.lines.find((l) => l.menuItemId === v.menu.items.latte)
+    await v.manager.call(paymentsApi.refund, {
+      params: { id: paid.invoiceId as string },
+      body: { refundId: id(), lines: [{ lineId: latte?.id ?? '' }], reason: 'Not served' },
+    })
+    expect((await v.cashier.call(paymentsApi.deposits, {}))[0]?.leftFils).toBe(5_500)
   })
 })

@@ -208,5 +208,9 @@
   "purchasing/returnables.body": "Count kegs, crates and bottles that go back to the supplier, and the deposits they hold. You see what has been kept too long.",
   "purchasing/returnables.first": "Add the first kind of container you give back.",
   "purchasing/from-suppliers.body": "Suppliers send changes, files and new prices from their own page. Nothing changes until you accept it.",
-  "purchasing/from-suppliers.first": "Make a link for one supplier."
+  "purchasing/from-suppliers.first": "Make a link for one supplier.",
+  "pos/my-deliveries.body": "The deliveries given to you are listed with the address, the phone number and the money to collect. Mark each one delivered, with a photo or name if the venue asks for proof.",
+  "pos/my-deliveries.first": "Open the first delivery and check the address.",
+  "head-office.body": "Put branches into groups with an area manager, plan price changes for a date and record visit scores. You see the branches side by side.",
+  "head-office.first": "Make the first group of branches."
 }
