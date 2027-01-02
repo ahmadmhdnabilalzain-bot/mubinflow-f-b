@@ -1,14 +1,25 @@
 import { catalogApi, devicesApi, type SellableItem } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
+import { useSession } from '@/entities/session'
 import { ScaleButton } from '@/features/devices/scale-button'
 import { PosHeader } from '@/features/ordering/pos-header'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, EmptyState, QueryView, SelectField, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  EmptyState,
+  LinkButton,
+  QueryView,
+  SelectField,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 export default function LabelsPage() {
   const t = useT('devices')
+  const { can } = useSession()
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' }, live: ['catalog'] })
   return (
     <div className="flex h-full flex-col">
@@ -20,7 +31,15 @@ export default function LabelsPage() {
             {(data) => {
               const weighed = data.items.filter((i) => i.soldBy === 'weight')
               return weighed.length === 0 ? (
-                <EmptyState title={t('labels.empty')} body={t('labels.empty_body')} />
+                <EmptyState
+                  title={t('labels.empty')}
+                  body={t('labels.empty_body')}
+                  action={
+                    can('catalog.view_menu') && (
+                      <LinkButton to="/menu/items">{t('labels.empty_action')}</LinkButton>
+                    )
+                  }
+                />
               ) : (
                 <LabelForm items={weighed} />
               )

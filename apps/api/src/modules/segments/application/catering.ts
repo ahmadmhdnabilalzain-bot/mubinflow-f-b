@@ -3,6 +3,7 @@ import type {
   CateringDetail,
   CateringEvent,
   CateringEventInput,
+  InvoiceDocument,
   PartPaymentInput,
   PlanItemInput,
   Quote,
@@ -56,7 +57,7 @@ async function views(ctx: Ctx, rows: readonly EventRow[]): Promise<CateringEvent
     .execute()
   const invoices = await ctx.tx
     .selectFrom('segments.eventInvoice')
-    .select(['eventId', 'totalFils', 'creditedFils'])
+    .select(['eventId', 'totalFils', 'creditedFils', 'returnedFils'])
     .where('eventId', 'in', ids)
     .execute()
   return rows.map((row) => {
@@ -79,6 +80,9 @@ async function views(ctx: Ctx, rows: readonly EventRow[]): Promise<CateringEvent
       paidFils: invoices
         .filter((i) => i.eventId === e.id)
         .reduce((s, i) => s + i.totalFils - i.creditedFils, 0),
+      writtenOffFils: invoices
+        .filter((i) => i.eventId === e.id)
+        .reduce((s, i) => s + Math.max(0, i.creditedFils - i.returnedFils), 0),
     }
   })
 }
@@ -338,11 +342,12 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
   const lines = quote.lines as unknown as QuoteLine[]
   const invoices = await ctx.tx
     .selectFrom('segments.eventInvoice')
-    .select(['shares', 'totalFils', 'creditedFils'])
+    .select(['shares', 'totalFils', 'creditedFils', 'returnedFils'])
     .where('eventId', '=', eventId)
     .execute()
+  // A credit note takes money off what the client owes. Only what was also given back is asked for again.
   const carried = invoices.map((i) =>
-    standing(i.shares as unknown as QuoteAmount[], i.totalFils, i.creditedFils),
+    standing(i.shares as unknown as QuoteAmount[], i.totalFils, Math.min(i.creditedFils, i.returnedFils)),
   )
   const remaining = notYetInvoiced(
     lines.map((l) => ({ lineId: l.id, fils: l.unitFils * l.qty })),
@@ -431,6 +436,37 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
   })
   await ctx.live('segments', { id: eventId })
   return eventDetail(ctx, eventId)
+}
+
+/** A buyer correction: the new invoice takes the place of the credited one. Nothing new was sold or paid. */
+export async function onEventInvoiceReplaced(ctx: Ctx, invoice: InvoiceDocument) {
+  if (!invoice.replacesInvoiceId) return
+  const row = await ctx.tx
+    .updateTable('segments.eventInvoice')
+    // The credit note of the old one may have been counted just before.
+    .set({ invoiceId: invoice.id, invoiceNumber: invoice.number, creditedFils: 0 })
+    .where('invoiceId', '=', invoice.replacesInvoiceId)
+    .returning('eventId')
+    .executeTakeFirst()
+  if (!row) return
+  // The next part invoice goes to the corrected buyer too.
+  if (invoice.buyer?.trn) {
+    await ctx.tx
+      .updateTable('segments.event')
+      .set({ trn: invoice.buyer.trn, address: invoice.buyer.address ?? null })
+      .where('id', '=', row.eventId)
+      .execute()
+  }
+  await ctx.live('segments', { id: row.eventId })
+}
+
+/** The money of a part went back to the client. */
+export async function onEventRefund(ctx: Ctx, refund: { paymentId: string; amountFils: number }) {
+  await ctx.tx
+    .updateTable('segments.eventInvoice')
+    .set((eb) => ({ returnedFils: eb('returnedFils', '+', refund.amountFils) }))
+    .where('id', '=', refund.paymentId)
+    .execute()
 }
 
 export async function onEventCredit(ctx: Ctx, note: { invoiceId: string; totals: { totalFils: number } }) {

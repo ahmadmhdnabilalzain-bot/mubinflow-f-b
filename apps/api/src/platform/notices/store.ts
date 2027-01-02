@@ -15,6 +15,8 @@ import { defaultChoice } from './choices.ts'
 import { messengerFor } from './messenger.ts'
 import { serverKeys } from './push-key.ts'
 
+const MOST_DEVICES = 10
+
 /** The person asking. Alerts settings are always one's own. */
 const me = (ctx: Ctx): string => {
   if (!ctx.actor.id || ctx.actor.kind !== 'user') throw invalid('sign_in_needed', 'Sign in as yourself first')
@@ -127,6 +129,19 @@ export async function subscribe(ctx: Ctx, input: PushSubscriptionInput): Promise
       p256dh: input.keys.p256dh,
       auth: input.keys.auth,
     })
+    .execute()
+  // Every alert is sent to each of them in turn, so a person has only so many: the oldest give way.
+  await ctx.tx
+    .deleteFrom('platform.pushSubscription')
+    .where('userId', '=', userId)
+    .where('id', 'not in', (eb) =>
+      eb
+        .selectFrom('platform.pushSubscription')
+        .select('id')
+        .where('userId', '=', userId)
+        .orderBy('id', 'desc')
+        .limit(MOST_DEVICES),
+    )
     .execute()
 }
 

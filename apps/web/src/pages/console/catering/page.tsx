@@ -62,7 +62,7 @@ function List({ rows, onOpen }: { rows: CateringEvent[]; onOpen: (e: CateringEve
   const t = useT('segments')
   const format = useFormat()
   const due = (e: CateringEvent) =>
-    e.totalFils === null || e.status === 'cancelled' ? null : e.totalFils - e.paidFils
+    e.totalFils === null || e.status === 'cancelled' ? null : e.totalFils - e.paidFils - e.writtenOffFils
   return (
     <div className="grid gap-3">
       <Table

@@ -26,6 +26,16 @@ test('an owner imports stock, costs a dish, records waste and counts', async ({ 
   await panel.getByLabel('Quantity', { exact: true }).fill('200')
   await panel.getByRole('button', { name: 'Save recipe' }).click()
   await expect(panel.getByText('Cost of one portion: AED 3.60')).toBeVisible()
+  // A change set for later waits, and can be called off.
+  await panel.getByLabel('Quantity', { exact: true }).fill('250')
+  await panel.getByLabel('Starts on').fill('2099-01-01')
+  await panel.getByRole('button', { name: 'Save recipe' }).click()
+  await panel.getByText('Other versions (1)').click()
+  await expect(panel.getByText(/^Starts .*2099/)).toBeVisible()
+  await expect(panel.getByText('Cost of one portion: AED 3.60')).toBeVisible()
+  await expectGoodPage(page)
+  await panel.getByRole('button', { name: 'Cancel this change' }).click()
+  await expect(panel.getByText(/Other versions/)).toHaveCount(0)
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('row', { name: /Chicken sandwich.*3\.60.*14\.4%/ })).toBeVisible()
 
@@ -207,3 +217,76 @@ test('the photo taken of wasted food can be seen again', async ({ page }) => {
   expect(opened.headers()['content-type']).toContain('image/')
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a count on a phone keeps going without a connection and sends later, in ${lang}`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    if (lang === 'ar') await useArabic(page)
+    const t =
+      lang === 'en'
+        ? {
+            all: 'Count everything',
+            arrange: 'Change the order',
+            done: 'Done',
+            up: 'Move Rice up',
+            code: 'Barcode',
+            which: /Which item has the code/,
+            waiting: /Kept on this phone until the connection is back: 1/,
+            counted: '1 of 2 counted',
+          }
+        : {
+            all: 'جرد كل شيء',
+            arrange: 'تغيير الترتيب',
+            done: 'تم',
+            up: 'انقل Rice إلى الأعلى',
+            code: 'الباركود',
+            which: /أي صنف يحمل الرمز/,
+            waiting: /محفوظة على هذا الهاتف حتى يعود الاتصال: 1/,
+            counted: '',
+          }
+    const { branchId } = await signUp(page)
+    for (const name of ['Flour', 'Rice']) {
+      await api(page.request, stockApi.saveIngredient, {
+        branchId,
+        params: { id: crypto.randomUUID() },
+        body: { name, category: 'dry', baseUnit: 'g', storage: 'ambient' },
+      })
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/stock/count')
+    await page.getByRole('button', { name: t.all }).click()
+    const rows = page.locator('li[id^="count-"] span.text-lg')
+    await expect(rows).toHaveText(['Flour', 'Rice'])
+
+    // The walking order of the shelf.
+    await page.getByRole('button', { name: t.arrange }).click()
+    await page.getByRole('button', { name: t.up }).click()
+    await page.getByRole('button', { name: t.done, exact: true }).click()
+    await expect(rows).toHaveText(['Rice', 'Flour'])
+
+    // A code nobody knows yet is asked about once, then leads straight to its line.
+    const code = page.getByLabel(t.code, { exact: true })
+    await code.fill('6291001234567')
+    await code.press('Enter')
+    await page.getByLabel(t.which).selectOption({ label: 'Flour' })
+    await expect(page.getByLabel('Flour', { exact: true })).toBeFocused()
+    await page.getByLabel('Rice', { exact: true }).focus()
+    await code.fill('6291001234567')
+    await code.press('Enter')
+    await expect(page.getByLabel('Flour', { exact: true })).toBeFocused()
+    await expectGoodPage(page)
+
+    // Into the cold room: no signal.
+    await page.context().setOffline(true)
+    await page.getByLabel('Rice', { exact: true }).fill('4')
+    await page.getByLabel('Rice', { exact: true }).press('Enter')
+    await expect(page.getByText(t.waiting)).toBeVisible()
+    if (t.counted) await expect(page.getByText(t.counted)).toBeVisible()
+    await page.context().setOffline(false)
+    await expect(page.getByText(t.waiting)).toHaveCount(0, { timeout: 20_000 })
+    await page.reload()
+    await expect(page.getByLabel('Rice', { exact: true })).toHaveValue('4')
+  })
+}

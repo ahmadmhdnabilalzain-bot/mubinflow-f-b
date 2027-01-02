@@ -1,8 +1,10 @@
 import { type Count, type CountLine, stockApi } from '@mubinflow/contracts'
-import { Check } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowDown, ArrowUp, Check } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { BarcodeEntry } from '@/features/stock/barcode'
+import { useCountOutbox } from '@/features/stock/count-outbox'
 import { QtyField, useUnits } from '@/features/stock/units'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -13,9 +15,11 @@ import {
   Card,
   ChipGroup,
   EmptyState,
+  IconButton,
   PageHeader,
   PrintButton,
   QueryView,
+  SelectField,
   Table,
   useErrorText,
 } from '@/shared/ui'
@@ -109,13 +113,18 @@ function Start({ list, onOpen }: { list: Count[]; onOpen: (id: string) => void }
   )
 }
 
-/** One shelf at a time, on a phone. Every entry is saved as soon as the field is left, so a pause loses nothing. */
+/**
+ * One shelf at a time, on a phone, in the order the person walks it. Every entry is kept on the phone as soon as the
+ * field is left and sent when there is a connection, so a cold room without signal loses nothing.
+ */
 function Sheet({ id, onBack }: { id: string; onBack: () => void }) {
   const t = useT('stock')
   const name = useLocalName()
   const errorText = useErrorText('stock')
   const sheet = useApi(stockApi.countSheet, { params: { id }, live: ['stock.count'] })
+  const outbox = useCountOutbox(id)
   const [place, setPlace] = useState('')
+  const [arranging, setArranging] = useState(false)
   const submit = useAction(stockApi.submitCount, { refreshes: [stockApi.counts], onDone: onBack })
   return (
     <div className="mx-auto max-w-xl">
@@ -129,11 +138,20 @@ function Sheet({ id, onBack }: { id: string; onBack: () => void }) {
         }
       />
       <QueryView query={sheet}>
-        {({ count, places, lines }) => {
+        {({ count, places, lines: saved, barcodes }) => {
+          // What waits on the phone counts as counted.
+          const lines = saved.map((l) => {
+            const held = outbox.waiting.find(
+              (e) => e.ingredientId === l.ingredientId && e.placeId === l.placeId,
+            )
+            return held ? { ...l, countedQty: held.qty } : l
+          })
           const used = places.filter((p) => lines.some((l) => l.placeId === p.id))
           const chosen = used.find((p) => p.id === place)?.id ?? used[0]?.id ?? ''
+          const shelf = lines.filter((l) => l.placeId === chosen)
           return (
             <div className="grid gap-4">
+              <Finder lines={lines} barcodes={barcodes} onFound={(line) => setPlace(line.placeId)} />
               {used.length > 1 && (
                 <ChipGroup
                   label={t('count.shelf')}
@@ -142,16 +160,56 @@ function Sheet({ id, onBack }: { id: string; onBack: () => void }) {
                   options={used.map((p) => ({ value: p.id, label: name(p) }))}
                 />
               )}
-              <p className="text-ink-soft" role="status">
-                {t('count.progress', { done: count.counted, total: count.lines })}
-              </p>
-              <ul className="grid gap-3">
-                {lines
-                  .filter((l) => l.placeId === chosen)
-                  .map((l) => (
-                    <Shelf key={`${l.ingredientId}:${l.placeId}`} countId={id} line={l} />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-ink-soft" role="status">
+                  {t('count.progress', {
+                    done: lines.filter((l) => l.countedQty !== null).length,
+                    total: count.lines,
+                  })}
+                </p>
+                {shelf.length > 1 && (
+                  <Button variant="quiet" onClick={() => setArranging(!arranging)}>
+                    {t(arranging ? 'count.arranged' : 'count.arrange')}
+                  </Button>
+                )}
+              </div>
+              {outbox.waiting.length > 0 && (
+                <p role="status" className="rounded-card border border-line p-3 text-warn">
+                  {t('count.waiting', { count: outbox.waiting.length })}
+                </p>
+              )}
+              {outbox.refused.map(({ entry, error }) => (
+                <div
+                  key={entry.key}
+                  role="alert"
+                  className="flex items-center justify-between gap-2 text-danger"
+                >
+                  <span>
+                    {t('count.refused', {
+                      name: name(lines.find((l) => l.ingredientId === entry.ingredientId) ?? { name: '' }),
+                      reason: errorText(error),
+                    })}
+                  </span>
+                  <Button variant="quiet" onClick={() => outbox.dismiss(entry.key)}>
+                    {t('common:close')}
+                  </Button>
+                </div>
+              ))}
+              {arranging ? (
+                <Arrange lines={lines} placeId={chosen} />
+              ) : (
+                <ul className="grid gap-3">
+                  {shelf.map((l) => (
+                    <Shelf
+                      key={`${l.ingredientId}:${l.placeId}`}
+                      line={l}
+                      onEntered={(qty) =>
+                        outbox.add({ ingredientId: l.ingredientId, placeId: l.placeId, qty })
+                      }
+                    />
                   ))}
-              </ul>
+                </ul>
+              )}
               {submit.error && (
                 <p role="alert" className="text-danger">
                   {errorText(submit.error)}
@@ -160,7 +218,7 @@ function Sheet({ id, onBack }: { id: string; onBack: () => void }) {
               <Button
                 size="lg"
                 busy={submit.isPending}
-                disabled={count.counted === 0}
+                disabled={count.counted === 0 || outbox.waiting.length > 0}
                 onClick={() => submit.mutate({ params: { id } })}
               >
                 {t('count.finish')}
@@ -173,23 +231,135 @@ function Sheet({ id, onBack }: { id: string; onBack: () => void }) {
   )
 }
 
-function Shelf({ countId, line }: { countId: string; line: CountLine }) {
+const boxId = (line: { ingredientId: string; placeId: string }) =>
+  `count-${line.ingredientId}-${line.placeId}`
+
+/** A code on a pack takes the person to its line. An unknown one is asked about once. */
+function Finder({
+  lines,
+  barcodes,
+  onFound,
+}: {
+  lines: readonly CountLine[]
+  barcodes: readonly { code: string; ingredientId: string }[]
+  onFound: (line: CountLine) => void
+}) {
   const t = useT('stock')
+  const name = useLocalName()
+  const errorText = useErrorText('stock')
+  const [unknown, setUnknown] = useState<string | null>(null)
+  const [go, setGo] = useState<string | null>(null)
+  // What was just said, before the sheet has come back with it.
+  const [told, setTold] = useState<ReadonlyMap<string, string>>(new Map())
+  const link = useAction(stockApi.linkBarcode, { refreshes: [stockApi.countSheet] })
+  useEffect(() => {
+    if (!go) return
+    // The shelf may only just have been shown.
+    const row = document.getElementById(go)
+    row?.scrollIntoView({ block: 'center' })
+    row?.querySelector('input')?.focus()
+    setGo(null)
+  }, [go])
+  const show = (ingredientId: string) => {
+    const line = lines.find((l) => l.ingredientId === ingredientId)
+    if (!line) return false
+    onFound(line)
+    setGo(boxId(line))
+    return true
+  }
+  return (
+    <div className="grid gap-2">
+      <BarcodeEntry
+        onCode={(code) => {
+          const known = told.get(code) ?? barcodes.find((b) => b.code === code)?.ingredientId
+          setUnknown(known && show(known) ? null : code)
+        }}
+      />
+      {unknown !== null && (
+        <SelectField
+          label={t('count.which', { code: unknown })}
+          value=""
+          placeholder={t('recipe.choose')}
+          options={[
+            ...new Map(
+              lines.map((l) => [l.ingredientId, { value: l.ingredientId, label: name(l) }]),
+            ).values(),
+          ]}
+          onChange={(e) => {
+            const ingredientId = e.target.value
+            link.mutate({ params: { code: unknown }, body: { ingredientId } })
+            setTold(new Map(told).set(unknown, ingredientId))
+            setUnknown(null)
+            show(ingredientId)
+          }}
+        />
+      )}
+      {link.error && (
+        <p role="alert" className="text-danger">
+          {errorText(link.error)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Arrange({ lines, placeId }: { lines: readonly CountLine[]; placeId: string }) {
+  const t = useT('stock')
+  const name = useLocalName()
+  const errorText = useErrorText('stock')
+  const save = useAction(stockApi.arrangeShelf, { refreshes: [stockApi.countSheet] })
+  const shelf = lines.filter((l) => l.placeId === placeId)
+  const move = (from: number, to: number) => {
+    const next = [...shelf]
+    next.splice(to, 0, ...next.splice(from, 1))
+    // The other shelves keep their order.
+    const all = [...next, ...lines.filter((l) => l.placeId !== placeId)]
+    save.mutate({ body: { ingredientIds: [...new Set(all.map((l) => l.ingredientId))] } })
+  }
+  return (
+    <>
+      {save.error && (
+        <p role="alert" className="text-danger">
+          {errorText(save.error)}
+        </p>
+      )}
+      <ol className="grid gap-2">
+        {shelf.map((l, i) => (
+          <li
+            key={l.ingredientId}
+            className="flex items-center gap-2 rounded-card border border-line bg-surface p-2"
+          >
+            <span className="flex-1 text-lg">{name(l)}</span>
+            <IconButton
+              size="lg"
+              label={t('count.up', { name: name(l) })}
+              disabled={i === 0 || save.isPending}
+              onClick={() => move(i, i - 1)}
+            >
+              <ArrowUp className="size-5" aria-hidden />
+            </IconButton>
+            <IconButton
+              size="lg"
+              label={t('count.down', { name: name(l) })}
+              disabled={i === shelf.length - 1 || save.isPending}
+              onClick={() => move(i, i + 1)}
+            >
+              <ArrowDown className="size-5" aria-hidden />
+            </IconButton>
+          </li>
+        ))}
+      </ol>
+    </>
+  )
+}
+
+function Shelf({ line, onEntered }: { line: CountLine; onEntered: (qty: number | null) => void }) {
   const name = useLocalName()
   const format = useFormat()
   const units = useUnits()
-  const errorText = useErrorText('stock')
   const [value, setValue] = useState(line.countedQty)
-  const save = useAction(stockApi.countLine, { refreshes: [stockApi.countSheet] })
-  const store = () => {
-    if (value === line.countedQty && !save.isError) return
-    save.mutate({
-      params: { id: countId },
-      body: { ingredientId: line.ingredientId, placeId: line.placeId, qty: value },
-    })
-  }
   return (
-    <li className="grid gap-2 rounded-card border border-line bg-surface p-3">
+    <li id={boxId(line)} className="grid gap-2 rounded-card border border-line bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-lg font-medium">{name(line)}</span>
         {line.countedQty !== null && (
@@ -207,16 +377,10 @@ function Shelf({ countId, line }: { countId: string; line: CountLine }) {
         start={line.bottleQty ? 'bottle' : ''}
         units={units(line)}
         onChange={setValue}
-        onDone={store}
+        onDone={() => {
+          if (value !== line.countedQty) onEntered(value)
+        }}
       />
-      {save.isError && (
-        <p role="alert" className="text-danger">
-          {errorText(save.error)}{' '}
-          <button type="button" className="font-medium underline" onClick={store}>
-            {t('common:retry')}
-          </button>
-        </p>
-      )}
     </li>
   )
 }

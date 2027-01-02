@@ -916,6 +916,13 @@ export const peopleApi = {
     response: Ok,
   }),
 
+  myPapers: endpoint({
+    method: 'GET',
+    path: '/people/me/papers',
+    summary: 'My documents that run out within two months, or already have',
+    access: 'people.self',
+    response: z.array(z.object({ id: Id, kind: DocumentKind, expiresOn: IsoDate, daysLeft: z.int() })),
+  }),
   myRota: endpoint({
     method: 'GET',
     path: '/people/me/rota',
