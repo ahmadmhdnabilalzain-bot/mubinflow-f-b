@@ -66,7 +66,23 @@ const SendOptions = z.object({
   rush: z.boolean().default(false),
 })
 
+/** The answers to "a price has changed since this was saved". */
+const PRICE_ANSWERS = {
+  /** What the waiter was told each of these costs now, and said yes to. */
+  prices: z
+    .array(z.object({ lineId: Id, nowFils: z.int() }))
+    .max(300)
+    .optional(),
+  /** The guest was promised the old price. For those who may change prices. */
+  keepPrices: z.boolean().optional(),
+}
+export type PriceAnswers = {
+  prices?: { lineId: string; nowFils: number }[] | undefined
+  keepPrices?: boolean | undefined
+}
+
 export const AddLinesInput = SendOptions.extend({
+  ...PRICE_ANSWERS,
   lines: z.array(OrderLineInput).min(1).max(100),
   /** Send to the kitchen in the same step. */
   send: z.boolean().default(false),
@@ -76,6 +92,7 @@ export const AddLinesInput = SendOptions.extend({
 export type AddLinesInput = z.input<typeof AddLinesInput>
 
 export const SendInput = SendOptions.extend({
+  ...PRICE_ANSWERS,
   /** Only these unsent lines. Empty means all of them. */
   lineIds: z.array(Id).max(300).optional(),
   confirmAllergy: z.boolean().default(false),
@@ -782,6 +799,7 @@ export const orderingApi = {
     path: '/ordering/orders/:id/lines',
     summary: 'Add items, and send them if asked',
     ...take,
+    approval: true,
     params: IdParams,
     body: AddLinesInput,
     response: Order,
@@ -823,6 +841,7 @@ export const orderingApi = {
     path: '/ordering/orders/:id/send',
     summary: 'Send unsent items to the kitchen and bar',
     ...take,
+    approval: true,
     params: IdParams,
     body: SendInput,
     response: Order,

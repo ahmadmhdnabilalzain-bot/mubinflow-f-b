@@ -189,7 +189,7 @@ export function Receipt({
           {doc.lines.map((line) => (
             <tr key={line.lineId} className="border-b border-black/20 align-top">
               <td className="py-1">
-                {narrow && `${line.qty / 1000} × `}
+                {narrow && (line.soldBy === 'weight' ? `${line.qty / 1000} g · ` : `${line.qty / 1000} × `)}
                 {line.name}
                 {line.nameAr && (
                   <span className="block">
@@ -216,8 +216,13 @@ export function Receipt({
               </td>
               {!narrow && (
                 <>
-                  <td className="py-1 text-end num">{line.qty / 1000}</td>
-                  <td className="py-1 text-end num">{aed(unitPriceSold(line))}</td>
+                  <td className="py-1 text-end num">
+                    {line.soldBy === 'weight' ? `${line.qty / 1000} g` : line.qty / 1000}
+                  </td>
+                  <td className="py-1 text-end num">
+                    {aed(unitPriceSold(line))}
+                    {line.soldBy === 'weight' && ' / kg'}
+                  </td>
                   <td className="py-1 text-end num">
                     <bdi>
                       {line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory} · {aed(line.vatFils)}

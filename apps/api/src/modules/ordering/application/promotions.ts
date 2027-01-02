@@ -1,7 +1,7 @@
 import type { Channel } from '@mubinflow/contracts'
 import { idTime } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
-import { offerDiscountIds, offersFor, recordUses } from '../../catalog/index.ts'
+import { offerDiscountIds, offersFor, offersMayMatter, recordUses } from '../../catalog/index.ts'
 import { onOrderChanged } from './shared.ts'
 import { billable, hasPayments, loadState, lockOrder, resetSplit } from './state.ts'
 
@@ -11,6 +11,8 @@ import { billable, hasPayments, loadState, lockOrder, resetSplit } from './state
  * Once money was taken nothing moves.
  */
 export async function applyPromotionDiscounts(ctx: Ctx, orderId: string): Promise<void> {
+  // Every change to every order comes here: reading the whole order is left for when an offer could touch it.
+  if (!(await offersMayMatter(ctx, orderId))) return
   const order = await lockOrder(ctx, orderId)
   if (order.status !== 'open' || order.practice) return
   const state = await loadState(ctx, order)

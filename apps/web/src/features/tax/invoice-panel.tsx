@@ -63,7 +63,8 @@ function Detail({ detail }: { detail: InvoiceDetail }) {
         {invoice.lines.map((line) => (
           <li key={line.lineId} className="flex justify-between gap-3 py-2">
             <span>
-              {format.number(line.qty / 1000)} × {name(line)}
+              {line.soldBy === 'weight' ? format.qty(line.qty, 'g') : `${format.number(line.qty / 1000)} ×`}{' '}
+              {name(line)}
             </span>
             <span className="num">{format.money(line.amountFils)}</span>
           </li>

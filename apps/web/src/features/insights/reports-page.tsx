@@ -17,7 +17,7 @@ import { WhatIfView } from './what-if-view.tsx'
 
 const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches', 'custom'],
-  menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
+  menu: ['items', 'sections', 'brands', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
   ahead: ['ask', 'forecast', 'dishes', 'prep', 'what_if', 'actions', 'summaries'],
 } as const

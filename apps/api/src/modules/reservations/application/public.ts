@@ -8,6 +8,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import { walletLinks } from '../../../platform/wallet/index.ts'
 import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
@@ -326,6 +327,38 @@ export async function myBooking(ctx: PublicCtx, token: string) {
     await checkBookingPayments(c, row.id)
     return guestView(c, row)
   })
+}
+
+export async function myWallet(ctx: PublicCtx, link: string) {
+  const booking = await onMine(ctx, link, async (c, row) => {
+    const view = await guestView(c, row)
+    if (view.status !== 'booked') throw conflict('reservation_over', 'This reservation is over')
+    return { ...view, id: row.id, language: row.language as 'en' | 'ar' }
+  })
+  const where = await venue(ctx, booking.branchId)
+  const ar = booking.language === 'ar'
+  const date = new Intl.DateTimeFormat(ar ? 'ar-AE-u-nu-latn' : 'en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Dubai',
+  }).format(new Date(booking.at))
+  return walletLinks(
+    ctx.services,
+    {
+      kind: 'booking',
+      serial: booking.id,
+      venue: ar ? (where.nameAr ?? where.name) : where.name,
+      title: ar ? 'حجز طاولة' : 'Table booking',
+      language: booking.language,
+      color: where.brand.color,
+      fields: [
+        { key: 'when', label: ar ? 'الموعد' : 'When', value: date },
+        { key: 'people', label: ar ? 'الأشخاص' : 'Guests', value: String(booking.partySize) },
+        { key: 'name', label: ar ? 'الاسم' : 'Name', value: booking.name },
+      ],
+    },
+    ctx.now,
+  )
 }
 
 export async function myDeposit(ctx: PublicCtx, link: string) {

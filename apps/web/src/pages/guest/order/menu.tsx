@@ -86,7 +86,11 @@ function Dish({
         {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
         {contains && <span className="text-sm text-ink-soft">{contains}</span>}
         <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
-          <span className="font-semibold num">{x.money(item.priceFils)}</span>
+          <span className="font-semibold num">
+            {item.askStaff === 'by_weight'
+              ? x.t('per_kg', { price: x.money(item.priceFils) })
+              : x.money(item.priceFils)}
+          </span>
           {item.usualPriceFils !== null && (
             <s className="text-sm text-ink-soft num">{x.money(item.usualPriceFils)}</s>
           )}

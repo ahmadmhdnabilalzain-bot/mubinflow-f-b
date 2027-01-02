@@ -15,8 +15,9 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
+import { branchChanges } from './branch-menu.ts'
 import { stockAllergens } from './stock-allergens.ts'
-import { stockFacts } from './stock-follow.ts'
+import { followsStock, stockFacts } from './stock-follow.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
@@ -98,6 +99,8 @@ export async function sellableMenu(
 }
 
 async function hiddenByStock(ctx: Ctx, items: readonly SellableItem[]): Promise<ReadonlySet<string>> {
+  // A branch whose menu does not follow its stock hides nothing, and an order is not the place to read stock figures.
+  if (!(await followsStock(ctx))) return new Set()
   const stock = await stockFacts(ctx)
   if (stock.settings.show !== 'hide') return new Set()
   const emptied = (item: SellableItem) =>
@@ -135,6 +138,7 @@ async function loadItems(
           .execute()
   const all = [...new Set([...ids, ...choices.map((c) => c.itemId)])]
   const branch = await getBranch(ctx)
+  const own = await branchChanges(ctx)
   const noAlcohol = menuRules(branch, localDate(ctx.now)).some((r) => r.requirement === 'no_alcohol')
   const rows = (
     await tx
@@ -144,10 +148,15 @@ async function loadItems(
       .where('status', '=', 'active')
       .orderBy('name')
       .execute()
-  ).filter(
-    (r) =>
-      !r.notInBranches.includes(branch.id) && !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
   )
+    .filter(
+      (r) =>
+        !r.notInBranches.includes(branch.id) &&
+        !own.hides(r.id) &&
+        !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
+    )
+    // The branch's own price is what offers are taken off.
+    .map((r) => ({ ...r, priceFils: own.priceOf(r.id, r.priceFils) }))
   const sold = new Set(rows.map((r) => r.id))
   const links = await tx
     .selectFrom('catalog.itemOptionGroup as l')

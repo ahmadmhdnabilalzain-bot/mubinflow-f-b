@@ -57,8 +57,8 @@ export async function askToConfirm(
     : { confirm: true }
 }
 
-/** With the right code the number is proven, and what was asked for now counts. */
-export async function confirmAsked(ctx: Ctx, number: string, code: string): Promise<boolean> {
+/** With the right code the number is proven, and what was asked for now counts. Null: the code was wrong. */
+export async function confirmAsked(ctx: Ctx, number: string, code: string) {
   // Any code of the last minutes is taken, as messages can arrive out of order. Wrong tries count over all of them.
   const open = await ctx.tx
     .selectFrom('guests.joinRequest')
@@ -70,7 +70,7 @@ export async function confirmAsked(ctx: Ctx, number: string, code: string): Prom
     .forUpdate()
     .execute()
   const [first] = open
-  if (!first || open.reduce((sum, r) => sum + r.tries, 0) >= LIMITS.tries) return false
+  if (!first || open.reduce((sum, r) => sum + r.tries, 0) >= LIMITS.tries) return null
   const hash = await codeHash(ctx, number, code)
   const request = open.find((r) => r.codeHash === hash)
   await ctx.tx
@@ -78,10 +78,10 @@ export async function confirmAsked(ctx: Ctx, number: string, code: string): Prom
     .set(request ? { confirmedAt: ctx.now.toISOString() } : { tries: first.tries + 1 })
     .where('id', '=', (request ?? first).id)
     .execute()
-  if (!request) return false
+  if (!request) return null
   const id = await guestByPhone(ctx, number)
   const guest = id ? await resolveGuest(ctx, id) : null
-  if (!guest) return false
+  if (!guest) return null
   for (const channel of request.channels as MarketingChannel[]) {
     await recordConsent(ctx, guest.id, {
       purpose: 'marketing',
@@ -91,5 +91,5 @@ export async function confirmAsked(ctx: Ctx, number: string, code: string): Prom
       language: request.language as 'en' | 'ar',
     })
   }
-  return true
+  return { guest, language: request.language as 'en' | 'ar' }
 }

@@ -8,10 +8,12 @@ import {
   type SegmentRule,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { Plus, X } from 'lucide-react'
+import { Plus, Sparkles, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { AssistantDialog } from '@/features/guests/assistant-dialog.tsx'
+import { ComparisonNote } from '@/features/guests/comparison-note.tsx'
 import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -35,7 +37,7 @@ import {
 
 export default function MarketingPage() {
   const t = useT('guests')
-  const [dialog, setDialog] = useState<'segment' | 'campaign' | 'rules' | null>(null)
+  const [dialog, setDialog] = useState<'assistant' | 'segment' | 'campaign' | 'rules' | null>(null)
   const segments = useApi(guestsApi.segments, { live: ['guests'] })
   const campaigns = useApi(guestsApi.campaigns, { live: ['guests'] })
   return (
@@ -45,7 +47,14 @@ export default function MarketingPage() {
         intro={t('marketing.intro')}
         actions={
           <>
-            <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setDialog('campaign')}>
+            <Button icon={<Sparkles className="size-4" aria-hidden />} onClick={() => setDialog('assistant')}>
+              {t('assistant.open')}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Plus className="size-4" aria-hidden />}
+              onClick={() => setDialog('campaign')}
+            >
               {t('marketing.new_campaign')}
             </Button>
             <Button variant="secondary" onClick={() => setDialog('segment')}>
@@ -106,6 +115,7 @@ export default function MarketingPage() {
           </QueryView>
         </Card>
       </div>
+      {dialog === 'assistant' && <AssistantDialog onClose={() => setDialog(null)} />}
       {dialog === 'segment' && <SegmentDialog onClose={() => setDialog(null)} />}
       {dialog === 'campaign' && <CampaignDialog onClose={() => setDialog(null)} />}
       {dialog === 'rules' && campaigns.data && (
@@ -158,6 +168,7 @@ function One({ campaign }: { campaign: Campaign }) {
           })}
         </p>
       )}
+      {campaign.comparison && <ComparisonNote comparison={campaign.comparison} />}
       {campaign.status !== 'cancelled' && (
         <div className="flex flex-wrap gap-2">
           {can('guests.export') && (

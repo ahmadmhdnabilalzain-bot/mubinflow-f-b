@@ -1,0 +1,98 @@
+import { guestOrderingApi, publicPageApi, reservationsApi } from '@mubinflow/contracts'
+import type { Page } from '@playwright/test'
+import { api, expect, expectGoodPage, signUp, test } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
+
+/** Set MF_LOOK to a folder to keep pictures of these journeys and look at them. */
+const look = async (page: Page, name: string) => {
+  if (process.env.MF_LOOK) await page.screenshot({ path: `${process.env.MF_LOOK}/${name}.png` })
+}
+
+async function venue(page: Page) {
+  const company = await signUp(page)
+  const { branchId } = company
+  await stockVenue(company)
+  const {
+    url: _url,
+    paused: _paused,
+    busy: _busy,
+    ...shop
+  } = await api(page.request, guestOrderingApi.getShop, { branchId })
+  await api(page.request, guestOrderingApi.saveShop, {
+    body: { ...shop, enabled: true, pickup: true },
+    branchId,
+  })
+  const rules = await api(page.request, reservationsApi.getRules, { branchId })
+  await api(page.request, reservationsApi.saveRules, { body: { ...rules, online: true }, branchId })
+  return company
+}
+
+for (const arabic of [false, true]) {
+  const words = arabic
+    ? {
+        publish: 'نشر الصفحة',
+        save: 'حفظ الصفحة',
+        saved: 'تم الحفظ',
+        dineIn: 'الأكل في المطعم',
+        pickup: 'استلام',
+        chat: 'تحدث معنا',
+        booked: 'حجزوا',
+      }
+    : {
+        publish: 'Publish the page',
+        save: 'Save page',
+        saved: 'Saved',
+        dineIn: 'Dine in',
+        pickup: 'Pick-up',
+        chat: 'Chat with us',
+        booked: 'Booked',
+      }
+  test(`the owner publishes the page and a guest from Instagram chooses (${arabic ? 'ar' : 'en'})`, async ({
+    page,
+    browser,
+  }) => {
+    const company = await venue(page)
+    if (arabic) await page.addInitScript(() => localStorage.setItem('mf.lang', 'ar'))
+    await page.goto('/settings/public-page')
+    const name = `our-place-${Date.now()}-${arabic ? 'ar' : 'en'}`
+    await page.getByRole('textbox', { name: arabic ? 'الاسم في العنوان' : 'Name in the address' }).fill(name)
+    await page.getByLabel(arabic ? 'رقم واتساب' : 'WhatsApp number').fill('0501234567')
+    await page.getByLabel(words.publish).click()
+    await page.getByRole('button', { name: words.save }).click()
+    await expect(page.getByText(`/v/${name}?from=instagram`)).toBeVisible()
+    await expectGoodPage(page)
+    await look(page, `page-settings-${arabic ? 'ar' : 'en'}`)
+
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: arabic ? 'ar-AE' : 'en-AE',
+    })
+    const guest = await context.newPage()
+    await guest.goto(`/v/${name}?from=instagram`)
+    const dineIn = guest.getByRole('link', { name: words.dineIn })
+    await expect(dineIn).toBeVisible()
+    // Delivery is not offered by this venue, so the page does not mention it.
+    await expect(guest.locator('a[href*="way=delivery"]')).toHaveCount(0)
+    await expect(guest.getByRole('link', { name: words.chat })).toHaveAttribute(
+      'href',
+      'https://wa.me/971501234567',
+    )
+    await expectGoodPage(guest)
+    await look(guest, `page-guest-${arabic ? 'ar' : 'en'}`)
+    await guest.getByRole('link', { name: words.pickup }).click()
+    await expect(guest).toHaveURL(new RegExp(`/order/${company.branchId}\\?way=pickup`))
+    await guest.goBack()
+    await guest.getByRole('link', { name: words.dineIn }).click()
+    await expect(guest).toHaveURL(new RegExp(`/book/${company.branchId}`))
+
+    await expect
+      .poll(async () => {
+        const view = await api(page.request, publicPageApi.settings, {
+          params: { branchId: company.branchId },
+        })
+        return view.sources.find((s) => s.source === 'instagram')?.choices
+      })
+      .toBe(2)
+    await context.close()
+  })
+}

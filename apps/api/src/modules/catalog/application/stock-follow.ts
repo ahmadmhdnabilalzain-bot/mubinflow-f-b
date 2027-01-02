@@ -2,12 +2,14 @@
  * The menu follows the stock. Stock says how many portions can be made; this decides what leaves the menu and comes
  * back, keeps the record of it and tells people. What a person switched by hand is never changed here.
  */
+
 import { CatalogSettings, type EventPayload, type StockFollowRow } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
+import { once } from '../../../platform/remember.ts'
 import {
   type Follow,
   isKept,
@@ -78,22 +80,27 @@ const STATE = [
 export async function stockFacts(ctx: Ctx) {
   const settings = await followSettings(ctx)
   const follow = followOf(settings)
-  const states = (await ctx.tx
-    .selectFrom('catalog.stockState')
-    .select(STATE)
-    .where('branchId', '=', ctx.branch)
-    .execute()) as unknown as State[]
+  const here = `${ctx.companyId} ${ctx.branch}`
+  const states = (await once(ctx.tx, 'catalog.stockState', here, () =>
+    ctx.tx.selectFrom('catalog.stockState').select(STATE).where('branchId', '=', ctx.branch).execute(),
+  )) as unknown as State[]
   const never = new Set(
-    (await ctx.tx.selectFrom('catalog.stockNever').select('itemId').execute()).map((r) => r.itemId),
+    (
+      await once(ctx.tx, 'catalog.stockNever', ctx.companyId, () =>
+        ctx.tx.selectFrom('catalog.stockNever').select('itemId').execute(),
+      )
+    ).map((r) => r.itemId),
   )
   const kept = new Map(
     (
-      await ctx.tx
-        .selectFrom('catalog.availability')
-        .select(['itemId', 'optionId', 'haveItSince'])
-        .where('branchId', '=', ctx.branch)
-        .where('haveItSince', 'is not', null)
-        .execute()
+      await once(ctx.tx, 'catalog.availability', `kept ${here}`, () =>
+        ctx.tx
+          .selectFrom('catalog.availability')
+          .select(['itemId', 'optionId', 'haveItSince'])
+          .where('branchId', '=', ctx.branch)
+          .where('haveItSince', 'is not', null)
+          .execute(),
+      )
     ).map((r) => [idOf(r), r.haveItSince]),
   )
   const byId = new Map(states.map((s) => [idOf(s), s]))
@@ -102,6 +109,14 @@ export async function stockFacts(ctx: Ctx) {
     return state ? offByStock(follow, state, never.has(id), kept.get(id) ?? null) : false
   }
   return { settings, follow, byId, never, kept, off }
+}
+
+/**
+ * Which dishes and options the stock takes off. A branch whose menu does not follow its stock takes none off, and an
+ * order is not the place to read its stock figures.
+ */
+export async function offNow(ctx: Ctx): Promise<(id: string) => boolean> {
+  return (await followsStock(ctx)) ? (await stockFacts(ctx)).off : () => false
 }
 
 async function namesOf(ctx: Ctx, ids: readonly string[]) {

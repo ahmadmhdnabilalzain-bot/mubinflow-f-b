@@ -107,7 +107,9 @@ export function BillPage({ token }: { token: string }) {
             // biome-ignore lint/suspicious/noArrayIndexKey: a bill's lines have no identity of their own here
             <li key={i} className="flex justify-between gap-3">
               <span>
-                <span className="num">{line.qty / 1000} × </span>
+                <span className="num">
+                  {line.weighed ? `${x.t('grams', { grams: line.qty / 1000 })} · ` : `${line.qty / 1000} × `}
+                </span>
                 {x.name(line)}
               </span>
               <span className="num">{x.money(line.amountFils)}</span>

@@ -224,4 +224,4 @@ Regression tests: `apps/api/test/two-servers.test.ts` (3, all fail with the old 
 
 More stock-only runs on the old code with the same delays failed 2 of 36, 4 of 42 and 2 of 42. The inbox failure never showed by itself; its cause rests on the delay above.
 
-On `claude/stage-5` e093ff78: lint and typecheck clean, `vitest run` 443 files, 3470 tests passed. Build, browser tests and the deploy test were not run again: the only product change is the time `pull` writes down. GitHub CI has not run and nothing is on `main`.
+On `claude/stage-5` 16abf469: lint and typecheck clean, `vitest run` 461 files, 3559 tests passed. The loops ran on e093ff78. Build, browser tests and the deploy test were not run again: the only product change is the time `pull` writes down. GitHub CI has not run and nothing is on `main`.
