@@ -964,6 +964,46 @@ describe('comps and tokens', () => {
   })
 })
 
+describe('what a token and a cover are good for', () => {
+  it('takes a token for one drink, not for a bottle or several at once', async () => {
+    const c = await club()
+    await openNight(c)
+    const { orderId, id: tabId } = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Table' } })
+    await idChecked(c.owner, orderId)
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: orderId },
+      body: {
+        lines: [
+          { menuItemId: c.menu.items.bottle, qty: 1_000 },
+          { menuItemId: c.menu.items.mojito, qty: 3_000 },
+        ],
+        send: true,
+      },
+    })
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tabId },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    const { codes } = await c.owner.call(nightlifeApi.issueTokens, { body: { count: 1 } })
+    const lines = (await c.owner.call(orderingApi.order, { params: { id: orderId } })).lines
+    const use = (line: number) =>
+      c.owner.call(nightlifeApi.redeemToken, {
+        body: { orderId, lineId: lines[line]?.id as string, code: codes[0] as string },
+      })
+    await expect(use(0)).rejects.toMatchObject({ code: 'token_too_dear' })
+    await expect(use(1)).rejects.toMatchObject({ code: 'token_one_drink' })
+    await use(2)
+  })
+
+  it('asks for a wristband where the cover carries drink credit, so the credit is not lost', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    await expect(admit(c.company, id, { people: 2 })).rejects.toMatchObject({ code: 'wristband_needed' })
+    expect((await c.owner.call(nightlifeApi.doorBoard)).event?.inside).toBe(0)
+    expect(await admit(c.company, id, { people: 2, wristband: 'K1' })).toMatchObject({ creditFils: 12_000 })
+  })
+})
+
 describe('shisha', () => {
   it('keeps to the seats of the permit and says when coal is due', async () => {
     const c = await club()

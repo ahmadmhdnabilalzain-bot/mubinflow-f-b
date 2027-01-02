@@ -19,6 +19,8 @@ export const NightSettings = z.object({
   /** What one manager may give away in one night, and how many drink tokens. */
   compLimitFils: Money.default(50_000),
   tokenLimit: z.int().min(0).max(1000).default(20),
+  /** A drink token is for one drink priced up to this, never a bottle. */
+  tokenMaxFils: Money.default(10_000),
   /** Seats the shisha permit allows. Zero means no shisha sessions until it is entered. */
   shishaSeats: z.int().min(0).max(2000).default(0),
   coalEveryMinutes: z.int().min(5).max(120).default(20),
