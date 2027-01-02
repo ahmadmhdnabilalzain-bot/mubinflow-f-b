@@ -388,5 +388,19 @@
   "feature.catering": "التموين والأكشاك المؤقتة",
   "feature.bakery": "المخبز",
   "feature.counter": "المقاهي والمقاصف",
-  "feature.groups": "المجموعات والامتياز"
+  "feature.groups": "المجموعات والامتياز",
+  "nav.resellers": "الموزعون",
+  "reseller.intro": "شركات تعيد بيع النظام. لكل منها موظفوها وعملاؤها وأسعارها ودفاترها.",
+  "reseller.add": "إضافة موزّع",
+  "reseller.none": "لا يوجد موزعون بعد",
+  "reseller.name": "اسم الشركة",
+  "reseller.ownerName": "اسم المالك",
+  "reseller.email": "بريد المالك",
+  "reseller.password": "كلمة المرور الأولى",
+  "reseller.ended": "منتهي",
+  "reseller.end": "إنهاء",
+  "reseller.end_title": "إنهاء {name}؟",
+  "reseller.end_body": "لن يتمكن موظفوهم من الدخول. يبقى عملاؤهم ويشترون منا من الآن.",
+  "customers.sold_by": "عبر {name}",
+  "subscription.help_from": "المساعدة من {name}"
 }

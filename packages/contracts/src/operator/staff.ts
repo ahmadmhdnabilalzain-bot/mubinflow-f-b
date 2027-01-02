@@ -97,7 +97,14 @@ export const operatorStaffApi = {
     path: '/operator/me',
     summary: 'Who is signed in to the console',
     access: 'operator',
-    response: z.object({ id: Id, name: z.string(), email: z.string(), role: OperatorRole }),
+    response: z.object({
+      id: Id,
+      name: z.string(),
+      email: z.string(),
+      role: OperatorRole,
+      /** The reseller the person works for. null: the seller itself. */
+      resellerName: z.string().nullable(),
+    }),
   }),
   changeOperatorPassword: endpoint({
     method: 'PUT',
@@ -130,5 +137,38 @@ export const operatorStaffApi = {
     params: IdParams,
     body: OperatorMemberChange,
     response: OperatorMember,
+  }),
+}
+
+export const Reseller = z.object({ id: Id, name: z.string(), disabled: z.boolean(), customers: z.int() })
+export type Reseller = z.infer<typeof Reseller>
+
+export const ResellerInput = z.object({ name: Name, ownerName: Name, email: z.email(), password: Password })
+export type ResellerInput = z.infer<typeof ResellerInput>
+
+export const resellerApi = {
+  listResellers: endpoint({
+    method: 'GET',
+    path: '/operator/resellers',
+    summary: 'Firms that sell the system on',
+    access: 'operator',
+    response: z.array(Reseller),
+  }),
+  createReseller: endpoint({
+    method: 'POST',
+    path: '/operator/resellers',
+    summary: 'Add a reseller and its first owner',
+    access: 'operator',
+    secret: true,
+    body: ResellerInput,
+    response: z.object({ id: Id }),
+  }),
+  endReseller: endpoint({
+    method: 'DELETE',
+    path: '/operator/resellers/:id',
+    summary: 'End a reseller; its customers stay with the seller',
+    access: 'operator',
+    params: IdParams,
+    response: Ok,
   }),
 }

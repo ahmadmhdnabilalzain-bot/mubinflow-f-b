@@ -114,6 +114,8 @@ export const Subscription = z.object({
   charges: z.array(Charge),
   plans: z.array(PlanPrice),
   support: z.object({
+    /** The reseller's name, when the company buys from one. */
+    name: z.string().nullable(),
     phone: z.string().nullable(),
     email: z.string().nullable(),
     hours: z.string().nullable(),

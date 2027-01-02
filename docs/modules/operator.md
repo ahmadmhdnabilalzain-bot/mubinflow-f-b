@@ -21,6 +21,12 @@ The console of the business that sells the system, and what a Company sees of it
 1. `node apps/api/src/cli.ts operator-owner you@company.ae Name` on the cloud prints a first password. From then on new companies start on a trial. An installation with no seller account never limits anything.
 2. Sign in at `/operator/login`, set up two-step sign-in, then fill in "Our business" and choose the sign-in under "Our books". That makes the seller a Company of its own: its invoices, VAT return and ledger are the product's.
 
+## Resellers
+
+The seller adds a reseller with its first owner (`/operator/resellers`). A reseller is the same console under its own name, limited to the customers it signed up: every customer action goes through one lookup in `application/customers.ts`. It has its own people, price list, support contact and, once it fills in "Our business", its own books: its customers are invoiced from its own company, under its own tax number. Trial length, the price of a pause, messages to everybody and the licence key stay the seller's. Ending a reseller closes its accounts and moves its customers to the seller.
+
+What a reseller owes the seller is not modelled: no wholesale price and no invoice to resellers. A reseller can price or give trials as it likes.
+
 ## What an account allows
 
 Changes apply when a business day starts, never during service, and are announced ahead.

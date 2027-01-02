@@ -4,6 +4,7 @@ import { type Tx, withCompany } from '../../../platform/db.ts'
 import type { Services } from '../../../platform/services.ts'
 import { type AccountFacts, type Standing, standingOn } from '../domain/account.ts'
 import { licensed } from './licence.ts'
+import { sellerCompanies } from './sellers.ts'
 
 /** The hour a company's day turns when no branch is in question. */
 export const COMPANY_CLOSING_HOUR = 5
@@ -21,8 +22,7 @@ async function known(tx: Tx): Promise<Known | null> {
   const subscription = await tx.selectFrom('operator.subscription').selectAll().executeTakeFirst()
   if (!subscription) return null
   // The seller does not sell to itself, whatever order its business was set up in.
-  const seller = await tx.selectFrom('operator.business').select('sellerCompanyId').executeTakeFirst()
-  if (seller?.sellerCompanyId === subscription.companyId) return null
+  if ((await sellerCompanies(tx)).includes(subscription.companyId)) return null
   const closure = await tx.selectFrom('operator.closure').select('closeOn').executeTakeFirst()
   const unpaid = await tx
     .selectFrom('operator.charge')

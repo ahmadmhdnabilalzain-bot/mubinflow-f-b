@@ -388,5 +388,19 @@
   "feature.catering": "Catering and pop-ups",
   "feature.bakery": "Bakery",
   "feature.counter": "Café and canteen",
-  "feature.groups": "Groups and franchise"
+  "feature.groups": "Groups and franchise",
+  "nav.resellers": "Resellers",
+  "reseller.intro": "Firms that sell the system on. Each has its own people, customers, prices and books.",
+  "reseller.add": "Add reseller",
+  "reseller.none": "No resellers yet",
+  "reseller.name": "Firm name",
+  "reseller.ownerName": "Owner's name",
+  "reseller.email": "Owner's email",
+  "reseller.password": "First password",
+  "reseller.ended": "Ended",
+  "reseller.end": "End",
+  "reseller.end_title": "End {name}?",
+  "reseller.end_body": "Their people can no longer sign in. Their customers stay and buy from us from now on.",
+  "customers.sold_by": "Sold by {name}",
+  "subscription.help_from": "Help from {name}"
 }

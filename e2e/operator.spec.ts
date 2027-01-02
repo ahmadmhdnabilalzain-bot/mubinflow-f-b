@@ -1,6 +1,6 @@
 import { identityApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
-import { endFreeDays, newSeller, signInToConsole } from './support/seller.ts'
+import { endFreeDays, newSeller, SELLER_PASSWORD, signInToConsole } from './support/seller.ts'
 
 test.describe.configure({ timeout: 90_000 })
 
@@ -154,6 +154,30 @@ test('the seller tells everybody about a problem, on the status page and in the 
   await expect(page.getByText(title)).toHaveCount(0)
 })
 
+test('the seller adds a reseller, who signs in to a console under its own name', async ({
+  page,
+  browser,
+}) => {
+  const email = await newSeller()
+  await signInToConsole(page, email)
+  const firm = `Gulf Tills ${Date.now()}`
+  const theirs = `rami-${Date.now()}@example.com`
+  await page.getByRole('link', { name: 'Resellers' }).click()
+  await page.getByRole('button', { name: 'Add reseller' }).first().click()
+  await page.getByLabel('Firm name').fill(firm)
+  await page.getByLabel("Owner's name").fill('Rami')
+  await page.getByLabel("Owner's email").fill(theirs)
+  await page.getByLabel('First password').fill(SELLER_PASSWORD)
+  await page.getByRole('dialog').getByRole('button', { name: 'Add reseller' }).click()
+  await expect(page.getByRole('row', { name: new RegExp(firm) })).toBeVisible()
+
+  const reseller = await (await browser.newContext()).newPage()
+  await signInToConsole(reseller, theirs)
+  await expect(reseller.getByText(firm)).toBeVisible()
+  await expect(reseller.getByRole('link', { name: 'Resellers' })).toHaveCount(0)
+  await expect(reseller.getByText('No customers yet')).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`the console and the subscription pages are accessible and fit a phone (${lang})`, async ({
     page,
@@ -189,6 +213,7 @@ for (const lang of ['en', 'ar'] as const) {
         '/operator/plans',
         '/operator/messages',
         '/operator/team',
+        '/operator/resellers',
         '/operator/business',
       ]) {
         await look(seller, path)

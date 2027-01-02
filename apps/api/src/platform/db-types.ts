@@ -2491,6 +2491,16 @@ export interface OperatorClosure {
   rowNode: string | null
 }
 
+export interface OperatorCustomerOf {
+  id: string
+  companyId: string
+  resellerId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OperatorLicence {
   id: string
   companyId: string
@@ -2548,6 +2558,25 @@ export interface OperatorPlan {
   sort: number
 }
 
+export interface OperatorReseller {
+  id: string
+  name: string
+  supportPhone: string | null
+  supportEmail: string | null
+  supportHours: string | null
+  sellerCompanyId: string | null
+  sellerBranchId: string | null
+  disabledAt: string | null
+  createdAt: Generated<string>
+}
+
+export interface OperatorResellerPrice {
+  resellerId: string
+  code: string
+  monthlyFils: number
+  yearlyFils: number
+}
+
 export interface OperatorSigningKey {
   singleton: Generated<boolean>
   privateSealed: string
@@ -2564,6 +2593,7 @@ export interface OperatorStaff {
   createdAt: Generated<string>
   role: Generated<'owner' | 'sales' | 'support'>
   totpLastStep: number | null
+  resellerId: string | null
 }
 
 export interface OperatorSubscription {
@@ -5380,11 +5410,14 @@ export interface DB {
   'operator.business': OperatorBusiness
   'operator.charge': OperatorCharge
   'operator.closure': OperatorClosure
+  'operator.customerOf': OperatorCustomerOf
   'operator.licence': OperatorLicence
   'operator.log': OperatorLog
   'operator.notice': OperatorNotice
   'operator.pause': OperatorPause
   'operator.plan': OperatorPlan
+  'operator.reseller': OperatorReseller
+  'operator.resellerPrice': OperatorResellerPrice
   'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff
   'operator.subscription': OperatorSubscription

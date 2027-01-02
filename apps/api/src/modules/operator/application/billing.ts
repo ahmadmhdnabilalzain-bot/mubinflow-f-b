@@ -15,7 +15,7 @@ import {
   taxDocument,
 } from '../../tax/index.ts'
 import { type ChargeLine, chargeLines, PAYMENT_DAYS, pauseCredit, periodEnd } from '../domain/billing.ts'
-import { changed, findSubscription, lockSubscription, today } from './subscriptions.ts'
+import { changed, findSubscription, lockSubscription, resellerOf, today } from './subscriptions.ts'
 
 const PLAN_NAMES: Record<string, { en: string; ar: string }> = {
   start: { en: 'Start plan', ar: 'باقة البداية' },
@@ -58,9 +58,13 @@ async function asSeller<T>(
   return result
 }
 
-function books(row: { sellerCompanyId: string | null; sellerBranchId: string | null }) {
+/** Whose books this customer is invoiced from: its reseller's, or the seller's. null while they are not set up. */
+export async function booksOf(ctx: Ctx) {
+  const row = (await resellerOf(ctx)) ?? (await seller(ctx))
   const { sellerCompanyId, sellerBranchId } = row
-  return sellerCompanyId && sellerBranchId ? { sellerCompanyId, sellerBranchId } : null
+  return sellerCompanyId && sellerBranchId && sellerCompanyId !== ctx.companyId
+    ? { sellerCompanyId, sellerBranchId }
+    : null
 }
 
 const saleLine = (ctx: Ctx, line: ChargeLine, discountFils: number, from: string, to: string): SaleLine => {
@@ -97,8 +101,8 @@ export async function billIfDue(ctx: Ctx): Promise<string | null> {
   const closure = await ctx.tx.selectFrom('operator.closure').select('closeOn').executeTakeFirst()
   if (closure && closure.closeOn <= from) return null
   const settings = await seller(ctx)
-  const own = books(settings)
-  if (!own || own.sellerCompanyId === ctx.companyId) return null
+  const own = await booksOf(ctx)
+  if (!own) return null
 
   const to = periodEnd(from, subscription.period as 'month' | 'year')
   const company = await getCompany(ctx)
@@ -231,7 +235,7 @@ async function openCharge(ctx: Ctx, id: string) {
 /** The customer paid. The seller's books move the amount from what is owed into the bank. */
 export async function recordPayment(ctx: Ctx, id: string, input: PaymentInput) {
   const charge = await openCharge(ctx, id)
-  const own = books(await seller(ctx))
+  const own = await booksOf(ctx)
   if (!own) throw conflict('no_seller', 'Set up your own business first')
   const company = await getCompany(ctx)
   await ctx.tx
@@ -256,7 +260,7 @@ export async function recordPayment(ctx: Ctx, id: string, input: PaymentInput) {
 /** An invoice written by mistake is never deleted: a credit note takes it back. */
 export async function cancelCharge(ctx: Ctx, id: string, reason: string) {
   const charge = await openCharge(ctx, id)
-  const own = books(await seller(ctx))
+  const own = await booksOf(ctx)
   if (!own) throw conflict('no_seller', 'Set up your own business first')
   const company = await getCompany(ctx)
   const note = await asSeller(ctx, own, async (books) => {
@@ -287,7 +291,7 @@ export async function chargeInvoice(ctx: Ctx, id: string): Promise<ReceiptDocume
     .select('invoiceId')
     .where('id', '=', id)
     .executeTakeFirst()
-  const own = books(await seller(ctx))
+  const own = await booksOf(ctx)
   if (!charge || !own) throw notFound('Invoice')
   return asSeller(ctx, own, (books) => receiptDocument(books, charge.invoiceId))
 }
