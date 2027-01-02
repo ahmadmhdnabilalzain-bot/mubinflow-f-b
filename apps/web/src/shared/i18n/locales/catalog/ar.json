@@ -738,5 +738,11 @@
   "reading.description": "الوصف",
   "translations.drafting": "جارٍ الترجمة. قد يستغرق ذلك دقيقة",
   "translations.drafted": "صيغت مسودات {count} نصاً. راجعها واعتمدها",
-  "translations.left_out": "تُرك {count}: اكتبها بنفسك"
+  "translations.left_out": "تُرك {count}: اكتبها بنفسك",
+  "notice.stock_out": "نفدت وخرجت من القائمة: {namesAr}",
+  "notice.stock_ask": "أوشكت على النفاد. هل تُزال من القائمة؟ {namesAr}",
+  "notice.stock_count": "رصيد مخزون يحتاج إلى جرد. اجرده لتكون القائمة صحيحة.",
+  "audit.stock_agreed": "أزال طبقاً من القائمة لنقص المخزون",
+  "audit.stock_never": "جعل طبقاً لا يتبع المخزون",
+  "audit.stock_follows": "جعل طبقاً يتبع المخزون"
 }

@@ -1,17 +1,30 @@
-import type { AvailabilityBoard, AvailabilityState, SetAvailability, SoldBy } from '@mubinflow/contracts'
-import { z } from 'zod'
+import type {
+  AvailabilityBoard,
+  AvailabilityState,
+  CatalogSettings,
+  SetAvailability,
+  SoldBy,
+} from '@mubinflow/contracts'
+import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { endOfBusinessDay, isOver, portions, stateOf } from '../domain/availability.ts'
+import { isShort } from '../domain/stock-follow.ts'
+import {
+  announceStock,
+  askForCount,
+  followSettings,
+  lockAvailability,
+  returnToStock,
+  saveFollow,
+  stockFacts,
+  takeFromStock,
+} from './stock-follow.ts'
 
-const AUTO_KEY = 'catalog.auto_sold_out'
-const autoSoldOut = (ctx: Ctx) => ctx.setting(AUTO_KEY, z.boolean(), false)
-const lock = (ctx: Ctx) => ctx.lock(`catalog.availability:${ctx.branch}`)
+const lock = lockAvailability
 
-export async function getSettings(ctx: Ctx) {
-  return { autoSoldOut: await autoSoldOut(ctx) }
-}
+export const getSettings = followSettings
 
 /** Gives the state of any item or option of the branch, by its id. */
 export async function availabilityNow(ctx: Ctx): Promise<(id: string) => AvailabilityState> {
@@ -21,16 +34,8 @@ export async function availabilityNow(ctx: Ctx): Promise<(id: string) => Availab
     .where('branchId', '=', ctx.branch)
     .execute()
   const byId = new Map(rows.map((r) => [r.itemId ?? r.optionId, r]))
-  const out = (await autoSoldOut(ctx))
-    ? await ctx.tx
-        .selectFrom('catalog.stockBlock')
-        .select('itemId')
-        .where('branchId', '=', ctx.branch)
-        .where('out', '=', true)
-        .execute()
-    : []
-  const blocked = new Set(out.map((b) => b.itemId))
-  return (id) => stateOf(byId.get(id), blocked.has(id), ctx.now)
+  const stock = await stockFacts(ctx)
+  return (id) => stateOf(byId.get(id), stock.off(id), ctx.now)
 }
 
 async function announce(
@@ -149,21 +154,39 @@ export async function setAvailability(ctx: Ctx, input: z.output<typeof SetAvaila
   }
   const before = (await availabilityNow(ctx))(id)
 
-  if (input.action === 'available') {
+  const stock = await stockFacts(ctx)
+  const state = stock.byId.get(id)
+  // Said against what stock says: remembered, until the next delivery or count.
+  const againstStock = state !== undefined && isShort(stock.follow, state) && stock.follow.enabled
+
+  if (input.action === 'available' && !againstStock) {
     await tx
       .deleteFrom('catalog.availability')
       .where('branchId', '=', ctx.branch)
       .where(itemId ? 'itemId' : 'optionId', '=', id)
       .execute()
-    // A person's word beats what stock said until stock says something new.
-    if (itemId) {
-      await tx
-        .updateTable('catalog.stockBlock')
-        .set({ out: false, at: ctx.now.toISOString() })
-        .where('branchId', '=', ctx.branch)
-        .where('itemId', '=', itemId)
-        .execute()
+  } else if (input.action === 'available') {
+    const values = {
+      soldOut: false,
+      remaining: null,
+      until: null,
+      reason: 'kitchen' as const,
+      haveItSince: ctx.now.toISOString(),
     }
+    await tx
+      .insertInto('catalog.availability')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        itemId,
+        optionId,
+        ...values,
+      })
+      .onConflict((c) => c.columns(['branchId', 'itemId', 'optionId']).doUpdateSet(values))
+      .execute()
+    if (stock.off(id)) await announceStock(ctx, { itemId, optionId }, false, state?.short ?? null)
+    await askForCount(ctx, id)
   } else {
     let until: string | null = null
     if (input.for === 'today') until = endOfBusinessDay(ctx.now, (await getBranch(ctx)).closingHour)
@@ -176,6 +199,7 @@ export async function setAvailability(ctx: Ctx, input: z.output<typeof SetAvaila
       remaining: input.action === 'count' ? (input.remaining as number) : null,
       until,
       reason: 'kitchen' as const,
+      haveItSince: null,
     }
     await tx
       .insertInto('catalog.availability')
@@ -192,7 +216,8 @@ export async function setAvailability(ctx: Ctx, input: z.output<typeof SetAvaila
   }
 
   const after = (await availabilityNow(ctx))(id)
-  if ((before.status === 'sold_out') !== (after.status === 'sold_out')) {
+  const saidByStock = input.action === 'available' && againstStock && before.byStock
+  if (!saidByStock && (before.status === 'sold_out') !== (after.status === 'sold_out')) {
     await announce(ctx, { itemId, optionId }, after.status === 'sold_out')
   }
   const action = {
@@ -209,23 +234,18 @@ export async function setAvailability(ctx: Ctx, input: z.output<typeof SetAvaila
   return { ok: true as const }
 }
 
-export async function saveSettings(ctx: Ctx, input: { autoSoldOut: boolean }) {
+export async function saveSettings(ctx: Ctx, input: CatalogSettings) {
   await lock(ctx)
-  const blocked = await ctx.tx
-    .selectFrom('catalog.stockBlock')
-    .select('itemId')
-    .distinct()
-    .where('branchId', '=', ctx.branch)
-    .where('out', '=', true)
-    .execute()
-  const before = await availabilityNow(ctx)
-  const old = blocked.map((b) => before(b.itemId).status)
-  await ctx.saveSetting(AUTO_KEY, input.autoSoldOut)
-  const after = await availabilityNow(ctx)
-  for (const [i, { itemId }] of blocked.entries()) {
-    const now = after(itemId).status
-    if ((old[i] === 'sold_out') !== (now === 'sold_out')) await announce(ctx, { itemId }, now === 'sold_out')
+  const ids = [...(await stockFacts(ctx)).byId.values()]
+  const before = await stockFacts(ctx)
+  await saveFollow(ctx, input)
+  const after = await stockFacts(ctx)
+  for (const state of ids) {
+    const id = (state.itemId ?? state.optionId) as string
+    if (before.off(id) !== after.off(id)) await announceStock(ctx, state, after.off(id), state.short)
   }
+  // The figures may be old or missing: stock is asked for them again.
+  if (input.autoSoldOut) await ctx.emit('catalog.stock_follow_changed', {})
   await ctx.audit('catalog.settings_saved', { details: input })
   await ctx.live('catalog')
   return { ok: true as const }
@@ -286,6 +306,7 @@ async function namesOf(ctx: Ctx, id: string): Promise<{ name: string; nameAr: st
  */
 export async function takePortions(ctx: Ctx, lines: readonly PortionLine[]): Promise<void> {
   const total = wanted(lines)
+  await takeFromStock(ctx, total)
   const rows = await lockRows(ctx, [...total.keys()])
   for (const row of rows) {
     const id = (row.itemId ?? row.optionId) as string
@@ -313,6 +334,7 @@ export async function takePortions(ctx: Ctx, lines: readonly PortionLine[]): Pro
 /** Gives portions back when an order that took them is cancelled before it was made. Call it once. */
 export async function returnPortions(ctx: Ctx, lines: readonly PortionLine[]): Promise<void> {
   const total = wanted(lines)
+  await returnToStock(ctx, total)
   const rows = await lockRows(ctx, [...total.keys()])
   for (const row of rows) {
     const id = (row.itemId ?? row.optionId) as string
@@ -325,51 +347,6 @@ export async function returnPortions(ctx: Ctx, lines: readonly PortionLine[]): P
       .execute()
     if (row.remaining === 0 && !row.soldOut) await announce(ctx, row, false)
     await ctx.live('catalog', { id })
-  }
-}
-
-/**
- * Takes in what stock says about dishes. Safe to run twice and out of order: only a message newer than what is
- * stored counts. What a person switched by hand is kept apart and never changed here.
- */
-export async function noteStock(
-  ctx: Ctx,
-  input: { ingredientId: string; menuItemIds: readonly string[] },
-  out: boolean,
-  occurredAt: string,
-): Promise<void> {
-  if (!ctx.branchId) return
-  await lock(ctx)
-  const ids = [...new Set(input.menuItemIds)]
-  const before = await availabilityNow(ctx)
-  const old = ids.map((id) => before(id).status)
-  const at = new Date(occurredAt).toISOString()
-  for (const itemId of ids) {
-    await ctx.tx
-      .insertInto('catalog.stockBlock')
-      .values({
-        id: ctx.newId(),
-        companyId: ctx.companyId,
-        branchId: ctx.branch,
-        itemId,
-        ingredientId: input.ingredientId,
-        out,
-        at,
-      })
-      .onConflict((c) =>
-        c
-          .columns(['branchId', 'itemId', 'ingredientId'])
-          .doUpdateSet({ out, at })
-          .where('catalog.stockBlock.at', '<', at),
-      )
-      .execute()
-  }
-  const after = await availabilityNow(ctx)
-  for (const [i, itemId] of ids.entries()) {
-    const now = after(itemId).status
-    if ((old[i] === 'sold_out') === (now === 'sold_out')) continue
-    await announce(ctx, { itemId }, now === 'sold_out')
-    await ctx.live('catalog', { id: itemId })
   }
 }
 

@@ -13,6 +13,7 @@ import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
 import * as promotions from '../application/promotions.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
+import { agreeGone, setNeverFollow, stockFollow } from '../application/stock-follow.ts'
 import * as translated from '../application/translations.ts'
 import { saveUpsell, upsells } from '../application/upsells.ts'
 import * as versions from '../application/versions.ts'
@@ -31,6 +32,14 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.draftTranslations, (ctx, { body }) => translated.draftTranslations(ctx, body.lang))
   implement(api.translationJob, (ctx, { params }) => translated.translationJob(ctx, params.id))
   implement(api.approveTranslations, (ctx, { body }) => translated.approveTranslations(ctx, body))
+  implement(api.stockFollow, (ctx) => stockFollow(ctx))
+  implement(api.answerStockFollow, async (ctx, { body }) => {
+    const target = { itemId: body.itemId ?? null, optionId: body.optionId ?? null }
+    if (body.out) await agreeGone(ctx, target)
+    else await setAvailability(ctx, { ...target, action: 'available', for: 'today' })
+    return { ok: true as const }
+  })
+  implement(api.neverFollowStock, (ctx, { params, body }) => setNeverFollow(ctx, params.id, body.never))
   implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
 
   implement(api.listMenus, (ctx) => menus.listMenus(ctx))

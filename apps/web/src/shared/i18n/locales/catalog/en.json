@@ -732,5 +732,11 @@
   "reading.description": "Description",
   "translations.drafting": "Translating. This can take a minute",
   "translations.drafted": "{count} texts drafted. Read and approve them",
-  "translations.left_out": "{count} were left out: type them yourself"
+  "translations.left_out": "{count} were left out: type them yourself",
+  "notice.stock_out": "Out of stock, off the menu: {names}",
+  "notice.stock_ask": "Running out. Take off the menu? {names}",
+  "notice.stock_count": "A stock figure needs counting. Count it so the menu is right.",
+  "audit.stock_agreed": "Took a dish off the menu for lack of stock",
+  "audit.stock_never": "Set a dish not to follow the stock",
+  "audit.stock_follows": "Set a dish to follow the stock"
 }
