@@ -4,6 +4,7 @@ import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
 import { ask } from '../application/ask.ts'
 import { branchCauses } from '../application/branches.ts'
+import { cameraSettings, camerasHere, openCameras, saveCameraSettings } from '../application/cameras.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
 import { readFees, saveFees } from '../application/fees.ts'
@@ -50,6 +51,13 @@ export function insightsRoutes(implement: Implement): void {
     await removeCustomReport(ctx, params.id)
     return ok
   })
+  implement(insightsApi.cameraSettings, (ctx) => cameraSettings(ctx))
+  implement(insightsApi.saveCameraSettings, async (ctx, { body }) => {
+    await saveCameraSettings(ctx, body)
+    return { ok: true as const }
+  })
+  implement(insightsApi.camerasHere, (ctx) => camerasHere(ctx))
+  implement(insightsApi.openCameras, (ctx, { body }) => openCameras(ctx, body))
   implement(insightsApi.ask, (ctx, { query }) => ask(ctx, query.q))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)

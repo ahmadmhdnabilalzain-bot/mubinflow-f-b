@@ -478,5 +478,18 @@
   "home.actions": "Suggested changes: {count}, worth about {amount}",
   "home.ask": "Ask about your business",
   "report.brands": "By brand",
-  "about.brands": "Sales of each brand."
+  "about.brands": "Sales of each brand.",
+  "camera.look": "Camera",
+  "camera.title": "Cameras",
+  "camera.intro": "Write the address your camera system opens at a given time, once for each camera. Use {start}, {end}, {date} or {time} where the time goes. A cancelled item, refund, opened drawer or cash difference then opens it at that minute.",
+  "camera.privacy": "No picture is kept or passed through here. Every opening is written in the activity log. Tell staff and guests about your cameras as the data protection law requires.",
+  "camera.name": "Camera",
+  "camera.address": "Address",
+  "camera.add": "Add a camera",
+  "errors.camera_scheme": "Use an address that starts with http, https or rtsp",
+  "errors.camera_password": "Take the user name and password out of the address: everybody who may look would get them",
+  "errors.camera_no_time": "The address has no place for the time. See the explanation above it",
+  "errors.no_camera": "No camera is set up for this branch",
+  "audit.cameras_saved": "Changed the camera addresses",
+  "audit.camera_opened": "Opened the cameras at an event"
 }

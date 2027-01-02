@@ -1,4 +1,6 @@
 import type { DayReport, MoneyReport } from '@mubinflow/contracts'
+import { useSession } from '@/entities/session'
+import { CameraButton } from '@/features/cameras/camera-button'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
@@ -42,6 +44,7 @@ function DayWarnings({ report }: { report: DayReport }) {
 
 /** X report, Z report or a whole trading day: what was taken, given back, and what the drawer should hold. */
 export function ReportView({ report }: { report: MoneyReport | DayReport }) {
+  const { branch } = useSession()
   const t = useT('payments')
   const format = useFormat()
   const { cash } = report
@@ -123,6 +126,11 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
                   {format.time(m.at)} · {t(`drawer.${m.kind}`)} · {m.by}
                   {m.approvedBy ? ` (${t('report.approved_by', { name: m.approvedBy })})` : ''}
                   {m.reason && ` · ${m.reason}`}
+                  {branch && m.kind !== 'float' && m.kind !== 'bank_deposit' && (
+                    <span className="ms-2 print:hidden">
+                      <CameraButton event={{ about: 'drawer', ref: m.id, at: m.at, branchId: branch.id }} />
+                    </span>
+                  )}
                 </span>
                 <span className="num">{format.money(m.amountFils)}</span>
               </li>

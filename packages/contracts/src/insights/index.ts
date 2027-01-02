@@ -502,7 +502,59 @@ export const Answer = z.object({
 })
 export type Answer = z.infer<typeof Answer>
 
+export const CameraSettings = z.object({
+  /** One line for each camera. The address holds [start], [end], [start_unix], [end_unix], [date] or [time]. */
+  cameras: z
+    .array(z.object({ name: z.string().trim().min(1).max(40), pattern: z.string().trim().min(8).max(500) }))
+    .max(12),
+  minutesBefore: z.int().min(0).max(30),
+  minutesAfter: z.int().min(0).max(30),
+})
+export type CameraSettings = z.infer<typeof CameraSettings>
+
+export const CameraEvent = z.object({
+  about: z.enum(['void', 'refund', 'drawer', 'difference']),
+  ref: Id,
+  /** For a drawer opening or a cash difference, which the till's screens name themselves. */
+  branchId: Id.optional(),
+  at: IsoDateTime.optional(),
+})
+export type CameraEvent = z.infer<typeof CameraEvent>
+
 export const insightsApi = {
+  cameraSettings: endpoint({
+    method: 'GET',
+    path: '/insights/cameras',
+    summary: 'The camera addresses of this branch',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    response: CameraSettings,
+  }),
+  saveCameraSettings: endpoint({
+    method: 'PUT',
+    path: '/insights/cameras',
+    summary: 'Write the camera addresses of this branch',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    body: CameraSettings,
+    response: Ok,
+  }),
+  camerasHere: endpoint({
+    method: 'GET',
+    path: '/insights/cameras/count',
+    summary: 'Whether this branch has cameras to open',
+    access: 'insights.cameras',
+    scope: 'branch',
+    response: z.object({ count: z.int() }),
+  }),
+  openCameras: endpoint({
+    method: 'POST',
+    path: '/insights/cameras/open',
+    summary: 'Links into the cameras at the minute of an event, written in the log',
+    access: 'insights.cameras',
+    body: CameraEvent,
+    response: z.object({ links: z.array(z.object({ name: z.string(), url: z.string() })) }),
+  }),
   schedules: endpoint({
     method: 'GET',
     path: '/insights/schedules',
