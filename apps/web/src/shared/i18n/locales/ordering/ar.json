@@ -808,5 +808,7 @@
   "deposit.held": "عربون محفوظ: {amount}",
   "menu.offer_until": "{name} حتى {time}",
   "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}",
-  "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}"
+  "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}",
+  "errors.guest_unknown": "أكّد رقم هاتفك أولاً.",
+  "errors.offers_off": "العروض غير متاحة هنا."
 }
