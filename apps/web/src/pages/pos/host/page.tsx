@@ -19,6 +19,7 @@ import {
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Can, useSession } from '@/entities/session'
+import { CallEntry } from '@/features/inbox/call-entry'
 import { BookingDialog, CAN_OVERBOOK } from '@/features/reservations/booking-dialog'
 import { clock, isLate, LIVE, nextAction, StatusBadge, shownName } from '@/features/reservations/common'
 import { ReservationDialog } from '@/features/reservations/reservation-dialog'
@@ -103,6 +104,9 @@ export default function HostPage() {
         >
           <Languages className="size-6" aria-hidden />
         </IconButton>
+        <Can permission="inbox.calls">
+          <CallEntry compact />
+        </Can>
         {manage && (
           <>
             <Button

@@ -1,4 +1,4 @@
-import { type MessageText, type QuickReply, TextKind } from '@mubinflow/contracts'
+import { type EditableText, type MessageText, type QuickReply, TextKind } from '@mubinflow/contracts'
 import { normalisePhone, placesIn } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
@@ -17,9 +17,11 @@ export async function textOf(ctx: Ctx, kind: TextKind): Promise<MessageText> {
   }
 }
 
-export const listTexts = async (ctx: Ctx): Promise<MessageText[]> => {
-  const items: MessageText[] = []
-  for (const kind of TextKind.options) items.push(await textOf(ctx, kind))
+export const listTexts = async (ctx: Ctx): Promise<EditableText[]> => {
+  const items: EditableText[] = []
+  for (const kind of TextKind.options) {
+    items.push({ ...(await textOf(ctx, kind)), places: [...PLACES[kind]] })
+  }
   return items
 }
 

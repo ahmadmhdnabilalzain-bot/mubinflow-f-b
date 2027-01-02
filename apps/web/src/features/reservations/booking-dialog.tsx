@@ -17,15 +17,24 @@ export const CAN_OVERBOOK = [
 ]
 
 /** Made for a phone call: how many, when, name, number. Everything else is folded away. */
-export function BookingDialog({ date, onClose }: { date: string; onClose: (booked?: Reservation) => void }) {
+export function BookingDialog({
+  date,
+  initial,
+  onClose,
+}: {
+  date: string
+  /** What is already known, such as who is on the phone. */
+  initial?: { name: string; phone: string }
+  onClose: (booked?: Reservation) => void
+}) {
   const t = useT('reservations')
   const errorText = useErrorText('reservations')
   const toast = useToast()
   const [party, setParty] = useState(2)
   const [day, setDay] = useState(date)
   const [time, setTime] = useState('')
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
+  const [name, setName] = useState(initial?.name ?? '')
+  const [phone, setPhone] = useState(initial?.phone ?? '')
   const [source, setSource] = useState<'phone' | 'staff' | 'whatsapp' | 'partner'>('phone')
   const [details, setDetails] = useState(NO_DETAILS)
   const [problem, setProblem] = useState<string>()

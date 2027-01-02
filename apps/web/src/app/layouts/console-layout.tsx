@@ -8,6 +8,7 @@ import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { NAV_GROUPS } from '@/shared/lib/route'
 import { IconButton } from '@/shared/ui'
+import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
 import { ServerStatus } from '@/widgets/server-status'
 import { pageRoutes } from '../routes.tsx'
@@ -56,6 +57,7 @@ function Shell() {
           <Outlet />
         </main>
       </div>
+      <IncomingCall />
     </div>
   )
 }
@@ -128,6 +130,7 @@ function SideMenu() {
                       >
                         {Icon && <Icon className="size-4.5 shrink-0" aria-hidden />}
                         {t(nav?.label ?? '')}
+                        {nav?.badge && <nav.badge />}
                       </NavLink>
                     </li>
                   )

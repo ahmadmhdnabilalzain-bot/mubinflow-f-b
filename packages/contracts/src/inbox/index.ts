@@ -163,6 +163,10 @@ export const MessageText = z.object({
 })
 export type MessageText = z.infer<typeof MessageText>
 
+/** A text with the places it may use, such as {name}. */
+export const EditableText = MessageText.extend({ places: z.array(z.string()) })
+export type EditableText = z.infer<typeof EditableText>
+
 export const PhoneSystem = z.enum(['generic', '3cx', 'yeastar'])
 export type PhoneSystem = z.infer<typeof PhoneSystem>
 
@@ -405,7 +409,7 @@ export const inboxApi = {
     path: '/inbox/texts',
     summary: 'The texts the system sends, as this company words them',
     access: 'inbox.settings',
-    response: z.array(MessageText),
+    response: z.array(EditableText),
   }),
   saveText: endpoint({
     method: 'PUT',
