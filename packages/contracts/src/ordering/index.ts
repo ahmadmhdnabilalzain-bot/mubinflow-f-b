@@ -354,6 +354,8 @@ export const OrderSummary = z.object({
   lastVisitAt: IsoDateTime,
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
+  /** What the till still has to settle. Null where no bill waits: all paid, or nothing ordered. */
+  toPayFils: z.int().nullable(),
   payBy: IsoDateTime.nullable(),
   /** A card or a page may or may not have taken money for it: nobody takes it again before that is settled. */
   paymentUnsure: z.boolean(),

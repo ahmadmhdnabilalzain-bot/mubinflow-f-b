@@ -713,6 +713,8 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
       const own = ticketsOf.get(order.id) ?? []
       const onBill = lines.filter(billable)
+      // A bill with nothing to pay, such as a meal given free, still waits to be closed.
+      const waiting = checks.filter((c) => c.row.status === 'open' && c.shares.length > 0)
       return {
         id: order.id,
         number: order.number,
@@ -760,6 +762,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,
         totalFils: sumTotals(checks).totalFils,
+        toPayFils: waiting.length ? waiting.reduce((sum, c) => sum + c.openFils, 0) : null,
         paymentUnsure: checks.some((c) => unsure.has(c.row.id)),
         payBy: order.status === 'open' ? order.payBy : null,
       }
