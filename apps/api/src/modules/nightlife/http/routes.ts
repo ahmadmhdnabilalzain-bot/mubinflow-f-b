@@ -85,11 +85,12 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.addDrink, (ctx, { params, body }) => done(tabs.addDrink(ctx, params.id, body.menuItemId)))
   implement(api.repeatRound, (ctx, { params }) => done(tabs.repeatRound(ctx, params.id)))
   implement(api.topUpHold, (ctx, { params, body }) => done(tabs.holdCard(ctx, params.id, body)))
-  implement(api.releaseHold, (ctx, { params }) => done(tabs.releaseByHand(ctx, params.id)))
+  implement(api.releaseHold, (ctx, { params }) => tabs.releaseByHand(ctx, params.id))
   implement(api.keepTab, (ctx, { params, body }) => done(closing.keepTab(ctx, params.id, body.reason)))
-  implement(api.writeOffTab, (ctx, { params, body }) =>
-    done(closing.writeOffTab(ctx, params.id, body.reason)),
-  )
+  implement(api.closeTab, (ctx, { params }) => closing.closeTab(ctx, params.id))
+  implement(api.tillOpenTabs, (ctx) => closing.tillOpenTabs(ctx))
+  implement(api.terminalTasks, (ctx, { params }) => tabs.terminalTasks(ctx, params.id))
+  implement(api.writeOffTab, (ctx, { params, body }) => closing.writeOffTab(ctx, params.id, body.reason))
   implement(api.walkOut, (ctx, { params, body }) => tabs.walkOut(ctx, params.id, body.approvalCode || null))
   implement(api.collectDebt, (ctx, { params, body }) => done(tabs.collectDebt(ctx, params.id, body)))
   implement(api.vatRelief, (ctx) => reliefList(ctx))

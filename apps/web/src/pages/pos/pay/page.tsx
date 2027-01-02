@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { OrderTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
@@ -205,6 +206,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
           <span className="num">{format.money(done.changeFils)}</span>
         </p>
       )}
+      <OrderTerminalTasks orderId={view.orderId} />
       <p className="text-ink-soft">
         {format.money(view.totalFils)}
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}

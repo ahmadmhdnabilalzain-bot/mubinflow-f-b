@@ -504,5 +504,20 @@
   "errors.check_paid": "تم الدفع من قبل",
   "errors.online_payments_off": "الدفع الإلكتروني غير مجهّز",
   "errors.pay_the_others": "ادفع طلبك الآخر أولاً",
-  "errors.too_many_unpaid": "طلبات كثيرة تنتظر الدفع. حاول بعد قليل"
+  "errors.too_many_unpaid": "طلبات كثيرة تنتظر الدفع. حاول بعد قليل",
+  "left_open.title_zero": "لا حسابات مفتوحة",
+  "left_open.title_one": "حساب واحد ما زال مفتوحاً: {amount} للدفع",
+  "left_open.title_two": "حسابان ما زالا مفتوحين: {amount} للدفع",
+  "left_open.title_few": "{count} حسابات ما زالت مفتوحة: {amount} للدفع",
+  "left_open.title_many": "{count} حساباً ما زال مفتوحاً: {amount} للدفع",
+  "left_open.title_other": "{count} حساب ما زال مفتوحاً: {amount} للدفع",
+  "left_open.held": "{amount} محجوز على البطاقة (الرمز {codes})",
+  "left_open.last_night": "من ليلة سابقة",
+  "left_open.open_bar": "افتح شاشة البار",
+  "left_open.yes": "الليلة لم تنتهِ: أغلق الدرج وهذه الحسابات مفتوحة",
+  "terminal.title": "على جهاز الدفع",
+  "terminal.take": "خذ {amount} (الرمز {code})",
+  "terminal.release": "حرّر {amount} (الرمز {code})",
+  "terminal.done": "أنجزت ذلك",
+  "bar.close_empty": "أغلق الحساب الفارغ"
 }

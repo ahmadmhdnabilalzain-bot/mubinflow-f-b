@@ -148,7 +148,6 @@ async function followMinimum(ctx: Ctx, orderId: string): Promise<void> {
 
 /** Runs after anything on an order changed. Credit first: the minimum counts it. */
 export async function followOrder(ctx: Ctx, orderId: string): Promise<void> {
-  await followGiven(ctx, orderId, () => orderView(ctx, orderId))
   // Every change to every order comes here, most of them in venues with no night at all: ask little of those.
   const { ours } = await ctx.tx
     .selectNoFrom((eb) =>
@@ -162,11 +161,20 @@ export async function followOrder(ctx: Ctx, orderId: string): Promise<void> {
               .where('orderId', '=', orderId)
               .where('shortfall', '=', 'charged'),
           ),
+          // A discount on the whole bill is worth more as more is ordered.
+          eb.exists(
+            eb
+              .selectFrom('nightlife.comp')
+              .select('id')
+              .where('orderId', '=', orderId)
+              .where('kind', '=', 'discount'),
+          ),
         ])
         .as('ours'),
     )
     .executeTakeFirstOrThrow()
   if (!ours) return
+  await followGiven(ctx, orderId, () => orderView(ctx, orderId))
   await giveBackCredit(ctx, orderId, await orderView(ctx, orderId))
   await followMinimum(ctx, orderId)
 }

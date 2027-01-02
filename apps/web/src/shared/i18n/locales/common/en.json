@@ -161,5 +161,6 @@
   "errors.covers_needed": "Say how many guests are at the table",
   "wallet.apple": "Add to Apple Wallet",
   "wallet.google": "Add to Google Wallet",
-  "wallet.practice": "Practice card: no phone accepts it yet."
+  "wallet.practice": "Practice card: no phone accepts it yet.",
+  "errors.tabs_tonight": "Tabs are still open tonight. Tick the box to close the drawer all the same"
 }

@@ -211,7 +211,7 @@ async function openedTab(card = false) {
     })
     await t.drainEvents()
   }
-  const closeShift = async () => {
+  const closeShift = async (more: { openTabsSeen?: boolean } = {}) => {
     const shift = (await c.owner.call(paymentsApi.till)).shift
     if (!shift) throw new Error('no shift')
     await c.owner.call(paymentsApi.countShift, {
@@ -220,7 +220,7 @@ async function openedTab(card = false) {
     })
     return c.owner.call(paymentsApi.closeShift, {
       params: { id: shift.id },
-      body: { toSafeFils: 0, reason: 'Counted in the test' },
+      body: { toSafeFils: 0, reason: 'Counted in the test', ...more },
     })
   }
   const notices = async () =>
@@ -314,5 +314,69 @@ describe('money taken after closing hour', () => {
     expect((await c.owner.call(paymentsApi.dayReport, { params: { day: DAY_AFTER } })).taken).toEqual([])
     const night = await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })
     expect(night.takingsFils).toBeGreaterThan(0)
+  })
+})
+
+describe('closing the drawer the same evening', () => {
+  it('names the open tabs and held cards, and goes on only after a clear yes', async () => {
+    const c = await openedTab(true)
+    expect(await c.owner.call(nightlifeApi.tillOpenTabs)).toEqual([
+      {
+        id: c.tab.id,
+        name: 'Samir',
+        openFils: 11_000,
+        holdFils: 3_000,
+        codes: ['B777'],
+        lastNight: false,
+        keptReason: null,
+      },
+    ])
+    await expect(c.closeShift()).rejects.toMatchObject({ code: 'tabs_tonight' })
+    await expect(c.closeShift({ openTabsSeen: true })).resolves.toMatchObject({ status: 'closed' })
+  })
+
+  it('does not take a yes for a tab of last night', async () => {
+    const c = await openedTab()
+    t.clock.set(AFTER_CLOSING)
+    await expect(c.closeShift({ openTabsSeen: true })).rejects.toMatchObject({ code: 'tabs_open' })
+  })
+})
+
+describe('what is to be done on the card terminal', () => {
+  it('is answered to whoever closes the tab, with amount and code', async () => {
+    const c = await openedTab(true)
+    const onTill = () => c.owner.call(nightlifeApi.terminalTasks, { params: { id: c.tab.orderId } })
+    await c.pay()
+    expect(await onTill()).toEqual([{ action: 'release', name: 'Samir', amountFils: 3_000, code: 'B777' }])
+  })
+
+  it('is answered by a walk-out and by giving the card back', async () => {
+    const walked = await openedTab(true)
+    const out = await walked.owner.call(nightlifeApi.walkOut, { params: { id: walked.tab.id }, body: {} })
+    expect(out.byHand).toEqual([{ action: 'take', name: 'Samir', amountFils: 3_000, code: 'B777' }])
+
+    const given = await openedTab(true)
+    const back = await given.owner.call(nightlifeApi.releaseHold, { params: { id: given.tab.id } })
+    expect(back.byHand).toEqual([{ action: 'release', name: 'Samir', amountFils: 3_000, code: 'B777' }])
+  })
+})
+
+describe('an empty tab', () => {
+  it('can be closed, says to release its card and holds up nothing', async () => {
+    const c = await club()
+    const tab = await c.owner.call(nightlifeApi.openTab, {
+      body: { name: 'Nobody', card: { amountFils: 5_000, approvalCode: 'A1' } },
+    })
+    const closed = await c.owner.call(nightlifeApi.closeTab, { params: { id: tab.id } })
+    expect(closed.byHand).toEqual([{ action: 'release', name: 'Nobody', amountFils: 5_000, code: 'A1' }])
+    expect(await c.owner.call(nightlifeApi.tabs)).toEqual([])
+    expect(await c.owner.call(nightlifeApi.tillOpenTabs)).toEqual([])
+  })
+
+  it('is not closed this way once something was served', async () => {
+    const c = await openedTab()
+    await expect(c.owner.call(nightlifeApi.closeTab, { params: { id: c.tab.id } })).rejects.toMatchObject({
+      code: 'tab_unpaid',
+    })
   })
 })

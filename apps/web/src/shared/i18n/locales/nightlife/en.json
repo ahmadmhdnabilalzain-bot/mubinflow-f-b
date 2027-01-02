@@ -493,5 +493,16 @@
   "errors.check_paid": "This is already paid",
   "errors.online_payments_off": "Online payment is not set up",
   "errors.pay_the_others": "Pay for your other order first",
-  "errors.too_many_unpaid": "Many orders are waiting to be paid. Try again in a little while"
+  "errors.too_many_unpaid": "Many orders are waiting to be paid. Try again in a little while",
+  "left_open.title_one": "1 tab is still open: {amount} to pay",
+  "left_open.title_other": "{count} tabs are still open: {amount} to pay",
+  "left_open.held": "{amount} held on card (code {codes})",
+  "left_open.last_night": "from an earlier night",
+  "left_open.open_bar": "Open the bar screen",
+  "left_open.yes": "The night is not over: close the drawer with these tabs open",
+  "terminal.title": "On the card terminal",
+  "terminal.take": "Take {amount} (code {code})",
+  "terminal.release": "Release {amount} (code {code})",
+  "terminal.done": "I have done it",
+  "bar.close_empty": "Close the empty tab"
 }
