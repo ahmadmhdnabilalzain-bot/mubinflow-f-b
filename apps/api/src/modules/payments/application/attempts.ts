@@ -1,6 +1,7 @@
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError } from '../../../platform/errors.ts'
+import { makeGiftCard } from './gift-online.ts'
 import { bookMoney, type Money, type Purpose, payCheck } from './money.ts'
 
 /** A payment somebody is making: a card at the terminal, a page a guest has open, money not yet given back. */
@@ -61,6 +62,8 @@ export const moneyOf = (attempt: AttemptRow): Money => ({
 /** Books what the gateway or the terminal confirmed. The money is real, even when the bill no longer wants it. */
 export async function received(ctx: Ctx, attempt: AttemptRow): Promise<void> {
   const money = moneyOf(attempt)
+  // The money is for the card that it buys, which is made now.
+  if (money.purpose === 'gift_card') money.referenceId = await makeGiftCard(ctx, attempt)
   if (money.purpose !== 'check' || !money.checkId) {
     await bookMoney(ctx, money)
     return finish(ctx, attempt, 'paid')

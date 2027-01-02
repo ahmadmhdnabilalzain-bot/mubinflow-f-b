@@ -301,7 +301,13 @@ export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{
 /** A report from another module, such as a shift report. The key makes a second call print nothing new. */
 export async function printReport(
   ctx: Ctx,
-  input: { report: PaperReport; key?: string | null; tillId?: string | null },
+  input: {
+    report: PaperReport
+    key?: string | null
+    tillId?: string | null
+    /** A code that is printed where a row says {secret}. Kept sealed, and only until then. */
+    secret?: { value: string; until: Date }
+  },
 ): Promise<{ jobIds: string[] }> {
   const found =
     printerForTill(await printers(ctx), 'report', tillOf(ctx, input.tillId)) ??
@@ -312,7 +318,12 @@ export async function printReport(
     kind: 'report',
     title: input.report.title.en,
     sourceKey: input.key ? `report:${input.key}` : null,
-    doc: { rows: reportRows(input.report, ctx.now.toISOString()) },
+    doc: {
+      rows: reportRows(input.report, ctx.now.toISOString()),
+      ...(input.secret
+        ? { sealed: { value: await ctx.seal(input.secret.value), until: input.secret.until.toISOString() } }
+        : {}),
+    },
   })
   return { jobIds: [id] }
 }
