@@ -59,7 +59,10 @@ describe('signing in with a card', () => {
 
   it('stops with the card or with the person', async () => {
     const card = await give(waiter.userId, 'BAND-0001')
+    const signedIn = await tap('BAND-0001')
     await company.owner.call(identityApi.removeCard, { params: { id: card.id } })
+    // Whoever picked the band up and is signed in with it goes too.
+    await expect(signedIn.call(identityApi.me)).rejects.toMatchObject({ status: 401 })
     await expect(tap('BAND-0001')).rejects.toMatchObject({ code: 'unknown_card' })
   })
 

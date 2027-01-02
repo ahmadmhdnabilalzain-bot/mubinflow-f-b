@@ -271,6 +271,7 @@
   "audit.rebuilt": "أُعيد حساب الأرقام",
   "audit.fees_saved": "تم تغيير نسب العمولة ورسوم البطاقات",
   "audit.alert_rule_saved": "تم تغيير قاعدة تنبيه",
+  "errors.report_too_long": "اطلب ثلاث سنوات على الأكثر في المرة الواحدة",
   "errors.bad_period": "الفترة تنتهي قبل أن تبدأ.",
   "errors.unknown_person": "اختر شخصاً يعمل هنا.",
   "report.table": "{name}، جدول",
