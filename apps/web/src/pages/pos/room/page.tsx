@@ -13,6 +13,7 @@ import {
   LinkButton,
   MoneyField,
   QueryView,
+  ScreenBody,
   TextField,
   useErrorText,
   useToast,
@@ -25,7 +26,7 @@ export default function RoomPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('room.charge_to')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto max-w-lg">
           <QueryView query={view}>
             {(check) =>
@@ -42,7 +43,7 @@ export default function RoomPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }
