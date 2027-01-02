@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { suggestionsFor } from './suggest.ts'
 
 const dish = (id: string, extra: Partial<SellableItem> = {}) =>
-  ({ id, allergens: [], groups: [], soldOut: false, remaining: null, ...extra }) as unknown as SellableItem
+  ({
+    id,
+    allergens: [],
+    substituteAllergens: [],
+    groups: [],
+    soldOut: false,
+    remaining: null,
+    ...extra,
+  }) as unknown as SellableItem
 
 const menu = (...all: SellableItem[]) => new Map(all.map((i) => [i.id, i]))
 
