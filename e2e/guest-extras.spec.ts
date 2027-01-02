@@ -66,7 +66,7 @@ test('building a dish changes its price, calories and allergens at once', async 
     .getByRole('button', { name: /^Cashew pesto/ })
     .click()
   await expect(add).toHaveText(/AED\s54\.00/)
-  await expect(contains(guest.page)).toHaveText(/Nuts.*890\skcal/)
+  await expect(contains(guest.page)).toHaveText(/nuts.*890\skcal/)
   await dialog(guest.page).getByRole('button', { name: 'No onion' }).click()
   await expect(contains(guest.page)).toHaveText(/875\skcal/)
   await expectGoodPage(guest.page)
