@@ -22,6 +22,16 @@ import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 export {
+  type AheadOrderInput,
+  aheadMenu,
+  aheadOrder,
+  moveAheadOrder,
+  payAheadOrder,
+  placeAheadOrder,
+  tellAheadAllergies,
+  withdrawAheadOrder,
+} from './application/ahead.ts'
+export {
   type AppOrderInput,
   type AppOrderPlaced,
   type DeliveryOrder,
