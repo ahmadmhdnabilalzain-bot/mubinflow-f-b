@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { assetsAfterCredit, assetsFromBill } from './application/assets.ts'
 import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
 import { chargesArrived, warnOverdue } from './application/house-accounts.ts'
@@ -14,6 +15,8 @@ export {
   collectFromAccount,
   houseAccountCompanies,
 } from './application/house-accounts.ts'
+export { receiveFromCustomer } from './application/receipts.ts'
+export { profitNowFigures } from './application/reports.ts'
 export const ledgerModule: AppModule = {
   name: 'ledger',
   routes: ledgerRoutes,
@@ -30,6 +33,8 @@ export const ledgerModule: AppModule = {
     on('purchasing.goods_received', 'ledger.goods_received', h.onGoods),
     on('purchasing.bill_posted', 'ledger.bill', h.onBill),
     on('purchasing.supplier_credit_posted', 'ledger.supplier_credit', h.onSupplierCredit),
+    on('purchasing.bill_posted', 'ledger.assets', assetsFromBill),
+    on('purchasing.supplier_credit_posted', 'ledger.asset_credit', assetsAfterCredit),
     on('people.payroll_approved', 'ledger.payroll', h.onPayroll),
     on('people.payroll_paid', 'ledger.payroll_paid', h.onPayrollPaid),
     on('people.advance_paid', 'ledger.advance', h.onAdvance),
@@ -37,6 +42,7 @@ export const ledgerModule: AppModule = {
     on('sync.rows_arrived', 'ledger.account_charges_arrived', (ctx, { table, ids }) =>
       chargesArrived(ctx, table, ids),
     ),
+    on('guests.credit_changed', 'ledger.opening_credit', h.onOpeningCredit),
   ],
   schedules: [
     {

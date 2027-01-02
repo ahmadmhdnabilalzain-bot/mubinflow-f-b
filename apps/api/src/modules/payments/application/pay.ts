@@ -2,9 +2,10 @@ import type { Attempt, PaymentMethod, PayResult, PayView, TakePayment } from '@m
 import { roundToCoin } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { openDrawer, printReceipt } from '../../devices/index.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
 import { chargeHouseAccount } from '../../ledger/index.ts'
-import { type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
+import { applyPayment, type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
@@ -69,6 +70,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
   const pending: Attempt[] = await attemptViews(ctx, { checkId })
   return {
     checkId,
+    practice: check.practice,
     orderId: check.orderId,
     orderNumber: check.orderNumber,
     checkNumber: check.checkNumber,
@@ -90,21 +92,33 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
       detail: p.detail,
     })),
     pending,
-    deposits,
-    credit,
-    loyalty: loyalty && {
-      points: loyalty.points,
-      rewards: loyalty.rewards
-        .filter((r) => r.available)
-        .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
-      applied: await appliedReward(ctx, checkId),
-    },
+    // Nothing of a guest's is offered on a practice bill: it is all real.
+    deposits: check.practice ? [] : deposits,
+    credit: check.practice ? [] : credit,
+    loyalty:
+      check.practice || !loyalty
+        ? null
+        : {
+            points: loyalty.points,
+            rewards: loyalty.rewards
+              .filter((r) => r.available)
+              .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
+            applied: await appliedReward(ctx, checkId),
+          },
     invoiceId: check.invoiceId,
     invoiceNumber: check.invoiceNumber,
   }
 }
 
 type Input = TakePayment & { tipFils: number }
+
+type MethodGuard = (ctx: Ctx, method: Input['method']) => Promise<void>
+const methodGuards: MethodGuard[] = []
+
+/** Lets another module close one of the till's ways of paying, when it offers its own in its place. */
+export const guardTillMethod = (guard: MethodGuard) => {
+  methodGuards.push(guard)
+}
 
 /** Where the money of a gift card, store credit or deposit comes from, taking it there. */
 async function takeFromValue(ctx: Ctx, input: Input): Promise<string | null> {
@@ -128,9 +142,40 @@ async function takeFromValue(ctx: Ctx, input: Input): Promise<string | null> {
   return account.accountId
 }
 
+/**
+ * A practice bill: the order counts it as paid and that is all. No money is written down, no drawer expects cash, no
+ * gift card, deposit or account is touched.
+ */
+async function practicePayment(ctx: Ctx, check: CheckForPayment, input: Input): Promise<PayResult> {
+  const amountFils = Math.min(input.amountFils, check.openFils || input.amountFils)
+  let roundingFils = 0
+  let taken = amountFils
+  if (input.method === 'cash') {
+    const { payable, rounding } = roundToCoin(check.openFils, (await tillSettings(ctx)).coinFils)
+    if (payable > 0 && (input.amountFils === check.openFils || input.amountFils === payable)) {
+      taken = payable
+      roundingFils = rounding
+    }
+  }
+  const result = await applyPayment(
+    ctx,
+    check.checkId,
+    { paymentId: input.paymentId, method: input.method, amountFils: taken, tipFils: input.tipFils },
+    { roundingFils },
+  )
+  const tendered = input.method === 'cash' ? (input.tenderedFils ?? taken + input.tipFils) : null
+  return {
+    changeFils: tendered === null ? 0 : Math.max(0, tendered - taken - input.tipFils),
+    openFils: result.openFils,
+    invoiceId: null,
+  }
+}
+
 /** Takes money for a bill. Sent again with the same payment id, it answers the same and takes nothing. */
 export async function takePayment(ctx: Ctx, checkId: string, input: Input): Promise<PayResult> {
   await lockCheckMoney(ctx, checkId)
+  const seen = await foundCheck(ctx, checkId)
+  if (seen.practice) return practicePayment(ctx, seen, input)
   const before = await findPayment(ctx, input.paymentId)
   if (before) {
     if (before.checkId !== checkId || before.method !== input.method) {
@@ -143,6 +188,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
       invoiceId: check.invoiceId,
     }
   }
+  for (const guard of methodGuards) await guard(ctx, input.method)
   const check = await takable(ctx, checkId, input.amountFils)
   const cash = input.method === 'cash'
   const shift = cash ? await requireShift(ctx) : await myShift(ctx)
@@ -211,6 +257,9 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     },
   })
   const after = await foundCheck(ctx, checkId)
+  // The drawer for the cash and, once the bill is paid, its receipt. Nothing happens where none is set up.
+  if (cash) await openDrawer(ctx, { reason: 'cash_sale', key: input.paymentId })
+  if (after.invoiceId) await printReceipt(ctx, { invoiceId: after.invoiceId })
   return {
     changeFils: tenderedFils === null ? 0 : tenderedFils - due,
     openFils: after.openFils,

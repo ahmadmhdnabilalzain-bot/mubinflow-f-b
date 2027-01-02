@@ -1,0 +1,13 @@
+{
+  "name": "@mubinflow/bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Connects printers, the card terminal and the scale in a venue to MubinFlow",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node src/main.ts"
+  }
+}

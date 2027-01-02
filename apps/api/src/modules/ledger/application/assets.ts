@@ -1,10 +1,11 @@
-import type { Asset, AssetInput, AssetSale, DisposalInput } from '@mubinflow/contracts'
-import { extractVat, localDate } from '@mubinflow/core'
+import type { Asset, AssetInput, AssetSale, DisposalInput, EventPayload } from '@mubinflow/contracts'
+import { allocate, extractVat, localDate } from '@mubinflow/core'
 import type { Selectable } from 'kysely'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { monthOf, monthRange } from '../domain/periods.ts'
 import { depreciationPlan } from '../domain/schedules.ts'
@@ -149,10 +150,19 @@ export async function depreciate(ctx: Ctx, today: string): Promise<void> {
   if (rows.length === 0) return
   const ids = await accountIds(ctx)
   for (const asset of rows) {
-    for (const { month, fils } of depreciationPlan(asset)) {
-      if (month < asset.bookedFrom) continue
+    const plan = depreciationPlan(asset).filter((p) => p.month >= asset.bookedFrom)
+    const booked = await bookedMonths(ctx, asset.id)
+    let used = (await usedUp(ctx, [asset.id])).get(asset.id) ?? 0
+    let left = plan.filter((p) => !booked.has(p.month)).length
+    for (const { month } of plan) {
+      if (booked.has(month)) continue
       const range = monthRange(month)
       if (range.from > today) break
+      // An even share of what is still to be written off, so that a credit part way changes only the months to come.
+      const fils = share(Math.max(0, asset.costFils - asset.residualFils - used), left)
+      used += fils
+      left -= 1
+      if (fils === 0) continue
       await writeEntry(ctx, {
         sourceType: 'depreciation',
         sourceKey: `${asset.id}:${month}`,
@@ -167,6 +177,157 @@ export async function depreciate(ctx: Ctx, today: string): Promise<void> {
         ],
       })
     }
+  }
+}
+
+const share = (total: number, parts: number) =>
+  allocate(
+    total,
+    Array.from({ length: parts }, () => 1),
+  )[0] ?? 0
+
+async function bookedMonths(ctx: Ctx, assetId: string): Promise<Set<string>> {
+  const rows = await ctx.tx
+    .selectFrom('ledger.entry')
+    .select('sourceKey')
+    .where('sourceType', '=', 'depreciation')
+    .where('sourceKey', 'like', `${assetId}:%`)
+    .execute()
+  return new Set(rows.map((r) => r.sourceKey.slice(assetId.length + 1)))
+}
+
+/** The asset made from one line of a bill has the same id on every server, so it is made and found once. */
+const billAssetId = async (ctx: Ctx, billId: string, line: number): Promise<string> => {
+  const { rows } = await sql<{ id: string }>`
+    select platform.stable_id('ledger.asset', ${ctx.companyId}::text, ${billId}::text, ${String(line)}::text) as id`.execute(
+    ctx.tx,
+  )
+  return rows[0]?.id as string
+}
+
+const creditedFils = async (ctx: Ctx, assetId: string) => {
+  const { rows } = await sql<{ fils: number }>`
+    select coalesce(sum(amount_fils), 0)::bigint as fils from ledger.asset_credit where asset_id = ${assetId}`.execute(
+    ctx.tx,
+  )
+  return rows[0]?.fils ?? 0
+}
+
+/**
+ * Takes what a supplier credited off an asset in use. Wear already booked beyond what is left is booked back; the rest
+ * of the months carry the new figure.
+ */
+async function reduceAsset(ctx: Ctx, asset: Row, amountFils: number, date: string): Promise<void> {
+  const ids = await accountIds(ctx)
+  if (asset.status !== 'in_use') {
+    // It has left the books already: what the supplier gives back for it is a gain.
+    await writeEntry(ctx, {
+      sourceType: 'asset_credit_late',
+      sourceKey: `${asset.id}:${date}:${amountFils}`,
+      date,
+      memoKey: 'asset_credited',
+      memo: { name: asset.name },
+      branchId: asset.branchId,
+      lines: [
+        { accountId: ids.equipment, fils: amountFils, partyId: asset.id },
+        { accountId: ids.asset_disposal, fils: -amountFils },
+      ],
+    })
+    return
+  }
+  const costFils = Math.max(0, asset.costFils - amountFils)
+  const used = (await usedUp(ctx, [asset.id])).get(asset.id) ?? 0
+  const excess = Math.max(0, used - costFils)
+  if (excess > 0) {
+    await writeEntry(ctx, {
+      sourceType: 'depreciation_credit',
+      sourceKey: `${asset.id}:${costFils}`,
+      date,
+      memoKey: 'depreciation_back',
+      memo: { name: asset.name },
+      branchId: asset.branchId,
+      lines: [
+        { accountId: ids.accumulated_depreciation, fils: excess, partyId: asset.id },
+        { accountId: ids.depreciation, fils: -excess },
+      ],
+    })
+  }
+  await ctx.tx
+    .updateTable('ledger.asset')
+    .set(
+      costFils === 0
+        ? { status: 'returned', disposedOn: date }
+        : { costFils, residualFils: Math.min(asset.residualFils, costFils - 1) },
+    )
+    .where('id', '=', asset.id)
+    .execute()
+}
+
+/**
+ * Equipment on a supplier bill. The bill already booked it as equipment and as owed to the supplier: here it gets its
+ * record and starts being written off, like equipment entered by hand.
+ */
+export async function assetsFromBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
+  await ctx.lock(ASSETS)
+  let added = false
+  for (const [i, line] of bill.lines.entries()) {
+    const billed = line.costFils ?? line.netFils
+    if (!line.writeOffMonths || billed <= 0) continue
+    const id = await billAssetId(ctx, bill.billId, i)
+    // A credit that arrived before its bill has already said what comes off.
+    const costFils = billed - (await creditedFils(ctx, id))
+    if (costFils <= 0) continue
+    await ctx.tx
+      .insertInto('ledger.asset')
+      .values({
+        id,
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        name: `${line.description} (${bill.supplierName} ${bill.number})`.slice(0, 200),
+        boughtOn: bill.date,
+        costFils,
+        vatFils: 0,
+        months: line.writeOffMonths,
+        paidFrom: 'supplier_bill',
+        supplierName: bill.supplierName,
+        bookedFrom: monthOf(bill.date),
+      })
+      .onConflict((c) => c.doNothing())
+      .execute()
+    added = true
+  }
+  // The months already begun are booked at once. A venue leaves that to the cloud, which does all of them each night.
+  if (added && (await runsCompanyWork(ctx))) await depreciate(ctx, localDate(ctx.now))
+}
+
+/** Equipment credited back by the supplier is worth that much less. */
+export async function assetsAfterCredit(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
+  const billId = credit.billId
+  if (!billId) return
+  await ctx.lock(ASSETS)
+  for (const line of credit.lines ?? []) {
+    if (line.account !== 'equipment' || line.billLine === undefined || line.costFils <= 0) continue
+    const assetId = await billAssetId(ctx, billId, line.billLine)
+    const first = await ctx.tx
+      .insertInto('ledger.assetCredit')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branchId,
+        assetId,
+        creditId: credit.creditId,
+        amountFils: line.costFils,
+      })
+      .onConflict((c) => c.columns(['companyId', 'creditId', 'assetId']).doNothing())
+      .returning('id')
+      .executeTakeFirst()
+    if (!first) continue
+    const asset = await ctx.tx
+      .selectFrom('ledger.asset')
+      .selectAll()
+      .where('id', '=', assetId)
+      .executeTakeFirst()
+    if (asset) await reduceAsset(ctx, asset, line.costFils, credit.date)
   }
 }
 

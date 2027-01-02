@@ -6,6 +6,8 @@ import {
   guestsApi,
   identityApi,
   paymentsApi,
+  peopleApi,
+  purchasingApi,
   reservationsApi,
   stockApi,
 } from '@mubinflow/contracts'
@@ -22,6 +24,8 @@ const seed = () =>
     days: 50,
     now: t.clock.now(),
     crowd: 0.05,
+    // Every punch is a sign-in: a few days show it works without slowing the test.
+    attendanceDays: 3,
   })
 
 beforeAll(async () => {
@@ -70,6 +74,13 @@ it('leaves no job or event undone', async () => {
   expect(rows).toEqual([{ events: 0, jobs: 0 }])
 })
 
+it('shows an order its supplier confirmed and a bill waiting to be checked', async () => {
+  const huda = await owner()
+  const orders = await huda.call(purchasingApi.orders)
+  expect(orders.some((o) => o.sends.some((send) => send.confirmedAt !== null))).toBe(true)
+  expect(await huda.call(purchasingApi.billDrafts)).toMatchObject([{ status: 'ready', number: 'PB-9001' }])
+})
+
 it('keeps its store room and its safety book in order', async () => {
   const huda = await owner()
   const stock = await huda.call(stockApi.list)
@@ -87,6 +98,15 @@ it('warns guests about everything its recipes contain', async () => {
     .map((d) => `${d.name}: ${d.unmarkedAllergens.join(', ')}`)
   expect(dishes.length).toBeGreaterThan(20)
   expect(silent).toEqual([])
+})
+
+it('records attendance that fits the rota', async () => {
+  const huda = await owner()
+  const { rows } = await huda.call(peopleApi.attendance, { query: { from: '2026-12-30', to: '2026-12-31' } })
+  const worked = rows.filter((r) => r.workedMinutes > 0)
+  expect(worked.length).toBeGreaterThan(12)
+  expect(worked.every((r) => r.planned !== null && r.breakMinutes === 60)).toBe(true)
+  expect(rows.filter((r) => r.status === 'missing_punch' || r.status === 'absent')).toEqual([])
 })
 
 it('does nothing the second time', async () => {

@@ -1,0 +1,146 @@
+import { devicesApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import { formatAed, newId } from '@mubinflow/core'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { type FakePrinter, fakePrinter, readPage } from '../../bridge/test/fake-printer.ts'
+import { addPrinter, route, startBridge } from './devices-fixture.ts'
+import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
+import { seedMenu } from './menu-fixture.ts'
+import { counterOrder, giveTrn } from './payments-fixture.ts'
+
+/** The money at the till and the things on the counter: the drawer, the receipt printer and the card terminal. */
+
+let t: TestApp
+let company: TestCompany
+let cashier: Awaited<ReturnType<TestApp['person']>>
+let printer: FakePrinter
+let bridge: Awaited<ReturnType<typeof startBridge>>
+let latte: string
+
+beforeAll(async () => {
+  t = await createTestApp()
+  await t.app.http.listen({ port: 0, host: '127.0.0.1' })
+})
+afterAll(() => t.close())
+
+beforeEach(async () => {
+  t.clock.set('2027-01-01T08:00:00Z')
+  company = await t.company()
+  await giveTrn(company)
+  latte = (await seedMenu(t, company)).items.latte
+  cashier = await t.person(company, 'cashier')
+  printer = await fakePrinter()
+  bridge = await startBridge(t.app, company.owner, company.branchId)
+  await addPrinter(company.owner, 'Counter', printer.address, { drawer: true, routes: [route('receipt')] })
+  await cashier.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 20_000 } })
+  return () => {
+    printer.close()
+    bridge.close()
+  }
+})
+
+const order = () => counterOrder(cashier, [{ menuItemId: latte, qty: 1_000 }])
+const opened = () =>
+  t.as(company, async (ctx) =>
+    (
+      await ctx.tx
+        .selectFrom('platform.audit')
+        .select('details')
+        .where('action', '=', 'devices.drawer_opened')
+        .orderBy('at')
+        .execute()
+    ).map((row) => (row.details as { reason: string }).reason),
+  )
+const pages = () => printer.pages.map((page) => readPage(page))
+
+it('follows a cash sale to the opened drawer and the printed receipt', async () => {
+  const bill = await order()
+  const pay = {
+    params: { id: bill.checkId },
+    body: { paymentId: newId(), method: 'cash' as const, amountFils: bill.totalFils, tenderedFils: 5_000 },
+  }
+  const { invoiceId } = await cashier.call(paymentsApi.pay, pay)
+  // Sent again, as after a lost answer: no second drawer, no second receipt.
+  await cashier.call(paymentsApi.pay, pay)
+  await bridge.work()
+
+  expect(pages().filter((p) => p.drawer)).toHaveLength(1)
+  expect(pages().filter((p) => p.cut)).toHaveLength(1)
+  expect(await opened()).toEqual(['cash_sale'])
+  const job = await t.as(company, (ctx) =>
+    ctx.tx
+      .selectFrom('devices.job')
+      .select(['doc', 'state'])
+      .where('refId', '=', invoiceId as string)
+      .executeTakeFirstOrThrow(),
+  )
+  expect(job.state).toBe('done')
+  expect(JSON.stringify(job.doc)).toContain(formatAed(bill.totalFils))
+
+  await t.person(company, 'manager', { pin: '246810' })
+  const { approvalToken } = await cashier.call(identityApi.approve, {
+    body: { pin: '246810', permission: 'payments.drawer', branchId: company.branchId } as never,
+  })
+  await cashier.call(paymentsApi.drawer, {
+    body: { kind: 'no_sale', amountFils: 0, reason: 'Change for a guest' },
+    approval: approvalToken,
+  })
+  await bridge.work()
+  expect(pages().filter((p) => p.drawer)).toHaveLength(2)
+  expect(await opened()).toEqual(['cash_sale', 'no_sale'])
+})
+
+describe('a card sent to the terminal', () => {
+  const start = async () => {
+    await company.owner.call(devicesApi.addPeripheral, {
+      body: {
+        kind: 'terminal',
+        name: 'Card terminal',
+        connection: 'test',
+        address: '',
+        provider: 'test',
+        routes: [],
+      },
+    })
+    await company.owner.call(paymentsApi.saveTillSettings, {
+      body: { coinFils: 25, explainAboveFils: 100, terminal: 'connected' },
+    })
+    const bill = await counterOrder(cashier, [{ menuItemId: latte, qty: 2_000 }])
+    const paymentId = newId()
+    await cashier.call(paymentsApi.startCard, {
+      params: { id: bill.checkId },
+      body: { paymentId, amountFils: bill.totalFils },
+    })
+    const sent = await cashier.call(paymentsApi.sendToTerminal, { params: { id: paymentId } })
+    expect(sent.state).toBe('waiting')
+    return { bill, paymentId }
+  }
+
+  it('pays the bill when the terminal approves, and prints the receipt', async () => {
+    const { bill } = await start()
+    await bridge.work()
+    await t.drainEvents()
+    const view = await cashier.call(paymentsApi.check, { params: { id: bill.checkId } })
+    expect(view).toMatchObject({ status: 'paid', pending: [] })
+    expect(view.payments).toMatchObject([{ method: 'card', amountFils: bill.totalFils }])
+    await bridge.work()
+    expect(pages()).toHaveLength(1)
+    expect(pages()[0]).toMatchObject({ drawer: false, cut: true })
+  })
+
+  it('charges nothing once the cashier has said declined', async () => {
+    const { bill, paymentId } = await start()
+    await cashier.call(paymentsApi.cardResult, { params: { id: paymentId }, body: { result: 'declined' } })
+    await bridge.work()
+    await t.drainEvents()
+    const view = await cashier.call(paymentsApi.check, { params: { id: bill.checkId } })
+    expect(view).toMatchObject({ status: 'open', openFils: bill.totalFils, payments: [] })
+  })
+
+  it('cannot be chosen where no terminal is set up', async () => {
+    await expect(
+      company.owner.call(paymentsApi.saveTillSettings, {
+        body: { coinFils: 25, explainAboveFils: 100, terminal: 'connected' },
+      }),
+    ).rejects.toMatchObject({ code: 'no_terminal' })
+  })
+})

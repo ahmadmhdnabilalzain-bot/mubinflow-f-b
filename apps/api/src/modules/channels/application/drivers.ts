@@ -1,0 +1,471 @@
+/**
+ * The restaurant's own drivers. Any order with an address can be given to one, whichever module took it. Cash taken at
+ * the door is held by the driver until somebody counts it into their own till shift.
+ */
+import type {
+  Delivery,
+  DeliveryState,
+  Driver,
+  DriverDocument,
+  DriverInput,
+  Tracking,
+} from '@mubinflow/contracts'
+import { businessDay, localDate } from '@mubinflow/core'
+import type { Selectable } from 'kysely'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { newToken } from '../../../platform/crypto.ts'
+import { json } from '../../../platform/db.ts'
+import type { DB } from '../../../platform/db-types.ts'
+import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { getBranch, listNames } from '../../identity/index.ts'
+import { sendTrackingLink } from '../../inbox/index.ts'
+import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
+import { cashRounding, takePayment } from '../../payments/index.ts'
+import { documentState } from '../domain/rules.ts'
+import { stableId } from './shared.ts'
+
+type DriverRow = Selectable<DB['channels.driver']>
+type DeliveryRow = Selectable<DB['channels.delivery']>
+
+async function ownBranch(ctx: Ctx): Promise<void> {
+  if (!(await runsThisBranch(ctx)))
+    throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
+}
+
+const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx, ctx.branch)).closingHour)
+const expiresOf = (row: DriverRow) => row.expires as Partial<Record<DriverDocument, string | null>>
+
+async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[]): Promise<Driver[]> {
+  const day = localDate(ctx.now)
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    userId: row.userId,
+    plate: row.plate,
+    expires: expiresOf(row),
+    active: row.active,
+    ...documentState(expiresOf(row), day),
+    openDeliveries: deliveries.filter(
+      (d) => d.driverId === row.id && (d.state === 'assigned' || d.state === 'out'),
+    ).length,
+    cashToHandInFils: deliveries
+      .filter((d) => d.driverId === row.id && !d.cashHandedAt)
+      .reduce((s, d) => s + d.cashFils, 0),
+  }))
+}
+
+const driversOf = (ctx: Ctx) =>
+  ctx.tx
+    .selectFrom('channels.driver')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .orderBy('name')
+    .orderBy('id')
+    .execute()
+
+/** Deliveries that still matter: not finished, or with cash out, or of today. */
+const deliveryRows = async (ctx: Ctx) => {
+  const day = await today(ctx)
+  return ctx.tx
+    .selectFrom('channels.delivery')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where((eb) =>
+      eb.or([
+        eb('state', 'in', ['waiting', 'assigned', 'out']),
+        eb.and([eb('cashFils', '>', 0), eb('cashHandedAt', 'is', null)]),
+        eb('assignedAt', '>', new Date(Date.parse(day) - 86_400_000).toISOString()),
+      ]),
+    )
+    .execute()
+}
+
+/** The address a guest can open: of the cloud, also when this server is in the venue. */
+const trackingUrl = (site: string, token: string) => `${site}/track/${token}`
+
+function toDelivery(
+  order: DeliveryOrder,
+  row: DeliveryRow | undefined,
+  names: Map<string, string>,
+  site: string,
+  inCash: (fils: number) => number,
+): Delivery {
+  const state = (row?.state ?? 'waiting') as DeliveryState
+  return {
+    orderId: order.id,
+    orderNumber: order.number,
+    state,
+    driverId: row?.driverId ?? null,
+    driverName: row?.driverId ? (names.get(row.driverId) ?? null) : null,
+    customerName: order.customerName,
+    phone: order.phone,
+    address: order.address,
+    toCollectFils: state === 'delivered' ? 0 : inCash(order.openFils),
+    cashHeldFils: row && !row.cashHandedAt ? row.cashFils : 0,
+    foodReady: order.ready,
+    dueAt: order.dueAt,
+    assignedAt: row?.assignedAt ?? null,
+    outAt: row?.outAt ?? null,
+    deliveredAt: row?.deliveredAt ?? null,
+    trackingUrl: row ? trackingUrl(site, row.trackingToken) : null,
+  }
+}
+
+const driverOfUser = (drivers: DriverRow[], ctx: Ctx) =>
+  ctx.actor.kind === 'user' ? (drivers.find((d) => d.userId === ctx.actor.id) ?? null) : null
+
+export async function board(ctx: Ctx) {
+  const drivers = await driversOf(ctx)
+  const rows = await deliveryRows(ctx)
+  const me = driverOfUser(drivers, ctx)
+  // A driver sees their own only. Whoever dispatches sees all.
+  const all = ctx.can('channels.dispatch')
+  const day = await today(ctx)
+  const open = await deliveryOrders(ctx, { businessDay: day })
+  const older = rows.map((r) => r.orderId).filter((id) => !open.some((o) => o.id === id))
+  const orders = [
+    ...open,
+    ...(older.length ? await deliveryOrders(ctx, { businessDay: day, ids: older }) : []),
+  ]
+  const byOrder = new Map(rows.map((r) => [r.orderId, r]))
+  const names = new Map(drivers.map((d) => [d.id, d.name]))
+  const site = ctx.services.guestUrl()
+  const inCash = await cashRounding(ctx)
+  const deliveries = orders
+    .map((o) => toDelivery(o, byOrder.get(o.id), names, site, inCash))
+    // An order that was paid and closed without a driver was collected or served some other way.
+    .filter((d) => byOrder.has(d.orderId) || open.find((o) => o.id === d.orderId)?.status === 'open')
+    .filter((d) => all || (me !== null && d.driverId === me.id))
+  const views = await driverViews(ctx, drivers, rows)
+  return {
+    deliveries,
+    drivers: all || ctx.can('channels.manage') ? views : views.filter((d) => d.id === me?.id),
+    me: me?.id ?? null,
+  }
+}
+
+const deliveryOf = async (ctx: Ctx, orderId: string) =>
+  ctx.tx
+    .selectFrom('channels.delivery')
+    .selectAll()
+    .where('orderId', '=', orderId)
+    .where('branchId', '=', ctx.branch)
+    .forUpdate()
+    .executeTakeFirst()
+
+async function orderOf(ctx: Ctx, orderId: string): Promise<DeliveryOrder> {
+  const [order] = await deliveryOrders(ctx, { businessDay: await today(ctx), ids: [orderId] })
+  if (!order) throw notFound('Order')
+  return order
+}
+
+export async function assign(ctx: Ctx, orderId: string, driverId: string | null): Promise<void> {
+  await ownBranch(ctx)
+  await ctx.lock(`channels.delivery:${orderId}`)
+  const order = await orderOf(ctx, orderId)
+  const row = await deliveryOf(ctx, orderId)
+  if (row && (row.state === 'delivered' || row.state === 'out')) {
+    throw conflict('delivery_under_way', 'This order has already left')
+  }
+  if (driverId) {
+    const driver = await ctx.tx
+      .selectFrom('channels.driver')
+      .selectAll()
+      .where('id', '=', driverId)
+      .where('branchId', '=', ctx.branch)
+      .executeTakeFirst()
+    if (!driver?.active) throw notFound('Driver')
+    const { expired } = documentState(expiresOf(driver), localDate(ctx.now))
+    if (expired.includes('licence')) {
+      throw invalid('driver_licence_expired', `The driving licence of ${driver.name} has run out`, {
+        name: driver.name,
+      })
+    }
+  }
+  const values = {
+    driverId,
+    state: driverId ? ('assigned' as const) : ('waiting' as const),
+    assignedAt: driverId ? ctx.now.toISOString() : null,
+    address: order.address,
+    customerName: order.customerName,
+    phone: order.phone,
+    reason: null,
+  }
+  if (row) await ctx.tx.updateTable('channels.delivery').set(values).where('id', '=', row.id).execute()
+  else {
+    await ctx.tx
+      .insertInto('channels.delivery')
+      .values({
+        ...values,
+        id: await stableId(ctx, 'delivery', orderId),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        orderId,
+        orderNumber: order.number,
+        trackingToken: newToken(),
+      })
+      .execute()
+  }
+  if (driverId) {
+    const driver = await ctx.tx
+      .selectFrom('channels.driver')
+      .select('userId')
+      .where('id', '=', driverId)
+      .executeTakeFirst()
+    if (driver?.userId) {
+      await ctx.notify({
+        kind: 'channels.delivery_given',
+        userId: driver.userId,
+        params: { number: order.number },
+        link: '/drivers',
+        dedupeKey: `channels.given:${orderId}:${driverId}:${ctx.now.toISOString()}`,
+      })
+    }
+  }
+  await ctx.audit('channels.assigned', {
+    entity: 'order',
+    entityId: orderId,
+    details: { number: order.number },
+  })
+  await ctx.live('channels')
+}
+
+export async function setState(
+  ctx: Ctx,
+  orderId: string,
+  state: 'out' | 'delivered' | 'failed',
+  reason: string | null,
+): Promise<void> {
+  await ownBranch(ctx)
+  await ctx.lock(`channels.delivery:${orderId}`)
+  const row = await deliveryOf(ctx, orderId)
+  if (!row?.driverId) throw invalid('delivery_no_driver', 'Give the order to a driver first')
+  const me = driverOfUser(await driversOf(ctx), ctx)
+  if (!ctx.can('channels.dispatch') && me?.id !== row.driverId) throw forbidden('channels.dispatch')
+  if (row.state === state) return
+  const from: Record<string, string[]> = {
+    out: ['assigned', 'failed'],
+    delivered: ['assigned', 'out'],
+    failed: ['assigned', 'out'],
+  }
+  if (!from[state]?.includes(row.state))
+    throw conflict('delivery_state', 'This delivery is no longer at that step')
+  if (state === 'failed' && !reason) throw invalid('delivery_reason', 'Say why it could not be delivered')
+  const now = ctx.now.toISOString()
+  const order = await orderOf(ctx, orderId)
+  await ctx.tx
+    .updateTable('channels.delivery')
+    .set({
+      state,
+      reason,
+      outAt: state === 'out' ? now : row.outAt,
+      deliveredAt: state === 'delivered' ? now : null,
+      // What is still open at the door is what the driver collects, to the coin like at the till.
+      cashFils: state === 'delivered' ? (await cashRounding(ctx))(order.openFils) : 0,
+    })
+    .where('id', '=', row.id)
+    .execute()
+  if (state === 'out') {
+    await handOverFood(ctx, orderId)
+    // A delivery app speaks to its own guests, and their numbers are the app's.
+    if (order.phone && order.channel !== 'aggregator') {
+      await sendTrackingLink(ctx, {
+        phone: order.phone,
+        name: order.customerName,
+        guestId: order.guestId,
+        link: trackingUrl(ctx.services.guestUrl(), row.trackingToken),
+        key: row.id,
+      })
+    }
+  }
+  if (state === 'failed') {
+    await ctx.notify({
+      kind: 'channels.delivery_failed',
+      severity: 'warning',
+      permission: 'channels.dispatch',
+      params: { number: row.orderNumber },
+      link: '/drivers',
+      dedupeKey: `channels.failed:${orderId}:${now}`,
+    })
+  }
+  await ctx.audit(`channels.delivery_${state}`, {
+    entity: 'order',
+    entityId: orderId,
+    details: { number: row.orderNumber, reason },
+  })
+  await ctx.live('channels')
+}
+
+export async function handInCash(
+  ctx: Ctx,
+  driverId: string,
+  body: { countedFils: number; orderIds: string[] },
+): Promise<{ expectedFils: number; differenceFils: number }> {
+  await ownBranch(ctx)
+  await ctx.lock(`channels.cash:${driverId}`)
+  const driver = await ctx.tx
+    .selectFrom('channels.driver')
+    .select('name')
+    .where('id', '=', driverId)
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!driver) throw notFound('Driver')
+  const rows = await ctx.tx
+    .selectFrom('channels.delivery')
+    .selectAll()
+    .where('driverId', '=', driverId)
+    .where('orderId', 'in', body.orderIds)
+    .where('state', '=', 'delivered')
+    .where('cashHandedAt', 'is', null)
+    .where('cashFils', '>', 0)
+    .forUpdate()
+    .execute()
+  // The list on the screen and what is still held must be the same, or somebody else took some of it meanwhile.
+  if (rows.length !== new Set(body.orderIds).size) {
+    throw conflict('driver_cash_changed', 'The cash of this driver has changed. Look again')
+  }
+  const expected = rows.reduce((s, r) => s + r.cashFils, 0)
+  const day = await today(ctx)
+  for (const row of rows) {
+    const [order] = await deliveryOrders(ctx, { businessDay: day, ids: [row.orderId] })
+    // Somebody may already have taken it at the till.
+    if (!order?.checkId || order.openFils <= 0) continue
+    // Into the shift of the person counting it in, so that their drawer count includes it.
+    await takePayment(ctx, order.checkId, {
+      paymentId: await stableId(ctx, 'driver-cash', row.id),
+      method: 'cash',
+      amountFils: Math.min(order.openFils, row.cashFils),
+      tipFils: 0,
+    })
+  }
+  await ctx.tx
+    .updateTable('channels.delivery')
+    .set({ cashHandedAt: ctx.now.toISOString() })
+    .where(
+      'id',
+      'in',
+      rows.map((r) => r.id),
+    )
+    .execute()
+  const difference = body.countedFils - expected
+  await ctx.tx
+    .insertInto('channels.cashHanded')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      driverId,
+      expectedFils: expected,
+      countedFils: body.countedFils,
+      orderIds: rows.map((r) => r.orderId),
+      takenBy: ctx.actor.kind === 'user' ? ctx.actor.id : null,
+      takenAt: ctx.now.toISOString(),
+    })
+    .execute()
+  await ctx.audit('channels.cash_handed', {
+    entity: 'driver',
+    entityId: driverId,
+    details: { name: driver.name, expectedFils: expected, countedFils: body.countedFils },
+  })
+  if (difference !== 0) {
+    await ctx.notify({
+      kind: 'channels.cash_differs',
+      severity: 'warning',
+      permission: 'channels.manage',
+      params: { name: driver.name },
+      link: '/drivers',
+      dedupeKey: `channels.cash:${driverId}:${ctx.now.toISOString()}`,
+    })
+  }
+  await ctx.live('channels')
+  return { expectedFils: expected, differenceFils: difference }
+}
+
+export async function saveDriver(ctx: Ctx, id: string, input: z.output<typeof DriverInput>): Promise<void> {
+  const existing = await ctx.tx
+    .selectFrom('channels.driver')
+    .select('branchId')
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
+  if (existing && existing.branchId !== ctx.branch) throw notFound('Driver')
+  if (input.userId) {
+    if (!(await listNames(ctx)).some((p) => p.id === input.userId)) throw notFound('Person')
+  }
+  const values = {
+    name: input.name,
+    phone: input.phone || null,
+    userId: input.userId ?? null,
+    plate: input.plate || null,
+    expires: json(input.expires),
+    active: input.active,
+  }
+  if (existing) await ctx.tx.updateTable('channels.driver').set(values).where('id', '=', id).execute()
+  else {
+    await ctx.tx
+      .insertInto('channels.driver')
+      .values({ ...values, id, companyId: ctx.companyId, branchId: ctx.branch })
+      .execute()
+  }
+  await ctx.audit('channels.driver_saved', { entity: 'driver', entityId: id, details: { name: input.name } })
+  await ctx.live('channels')
+}
+
+export async function driverUsers(ctx: Ctx): Promise<{ id: string; name: string }[]> {
+  return (await listNames(ctx)).filter((p) => p.active).map(({ id, name }) => ({ id, name }))
+}
+
+/** Once a day: papers of drivers that ran out or soon will. */
+export async function checkDocuments(ctx: Ctx): Promise<void> {
+  const rows = await ctx.tx.selectFrom('channels.driver').selectAll().where('active', '=', true).execute()
+  const day = localDate(ctx.now)
+  for (const row of rows) {
+    const { expired, expiringSoon } = documentState(expiresOf(row), day)
+    for (const [kind, documents] of [
+      ['expired', expired],
+      ['expiring', expiringSoon],
+    ] as const) {
+      for (const document of documents) {
+        await ctx.notify({
+          kind: `channels.${document}_${kind}`,
+          severity: kind === 'expired' ? 'critical' : 'warning',
+          branchId: row.branchId,
+          permission: 'channels.manage',
+          params: { name: row.name, date: expiresOf(row)[document] ?? '' },
+          link: '/drivers',
+          dedupeKey: `channels.doc:${row.id}:${document}:${expiresOf(row)[document]}:${kind}`,
+        })
+      }
+    }
+  }
+}
+
+export async function tracking(ctx: Ctx, token: string): Promise<Tracking> {
+  const row = await ctx.tx
+    .selectFrom('channels.delivery')
+    .selectAll()
+    .where('trackingToken', '=', token)
+    .executeTakeFirst()
+  if (!row) throw notFound('Delivery')
+  const branch = await getBranch(ctx, row.branchId)
+  const driver = row.driverId
+    ? await ctx.tx
+        .selectFrom('channels.driver')
+        .select(['name', 'phone'])
+        .where('id', '=', row.driverId)
+        .executeTakeFirst()
+    : undefined
+  const under = row.state === 'assigned' || row.state === 'out'
+  return {
+    restaurant: branch.name,
+    orderNumber: row.orderNumber,
+    state: row.state as DeliveryState,
+    driverName: under ? (driver?.name.split(' ')[0] ?? null) : null,
+    driverPhone: row.state === 'out' ? (driver?.phone ?? null) : null,
+    outAt: row.outAt,
+    deliveredAt: row.deliveredAt,
+  }
+}

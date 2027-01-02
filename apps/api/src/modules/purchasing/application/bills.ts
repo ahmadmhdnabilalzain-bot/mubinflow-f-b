@@ -7,9 +7,15 @@ import { protectFile } from '../../../platform/files.ts'
 import { getCompany } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
-import { billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
+import { aboveOrder, billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
+import { useDraft } from './drafts.ts'
+import { buyingSettings } from './orders.ts'
 import { receive } from './receipts.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
+
+const FIVE_YEARS = 60
+const writeOffOf = (line: { account: string; writeOffMonths?: number | null | undefined }) =>
+  line.account === 'equipment' ? (line.writeOffMonths ?? FIVE_YEARS) : null
 
 /** A bill is never edited. It is matched to what arrived, and its prices become the ingredient costs. */
 export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
@@ -31,6 +37,12 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     .executeTakeFirst()
   if (same) throw conflict('bill_duplicate', 'This bill was already entered', { date: same.date })
 
+  const id = ctx.newId()
+  // The picture that was read is the picture of the bill.
+  const readFile = input.draftId
+    ? await useDraft(ctx, input.draftId, { id, supplierId: supplier.id, lines: input.lines })
+    : null
+
   const ids = input.lines.flatMap((l) => (l.ingredientId ? [l.ingredientId] : []))
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(ids)])).map((i) => [i.id, i]))
   if (ids.some((i) => !ingredients.has(i))) throw notFound('Ingredient')
@@ -43,7 +55,10 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
             .selectFrom('purchasing.receiptLine as l')
             .innerJoin('purchasing.receipt as r', 'r.id', 'l.receiptId')
             .leftJoin('purchasing.billLine as b', 'b.receiptLineId', 'l.id')
+            .leftJoin('purchasing.orderLine as o', 'o.id', 'l.orderLineId')
             .select([
+              'o.priceFils as orderPriceFils',
+              'o.packQty as orderPackQty',
               'l.id',
               'l.ingredientId',
               'l.packName',
@@ -68,14 +83,26 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     if (from.billed) throw conflict('already_billed', 'These goods are already on a bill')
   }
 
+  // A price well above what was ordered needs somebody who may approve orders, where the company asks for it.
+  const { billAboveOrderPercent } = await buyingSettings(ctx)
+  const dearer =
+    billAboveOrderPercent !== null &&
+    input.lines.some((line) => {
+      const from = line.receiptLineId ? received.get(line.receiptLineId) : undefined
+      if (!from || !line.qty || from.orderPriceFils === null || from.orderPackQty === null) return false
+      const ordered = { priceFils: from.orderPriceFils, packQty: from.orderPackQty }
+      return aboveOrder({ qty: line.qty, netFils: line.netFils }, ordered, billAboveOrderPercent)
+    })
+  if (dearer) await ctx.allow('purchasing.approve_order')
+
+  const fileId = input.fileId ?? readFile
   // A scan of a bill shows prices: only people who may see bills can open it. It stays off venue servers once it is in
   // the cloud. Delivery and waste photos are left open, the venue needs those offline.
-  if (input.fileId) await protectFile(ctx, input.fileId, 'purchasing.view')
+  if (fileId) await protectFile(ctx, fileId, 'purchasing.view')
 
   // VAT comes back only when both the supplier and this company are registered for it.
   const registered = Boolean(supplier.trn && (await getCompany(ctx)).trn)
   const totals = billTotals(input.lines, registered)
-  const id = ctx.newId()
   const dueDate = input.dueDate ?? addDays(input.date, supplier.termsDays)
   await ctx.tx
     .insertInto('purchasing.bill')
@@ -89,7 +116,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
       numberKey: key,
       date: input.date,
       dueDate,
-      fileId: input.fileId ?? null,
+      fileId,
       note: input.note ?? null,
       ...totals,
     })
@@ -137,6 +164,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         netFils: l.netFils,
         vatFils: l.vatFils,
         claimVat: l.claimVat,
+        writeOffMonths: writeOffOf(l),
         receiptLineId: l.receiptLineId ?? takenIn.get(l) ?? null,
         position,
       })),
@@ -178,6 +206,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         netFils: l.netFils,
         vatFils: l.vatFils,
         costFils: costOfLine(l, registered),
+        ...(writeOffOf(l) ? { writeOffMonths: writeOffOf(l) ?? undefined } : {}),
         ...(stock ? { ingredientId: l.ingredientId ?? undefined, qty: l.qty ?? undefined, ...delivery } : {}),
       }
     }),
@@ -243,7 +272,10 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
   const lines = await ctx.tx
     .selectFrom('purchasing.billLine as l')
     .leftJoin('purchasing.receiptLine as r', 'r.id', 'l.receiptLineId')
+    .leftJoin('purchasing.orderLine as o', 'o.id', 'r.orderLineId')
     .select([
+      'o.priceFils as orderPriceFils',
+      'o.packQty as orderPackQty',
       'l.id',
       'l.account',
       'l.description',
@@ -252,6 +284,7 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
       'l.netFils',
       'l.vatFils',
       'l.claimVat',
+      'l.writeOffMonths',
       'r.packQty',
       'r.packs',
       'r.valueFils',
@@ -268,12 +301,22 @@ export async function getBill(ctx: Ctx, id: string): Promise<BillDetail> {
   return {
     ...bill,
     note: row.note,
-    lines: lines.map(({ packQty, packs, valueFils, ...l }) => {
+    lines: lines.map(({ packQty, packs, valueFils, orderPriceFils, orderPackQty, ...l }) => {
       const difference =
         packQty !== null && packs !== null && valueFils !== null && l.qty !== null
           ? compare({ qty: l.qty, netFils: l.netFils }, { qty: qtyOf(packQty, packs), valueFils })
           : { qtyDifference: null, priceDifferenceFils: null }
-      return { ...l, account: l.account as BillDetail['lines'][number]['account'], ...difference }
+      // Asked against what the order said, which a changed delivery price would otherwise hide.
+      const orderDifferenceFils =
+        orderPriceFils !== null && orderPackQty !== null && l.qty !== null
+          ? l.netFils - Math.round((orderPriceFils * l.qty) / orderPackQty)
+          : null
+      return {
+        ...l,
+        account: l.account as BillDetail['lines'][number]['account'],
+        ...difference,
+        orderDifferenceFils,
+      }
     }),
     credits,
   }
@@ -297,12 +340,19 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     .execute()
   const lines = input.lines.filter((l) => l.netFils > 0 || l.vatFils > 0 || l.returnedQty > 0)
   if (lines.length === 0) throw invalid('credit_empty', 'Enter what is credited')
-  const credited: { account: string; netFils: number; vatFils: number; claimVat: boolean }[] = []
+  const credited: {
+    account: string
+    netFils: number
+    vatFils: number
+    claimVat: boolean
+    billLine: number
+  }[] = []
   for (const line of lines) {
     const billed = bill.lines.find((l) => l.id === line.billLineId)
     if (!billed) throw notFound('Bill line')
     const { netFils, vatFils } = line
-    credited.push({ account: billed.account, claimVat: billed.claimVat, netFils, vatFils })
+    const billLine = bill.lines.indexOf(billed)
+    credited.push({ account: billed.account, claimVat: billed.claimVat, netFils, vatFils, billLine })
     const earlier = before.filter((b) => b.billLineId === line.billLineId)
     const total = (pick: (b: (typeof earlier)[number]) => number) => earlier.reduce((s, b) => s + pick(b), 0)
     if (
@@ -346,7 +396,11 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     date: input.date,
     ...totals,
     recoverableVatFils,
-    lines: credited.map((l) => ({ account: l.account, costFils: costOfLine(l, claimed) })),
+    lines: credited.map((l) => ({
+      account: l.account,
+      costFils: costOfLine(l, claimed),
+      billLine: l.billLine,
+    })),
     returned,
   })
   await ctx.audit('purchasing.credit_posted', {

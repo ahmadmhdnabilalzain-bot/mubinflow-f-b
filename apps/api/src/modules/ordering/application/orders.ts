@@ -10,10 +10,12 @@ import { getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { giveBack, voidSent } from './lines.ts'
+import { announce, discardPractice, isPractising } from './practice.ts'
 import { readSettings } from './settings.ts'
 import { about, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
   assertInCharge,
+  assertNotAwaitingPayment,
   assertUnpaid,
   billable,
   ensureRestCheck,
@@ -95,8 +97,19 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
   await lockTables(ctx, tableIds)
+  const practice = await isPractising(ctx)
   if (tableIds.length > 0) {
-    const existing = await openOn(ctx, tableIds)
+    let existing = await openOn(ctx, tableIds)
+    // A real guest's table always wins over somebody's practice on it.
+    if (!practice) {
+      await discardPractice(
+        ctx,
+        existing.filter((e) => e.practice).map((e) => e.id),
+      )
+      existing = existing.filter((e) => !e.practice)
+    } else if (existing.some((e) => !e.practice)) {
+      throw conflict('practice_table_real', 'Guests are at this table. Practise on a free one')
+    }
     const [first] = existing
     if (first) {
       if (existing.some((e) => e.id !== first.id)) {
@@ -117,7 +130,9 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
       id,
       companyId: ctx.companyId,
       branchId: ctx.branch,
-      number: await ctx.nextNumber(`ordering.order.${day}`),
+      // Practice has its own numbers, so that the numbers called out to real guests have no holes.
+      number: await ctx.nextNumber(`ordering.${practice ? 'practice' : 'order'}.${day}`),
+      practice,
       businessDay: day,
       channel: input.channel,
       status: 'open',
@@ -140,11 +155,11 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
     .executeTakeFirstOrThrow()
   await seat(ctx, id, tableIds)
   await ensureRestCheck(ctx, id)
-  await ctx.emit('ordering.order_opened', { ...about(order, tableIds), covers: order.covers })
+  await announce(ctx, order, 'ordering.order_opened', { ...about(order, tableIds), covers: order.covers })
   await ctx.audit('ordering.opened', {
     entity: 'order',
     entityId: id,
-    details: { number: order.number, channel: input.channel },
+    details: { number: order.number, channel: input.channel, ...(practice ? { practice } : {}) },
   })
   await ctx.live('ordering', { id })
   return { order, opened: true }
@@ -196,7 +211,8 @@ export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): P
     .set({ guestId, allergies })
     .where('id', '=', order.id)
     .execute()
-  await ctx.emit('ordering.guest_attached', about({ ...order, guestId }, await tableIdsOf(ctx, order.id)))
+  const tables = await tableIdsOf(ctx, order.id)
+  await announce(ctx, order, 'ordering.guest_attached', about({ ...order, guestId }, tables))
 }
 
 /** Moves the order to other tables, joins tables to it, or lets one go. */
@@ -208,7 +224,15 @@ export async function setTables(ctx: Ctx, orderId: string, wanted: readonly stri
   const order = await lockOpenOrder(ctx, orderId)
   const added = tableIds.filter((id) => !before.includes(id))
   const removed = before.filter((id) => !tableIds.includes(id))
-  if (added.length > 0 && (await openOn(ctx, added)).length > 0) {
+  let sitting = added.length > 0 ? await openOn(ctx, added) : []
+  if (!order.practice) {
+    await discardPractice(
+      ctx,
+      sitting.filter((s) => s.practice).map((s) => s.id),
+    )
+    sitting = sitting.filter((s) => !s.practice)
+  }
+  if (sitting.length > 0) {
     throw conflict('table_taken', 'Somebody is already sitting there')
   }
   if (removed.length > 0) await release(ctx, orderId, removed)
@@ -227,11 +251,11 @@ async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<vo
   const tables = await tableIdsOf(ctx, order.id)
   await ctx.tx
     .updateTable('ordering.guestOrder')
-    .set({ status: 'cancelled', closedAt: ctx.now.toISOString() })
+    .set({ status: 'cancelled', closedAt: ctx.now.toISOString(), payBy: null })
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
-  await ctx.emit('ordering.order_cancelled', { ...about(order, tables), reason })
+  await announce(ctx, order, 'ordering.order_cancelled', { ...about(order, tables), reason })
 }
 
 /** Moves items, with their place in the kitchen, to another order. Used to move seats and to merge tables. */
@@ -257,6 +281,8 @@ export async function moveLines(
   for (const id of [orderId, toId].sort()) locked.set(id, await lockOpenOrder(ctx, id))
   const from = locked.get(orderId) as OrderRow
   const to = locked.get(toId) as OrderRow
+  assertNotAwaitingPayment(from)
+  assertNotAwaitingPayment(to)
 
   const fromState = await loadState(ctx, from)
   const toState = await loadState(ctx, to)
@@ -392,7 +418,7 @@ export async function cancelOrder(
       )
       .execute()
   }
-  await giveBack(ctx, unsent)
+  if (!order.practice) await giveBack(ctx, unsent)
   await ctx.audit('ordering.cancelled', {
     entity: 'order',
     entityId: orderId,
@@ -458,6 +484,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
         id: order.id,
         number: order.number,
         channel: order.channel as Channel,
+        practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],
         covers: order.covers,
         customerName: order.customerName,
@@ -484,6 +511,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,
         totalFils: sumTotals(checks).totalFils,
+        payBy: order.status === 'open' ? order.payBy : null,
       }
     }),
   }
@@ -496,6 +524,9 @@ export async function popularItems(ctx: Ctx): Promise<string[]> {
     .select('menuItemId')
     .where('branchId', '=', ctx.branch)
     .where('sentAt', '>', new Date(ctx.now.getTime() - 14 * 86_400_000).toISOString())
+    .where('orderId', 'not in', (eb) =>
+      eb.selectFrom('ordering.guestOrder').select('id').where('practice', '=', true),
+    )
     .where('state', '=', 'sent')
     .groupBy('menuItemId')
     .orderBy((eb) => eb.fn.sum('qty'), 'desc')

@@ -197,6 +197,8 @@ export type Deposit = z.infer<typeof Deposit>
 
 export const PayView = z.object({
   checkId: Id,
+  /** A practice bill: paying it takes no money. */
+  practice: z.boolean(),
   orderId: Id,
   orderNumber: z.int(),
   checkNumber: z.int(),
@@ -405,6 +407,7 @@ export const paymentsApi = {
     path: '/payments/gateway',
     summary: 'The online payment account',
     access: 'payments.manage',
+    wholeCompany: true,
     response: GatewaySettings,
   }),
   saveGateway: endpoint({
@@ -412,6 +415,7 @@ export const paymentsApi = {
     path: '/payments/gateway',
     summary: 'Connect or change the online payment account',
     access: 'payments.manage',
+    wholeCompany: true,
     only: 'cloud',
     secret: true,
     body: GatewayInput,
@@ -728,6 +732,7 @@ export const paymentsApi = {
     path: '/payments/settlements',
     summary: 'Payouts from card and online companies',
     access: 'payments.settle',
+    wholeCompany: true,
     response: z.array(Payout),
   }),
   unsettled: endpoint({
@@ -735,6 +740,7 @@ export const paymentsApi = {
     path: '/payments/unsettled',
     summary: 'Card and online money not yet paid out',
     access: 'payments.settle',
+    wholeCompany: true,
     query: z.object({ method: z.enum(['card', 'online']), until: IsoDate }),
     response: z.array(PaymentRow),
   }),
@@ -743,6 +749,7 @@ export const paymentsApi = {
     path: '/payments/settlements/:id',
     summary: 'Record a payout that reached the bank',
     access: 'payments.settle',
+    wholeCompany: true,
     only: 'cloud',
     params: IdParams,
     body: PayoutInput,

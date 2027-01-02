@@ -353,7 +353,7 @@ export const Asset = z.object({
   /** What the books still count it as worth. */
   valueFils: z.int(),
   months: z.int(),
-  status: z.enum(['in_use', 'sold', 'scrapped']),
+  status: z.enum(['in_use', 'sold', 'scrapped', 'returned']),
   disposedOn: IsoDate.nullable(),
   proceedsFils: z.int().nullable(),
   saleNumber: z.string().nullable(),

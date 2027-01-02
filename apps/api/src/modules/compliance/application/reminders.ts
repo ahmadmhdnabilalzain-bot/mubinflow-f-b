@@ -7,6 +7,7 @@ import { records } from './checks.ts'
 import { listItems } from './items.ts'
 import { setUpCompliance, storedAnswers } from './setup.ts'
 import { currentBranch, today } from './shared.ts'
+import { followStaffCertificates } from './staff-certificates.ts'
 
 /**
  * Once a day for the whole company, so in the cloud: what is running out and what is past its deadline.
@@ -76,6 +77,7 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
 export async function refreshList(ctx: Ctx): Promise<void> {
   if ((await storedAnswers(ctx, ctx.branch)) === null) return
   await setUpCompliance(ctx, ctx.branch)
+  await followStaffCertificates(ctx, ctx.branch)
 }
 
 /** Branches that were changed, here or in the cloud. The server in charge of each brings its list up to date. */

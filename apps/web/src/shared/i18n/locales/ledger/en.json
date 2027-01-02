@@ -364,6 +364,7 @@
   "memo.recurring_paid": "{name} paid",
   "memo.supplier_paid": "Paid {supplier}",
   "memo.cheque_received": "Cheque from {party}",
+  "memo.customer_receipt": "Account settled: {party}",
   "memo.cheque_given": "Cheque to {party}",
   "memo.cheque_clear": "Cheque of {party} cashed",
   "memo.cheque_bounce": "Cheque of {party} bounced",
@@ -413,6 +414,7 @@
   "profit.lost_month": "Lost this month",
   "profit.prime": "Food and staff together (prime cost): {amount}, {percent} of sales.",
   "errors.expense_other_branch": "Record costs of another branch in the cloud.",
+  "memo.opening_credit": "Gift cards brought over from the old system",
   "repeat.paid_now": "Paid in full today, from the bank",
   "repeat.left": "Still to count",
   "cash.kind_loans": "Loan instalments",
@@ -633,5 +635,7 @@
   "month.belongs": "Belongs to",
   "month.booked": "Booked on",
   "accounts.copy_failed": "The text could not be copied.",
-  "memo.depreciation_back": "{name}: wear booked back"
+  "memo.depreciation_back": "{name}: wear booked back",
+  "memo.asset_credited": "{name}: credited by the supplier",
+  "assets.status_returned": "Returned"
 }

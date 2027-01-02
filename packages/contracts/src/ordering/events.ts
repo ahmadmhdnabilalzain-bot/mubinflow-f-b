@@ -27,13 +27,41 @@ export const orderingEvents = {
   /** Lines went to the kitchen or bar. From here they use up stock. */
   'ordering.lines_sent': About.extend({ lines: z.array(SoldItem).min(1) }),
   'ordering.lines_ready': About.extend({ lineIds: z.array(Id) }),
+  /**
+   * Kitchen tickets that the kitchen may start on now: just sent, or held and fired since. Kitchen paper is printed from
+   * this. Held tickets are not in it until they fire.
+   */
+  'ordering.tickets_fired': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),
   /** A sent line was cancelled. made: it was already prepared, so the ingredients are lost. */
   'ordering.line_voided': About.extend({
     line: SoldItem,
     made: z.boolean(),
     reason: z.string(),
     valueFils: z.int(),
+    /** Who cancelled it, what it was called, and whether the bill had been printed by then. */
+    byName: z.string().optional(),
+    name: z.string().optional(),
+    nameAr: z.string().nullish(),
+    afterBill: z.boolean().optional(),
   }),
+  /** A bill was asked for. copy counts from 1: anything above 1 is a reprint. */
+  'ordering.bill_printed': About.extend({
+    checkId: Id,
+    copy: z.int().min(1),
+    totalFils: z.int(),
+    byName: z.string(),
+  }),
+  'ordering.discount_given': About.extend({
+    discountId: Id,
+    kind: z.enum(['percent', 'amount', 'free']),
+    /** Basis points for percent, fils for amount, 0 for free. */
+    value: z.int(),
+    reason: z.string(),
+    byName: z.string(),
+    approvedByName: z.string().nullable(),
+  }),
+  /** A discount was taken off again, or replaced by another. */
+  'ordering.discount_removed': About.extend({ discountId: Id }),
   'ordering.guest_attached': About,
   /** A check was paid in full. The invoice itself travels in tax.invoice_issued. */
   'ordering.check_closed': About.extend({ checkId: Id, invoiceId: Id, totalFils: z.int() }),

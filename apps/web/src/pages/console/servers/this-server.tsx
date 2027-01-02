@@ -1,5 +1,6 @@
 import type { CloudLink } from '@mubinflow/contracts'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Badge, Card, PageHeader } from '@/shared/ui'
@@ -12,6 +13,14 @@ export function ThisServer({ link }: { link: CloudLink }) {
   return (
     <>
       <PageHeader title={t('own.title')} intro={t('own.intro')} />
+      {link.forgotten && (
+        <p role="alert" className="mb-4 rounded-card bg-warn-soft p-4 text-warn">
+          {t('own.forgotten')}{' '}
+          <Link to="/connect" className="font-medium underline underline-offset-4">
+            {t('own.reconnect')}
+          </Link>
+        </p>
+      )}
       <Card>
         <dl className="grid gap-4 sm:grid-cols-2">
           <Fact label={t('servers.state')}>

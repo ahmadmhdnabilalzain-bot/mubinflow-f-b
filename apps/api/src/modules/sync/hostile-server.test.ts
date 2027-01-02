@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net'
-import { identityApi, syncApi } from '@mubinflow/contracts'
+import { identityApi, purchasingApi, syncApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
@@ -65,6 +65,30 @@ async function push(table: string, rows: Record<string, unknown>[], op: 'INSERT'
   if (response.statusCode === 200) sent += 1
   return response
 }
+/** Pushes the removal of a row, which carries no content at all. */
+async function remove(table: string, id: string) {
+  const version = Date.now() * 1_000 + 99_000_000
+  const changes = [{ table, id, op: 'DELETE', version, node: about.nodeId, data: null }]
+  const response = await node('POST', 'push', { from: sent, to: sent + 1, received: null, changes })
+  if (response.statusCode === 200) sent += 1
+  return response
+}
+/** Any stored row, as JSON. */
+async function stored(of: TestCompany, table: string, id: string) {
+  const { rows } = await cloud.as(of, ({ tx }) =>
+    sql<{
+      row: Record<string, unknown>
+    }>`select to_jsonb(t) as row from ${sql.table(table)} t where id = ${id}`.execute(tx),
+  )
+  return rows[0]?.row
+}
+const saveDocument = (data: string, mime = 'text/plain') =>
+  cloud.as(company, async (ctx) => {
+    const file = { data: Buffer.from(data), mime: 'text/plain', origin: 'document' as const }
+    const { id } = await saveFile(ctx, { ...file, isPublic: false })
+    await ctx.tx.updateTable('platform.file').set({ mime }).where('id', '=', id).execute()
+    return id
+  })
 /** A stored row as it looks on the line. */
 async function rowOf(
   table: 'tax.invoice' | 'tax.invoice_line' | 'identity.app_user' | 'platform.counter',
@@ -167,11 +191,118 @@ describe('a venue server that misbehaves', () => {
     expect((await node('GET', `files/${passport}`)).statusCode).toBe(404)
   })
 
+  it('cannot remove a protected file and send it back without its protection', async () => {
+    const passport = await saveDocument('a second passport')
+    await cloud.as(company, (ctx) => protectFile(ctx, passport, 'people.view_staff'))
+    const before = (await stored(company, 'platform.file', passport)) ?? {}
+    await remove('platform.file', passport)
+    await push('platform.file', [{ ...before, permission: null, is_public: true }])
+    expect(await stored(company, 'platform.file', passport)).toMatchObject({
+      permission: 'people.view_staff',
+      is_public: false,
+    })
+    expect((await node('GET', `files/${passport}`)).statusCode).toBe(404)
+  })
+
+  it('cannot say which server runs a branch by removing it and sending it back', async () => {
+    const before = (await stored(company, 'identity.branch', secondBranch)) ?? {}
+    await remove('identity.branch', secondBranch)
+    await push('identity.branch', [{ ...before, run_mode: 'venue', node_id: about.nodeId }])
+    expect(await stored(company, 'identity.branch', secondBranch)).toMatchObject({
+      run_mode: 'cloud',
+      node_id: null,
+    })
+    const invented = crypto.randomUUID()
+    await push('identity.branch', [{ ...before, id: invented, run_mode: 'venue', node_id: about.nodeId }])
+    expect(await stored(company, 'identity.branch', invented)).toBeUndefined()
+  })
+
+  it('cannot write what only the cloud writes: pay, payments accounts, what a gateway said', async () => {
+    const common = { company_id: company.companyId }
+    const bank = { ...common, id: crypto.randomUUID(), staff_id: crypto.randomUUID() }
+    const news = {
+      ...common,
+      id: crypto.randomUUID(),
+      branch_id: company.branchId,
+      provider: 'stripe',
+      event_id: 'made up',
+      attempt_id: crypto.randomUUID(),
+      state: 'paid',
+      received_at: new Date().toISOString(),
+    }
+    const gateway = { ...common, id: crypto.randomUUID(), provider: 'stripe' }
+    await push('people.bank', [bank])
+    await push('payments.gateway_event', [news])
+    await push('payments.gateway', [gateway])
+    expect(await stored(company, 'payments.gateway_event', news.id)).toBeUndefined()
+    const seen = await company.owner.call(syncApi.listConflicts)
+    for (const table of ['people.bank', 'payments.gateway_event', 'payments.gateway']) {
+      expect(seen.map((c) => [c.tableName, c.reason])).toContainEqual([table, 'not_allowed'])
+    }
+  })
+
+  it('cannot remove or take over what belongs to another branch', async () => {
+    await cloud.as({ ...company, branchId: secondBranch }, (ctx) =>
+      ctx.notify({ kind: 'test.alert', permission: 'sync.manage' }),
+    )
+    const alert = await cloud.as(company, ({ tx }) =>
+      tx
+        .selectFrom('platform.notification')
+        .select('id')
+        .where('kind', '=', 'test.alert')
+        .executeTakeFirstOrThrow(),
+    )
+    const before = (await stored(company, 'platform.notification', alert.id)) ?? {}
+    await remove('platform.notification', alert.id)
+    await push(
+      'platform.notification',
+      [{ ...before, branch_id: company.branchId, kind: 'mine.now' }],
+      'UPDATE',
+    )
+    expect(await stored(company, 'platform.notification', alert.id)).toMatchObject({
+      branch_id: secondBranch,
+      kind: 'test.alert',
+    })
+  })
+
+  it('cannot make the cloud serve a file of its as a page or a script', async () => {
+    const script = await saveDocument('alert(1)', 'text/javascript')
+    const drawing = await saveDocument('<svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml')
+    await cloud.as(company, ({ tx }) =>
+      tx.updateTable('platform.file').set({ isPublic: true }).where('id', 'in', [script, drawing]).execute(),
+    )
+    for (const id of [script, drawing]) {
+      const response = await cloud.app.http.inject(`/api/files/${id}`)
+      expect(response.headers['content-type']).toBe('application/octet-stream')
+      expect(response.headers['content-disposition']).toMatch(/^attachment/)
+      expect(response.headers['content-security-policy']).toBe("default-src 'none'; sandbox")
+    }
+  })
+
   it('gets nothing and decides nothing once it was replaced, but may deliver late sales for a while', async () => {
+    const supplier = crypto.randomUUID()
+    await company.owner.call(purchasingApi.saveSupplier, {
+      params: { id: supplier },
+      body: { name: 'Fresh Fields' },
+    })
+    const { port } = cloud.app.http.server.address() as AddressInfo
+    const lineUrl = `ws://127.0.0.1:${port}/api/sync/node/line`
+    const dial = () => new WebSocket(lineUrl, { headers: { authorization: `Bearer ${token}` } })
+    const open = dial()
+    await new Promise((resolve, reject) => open.once('open', resolve).once('error', reject))
+    const closed = new Promise((resolve) => open.once('close', resolve))
     await company.owner.call(syncApi.takeBack, {
       params: { branchId: company.branchId },
       body: { force: true },
     })
+    // The line it had open is cut, and it gets no new one.
+    await closed
+    // A new line is closed at once.
+    await new Promise((resolve) => dial().once('close', resolve))
+    const known = (await stored(company, 'purchasing.supplier', supplier)) ?? {}
+    await remove('purchasing.supplier', supplier)
+    await push('purchasing.supplier', [{ ...known, name: 'Thief Trading' }], 'UPDATE')
+    expect(await stored(company, 'purchasing.supplier', supplier)).toMatchObject({ name: 'Fresh Fields' })
     expect((await node('GET', 'copy')).json().error.code).toBe('released')
     expect((await node('GET', `files/${crypto.randomUUID()}`)).json().error.code).toBe('released')
     expect((await node('POST', 'live')).json().error.code).toBe('released')

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { billKey, billStatus, billTotals, compare, packsFor, priceOfPacks, qtyOf } from './amounts.ts'
+import {
+  aboveOrder,
+  billKey,
+  billStatus,
+  billTotals,
+  compare,
+  packsFor,
+  priceOfPacks,
+  qtyOf,
+} from './amounts.ts'
 
 describe('buying amounts', () => {
   it('turns packs into quantity and money without losing fils', () => {
@@ -39,4 +48,15 @@ describe('buying amounts', () => {
     expect(billStatus(100, 40, 0)).toBe('part_paid')
     expect(billStatus(100, 40, 60)).toBe('paid')
   })
+})
+
+it('tells a bill above the ordered price by more than a percentage, to the fil', () => {
+  const ordered = { priceFils: 18_000, packQty: 10_000_000 }
+  const asks = (netFils: number, percent: number) =>
+    aboveOrder({ qty: 10_000_000, netFils }, ordered, percent)
+  expect(asks(18_000, 0)).toBe(false)
+  expect(asks(18_001, 0)).toBe(true)
+  expect(asks(18_900, 5)).toBe(false)
+  expect(asks(18_901, 5)).toBe(true)
+  expect(aboveOrder({ qty: 5_000_000, netFils: 9_000 }, ordered, 0)).toBe(false)
 })

@@ -1,0 +1,42 @@
+import { type AppModule, on } from '../../platform/module.ts'
+import { guardMenuChanges } from '../catalog/index.ts'
+import { guardTillMethod } from '../payments/index.ts'
+import { endSitting, warnSittings } from './application/buffet.ts'
+import { onMealRefund } from './application/canteen.ts'
+import { onEventCredit } from './application/catering.ts'
+import { assertMenuOpen, recordSale } from './application/groups.ts'
+import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
+import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
+import { onOrderChanged } from './application/tickets.ts'
+import { segmentsRoutes } from './http/routes.ts'
+
+guardMenuChanges(assertMenuOpen)
+guardTillMethod(assertTillRoomCharge)
+
+/** The only file other modules may import from segments. */
+export { type HotelSystem, setHotelSystem } from './infrastructure/hotel-system.ts'
+
+export const segmentsModule: AppModule = {
+  name: 'segments',
+  routes: segmentsRoutes,
+  handlers: [
+    on('segments.room_posting_due', 'segments.send_room_posting', (ctx, e) => sendPosting(ctx, e.postingId)),
+    on('payments.refunded', 'segments.refund_to_room', (ctx, refund) => onRefund(ctx, refund)),
+    on('tax.invoice_issued', 'segments.franchise_sale', (ctx, i) =>
+      recordSale(ctx, { ...i, netFils: i.totals.netFils }),
+    ),
+    on('tax.credit_note_issued', 'segments.franchise_credit', (ctx, n) =>
+      recordSale(ctx, { ...n, netFils: -n.totals.netFils }),
+    ),
+    on('tax.credit_note_issued', 'segments.catering_credited', (ctx, note) => onEventCredit(ctx, note)),
+    on('payments.refunded', 'segments.refund_to_meal_plan', (ctx, refund) => onMealRefund(ctx, refund)),
+    on('ordering.lines_sent', 'segments.tickets_on_send', (ctx, e) => onOrderChanged(ctx, e.orderId)),
+    on('ordering.line_voided', 'segments.tickets_on_void', (ctx, e) => onOrderChanged(ctx, e.orderId)),
+    on('ordering.order_closed', 'segments.sitting_left', (ctx, e) => endSitting(ctx, e.orderId)),
+    on('ordering.order_cancelled', 'segments.sitting_cancelled', (ctx, e) => endSitting(ctx, e.orderId)),
+    on('ordering.order_closed', 'segments.mark_paid', (ctx, e) => onOrderPaid(ctx, e.orderId)),
+    on('ordering.order_cancelled', 'segments.let_go', (ctx, e) => onOrderCancelled(ctx, e.orderId)),
+  ],
+  // On the server of the branch, so a venue warns its floor also when the line is down.
+  schedules: [{ name: 'segments.buffet_time', every: { minutes: 1 }, each: 'branch', run: warnSittings }],
+}

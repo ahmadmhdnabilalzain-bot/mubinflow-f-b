@@ -50,7 +50,7 @@ describe('a supplier e-invoice', () => {
     await owner.call(taxApi.checkIncoming)
     const [incoming] = await owner.call(taxApi.listIncoming)
     const id = incoming?.id as string
-    const draft = await owner.call(purchasingApi.billDraft, { params: { id } })
+    const draft = await owner.call(purchasingApi.einvoiceDraft, { params: { id } })
     expect(draft).toMatchObject({ supplierId, number: 'FF-9', lines: [{ netFils: 10_000 }] })
 
     const bill = (number: string) =>
@@ -67,7 +67,7 @@ describe('a supplier e-invoice', () => {
     await expect(bill('FF-9b')).rejects.toMatchObject({ code: 'already_used' })
     expect(await owner.call(purchasingApi.bills)).toHaveLength(1)
     expect((await owner.call(taxApi.listIncoming))[0]?.status).toBe('used')
-    await expect(owner.call(purchasingApi.billDraft, { params: { id } })).rejects.toMatchObject({
+    await expect(owner.call(purchasingApi.einvoiceDraft, { params: { id } })).rejects.toMatchObject({
       status: 404,
     })
   })

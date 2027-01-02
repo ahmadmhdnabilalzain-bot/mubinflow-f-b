@@ -55,6 +55,9 @@ function Sheet({ bill }: { bill: Bill }) {
         {seller.address && <p>{localName({ name: seller.address, nameAr: seller.addressAr })}</p>}
         {seller.phone && <p dir="ltr">{seller.phone}</p>}
       </header>
+      {bill.practice && (
+        <p className="border-4 border-black py-2 text-center text-xl font-bold">{t('practice.bill')}</p>
+      )}
       <h1 className="border-y border-black py-1 text-center text-base font-bold">
         {t('bill.not_invoice')}
         {bill.copy && ` · ${t('bill.copy')}`}

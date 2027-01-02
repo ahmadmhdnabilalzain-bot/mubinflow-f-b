@@ -1,3 +1,5 @@
+import { csvCell } from '@mubinflow/core'
+
 /**
  * The FTA Audit File (FAF) for VAT: one CSV with the company, purchases, sales and general ledger. The layout follows
  * Appendix 5 of the FTA's requirements for tax accounting software as reproduced by others: the official document could
@@ -58,10 +60,11 @@ export interface FafLedgerRow {
 /** A field may hold no comma and no line break, and nothing a spreadsheet would run as a formula. */
 export function field(value: string | number | null | undefined, max = 250): string {
   const text = String(value ?? '')
-    .replace(/[,\r\n\t"]+/g, ' ')
+    .replace(/[,;\r\n\t"]+/g, ' ')
     .trim()
     .slice(0, max)
-  return /^[=+@]|^-(?!\d)/.test(text) ? `'${text}` : text
+  // With no separators or quotes left, this only guards against text a spreadsheet would run.
+  return csvCell(text)
 }
 const amount = (fils: number) => (fils / 100).toFixed(2)
 const day = (iso: string) => iso.split('-').reverse().join('-')

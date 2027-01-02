@@ -49,5 +49,10 @@ export const peoplePermissions = {
     ar: 'اعتماد الرواتب (مع صلاحية إعداد الرواتب)',
     roles: [],
   },
+  'people.announce': {
+    en: 'Send messages to the team and see who read them',
+    ar: 'إرسال الإعلانات للموظفين ومعرفة من قرأها',
+    roles: ['manager'],
+  },
   'people.manage_tasks': { en: 'Set up checklists', ar: 'إعداد قوائم المهام', roles: ['manager'] },
 } satisfies PermissionDefs

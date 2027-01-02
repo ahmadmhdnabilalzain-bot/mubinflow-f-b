@@ -112,12 +112,14 @@
   "problem.no_media": "تعذر حفظ الملف.",
   "problem.provider": "رفضها مزود الخدمة ({code}).",
   "problem.provider_131026": "هذا الرقم لا يستقبل رسائل واتساب.",
+  "kind.supplier_order": "طلب شراء",
   "kind.booking_confirmed": "تأكيد الحجز",
   "kind.booking_changed": "تعديل الحجز",
   "kind.booking_cancelled": "إلغاء الحجز",
   "kind.booking_reminder": "تذكير بالحجز",
   "kind.table_ready": "الطاولة جاهزة",
   "kind.order_ready": "الطلب جاهز",
+  "kind.driver_on_way": "الطلب في الطريق",
   "kind.missed_call": "فاتتنا مكالمتك",
   "kind.sign_in_code": "رمز الدخول",
   "kind.campaign": "عرض",
@@ -328,5 +330,6 @@
   "audit.text_changed": "غيّر صيغة رسالة",
   "audit.do_not_call_added": "أضاف أرقاماً إلى قائمة عدم الاتصال",
   "audit.do_not_call_removed": "أزال رقماً من قائمة عدم الاتصال",
-  "audit.message_retried": "أعاد إرسال رسالة لم تصل"
+  "audit.message_retried": "أعاد إرسال رسالة لم تصل",
+  "kind.receipt": "الإيصال"
 }

@@ -5,9 +5,10 @@ import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
+import { takeFefo } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
-import { type Move, post, today } from './movements.ts'
+import { lockStock, type Move, post, today } from './movements.ts'
 
 function consume(
   book: LoadedBook,
@@ -218,4 +219,40 @@ export async function choices(ctx: Ctx) {
     .filter((i) => i.status === 'active')
     .map((i) => ({ menuItemId: i.id, name: i.name, nameAr: i.nameAr }))
   return { ingredients, dishes }
+}
+
+/** Moves what is there from one store room to another, oldest dates first. Batches keep their numbers. */
+export async function movePlace(
+  ctx: Ctx,
+  input: { ingredientId: string; fromPlaceId: string; toPlaceId: string; qty: number },
+) {
+  if (input.fromPlaceId === input.toPlaceId) throw invalid('same_place', 'Choose another store room')
+  await requirePlace(ctx, input.fromPlaceId)
+  await requirePlace(ctx, input.toPlaceId)
+  await lockStock(ctx, [input.ingredientId])
+  const levels = await ctx.tx
+    .selectFrom('stock.level as l')
+    .leftJoin('stock.batch as b', 'b.id', 'l.batchId')
+    .select(['l.batchId', 'l.placeId', 'l.qty', 'b.expiresOn', 'b.receivedOn'])
+    .where('l.branchId', '=', ctx.branch)
+    .where('l.ingredientId', '=', input.ingredientId)
+    .where('l.placeId', '=', input.fromPlaceId)
+    .execute()
+  if (levels.reduce((s, l) => s + l.qty, 0) < input.qty) {
+    throw invalid('not_enough_there', 'There is not that much in this store room')
+  }
+  const sourceId = ctx.newId()
+  const takes = takeFefo(levels, input.qty, input.fromPlaceId)
+  await post(
+    ctx,
+    takes.flatMap((t, i) => {
+      const move = { ingredientId: input.ingredientId, batchId: t.batchId, kind: 'move' as const, sourceId }
+      return [
+        { ...move, placeId: input.fromPlaceId, qty: -t.qty, valueMicro: 0, lineKey: `out ${i}` },
+        { ...move, placeId: input.toPlaceId, qty: t.qty, valueMicro: 0, lineKey: `in ${i}` },
+      ]
+    }),
+  )
+  await ctx.audit('stock.moved', { entity: 'ingredient', entityId: input.ingredientId })
+  return { ok: true as const }
 }

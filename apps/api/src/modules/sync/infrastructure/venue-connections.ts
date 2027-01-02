@@ -2,6 +2,7 @@ import { ToCloud, type ToVenue } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { WebSocket } from 'ws'
 import type { LiveMessage } from '../../../platform/context.ts'
+import { withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { sessionOf } from '../../../platform/relay.ts'
 import type { BranchGate, Services } from '../../../platform/services.ts'
@@ -34,6 +35,10 @@ export class VenueConnections {
     const { live } = this.#services
     this.#stops = [
       live.onChanges((companyId) => this.#toCompany(companyId, () => ({ t: 'changes' }))),
+      // Announced once a change to the servers is committed. A line that was open before must not stay open.
+      live.subscribe(({ topic, id }) => {
+        if (topic === 'sync' && id && this.#connections.has(id)) this.#dropIfGone(id)
+      }),
       live.subscribe(({ companyId, via, ...message }) =>
         this.#toCompany(companyId, (peer) =>
           via === peer.id || (message.branchId && message.branchId !== peer.branchId)
@@ -47,6 +52,22 @@ export class VenueConnections {
   stop(): void {
     for (const stop of this.#stops) stop()
     for (const { socket } of this.#connections.values()) socket.close(1001, 'Server is restarting')
+  }
+
+  /** Cuts the line of a server that was disconnected or replaced. */
+  #dropIfGone(peerId: string): void {
+    withSystem(this.#services.side, (tx) =>
+      tx
+        .selectFrom('platform.syncPeer')
+        .select(['state', 'revokedAt'])
+        .where('id', '=', peerId)
+        .executeTakeFirst(),
+    )
+      .then((peer) => {
+        if (peer && peer.state !== 'replaced' && !peer.revokedAt) return
+        this.#connections.get(peerId)?.socket.close(4001, 'This server was disconnected')
+      })
+      .catch((error) => this.#services.log.warn({ err: error }, 'Could not check a venue connection'))
   }
 
   isOnline(peerId: string): boolean {
@@ -132,7 +153,13 @@ export class VenueConnections {
   /** Passes work for a branch with its own server to that server. */
   gate: BranchGate = async ({ endpoint, branch, actor, request, reply }) => {
     if (branch.runMode !== 'venue') return false
-    const connection = [...this.#connections.values()].find((c) => c.peer.nodeId === branch.nodeId)
+    // The node id is what a server said about itself when it was connected, so the company and branch must fit as well.
+    const connection = [...this.#connections.values()].find(
+      (c) =>
+        c.peer.nodeId === branch.nodeId &&
+        c.peer.companyId === branch.companyId &&
+        c.peer.branchId === branch.id,
+    )
     const reading = endpoint.method === 'GET'
     const headers = Object.fromEntries(
       PASSED_HEADERS.flatMap((name) => {
