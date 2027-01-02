@@ -4,6 +4,7 @@ import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { auditFile } from '../application/audit-file.ts'
 import { knownBuyers } from '../application/buyers.ts'
+import { checkCashLimit } from '../application/cash-limit.ts'
 import { issueCreditNote } from '../application/credit-note.ts'
 import {
   creditNoteReceipt,
@@ -51,6 +52,8 @@ export function taxRoutes(implement: Implement): void {
   implement(taxApi.feeSettings, (ctx) => feeSettings(ctx))
   implement(taxApi.saveFeeSettings, (ctx, { body }) => saveFeeSettings(ctx, body))
   implement(taxApi.feeStatement, (ctx, { query }) => feeStatement(ctx, query.month))
+
+  implement(taxApi.checkCashLimit, (ctx, { body }) => checkCashLimit(ctx, body))
 
   implement(taxApi.vatReturn, (ctx, { query }) => {
     wholeCompany(ctx, 'tax.view')

@@ -2,6 +2,7 @@ import { type Expense, ExpenseInput, ledgerApi, PAID_FROM, type PaidFrom } from 
 import { businessDay, extractVat, type Fils } from '@mubinflow/core'
 import { Camera, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { CashLimitWarning } from '@/entities/cash-limit'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { fileUrl, uploadFile } from '@/shared/api/client'
@@ -247,6 +248,9 @@ function AddExpense({ onClose }: { onClose: () => void }) {
             onChange={(e) => attach(e.target.files?.[0])}
           />
         </label>
+        {paidFrom !== 'bank' && paidFrom !== 'owner_capital' && (
+          <CashLimitWarning date={date} branchId={branch.id} supplies={[{ amountFils: amount ?? 0 }]} />
+        )}
         {save.error && (
           <p role="alert" className="text-danger">
             {errorText(save.error)}

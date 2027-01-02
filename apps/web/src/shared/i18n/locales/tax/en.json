@@ -342,5 +342,7 @@
   "errors.vat_paid_already": "The payment of this return is already recorded.",
   "errors.future_date": "The date is in the future.",
   "errors.period_closed": "The books are closed for this date.",
-  "refund.done_owed": "Credit note {number} issued. {amount} is still to be given back: see Money, Payments."
+  "refund.done_owed": "Credit note {number} issued. {amount} is still to be given back: see Money, Payments.",
+  "cash.over_supply": "More than {limit} in cash for one purchase: the VAT on it cannot be claimed. Pay by bank or cheque, or ask your tax agent.",
+  "cash.over_year": "Cash paid for purchases in 12 months would reach {total}, above {limit}: the VAT on this purchase cannot be claimed. Pay by bank or cheque."
 }

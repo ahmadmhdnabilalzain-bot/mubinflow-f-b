@@ -38,7 +38,8 @@ export const CASH_PURCHASE_LIMIT: Dated & { perSupplyFils: Fils; perYearFils: Fi
   perSupplyFils: 10_000_000,
   perYearFils: 100_000_000,
   validFrom: '2027-01-01',
-  source: 'Ministerial Decision 256 of 2026',
+  source:
+    'Ministerial Decision 256 of 2026, https://mof.gov.ae/wp-content/uploads/2026/12/Ministerial-Decision-No.-256-of-2026-On-the-Financial-Threshold-and-Controls-Relating-to-Disallowance-of-Input-Tax-Recovery-Where-the-Consideration-is-Paid-or-Intended-to-be-Paid-in-Cash-en.pdf',
   confidence: 'official',
 }
 

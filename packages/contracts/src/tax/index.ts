@@ -403,6 +403,29 @@ export const VatReturn = z.object({
 })
 export type VatReturn = z.infer<typeof VatReturn>
 
+/** Cash about to be paid for purchases: each supply is one bill, or one expense. */
+export const CashCheckInput = z.object({
+  date: IsoDate,
+  /** For an expense: the branch that spends. */
+  branchId: Id.nullish(),
+  supplies: z
+    .array(z.object({ billId: Id.nullish(), amountFils: z.int().positive() }))
+    .min(1)
+    .max(200),
+})
+export const CashCheck = z.object({
+  /** Whether the rule is in force on that day. */
+  applies: z.boolean(),
+  /** One purchase would be paid more than the limit in cash. */
+  overSupply: z.boolean(),
+  /** The cash of the last 12 months would pass the limit. */
+  overYear: z.boolean(),
+  yearFils: z.int(),
+  perSupplyFils: z.int(),
+  perYearFils: z.int(),
+})
+export type CashCheck = z.infer<typeof CashCheck>
+
 /** Whether some of the companies file as one tax group. Asked, never guessed. */
 export const TaxGroup = z.object({
   answer: z.enum(['unasked', 'separate', 'group']),
@@ -681,6 +704,15 @@ export const taxApi = {
     access: 'tax.view',
     params: IdParams,
     response: Intercompany,
+  }),
+  checkCashLimit: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/tax/cash-limit',
+    summary: 'Whether a cash payment would lose the input VAT',
+    access: 'ledger.record_expenses',
+    body: CashCheckInput,
+    response: CashCheck,
   }),
   vatReturn: endpoint({
     only: 'cloud',
