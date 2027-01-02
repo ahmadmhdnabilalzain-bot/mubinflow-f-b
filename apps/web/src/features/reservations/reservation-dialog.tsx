@@ -126,7 +126,7 @@ export function ReservationDialog({
               </dd>
             </>
           )}
-          <Fact label={t('source')} value={t(`source.${r.source}`)} />
+          <Fact label={t('source')} value={r.channelName ?? t(`source.${r.source}`)} />
           {r.occasion && <Fact label={t('occasion')} value={t(`occasion.${r.occasion}`)} />}
           {r.highChairs > 0 && <Fact label={t('high_chairs')} value={String(r.highChairs)} />}
           {r.seating !== 'any' && <Fact label={t('seating')} value={t(`seating.${r.seating}`)} />}

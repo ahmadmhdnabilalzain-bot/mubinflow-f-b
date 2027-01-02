@@ -4632,6 +4632,20 @@ export interface PurchasingSupplier {
   orderLanguage: Generated<'en' | 'ar'>
 }
 
+export interface ReservationsChannel {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  kind: 'practice' | 'partner'
+  secretSealed: string
+  enabled: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsOccupancy {
   id: string
   companyId: string
@@ -4699,6 +4713,9 @@ export interface ReservationsReservation {
   rowVersion: Generated<number>
   rowNode: string | null
   depositTerms: NullableJson
+  channelId: string | null
+  channelName: string | null
+  channelRef: string | null
 }
 
 export interface ReservationsRules {
@@ -6066,6 +6083,7 @@ export interface DB {
   'purchasing.request': PurchasingRequest
   'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
+  'reservations.channel': ReservationsChannel
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation

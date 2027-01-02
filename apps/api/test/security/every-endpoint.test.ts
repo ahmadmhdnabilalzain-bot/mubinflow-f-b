@@ -39,6 +39,7 @@ const WITHOUT_CONTRACT = [
   'POST /api/inbox/whatsapp/:id', // signed by Meta
   'POST /api/inbox/phone/:id', // signed by the phone system
   'POST /api/channels/webhook/:appId', // signed by the delivery app
+  'POST /api/reservations/channel/:channelId/:operation', // signed by the booking site
   'GET /api/library/pictures/:key', // drawings that are the same for everybody
   'GET /api/operator/export', // signed in with its permission, never for support
 ]
