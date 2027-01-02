@@ -194,6 +194,7 @@
   "discount.amount_value": "Amount off",
   "discount.give": "Give discount",
   "discount.remove": "Remove discount",
+  "more.usual": "Same as their last visit",
   "more.title": "More",
   "more.repeat": "Repeat the last round",
   "more.bill_asked": "Guest asked for the bill",
@@ -375,6 +376,7 @@
   "history.cancelled_not_made": "Cancelled by {name}, not made: {reason}",
   "history.log": "Who did what",
   "history.approved_by": "Approved by {name}",
+  "audit.price_changed": "changed a price",
   "audit.rushed": "asked the kitchen to hurry",
   "audit.opened": "opened the order",
   "audit.allergies_set": "recorded allergies",
@@ -542,5 +544,9 @@
   "desk.pause_online": "Pause online orders",
   "desk.resume_online": "Take online orders again",
   "errors.mobile_needed": "Enter a mobile number.",
-  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed."
+  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed.",
+  "price.change": "Change the price",
+  "price.why": "Why",
+  "price.each": "New price for one",
+  "price.title": "Price"
 }

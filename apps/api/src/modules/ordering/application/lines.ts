@@ -15,6 +15,7 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import {
   type LineRequest,
+  lineAmount,
   type PortionLine,
   type ResolvedLine,
   resolveLines,
@@ -412,6 +413,45 @@ export async function setSeat(ctx: Ctx, lineId: string, seat: number | null): Pr
   return order.id
 }
 
+/** Another price for one dish, by somebody allowed to, with the reason kept. Extras keep theirs. */
+export async function setPrice(
+  ctx: Ctx,
+  lineId: string,
+  input: { unitPriceFils: number; reason: string },
+): Promise<string> {
+  const { order, line } = await lockLine(ctx, lineId)
+  if (line.state === 'cancelled' || line.state === 'removed') throw notFound('Item')
+  const state = await loadState(ctx, order)
+  assertUnpaid(state, [lineId])
+  await resetSplit(ctx, state)
+  const more = lineAmount(
+    line as { soldBy: 'portion' },
+    input.unitPriceFils - line.unitPriceFils,
+    0,
+    line.qty,
+  )
+  await ctx.tx
+    .updateTable('ordering.orderLine')
+    .set({ unitPriceFils: input.unitPriceFils, grossFils: Math.max(0, line.grossFils + more) })
+    .where('id', '=', lineId)
+    .execute()
+  const changed = await markChanged(ctx, order)
+  await ctx.audit('ordering.price_changed', {
+    entity: 'order',
+    entityId: order.id,
+    details: {
+      number: order.number,
+      name: line.name,
+      fromFils: line.unitPriceFils,
+      toFils: input.unitPriceFils,
+      reason: input.reason,
+      ...changed,
+    },
+  })
+  await touched(ctx, order.id)
+  return order.id
+}
+
 /** Splits `qty` off a sent line, so that part of it can be cancelled on its own. Returns the new line. */
 async function splitOff(ctx: Ctx, line: LineRow, qty: number): Promise<LineRow> {
   const [kept = 0, taken = 0] = allocate(line.grossFils, [line.qty - qty, qty])
@@ -564,6 +604,65 @@ export async function cancelLine(
   return order.id
 }
 
+/** Puts the same dishes on an order again at today's prices, unsent, so the waiter can check them first. */
+async function orderAgain(
+  ctx: Ctx,
+  order: OrderRow,
+  round: readonly LineRow[],
+  allergy: (line: LineRow) => { confirmAllergy: boolean; sawAllergens?: string[] | undefined },
+): Promise<void> {
+  const chosen = (list: { optionId: string | null; qty: number }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
+  const inputs = round.map((line) =>
+    OrderLineInput.parse({
+      menuItemId: line.menuItemId,
+      qty: line.qty,
+      options: chosen(optionsOf(line)),
+      choices: partsOf(line).map((p) => ({
+        stepId: p.stepId,
+        menuItemId: p.menuItemId,
+        options: chosen(p.options),
+      })),
+      openPriceFils: line.soldBy === 'open' ? line.unitPriceFils : undefined,
+      seat: line.seat,
+      course: line.course,
+      note: line.note,
+      ...allergy(line),
+    }),
+  )
+  const { lines } = await priceLines(ctx, order, inputs)
+  await insertLines(ctx, order, lines, 'draft')
+}
+
+/** What the guest of this order had on their last visit. A yes to an allergy then says nothing about today. */
+export async function repeatLastVisit(ctx: Ctx, order: OrderRow, confirmAllergy: boolean): Promise<void> {
+  const last = order.guestId
+    ? await ctx.tx
+        .selectFrom('ordering.guestOrder as o')
+        .innerJoin('ordering.orderLine as l', 'l.orderId', 'o.id')
+        .select('o.id')
+        .where('o.guestId', '=', order.guestId)
+        .where('o.id', '!=', order.id)
+        .where('l.state', '=', 'sent')
+        .where('l.sentAt', 'is not', null)
+        .orderBy('o.openedAt', 'desc')
+        .orderBy('o.id', 'desc')
+        .limit(1)
+        .executeTakeFirst()
+    : undefined
+  if (!last) throw conflict('nothing_to_repeat', 'Nothing was ordered last time')
+  const had = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .selectAll()
+    .where('orderId', '=', last.id)
+    .where('state', '=', 'sent')
+    // Not the delivery fee, which is on the bill without having been made.
+    .where('sentAt', 'is not', null)
+    .orderBy('position')
+    .execute()
+  await orderAgain(ctx, order, had, () => ({ confirmAllergy }))
+}
+
 /** Orders the last round again at today's prices, unsent, so the waiter can check it first. */
 export async function repeatRound(ctx: Ctx, order: OrderRow, confirmAllergy: boolean): Promise<void> {
   const last = await ctx.tx
@@ -581,27 +680,9 @@ export async function repeatRound(ctx: Ctx, order: OrderRow, confirmAllergy: boo
     .where('sentAt', '=', last.at)
     .orderBy('position')
     .execute()
-  const chosen = (list: { optionId: string | null; qty: number }[]) =>
-    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
-  const inputs = round.map((line) =>
-    OrderLineInput.parse({
-      menuItemId: line.menuItemId,
-      qty: line.qty,
-      options: chosen(optionsOf(line)),
-      choices: partsOf(line).map((p) => ({
-        stepId: p.stepId,
-        menuItemId: p.menuItemId,
-        options: chosen(p.options),
-      })),
-      openPriceFils: line.soldBy === 'open' ? line.unitPriceFils : undefined,
-      seat: line.seat,
-      course: line.course,
-      note: line.note,
-      // What was confirmed a moment ago for the same table stays confirmed. Anything told since is asked again.
-      confirmAllergy: confirmAllergy || line.allergyConfirmedBy !== null,
-      sawAllergens: confirmAllergy ? undefined : line.allergyConflicts,
-    }),
-  )
-  const { lines } = await priceLines(ctx, order, inputs)
-  await insertLines(ctx, order, lines, 'draft')
+  await orderAgain(ctx, order, round, (line) => ({
+    // What was confirmed a moment ago for the same table stays confirmed. Anything told since is asked again.
+    confirmAllergy: confirmAllergy || line.allergyConfirmedBy !== null,
+    sawAllergens: confirmAllergy ? undefined : line.allergyConflicts,
+  }))
 }

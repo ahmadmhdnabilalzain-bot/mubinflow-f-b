@@ -115,6 +115,40 @@ function DiscountForm({ order, line, onDone }: { order: Order; line: OrderLine |
   )
 }
 
+/** Another price for this dish. Somebody who may not is asked for a manager's PIN. */
+function PriceForm({ line, onDone }: { line: OrderLine; onDone: () => void }) {
+  const t = useT('ordering')
+  const action = useOrderAction(onDone)
+  const save = useAction(orderingApi.setPrice, action)
+  const [price, setPrice] = useState<number | null>(line.unitPriceFils)
+  const [reason, setReason] = useState('')
+  return (
+    <div className="grid gap-3">
+      <MoneyField label={t('price.each')} value={price} onChange={setPrice} />
+      <TextField
+        label={t('price.why')}
+        value={reason}
+        maxLength={200}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <Button
+        size="lg"
+        disabled={price === null || price === line.unitPriceFils || !reason.trim()}
+        busy={save.isPending}
+        onClick={() =>
+          price !== null &&
+          save.mutate(
+            { params: { id: line.id }, body: { unitPriceFils: price, reason: reason.trim() } },
+            { onError: action.onError },
+          )
+        }
+      >
+        {t('price.change')}
+      </Button>
+    </div>
+  )
+}
+
 /** Who the dish is for. Saved at once. */
 function SeatPicker({ order, line }: { order: Order; line: OrderLine }) {
   const t = useT('ordering')
@@ -154,7 +188,7 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
   const action = useOrderAction(onClose)
   const remove = useAction(orderingApi.removeLine, action)
   const cancel = useAction(orderingApi.cancelLine, action)
-  const [view, setView] = useState<'cancel' | 'discount'>('cancel')
+  const [view, setView] = useState<'cancel' | 'discount' | 'price'>('cancel')
   const [reason, setReason] = useState('')
   const [made, setMade] = useState<boolean | null>(null)
   const count = Math.round(line.qty / 1000)
@@ -171,8 +205,12 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
             <Chip on={view === 'discount'} onClick={() => setView('discount')}>
               {t('discount.title')}
             </Chip>
+            <Chip on={view === 'price'} onClick={() => setView('price')}>
+              {t('price.title')}
+            </Chip>
           </div>
         )}
+        {view === 'price' && <PriceForm line={line} onDone={onClose} />}
         {line.state !== 'cancelled' && <SeatPicker order={order} line={line} />}
         {view === 'discount' && <DiscountForm order={order} line={line} onDone={onClose} />}
         {view === 'cancel' && sent && (
@@ -244,6 +282,16 @@ export function MoreDialog({
   const action = useOrderAction(onClose)
   const repeat = useAction(orderingApi.repeatRound, action)
   const question = useAllergyQuestion()
+  const usual = useAction(orderingApi.repeatLastVisit, action)
+  const repeatUsual = (confirmAllergy: boolean) =>
+    usual.mutate(
+      { params: { id: order.id }, body: { confirmAllergy } },
+      {
+        onError: (e) => {
+          if (!question.ask(e, () => repeatUsual(true))) action.onError(e)
+        },
+      },
+    )
   const repeatRound = (confirmAllergy: boolean) =>
     repeat.mutate(
       { params: { id: order.id }, body: { confirmAllergy } },
@@ -280,6 +328,11 @@ export function MoreDialog({
           {open && order.lines.some((l) => l.sentAt) && basketEmpty && (
             <Button size="lg" variant="secondary" onClick={() => repeatRound(false)}>
               {t('more.repeat')}
+            </Button>
+          )}
+          {open && order.guest && basketEmpty && !order.lines.some((l) => l.state !== 'removed') && (
+            <Button size="lg" variant="secondary" onClick={() => repeatUsual(false)}>
+              {t('more.usual')}
             </Button>
           )}
           {open && !order.billAskedAt && (

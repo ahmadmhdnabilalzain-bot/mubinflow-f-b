@@ -14,7 +14,7 @@ export {
   resolveLines,
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
-export type { LineRequest } from './domain/selection.ts'
+export { type LineRequest, lineAmount } from './domain/selection.ts'
 
 export const catalogModule: AppModule = {
   name: 'catalog',

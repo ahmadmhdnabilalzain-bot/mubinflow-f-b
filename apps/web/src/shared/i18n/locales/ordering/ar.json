@@ -194,6 +194,7 @@
   "discount.amount_value": "مبلغ الخصم",
   "discount.give": "تطبيق الخصم",
   "discount.remove": "إزالة الخصم",
+  "more.usual": "كالمرة السابقة",
   "more.title": "المزيد",
   "more.repeat": "كرّر آخر طلب",
   "more.bill_asked": "الضيف طلب الحساب",
@@ -375,6 +376,7 @@
   "history.cancelled_not_made": "ألغاه {name} قبل التحضير: {reason}",
   "history.log": "سجل الإجراءات",
   "history.approved_by": "بموافقة {name}",
+  "audit.price_changed": "غيّر سعراً",
   "audit.rushed": "طلب من المطبخ الاستعجال",
   "audit.opened": "فتح الطلب",
   "audit.allergies_set": "سجّل الحساسية",
@@ -542,5 +544,9 @@
   "desk.pause_online": "أوقف الطلبات الإلكترونية",
   "desk.resume_online": "استأنف الطلبات الإلكترونية",
   "errors.mobile_needed": "أدخل رقم جوال.",
-  "notice.guest_codes_limit": "طلبت الهواتف {count} رمزاً عبر الرسائل خلال ساعة. لن تُرسل رموز أخرى حتى تنقضي الساعة."
+  "notice.guest_codes_limit": "طلبت الهواتف {count} رمزاً عبر الرسائل خلال ساعة. لن تُرسل رموز أخرى حتى تنقضي الساعة.",
+  "price.change": "تغيير السعر",
+  "price.why": "السبب",
+  "price.each": "السعر الجديد للواحد",
+  "price.title": "السعر"
 }

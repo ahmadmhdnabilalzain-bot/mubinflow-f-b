@@ -71,6 +71,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const localName = useLocalName()
   const format = useFormat()
   const words = useFoodWords()
+  const { can } = useSession()
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const navigate = useNavigate()
@@ -110,6 +111,28 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const step = (line: BasketLine, by: number) => {
     if (line.qty + by <= 0) basket.remove(line.key)
     else basket.replace(line.key, { ...line, qty: line.qty + by })
+  }
+
+  /** Kept as an order on the tables screen, where any till can pick it up again. */
+  const hold = async () => {
+    setBusy(true)
+    try {
+      if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
+      const path = { params: { id: opened.current as string } }
+      if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      const order = await call(orderingApi.addLines, {
+        ...path,
+        body: { lines: basket.lines.map(toRequest), send: false },
+      })
+      basket.clear()
+      remember(null)
+      setGuest(null)
+      toast('done', t('counter.held', { number: order.number }))
+    } catch (error) {
+      toast('error', errorText(error))
+    } finally {
+      setBusy(false)
+    }
   }
 
   /** `hits` are the dishes the cashier just said yes to. */
@@ -192,6 +215,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
             <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
               {t('counter.pay')}
             </Button>
+            {can('ordering.take_orders') && (
+              <Button
+                size="lg"
+                variant="secondary"
+                disabled={busy || basket.lines.length === 0}
+                onClick={() => void hold()}
+              >
+                {t('counter.hold')}
+              </Button>
+            )}
           </div>
         </section>
       </div>

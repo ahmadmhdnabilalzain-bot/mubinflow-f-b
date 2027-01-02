@@ -1,4 +1,4 @@
-import { type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
+import { guestsApi, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -139,5 +139,81 @@ describe('the pass (7.6.4)', () => {
     expect((await board()).toHandOut.map((k) => k.id)).toContain(ticket?.id)
     await waiter.call(orderingApi.serve, { params: { id: order.id } })
     expect((await board()).toHandOut.map((k) => k.id)).not.toContain(ticket?.id)
+  })
+})
+
+describe('a price changed by hand (7.5.2)', () => {
+  it('needs a manager, keeps the old price on record and changes the bill', async () => {
+    const order = await open(tables.T1)
+    const view = await add(order.id, [line(menu.items.latte, { qty: 2_000 })])
+    const params = { id: view.lines[0]?.id ?? '' }
+    const body = { unitPriceFils: 1_500, reason: 'Menu card showed 15' }
+    await expect(waiter.call(orderingApi.setPrice, { params, body })).rejects.toMatchObject({ status: 403 })
+    const after = await company.owner.call(orderingApi.setPrice, { params, body })
+    expect(after.lines[0]).toMatchObject({ unitPriceFils: 1_500, grossFils: 3_000 })
+    expect(after.totals.totalFils).toBe(3_000)
+    const log = await company.owner.call(orderingApi.historyDetail, { params: { id: order.id } })
+    expect(log.log.find((l) => l.action === 'ordering.price_changed')?.details).toMatchObject({
+      fromFils: 2_000,
+      toFils: 1_500,
+      reason: 'Menu card showed 15',
+    })
+  })
+})
+
+describe('a regular’s usual (7.1.7)', () => {
+  it('puts what they had last time on the order, unsent', async () => {
+    const guest = await company.owner.call(guestsApi.create, {
+      body: { name: 'Huda', phones: ['0501234567'] },
+    })
+    const visit = async (table: string) => {
+      const order = await open(table)
+      await waiter.call(orderingApi.attachGuest, { params: { id: order.id }, body: { guestId: guest.id } })
+      return order.id
+    }
+    const first = await visit(tables.T2)
+    await expect(
+      waiter.call(orderingApi.repeatLastVisit, { params: { id: first }, body: {} }),
+    ).rejects.toMatchObject({ code: 'nothing_to_repeat' })
+    await add(first, [line(menu.items.latte, { qty: 2_000 })])
+    await t.as(company, (ctx) =>
+      ctx.tx.updateTable('ordering.orderTable').set({ releasedAt: ctx.now.toISOString() }).execute(),
+    )
+    const second = await visit(tables.T3)
+    const view = await waiter.call(orderingApi.repeatLastVisit, { params: { id: second }, body: {} })
+    expect(view.lines.map((l) => [l.name, l.qty, l.state])).toEqual([['Latte', 2_000, 'draft']])
+  })
+})
+
+describe('long stays (7.2.12)', () => {
+  it('marks a table that has sat past the branch’s limit', async () => {
+    const settings = await company.owner.call(orderingApi.settings)
+    await company.owner.call(orderingApi.saveSettings, { body: { ...settings, tableMinutes: 90 } })
+    const order = await open(tables.T4)
+    const over = async () =>
+      (await waiter.call(orderingApi.board)).orders.find((o) => o.id === order.id)?.overTime
+    expect(await over()).toBe(false)
+    t.clock.advance({ minutes: 91 })
+    expect(await over()).toBe(true)
+    await company.owner.call(orderingApi.saveSettings, { body: settings })
+  })
+})
+
+describe('open price (7.1.6)', () => {
+  it('charges what was typed at the till, and refuses a dish without it', async () => {
+    await t.as(company, (ctx) =>
+      ctx.tx.updateTable('catalog.item').set({ soldBy: 'open' }).where('id', '=', menu.items.mojito).execute(),
+    )
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .updateTable('catalog.item')
+        .set({ containsAlcohol: false, type: 'drink', minAge: null })
+        .where('id', '=', menu.items.mojito)
+        .execute(),
+    )
+    const order = await open(tables.T5)
+    await expect(add(order.id, [line(menu.items.mojito)])).rejects.toMatchObject({ status: 409 })
+    const view = await add(order.id, [line(menu.items.mojito, { openPriceFils: 12_345 })])
+    expect(view.lines[0]).toMatchObject({ unitPriceFils: 12_345, grossFils: 12_345, soldBy: 'open' })
   })
 })

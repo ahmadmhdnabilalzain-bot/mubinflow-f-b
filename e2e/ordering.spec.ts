@@ -364,6 +364,27 @@ test('a call from a table reaches every till screen, and a paid table waits to b
   await expect(table(page, 'T5')).toBeVisible()
 })
 
+test('a counter sale is held and picked up again, and a price is changed with a manager', async ({
+  page,
+}) => {
+  const { company } = await venue(page)
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Latte').click()
+  await page.getByRole('button', { name: 'Hold for later' }).click()
+  await expect(page.getByText(/Held as order \d+/).first()).toBeVisible()
+  await page.goto('/pos')
+  await page.getByRole('button', { name: /^#1/ }).click()
+  await page.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
+  const dialog = page.getByRole('dialog', { name: /Latte/ })
+  await dialog.getByRole('button', { name: 'Price', exact: true }).click()
+  await dialog.getByLabel('New price for one').fill('15')
+  await dialog.getByLabel('Why').fill('Menu card')
+  await dialog.getByRole('button', { name: 'Change the price' }).click()
+  await expect(dialog).toHaveCount(0)
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  expect(orders[0]?.totalFils).toBe(1_500)
+})
+
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
   await page.setViewportSize(PHONE)
