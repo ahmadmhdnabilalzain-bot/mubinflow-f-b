@@ -1,6 +1,7 @@
 import { devicesApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { claimJobs, hello, report } from '../application/bridge.ts'
+import { buzzers, giveBuzzer, ringBuzzer } from '../application/buzzers.ts'
 import { display, displayTills, showOnDisplay } from '../application/display.ts'
 import {
   addPeripheral,
@@ -21,6 +22,7 @@ import {
 } from '../application/printing.ts'
 import { receiptChoices, saveReceiptChoice } from '../application/receipt-choice.ts'
 import { scanned } from '../application/scan.ts'
+import { replaceable, takeOverHardware } from '../application/take-over.ts'
 
 export function devicesRoutes(implement: Implement): void {
   implement(api.hardware, (ctx) => hardware(ctx))
@@ -53,6 +55,13 @@ export function devicesRoutes(implement: Implement): void {
   implement(api.showOnDisplay, (ctx, { params, body }) => showOnDisplay(ctx, params.till, body))
   implement(api.display, (ctx, { params }) => display(ctx, params.till))
   implement(api.displayTills, (ctx) => displayTills(ctx))
+
+  implement(api.replaceable, (ctx) => replaceable(ctx))
+  implement(api.takeOverHardware, (ctx, { body }) => takeOverHardware(ctx, body.deviceId))
+
+  implement(api.buzzers, (ctx) => buzzers(ctx))
+  implement(api.giveBuzzer, (ctx, { params, body }) => giveBuzzer(ctx, params.id, body.number))
+  implement(api.ringBuzzer, (ctx, { body }) => ringBuzzer(ctx, body.number))
 
   implement(api.bridgeHello, (ctx, { body }) => hello(ctx, body))
   implement(api.bridgeJobs, (ctx) => claimJobs(ctx))

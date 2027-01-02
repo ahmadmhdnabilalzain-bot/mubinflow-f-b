@@ -89,7 +89,9 @@ describe('figures with a server in the venue', () => {
     await until('the cloud to have the cost', async () => {
       await servers.cloud.drainEvents()
       const cloudCost = (await report(office, 'profit_dishes')).totals
-      return JSON.stringify(cloudCost) === JSON.stringify(atTheVenue.dishes.totals)
+      // Only the cloud keeps the books, so only it adds net profit: the columns both have must agree.
+      const both = atTheVenue.dishes.totals.length
+      return JSON.stringify(cloudCost.slice(0, both)) === JSON.stringify(atTheVenue.dishes.totals)
     })
     expect(await report(office, 'days')).toEqual(atTheVenue.days)
     expect(await report(office, 'methods')).toEqual(atTheVenue.methods)

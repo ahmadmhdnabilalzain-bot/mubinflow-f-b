@@ -11,12 +11,18 @@ export function GuestDesk() {
   const t = useT('ordering')
   const format = useFormat()
   const navigate = useNavigate()
-  const desk = useApi(guestOrderingApi.desk, { live: ['ordering'], every: 30_000 })
+  const desk = useApi(guestOrderingApi.desk, { live: ['ordering.calls'], every: 30_000 })
   const done = useAction(guestOrderingApi.answerCall, { refreshes: [guestOrderingApi.desk] })
   const pause = useAction(guestOrderingApi.pauseShop, { refreshes: [guestOrderingApi.desk] })
   const slow = useAction(guestOrderingApi.slowShop, { refreshes: [guestOrderingApi.desk] })
+  const hold = useAction(guestOrderingApi.pauseGuests, { refreshes: [guestOrderingApi.desk] })
   const data = desk.data
-  if (!data || (data.calls.length === 0 && !data.todayCode && data.shop === 'off')) return null
+  if (!data) return null
+  const ways = (['table', 'kiosk'] as const).flatMap((place) => {
+    const state = place === 'table' ? data.tables : data.kiosk
+    return state ? [{ place, state }] : []
+  })
+  if (data.calls.length === 0 && !data.todayCode && data.shop === 'off' && ways.length === 0) return null
   return (
     <section aria-label={t('desk.title')} className="mb-4 grid gap-2">
       {data.calls.map((call) => (
@@ -45,6 +51,17 @@ export function GuestDesk() {
             {t('guests.today_code')} <strong className="text-2xl num">{data.todayCode}</strong>
           </p>
         )}
+        {ways.map(({ place, state }) => (
+          <Button
+            key={place}
+            size="lg"
+            variant="secondary"
+            busy={hold.isPending}
+            onClick={() => hold.mutate({ body: { place, paused: state === 'open' } })}
+          >
+            {t(`desk.${state === 'open' ? 'pause' : 'resume'}_${place}`)}
+          </Button>
+        ))}
         {data.shop === 'busy' && <p className="font-semibold">{t('desk.online_busy')}</p>}
         {(data.shop === 'open' || data.shop === 'busy') && (
           <Button

@@ -15,6 +15,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { PersonCards } from './person-cards.tsx'
 import type { CustomRole } from './role-dialog.tsx'
 
 /** Adds a person who can sign in, or changes one. */
@@ -153,6 +154,7 @@ export function PersonDialog({
           autoComplete="off"
           {...form.register('pin', { setValueAs: empty })}
         />
+        {person && <PersonCards userId={person.id} />}
         <TextField
           label={t('people.email')}
           type="email"
