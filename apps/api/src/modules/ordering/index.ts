@@ -108,6 +108,7 @@ export { placeStaffOrder, type StaffOrderInput } from './application/staff-order
 export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
 export { branchOfHost, ownAddressPage } from './application/web-address.ts'
+export { canReceiveCode } from './domain/guest.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'

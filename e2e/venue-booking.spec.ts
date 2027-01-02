@@ -355,3 +355,79 @@ test('the host sends back what cannot be served, and the guest is told', async (
   await expect(guest.getByText('No more dough tonight')).toBeVisible()
   await guest.close()
 })
+
+test('a guest adds a cake while booking and pays for it on the next screen', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const { branchId } = company
+  await stockVenue(company)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true, orderAhead: true }),
+    branchId,
+  })
+  // The owner picks what is offered with a booking.
+  await page.goto('/settings/bookings')
+  await page.getByTestId('booking-extras').getByRole('button', { name: 'Margherita' }).click()
+  await page.getByRole('button', { name: 'Save booking rules' }).click()
+  await expect(page.getByText(/saved/i).first()).toBeVisible()
+
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}`)
+  await pickDay(guest, tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByLabel('Name').fill('Sami')
+  await guest.getByLabel('Phone').fill('0501230006')
+  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await expectGoodPage(guest)
+  await look(guest, 'en-phone-booking-extras')
+  await guest.getByRole('button', { name: 'Book my table' }).click()
+  await guest.getByRole('link', { name: 'Pay for what you chose' }).click()
+  // Already chosen: only the size, the reading of the rule and the payment are left.
+  await guest.getByRole('button', { name: 'Regular' }).click()
+  await guest.getByText('I have read this and agree').click()
+  await guest.getByRole('button', { name: /^Pay AED/ }).click()
+  await guest.getByRole('button', { name: /^Pay/ }).click()
+  await expect(guest.getByTestId('ahead-paid')).toContainText('Margherita')
+  await guest.close()
+})
+
+test('a guest at the door joins the queue from their phone and sees the table is ready', async ({
+  page,
+  browser,
+}) => {
+  const { branchId } = await venue(page)
+  const { rules } = await api(page.request, reservationsApi.getRules, { branchId })
+  // Open all day, so that the queue is open whenever this runs.
+  await api(page.request, reservationsApi.saveRules, {
+    body: {
+      ...rules,
+      waitlistOnline: true,
+      periods: [{ name: 'All day', nameAr: '', days: [], from: '05:00', to: '04:30', stayMinutes: null }],
+    },
+    branchId,
+  })
+  await page.goto('/settings/bookings')
+  await expect(page.getByTestId('queue-code')).toContainText(`/book/${branchId}/wait`)
+  await page.getByRole('link', { name: 'Print the door sign' }).click()
+  await expect(page.getByTestId('queue-sheet')).toContainText('Scan to join the queue')
+  await expect(page.getByTestId('queue-sheet')).toContainText('امسح الرمز')
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}/wait`)
+  await guest.getByLabel('Name').fill('Dana')
+  await guest.getByLabel('Phone').fill('0501230005')
+  await expectGoodPage(guest)
+  await guest.getByRole('button', { name: 'Put me on the list' }).click()
+  await expect(guest.getByTestId('queue')).toContainText('You are next')
+  const [waiting] = (await api(page.request, reservationsApi.day, { branchId })).reservations
+  await api(page.request, reservationsApi.setStatus, {
+    params: { id: waiting?.id ?? '' },
+    body: { action: 'ready' },
+    branchId,
+  })
+  await expect(guest.getByTestId('queue')).toContainText('Your table is ready', { timeout: 20_000 })
+  await expectGoodPage(guest)
+  await guest.close()
+})

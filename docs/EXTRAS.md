@@ -26,7 +26,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | building (insights): tonight’s bookings and expected sales are on the owner’s home page; the team briefing is not built |
+| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | building (people-rest) |
 | E12 | Win-back by itself: a slipping regular gets the offer that worked for similar guests, with consent and a limit, and the owner sees what came back in dirhams | Measured return | idea |
 | E13 | What a regular is worth in a year, and what losing them costs | Right decisions on comps | idea |
 | E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | idea |
@@ -84,7 +84,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | idea |
+| E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | built, never tried with a real WhatsApp account |
 | E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | built (setup); no real till’s file tried |
 
 ## Not without a clear yes

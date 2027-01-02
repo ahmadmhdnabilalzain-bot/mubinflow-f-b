@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { PhoneAssistant } from '@/features/inbox/phone-assistant'
 import { useT } from '@/shared/i18n'
 import { PageHeader, Tabs } from '@/shared/ui'
 import { Channels } from './channels.tsx'
@@ -20,7 +21,16 @@ export default function MessageSettingsPage() {
         onChange={setTab}
         tabs={[
           { key: 'channels', label: t('settings.tab.channels'), content: <Channels key={branch?.id} /> },
-          { key: 'phone', label: t('settings.tab.phone'), content: <PhoneLines key={branch?.id} /> },
+          {
+            key: 'phone',
+            label: t('settings.tab.phone'),
+            content: (
+              <>
+                <PhoneLines key={branch?.id} />
+                <PhoneAssistant key={`assistant-${branch?.id}`} />
+              </>
+            ),
+          },
           { key: 'wording', label: t('settings.tab.wording'), content: <Wording /> },
           { key: 'replies', label: t('settings.tab.replies'), content: <Replies /> },
           { key: 'dnc', label: t('settings.tab.dnc'), content: <DoNotCallList /> },
