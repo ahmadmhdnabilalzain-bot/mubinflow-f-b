@@ -121,6 +121,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A supplier licence is expiring',
     ar: 'رخصة مورّد قاربت على الانتهاء',
   },
+  'purchasing.returnables_due': {
+    permission: 'purchasing.receive',
+    en: 'Containers should go back to the supplier',
+    ar: 'عبوات يجب إرجاعها إلى المورّد',
+  },
   'purchasing.standing_made': {
     permission: 'purchasing.order',
     en: 'A standing order was made',
