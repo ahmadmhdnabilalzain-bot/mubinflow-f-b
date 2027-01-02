@@ -536,5 +536,16 @@
   "cards.print": "طباعة الإيصال",
   "pay.no_cash": "البطاقات فقط هنا. لا نقبل النقد.",
   "errors.cashless_here": "هذا الفرع لا يقبل النقد",
-  "counter.buzzer": "رقم جهاز التنبيه"
+  "counter.buzzer": "رقم جهاز التنبيه",
+  "deposits_bank.title": "النقد المودع في البنك",
+  "deposits_bank.waiting": "بانتظار القسيمة",
+  "deposits_bank.confirmed": "وصل إلى البنك",
+  "deposits_bank.confirm": "تأكيد بالقسيمة",
+  "deposits_bank.confirm_title": "إيداع {amount} في البنك",
+  "deposits_bank.number": "رقم قسيمة البنك",
+  "deposits_bank.photo": "صورة القسيمة (إن وجدت)",
+  "deposits_bank.slip_of": "القسيمة {number}، أكدها {name}",
+  "deposits_bank.see_slip": "عرض القسيمة",
+  "audit.deposit_confirmed": "أكّد إيداعًا بنكيًا",
+  "errors.deposit_confirmed": "سبق تأكيد هذا الإيداع."
 }

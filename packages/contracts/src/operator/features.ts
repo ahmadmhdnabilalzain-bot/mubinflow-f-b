@@ -134,6 +134,7 @@ const API_PATHS: [string, PlanFeature][] = [
 export const EVERY_PLAN_PAGES: readonly string[] = [
   '',
   'account',
+  'approvals',
   'clock',
   'connect',
   'device',

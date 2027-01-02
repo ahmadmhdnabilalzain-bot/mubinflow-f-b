@@ -21,7 +21,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 11 | 4 | 1 | 0 |
 | 7.4 Menu, pricing and images | 14 | 0 | 14 | 0 | 0 |
-| 7.5 Controls, approvals and cash | 11 | 8 | 3 | 0 | 0 |
+| 7.5 Controls, approvals and cash | 11 | 10 | 1 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
 | 7.8 Own online ordering, kiosk and phone | 8 | 2 | 6 | 0 | 0 |
@@ -141,15 +141,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
 | 7.5.1 | M | Permissions to actions and amounts | done | web:features/identity/role-dialog.tsx; identity.test.ts 103, 115; o.test 409; refund and pay-out limits on console/money-till, api:payments/limits.test.ts | |
-| 7.5.2 | M | Void/discount/comp/refund/price override approval by PIN, card, push | partly | web:app/approval-provider.tsx; identity.test.ts 181; o.test 337, 409; till.test 335 | PIN only. No card, no remote push, no price override at all |
+| 7.5.2 | M | Void/discount/comp/refund/price override approval by PIN, card, push | partly | web:app/approval-provider.tsx: a manager's PIN at the screen, or "Ask a manager on their phone" (notice, /approvals); price change with its own permission; identity/approval-requests.test.ts; identity.test.ts; e2e/approvals.spec.ts | No approval by card: sign-in cards are kept from standing in for a manager on purpose (a card can be lent or copied). On a venue's own server the manager must be able to reach it |
 | 7.5.3 | M | Mandatory reasons; void vs waste | done | order-dialogs ReasonField, MadeField; o.test 337, 868; api:stock/stock.test.ts 191 | |
 | 7.5.4 | M | Shift, float, paid-in/out, safe drop | done | web:pages/pos/shift; till.test 203, 258; e2e payments 32 | |
 | 7.5.5 | M | Blind cash close | done | shift.ts (expected hidden until closed); till.test 203; e2e payments 32 | Recount allowed after seeing the difference (logged) |
 | 7.5.6 | M | X and Z reports; business day past midnight | done | pos/shift, console/money-shifts; till.test 203, 274; o.test 101 | Cashier needs manager approval for the X report |
 | 7.5.7 | M | No-sale drawer log | done | pos/shift; test/cash-to-drawer.test "follows a cash sale to the opened drawer and the printed receipt"; e2e payments (no sale) | Drawer opens and is logged. Never on real hardware |
 | 7.5.8 | M | Immutable audit log | done | platform.refuse_change trigger; console/activity; identity.test.ts 206 | |
-| 7.5.9 | S | Bank deposit tracking, petty cash | partly | drawer "Take to bank"; petty cash expenses (ledger/two-servers.test.ts ~70) | No test of the till bank deposit; no slip or confirmation follow-up |
-| 7.5.10 | S | Report access by date range and branch | partly | roles per branch; identity.test.ts 103 | No date-range limit |
+| 7.5.9 | S | Bank deposit tracking, petty cash | done | drawer "Take to bank" books the bank (till.test); each deposit waits for its slip on /money/shifts, with number and picture (till.test "waits for the bank slip"; e2e/payments "waits for its slip"); petty cash as expenses (ledger/two-servers.test.ts) | Not matched against the bank statement by itself |
+| 7.5.10 | S | Report access by date range and branch | done | roles per branch (identity.test.ts); per person "how far back they may look", refused on any older dated list or report (identity/report-days.test.ts; platform/history-limit.test.ts; e2e/identity "how far back") | Lists with no date of their own, such as a search by number, are not limited |
 | 7.5.11 | D | Fraud signals | done | console/home "attention"; alert rules for void after bill, high voids, reprints and many discounts by one person in a day; insights/alerts.test.ts "fraud signals on bills", and the void rules there; e2e/insights.spec.ts | Rules with fixed figures, not learned patterns |
 
 ## 7.6 Kitchen and bar production

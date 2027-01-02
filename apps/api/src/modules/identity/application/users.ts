@@ -38,6 +38,7 @@ export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
     hasPassword: u.passwordHash !== null,
     hasPin: u.pinHash !== null,
     hasTwoStep: u.totpSecret !== null,
+    reportDays: u.reportDays,
     roles: roles
       .filter((r) => r.userId === u.id)
       .map((r) => ({
@@ -150,6 +151,7 @@ const columns = (input: UserInput) => ({
   phone: input.phone ?? null,
   language: input.language,
   status: input.status,
+  ...(input.reportDays === undefined ? {} : { reportDays: input.reportDays }),
 })
 
 const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
