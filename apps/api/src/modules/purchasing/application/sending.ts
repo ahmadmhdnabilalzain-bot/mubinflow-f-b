@@ -5,18 +5,21 @@ import type { OrderSend, SendingSettings, SendingState, SupplierOrderView } from
 import { normalisePhone } from '@mubinflow/core'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { infoOf } from '../../../platform/connectors/connector.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashToken } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import {
+  accountSummary,
   mailAccount,
   mailReady,
   openMail,
   saveMailAccount,
   testMailAvailable,
 } from '../../../platform/mail/account.ts'
+import { emailCompanies } from '../../../platform/mail/registry.ts'
 import { EmailError } from '../../../platform/mail/sender.ts'
 import { RefusedAddress } from '../../../platform/outside.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
@@ -33,6 +36,8 @@ export async function sendingState(ctx: Ctx): Promise<SendingState> {
   const account = await mailAccount(ctx)
   return {
     provider: account?.provider ?? null,
+    ...accountSummary(account),
+    companies: emailCompanies.map(infoOf),
     url: account?.url ?? '',
     fromAddress: account?.fromAddress ?? '',
     fromName: account?.fromName ?? '',

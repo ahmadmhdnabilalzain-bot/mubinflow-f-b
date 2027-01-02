@@ -52,3 +52,5 @@ export const inboxModule: AppModule = {
     return startDelivery(services)
   },
 }
+// For the connections page: which text message companies can be chosen.
+export { smsCompanies } from './infrastructure/sms/registry.ts'

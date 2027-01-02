@@ -4806,7 +4806,7 @@ export interface PlatformJobRun {
 export interface PlatformMailAccount {
   id: string
   companyId: string
-  provider: 'http' | 'test'
+  provider: string
   url: Generated<string>
   fromAddress: Generated<string>
   fromName: Generated<string>
@@ -4815,6 +4815,9 @@ export interface PlatformMailAccount {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
 }
 
 export interface PlatformNode {
