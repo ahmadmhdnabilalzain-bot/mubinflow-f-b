@@ -365,6 +365,8 @@ export const OrderingSettings = z.object({
   acceptGuestOrders: z.boolean(),
   /** How long before it is due the kitchen gets a pre-order. */
   releaseLeadMinutes: z.int().min(0).max(1_440),
+  /** The kitchen screen opens a recipe card for each dish. */
+  recipeCards: z.boolean().default(false),
 })
 export type OrderingSettings = z.infer<typeof OrderingSettings>
 
@@ -421,7 +423,29 @@ export const Ticket = z.object({
 })
 export type Ticket = z.infer<typeof Ticket>
 
+/** How to make one dish as it was ordered. */
+export const RecipeCard = z.object({
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  pictureFileId: Id.nullable(),
+  prepMinutes: z.int().nullable(),
+  /** What the amounts are for: one portion, or the weight sold (milligrams x 1000). */
+  soldBy: z.enum(['portion', 'weight', 'open']),
+  qty: z.int(),
+  options: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+  leaveOut: z.array(z.string()),
+  note: z.string().nullable(),
+  allergens: z.array(Allergen),
+  /** Empty when nobody has written a recipe. */
+  ingredients: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
+  ),
+  steps: z.array(z.string()),
+})
+export type RecipeCard = z.infer<typeof RecipeCard>
+
 export const KitchenBoard = z.object({
+  recipeCards: z.boolean(),
   stations: z.array(Station),
   tickets: z.array(Ticket),
   /** Ready and not yet taken to anybody: what the person at the pass sends out. */
@@ -850,6 +874,15 @@ export const orderingApi = {
     access: 'ordering.run_kitchen',
     query: z.object({ stationId: Id.optional() }),
     response: KitchenBoard,
+  }),
+  recipeCard: endpoint({
+    method: 'GET',
+    path: '/ordering/ticket-lines/:id/recipe',
+    summary: 'How to make one dish on a ticket',
+    ...branch,
+    access: 'ordering.run_kitchen',
+    params: IdParams,
+    response: RecipeCard,
   }),
   bumpTicket: endpoint({
     method: 'POST',

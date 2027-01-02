@@ -8,6 +8,7 @@ const DEFAULTS: OrderingSettings = {
   tableMinutes: 0,
   acceptGuestOrders: false,
   releaseLeadMinutes: 20,
+  recipeCards: false,
 }
 const KEY = 'ordering.settings'
 

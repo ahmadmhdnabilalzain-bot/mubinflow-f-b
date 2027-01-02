@@ -683,5 +683,16 @@
   "method.pass": "اشتراك مدفوع مسبقاً",
   "guest.blocked": "لا تقدّم الخدمة: راجع المدير",
   "errors.branch_paused": "هذا الفرع متوقف مؤقتاً ولا يبيع.",
-  "bill.company_known": "شركات معروفة"
+  "bill.company_known": "شركات معروفة",
+  "rules.recipe_cards": "إظهار بطاقات الوصفات على شاشة المطبخ",
+  "kds.recipe": "الوصفة",
+  "kds.recipe_of": "وصفة {name}",
+  "kds.amounts_portion": "لحصة واحدة",
+  "kds.amounts_for": "لكمية {amount}",
+  "kds.no_recipe": "لم تُكتب وصفة لهذا الطبق بعد.",
+  "kds.steps": "خطوات التحضير",
+  "kds.allergens": "يحتوي على:",
+  "unit.g": "غ",
+  "unit.ml": "مل",
+  "unit.pc": "حبة"
 }

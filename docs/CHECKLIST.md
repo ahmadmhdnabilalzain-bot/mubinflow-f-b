@@ -22,7 +22,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3 Bills, payments and tips | 16 | 8 | 4 | 4 | 0 |
 | 7.4 Menu, pricing and images | 14 | 0 | 12 | 2 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 6 | 5 | 0 | 0 |
-| 7.6 Kitchen and bar production | 12 | 6 | 3 | 3 | 0 |
+| 7.6 Kitchen and bar production | 12 | 7 | 3 | 2 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
 | 7.8 Own online ordering, kiosk and phone | 8 | 0 | 6 | 2 | 0 |
 | 7.9 Delivery aggregators | 9 | 0 | 0 | 0 | 9 |
@@ -164,7 +164,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.6.6 | M | Mixed printer and KDS; Arabic on both | done | devices domain test (Arabic drawn as pictures); KDS e2e ordering | Never on real hardware: letter shapes seen on screen only |
 | 7.6.7 | S | Order-ready screen, pickup shelf | done | web:pages/guest/pickup; o.test 956; e2e ordering (stations test) | |
 | 7.6.8 | S | Prep targets, throttling | partly | dish prep minutes (o.test 266); manual pause of online shop | No automatic throttling |
-| 7.6.9 | S | Recipe and plating card on KDS | missing | recipes exist in stock only | Nothing on the kitchen screen |
+| 7.6.9 | S | Recipe and plating card on KDS | done | Kitchen screen, one tap on the dish (off until switched on under Order rules): amounts for the size and options ordered, steps, picture, allergens, the ticket's allergy warning on top; ordering/kitchen-help.test.ts "the recipe card"; e2e/kitchen-help.spec.ts (English and Arabic) | The dish picture is the plating picture; there is no separate one |
 | 7.6.10 | S | Sync cooking | missing | - | Nothing |
 | 7.6.11 | S | Packaging check and bag label | missing | none on stage-2, claude/devices or claude/delivery | print/label is a food-prep label |
 | 7.6.12 | D | Allergy ticket needs chef acknowledgement | partly | ticket-card "I saw the allergy, start"; e2e ordering | Not enforced or recorded as such (fault 4) |

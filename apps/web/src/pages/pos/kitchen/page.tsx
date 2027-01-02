@@ -5,6 +5,7 @@ import { useNow, useQtyText } from '@/entities/order'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { RecipeDialog } from '@/features/ordering/recipe-dialog.tsx'
 import { TicketCard } from '@/features/ordering/ticket-card.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -22,6 +23,7 @@ export default function KitchenPage() {
   const [station, setStation] = useState(() => localStorage.getItem(STATION_KEY) ?? '')
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === 'on')
   const [view, setView] = useState<'done' | 'all_day' | null>(null)
+  const [recipe, setRecipe] = useState<{ ticketId: string; lineId: string } | null>(null)
   const board = useApi(orderingApi.kitchen, {
     query: station ? { stationId: station } : {},
     live: ['ordering'],
@@ -85,6 +87,7 @@ export default function KitchenPage() {
     localStorage.setItem(SOUND_KEY, sound ? 'off' : 'on')
   }
   const stations = board.data?.stations ?? []
+  const cardFor = recipe ? tickets.find((ticket) => ticket.id === recipe.ticketId) : undefined
 
   return (
     <div data-theme="night" className="flex h-full flex-col bg-canvas text-ink">
@@ -145,6 +148,11 @@ export default function KitchenPage() {
                     showStation={!station}
                     onBump={() => bumpTicket(ticket)}
                     onLine={(id, ready) => line.mutate({ params: { id }, body: { ready } }, { onError })}
+                    onRecipe={
+                      board.data?.recipeCards
+                        ? (lineId) => setRecipe({ ticketId: ticket.id, lineId })
+                        : undefined
+                    }
                   />
                 ))}
               </div>
@@ -152,6 +160,9 @@ export default function KitchenPage() {
           }
         </QueryView>
       </div>
+      {cardFor && recipe && (
+        <RecipeDialog ticket={cardFor} lineId={recipe.lineId} onClose={() => setRecipe(null)} />
+      )}
       {view === 'done' && <DoneDialog done={done} onRecall={recallTicket} onClose={() => setView(null)} />}
       {view === 'all_day' && <AllDayDialog rows={board.data?.allDay ?? []} onClose={() => setView(null)} />}
     </div>

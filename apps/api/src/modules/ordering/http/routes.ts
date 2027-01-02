@@ -1,5 +1,6 @@
 import { orderingApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { recipeCard } from '../application/cards.ts'
 import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
@@ -173,6 +174,7 @@ export function orderingRoutes(implement: Implement): void {
   })
 
   implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.recipeCard, (ctx, { params }) => recipeCard(ctx, params.id))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
     await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok

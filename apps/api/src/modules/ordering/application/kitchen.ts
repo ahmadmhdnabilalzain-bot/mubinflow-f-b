@@ -661,6 +661,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
   const stationAt = (id: string | null) => stations.findIndex((s) => s.id === id)
   const waitingSince = (t: Ticket) => t.firedAt ?? t.releaseAt ?? ''
   return {
+    recipeCards: (await readSettings(ctx)).recipeCards,
     stations,
     // Rushed tickets first, then oldest first. What is still held comes last.
     tickets: open.toSorted(

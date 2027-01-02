@@ -22,6 +22,14 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Kitchen | Stations, tickets per station and course, bump, recall, expeditor view with what is ready to hand out, late marks. One station makes everything until more are set up. A ticket's age counts from when it was fired, so pre-orders are there on their day. |
 | Floor | Served and to-clear table states, my tables (floor sections), calls on every till screen, rush and fire all, hold a counter sale, repeat a regular's last visit. |
 
+## Help for the kitchen
+
+Each is off until a branch switches it on under Settings, Order rules.
+
+| Part | Rule |
+| --- | --- |
+| Recipe card | One tap beside a dish on a ticket. One portion (or the weight sold) as it was ordered: sizes, extras, swaps and things left out counted by stock's own rule (`recipeAsOrdered`), prepared items named as they are, packaging not listed, no cost. Steps are the lines of the recipe's method. The ticket's allergy warning stays on top. |
+
 ## Guests' phones
 
 | Part | Rule |

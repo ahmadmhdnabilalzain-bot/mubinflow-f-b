@@ -683,5 +683,16 @@
   "method.pass": "Prepaid pass",
   "guest.blocked": "Do not serve: ask a manager",
   "errors.branch_paused": "This branch is paused and is not selling.",
-  "bill.company_known": "Known companies"
+  "bill.company_known": "Known companies",
+  "rules.recipe_cards": "Show recipe cards on the kitchen screen",
+  "kds.recipe": "Recipe",
+  "kds.recipe_of": "Recipe of {name}",
+  "kds.amounts_portion": "For one portion",
+  "kds.amounts_for": "For {amount}",
+  "kds.no_recipe": "No recipe has been written for this dish.",
+  "kds.steps": "Steps",
+  "kds.allergens": "Contains:",
+  "unit.g": "g",
+  "unit.ml": "ml",
+  "unit.pc": "pc"
 }
