@@ -6,6 +6,7 @@ import { AppError, notFound } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
+import type { CardSeen } from '../infrastructure/card.ts'
 import {
   BadSignature,
   type Callback,
@@ -42,6 +43,8 @@ async function store(ctx: Ctx, account: AccountRow, news: GatewayNews): Promise<
       state: news.state,
       amountFils: news.amountFils,
       currency: news.currency ?? null,
+      cardScheme: news.card?.scheme ?? null,
+      cardArea: news.card?.area ?? null,
       receivedAt: own.now.toISOString(),
     })
     .onConflict((c) => c.doNothing())
@@ -110,7 +113,7 @@ export async function newsArrived(ctx: Ctx, table: string, ids: readonly string[
   if (table !== 'payments.gateway_event' || ids.length === 0) return
   const events = await ctx.tx
     .selectFrom('payments.gatewayEvent')
-    .select(['attemptId', 'branchId', 'state', 'amountFils', 'currency'])
+    .select(['attemptId', 'branchId', 'state', 'amountFils', 'currency', 'cardScheme', 'cardArea'])
     .where('id', 'in', [...ids])
     .orderBy('receivedAt')
     .execute()
@@ -121,6 +124,9 @@ export async function newsArrived(ctx: Ctx, table: string, ids: readonly string[
       state: event.state as GatewayNews['state'],
       amountFils: event.amountFils,
       currency: event.currency,
+      ...(event.cardScheme || event.cardArea
+        ? { card: { scheme: event.cardScheme, area: event.cardArea } as CardSeen }
+        : {}),
     })
   }
 }

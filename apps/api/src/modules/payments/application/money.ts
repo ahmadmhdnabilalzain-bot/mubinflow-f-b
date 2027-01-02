@@ -4,6 +4,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { applyPayment, checkForPayment, type PaymentOptions } from '../../ordering/index.ts'
+import type { CardSeen } from '../infrastructure/card.ts'
 import { saveReceipt } from './receipts.ts'
 
 export type Purpose = 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
@@ -22,6 +23,8 @@ export interface Money {
   tipsPaymentId?: string
   /** The payment link it was paid through. */
   linkId?: string
+  /** The card as the company or the machine told it. */
+  card?: CardSeen | undefined
   checkId?: string | null
   /** For money that is not for a bill: the reservation, card or account it belongs to. */
   referenceId?: string | null
@@ -117,6 +120,8 @@ export async function bookMoney(
       invoiceId: about.invoiceId ?? null,
       tipsPaymentId: money.tipsPaymentId ?? null,
       linkId: money.linkId ?? null,
+      cardScheme: money.card?.scheme ?? null,
+      cardArea: money.card?.area ?? null,
     })
     .execute()
   await ctx.emit('payments.captured', {
