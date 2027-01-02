@@ -3216,7 +3216,7 @@ export interface NightlifeVipBooking {
   id: string
   companyId: string
   branchId: string
-  eventId: string
+  eventId: string | null
   tableId: string
   name: string
   phone: string | null
@@ -3232,6 +3232,7 @@ export interface NightlifeVipBooking {
   rowNode: string | null
   depositPaymentId: string | null
   depositFils: Generated<number>
+  reservationId: string | null
 }
 
 export interface NightlifeWalkOutDebt {
@@ -5664,6 +5665,22 @@ export interface ReservationsChannelCall {
   rowNode: string | null
 }
 
+export interface ReservationsHold {
+  id: string
+  companyId: string
+  branchId: string
+  tableIds: string[]
+  startsAt: string
+  durationMinutes: number
+  partySize: number
+  expiresAt: string
+  key: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsOccupancy {
   id: string
   companyId: string
@@ -5735,6 +5752,13 @@ export interface ReservationsReservation {
   channelId: string | null
   channelName: string | null
   channelRef: string | null
+  minSpendFils: Generated<number>
+  spendTerms: NullableJson
+  payBy: string | null
+  chosenByGuest: Generated<boolean>
+  ageConfirmed: number | null
+  venueNote: string | null
+  email: string | null
 }
 
 export interface ReservationsRules {
@@ -7396,6 +7420,7 @@ export interface DB {
   'purchasing.supplierSubmission': PurchasingSupplierSubmission
   'reservations.channel': ReservationsChannel
   'reservations.channelCall': ReservationsChannelCall
+  'reservations.hold': ReservationsHold
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
