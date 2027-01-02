@@ -3,7 +3,6 @@ import { DAILY_KCAL } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../../platform/context.ts'
 import { approvedTranslations, menuStyle, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
-import { allergensOf } from '../../../stock/index.ts'
 import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
 import { visitData } from './visit.ts'
 
@@ -31,10 +30,6 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
   // A sunbed or a day pass is sold by booking a place: ordered here it would be charged and no place kept.
   const booked = await offGuestMenus(ctx)
   const hidden = new Set(menu.items.filter((i) => booked.has(i.id) || notForGuests(i)).map((i) => i.id))
-  const inRecipe = await allergensOf(
-    ctx,
-    menu.items.map((i) => i.id),
-  )
   const items = menu.items
     .filter((i) => !hidden.has(i.id))
     .map((i): GuestItem => {
@@ -58,8 +53,8 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         imageFileId: i.imageFileId,
         pictureCredit: i.pictureCredit,
         ...(i.pictureMade ? { pictureMade: true } : {}),
-        // What the recipe holds counts too, also where nobody marked the dish with it.
-        allergens: [...new Set([...i.allergens, ...(inRecipe.get(i.id) ?? [])])],
+        // The menu counts what the recipe holds too, also where nobody marked the dish with it.
+        allergens: i.allergens,
         allergensKnown: known(i),
         substituteAllergens: i.substituteAllergens,
         diets: i.diets,

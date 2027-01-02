@@ -68,7 +68,7 @@ if (file) {
       event === 'request' && request.method === 'POST'
         ? TRACED.find(([, path]) => path.test((request.url ?? '').split('?')[0] ?? ''))?.[0]
         : undefined
-    if (!name) return emit.apply(this, [event, ...args])
+    if (!name) return Reflect.apply(emit, this, [event, ...args])
     const trace: Trace = { connectMs: 0, statements: 0, statementMs: 0, lockMs: 0, commitMs: 0 }
     const from = performance.now()
     const busy = performance.eventLoopUtilization()
@@ -82,6 +82,6 @@ if (file) {
       }
       appendFileSync(file, `${JSON.stringify(line)}\n`)
     })
-    return current.run(trace, () => emit.apply(this, [event, ...args]))
+    return current.run(trace, () => Reflect.apply(emit, this, [event, ...args]))
   }
 }
