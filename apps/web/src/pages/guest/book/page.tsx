@@ -179,6 +179,8 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         partySize={party}
         value={time}
         onChange={(next) => {
+          // The time just booked leaves the list: our own booking, not a change of mind. Reset now, its answer is lost.
+          if (!next && book.isPending) return
           if (next !== time) changed()
           setTime(next)
         }}
