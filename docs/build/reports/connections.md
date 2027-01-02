@@ -48,4 +48,33 @@ For setup's Connections page: `smsCompanies` (inbox), `deliveryCompanies` and `c
 
 ## Proof
 
-(filled in after the full run)
+Full run on commit 16abf469 (`claude/stage-5` merged):
+
+```
+$ pnpm lint             Checked 2664 files. No fixes applied.
+$ pnpm typecheck        (exit 0)
+$ pnpm db:types         (no diff)
+$ npx vitest run        Test Files 459 passed (459)   Tests 3554 passed (3554)
+$ pnpm build            (exit 0)
+$ pnpm e2e --trace off  381 passed, 2 failed (21.5m)
+$ bash deploy/test.sh mubinflow:operator   All good
+```
+
+The two failures were in `e2e/ordering.spec.ts`. With the next `claude/stage-5` merged (edcfafa6):
+
+```
+$ pnpm lint             Checked 2761 files. No fixes applied.
+$ pnpm typecheck        (exit 0)
+$ pnpm db:types         (no diff)
+$ pnpm build            (exit 0)
+$ pnpm e2e --trace off e2e/ordering.spec.ts e2e/channels.spec.ts e2e/account-forms.spec.ts   38 passed
+```
+
+The unit tests, the other browser tests and the deploy test were not run again on edcfafa6.
+
+## Also done here
+
+- A new delivery order now rings with a bar instead of a window over the till (asked by the lead). It never covers a sale or takes the keyboard, and accepting is one tap (`e2e/channels.spec.ts`).
+- The chosen period of a report is kept when the report is changed straight after it (a browser test failed under load).
+- The payment company journey points at the card company's own form.
+- `PUT /purchasing/sending` is kept out of the replay store.
