@@ -16,6 +16,7 @@ import * as buffet from '../application/buffet.ts'
 import * as cafe from '../application/cafe.ts'
 import * as canteen from '../application/canteen.ts'
 import * as catering from '../application/catering.ts'
+import * as costs from '../application/catering-costs.ts'
 import * as groups from '../application/groups.ts'
 import * as hotel from '../application/hotel.ts'
 import * as packing from '../application/packing.ts'
@@ -100,4 +101,7 @@ export function segmentsRoutes(implement: Implement): void {
   implement(popupApi.list, (ctx) => popup.listPopups(ctx))
   implement(popupApi.open, (ctx, { params, body }) => popup.openPopup(ctx, params.id, body))
   implement(popupApi.close, (ctx, { params }) => popup.closePopup(ctx, params.id))
+  implement(cateringApi.costs, (ctx, { params }) => costs.eventCosts(ctx, params.id))
+  implement(cateringApi.takeGoods, (ctx, { params }) => costs.takeGoods(ctx, params.id))
+  implement(cateringApi.setOtherCost, (ctx, { params, body }) => costs.setOtherCost(ctx, params.id, body))
 }

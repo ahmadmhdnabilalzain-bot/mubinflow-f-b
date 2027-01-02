@@ -12,7 +12,7 @@ import { CountField, ItemPicker } from '@/features/segments/common.tsx'
 import { EventForm } from '@/features/segments/event-form.tsx'
 import { STATUS_TONES } from '@/features/segments/status.ts'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
@@ -186,6 +186,7 @@ function Event({ event }: { event: CateringDetail }) {
         )}
 
         {event.quotes.length > 0 && <Plan event={event} />}
+        {event.quotes.length > 0 && <Costs event={event} />}
 
         {open && (
           <div className="flex flex-wrap gap-2">
@@ -542,6 +543,89 @@ function Plan({ event }: { event: CateringDetail }) {
           {t('catering.add_item')}
         </Button>
       </form>
+    </Card>
+  )
+}
+
+/** What the event takes from the store room, what it costs and what is left. */
+function Costs({ event }: { event: CateringDetail }) {
+  const t = useT('segments')
+  const name = useLocalName()
+  const format = useFormat()
+  const onError = useToastError()
+  const costs = useApi(cateringApi.costs, { params: { id: event.id }, live: ['segments', 'stock'] })
+  const take = useAction(cateringApi.takeGoods, { refreshes: [cateringApi.costs] })
+  const other = useAction(cateringApi.setOtherCost, { refreshes: [cateringApi.costs] })
+  const [typed, setTyped] = useState<Fils | null>(null)
+  const amount = (qty: number, unit: string) =>
+    unit === 'g' && qty >= 1_000_000
+      ? t('kg', { count: format.number(qty / 1_000_000) })
+      : unit === 'g'
+        ? t('grams', { count: format.number(qty / 1_000) })
+        : unit === 'ml'
+          ? t('catering.litres', { count: format.number(qty / 1_000_000) })
+          : format.number(qty / 1_000)
+  return (
+    <Card title={t('catering.goods')}>
+      <QueryView query={costs}>
+        {(c) => (
+          <div className="grid gap-3">
+            {c.ingredients.length === 0 ? (
+              <p className="text-ink-soft">{t('catering.no_ingredients')}</p>
+            ) : (
+              <ul>
+                {c.ingredients.map((i) => (
+                  <li
+                    key={i.ingredientId}
+                    className="flex justify-between gap-3 border-b border-line py-1 last:border-0"
+                  >
+                    <bdi>{name(i)}</bdi>
+                    <bdi className="num">{amount(i.qty, i.baseUnit)}</bdi>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {c.dishesWithoutRecipe > 0 && (
+              <p className="text-warn">{t('catering.without_recipe', { count: c.dishesWithoutRecipe })}</p>
+            )}
+            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+              <dt>{t('catering.net_sales')}</dt>
+              <dd className="text-end num">{format.money(c.netSalesFils)}</dd>
+              <dt>{t(c.goodsTakenAt ? 'catering.ingredient_cost' : 'catering.expected_cost')}</dt>
+              <dd className="text-end num">{format.money(c.ingredientCostFils)}</dd>
+              <dt>{t('catering.other_cost')}</dt>
+              <dd className="text-end num">{format.money(c.otherCostFils)}</dd>
+              <dt className="font-semibold">{t('catering.profit')}</dt>
+              <dd className="text-end font-semibold num">{format.money(c.profitFils)}</dd>
+            </dl>
+            {c.costIncomplete && <p className="text-sm text-ink-soft">{t('catering.cost_incomplete')}</p>}
+            <div className="flex flex-wrap items-end gap-2" data-no-print>
+              <MoneyField label={t('catering.other_cost')} value={typed} onChange={setTyped} />
+              <Button
+                variant="secondary"
+                disabled={typed === null}
+                onClick={() =>
+                  other.mutate({ params: { id: event.id }, body: { otherCostFils: typed ?? 0 } }, { onError })
+                }
+              >
+                {t('common:save')}
+              </Button>
+              {c.goodsTakenAt ? (
+                <Badge tone="good">{t('catering.goods_taken', { date: format.date(c.goodsTakenAt) })}</Badge>
+              ) : (
+                (event.status === 'accepted' || event.status === 'done') && (
+                  <Button
+                    busy={take.isPending}
+                    onClick={() => take.mutate({ params: { id: event.id } }, { onError })}
+                  >
+                    {t('catering.take_goods')}
+                  </Button>
+                )
+              )}
+            </div>
+          </div>
+        )}
+      </QueryView>
     </Card>
   )
 }

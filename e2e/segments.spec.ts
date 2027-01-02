@@ -120,6 +120,7 @@ test('a caterer quotes an inquiry, takes a deposit and gets its invoice', async 
   await expect(page.getByText('Invoiced AED\u00a04,800.00 · still to pay AED\u00a04,800.00')).toBeVisible()
   await button(page, 'Fill from quotation').click()
   await expect(page.getByText('80 × Buffet dinner')).toBeVisible()
+  await expect(page.getByText('Without VAT')).toBeVisible()
 
   const url = new URL(page.url()).pathname
   await page.getByRole('link', { name: 'Print', exact: true }).click()

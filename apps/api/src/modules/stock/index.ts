@@ -28,6 +28,7 @@ export {
   takeBackOpening,
   usedInRecipes,
 } from './application/ingredients.ts'
+export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.ts'
 export { allergensOf, costOf, expectedCost, getRecipe, saveRecipe } from './application/recipes.ts'
 export { recordUsage } from './application/usage.ts'
 

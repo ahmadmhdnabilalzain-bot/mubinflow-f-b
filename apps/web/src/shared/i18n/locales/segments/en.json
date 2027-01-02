@@ -471,5 +471,21 @@
   "catering.expired_title": "This quotation has expired",
   "catering.expired_body": "Its \"valid until\" day has passed. Check that the prices still hold before accepting it.",
   "catering.expired_accept": "Accept at these prices",
-  "quote.valid_until": "This quotation is valid until {date}."
+  "quote.valid_until": "This quotation is valid until {date}.",
+  "errors.no_dishes": "No line of the quotation is a dish from the menu.",
+  "errors.goods_taken": "The goods for this event have left stock. Mark it as taken place instead.",
+  "audit.event_goods_taken": "Goods taken from stock for an event",
+  "audit.event_cost_set": "Other costs of an event noted",
+  "catering.goods": "Ingredients and profit",
+  "catering.litres": "{count} l",
+  "catering.no_ingredients": "No ingredients to show. Choose menu dishes with recipes in the quotation.",
+  "catering.without_recipe": "Dishes without a recipe, not in this list: {count}",
+  "catering.net_sales": "Without VAT",
+  "catering.ingredient_cost": "Ingredients used",
+  "catering.expected_cost": "Ingredients, expected",
+  "catering.other_cost": "Other costs (hire, staff, transport)",
+  "catering.profit": "Left over",
+  "catering.cost_incomplete": "Some ingredients have no recipe or price yet, so the cost is too low.",
+  "catering.take_goods": "Take the goods from stock",
+  "catering.goods_taken": "Left stock on {date}"
 }

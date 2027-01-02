@@ -132,6 +132,31 @@ export const CateringDetail = CateringEvent.extend({
 })
 export type CateringDetail = z.infer<typeof CateringDetail>
 
+export const CateringCosts = z.object({
+  /** What the dishes of the quotation take from the store room, by their recipes. */
+  ingredients: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: z.string(),
+      /** Milli base units: 1500 g of rice is 1500000. */
+      qty: z.int(),
+    }),
+  ),
+  dishesWithoutRecipe: z.int(),
+  goodsTakenAt: IsoDateTime.nullable(),
+  /** The quotation without VAT. */
+  netSalesFils: z.int(),
+  /** Expected until the goods leave stock, actual afterwards. */
+  ingredientCostFils: z.int(),
+  costIncomplete: z.boolean(),
+  /** Hired things, extra staff, transport: typed in. */
+  otherCostFils: z.int(),
+  profitFils: z.int(),
+})
+export type CateringCosts = z.infer<typeof CateringCosts>
+
 export const PartPaymentInput = z.object({
   /** Made by the screen. The same id again takes nothing. */
   paymentId: Id,
@@ -236,5 +261,33 @@ export const cateringApi = {
     scope: 'branch',
     params: z.object({ eventId: Id, id: Id }),
     response: Ok,
+  }),
+  costs: endpoint({
+    method: 'GET',
+    path: '/segments/catering/events/:id/costs',
+    summary: 'Ingredients of an event, what it costs and what it earns',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    response: CateringCosts,
+  }),
+  takeGoods: endpoint({
+    method: 'POST',
+    path: '/segments/catering/events/:id/goods',
+    summary: 'The goods leave the store room for this event',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    response: CateringCosts,
+  }),
+  setOtherCost: endpoint({
+    method: 'PUT',
+    path: '/segments/catering/events/:id/other-cost',
+    summary: 'What the event costs besides ingredients',
+    access: 'segments.catering',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ otherCostFils: z.int().min(0).max(1_000_000_000) }),
+    response: CateringCosts,
   }),
 }

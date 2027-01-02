@@ -471,5 +471,21 @@
   "catering.expired_title": "انتهت صلاحية عرض السعر",
   "catering.expired_body": "انقضى تاريخ صلاحيته. تأكد من أن الأسعار ما زالت سارية قبل قبوله.",
   "catering.expired_accept": "القبول بهذه الأسعار",
-  "quote.valid_until": "هذا العرض صالح حتى {date}."
+  "quote.valid_until": "هذا العرض صالح حتى {date}.",
+  "errors.no_dishes": "لا يوجد في عرض السعر بند مرتبط بصنف من القائمة.",
+  "errors.goods_taken": "خرجت مواد هذه المناسبة من المخزون. سجّلها كمناسبة تمت.",
+  "audit.event_goods_taken": "أُخرجت مواد من المخزون لمناسبة",
+  "audit.event_cost_set": "سُجّلت تكاليف أخرى لمناسبة",
+  "catering.goods": "المكوّنات والربح",
+  "catering.litres": "{count} لتر",
+  "catering.no_ingredients": "لا توجد مكوّنات. اختر في عرض السعر أصنافاً لها وصفات.",
+  "catering.without_recipe": "أصناف بلا وصفة وغير مدرجة: {count}",
+  "catering.net_sales": "دون ضريبة القيمة المضافة",
+  "catering.ingredient_cost": "المكوّنات المستهلكة",
+  "catering.expected_cost": "المكوّنات المتوقعة",
+  "catering.other_cost": "تكاليف أخرى (استئجار وعمالة ونقل)",
+  "catering.profit": "المتبقي من الربح",
+  "catering.cost_incomplete": "بعض المكوّنات بلا وصفة أو سعر، لذا التكلفة أقل من الحقيقية.",
+  "catering.take_goods": "إخراج المواد من المخزون",
+  "catering.goods_taken": "خرجت من المخزون في {date}"
 }

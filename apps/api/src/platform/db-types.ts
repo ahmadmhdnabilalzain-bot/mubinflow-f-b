@@ -4361,6 +4361,9 @@ export interface SegmentsEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  goodsTakenAt: string | null
+  goodsLineIds: Generated<string[]>
+  otherCostFils: Generated<number>
 }
 
 export interface SegmentsEventInvoice {
