@@ -398,7 +398,11 @@ function CampaignDialog({ onClose }: { onClose: () => void }) {
             count.reset()
           }}
           options={[
-            ...READY_SEGMENTS.map((key) => ({ value: `ready:${key}`, label: t(`segment.${key}`) })),
+            // Blocked guests are never written to.
+            ...READY_SEGMENTS.filter((key) => key !== 'blocked').map((key) => ({
+              value: `ready:${key}`,
+              label: t(`segment.${key}`),
+            })),
             ...(segments.data?.own ?? []).map((s) => ({ value: `own:${s.id}`, label: s.name })),
           ]}
         />

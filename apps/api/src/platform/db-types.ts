@@ -1270,6 +1270,8 @@ export interface GuestsFeedback {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  offerFils: number | null
+  offerAccountId: string | null
 }
 
 export interface GuestsForgotten {
