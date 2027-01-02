@@ -509,5 +509,10 @@
   "plan.noise.lively": "Lively area",
   "plan.noise.loud": "Loud area",
   "plan.stage_one": "About {count} metre from the stage",
-  "plan.stage_other": "About {count} metres from the stage"
+  "plan.stage_other": "About {count} metres from the stage",
+  "plan.better": "Table {name} has a view, for a minimum spend of {amount}.",
+  "plan.better_see": "See table {name}",
+  "rules.offer_better": "Offer a table with a view",
+  "rules.offer_better_hint": "A guest who takes a plain table is told of a free one with a view, where your price rules ask a higher minimum for it.",
+  "rules.part.offerBetter": "Offer a better table"
 }

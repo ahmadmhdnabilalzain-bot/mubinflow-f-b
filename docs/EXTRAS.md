@@ -12,7 +12,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E1 | See your table before you book: photo of the view, sun or shade at that hour, noise, distance to the stage | Fewer calls, better tables sold | building (venue-booking): photos, sun or shade, noise and distance to the stage built, not yet on main |
-| E2 | Table worth more: a better table offered for a higher minimum spend while booking | More income from the same room | idea |
+| E2 | Table worth more: a better table offered for a higher minimum spend while booking | More income from the same room | building (venue-booking): built, not yet on main |
 | E3 | One allergy card for life: told once, warned at every table, shop and booking of the company, checked against each recipe as it is today | Trust, safety | idea |
 | E4 | Group order from many phones: everyone sees the shared basket, who ordered what, pays their own or a share | Big tables without a waiter | idea |
 | E5 | Order before arriving: book, choose the food, it is fired when the party sits down | Faster lunch turns | idea |

@@ -548,5 +548,10 @@
   "plan.stage_two": "نحو مترين من المسرح",
   "plan.stage_few": "نحو {count} أمتار من المسرح",
   "plan.stage_many": "نحو {count} مترًا من المسرح",
-  "plan.stage_other": "نحو {count} متر من المسرح"
+  "plan.stage_other": "نحو {count} متر من المسرح",
+  "plan.better": "الطاولة {name} لها إطلالة، بحد أدنى للإنفاق {amount}.",
+  "plan.better_see": "اعرض الطاولة {name}",
+  "rules.offer_better": "اعرض طاولة بإطلالة",
+  "rules.offer_better_hint": "الضيف الذي يختار طاولة عادية يُخبَر بطاولة متاحة بإطلالة، إذا كانت قواعد الأسعار تطلب لها حدًا أدنى أعلى.",
+  "rules.part.offerBetter": "عرض طاولة أفضل"
 }

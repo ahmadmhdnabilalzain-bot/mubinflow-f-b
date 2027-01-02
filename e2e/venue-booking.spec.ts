@@ -435,6 +435,45 @@ test('before booking, a guest sees sun, noise and how far the stage is', async (
   await look(page, 'en-table-facts')
 })
 
+test('a guest who takes a plain table is offered the one with a view', async ({ page }) => {
+  const { branchId, plan } = await venue(page)
+  const [hall] = plan.areas
+  const first = plan.tables.find((x) => x.name === '1')
+  const second = plan.tables.find((x) => x.name === '2')
+  await api(page.request, floorApi.saveTable, {
+    params: { id: second?.id ?? '' },
+    body: { ...(second as NonNullable<typeof second>), features: ['view'] },
+    branchId,
+  })
+  const { rules } = await api(page.request, reservationsApi.getRules, { branchId })
+  await api(page.request, reservationsApi.saveRules, {
+    body: {
+      ...rules,
+      offerBetter: true,
+      spend: [
+        {
+          ...rules.spend[0],
+          id: crypto.randomUUID(),
+          tableIds: [second?.id],
+          areaIds: [],
+          minSpendFils: 90_000,
+        },
+        { ...rules.spend[0], areaIds: [hall?.id], tableIds: [] },
+      ],
+    } as never,
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.locator(`[data-table="${first?.name}"]`).click()
+  await page.getByRole('button', { name: 'Take table 1' }).click()
+  await expect(page.getByTestId('better-table')).toContainText(/Table 2 has a view.*900/)
+  await page.getByRole('button', { name: 'See table 2' }).click()
+  await page.getByRole('button', { name: 'Take table 2' }).click()
+  await expect(page.getByTestId('better-table')).toHaveCount(0)
+})
+
 test('a guest at the door joins the queue from their phone and sees the table is ready', async ({
   page,
   browser,

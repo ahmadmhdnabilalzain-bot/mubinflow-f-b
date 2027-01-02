@@ -7,6 +7,10 @@
 
 A venue that takes food ordered ahead picks up to 12 menu items (a set menu, a cake, a bottle) to offer on the booking page. The choice is kept on the guest's phone and opens, already filled, as the order-ahead card of the booking: size, time, the refund rule and payment happen there, so there is one way to pay and one set of checks (allergies, age, minimum spend, refunds). A booking with a deposit pays the table first; the choice waits in the same browser tab. Nothing chosen this way is reserved until it is paid. An item the chosen table or hour does not serve is left out and said so.
 
+## Offering a better table
+
+Off until switched on (settings, bookings, beside choosing a table). A guest who takes a table without a view is told of one free table that has the view feature and whose price rule asks a higher minimum spend: the smallest step up, shown once below the plan. Nothing changes unless the guest takes it.
+
 ## Joining the queue from a phone
 
 Off until the venue switches it on (settings, bookings). The settings page then shows a code for the door (`/book/<branch>/wait`); the public page links to it while the queue is open: from half an hour before the first arrival to the last, on the venue's own hours. A guest gives name, mobile, party size and allergies, and watches how many parties are before them on the booking page until the host presses "ready". Leaving is free. One place per number and day; somebody else's place is never handed to whoever types their number. Over 60 waiting, the phone is told to ask the host. Nothing is sent by message: the guest's page asks again every 15 seconds, and the host's existing "table ready" message still works.

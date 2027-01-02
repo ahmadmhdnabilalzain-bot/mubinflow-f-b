@@ -174,6 +174,7 @@ export async function guestPlan(ctx: Ctx, ask: Ask): Promise<GuestPlan> {
     time: slot.time,
     at: new Date(slot.at).toISOString(),
     holdMinutes: rules.holdMinutes,
+    offerBetter: rules.offerBetter,
     eventNight: night !== null,
     areas: floor.areas
       .filter((a) => used.has(a.id))

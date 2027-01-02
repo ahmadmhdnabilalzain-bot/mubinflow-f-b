@@ -141,6 +141,8 @@ export const BookingRules = z.object({
   aheadAlcohol: z.boolean().default(false),
   /** Menu items offered while booking, such as a set menu, a cake or a bottle. Paid as food ordered ahead. */
   aheadExtras: z.array(Id).max(12).default([]),
+  /** After a guest takes a table, offer a free one with a view for its higher minimum spend. */
+  offerBetter: z.boolean().default(false),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
   periods: z
@@ -538,6 +540,7 @@ export const GuestPlan = z.object({
   at: IsoDateTime,
   holdMinutes: z.int(),
   eventNight: z.boolean(),
+  offerBetter: z.boolean(),
   areas: z.array(
     z.object({
       id: Id,

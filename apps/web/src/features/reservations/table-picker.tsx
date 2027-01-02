@@ -1,6 +1,7 @@
 import { type GuestPlan, type PlanTable, reservationsApi } from '@mubinflow/contracts'
 import { List, Map as MapIcon, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
+import { betterTable } from '@/features/reservations/better-table'
 import { stageMetres, sunAt } from '@/features/reservations/table-facts'
 import { useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
@@ -147,6 +148,11 @@ export function TablePicker({
       description: describe(own),
       unavailable: !wanted || own.status !== 'free',
     }
+  }
+  const better = data.offerBetter ? betterTable(data.tables.filter(fits), takenId ?? null) : null
+  const show = (x: GuestPlanTable) => {
+    setAreaId(x.areaId)
+    setOpen(x.id)
   }
   const panel = table && (
     <section
@@ -298,6 +304,22 @@ export function TablePicker({
         </ul>
       )}
       {panel}
+      {better && better.id !== open && (
+        <div
+          className="grid gap-2 rounded-card border border-brand bg-brand-soft p-3"
+          data-testid="better-table"
+        >
+          <p>
+            {t('plan.better', {
+              name: better.name,
+              amount: format.money(better.price?.minSpendFils ?? 0),
+            })}
+          </p>
+          <Button variant="secondary" onClick={() => show(better)}>
+            {t('plan.better_see', { name: better.name })}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
