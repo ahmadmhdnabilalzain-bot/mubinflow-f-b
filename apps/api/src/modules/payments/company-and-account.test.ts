@@ -21,25 +21,19 @@ const order = (company: TestCompany, menuItemId: string, qty = 1_000) =>
   counterOrder(company.owner, [{ menuItemId, qty }])
 
 describe('a company bill over AED 10,000', () => {
-  it('asks for the address before the card is charged, not after', async () => {
+  it('asks for the address before the card is charged, and knows the company next time', async () => {
     const { company, menu, till } = await venue()
     const { checkId, totalFils } = await order(company, menu.items.margherita, 250_000)
     expect(totalFils).toBeGreaterThan(1_000_000)
     const buyer = { name: 'Gulf Trading LLC', trn: '100000000000103' }
-    await till.call(orderingApi.setBuyer, { params: { id: checkId }, body: { buyer } })
+    await expect(
+      till.call(orderingApi.setBuyer, { params: { id: checkId }, body: { buyer } }),
+    ).rejects.toMatchObject({ code: 'buyer_address_needed' })
     const card = () =>
       till.call(paymentsApi.startCard, {
         params: { id: checkId },
         body: { paymentId: id(), amountFils: totalFils },
       })
-    await expect(card()).rejects.toMatchObject({ code: 'buyer_address_needed' })
-    await expect(
-      till.call(paymentsApi.pay, {
-        params: { id: checkId },
-        body: { paymentId: id(), method: 'bank_transfer', amountFils: totalFils, detail: 'TRF-1' },
-      }),
-    ).rejects.toMatchObject({ code: 'buyer_address_needed' })
-
     await till.call(orderingApi.setBuyer, {
       params: { id: checkId },
       body: { buyer: { ...buyer, address: 'Deira', emirate: 'DXB' } },

@@ -24,6 +24,14 @@ export async function nightReport(ctx: Ctx, eventId: string): Promise<NightRepor
     .select(['amountFils', 'paidAt'])
     .where('eventId', '=', eventId)
     .execute()
+  // Cover not yet paid, of people who are already in.
+  const unpaid = await ctx.tx
+    .selectFrom('nightlife.doorBill as b')
+    .select(['b.amountFils', 'b.people'])
+    .where('b.eventId', '=', eventId)
+    .where('b.paidAt', 'is', null)
+    .where('b.kind', '=', 'cover')
+    .execute()
   const refusals = await ctx.tx
     .selectFrom('nightlife.refusal')
     .select('people')
@@ -87,6 +95,8 @@ export async function nightReport(ctx: Ctx, eventId: string): Promise<NightRepor
   const commissionFils = sum(earned.map((e) => e.commissionFils))
   return {
     event: event as NightReport['event'],
+    unpaidCoverFils: sum(unpaid.map((u) => Number(u.amountFils))),
+    unpaidCoverPeople: sum(unpaid.map((u) => u.people)),
     admitted: firstEntries(await movementsOf(ctx, eventId)),
     refused: sum(refusals.map((r) => r.people)),
     takingsFils: takings,

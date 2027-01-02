@@ -2679,6 +2679,8 @@ export interface NightlifeVipBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositPaymentId: string | null
+  depositFils: Generated<number>
 }
 
 export interface NightlifeWalkOutDebt {
@@ -3287,6 +3289,21 @@ export interface OrderingTraining {
   screenId: string | null
   screenName: string | null
   live: Generated<boolean>
+}
+
+export interface OrderingUnsentBasket {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  holder: string
+  holderName: string
+  items: number
+  notedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface OrderingVisitRating {
@@ -4555,6 +4572,23 @@ export interface PurchasingReceiptLine {
   rowNode: string | null
 }
 
+export interface PurchasingRequest {
+  id: string
+  companyId: string
+  createdAt: string
+  branchId: string
+  requestedByName: string | null
+  note: string | null
+  status: Generated<'open' | 'ordered' | 'declined'>
+  reason: string | null
+  answeredByName: string | null
+  lines: Json
+  orderNumbers: Generated<number[]>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingStandingOrder {
   id: string
   companyId: string
@@ -4831,6 +4865,7 @@ export interface SegmentsEventInvoice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  returnedFils: Generated<number>
 }
 
 export interface SegmentsEventItem {
@@ -5158,6 +5193,17 @@ export interface StockAveraged {
   rowNode: string | null
 }
 
+export interface StockBarcode {
+  id: string
+  companyId: string
+  code: string
+  ingredientId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockBatch {
   id: string
   companyId: string
@@ -5184,6 +5230,7 @@ export interface StockBranchIngredient {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  walkOrder: number | null
 }
 
 export interface StockCount {
@@ -5366,6 +5413,8 @@ export interface StockRecipeVersion {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  effectiveFrom: string | null
+  withdrawn: Generated<boolean>
 }
 
 export interface StockSaleLine {
@@ -5926,6 +5975,7 @@ export interface DB {
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
   'ordering.training': OrderingTraining
+  'ordering.unsentBasket': OrderingUnsentBasket
   'ordering.visitRating': OrderingVisitRating
   'ordering.webAddress': OrderingWebAddress
   'payments.attempt': PaymentsAttempt
@@ -6006,6 +6056,7 @@ export interface DB {
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
+  'purchasing.request': PurchasingRequest
   'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
   'reservations.occupancy': ReservationsOccupancy
@@ -6040,6 +6091,7 @@ export interface DB {
   'setup.oldTillDay': SetupOldTillDay
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
+  'stock.barcode': StockBarcode
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
   'stock.count': StockCount

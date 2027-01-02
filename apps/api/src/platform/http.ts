@@ -1,7 +1,7 @@
 import type { BodyOf, Endpoint, ParamsOf, Permission, QueryOf, ResponseInput } from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { type Actor, CLOSED_TO_SUPPORT, can, isSupport, reachesBranch } from './actor.ts'
+import { type Actor, CLOSED_TO_SUPPORT, can, heldEverywhere, isSupport, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { type Database, json, type Tx, withCompany, withSystem } from './db.ts'
@@ -132,17 +132,6 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   )
   if (!branch || !reachesBranch(actor, id)) throw notFound('Branch')
   return branch
-}
-
-/** Held for all branches, or in each one there is: someone with every branch of a company has the whole of it. */
-async function heldEverywhere(tx: Tx, actor: Actor, permission: Permission): Promise<boolean> {
-  if (actor.kind === 'system' || actor.everywhere.has(permission)) return true
-  const branches = await tx
-    .selectFrom('identity.branch')
-    .select('id')
-    .where('deletedAt', 'is', null)
-    .execute()
-  return branches.every((b) => actor.byBranch.get(b.id)?.has(permission))
 }
 
 async function gateBranch(services: Services, endpoint: AnyEndpoint, branchId: string) {

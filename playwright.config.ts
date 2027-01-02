@@ -48,6 +48,15 @@ export default defineConfig({
     locale: 'en-AE',
     timezoneId: 'Asia/Dubai',
     screenshot: 'only-on-failure',
+    // Journeys are somebody who has read the help, so that it covers nothing and repeats no words they look for.
+    // help.spec.ts starts without this.
+    storageState: {
+      cookies: [],
+      origins: [port, port + 1, port + 2].map((p) => ({
+        origin: `http://localhost:${p}`,
+        localStorage: [{ name: 'mf.help', value: 'off' }],
+      })),
+    },
   },
   projects: [
     {

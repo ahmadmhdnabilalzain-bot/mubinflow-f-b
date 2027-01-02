@@ -820,3 +820,29 @@ describe('late, absent and commission', () => {
     expect(draft.warnings).toContainEqual({ staffId: gone.staffId, code: 'absent_days', days: 1 })
   })
 })
+
+describe('my own papers', () => {
+  it('names only my papers that run out within two months, and forgets one that was renewed', async () => {
+    t.clock.set('2027-03-01T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const other = await member(company, 'Omar')
+    const save = (staffId: string, kind: 'visa' | 'health_card' | 'passport', expiresOn: string) =>
+      company.owner.call(peopleApi.saveDocument, {
+        params: { id: newId() },
+        body: { staffId, kind, expiresOn },
+      })
+    await save(sara.staffId, 'visa', '2027-03-21')
+    await save(sara.staffId, 'health_card', '2027-02-27')
+    await save(sara.staffId, 'passport', '2029-01-01')
+    await save(other.staffId, 'visa', '2027-03-02')
+    const mine = () => sara.client.call(peopleApi.myPapers)
+    expect((await mine()).map((p) => [p.kind, p.daysLeft])).toEqual([
+      ['health_card', -2],
+      ['visa', 20],
+    ])
+    await save(sara.staffId, 'health_card', '2028-02-27')
+    expect((await mine()).map((p) => p.kind)).toEqual(['visa'])
+    expect(await company.owner.call(peopleApi.myPapers)).toEqual([])
+  })
+})

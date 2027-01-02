@@ -14,6 +14,7 @@ import { joinLine, type KnownIngredient, type Learned, textKey } from '../domain
 import {
   type BillDocument,
   claudeReader,
+  fileReader,
   practiceReader,
   type ReadBill,
   ReadError,
@@ -67,8 +68,10 @@ export async function readerReady(ctx: Ctx): Promise<boolean> {
 
 const READABLE = /^(image\/|application\/pdf|text\/)/
 
+/** What can be opened without a reading service: a PDF's own text, or a picture to type from. */
+const HERE = /^(image\/|application\/pdf)/
+
 export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: string }> {
-  if (!(await readerReady(ctx))) throw invalid('reader_off', 'Reading bills is not set up yet')
   const file = await ctx.tx
     .selectFrom('platform.file')
     .select(['mime', 'permission'])
@@ -76,6 +79,9 @@ export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: stri
     .executeTakeFirst()
   if (!file) throw notFound('File')
   if (!READABLE.test(file.mime)) throw invalid('file_type', 'This kind of file cannot be read')
+  if (!HERE.test(file.mime) && !(await readerReady(ctx))) {
+    throw invalid('reader_off', 'Reading bills is not set up yet')
+  }
   // A bill shows prices.
   await protectFile(ctx, fileId, 'purchasing.view')
   const id = ctx.newId()
@@ -207,6 +213,7 @@ export async function getDraft(ctx: Ctx, id: string, chosenSupplier?: string): P
     fileId: row.fileId,
     fileMime: row.fileMime,
     practice: row.reader === 'test',
+    fromFile: row.reader === 'file',
     supplierId,
     printedSupplier: reading?.supplierName ?? null,
     printedTrn: reading?.supplierTrn ?? null,
@@ -350,16 +357,17 @@ async function readNext(services: Services): Promise<boolean> {
       await save({ status: 'waiting' })
       return true
     }
+    // The company's reading service if one is set up, otherwise only what the file itself says.
     const account = await runAs(services, who, async (ctx) => {
-      const found = await accountOf(ctx)
-      if (!found || (found.provider === 'test' && !testAvailable(ctx))) return null
+      const found = (await readerReady(ctx)) ? await accountOf(ctx) : undefined
+      if (!found) return { provider: 'file', reader: fileReader }
       const [key = ''] = await ctx.unseal(found.sealedKey ? [found.sealedKey] : [])
       return {
         provider: found.provider,
         reader: found.provider === 'test' ? practiceReader : claudeReader(key),
       }
     })
-    if (!account) {
+    if (account.provider === 'file' && !HERE.test(document.mime)) {
       await save({ status: 'failed', problem: 'not_connected' })
       return true
     }

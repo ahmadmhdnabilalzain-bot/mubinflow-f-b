@@ -34,6 +34,9 @@ import {
   useErrorText,
 } from '@/shared/ui'
 
+/** The choice of a menu that is not made yet. */
+const NEW_MENU = 'new'
+
 interface Entry {
   price: number | null
   allergens: Allergen[]
@@ -140,8 +143,9 @@ function Review({
   const menus = useApi(catalogApi.listMenus, { live: ['catalog'] })
   const own = (menus.data ?? []).filter((m) => m.brandId === brandId && m.status !== 'archived')
   const [menuChoice, setMenu] = useState<string | null>(params.get('menu'))
-  // The first menu of the brand is where dishes usually go.
-  const menuId = menuChoice ?? own[0]?.id ?? ''
+  // The first menu of the brand is where dishes usually go. A brand without one gets one, or nothing could be sold.
+  const menuId = menuChoice ?? own[0]?.id ?? (menus.data ? NEW_MENU : '')
+  const createMenu = useAction(catalogApi.createMenu, { refreshes: [catalogApi.listMenus] })
   const menu = own.find((m) => m.id === menuId)
   const sections = useApi(catalogApi.getMenu, { params: { id: menuId }, enabled: Boolean(menu) })
   const [sectionId, setSection] = useState(params.get('section') ?? '')
@@ -159,7 +163,6 @@ function Review({
   const [groupAnswers, setGroupAnswers] = useState<Record<string, GroupAnswer>>({})
   const add = useAction(libraryApi.add, {
     refreshes: [catalogApi.listItems, catalogApi.listMenus, catalogApi.getMenu, stockApi.list],
-    onDone: (result) => onDone(result, menu ? menuId : ''),
   })
   const priced = can('catalog.manage_prices')
   const entry = (d: LibraryDishDetail) => entries[d.key] as Entry
@@ -175,25 +178,40 @@ function Review({
   // Until the menus are here, nobody knows where the dishes would go.
   const blocked = !menus.data || unpriced > 0 || unanswered > 0 || mustConfirm || dishes.length === 0
 
-  const submit = () =>
-    add.mutate({
-      body: {
-        brandId,
-        menuId: menu ? menuId : null,
-        sectionId: menu && sectionId ? sectionId : null,
-        confirmed,
-        recipes,
-        options,
-        groups: toGroupChoices(plan.groups, groupAnswers),
-        ingredients: recipes ? toChoices(plan.ingredients, answers, plan.canCreateIngredients) : [],
-        dishes: dishes.map((d) => ({
-          key: d.key,
-          priceFils: entry(d).price ?? 0,
-          allergens: entry(d).allergens,
-          calories: Number(entry(d).calories) || 0,
-        })),
+  const submit = async () => {
+    let target = menu ? menuId : null
+    if (menuId === NEW_MENU) {
+      const main = { brandId, name: 'Main menu', nameAr: 'القائمة الرئيسية' }
+      const created = await createMenu
+        .mutateAsync({ body: { ...main, channels: [], branchIds: null, schedule: null } })
+        .catch(() => null)
+      if (!created) return
+      // Kept, so that trying again after a refusal does not make another.
+      setMenu(created.id)
+      target = created.id
+    }
+    add.mutate(
+      {
+        body: {
+          brandId,
+          menuId: target,
+          sectionId: menu && sectionId ? sectionId : null,
+          confirmed,
+          recipes,
+          options,
+          groups: toGroupChoices(plan.groups, groupAnswers),
+          ingredients: recipes ? toChoices(plan.ingredients, answers, plan.canCreateIngredients) : [],
+          dishes: dishes.map((d) => ({
+            key: d.key,
+            priceFils: entry(d).price ?? 0,
+            allergens: entry(d).allergens,
+            calories: Number(entry(d).calories) || 0,
+          })),
+        },
       },
-    })
+      { onSuccess: (result) => onDone(result, target ?? '') },
+    )
+  }
 
   return (
     <div className="grid gap-5">
@@ -210,13 +228,14 @@ function Review({
         <div className="grid gap-4 md:grid-cols-2">
           <SelectField
             label={t('review.menu')}
-            value={menu ? menuId : ''}
+            value={menu || menuId === NEW_MENU ? menuId : ''}
             onChange={(e) => {
               setMenu(e.target.value)
               setSection('')
             }}
             options={[
               ...own.map((m) => ({ value: m.id, label: localName(m) })),
+              ...(own.length === 0 ? [{ value: NEW_MENU, label: t('review.new_menu') }] : []),
               { value: '', label: t('review.no_menu') },
             ]}
           />
@@ -334,7 +353,7 @@ function Review({
       <div className="sticky bottom-0 z-10 grid gap-3 border-t border-line bg-canvas py-3">
         <CheckboxField label={t('review.confirm')} checked={confirmed} onChange={setConfirmed} />
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="lg" busy={add.isPending} disabled={blocked} onClick={submit}>
+          <Button size="lg" busy={add.isPending || createMenu.isPending} disabled={blocked} onClick={submit}>
             {t('review.add', { count: dishes.length })}
           </Button>
           <p className="text-sm text-ink-soft" role="status">
@@ -349,6 +368,11 @@ function Review({
                     : ''}
           </p>
         </div>
+        {createMenu.error && (
+          <p role="alert" className="text-danger">
+            {catalogError(createMenu.error)}
+          </p>
+        )}
         {add.error && (
           <p role="alert" className="text-danger">
             {add.error.code.startsWith('publish_') ? catalogError(add.error) : errorText(add.error)}{' '}

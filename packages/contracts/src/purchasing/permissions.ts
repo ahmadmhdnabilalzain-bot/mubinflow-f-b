@@ -12,6 +12,11 @@ export const purchasingPermissions = {
     ar: 'إضافة وتعديل الموردين وأسعارهم',
     roles: ['manager', 'accountant'],
   },
+  'purchasing.request': {
+    en: 'Ask for things to be bought',
+    ar: 'طلب شراء مواد',
+    roles: ['manager', 'store_keeper', 'kitchen'],
+  },
   'purchasing.order': {
     en: 'Make purchase orders',
     ar: 'إنشاء أوامر الشراء',
