@@ -104,7 +104,14 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
     }
     const c = report.cash
     expect(
-      c.floatFils + c.salesFils + c.tipsFils - c.refundsFils + c.payInFils - c.payOutFils - c.droppedFils,
+      c.floatFils +
+        c.salesFils +
+        c.aheadFils +
+        c.tipsFils -
+        c.refundsFils +
+        c.payInFils -
+        c.payOutFils -
+        c.droppedFils,
       `drawer lines on ${day}`,
     ).toBe(c.expectedFils)
     // A day with no shift has no count.

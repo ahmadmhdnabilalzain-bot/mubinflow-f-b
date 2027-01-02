@@ -1,0 +1,527 @@
+From de990a50713b29581bc1b706665aaceb5f1783b3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 16:42:40 +0000
+Subject: [PATCH] Fault 271: money given back onto a card that has run out can
+ be spent
+
+The card opens again for the venue's own time (a till setting, 12 months, 6 at the least) and the screen says until
+when. What had lapsed is written off first, so only what came back is spent. Part of a payment goes on a new card that
+lasts as long. A card held by a chargeback takes nothing back and the refund is refused with the reason.
+
+gift-cards.test asserted that refunded money was written off again the next day; the rule changed, so it now asserts
+the write-off after the new period.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmq1PyN1PhgToKXvJJWM
+---
+ .../src/modules/guests/application/value.ts   |  63 ++++++++---
+ apps/api/src/modules/guests/index.ts          |   3 +
+ .../modules/payments/application/refunds.ts   |  41 +++++--
+ .../modules/payments/application/settings.ts  |   1 +
+ .../src/modules/payments/gift-cards.test.ts   |   6 ++
+ .../modules/payments/refund-to-card.test.ts   | 100 ++++++++++++++++++
+ .../src/features/payments/owed-refunds.tsx    |   4 +
+ .../web/src/pages/console/money-till/page.tsx |  10 ++
+ apps/web/src/pages/pos/refund/page.tsx        |   8 ++
+ .../src/shared/i18n/locales/guests/ar.json    |   4 +-
+ .../src/shared/i18n/locales/guests/en.json    |   4 +-
+ .../src/shared/i18n/locales/payments/ar.json  |   6 +-
+ .../src/shared/i18n/locales/payments/en.json  |   6 +-
+ docs/modules/payments.md                      |   1 +
+ packages/contracts/src/payments/index.ts      |   4 +
+ 15 files changed, 237 insertions(+), 24 deletions(-)
+ create mode 100644 apps/api/src/modules/payments/refund-to-card.test.ts
+
+diff --git a/apps/api/src/modules/guests/application/value.ts b/apps/api/src/modules/guests/application/value.ts
+index e9a66bba..7f3610c9 100644
+--- a/apps/api/src/modules/guests/application/value.ts
++++ b/apps/api/src/modules/guests/application/value.ts
+@@ -339,6 +339,44 @@ export async function spend(
+   return { accountId: account.id, balance: before.balance - input.amount, valueFils }
+ }
+ 
++/**
++ * Before money goes back onto a card or from it onto another: a card on hold takes none. Says whether the card has run
++ * out, and how its code ends.
++ */
++export async function returnable(
++  ctx: Ctx,
++  accountId: string,
++): Promise<{ codeEnd: string; expired: boolean }> {
++  const account = await lockedAccount(ctx, { accountId })
++  if (account.held) {
++    throw conflict('card_held', 'This card is held while a card company takes back what was paid for it')
++  }
++  const { codeEnd } = await ctx.tx
++    .selectFrom('guests.valueAccount')
++    .select('codeEnd')
++    .where('id', '=', accountId)
++    .executeTakeFirstOrThrow()
++  return { codeEnd, expired: account.expiresOn !== null && account.expiresOn < localDate(ctx.now) }
++}
++
++/**
++ * A card that had run out is good again, so that money put back on it can be spent. What had lapsed is written off
++ * first, whether or not the night has done so yet: only what comes back is spent. Call before putting the money on.
++ */
++export async function reopenValue(ctx: Ctx, accountId: string, until: string): Promise<void> {
++  await writeOffLapsed(ctx, await lockedAccount(ctx, { accountId }))
++  await ctx.tx
++    .updateTable('guests.valueAccount')
++    .set({ expiresOn: until })
++    .where('id', '=', accountId)
++    .execute()
++  await ctx.audit('guests.value_reopened', {
++    entity: 'value_account',
++    entityId: accountId,
++    details: { until },
++  })
++}
++
+ /** Puts back what one spend took, when that payment is undone. Safe to repeat. */
+ export async function giveBack(ctx: Ctx, input: { accountId: string; sourceId: string }): Promise<void> {
+   const account = await lockedAccount(ctx, { accountId: input.accountId })
+@@ -405,16 +443,17 @@ export async function expireValue(ctx: Ctx): Promise<void> {
+     .where('companyId', '=', ctx.companyId)
+     .where('expiresOn', '<', localDate(ctx.now))
+     .execute()
+-  for (const { id } of due) {
+-    const account = await lockedAccount(ctx, { accountId: id })
+-    const left = await totals(ctx, id)
+-    if (left.balance <= 0) continue
+-    await addValue(ctx, account, {
+-      kind: 'expire',
+-      amount: -left.balance,
+-      valueFils: -left.owedFils,
+-      // With the day: money put back on a card that had run out is written off again.
+-      sourceKey: `expire:${id}:${localDate(ctx.now)}`,
+-    })
+-  }
++  for (const { id } of due) await writeOffLapsed(ctx, await lockedAccount(ctx, { accountId: id }))
++}
++
++async function writeOffLapsed(ctx: Ctx, account: Account): Promise<void> {
++  const left = await totals(ctx, account.id)
++  if (left.balance <= 0) return
++  await addValue(ctx, account, {
++    kind: 'expire',
++    amount: -left.balance,
++    valueFils: -left.owedFils,
++    // With the day: money put back on a card that had run out is written off again.
++    sourceKey: `expire:${account.id}:${localDate(ctx.now)}`,
++  })
+ }
+diff --git a/apps/api/src/modules/guests/index.ts b/apps/api/src/modules/guests/index.ts
+index eba80620..5ff2a7df 100644
+--- a/apps/api/src/modules/guests/index.ts
++++ b/apps/api/src/modules/guests/index.ts
+@@ -47,9 +47,12 @@ export {
+   holdValue,
+   issue,
+   listValue,
++  reopenValue,
++  returnable,
+   spend,
+   takeBackGiftCard,
+ } from './application/value.ts'
++export { expiryDay } from './domain/loyalty.ts'
+ 
+ export const guestsModule: AppModule = {
+   name: 'guests',
+diff --git a/apps/api/src/modules/payments/application/refunds.ts b/apps/api/src/modules/payments/application/refunds.ts
+index bf911ba2..57b4ba75 100644
+--- a/apps/api/src/modules/payments/application/refunds.ts
++++ b/apps/api/src/modules/payments/application/refunds.ts
+@@ -1,10 +1,18 @@
+ import type { PaymentMethod, RefundPreview, RefundResult, RefundView } from '@mubinflow/contracts'
+-import { roundToCoin } from '@mubinflow/core'
++import { localDate, roundToCoin } from '@mubinflow/core'
+ import { sql } from 'kysely'
+ import type { Ctx } from '../../../platform/context.ts'
+ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+ import { openDrawer } from '../../devices/index.ts'
+-import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
++import {
++  balance,
++  cancelValue,
++  expiryDay,
++  giveBack,
++  issue,
++  reopenValue,
++  returnable,
++} from '../../guests/index.ts'
+ import { noteReturned } from '../../ordering/index.ts'
+ import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
+ import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
+@@ -90,6 +98,8 @@ export async function sourcesWhere(
+   return rows
+ }
+ 
++type CardReopened = NonNullable<RefundResult['cardReopened']>
++
+ interface Part {
+   source: Source
+   amountFils: number
+@@ -231,14 +241,24 @@ export async function writeRefund(
+ }
+ 
+ /** Puts gift card or credit money back: on the same card when all of it goes back, else on a new one. */
+-async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | null> {
++async function toValue(
++  ctx: Ctx,
++  part: Part,
++  reason: string,
++): Promise<{ code: string | null; reopened: CardReopened | null }> {
+   const { source, amountFils, tipFils } = part
+   // A deposit names itself there, not a card: what is left of it is counted from its payments and refunds.
+-  if (!source.valueAccountId || source.method === 'deposit') return null
++  if (!source.valueAccountId || source.method === 'deposit') return { code: null, reopened: null }
++  const card = await returnable(ctx, source.valueAccountId)
++  // Money put back on a card that has run out is good for the venue's own time from today.
++  const until = card.expired
++    ? expiryDay(localDate(ctx.now), (await tillSettings(ctx)).refundedCardMonths)
++    : null
+   const whole = amountFils + tipFils
+   if (whole === source.amountFils + source.tipFils) {
++    if (until) await reopenValue(ctx, source.valueAccountId, until)
+     await giveBack(ctx, { accountId: source.valueAccountId, sourceId: source.id })
+-    return null
++    return { code: null, reopened: until ? { codeEnd: card.codeEnd, until } : null }
+   }
+   const account = await balance(ctx, { accountId: source.valueAccountId })
+   const { code } = await issue(
+@@ -250,10 +270,11 @@ async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | n
+       paidFils: whole,
+       guestId: account.guestId,
+       reason,
++      ...(until ? { expiresOn: until } : {}),
+     },
+     { origin: 'refund' },
+   )
+-  return code
++  return { code, reopened: until ? { codeEnd: code.slice(-4), until } : null }
+ }
+ 
+ export const stableId = async (ctx: Ctx, ...parts: string[]) =>
+@@ -319,6 +340,7 @@ export async function holdRefund(ctx: Ctx, part: Part, request: Request, refundI
+ export async function give(ctx: Ctx, parts: Part[], request: Request) {
+   let cashFils = 0
+   let code: string | null = null
++  let cardReopened: CardReopened | null = null
+   let inDoubt = false
+   const online = parts.filter((p) => p.source.method === 'online')
+   // There are no coins for odd fils. All the cash of one refund is rounded together, on its last part.
+@@ -345,7 +367,9 @@ export async function give(ctx: Ctx, parts: Part[], request: Request) {
+       }
+       shiftId = (await myShift(ctx))?.id ?? null
+     }
+-    code = (await toValue(ctx, part, request.reason)) ?? code
++    const value = await toValue(ctx, part, request.reason)
++    code = value.code ?? code
++    cardReopened = value.reopened ?? cardReopened
+     await writeRefund(ctx, part, request, { shiftId, roundingFils })
+   }
+   let sent = 0
+@@ -364,7 +388,7 @@ export async function give(ctx: Ctx, parts: Part[], request: Request) {
+     }
+   }
+   if (cashFils > 0) await openDrawer(ctx, { reason: 'refund', key: request.requestId })
+-  return { cashFils, roundingFils: rounding, code, inDoubt }
++  return { cashFils, roundingFils: rounding, code, inDoubt, cardReopened }
+ }
+ 
+ export async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
+@@ -391,6 +415,7 @@ export async function done(ctx: Ctx, requestId: string): Promise<RefundResult |
+     cashFils: sum(handed.filter((r) => r.method === 'cash')),
+     code: null,
+     inDoubt: held.length > 0,
++    cardReopened: null,
+   }
+ }
+ 
+diff --git a/apps/api/src/modules/payments/application/settings.ts b/apps/api/src/modules/payments/application/settings.ts
+index 05a6a6e0..258b47b8 100644
+--- a/apps/api/src/modules/payments/application/settings.ts
++++ b/apps/api/src/modules/payments/application/settings.ts
+@@ -11,6 +11,7 @@ const STANDARD: TillSettings = {
+   explainAboveFils: 100,
+   terminal: 'manual',
+   refundLimitFils: 50_000,
++  refundedCardMonths: 12,
+   payOutLimitFils: 20_000,
+   currencies: [],
+ }
+diff --git a/apps/api/src/modules/payments/gift-cards.test.ts b/apps/api/src/modules/payments/gift-cards.test.ts
+index ab6ee6f7..5a692100 100644
+--- a/apps/api/src/modules/payments/gift-cards.test.ts
++++ b/apps/api/src/modules/payments/gift-cards.test.ts
+@@ -185,9 +185,15 @@ describe('the sum of all cards', () => {
+       params: { id: paid.invoiceId as string },
+       body: { refundId: id(), reason: 'Wrong dish' },
+     })
++    // The money came back: the card is good again for a year, so it is still owed the next day.
+     t.clock.set('2027-01-04T08:00:00Z')
+     await t.app.worker.runDueSchedules()
+     await tied('2027-01-04')
++    expect(await owed()).toEqual({ cards: bill.totalFils, credit: 0 })
++    // And written off when that year is over.
++    t.clock.set('2028-01-05T08:00:00Z')
++    await t.app.worker.runDueSchedules()
++    await t.drainEvents()
+     expect(await owed()).toEqual({ cards: 0, credit: 0 })
+   })
+ })
+diff --git a/apps/api/src/modules/payments/refund-to-card.test.ts b/apps/api/src/modules/payments/refund-to-card.test.ts
+new file mode 100644
+index 00000000..f8dafda2
+--- /dev/null
++++ b/apps/api/src/modules/payments/refund-to-card.test.ts
+@@ -0,0 +1,100 @@
++import { paymentsApi } from '@mubinflow/contracts'
++import { afterAll, beforeAll, describe, expect, it } from 'vitest'
++import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
++import { seedMenu } from '../../../test/menu-fixture.ts'
++import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
++import { holdValue } from '../guests/index.ts'
++
++// Money given back onto a gift card has to be money the guest can spend, even when the card had run out.
++
++let t: TestApp
++beforeAll(async () => {
++  t = await createTestApp()
++})
++afterAll(() => t.close())
++
++const id = () => crypto.randomUUID()
++
++/** A bill paid from a card that runs out on 5 January, asked back five days later. */
++async function paidByCard(pizzas = 1) {
++  t.clock.set('2027-01-01T08:00:00Z')
++  const company: TestCompany = await t.company()
++  const menu = await seedMenu(t, company)
++  await giveTrn(company)
++  const till = async () => {
++    const manager = await t.person(company, 'manager')
++    await manager.call(paymentsApi.openShift, {
++      body: { drawer: `Till ${id().slice(0, 8)}`, floatFils: 20_000 },
++    })
++    return manager
++  }
++  const seller = await till()
++  const sold = await seller.call(paymentsApi.sellValue, {
++    body: { paymentId: id(), kind: 'gift_card', amountFils: 20_000, method: 'cash', expiresOn: '2027-01-05' },
++  })
++  const bill = await counterOrder(seller, [{ menuItemId: menu.items.margherita, qty: pizzas * 1_000 }])
++  await seller.call(paymentsApi.pay, {
++    params: { id: bill.checkId },
++    body: { paymentId: id(), method: 'gift_card', amountFils: bill.totalFils, code: sold.code },
++  })
++  await t.drainEvents()
++  const [row] = (await seller.call(paymentsApi.sales, { query: {} })).items
++  const invoiceId = row?.invoiceId as string
++  t.clock.set('2027-01-10T08:00:00Z')
++  const manager = await till()
++  const view = await manager.call(paymentsApi.refundView, { params: { id: invoiceId } })
++  const line = view.invoice.lines[0]?.lineId as string
++  const giveBack = (qty?: number) =>
++    manager.call(paymentsApi.refund, {
++      params: { id: invoiceId },
++      body: { refundId: id(), reason: 'Cold', lines: [{ lineId: line, qty }], tips: false, cardDone: false },
++    })
++  const onCard = async (code = sold.code) =>
++    (await manager.call(paymentsApi.giftCard, { body: { code } })).balanceFils
++  return { company, manager, sold, total: bill.totalFils, giveBack, onCard }
++}
++
++describe('money back onto a card that has run out', () => {
++  it('opens the card again for the venue’s own time, and says until when', async () => {
++    const c = await paidByCard()
++    expect(await c.onCard()).toBe(0)
++    const result = await c.giveBack()
++    expect(result.cardReopened).toEqual({ codeEnd: c.sold.code.slice(-4), until: '2028-01-10' })
++    // What came back can be spent. What had already lapsed stays lapsed.
++    expect(await c.onCard()).toBe(c.total)
++  })
++
++  it('takes the time from the settings, six months at the least', async () => {
++    const c = await paidByCard()
++    const { settings } = await c.company.owner.call(paymentsApi.till)
++    await expect(
++      c.company.owner.call(paymentsApi.saveTillSettings, { body: { ...settings, refundedCardMonths: 5 } }),
++    ).rejects.toMatchObject({ status: 422 })
++    await c.company.owner.call(paymentsApi.saveTillSettings, {
++      body: { ...settings, refundedCardMonths: 6 },
++    })
++    expect((await c.giveBack()).cardReopened?.until).toBe('2027-07-10')
++  })
++
++  it('gives part of a payment back on a new card that lasts as long', async () => {
++    const c = await paidByCard(2)
++    const result = await c.giveBack(1_000)
++    expect(result.code).toBeTruthy()
++    expect(result.cardReopened).toEqual({ codeEnd: result.code?.slice(-4), until: '2028-01-10' })
++    expect(await c.onCard(result.code as string)).toBe(c.total / 2)
++  })
++
++  it('refuses a card that is held, with the reason, and gives nothing back', async () => {
++    const c = await paidByCard()
++    const account = await t.as(c.company, (ctx) =>
++      ctx.tx.selectFrom('guests.valueAccount').select('id').executeTakeFirstOrThrow(),
++    )
++    await t.as(c.company, (ctx) => holdValue(ctx, account.id, true))
++    await expect(c.giveBack()).rejects.toMatchObject({ code: 'card_held' })
++    const view = await c.manager.call(paymentsApi.refundPreview, {
++      params: { id: (await c.manager.call(paymentsApi.sales, { query: {} })).items[0]?.invoiceId as string },
++      body: { lines: null, tips: false },
++    })
++    expect(view.totalFils).toBe(c.total)
++  })
++})
+diff --git a/apps/web/src/features/payments/owed-refunds.tsx b/apps/web/src/features/payments/owed-refunds.tsx
+index 6994d679..8258b055 100644
+--- a/apps/web/src/features/payments/owed-refunds.tsx
++++ b/apps/web/src/features/payments/owed-refunds.tsx
+@@ -52,6 +52,10 @@ function Owed({ row, onCode }: { row: OwedRefund; onCode: (code: string) => void
+         onSuccess: (result) => {
+           setTerminal(null)
+           if (result.code) onCode(result.code)
++          if (result.cardReopened) {
++            const { codeEnd: end, until } = result.cardReopened
++            toast('done', t('refund.card_until', { end, date: format.date(until) }))
++          }
+           const amount = format.money(result.totalFils)
+           if (result.inDoubt) toast('error', t('refund.in_doubt'))
+           else if (result.cashFils > 0) toast('done', t('refund.hand_over', { amount }))
+diff --git a/apps/web/src/pages/console/money-till/page.tsx b/apps/web/src/pages/console/money-till/page.tsx
+index 0acfd66a..be8c4ede 100644
+--- a/apps/web/src/pages/console/money-till/page.tsx
++++ b/apps/web/src/pages/console/money-till/page.tsx
+@@ -94,6 +94,16 @@ function Till({ settings }: { settings: TillSettings }) {
+           value={form.payOutLimitFils}
+           onChange={(value) => setForm({ ...form, payOutLimitFils: value ?? 0 })}
+         />
++        <TextField
++          label={t('till_settings.card_months')}
++          hint={t('till_settings.card_months_hint')}
++          inputMode="numeric"
++          dir="ltr"
++          value={String(form.refundedCardMonths)}
++          onChange={(e) =>
++            setForm({ ...form, refundedCardMonths: Number(e.target.value.replace(/\D/g, '')) })
++          }
++        />
+         <SelectField
+           label={t('settings.terminal')}
+           value={form.terminal}
+diff --git a/apps/web/src/pages/pos/refund/page.tsx b/apps/web/src/pages/pos/refund/page.tsx
+index f590e9a9..fab2ea34 100644
+--- a/apps/web/src/pages/pos/refund/page.tsx
++++ b/apps/web/src/pages/pos/refund/page.tsx
+@@ -101,6 +101,14 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
+               <Code value={result.code} printable />
+             </div>
+           )}
++          {result.cardReopened && (
++            <p className="font-medium" data-testid="card-reopened">
++              {t('refund.card_until', {
++                end: result.cardReopened.codeEnd,
++                date: format.date(result.cardReopened.until),
++              })}
++            </p>
++          )}
+           {result.inDoubt && <p className="font-medium text-danger">{t('refund.in_doubt')}</p>}
+         </div>
+       )}
+diff --git a/apps/web/src/shared/i18n/locales/guests/ar.json b/apps/web/src/shared/i18n/locales/guests/ar.json
+index 7b6fd468..574a86e9 100644
+--- a/apps/web/src/shared/i18n/locales/guests/ar.json
++++ b/apps/web/src/shared/i18n/locales/guests/ar.json
+@@ -626,5 +626,7 @@
+   "assistant.approve_other": "وافقوا وأرسلوا إلى {count} شخص",
+   "errors.pause_too_short": "أقل مدة للإيقاف المؤقت {days} أيام",
+   "errors.pause_same_day": "استؤنف اليوم، ويمكن إيقافه مؤقتاً من جديد غداً",
+-  "errors.pause_limit": "بلغ الحد المسموح لمرات الإيقاف المؤقت هذا العام"
++  "errors.pause_limit": "بلغ الحد المسموح لمرات الإيقاف المؤقت هذا العام",
++  "audit.value_reopened": "أعاد تفعيل بطاقة منتهية لردّ مبلغ",
++  "errors.card_held": "هذه البطاقة موقوفة بينما تسترد شركة البطاقات ما دُفع ثمناً لها، ولا يمكن إضافة مبلغ إليها. أعيدوا المبلغ بعد البت في الاعتراض."
+ }
+diff --git a/apps/web/src/shared/i18n/locales/guests/en.json b/apps/web/src/shared/i18n/locales/guests/en.json
+index 992b8ca8..963b8193 100644
+--- a/apps/web/src/shared/i18n/locales/guests/en.json
++++ b/apps/web/src/shared/i18n/locales/guests/en.json
+@@ -619,5 +619,7 @@
+   "assistant.approve_other": "Approve and send to {count}",
+   "errors.pause_too_short": "A pause lasts at least {days} days",
+   "errors.pause_same_day": "It went on today: it can pause again tomorrow",
+-  "errors.pause_limit": "It has paused as often as it can this year"
++  "errors.pause_limit": "It has paused as often as it can this year",
++  "audit.value_reopened": "Opened an expired card again for a refund",
++  "errors.card_held": "This card is held while a card company takes back what was paid for it, so nothing can be put on it. Give the money back once the case is decided."
+ }
+diff --git a/apps/web/src/shared/i18n/locales/payments/ar.json b/apps/web/src/shared/i18n/locales/payments/ar.json
+index e2bc9a1b..99038c6f 100644
+--- a/apps/web/src/shared/i18n/locales/payments/ar.json
++++ b/apps/web/src/shared/i18n/locales/payments/ar.json
+@@ -771,5 +771,9 @@
+   "meal.save_rules": "حفظ القواعد",
+   "meal.pause_rules": "قواعد الإيقاف المؤقت",
+   "meal.pause_min_days": "أقصر مدة للإيقاف، بالأيام",
+-  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً"
++  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً",
++  "refund.card_until": "البطاقة المنتهية بـ {end} صالحة للاستخدام مجدداً حتى {date}.",
++  "errors.card_held": "هذه البطاقة موقوفة بينما تسترد شركة البطاقات ما دُفع ثمناً لها، ولا يمكن إضافة مبلغ إليها. أعيدوا المبلغ بعد البت في الاعتراض.",
++  "till_settings.card_months": "مدة صلاحية بطاقة الهدية المعاد إليها (بالأشهر)",
++  "till_settings.card_months_hint": "المبلغ المعاد إلى بطاقة منتهية يُستخدم خلال هذه المدة. 6 أشهر على الأقل."
+ }
+diff --git a/apps/web/src/shared/i18n/locales/payments/en.json b/apps/web/src/shared/i18n/locales/payments/en.json
+index fb975313..bc9fb1c2 100644
+--- a/apps/web/src/shared/i18n/locales/payments/en.json
++++ b/apps/web/src/shared/i18n/locales/payments/en.json
+@@ -771,5 +771,9 @@
+   "meal.save_rules": "Save rules",
+   "meal.pause_rules": "Pause rules",
+   "meal.pause_min_days": "Shortest pause, in days",
+-  "meal.pause_per_year": "Pauses in twelve months"
++  "meal.pause_per_year": "Pauses in twelve months",
++  "refund.card_until": "Card ending {end} can be used again until {date}.",
++  "errors.card_held": "This card is held while a card company takes back what was paid for it, so nothing can be put on it. Give the money back once the case is decided.",
++  "till_settings.card_months": "Months a refunded gift card lasts",
++  "till_settings.card_months_hint": "Money given back onto an expired card can be used for this long. At least 6."
+ }
+diff --git a/docs/modules/payments.md b/docs/modules/payments.md
+index e1a8cae7..a61f537c 100644
+--- a/docs/modules/payments.md
++++ b/docs/modules/payments.md
+@@ -21,6 +21,7 @@
+ - A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.
+ - Guests can buy a gift card for a friend at `/gift-card/<branch>`, switched on per branch on the till settings page once online payment and text messages are connected. Between AED 50 and AED 2,000. The card is made only when the payment company confirms the money; the friend gets the code by message, and the buyer sees it for a day. Names and the note may not hold web addresses. The friend's number is forgotten once the message is written.
+ - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
++- Money given back onto a gift card or pass that has run out opens it for `refundedCardMonths` (12, at least 6) from that day; only what comes back is spendable, and the refund screen says until when. A card held by a chargeback takes nothing back: the refund is refused with the reason.
+ 
+ ## Payment companies
+ 
+diff --git a/packages/contracts/src/payments/index.ts b/packages/contracts/src/payments/index.ts
+index 631ab91f..71d69c58 100644
+--- a/packages/contracts/src/payments/index.ts
++++ b/packages/contracts/src/payments/index.ts
+@@ -145,6 +145,8 @@ export const TillSettings = z.object({
+   terminal: z.enum(['manual', 'connected']),
+   /** Money back on one bill above this needs a manager. 0 sets no limit. */
+   refundLimitFils: Fils.default(50_000),
++  /** Money given back onto a gift card that has run out is good for this many months from that day. */
++  refundedCardMonths: z.int().min(6).max(120).default(12),
+   /** A pay-out from the drawer above this needs a manager. 0 sets no limit. */
+   payOutLimitFils: Fils.default(20_000),
+   /** None: only dirhams are taken. */
+@@ -660,6 +662,8 @@ export const RefundResult = z.object({
+   code: z.string().nullable(),
+   /** The payment company did not answer: somebody has to check. */
+   inDoubt: z.boolean(),
++  /** A card that had run out and can be spent again, and until when. */
++  cardReopened: z.object({ codeEnd: z.string(), until: IsoDate }).nullable().default(null),
+ })
+ export type RefundResult = z.infer<typeof RefundResult>
+ 
+-- 
+2.43.0
+

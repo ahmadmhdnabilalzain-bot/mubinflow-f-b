@@ -72,7 +72,7 @@ Asked by the lead. No public, checkable way from a web app (`docs/research/11-ta
 ## Open
 
 - Refunds, voids, tips on the machine and pre-authorisation are not sent from the till.
-- No browser journey with a connected card machine (the "Stop" button and the reason box): database tests cover it.
+- The browser journey with a connected card machine covers the sale and the lost answer; "Stop on the card machine" has database tests only.
 - Pay later and Aani are only on the page of a bill's code.
 
 ## Changes outside payments and devices

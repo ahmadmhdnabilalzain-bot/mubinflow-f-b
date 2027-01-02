@@ -1100,3 +1100,34 @@ describe('a delivery needs a price, or is said to be free', () => {
     expect(kept?.valueFils).toBe(0)
   })
 })
+
+describe('an equal order or delivery whose answer this screen never saw', () => {
+  const key = () => crypto.randomUUID()
+
+  it('is asked about for a purchase order', async () => {
+    const body = () => ({ sendingKey: key(), supplierId: supplier, lines: [line({ packs: 2_000 })] })
+    const first = body()
+    await company.owner.call(api.createOrder, { body: first })
+    await expect(company.owner.call(api.createOrder, { body: body() })).rejects.toMatchObject({
+      code: 'saved_lately',
+      details: { key: first.sendingKey, by: expect.any(String) },
+    })
+    expect(await company.owner.call(api.orders)).toHaveLength(1)
+    const second = body()
+    await company.owner.call(api.createOrder, { body: { ...second, another: true } })
+    const seenKeys = [first.sendingKey, second.sendingKey]
+    await company.owner.call(api.createOrder, { body: { ...body(), seenKeys } })
+    expect(await company.owner.call(api.orders)).toHaveLength(3)
+  })
+
+  it('is asked about for a delivery without an order', async () => {
+    const body = () => ({ sendingKey: key(), supplierId: supplier, lines: [received({ packs: 1_000 })] })
+    await company.owner.call(api.receive, { body: body() })
+    await expect(company.owner.call(api.receive, { body: body() })).rejects.toMatchObject({
+      code: 'saved_lately',
+    })
+    expect(await company.owner.call(api.receipts)).toHaveLength(1)
+    await company.owner.call(api.receive, { body: { ...body(), another: true } })
+    expect(await company.owner.call(api.receipts)).toHaveLength(2)
+  })
+})

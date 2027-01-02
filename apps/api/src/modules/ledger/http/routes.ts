@@ -6,6 +6,7 @@ import { answerAccruals, takeBackAccruals } from '../application/accruals.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
 import { bankReport } from '../application/bank-report.ts'
+import { accountMonth, accountPeople, saveAccountPerson } from '../application/company-guests.ts'
 import { addExpense, cancelExpense, listExpenses } from '../application/expenses.ts'
 import { cashForecast, ledgerSettings, saveLedgerSettings } from '../application/forecast.ts'
 import {
@@ -175,6 +176,12 @@ export function ledgerRoutes(implement: Implement): void {
   })
 
   implement(ledgerApi.houseAccounts, (ctx) => listHouseAccounts(ctx))
+  implement(ledgerApi.accountPeople, (ctx, { params }) => accountPeople(ctx, params.id))
+  implement(ledgerApi.saveAccountPerson, async (ctx, { params, body }) => {
+    await saveAccountPerson(ctx, params.id, params.personId, body)
+    return ok
+  })
+  implement(ledgerApi.accountMonth, (ctx, { params, query }) => accountMonth(ctx, params.id, query.month))
   implement(ledgerApi.houseAccountChoices, (ctx) => houseAccountChoices(ctx))
   implement(ledgerApi.saveHouseAccount, async (ctx, { params, body }) => {
     await saveHouseAccount(ctx, params.id, body)

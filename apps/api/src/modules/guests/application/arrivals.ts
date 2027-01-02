@@ -6,6 +6,7 @@ import { lockInvoice, recalculate } from './habits.ts'
 import { settleInvoice } from './loyalty.ts'
 import { eraseGuest, scrubAlerts } from './privacy.ts'
 import { freeNumber, lockGuest, refreshSearch, resolveGuest } from './profiles.ts'
+import { settleReferralOfInvoice } from './referrals.ts'
 
 /**
  * Records that came from the other server. Events do not travel, so what follows from them is done here. Figures over
@@ -85,6 +86,7 @@ async function settle(ctx: Ctx, invoiceId: string): Promise<void> {
   await lockInvoice(ctx, invoiceId)
   await lockGuest(ctx, fact.guestId)
   await settleInvoice(ctx, invoiceId)
+  await settleReferralOfInvoice(ctx, invoiceId)
 }
 
 async function rebuild(ctx: Ctx, guestIds: Set<string>): Promise<void> {

@@ -4,7 +4,7 @@ import { Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 
 /** Public contract of the upkeep module: endpoints, schemas and types. */
 
-export const RunKind = z.enum(['backup', 'restore_test', 'copy', 'update', 'certificate'])
+export const RunKind = z.enum(['backup', 'restore_test', 'copy', 'update', 'certificate', 'drill'])
 export type RunKind = z.infer<typeof RunKind>
 
 /**
@@ -28,6 +28,7 @@ export const HealthKey = z.enum([
   'clock',
   'backup',
   'restore_test',
+  'drill',
   'copy',
   'cloud',
   'update',

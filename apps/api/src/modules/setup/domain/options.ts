@@ -13,6 +13,8 @@ const KNOWN: Record<string, { nameAr: string; adds?: Allergen[] }> = {
   small: { nameAr: 'صغير' },
   medium: { nameAr: 'وسط' },
   large: { nameAr: 'كبير' },
+  half: { nameAr: 'نصف' },
+  full: { nameAr: 'كامل' },
   'full fat milk': { nameAr: 'حليب كامل الدسم', adds: ['milk'] },
   'low fat milk': { nameAr: 'حليب قليل الدسم', adds: ['milk'] },
   'oat milk': { nameAr: 'حليب الشوفان', adds: ['gluten'] },

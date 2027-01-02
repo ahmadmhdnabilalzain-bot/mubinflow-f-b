@@ -6,6 +6,7 @@ import { noteAheadPaid, refundAhead } from './ahead.ts'
 import { getRow, settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
+import { WITHOUT_THE_PERSON } from './forgotten.ts'
 import { offerFreed } from './wanted.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
@@ -192,16 +193,7 @@ export const listeners: EventHandler[] = [
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
     await ctx.tx
       .updateTable('reservations.reservation')
-      .set({
-        guestId: null,
-        name: '—',
-        phone: null,
-        email: null,
-        venueNote: null,
-        notes: null,
-        allergies: [],
-        marketingConsent: false,
-      })
+      .set(WITHOUT_THE_PERSON)
       .where('guestId', '=', event.guestId)
       .execute()
   }),

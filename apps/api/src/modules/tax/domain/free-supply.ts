@@ -10,7 +10,7 @@ export interface FreeSupplyEntry {
  * Whether goods given away in 12 months have become a supply: a recipient is left out up to AED 500, and no VAT is
  * due until the rest passes AED 2,000 of output tax. A gift to somebody not named counts on its own.
  */
-export function deemedSupply(entries: readonly FreeSupplyEntry[]) {
+export function deemedSupply(entries: readonly FreeSupplyEntry[], rateBp = VAT_RATE_BP) {
   const named = new Map<string, { name: string; valueFils: number }>()
   const unnamed: { name: null; valueFils: number }[] = []
   for (const entry of entries) {
@@ -27,7 +27,7 @@ export function deemedSupply(entries: readonly FreeSupplyEntry[]) {
   const over = rows.filter((r) => r.valueFils > DEEMED_SUPPLY.perRecipientFils)
   const vatFils = applyRate(
     over.reduce((s, r) => s + r.valueFils, 0),
-    VAT_RATE_BP,
+    rateBp,
   )
   return {
     recipients: [...named.values()]

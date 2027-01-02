@@ -9,6 +9,7 @@ import { Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useOperator } from '@/entities/operator'
+import { Drills } from '@/features/operator/restore-drills'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -76,6 +77,7 @@ export default function CustomersPage() {
           </>
         }
       />
+      <Drills />
       <QueryView query={query}>
         {(all) => {
           const wanted = search.trim().toLocaleLowerCase()

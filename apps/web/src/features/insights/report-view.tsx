@@ -8,6 +8,7 @@ import {
 import { ArrowDownRight, ArrowUpRight, FileDown } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { CameraButton } from '@/features/cameras/camera-button'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -263,6 +264,11 @@ function Report({
               <tr key={row.key} className="border-b border-line last:border-0">
                 <th scope="row" className="px-3 py-2.5 text-start font-medium">
                   {text.rowName(kind, row)}
+                  {(kind === 'voids' || kind === 'refunds') && (
+                    <span className="ms-2 print:hidden">
+                      <CameraButton event={{ about: kind === 'voids' ? 'void' : 'refund', ref: row.key }} />
+                    </span>
+                  )}
                 </th>
                 {report.columns.map((column, i) => (
                   <Cell

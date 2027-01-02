@@ -2,7 +2,14 @@ import { orderingApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
-import { books, counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import {
+  books,
+  counterOrder,
+  giveTrn,
+  paidAtCompany,
+  payOnline,
+  useTestGateway,
+} from '../../../test/payments-fixture.ts'
 import { applyPayment } from '../ordering/index.ts'
 import { accountOf, webhookSecretOf } from './application/account.ts'
 import { checkBack } from './application/online.ts'
@@ -162,9 +169,9 @@ describe('a guest paying online', () => {
     expect(await recorded()).toHaveLength(1)
   })
 
-  it('keeps the money and asks a person when the bill was paid meanwhile', async () => {
+  it('sends the money back by itself when the bill was paid meanwhile', async () => {
     const { checkId, totalFils } = await order()
-    const { paymentId, payUrl } = await start(checkId, totalFils)
+    const { paymentId } = await start(checkId, totalFils)
     t.clock.advance({ minutes: 16 })
     await t.as(company, (ctx) =>
       applyPayment(ctx, checkId, {
@@ -174,38 +181,38 @@ describe('a guest paying online', () => {
         tipFils: 0,
       }),
     )
-    await payOnline(t, payUrl)
-    await expect(status(paymentId)).resolves.toMatchObject({ state: 'in_doubt' })
+    await paidAtCompany(t, company, paymentId)
+    await expect(status(paymentId)).resolves.toMatchObject({ state: 'failed', returned: true })
     expect(await recorded()).toMatchObject([{ id: paymentId, invoiceId: null }])
     expect(await invoices()).toHaveLength(1)
     await t.drainEvents()
     const balance = await books(company, TODAY)
-    // Owed back to the guest until somebody sends it.
-    expect(balance['Bills not yet matched to a payment']).toBe(-totalFils)
-    expect(balance['Online payments on the way to the bank']).toBe(totalFils)
+    // Taken and sent back: nothing is left owing on either side.
+    expect(balance['Bills not yet matched to a payment']).toBeUndefined()
+    expect(balance['Online payments on the way to the bank']).toBeUndefined()
   })
 
-  it('keeps the money and asks a person when the bill became smaller', async () => {
+  it('sends the money back by itself when the bill became smaller', async () => {
     const { order: full, checkId, totalFils } = await order(['margherita', 'latte'])
-    const { paymentId, payUrl } = await start(checkId, totalFils)
+    const { paymentId } = await start(checkId, totalFils)
     await company.owner.call(orderingApi.cancelLine, {
       params: { id: full.lines[1]?.id ?? '' },
       body: { reason: 'Spilt', made: true },
     })
-    await payOnline(t, payUrl)
-    await expect(status(paymentId)).resolves.toMatchObject({ state: 'in_doubt' })
+    await paidAtCompany(t, company, paymentId)
+    await expect(status(paymentId)).resolves.toMatchObject({ state: 'failed', returned: true })
     expect(await invoices()).toHaveLength(0)
     expect(await recorded()).toHaveLength(1)
   })
 
   it('takes it as a part when the bill has grown', async () => {
     const { order: full, checkId, totalFils } = await order()
-    const { paymentId, payUrl } = await start(checkId, totalFils)
+    const { paymentId } = await start(checkId, totalFils)
     await company.owner.call(orderingApi.addLines, {
       params: { id: full.id },
       body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
     })
-    await payOnline(t, payUrl)
+    await paidAtCompany(t, company, paymentId)
     const done = await status(paymentId)
     expect(done).toMatchObject({ state: 'paid', amountFils: totalFils })
     expect(done.invoiceId).toBeUndefined()

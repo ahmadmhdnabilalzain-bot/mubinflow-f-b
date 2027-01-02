@@ -1,5 +1,7 @@
 import {
+  PAGE_PARTS,
   PageContent,
+  type PageExtra,
   type PageSettings,
   type PageSettingsView,
   type PageSource,
@@ -15,8 +17,11 @@ import { conflict, forbidden, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { branchOfHost, shopWays } from '../../ordering/index.ts'
-import { bookingPagePath } from '../../reservations/index.ts'
+import { ticketsOffered } from '../../nightlife/index.ts'
+import { branchOfHost, leftoversOffered, shopWays } from '../../ordering/index.ts'
+import { giftCardsOffered } from '../../payments/index.ts'
+import { bookingHours, bookingPagePath, waitlistOpen } from '../../reservations/index.ts'
+import { privateEventsOffered } from '../../segments/index.ts'
 import { slugFrom } from '../domain/slug.ts'
 
 const DAY = 24 * 60 * 60_000
@@ -71,6 +76,20 @@ export async function frontDoor(services: Services, host: string, path: string):
   return page ? `/v/${page.slug}` : null
 }
 
+async function extrasOf(ctx: Ctx): Promise<PageExtra[]> {
+  const offered: [PageExtra, (ctx: Ctx) => Promise<boolean>][] = [
+    ['waitlist', waitlistOpen],
+    ['tickets', ticketsOffered],
+    ['gift_card', giftCardsOffered],
+    ['private_event', privateEventsOffered],
+    ['leftovers', leftoversOffered],
+  ]
+  const extras: PageExtra[] = []
+  // One after the other: they share the request's one database connection.
+  for (const [extra, isOffered] of offered) if (await isOffered(ctx)) extras.push(extra)
+  return extras
+}
+
 /** What the page of the context's branch shows. */
 export async function pageView(c: Ctx): Promise<PublicPage> {
   const row = await pageOf(c)
@@ -97,6 +116,16 @@ export async function pageView(c: Ctx): Promise<PublicPage> {
     pickup: content.pickup && offered.pickup,
     whatsapp: (normalisePhone(content.whatsapp) ?? content.whatsapp).replace(/\D/g, '') || null,
     phone: content.call ? branch.phone : null,
+    extras: await extrasOf(c),
+    pictureFileIds: content.pictureFileIds,
+    order: [...new Set([...content.order, ...PAGE_PARTS])],
+    hours: (await bookingHours(c)).periods.map((p) => ({
+      name: p.name,
+      nameAr: p.nameAr,
+      days: p.days,
+      from: p.from,
+      to: p.to,
+    })),
   }
 }
 

@@ -2,6 +2,16 @@ import { jsonCallback, network, type Standin, type StandinAnswer, type StandinRe
 
 const values = { secretKey: 'sk_test_tapStandin' }
 
+/**
+ * Dirhams with two decimals at most (Tap's plugins write AED so), and not under 0.10 (a community library's minimum).
+ * Null: refused.
+ */
+function filsOf(amount: unknown): number | null {
+  if (typeof amount !== 'number' || !/^\d+(\.\d{1,2})?$/.test(String(amount))) return null
+  const fils = Math.round(amount * 100)
+  return fils >= 10 ? fils : null
+}
+
 interface Charge {
   id: string
   amount: number
@@ -44,21 +54,29 @@ const standin: Standin = {
         customer?: { first_name?: string; email?: string }
         source?: { id?: string }
         redirect?: { url?: string }
+        transaction?: { expiry?: { period?: number; type?: string } }
       }
       const key = `${resource} ${input.reference?.idempotent}`
       const before = input.reference?.idempotent ? once.get(key) : undefined
       if (before) return before
-      const fils = Math.round(input.amount * 100)
+      // assumed: nothing but AED.
+      const fils = filsOf(input.amount)
+      if (fils === null || input.currency !== 'AED') return error(400)
       let answer: StandinAnswer
       if (resource === 'charges') {
         if (!input.customer?.first_name || !input.customer.email || !input.source?.id) return error(400)
-        if (!input.redirect?.url || input.currency !== 'AED') return error(400)
+        if (!input.redirect?.url) return error(400)
+        // A page lasts 5 to 60 minutes (community library).
+        const expiry = input.transaction?.expiry
+        const period = expiry?.period ?? 30
+        if (expiry && (expiry.type !== 'MINUTE' || period < 5 || period > 60)) return error(400)
         const charge = { id: `chg_TS${charges.size + 1}`, amount: fils, status: 'INITIATED', refunded: 0 }
         charges.set(charge.id, charge)
         answer = { body: shown(charge) }
       } else {
         const charge = charges.get(input.charge_id ?? '')
         if (!charge || !input.reason) return error(400)
+        // assumed: the status of a refund that is more than what is left.
         if (charge.status !== 'CAPTURED' || charge.refunded + fils > charge.amount) return error(400)
         charge.refunded += fils
         answer = { body: { object: 'refund', id: `re_${charge.refunded}`, status: 'PENDING' } }

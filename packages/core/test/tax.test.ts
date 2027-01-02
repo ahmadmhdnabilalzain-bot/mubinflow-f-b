@@ -3,6 +3,7 @@ import {
   computeTax,
   extractVat,
   type FeeProfile,
+  mainSupplyCategory,
   STANDALONE_RESTAURANT,
   type TaxableLine,
 } from '../src/index.ts'
@@ -110,5 +111,14 @@ describe('invariants', () => {
   it('does not put service charge, fee or VAT on a gift card', () => {
     const r = computeTax([line('a', 10000, { vatCategory: 'O', chargeable: false })], hotel)
     expect(r).toMatchObject({ netFils: 10000, serviceChargeFils: 0, municipalityFeeFils: 0, vatFils: 0 })
+  })
+})
+
+describe('the main part of a set', () => {
+  it('is the category with the largest value, the standard one between equals', () => {
+    const part = (vatCategory: 'S' | 'Z', valueFils: number) => ({ vatCategory, valueFils })
+    expect(mainSupplyCategory([part('S', 900), part('Z', 600), part('Z', 600)])).toBe('Z')
+    expect(mainSupplyCategory([part('Z', 500), part('S', 500)])).toBe('S')
+    expect(mainSupplyCategory([])).toBeNull()
   })
 })

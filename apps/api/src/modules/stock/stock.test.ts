@@ -934,3 +934,38 @@ describe('waste sent again after its answer was lost', () => {
     expect((await owner.call(api.log)).filter((e) => e.kind === 'waste')).toHaveLength(1)
   })
 })
+
+describe('an equal record whose answer this screen never saw', () => {
+  const waste = (extra: object = {}) => ({
+    sendingKey: crypto.randomUUID(),
+    kind: 'waste' as const,
+    ingredientId: w.beef,
+    qty: 500_000,
+    reason: 'spoiled' as const,
+    ...extra,
+  })
+  const count = async () => (await w.company.owner.call(api.log)).length
+
+  it('is asked about, with when and by whom, and saved only when said to be another', async () => {
+    const owner = w.company.owner
+    const first = waste()
+    await owner.call(api.recordUsage, { body: first })
+    const anew = waste()
+    await expect(owner.call(api.recordUsage, { body: anew })).rejects.toMatchObject({
+      code: 'saved_lately',
+      details: { key: first.sendingKey, by: expect.any(String), at: expect.any(String) },
+    })
+    expect(await count()).toBe(1)
+    await owner.call(api.recordUsage, { body: { ...anew, another: true } })
+    expect(await count()).toBe(2)
+  })
+
+  it('is not asked about when the screen saw its answer, or when something else is recorded', async () => {
+    const owner = w.company.owner
+    const first = waste()
+    await owner.call(api.recordUsage, { body: first })
+    await owner.call(api.recordUsage, { body: waste({ seenKeys: [first.sendingKey] }) })
+    await owner.call(api.recordUsage, { body: waste({ qty: 400_000 }) })
+    expect(await count()).toBe(3)
+  })
+})

@@ -1,4 +1,6 @@
 import { identityApi, ledgerApi, type OrderLineRequest, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { accountOf, webhookSecretOf } from '../src/modules/payments/application/account.ts'
+import { testWebhook } from '../src/modules/payments/infrastructure/test-gateway.ts'
 import type { Client, TestApp, TestCompany } from './harness.ts'
 import { idChecked } from './id-checked.ts'
 
@@ -22,6 +24,37 @@ export async function payOnline(
   })
   if (response.statusCode !== 303) throw new Error(`The payment page answered ${response.statusCode}`)
   return String(response.headers.location)
+}
+
+/**
+ * The money arrives from a page already past ours, such as a real company's own: the practice page would say that
+ * the bill has changed and take nothing.
+ */
+export async function paidAtCompany(t: TestApp, company: TestCompany, paymentId: string): Promise<void> {
+  const { accountId, secret, amountFils } = await t.as(company, async (ctx) => {
+    const account = await accountOf(ctx, 'test')
+    if (!account) throw new Error('No practice gateway')
+    const session = await ctx.tx
+      .updateTable('payments.testSession')
+      .set({ state: 'paid' })
+      .where('id', '=', paymentId)
+      .returning('amountFils')
+      .executeTakeFirstOrThrow()
+    return {
+      accountId: account.id,
+      secret: (await webhookSecretOf(ctx, account)) ?? '',
+      amountFils: session.amountFils,
+    }
+  })
+  const message = testWebhook(secret, { ref: paymentId, state: 'paid', amountFils })
+  const answer = await t.app.http.inject({
+    method: 'POST',
+    url: `/api/payments/webhooks/${accountId}`,
+    headers: { 'content-type': 'application/json', ...message.headers },
+    payload: message.body,
+  })
+  if (answer.statusCode !== 200) throw new Error(`The webhook answered ${answer.statusCode}`)
+  await t.drainEvents()
 }
 
 export const giveTrn = (company: TestCompany) =>

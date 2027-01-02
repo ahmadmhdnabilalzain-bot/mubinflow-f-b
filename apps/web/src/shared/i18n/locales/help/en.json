@@ -290,5 +290,7 @@
   "team/hiring.body": "Post an opening and share its link or print it. People fill in a short form. Hire turns one into a staff file, and everyone’s details are deleted after the time you choose.",
   "team/hiring.first": "Press “Post an opening” and write what you are looking for.",
   "leftovers.body": "Offer what is left near closing at a lower price. Guests take and pay on their phone and collect it. Nothing is listed after its collection time, and alcohol and shisha are never offered.",
-  "leftovers.first": "Switch it on, then offer a dish."
+  "leftovers.first": "Switch it on, then offer a dish.",
+  "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
+  "contests.first": "Add a contest and name its prize."
 }

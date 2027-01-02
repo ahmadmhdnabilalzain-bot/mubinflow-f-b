@@ -71,6 +71,14 @@ CI does not run on this branch.
 
 ---
 
+## E25, lost sales
+
+- `/reports/lost`: dishes marked sold out (what they usually sold in those hours), food cancelled after the kitchen kept it past its time, and parties who left the waiting list. Excel and print. Both languages.
+- New: `insights.outage` (migration `2405_insights_outages.sql`), filled from `catalog.availability_changed`; `ordering` exports `abandonedAfterWaiting`, `reservations` exports `turnedAway`. Demo restaurant shows one evening of it.
+- Proof, on `d40a315a`: vitest 3770 passed, 1 skipped (497 files); browser tests 438 passed; build ok. Screens looked at in English (phone) and Arabic.
+- Not seen by the meter: a dish never marked sold out, single options, a caller told the evening is full. Nothing before the day it is installed.
+- The container install test was not run on this code.
+
 ## First round
 
 ## 1. Branch and commit

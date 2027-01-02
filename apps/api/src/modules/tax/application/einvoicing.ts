@@ -403,3 +403,47 @@ export async function saveEInvoiceSettings(ctx: Ctx, input: EInvoiceSettings): P
   await ctx.audit('tax.einvoicing_changed', { details: { ...input } })
   return readiness(ctx)
 }
+
+/**
+ * Input VAT is safe only where the purchase came as the law says. From the day large suppliers must send e-invoices
+ * until the day all must, nobody can tell which applies to a supplier, so those are shown as open to doubt.
+ */
+export async function missingEInvoices(ctx: Ctx) {
+  const rows = await ctx.tx
+    .selectFrom('tax.purchase as p')
+    .select(['p.date', 'p.party', 'p.number', 'p.vatFils'])
+    .where('p.sourceType', 'in', ['bill', 'expense'])
+    .where('p.supplierTrn', 'is not', null)
+    .where('p.recoverableVatFils', '>', 0)
+    // Imports have no UAE e-invoice to wait for.
+    .where('p.reverseCharge', 'is', null)
+    .where('p.date', '>=', EINVOICING.large.liveBy)
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('tax.incomingEinvoice as i')
+            .select('i.id')
+            .where((eb) =>
+              eb.or([
+                eb('i.usedBy', '=', eb.ref('p.sourceId')),
+                eb.and([
+                  eb('i.supplierTrn', '=', eb.ref('p.supplierTrn')),
+                  eb('i.number', '=', eb.ref('p.number')),
+                ]),
+              ]),
+            ),
+        ),
+      ),
+    )
+    .orderBy('p.date', 'desc')
+    .orderBy('p.id', 'desc')
+    .limit(500)
+    .execute()
+  return rows.map((r) => ({
+    date: r.date,
+    supplier: r.party,
+    number: r.number,
+    vatFils: r.vatFils,
+    certain: r.date >= EINVOICING.others.liveBy,
+  }))
+}

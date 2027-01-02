@@ -13,6 +13,7 @@ import { seedTables } from '../../../test/floor-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { operatorOwner, type StaffClient, staffWith } from '../../../test/operator-fixture.ts'
+import { markAsDemo } from '../identity/index.ts'
 
 let t: TestApp
 let before: TestCompany
@@ -123,6 +124,14 @@ describe('a trial', () => {
 
     await company.owner.call(subscriptionApi.choosePlan, { body: { plan: 'complete' } })
     await expect(open(company, 'T2')).resolves.toBeDefined()
+    await expect(supplier(company)).resolves.toBeDefined()
+  })
+
+  it('never limits a company made to show the product', async () => {
+    const company = await signUp()
+    await markAsDemo(t.app.services.db, [company.companyId])
+    await on(addDays(today(), 100), company)
+    expect(await state(company)).toMatchObject({ level: 'full' })
     await expect(supplier(company)).resolves.toBeDefined()
   })
 
