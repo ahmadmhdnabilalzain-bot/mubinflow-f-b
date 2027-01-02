@@ -36,7 +36,7 @@ export async function performance(ctx: Ctx, range: { from: string; to: string })
     .where('businessDay', '<=', range.to)
     .execute()
   // Pay is not copied to venue servers, so there the cost is not shown.
-  const known = !(await followsCloud(ctx.services))
+  const known = !(await followsCloud(ctx.services, ctx.tx))
   const pay = await ctx.tx.selectFrom('people.pay').selectAll().orderBy('fromDate').orderBy('id').execute()
   const sum = (rows: { netFils: number }[]) => rows.reduce((total, r) => total + r.netFils, 0)
   return {

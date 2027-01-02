@@ -13,7 +13,7 @@ export { type DueMessage, dueMessages, markMessage } from './application/campaig
 export { type GuestContact, guestContact, servedBefore } from './application/contact.ts'
 export { eraseAllGuests } from './application/everybody.ts'
 export { addFeedback } from './application/feedback.ts'
-export { guestForOrder } from './application/for-order.ts'
+export { blockedGuests, guestForOrder } from './application/for-order.ts'
 export {
   adjustLoyalty,
   cancelRedemption,
@@ -28,6 +28,8 @@ export { type ImportedBefore, importGuests, takeBackImportedGuest } from './appl
 export {
   balance,
   bringOverGiftCard,
+  cancelValue,
+  codeForSale,
   giveBack,
   issue,
   listValue,

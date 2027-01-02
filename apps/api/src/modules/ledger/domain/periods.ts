@@ -64,3 +64,28 @@ export function profitPeriods(today: string) {
     },
   ]
 }
+
+/**
+ * A stretch of days as the whole months inside it, which are kept as totals, and the days before and after them, which
+ * are added up from the lines. Without a start or an end the stretch is open on that side.
+ */
+export function splitByMonth(range: { from?: string | undefined; to?: string | undefined }): {
+  /** First days of the first and last whole month. Null is open. Nothing when no month is whole. */
+  months: { from: string | null; to: string | null } | null
+  edges: Range[]
+} {
+  const { from, to } = range
+  if (from && to && from > to) return { months: null, edges: [] }
+  const first = !from ? null : from.endsWith('-01') ? from : `${addMonths(monthOf(from), 1)}-01`
+  const last = !to
+    ? null
+    : to === monthRange(monthOf(to)).to
+      ? `${monthOf(to)}-01`
+      : `${addMonths(monthOf(to), -1)}-01`
+  if (first && last && first > last)
+    return { months: null, edges: [{ from: from as string, to: to as string }] }
+  const edges: Range[] = []
+  if (from && from !== first) edges.push({ from, to: monthRange(monthOf(from)).to })
+  if (to && monthRange(monthOf(to)).to !== to) edges.push({ from: `${monthOf(to)}-01`, to })
+  return { months: { from: first, to: last }, edges }
+}

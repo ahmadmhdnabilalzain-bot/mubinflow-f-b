@@ -1,5 +1,5 @@
 import { catalogApi, type ItemRow } from '@mubinflow/contracts'
-import { BookImage, FileUp, Plus } from 'lucide-react'
+import { BookImage, FileUp, Images, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Can, useSession } from '@/entities/session'
@@ -47,6 +47,11 @@ export default function MenuItemsPage() {
       {t('items.library')}
     </LinkButton>
   )
+  const photos = (
+    <LinkButton to="/menu/photos" variant="secondary" icon={<Images className="size-4" aria-hidden />}>
+      {t('items.photos')}
+    </LinkButton>
+  )
   const importButton = (
     <Button
       variant="secondary"
@@ -65,6 +70,7 @@ export default function MenuItemsPage() {
           <>
             <Can permission="catalog.manage_menu">{importButton}</Can>
             <Can permission="catalog.manage_menu">{library}</Can>
+            <Can permission="catalog.manage_menu">{photos}</Can>
             <ExportButton fileName="menu" columns={itemColumns(lang)} rows={shown} />
             <Can permission="catalog.manage_menu">{newItem}</Can>
           </>

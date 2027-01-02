@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
@@ -43,7 +44,9 @@ export function PosHeader({
   const t = useT('ordering')
   const common = useT('common')
   const { me, can, branch } = useSession()
-  const night = branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
+  const hasNightlife = useHasFeature()('nightlife')
+  const night =
+    hasNightlife && branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })

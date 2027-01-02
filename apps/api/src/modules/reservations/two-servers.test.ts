@@ -1,6 +1,7 @@
-import { reservationsApi as api, BookingRules, floorApi, identityApi } from '@mubinflow/contracts'
+import { reservationsApi as api, BookingRules, floorApi, identityApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
+import { payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 import { sendDueReminders } from './application/reminders.ts'
 import { manageLink } from './index.ts'
@@ -102,4 +103,91 @@ describe('bookings with a server in the venue', () => {
     expect(due.length).toBeGreaterThanOrEqual(2)
     expect(await inCloud('Omar')).toEqual(before)
   })
+})
+
+describe('deposits with a server in the venue', () => {
+  const DAY = '2027-01-03'
+  const inStep = (what: string, check: () => Promise<boolean>) => until(what, check, 20_000)
+
+  it('are paid in the cloud, written down at the venue, and the fee is kept there', async () => {
+    const { company, cloud, venue } = servers
+    await useTestGateway(company)
+    await company.owner.call(api.saveRules, {
+      body: BookingRules.parse({
+        online: true,
+        deposits: [
+          { minParty: 2, depositPerGuestFils: 5_000, noShowFeePerGuestFils: 4_000, lateCancelHours: 24 },
+        ],
+      }),
+    })
+    await servers.settled()
+    const guest = cloud.anonymous()
+    const { token } = await guest.call(api.onlineBook, {
+      params: { branchId: company.branchId },
+      body: {
+        ...party('20:00', 'Deposit'),
+        date: DAY,
+        phone: '0503333333',
+        language: 'en',
+        requestKey: crypto.randomUUID(),
+      },
+    })
+    await servers.settled()
+    const { payUrl } = await guest.call(api.myDeposit, { params: { token } })
+    await payOnline(cloud, payUrl)
+    const mine = () => guest.call(api.myBooking, { params: { token } })
+    await inStep(
+      'the cloud to hear the venue has the money',
+      async () => (await mine()).depositPaidFils === 10_000,
+    )
+
+    const here = () => host.call(api.day, { query: { date: DAY } })
+    const booking = (await here()).reservations.find((r) => r.name === 'Deposit')
+    expect(booking).toMatchObject({ depositPaidFils: 10_000 })
+    venue.clock.set('2027-01-03T18:00:00Z')
+    cloud.clock.set('2027-01-03T18:00:00Z')
+    await host.call(api.setStatus, { params: { id: booking?.id as string }, body: { action: 'no_show' } })
+    await inStep('the fee to be kept', async () => (await mine()).depositPaidFils === 8_000)
+    await servers.settled()
+    const invoices = await company.owner.call(taxApi.listInvoices, { query: {} })
+    expect(invoices.items).toMatchObject([{ totalFils: 8_000 }])
+  }, 60_000)
+})
+
+describe('a deposit paid while the venue is cut off', () => {
+  it('is not asked for a second time by the cloud, which cannot write the money down', async () => {
+    const { company, cloud } = servers
+    await servers.settled()
+    const guest = cloud.anonymous()
+    const { token } = await guest.call(api.onlineBook, {
+      params: { branchId: company.branchId },
+      body: {
+        ...party('18:00', 'Cut off'),
+        date: '2027-01-08',
+        phone: '0504444444',
+        language: 'en',
+        requestKey: crypto.randomUUID(),
+      },
+    })
+    await servers.settled()
+    await servers.unplug()
+    const { payUrl } = await guest.call(api.myDeposit, { params: { token } })
+    await payOnline(cloud, payUrl)
+    cloud.clock.advance({ minutes: 40 })
+    await expect(guest.call(api.myDeposit, { params: { token } })).rejects.toMatchObject({
+      code: 'payment_waiting',
+    })
+    // Only the deposit of the booking before this one: nothing was written for this one while apart.
+    const written = await cloud.as(company, (ctx) =>
+      ctx.tx.selectFrom('payments.payment').select('id').where('purpose', '=', 'deposit').execute(),
+    )
+    const before = written.length
+    servers.cable.plugIn()
+    await servers.settled()
+    await until('the venue to write the money down', async () => {
+      const mine = await guest.call(api.myBooking, { params: { token } })
+      return mine.depositPaidFils === 10_000
+    })
+    expect(before).toBe(1)
+  }, 60_000)
 })

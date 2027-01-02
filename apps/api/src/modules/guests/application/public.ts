@@ -8,6 +8,7 @@ import { getBranch, getCompany, listBranches, listBrands } from '../../identity/
 import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
 import { addFeedback } from './feedback.ts'
+import { askToConfirm, confirmAsked } from './join-codes.ts'
 import { createGuest, guestByPhone, lockPhones, readPhones, resolveGuest } from './profiles.ts'
 
 /** The addresses behind the QR on receipts and table cards. Made the first time someone asks for them. */
@@ -71,22 +72,34 @@ export async function join(ctx: PublicCtx, code: string, input: BodyOf<typeof gu
     if (input.website) return { ok: true as const }
     const [number] = readPhones([input.phone]) as [string]
     await lockPhones(inside, [number])
-    if (await guestByPhone(inside, number)) return { ok: true as const }
-    const { id } = await createGuest(
-      inside,
-      { name: input.name, phones: [number], language: input.language, tags: [], avoids: [] },
-      'sign_up_page',
-    )
-    for (const channel of input.channels) {
-      await recordConsent(inside, id, {
-        purpose: 'marketing',
-        channel,
-        granted: true,
-        source: 'sign_up_page',
-        language: input.language,
-      })
+    if (!(await guestByPhone(inside, number))) {
+      const { id } = await createGuest(
+        inside,
+        { name: input.name, phones: [number], language: input.language, tags: [], avoids: [] },
+        'sign_up_page',
+      )
+      // Kept as asked, not given: nobody has shown yet that the number is theirs.
+      for (const channel of input.channels) {
+        await recordConsent(inside, id, {
+          purpose: 'marketing',
+          channel,
+          granted: false,
+          source: 'sign_up_asked',
+          language: input.language,
+        })
+      }
     }
-    return { ok: true as const }
+    if (input.channels.length === 0) return { ok: true as const }
+    const asked = await askToConfirm(inside, { number, channels: input.channels, language: input.language })
+    return { ok: true as const, ...asked }
+  })
+}
+
+export async function confirmJoin(ctx: PublicCtx, code: string, input: BodyOf<typeof guestsApi.confirmJoin>) {
+  return atBranch(ctx, code, async (inside) => {
+    const [number] = readPhones([input.phone]) as [string]
+    await lockPhones(inside, [number])
+    return { confirmed: await confirmAsked(inside, number, input.code) }
   })
 }
 

@@ -19,9 +19,11 @@ export function devicesRoutes(implement: Implement): void {
   implement(api.updatePeripheral, (ctx, { params, body }) => updatePeripheral(ctx, params.id, body))
   implement(api.removePeripheral, (ctx, { params }) => removePeripheral(ctx, params.id))
   implement(api.testPeripheral, (ctx, { params }) => testPeripheral(ctx, params.id))
-  implement(api.openDrawerTest, (ctx, { params, body }) =>
-    openDrawer(ctx, { reason: body.reason, printerId: params.id }),
-  )
+  implement(api.openDrawerTest, (ctx, { params, body }) => {
+    // Setting up printers does not by itself let anybody open a drawer with money in it.
+    ctx.require('payments.drawer')
+    return openDrawer(ctx, { reason: body.reason, printerId: params.id })
+  })
   implement(api.renameBridge, (ctx, { params, body }) => renameBridge(ctx, params.id, body.name))
 
   implement(api.printReceipt, (ctx, { body }) => printReceipt(ctx, body))

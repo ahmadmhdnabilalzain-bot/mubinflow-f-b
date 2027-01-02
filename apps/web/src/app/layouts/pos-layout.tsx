@@ -1,6 +1,6 @@
-import { Outlet } from 'react-router'
+import { Navigate, Outlet } from 'react-router'
 import { useHasFeature } from '@/entities/account'
-import { SessionProvider } from '@/entities/session'
+import { SessionProvider, useSession } from '@/entities/session'
 import { Heartbeat } from '@/features/insights/heartbeat'
 import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { AccountBanner } from '@/widgets/account-banner'
@@ -9,6 +9,7 @@ import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
 import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
+import { PausedBanner } from './paused-banner.tsx'
 
 /** Full-screen working screens: till, waiter, kitchen, door. Each page brings its own header. */
 export function PosLayout() {
@@ -21,11 +22,14 @@ export function PosLayout() {
 
 function Screen() {
   const has = useHasFeature()
+  // The company insists on two-step sign-in: set it up first. A PIN session is never asked.
+  if (useSession().me.twoStep === 'required') return <Navigate to="/account" replace />
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <ConnectionBanner />
       <ServerStatus />
       <AccountBanner />
+      <PausedBanner />
       <PracticeBanner />
       {has('delivery') && <AppOrdersAlert />}
       <PrintProblems />

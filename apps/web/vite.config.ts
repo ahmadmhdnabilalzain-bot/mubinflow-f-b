@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
@@ -16,13 +16,16 @@ const guestPages: Plugin = {
   name: 'guest-pages',
   configureServer(server) {
     server.middlewares.use((request, _response, next) => {
-      if (/^\/(t|order|receipt)\/|^\/kiosk(\?|$)/.test(request.url ?? '')) request.url = '/guest.html'
+      if (/^\/(t|order|receipt|bill)\/|^\/kiosk(\?|$)/.test(request.url ?? '')) request.url = '/guest.html'
       next()
     })
   },
 }
 
-/** Writes a packed copy next to every script and style sheet. The server sends that one to browsers that take it. */
+/**
+ * Writes packed copies next to every script and style sheet. The server sends the smallest one a browser takes: Brotli
+ * over https, gzip over the plain http of a venue's own network.
+ */
 const packed: Plugin = {
   name: 'packed',
   apply: 'build',
@@ -31,7 +34,12 @@ const packed: Plugin = {
     for (const fileName of Object.keys(bundle)) {
       if (!/\.(js|css)$/.test(fileName)) continue
       const file = path.join(options.dir ?? 'dist', fileName)
-      writeFileSync(`${file}.gz`, gzipSync(readFileSync(file), { level: 9 }))
+      const content = readFileSync(file)
+      writeFileSync(`${file}.gz`, gzipSync(content, { level: 9 }))
+      writeFileSync(
+        `${file}.br`,
+        brotliCompressSync(content, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }),
+      )
     }
   },
 }
