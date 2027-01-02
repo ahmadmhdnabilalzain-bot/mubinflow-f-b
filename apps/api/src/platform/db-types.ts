@@ -1467,6 +1467,38 @@ export interface FloorSectionAssignment {
   rowNode: string | null
 }
 
+export interface GuestaccountCode {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  phoneSealed: string
+  language: 'en' | 'ar'
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  usedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestaccountSession {
+  id: string
+  companyId: string
+  guestId: string
+  phoneHash: string
+  phoneSealed: string
+  secretHash: string
+  createdAt: string
+  expiresAt: string
+  revokedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsAppSubscription {
   id: string
   companyId: string
@@ -7498,6 +7530,8 @@ export interface DB {
   'floor.picture': FloorPicture
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
+  'guestaccount.code': GuestaccountCode
+  'guestaccount.session': GuestaccountSession
   'guests.appSubscription': GuestsAppSubscription
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
