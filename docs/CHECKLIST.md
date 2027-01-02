@@ -32,7 +32,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 11 | 4 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 11 | 2 | 0 | 0 |
-| 7.16 Purchasing and suppliers | 13 | 9 | 3 | 1 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 5 | 4 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 10 | 4 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
@@ -42,13 +42,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 1 | 8 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 6 | 7 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 185 | 100 | 11 | 2 |
+| **Total** | 298 | 185 | 101 | 10 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 85 | 36 | 0 | 1 |
 | Should | 148 | 87 | 56 | 4 | 1 |
-| Differentiator | 28 | 13 | 8 | 7 | 0 |
+| Differentiator | 28 | 13 | 9 | 6 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -334,7 +334,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.10 | S | Rebates, free goods, consignment | partly | Free packs on a delivery, /purchasing/consignment, /purchasing/rebates; purchasing.test "free goods, consignment and rebates"; e2e/purchasing | Rebate receipts are not booked in the ledger yet. No accrual for used, unbilled consignment. On claude/supply-rest. |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
 | 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers", Make a bill; purchasing/einvoice-bill.test.ts | A person says which line is which ingredient. Test provider only |
-| 7.16.13 | D | Supplier portal and price benchmark | missing | none | All |
+| 7.16.13 | D | Supplier portal and price benchmark | partly | /supplier/:token (link per supplier, can be withdrawn), /purchasing/from-suppliers; purchasing/portal.test.ts; e2e/purchasing "a supplier answers from their own page" | No price benchmark between customers, on purpose: it would share their data. Cloud only. On claude/supply-rest. |
 
 ## 7.17 Multi-branch, multi-brand, central kitchen and franchise
 
