@@ -149,6 +149,11 @@ for (const lang of ['en', 'ar'] as const) {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(page.getByRole('status').filter({ has: page.locator('.animate-spin') })).toHaveCount(0)
       await expectGoodPage(page)
+      // The page itself does not scroll sideways when a pane inside it is too wide, so the button is looked at.
+      if (path === '/pos/counter') {
+        const takeMoney = page.getByRole('button', { name: /^(Take payment|استلام الدفع)$/ })
+        await expect(takeMoney).toBeInViewport({ ratio: 1 })
+      }
     }
   })
 }

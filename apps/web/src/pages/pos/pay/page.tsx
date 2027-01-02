@@ -180,7 +180,8 @@ function Take({
     )
 
   const busy = pay.isPending || card.isPending || send.isPending
-  const quick = [...new Set([cashDue, ...NOTES.filter((n) => n > cashDue)])].slice(0, 5)
+  // What a guest is likely to hand over: the amount, or the next whole number of each note.
+  const quick = [...new Set([cashDue, ...NOTES.map((n) => Math.ceil(cashDue / n) * n)])].slice(0, 5)
   const nothingFree = view.freeFils === 0
   const chip = (on: boolean) =>
     cx(

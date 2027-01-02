@@ -124,7 +124,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('nav.counter')} />
-      <div className="grid min-h-0 flex-1 grid-rows-[1fr_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-1">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-1">
         <MenuPane menu={menu} items={items} counts={counts} onPick={pick} />
         <section
           aria-label={t('counter.basket')}
