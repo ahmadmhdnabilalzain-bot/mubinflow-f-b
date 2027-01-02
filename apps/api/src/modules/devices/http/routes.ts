@@ -60,7 +60,7 @@ export function devicesRoutes(implement: Implement): void {
   implement(api.displayTills, (ctx) => displayTills(ctx))
 
   implement(api.replaceable, (ctx) => replaceable(ctx))
-  implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body.deviceId))
+  implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body))
 
   implement(api.buzzers, (ctx) => buzzers(ctx))
   implement(api.giveBuzzer, (ctx, { params, body }) => giveBuzzer(ctx, params.id, body.number))
