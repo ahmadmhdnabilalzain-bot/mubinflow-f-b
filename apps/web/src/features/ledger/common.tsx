@@ -1,9 +1,9 @@
-import { localDate } from '@mubinflow/core'
 import { useSession } from '@/entities/session'
 import { useLocalName, useT } from '@/shared/i18n'
+import { tradingDay } from '@/shared/lib/trading-day.ts'
 import { SelectField } from '@/shared/ui'
 
-export const todayDate = () => localDate(new Date())
+export { tradingDay as todayDate }
 
 /** The branches a figure can be looked at for. "All branches" only for people who may see all of them. */
 export function BranchFilter({

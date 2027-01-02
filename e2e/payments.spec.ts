@@ -474,7 +474,7 @@ for (const lang of ['en', 'ar'] as const) {
             left: 'متبقٍ 3',
             one: 'متبقٍ 1',
             pay: 'استلام الدفع',
-            refused: 'لاتيه: المتبقي 1 فقط',
+            refused: 'لاتيه: لم يبقَ منه إلا 1',
           }
     await page.goto('/pos/counter')
     const tile = menuItem(page, words.dish).first()
@@ -1056,6 +1056,7 @@ for (const lang of ['en', 'ar'] as const) {
             float: 'Started with',
             atClosing: 'Moved to the safe at closing',
             difference: 'Difference',
+            stillOpen: 'Of which in drawers not closed yet',
             pass: 'Prepaid pass sold',
           }
         : {
@@ -1063,6 +1064,7 @@ for (const lang of ['en', 'ar'] as const) {
             float: 'رصيد البداية',
             atClosing: 'نُقل إلى الخزنة عند الإغلاق',
             difference: 'الفرق',
+            stillOpen: 'منها في أدراج لم تُغلق بعد',
             pass: 'بيع اشتراك مدفوع مسبقًا',
           }
     if (lang === 'ar') await useArabic(page)
@@ -1084,6 +1086,17 @@ for (const lang of ['en', 'ar'] as const) {
 
     await page.goto('/money/payments')
     await expect(page.getByRole('cell', { name: words.pass })).toBeVisible()
+    await expectGoodPage(page)
+
+    // With a drawer open, the report says how much of what it expects nobody has counted yet.
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 24_000 },
+      branchId,
+    })
+    await page.goto('/money/shifts')
+    await button(page, words.day).click()
+    await expect(page.getByRole('dialog').getByText(words.stillOpen)).toBeVisible()
+    await expect(page.getByRole('dialog')).toContainText('240.00')
     await expectGoodPage(page)
   })
 }

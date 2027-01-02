@@ -340,6 +340,7 @@
   "report.pay_out": "المصروفات وإيداعات البنك",
   "report.difference": "الفرق",
   "report.closing_drop": "نُقل إلى الخزنة عند الإغلاق",
+  "report.still_open_fils": "منها في أدراج لم تُغلق بعد",
   "report.dropped": "المنقول إلى الخزنة",
   "report.expected": "المتوقع في الدرج",
   "report.counted": "المعدود",

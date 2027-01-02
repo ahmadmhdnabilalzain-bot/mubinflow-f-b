@@ -340,6 +340,7 @@
   "report.pay_out": "Paid out and banked",
   "report.difference": "Difference",
   "report.closing_drop": "Moved to the safe at closing",
+  "report.still_open_fils": "Of which in drawers not closed yet",
   "report.dropped": "Moved to the safe",
   "report.expected": "Should be in the drawer",
   "report.counted": "Counted",

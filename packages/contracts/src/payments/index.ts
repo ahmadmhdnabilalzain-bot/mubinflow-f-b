@@ -218,6 +218,8 @@ export const MoneyReport = z.object({
     foreign: z.array(z.object({ currency: Currency, minor: z.int(), fils: z.int() })),
     expectedFils: z.int(),
     countedFils: z.int().nullable(),
+    /** Of what is expected, what is in drawers that nobody has closed and counted yet. */
+    stillOpenFils: z.int(),
     /** Moved to the safe as drawers were closed, after they were counted. */
     closingDropFils: z.int(),
     /** Counted less expected, over the drawers closed. Null until all are. */
