@@ -32,7 +32,8 @@ export function VipPlan({
       const price = format.money(vip.minSpendFils)
       return {
         tone: 'info',
-        badge: price,
+        // Tables are small: whole dirhams fit on one, the full amount is in the description.
+        badge: format.number(Math.round(vip.minSpendFils / 100)),
         description: `${t('vip.free')}, ${vip.perPerson ? t('vip.per_person', { amount: price }) : t('vip.minimum', { amount: price })}`,
       }
     }
@@ -43,7 +44,7 @@ export function VipPlan({
       b.remainingFils === 0 ? t('vip.reached') : t('vip.remaining', { amount: format.money(b.remainingFils) })
     return {
       tone: b.remainingFils === 0 ? 'brand' : 'warn',
-      badge: `${b.name} · ${b.remainingFils === 0 ? '✓' : format.amount(b.remainingFils)}`,
+      badge: `${b.name} · ${b.remainingFils === 0 ? '✓' : format.number(Math.ceil(b.remainingFils / 100))}`,
       description: `${b.name}, ${left}`,
     }
   }
@@ -51,22 +52,25 @@ export function VipPlan({
   return (
     <QueryView query={plan}>
       {(data) => (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {data.areas
             .map((area) => ({ area, here: data.tables.filter((x) => x.areaId === area.id) }))
             .filter(({ here }) => here.some((x) => tables.some((v) => v.tableId === x.id)))
             .map(({ area, here }) => (
               <section key={area.id} aria-label={localName(area)}>
                 <h3 className="mb-2 font-semibold">{localName(area)}</h3>
-                <FloorPlan
-                  tables={here}
-                  label={localName(area)}
-                  decorate={decorate}
-                  selectedIds={selectedId ? [selectedId] : []}
-                  onSelect={(table) => {
-                    if (tables.some((v) => v.tableId === table.id)) onSelect(table.id)
-                  }}
-                />
+                {/* A picture of a real room: never mirrored, and seen from the same corner in both languages. */}
+                <div dir="ltr">
+                  <FloorPlan
+                    tables={here}
+                    label={localName(area)}
+                    decorate={decorate}
+                    selectedIds={selectedId ? [selectedId] : []}
+                    onSelect={(table) => {
+                      if (tables.some((v) => v.tableId === table.id)) onSelect(table.id)
+                    }}
+                  />
+                </div>
               </section>
             ))}
         </div>

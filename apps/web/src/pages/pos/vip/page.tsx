@@ -86,7 +86,7 @@ function Views({ eventId, tables }: { eventId: string; tables: VipTable[] }) {
           key: 'plan',
           label: t('vip.plan'),
           content: (
-            <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <VipPlan tables={tables} selectedId={selected?.tableId ?? null} onSelect={select} />
               <div aria-live="polite">
                 {selected ? card(selected) : <p className="text-ink-soft">{t('vip.choose')}</p>}
