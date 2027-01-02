@@ -28,7 +28,7 @@ export default function ComparePage() {
               <h2 className="font-semibold">{t('compare.join_title')}</h2>
               <ul className="list-disc ps-5">
                 {(['what', 'who', 'leave'] as const).map((k) => (
-                  <li key={k}>{t(`compare.rule.${k}`, { count: data.leastOthers })}</li>
+                  <li key={k}>{t(`compare.rule.${k}`, { least: data.leastOthers })}</li>
                 ))}
               </ul>
               {mayAgree ? (
@@ -75,7 +75,7 @@ export default function ComparePage() {
                             {t(`compare.metric.${r.metric}`)}
                             {!r.others && (
                               <span className="block text-sm text-ink-soft">
-                                {t('compare.too_few', { count: data.leastOthers })}
+                                {t('compare.not_enough', { least: data.leastOthers })}
                               </span>
                             )}
                           </>

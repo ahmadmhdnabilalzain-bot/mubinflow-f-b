@@ -84,6 +84,35 @@ describe('how we compare', () => {
     await expect(outsider.owner.call(api.comparison)).resolves.toMatchObject({ agreed: false, groups: [] })
   }, 60_000)
 
+  it('counts a bill issued again for its buyer once', async () => {
+    const c = await member(5_000)
+    await t.as(c, async (ctx) => {
+      const first = await ctx.tx.selectFrom('insights.sale').selectAll().limit(1).executeTakeFirstOrThrow()
+      const { createdAt: _, updatedAt: __, rowVersion: ___, ...bill } = first
+      const credit = newId()
+      const again = newId()
+      await ctx.tx
+        .insertInto('insights.sale')
+        .values([
+          {
+            ...bill,
+            id: credit,
+            invoiceId: bill.invoiceId,
+            doc: 'credit_note',
+            netFils: -5_000,
+            totalFils: -5_000,
+          },
+          { ...bill, id: again, invoiceId: again, number: again, replacesInvoiceId: bill.invoiceId },
+        ])
+        .execute()
+    })
+    await workOut([c])
+    const row = await t.as(c, (ctx) =>
+      ctx.tx.selectFrom('insights.comparisonFigure').select('avgBillFils').executeTakeFirstOrThrow(),
+    )
+    expect(row.avgBillFils).toBe(5_000)
+  })
+
   it('takes the figures out when a company takes its yes back', async () => {
     const me = await member(5_000)
     await workOut([me])

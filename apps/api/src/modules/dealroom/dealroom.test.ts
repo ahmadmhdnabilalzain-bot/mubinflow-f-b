@@ -2,6 +2,7 @@ import { dealroomApi as api, complianceApi, ledgerApi } from '@mubinflow/contrac
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { saveFile } from '../../platform/files.ts'
+import { safeUrl } from '../../platform/log-safe.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -126,6 +127,13 @@ describe('the sale folder', () => {
     await expect(t.as(c, (ctx) => ctx.tx.deleteFrom('dealroom.opening').execute())).rejects.toThrow(
       /permission denied|append-only/,
     )
+  })
+
+  it('never writes a link’s secret into the server’s log', () => {
+    const secret = 'S'.repeat(43)
+    for (const url of [`/sale-folder/${secret}`, `/api/public/dealroom/${secret}/documents/x`]) {
+      expect(safeUrl(url)).not.toContain(secret)
+    }
   })
 
   it('gives nothing to a wrong link, another folder’s document, another company or a manager', async () => {

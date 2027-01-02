@@ -5,7 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { isDemoCompany, listBranches } from '../../identity/index.ts'
 import { COMPARED, type Compared, LEAST_BILLS, LEAST_OTHERS, spread } from '../domain/comparison.ts'
-import { isRefund, within } from './totals.ts'
+import { within } from './totals.ts'
 
 /** Day of the month from which last month may be worked out, and from which it is shown to anybody. */
 const WORKED_OUT_FROM = 3
@@ -39,9 +39,10 @@ async function sumsOf(ctx: Ctx, month: string, branchId: string): Promise<Sums> 
   const scope = { from, to, branchIds: [branchId] }
   const { rows } = await sql<Record<keyof Sums, string>>`
     with s as (
-      select coalesce(count(distinct coalesce(s.order_id, s.invoice_id)) filter (where s.doc = 'invoice'), 0) as bills,
+      select coalesce(count(distinct coalesce(s.order_id, s.invoice_id)) filter (where s.doc = 'invoice' and s.replaces_invoice_id is null), 0) as bills,
              coalesce(sum(s.net_fils), 0) as net, coalesce(sum(s.discount_fils), 0) as discount
-        from insights.sale s where ${within(scope, 's')} and (s.doc = 'invoice' or ${isRefund('s')})),
+        -- All documents: a bill issued again to correct its buyer is cancelled by its own credit note.
+        from insights.sale s where ${within(scope, 's')}),
     v as (select coalesce(sum(v.value_fils), 0) as voided from insights.void v where ${within(scope, 'v')}),
     l as (select coalesce(sum(l.net_fils), 0) as net, coalesce(sum(l.cost_fils) filter (where l.costed), 0) as cost,
                  coalesce(sum(l.net_fils) filter (where l.costed), 0) as costed
