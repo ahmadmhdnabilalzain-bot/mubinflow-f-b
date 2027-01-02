@@ -73,3 +73,27 @@ Merged `claude/stage-4` up to 6e30087f. Run on the merged code: lint and typeche
 - Card sales open the drawer on the server. A practice bill cannot use a pass. `node deploy\box\cli.ts unlock` is the Windows way for a locked-out owner.
 - One fix outside my modules: guest pages of plan features crashed (`app/routes.tsx` asked a signed-in session for them).
 - `e2e/ordering.spec.ts` "stations and reasons ... pickup screen" failed in some runs, also on plain stage 4, and passed in the last.
+
+## 8. The lead's follow-ups
+
+Done, each with its tests:
+
+- **Password reset by email** goes through the company's email account (`platform/mail`). On a live system without one, no link is offered.
+- **Gift cards bought online** for a friend: `/gift-card/<branch>`, switched on per branch under Money, Till and online payment. Needs online payment and text messages. The card is made when the gateway confirms the money; the code goes by message and shows to the buyer for a day. AED 50 to 2,000.
+- **Printed receipt** for a card, pass or credit sale. The code is on paper only for the seller, within ten minutes; the print job keeps it sealed.
+- **Loyalty reward** is refused while a terminal or payment page is taking the bill.
+- **Checklist**: rows 7.11.4, 7.12.7, 7.12.8, 7.12.11, 7.12.13, 7.24.5 and the guest-money lines of the gaps and screens tables.
+
+Changes outside my modules: inbox (text kind `gift_card`, sealed code, registers the sender with payments), devices (a sealed code in a print job, filled in only for the printer), migration `2130_payments_gift_online.sql` in the payments range.
+
+Not done: nothing tried against a real payment company, text message provider, email provider or printer. A gift card cannot be topped up online. A message that fails to send is seen in the inbox; the buyer's page has the code for a day.
+
+Proof on the merged code is in section 9.
+
+
+## 9. Proof after the follow-ups
+
+- On the merge with `claude/stage-4` (3f9313fd): `pnpm lint` and `pnpm typecheck` clean, `npx vitest run` 265 files and 2336 tests passed, `pnpm build`, `pnpm e2e --trace off` 200 passed.
+- `bash deploy/test.sh mubinflow:test` ended "All good", on the image built from 13ddac95, before the last merge of stage 4.
+- The new pages were looked at in both languages (gift card page and its status), and the till settings card in English.
+- CI has not run: it runs only on `main` and pull requests.
