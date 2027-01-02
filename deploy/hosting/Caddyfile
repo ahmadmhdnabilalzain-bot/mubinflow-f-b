@@ -3,7 +3,7 @@
 {
 	on_demand_tls {
 		# A certificate is fetched only for a name this says yes to, so that nobody can make us fetch any number of them.
-		ask http://app:4000/api/guest/domain-allowed
+		ask http://primary:4000/api/guest/domain-allowed
 	}
 }
 

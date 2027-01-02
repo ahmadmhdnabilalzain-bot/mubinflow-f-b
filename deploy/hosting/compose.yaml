@@ -4,7 +4,7 @@ services:
   # The front door asks both programs and uses the one that answers, so that one can be replaced behind it.
   https:
     volumes: !override
-      - ./hosting/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${MF_HOSTING_CADDYFILE:-./hosting/Caddyfile}:/etc/caddy/Caddyfile:ro
       - certificates:/data
 
   # A second copy of the program, up only while a new version goes in (update.sh).
