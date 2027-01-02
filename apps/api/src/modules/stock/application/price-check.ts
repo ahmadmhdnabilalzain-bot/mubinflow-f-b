@@ -107,7 +107,7 @@ export async function alertDearBill(
         dishes: names.map((d) => d.name).join(', '),
         dishesAr: names.map((d) => d.nameAr ?? d.name).join('، '),
       },
-      link: '/stock/recipes',
+      link: found.dishes.length ? '/stock/price-shock' : '/stock/recipes',
       permission: 'stock.view_cost',
       dedupeKey: `stock.bill_dearer:${billId}:${ingredientId}`,
     })
