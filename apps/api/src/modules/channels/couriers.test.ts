@@ -137,7 +137,7 @@ describe('a courier of another company', () => {
     const driver = newId()
     await company.owner.call(channelsApi.saveDriver, {
       params: { id: driver },
-      body: { name: 'Bilal', expires: {} },
+      body: { name: 'Bilal', expires: { rider_permit: '2027-06-01' } },
     })
     const first = await order()
     await watch()
@@ -156,7 +156,7 @@ describe('a courier of another company', () => {
     const driver = newId()
     await company.owner.call(channelsApi.saveDriver, {
       params: { id: driver },
-      body: { name: 'Sami', expires: {} },
+      body: { name: 'Sami', expires: { rider_permit: '2027-06-01' } },
     })
     await company.owner.call(channelsApi.duty, { params: { id: driver }, body: { on: true } })
     await company.owner.call(channelsApi.duty, { params: { id: driver }, body: { on: false } })

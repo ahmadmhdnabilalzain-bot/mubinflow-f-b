@@ -124,6 +124,7 @@ export function operatorRoutes(implement: Implement): void {
 
   implement(leavingApi.closure, (ctx) => leaving.closure(ctx))
   implement(leavingApi.leave, (ctx, { body }) => leaving.leave(ctx, body))
+  implement(leavingApi.holdRecords, (ctx, { body }) => leaving.holdRecords(ctx, body.reason))
   implement(leavingApi.stay, (ctx) => leaving.stay(ctx))
   implement.public(statusApi.status, ({ services, now }) => notices.status(services, now))
   console(customersApi.operatorNotices, (ctx) => notices.listNotices(ctx))

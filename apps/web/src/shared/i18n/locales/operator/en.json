@@ -426,5 +426,13 @@
   "share.paid_on": "Paid {date}",
   "share.due": "Due {date}",
   "share.no_invoices": "No invoices yet.",
-  "share.mine": "What you owe us"
+  "share.mine": "What you owe us",
+  "hold.title": "Legal hold",
+  "hold.body": "While a dispute or an audit runs, say so here. Nothing is erased then, not even guests’ details if the account closes. Invoices, accounts and pay records are always kept.",
+  "hold.on": "Everything is being kept: {reason}",
+  "hold.why": "What it is for",
+  "hold.start": "Keep everything",
+  "hold.end": "End the hold",
+  "audit.records_held": "Records held",
+  "audit.hold_ended": "Legal hold ended"
 }
