@@ -85,7 +85,7 @@ export function saleLine(line: LineRow, share: Share): SaleLine {
     discountFils: share.discountFils + share.orderDiscountFils,
     amountFils: share.amountFils,
     vatCategory: line.vatCategory as SaleLine['vatCategory'],
-    chargeable: true,
+    chargeable: line.chargeable,
   }
 }
 

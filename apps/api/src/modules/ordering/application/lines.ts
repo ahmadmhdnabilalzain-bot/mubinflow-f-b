@@ -85,11 +85,17 @@ export async function priceLines(
   ctx: Ctx,
   order: OrderRow,
   inputs: readonly LineInput[],
-  options: { channel?: Channel; confirmedBy?: string } = {},
+  options: {
+    channel?: Channel
+    confirmedBy?: string
+    /** Of the person ordering, when that is not the order's guest. */
+    alsoAllergic?: readonly Allergen[]
+    alsoAvoids?: readonly string[]
+  } = {},
 ): Promise<{ lines: Priced[]; guest: OrderGuest | null }> {
   const channel = options.channel ?? (order.channel as Channel)
   const guest = await guestOf(ctx, order)
-  const avoids = guest?.avoids ?? []
+  const avoids = [...new Set([...(guest?.avoids ?? []), ...(options.alsoAvoids ?? [])])]
   let requests = inputs.map(requestOf)
   let resolved = await resolveLines(ctx, { channel, lines: requests })
   if (avoids.length > 0) {
@@ -99,7 +105,10 @@ export async function priceLines(
     })
     resolved = await resolveLines(ctx, { channel, lines: requests })
   }
-  const known = knownAllergies(order, guest?.allergies.map((a) => a.allergen) ?? [])
+  const known = knownAllergies(order, [
+    ...(guest?.allergies.map((a) => a.allergen) ?? []),
+    ...(options.alsoAllergic ?? []),
+  ])
   const conflicts = resolved.map((l) => l.allergens.filter((a) => known.includes(a)))
   const unconfirmed = resolved.flatMap((line, i) =>
     conflicts[i]?.length && !inputs[i]?.confirmAllergy
@@ -207,6 +216,7 @@ export async function insertLines(
   addedBy = ctx.actor.name,
   /** Who the log names. The log cannot be erased, so a guest is not named in it. */
   loggedBy = addedBy,
+  fromGuest = false,
 ): Promise<string[]> {
   const { count } = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -222,6 +232,7 @@ export async function insertLines(
     position: Number(count) + i + 1,
     state: typeof state === 'function' ? state(i) : state,
     addedBy,
+    fromGuest,
   }))
   await ctx.tx.insertInto('ordering.orderLine').values(rows).execute()
   // Together, so that countdown rows are always locked in the same order.

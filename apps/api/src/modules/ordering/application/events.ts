@@ -94,6 +94,13 @@ const unsigned = (note: string | null, names: readonly string[]) =>
 export async function forgetGuest(ctx: Ctx, guestId: string): Promise<void> {
   const branches = await branchesRunHere(ctx)
   if (branches.length === 0) return
+  // Their name and number are taken off the phones they ordered from too.
+  await ctx.tx
+    .updateTable('ordering.guestVisit')
+    .set({ guestId: null, name: null, phoneHash: null, phoneSealed: null })
+    .where('guestId', '=', guestId)
+    .where('branchId', 'in', branches)
+    .execute()
   const orders = await ctx.tx
     .selectFrom('ordering.guestOrder')
     .selectAll()
