@@ -20,6 +20,7 @@ export {
 export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
 export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
+export { billsInDoubt } from './application/doubts.ts'
 export {
   type AddedTip,
   addedTipsFor,
