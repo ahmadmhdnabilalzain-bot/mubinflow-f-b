@@ -7,11 +7,10 @@ import {
   ledgerApi,
   type RoomPosting,
 } from '@mubinflow/contracts'
-import { type Fils, newId } from '@mubinflow/core'
+import { businessDay, type Fils, newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useHasFeature } from '@/entities/account'
 import { useSession } from '@/entities/session'
-import { todayDate } from '@/features/segments/common.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -42,9 +41,15 @@ const TONES = {
   dropped: 'neutral',
 } as const
 
+/** Money given back is a minus, on screen and in the file the hotel gets. */
+const signed = (r: { kind: string; amountFils: number }) =>
+  r.kind === 'reversal' ? -r.amountFils : r.amountFils
+
 export default function HotelPage() {
   const t = useT('segments')
-  const [day, setDay] = useState(todayDate)
+  const { branch } = useSession()
+  // The business day: after midnight it is still yesterday's evening.
+  const [day, setDay] = useState(() => businessDay(new Date(), branch.closingHour))
   const postings = useApi(hotelApi.postings, { query: { day }, live: ['segments'] })
   return (
     <>
@@ -77,7 +82,7 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
   // The hotel owes only what it took or is still to be given.
   const sum = rows
     .filter((r) => r.state !== 'failed' && r.state !== 'dropped')
-    .reduce((s, r) => s + (r.kind === 'reversal' ? -r.amountFils : r.amountFils), 0)
+    .reduce((s, r) => s + signed(r), 0)
   return (
     <div className="grid gap-3">
       <p className="font-semibold">{t('hotel.total', { amount: format.money(sum) })}</p>
@@ -90,7 +95,7 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
           { key: 'guest', header: t('room.guest'), cell: (r) => r.guestName, optional: true },
           { key: 'kind', header: t('hotel.kind'), cell: (r) => t(`hotel.kind.${r.kind}`), optional: true },
           { key: 'time', header: t('time'), cell: (r) => format.time(r.at), optional: true },
-          { key: 'amount', header: t('amount'), align: 'end', cell: (r) => format.money(r.amountFils) },
+          { key: 'amount', header: t('amount'), align: 'end', cell: (r) => format.money(signed(r)) },
           {
             key: 'state',
             header: t('state'),
@@ -124,7 +129,9 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
             { header: t('room.number'), value: (r) => r.room },
             { header: t('room.guest'), value: (r) => r.guestName },
             { header: t('hotel.kind'), value: (r) => t(`hotel.kind.${r.kind}`) },
-            { header: t('amount'), value: (r) => r.amountFils, kind: 'money' },
+            { header: t('amount'), value: (r) => signed(r), kind: 'money' },
+            { header: t('day'), value: (r) => r.day, kind: 'date' },
+            { header: t('hotel.invoice'), value: (r) => r.invoiceNumber ?? '' },
             { header: t('state'), value: (r) => t(`hotel.state.${r.packageBilled ? 'package' : r.state}`) },
           ]}
         />
