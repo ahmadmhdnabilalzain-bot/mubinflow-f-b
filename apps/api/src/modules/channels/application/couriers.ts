@@ -31,7 +31,7 @@ import { type Offer, ranked, serves } from '../domain/courier-choice.ts'
 import { dispatchBlock, middayBlocked } from '../domain/rules.ts'
 import type { Courier, CourierStatus, CourierTrip } from '../infrastructure/couriers.ts'
 import { courierFor, courierSummary, saveCourierConnection } from './courier-connections.ts'
-import { driverRules } from './drivers.ts'
+import { driverRules, minutesBetween, transitRule } from './drivers.ts'
 import { stableId } from './shared.ts'
 
 type JobRow = Selectable<DB['channels.courierJob']>
@@ -408,6 +408,26 @@ const DELIVERY_OF: Record<CourierJobState, 'waiting' | 'assigned' | 'out' | 'del
   failed: 'failed',
 }
 
+/** Another company's rider is held to the same time on the road as our own: recorded when the food was out too long. */
+async function noteSlowCourier(ctx: Ctx, job: JobRow, status: CourierStatus, state: 'delivered' | 'failed') {
+  const row = await ctx.tx
+    .selectFrom('channels.delivery')
+    .select(['id', 'outAt'])
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', job.orderId)
+    .executeTakeFirst()
+  if (!row?.outAt) return
+  const until = (state === 'delivered' ? status.proof?.at : undefined) ?? ctx.now.toISOString()
+  const minutes = minutesBetween(row.outAt, Date.parse(until))
+  if (!(await transitRule(ctx, false))(minutes)) return
+  await ctx.emit('channels.delivery_overtime', {
+    deliveryId: row.id,
+    orderNumber: job.orderNumber,
+    minutes,
+    driverName: status.rider?.name ?? '',
+  })
+}
+
 /** Asks each courier where its rider is, and writes down what changed. */
 async function follow(ctx: Ctx, job: JobRow): Promise<void> {
   const row = await ctx.tx
@@ -433,6 +453,7 @@ async function follow(ctx: Ctx, job: JobRow): Promise<void> {
     .where('id', '=', job.id)
     .execute()
   const state = DELIVERY_OF[status.state]
+  if (state === 'delivered' || state === 'failed') await noteSlowCourier(ctx, job, status, state)
   await ctx.tx
     .updateTable('channels.delivery')
     .set({

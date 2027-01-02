@@ -326,7 +326,8 @@ async function receivingToday(ctx: Ctx, branch: Branch, day: string): Promise<To
     .where('businessDay', '=', day)
     .where('correctsId', 'is', null)
     .execute()
-  return { done: logs.length, expected: rule.count }
+  // A meal that reached a guest too late is filed as a delivery too, and is not goods coming in.
+  return { done: logs.filter((l) => l.problem !== 'too_long').length, expected: rule.count }
 }
 
 export async function todayView(ctx: Ctx): Promise<Today> {
