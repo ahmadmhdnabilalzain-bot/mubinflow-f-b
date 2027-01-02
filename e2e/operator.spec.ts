@@ -66,7 +66,7 @@ test('a customer is signed up, takes a plan, is invoiced and pays', async ({ pag
   await seller
     .getByRole('row', { name: new RegExp(about.name) })
     .first()
-    .getByRole('button', { name: 'Record payment' })
+    .getByRole('button', { name: 'Mark paid' })
     .click()
   await seller.getByLabel('Reference').fill('TT-100')
   await seller.getByRole('dialog').getByRole('button', { name: 'Record payment' }).click()

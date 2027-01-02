@@ -39,7 +39,9 @@ export function Invoices() {
                       target="_blank"
                       className="font-medium text-brand underline underline-offset-4"
                     >
-                      <bdi dir="ltr">{c.invoiceNumber}</bdi>
+                      <bdi dir="ltr" className="whitespace-nowrap">
+                        {c.invoiceNumber}
+                      </bdi>
                     </Link>
                   ),
                 },

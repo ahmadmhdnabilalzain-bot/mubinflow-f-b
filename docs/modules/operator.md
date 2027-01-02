@@ -1,0 +1,56 @@
+# Operator
+
+The console of the business that sells the system, and what a Company sees of its own account with it. Cloud only, except the licence.
+
+## What it does
+
+| Part | Place |
+| --- | --- |
+| Own sign-in of the seller's staff (owner, sales, support), second step required | `/operator/login`, `application/sign-in.ts`, `staff.ts` |
+| Customers with branches, venue servers, backups and what needs attention | `/operator`, `application/customers.ts`, `problems.ts` |
+| Plans, prices, subscriptions, trial, pause, late payment, notice of a stop | `application/subscriptions.ts`, `domain/account.ts` |
+| The one place that refuses what an account does not allow | `application/gate.ts` |
+| Invoices with VAT, payments, credit notes | `application/billing.ts` |
+| Support access, read only, with a list of what was looked at | `application/support.ts` |
+| Signed licence of a venue server | `application/licence.ts`, `domain/licence.ts` |
+| Export of everything, closing an account | `application/export.ts`, `leaving.ts` |
+| Messages to all customers and the status page | `application/notices.ts`, `/status` |
+
+## Starting it
+
+1. `node apps/api/src/cli.ts operator-owner you@company.ae Name` on the cloud prints a first password. From then on new companies start on a trial. An installation with no seller account never limits anything.
+2. Sign in at `/operator/login`, set up two-step sign-in, then fill in "Our business". That makes the seller a Company of its own: its invoices, VAT return and ledger are the product's.
+
+## What an account allows
+
+Changes apply when a business day starts, never during service, and are announced ahead.
+
+| State | When | Effect |
+| --- | --- | --- |
+| Trial, 30 days | new Company | Everything |
+| Trial over | 7 days after | Office limited. 30 days later: no new Orders |
+| Invoice unpaid | 14 days after due | Office limited. Selling never stops by itself |
+| Pause, at most 120 days a year | from the chosen day | No new Orders, reduced price, ends when the owner says |
+| Announced stop | at least 14 days' notice | No new Orders |
+
+"Office limited" means stock, purchasing, ledger, rota, staff, payroll, campaigns and new branches cannot be changed. Selling, booking, food safety, clocking in, reading and export stay. "No new Orders" lets open ones be added to and paid.
+
+## Decisions
+
+- Selling, menu, tables, payments, tax and the company are in every plan. What else a plan includes is in `contracts/src/operator/features.ts`; prices are in `operator.plan`.
+- A subscription keeps the price agreed. Invoices are in advance, no proration: a branch added mid-period is charged from the next one.
+- Payment is by transfer, cheque, cash or a link sent by hand, and is recorded by the seller. No card details anywhere.
+- The seller's tables are visible only to work across companies (row-level security). Invoice and note of the charge are written in one transaction.
+- Support is a read-only session of the Company's own screens. It never shows health notes, pay, identity documents or the export, and reads the cloud's copy of a venue.
+- Licence: signed with Ed25519, good for 90 days, renewed daily while connected. An old one warns from day 30 offline and limits the office after day 120. It never stops selling.
+- Closing an account forgets guests and removes logins. Invoices, books, stock and pay records stay.
+
+## Open
+
+- Deleting what was kept once the legal years have passed is not automated.
+- Closing leaves staff files, supplier contacts, messages of unknown numbers and connection secrets in the database.
+- The export is built in memory: fine for one restaurant's years, not for a large group with many photos.
+- One cloud process is assumed for the status page's figures, as for sync.
+- A server without any cloud is not limited until a licence file is loaded on it.
+- No card or online payment of the subscription, no reminder by email.
+- With a plan without guests, the till's guest search says it is not included instead of hiding.

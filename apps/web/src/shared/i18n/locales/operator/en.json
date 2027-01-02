@@ -372,5 +372,6 @@
   "errors.not_leaving": "The account is not set to close.",
   "errors.notice_backwards": "It ends before it starts.",
   "errors.work_needs_end": "Say when the planned work ends.",
-  "errors.work_in_service": "Planned work stays between 04:00 and 10:00, UAE time. Mark it as urgent if it cannot wait."
+  "errors.work_in_service": "Planned work stays between 04:00 and 10:00, UAE time. Mark it as urgent if it cannot wait.",
+  "invoice.record_short": "Mark paid"
 }

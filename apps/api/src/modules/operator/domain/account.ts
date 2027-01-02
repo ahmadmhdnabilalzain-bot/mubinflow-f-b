@@ -15,6 +15,8 @@ export const DAYS = {
   trialLimited: 30,
   /** An unpaid invoice limits the office this many days after it was due. Selling never stops by itself. */
   lateGrace: 14,
+  /** Reminded this long before an invoice is due. */
+  paymentNotice: 7,
   /** The shortest notice before the seller may stop an account. */
   suspensionNotice: 14,
   /** The longest pause within a year. */
@@ -92,7 +94,10 @@ export function standingOn(facts: AccountFacts, today: string): Standing {
       warnings.push({ code: 'limited_soon', on: limitedOn })
       return stand('full', 'payment_late')
     }
-    warnings.push({ code: 'payment_due', on: facts.unpaidSince })
+    // An invoice that has just been written needs no banner yet.
+    if (today >= addDays(facts.unpaidSince, -DAYS.paymentNotice)) {
+      warnings.push({ code: 'payment_due', on: facts.unpaidSince })
+    }
   }
   return stand('full', 'ok')
 }

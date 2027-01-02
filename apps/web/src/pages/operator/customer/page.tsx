@@ -202,7 +202,11 @@ function Customer({ customer: c }: { customer: CustomerDetail }) {
               {
                 key: 'number',
                 header: t('invoice.number'),
-                cell: (x) => <bdi dir="ltr">{x.invoiceNumber}</bdi>,
+                cell: (x) => (
+                  <bdi dir="ltr" className="whitespace-nowrap">
+                    {x.invoiceNumber}
+                  </bdi>
+                ),
               },
               {
                 key: 'period',

@@ -32,6 +32,8 @@ describe('a paying customer', () => {
   const late = { ...active, unpaidSince: '2027-03-15' }
 
   it('is limited two weeks after an invoice was due, and never stopped by itself', () => {
+    expect(at(late, '2027-03-07')).toEqual(['full', 'ok'])
+    expect(at(late, '2027-03-08')).toEqual(['full', 'ok', 'payment_due 2027-03-15'])
     expect(at(late, '2027-03-15')).toEqual(['full', 'ok', 'payment_due 2027-03-15'])
     expect(at(late, '2027-03-16')).toEqual(['full', 'payment_late', 'limited_soon 2027-03-30'])
     expect(at(late, '2027-03-29')).toEqual(['full', 'payment_late', 'limited_soon 2027-03-30'])

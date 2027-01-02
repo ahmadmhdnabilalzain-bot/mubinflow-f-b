@@ -10,6 +10,7 @@ import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
+import { openConsole } from './seller.ts'
 import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
@@ -67,6 +68,11 @@ export async function seedDemo(
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
+    await venue.settle()
+    const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
+    if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')
+    const { company } = await new Client(app, { token: restaurant.token }).call(identityApi.me)
+    await openConsole(app, clock, company.id)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

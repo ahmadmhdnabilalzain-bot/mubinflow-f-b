@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
 import {
   Badge,
   Button,
@@ -57,19 +58,31 @@ export default function OpenInvoicesPage() {
                   key: 'name',
                   header: t('customers.name'),
                   cell: (c) => (
-                    <Link
-                      to={`/operator/customers/${c.customerId}`}
-                      className="font-medium text-brand underline"
-                    >
-                      <bdi>{c.customerName}</bdi>
-                    </Link>
+                    <span className="grid gap-0.5">
+                      <Link
+                        to={`/operator/customers/${c.customerId}`}
+                        className="font-medium text-brand underline"
+                      >
+                        <bdi>{c.customerName}</bdi>
+                      </Link>
+                      {/* On a phone the due date has no column of its own. */}
+                      <span
+                        className={cx('text-sm md:hidden', c.dueOn < today ? 'text-danger' : 'text-ink-soft')}
+                      >
+                        {t('invoice.due', { date: format.date(c.dueOn) })}
+                      </span>
+                    </span>
                   ),
                 },
                 {
                   key: 'number',
                   header: t('invoice.number'),
                   optional: true,
-                  cell: (c) => <bdi dir="ltr">{c.invoiceNumber}</bdi>,
+                  cell: (c) => (
+                    <bdi dir="ltr" className="whitespace-nowrap">
+                      {c.invoiceNumber}
+                    </bdi>
+                  ),
                 },
                 {
                   key: 'total',
@@ -80,6 +93,7 @@ export default function OpenInvoicesPage() {
                 {
                   key: 'due',
                   header: t('invoice.due_on'),
+                  optional: true,
                   cell: (c) => (
                     <Badge tone={c.dueOn < today ? 'danger' : 'neutral'}>{format.date(c.dueOn)}</Badge>
                   ),
@@ -89,14 +103,9 @@ export default function OpenInvoicesPage() {
                   header: '',
                   align: 'end',
                   cell: (c) => (
-                    <span className="flex flex-wrap justify-end gap-1">
-                      <Button size="sm" onClick={() => setPaying(c)}>
-                        {t('invoice.record')}
-                      </Button>
-                      <Button size="sm" variant="quiet" onClick={() => setCancelling(c)}>
-                        {t('invoice.cancel')}
-                      </Button>
-                    </span>
+                    <Button size="sm" onClick={() => setPaying(c)}>
+                      {t('invoice.record_short')}
+                    </Button>
                   ),
                 },
               ]}
@@ -104,13 +113,30 @@ export default function OpenInvoicesPage() {
           )
         }
       </QueryView>
-      {paying && <RecordPayment charge={paying} onClose={() => setPaying(null)} />}
+      {paying && (
+        <RecordPayment
+          charge={paying}
+          onClose={() => setPaying(null)}
+          onTakeBack={() => {
+            setCancelling(paying)
+            setPaying(null)
+          }}
+        />
+      )}
       {cancelling && <CancelInvoice charge={cancelling} onClose={() => setCancelling(null)} />}
     </>
   )
 }
 
-function RecordPayment({ charge, onClose }: { charge: OpenCharge; onClose: () => void }) {
+function RecordPayment({
+  charge,
+  onClose,
+  onTakeBack,
+}: {
+  charge: OpenCharge
+  onClose: () => void
+  onTakeBack: () => void
+}) {
   const t = useT('operator')
   const format = useFormat()
   const errorText = useErrorText('operator')
@@ -135,9 +161,14 @@ function RecordPayment({ charge, onClose }: { charge: OpenCharge; onClose: () =>
       title={t('invoice.record')}
       description={`${charge.customerName} · ${format.money(charge.totalFils)}`}
       footer={
-        <Button type="submit" form="payment" busy={record.isPending}>
-          {t('invoice.record')}
-        </Button>
+        <>
+          <Button variant="quiet" onClick={onTakeBack}>
+            {t('invoice.cancel')}
+          </Button>
+          <Button type="submit" form="payment" busy={record.isPending}>
+            {t('invoice.record')}
+          </Button>
+        </>
       }
     >
       <form id="payment" onSubmit={submit} className="grid gap-4">
