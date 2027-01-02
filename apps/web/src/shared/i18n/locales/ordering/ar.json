@@ -917,5 +917,8 @@
   "errors.ramadan_permit": "تتطلب الطلبات الخارجية في هذا الوقت من رمضان تصريح نهار رمضان.",
   "notice.save": "حفظ الشروط",
   "errors.serve_licence_missing": "سجّلوا رخصة الكحول في الامتثال قبل بيعه.",
-  "errors.serve_not_self_order": "يرجى طلب هذا المشروب من أحد الموظفين."
+  "errors.serve_not_self_order": "يرجى طلب هذا المشروب من أحد الموظفين.",
+  "line.holds_pork": "لحم خنزير",
+  "line.holds_alcohol": "كحول",
+  "errors.alcohol_offer": "المشروبات المجانية وعدة مشروبات بسعر واحد غير مسموحة هنا."
 }

@@ -200,5 +200,7 @@
   "errors.no_transmitter": "لا يوجد مرسل لأجهزة التنبيه هنا.",
   "labels.prefixes": "ملصقات السعر تبدأ بـ",
   "labels.wrong": "رقمان من 20 إلى 29 باستثناء 21",
-  "audit.scale_labels_saved": "غيّر طريقة قراءة ملصقات الميزان"
+  "audit.scale_labels_saved": "غيّر طريقة قراءة ملصقات الميزان",
+  "paper.holds_pork": "لحم خنزير",
+  "paper.holds_alcohol": "كحول"
 }

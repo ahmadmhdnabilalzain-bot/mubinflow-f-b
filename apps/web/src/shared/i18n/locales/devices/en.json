@@ -200,5 +200,7 @@
   "errors.no_transmitter": "No buzzer transmitter is set up here.",
   "labels.prefixes": "Labels with a price start with",
   "labels.wrong": "Two digits from 20 to 29, but not 21",
-  "audit.scale_labels_saved": "Changed how scale labels are read"
+  "audit.scale_labels_saved": "Changed how scale labels are read",
+  "paper.holds_pork": "PORK",
+  "paper.holds_alcohol": "ALCOHOL"
 }

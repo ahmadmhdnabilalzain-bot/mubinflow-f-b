@@ -439,5 +439,11 @@
   "errors.token_one_drink": "رمز المشروب يغطي مشروباً واحداً",
   "errors.token_too_dear": "سعر هذا أعلى مما يغطيه رمز المشروب",
   "errors.serve_licence_missing": "سجّلوا الرخصة في الامتثال أولاً",
-  "errors.serve_not_self_order": "اطلبوا من أحد الموظفين"
+  "errors.serve_not_self_order": "اطلبوا من أحد الموظفين",
+  "errors.alcohol_offer": "المشروبات المجانية وعدة مشروبات بسعر واحد غير مسموحة هنا.",
+  "settings.credit_alcohol": "هل يُدفع ثمن الكحول من رصيد الدخول؟",
+  "settings.credit_alcohol_hint": "إلى أن تجيبوا: لا في أبوظبي، ونعم في غيرها.",
+  "settings.credit_alcohol.unasked": "لم تتم الإجابة بعد",
+  "settings.credit_alcohol.allow": "نعم، رخصتنا تسمح",
+  "settings.credit_alcohol.block": "لا"
 }

@@ -1,5 +1,7 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { useRecipeMarks } from '../../platform/recipe-marks.ts'
 import { askOwner, moveJoinedStock } from './application/decisions.ts'
+import { dishMarks } from './application/dish-marks.ts'
 import { alertLow } from './application/ingredients.ts'
 import { onBatchBlocked, onBatchDisposed } from './application/recalls.ts'
 import {
@@ -14,6 +16,8 @@ import {
 } from './application/sales.ts'
 import { onTransfersArrived } from './application/transfers.ts'
 import { stockRoutes } from './http/routes.ts'
+
+useRecipeMarks(dishMarks)
 
 /** The only file other modules may import from stock. */
 export { assertStorable } from './application/apart.ts'

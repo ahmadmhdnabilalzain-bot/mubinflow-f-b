@@ -2,8 +2,10 @@ import type { Branch, CheckProblem } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { porkStatusOf, storedAnswers } from '../../compliance/index.ts'
 import { checkMenu, type ItemFacts, type MenuFacts } from '../domain/checks.ts'
+import { marked } from './recipe-marks.ts'
 import { openBranches, today } from './shared.ts'
 
 /** Loads what the publishing rules look at, for some menus. itemIds limits it to those items. */
@@ -59,7 +61,10 @@ async function menuFacts(
 async function itemFacts(ctx: Ctx, ids: readonly string[]): Promise<Map<string, ItemFacts>> {
   const { tx } = ctx
   if (ids.length === 0) return new Map()
-  const items = await tx.selectFrom('catalog.item').selectAll().where('id', 'in', ids).execute()
+  const marks = await recipeMarks(ctx)
+  const items = (await tx.selectFrom('catalog.item').selectAll().where('id', 'in', ids).execute()).map((i) =>
+    marked(i, marks),
+  )
   const options = await tx
     .selectFrom('catalog.itemOptionGroup as l')
     .innerJoin('catalog.optionGroup as g', 'g.id', 'l.groupId')

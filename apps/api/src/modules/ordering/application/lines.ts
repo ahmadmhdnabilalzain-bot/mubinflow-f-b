@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import {
   type LineRequest,
   lineAmount,
@@ -122,6 +123,19 @@ export async function priceLines(
       return line ? withWishes(r, line, avoids) : r
     })
     resolved = await resolveLines(ctx, { ...who, lines: requests })
+  }
+  // An extra made with pork or alcohol, by its recipe, makes the dish one that holds it.
+  const extras = (await recipeMarks(ctx)).options
+  for (const line of resolved) {
+    for (const dish of [line, ...line.parts]) {
+      const added = dish.options.flatMap((o) => extras.get(o.optionId ?? '') ?? [])
+      if (added.length === 0) continue
+      dish.item = {
+        ...dish.item,
+        containsPork: dish.item.containsPork || added.some((a) => a.pork),
+        containsAlcohol: dish.item.containsAlcohol || added.some((a) => a.alcohol),
+      }
+    }
   }
   if (resolved.some((l) => [l, ...l.parts].some((d) => d.item.containsPork))) {
     const pork = await porkStatusHere(ctx)

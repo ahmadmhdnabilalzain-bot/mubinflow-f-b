@@ -656,5 +656,6 @@
   "private.intro": "Parties and functions in your own rooms: inquiry, quotation, deposit and final invoice.",
   "private.area": "Room or area held",
   "private.end": "Until",
-  "errors.area_taken": "Another event has this room then"
+  "errors.area_taken": "Another event has this room then",
+  "errors.alcohol_offer": "Free drinks and several drinks for one price are not allowed here."
 }

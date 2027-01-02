@@ -619,5 +619,6 @@
   "errors.subscription_ended": "انتهى هذا الاشتراك",
   "errors.subscription_paused": "استأنف الاشتراك قبل تجديده",
   "errors.subscription_lapsed": "انتهى هذا الشهر: جدّده أولاً",
-  "errors.renew_early": "يمكن التجديد خلال الأسبوع الأخير"
+  "errors.renew_early": "يمكن التجديد خلال الأسبوع الأخير",
+  "errors.alcohol_offer": "المشروبات المجانية وعدة مشروبات بسعر واحد غير مسموحة هنا."
 }

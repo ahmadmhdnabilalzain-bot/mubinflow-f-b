@@ -12,9 +12,11 @@ import { creditToShow } from '@mubinflow/contracts'
 import { endsAt, localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
+import { marked } from './recipe-marks.ts'
 import { stockAllergens } from './stock-allergens.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
@@ -126,6 +128,7 @@ async function loadItems(
   const all = [...new Set([...ids, ...choices.map((c) => c.itemId)])]
   const branch = await getBranch(ctx)
   const noAlcohol = menuRules(branch, localDate(ctx.now)).some((r) => r.requirement === 'no_alcohol')
+  const marks = await recipeMarks(ctx)
   const rows = (
     await tx
       .selectFrom('catalog.item')
@@ -134,10 +137,12 @@ async function loadItems(
       .where('status', '=', 'active')
       .orderBy('name')
       .execute()
-  ).filter(
-    (r) =>
-      !r.notInBranches.includes(branch.id) && !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
   )
+    .map((r) => marked(r, marks))
+    .filter(
+      (r) =>
+        !r.notInBranches.includes(branch.id) && !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
+    )
   const sold = new Set(rows.map((r) => r.id))
   const links = await tx
     .selectFrom('catalog.itemOptionGroup as l')

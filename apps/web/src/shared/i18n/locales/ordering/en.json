@@ -901,5 +901,8 @@
   "errors.ramadan_permit": "Takeaway at this hour in Ramadan needs the daytime permit.",
   "notice.save": "Save terms",
   "errors.serve_licence_missing": "Record the alcohol licence under Compliance before selling alcohol.",
-  "errors.serve_not_self_order": "Please ask a member of staff for this drink."
+  "errors.serve_not_self_order": "Please ask a member of staff for this drink.",
+  "line.holds_pork": "Pork",
+  "line.holds_alcohol": "Alcohol",
+  "errors.alcohol_offer": "Free drinks and several drinks for one price are not allowed here."
 }

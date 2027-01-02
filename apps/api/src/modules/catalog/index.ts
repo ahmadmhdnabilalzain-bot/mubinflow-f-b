@@ -29,7 +29,9 @@ export {
   offerDiscountIds,
   offersFor,
   recordUses,
+  singleDrinksHere,
 } from './application/promotions.ts'
+export { marksOfItems } from './application/recipe-marks.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,

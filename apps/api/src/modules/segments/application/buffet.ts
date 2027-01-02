@@ -1,6 +1,7 @@
 import { BuffetRules, type Sitting } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
+import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { listTables } from '../../floor/index.ts'
 import { placeStaffOrder } from '../../ordering/index.ts'
 import { childPrice } from '../domain/counter.ts'
@@ -29,6 +30,12 @@ export async function saveBuffetRules(ctx: Ctx, input: BuffetRules) {
   await requireVenue(ctx, BUFFET)
   if (input.childUpTo < input.freeUnder) {
     throw invalid('child_limits', 'The child price ends before free eating does')
+  }
+  // A drinks package with alcohol in it is "all you can drink", which Abu Dhabi does not allow.
+  if (input.drinksItemId && (await singleDrinksHere(ctx))) {
+    if ((await alcoholicItems(ctx, [input.drinksItemId])).size > 0) {
+      throw invalid('alcohol_offer', 'Free drinks and several drinks for one price are not allowed here')
+    }
   }
   await ctx.saveSetting(SETTING, input)
   await ctx.audit('segments.buffet_set', { details: input })

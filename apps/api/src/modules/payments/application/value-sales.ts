@@ -3,6 +3,7 @@ import { normalisePhone } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { openDrawer } from '../../devices/index.ts'
 import { codeForSale, guestContact, issue, listValue } from '../../guests/index.ts'
 import { assertSelling, getBranch } from '../../identity/index.ts'
@@ -64,6 +65,11 @@ export async function sellValue(
   // A transfer is money the till never sees.
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
   const shift = input.method === 'cash' ? await requireShift(ctx) : await myShift(ctx)
+  if (input.kind === 'pass' && (await singleDrinksHere(ctx))) {
+    if ((await alcoholicItems(ctx, input.menuItemIds ?? [])).size > 0) {
+      throw invalid('alcohol_offer', 'Free drinks and several drinks for one price are not allowed here')
+    }
+  }
   const { id: accountId } = await issue(
     ctx,
     {

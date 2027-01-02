@@ -619,5 +619,6 @@
   "errors.subscription_ended": "This subscription has ended",
   "errors.subscription_paused": "Resume it before renewing",
   "errors.subscription_lapsed": "This month is over: renew it first",
-  "errors.renew_early": "It can be renewed in the week before it ends"
+  "errors.renew_early": "It can be renewed in the week before it ends",
+  "errors.alcohol_offer": "Free drinks and several drinks for one price are not allowed here."
 }

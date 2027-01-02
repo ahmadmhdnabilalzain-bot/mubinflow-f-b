@@ -12,6 +12,7 @@ import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { chargeHouseAccount, paymentsOnNoAccount } from '../../ledger/index.ts'
 import { checkForPayment, orderView } from '../../ordering/index.ts'
@@ -199,8 +200,16 @@ async function coveredOf(
   check: { checkId: string; orderId: string; totalFils: number; openFils: number },
   excluded: readonly string[],
 ): Promise<number> {
-  if (excluded.length === 0) return check.openFils
   const order = await orderView(ctx, check.orderId)
+  // Abu Dhabi: a meal package pours no alcohol for its one price.
+  if (await singleDrinksHere(ctx)) {
+    const drinks = await alcoholicItems(
+      ctx,
+      order.lines.flatMap((l) => l.menuItemId ?? []),
+    )
+    excluded = [...excluded, ...drinks]
+  }
+  if (excluded.length === 0) return check.openFils
   const itemOf = new Map(order.lines.map((l) => [l.id, l.menuItemId]))
   const lines = order.checks.find((c) => c.id === check.checkId)?.lines ?? []
   const all = lines.reduce((s, l) => s + l.amountFils, 0)

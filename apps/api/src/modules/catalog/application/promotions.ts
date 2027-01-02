@@ -12,6 +12,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { getBranch, listBranches } from '../../identity/index.ts'
 import { appliesHere } from '../domain/pricing.ts'
 import { applyPromotions, type Promotion } from '../domain/promotions.ts'
@@ -37,7 +38,8 @@ async function drinkOffers<T extends OfferTerms>(ctx: Ctx, offers: readonly T[])
     .where((eb) => eb.or([eb('containsAlcohol', '=', true), eb('type', '=', 'alcohol')]))
     .where('id', 'in', ids.length > 0 ? ids : [null])
     .execute()
-  const alcohol = new Set(drinks.map((d) => d.id))
+  const recipes = (await recipeMarks(ctx)).items
+  const alcohol = new Set([...drinks.map((d) => d.id), ...ids.filter((id) => recipes.get(id)?.alcohol)])
   return new Set(
     offers.filter((o) =>
       isDrinkOffer({
@@ -48,6 +50,11 @@ async function drinkOffers<T extends OfferTerms>(ctx: Ctx, offers: readonly T[])
       }),
     ),
   )
+}
+
+/** Abu Dhabi: no free drinks and not several for one price, however they would be given. */
+export async function singleDrinksHere(ctx: Ctx): Promise<boolean> {
+  return singleDrinks(await getBranch(ctx, ctx.branch), localDate(ctx.now))
 }
 
 const singleDrinks = (branch: { emirate: Branch['emirate']; insideHotel: boolean }, day: string) =>

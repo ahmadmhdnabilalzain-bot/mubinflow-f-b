@@ -439,5 +439,11 @@
   "errors.token_one_drink": "A drink token covers one drink",
   "errors.token_too_dear": "This costs more than a drink token covers",
   "errors.serve_licence_missing": "Record the licence under Compliance first",
-  "errors.serve_not_self_order": "Ask a member of staff"
+  "errors.serve_not_self_order": "Ask a member of staff",
+  "errors.alcohol_offer": "Free drinks and several drinks for one price are not allowed here.",
+  "settings.credit_alcohol": "May entry credit pay for alcohol?",
+  "settings.credit_alcohol_hint": "Until you answer, it does not in Abu Dhabi and does elsewhere.",
+  "settings.credit_alcohol.unasked": "Not answered yet",
+  "settings.credit_alcohol.allow": "Yes, our licence allows it",
+  "settings.credit_alcohol.block": "No"
 }

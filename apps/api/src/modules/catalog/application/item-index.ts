@@ -1,5 +1,6 @@
 import type { IndexedItem, ItemType } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { stockAllergens } from './stock-allergens.ts'
 
 /** Every menu item with its sections and options, also those no longer sold, so old records keep their names. */
@@ -67,5 +68,6 @@ export async function alcoholicItems(ctx: Ctx, ids: readonly string[]): Promise<
     .where('id', 'in', ids)
     .where((eb) => eb.or([eb('containsAlcohol', '=', true), eb('type', '=', 'alcohol')]))
     .execute()
-  return new Set(found.map((i) => i.id))
+  const recipes = (await recipeMarks(ctx)).items
+  return new Set([...found.map((i) => i.id), ...ids.filter((id) => recipes.get(id)?.alcohol)])
 }

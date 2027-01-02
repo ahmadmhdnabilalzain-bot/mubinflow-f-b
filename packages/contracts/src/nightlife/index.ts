@@ -18,6 +18,8 @@ export const NightSettings = z.object({
   shortfallRule: z.enum(['charge', 'waive']).default('charge'),
   /** What one manager may give away in one night, and how many drink tokens. */
   compLimitFils: Money.default(50_000),
+  /** May entry credit pay for alcohol? Unanswered: not in Abu Dhabi, yes elsewhere. */
+  creditForAlcohol: z.enum(['unasked', 'allow', 'block']).default('unasked'),
   tokenLimit: z.int().min(0).max(1000).default(20),
   /** A drink token is for one drink priced up to this, never a bottle. */
   tokenMaxFils: Money.default(10_000),
