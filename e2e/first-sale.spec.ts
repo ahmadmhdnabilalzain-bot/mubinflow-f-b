@@ -41,6 +41,8 @@ async function signUpByHand(page: Page, w: Walk, branch: string, venue: string, 
   await w.type(page.getByLabel('Email'), `walk-${crypto.randomUUID().slice(0, 8)}@example.com`)
   await w.type(page.getByLabel('Password'), 'correct horse battery')
   await w.tap(w.button('Create company'))
+  // Going to another page before the answer is back would leave the person signed out.
+  await expect(page).not.toHaveURL(/sign-up/)
 }
 
 /** The two things a sale needs: the charges looked at and a menu. */
