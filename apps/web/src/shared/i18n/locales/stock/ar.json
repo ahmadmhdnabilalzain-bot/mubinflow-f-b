@@ -473,5 +473,14 @@
   "audit.substitute_stopped": "أوقف استخدام بديل",
   "errors.substitute_same": "اختر مكوّنين مختلفين.",
   "errors.substitute_measure": "يجب أن يُقاس الاثنان بالطريقة نفسها.",
-  "errors.substitute_in_use": "يوجد بديل له قيد الاستخدام هنا."
+  "errors.substitute_in_use": "يوجد بديل له قيد الاستخدام هنا.",
+  "ingredient.pork": "يحتوي على لحم الخنزير (يُحفظ في مخزن مستقل)",
+  "places.keeps": "يحفظ",
+  "places.keeps_any": "غير ذلك",
+  "places.keeps_pork": "لحم الخنزير فقط",
+  "places.keeps_alcohol": "المشروبات الكحولية فقط",
+  "errors.pork_apart": "يُحفظ لحم الخنزير في مخزن مستقل",
+  "errors.alcohol_apart": "تُحفظ المشروبات الكحولية في مخزن خاص بها",
+  "errors.pork_needs_store": "خصّص مخزناً للحم الخنزير قبل استلامه",
+  "errors.room_holds_other": "انقل من هذا المخزن ما لا يجوز بقاؤه فيه أولاً"
 }

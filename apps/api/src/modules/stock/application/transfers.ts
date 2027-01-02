@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
+import { assertStorable } from './apart.ts'
 import { loadBook } from './book.ts'
 import { ingredientIndex } from './ingredients.ts'
 import { post, today } from './movements.ts'
@@ -429,6 +430,10 @@ export async function moveTransfer(
       line,
       qty: given.find((g) => g.ingredientId === line.ingredientId)?.qty ?? line.sentQty ?? 0,
     }))
+    await assertStorable(
+      ctx,
+      arrived.filter((a) => a.qty > 0).map((a) => a.line.ingredientId),
+    )
     for (const { line, qty } of arrived) {
       await ctx.tx
         .updateTable('stock.transferLine')

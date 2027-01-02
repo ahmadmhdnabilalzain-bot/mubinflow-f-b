@@ -524,5 +524,7 @@
   "notice.received_warm": "Delivery too warm: {name} at {temp} °C",
   "notice.incident_reported": "Incident {number}: {what}",
   "notice.checks_missed": "Safety checks missed: {count}",
-  "notice.violation_overdue": "Violation past its deadline: {text}"
+  "notice.violation_overdue": "Violation past its deadline: {text}",
+  "serving.licensed_only": "Serve alcohol only in the marked areas",
+  "serving.licensed_only_hint": "Mark the areas your licence covers on the Tables page. A bill with no table is served at the bar."
 }

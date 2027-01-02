@@ -538,5 +538,6 @@
   "notice.supplier_sent": "أرسل {supplier} شيئاً من صفحته",
   "audit.supplier_link_made": "أنشأ رابطاً لمورّد",
   "audit.supplier_answered": "ردّ على ما أرسله مورّد",
-  "errors.deposit_recorded": "سُجّلت عبوات لهذا العربون. أرجعها من صفحة العبوات المرتجعة بدلاً من ذلك"
+  "errors.deposit_recorded": "سُجّلت عبوات لهذا العربون. أرجعها من صفحة العبوات المرتجعة بدلاً من ذلك",
+  "errors.pork_needs_store": "خصّص مخزناً للحم الخنزير قبل استلامه"
 }

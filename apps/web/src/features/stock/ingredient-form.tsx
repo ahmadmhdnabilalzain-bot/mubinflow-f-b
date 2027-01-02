@@ -13,6 +13,7 @@ import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import {
   Button,
+  CheckboxField,
   ChipGroup,
   Dialog,
   IconButton,
@@ -55,6 +56,7 @@ export function IngredientForm({
     bottleQty: ingredient?.bottleQty ?? null,
     plasticItem: ingredient?.plasticItem ?? null,
     recycled: ingredient?.recycled ?? false,
+    containsPork: ingredient?.containsPork ?? false,
     status: ingredient?.status ?? ('active' as Ingredient['status']),
     packs: (ingredient?.packs ?? []).map((p) => ({ ...p, key: p.id, qty: p.qty as number | null })),
   })
@@ -225,6 +227,11 @@ export function IngredientForm({
           value={form.allergens}
           onChange={(allergens) => set({ allergens })}
           options={ALLERGENS.map((a) => ({ value: a, label: t(`allergen.${a}`) }))}
+        />
+        <CheckboxField
+          label={t('ingredient.pork')}
+          checked={form.containsPork}
+          onChange={(containsPork) => set({ containsPork })}
         />
         {form.category === 'alcohol' && (
           <QtyField

@@ -91,6 +91,7 @@ Every number lives in a dated rules table by emirate, so a change in the law is 
 - Whether Dubai's 7% is being collected today. It was waived in 2026 and no official end date was found.
 - Whether VAT is charged on the municipality fee, and the fee on the service charge. On a AED 100 order this moves the total between AED 122.50 and 123.59.
 - Fee rates in Ajman, Fujairah and Umm Al Quwain.
+- Whether a refundable deposit on a container (keg, crate, gas bottle) carries VAT. The system books what the supplier's bill says. For the tax agent.
 
 ## 4. What is in the box
 

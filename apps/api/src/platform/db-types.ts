@@ -1127,6 +1127,7 @@ export interface FloorArea {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  licensed: Generated<boolean>
 }
 
 export interface FloorDiningTable {
@@ -6015,6 +6016,7 @@ export interface StockIngredient {
   rowVersion: Generated<number>
   rowNode: string | null
   mergedInto: string | null
+  containsPork: Generated<boolean>
 }
 
 export interface StockLevel {
@@ -6096,6 +6098,7 @@ export interface StockPlace {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  keeps: Generated<'any' | 'pork' | 'alcohol'>
 }
 
 export interface StockPrice {

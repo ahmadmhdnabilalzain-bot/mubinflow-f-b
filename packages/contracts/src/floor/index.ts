@@ -46,6 +46,7 @@ export const FloorArea = z.object({
   smoking: z.boolean(),
   outdoor: z.boolean(),
   position: z.int(),
+  licensed: z.boolean(),
 })
 export type FloorArea = z.infer<typeof FloorArea>
 
@@ -57,6 +58,8 @@ export const AreaInput = z.object({
   nameAr: OptionalText,
   smoking: z.boolean().default(false),
   outdoor: z.boolean().default(false),
+  /** Covered by the liquor licence. */
+  licensed: z.boolean().default(false),
 })
 export type AreaInput = z.infer<typeof AreaInput>
 
