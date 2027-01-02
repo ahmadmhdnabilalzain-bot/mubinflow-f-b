@@ -573,8 +573,8 @@ export const ReceiptLineInput = z.object({
   packQty: Qty.min(1),
   /** Packs accepted, in thousandths. */
   packs: Qty,
-  /** Price of one pack without VAT. */
-  priceFils: Money,
+  /** Price of one pack without VAT. Left out by somebody who may not see prices. */
+  priceFils: Money.nullish(),
   batchCode: OptionalText,
   expiresOn: IsoDate.nullish(),
   temperatureTenthC: z.int().min(-600).max(1000).nullish(),
@@ -633,6 +633,46 @@ export const Receipt = z.object({
   lines: z.array(ReceiptLine),
 })
 export type Receipt = z.infer<typeof Receipt>
+
+export const ReceivingOrder = PurchaseOrder.pick({
+  id: true,
+  number: true,
+  supplierId: true,
+  supplierName: true,
+  supplierNameAr: true,
+}).extend({
+  lines: z.array(
+    PurchaseOrderLineInput.pick({ ingredientId: true, packName: true, packQty: true, packs: true }).extend({
+      id: Id,
+      receivedQty: z.int(),
+      priceFils: Money.nullable(),
+    }),
+  ),
+})
+export type ReceivingOrder = z.infer<typeof ReceivingOrder>
+
+export const ReceivingBoard = z.object({
+  /** Whether this person sees what things cost. */
+  prices: z.boolean(),
+  suppliers: z.array(Supplier.pick({ id: true, name: true, nameAr: true })),
+  ingredients: z.array(BuyIngredient),
+  /** Those waiting for a delivery. */
+  orders: z.array(ReceivingOrder),
+  receipts: z.array(
+    Receipt.pick({
+      id: true,
+      supplierName: true,
+      supplierNameAr: true,
+      receivedOn: true,
+      photoFileId: true,
+      billed: true,
+    }).extend({
+      valueFils: z.int().nullable(),
+      lines: z.array(ReceiptLine.pick({ refusedPacks: true, consigned: true })),
+    }),
+  ),
+})
+export type ReceivingBoard = z.infer<typeof ReceivingBoard>
 
 /** Accounts a bill line can go to. "stock" is for ingredients and packaging. */
 export const EXPENSE_ACCOUNTS = [
@@ -1354,6 +1394,14 @@ export const purchasingApi = {
     scope: 'branch',
     response: z.array(Receipt),
   }),
+  receiving: endpoint({
+    method: 'GET',
+    path: '/purchasing/receiving',
+    summary: 'What a delivery is received against, without prices for those who may not see them',
+    access: 'purchasing.receive',
+    scope: 'branch',
+    response: ReceivingBoard,
+  }),
   receive: endpoint({
     method: 'POST',
     path: '/purchasing/receipts',
@@ -1361,7 +1409,7 @@ export const purchasingApi = {
     access: 'purchasing.receive',
     scope: 'branch',
     body: ReceiptInput,
-    response: z.object({ id: Id, valueFils: z.int() }),
+    response: z.object({ id: Id, valueFils: z.int().nullable() }),
   }),
 
   returnables: endpoint({

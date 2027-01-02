@@ -1,4 +1,4 @@
-import type { Receipt, ReceiptInput } from '@mubinflow/contracts'
+import type { PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { receivingLimit } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
@@ -8,6 +8,7 @@ import { hasFile, protectFile } from '../../../platform/files.ts'
 import { assertStorable, ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
+import { deliveryPrices } from './delivery-prices.ts'
 import { listOrders } from './orders.ts'
 import { getSupplier } from './suppliers.ts'
 
@@ -21,8 +22,7 @@ export async function receive(
   options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
 ) {
   const supplier = await getSupplier(ctx, input.supplierId)
-  /** The ingredient of each line of the order. */
-  let orderLines = new Map<string, string>()
+  let orderLines = new Map<string, PurchaseOrder['lines'][number]>()
   if (input.orderId) {
     const order = await ctx.tx
       .selectFrom('purchasing.order')
@@ -36,19 +36,23 @@ export async function receive(
       throw conflict('order_state', 'This order is not waiting for a delivery')
     }
     const [found] = await listOrders(ctx, input.orderId)
-    orderLines = new Map(found?.lines.map((l) => [l.id, l.ingredientId]))
+    orderLines = new Map(found?.lines.map((l) => [l.id, l]))
   }
-  const asked = [...input.lines.map((l) => l.ingredientId), ...orderLines.values()]
+  const asked = [...input.lines, ...orderLines.values()].map((l) => l.ingredientId)
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(asked)])).map((i) => [i.id, i]))
   await assertStorable(
     ctx,
     input.lines.map((l) => l.ingredientId),
   )
   const day = localDate(ctx.now)
-  const lines = input.lines.map((line) => {
+  // Somebody who may not see prices does not set them either.
+  const known = ctx.can('purchasing.view')
+    ? null
+    : await deliveryPrices(ctx, input.supplierId, input.lines, orderLines)
+  const lines = input.lines.map((line, i) => {
     const ingredient = ingredients.get(line.ingredientId)
     if (!ingredient) throw notFound('Ingredient')
-    const ordered = line.orderLineId ? orderLines.get(line.orderLineId) : undefined
+    const ordered = line.orderLineId ? orderLines.get(line.orderLineId)?.ingredientId : undefined
     if (line.orderLineId && !ordered) throw notFound('Order line')
     // A substitute counts towards the ordered line, so it has to be measured the same way.
     if (ordered && ingredients.get(ordered)?.baseUnit !== ingredient.baseUnit) {
@@ -79,11 +83,16 @@ export async function receive(
         })
       }
     }
+    const priceFils = known ? (known[i] ?? 0) : line.priceFils
+    if (priceFils === null || priceFils === undefined) {
+      throw invalid('price_needed', `${ingredient.name}: enter the price`, { name: ingredient.name })
+    }
     return {
       ...line,
+      priceFils,
       ingredient,
       qty: qtyOf(line.packQty, line.packs + line.freePacks),
-      valueFils: priceOfPacks(line.priceFils, line.packs),
+      valueFils: priceOfPacks(priceFils, line.packs),
     }
   })
   // A delivery note shows what the venue pays its suppliers.
