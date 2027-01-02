@@ -34,6 +34,7 @@ import {
   resetPassword,
   resetTwoStep,
 } from '../application/recovery.ts'
+import { settingChanges, takeBack } from '../application/setting-changes.ts'
 import { signIn } from '../application/sign-in.ts'
 import { signUp } from '../application/sign-up.ts'
 import { createUser, listRoles, listUsers, saveRole, updateUser } from '../application/users.ts'
@@ -95,6 +96,11 @@ export function identityRoutes(implement: Implement): void {
   )
   implement(identityApi.collectApproval, (ctx, { params }) => collectApproval(ctx, params.id))
 
+  implement(identityApi.settingChanges, (ctx) => settingChanges(ctx))
+  implement(identityApi.takeBackSetting, async (ctx, { params }) => {
+    await takeBack(ctx, params.id)
+    return { ok: true as const }
+  })
   implement(identityApi.listAudit, (ctx, { query }) => listAudit(ctx, query))
   implement(identityApi.listNotifications, (ctx, { query }) => listNotifications(ctx, query))
   implement(identityApi.readNotifications, (ctx, { body }) => readNotifications(ctx, body.ids))

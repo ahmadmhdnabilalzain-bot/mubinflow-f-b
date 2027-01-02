@@ -1,12 +1,14 @@
 import { type EventHandler, on, onArrival } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
+import { undoBookingFee } from '../../payments/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
 import { noteAheadPaid, refundAhead } from './ahead.ts'
 import { getRow, settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
 import { WITHOUT_THE_PERSON } from './forgotten.ts'
+import { settleRequest } from './requests.ts'
 import { offerFreed } from './wanted.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
@@ -40,6 +42,21 @@ export const listeners: EventHandler[] = [
       .execute()
     for (const { id, branchId } of over) await settleDeposit(ctx.inBranch(branchId), id)
   }),
+  // Brought back in the cloud after the fee was kept here.
+  onArrival(['reservations.reservation'], 'reservations.undo_arrived_fees', async (ctx, event) => {
+    const back = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'branchId'])
+      .where('id', 'in', event.ids)
+      .where('status', '=', 'booked')
+      .execute()
+    for (const { id, branchId } of back) {
+      const branch = ctx.inBranch(branchId)
+      if (!(await runsThisBranch(branch))) continue
+      await undoBookingFee(branch, id)
+      await refundAhead(branch, id)
+    }
+  }),
   onArrival(['reservations.reservation'], 'reservations.settle_arrivals', async (ctx, event) => {
     const arrived = await ctx.tx
       .selectFrom('reservations.reservation')
@@ -52,7 +69,10 @@ export const listeners: EventHandler[] = [
     for (const [branchId, rows] of Map.groupBy(arrived, (r) => r.branchId)) {
       const branch = ctx.inBranch(branchId)
       if (!(await runsThisBranch(branch))) continue
-      for (const { id } of rows) await settleArrival(branch, id)
+      for (const { id } of rows) {
+        await settleArrival(branch, id)
+        await settleRequest(branch, id)
+      }
     }
   }),
 

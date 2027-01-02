@@ -8,6 +8,7 @@ import {
   Room,
   type TableInput,
 } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -88,8 +89,20 @@ async function nextPosition(ctx: Ctx): Promise<number> {
   return (row.max ?? -1) + 1
 }
 
+const alreadyMade = async (ctx: Ctx, sendingKey: string): Promise<boolean> =>
+  (await ctx.tx
+    .selectFrom('platform.audit')
+    .select('id')
+    .where('action', '=', 'floor.tables_created')
+    .where('branchId', '=', ctx.branch)
+    .where(sql<boolean>`details->>'sendingKey' = ${sendingKey}`)
+    .limit(1)
+    .executeTakeFirst()) !== undefined
+
 export async function quickSetup(ctx: Ctx, input: QuickSetupInput) {
   await lockFloor(ctx)
+  // Under the lock, so that of two taps sent together the second sees what the first did.
+  if (input.sendingKey && (await alreadyMade(ctx, input.sendingKey))) return getFloorPlan(ctx)
   for (const wanted of input.areas) {
     // An area with the same name gets the new tables, so running the set-up twice does not make two halls.
     let area = await ctx.tx
@@ -122,7 +135,10 @@ export async function quickSetup(ctx: Ctx, input: QuickSetupInput) {
     await addTables(ctx, area.id, wanted.kind, wanted.seats, wanted.count)
   }
   await ctx.audit('floor.tables_created', {
-    details: { tables: input.areas.reduce((sum, a) => sum + a.count, 0) },
+    details: {
+      tables: input.areas.reduce((sum, a) => sum + a.count, 0),
+      ...(input.sendingKey ? { sendingKey: input.sendingKey } : {}),
+    },
   })
   await changed(ctx)
   return getFloorPlan(ctx)

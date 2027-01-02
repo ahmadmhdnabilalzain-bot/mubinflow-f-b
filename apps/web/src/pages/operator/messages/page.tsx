@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useOperator } from '@/entities/operator'
+import { RuleWriting } from '@/features/rules/rule-writing'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -79,6 +80,7 @@ export default function MessagesPage() {
           )
         }
       </QueryView>
+      <RuleWriting />
       {editing && <Edit notice={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   )

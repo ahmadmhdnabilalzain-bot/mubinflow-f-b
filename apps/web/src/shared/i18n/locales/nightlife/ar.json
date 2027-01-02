@@ -342,6 +342,8 @@
   "errors.tab_closed": "هذا الحساب مغلق",
   "errors.tab_unpaid": "لم يُدفع الحساب بعد: المدير هو من يحرّر حجز البطاقة",
   "errors.approval_code_required": "أدخل رمز الموافقة من جهاز البطاقات",
+  "errors.hold_code_in_use": "هذا الرمز مسجل على الحساب المفتوح باسم {name}. هل هو التفويض نفسه فعلاً؟",
+  "bar.same_code": "نعم، الرمز نفسه",
   "errors.card_declined": "رُفضت البطاقة",
   "errors.tab_not_walked_out": "هذا الحساب ليس لمغادر دون دفع",
   "errors.age_not_checked": "تأكد من أن الجميع 18 عاماً أو أكثر",

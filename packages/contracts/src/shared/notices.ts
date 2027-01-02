@@ -47,6 +47,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     ar: 'خادم الفرع غير متصل',
   },
   'insights.summary': { permission: 'insights.view', en: 'Daily summary', ar: 'الملخص اليومي' },
+  'insights.summary_missing': {
+    permission: 'insights.view',
+    en: 'A day has not come in',
+    ar: 'لم يصل يوم أحد الفروع',
+  },
   'insights.summary_profit': {
     permission: 'ledger.view',
     en: 'Daily summary with profit',
@@ -317,10 +322,20 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A client paid for an event online',
     ar: 'عميل دفع لمناسبة عبر الإنترنت',
   },
+  'reservations.request': {
+    permission: 'reservations.manage',
+    en: 'A booking waits for your yes',
+    ar: 'حجز ينتظر موافقتكم',
+  },
   'reservations.occasion': {
     permission: 'reservations.manage',
     en: 'A guest booked for an occasion',
     ar: 'ضيف حجز لمناسبة',
+  },
+  'reservations.ahead_take_again': {
+    permission: 'reservations.manage',
+    en: 'A party brought back needs its food ordered again',
+    ar: 'مجموعة أُعيد حجزها وتحتاج إلى طلب طعامها من جديد',
   },
   'reservations.ahead_started': {
     permission: 'reservations.manage',

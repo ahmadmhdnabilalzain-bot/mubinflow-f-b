@@ -41,6 +41,7 @@ export {
   usedInRecipes,
 } from './application/ingredients.ts'
 export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.ts'
+export { plateGuide } from './application/recipe-book.ts'
 export {
   allergensOf,
   costOf,

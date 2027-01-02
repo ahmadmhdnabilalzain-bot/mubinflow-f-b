@@ -79,6 +79,15 @@ CI does not run on this branch.
 - Not seen by the meter: a dish never marked sold out, single options, a caller told the evening is full. Nothing before the day it is installed.
 - The container install test was not run on this code.
 
+## E26, plans
+
+- `/reports/plans` for those with `ledger.view`: other opening hours, other wages, one more branch, against the last four full weeks of one branch. Both languages. No new tables.
+- Sales are not guessed for hours no branch of the venue has been open: only the added wages and the daily sales that pay for them are shown.
+- Assumed, and said in `docs/modules/insights.md`: wages spread evenly over the selling hours; opening hours read from what sold, as the venue does not record them.
+- The browser journey covers only the empty page (a new test venue has no past days). The filled screen is covered by `plan.test.ts` and was looked at on a 21-day demo restaurant.
+
+Full run on `95a42105`: lint and types clean, vitest 3966 passed and 1 skipped (540 files), build ok, browser tests 502 passed and 4 failed. None of the four is in insights. `guest-rest:69` and `venue-booking:205` pass on the later `claude/stage-5` (`5fe8fa29`); `operator:204` (Arabic) passed when run again; `guest-weight` still fails there (95,116 bytes, limit 88,000), and no insights text or code is in the files the guest page loads.
+
 ## First round
 
 ## 1. Branch and commit

@@ -5,6 +5,7 @@ import { useT } from '@/shared/i18n'
 import ar from '@/shared/i18n/locales/floor/ar.json'
 import en from '@/shared/i18n/locales/floor/en.json'
 import { Button, CheckboxField, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
+import { useSendingKey } from './sending-key.ts'
 
 interface Line {
   key: 'hall' | 'outside' | 'bar' | 'vip'
@@ -38,11 +39,13 @@ export function QuickSetup({ onDone }: { onDone?: () => void }) {
   })
   const set = (key: Line['key'], change: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)))
+  const sendingKey = useSendingKey(lines)
   const total = lines.reduce((sum, l) => sum + (Number(l.count) || 0), 0)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     const body = QuickSetupInput.safeParse({
+      sendingKey,
       areas: lines
         .filter((l) => Number(l.count) > 0)
         .map((l) => ({

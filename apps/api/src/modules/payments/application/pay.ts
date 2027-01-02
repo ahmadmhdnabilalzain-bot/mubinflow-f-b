@@ -13,7 +13,7 @@ import {
   checkForPayment,
   isPractising,
 } from '../../ordering/index.ts'
-import { depositView, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
+import { depositList, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
 import { changeToHand } from './hand-over.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
@@ -81,9 +81,8 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     .orderBy('takenAt')
     .execute()
   const references = await referencesOf(ctx, check.orderId)
-  const deposits = (await openDeposits(ctx))
-    .map((d) => depositView(d, { ...check, references }))
-    .filter((d) => d.matches || d.detail !== null)
+  const deposits = (await depositList(ctx, await openDeposits(ctx), { ...check, references }))
+    .filter((d) => d.matches || d.detail !== null || d.who !== null)
     .sort((a, b) => Number(b.matches) - Number(a.matches))
     .slice(0, 20)
   const held = check.guestId ? await listValue(ctx, check.guestId) : []

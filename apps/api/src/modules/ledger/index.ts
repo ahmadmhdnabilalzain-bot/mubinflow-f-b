@@ -24,6 +24,7 @@ export {
   houseAccountChoices,
   houseAccountCompanies,
   houseAccountName,
+  listHouseAccounts,
   paymentsOnNoAccount,
 } from './application/house-accounts.ts'
 export { receiveFromCustomer } from './application/receipts.ts'

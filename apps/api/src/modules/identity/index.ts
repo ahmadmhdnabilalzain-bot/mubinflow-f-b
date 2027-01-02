@@ -36,6 +36,7 @@ export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
 export {
   anotherMay,
+  colleaguesWho,
   createUser,
   listNames,
   listUsers,

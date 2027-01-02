@@ -19,7 +19,7 @@ const company: EmailCompany = {
   confirmed: false,
   note: {
     en: 'Attachments are not sent through Mailgun here. Choose SMTP with your Mailgun login if you send reports.',
-    ar: 'لا تُرسل المرفقات عبر Mailgun هنا. اختاروا SMTP ببيانات Mailgun إن كنتم ترسلون تقارير.',
+    ar: 'لا تُرسل المرفقات عبر Mailgun هنا. اختر SMTP ببيانات Mailgun إن كنت ترسل تقارير.',
   },
   sources: ['github.com/mailgun/mailgun-go mailgun.go and mtypes/messages.go, read 2027-01-02'],
   connect: ({ domain = '', region, apiKey = '' }, { send }) => ({
