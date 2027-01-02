@@ -51,7 +51,7 @@ import { practiceStatus, startPractice, stopPractice } from '../application/prac
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
-import { touched } from '../application/shared.ts'
+import { markChanged, touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
 import { noteCounterUnsent, noteUnsent, takeOverUnsent, unsentByDevice } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
@@ -124,8 +124,18 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.addCode, async (ctx, { params, body }) => {
-    await lockOpenOrder(ctx, params.id)
+    const order = await lockOpenOrder(ctx, params.id)
     await addOrderCode(ctx, params.id, body.code)
+    // A code takes money off like a discount does, so who typed it is kept.
+    await ctx.audit('ordering.code_added', {
+      entity: 'order',
+      entityId: params.id,
+      details: {
+        number: order.number,
+        code: body.code.trim().toUpperCase(),
+        ...(await markChanged(ctx, order)),
+      },
+    })
     await touched(ctx, params.id)
     return orderView(ctx, params.id)
   })

@@ -1,4 +1,4 @@
-export { ApprovalContext, useApprovalRequest } from './approval.ts'
+export { ApprovalContext, type RefusedAction, useApprovalRequest } from './approval.ts'
 export {
   ApiError,
   call,
