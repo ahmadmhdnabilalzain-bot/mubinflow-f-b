@@ -126,6 +126,7 @@ export interface CatalogItem {
   minQty: Generated<number>
   perPerson: Generated<boolean>
   marketPrice: Generated<boolean>
+  forChildren: Generated<boolean>
 }
 
 export interface CatalogItemOptionGroup {
@@ -1062,6 +1063,19 @@ export interface ComplianceFineStep {
   rowNode: string | null
 }
 
+export interface ComplianceFryerRule {
+  id: string
+  companyId: string
+  branchId: string
+  equipmentId: string
+  changeAfterBaskets: number
+  portionsPerBasket: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceIdCheck {
   id: string
   companyId: string
@@ -1157,6 +1171,19 @@ export interface ComplianceItemRecord {
   recordedByName: string
   recordedAt: string
   deviceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceOilChange {
+  id: string
+  companyId: string
+  branchId: string
+  equipmentId: string
+  changedAt: string
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4764,6 +4791,7 @@ export interface OrderingTicket {
   startedAt: string | null
   again: Generated<boolean>
   startedById: string | null
+  forChildren: Generated<boolean>
 }
 
 export interface OrderingTicketLine {
@@ -6560,6 +6588,20 @@ export interface PurchasingPreference {
   rowNode: string | null
 }
 
+export interface PurchasingPrepTick {
+  id: string
+  companyId: string
+  branchId: string
+  day: string
+  ingredientId: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPrice {
   id: string
   companyId: string
@@ -7904,6 +7946,20 @@ export interface StockRecipePhoto {
   rowNode: string | null
 }
 
+export interface StockRecipeSteps {
+  id: string
+  companyId: string
+  menuItemId: string
+  language: string
+  text: string
+  source: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockRecipeVersion {
   id: string
   companyId: string
@@ -8462,11 +8518,13 @@ export interface DB {
   'compliance.equipmentEvent': ComplianceEquipmentEvent
   'compliance.fine': ComplianceFine
   'compliance.fineStep': ComplianceFineStep
+  'compliance.fryerRule': ComplianceFryerRule
   'compliance.idCheck': ComplianceIdCheck
   'compliance.incident': ComplianceIncident
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
   'compliance.itemRecord': ComplianceItemRecord
+  'compliance.oilChange': ComplianceOilChange
   'compliance.oilCollection': ComplianceOilCollection
   'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile
@@ -8793,6 +8851,7 @@ export interface DB {
   'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.preference': PurchasingPreference
+  'purchasing.prepTick': PurchasingPrepTick
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.rebate': PurchasingRebate
@@ -8872,6 +8931,7 @@ export interface DB {
   'stock.priceNet': StockPriceNet
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
+  'stock.recipeSteps': StockRecipeSteps
   'stock.recipeVersion': StockRecipeVersion
   'stock.recost': StockRecost
   'stock.saleLine': StockSaleLine
