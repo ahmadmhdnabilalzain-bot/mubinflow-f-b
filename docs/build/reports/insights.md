@@ -2,7 +2,7 @@
 
 ## 1. Branch and commit
 
-`claude/insights`. Code finished at `d997eed`; the commit after it adds only this report. `claude/stage-2` at `0426882` is merged in.
+`claude/insights`. Code and the merge of `claude/stage-2` (`01e52dd`) are at `8ac26a7`; the commit after it changes only this report.
 
 ## 2. What a user can now do
 
@@ -14,15 +14,15 @@
 
 ## 3. Proof
 
-Run on `d997eed`:
+Run on `8ac26a7`:
 
 ```
-pnpm lint        Checked 1032 files in 713ms. No fixes applied.
+pnpm lint        Checked 1032 files in 839ms. No fixes applied.
 pnpm typecheck   tsc -p packages/core && ... && tsc -p .          (no errors)
 pnpm db:types    Wrote apps/api/src/platform/db-types.ts          (git status: no diff)
 npx vitest run   Test Files  90 passed (90)
                       Tests  857 passed (857)
-pnpm build       ✓ built in 1.01s
+pnpm build       ✓ built in 1.14s
 pnpm e2e         81 passed (5.6m)
 ```
 
