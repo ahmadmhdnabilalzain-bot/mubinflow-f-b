@@ -62,13 +62,21 @@ export function useAction<E extends Endpoint>(
      * after a lost answer adds nothing. `{ id }` names a field of the body that is made anew for each tap.
      */
     once?: true | { id: string }
+    /**
+     * With `once`, for what is counted by the tap, such as a drink poured or a person let in: a tap while the last
+     * one is still on its way is another one. The key is kept only for a sending that got no answer.
+     */
+    perTap?: boolean
   } = {},
 ): UseMutationResult<ResponseOf<E>, ApiError, CallOptions<E>> {
   const client = useQueryClient()
   const requestApproval = useApprovalRequest()
   return useMutation<ResponseOf<E>, ApiError, CallOptions<E>>({
     mutationFn: async (given) => {
-      const { input, sending } = options.once ? keyed(endpoint, given, options.once) : { input: given }
+      const keptKey = options.once ? keyed(endpoint, given, options.once) : null
+      const another = options.perTap === true && keptKey !== null && onTheWay.has(keptKey.sending)
+      const { input, sending } = keptKey && !another ? keptKey : { input: given, sending: undefined }
+      if (sending) onTheWay.add(sending)
       const answered = <T>(result: T) => {
         if (sending) sendingDone(sending)
         return result
@@ -86,6 +94,8 @@ export function useAction<E extends Endpoint>(
         })
         if (!approvalToken) throw error
         return answered(await call(endpoint, { ...input, approvalToken }))
+      } finally {
+        if (sending) onTheWay.delete(sending)
       }
     },
     onSuccess: async (result) => {
@@ -96,6 +106,9 @@ export function useAction<E extends Endpoint>(
     },
   })
 }
+
+/** Sendings with a kept key that have no answer yet. */
+const onTheWay = new Set<string>()
 
 function keyed<E extends Endpoint>(endpoint: E, given: CallOptions<E>, once: true | { id: string }) {
   const field = once === true ? null : once.id
