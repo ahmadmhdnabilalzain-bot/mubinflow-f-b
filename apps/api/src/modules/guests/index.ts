@@ -34,6 +34,7 @@ export {
   cancelValue,
   codeForSale,
   giveBack,
+  holdValue,
   issue,
   listValue,
   spend,

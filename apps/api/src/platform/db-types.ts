@@ -1457,6 +1457,7 @@ export interface GuestsValueAccount {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  held: Generated<boolean>
 }
 
 export interface GuestsValueEntry {

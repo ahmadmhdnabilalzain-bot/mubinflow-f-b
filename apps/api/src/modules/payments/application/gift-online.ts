@@ -101,6 +101,10 @@ const orderRow = (ctx: Ctx, id: string) =>
     .forUpdate()
     .executeTakeFirst()
 
+const orderExists = async (ctx: Ctx, id: string) =>
+  (await ctx.tx.selectFrom('payments.giftOrder').select('id').where('id', '=', id).executeTakeFirst()) !==
+  undefined
+
 export function buyGiftCard(
   ctx: PublicCtx,
   branchId: string,
@@ -114,8 +118,9 @@ export function buyGiftCard(
     if (!buyerPhone || !friendPhone) throw invalid('bad_phone', 'Enter a mobile number')
     await c.lock(`payments.gift_order:${input.requestId}`)
     const before = await orderRow(c, input.requestId)
-    // Somebody else's purchase: say nothing about it.
-    if (before && before.buyerPhone !== buyerPhone) throw notFound('Gift card')
+    // Somebody else's purchase: say nothing about it. The same number asked for through another branch is one too.
+    const elsewhere = !before && (await orderExists(c, input.requestId))
+    if (elsewhere || (before && before.buyerPhone !== buyerPhone)) throw notFound('Gift card')
     if (before?.accountId) throw conflict('check_paid', 'This is already paid')
     const words = {
       amountFils: input.amountFils,
