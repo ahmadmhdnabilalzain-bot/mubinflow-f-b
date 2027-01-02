@@ -345,10 +345,7 @@ test('an open bottle is weighed on the count sheet', async ({ page }) => {
     },
   })
   await page.goto('/stock/count')
-  await page
-    .getByRole('button', { name: /Full count|Start/ })
-    .first()
-    .click()
+  await page.getByRole('button', { name: 'Count everything' }).click()
   await page.getByLabel('Gin', { exact: true }).fill('2')
   await page.getByLabel('Gin', { exact: true }).press('Enter')
   await page.getByLabel('Open bottle of Gin on the scale (g)').fill('850')
