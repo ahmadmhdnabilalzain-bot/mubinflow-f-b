@@ -384,22 +384,10 @@ export async function playDays(
 
   /** The same from the back office: a credit note now, the money when somebody is at the till. */
   const officeRefund = async () => {
-    // A walked-out bill is settled through its debt, and is not credited here.
-    if (walkedOut.length && rng.chance(0.3)) {
-      const refused = await till
-        .call(paymentsApi.creditInvoice, {
-          params: { id: rng.pick(walkedOut) },
-          body: { refundId: rng.id(), reason: 'Disputed' },
-        })
-        .then(
-          () => false,
-          (error: { code: string }) => error.code === 'walked_out_bill',
-        )
-      if (!refused) throw new Error('A walked-out bill was credited')
-      return
-    }
-    if (invoices.length === 0) return
-    const invoiceId = rng.pick(invoices)
+    // A walked-out bill can be wrong too: its debt comes down with the credit note.
+    const walked = walkedOut.length > 0 && rng.chance(0.4)
+    if (!walked && invoices.length === 0) return
+    const invoiceId = rng.pick(walked ? walkedOut : invoices)
     const seen = await till.call(paymentsApi.refundView, { params: { id: invoiceId } })
     const open = seen.invoice.lines.filter((l) => (seen.left[l.lineId] ?? 0) > 0)
     if (open.length === 0) return
@@ -410,7 +398,7 @@ export async function playDays(
         body: { refundId: rng.id(), reason: 'Complaint', lines: [{ lineId: rng.pick(open).lineId }] },
       }),
     )
-    note(`credit note ${number}, ${owedFils} owed`)
+    note(`credit note ${number}${walked ? ' on a walk-out' : ''}, ${owedFils} owed`)
   }
 
   const handOver = async () => {

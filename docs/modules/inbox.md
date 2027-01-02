@@ -46,3 +46,13 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - "Order ready" goes only when a guest is on the order.
 - Booking by chat is tested against the database, not in a browser (there is no guest's phone to drive).
 - A forgotten guest's messages are deleted, but the files of pictures they sent stay stored.
+
+## The assistant on the telephone
+
+`application/assistant.ts`, reached through a telephone service (`infrastructure/voice/services`, Twilio only). It is a fixed exchange: language, day, people, time, yes. No model is asked, so it has nothing to make up. It says first that it is a machine; 0 or a word for a person passes the caller on, so does anything about an allergy, and so does a second answer it cannot read. A passed caller is flagged in the inbox. Keys are in `inbox.assistant`, in the cloud only.
+
+Never tried on a real call. To check first: how well Arabic speech is recognised, and whether a UAE number can be had. It takes bookings only: it does not change or cancel one, and takes the caller's number as the name.
+
+## The assistant a person who works here asks (E39)
+
+`application/owner-assistant.ts`. A person links their own WhatsApp number from Account: a code, sent from that phone within 10 minutes. From then on their messages are theirs, not a guest's: none is kept in the conversations. Questions are answered by the reports (`insights.ask`), and "set latte to 18" or "raise latte by 1" changes the usual price after a yes. Both run as that person, with their rights and the account's limits as for a screen; "sign out everywhere", a new password or leaving ends the link. Words are read by fixed patterns, not a model. While linked, that number cannot book as a guest.

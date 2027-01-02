@@ -120,3 +120,14 @@ Not done: a missed upsell brings no lesson by itself (nothing records what was o
 | `pnpm e2e` (all) | `12124f57` | 382 passed, 2 failed, both in `ordering.spec.ts` |
 | ordering, people and AI journeys | `066fa21d` (newest stage-5) | 47 passed, 1 failed: `ordering.spec.ts:946`, whose `/Latte/` now matches the till's "One more Latte" and "One less Latte" too |
 | `deploy/test.sh` | `df507a90` | "All good" |
+
+## Second sweep rows 31, 32, 41 and extra E11
+
+| Gap | There already | To build, and built | Proof |
+| --- | --- | --- | --- |
+| 31: two-way team chat with shift messages | Announcements with read marks; translated notes (E31) | Messages to a day's shift, answers to one person, alerts only for those at work now, each readable in the reader's language | `notes.test.ts`, `domain/on-shift.test.ts`, `e2e/people.spec.ts`, `ai.spec.ts` |
+| 32: help from the venue's own procedures, printer and sign-in faults | Help texts per page; device health | Procedures written by managers, searched without a model; guided printer and sign-in checks with the live venue computer state; answers only from the procedures when a model is on | `help.test.ts`, `domain/help.test.ts`, `e2e/people.spec.ts` |
+| 41: job posting and applicants | Nothing (staff import only) | Opening with a public link, short form with agreement, list, hire into a staff file, details sealed and deleted after a chosen time | `hiring.test.ts`, `e2e/people.spec.ts` |
+| E11: briefing before service (insights did not have it) | Bookings, guest profiles, feedback | "Who is coming today": table, occasion, allergies, regulars, VIP, do-not-serve, last unhappy visit; printable | `reservations.test.ts` "who is coming today", `e2e/people.spec.ts` |
+
+Not done: no post is placed on job sites; the procedure search works in the language the procedures are written in; the printer check reports the venue computer, not each printer's own state; staff-language texts are machine-made; no call has reached a real provider.

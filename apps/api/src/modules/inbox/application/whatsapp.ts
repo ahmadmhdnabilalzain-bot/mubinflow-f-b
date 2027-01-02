@@ -16,9 +16,11 @@ import {
   type WhatsAppEvents,
 } from '../infrastructure/whatsapp.ts'
 import { continueChat } from './chat.ts'
+import { providerOf } from './delivery.ts'
 import { orderByChat } from './order-chat.ts'
 import { queueMessage } from './outbox.ts'
-import { inboxSettings } from './settings.ts'
+import { type OwnerTurn, ownerTurn, replyTo } from './owner-assistant.ts'
+import { accountsOf, inboxSettings } from './settings.ts'
 import { addDoNotCall } from './texts.ts'
 import { ensureThread } from './threads.ts'
 
@@ -46,7 +48,10 @@ export async function verifyHook(
   return query['hub.challenge'] ?? ''
 }
 
-async function takeIn(ctx: Ctx, m: IncomingMessage): Promise<void> {
+async function takeIn(ctx: Ctx, m: IncomingMessage): Promise<OwnerTurn | undefined> {
+  // Somebody who works here and linked their number asks the system: none of it joins the guests' conversations.
+  const owner = await ownerTurn(ctx, m)
+  if (owner) return owner === 'seen' ? undefined : owner
   const id = await stableId(ctx, 'inbox.whatsapp', m.id)
   const threadId = await ensureThread(ctx, m.from, { name: m.name })
   const inserted = await ctx.tx
@@ -93,8 +98,12 @@ async function takeIn(ctx: Ctx, m: IncomingMessage): Promise<void> {
   await continueChat(ctx, thread, { text: m.text, button: m.button })
 }
 
-export async function takeInWhatsApp(ctx: Ctx, events: WhatsAppEvents): Promise<void> {
-  for (const message of events.messages) await takeIn(ctx, message)
+export async function takeInWhatsApp(ctx: Ctx, events: WhatsAppEvents): Promise<OwnerTurn[]> {
+  const owners: OwnerTurn[] = []
+  for (const message of events.messages) {
+    const owner = await takeIn(ctx, message)
+    if (owner) owners.push(owner)
+  }
   for (const report of events.statuses) {
     const row = await ctx.tx
       .selectFrom('inbox.message')
@@ -113,6 +122,7 @@ export async function takeInWhatsApp(ctx: Ctx, events: WhatsAppEvents): Promise<
       .execute()
     await ctx.live('inbox', { id: row.threadId })
   }
+  return owners
 }
 
 /** A delivery of Meta to our webhook: checked with the app secret before a byte of it is believed. */
@@ -124,7 +134,7 @@ export async function whatsappWebhook(
   const account = await accountById(services, accountId)
   if (!account) throw notFound('WhatsApp number')
   const who = { companyId: account.companyId, branchId: account.forBranchId, actor: SYSTEM_ACTOR }
-  await runAs(services, who, async (ctx) => {
+  const owners = await runAs(services, who, async (ctx) => {
     const [secret] = account.sealedAppSecret ? await ctx.unseal([account.sealedAppSecret]) : []
     if (!secret || !signedByMeta(request.body, request.headers['x-hub-signature-256'], secret)) {
       throw new AppError(401, 'bad_signature', 'This request is not signed by Meta for this number')
@@ -135,6 +145,15 @@ export async function whatsappWebhook(
     } catch {
       throw new AppError(400, 'bad_request', 'The body is not JSON')
     }
-    await takeInWhatsApp(ctx, readHook(body, account.phoneNumberId))
+    return takeInWhatsApp(ctx, readHook(body, account.phoneNumberId))
   })
+  for (const turn of owners) {
+    const text = await replyTo(services, who, turn)
+    const provider = await runAs(services, who, async (ctx) => {
+      const own = (await accountsOf(ctx, ctx.branch)).find((a) => a.channel === 'whatsapp')
+      return own ? providerOf(ctx, own) : null
+    })
+    // They wrote a moment ago, so free text is allowed. A reply that is lost is asked for again by them.
+    await provider?.send({ to: turn.phone, text }).catch(() => {})
+  }
 }

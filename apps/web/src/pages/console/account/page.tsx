@@ -2,6 +2,7 @@ import { identityApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { useSession } from '@/entities/session'
+import { MyAssistantCard } from '@/features/inbox/my-assistant'
 import { AlertsSettings } from '@/features/notices/alerts-settings'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -20,6 +21,7 @@ export default function AccountPage() {
           <Recovery />
         </Card>
         <AlertsSettings />
+        <MyAssistantCard />
       </div>
     </>
   )
