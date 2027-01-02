@@ -44,6 +44,23 @@ Changes outside ordering: catalog (`follow_group_id`, migration 1205; follow-up 
 board and group editor), payments (`takeDeposit` takes an optional `orderId`; `depositLeftFor` exported; limits), guest
 order pages (they ask the inner question), `packages/core/src/options.ts`, devices (a curbside line on paper).
 
+Proof, with `claude/stage-4` merged a second time (bb3675c4), all on 781734b4:
+
+```
+pnpm lint, pnpm typecheck   clean
+pnpm db:types               no diff
+npx vitest run              Test Files 259 passed (259), Tests 2298 passed (2298)
+pnpm build                  built
+pnpm e2e                    198 passed (12.6m)
+bash deploy/test.sh         All good (image built from deploy/Dockerfile)
+pnpm audit --prod           1 low, 1 moderate, none high
+```
+
+The stage-4 failures listed under points 1 and 2 are gone on this newer stage-4. The one browser test that failed on the
+first run of the merge found "Wanted at" twice, as the new phone panel says it too; the test now reads the order's own
+line. The new dialogs were exercised in browser tests in English; their Arabic was not looked at by eye or reviewed by a
+native speaker, and nothing was tried on real hardware.
+
 ## After the first report: merged with `claude/stage-3`
 
 **One more fault, reported by the lead, fixed:** cancelling part of a sent line gave nothing back to stock or cost of sales,
