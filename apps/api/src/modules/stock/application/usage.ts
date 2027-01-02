@@ -1,0 +1,212 @@
+import type { LogEntry, ProductionInput, UsageInput } from '@mubinflow/contracts'
+import { addDays, costOf, microToFils } from '@mubinflow/core'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { invalid, notFound } from '../../../platform/errors.ts'
+import { itemIndex } from '../../catalog/index.ts'
+import { fromStock, usableQuantities } from '../domain/recipes.ts'
+import { type LoadedBook, loadBook } from './book.ts'
+import { ingredientIndex, requirePlace } from './ingredients.ts'
+import { type Move, post, today } from './movements.ts'
+
+function consume(
+  book: LoadedBook,
+  parts: ReadonlyMap<string, number>,
+  about: Pick<Move, 'kind' | 'sourceId' | 'placeId' | 'note'>,
+) {
+  let micro = 0
+  const moves: Move[] = [...parts].map(([ingredientId, qty]) => {
+    const value = costOf(qty, book.unit(ingredientId).cost)
+    micro += value
+    return { ...about, ingredientId, qty: -qty, valueMicro: -value }
+  })
+  return { moves, micro }
+}
+
+/** Food thrown away, or eaten by the team. Takes the ingredients out of stock and records the value. */
+export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) {
+  if (input.placeId) await requirePlace(ctx, input.placeId)
+  const book = await loadBook(ctx)
+  let parts: Map<string, number>
+  if (input.ingredientId) {
+    if (!book.ingredients.has(input.ingredientId)) throw notFound('Ingredient')
+    parts = new Map([[input.ingredientId, input.qty]])
+  } else {
+    const menuItemId = input.menuItemId ?? ''
+    const item = (await itemIndex(ctx)).find((i) => i.id === menuItemId)
+    if (!item) throw notFound('Menu item')
+    const usable = usableQuantities(book, {
+      menuItemId,
+      qty: input.qty,
+      byWeight: item.soldBy === 'weight',
+      options: [],
+    })
+    if (!usable) throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
+    parts = fromStock(book, usable)
+  }
+  const id = ctx.newId()
+  const day = await today(ctx)
+  const { moves, micro } = consume(book, parts, {
+    kind: input.kind,
+    sourceId: id,
+    placeId: input.placeId ?? undefined,
+    note: input.note ?? null,
+  })
+  await post(ctx, moves, day)
+  await ctx.tx
+    .insertInto('stock.log')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      at: ctx.now.toISOString(),
+      kind: input.kind,
+      ingredientId: input.ingredientId ?? null,
+      menuItemId: input.menuItemId ?? null,
+      qty: input.qty,
+      reason: input.reason ?? null,
+      note: input.note ?? null,
+      photoFileId: input.photoFileId ?? null,
+      byName: ctx.actor.name,
+      valueMicro: micro,
+    })
+    .execute()
+  const valueFils = microToFils(micro)
+  if (valueFils !== 0) {
+    await ctx.emit('stock.value_changed', {
+      sourceId: id,
+      kind: input.kind,
+      valueFils: -valueFils,
+      businessDay: day,
+    })
+  }
+  await ctx.audit(input.kind === 'waste' ? 'stock.wasted' : 'stock.staff_meal', {
+    entity: 'stock_log',
+    entityId: id,
+    details: { qty: input.qty, reason: input.reason ?? null },
+  })
+  return { ok: true as const }
+}
+
+/** A batch of a prepared item: its ingredients leave stock, the batch comes in with its expiry date. */
+export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>) {
+  if (input.placeId) await requirePlace(ctx, input.placeId)
+  const [item] = await ingredientIndex(ctx, [input.ingredientId])
+  if (!item) throw notFound('Ingredient')
+  const book = await loadBook(ctx)
+  const recipe = book.recipe('prep', item.id)
+  if (item.kind !== 'prepared' || !recipe) throw invalid('no_recipe', 'Give this item a recipe first')
+  if (!item.stocked)
+    throw invalid('not_stocked', 'Turn on "kept in stock" for this item before recording batches')
+  const parts = new Map(
+    recipe.lines
+      .filter((l) => l.mode === 'add')
+      .map((l) => [l.ingredientId, Math.round((l.qty * input.plannedQty) / recipe.outputQty)]),
+  )
+  const id = ctx.newId()
+  const day = await today(ctx)
+  const { moves, micro } = consume(book, fromStock(book, parts), { kind: 'production_out', sourceId: id })
+  await post(ctx, moves, day)
+  const actual = input.actualQty ?? input.plannedQty
+  const value = costOf(actual, book.unit(item.id).cost)
+  const expiresOn = input.expiresOn ?? (item.shelfLifeDays ? addDays(day, item.shelfLifeDays) : null)
+  const batchId = ctx.newId()
+  await ctx.tx
+    .insertInto('stock.batch')
+    .values({
+      id: batchId,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      ingredientId: item.id,
+      code: `${day} #${await ctx.nextNumber('stock.batch')}`,
+      expiresOn,
+      receivedOn: day,
+    })
+    .execute()
+  await post(
+    ctx,
+    [
+      {
+        ingredientId: item.id,
+        qty: actual,
+        kind: 'production_in',
+        sourceId: id,
+        batchId,
+        placeId: input.placeId ?? undefined,
+        valueMicro: value,
+      },
+    ],
+    day,
+  )
+  await ctx.tx
+    .insertInto('stock.log')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      at: ctx.now.toISOString(),
+      kind: 'production',
+      ingredientId: item.id,
+      qty: actual,
+      byName: ctx.actor.name,
+      valueMicro: value,
+    })
+    .execute()
+  // A batch that came out short is worth less than what went into it.
+  const difference = microToFils(value) - microToFils(micro)
+  if (difference !== 0) {
+    await ctx.emit('stock.value_changed', {
+      sourceId: id,
+      kind: 'production',
+      valueFils: difference,
+      businessDay: day,
+    })
+  }
+  await ctx.audit('stock.produced', {
+    entity: 'stock_log',
+    entityId: id,
+    details: { name: item.name, qty: actual },
+  })
+  return { ok: true as const }
+}
+
+export async function recentLog(ctx: Ctx): Promise<LogEntry[]> {
+  const rows = await ctx.tx
+    .selectFrom('stock.log')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .orderBy('at', 'desc')
+    .orderBy('createdAt', 'desc')
+    .limit(100)
+    .execute()
+  const ingredients = new Map((await ingredientIndex(ctx)).map((i) => [i.id, i]))
+  const dishes = rows.some((r) => r.menuItemId)
+    ? new Map((await itemIndex(ctx)).map((i) => [i.id, i]))
+    : new Map()
+  const withCost = ctx.can('stock.view_cost')
+  return rows.map((r) => {
+    const ingredient = r.ingredientId ? ingredients.get(r.ingredientId) : undefined
+    const named = ingredient ?? dishes.get(r.menuItemId ?? '')
+    return {
+      id: r.id,
+      at: r.at,
+      kind: r.kind as LogEntry['kind'],
+      name: named?.name ?? '',
+      nameAr: named?.nameAr ?? null,
+      qty: r.qty,
+      baseUnit: ingredient?.baseUnit ?? null,
+      reason: r.reason as LogEntry['reason'],
+      by: r.byName,
+      photoFileId: r.photoFileId,
+      valueFils: withCost ? microToFils(r.valueMicro) : null,
+    }
+  })
+}
+
+export async function choices(ctx: Ctx) {
+  const ingredients = (await ingredientIndex(ctx)).filter((i) => i.status === 'active')
+  const dishes = (await itemIndex(ctx))
+    .filter((i) => i.status === 'active')
+    .map((i) => ({ menuItemId: i.id, name: i.name, nameAr: i.nameAr }))
+  return { ingredients, dishes }
+}

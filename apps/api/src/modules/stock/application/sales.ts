@@ -1,0 +1,425 @@
+import type { EventPayload } from '@mubinflow/contracts'
+import { costOf, microToFils, movingAverage, unitCostFrom } from '@mubinflow/core'
+import { sql } from 'kysely'
+import type { Ctx } from '../../../platform/context.ts'
+import { runsCompanyWork } from '../../../platform/responsibility.ts'
+import { itemIndex } from '../../catalog/index.ts'
+import { fromStock, usableQuantities } from '../domain/recipes.ts'
+import { returnShare } from '../domain/stock.ts'
+import { loadBook } from './book.ts'
+import { type Move, post } from './movements.ts'
+import { alertPriceRises, dishCosts } from './recipes.ts'
+
+/** Lines went to the kitchen: their ingredients leave stock and their cost is fixed for good. */
+export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_sent'>): Promise<void> {
+  for (const line of [...event.lines].sort((a, b) => a.lineId.localeCompare(b.lineId))) {
+    await ctx.lock(`stock.line:${line.lineId}`)
+  }
+  const done = new Set(
+    (
+      await ctx.tx
+        .selectFrom('stock.saleLine')
+        .select('lineId')
+        .where(
+          'lineId',
+          'in',
+          event.lines.map((l) => l.lineId),
+        )
+        .execute()
+    ).map((r) => r.lineId),
+  )
+  const fresh = event.lines.filter((l) => !done.has(l.lineId))
+  if (fresh.length === 0) return
+  const book = await loadBook(ctx)
+  const byWeight = new Set(
+    book.recipes.size === 0
+      ? []
+      : (await itemIndex(ctx)).filter((i) => i.soldBy === 'weight').map((i) => i.id),
+  )
+  const voidedEarly = await ctx.tx
+    .selectFrom('stock.saleVoid')
+    .select(['lineId', 'qty'])
+    .where(
+      'lineId',
+      'in',
+      fresh.map((l) => l.lineId),
+    )
+    .where('made', '=', false)
+    .execute()
+
+  const moves: Move[] = []
+  const costed: EventPayload<'stock.sale_costed'>['lines'] = []
+  for (const line of fresh) {
+    const qty = Math.max(
+      0,
+      line.qty - voidedEarly.filter((v) => v.lineId === line.lineId).reduce((s, v) => s + v.qty, 0),
+    )
+    const usable = usableQuantities(book, {
+      menuItemId: line.menuItemId,
+      qty,
+      byWeight: line.menuItemId !== null && byWeight.has(line.menuItemId),
+      options: line.options,
+      channel: event.channel,
+    })
+    let costFils = 0
+    let incomplete = false
+    if (usable) {
+      let micro = 0
+      for (const [ingredientId, gross] of fromStock(book, usable)) {
+        const { cost, missing } = book.unit(ingredientId)
+        const value = costOf(gross, cost)
+        micro += value
+        incomplete ||= missing.length > 0
+        moves.push({ ingredientId, qty: -gross, kind: 'sale', sourceId: line.lineId, valueMicro: -value })
+      }
+      costFils = microToFils(micro)
+      costed.push({ lineId: line.lineId, menuItemId: line.menuItemId, costFils, incomplete })
+    }
+    await ctx.tx
+      .insertInto('stock.saleLine')
+      .values({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        lineId: line.lineId,
+        orderId: event.orderId,
+        menuItemId: line.menuItemId,
+        qty: line.qty,
+        channel: event.channel,
+        businessDay: event.businessDay,
+        costFils,
+        incomplete,
+        hasRecipe: usable !== null,
+      })
+      .execute()
+  }
+  await post(ctx, moves, event.businessDay)
+  if (costed.length === 0) return
+  await ctx.emit('stock.sale_costed', {
+    orderId: event.orderId,
+    channel: event.channel,
+    businessDay: event.businessDay,
+    lines: costed,
+    costFils: costed.reduce((s, l) => s + l.costFils, 0),
+  })
+}
+
+/** A sent line was cancelled. Food that was not made goes back on the shelf. */
+export async function onLineVoided(
+  ctx: Ctx,
+  event: EventPayload<'ordering.line_voided'>,
+  eventId: string,
+): Promise<void> {
+  const { lineId, qty } = event.line
+  await ctx.lock(`stock.line:${lineId}`)
+  const seen = await ctx.tx
+    .selectFrom('stock.saleVoid')
+    .select('id')
+    .where('eventId', '=', eventId)
+    .executeTakeFirst()
+  if (seen) return
+  const sale = await ctx.tx
+    .selectFrom('stock.saleLine')
+    .select(['qty', 'costFils'])
+    .where('lineId', '=', lineId)
+    .executeTakeFirst()
+  const earlier = await ctx.tx
+    .selectFrom('stock.saleVoid')
+    .select('qty')
+    .where('lineId', '=', lineId)
+    .where('made', '=', false)
+    .where('applied', '=', true)
+    .execute()
+  await ctx.tx
+    .insertInto('stock.saleVoid')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      lineId,
+      eventId,
+      qty,
+      made: event.made,
+      applied: sale !== undefined,
+    })
+    .execute()
+  if (!sale || event.made) return
+  const before = earlier.reduce((s, v) => s + v.qty, 0)
+  const taken = await ctx.tx
+    .selectFrom('stock.movement')
+    .select(['ingredientId', 'placeId', 'batchId', 'qty', 'valueMicro'])
+    .where('sourceId', '=', lineId)
+    .where('kind', '=', 'sale')
+    .execute()
+  await post(
+    ctx,
+    taken.map((m) => ({
+      ingredientId: m.ingredientId,
+      placeId: m.placeId,
+      batchId: m.batchId,
+      qty: returnShare(-m.qty, sale.qty, before, qty),
+      valueMicro: returnShare(-m.valueMicro, sale.qty, before, qty),
+      kind: 'sale_reversed' as const,
+      sourceId: lineId,
+      lineKey: eventId,
+    })),
+    event.businessDay,
+  )
+  const valueFils = returnShare(sale.costFils, sale.qty, before, qty)
+  if (valueFils !== 0) {
+    await ctx.emit('stock.value_changed', {
+      sourceId: eventId,
+      kind: 'sale_reversed',
+      valueFils,
+      businessDay: event.businessDay,
+    })
+  }
+}
+
+const alreadyPosted = async (ctx: Ctx, sourceId: string, kind: 'receipt' | 'return') =>
+  (await ctx.tx
+    .selectFrom('stock.movement')
+    .select('id')
+    .where('sourceId', '=', sourceId)
+    .where('kind', '=', kind)
+    .limit(1)
+    .executeTakeFirst()) !== undefined
+
+export async function onGoodsReceived(
+  ctx: Ctx,
+  event: EventPayload<'purchasing.goods_received'>,
+): Promise<void> {
+  await ctx.lock(`stock.receipt:${event.receiptId}`)
+  if (await alreadyPosted(ctx, event.receiptId, 'receipt')) return
+  const moves: Move[] = []
+  for (const [i, line] of event.lines.entries()) {
+    let batchId: string | null = null
+    if (line.batchCode || line.expiresOn) {
+      batchId = ctx.newId()
+      await ctx.tx
+        .insertInto('stock.batch')
+        .values({
+          id: batchId,
+          companyId: ctx.companyId,
+          branchId: ctx.branch,
+          ingredientId: line.ingredientId,
+          code: line.batchCode,
+          expiresOn: line.expiresOn,
+          receivedOn: event.receivedOn,
+        })
+        .execute()
+    }
+    moves.push({
+      ingredientId: line.ingredientId,
+      qty: line.qty,
+      kind: 'receipt',
+      sourceId: event.receiptId,
+      lineKey: String(i),
+      batchId,
+      valueMicro: (line.valueFils ?? 0) * 10_000,
+    })
+  }
+  await post(ctx, moves, event.receivedOn)
+}
+
+export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bill_posted'>): Promise<void> {
+  const lines = event.lines.flatMap((l, i) =>
+    l.ingredientId && l.qty && l.qty > 0
+      ? [
+          {
+            i,
+            ingredientId: l.ingredientId,
+            qty: l.qty,
+            costFils: l.costFils ?? l.netFils,
+            receiptId: l.receiptId ?? null,
+          },
+        ]
+      : [],
+  )
+  if (lines.length === 0) return
+  await ctx.lock('stock.prices')
+  const seen = await ctx.tx
+    .selectFrom('stock.price')
+    .select('id')
+    .where('sourceId', '=', event.billId)
+    .limit(1)
+    .executeTakeFirst()
+  if (seen) return
+  const before = await dishCosts(ctx)
+  for (const line of lines) {
+    await recordPrice(ctx, {
+      ingredientId: line.ingredientId,
+      qty: line.qty,
+      netFils: line.costFils,
+      date: event.date,
+      source: 'bill',
+      sourceId: event.billId,
+      lineKey: String(line.i),
+      receiptId: line.receiptId,
+      supplierId: event.supplierId,
+      supplierName: event.supplierName,
+    })
+  }
+  await alertPriceRises(ctx, before, event.billId)
+  await ctx.live('stock', { branchId: null })
+}
+
+/** Remembers what was paid. The goods are already counted in stock. */
+export async function recordPrice(
+  ctx: Ctx,
+  paid: {
+    ingredientId: string
+    qty: number
+    netFils: number
+    date: string
+    source: 'bill' | 'opening'
+    sourceId: string
+    lineKey: string
+    supplierId: string | null
+    supplierName: string | null
+    receiptId?: string | null
+  },
+): Promise<void> {
+  await ctx.tx
+    .insertInto('stock.price')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, ...paid })
+    .execute()
+  if (await runsCompanyWork(ctx)) await foldAverages(ctx, [paid.ingredientId])
+}
+
+/**
+ * Moves the weighted average by every price that is not in it yet. Only one server does this, so the two sides of a
+ * venue never keep different running figures. A venue reads the last value the cloud sent.
+ */
+async function foldAverages(ctx: Ctx, ingredientIds: readonly string[]): Promise<void> {
+  await ctx.lock('stock.prices')
+  for (const ingredientId of [...new Set(ingredientIds)].sort()) {
+    // One statement, so that the stock held and what is still on its way into it are of the same moment.
+    const { rows: fresh } = await sql<{
+      id: string
+      netFils: number
+      qty: number
+      held: string
+      awaited: boolean
+    }>`
+      select p.id, p.net_fils, p.qty,
+             (select coalesce(sum(l.qty), 0) from stock.level l where l.ingredient_id = p.ingredient_id) as held,
+             p.receipt_id is not null and not exists (
+               select 1 from stock.movement m
+               where m.source_id = p.receipt_id and m.kind = 'receipt' and m.ingredient_id = p.ingredient_id
+             ) as awaited
+      from stock.price p
+      where p.ingredient_id = ${ingredientId}
+        and not exists (select 1 from stock.averaged a where a.price_id = p.id)
+      order by p.date, p.created_at, p.line_key`.execute(ctx.tx)
+    if (fresh.length === 0) continue
+    const old = await ctx.tx
+      .selectFrom('stock.average')
+      .select('unitCostMicro')
+      .where('ingredientId', '=', ingredientId)
+      .executeTakeFirst()
+    // What was there before these goods. Every branch counts, as far as its movements have arrived.
+    let qty = Number(fresh[0]?.held ?? 0) - fresh.reduce((s, p) => s + (p.awaited ? 0 : p.qty), 0)
+    let average = old?.unitCostMicro
+    for (const price of fresh) {
+      const unit = unitCostFrom(price.netFils, price.qty)
+      average =
+        average === undefined
+          ? unit
+          : movingAverage({ qty, unitCost: average }, { qty: price.qty, unitCost: unit })
+      qty += price.qty
+    }
+    await ctx.tx
+      .insertInto('stock.average')
+      .values({
+        id: sql<string>`platform.stable_id('stock.average', ${ctx.companyId}::text, ${ingredientId}::text)`,
+        companyId: ctx.companyId,
+        ingredientId,
+        unitCostMicro: average as number,
+      })
+      .onConflict((c) => c.column('ingredientId').doUpdateSet({ unitCostMicro: average as number }))
+      .execute()
+    await ctx.tx
+      .insertInto('stock.averaged')
+      .values(fresh.map((p) => ({ id: ctx.newId(), companyId: ctx.companyId, priceId: p.id })))
+      .execute()
+  }
+}
+
+/** Bills entered at a venue reach the cloud as rows. The average is worked out there. */
+export async function onPricesArrived(ctx: Ctx, event: EventPayload<'sync.rows_arrived'>): Promise<void> {
+  if (event.table !== 'stock.price' || !(await runsCompanyWork(ctx))) return
+  const rows = await ctx.tx
+    .selectFrom('stock.price')
+    .select(['ingredientId', 'sourceId'])
+    .where('id', 'in', event.ids)
+    .orderBy('sourceId')
+    .execute()
+  const first = rows[0]
+  if (!first) return
+  await ctx.lock('stock.prices')
+  const before = await dishCosts(ctx)
+  await foldAverages(
+    ctx,
+    rows.map((r) => r.ingredientId),
+  )
+  await alertPriceRises(ctx, before, first.sourceId)
+  await ctx.live('stock', { branchId: null })
+}
+
+export async function onSupplierCredit(
+  ctx: Ctx,
+  event: EventPayload<'purchasing.supplier_credit_posted'>,
+): Promise<void> {
+  if (!event.returned?.length) return
+  await ctx.lock(`stock.credit:${event.creditId}`)
+  if (await alreadyPosted(ctx, event.creditId, 'return')) return
+  const book = await loadBook(ctx)
+  await post(
+    ctx,
+    event.returned.map((r, i) => ({
+      ingredientId: r.ingredientId,
+      qty: -r.qty,
+      kind: 'return' as const,
+      sourceId: event.creditId,
+      lineKey: String(i),
+      unitCost: book.unit(r.ingredientId).cost,
+    })),
+  )
+}
+
+/** Once a morning: batches that expire within two days and are still on the shelf. */
+export async function alertExpiring(ctx: Ctx): Promise<void> {
+  const day = await sql<{
+    day: string
+  }>`select (${ctx.now.toISOString()}::timestamptz at time zone 'Asia/Dubai')::date::text as day`.execute(
+    ctx.tx,
+  )
+  const rows = await ctx.tx
+    .selectFrom('stock.batch as b')
+    .innerJoin('stock.ingredient as i', 'i.id', 'b.ingredientId')
+    .select(['b.id', 'b.branchId', 'b.expiresOn', 'i.name', 'i.nameAr'])
+    .where('b.branchId', '=', ctx.branch)
+    .where('b.expiresOn', '<=', sql<string>`${day.rows[0]?.day}::date + 2`)
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('stock.level as l')
+          .select('l.id')
+          .whereRef('l.batchId', '=', 'b.id')
+          .where('l.qty', '>', 0),
+      ),
+    )
+    .execute()
+  for (const row of rows) {
+    await ctx.notify({
+      kind: 'stock.expiring',
+      severity: 'warning',
+      branchId: row.branchId,
+      params: { name: row.name, nameAr: row.nameAr ?? row.name, date: row.expiresOn ?? '' },
+      link: '/stock',
+      permission: 'stock.manage',
+      dedupeKey: `stock.expiring:${row.id}`,
+    })
+  }
+}

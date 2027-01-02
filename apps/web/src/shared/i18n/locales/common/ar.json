@@ -100,5 +100,14 @@
   "notifications.unread_other": "{count} إشعار غير مقروء",
   "notifications.read_all": "تحديد الكل كمقروء",
   "export": "إكسل",
-  "print": "طباعة"
+  "print": "طباعة",
+  "import.file": "ملف إكسل أو CSV",
+  "import.action_zero": "استيراد",
+  "import.action_one": "استيراد صف واحد",
+  "import.action_two": "استيراد صفين",
+  "import.action_few": "استيراد {count} صفوف",
+  "import.action_many": "استيراد {count} صفاً",
+  "import.action_other": "استيراد {count} صف",
+  "import.not_in_file": "غير موجود في الملف",
+  "import.unreadable": "تعذرت قراءة هذا الملف."
 }
