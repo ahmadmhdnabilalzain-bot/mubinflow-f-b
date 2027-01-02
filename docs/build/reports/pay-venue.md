@@ -22,6 +22,10 @@ Every card machine maker, Tabby, Tamara and Aani. No live call was made. Each dr
 - Network International, Magnati, Mashreq NEOPAY and Geidea card machines, Verifone, Ingenico, PAX: the interface is not public. Ask each for its ECR specification, the terminal models and how a payment is asked about after a break.
 - Nomod and Worldline: no usable interface found.
 
+## Tap to Pay
+
+Asked by the lead. No public, checkable way from a web app (`docs/research/07-tap-to-pay.md`). To ask Network International, Magnati and NEOPAY: the questions are at the end of that file.
+
 ## Open
 
 - Refunds, voids, tips on the machine and pre-authorisation are not sent from the till.
