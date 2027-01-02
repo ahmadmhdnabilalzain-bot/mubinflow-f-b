@@ -1874,6 +1874,18 @@ export interface GuestsSubscription {
   rowNode: string | null
 }
 
+export interface GuestsSubscriptionPause {
+  id: string
+  companyId: string
+  subscriptionId: string
+  pausedOn: string
+  resumedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsValueAccount {
   id: string
   companyId: string
@@ -7490,6 +7502,7 @@ export interface DB {
   'guests.segment': GuestsSegment
   'guests.slip': GuestsSlip
   'guests.subscription': GuestsSubscription
+  'guests.subscriptionPause': GuestsSubscriptionPause
   'guests.valueAccount': GuestsValueAccount
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
