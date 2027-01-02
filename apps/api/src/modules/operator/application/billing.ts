@@ -36,7 +36,7 @@ const seller = (ctx: Ctx) => ctx.tx.selectFrom('operator.business').selectAll().
  * Steps from the customer's records to the seller's, in the same transaction: the invoice and the note of the charge are
  * written together or not at all. Isolation applies on both sides.
  */
-async function asSeller<T>(
+export async function asSeller<T>(
   ctx: Ctx,
   books: { sellerCompanyId: string; sellerBranchId: string },
   work: (seller: Ctx) => Promise<T>,
