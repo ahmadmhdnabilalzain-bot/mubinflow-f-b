@@ -236,6 +236,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['print/payslip', 'payroll'],
   ['team', 'staff'],
   ['my', 'staff'],
+  ['pos/recipes', 'stock'],
   ['stock', 'stock'],
   ['purchasing', 'stock'],
   ['kitchen-orders', 'stock'],
