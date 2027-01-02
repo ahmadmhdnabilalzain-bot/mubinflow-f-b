@@ -171,5 +171,6 @@
   "errors.sign_up_closed": "New companies are created in the cloud.",
   "errors.already_exists": "Someone already uses this email or name.",
   "home.nav": "Home",
-  "branch.type": "Type"
+  "branch.type": "Type",
+  "audit.company_closed": "Company closed"
 }

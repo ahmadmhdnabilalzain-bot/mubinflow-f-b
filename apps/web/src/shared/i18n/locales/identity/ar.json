@@ -180,5 +180,6 @@
   "validation.Alcohol cannot be sold in Sharjah": "لا يمكن بيع الكحول في الشارقة.",
   "validation.Shisha cannot be served in Sharjah": "لا يمكن تقديم الشيشة في الشارقة.",
   "home.nav": "الرئيسية",
-  "branch.type": "النوع"
+  "branch.type": "النوع",
+  "audit.company_closed": "أُغلقت الشركة"
 }
