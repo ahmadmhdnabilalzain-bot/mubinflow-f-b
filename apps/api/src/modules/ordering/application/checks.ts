@@ -7,6 +7,7 @@ import {
   type SplitInput,
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
+import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -133,6 +134,9 @@ export interface CheckForPayment {
   invoiceId: string | null
   invoiceNumber: string | null
   lines: { lineId: string; menuItemId: string | null; qty: number; grossFils: number }[]
+  buyer: Buyer | null
+  /** The invoice could not be made as things stand, so no money may be taken yet. */
+  buyerAddressMissing: boolean
 }
 
 /** One check of this branch, or nothing when it does not exist or was split again. */
@@ -149,8 +153,11 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
   const check = state.checks.find((c) => c.row.id === checkId)
   if (!check) return null
   const names = await tableNames(ctx)
+  const buyer = check.row.buyer as Buyer | null
   return {
     checkId,
+    buyer,
+    buyerAddressMissing: !found.practice && needsBuyerAddress(buyer, check.totals.totalFils),
     orderId: found.id,
     orderNumber: found.number,
     checkNumber: check.row.number,
@@ -201,6 +208,9 @@ const openCheck = (check: CheckState) => {
 export async function setBuyer(ctx: Ctx, checkId: string, buyer: Buyer | null): Promise<string> {
   const { order, check } = await lockCheck(ctx, checkId)
   openCheck(check)
+  if (needsBuyerAddress(buyer, check.totals.totalFils)) {
+    throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
+  }
   await ctx.tx
     .updateTable('ordering.guestCheck')
     .set({ buyer: buyer ? json(buyer) : null })

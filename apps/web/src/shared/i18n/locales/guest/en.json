@@ -162,6 +162,7 @@
   "error.online_payments_off": "Paying on the phone is not possible here. Please pay our staff.",
   "error.payment_in_progress": "Somebody else at the table is paying. Left for you now: {openFils}.",
   "error.overpayment": "That is more than is left to pay. Look at the bill again.",
+  "error.buyer_address_needed": "This bill needs company details first. Please ask our staff.",
   "error.check_paid": "This bill is already paid.",
   "error.amount_too_small": "This amount is too small to pay by card.",
   "error.gateway_unreachable": "The payment page is not answering. Try again, or pay our staff.",

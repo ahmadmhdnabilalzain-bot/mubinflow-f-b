@@ -11,7 +11,7 @@ import {
 import { applyPayment, checkForPayment } from '../../ordering/index.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
-import { takable } from './pay.ts'
+import { assertInvoiceable, takable } from './pay.ts'
 import { tillSettings } from './settings.ts'
 import { myShift } from './shift.ts'
 
@@ -148,6 +148,9 @@ export async function sendToTerminal(ctx: Ctx, id: string): Promise<CardResult> 
   const attempt = await cardAttempt(ctx, id)
   if (attempt.provider !== 'terminal') throw invalid('no_terminal', 'No card terminal is connected')
   if (attempt.state !== 'waiting') return resultOf(ctx, id)
+  // The bill may have grown since the card was started.
+  const check = await checkForPayment(ctx, attempt.checkId as string)
+  if (check) assertInvoiceable(check)
   const sent = await startTerminalPayment(ctx, {
     attemptId: id,
     amountFils: attempt.amountFils + attempt.tipFils,

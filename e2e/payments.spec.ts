@@ -1,7 +1,7 @@
 import { identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
-import { stockVenue } from './support/venue.ts'
+import { dropBuyerAddress, stockVenue } from './support/venue.ts'
 
 const PHONE = { width: 390, height: 844 }
 
@@ -162,5 +162,88 @@ for (const lang of ['en', 'ar'] as const) {
         await expect(takeMoney).toBeInViewport({ ratio: 1 })
       }
     }
+  })
+}
+
+const COMPANY = { name: 'Gulf Events LLC', trn: '100000000000003' }
+const WORDS = {
+  en: {
+    needed: 'Company address needed',
+    address: 'Company address',
+    save: 'Save',
+    card: /^Card ·/,
+    exact: 'Exact',
+    stuck: 'Money received, on no bill',
+    apply: 'Put it on the bill',
+    none: 'Nothing to decide',
+  },
+  ar: {
+    needed: 'يلزم عنوان الشركة',
+    address: 'عنوان الشركة',
+    save: 'حفظ',
+    card: /^بطاقة ·/,
+    exact: 'المبلغ بالضبط',
+    stuck: 'مبلغ مستلم دون فاتورة',
+    apply: 'أضِفه إلى الفاتورة',
+    none: 'لا شيء يحتاج إلى قرار',
+  },
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a company bill over AED 10,000 asks for the address before any money (${lang})`, async ({ page }) => {
+    const words = WORDS[lang]
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    await api(page.request, orderingApi.setBuyer, {
+      params: { id: checkId },
+      body: { buyer: COMPANY },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.margherita, qty: 250_000 }], send: true },
+      branchId,
+    })
+
+    if (lang === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    await expect(page.getByRole('heading', { name: words.needed })).toBeVisible()
+    await expect(page.getByRole('button', { name: words.card })).toBeHidden()
+    await expect(page.getByRole('button', { name: words.exact, exact: true })).toBeHidden()
+    await expectGoodPage(page)
+    await page.getByRole('textbox', { name: words.address }).fill('Office 12, Al Quoz 3, Dubai')
+    await button(page, words.save).click()
+    await expect(page.getByRole('button', { name: words.card })).toBeVisible()
+
+    // A bill an older version let through: the card is charged and the money is on no bill.
+    const view = await api(page.request, paymentsApi.check, { params: { id: checkId }, branchId })
+    const paymentId = crypto.randomUUID()
+    await api(page.request, paymentsApi.startCard, {
+      params: { id: checkId },
+      body: { paymentId, amountFils: view.freeFils },
+      branchId,
+    })
+    await dropBuyerAddress(company, checkId, COMPANY)
+    await api(page.request, paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+      branchId,
+    })
+
+    await page.goto('/pos/doubts')
+    await expect(page.getByText(words.stuck)).toBeVisible()
+    await expect(button(page, words.apply)).toBeHidden()
+    await expectGoodPage(page)
+    await page.getByRole('textbox', { name: words.address }).fill('Office 12, Al Quoz 3, Dubai')
+    await button(page, words.save).click()
+    await button(page, words.apply).click()
+    await page.getByRole('dialog').getByRole('button', { name: words.apply }).click()
+    await expect(page.getByText(words.none)).toBeVisible()
   })
 }

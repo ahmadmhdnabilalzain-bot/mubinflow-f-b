@@ -3,6 +3,7 @@ import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -46,6 +47,8 @@ export default function PayPage() {
           {(data) =>
             data.status === 'paid' ? (
               <Paid view={data} done={done} />
+            ) : data.buyerAddressMissing ? (
+              <AddressFirst view={data} />
             ) : (
               <>
                 <PackPayActions checkId={data.checkId} />
@@ -65,6 +68,27 @@ export default function PayPage() {
         </QueryView>
       </div>
     </div>
+  )
+}
+
+/** Asked before any money is offered: a bill this size could not be invoiced without it. */
+function AddressFirst({ view }: { view: PayView }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const connected = useApi(paymentsApi.till).data?.settings.terminal === 'connected'
+  return (
+    <section aria-label={t('pay.address_title')} className="mx-auto grid max-w-md gap-3">
+      <h2 className="text-2xl font-semibold">{t('pay.address_title')}</h2>
+      <p className="text-3xl font-bold num">{format.money(view.openFils)}</p>
+      <p className="rounded-card bg-warn-soft p-3">{t('pay.address_why')}</p>
+      {view.pending.map((attempt) => (
+        <AttemptCard key={attempt.id} attempt={attempt} connected={connected} />
+      ))}
+      <CompanyForm checkId={view.checkId} buyer={view.buyer} addressNeeded />
+      <LinkButton to={`/pos/order/${view.orderId}`} size="lg" variant="quiet">
+        {t('pay.order')}
+      </LinkButton>
+    </section>
   )
 }
 

@@ -1,6 +1,6 @@
 import { type InvoiceDocument, Sale, type SaleInput } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
-import { SIMPLIFIED_INVOICE_LIMIT } from '@mubinflow/uae-rules'
+import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
@@ -30,8 +30,7 @@ export async function writeInvoice(
   if (paid !== totals.totalFils) {
     throw invalid('payment_mismatch', `Paid ${paid} fils for a bill of ${totals.totalFils} fils`)
   }
-  // A registered buyer above the limit must get a full invoice, which needs their address.
-  if (sale.buyer?.trn && !sale.buyer.address && totals.totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils) {
+  if (needsBuyerAddress(sale.buyer, totals.totalFils)) {
     throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
   }
   const today = businessDay(ctx.now, branch.closingHour)

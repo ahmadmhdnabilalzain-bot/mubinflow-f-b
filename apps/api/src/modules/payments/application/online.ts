@@ -8,6 +8,7 @@ import { GatewayRefused, type GatewayStatus, GatewayUnreachable } from '../infra
 import { accountOf, activeAccount, gatewayFor } from './account.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
+import { assertInvoiceable } from './pay.ts'
 
 /** The smallest card payment gateways take. */
 const MINIMUM_ONLINE_FILS = 200
@@ -82,6 +83,7 @@ export async function startOnlinePayment(
     if (!check) throw notFound('Check')
     if (check.practice) throw conflict('practice_no_online', 'A practice bill is not paid online')
     if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
+    assertInvoiceable(check)
 
     // The same person pressing Pay again.
     const before = reference

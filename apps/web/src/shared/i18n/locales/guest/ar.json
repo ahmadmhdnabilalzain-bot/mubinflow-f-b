@@ -162,6 +162,7 @@
   "error.online_payments_off": "الدفع من الهاتف غير متاح هنا. يرجى الدفع لفريقنا.",
   "error.payment_in_progress": "يدفع شخص آخر على الطاولة الآن. المتبقي لك: {openFils}.",
   "error.overpayment": "هذا أكثر من المتبقي. راجع الفاتورة مرة أخرى.",
+  "error.buyer_address_needed": "تحتاج هذه الفاتورة إلى بيانات الشركة أولًا. يرجى سؤال موظفينا.",
   "error.check_paid": "هذه الفاتورة مدفوعة.",
   "error.amount_too_small": "هذا المبلغ أصغر من أن يُدفع بالبطاقة.",
   "error.gateway_unreachable": "صفحة الدفع لا تستجيب. حاول مجدداً، أو ادفع لفريقنا.",
