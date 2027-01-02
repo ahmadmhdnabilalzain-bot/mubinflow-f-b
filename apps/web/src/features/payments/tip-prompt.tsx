@@ -1,5 +1,6 @@
 import { devicesApi } from '@mubinflow/contracts'
-import { useEffect } from 'react'
+import { newId } from '@mubinflow/core'
+import { useEffect, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useCustomerDisplay } from '@/features/devices/customer-display.ts'
 import { TIP_PERCENTS, tipOf } from '@/features/devices/tip.ts'
@@ -28,14 +29,16 @@ export function TipPrompt({
   // The same question on the guest's own screen, where the till has one: whichever is answered first counts.
   const device = useSession().me.device
   const till = device?.kind === 'till' ? device.id : null
-  useCustomerDisplay({ mode: 'tip', lines: [], totalFils: billFils })
+  // The screen still holds the last guest's answer until this question reaches it.
+  const [ask] = useState(newId)
+  useCustomerDisplay({ mode: 'tip', lines: [], totalFils: billFils, ask })
   const screen = useApi(devicesApi.display, {
     params: { till: till ?? '' },
     enabled: till !== null,
     live: ['display'],
     every: 1_500,
   })
-  const answer = screen.data?.mode === 'tip' ? screen.data.tipFils : undefined
+  const answer = screen.data?.mode === 'tip' && screen.data.ask === ask ? screen.data.tipFils : undefined
   useEffect(() => {
     if (answer === undefined) return
     onChoose(answer)

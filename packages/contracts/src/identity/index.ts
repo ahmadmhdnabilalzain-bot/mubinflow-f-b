@@ -301,12 +301,8 @@ export const ApprovalRequestRow = z.object({
       toFils: z.int().nullable(),
     })
     .nullable(),
-  /** Taken from the request itself, not from words of the one who asks. */
-  figures: z.object({
-    amountFils: z.int().optional(),
-    percentBp: z.int().optional(),
-    reason: z.string().optional(),
-  }),
+  /** The reason typed with the request. Money is never read from the request: see subject. */
+  figures: z.object({ reason: z.string().optional() }),
   askedAt: IsoDateTime,
 })
 export type ApprovalRequestRow = z.infer<typeof ApprovalRequestRow>

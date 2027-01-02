@@ -1,5 +1,5 @@
 import type { Ctx } from '../../../platform/context.ts'
-import { on } from '../../../platform/module.ts'
+import { on, onArrival } from '../../../platform/module.ts'
 import { runsCompanyWork, runsThisBranch } from '../../../platform/responsibility.ts'
 import { sendNewPrices } from './menu-prices.ts'
 import { cancelByApp, onLinesReady, onOrderCancelled, process } from './orders.ts'
@@ -63,7 +63,11 @@ export const listeners = [
   on('catalog.prices_changed', 'channels.send_new_prices', async (ctx) => {
     if (await runsCompanyWork(ctx)) await sendNewPrices(ctx)
   }),
-  on('sync.rows_arrived', 'channels.after_sync', afterSync),
+  onArrival(
+    ['channels.inbound', 'channels.reply', 'catalog.availability', 'catalog.stock_never'],
+    'channels.after_sync',
+    afterSync,
+  ),
 ]
 
 /** Once a minute where the replies are sent: retry, notice what ran out without an event, watch the line. */

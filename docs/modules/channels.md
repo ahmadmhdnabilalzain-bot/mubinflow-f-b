@@ -58,3 +58,6 @@ From 1 January 2027 an order goes only to a rider whose permit is in date (`doma
 ## Summer midday ban
 
 From 15 June to 15 September, 12:30 to 15:00, a rider gets no order unless the day they agreed to (this year) is on their file. A fleet of cars switches the rule off in the drivers page.
+## Choosing a courier
+
+Each courier account says which areas it goes to (words in the address; none means anywhere), its usual minutes and its place in the venue's order of preference. The venue's rule is cheapest, fastest or preferred (`domain/courier-choice.ts`). The dispatcher compares them and books one by hand, or "by rule", which asks the next when one refuses and never books dearer than the price shown. The automatic call uses the same rule among those allowed to be called by themselves. The trip's price goes into the order's profit as before. No courier gives a time to ask for, so the minutes are the venue's own.

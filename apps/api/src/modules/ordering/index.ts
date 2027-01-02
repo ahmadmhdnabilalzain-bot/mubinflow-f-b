@@ -2,7 +2,7 @@
 import { describeOrderingApprovals } from './application/approval-subjects.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import {
   dropEmptyOrder,
   forgetGuest,
@@ -136,8 +136,8 @@ export const orderingModule: AppModule = {
     on('catalog.allergens_changed', 'ordering.menu_allergens', (ctx, e) =>
       onAllergensChanged(ctx, e.itemIds),
     ),
-    on('sync.rows_arrived', 'ordering.menu_allergens_arrived', (ctx, { table, ids }) =>
-      table === 'catalog.item' ? onAllergensChanged(ctx, ids) : Promise.resolve(),
+    onArrival(['catalog.item'], 'ordering.menu_allergens_arrived', (ctx, { ids }) =>
+      onAllergensChanged(ctx, ids),
     ),
     on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
       onSubstitutesChanged(ctx, e),

@@ -80,6 +80,44 @@ describe('a planned price change', () => {
     expect(await waiting()).toHaveLength(1)
   })
 
+  it('holds one price for a dish and a day: a second one replaces it, and says which', async () => {
+    const first = await plan(newId(), 600)
+    expect(first.replaced).toEqual([])
+    const plannedAt = t.clock.now().toISOString()
+    t.clock.advance({ minutes: 3 })
+    const second = await plan(newId(), 650)
+    expect(second.replaced).toEqual([
+      { itemName: 'Latte', itemNameAr: expect.anything(), priceFils: 600, byName: 'Owner', plannedAt },
+    ])
+    expect((await waiting()).map((p) => p.changes.prices?.[latte()])).toEqual([650])
+    // Another day has its own.
+    const other = await company.owner.call(catalogApi.editItems, {
+      body: { itemIds: [latte()], changes: { priceFils: 700 }, onDate: '2027-01-09', atTime: '18:00' },
+    })
+    expect(other.replaced).toEqual([])
+    expect(await waiting()).toHaveLength(2)
+    t.clock.set('2027-01-08T08:00:00Z')
+    await t.as(company, applyDueChanges)
+    expect(await usual()).toBe(650)
+  })
+
+  it('takes only the replaced price out of a change that does more, and also when two are sent at once', async () => {
+    const pizza = menu.items.margherita
+    await company.owner.call(catalogApi.editItems, {
+      body: {
+        itemIds: [latte(), pizza],
+        changes: { priceFils: 900, addDiets: ['vegetarian'] },
+        onDate: '2027-01-08',
+      },
+    })
+    await Promise.all([plan(newId(), 600), plan(newId(), 650)])
+    const left = await waiting()
+    const priced = left.filter((p) => p.changes.prices?.[latte()] !== undefined || p.changes.priceFils)
+    expect(priced).toHaveLength(1)
+    const both = left.find((p) => p.items.length === 2)
+    expect(both?.changes).toEqual({ prices: { [pizza]: 900 }, addDiets: ['vegetarian'] })
+  })
+
   it('is recorded as by the person who planned it, not by the system that applied it', async () => {
     await plan(newId())
     t.clock.set('2027-01-08T08:00:00Z')
