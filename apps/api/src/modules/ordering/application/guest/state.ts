@@ -143,7 +143,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
           avoids: known.avoids,
         }
       : null,
-    canKnow: guestCodeSender(ctx.services) !== null,
+    canKnow: (await guestCodeSender(ctx)) !== null,
     charges: {
       serviceChargeBp: profile.serviceChargeBp,
       municipalityFeeBp: profile.municipalityFeeBp,
