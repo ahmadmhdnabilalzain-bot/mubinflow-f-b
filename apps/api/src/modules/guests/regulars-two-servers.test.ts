@@ -1,0 +1,79 @@
+import { complaintsApi, guestsApi, identityApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Client, type TestApp } from '../../../test/harness.ts'
+import { createTwoServers, linkOf, until } from '../../../test/two-servers.ts'
+import { followUpComplaints } from './application/complaint-cases.ts'
+
+let servers: Awaited<ReturnType<typeof createTwoServers>>
+let cloud: Client
+/** The till, talking to the server in the venue. */
+let till: Client
+
+beforeAll(async () => {
+  servers = await createTwoServers()
+  cloud = servers.company.owner
+  await servers.connect()
+  const login = await servers.venue.anonymous().call(identityApi.login, {
+    body: { email: 'owner1@example.com', password: 'correct horse battery' },
+  })
+  if (login.next !== 'done') throw new Error('Sign-in did not finish')
+  till = new Client(servers.venue.app, { token: login.token, branchId: servers.company.branchId })
+}, 40_000)
+afterAll(() => servers.close())
+
+async function reconnect(): Promise<void> {
+  servers.cable.plugIn()
+  await until('the venue to be back', async () => (await linkOf(servers.venue)).online)
+  await servers.settled()
+}
+
+const add = (who: Client, name: string, phone: string) =>
+  who.call(guestsApi.create, { body: { name, phones: [phone] } })
+const feedback = async (who: Client) => (await who.call(guestsApi.feedback, { query: { show: 'all' } })).items
+const asks = (t: TestApp) =>
+  t.as(servers.company, async (ctx) =>
+    (
+      await ctx.tx
+        .selectFrom('platform.event')
+        .select('payload')
+        .where('type', '=', 'guests.question_for_guest')
+        .execute()
+    ).map((e) => (e.payload as { link: string }).link),
+  )
+
+describe('a complaint with a server in the venue', () => {
+  it('is dealt with offline, asked about by the branch, and reopened by an answer given in the cloud', async () => {
+    const guest = await add(cloud, 'Saif', '0501230101')
+    await servers.settled()
+    await servers.unplug()
+    await till.call(guestsApi.addFeedback, { body: { guestId: guest.id, rating: 1 } })
+    const [row] = await feedback(till)
+    const id = row?.id as string
+    await till.call(guestsApi.handleFeedback, {
+      params: { id },
+      body: { note: 'Said sorry at the table', costFils: 2_000, askOk: true },
+    })
+    await reconnect()
+    expect((await feedback(cloud)).find((f) => f.id === id)).toMatchObject({
+      handledNote: 'Said sorry at the table',
+      complaint: { otherCostFils: 2_000, askOk: true },
+    })
+
+    servers.venue.clock.advance({ days: 4 })
+    // The branch's own server asks, and only it: the question is not asked twice.
+    await servers.venue.as({ ...servers.company, branchId: servers.company.branchId }, followUpComplaints)
+    await servers.venue.drainEvents()
+    await servers.settled()
+    const [link] = await asks(servers.venue)
+    expect(await asks(servers.cloud)).toEqual([])
+    const token = link?.split('/ask/')[1] as string
+    await servers.cloud.anonymous().call(complaintsApi.answer, { params: { token }, body: { answer: 'no' } })
+    await servers.settled()
+    for (const who of [cloud, till]) {
+      expect((await feedback(who)).find((f) => f.id === id)).toMatchObject({
+        handledAt: null,
+        complaint: { answer: 'no' },
+      })
+    }
+  }, 60_000)
+})
