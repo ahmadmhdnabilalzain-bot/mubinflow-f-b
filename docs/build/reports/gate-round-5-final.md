@@ -180,3 +180,65 @@ List (no money moved wrongly):
 - Bring back pressed twice: works, then shows "This cannot be done with this booking now."
 - Till "Without a table" still lists the cancelled, refunded order-aheads as "Ordered 90.00" (known).
 Not played: Arabic, cancel with a started kitchen ticket, party size change after bring back, venue server. Scripts: scratchpad/gate/g2w.
+
+---
+
+# Third gate, e09a0a2: one stop left
+
+Gone: both double payments, the three offer cases, the kept deposit. Left: the offer does not come back after a particular chain of declines (110.00 taken for an 87.50 bill).
+
+## Gate n3: e09a0a2, real screens, two till screens + 390px phone, one user/drawer, fresh DB, dev mode, practice payments
+VERDICT: STOP (1, narrow). Offer: buy 1 latte, margherita 50% off. No money lost or doubled anywhere.
+### STOP 1: every payment declined, offer never comes, guest pays 110.00 instead of 87.50
+1. T1: 2 margherita, sent; split evenly 2. 2. Till 1: one half, Card (45.00 waiting).
+3. Till 2: add Latte, Send (split stays, right). 4. Till 2: pay the latte bill (20.00) by Card (waiting).
+5. Till 1: Declined. Then Till 2: Declined. Nothing is waited for or paid: bills 45+45+20, discount 0.
+6. Cash all three: invoiced 110.00, no offer, nothing says so. main applies the offer here, so this is new.
+Cause: ordering/application/shared.ts partNotPaid returns when the declined check is the rest (`where rest = false`);
+the part's decline had returned because the rest was still waiting. Small fix: drop that filter (keep the waiting check).
+By code only: declining in the other order heals; so does any later order change.
+### The three cases + original double pay (each approved and declined)
+- Card+cash double pay (half waiting, Latte at till 2; both halves tried): GONE. Approved: 45+45+20 (agreed). Declined: 87.50.
+- Unsplit 1 of 3 waiting, latte cancelled: GONE. Offer follows at once; approved and declined both invoice 90.00 (cash rounding aside).
+- Unsplit 1 of 3 waiting, latte added: GONE. 87.50 both ways.
+- Phone page on a half, Latte added: GONE. Split stays, phone pays its part, no doubt entry; Decline on the phone: offer follows.
+### Edges that held
+Two card halves both declined; card + phone half, card then phone declined; "Close their page"/Withdraw: offer follows (87.50).
+Item split, part waiting, declined: 87.50. One half paid, other waiting then declined: offer stays off (agreed).
+Unsplit, whole bill on card, Latte added (would fall under the waiting sum): Send refused with a clear message; nothing changes.
+### List
+- Unsplit bill with a phone page open (AED 90), Latte added: bill 87.50, phone pays 90, "Money received, on no bill 90.00,
+  Give it back"; bill still open 87.50. Flagged, not lost; main does the same (offers apply there too, by code).
+- After a decline that changes the split, Till 1's pay page can still show the old card wait until reloaded (seen once, unclear).
+Not played: "Not sure", page expiry, happy hour, QR table ordering, amount/percent split, Arabic, two separate users/drawers.
+
+## Release gate g3: e09a0a2, deposit and booking money on screens (2027-01-02, own copy try/g, fresh DB)
+RESULT: no STOP. The round-5 deposit fault (59.97 kept after Bring back + excused cancel) is gone.
+Set-up: Chromium, guest on phone, staff desktop, development mode, practice payments. Book 3: paid 99.99, fee 59.97. No-show time reached by moving the booking time in my own DB.
+
+### Deposit case (all: ledger debits = credits, that booking's accounts net nil)
+- Pia: No-show keep (40.02 back), Bring back, cancel excused: 59.97 back once. In 99.99, back 99.99.
+- Mona: brought back, moved +3 days, guest cancels in time: 59.97 back once, food 90.00 back once.
+- Omar: second no-show waived: 59.97 once.
+- Jon: brought back, moved, paid 40.02 again, guest cancels (promised 99.99): in 140.01, back 40.02+40.02+59.97 = 140.01.
+- Tri: three rounds of keep/Bring back, then excused: 40.02 + 59.97 = 99.99; 3 invoices, 3 credit notes.
+- Lost answers (Lou: no-show, Bring back dropped, cancel; Vic: venue cancel; Eve: guest cancel + second tab): each once.
+- Double presses (Dee: No-show choice, Bring back, cancel choice): each once.
+
+### Booking check
+- AR guest (مريم, 2): 66.66 + food 90.00 paid, venue cancels (double press): 66.66 and 90.00 back once; AR page says 90.00 sent back.
+- EN (Vic): 99.99 + 90.00 in and back once.
+- Food money on Bring back: 90.00 once (Mona, Omar, Lou, Dee, Eve).
+- Kept and eaten (Ken): 90.00 ahead + 90.00 at table from the deposit; invoices 429 fils VAT each; 9.99 stays under Till > Deposits.
+- Whole run: ledger 7,588.77 = 7,588.77; online in 1,826.58, back 1,636.59; difference 189.99 = Ken, exactly.
+
+### List (no money lost or doubled; none new in e09a0a2's money path as far as seen)
+- Guest page after cancel names only the food money, not the deposit sent back.
+- After Ken's meal the 9.99 rest of the deposit waits in Till > Deposits; no notice seen.
+- Host dialog: "AED 0.00 was paid ahead ... sent back"; "If not, all of it goes back" when only 59.97 is held.
+- Bring back pressed twice: works, then shows "This cannot be done with this booking now."
+- Lost answer on guest cancel: cancelled page with the old dialog and "No connection to the server" still over it.
+- Till still lists cancelled, refunded order-aheads as "Ordered 90.00" (known).
+Not compared with origin/main (nothing rose to STOP). Not played: refund refused/in doubt at the payment company,
+manual "Give back" before a cancel, Arabic staff screens, venue server, cancel with a started kitchen ticket.
+Scripts: scratch g3w. My API process is stopped.
