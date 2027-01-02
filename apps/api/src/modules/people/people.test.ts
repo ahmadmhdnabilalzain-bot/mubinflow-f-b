@@ -1,4 +1,4 @@
-import { identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import { channelsApi, identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -779,6 +779,72 @@ describe('sales per person and checklists', () => {
     const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
     const earned = (kind: string) => draft.lines[0]?.earnings.find((i) => i.kind === kind)?.amountFils
     expect([earned('service_charge'), earned('tips')]).toEqual([3_000, 1_000])
+  })
+
+  it('gives a delivery’s tips to its rider, all of them and outside the pool', async () => {
+    t.clock.set('2027-06-07T08:00:00Z')
+    const company = await t.company()
+    const rider = await member(company, 'Rider')
+    const waiter = await member(company, 'Waiter')
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { tipsThroughPayroll: true, shareBy: 'equal' },
+    })
+    t.clock.set('2027-06-07T20:00:00Z')
+    for (const staffId of [rider.staffId, waiter.staffId]) {
+      await company.owner.call(peopleApi.correctAttendance, {
+        body: { staffId, day: '2027-06-07', from: '10:00', to: '18:00', reason: 'Paper sheet' },
+      })
+    }
+    const driverId = newId()
+    await company.owner.call(channelsApi.saveDriver, {
+      params: { id: driverId },
+      body: { name: 'Rider', userId: rider.client.userId },
+    })
+    const [delivered, byCourier, table] = [newId(), newId(), newId()]
+    await t.as(company, async (ctx) => {
+      for (const [orderId, driver] of [
+        [delivered, driverId],
+        [byCourier, null],
+      ]) {
+        await ctx.tx
+          .insertInto('channels.delivery')
+          .values({
+            id: newId(),
+            companyId: company.companyId,
+            branchId: company.branchId,
+            orderId: orderId as string,
+            orderNumber: 1,
+            driverId: driver ?? null,
+            state: 'delivered',
+            address: 'Villa 1',
+            trackingToken: newId(),
+          })
+          .execute()
+      }
+    })
+    for (const [orderId, tipFils] of [
+      [delivered, 3_000],
+      [byCourier, 500],
+      [table, 1_000],
+    ] as const) {
+      await t.as(company, (ctx) =>
+        noteSale(ctx, {
+          id: newId(),
+          orderId,
+          branchId: company.branchId,
+          staffId: waiter.client.userId,
+          businessDay: '2027-06-07',
+          totals: { netFils: 10_000, serviceChargeFils: 0 },
+          payments: [{ method: 'card', tipFils }],
+        } as unknown as Parameters<typeof noteSale>[1]),
+      )
+    }
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-06' } })
+    const tips = (staffId: string) =>
+      draft.lines.find((l) => l.staffId === staffId)?.earnings.find((i) => i.kind === 'tips')?.amountFils
+    // The table's 10.00 is shared by two. The delivery's 30.00 is the rider's alone.
+    expect([tips(rider.staffId), tips(waiter.staffId)]).toEqual([3_500, 500])
+    expect(draft.warnings).toContainEqual({ staffId: null, code: 'rider_tips_apart' })
   })
 
   it('needs a photo where asked and keeps the first of two ticks', async () => {

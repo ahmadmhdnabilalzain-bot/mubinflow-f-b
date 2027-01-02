@@ -1,4 +1,10 @@
 {
+  "errors.driver_midday_ban": "{name} has not agreed to ride between 12:30 and 15:00 this summer. Give the order to somebody who has, or wait.",
+  "drivers.midday_consent": "Agreed to ride at midday in summer, on",
+  "drivers.midday_consent_hint": "Only if the rider asked for it. Nobody can be made to ride from 12:30 to 15:00 between 15 June and 15 September. Leave empty if they did not agree.",
+  "drivers.midday_ban": "Keep the summer midday ban for riders",
+  "drivers.midday_ban_hint": "Orders cannot be given to a rider from 12:30 to 15:00, 15 June to 15 September, unless they agreed. Switch off only for a fleet of cars.",
+  "drivers.tips": "Their tips",
   "nav.apps": "Delivery apps",
   "nav.drivers": "Drivers",
   "title": "Delivery apps",

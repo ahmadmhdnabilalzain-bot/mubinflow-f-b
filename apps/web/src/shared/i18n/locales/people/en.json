@@ -1,4 +1,5 @@
 {
+  "paywarn.rider_tips_apart": "Some delivery tips belong to a courier rider or to a driver with no staff file. Hand them over apart: they are not in this payroll.",
   "errors.transfer_too_much": "This is more than the person is still owed. Check what was already recorded.",
   "staff.emiratisSector": "Say under Payroll, Rules whether your activity is one of the listed sectors.",
   "payroll.emiratiSector": "Emiratisation for 20 to 49 staff",

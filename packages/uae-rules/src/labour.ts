@@ -1,4 +1,4 @@
-import type { BasisPoints, Fils } from '@mubinflow/core'
+import { type BasisPoints, type Fils, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { type Dated, inForce } from './rule.ts'
 
 /**
@@ -144,6 +144,15 @@ export const WAGE_STAGES = [
   { day: 21, code: 'attachment', uncertain: true },
 ] as const
 export type WageStage = (typeof WAGE_STAGES)[number]
+
+/** Whether a rider may be made to be out at this moment: 15 June to 15 September, 12:30 to 15:00 UAE time. */
+export function inMiddayBan(at: Date): boolean {
+  const local = new Date(at.getTime() + UAE_OFFSET_MINUTES * 60_000).toISOString()
+  const day = local.slice(5, 10)
+  const time = local.slice(11, 16)
+  const ban = OUTDOOR_MIDDAY_BAN
+  return day >= ban.from && day <= ban.to && time >= ban.start && time < ban.end
+}
 
 export interface WageDueRules extends Dated {
   /** Day of the following month by which wages are due. */

@@ -217,6 +217,7 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
       branchId: invoice.branchId,
       sourceId: invoice.id,
       invoiceId: invoice.id,
+      orderId: invoice.orderId ?? null,
       userId: invoice.staffId,
       businessDay: invoice.businessDay,
       localHour: localHour(invoice.issuedAt),
@@ -233,6 +234,12 @@ export async function noteSale(ctx: Ctx, invoice: InvoiceDocument): Promise<void
 /** A tip keyed in after the invoice was made is not on it. A second delivery adds nothing. */
 export async function noteAddedTip(ctx: Ctx, tip: EventPayload<'payments.captured'>): Promise<void> {
   if (!tip.tipOf) return
+  const sale = await ctx.tx
+    .selectFrom('people.sale')
+    .select('orderId')
+    .where('invoiceId', '=', tip.invoiceId ?? tip.paymentId)
+    .where('orderId', 'is not', null)
+    .executeTakeFirst()
   await ctx.tx
     .insertInto('people.sale')
     .values({
@@ -241,6 +248,7 @@ export async function noteAddedTip(ctx: Ctx, tip: EventPayload<'payments.capture
       branchId: ctx.branch,
       sourceId: tip.paymentId,
       invoiceId: tip.invoiceId ?? tip.paymentId,
+      orderId: sale?.orderId ?? null,
       userId: tip.staffId,
       businessDay: tip.businessDay,
       netFils: 0,

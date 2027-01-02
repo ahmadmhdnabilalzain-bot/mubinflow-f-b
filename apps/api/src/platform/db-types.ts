@@ -623,6 +623,7 @@ export interface ChannelsDriver {
   rowNode: string | null
   payPerTripFils: Generated<number>
   payPerHourFils: Generated<number>
+  middayConsentOn: string | null
 }
 
 export interface ChannelsDriverDuty {
@@ -4554,6 +4555,7 @@ export interface PeopleSale {
   rowNode: string | null
   localHour: number | null
   covers: number | null
+  orderId: string | null
 }
 
 export interface PeopleShift {

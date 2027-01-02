@@ -478,6 +478,7 @@ export const PayWarning = z.object({
     'pool_not_shared',
     'negative_net',
     'late_hours',
+    'rider_tips_apart',
   ]),
   days: z.int().optional(),
   /** For late_hours: the approved month, and the minutes that reached us after it. */

@@ -23,6 +23,7 @@ import { deductionLimits, emiratiRules, labourRules, wageDueRules } from '@mubin
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { ridersOfOrders } from '../../channels/index.ts'
 import { getCompany } from '../../identity/index.ts'
 import { workOfDay } from '../domain/attendance.ts'
 import { gratuity } from '../domain/gratuity.ts'
@@ -201,7 +202,7 @@ async function pools(
 ) {
   const sales = await ctx.tx
     .selectFrom('people.sale')
-    .select(['branchId', 'userId', 'netFils', 'serviceChargeFils', 'tipFils'])
+    .select(['branchId', 'userId', 'netFils', 'serviceChargeFils', 'tipFils', 'orderId'])
     .where('businessDay', '>=', monthStart(month))
     .where('businessDay', '<=', monthEnd(month))
     .execute()
@@ -210,6 +211,22 @@ async function pools(
   let unshared = false
   const add = (map: Map<string, number>, key: string, amount: number) =>
     map.set(key, (map.get(key) ?? 0) + amount)
+  // A delivery's tip belongs to its rider, all of it, and never enters the pool.
+  const riders = await ridersOfOrders(ctx, [
+    ...new Set(sales.flatMap((s) => (s.orderId && s.tipFils > 0 ? [s.orderId] : []))),
+  ])
+  const riderOf = (s: { orderId: string | null }) => (s.orderId ? riders.get(s.orderId) : undefined)
+  let riderTipsApart = false
+  if (settings.tipsThroughPayroll) {
+    for (const sale of sales) {
+      const rider = riderOf(sale)
+      if (!rider || sale.tipFils <= 0) continue
+      const person = rider.userId ? staff.find((s) => s.userId === rider.userId) : undefined
+      if (person) add(tips, person.id, sale.tipFils)
+      // A courier company's rider, or a driver with no staff file: it is still theirs, handed to them apart.
+      else riderTipsApart = true
+    }
+  }
   const branches = new Set(sales.map((s) => s.branchId))
   for (const branch of branches) {
     const here = sales.filter((s) => s.branchId === branch)
@@ -223,7 +240,7 @@ async function pools(
     const tipPool = settings.tipsThroughPayroll
       ? Math.max(
           0,
-          here.reduce((sum, s) => sum + s.tipFils, 0),
+          here.reduce((sum, s) => sum + (riderOf(s) ? 0 : s.tipFils), 0),
         )
       : 0
     const sharers: Sharer[] = staff.map((s) => ({
@@ -258,7 +275,7 @@ async function pools(
           ),
         )
       : 0
-  return { service, tips, commission, unshared }
+  return { service, tips, commission, unshared, riderTipsApart }
 }
 
 const summary = (
@@ -403,6 +420,7 @@ export async function preparePayroll(ctx: Ctx, month: string): Promise<Payroll> 
 
   const warnings: PayWarning[] = []
   if (shared.unshared) warnings.push({ staffId: null, code: 'pool_not_shared' })
+  if (shared.riderTipsApart) warnings.push({ staffId: null, code: 'rider_tips_apart' })
   const lines: {
     person: StaffRow
     result: LineResult
