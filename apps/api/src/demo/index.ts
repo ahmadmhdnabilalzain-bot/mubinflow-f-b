@@ -6,6 +6,7 @@ import { Client } from '../platform/local-client.ts'
 import { Crew } from './crew.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
+import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
 import { Office } from './office.ts'
 import { StoreRoom } from './storeroom.ts'
@@ -46,6 +47,7 @@ export async function seedDemo(
     await setUpFloor(venue)
     const team = await hireTeam(venue, today)
     await startLoyalty(venue, dishes)
+    await connectInbox(venue)
     const guests = await welcomeGuests(venue)
     say(`Palm Kitchen opens on ${first}`)
     const crew = await Crew.open(venue, team)
@@ -62,6 +64,7 @@ export async function seedDemo(
     )
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
+    await talkToGuests(venue, guests, today)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

@@ -31,7 +31,14 @@ export interface PageRoute {
   /** Hides the page and its menu entry from people without it. */
   permission?: Permission
   /** Adds an entry to the side menu. The label is a text key such as "identity:people.title". */
-  nav?: { group: NavGroup; label: string; icon: LucideIcon; order: number }
+  nav?: {
+    group: NavGroup
+    label: string
+    icon: LucideIcon
+    order: number
+    /** Something small beside the label, such as a count of what is unread. Shown beside a folded group too. */
+    badge?: ComponentType
+  }
   page: () => Promise<{ default: ComponentType }>
 }
 

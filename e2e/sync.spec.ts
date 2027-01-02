@@ -55,6 +55,10 @@ test('a venue gets its own server, works without internet and everything arrives
     'href',
     /\/money\/profit$/,
   )
+  // Keys of WhatsApp and SMS are kept in the cloud too. The phone system is connected here.
+  await venue.goto('/settings/messages')
+  await expect(venue.getByText('WhatsApp and SMS are connected in the cloud')).toBeVisible()
+  await expect(venue.getByLabel('Access token')).toHaveCount(0)
   await venue.goto('/')
 
   cable.unplug()
