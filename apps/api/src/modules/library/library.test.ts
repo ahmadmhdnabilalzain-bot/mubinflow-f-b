@@ -102,11 +102,15 @@ describe('copying dishes into a menu', () => {
     })
     expect(item.descriptionAr).toContain('موتزاريلا')
 
-    // Both pizzas share the drawing of a main dish, stored once.
-    const pizzas = await company.owner.call(catalogApi.listItems)
-    const files = new Map(pizzas.map((i) => [i.name, i.picture?.fileId]))
-    expect(files.get('Pepperoni pizza')).toBe(files.get('Margherita pizza'))
+    // Each looks like what it is. Dishes that look alike share one drawing, stored once.
+    await company.owner.call(libraryApi.add, {
+      body: addition(brandId, null, ['mandi-chicken', 'kabsa-chicken'], { recipes: false }),
+    })
+    const all = await company.owner.call(catalogApi.listItems)
+    const files = new Map(all.map((i) => [i.name, i.picture?.fileId]))
+    expect(files.get('Pepperoni pizza')).not.toBe(files.get('Margherita pizza'))
     expect(files.get('Karak tea')).not.toBe(files.get('Margherita pizza'))
+    expect(files.get('Chicken kabsa')).toBe(files.get('Chicken mandi'))
 
     const recipe = await company.owner.call(stockApi.recipe, {
       params: { kind: 'item', id: item.id },
@@ -307,7 +311,7 @@ describe('who may, and whose it is', () => {
   })
 
   it('serves the drawings to anybody and nothing else', async () => {
-    const drawing = await t.app.http.inject({ url: '/api/library/pictures/drawing-main' })
+    const drawing = await t.app.http.inject({ url: '/api/library/pictures/drawing-burger-dark-gold' })
     expect(drawing.statusCode).toBe(200)
     expect(drawing.headers['content-type']).toContain('image/svg+xml')
     expect((await t.app.http.inject({ url: '/api/library/pictures/nothing' })).statusCode).toBe(404)

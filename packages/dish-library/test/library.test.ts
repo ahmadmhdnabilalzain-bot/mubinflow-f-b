@@ -3,9 +3,12 @@ import path from 'node:path'
 import { ALLERGENS, DIETS, PREP_AREAS } from '@mubinflow/contracts'
 import { describe, expect, it } from 'vitest'
 import {
+  artKeyOf,
+  artRule,
   COURSES,
   CUISINES,
   DISHES,
+  drawingOf,
   factsOf,
   groupsOf,
   INGREDIENTS,
@@ -14,6 +17,7 @@ import {
   libraryDish,
   matchIngredient,
   pictureOf,
+  SHAPE_NAMES,
   searchDishes,
 } from '../src/index.ts'
 
@@ -113,6 +117,44 @@ describe('every dish of the library', () => {
       expect(picture.credit).toBeTruthy()
       expect(existsSync(path.join(import.meta.dirname, '../pictures', picture.file))).toBe(true)
     }
+  })
+})
+
+describe('the drawings', () => {
+  it('have one chosen on purpose for every dish, and each of them draws', () => {
+    const without = DISHES.filter((d) => !artRule(d)).map((d) => d.key)
+    expect(without).toEqual([])
+    for (const dish of DISHES) {
+      const svg = drawingOf(artKeyOf(dish))
+      expect(svg, dish.key).toContain('</svg>')
+      expect(svg, dish.key).not.toMatch(/undefined|NaN/)
+    }
+  })
+
+  it('tell a kebab, a burger and a salad apart, and use every shape', () => {
+    const shape = (key: string) =>
+      artRule(libraryDish(key) as NonNullable<ReturnType<typeof libraryDish>>)?.[0]
+    expect([shape('kofta-kebab'), shape('classic-beef-burger'), shape('greek-salad')]).toEqual([
+      'kofta',
+      'burger',
+      'salad',
+    ])
+    const used = new Set(DISHES.map((d) => artRule(d)?.[0]))
+    expect(SHAPE_NAMES.filter((s) => !used.has(s))).toEqual([])
+    expect(new Set(DISHES.map(artKeyOf)).size).toBeGreaterThan(200)
+  })
+
+  it('do not show the wrong thing on top', () => {
+    const art = (key: string) => artRule(libraryDish(key) as NonNullable<ReturnType<typeof libraryDish>>)
+    expect(art('salmon-teriyaki')?.[0]).toBe('fillet')
+    expect(art('egg-biryani')?.[2]).toBe('white')
+    expect(art('grilled-chicken-breast')?.[0]).toBe('fillet')
+  })
+
+  it('refuses a key that names no drawing', () => {
+    expect(drawingOf('drawing-burger-dark')).toBeUndefined()
+    expect(drawingOf('drawing-constructor-dark-gold')).toBeUndefined()
+    expect(drawingOf('hummus')).toBeUndefined()
   })
 })
 
