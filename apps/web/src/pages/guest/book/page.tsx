@@ -21,6 +21,7 @@ import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PriceTerms } from '@/features/reservations/price-terms'
+import { RequestNote } from '@/features/reservations/request-note'
 import { HeldNote, useTableHold } from '@/features/reservations/table-hold'
 import { TablePicker } from '@/features/reservations/table-picker'
 import { TellMe } from '@/features/reservations/tell-me'
@@ -241,6 +242,8 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         partySize={party}
         value={time}
         onChange={(next) => {
+          // The time just booked leaves the list: our own booking, not a change of mind. Reset now, its answer is lost.
+          if (!next && book.isPending) return
           if (next !== time) changed()
           setTime(next)
         }}
@@ -386,7 +389,8 @@ function Booked({ booking, token }: { booking: GuestBooking; token: string }) {
   const format = useFormat()
   return (
     <div className="grid gap-4" role="status">
-      <h2 className="text-xl font-semibold">{t('guest.done')}</h2>
+      <h2 className="text-xl font-semibold">{t(booking.confirmBy ? 'request.sent' : 'guest.done')}</h2>
+      <RequestNote booking={booking} />
       <p className="text-lg">
         {t('guest.summary', {
           date: format.date(booking.at),

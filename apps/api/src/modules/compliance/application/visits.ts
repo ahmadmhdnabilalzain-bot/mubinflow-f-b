@@ -1,8 +1,10 @@
-import type { BodyOf, complianceApi, Visit, VisitInput } from '@mubinflow/contracts'
+import type { BodyOf, Branch, complianceApi, Visit, VisitInput } from '@mubinflow/contracts'
+import { gradeBelowPermit } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
-import { checkFiles, today } from './shared.ts'
+import { finesOfViolations } from './fines.ts'
+import { checkFiles, currentBranch, today } from './shared.ts'
 
 export async function listVisits(ctx: Ctx): Promise<Visit[]> {
   const visits = await ctx.tx
@@ -50,6 +52,20 @@ export async function listVisits(ctx: Ctx): Promise<Visit[]> {
   }))
 }
 
+/** The grade of the latest visit that gave one, when no permit is issued on it. */
+export async function lowGradeOf(ctx: Ctx, branch: Pick<Branch, 'id' | 'emirate'>): Promise<string | null> {
+  const last = await ctx.tx
+    .selectFrom('compliance.visit')
+    .select('grade')
+    .where('branchId', '=', branch.id)
+    .where('grade', 'is not', null)
+    .orderBy('visitedOn', 'desc')
+    .orderBy('recordedAt', 'desc')
+    .limit(1)
+    .executeTakeFirst()
+  return last && gradeBelowPermit(branch.emirate, today(ctx), last.grade) ? last.grade : null
+}
+
 export async function addVisit(ctx: Ctx, input: VisitInput) {
   const violations = input.violations ?? []
   const papers = [...(input.fileIds ?? []), ...violations.flatMap((v) => v.photoIds ?? [])]
@@ -76,11 +92,12 @@ export async function addVisit(ctx: Ctx, input: VisitInput) {
     })
     .execute()
   if (violations.length > 0) {
+    const numbered = violations.map((v) => ({ ...v, id: ctx.newId() }))
     await ctx.tx
       .insertInto('compliance.violation')
       .values(
-        violations.map((v) => ({
-          id: ctx.newId(),
+        numbered.map((v) => ({
+          id: v.id,
           companyId: ctx.companyId,
           branchId: ctx.branch,
           visitId: id,
@@ -92,6 +109,28 @@ export async function addVisit(ctx: Ctx, input: VisitInput) {
         })),
       )
       .execute()
+    await finesOfViolations(
+      ctx,
+      input,
+      numbered.map((v) => ({
+        id: v.id,
+        text: v.text,
+        fineFils: v.fineFils ?? 0,
+        photoIds: v.photoIds ?? [],
+      })),
+    )
+  }
+  const branch = await currentBranch(ctx)
+  if (gradeBelowPermit(branch.emirate, today(ctx), input.grade || null)) {
+    await ctx.notify({
+      kind: 'compliance.grade_low',
+      severity: 'critical',
+      params: { grade: input.grade ?? '' },
+      link: '/compliance/inspection',
+      permission: 'compliance.manage',
+      branchId: branch.id,
+      dedupeKey: `compliance.grade:${id}`,
+    })
   }
   await ctx.audit('compliance.inspection_recorded', {
     entity: 'visit',

@@ -21,6 +21,7 @@
 - A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.
 - Guests can buy a gift card for a friend at `/gift-card/<branch>`, switched on per branch on the till settings page once online payment and text messages are connected. Between AED 50 and AED 2,000. The card is made only when the payment company confirms the money; the friend gets the code by message, and the buyer sees it for a day. Names and the note may not hold web addresses. The friend's number is forgotten once the message is written.
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
+- Money given back onto a gift card or pass that has run out opens it for `refundedCardMonths` (12, at least 6) from that day; only what comes back is spendable, and the refund screen says until when. A card held by a chargeback takes nothing back: the refund is refused with the reason.
 
 ## Treat a friend
 

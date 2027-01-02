@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { MenuStyle } from '../catalog/manage.ts'
 import { ConsumerNotice } from '../shared/consumer.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
+import { GuestBrand, Id, IdParams, IsoDate, IsoDateTime, Language, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType } from '../shared/food.ts'
 import { InvoiceTotals, ReceiptDocument } from '../tax/index.ts'
 
@@ -33,6 +33,8 @@ export const GuestSettings = z.object({
   /** Areas that differ from the default. */
   areaModes: z.record(Id, GuestMode).default({}),
   callWaiter: z.boolean().default(true),
+  /** A guest who is not happy can tell the manager, quietly. */
+  callManager: z.boolean().default(true),
   /** A kiosk order is made once it is paid at the counter. */
   kioskPayFirst: z.boolean().default(false),
   /** The venue's page on a public review site, offered after the guest has answered us. */
@@ -138,6 +140,41 @@ export const GuestAppInfo = z.object({
 })
 export type GuestAppInfo = z.infer<typeof GuestAppInfo>
 
+export const FeeRefundState = z.enum(['open', 'refunded', 'declined'])
+export const FeeRefundInput = z
+  .object({
+    orderRef: z.string().trim().min(1).max(60),
+    guestName: z.string().trim().min(1).max(100),
+    contact: z.string().trim().max(100).nullable().default(null),
+    /** The fee the guest says they were not shown. */
+    what: z.string().trim().min(1).max(200),
+    amountFils: z.int().min(1).max(100_000_000),
+    askedOn: IsoDate,
+    state: FeeRefundState.default('open'),
+    settledOn: IsoDate.nullable().default(null),
+    /** How it was paid back, or why not. */
+    outcome: z.string().trim().max(300).nullable().default(null),
+  })
+  .refine((c) => c.state === 'open' || !!c.settledOn, { path: ['settledOn'], message: 'required' })
+  .refine((c) => c.state === 'open' || !!c.outcome, { path: ['outcome'], message: 'required' })
+export type FeeRefundInput = z.input<typeof FeeRefundInput>
+export const FeeRefund = z.object({
+  id: Id,
+  orderRef: z.string(),
+  guestName: z.string(),
+  contact: z.string().nullable(),
+  what: z.string(),
+  amountFils: z.int(),
+  askedOn: IsoDate,
+  /** The last day to pay it back. */
+  dueOn: IsoDate,
+  state: FeeRefundState,
+  settledOn: IsoDate.nullable(),
+  outcome: z.string().nullable(),
+  overdue: z.boolean(),
+})
+export type FeeRefund = z.infer<typeof FeeRefund>
+
 export const GuestShopInfo = z.object({
   app: GuestAppInfo,
   name: z.string(),
@@ -179,6 +216,8 @@ const PlainGuestOption = z.object({
   soldOut: z.boolean(),
   addsAllergens: z.array(Allergen),
   removesAllergens: z.array(Allergen),
+  /** What taking it adds to the dish's calories. */
+  calories: z.int().nullable().default(null),
 })
 
 const guestGroup = <T extends z.ZodType>(option: T) =>
@@ -231,8 +270,11 @@ export const GuestItem = z.object({
   diets: z.array(Diet),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
+  forChildren: z.boolean().optional(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
+  healthyApproved: z.boolean().optional(),
+  nutriMark: z.enum(['a', 'b', 'c', 'd', 'e']).optional(),
   soldOut: z.boolean(),
   /** Why it cannot be ordered here although it is on the menu. */
   askStaff: z.enum(['by_weight', 'not_now', 'market']).nullable(),
@@ -350,6 +392,7 @@ export const GuestState = z.object({
   /** What still has to happen before this phone can order. */
   blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused', 'paused']).nullable(),
   callWaiter: z.boolean(),
+  callManager: z.boolean(),
   canPayOnline: z.boolean(),
   name: z.string().nullable(),
   /** Set once the phone number was confirmed by code. */
@@ -512,7 +555,7 @@ export const GuestKnown = z.object({
 
 export const GuestCall = z.object({
   id: Id,
-  kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card']),
+  kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card', 'manager']),
   tableName: z.string(),
   orderId: Id.nullable(),
   at: IsoDateTime,
@@ -679,10 +722,10 @@ export const guestOrderingApi = {
   call: endpoint({
     method: 'POST',
     path: '/guest/call',
-    summary: 'Call a waiter or ask for the bill',
+    summary: 'Call a waiter, ask for the bill or tell the manager',
     ...guest,
     limit: { max: 12, minutes: 10 },
-    body: z.object({ kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card']) }),
+    body: z.object({ kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card', 'manager']) }),
     response: Ok,
   }),
   pay: endpoint({
@@ -874,6 +917,22 @@ export const guestOrderingApi = {
     summary: 'Change what guests are told before they buy',
     ...setup,
     body: ConsumerNotice,
+    response: Ok,
+  }),
+  feeRefunds: endpoint({
+    method: 'GET',
+    path: '/ordering/fee-refunds',
+    summary: 'Fees guests ask back because they were not shown',
+    ...setup,
+    response: z.array(FeeRefund),
+  }),
+  saveFeeRefund: endpoint({
+    method: 'PUT',
+    path: '/ordering/fee-refunds/:id',
+    summary: 'Log a request to get a fee back, or how it ended',
+    ...setup,
+    params: IdParams,
+    body: FeeRefundInput,
     response: Ok,
   }),
   saveShop: endpoint({

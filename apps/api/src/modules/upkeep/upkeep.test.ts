@@ -1,7 +1,7 @@
 import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { identityApi, type RunKind, upkeepApi } from '@mubinflow/contracts'
+import { identityApi, type RunKind, statusApi, upkeepApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { beat } from './application/uptime.ts'
@@ -70,6 +70,19 @@ describe('the health of a venue server', () => {
     const at = '2027-01-01T00:00:00.000Z'
     const passed = { last: { ok: true, at, detail: '', sizeBytes: null }, lastOkAt: at }
     expect(drillCheck(passed, new Date('2027-02-10T00:00:00Z'))).toMatchObject({ level: 'warn', code: 'old' })
+  })
+
+  it('says on the public status page whether backups are in order', async () => {
+    const backups = async () =>
+      (await t.anonymous().call(statusApi.status)).checks.find((c) => c.name === 'backups')
+    report('backup', true, 'mubinflow-3.dump')
+    expect(await backups()).toEqual({ name: 'backups', ok: true })
+    t.clock.advance({ minutes: 1 })
+    report('drill', false, 'FAILED: 1 differences')
+    expect(await backups()).toEqual({ name: 'backups', ok: false })
+    t.clock.advance({ minutes: 1 })
+    report('drill', true, 'drill-3.txt')
+    expect(await backups()).toEqual({ name: 'backups', ok: true })
   })
 
   it('tells the owner once a day about a failure, however often it looks', async () => {

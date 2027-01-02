@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { EntryForm } from '@/features/nightlife/entry-form.tsx'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { useSettled } from '@/features/nightlife/use-settled.ts'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -82,11 +83,13 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
     setIdSeen('')
     setCharge(true)
   }
+  const [settled, settle] = useSettled()
   const admit = useAction(nightlifeApi.admit, {
     refreshes: REFRESH,
     once: { id: 'admissionId' },
     perTap: true,
     onDone: (r) => {
+      settle()
       toast('done', t('door.admitted', { inside: r.inside }))
       reset()
     },
@@ -95,7 +98,10 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
     refreshes: REFRESH,
     once: { id: 'exitId' },
     perTap: true,
-    onDone: reset,
+    onDone: () => {
+      settle()
+      reset()
+    },
   })
 
   const send = (entryId: string | undefined, reentry: boolean, count = people) =>
@@ -132,7 +138,7 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
   const full = night.inside >= board.allowed
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2">
+    <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2" inert={settled}>
       <section aria-label={t('door.inside')} className="grid content-start gap-3">
         <div className="rounded-card border border-line bg-surface p-4" role="status">
           <p className="font-medium">{localName(night)}</p>
@@ -151,6 +157,9 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
             <p className="font-medium text-warn">{t('door.bills_show', { people: board.coversOnBills })}</p>
           )}
         </div>
+        {board.noNationalDress && (
+          <p className="rounded-control bg-warn-soft px-3 py-2 font-medium">{t('door.no_national_dress')}</p>
+        )}
         {board.minAge !== null && (
           <p className="rounded-card border border-line bg-warn-soft p-3 font-medium text-warn">
             {t('door.age', { age: board.minAge })}
@@ -298,7 +307,15 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
       {refusing && (
         <Refuse night={night} entry={refusing.entry} people={people} onClose={() => setRefusing(null)} />
       )}
-      {adding && <EntryForm event={night} onClose={() => setAdding(false)} />}
+      {adding && (
+        <EntryForm
+          event={night}
+          onClose={() => {
+            settle()
+            setAdding(false)
+          }}
+        />
+      )}
     </div>
   )
 }

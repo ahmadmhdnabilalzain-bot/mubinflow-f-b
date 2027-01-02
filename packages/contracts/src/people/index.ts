@@ -3,22 +3,30 @@ import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
 
 import { announcementsApi } from './announcements.ts'
+import { costsApi } from './costs.ts'
+import { firstDayApi } from './first-day.ts'
+import { handoverApi } from './handover.ts'
 import { helpApi } from './help.ts'
 import { hiringApi } from './hiring.ts'
 import { importApi } from './import.ts'
 import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
 import { lessonsApi } from './lessons.ts'
 import { notesApi } from './notes.ts'
+import { strainApi } from './strain.ts'
 import { suggestApi } from './suggest.ts'
 import { trainingApi } from './training.ts'
 
 export * from './announcements.ts'
+export * from './costs.ts'
+export * from './first-day.ts'
+export * from './handover.ts'
 export * from './help.ts'
 export * from './hiring.ts'
 export * from './import.ts'
 export * from './jobs.ts'
 export * from './lessons.ts'
 export * from './notes.ts'
+export * from './strain.ts'
 export * from './suggest.ts'
 export * from './training.ts'
 
@@ -40,7 +48,16 @@ export const DOCUMENT_KINDS = [
 ] as const
 export const DocumentKind = z.enum(DOCUMENT_KINDS)
 export type DocumentKind = z.infer<typeof DocumentKind>
-export const LEAVE_KINDS = ['annual', 'sick', 'maternity', 'parental', 'bereavement', 'unpaid'] as const
+/** "other" is a kind the company added itself, under payroll rules. */
+export const LEAVE_KINDS = [
+  'annual',
+  'sick',
+  'maternity',
+  'parental',
+  'bereavement',
+  'unpaid',
+  'other',
+] as const
 export const LeaveKind = z.enum(LEAVE_KINDS)
 export type LeaveKind = z.infer<typeof LeaveKind>
 
@@ -198,6 +215,7 @@ export const Shift = ShiftInput.extend({
 export type Shift = z.infer<typeof Shift>
 
 export const WARNING_CODES = [
+  'alcohol_training',
   'over_day',
   'over_week',
   'no_rest_day',
@@ -280,8 +298,10 @@ export const RotaWeek = z.object({
       /** Only for people who may see labour cost. */
       plannedCostFils: z.int().nullable(),
       expectedSalesFils: z.int().nullable(),
-      /** Someone is certified to be in charge, but none of them is planned this day. */
+      /** Part of the day is planned with nobody certified to be in charge. */
       noPersonInCharge: z.boolean(),
+      /** Dubai: the certified person has left, and these are the days to name and certify another by. */
+      inChargeGrace: z.object({ replaceBy: IsoDate, certifyBy: IsoDate }).nullable(),
       /** Hours where fewer are planned than needed. */
       short: z.array(z.object({ hour: z.int(), job: Job, missing: z.int() })),
     }),
@@ -392,7 +412,10 @@ export const LeaveInput = z
     to: IsoDate,
     note: OptionalText,
     fileId: Id.nullish(),
+    /** Which of the company's own kinds, when the kind is "other". */
+    typeId: Id.nullish(),
   })
+  .refine((l) => l.kind !== 'other' || !!l.typeId, { path: ['typeId'], message: 'required' })
   .refine((l) => l.to >= l.from, { path: ['to'], message: 'after_from' })
 export type LeaveInput = z.infer<typeof LeaveInput>
 
@@ -407,6 +430,9 @@ export const LeaveRequest = z.object({
   days: z.int(),
   note: z.string().nullable(),
   fileId: Id.nullable(),
+  /** The name of the company's own kind, when the kind is "other". */
+  typeName: z.string().nullable().default(null),
+  typeNameAr: z.string().nullable().default(null),
   status: z.enum(['requested', 'approved', 'rejected', 'cancelled']),
 })
 export type LeaveRequest = z.infer<typeof LeaveRequest>
@@ -631,6 +657,17 @@ export const Advance = AdvanceInput.extend({
 })
 export type Advance = z.infer<typeof Advance>
 
+/** A kind of leave the company gives beyond those of the law (Decree-Law 23/2026 may add more). */
+export const LeaveType = z.object({
+  id: Id,
+  name: Name,
+  nameAr: z.string().trim().max(120).nullable().default(null),
+  /** Most days in a calendar year. Empty: no limit. */
+  daysPerYear: z.int().min(1).max(366).nullable().default(null),
+  paid: z.enum(['full', 'half', 'unpaid']).default('full'),
+})
+export type LeaveType = z.infer<typeof LeaveType>
+
 export const PayrollSettings = z.object({
   /** Share of the service charge handed to staff. */
   serviceChargeShareBp: z.int().min(0).max(10_000).default(0),
@@ -664,6 +701,15 @@ export const PayrollSettings = z.object({
     .nullable()
     .default(null),
   employerReference: z.string().trim().max(35).nullable().default(null),
+  /*
+   * How the paying agent wants the wage file. No official specification was seen and the published layouts
+   * disagree (docs/research/02, 1.5), so each is the company's to set from its agent's guide.
+   */
+  wpsVariableRecords: z.boolean().default(false),
+  wpsSeparator: z.enum([',', '|']).default(','),
+  wpsControlFirst: z.boolean().default(false),
+  wpsAmounts: z.enum(['aed', 'fils']).default('aed'),
+  leaveTypes: z.array(LeaveType).max(20).default([]),
 })
 export type PayrollSettings = z.infer<typeof PayrollSettings>
 
@@ -731,7 +777,40 @@ export const Performance = z.object({
 })
 export type Performance = z.infer<typeof Performance>
 
+export const Establishment = z.object({
+  /** The legal entity: one trade licence is one establishment with the ministry. */
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  headcount: z.int(),
+  emiratis: z.int(),
+  rule: z.enum(['none', 'small', 'large']),
+  needed: z.int().nullable(),
+  /** Of those needed, how many are not there. */
+  shortfall: z.int(),
+  /** What the shortfall costs, as last published. Large: each month. Small: for the year named. */
+  fineFils: z.int(),
+  finePer: z.enum(['month', 'year']),
+  /** The year the amount or the target was published for, when it is not this one. */
+  publishedFor: z.int().nullable(),
+})
+export type Establishment = z.infer<typeof Establishment>
+
+export const SubstituteDay = z.object({
+  staffId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  workedOn: IsoDate,
+  reason: z.enum(['rest_day', 'holiday']),
+  givenOn: IsoDate.nullable(),
+})
+export type SubstituteDay = z.infer<typeof SubstituteDay>
+export const SubstituteDayInput = z.object({ staffId: Id, workedOn: IsoDate, givenOn: IsoDate })
+export type SubstituteDayInput = z.infer<typeof SubstituteDayInput>
+
 export const TeamOverview = z.object({
+  /** Emiratisation is judged for each establishment by itself. */
+  establishments: z.array(Establishment).default([]),
   headcount: z.int(),
   emiratis: z.int(),
   /** Emiratis the law asks for now, or null below the size that applies. */
@@ -753,6 +832,20 @@ export const TeamOverview = z.object({
   correctionsWaiting: z.int(),
 })
 export type TeamOverview = z.infer<typeof TeamOverview>
+
+/** Everything the company holds about one member of staff, for that person. */
+export const MyData = z.object({
+  staff: Staff,
+  pay: z.array(PayInput),
+  bank: BankInput,
+  documents: z.array(StaffDocument.extend({ number: z.string().nullable() })),
+  attendance: z.array(z.object({ day: IsoDate, kind: PunchKind, at: IsoDateTime })),
+  leave: z.array(LeaveRequest),
+  payslips: z.array(Payslip),
+  substituteDays: z.array(SubstituteDay),
+  generatedAt: IsoDateTime,
+})
+export type MyData = z.infer<typeof MyData>
 
 export const ChecklistInput = z.object({
   name: Name,
@@ -826,6 +919,10 @@ export const peopleApi = {
   ...announcementsApi,
   ...lessonsApi,
   ...notesApi,
+  ...handoverApi,
+  ...firstDayApi,
+  ...costsApi,
+  ...strainApi,
   ...helpApi,
   ...hiringApi,
   ...trainingApi,
@@ -1159,6 +1256,7 @@ export const peopleApi = {
       balance: LeaveBalance.nullable(),
       requests: z.array(LeaveRequest),
       holidays: z.array(HolidayDay),
+      types: z.array(LeaveType),
     }),
   }),
   requestLeave: endpoint({
@@ -1177,12 +1275,38 @@ export const peopleApi = {
     params: IdParams,
     response: Ok,
   }),
+  substituteDays: endpoint({
+    method: 'GET',
+    path: '/people/substitute-days',
+    summary: 'Days off owed for rest days and holidays worked',
+    access: 'people.approve_leave',
+    response: z.array(SubstituteDay),
+  }),
+  giveSubstituteDay: endpoint({
+    method: 'POST',
+    path: '/people/substitute-days',
+    summary: 'Record the day off given for a rest day or holiday worked',
+    access: 'people.approve_leave',
+    body: SubstituteDayInput,
+    response: Ok,
+  }),
+  myData: endpoint({
+    method: 'GET',
+    path: '/people/me/data',
+    summary: 'A copy of everything held about me',
+    access: 'people.self',
+    response: MyData,
+  }),
   listLeave: endpoint({
     method: 'GET',
     path: '/people/leave',
     summary: 'Leave requests and balances',
     access: 'people.approve_leave',
-    response: z.object({ requests: z.array(LeaveRequest), balances: z.array(LeaveBalance) }),
+    response: z.object({
+      requests: z.array(LeaveRequest),
+      balances: z.array(LeaveBalance),
+      types: z.array(LeaveType),
+    }),
   }),
   addLeave: endpoint({
     method: 'POST',

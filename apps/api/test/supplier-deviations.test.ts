@@ -131,3 +131,49 @@ describe('packaging', () => {
     )
   })
 })
+
+describe('a supplier the venue has not approved', () => {
+  const orderOf = (supplierId: string, ingredientId: string, extra: object = {}) => ({
+    body: { supplierId, lines: [{ ingredientId, ...pack, packs: 1_000 }], ...extra },
+  })
+  const approval = (c: TestCompany, id: string, value: 'approved' | 'pending' | 'suspended') =>
+    c.owner.call(api.saveSupplier, {
+      params: { id },
+      body: { name: 'Emirates Poultry', approval: value },
+    })
+
+  it('waits for an approver’s reason in Dubai, and a suspended one everywhere', async () => {
+    const dubai = await setUp('DXB', null)
+    const abudhabi = await setUp('AUH', null)
+    await approval(dubai.c, dubai.supplierId, 'pending')
+    await approval(abudhabi.c, abudhabi.supplierId, 'pending')
+    await expect(
+      dubai.c.owner.call(api.createOrder, orderOf(dubai.supplierId, dubai.chicken)),
+    ).rejects.toMatchObject({ code: 'supplier_not_approved' })
+    const allowed = await dubai.c.owner.call(
+      api.createOrder,
+      orderOf(dubai.supplierId, dubai.chicken, { licenceOverride: 'Audit booked' }),
+    )
+    expect(allowed.status).toBe('approved')
+    const elsewhere = await abudhabi.c.owner.call(
+      api.createOrder,
+      orderOf(abudhabi.supplierId, abudhabi.chicken),
+    )
+    expect(elsewhere.status).toBe('approved')
+
+    await approval(abudhabi.c, abudhabi.supplierId, 'suspended')
+    const take = { ingredientId: abudhabi.chicken, ...pack, packs: 1_000, temperatureTenthC: 30 }
+    await expect(
+      abudhabi.c.owner.call(api.receive, {
+        body: { supplierId: abudhabi.supplierId, lines: [{ ...take, expiresOn: '2027-03-01' }] },
+      }),
+    ).rejects.toMatchObject({ code: 'supplier_not_approved' })
+    // Saving the supplier again without saying keeps them suspended.
+    await abudhabi.c.owner.call(api.saveSupplier, {
+      params: { id: abudhabi.supplierId },
+      body: { name: 'Emirates Poultry', termsDays: 7 },
+    })
+    const [kept] = await abudhabi.c.owner.call(api.suppliers)
+    expect(kept?.approval).toBe('suspended')
+  })
+})

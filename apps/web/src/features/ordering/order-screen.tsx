@@ -18,6 +18,8 @@ import { useDueText, useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
+import { Family } from '@/features/guests/family'
+import { Owed } from '@/features/guests/promises'
 import { keepOrder, noConnection } from '@/features/kept/till-outbox.ts'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { ApiError, call, useAction } from '@/shared/api'
@@ -505,6 +507,16 @@ export function OrderScreen({
           {order.guest.vip && ` · ${t('guest.vip')}`}
           {order.guest.note && ` · ${order.guest.note}`}
         </p>
+      )}
+      {order.guest?.children && order.guest.children.length > 0 && (
+        <div className="border-b border-line px-4 py-1 text-sm">
+          <Family kids={order.guest.children} />
+        </div>
+      )}
+      {order.guest?.promises && order.guest.promises.length > 0 && (
+        <div className="border-b border-line px-4 py-2">
+          <Owed promises={order.guest.promises} />
+        </div>
       )}
       {order.note && (
         <p className="border-b border-line bg-warn-soft px-4 py-1 whitespace-pre-line">{order.note}</p>

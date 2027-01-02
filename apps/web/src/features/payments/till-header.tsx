@@ -1,7 +1,9 @@
+import { paymentsApi } from '@mubinflow/contracts'
 import { Banknote, ShoppingBag } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 
@@ -14,9 +16,19 @@ const tab = ({ isActive }: { isActive: boolean }) =>
 /** The top of the till screens, with the two places a cashier goes between. */
 export function TillHeader({ title, children }: { title: string; children?: ReactNode }) {
   const t = useT('payments')
+  const toReturn = useApi(paymentsApi.till, { live: ['payments'] }).data?.depositsToReturn ?? 0
   return (
     <PosHeader title={title} compact till={false}>
       {children}
+      {/* Stays until the money is handed over. */}
+      {toReturn > 0 && (
+        <NavLink
+          to="/pos/deposits"
+          className="flex min-h-14 items-center rounded-control border-2 border-warn bg-warn-soft px-3 font-semibold"
+        >
+          {t('deposit.to_return', { count: toReturn })}
+        </NavLink>
+      )}
       <NavLink to="/pos/till" className={tab} aria-label={t('nav.till')}>
         <Banknote className="size-5" aria-hidden />
         <span className="hidden md:inline">{t('nav.till')}</span>

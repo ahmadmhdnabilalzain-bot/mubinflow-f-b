@@ -1,4 +1,13 @@
-import { type Account, complianceApi, ledgerApi, peopleApi, type Task } from '@mubinflow/contracts'
+import {
+  type Account,
+  complianceApi,
+  finesApi,
+  ledgerApi,
+  partnersApi,
+  peopleApi,
+  type Task,
+  wallApi,
+} from '@mubinflow/contracts'
 import { addDays, newId } from '@mubinflow/core'
 import type { House, Moment } from './service.ts'
 import { at } from './venue.ts'
@@ -280,6 +289,51 @@ export class Office {
     }
   }
 
+  /** Two partners, who took some of their share out last month. */
+  async #addPartners(day: string): Promise<void> {
+    const since = this.#first.slice(0, 7)
+    const first = await this.#owner.call(partnersApi.add, {
+      body: { name: 'Khalid', shareBp: 6000, fromMonth: since },
+    })
+    await this.#owner.call(partnersApi.add, { body: { name: 'Mariam', shareBp: 4000, fromMonth: since } })
+    await this.#owner.call(partnersApi.pay, {
+      params: { id: first.id },
+      body: { date: addDays(day, -2), kind: 'paid_out', amountFils: 1_500_000, money: 'bank' },
+    })
+  }
+
+  /** One fine paid, one that was objected to, one that has to be paid this week. */
+  async #writeFines(): Promise<void> {
+    const write = (reference: string, what: string, amountFils: number, ago: number, left: number) =>
+      this.#owner.call(finesApi.add, {
+        body: {
+          authority: 'Dubai Municipality',
+          reference,
+          category: 'food_safety',
+          what,
+          issuedOn: addDays(this.#today, -ago),
+          amountFils,
+          payBy: addDays(this.#today, left),
+          objectBy: addDays(this.#today, left - 15),
+        },
+      })
+    const paid = await write('DM-4471', 'Food kept without a lid in the walk-in fridge', 100_000, 70, -40)
+    await this.#owner.call(finesApi.step, {
+      params: { id: paid.id },
+      body: { kind: 'paid', on: addDays(this.#today, -50), amountFils: 100_000, paidFrom: 'bank' },
+    })
+    const objected = await write('DM-5120', 'Hand wash sink without soap', 50_000, 12, 18)
+    await this.#owner.call(finesApi.step, {
+      params: { id: objected.id },
+      body: { kind: 'objected', on: addDays(this.#today, -6) },
+    })
+    await write('DM-5388', 'Fridge temperature not written down for two days', 200_000, 20, 4)
+    // The walk round of the walls was started: one notice was found torn.
+    await this.#owner.call(wallApi.check, {
+      body: { key: 'wall_prices', seen: 'damaged', note: 'Torn at the corner by the entrance' },
+    })
+  }
+
   async #setUpChecks(): Promise<void> {
     for (const [kind, name] of [
       ['fridge', 'Walk-in fridge'],
@@ -294,6 +348,17 @@ export class Office {
         body: { kind, name, location: 'Kitchen' },
       })
     }
+    // The plan as somebody started it, not yet judged and signed, and one contractor who came.
+    await this.#owner.call(complianceApi.startHaccp, { body: { language: 'en' } })
+    await this.#owner.call(complianceApi.addContractorVisit, {
+      body: {
+        kind: 'pest',
+        contractor: 'Gulf Pest Services',
+        visitedOn: this.#first,
+        findings: 'No signs of pests. Bait stations renewed.',
+        fileIds: [],
+      },
+    })
   }
 
   plan(day: string): Moment[] {
@@ -318,6 +383,8 @@ export class Office {
     }
     if (day === addDays(this.#today, -1)) {
       story.push({ when: at(day, '16:30'), happens: () => this.#importStatement(day) })
+      story.push({ when: at(day, '16:45'), happens: () => this.#writeFines() })
+      story.push({ when: at(day, '16:55'), happens: () => this.#addPartners(day) })
     }
     if (weekday(day) === 4) story.push({ when: at(day, '15:00'), happens: () => this.#paySuppliers(day) })
     if (weekday(day) === 1) story.push({ when: at(day, '12:50'), happens: () => this.#clearCheques(day) })

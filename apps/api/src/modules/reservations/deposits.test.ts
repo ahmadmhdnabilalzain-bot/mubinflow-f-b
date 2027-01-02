@@ -251,3 +251,79 @@ describe('the fee the guest agreed to', () => {
     expect(page.deposits).toMatchObject([RULE])
   })
 })
+
+describe('bringing back, cancelling and no-shows are as they were promised', () => {
+  /** Saturday 20:00 in Dubai is 16:00 UTC. */
+  const START = '2027-01-03T16:00:00Z'
+  const act = async (v: Awaited<ReturnType<typeof venue>>, action: 'no_show' | 'restore') => {
+    await v.company.owner.call(api.setStatus, { params: { id: await v.id() }, body: { action } })
+    await t.drainEvents()
+  }
+
+  it('records no no-show before the booked time and the grace after it', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    t.clock.set('2027-01-03T15:00:00Z')
+    await expect(act(v, 'no_show')).rejects.toMatchObject({ code: 'no_show_early' })
+    t.clock.set(new Date(Date.parse(START) + 14 * 60_000).toISOString())
+    await expect(act(v, 'no_show')).rejects.toMatchObject({ code: 'no_show_early' })
+    t.clock.set(new Date(Date.parse(START) + 15 * 60_000).toISOString())
+    await act(v, 'no_show')
+    expect(await v.mine(token)).toMatchObject({ status: 'no_show' })
+  })
+
+  it('refuses a cancellation that would keep more than the guest was shown', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    const shown = await v.mine(token)
+    expect(shown).toMatchObject({ cancelKeptFils: 0, cancelBackFils: 10_000 })
+    // The dialog stood open past the last free moment.
+    t.clock.set('2027-01-02T16:01:00Z')
+    const promised = { keptFils: 0, backFils: 10_000, aheadBackFils: 0 }
+    await expect(v.guest.call(api.myCancel, { params: { token }, body: promised })).rejects.toMatchObject({
+      code: 'cancel_changed',
+    })
+    expect(await v.mine(token)).toMatchObject({ status: 'booked', cancelKeptFils: 8_000 })
+    const now = { keptFils: 8_000, backFils: 2_000, aheadBackFils: 0 }
+    await v.guest.call(api.myCancel, { params: { token }, body: now })
+    expect(await v.mine(token)).toMatchObject({ status: 'cancelled' })
+  })
+
+  it('undoes the no-show fee when the party is brought back, and takes it again if they still do not come', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    t.clock.set('2027-01-03T18:00:00Z')
+    await act(v, 'no_show')
+    expect((await v.books())[HELD]).toBeUndefined()
+    await act(v, 'restore')
+    // The fee is back on the deposit; what had already gone back to the card stays gone.
+    const b = await v.books()
+    expect(b[HELD]).toBe(-8_000)
+    expect(b['VAT collected on sales']).toBeUndefined()
+    expect(await v.mine(token)).toMatchObject({ status: 'booked', depositPaidFils: 8_000, canPay: true })
+    await act(v, 'no_show')
+    expect((await v.books())[HELD]).toBeUndefined()
+    expect((await v.books())['VAT collected on sales']).toBe(-381)
+  })
+  it('gives everything left back when a party brought back is cancelled by the venue after all', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    t.clock.set('2027-01-03T18:00:00Z')
+    await act(v, 'no_show')
+    await act(v, 'restore')
+    expect((await v.books())[HELD]).toBe(-8_000)
+    await v.company.owner.call(api.setStatus, {
+      params: { id: await v.id() },
+      body: { action: 'cancel', waiveFee: true },
+    })
+    expect((await v.books())[HELD]).toBeUndefined()
+    const back = await t.as(v.company, (ctx) =>
+      ctx.tx.selectFrom('payments.refund').select('amountFils').where('method', '=', 'online').execute(),
+    )
+    expect(back.map((r) => r.amountFils).sort()).toEqual([2_000, 8_000])
+  })
+})

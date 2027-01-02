@@ -13,6 +13,7 @@ import { alcoholMinAge } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { listBrands } from '../../identity/index.ts'
 import { keepingLiveMenusLawful } from './checks.ts'
 import { placeItems } from './menus.ts'
@@ -87,6 +88,12 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     minAge: row.minAge,
     calories: row.calories,
     calorieMethod: row.calorieMethod as ItemDetail['calorieMethod'],
+    calorieEvidenceFileId: row.calorieEvidenceFileId,
+    forChildren: row.forChildren,
+    healthyApproval: row.healthyApprovedOn
+      ? { on: row.healthyApprovedOn, reference: row.healthyApprovalRef ?? '' }
+      : null,
+    nutriMark: row.nutriMark as ItemDetail['nutriMark'],
     prepMinutes: row.prepMinutes,
     barcode: row.barcode,
     sku: row.sku,
@@ -359,6 +366,17 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
   calories: input.calories,
   // Left out keeps what was there.
   ...(input.calorieMethod === undefined ? {} : { calorieMethod: input.calorieMethod }),
+  ...(input.calorieEvidenceFileId === undefined
+    ? {}
+    : { calorieEvidenceFileId: input.calorieEvidenceFileId }),
+  ...(input.forChildren === undefined ? {} : { forChildren: input.forChildren }),
+  ...(input.healthyApproval === undefined
+    ? {}
+    : {
+        healthyApprovedOn: input.healthyApproval?.on ?? null,
+        healthyApprovalRef: input.healthyApproval?.reference || null,
+      }),
+  ...(input.nutriMark === undefined ? {} : { nutriMark: input.nutriMark }),
   prepMinutes: input.prepMinutes,
   barcode: blankToNull(input.barcode),
   sku: blankToNull(input.sku),
@@ -432,6 +450,8 @@ export async function writeItem(
   }
   await assertReferences(ctx, id, input)
   if (input.picture) await savePicture(ctx, input.picture)
+  // A lab report or a supplier's sheet is not for every colleague's eyes.
+  if (input.calorieEvidenceFileId) await protectFile(ctx, input.calorieEvidenceFileId, 'catalog.manage_menu')
 
   const alcoholAge = Math.max(...(await openBranches(ctx)).map((b) => alcoholMinAge(b.emirate)))
   await keepingLiveMenusLawful(
@@ -491,10 +511,31 @@ export async function copyItem(ctx: Ctx, id: string): Promise<{ id: string }> {
     nameAr: item.nameAr ? `${item.nameAr} (2)`.slice(0, 120) : null,
     barcode: null,
     sku: null,
+    // The authority approved a recipe, not a copy that has none yet.
+    healthyApproval: null,
     comboSteps: item.comboSteps.map((s) => ({ ...s, id: ctx.newId() })),
   })
   await menuChanged(ctx, copy)
   return { id: copy }
+}
+
+/** A dish whose recipe changed has to be approved again before it carries the healthy mark. */
+export async function clearHealthyApproval(ctx: Ctx, itemIds: readonly string[]): Promise<void> {
+  if (itemIds.length === 0) return
+  const cleared = await ctx.tx
+    .updateTable('catalog.item')
+    .set({ healthyApprovedOn: null, healthyApprovalRef: null })
+    .where('id', 'in', itemIds)
+    .where('healthyApprovedOn', 'is not', null)
+    .returning(['id', 'name'])
+    .execute()
+  for (const item of cleared) {
+    await ctx.audit('catalog.healthy_approval_cleared', {
+      entity: 'item',
+      entityId: item.id,
+      details: { name: item.name },
+    })
+  }
 }
 
 export async function setItemStatus(ctx: Ctx, id: string, status: 'active' | 'archived') {

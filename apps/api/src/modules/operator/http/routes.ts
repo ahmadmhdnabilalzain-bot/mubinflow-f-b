@@ -24,6 +24,7 @@ import * as leaving from '../application/leaving.ts'
 import * as licence from '../application/licence.ts'
 import * as notices from '../application/notices.ts'
 import * as resellers from '../application/resellers.ts'
+import * as ruleChanges from '../application/rule-changes.ts'
 import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
 import * as staff from '../application/staff.ts'
 import * as subscriptions from '../application/subscriptions.ts'
@@ -140,6 +141,14 @@ export function operatorRoutes(implement: Implement): void {
   console(textsApi.unconfirmTexts, (ctx, { params, body }) =>
     texts.unconfirmTexts(ctx, params.lang, body.keys),
   )
+  console(customersApi.rules, (ctx) => ruleChanges.listRules(ctx))
+  console(customersApi.saveRule, (ctx, { params, body }) => ruleChanges.saveRule(ctx, params.id, body))
+  console(customersApi.withdrawRule, (ctx, { params }) => ruleChanges.withdrawRule(ctx, params.id))
+  implement(subscriptionApi.rulesForMe, (ctx) => ruleChanges.myRules(ctx))
+  implement(subscriptionApi.confirmRule, async (ctx, { params, body }) => {
+    await ruleChanges.confirmRule(ctx, params.id, body.branchId)
+    return { ok: true as const }
+  })
   console(customersApi.operatorNotices, (ctx) => notices.listNotices(ctx))
   console(customersApi.saveNotice, (ctx, { params, body }) => notices.saveNotice(ctx, params.id, body))
   console(customersApi.resolveNotice, (ctx, { params }) => notices.resolveNotice(ctx, params.id))

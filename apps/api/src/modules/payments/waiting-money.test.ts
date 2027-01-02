@@ -1,8 +1,9 @@
-import { orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
-import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
+import { counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import { startOnlinePayment } from './index.ts'
 
 /** A card payment waits at one till while somebody at another changes the same bill (open fault 270). */
 
@@ -146,5 +147,137 @@ describe('a card payment that was given back', () => {
       }),
     ).rejects.toMatchObject({ code: 'tip_given_back' })
     expect(await first.call(paymentsApi.cardTips)).toEqual([])
+  })
+})
+
+describe('an offer that comes or goes while somebody pays (fault 278)', () => {
+  /** A latte makes one pizza half price. */
+  const offer = () =>
+    company.owner.call(catalogApi.savePromotion, {
+      params: { id: id() },
+      body: {
+        name: 'Latte and half a pizza',
+        nameAr: null,
+        kind: 'buy_get',
+        buyItemIds: [menu.items.latte],
+        buyQty: 1,
+        getItemIds: [menu.items.margherita],
+        getQty: 1,
+        percentOff: 5_000,
+        amountOff: null,
+        code: null,
+        maxPerOrder: null,
+        maxPerDay: null,
+        maxTotal: null,
+        stackable: false,
+        priority: 0,
+        branchIds: null,
+        channels: [],
+        schedule: null,
+      },
+    })
+  const order = (orderId: string) => second.call(orderingApi.order, { params: { id: orderId } })
+  const addLatte = (orderId: string) =>
+    second.call(orderingApi.addLines, {
+      params: { id: orderId },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    })
+  const answer = (paymentId: string, result: 'approved' | 'declined') =>
+    first.call(paymentsApi.cardResult, { params: { id: paymentId }, body: { result } })
+
+  async function splitInTwo() {
+    await offer()
+    const bill = await counterOrder(first, [{ menuItemId: menu.items.margherita, qty: 2_000 }])
+    await second.call(orderingApi.split, { params: { id: bill.order.id }, body: { by: 'even', ways: 2 } })
+    const half = (await order(bill.order.id)).checks.find((c) => !c.rest)
+    return { orderId: bill.order.id, checkId: half?.id ?? '', fils: half?.totals.totalFils ?? 0 }
+  }
+
+  it('keeps the split while a card waits on a part, and follows the order when the card is not taken', async () => {
+    const part = await splitInTwo()
+    const paymentId = id()
+    await first.call(paymentsApi.startCard, {
+      params: { id: part.checkId },
+      body: { paymentId, amountFils: part.fils },
+    })
+    const more = await addLatte(part.orderId)
+    expect(more.checks.find((c) => c.id === part.checkId)).toMatchObject({ waiting: [{ till: 'Till 1' }] })
+    expect(more.totals.discountFils).toBe(0)
+
+    await answer(paymentId, 'declined')
+    expect((await order(part.orderId)).totals.discountFils).toBeGreaterThan(0)
+  })
+
+  it('follows the order again once the last of two waiting cards is not taken, whichever bill it was for', async () => {
+    const part = await splitInTwo()
+    const [onPart, onRest] = [id(), id()]
+    await first.call(paymentsApi.startCard, {
+      params: { id: part.checkId },
+      body: { paymentId: onPart, amountFils: part.fils },
+    })
+    const rest = (await addLatte(part.orderId)).checks.find((c) => c.rest)
+    await second.call(paymentsApi.startCard, {
+      params: { id: rest?.id ?? '' },
+      body: { paymentId: onRest, amountFils: rest?.totals.totalFils ?? 0 },
+    })
+    await answer(onPart, 'declined')
+    expect((await order(part.orderId)).totals.discountFils).toBe(0)
+    await second.call(paymentsApi.cardResult, { params: { id: onRest }, body: { result: 'declined' } })
+    expect((await order(part.orderId)).totals.discountFils).toBeGreaterThan(0)
+  })
+
+  it('keeps the split while a guest has the payment page of a part open', async () => {
+    await useTestGateway(company)
+    const part = await splitInTwo()
+    const { payUrl } = await t.as(company, (ctx) =>
+      startOnlinePayment(ctx, {
+        purpose: 'check',
+        checkId: part.checkId,
+        amountFils: part.fils,
+        tipFils: 0,
+        returnPath: '/t/back',
+        language: 'en',
+      }),
+    )
+    await addLatte(part.orderId)
+    await payOnline(t, payUrl)
+    const after = await order(part.orderId)
+    expect(after.checks.find((c) => c.id === part.checkId)).toMatchObject({ status: 'paid' })
+  })
+
+  /** One of three, at the card machine, of a bill that is not split. */
+  async function aThirdWaits(items: string[]) {
+    await offer()
+    const bill = await counterOrder(
+      first,
+      items.map((menuItemId) => ({ menuItemId, qty: 1_000 })),
+    )
+    const paymentId = id()
+    await first.call(paymentsApi.startCard, {
+      params: { id: bill.checkId },
+      body: { paymentId, amountFils: 3_000 },
+    })
+    return { ...bill, paymentId }
+  }
+
+  it('takes the offer off a bill paid in part when its dish goes', async () => {
+    const { margherita, latte } = menu.items
+    const bill = await aThirdWaits([margherita, margherita, latte])
+    const before = await order(bill.order.id)
+    expect(before.totals.discountFils).toBeGreaterThan(0)
+    await second.call(orderingApi.cancelLine, {
+      params: { id: before.lines.find((l) => l.menuItemId === latte)?.id ?? '' },
+      body: { reason: 'test', made: false },
+    })
+    await answer(bill.paymentId, 'approved')
+    expect((await order(bill.order.id)).totals.discountFils).toBe(0)
+  })
+
+  it('gives the offer on a bill paid in part when its dish comes', async () => {
+    const { margherita } = menu.items
+    const bill = await aThirdWaits([margherita, margherita])
+    await addLatte(bill.order.id)
+    await answer(bill.paymentId, 'approved')
+    expect((await order(bill.order.id)).totals.discountFils).toBeGreaterThan(0)
   })
 })

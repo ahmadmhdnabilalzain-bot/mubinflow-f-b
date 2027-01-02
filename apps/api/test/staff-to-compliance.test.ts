@@ -108,7 +108,11 @@ it('puts health cards and training on the branch list without typing them again'
     body: { lastDay: '2027-03-09', reason: 'resigned' },
   })
   await t.drainEvents()
-  expect((await items('pic_dxb'))[0]).toMatchObject({ state: 'expired' })
+  // Dubai allows 45 days to have a replacement certified, and the line says so while they run.
+  expect((await items('pic_dxb'))[0]).toMatchObject({
+    expiresOn: '2027-04-24',
+    warnings: ['in_charge_grace'],
+  })
   const huds = (await items('basic_training_dxb')).find((i) => i.holderName === 'Huda')
   expect(huds?.dismissedReason).toBe('Not in the staff files under this name')
 })

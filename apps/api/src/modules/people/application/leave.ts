@@ -24,6 +24,7 @@ import {
   requireStaff,
   staffFor,
 } from './common.ts'
+import { payrollSettings } from './settings.ts'
 
 export async function balances(ctx: Ctx, staff: StaffRow[]): Promise<LeaveBalance[]> {
   const leave = await approvedLeave(ctx)
@@ -57,7 +58,7 @@ export async function balances(ctx: Ctx, staff: StaffRow[]): Promise<LeaveBalanc
   })
 }
 
-async function requests(ctx: Ctx, staff: StaffRow[]): Promise<LeaveRequest[]> {
+export async function requests(ctx: Ctx, staff: StaffRow[]): Promise<LeaveRequest[]> {
   const rows = await ctx.tx
     .selectFrom('people.leaveRequest')
     .selectAll()
@@ -79,6 +80,8 @@ async function requests(ctx: Ctx, staff: StaffRow[]): Promise<LeaveRequest[]> {
             days: leaveDays({ from: r.fromDate, to: r.toDate }).length,
             note: r.note,
             fileId: r.fileId,
+            typeName: r.typeName,
+            typeNameAr: r.typeNameAr,
             status: r.status as LeaveRequest['status'],
           },
         ]
@@ -93,6 +96,7 @@ export async function myLeave(ctx: Ctx) {
     balance: me ? ((await balances(ctx, [me]))[0] ?? null) : null,
     requests: me ? await requests(ctx, [me]) : [],
     holidays: (await holidaysOf(ctx, year)).days,
+    types: (await payrollSettings(ctx)).leaveTypes,
   }
 }
 
@@ -100,6 +104,7 @@ export async function listLeave(ctx: Ctx) {
   const staff = await staffFor(ctx, 'people.approve_leave')
   const today = localDate(ctx.now)
   return {
+    types: (await payrollSettings(ctx)).leaveTypes,
     requests: await requests(ctx, staff),
     balances: await balances(
       ctx,
@@ -132,6 +137,26 @@ async function insert(ctx: Ctx, staff: StaffRow, input: LeaveInput, status: 'req
         : 366
   if (days > most)
     throw invalid('leave_too_long', 'This is more days than the law gives for this kind of leave')
+  const type =
+    input.kind === 'other' ? (await payrollSettings(ctx)).leaveTypes.find((t) => t.id === input.typeId) : null
+  if (input.kind === 'other') {
+    if (!type) throw notFound('Kind of leave')
+    if (type.daysPerYear !== null) {
+      const year = input.from.slice(0, 4)
+      const before = await ctx.tx
+        .selectFrom('people.leaveRequest')
+        .select(['fromDate', 'toDate'])
+        .where('staffId', '=', staff.id)
+        .where('typeId', '=', type.id)
+        .where('status', 'in', ['requested', 'approved'])
+        .execute()
+      const inYear = [...before.map((b) => ({ from: b.fromDate, to: b.toDate })), input]
+        .flatMap(leaveDays)
+        .filter((day) => day.startsWith(year)).length
+      if (inYear > type.daysPerYear)
+        throw invalid('leave_too_long', 'This is more days than are given for this kind of leave')
+    }
+  }
   // A doctor's note is nobody's business but that of the person who decides.
   if (input.fileId) await protectFile(ctx, input.fileId, 'people.approve_leave')
   await ctx.tx
@@ -145,6 +170,10 @@ async function insert(ctx: Ctx, staff: StaffRow, input: LeaveInput, status: 'req
       toDate: input.to,
       note: input.note ?? null,
       fileId: input.fileId ?? null,
+      typeId: type?.id ?? null,
+      typeName: type?.name ?? null,
+      typeNameAr: type?.nameAr ?? null,
+      typePaid: type?.paid ?? null,
       status,
       decidedBy: status === 'approved' ? ctx.actor.id : null,
       decidedAt: status === 'approved' ? ctx.now.toISOString() : null,

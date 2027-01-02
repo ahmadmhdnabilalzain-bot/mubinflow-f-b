@@ -1,7 +1,18 @@
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict } from '../../../platform/errors.ts'
-import { moneyWaiting } from '../../payments/index.ts'
-import { loadState } from './state.ts'
+import { moneyWaiting, reservedFils } from '../../payments/index.ts'
+import { loadState, type OrderState, unpaidParts } from './state.ts'
+
+/**
+ * Whether somebody is paying one part of a split right now, at a card machine or on their own phone. The split must
+ * not be undone by itself then: the part would be gone when its money arrives.
+ */
+export async function splitIsBeingPaid(ctx: Ctx, state: OrderState): Promise<boolean> {
+  for (const { row } of unpaidParts(state)) {
+    if ((await reservedFils(ctx, row.id)) > 0) return true
+  }
+  return false
+}
 
 /**
  * While a card payment waits on a bill, or nobody knows what became of it, the bill may not come to less than what is

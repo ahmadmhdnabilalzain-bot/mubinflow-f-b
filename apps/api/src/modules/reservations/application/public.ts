@@ -20,13 +20,20 @@ import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { walletLinks } from '../../../platform/wallet/index.ts'
 import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
-import { aheadMenu } from '../../ordering/index.ts'
-import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
+import { aheadMenu, aheadOrder } from '../../ordering/index.ts'
+import {
+  bookingDepositUse,
+  bookingMoney,
+  checkBookingPayments,
+  payBookingDeposit,
+  refundOfInvoice,
+  takesOnline,
+} from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
 import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { addToWaitlist, availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
-import { today } from './floor.ts'
+import { minutesFor, today } from './floor.ts'
 import { offeredOccasions, tellOccasion } from './occasion.ts'
 import { addressHash, assertMayBookUnproven, checkBookingCode, sendBookingCode } from './phone-proof.ts'
 import {
@@ -39,6 +46,7 @@ import {
   planAt,
   releaseHold,
 } from './plan.ts'
+import { onlineTerms } from './requests.ts'
 import { loadRules } from './rules.ts'
 import { fullTimes, want } from './wanted.ts'
 
@@ -242,6 +250,30 @@ function cancellation(row: Row, paid: number, now: Date) {
   return { cancelKeptFils: kept, cancelBackFils: paid - kept }
 }
 
+/** What became of the money for food that will not be served. */
+async function aheadRefundState(ctx: Ctx, row: Row): Promise<GuestBooking['refund']> {
+  if (!row.aheadOrderId) return null
+  // Cancelled a moment ago: the credit note is about to be made.
+  if (row.aheadRefund === 'due') return { fils: Number(row.aheadFils), state: 'sending', sentAt: null }
+  const { invoiceId } = await aheadOrder(ctx, row.aheadOrderId)
+  return invoiceId ? refundOfInvoice(ctx, invoiceId) : null
+}
+
+/** The page may have stood open past the last free moment: then the guest is asked again with today's figures. */
+async function stillAsShown(ctx: Ctx, row: Row, shown: NonNullable<BodyOf<typeof reservationsApi.myCancel>>) {
+  if (row.status !== 'booked') return
+  const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
+  const now = cancellation(row, paid, ctx.now)
+  const food = guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0
+  if (
+    now.cancelKeptFils !== shown.keptFils ||
+    now.cancelBackFils !== shown.backFils ||
+    food !== shown.aheadBackFils
+  ) {
+    throw conflict('cancel_changed', 'What a cancellation gives back has changed. Please look again')
+  }
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
   const branch = await getBranch(ctx)
@@ -260,7 +292,13 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
       row.status === 'booked' && Date.parse(row.startsAt) - rules.noticeMinutes * MINUTE > ctx.now.getTime(),
     depositFils: row.depositFils,
     depositPaidFils: paid,
-    canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
+    ...(await bookingDepositUse(ctx, row.id).then((use) => ({
+      depositUsedFils: use.usedFils,
+      depositBackFils: use.backFils,
+    }))),
+    confirmBy: row.status === 'booked' ? row.confirmBy : null,
+    declined: row.declined,
+    canPay: row.status === 'booked' && !row.confirmBy && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
     waitAhead: row.status === 'waiting' ? await waitingBefore(ctx, row) : null,
     waitMinutes: row.status === 'waiting' ? row.quotedMinutes : null,
@@ -269,6 +307,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
       : { cancelKeptFils: 0, cancelBackFils: 0 }),
     canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
     aheadFils: Number(row.aheadFils),
+    refund: await aheadRefundState(ctx, row),
     aheadBackFils: row.status === 'booked' && guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0,
     allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),
@@ -481,6 +520,10 @@ export async function onlineBook(
     await limitPerPhone(c, phone, 'web')
     const madeFrom = await addressHash(c, ctx.request.ip)
     if (!proven) await assertMayBookUnproven(c, rules, input.date, madeFrom)
+    const terms = await onlineTerms(
+      c,
+      instant(input.date, await minutesFor(c, rules, input.date, input.time)),
+    )
     const made = await book(
       c,
       {
@@ -500,6 +543,7 @@ export async function onlineBook(
         payWithinMinutes: rules.holdMinutes,
         email,
         phone: { proven, madeFrom },
+        ...terms,
       },
     )
     if (details.allergies.length > 0) {
@@ -715,16 +759,21 @@ export async function myOrderTime(
   input: BodyOf<typeof reservationsApi.myOrderTime>,
 ) {
   return onMine(ctx, link, async (c, row) => {
-    await retimeAhead(c, row, input.readyAt)
+    await retimeAhead(c, row, input)
     return orderAheadView(c, await getRow(c, row.id))
   })
 }
 
-export async function myCancel(ctx: PublicCtx, token: string) {
+export async function myCancel(
+  ctx: PublicCtx,
+  token: string,
+  shown?: BodyOf<typeof reservationsApi.myCancel>,
+) {
   return onMine(ctx, token, async (c, row) => {
     if (row.status !== 'cancelled') {
       // Leaving the queue is always free.
       if (row.status !== 'waiting' && row.status !== 'ready') await mustBeChangeable(c, row)
+      if (shown?.keptFils !== undefined) await stillAsShown(c, row, shown)
       await setStatus(c, row.id, { action: 'cancel' })
     }
     return guestView(c, await getRow(c, row.id))

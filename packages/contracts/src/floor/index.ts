@@ -142,6 +142,8 @@ export const QuickSetupInput = z.object({
     )
     .min(1)
     .max(10),
+  /** Made by the screen once for what is asked, so that the same press arriving twice makes the tables once. */
+  sendingKey: Id.nullish(),
 })
 export type QuickSetupInput = z.infer<typeof QuickSetupInput>
 
