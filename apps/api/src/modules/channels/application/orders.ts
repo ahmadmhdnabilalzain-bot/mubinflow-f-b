@@ -21,6 +21,7 @@ import { getBranch } from '../../identity/index.ts'
 import {
   applyPayment,
   cancelOrder,
+  dropAppOrder,
   handOverFood,
   orderProgress,
   orderView,
@@ -540,7 +541,12 @@ export async function onOrderCancelled(ctx: Ctx, orderId: string): Promise<void>
 }
 
 /** The guest or the app cancelled. What the kitchen made is lost; what was not made goes back. */
-export async function cancelByApp(ctx: Ctx, app: Account, id: string, madeSaid?: boolean): Promise<void> {
+export async function cancelByApp(
+  ctx: Ctx,
+  app: Account,
+  id: string,
+  said: { made?: boolean; reason?: string | undefined } = {},
+): Promise<void> {
   const row = await find(ctx, id)
   if (!row || row.state === 'rejected' || row.state === 'cancelled') return
   if (row.state === 'handed_over') {
@@ -552,9 +558,13 @@ export async function cancelByApp(ctx: Ctx, app: Account, id: string, madeSaid?:
   }
   let creditNoteId: string | null = null
   if (row.invoiceId) {
-    const note = await issueCreditNote(ctx, { invoiceId: row.invoiceId, reason: `Cancelled by ${app.name}` })
+    const reason = said.reason ?? `Cancelled by ${app.name}`
+    const note = await issueCreditNote(ctx, { invoiceId: row.invoiceId, reason })
     creditNoteId = note.id
     await refunded(ctx, row, app, note.totals.totalFils, note.id)
+    // The state is set first, so that hearing of the cancellation changes nothing more.
+    await change(ctx, id, { state: 'cancelled' })
+    if (row.orderId) await dropAppOrder(ctx, row.orderId, reason)
   } else if (row.orderId) {
     const progress = await orderProgress(ctx, row.orderId)
     if (progress?.status === 'open') {
@@ -562,7 +572,7 @@ export async function cancelByApp(ctx: Ctx, app: Account, id: string, madeSaid?:
       await change(ctx, id, { state: 'cancelled' })
       await cancelOrder(ctx, row.orderId, {
         reason: `Cancelled by ${app.name}`,
-        made: madeSaid ?? progress.started,
+        made: said.made ?? progress.started,
       })
     }
   }
@@ -608,12 +618,21 @@ export async function refunded(
   })
 }
 
-export async function cancelTyped(ctx: Ctx, id: string, made: boolean): Promise<{ order: AppOrder }> {
+export async function cancelTyped(
+  ctx: Ctx,
+  id: string,
+  input: { made: boolean; reason?: string | undefined },
+): Promise<{ order: AppOrder }> {
   const { row, app } = await lockOrder(ctx, id)
   if (row.state !== 'accepted' && row.state !== 'ready') {
     throw conflict('app_order_answered', 'Somebody already answered this order')
   }
-  await cancelByApp(ctx, app, id, made)
+  // With the sale written this gives money back: the same rule as any refund.
+  if (row.invoiceId) {
+    if (!input.reason) throw invalid('reason_needed', 'Say why the sale is taken back')
+    await ctx.allow('payments.refund')
+  }
+  await cancelByApp(ctx, app, id, input)
   return { order: toView((await find(ctx, id)) ?? row, app) }
 }
 

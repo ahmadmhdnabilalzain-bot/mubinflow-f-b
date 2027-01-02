@@ -521,5 +521,7 @@
   "dish.estimated_many": "{count} طلباً لم يظهر في ملف مدفوعات بعد: العمولة من العقد",
   "dish.estimated_other": "{count} طلب لم يظهر في ملف مدفوعات بعد: العمولة من العقد",
   "dish.from_files": "من ملفات المدفوعات",
-  "dish.basis": "المصدر"
+  "dish.basis": "المصدر",
+  "cancel_why": "لماذا يُلغى البيع؟",
+  "errors.reason_needed": "اذكر سبب إلغاء البيع"
 }

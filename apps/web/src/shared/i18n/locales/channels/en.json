@@ -516,5 +516,7 @@
   "dish.estimated_one": "{count} order on no payout file yet: commission from the contract",
   "dish.estimated_other": "{count} orders on no payout file yet: commission from the contract",
   "dish.from_files": "From payout files",
-  "dish.basis": "Based on"
+  "dish.basis": "Based on",
+  "cancel_why": "Why is the sale taken back?",
+  "errors.reason_needed": "Say why the sale is taken back"
 }

@@ -54,7 +54,7 @@ export function channelsRoutes(implement: Implement): void {
   implement(api.reject, (ctx, { params, body }) => orders.reject(ctx, params.id, body.reason))
   implement(api.ready, (ctx, { params }) => orders.ready(ctx, params.id))
   implement(api.handOver, (ctx, { params }) => orders.handOver(ctx, params.id))
-  implement(api.cancel, (ctx, { params, body }) => orders.cancelTyped(ctx, params.id, body.made))
+  implement(api.cancel, (ctx, { params, body }) => orders.cancelTyped(ctx, params.id, body))
 
   implement(api.accounts, (ctx) => payouts.accounts(ctx))
   implement(api.statements, (ctx) => payouts.statements(ctx))

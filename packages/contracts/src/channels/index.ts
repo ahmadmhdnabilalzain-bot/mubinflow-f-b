@@ -850,7 +850,8 @@ export const channelsApi = {
     ...work,
     approval: true,
     params: IdParams,
-    body: z.object({ made: z.boolean() }),
+    /** The reason is needed once the sale is written: taking it back is a refund. */
+    body: z.object({ made: z.boolean(), reason: z.string().trim().min(2).max(200).optional() }),
     response: OrderResult,
   }),
 

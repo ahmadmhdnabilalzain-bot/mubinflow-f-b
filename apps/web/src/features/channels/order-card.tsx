@@ -4,7 +4,7 @@ import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Dialog, useErrorText, useToast } from '@/shared/ui'
+import { Badge, Button, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
 import { MatchDialog } from './match-dialog.tsx'
 
 const REASONS = ['sold_out', 'too_busy', 'closed', 'other'] as const
@@ -18,6 +18,7 @@ export function OrderCard({ order }: { order: AppOrder }) {
   const toast = useToast()
   const errorText = useErrorText('channels')
   const [asking, setAsking] = useState<'reject' | 'cancel' | null>(null)
+  const [why, setWhy] = useState('')
   const [matching, setMatching] = useState<{ sku: string; name: string } | null>(null)
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const accept = useAction(channelsApi.accept, { refreshes: REFRESH })
@@ -135,13 +136,23 @@ export function OrderCard({ order }: { order: AppOrder }) {
         description={t('cancel_body')}
       >
         <div className="grid gap-2">
+          {/* With the sale written this gives money back: it says why, and a manager may have to agree. */}
+          {order.invoiced && (
+            <TextField label={t('cancel_why')} value={why} onChange={(e) => setWhy(e.target.value)} />
+          )}
           {[true, false].map((made) => (
             <Button
               key={String(made)}
               size="lg"
               variant="secondary"
               busy={cancel.isPending}
-              onClick={() => cancel.mutate({ ...id, body: { made } }, failed)}
+              disabled={order.invoiced && why.trim().length < 2}
+              onClick={() =>
+                cancel.mutate(
+                  { ...id, body: { made, ...(order.invoiced ? { reason: why.trim() } : {}) } },
+                  failed,
+                )
+              }
             >
               {t(made ? 'made' : 'not_made')}
             </Button>
