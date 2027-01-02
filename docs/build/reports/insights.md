@@ -1,0 +1,90 @@
+# Report: dashboards, reports and alerts (`insights`)
+
+## 1. Branch and commit
+
+`claude/insights`. Code finished at `d997eed`; the commit after it adds only this report. `claude/stage-2` at `0426882` is merged in.
+
+## 2. What a user can now do
+
+- The owner opens the home page on a phone and sees: today against the same day last week up to the same time, net profit today, what needs attention (each line leads to where it is solved), tables open, cash that should be in the drawers, best and slowest sellers of food and drinks apart.
+- Reports by day, hour, weekday, dish, menu section, order type, staff, table, payment method, VAT and charges; cancellations, discounts, refunds; profit per dish and per order type; branches side by side. One filter bar, comparison with a week, month, year or the Ramadan before. Excel, CSV and print.
+- Alerts with a rule, a figure and a person: many cancellations, cancelled after the bill, bill printed again and again, drawer short, late orders, sold below cost, supplier price rise, low stock, screen offline, venue server offline.
+- A summary written at closing time, and a seven-day sales forecast that says how far off it was last week.
+- English and Arabic.
+
+## 3. Proof
+
+Run on `d997eed`:
+
+```
+pnpm lint        Checked 1032 files in 713ms. No fixes applied.
+pnpm typecheck   tsc -p packages/core && ... && tsc -p .          (no errors)
+pnpm db:types    Wrote apps/api/src/platform/db-types.ts          (git status: no diff)
+npx vitest run   Test Files  90 passed (90)
+                      Tests  857 passed (857)
+pnpm build       ✓ built in 1.01s
+pnpm e2e         81 passed (5.6m)
+```
+
+- **Ties to the books:** `apps/api/test/till-to-reports.test.ts` compares the reports with the ledger (sales, card money, ingredient cost) and with the VAT return, to the fils. On the seeded demo (1,616 invoices) sales were 37,438,360 fils in tax and in insights, and ingredient cost 6,045,668 fils in the ledger and in insights.
+- **Two servers:** an evening sold with the line cut gives the same reports in the cloud, and each alert once.
+- **Speed**, `MF_SCALE_LINES=1000000 npx vitest run apps/api/src/modules/insights/scale.test.ts`, on this container:
+
+| Read | Time |
+| --- | --- |
+| Home page | 905 ms |
+| Forecast | 84 ms |
+| Any report over one month, with the year before | 17 to 388 ms |
+| Days, dishes, profit per dish, methods over two years | 79 to 593 ms |
+| List of every discounted bill over two years (all rows) | 2,400 ms |
+
+  CI runs the same test with 100,000 lines. The figures were inserted straight into the tables: filling or rebuilding them at that size was not timed.
+- **Screens** were looked at with `pnpm shots` on the demo, desktop and phone, both languages.
+
+## 4. Not done
+
+| Item | Why |
+| --- | --- |
+| Alerts and the daily summary by WhatsApp or email | In the app only. Inbox offers no way to send an approved template to staff, and there is no email sender |
+| Comparison with public holidays (checklist 7.21.7) | Not in the brief. Week, month, year and Ramadan are there; the forecast does use holidays |
+| Custom report builder, scheduled reports, questions in plain words, suggested actions (7.21.8, .10, .11) | Not started |
+| PDF files | Print to PDF from the browser. The printed page has at most 500 rows; Excel and CSV have all |
+| Card fees and app commission taken from real payouts | They are two rates the owner enters, zero until then |
+| Cash-flow view (request 17) | The ledger's page already exists and was not changed |
+
+Also good to know: "a month before" means the same dates, not the same weekdays. A till is noticed as offline only while orders are open and after it has loaded the new screens. The home page shows open tables and drawers when one branch is chosen. Nothing here talks to an outside service.
+
+## 5. Changes outside the module
+
+**Contracts** (all additive)
+- `ordering.line_voided`: optional `byName`, `name`, `nameAr`, `afterBill`.
+- New events `ordering.bill_printed`, `ordering.discount_given`, `ordering.discount_removed`.
+- `CreditNoteDocument`: optional `issuedByName`.
+
+**Code of other modules**
+- ordering: emits the events above (`checks.ts`, `discounts.ts`, `lines.ts`).
+- tax: the credit note event carries who issued it (`credit-note.ts`).
+
+**New exports**
+- tax: `documentsFor(ctx, { invoiceIds?, invoiceLineIds?, creditNoteIds?, creditNoteLineIds?, days? }): Promise<TaxDocuments>`
+- stock: `saleCostsFor(ctx, { saleLineRowIds?, voidRowIds?, days? }): Promise<{ costs, returns }>`
+- payments: `billRefundsFor(ctx, { ids?, days? }): Promise<BillRefund[]>`, `openDrawers(ctx): Promise<{ name, person, expectedFils }[]>`
+- ordering: `openOrders(ctx): Promise<{ tables, orders, openFils }>`, `lateTickets(ctx, graceMinutes): Promise<{ id, dueBy }[]>`
+- identity: `connectedScreens(ctx): Promise<{ id, branchId, name }[]>`
+- sync: `venuesSeen(ctx): Promise<{ branchId, name, lastSeenAt }[]>`
+- ledger: `profitNowFigures(ctx, { from, to, branchId?, brandId? }): Promise<Figures>`
+- insights: `summarise(ctx, day)`
+
+**Screens and demo**
+- `pages/console/home` now shows the dashboard under the greeting, for people with `insights.view`.
+- `app/layouts/pos-layout.tsx` mounts a heartbeat, so a silent till or kitchen screen can be noticed.
+- `demo/reports.ts` enters the two rates and writes a week of summaries.
+
+Migrations: `2400_insights_facts.sql`, `2401_insights_alerts.sql`.
+
+## 6. For the lead
+
+1. **A fault in ordering and stock, reproduced, not fixed by me.** Cancelling part of a sent line before it is made returns nothing to stock. Sell 3 pizzas of 100 g flour, cancel 1 with `made: false`: stock stays at -300 g instead of -200 g. `splitOff` gives the cancelled part a new line id, and `stock.onLineVoided` finds no `stock.sale_line` for it. The books stay consistent with stock, so no report shows it.
+2. `claude/ordering-faults` also changes ordering: expect small conflicts around the new `ctx.emit` calls, and keep them.
+3. After installing on data that already has sales, run "Work the figures out again" (Settings, Alerts), three months at a time.
+4. `docs/CHECKLIST.md` rows 7.21.1 to 7.21.9 can be updated after the merge.

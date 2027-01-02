@@ -24,11 +24,17 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Visit | Scanning starts a session in its own cookie: 4 hours at a table, 3 in the shop, 15 minutes at a kiosk. At a table it ends when the bill is paid. |
 | Sending | Straight to the kitchen and onto the table's one bill. Staff accept only lines that need an ID, or everything if the branch or shop asks for it. |
 | What a guest sees | The table's lines with the names guests gave, the totals, their own notes. No staff names, costs, stock counts, phone numbers or other tables. |
-| Per area | Look only, order, or order and pay. |
+| Per area | Look only, order, order and pay, or pay only: the guest sees and pays the bill by code and orders with the waiter. |
 | Calls | Call a waiter, bill in cash or by card. One open call of each kind per table, shown on the tables screen. |
 | Paying | All, my dishes, a share or an amount, with a tip, through `payments.startOnlinePayment`. |
-| Known guest | A code sent to a mobile brings allergies and wishes. 3 codes per page and per number and 100 per branch in an hour; the manager is told when the 100th goes. |
+| Known guest | A code sent to a mobile brings allergies and wishes, the usual order and other favourites, to repeat with one tap. A dish counts as theirs when their own phone sent it or nobody else was eating. |
+| Code limits | 3 codes per page and per number and 100 per branch in an hour; the manager is told when the 100th goes. |
 | Shop | Pick-up or delivery, now or later, areas with fee and smallest order, opening hours, pause. No alcohol or shisha. |
+| Busy kitchen | One tap on the tables screen: longer times and fewer orders per quarter of an hour. A full time is answered with the next free one. |
+| Pay first | Pick-up, delivery and kiosk, each on its own switch. The order has `pay_by`: it is on the bill, and `sendLines` refuses it. After 20 minutes the payment pages are closed, money already taken releases it, otherwise it is cancelled and its portions returned. While it waits it cannot be split, merged or have lines moved, and once the time is up no new payment page opens. Money that arrives later is a payment in doubt for a person. Dishes that need an ID check are ordered with staff. |
+| Receipt | A link, which the guest can send to their mobile through the inbox (3 times per receipt). |
+| Rating | Stars and a word once the bill is paid and the food was had (online and kiosk orders: handed out, or an hour in the kitchen), once per phone or receipt. It goes to the guests' feedback; 2 stars or less tell the manager. |
+| Look | The logo and colour of the brand whose menu is on sale (on a receipt, of what was bought), on every guest page and on table cards; `brandColours` in core darkens a colour until text reads (4.5 to 1). The shop has a picture across the top. |
 | Venue server | The cloud passes a guest's requests to the venue. While the venue is away the page shows the menu and asks to order with staff. On the venue's Wi-Fi it answers by itself. |
 
 ### A photographed table code
@@ -53,6 +59,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 ## For other modules
 
 - `setGuestCodeSender(services, sender)` is where the inbox plugs in real messages. Without one, a production server offers no codes.
+- `setGuestReceiptSender(services, sender)` is the same for receipt links.
 - `applyPayment(ctx, checkId, payment, { roundingFils?, buyer? })` and `placeGuestOrder(ctx, input)`, both from `index.ts`. Both must run on the server in charge of the branch.
 - A table QR code is turned into `tableId` with floor's `tableByQrToken`.
 - Printer routing is on the station as data.
@@ -63,10 +70,10 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ## Open
 
-- Codes are not sent anywhere yet (no real sender).
-- The shop cannot require payment before the kitchen starts; guests pay after ordering or on collection.
+- Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.
 - Weighed and open-priced dishes are ordered with staff.
-- No courses, seats or split by guest on the phone; no rating after the meal.
+- A kiosk order waiting to be paid at the counter expires after 20 minutes like an online one.
+- No courses, seats or split by guest on the phone.
 
 - No printing: tickets and bills are data and a browser print page.
 - No training mode, upsell prompts or voice.

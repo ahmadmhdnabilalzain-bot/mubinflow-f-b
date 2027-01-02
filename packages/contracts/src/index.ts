@@ -1,6 +1,7 @@
 export * from './catalog/index.ts'
 export * from './channels/index.ts'
 export * from './compliance/index.ts'
+export * from './devices/index.ts'
 export * from './events.ts'
 export * from './floor/index.ts'
 export * from './guests/index.ts'

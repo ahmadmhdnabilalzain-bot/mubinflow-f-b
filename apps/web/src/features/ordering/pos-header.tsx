@@ -1,5 +1,5 @@
 import { identityApi } from '@mubinflow/contracts'
-import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
+import { Banknote, ChefHat, Languages, LayoutGrid, LogOut, Martini, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
@@ -30,7 +30,8 @@ export function PosHeader({
 }) {
   const t = useT('ordering')
   const common = useT('common')
-  const { me, can } = useSession()
+  const { me, can, branch } = useSession()
+  const night = branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
@@ -55,6 +56,12 @@ export function PosHeader({
           <NavLink to="/pos/till" className={tab} aria-label={t('payments:nav.till')}>
             <Banknote className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('payments:nav.till')}</span>
+          </NavLink>
+        )}
+        {night && can('ordering.take_orders') && (
+          <NavLink to="/pos/bar" className={tab} aria-label={t('nightlife:nav.night')}>
+            <Martini className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('nightlife:nav.night')}</span>
           </NavLink>
         )}
         {can('ordering.run_kitchen') && (

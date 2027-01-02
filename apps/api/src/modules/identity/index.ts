@@ -10,6 +10,8 @@ export {
   listBrands,
   updateBranch,
 } from './application/branches.ts'
+export { getDevice, listDevices } from './application/devices.ts'
+export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
 export { listNames } from './application/users.ts'
 

@@ -83,6 +83,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       maxParty: rules.onlineMaxParty,
       firstDate: first,
       lastDate: addDays(first, rules.maxDaysAhead),
+      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
     }
   })
 }

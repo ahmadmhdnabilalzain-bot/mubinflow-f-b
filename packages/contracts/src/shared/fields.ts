@@ -14,6 +14,10 @@ export const OptionalText = z.string().trim().max(500).nullish()
 export const Language = z.enum(['en', 'ar'])
 export const Ok = z.object({ ok: z.literal(true) })
 
+/** The restaurant's logo and colour, for the pages guests see. Pages keep the text readable whatever the colour. */
+export const GuestBrand = z.object({ logoFileId: Id.nullable(), color: z.string().nullable() })
+export type GuestBrand = z.infer<typeof GuestBrand>
+
 /** Uploads and lists. */
 /** Who did it when the system did it by itself. Screens show it in the reader's language. */
 export const SYSTEM_NAME = 'System'

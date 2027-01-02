@@ -9,8 +9,10 @@ import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
+import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
+import { writeUpTheWeek } from './reports.ts'
 import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
@@ -70,6 +72,8 @@ export async function seedDemo(
     await talkToGuests(venue, guests, today)
     await holdBrunch(venue)
     await venue.settle()
+    await writeUpTheWeek(venue, today)
+    await holdTonight(venue, now)
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {
     await app.close()

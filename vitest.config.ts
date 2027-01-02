@@ -3,7 +3,16 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'core', include: ['packages/*/test/**/*.test.ts', 'apps/web/src/**/*.test.ts'] } },
+      {
+        test: {
+          name: 'core',
+          include: [
+            'packages/*/test/**/*.test.ts',
+            'apps/web/src/**/*.test.ts',
+            'apps/bridge/test/**/*.test.ts',
+          ],
+        },
+      },
       {
         test: {
           name: 'api',

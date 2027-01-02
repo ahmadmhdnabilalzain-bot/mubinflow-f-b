@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
-import { openCashDrawer, usePrintReceipt } from '@/features/payments/printing.ts'
+import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { PackPayActions, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -154,7 +154,7 @@ function Take({
   const cashDue = cashPart + tipFils
 
   // Awaited rather than handed to mutate as callbacks: the bill can show as paid before the answer is here, and
-  // callbacks of a part that has left the screen never run. The change must still be told and the drawer opened.
+  // callbacks of a part that has left the screen never run. The change must still be told.
   const take = async (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => {
     try {
       const result = await pay.mutateAsync({
@@ -166,7 +166,6 @@ function Take({
       setTip(0)
       setTendered(null)
       setAsk(null)
-      if (input.method === 'cash') openCashDrawer()
       onDone(result)
     } catch (error) {
       onError(error)
