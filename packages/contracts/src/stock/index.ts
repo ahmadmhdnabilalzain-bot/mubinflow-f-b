@@ -78,6 +78,9 @@ export const IngredientInput = z.object({
   shelfLifeDays: z.int().min(1).max(3650).nullish(),
   /** For bars: what one bottle holds, so open bottles can be counted in tenths. */
   bottleQty: PositiveQty.nullish(),
+  /** In grams, to work out what is left in an open bottle from what it weighs. Both or neither. */
+  bottleFullG: z.int().min(1).max(50_000).nullish(),
+  bottleTareG: z.int().min(1).max(50_000).nullish(),
   plasticItem: PlasticItem.nullish(),
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
@@ -105,6 +108,8 @@ export const Ingredient = z.object({
   storage: Storage,
   shelfLifeDays: z.int().nullable(),
   bottleQty: z.int().nullable(),
+  bottleFullG: z.int().nullable(),
+  bottleTareG: z.int().nullable(),
   plasticItem: PlasticItem.nullable(),
   recycled: z.boolean(),
   status: z.enum(['active', 'archived']),
@@ -375,6 +380,11 @@ export const CostingSettings = z.object({
   alertRiseBp: z.int().min(100).max(10_000),
   /** Warn when a bill is dearer than the last three of the same ingredient by more than this. */
   billRiseBp: z.int().min(100).max(10_000).default(1_000),
+  /**
+   * Whether waste, staff meals, preparation and transfers may take more than the books say is there. Sales always may:
+   * the food is already served.
+   */
+  belowZero: z.enum(['allow', 'refuse']).default('allow'),
 })
 export type CostingSettings = z.infer<typeof CostingSettings>
 
@@ -396,6 +406,8 @@ export const CountLine = z.object({
   nameAr: z.string().nullable(),
   baseUnit: BaseUnitCode,
   bottleQty: z.int().nullable(),
+  bottleFullG: z.int().nullable(),
+  bottleTareG: z.int().nullable(),
   packs: z.array(Pack),
   countedQty: z.int().nullable(),
   countedBy: z.string().nullable(),

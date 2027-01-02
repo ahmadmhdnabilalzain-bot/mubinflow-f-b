@@ -206,7 +206,7 @@
   "claim.greeting": "Hello, your payment of {date} to {restaurant} does not match our records. Please look at these:",
   "claim.line": "{ref} ({day}): {what}. We are owed AED {amount}.",
   "claim.end": "In total AED {amount}. Please add it to the next payment or tell us why not. Thank you.",
-  "profit.intro": "What each app leaves after commission, packaging and food.",
+  "profit.intro": "What each app leaves after commission, packaging, food and advertising.",
   "profit.from": "From",
   "profit.to": "To",
   "profit.app": "App",
@@ -462,5 +462,16 @@
   "complaint.none_hint": "Log a missing item or a bad delivery here, with its picture, and follow it until the app answers.",
   "complaint.none": "No complaints logged",
   "complaint.edit": "Complaint on order {code}",
-  "complaint.add": "Log a complaint"
+  "complaint.add": "Log a complaint",
+  "profit.ads": "Advertising",
+  "ads.title": "Advertising bought from apps",
+  "ads.intro": "Write down what you paid an app to show you higher, without VAT. A mistake is taken back, not deleted.",
+  "ads.day": "Day",
+  "ads.amount": "Amount",
+  "ads.note": "Note",
+  "ads.add": "Add",
+  "ads.take_back": "Take back",
+  "errors.already_reversed": "This entry was already taken back.",
+  "audit.ad_spend_added": "Advertising recorded",
+  "audit.ad_spend_reversed": "Advertising taken back"
 }

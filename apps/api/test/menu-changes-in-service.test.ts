@@ -77,6 +77,23 @@ describe('an allergen the owner adds during service', () => {
     expect(ticket?.lines[0]?.allergyConflicts).toEqual(['tree_nuts'])
   })
 
+  it('is shown on a dish the kitchen already has, when the owner corrects the dish', async () => {
+    const id = await open('T4')
+    await allergicToNuts(id)
+    await add(id, menu.items.margherita)
+    const item = await call().call(catalogApi.getItem, { params: { id: menu.items.margherita } })
+    const { id: _, status: __, placements: ___, ...input } = item
+    await call().call(catalogApi.updateItem, {
+      params: { id: menu.items.margherita },
+      body: { ...input, allergens: ['tree_nuts'], allergensConfirmed: true },
+    })
+    await t.drainEvents()
+    const ticket = (await call().call(orderingApi.kitchen, { query: {} })).tickets.find(
+      (k) => k.orderId === id,
+    )
+    expect(ticket?.lines[0]?.allergyConflicts).toEqual(['tree_nuts'])
+  })
+
   it('never takes a warning away that was there when it was ordered', async () => {
     const id = await open('T3')
     await nutsFound(menu.items.margherita)
