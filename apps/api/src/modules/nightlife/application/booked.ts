@@ -50,6 +50,17 @@ export async function nightOn(ctx: Ctx, date: string): Promise<Night | null> {
 
 export const nightAge = (ctx: Ctx, date: string) => minimumAge(ctx, date)
 
+/**
+ * The dish a shortfall is charged as. A venue without nights has not made it yet: it is made when somebody of the
+ * staff asks for a minimum spend, never by a guest's booking.
+ */
+export async function prepareShortfall(ctx: Ctx): Promise<void> {
+  const settings = await readSettings(ctx)
+  if (settings.shortfallItemId) return
+  const { shortfall: item } = await houseItems(ctx)
+  await saveSettings(ctx, { ...settings, shortfallItemId: item })
+}
+
 const linked = (ctx: Ctx, reservationId: string) =>
   ctx.tx
     .selectFrom('nightlife.vipBooking')
@@ -101,12 +112,6 @@ export async function holdToMinimum(
       .where('id', '=', before.id)
       .execute()
     return
-  }
-  const settings = await readSettings(ctx)
-  if (!settings.shortfallItemId) {
-    // The dish a shortfall is charged as: a venue without nights has not made it yet.
-    const { shortfall: item } = await houseItems(ctx)
-    await saveSettings(ctx, { ...settings, shortfallItemId: item })
   }
   await ctx.tx
     .insertInto('nightlife.vipBooking')

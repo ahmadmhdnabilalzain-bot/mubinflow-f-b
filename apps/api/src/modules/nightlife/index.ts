@@ -7,6 +7,7 @@ export {
   type Night,
   nightAge,
   nightOn,
+  prepareShortfall,
 } from './application/booked.ts'
 export { saveSettings as saveNightSettings } from './application/settings.ts'
 export { readSettings as readNightSettings } from './application/shared.ts'
