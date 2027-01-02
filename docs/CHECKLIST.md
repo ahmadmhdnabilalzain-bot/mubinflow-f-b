@@ -24,10 +24,10 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
-| 7.8 Own online ordering, kiosk and phone | 8 | 1 | 7 | 0 | 0 |
+| 7.8 Own online ordering, kiosk and phone | 8 | 2 | 6 | 0 | 0 |
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 4 | 1 | 0 | 0 |
-| 7.11 Reservations, waitlist and events | 9 | 4 | 5 | 0 | 0 |
+| 7.11 Reservations, waitlist and events | 9 | 5 | 4 | 0 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 9 | 5 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 11 | 4 | 0 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 195 | 93 | 8 | 2 |
+| **Total** | 298 | 197 | 91 | 8 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 87 | 34 | 0 | 1 |
-| Should | 148 | 94 | 50 | 3 | 1 |
+| Must | 122 | 88 | 33 | 0 | 1 |
+| Should | 148 | 95 | 49 | 3 | 1 |
 | Differentiator | 28 | 14 | 9 | 5 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -191,13 +191,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.8.1 | M | Branded web ordering on own domain: pick-up, delivery, scheduled | partly | `/order/:branch`; guest/shop.ts, send.ts; application/web-address.ts; apps/api/test/own-web-address.test.ts; deploy/Caddyfile | Own address never tried with a real domain or certificate; links the system sends still use its own address |
-| 7.8.2 | M | Delivery zones by map, minimum, fees, lead time | partly | core `geo.ts` and test/geo.test.ts; guest.test.ts ("inside a circle or a drawn area"); web:pages/console/guest-ordering/area-shape.tsx; e2e/delivery-areas.spec.ts | Circles and outlines are drawn on a plain grid: no map, no address lookup (no map company account). One lead time for all areas |
-| 7.8.3 | S | WhatsApp ordering; Instagram and Google links | partly | inbox/application/order-chat.ts; apps/api/test/order-by-whatsapp.test.ts; shop URL can be pasted anywhere | WhatsApp ordering never tried with Meta; no Instagram or Google set-up |
-| 7.8.4 | S | Call-centre screen: caller ID, address history, branch routing | partly | web:features/ordering/phone-panel.tsx; application/phone.ts; ordering/phone.test.ts; e2e/phone-orders.spec.ts; e2e/inbox.spec.ts | No routing to another branch; phone systems never tried for real |
-| 7.8.5 | S | Self-order kiosk with accessible height and language | partly | `/kiosk` (guest/scan.ts); guest.test.ts; e2e/guest-ordering.spec.ts, guest-rest.spec.ts (Arabic) | No accessible-height layout (only larger font); no card payment at the kiosk |
-| 7.8.6 | S | Pause or slow orders per channel | partly | `pauseShop`, `slowShop`; guest.test.ts ("slows down when the kitchen is busy"); web:features/ordering/guest-desk.tsx | No pause for table QR or kiosk (only "look" mode) |
-| 7.8.7 | S | Branded app | partly | api:ordering/application/guest/app.ts, guests/application/app-offers.ts; apps/api/test/guest-app.test.ts; e2e/guest-app.spec.ts | An app installed from the browser: not tried on a real phone or push service; not in the app stores; no page showing a guest their points |
+| 7.8.1 | M | Branded web ordering on own domain: pick-up, delivery, scheduled | partly | `/order/:branch`; guest/shop.ts, send.ts; application/web-address.ts; apps/api/test/own-web-address.test.ts; deploy/Caddyfile; links carry the proved address (own-web-address.test) | Waits for a real domain and certificate to try it on |
+| 7.8.2 | M | Delivery zones by map, minimum, fees, lead time | partly | core `geo.ts` and test/geo.test.ts; guest.test.ts ("inside a circle or a drawn area"); web:pages/console/guest-ordering/area-shape.tsx; e2e/delivery-areas.spec.ts; extra minutes by area (guest.test "further away") | Waits for a map company account: areas are drawn on a plain grid and no address is looked up |
+| 7.8.3 | S | WhatsApp ordering; Instagram and Google links | partly | inbox/application/order-chat.ts; apps/api/test/order-by-whatsapp.test.ts; shop URL can be pasted anywhere | Waits for Meta to approve a WhatsApp account; Google and Instagram links are pasted in the venue’s own accounts |
+| 7.8.4 | S | Call-centre screen: caller ID, address history, branch routing | partly | web:features/ordering/phone-panel.tsx; application/phone.ts; ordering/phone.test.ts; e2e/phone-orders.spec.ts; e2e/inbox.spec.ts; other branches’ areas shown to the agent (phone.test) | Waits for a real phone system. An order is not moved between branches: the agent switches branch |
+| 7.8.5 | S | Self-order kiosk with accessible height and language | partly | `/kiosk` (guest/scan.ts); guest.test.ts; e2e/guest-ordering.spec.ts, guest-rest.spec.ts (Arabic); lower-screen button (e2e/guest-ordering) | Waits for a card terminal or payment company for card payment at the kiosk |
+| 7.8.6 | S | Pause or slow orders per channel | done | `pauseShop`, `slowShop`; guest.test.ts ("slows down when the kitchen is busy"); web:features/ordering/guest-desk.tsx; pause for table codes and kiosk (guest.test; e2e/guest-ordering "pauses table orders") | Delivery apps are paused on their own screen |
+| 7.8.7 | S | Branded app | partly | api:ordering/application/guest/app.ts, guests/application/app-offers.ts; apps/api/test/guest-app.test.ts; e2e/guest-app.spec.ts; points and stamps for a proven guest (guest.test) | Waits for a real phone and push service to try it; app stores need developer accounts and a wrapper |
 | 7.8.8 | D | Bag inserts and next-order offers | done | Reports, Next-order offers (off until switched on, channel by channel; delivery apps off with the reason said): one slip with a code for each order that leaves, printed or from the browser; the code takes a share off the dishes in the own online shop, once for the code and once for the number; slips and returns counted; ordering/offers.test.ts; e2e/offers.spec.ts | Never tried on a real printer. One switch for all delivery apps, not one per app. The shop button shows the price before the code |
 
 ## 7.9 Delivery aggregators
@@ -228,15 +228,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.11.1 | M | Diary linked to floor plan; phone, walk-in, web widget | partly | web:pages/pos/host (timeline, `FloorPlan`); pages/guest/book; reservations.test.ts:45,305; e2e/reservations.spec.ts:23,67,99 | No embeddable widget: only a hosted page, and default frame headers (apps/api/src/app.ts:64) block embedding. Rest works |
+| 7.11.1 | M | Diary linked to floor plan; phone, walk-in, web widget | done | web:pages/pos/host (timeline, `FloorPlan`); pages/guest/book; reservations.test.ts:45,305; e2e/reservations.spec.ts:23,67,99; embeddable booking page (test/booking-widget.test.ts; e2e "into its own website") | Tried in one browser, on no real website |
 | 7.11.2 | M | Confirmations and reminders by WhatsApp and SMS | done | api:inbox/application/listeners.ts:104-124; inbox.test.ts:112,142; reservations.test.ts:235; two-servers.test.ts:95 | Meta and SMS providers never tried for real |
 | 7.11.3 | M | Waitlist with quoted time | done | pos/host; reservations.test.ts:168; availability.test.ts:110; e2e:23 | |
-| 7.11.4 | S | Deposits, card hold, no-show and late-cancel fees | partly | reservations/deposits.test "is paid by the guest on their own page", "goes onto the bill", "is kept from the deposit of a party that did not come", "cannot be dodged"; test/booking-to-books.test; e2e/reservations | No card hold: a fee is only ever kept from a deposit already paid. Payment companies never tried for real |
+| 7.11.4 | S | Deposits, card hold, no-show and late-cancel fees | partly | reservations/deposits.test "is paid by the guest on their own page", "goes onto the bill", "is kept from the deposit of a party that did not come", "cannot be dodged"; test/booking-to-books.test; e2e/reservations | Waits for a payment company that allows card holds: a fee is kept from a deposit already paid |
 | 7.11.5 | S | Table combinations, turn-time, pacing per 15 min | done | reservations/domain/availability.ts; availability.test.ts:66,75,83; reservations.test.ts:81 | |
 | 7.11.6 | S | Reserve with Google and other channels | partly | api:reservations/application/channels.ts, channels.test.ts, two-servers.test.ts; e2e/reservations.spec.ts | Own signed interface and a practice channel only. No real service connected or tried; Google needs its own adapter and a partner account; partners are not told of changes staff make |
-| 7.11.7 | S | Private events: enquiry to final invoice | partly | On claude/segments: console/catering, catering-event, guest/quote, print/quote; catering.test; quote-send.test; e2e/segments.spec.ts | Catering venues only: no private room or area booking for a restaurant |
+| 7.11.7 | S | Private events: enquiry to final invoice | partly | On claude/segments: console/catering, catering-event, guest/quote, print/quote; catering.test; quote-send.test; e2e/segments.spec.ts | Catering venues only. Open in segments: no private room or area booking for other venues (nothing outside is waited for) |
 | 7.11.8 | S | Occasion notes passed to service team | done | booking form; pos/host; the order's note carries occasion, notes and allergies to the waiter, kitchen screen and paper; api:test/booking-to-kitchen.test.ts | - |
-| 7.11.9 | D | Booking value forecast for prep and rota | partly | bookings raise the expected load of the rota suggestion (people/application/suggest.ts); people/suggest.test.ts:55; e2e/people.spec.ts:459 | Head count only, no money value; nothing for prep |
+| 7.11.9 | D | Booking value forecast for prep and rota | partly | bookings raise the expected load of the rota suggestion (people/application/suggest.ts); people/suggest.test.ts:55; e2e/people.spec.ts:459; value of guests booked ahead on the reservation report (guest.test "bookings ahead are worth") | Nothing outside is waited for: bookings do not yet feed a prep list |
 
 ## 7.12 Guests, regulars, loyalty and marketing
 

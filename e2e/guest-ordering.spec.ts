@@ -323,3 +323,30 @@ for (const arabic of [false, true]) {
     expect(errors).toEqual([])
   })
 }
+
+test('the floor pauses table orders and the guest is told, in Arabic', async ({ page, browser }) => {
+  const errors: string[] = []
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser, errors, true)
+  await guest.goto(address(tables.T1))
+  // The switch is offered where phones have ordered lately.
+  await dish(guest, 'لاتيه').click()
+  await dialog(guest).getByRole('button', { name: /^أضف/ }).click()
+  await guest.getByRole('button', { name: /^اعرض/ }).click()
+  await dialog(guest).getByRole('button', { name: /^أرسل/ }).click()
+  await expect(dialog(guest)).toHaveCount(0)
+
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Pause table orders' }).click()
+  await expect(page.getByRole('button', { name: 'Take table orders again' })).toBeVisible()
+  await expectGoodPage(page)
+  await expect(guest.getByText('لا نستقبل الطلبات من هنا مؤقتًا.', { exact: false })).toBeVisible({
+    timeout: 15_000,
+  })
+  await expectGoodPage(guest)
+  await page.getByRole('button', { name: 'Take table orders again' }).click()
+  await expect(guest.getByText('لا نستقبل الطلبات من هنا مؤقتًا.', { exact: false })).toHaveCount(0, {
+    timeout: 15_000,
+  })
+  expect(errors).toEqual([])
+})
