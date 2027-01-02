@@ -24,6 +24,13 @@ const IMPORTERS: Record<ImportKind, Importer> = {
   staff: staffImporter,
 }
 
+/** Only staff belong to a branch. Everything else a file holds is shared by all of them. */
+async function mayImport(ctx: Ctx, kind: ImportKind): Promise<void> {
+  const { permission } = IMPORTERS[kind]
+  if (kind === 'staff') ctx.require(permission)
+  else await ctx.requireEverywhere(permission)
+}
+
 /** One import or undo at a time: two at once could both think a record is new. */
 const lockImports = (ctx: Ctx) => ctx.lock('setup.import')
 
@@ -33,7 +40,7 @@ const lockImports = (ctx: Ctx) => ctx.lock('setup.import')
  */
 export async function runImport(ctx: Ctx, input: z.output<typeof ImportInput>): Promise<ImportOutcome> {
   const importer = IMPORTERS[input.kind]
-  ctx.require(importer.permission)
+  await mayImport(ctx, input.kind)
   await lockImports(ctx)
   await sql`savepoint setup_import`.execute(ctx.tx)
   const { rows, written } = await importer.run(ctx, input)
@@ -108,7 +115,7 @@ export async function undoImport(ctx: Ctx, runId: string): Promise<UndoResult> {
   if (!run) throw notFound('Import')
   if (run.undoneAt) throw conflict('already_undone', 'This import was already undone')
   const importer = IMPORTERS[run.kind as ImportKind]
-  ctx.require(importer.permission)
+  await mayImport(ctx, run.kind as ImportKind)
   const changes = await ctx.tx
     .selectFrom('setup.importChange')
     .select(['what', 'recordId', 'name', 'action', 'data'])

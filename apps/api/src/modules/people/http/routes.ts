@@ -102,4 +102,5 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.importStaff, (ctx, { body }) => staff.importStaff(ctx, body.rows))
   implement(peopleApi.suggestRota, (ctx, { body }) => suggestion.suggest(ctx, body))
   implement(peopleApi.acceptSuggestion, (ctx, { body }) => suggestion.accept(ctx, body))
+  implement(peopleApi.myPapers, (ctx) => staff.myPapers(ctx))
 }

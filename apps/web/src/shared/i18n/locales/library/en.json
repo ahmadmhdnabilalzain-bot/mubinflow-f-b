@@ -117,5 +117,6 @@
   "photos.done_other": "{count} photos saved",
   "photos.more": "Add more photos",
   "photos.see": "See your dishes",
-  "audit.photos_added": "Added photos to dishes"
+  "audit.photos_added": "Added photos to dishes",
+  "review.new_menu": "A new menu: Main menu"
 }

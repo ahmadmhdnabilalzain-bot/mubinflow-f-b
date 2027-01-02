@@ -59,7 +59,9 @@ test('a customer is signed up, takes a plan, is invoiced and pays', async ({ pag
   await seller.goto(`/operator/customers/${company.companyId}`)
   await expect(seller.getByRole('heading', { name: about.name, level: 1 })).toBeVisible()
   await seller.getByRole('button', { name: 'Invoice now if due' }).click()
-  await expect(seller.getByText(/Invoice \S+ written\./).first()).toBeVisible()
+  // The morning's round may have written it a moment before.
+  await expect(seller.getByText(/Invoice \S+ written\.|Nothing is due/).first()).toBeVisible()
+  await expect(seller.getByRole('row', { name: /AED 208\.95 Due/ })).toBeVisible()
 
   await page.goto('/settings/subscription')
   await page.getByRole('tab', { name: 'Invoices' }).click()

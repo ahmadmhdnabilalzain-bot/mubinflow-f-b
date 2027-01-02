@@ -45,6 +45,8 @@ async function viewOf(ctx: Ctx, row: AttemptRow): Promise<Attempt> {
     about: check ? [check.orderNumber, ...check.tableNames].join(' · ') : null,
     checkId: row.checkId,
     openFils: check?.openFils ?? null,
+    buyer: check?.buyer ?? null,
+    buyerAddressMissing: check?.buyerAddressMissing ?? false,
   }
 }
 

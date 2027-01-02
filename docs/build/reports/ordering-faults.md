@@ -1,5 +1,28 @@
 # Ordering faults: report
 
+## After the first report: merged with `claude/stage-3`
+
+**One more fault, reported by the lead, fixed:** cancelling part of a sent line gave nothing back to stock or cost of sales,
+because the cancelled part has a line id stock had never seen. `ordering.line_voided` now has an optional `sentAsLineId`,
+which stock uses. `apps/api/test/cancel-to-books.test.ts` follows it to the ledger: part cancelled (several times), made
+food, a line split between bills, menu figures, and a refund of one dish of a line. Three of its five tests failed before.
+Stock that was already wrong before this fix stays wrong until counted.
+
+Proof on the merged code (f876c45):
+
+```
+pnpm lint, pnpm typecheck   clean
+pnpm db:types               no diff
+npx vitest run              Test Files 116 passed (116), Tests 1057 passed (1057)
+pnpm build                  built
+pnpm e2e                    104 passed (6.6m)
+bash deploy/test.sh         All good (image built at 15f2afe; only test files changed since)
+pnpm audit --prod           1 low, 1 moderate, none high
+```
+
+Still open from this round: kitchen paper (now joined from `claude/devices`) shows a ticket's allergies but not when a
+pre-order is wanted. The sections below are the first report, as of before these merges.
+
 ## 1. Branch and last commit
 
 `claude/ordering-faults`, started from `claude/stage-2` and merged with it again (up to 29b48ad). All checks below ran on

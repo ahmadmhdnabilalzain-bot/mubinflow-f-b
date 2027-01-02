@@ -1,11 +1,14 @@
 import type { Channel, EventPayload, LabelInput, PaperReport, PrintRoute } from '@mubinflow/contracts'
+import { businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { barcodeOfItem } from '../../catalog/index.ts'
+import { getBranch } from '../../identity/index.ts'
 import {
   listStations,
   type PrintedLine,
   type PrintedTicket,
+  receiptToken,
   ticketIdsOfLines,
   ticketsForPrint,
 } from '../../ordering/index.ts'
@@ -21,7 +24,7 @@ import {
 import { printerForTill, printersFor } from '../domain/routing.ts'
 import { words } from '../infrastructure/words.ts'
 import { type PeripheralRow, rowsOfBranch } from './hardware.ts'
-import { type Doc, queue } from './jobs.ts'
+import { type Doc, jobRow, queue, retryJob } from './jobs.ts'
 
 type Printer = PeripheralRow & { routes: PrintRoute[] }
 
@@ -73,6 +76,67 @@ const ticketTitle = (ticket: PrintedTicket) =>
     .filter(Boolean)
     .join(' · ')
 
+function ticketDoc(ctx: Ctx, ticket: PrintedTicket, lines: PrintedLine[], kind: 'new' | 'warned'): Doc {
+  return {
+    rows: ticketRows(headOf(ticket, ticket.firedAt ?? ctx.now.toISOString()), lines, { kind }, words),
+    lineIds: lines.map((l) => l.lineId),
+    allergies: ticket.allergies,
+  }
+}
+
+/**
+ * Warns the printers that already have a ticket of an allergy that was not on it. A screen shows it by itself; paper
+ * does not change.
+ */
+export async function printAllergyWarning(
+  ctx: Ctx,
+  payload: EventPayload<'ordering.allergy_told'>,
+): Promise<void> {
+  const list = await kitchenPrinters(ctx)
+  if (list.length === 0) return
+  for (const ticketId of [...payload.ticketIds].sort()) await ctx.lock(`devices.ticket:${ticketId}`)
+  for (const ticket of await ticketsForPrint(ctx, payload.ticketIds)) {
+    const printed = await ctx.tx
+      .selectFrom('devices.job')
+      .select(['peripheralId', 'doc'])
+      .where('refId', '=', ticket.id)
+      .where('kind', '=', 'ticket')
+      .where('state', '<>', 'cancelled')
+      .execute()
+    for (const printer of list) {
+      const own = printed.filter((j) => j.peripheralId === printer.id).map((j) => j.doc as Doc)
+      const known = new Set(own.flatMap((d) => d.allergies ?? []))
+      if (own.length === 0 || ticket.allergies.every((a) => known.has(a))) continue
+      const ids = new Set(own.flatMap((d) => d.lineIds ?? []))
+      const lines = ticket.lines.filter((l) => !l.cancelled && ids.has(l.lineId))
+      if (lines.length === 0) continue
+      await queue(ctx, {
+        peripheralId: printer.id,
+        kind: 'ticket',
+        title: ticketTitle(ticket),
+        sourceKey: `allergy:${ticket.id}:${printer.id}:${[...ticket.allergies].sort().join()}`,
+        doc: ticketDoc(ctx, ticket, lines, 'warned'),
+        refId: ticket.id,
+      })
+    }
+  }
+}
+
+/** Tries a job again. Kitchen paper is written afresh, so that it warns of what is known now. */
+export async function printAgain(ctx: Ctx, id: string, printerId?: string | null) {
+  const job = await jobRow(ctx, id)
+  const doc = job?.kind === 'ticket' ? (job.doc as Doc | null) : null
+  let fresh: Doc | undefined
+  if (doc?.lineIds && job?.refId) {
+    const [ticket] = await ticketsForPrint(ctx, [job.refId])
+    const ids = new Set(doc.lineIds)
+    const lines = ticket?.lines.filter((l) => !l.cancelled && ids.has(l.lineId)) ?? []
+    // With nothing left to make, the old page is all there is to repeat.
+    if (ticket && lines.length > 0) fresh = { ...doc, ...ticketDoc(ctx, ticket, lines, 'new') }
+  }
+  return retryJob(ctx, id, printerId, fresh)
+}
+
 /** Kitchen paper for tickets that may be cooked now: one page for each printer, with the dishes that go to it. */
 export async function printFiredTickets(
   ctx: Ctx,
@@ -92,19 +156,17 @@ export async function printFiredTickets(
       }
     }
     for (const [printer, { lines, copies }] of pages) {
-      const rows = ticketRows(
-        headOf(ticket, ticket.firedAt ?? ctx.now.toISOString()),
-        lines,
-        { kind: 'new' },
-        words,
-      )
+      const doc: Doc = {
+        ...ticketDoc(ctx, ticket, lines, 'new'),
+        cancelledSeen: ticket.lines.flatMap((l) => l.cancelledAt ?? []),
+      }
       for (let copy = 1; copy <= copies; copy++) {
         await queue(ctx, {
           peripheralId: printer.id,
           kind: 'ticket',
           title: ticketTitle(ticket),
           sourceKey: `ticket:${ticket.id}:${printer.id}:${copy}`,
-          doc: { rows, cancelledSeen: ticket.lines.flatMap((l) => l.cancelledAt ?? []) },
+          doc,
           refId: ticket.id,
         })
       }
@@ -178,13 +240,27 @@ export interface ReceiptRequest {
 
 const tillOf = (ctx: Ctx, tillId?: string | null) => tillId ?? ctx.actor.deviceId
 
-/** Puts an invoice or credit note on the receipt printer. No printer set up: the caller uses the browser's printing. */
-export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{ jobIds: string[] }> {
+const documentOf = (ctx: Ctx, request: ReceiptRequest) => {
   const id = request.invoiceId ?? request.creditNoteId
   if (!id) throw invalid('nothing_to_print', 'Say which invoice')
-  const document = request.invoiceId
-    ? await receiptDocument(ctx, request.invoiceId)
-    : await creditNoteReceipt(ctx, id)
+  return request.invoiceId ? receiptDocument(ctx, request.invoiceId) : creditNoteReceipt(ctx, id)
+}
+
+/**
+ * What a person asks to print. Whoever may only print gets the receipts of the current trading day, as a guest at the
+ * counter asks for them. Older ones are part of the books and need tax.view.
+ */
+export async function allowReceipt(ctx: Ctx, request: ReceiptRequest): Promise<void> {
+  if (ctx.can('tax.view')) return
+  const document = await documentOf(ctx, request)
+  const { closingHour } = await getBranch(ctx, ctx.branch)
+  if (document.businessDay !== businessDay(ctx.now, closingHour)) await ctx.allow('tax.view')
+}
+
+/** Puts an invoice or credit note on the receipt printer. No printer set up: the caller uses the browser's printing. */
+export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{ jobIds: string[] }> {
+  const document = await documentOf(ctx, request)
+  const id = document.id
   const found = printerForTill(await printers(ctx), 'receipt', tillOf(ctx, request.tillId))
   if (!found) return { jobIds: [] }
   await ctx.lock(`devices.receipt:${id}`)
@@ -197,7 +273,10 @@ export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{
     .where('state', '<>', 'cancelled')
     .executeTakeFirst()
   const copy = document.copy || earlier !== undefined
-  const rows = receiptRows(document, words)
+  // The guest's own copy on their phone. A credit note has no such page.
+  const link =
+    document.type === 'invoice' ? `${ctx.services.guestUrl()}/receipt/${await receiptToken(ctx, id)}` : null
+  const rows = receiptRows(document, words, link)
   const drawer = request.openDrawer === true && found.printer.drawer
   const jobIds: string[] = []
   for (let n = 0; n < found.copies; n++) {

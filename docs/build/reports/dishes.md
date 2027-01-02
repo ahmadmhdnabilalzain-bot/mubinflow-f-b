@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/dishes`, with `claude/stage-4` up to `cf3a721` merged in. The final commit will be named here once the checks have finished. Not merged to `main`: that is the lead's step.
+`claude/dishes`, with `claude/stage-4` up to `6e30087` merged in. The final commit will be named here once the checks have finished. Not merged to `main`: that is the lead's step.
 
 ## 2. What a user can now do
 
