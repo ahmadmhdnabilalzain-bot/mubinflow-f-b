@@ -25,6 +25,8 @@ describe('the promise book', () => {
     const { id } = await company.owner.call(promisesApi.make, {
       body: { guestId: guest.id, what: 'Next dessert on us' },
     })
+    // The book is read oldest first.
+    t.clock.advance({ minutes: 1 })
     await company.owner.call(promisesApi.make, {
       body: { guestId: guest.id, what: 'A window table', validUntil: '2027-01-02' },
     })

@@ -21,7 +21,8 @@ export async function guestForOrder(ctx: Ctx, guestId: string): Promise<OrderGue
           .where('guestId', '=', guest.id)
           .where('state', '=', 'open')
           .where((w) => w.or([w('validUntil', 'is', null), w('validUntil', '>=', today)]))
-          .orderBy('madeAt'),
+          .orderBy('madeAt')
+          .orderBy('id'),
       ).as('promises'),
     ])
     .executeTakeFirstOrThrow()
