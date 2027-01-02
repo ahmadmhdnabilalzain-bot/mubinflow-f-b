@@ -799,5 +799,7 @@
   "deposit.amount": "Deposit amount",
   "deposit.held": "Deposit held: {amount}",
   "menu.offer_until": "{name} until {time}",
-  "more.repriced": "{name} was {was} last round and is {now} now"
+  "more.repriced": "{name} was {was} last round and is {now} now",
+  "errors.guest_unknown": "Confirm your mobile number first.",
+  "errors.offers_off": "Offers are not available here."
 }

@@ -807,5 +807,7 @@
   "deposit.amount": "مبلغ العربون",
   "deposit.held": "عربون محفوظ: {amount}",
   "menu.offer_until": "{name} حتى {time}",
-  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}"
+  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}",
+  "errors.guest_unknown": "أكّدوا رقم جوالكم أولًا.",
+  "errors.offers_off": "العروض غير متاحة هنا."
 }
