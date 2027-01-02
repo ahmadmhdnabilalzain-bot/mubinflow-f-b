@@ -185,6 +185,8 @@ export const BillDraft = BillDraftSummary.extend({
   fileMime: z.string(),
   /** Read by the practice reader, which invents an example for pictures. */
   practice: z.boolean(),
+  /** No reading service: only the text the file itself carries was read. A photo or a scan gives no lines. */
+  fromFile: z.boolean(),
   /** The supplier on the bill, when it is one of ours. */
   supplierId: Id.nullable(),
   printedSupplier: z.string().nullable(),

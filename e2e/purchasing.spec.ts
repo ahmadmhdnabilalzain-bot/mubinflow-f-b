@@ -137,7 +137,26 @@ test('an owner photographs a bill, checks what was read and saves it', async ({ 
   })
 
   await page.goto('/purchasing/bills')
-  await expect(page.getByText('Read from a photo or PDF')).toHaveCount(0)
+  // Before any reading service is set up, a PDF is read from its own text.
+  const billing = await page.context().newPage()
+  await billing.setContent(`<h2>Emirates Poultry</h2><p>TRN: 100000000000003</p>
+    <p>Invoice No: EP-8 Invoice Date: 02/06/2026</p>
+    <table cellpadding="8"><tr><th>Description</th><th>Qty</th><th>Unit</th><th>Price</th><th>Amount</th></tr>
+    <tr><td>Chicken breast</td><td>10</td><td>kg</td><td>18.00</td><td>180.00</td></tr></table>
+    <p>Subtotal 180.00</p><p>VAT 5% 9.00</p><p>Total incl. VAT 189.00</p>`)
+  const pdf = await billing.pdf()
+  await billing.close()
+  await page
+    .getByLabel('Read from a photo or PDF')
+    .setInputFiles({ name: 'ep-8.pdf', mimeType: 'application/pdf', buffer: pdf })
+  await expect(page.getByLabel('Bill number')).toHaveValue('EP-8', { timeout: 20_000 })
+  await expect(page.getByText('Filled from the text inside the PDF.')).toBeVisible()
+  await expect(page.getByLabel('Ingredient')).toHaveValue(ingredientId)
+  await expect(page.getByLabel('Amount without VAT')).toHaveValue('180.00')
+  await expect(page.locator('iframe[title="The bill"]')).toHaveAttribute('src', /^blob:/)
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Throw away' }).click()
+
   await page.getByText('Reading bills').click()
   await page.getByLabel('Reading service').selectOption('test')
   await page.getByRole('button', { name: 'Save' }).click()

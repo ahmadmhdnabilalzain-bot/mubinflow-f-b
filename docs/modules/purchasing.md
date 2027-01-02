@@ -36,3 +36,5 @@
 - The real email sender and the WhatsApp template were never tried against a real service. Delivery reports of email services are not read.
 - Reading bills was never tried against the real Claude API: it is tested with a stand-in that answers in its shape.
 - Two servers can add a supplier with the same name while apart. Both are kept.
+
+**Reading without a service.** With no reading service set up, a PDF is read on our own server from its text layer (`infrastructure/pdf-text.ts`, `domain/bill-text.ts`; no new package), and a photo or scan opens with an empty form beside it. The parser only copies what is printed and checks lines by quantity × price; what it cannot tell stays empty. It handles compressed and packed files, fonts with their own character tables and Arabic; not locked files or unusual compression. A reading service (`BillReader`) is the same interface and takes over once a company enters its own key.

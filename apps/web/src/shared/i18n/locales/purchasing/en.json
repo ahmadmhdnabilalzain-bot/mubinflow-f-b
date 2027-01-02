@@ -271,12 +271,12 @@
   "reading.gap.vat": "The VAT of the lines is {lines}, the bill says {printed}.",
   "reading.gap.total": "The lines add up to {lines}, the bill total says {printed}.",
   "reading.settings": "Reading bills",
-  "reading.settings_intro": "A photo of a bill is sent to the reading service with your own key. A person always checks the result.",
+  "reading.settings_intro": "Without a reading service, a PDF is read here from its own text and a photo is typed beside the picture. With your own key, photos and PDFs are sent to the service. A person always checks the result.",
   "reading.provider": "Reading service",
   "reading.claude": "Claude, with my own key",
   "reading.practice": "Practice, reads an example",
   "reading.key": "API key",
-  "reading.key_hint": "From the Claude Console. Reading is off without one.",
+  "reading.key_hint": "From the Claude Console. Without one, only a PDF with its own text is filled in.",
   "errors.reader_off": "Reading bills is not set up yet.",
   "errors.file_type": "This kind of file cannot be read.",
   "errors.draft_used": "This bill was already saved.",
@@ -308,5 +308,7 @@
   "standing.stop": "Stop repeating",
   "notice.standing_made": "Order {number} to {supplier} is ready to send",
   "audit.order_repeats": "Set an order to repeat",
-  "audit.order_repeat_stopped": "Stopped an order from repeating"
+  "audit.order_repeat_stopped": "Stopped an order from repeating",
+  "reading.from_file": "Filled from the text inside the PDF. Check every line against the paper.",
+  "reading.nothing_read": "Nothing could be read from this file. Type the lines while looking at it."
 }

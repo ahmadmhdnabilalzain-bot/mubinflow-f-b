@@ -43,7 +43,7 @@ export const blankBillLine = (): BillFormLine => ({
   readLine: null,
 })
 /** 5% of the amount, as a starting point that can be changed to what the bill says. */
-const vatOf = (net: string) => {
+export const vatOf = (net: string) => {
   const fils = parseMoney(net)
   return fils === null ? '' : (Math.round(fils * 0.05) / 100).toFixed(2)
 }
