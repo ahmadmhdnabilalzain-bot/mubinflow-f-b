@@ -1081,5 +1081,8 @@
   "waiting.no_till": "another screen",
   "waiting.settle": "Ask the machine or stop it",
   "split.percent_unread": "Type a share such as 25 or 12.5.",
-  "split.percent_over": "Together the shares must stay under 100%."
+  "split.percent_over": "Together the shares must stay under 100%.",
+  "arrivals.ticket": "New ticket: {names}",
+  "arrivals.call": "A table is calling",
+  "arrivals.ready": "Food ready: {names}"
 }
