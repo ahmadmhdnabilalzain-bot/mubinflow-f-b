@@ -1,0 +1,112 @@
+import { complianceApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
+
+/** A certificate typed once in the staff file, followed to the branch's inspection list and back out again. */
+
+let t: TestApp
+let company: TestCompany
+beforeAll(async () => {
+  t = await createTestApp()
+  t.clock.set('2027-03-01T08:00:00Z')
+  company = await t.company()
+  await t.drainEvents()
+})
+afterAll(() => t.close())
+
+const items = async (ruleKey: string) =>
+  (await company.owner.call(complianceApi.overview)).items.filter((i) => i.ruleKey === ruleKey)
+
+async function hire(name: string) {
+  const id = newId()
+  await company.owner.call(peopleApi.saveStaff, {
+    params: { id },
+    body: {
+      name,
+      job: 'cook',
+      homeBranchId: company.branchId,
+      branchIds: [company.branchId],
+      startDate: '2026-01-01',
+    } as StaffInput,
+  })
+  return id
+}
+
+it('puts health cards and training on the branch list without typing them again', async () => {
+  const ravi = await hire('Ravi')
+  const huda = await hire('Huda')
+  const card = newId()
+  const saveCard = (expiresOn: string) =>
+    company.owner.call(peopleApi.saveDocument, {
+      params: { id: card },
+      body: { staffId: ravi, kind: 'health_card', number: 'HC-1', expiresOn },
+    })
+  await saveCard('2027-09-01')
+  await company.owner.call(peopleApi.recordTraining, {
+    body: {
+      course: 'person_in_charge',
+      provider: 'Food Safety Institute',
+      completedOn: '2027-02-01',
+      expiresOn: '2032-02-01',
+      staffIds: [huda],
+    },
+  })
+  await company.owner.call(peopleApi.recordTraining, {
+    body: {
+      course: 'basic_food_safety',
+      completedOn: '2027-02-01',
+      expiresOn: '2030-02-01',
+      staffIds: [ravi, huda, huda],
+    },
+  })
+  await t.drainEvents()
+
+  expect(await items('health_card')).toMatchObject([
+    { holderName: 'Ravi', state: 'valid', expiresOn: '2027-09-01', number: null, essential: true },
+  ])
+  expect((await items('pic_dxb'))[0]).toMatchObject({ state: 'valid', expiresOn: '2032-02-01' })
+  expect((await items('basic_training_dxb')).map((i) => i.holderName).sort()).toEqual(['Huda', 'Ravi'])
+
+  // Renewed, then corrected: the list follows, and the history stays.
+  t.clock.advance({ minutes: 5 })
+  await saveCard('2028-09-01')
+  await t.drainEvents()
+  t.clock.advance({ minutes: 5 })
+  await saveCard('2028-08-01')
+  await t.drainEvents()
+  const [health] = await items('health_card')
+  expect(health?.expiresOn).toBe('2028-08-01')
+  const detail = await company.owner.call(complianceApi.item, { params: { id: health?.id ?? '' } })
+  expect(detail.records).toHaveLength(3)
+  expect(await items('health_card')).toHaveLength(1)
+
+  // The certified person leaves: a replacement is needed, and their papers stop counting.
+  await company.owner.call(peopleApi.addPay, {
+    params: { id: huda },
+    body: { fromDate: '2026-01-01', basicFils: 300_000 },
+  })
+  t.clock.set('2027-03-10T08:00:00Z')
+  await company.owner.call(peopleApi.endEmployment, {
+    params: { id: huda },
+    body: { lastDay: '2027-03-09', reason: 'resigned' },
+  })
+  await t.drainEvents()
+  expect((await items('pic_dxb'))[0]).toMatchObject({ state: 'expired' })
+  const huds = (await items('basic_training_dxb')).find((i) => i.holderName === 'Huda')
+  expect(huds?.dismissedReason).toBe('No longer works here')
+})
+
+it('keeps the training page to the people who may see the team', async () => {
+  const overview = await company.owner.call(peopleApi.trainingOverview)
+  expect(overview.branches[0]).toMatchObject({ needsPersonInCharge: true, certified: [] })
+  expect(overview.staff.find((s) => s.name === 'Ravi')?.healthCard?.expiresOn).toBe('2028-08-01')
+  const waiter = await t.person(company, 'waiter')
+  await expect(waiter.call(peopleApi.trainingOverview)).rejects.toMatchObject({ status: 403 })
+  const rival = await t.company()
+  await expect(
+    rival.owner.call(peopleApi.recordTraining, {
+      body: { course: 'first_aid', completedOn: '2027-03-01', staffIds: [overview.staff[0]?.id ?? ''] },
+    }),
+  ).rejects.toMatchObject({ status: 404 })
+})

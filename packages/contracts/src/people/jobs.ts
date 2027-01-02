@@ -25,3 +25,17 @@ export const Job = z.enum(JOBS)
 export type Job = z.infer<typeof Job>
 export const Person = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), job: Job })
 export type Person = z.infer<typeof Person>
+
+/** Courses staff are trained in. A person in charge is the certified food safety supervisor of a branch. */
+export const TRAINING_COURSES = [
+  'basic_food_safety',
+  'person_in_charge',
+  'good_hygiene',
+  'allergen',
+  'alcohol_service',
+  'fire_safety',
+  'first_aid',
+  'other',
+] as const
+export const TrainingCourse = z.enum(TRAINING_COURSES)
+export type TrainingCourse = z.infer<typeof TrainingCourse>

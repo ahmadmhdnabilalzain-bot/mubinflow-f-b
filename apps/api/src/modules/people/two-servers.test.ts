@@ -1,4 +1,4 @@
-import { identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import { complianceApi, identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
@@ -165,6 +165,25 @@ describe('staff with a server in the venue', () => {
       const back = await signInOwner(venue, company.branchId)
       return (await back.call(peopleApi.announcementReaders, { params: { id } })).read.length === 1
     })
+  }, 30_000)
+
+  it('puts a health card typed in the cloud on the venue’s inspection list, once', async () => {
+    const { cloud, venue, company } = servers
+    at('2027-01-28T11:00:00Z')
+    const owner = await signInOwner(cloud, company.branchId)
+    await owner.call(peopleApi.saveDocument, {
+      params: { id: newId() },
+      body: { staffId: waiter.staffId, kind: 'health_card', expiresOn: '2027-12-31' },
+    })
+    const cards = async (t: TestApp) => {
+      const client = await signInOwner(t, company.branchId)
+      const { items } = await client.call(complianceApi.overview)
+      return items.filter((i) => i.ruleKey === 'health_card')
+    }
+    for (const t of [venue, cloud]) {
+      await until('the card on the list', async () => (await cards(t)).length === 1)
+      expect(await cards(t)).toMatchObject([{ holderName: 'Sara', expiresOn: '2027-12-31' }])
+    }
   }, 30_000)
 
   it('clocks without internet, and hours that arrive after approval are paid in the next month', async () => {

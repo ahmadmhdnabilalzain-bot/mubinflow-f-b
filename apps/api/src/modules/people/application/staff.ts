@@ -60,6 +60,8 @@ export async function getStaff(ctx: Ctx, id: string): Promise<StaffDetail> {
       expiresOn: d.expiresOn,
       fileId: d.fileId,
       hasNumber: !!d.numberSealed,
+      course: d.course as StaffDetail['documents'][number]['course'],
+      provider: d.provider,
     })),
   }
 }
@@ -135,6 +137,8 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
     .values({ id: ctx.newId(), companyId: ctx.companyId, staffId: id, ...terms })
     .onConflict((c) => c.columns(['companyId', 'staffId']).doUpdateSet(terms))
     .execute()
+  // Where they work decides which branch holds their certificates.
+  if (before) await ctx.emit('people.certificates_changed', { staffIds: [id] })
   await ctx.audit(before ? 'people.staff_changed' : 'people.staff_added', {
     entity: 'staff',
     entityId: id,
@@ -245,7 +249,7 @@ export async function saveDocument(ctx: Ctx, id: string, input: DocumentInput) {
   const staff = await requireStaff(ctx, input.staffId, 'people.manage_staff')
   const before = await ctx.tx
     .selectFrom('people.document')
-    .select(['staffId', 'numberSealed'])
+    .select(['staffId', 'numberSealed', 'course', 'provider'])
     .where('id', '=', id)
     .executeTakeFirst()
   if (before && before.staffId !== staff.id) throw notFound('Document')
@@ -263,6 +267,14 @@ export async function saveDocument(ctx: Ctx, id: string, input: DocumentInput) {
     expiresOn: input.expiresOn ?? null,
     fileId: input.fileId ?? null,
     removedAt: null,
+    // Left out keeps what was there. Only training records have them.
+    course: input.kind === 'food_training' ? (input.course ?? before?.course ?? 'basic_food_safety') : null,
+    provider:
+      input.kind === 'food_training'
+        ? input.provider === undefined
+          ? (before?.provider ?? null)
+          : input.provider || null
+        : null,
   }
   await ctx.tx
     .insertInto('people.document')
@@ -274,6 +286,9 @@ export async function saveDocument(ctx: Ctx, id: string, input: DocumentInput) {
     entityId: staff.id,
     details: { name: staff.name, kind: input.kind, expiresOn: input.expiresOn ?? null },
   })
+  if (input.kind === 'health_card' || input.kind === 'food_training' || before?.course) {
+    await ctx.emit('people.certificates_changed', { staffIds: [staff.id] })
+  }
   await ctx.live('people', { id: staff.id, branchId: null })
   return { ok: true as const }
 }
@@ -296,6 +311,9 @@ export async function removeDocument(ctx: Ctx, id: string) {
     entityId: staff.id,
     details: { name: staff.name, kind: row.kind },
   })
+  if (row.kind === 'health_card' || row.kind === 'food_training') {
+    await ctx.emit('people.certificates_changed', { staffIds: [staff.id] })
+  }
   await ctx.live('people', { id: staff.id, branchId: null })
   return { ok: true as const }
 }

@@ -2253,6 +2253,8 @@ export interface PeopleDocument {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  course: string | null
+  provider: string | null
 }
 
 export interface PeopleHolidayYear {

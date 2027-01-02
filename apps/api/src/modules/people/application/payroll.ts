@@ -1036,6 +1036,7 @@ export async function endEmployment(ctx: Ctx, staffId: string, input: { lastDay:
     .where('staffId', '=', staffId)
     .where('day', '>', input.lastDay)
     .execute()
+  await ctx.emit('people.certificates_changed', { staffIds: [staffId] })
   await ctx.audit('people.staff_left', {
     entity: 'staff',
     entityId: staffId,

@@ -10,6 +10,7 @@ import * as rota from '../application/rota.ts'
 import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
 import * as tasks from '../application/tasks.ts'
+import * as training from '../application/training.ts'
 
 export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.overview, (ctx) => staff.overview(ctx))
@@ -95,4 +96,6 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.withdrawAnnouncement, (ctx, { params }) => announcements.withdraw(ctx, params.id))
   implement(peopleApi.myAnnouncements, (ctx) => announcements.mine(ctx))
   implement(peopleApi.readAnnouncement, (ctx, { params }) => announcements.markRead(ctx, params.id))
+  implement(peopleApi.trainingOverview, (ctx) => training.overview(ctx))
+  implement(peopleApi.recordTraining, (ctx, { body }) => training.record(ctx, body))
 }

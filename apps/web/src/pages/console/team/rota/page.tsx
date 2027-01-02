@@ -254,6 +254,9 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                 <span className="block text-ink-soft">{format.date(d.date)}</span>
                 {d.holiday && <Badge tone="info">{localName(d.holiday)}</Badge>}
                 {d.ramadan && <Badge tone="info">{t('rota.ramadan')}</Badge>}
+                {d.noPersonInCharge && (
+                  <span className="block text-xs font-normal text-warn">{t('rota.noPersonInCharge')}</span>
+                )}
                 {d.short.slice(0, 2).map((s) => (
                   <span key={`${s.hour}${s.job}`} className="block text-xs font-normal text-warn">
                     {t('rota.short', {

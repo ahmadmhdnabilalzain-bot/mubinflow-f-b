@@ -1,0 +1,190 @@
+import { addDays } from '@mubinflow/core'
+import { type Requirement, requirement, requirementsFor } from '@mubinflow/uae-rules'
+import type { Ctx } from '../../../platform/context.ts'
+import { branchesRunHere } from '../../../platform/responsibility.ts'
+import { getBranch } from '../../identity/index.ts'
+import { type BranchCertificates, certificatesOfBranch, type StaffCertificate } from '../../people/index.ts'
+import { idOf, profileOf, storedAnswers } from './setup.ts'
+import { today } from './shared.ts'
+
+/**
+ * Health cards and training are typed once, in the staff file. This keeps the branch's list in step with them,
+ * so inspection and reminders cover them. Numbers and scans stay in the staff file.
+ */
+
+/** Who a record from the staff file says it came from. It is also how such a record is recognised. */
+const FROM_STAFF_FILE = 'Staff file · ملف الموظف'
+
+/** Rules each course satisfies. Which of them a branch has depends on its emirate. */
+const COURSE_RULES: Record<string, string[]> = {
+  basic_food_safety: ['basic_training_dxb', 'efst_auh', 'ghp_shj'],
+  good_hygiene: ['ghp_shj'],
+  person_in_charge: ['pic_dxb', 'fsi_rak', 'supervisor_ajm'],
+}
+
+const rulesOf = (c: StaffCertificate): string[] =>
+  c.kind === 'health_card' ? ['health_card'] : (COURSE_RULES[c.course ?? ''] ?? [])
+
+interface Item {
+  id: string
+  ruleKey: string | null
+  holderName: string
+  dismissedReason: string | null
+}
+
+async function ensureItem(
+  ctx: Ctx,
+  branchId: string,
+  items: Item[],
+  rule: Requirement,
+  holderName: string,
+): Promise<Item> {
+  const found = items.find((i) => i.ruleKey === rule.key && i.holderName === holderName)
+  if (found) return found
+  const inserted = await ctx.tx
+    .insertInto('compliance.item')
+    .values({
+      id: idOf(ctx, branchId, 'item', rule.key, ...(holderName ? [holderName] : [])),
+      companyId: ctx.companyId,
+      branchId,
+      ruleKey: rule.key,
+      holder: rule.holder,
+      holderName,
+      essential: rule.essential ?? false,
+      leadDays: rule.leadDays,
+    })
+    .onConflict((c) => c.doNothing())
+    .returning(['id', 'ruleKey', 'holderName', 'dismissedReason'])
+    .executeTakeFirst()
+  const item = inserted ?? { id: '', ruleKey: rule.key, holderName, dismissedReason: null }
+  if (inserted) items.push(inserted)
+  return item
+}
+
+const latestRecord = (ctx: Ctx, itemId: string) =>
+  ctx.tx
+    .selectFrom('compliance.itemRecord')
+    .select(['id', 'expiresOn', 'recordedByName'])
+    .where('itemId', '=', itemId)
+    .orderBy('recordedAt', 'desc')
+    .orderBy('id', 'desc')
+    .executeTakeFirst()
+
+async function addRecord(
+  ctx: Ctx,
+  branchId: string,
+  item: Item,
+  previousId: string | undefined,
+  record: { issuedOn: string | null; expiresOn: string | null; note: string | null },
+) {
+  await ctx.tx
+    .insertInto('compliance.itemRecord')
+    .values({
+      // The same on every server, so a record noted twice is one record.
+      id: idOf(ctx, branchId, 'from_staff', item.id, previousId ?? 'first', record.expiresOn ?? 'open'),
+      companyId: ctx.companyId,
+      branchId,
+      itemId: item.id,
+      number: null,
+      ...record,
+      fileIds: [],
+      recordedBy: null,
+      recordedByName: FROM_STAFF_FILE,
+      recordedAt: ctx.now.toISOString(),
+      deviceId: null,
+    })
+    .onConflict((c) => c.doNothing())
+    .execute()
+  if (item.dismissedReason) {
+    await ctx.tx
+      .updateTable('compliance.item')
+      .set({ dismissedReason: null })
+      .where('id', '=', item.id)
+      .execute()
+  }
+}
+
+/** A newer certificate replaces what is there. A correction only replaces what came from the staff file. */
+async function note(ctx: Ctx, branchId: string, item: Item, rule: Requirement, c: StaffCertificate) {
+  // A paper that runs out needs its end date.
+  if (rule.renewMonths !== null && !c.expiresOn) return false
+  const latest = await latestRecord(ctx, item.id)
+  const newer = !latest || (latest.expiresOn !== null && (c.expiresOn ?? '9999') > latest.expiresOn)
+  const corrected = latest?.recordedByName === FROM_STAFF_FILE && latest.expiresOn !== c.expiresOn
+  if (!item.id || (!newer && !corrected)) {
+    return false
+  }
+  await addRecord(ctx, branchId, item, latest?.id, {
+    issuedOn: c.completedOn,
+    expiresOn: c.expiresOn,
+    note: rule.holder === 'branch' ? c.name : null,
+  })
+  return true
+}
+
+export async function followStaffCertificates(ctx: Ctx, branchId: string): Promise<void> {
+  const answers = await storedAnswers(ctx, branchId)
+  // A branch whose list was never made gets it first; there is nothing to follow into.
+  if (answers === null) return
+  await ctx.lock(`compliance.setup:${branchId}`)
+  const branch = await getBranch(ctx, branchId)
+  const wanted = new Set(requirementsFor(profileOf(branch, answers.answers), today(ctx)).map((r) => r.key))
+  const certificates: BranchCertificates = await certificatesOfBranch(ctx, branchId)
+  const items: Item[] = await ctx.tx
+    .selectFrom('compliance.item')
+    .select(['id', 'ruleKey', 'holderName', 'dismissedReason'])
+    .where('branchId', '=', branchId)
+    .where('ruleKey', 'is not', null)
+    .execute()
+  let changed = false
+  const inCharge: Requirement[] = []
+  for (const key of COURSE_RULES.person_in_charge ?? []) {
+    const rule = requirement(key)
+    if (rule && wanted.has(key) && rule.holder === 'branch') inCharge.push(rule)
+  }
+  for (const c of certificates.current) {
+    for (const key of rulesOf(c)) {
+      const rule = requirement(key)
+      if (!rule || !wanted.has(key) || rule.holder !== 'staff') continue
+      const item = await ensureItem(ctx, branchId, items, rule, c.name)
+      changed = (await note(ctx, branchId, item, rule, c)) || changed
+    }
+  }
+  for (const rule of inCharge) {
+    const certified = certificates.current
+      .filter((c) => c.course === 'person_in_charge' && (!c.expiresOn || c.expiresOn >= today(ctx)))
+      .sort((a, b) => (b.expiresOn ?? '9999').localeCompare(a.expiresOn ?? '9999'))[0]
+    const item = await ensureItem(ctx, branchId, items, rule, '')
+    if (certified) {
+      changed = (await note(ctx, branchId, item, rule, certified)) || changed
+      continue
+    }
+    const latest = await latestRecord(ctx, item.id)
+    if (latest?.recordedByName !== FROM_STAFF_FILE || (latest.expiresOn ?? '9999') < today(ctx)) continue
+    // The certified person is no longer here. A replacement has 30 days.
+    await addRecord(ctx, branchId, item, latest.id, {
+      issuedOn: null,
+      expiresOn: addDays(today(ctx), -1),
+      note: 'No certified person in the staff files',
+    })
+    changed = true
+  }
+  const gone = new Set(certificates.gone)
+  for (const item of items) {
+    if (item.dismissedReason || !gone.has(item.holderName)) continue
+    const latest = await latestRecord(ctx, item.id)
+    if (latest?.recordedByName !== FROM_STAFF_FILE) continue
+    await ctx.tx
+      .updateTable('compliance.item')
+      .set({ dismissedReason: 'No longer works here' })
+      .where('id', '=', item.id)
+      .execute()
+    changed = true
+  }
+  if (changed) await ctx.live('compliance', { branchId })
+}
+
+/** Every branch this server keeps the list of. */
+export async function followStaffCertificatesHere(ctx: Ctx): Promise<void> {
+  for (const branchId of await branchesRunHere(ctx)) await followStaffCertificates(ctx, branchId)
+}
