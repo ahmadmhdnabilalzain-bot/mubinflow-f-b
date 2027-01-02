@@ -327,3 +327,34 @@ test('an owner tries other hours, other wages and one more branch, in both langu
   await expect(page.getByText('تحتاج الخطط إلى مبيعات')).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('an owner is told which branch is missing, and a venue says which branch it holds', async ({ page }) => {
+  const company = await tradingVenue(page)
+  await api(page.request, identityApi.createBranch, {
+    body: { name: 'Downtown', emirate: 'DXB', venueTypes: ['restaurant'] },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  // What the server answers is its own test, with two real servers. Here: what the screens make of it.
+  let reach: object = {
+    here: null,
+    cloudUrl: null,
+    missing: [{ branchId: company.branchId, name: 'Marina', nameAr: null, since: new Date().toISOString() }],
+  }
+  await page.route('**/api/insights/reach', (route) => route.fulfill({ json: reach }))
+  for (const path of ['/', '/reports/days', '/reports/forecast', '/money/profit']) {
+    await page.goto(path)
+    await expect(page.getByTestId('missing-branches')).toContainText('Marina is not connected')
+    await expectGoodPage(page)
+  }
+  await page.goto('/')
+  await expect(page.getByTestId('profit')).not.toContainText('The whole day is counted')
+
+  reach = { here: company.branchId, cloudUrl: 'https://cloud.example', missing: [] }
+  await page.goto('/')
+  await expect(page.getByTestId('one-branch')).toContainText('https://cloud.example')
+  await expect(page.getByText('All branches')).toHaveCount(0)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByTestId('one-branch')).toContainText('هذا الخادم')
+  await expectGoodPage(page)
+})

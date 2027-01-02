@@ -1,7 +1,7 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
 import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
-import { contained, containsText } from './allergens.ts'
+import { built, contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
 import { useText } from './text.ts'
@@ -183,8 +183,8 @@ export function ItemSheet({
     ...(item.comboSteps.length ? { choices } : {}),
     ...(note.trim() ? { note: note.trim() } : {}),
   }
-  const inside = [item, ...choices.flatMap((c) => items.get(c.menuItemId) ?? [])]
-  const conflicts = allergies.filter((a) => inside.some((i) => i.allergens.includes(a)))
+  const dish = built(item, items, input)
+  const conflicts = allergies.filter((a) => dish.allergens.includes(a))
   const ready =
     complete(item, picked) &&
     item.comboSteps.every((s) => {
@@ -262,13 +262,13 @@ export function ItemSheet({
             })}
           </p>
         )}
-        <p className="text-sm text-ink-soft" data-testid="contains">
+        <p className="text-sm text-ink-soft" data-testid="contains" aria-live="polite">
           {[
-            containsText(x, contained(item, items, inside.slice(1))),
+            containsText(x, dish.allergens),
             ...item.diets.map((d) => x.t(`diet.${d}`)),
             item.containsAlcohol && x.t('alcohol'),
             item.containsPork && x.t('pork'),
-            item.calories !== null && x.t('calories', { calories: item.calories }),
+            dish.calories !== null && x.t('calories', { calories: dish.calories }),
           ]
             .filter(Boolean)
             .join(' · ')}

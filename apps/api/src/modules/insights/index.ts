@@ -1,6 +1,7 @@
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import * as h from './application/handlers.ts'
 import { noteAvailability } from './application/outages.ts'
+import { tellOfMissingDays } from './application/reach.ts'
 import { sendScheduledReports } from './application/schedules.ts'
 import * as signals from './application/signals.ts'
 import { summariseAtClosing } from './application/summary.ts'
@@ -25,6 +26,7 @@ export const insightsModule: AppModule = {
     on('ordering.discount_given', 'insights.discount', signals.noteDiscount),
     on('ordering.discount_removed', 'insights.discount_removed', signals.noteDiscountRemoved),
     on('payments.shift_closed', 'insights.drawer_count', signals.noteDrawerCount),
+    on('payments.drawer_opened', 'insights.drawer_opened', signals.noteDrawerOpened),
     on('purchasing.bill_posted', 'insights.price_watch', signals.watchPrices),
     on('stock.low', 'insights.low_stock', signals.noteLowStock),
     on('catalog.availability_changed', 'insights.outage', noteAvailability),
@@ -56,5 +58,7 @@ export const insightsModule: AppModule = {
       run: sendScheduledReports,
     },
     { name: 'insights.summary', every: { hour: true }, each: 'branch', run: summariseAtClosing },
+    // Only the cloud sees that a venue has gone quiet.
+    { name: 'insights.missing_days', every: { hour: true }, each: 'company', run: tellOfMissingDays },
   ],
 }

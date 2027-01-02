@@ -1,10 +1,18 @@
 import type { PaymentMethod, RefundPreview, RefundResult, RefundView } from '@mubinflow/contracts'
-import { roundToCoin } from '@mubinflow/core'
+import { localDate, roundToCoin } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
-import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
+import {
+  balance,
+  cancelValue,
+  expiryDay,
+  giveBack,
+  issue,
+  reopenValue,
+  returnable,
+} from '../../guests/index.ts'
 import { noteReturned } from '../../ordering/index.ts'
 import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
@@ -91,6 +99,8 @@ export async function sourcesWhere(
   `.execute(ctx.tx)
   return rows
 }
+
+type CardReopened = NonNullable<RefundResult['cardReopened']>
 
 interface Part {
   source: Source
@@ -195,7 +205,7 @@ interface Request {
   cardDone: boolean
 }
 
-async function writeRefund(
+export async function writeRefund(
   ctx: Ctx,
   part: Part,
   request: Request,
@@ -261,14 +271,24 @@ async function writeRefund(
 }
 
 /** Puts gift card or credit money back: on the same card when all of it goes back, else on a new one. */
-async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | null> {
+async function toValue(
+  ctx: Ctx,
+  part: Part,
+  reason: string,
+): Promise<{ code: string | null; reopened: CardReopened | null }> {
   const { source, amountFils, tipFils } = part
   // A deposit names itself there, not a card: what is left of it is counted from its payments and refunds.
-  if (!source.valueAccountId || source.method === 'deposit') return null
+  if (!source.valueAccountId || source.method === 'deposit') return { code: null, reopened: null }
+  const card = await returnable(ctx, source.valueAccountId)
+  // Money put back on a card that has run out is good for the venue's own time from today.
+  const until = card.expired
+    ? expiryDay(localDate(ctx.now), (await tillSettings(ctx)).refundedCardMonths)
+    : null
   const whole = amountFils + tipFils
   if (whole === source.amountFils + source.tipFils) {
+    if (until) await reopenValue(ctx, source.valueAccountId, until)
     await giveBack(ctx, { accountId: source.valueAccountId, sourceId: source.id })
-    return null
+    return { code: null, reopened: until ? { codeEnd: card.codeEnd, until } : null }
   }
   const account = await balance(ctx, { accountId: source.valueAccountId })
   const { code } = await issue(
@@ -280,18 +300,19 @@ async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | n
       paidFils: whole,
       guestId: account.guestId,
       reason,
+      ...(until ? { expiresOn: until } : {}),
     },
     { origin: 'refund' },
   )
-  return code
+  return { code, reopened: until ? { codeEnd: code.slice(-4), until } : null }
 }
 
-const stableId = async (ctx: Ctx, ...parts: string[]) =>
+export const stableId = async (ctx: Ctx, ...parts: string[]) =>
   (await sql<{ id: string }>`select platform.stable_id(${sql.join(parts)}) as id`.execute(ctx.tx)).rows[0]
     ?.id as string
 
 /** Asks the payment company to send money back. Null: it did not answer, or said no. */
-async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
+export async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
   const account = source.provider ? await accountOf(ctx, source.provider) : null
   if (!account || !source.providerRef) {
     throw invalid('online_payments_off', 'Online payment is not set up')
@@ -308,7 +329,7 @@ async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils
 }
 
 /** A refund the payment company did not confirm: a person looks, and asks again or ticks it off. */
-async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: string, problem: string) {
+export async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: string, problem: string) {
   const { source, amountFils, tipFils } = part
   await ctx.tx
     .insertInto('payments.attempt')
@@ -349,6 +370,7 @@ async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: stri
 export async function give(ctx: Ctx, parts: Part[], request: Request) {
   let cashFils = 0
   let code: string | null = null
+  let cardReopened: CardReopened | null = null
   let inDoubt = false
   const online = parts.filter((p) => p.source.method === 'online')
   // There are no coins for odd fils. All the cash of one refund is rounded together, on its last part.
@@ -375,7 +397,9 @@ export async function give(ctx: Ctx, parts: Part[], request: Request) {
       }
       shiftId = (await myShift(ctx))?.id ?? null
     }
-    code = (await toValue(ctx, part, request.reason)) ?? code
+    const value = await toValue(ctx, part, request.reason)
+    code = value.code ?? code
+    cardReopened = value.reopened ?? cardReopened
     await writeRefund(ctx, part, request, { shiftId, roundingFils })
   }
   let sent = 0
@@ -394,7 +418,7 @@ export async function give(ctx: Ctx, parts: Part[], request: Request) {
     }
   }
   if (cashFils > 0) await openDrawer(ctx, { reason: 'refund', key: request.requestId })
-  return { cashFils, roundingFils: rounding, code, inDoubt }
+  return { cashFils, roundingFils: rounding, code, inDoubt, cardReopened }
 }
 
 export async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
@@ -421,6 +445,7 @@ export async function done(ctx: Ctx, requestId: string): Promise<RefundResult | 
     cashFils: sum(handed.filter((r) => r.method === 'cash')),
     code: null,
     inDoubt: held.length > 0,
+    cardReopened: null,
   }
 }
 

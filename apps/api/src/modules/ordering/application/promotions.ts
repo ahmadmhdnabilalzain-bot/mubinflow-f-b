@@ -4,11 +4,13 @@ import type { Ctx } from '../../../platform/context.ts'
 import { offerDiscountIds, offersFor, offersMayMatter, recordUses } from '../../catalog/index.ts'
 import { onOrderChanged } from './shared.ts'
 import { billable, hasPayments, loadState, lockOrder, resetSplit } from './state.ts'
+import { isWaitedFor } from './waiting-money.ts'
 
 /**
  * Brings the offer discounts of an order in line with what is on it now: a second pizza makes one free, and
  * taking it off again takes the discount back. A discount a person gave on a dish leaves the offers off it.
- * Once money was taken nothing moves.
+ * Once money was taken nothing moves, and neither while a card machine is asked for it: the split it pays a part of
+ * would be undone under it (fault 278). If that payment comes to nothing, paymentGone brings the offers up to date.
  */
 export async function applyPromotionDiscounts(ctx: Ctx, orderId: string): Promise<void> {
   // Every change to every order comes here: reading the whole order is left for when an offer could touch it.
@@ -16,7 +18,7 @@ export async function applyPromotionDiscounts(ctx: Ctx, orderId: string): Promis
   const order = await lockOrder(ctx, orderId)
   if (order.status !== 'open' || order.practice) return
   const state = await loadState(ctx, order)
-  if (hasPayments(state)) return
+  if (hasPayments(state) || (await isWaitedFor(ctx, orderId))) return
   const ours = await offerDiscountIds(ctx, orderId)
   const standing = state.discounts.filter((d) => !d.removedAt)
   const byHand = new Set(standing.filter((d) => !ours.has(d.id)).map((d) => d.lineId))

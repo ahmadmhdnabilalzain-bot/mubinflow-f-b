@@ -98,13 +98,3 @@ export function lineAmount(
     (item.soldBy === 'weight' ? optionsFils : Number(roundDiv(BigInt(optionsFils) * BigInt(qty), 1_000n)))
   )
 }
-
-/** Allergens after the chosen options added and removed theirs. Removing never hides what another option adds. */
-export function allergensWith(
-  item: Pick<SellableItem, 'allergens'>,
-  options: readonly Pick<SellableOption, 'addsAllergens' | 'removesAllergens'>[],
-): SellableItem['allergens'] {
-  const removed = new Set(options.flatMap((o) => o.removesAllergens))
-  const added = options.flatMap((o) => o.addsAllergens)
-  return [...new Set([...item.allergens.filter((a) => !removed.has(a)), ...added])]
-}

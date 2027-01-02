@@ -5,7 +5,7 @@ export default partnerOnly(
   { en: 'Careem delivery', ar: 'توصيل كريم' },
   {
     en: 'Careem publishes no booking interface for restaurants. Ask them whether you can book through Carriyo.',
-    ar: 'لا تنشر كريم واجهة حجز للمطاعم. اسألوهم إن كان بالإمكان الحجز عبر Carriyo.',
+    ar: 'لا تنشر كريم واجهة حجز للمطاعم. اسألهم إن كان بالإمكان الحجز عبر Carriyo.',
   },
   ['No public interface found, 2027-01-02'],
 )

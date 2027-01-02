@@ -1,6 +1,7 @@
 import { COMPARE_WITH, type CompareWith, type InsightQuery } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
 import { useSearchParams } from 'react-router'
+import { MissingBranches, OneBranchHere, useReach } from '@/entities/reach'
 import { useSession } from '@/entities/session'
 import { useLocalName, useT } from '@/shared/i18n'
 import { ChipGroup, SelectField, TextField } from '@/shared/ui'
@@ -49,7 +50,9 @@ export function useReportFilter(permission = 'insights.view', { comparable = tru
   const named = PRESETS.find((p) => p === search.get('period'))
   const preset: Preset = named ?? (linked ? 'custom' : 'week')
   const custom = linked ? asked : rangeOf('week', today)
-  const branchId = search.get('branchId') ?? (everywhere ? '' : branch.id)
+  // A venue's own server has one branch to show, and no other to choose.
+  const here = useReach()?.here
+  const branchId = here ?? search.get('branchId') ?? (everywhere ? '' : branch.id)
   const compare = COMPARE_WITH.find((c) => c === search.get('compare')) ?? 'none'
   // Other dates start from the days on the screen, not from nowhere.
   const setPreset = (next: Preset) =>
@@ -76,43 +79,47 @@ export function useReportFilter(permission = 'insights.view', { comparable = tru
     />
   )
   const bar = (
-    <div className="mb-5 grid gap-3" data-no-print>
-      <ChipGroup
-        label={t('filter.period')}
-        value={[preset]}
-        onChange={(v) => setPreset((v.find((x) => x !== preset) as Preset) ?? preset)}
-        options={PRESETS.map((p) => ({ value: p, label: t(`filter.${p}`) }))}
-      />
-      <div className="flex flex-wrap items-end gap-3">
-        {preset === 'custom' && (
-          <>
-            {dates('from')}
-            {dates('to')}
-          </>
-        )}
-        {me.branches.length > 1 && (
-          <div className="w-52">
-            <SelectField
-              label={t('common:branch')}
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-              options={[
-                ...(everywhere ? [{ value: '', label: t('filter.all_branches') }] : []),
-                ...me.branches.map((b) => ({ value: b.id, label: localName(b) })),
-              ]}
-            />
-          </div>
-        )}
-        {comparable && (
-          <div className="w-52">
-            <SelectField
-              label={t('filter.compare')}
-              value={compare}
-              onChange={(e) => setCompare(e.target.value as CompareWith)}
-              options={COMPARE_WITH.map((c) => ({ value: c, label: t(`compare.${c}`) }))}
-            />
-          </div>
-        )}
+    <div className="mb-5 grid gap-3">
+      <OneBranchHere />
+      <MissingBranches to={range.to} {...(branchId ? { branchId } : {})} />
+      <div className="grid gap-3" data-no-print>
+        <ChipGroup
+          label={t('filter.period')}
+          value={[preset]}
+          onChange={(v) => setPreset((v.find((x) => x !== preset) as Preset) ?? preset)}
+          options={PRESETS.map((p) => ({ value: p, label: t(`filter.${p}`) }))}
+        />
+        <div className="flex flex-wrap items-end gap-3">
+          {preset === 'custom' && (
+            <>
+              {dates('from')}
+              {dates('to')}
+            </>
+          )}
+          {me.branches.length > 1 && !here && (
+            <div className="w-52">
+              <SelectField
+                label={t('common:branch')}
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value)}
+                options={[
+                  ...(everywhere ? [{ value: '', label: t('filter.all_branches') }] : []),
+                  ...me.branches.map((b) => ({ value: b.id, label: localName(b) })),
+                ]}
+              />
+            </div>
+          )}
+          {comparable && (
+            <div className="w-52">
+              <SelectField
+                label={t('filter.compare')}
+                value={compare}
+                onChange={(e) => setCompare(e.target.value as CompareWith)}
+                options={COMPARE_WITH.map((c) => ({ value: c, label: t(`compare.${c}`) }))}
+              />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )

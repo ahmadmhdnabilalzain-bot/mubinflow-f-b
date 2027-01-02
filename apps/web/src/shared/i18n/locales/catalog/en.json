@@ -289,6 +289,8 @@
   "groups.removes_tag_hint": "One word in English, such as onion.",
   "groups.adds": "Adds these allergens",
   "groups.removes": "Takes out these allergens",
+  "groups.calories": "Calories of option {n}",
+  "groups.calories_hint": "What it adds to the dish. Use a minus figure where it takes away, such as -120 for no cheese. Guests see the total change.",
   "groups.max_qty": "How many times one guest can add it",
   "groups.add_option": "Add option",
   "kind.size": "Size",

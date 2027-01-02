@@ -38,6 +38,17 @@ Reports, Next-order offers; off until switched on, for each channel by itself. O
 
 The number is not proven, so somebody could use a friend's. A code works at the branch that gave it.
 
+## Iftar at Maghrib (E49)
+
+Off until switched on (Settings, Order rules). A guest who orders ahead of a booking that spans Maghrib is offered "Maghrib (iftar)", chosen by default. The food is to be ready a set number of minutes earlier (5 unless changed), so that it is on the table as the fast is broken; its ticket goes to the kitchen the usual notice before that, or longer for a slow dish, and counts as late once it is not ready in time.
+
+- Maghrib is the sunset of the branch's place, worked out without a connection (`core/sun.ts`): the place typed on the card, else the one told to the online shop, else the middle of the emirate's main town. **An official time typed in for a day wins**, and moves food not yet started.
+- Offered in Ramadan by the astronomical estimate (two days' grace before), and on any day with an official time typed in.
+- The kitchen and table screens show a countdown from three hours before; `/pos/iftar` lists the tables, what is ready first, with "On the table". `ordering.guest_order.at_maghrib` marks the order; a guest who chooses another time takes the mark off.
+- The online shop's limit of orders a quarter of an hour does not hold for Maghrib: everybody wants the same minute.
+- For the Ramadan switch (E34): `saveIftar`, `readIftar` and `iftarAt` are exported from the module.
+- Open: only orders paid ahead with a booking. Walk-ins and the online shop's pick-up are not offered it. Calculated times were checked against published tables for Dubai only, to two minutes.
+
 ## Guests' phones
 
 | Part | Rule |
@@ -58,6 +69,11 @@ The number is not proven, so somebody could use a friend's. A code works at the 
 | Look | The logo and colour of the brand whose menu is on sale (on a receipt, of what was bought), on every guest page and on table cards; `brandColours` in core darkens a colour until text reads (4.5 to 1). The shop has a picture across the top. |
 | Made-up online orders | Only orders from numbers nobody vouches for are counted (no code, never served, not paid, not accepted). Past the shop's number an hour (20) new ones wait for staff, who are told once; with 60 waiting unanswered, nobody unproven can order. Table orders are not part of this, and neither are orders that are paid first. |
 | Venue server | The cloud passes a guest's requests to the venue. While the venue is away the page shows the menu and asks to order with staff. On the venue's Wi-Fi it answers by itself. |
+
+### Small things on the guest's phone (`docs/EXTRAS.md`)
+
+- **Build it as you like (E41).** Leaving out and swapping are the dish's "remove" and "choice" groups. Price, allergens, the allergy warning and calories follow each tap (`dishAllergens`, `dishCalories` in core, the same sum the server makes). An option's calories are what it adds; a minus figure takes away. A dish without its own figure shows none. An extra's recipe allergens count like ticked ones.
+- **Not happy (E50).** At a table, a quiet button under the bill sends a call of kind `manager`. Only those with `ordering.answer_unhappy` (managers and the owner) are told, see it on Calls and can close it; it also goes to their phone where notices are connected. Off per branch under Settings, Guest ordering. A table code or "staff open first" applies to it as to the bill.
 
 ### Orders taken on the phone
 
@@ -208,3 +224,19 @@ Off until switched on (`/leftovers`, menu). A manager offers a dish: a lower pri
 
 The portions are the number the manager counts: stock is consumed when sold, but the system does not know how many cooked portions are left, and it has no record of use-by times for cooked food, so that time is typed in. No refund rule beyond the ordinary ones; the page says none is given unless the venue cannot hand it over.
 
+
+## Mistakes and returns book (E60)
+
+"This came back" on a sent dish: the order screen (till and waiter phone), and the kitchen's "Done" list.
+
+- One endpoint records it and does what was chosen through the ordinary ways: **made again** is a new kitchen ticket
+  marked again and first in line, with no charge; **swapped** and **taken off** are the ordinary cancellation with its
+  approval; **nothing** only writes it down.
+- Stock: the first use of the ingredients is the sale. A dish made again books one waste entry (`returned_by_guest`).
+  A dish taken off is not booked again.
+- Foreign object and allergy open one incident in compliance, which tells the manager.
+- The note is sealed. Cook and waiter are named only on pages for `ordering.view_history`; the person concerned sees
+  their own at `/came-back` and adds their side.
+- The book is `/returns`: one month against the month before. "Shift" is the part of the day (morning, afternoon,
+  evening, night), not a rota shift. A dish without a recipe has no food cost and the page says so.
+- Open: a dish on a bill already paid can be made again or noted, not taken off (that is a refund, done at the till).

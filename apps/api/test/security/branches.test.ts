@@ -1,4 +1,12 @@
-import { guestsApi, identityApi, insightsApi, ledgerApi, peopleApi, stockApi } from '@mubinflow/contracts'
+import {
+  complaintsApi,
+  guestsApi,
+  identityApi,
+  insightsApi,
+  ledgerApi,
+  peopleApi,
+  stockApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mayWorkAt } from '../../src/modules/identity/index.ts'
@@ -111,6 +119,12 @@ describe('feedback', () => {
     )
     await expect(
       manager.call(guestsApi.handleFeedback, { params: { id: main?.id ?? '' }, body: { note: 'done' } }),
+    ).rejects.toMatchObject({ status: 404 })
+    await expect(
+      manager.call(complaintsApi.take, {
+        params: { id: main?.id ?? '' },
+        body: { userId: manager.userId },
+      }),
     ).rejects.toMatchObject({ status: 404 })
   })
 })

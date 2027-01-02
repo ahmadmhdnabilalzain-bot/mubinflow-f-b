@@ -35,7 +35,7 @@ const company: GatewayCompany = {
       label: { en: 'N-Genius service account API key', ar: 'مفتاح API لحساب الخدمة في N-Genius' },
       hint: {
         en: 'Network International must first switch Aani on for your outlet',
-        ar: 'يجب أن تفعّل نتورك إنترناشيونال خدمة آني لمنفذك أولاً',
+        ar: 'يجب أن تفعّل نتورك إنترناشيونال خدمة آني لفرعك أولاً',
       },
       secret: true,
       need: 'pay',
