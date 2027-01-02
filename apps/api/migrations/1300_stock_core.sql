@@ -113,7 +113,8 @@ begin
   insert into stock.level (id, company_id, branch_id, place_id, ingredient_id, batch_id, qty)
   values (platform.stable_id('level', new.branch_id::text, new.place_id::text, new.ingredient_id::text, coalesce(new.batch_id::text, '')),
           new.company_id, new.branch_id, new.place_id, new.ingredient_id, new.batch_id, new.qty)
-  on conflict (branch_id, ingredient_id, place_id, batch_id) do update set qty = level.qty + excluded.qty;
+  -- On the id, which comes from the same four columns: two inserts at the same instant then wait for each other.
+  on conflict (id) do update set qty = level.qty + excluded.qty;
   return null;
 end $$;
 create trigger add_to_level after insert on stock.movement for each row execute function stock.add_to_level();
