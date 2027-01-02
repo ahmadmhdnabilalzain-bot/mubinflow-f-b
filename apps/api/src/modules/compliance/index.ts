@@ -16,6 +16,7 @@ import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
 export { type ColdUnitOut, coldUnitsOut } from './application/cold.ts'
+export { branchPapers } from './application/papers.ts'
 export {
   addIdCheck,
   addIdCheck as recordIdCheck,

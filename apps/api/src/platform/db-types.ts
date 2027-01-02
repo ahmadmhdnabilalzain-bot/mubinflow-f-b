@@ -1374,6 +1374,61 @@ export interface ComplianceWallItem {
   rowNode: string | null
 }
 
+export interface DealroomDocument {
+  id: string
+  companyId: string
+  folderId: string
+  title: string
+  kind: 'contract' | 'licence' | 'other'
+  fileId: string
+  sha256: string | null
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomFolder {
+  id: string
+  companyId: string
+  name: string
+  snapshot: NullableJson
+  sealedAt: string | null
+  digest: string | null
+  madeByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomLink {
+  id: string
+  companyId: string
+  folderId: string
+  who: string
+  tokenHash: string
+  endsAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomOpening {
+  id: string
+  companyId: string
+  linkId: string
+  documentId: string | null
+  openedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesBridge {
   id: string
   companyId: string
@@ -8241,6 +8296,10 @@ export interface DB {
   'compliance.visit': ComplianceVisit
   'compliance.wallCheck': ComplianceWallCheck
   'compliance.wallItem': ComplianceWallItem
+  'dealroom.document': DealroomDocument
+  'dealroom.folder': DealroomFolder
+  'dealroom.link': DealroomLink
+  'dealroom.opening': DealroomOpening
   'devices.bridge': DevicesBridge
   'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
