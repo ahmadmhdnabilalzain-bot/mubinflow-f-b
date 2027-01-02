@@ -10,6 +10,7 @@ import { getBranch, getCompany } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
 import { guestBrand, lookOf } from './brand.ts'
+import { readGuestPass } from './links.ts'
 import { startVisit } from './visit.ts'
 
 const shopRow = (ctx: Ctx) =>
@@ -59,6 +60,9 @@ async function store(
 export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: true }> {
   if (settings.enabled && !settings.pickup && !settings.delivery) {
     throw invalid('shop_without_way', 'Offer pick-up, delivery or both')
+  }
+  if (!settings.location && settings.zones.some((z) => z.radiusKm && !z.outline)) {
+    throw invalid('branch_location_needed', 'Say where the branch is, to measure from')
   }
   if (settings.enabled && settings.delivery && settings.zones.length === 0) {
     throw invalid('shop_without_area', 'Name at least one delivery area')
@@ -140,6 +144,7 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       pickup: shop.pickup,
       delivery: shop.delivery,
       zones: shop.delivery ? shop.zones : [],
+      location: shop.delivery ? shop.location : null,
       leadMinutes: pace(shop, shop.busy).leadMinutes,
       busy: shop.busy,
       openFrom: shop.openFrom,
@@ -151,12 +156,14 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
   })
 }
 
-export function shopStart(ctx: PublicCtx, branchId: string): Promise<GuestVisit> {
+export function shopStart(ctx: PublicCtx, branchId: string, key?: string): Promise<GuestVisit> {
   return atShop(ctx, branchId, async (c) => {
     if (!(await shopSettings(c)).enabled) throw notFound('Shop')
+    // A link too old to say who they are still opens the shop.
+    const guestId = key ? ((await readGuestPass(c, key)) ?? undefined) : undefined
     return startVisit(
       c,
-      { place: 'shop', tableId: null, areaId: null, tableName: null, path: `/order/${branchId}` },
+      { place: 'shop', tableId: null, areaId: null, tableName: null, path: `/order/${branchId}`, guestId },
       ctx,
     )
   })

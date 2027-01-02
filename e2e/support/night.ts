@@ -18,6 +18,16 @@ export async function stockNightVenue(
   try {
     const menu = await seedNightMenu(direct as never, company as never)
     const tables = await seedTables(direct, company)
+    // Side by side, as in a room: the fixture leaves them all in one spot.
+    await direct.as(company, async (ctx) => {
+      for (const [i, id] of Object.values(tables).entries()) {
+        await ctx.tx
+          .updateTable('floor.diningTable')
+          .set({ x: 20 + (i % 4) * 140, y: 20 + Math.floor(i / 4) * 140, width: 90, height: 90 })
+          .where('id', '=', id)
+          .execute()
+      }
+    })
     return { menu, tables }
   } finally {
     await app.close()

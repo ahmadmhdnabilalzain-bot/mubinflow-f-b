@@ -63,6 +63,10 @@ _Avoid_: Receipt, bill
 The legal document that reverses all or part of a Tax Invoice.
 _Avoid_: Refund (a refund is the money going back, not the document)
 
+**House Account**:
+A company that may pay later, with a credit limit. Shown on screens as a customer account.
+_Avoid_: Client, debtor
+
 **Shift**:
 One person's time on one till, from opening float to counted cash.
 _Avoid_: Session

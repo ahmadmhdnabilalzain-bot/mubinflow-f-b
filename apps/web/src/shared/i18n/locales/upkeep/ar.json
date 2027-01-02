@@ -122,5 +122,11 @@
   "notice.restore_failed": "تعذرت استعادة إحدى النسخ الاحتياطية في الاختبار الليلي.",
   "notice.copy_failed": "تعذر حفظ النسخة الاحتياطية خارج هذا الكمبيوتر.",
   "notice.update_failed": "لم يعمل الإصدار الجديد، فعاد الإصدار السابق إلى العمل.",
-  "notice.venue_backup_old": "{name}: لا توجد نسخة احتياطية سليمة منذ {when}."
+  "notice.venue_backup_old": "{name}: لا توجد نسخة احتياطية سليمة منذ {when}.",
+  "health.certificate.valid_at_zero": "تفتح الهواتف العنوان https://{name}. ينتهي اليوم.",
+  "health.certificate.valid_at_one": "تفتح الهواتف العنوان https://{name}. صالح ليوم آخر.",
+  "health.certificate.valid_at_two": "تفتح الهواتف العنوان https://{name}. صالح ليومين آخرين.",
+  "health.certificate.valid_at_few": "تفتح الهواتف العنوان https://{name}. صالح لمدة {count} أيام أخرى.",
+  "health.certificate.valid_at_many": "تفتح الهواتف العنوان https://{name}. صالح لمدة {count} يومًا آخر.",
+  "health.certificate.valid_at_other": "تفتح الهواتف العنوان https://{name}. صالح لمدة {count} يوم آخر."
 }

@@ -176,13 +176,20 @@ export async function pull(
   tables: SyncTables,
   peer: VenuePeer,
   after: number,
+  confirmed: number | null,
 ): Promise<z.input<typeof PullPage>> {
   const through = await settledThrough(services.db, peer.companyId)
   return asPeer(services, peer, async (ctx) => {
     const { tx, now } = ctx
-    // A venue that has read further than this log goes was told by a database that is gone: a backup was put back
-    // without the step that says so.
-    const lost = peer.state !== 'replaced' && through !== null && after > through
+    // A backup may have been put back without the step that says so. Then this database knows less of the venue than it
+    // once confirmed, or the venue has read further than this log goes.
+    const known = await tx
+      .selectFrom('platform.syncPeer')
+      .select('receivedPosition')
+      .where('id', '=', peer.id)
+      .executeTakeFirstOrThrow()
+    const forgot = confirmed !== null && confirmed > (known.receivedPosition ?? 0)
+    const lost = peer.state !== 'replaced' && (forgot || (through !== null && after > through))
     const recover = peer.recoverId ?? (lost ? crypto.randomUUID() : null)
     if (recover) {
       await tx
@@ -276,10 +283,13 @@ export async function recover(
     throw refused('not_asked', 'The cloud did not ask for these records', 409)
   }
   const files = await asPeer(services, peer, async (ctx) => {
-    // A lost backup gives a venue no rights it did not have before.
+    // The same limits as for every push: a computer in a back office gains nothing by being asked.
     const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: false }
     const { own, foreign, refused } = await splitWrites(ctx.tx, tables, request.changes, writer)
-    await setAside(ctx, peer, foreign, 'other_branch')
+    // The venue also sends its copies of what others wrote. Shown to the owner is what it wrote itself, and what the
+    // cloud lost with the backup and may not simply take back.
+    const itsOwn = (changes: readonly SyncChange[]) => changes.filter((c) => c.node === peer.nodeId)
+    await setAside(ctx, peer, itsOwn(foreign), 'other_branch')
     await setAside(ctx, peer, await newerThanHere(ctx, refused), 'not_allowed')
     const { applied } = await applyChanges(ctx, peer, own)
     return applied.filter((c) => c.table === 'platform.file' && c.op !== 'DELETE').map((c) => c.id)

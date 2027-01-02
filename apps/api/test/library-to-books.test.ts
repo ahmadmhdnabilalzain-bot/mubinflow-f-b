@@ -43,6 +43,8 @@ beforeAll(async () => {
       confirmed: true,
       recipes: true,
       ingredients: [],
+      options: true,
+      groups: [],
       dishes: [{ key: 'margherita', priceFils: 4_200 }],
     },
   })
@@ -117,6 +119,10 @@ it('costs the dish from what was paid, takes it out of stock and books it to the
     'Fresh basil': 991.429,
     'Olive oil': 4_984,
     Salt: 996,
+    // Made for the extras, none bought yet.
+    Mushrooms: 0,
+    Olives: 0,
+    'Beef pepperoni': 0,
   })
 
   const check = sent.checks[0]
@@ -138,4 +144,34 @@ it('costs the dish from what was paid, takes it out of stock and books it to the
     'Food sales': -80,
     'Cost of food and drink sold': 19.23,
   })
+})
+
+it('takes a large one with extra cheese out of stock as its options say', async () => {
+  const before = await onHand()
+  const groups = await company.owner.call(catalogApi.listGroups)
+  const option = (name: string) => groups.flatMap((g) => g.options).find((o) => o.name === name)?.id ?? ''
+  const order = await company.owner.call(orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T2] },
+  })
+  const sent = await company.owner.call(orderingApi.addLines, {
+    params: { id: order.id },
+    body: {
+      send: true,
+      lines: [
+        {
+          menuItemId: itemId,
+          qty: 1_000,
+          options: [{ optionId: option('Large') }, { optionId: option('Extra cheese') }],
+        },
+      ],
+    },
+  })
+  // 42.00, 15.00 for the large one and 7.00 for the cheese.
+  expect(sent.checks[0]?.openFils).toBe(6_400)
+  await t.drainEvents()
+  const after = await onHand()
+  const used = (name: string) => Math.round(((before[name] ?? 0) - (after[name] ?? 0)) * 1_000) / 1_000
+  // The large recipe is 1.4 of the regular one; the extra cheese is 40 g on top.
+  expect(used('Pizza dough')).toBe(350)
+  expect(used('Mozzarella')).toBe(194)
 })
