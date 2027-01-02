@@ -28,6 +28,8 @@ import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { useRefusalText } from '@/features/ordering/refusal.ts'
+import { suggestionsFor } from '@/features/ordering/suggest.ts'
+import { Suggestions } from '@/features/ordering/suggestions.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useApi } from '@/shared/api'
@@ -106,6 +108,11 @@ function Counter({ menu }: { menu: SellableMenu }) {
     if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
     else addChecked(fresh)
   }
+  // After the last dish tapped.
+  const latest = basket.lines.at(-1)
+  const offers = latest
+    ? suggestionsFor(latest.menuItemId, items, { allergies, taken: basket.lines.map((l) => l.menuItemId) })
+    : []
   const step = (line: BasketLine, by: number) => {
     if (line.qty + by <= 0) basket.remove(line.key)
     else basket.replace(line.key, { ...line, qty: line.qty + by })
@@ -219,6 +226,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
               )
             })}
           </ul>
+          <Suggestions dishes={offers} onPick={pick} />
           <div className="grid gap-2 border-t border-line p-2">
             {refusal?.lines === basket.lines && (
               <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">

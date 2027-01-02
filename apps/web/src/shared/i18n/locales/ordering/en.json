@@ -207,6 +207,7 @@
   "reopened.banner": "This bill was opened again. Correct it, then take payment.",
   "audit.reopened": "opened a closed bill again",
   "errors.already_credited": "Money was already given back on this bill.",
+  "suggest.title": "With that?",
   "bill.title": "Bill",
   "bill.one_check": "Bill",
   "bill.check": "Bill {number}",

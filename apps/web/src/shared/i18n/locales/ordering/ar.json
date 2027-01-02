@@ -207,6 +207,7 @@
   "reopened.banner": "أُعيد فتح هذه الفاتورة. صحّحها ثم استلم الدفع.",
   "audit.reopened": "أعاد فتح فاتورة مغلقة",
   "errors.already_credited": "أُعيد مبلغ من هذه الفاتورة من قبل.",
+  "suggest.title": "مع ذلك؟",
   "bill.title": "الحساب",
   "bill.one_check": "الفاتورة",
   "bill.check": "الفاتورة {number}",

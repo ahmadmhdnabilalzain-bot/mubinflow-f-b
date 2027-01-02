@@ -468,3 +468,53 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the owner sets a suggestion and the till offers it in one tap (${lang})`, async ({ page }) => {
+    const { company } = await venue(page)
+    if (lang === 'ar') await useArabic(page)
+    const words =
+      lang === 'en'
+        ? {
+            latte: 'Latte',
+            pizza: 'Margherita',
+            add: 'Add a suggestion',
+            when: 'When this is ordered',
+            save: 'Save',
+            offer: 'With that?',
+          }
+        : {
+            latte: 'لاتيه',
+            pizza: 'مارغريتا',
+            add: 'أضف اقتراحًا',
+            when: 'عند طلب',
+            save: 'حفظ',
+            offer: 'مع ذلك؟',
+          }
+    await page.goto('/menu/suggestions')
+    await expectGoodPage(page)
+    await page.getByRole('button', { name: words.add }).first().click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('combobox', { name: words.when }).selectOption({ label: words.latte })
+    await dialog.getByRole('button', { name: words.pizza, exact: true }).click()
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.save, exact: true }).click()
+    await expect(dialog).toBeHidden()
+
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId: company.branchId,
+    })
+    await page.goto('/pos/counter')
+    await expect(page.getByRole('group', { name: words.offer })).toBeHidden()
+    await menuItem(page, words.latte).first().click()
+    const offer = page.getByRole('group', { name: words.offer })
+    await offer.getByRole('button', { name: new RegExp(words.pizza) }).click()
+    // On the sale now, so it is not offered again.
+    await expect(offer).toBeHidden()
+    await expect(
+      page.getByRole('region', { name: /./ }).filter({ hasText: words.pizza }).first(),
+    ).toBeVisible()
+    await expectGoodPage(page)
+  })
+}

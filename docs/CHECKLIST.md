@@ -70,7 +70,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1.12 | S | Guest count and source | done | order-dialogs DetailsForm covers; channel on every order; o.test 766; guest.test.ts 656 | Covers not asked when seating |
 | 7.1.13 | S | Training mode | being built | on branch claude/setup: web:pages/pos/practice; api:ordering/practice.test.ts | Not yet joined. No browser test |
 | 7.1.14 | S | Fast user switch PIN, card, fingerprint | partly | pos-header "Switch person"; web:pages/public/device; api:identity/identity.test.ts 152 | PIN only. No card or fingerprint, no auto-lock (PIN session lasts 16 h) |
-| 7.1.15 | S | Upsell prompts | missing | - | Nothing |
+| 7.1.15 | S | Upsell prompts | done | catalog/upsells.test.ts; features/ordering/suggest.test.ts; e2e/payments.spec.ts; Menu, Suggestions | Till and order screen only, not the guest's phone. No sales figure for what was taken up |
 | 7.1.16 | S | Repeat round | done | order-dialogs "Repeat the last round"; o.test 636 | See fault 7 |
 | 7.1.17 | D | Voice or natural language entry | missing | - | Nothing |
 

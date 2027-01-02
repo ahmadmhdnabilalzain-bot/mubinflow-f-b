@@ -239,6 +239,18 @@ export interface CatalogStockBlock {
   rowNode: string | null
 }
 
+export interface CatalogUpsell {
+  id: string
+  companyId: string
+  targetId: string
+  targetKind: 'item' | 'section'
+  itemIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsApp {
   id: string
   companyId: string
@@ -5455,6 +5467,7 @@ export interface DB {
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.upsell': CatalogUpsell
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen

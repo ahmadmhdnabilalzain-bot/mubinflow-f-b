@@ -87,6 +87,8 @@ export const SellableItem = z.object({
   soldOut: z.boolean(),
   /** Portions left, when the kitchen counts down. */
   remaining: z.int().nullable(),
+  /** What the owner wants suggested after this dish. */
+  upsellIds: z.array(Id),
   groups: z.array(SellableGroup),
   /** For set menus: each step and what can be chosen in it. */
   comboSteps: z.array(
@@ -101,6 +103,24 @@ export const SellableItem = z.object({
   ),
 })
 export type SellableItem = z.infer<typeof SellableItem>
+
+export const UpsellTarget = z.enum(['item', 'section'])
+
+export const Upsell = z.object({
+  targetId: Id,
+  targetKind: UpsellTarget,
+  targetName: z.string(),
+  targetNameAr: z.string().nullable(),
+  itemIds: z.array(Id),
+})
+export type Upsell = z.infer<typeof Upsell>
+
+export const UpsellInput = z.object({
+  kind: UpsellTarget,
+  /** None takes the rule away. */
+  itemIds: z.array(Id).max(6),
+})
+export type UpsellInput = z.infer<typeof UpsellInput>
 
 export const SellableMenu = z.object({
   menus: z.array(
@@ -253,6 +273,23 @@ export const catalogApi = {
     access: 'catalog.view_menu',
     params: IdParams,
     response: z.array(CheckProblem),
+  }),
+  upsells: endpoint({
+    method: 'GET',
+    path: '/catalog/upsells',
+    summary: 'What is suggested after which dish or category',
+    access: 'catalog.view_menu',
+    response: z.array(Upsell),
+  }),
+  saveUpsell: endpoint({
+    method: 'PUT',
+    path: '/catalog/upsells/:id',
+    summary: 'Set what is suggested after a dish or category',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    body: UpsellInput,
+    response: Ok,
   }),
   createSection: endpoint({
     method: 'POST',

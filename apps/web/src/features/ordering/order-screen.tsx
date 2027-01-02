@@ -39,6 +39,8 @@ import { MenuPane } from './menu-pane.tsx'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { PosHeader } from './pos-header.tsx'
 import { useRefusalText } from './refusal.ts'
+import { suggestionsFor } from './suggest.ts'
+import { Suggestions } from './suggestions.tsx'
 import { TicketPane } from './ticket-pane.tsx'
 import { heldElsewhere, UnsentNote, useNoteUnsent } from './unsent.tsx'
 
@@ -118,6 +120,17 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       g.options.filter((o) => !o.isDefault && !o.soldOut).map((option) => ({ group: g, option })),
     )
     .slice(0, 8)
+  const offers = lastLine
+    ? suggestionsFor(lastLine.menuItemId, items, {
+        allergies,
+        taken: [
+          ...basket.lines.map((l) => l.menuItemId),
+          ...order.lines
+            .filter((l) => l.state !== 'removed' && l.state !== 'cancelled')
+            .map((l) => l.menuItemId),
+        ],
+      })
+    : []
   const applyQuick = ({ group, option }: (typeof quick)[number]) => {
     if (!lastLine || !lastItem) return
     const inGroup = new Set(group.options.map((o) => o.id))
@@ -421,6 +434,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
               </div>
             </>
           )}
+          {open && <Suggestions dishes={offers} onPick={pick} />}
           {quick.length > 0 && lastItem && (
             <fieldset className="flex min-w-0 gap-2 overflow-x-auto border-t border-line bg-surface p-2">
               <legend className="sr-only">{t('ticket.change_last', { name: localName(lastItem) })}</legend>
