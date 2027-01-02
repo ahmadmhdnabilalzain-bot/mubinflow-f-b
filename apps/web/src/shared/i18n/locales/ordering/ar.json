@@ -992,5 +992,9 @@
   "errors.surplus_unpaid": "ادفع ثمن ما اخترته أولًا.",
   "audit.surplus_offered": "عرض طبقًا من الفائض",
   "audit.surplus_closed": "سحب عرض فائض",
-  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه"
+  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه",
+  "bill.minimum": "الحد الأدنى للطلب: {amount} للضيف الواحد.",
+  "notice.bag": "كيس يُعرض على الطلبات عبر الإنترنت",
+  "notice.bag_hint": "يختاره الضيف قبل إرسال طلب الاستلام أو التوصيل، ويُحسب في الفاتورة كأي صنف.",
+  "notice.no_bag": "لا يُعرض كيس"
 }

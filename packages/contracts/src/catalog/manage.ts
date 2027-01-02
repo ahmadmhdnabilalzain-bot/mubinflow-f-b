@@ -650,6 +650,10 @@ export type MenuStyle = z.infer<typeof MenuStyle>
 export const PrintableMenu = z.object({
   /** Charged on top at this branch when eating in: 0 when none. */
   serviceChargeBp: z.int(),
+  /** Municipality or tourism fee charged when eating in: 0 when none. */
+  municipalityFeeBp: z.int(),
+  /** Whether that fee is inside the printed prices already, or comes on top. */
+  feeInPrices: z.boolean(),
   /** Per guest. Null: there is none. */
   minimumChargeFils: z.int().nullable(),
   style: MenuStyle.optional(),

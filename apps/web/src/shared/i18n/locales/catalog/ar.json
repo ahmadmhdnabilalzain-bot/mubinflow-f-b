@@ -900,5 +900,7 @@
   "style.note_ar": "ملاحظة أسفل القائمة (بالعربية)",
   "style.save": "حفظ طريقة كتابة القوائم",
   "style.saved": "تم الحفظ",
-  "audit.menu_style_saved": "غيّر طريقة كتابة القوائم"
+  "audit.menu_style_saved": "غيّر طريقة كتابة القوائم",
+  "print.fee_added": "تُضاف رسوم البلدية بنسبة {percent}% إلى الفاتورة.",
+  "print.fee_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%."
 }

@@ -1,5 +1,6 @@
 import {
   type ConsumerNotice,
+  catalogApi,
   floorApi,
   type GeoPoint,
   type GuestMode,
@@ -73,6 +74,8 @@ function Notice({ current }: { current: ConsumerNotice }) {
     refreshes: [guestOrderingApi.getConsumerNotice],
     onDone: () => toast('done', t('common:saved')),
   })
+  const localName = useLocalName()
+  const items = useApi(catalogApi.listItems)
   const words = (key: 'termsEn' | 'termsAr' | 'returnsEn' | 'returnsAr', label: string) => (
     <TextArea
       label={label}
@@ -101,6 +104,16 @@ function Notice({ current }: { current: ConsumerNotice }) {
           hint={t('notice.minimum_hint')}
           value={form.minimumChargeFils}
           onChange={(minimumChargeFils) => setForm({ ...form, minimumChargeFils })}
+        />
+        <SelectField
+          label={t('notice.bag')}
+          hint={t('notice.bag_hint')}
+          value={form.bagItemId ?? ''}
+          onChange={(e) => setForm({ ...form, bagItemId: e.target.value || null })}
+          options={[
+            { value: '', label: t('notice.no_bag') },
+            ...(items.data ?? []).map((i) => ({ value: i.id, label: localName(i) })),
+          ]}
         />
         <p className="text-sm text-ink-soft">{t('notice.terms_hint')}</p>
         <div className="grid gap-4 sm:grid-cols-2">

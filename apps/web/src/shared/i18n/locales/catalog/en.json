@@ -894,5 +894,7 @@
   "style.note_ar": "Note at the foot (Arabic)",
   "style.save": "Save how menus are written",
   "style.saved": "Saved",
-  "audit.menu_style_saved": "Changed how menus are written"
+  "audit.menu_style_saved": "Changed how menus are written",
+  "print.fee_added": "A municipality fee of {percent}% is added to the bill.",
+  "print.fee_included": "Prices include a municipality fee of {percent}%."
 }

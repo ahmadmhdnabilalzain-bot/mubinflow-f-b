@@ -396,6 +396,8 @@ export const Bill = z.object({
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
   paidFils: z.int(),
+  /** The branch's minimum charge per guest, which the bill has to say too. Null: there is none. */
+  minimumChargeFils: z.int().nullable().default(null),
   /** What the code on this bill opens for paying it from the guest's phone. Null: no code. */
   payUrl: z.string().nullable().default(null),
 })

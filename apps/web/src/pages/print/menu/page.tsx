@@ -75,6 +75,14 @@ function Sheet({ menu }: { menu: PrintableMenu }) {
         {menu.serviceChargeBp > 0 && (
           <Both {...text('print.service', { percent: menu.serviceChargeBp / 100 })} className="font-bold" />
         )}
+        {menu.municipalityFeeBp > 0 && (
+          <Both
+            {...text(menu.feeInPrices ? 'print.fee_included' : 'print.fee_added', {
+              percent: menu.municipalityFeeBp / 100,
+            })}
+            className="font-bold"
+          />
+        )}
         {menu.minimumChargeFils !== null && menu.minimumChargeFils > 0 && (
           <Both
             {...text('print.minimum', { amount: formatAed(menu.minimumChargeFils) })}

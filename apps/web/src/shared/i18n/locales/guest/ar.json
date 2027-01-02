@@ -399,5 +399,10 @@
   "filter.without": "بدون",
   "filter.title": "صفِّ القائمة",
   "filter.on": "تصفية ({n})",
-  "filter.open": "تصفية"
+  "filter.open": "تصفية",
+  "bag.add": "أضف كيساً للطلب ({amount})",
+  "checkout.food": "المأكولات والمشروبات",
+  "checkout.delivery_fee": "التوصيل",
+  "charge.municipality_note_added": "تُضاف رسوم البلدية بنسبة {percent}% إلى الفاتورة.",
+  "charge.municipality_note_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%."
 }

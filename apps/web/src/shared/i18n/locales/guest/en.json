@@ -395,5 +395,10 @@
   "filter.without": "Without",
   "filter.title": "Filter the menu",
   "filter.on": "Filter ({n})",
-  "filter.open": "Filter"
+  "filter.open": "Filter",
+  "bag.add": "Add a carrier bag ({amount})",
+  "checkout.food": "Food and drinks",
+  "checkout.delivery_fee": "Delivery",
+  "charge.municipality_note_added": "A {percent}% municipality fee is added to the bill.",
+  "charge.municipality_note_included": "Prices include a {percent}% municipality fee."
 }
