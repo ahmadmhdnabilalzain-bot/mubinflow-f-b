@@ -130,5 +130,7 @@
   "errors.name_taken": "Somebody here already has this name. Add a family name or an initial.",
   "errors.pin_taken": "Choose another PIN.",
   "errors.trn_taken": "Another of your companies already has this tax number.",
-  "errors.move_in_past": "Choose today or a later day."
+  "errors.move_in_past": "Choose today or a later day.",
+  "business.which": "Company",
+  "errors.group_incomplete": "A tax group needs its number and at least two companies."
 }
