@@ -1,4 +1,4 @@
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { sendAppOffers } from './application/app-offers.ts'
 import { rowsArrived } from './application/arrivals.ts'
 import { prepareCampaigns } from './application/campaigns.ts'
@@ -64,8 +64,19 @@ export const guestsModule: AppModule = {
   start: async (services) => startCampaignEmails(services),
   handlers: [
     on('guests.review_reply_approved', 'guests.send_review_reply', (ctx) => sendReplies(ctx)),
-    on('sync.rows_arrived', 'guests.work_out_arrivals', (ctx, { table, ids }) =>
-      rowsArrived(ctx, table, ids),
+    onArrival(
+      [
+        'guests.guest',
+        'guests.habit',
+        'guests.invoice_fact',
+        'guests.credit_fact',
+        'guests.phone',
+        'guests.health',
+        'guests.loyalty_entry',
+        'guests.value_entry',
+      ],
+      'guests.work_out_arrivals',
+      (ctx, { table, ids }) => rowsArrived(ctx, table, ids),
     ),
     on('tax.invoice_issued', 'guests.habits_from_invoice', (ctx, invoice) => recordInvoice(ctx, invoice)),
     on('tax.credit_note_issued', 'guests.habits_from_credit_note', (ctx, note) =>
