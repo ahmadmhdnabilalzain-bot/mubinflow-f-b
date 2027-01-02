@@ -592,6 +592,17 @@ export const OwedRefund = z.object({
 })
 export type OwedRefund = z.infer<typeof OwedRefund>
 
+export const CardTip = z.object({
+  paymentId: Id,
+  takenAt: IsoDateTime,
+  by: z.string().nullable(),
+  amountFils: z.int(),
+  /** Every tip on it so far. */
+  tipFils: z.int(),
+  invoiceNumber: z.string().nullable(),
+})
+export type CardTip = z.infer<typeof CardTip>
+
 export const PaymentRow = z.object({
   id: Id,
   kind: z.enum(['payment', 'refund']),
@@ -1263,6 +1274,28 @@ export const paymentsApi = {
     only: 'cloud',
     params: IdParams,
     body: z.object({ result: z.enum(['won', 'lost']) }),
+    response: Ok,
+  }),
+  cardTips: endpoint({
+    method: 'GET',
+    path: '/payments/card-tips',
+    summary: "Today's card payments that a tip from the slip can still be added to",
+    access: 'payments.take',
+    scope: 'branch',
+    response: z.array(CardTip),
+  }),
+  addCardTip: endpoint({
+    method: 'POST',
+    path: '/payments/card-tips/:id',
+    summary: 'Add the tip written on the slip',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      /** Made by the till, once: sent again, nothing more is added. */
+      adjustId: Id,
+      tipFils: Fils.min(1),
+    }),
     response: Ok,
   }),
   settlements: endpoint({

@@ -2,6 +2,7 @@ import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till }
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { UnpaidCovers } from '@/features/nightlife/unpaid-covers.tsx'
+import { CardTips } from '@/features/payments/card-tips.tsx'
 import { DecimalField } from '@/features/payments/foreign.tsx'
 import { freeDrawer } from '@/features/payments/free-drawer.ts'
 import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
@@ -36,6 +37,7 @@ export default function ShiftPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           {closed && <Closed shift={closed} />}
+          <CardTips />
           <UnpaidCovers />
           <QueryView query={till}>
             {(data) =>

@@ -3923,6 +3923,7 @@ export interface PaymentsPayment {
   foreignCurrency: string | null
   foreignMinor: number | null
   foreignFils: number | null
+  tipsPaymentId: string | null
 }
 
 export interface PaymentsReceipt {

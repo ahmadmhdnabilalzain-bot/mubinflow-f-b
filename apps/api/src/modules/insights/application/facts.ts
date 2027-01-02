@@ -2,7 +2,7 @@ import type { CreditNoteDocument, InvoiceDocument, InvoiceLine, InvoiceTotals } 
 import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
-import type { BillRefund } from '../../payments/index.ts'
+import type { AddedTip, BillRefund } from '../../payments/index.ts'
 import type { SaleCost, SaleReturn } from '../../stock/index.ts'
 import { shareCost } from '../domain/cost.ts'
 import { stableId } from './ids.ts'
@@ -181,6 +181,29 @@ export async function recordRefunds(ctx: Ctx, refunds: readonly BillRefund[]): P
         method: r.method,
         amountFils: -r.amountFils,
         tipFils: -r.tipFils,
+      })),
+    )
+    .onConflict((c) => c.doNothing())
+    .execute()
+}
+
+/** A tip added after the sale: its invoice does not carry it. */
+export async function recordAddedTips(ctx: Ctx, tips: readonly AddedTip[]): Promise<void> {
+  if (tips.length === 0) return
+  await ctx.tx
+    .insertInto('insights.tender')
+    .values(
+      tips.map((tip) => ({
+        id: stableId(ctx.companyId, 'tip', tip.paymentId),
+        companyId: ctx.companyId,
+        branchId: tip.branchId,
+        // Part of the sale it was written for, and kept under the payment that carries it.
+        sourceType: 'sale',
+        sourceId: tip.paymentId,
+        businessDay: tip.businessDay,
+        method: tip.method,
+        amountFils: 0,
+        tipFils: tip.tipFils,
       })),
     )
     .onConflict((c) => c.doNothing())
