@@ -11,6 +11,7 @@ import {
   setStatus,
   walkIn,
 } from '../application/booking.ts'
+import { briefing } from '../application/briefing.ts'
 import { listChannels, practiceBooking, replaceChannelSecret, saveChannel } from '../application/channels.ts'
 import { hostDay, report } from '../application/host.ts'
 import {
@@ -35,6 +36,7 @@ import {
 import { getRules, saveRules } from '../application/rules.ts'
 
 export function reservationsRoutes(implement: Implement): void {
+  implement(api.briefing, (ctx) => briefing(ctx))
   implement(api.day, (ctx, { query }) => hostDay(ctx, query.date))
   implement(api.availability, (ctx, { query }) =>
     availability(ctx, { ...query, smoking: query.smoking === 'true' }),
