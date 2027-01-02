@@ -2434,6 +2434,7 @@ export interface IntegrationsApiKey {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  madeById: string | null
 }
 
 export interface IntegrationsApiOrder {

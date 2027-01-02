@@ -16,6 +16,17 @@ contracts, and the description at `/api/v1/openapi.json` is made from them. With
 | `GET /v1/stock` (no costs) | `stock.read` |
 | `GET /v1/guests?search=` (a phone or regular number) | `guests.read` |
 
+## A restaurant's own AI assistant
+
+`POST /api/mcp` speaks the Model Context Protocol (streamable HTTP, answers as plain JSON). Its tools are the calls in
+the table above and nothing else, with the key as the bearer token.
+
+- A key does what it was given, and never more than the person who made it may do today. Somebody who left, or lost a
+  right, takes the assistant's right with them.
+- Reading only unless the key was given a right that changes: such tools are not even listed otherwise.
+- Every message is in the activity log, refused ones too. A web page from another address is turned away.
+- Keys made before migration 2701 do not know who made them and get no tools here but `key`. Make a new one.
+
 ## Decisions
 
 - A key is for one Branch, is shown once and kept as a fingerprint, and may have an end date. 120 requests a minute.
@@ -40,3 +51,4 @@ contracts, and the description at `/api/v1/openapi.json` is made from them. With
 - Which plan includes integrations is not decided: every plan has it for now.
 - The demo restaurant has no key or webhook.
 - Old messages and sandbox orders are never cleared away.
+- No real assistant was connected from here: the protocol is tried by tests. There is no sign-in without a key (OAuth).
