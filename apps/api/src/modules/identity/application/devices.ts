@@ -69,6 +69,21 @@ export async function revokeDevice(ctx: Ctx, id: string) {
   return { ok: true as const }
 }
 
+/** For a screen that froze or shows something old. What was typed and not sent stays on it. */
+export async function restartScreen(ctx: Ctx, id: string) {
+  const device = await ctx.tx
+    .selectFrom('identity.device')
+    .select('name')
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .where('revokedAt', 'is', null)
+    .executeTakeFirst()
+  if (!device) throw notFound('Device')
+  await ctx.live('screen.restart', { id })
+  await ctx.audit('identity.screen_restarted', { entity: 'device', entityId: id, details: device })
+  return { ok: true as const }
+}
+
 /** The code is single-use and short-lived. Guesses are limited per address. */
 export async function pairDevice(ctx: PublicCtx, code: string) {
   const { db, side } = ctx.services

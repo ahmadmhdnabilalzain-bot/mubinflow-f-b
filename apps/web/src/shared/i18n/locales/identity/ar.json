@@ -253,5 +253,8 @@
   "errors.unknown_card": "هذه البطاقة غير معروفة هنا.",
   "errors.card_taken": "هذه البطاقة مسندة إلى شخص آخر.",
   "audit.card_added": "سلّم بطاقة دخول",
-  "audit.card_removed": "سحب بطاقة دخول"
+  "audit.card_removed": "سحب بطاقة دخول",
+  "devices.restart": "إعادة تشغيل الشاشة",
+  "devices.restarted": "أُرسل إلى الشاشة طلب إعادة التحميل.",
+  "audit.screen_restarted": "أعاد تشغيل شاشة"
 }

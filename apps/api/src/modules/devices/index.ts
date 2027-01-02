@@ -1,5 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { addHealthCheck } from '../upkeep/index.ts'
+import { addBundleSection, addHealthCheck } from '../upkeep/index.ts'
+import { hardwareSection } from './application/bundle.ts'
 import { ringForReady } from './application/buzzers.ts'
 import { hardwareHealth } from './application/health.ts'
 import {
@@ -27,6 +28,7 @@ export {
 } from './application/terminal.ts'
 
 addHealthCheck(hardwareHealth)
+addBundleSection('hardware', hardwareSection)
 
 export const devicesModule: AppModule = {
   name: 'devices',

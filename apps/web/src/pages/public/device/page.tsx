@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router'
 import { rememberDevice, rememberedDevice } from '@/entities/session'
 import { useScanner } from '@/features/devices/use-scanner.ts'
 import { useNfcCard } from '@/features/identity/use-card.ts'
+import { rememberDeviceId, useRestart } from '@/features/identity/use-restart.ts'
 import { call, currentBranchId, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, EmptyState, ErrorState, Loading, PinPad, TextField, useErrorText } from '@/shared/ui'
@@ -41,7 +42,10 @@ function PairForm() {
   const [code, setCode] = useState('')
   const pair = useAction(identityApi.pairDevice, {
     refreshes: [identityApi.deviceStaff],
-    onDone: ({ device }) => rememberDevice(device.kind),
+    onDone: ({ device }) => {
+      rememberDevice(device.kind)
+      rememberDeviceId(device.id)
+    },
   })
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -90,6 +94,8 @@ function StaffSignIn({ staff }: { staff: { id: string; name: string; nameAr: str
   const byCard = (code: string) => {
     if (!chosen && !card.isPending && !login.isPending) card.mutate({ body: { code } })
   }
+  // Also a screen that nobody has signed in on can be told to load again.
+  useRestart()
   // A reader types the card's number and presses Enter.
   useScanner(byCard)
   const nfc = useNfcCard(byCard)

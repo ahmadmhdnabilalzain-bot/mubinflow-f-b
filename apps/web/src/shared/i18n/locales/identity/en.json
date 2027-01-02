@@ -244,5 +244,8 @@
   "errors.unknown_card": "This card is not known here.",
   "errors.card_taken": "This card belongs to somebody already.",
   "audit.card_added": "Gave a sign-in card",
-  "audit.card_removed": "Took a sign-in card away"
+  "audit.card_removed": "Took a sign-in card away",
+  "devices.restart": "Restart screen",
+  "devices.restarted": "The screen was told to load again.",
+  "audit.screen_restarted": "Restarted a screen"
 }

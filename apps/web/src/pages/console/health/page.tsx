@@ -1,13 +1,46 @@
 import { type Health, upkeepApi } from '@mubinflow/contracts'
-import { useApi } from '@/shared/api'
+import { useState } from 'react'
+import { call, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Card, EmptyState, LinkButton, PageHeader, QueryView } from '@/shared/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  LinkButton,
+  PageHeader,
+  QueryView,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 import { CheckList } from './check-list.tsx'
 
 export default function HealthPage() {
   const t = useT('upkeep')
   const health = useApi(upkeepApi.health, { live: ['sync'] })
+  const [saving, setSaving] = useState(false)
+  const toast = useToast()
+  const errorText = useErrorText('upkeep')
+  // Saved to this computer, so that the owner can read it before sending it to anybody.
+  const saveBundle = async () => {
+    setSaving(true)
+    try {
+      const bundle = await call(upkeepApi.supportBundle)
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }),
+      )
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `mubinflow-support-${bundle.madeAt.slice(0, 10)}.json`
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      toast('error', errorText(error))
+    } finally {
+      setSaving(false)
+    }
+  }
   return (
     <>
       <PageHeader
@@ -18,6 +51,9 @@ export default function HealthPage() {
             <LinkButton variant="quiet" to="/print/computer-broke">
               {t('broke.open')}
             </LinkButton>
+            <Button variant="quiet" busy={saving} onClick={() => void saveBundle()}>
+              {t('bundle')}
+            </Button>
             <Button variant="secondary" busy={health.isFetching} onClick={() => health.refetch()}>
               {t('again')}
             </Button>

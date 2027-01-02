@@ -6245,6 +6245,10 @@ export interface TaxVatReturnItem {
   rowNode: string | null
 }
 
+export interface UpkeepBeat {
+  minute: string
+}
+
 export interface UpkeepRun {
   id: string
   companyId: string
@@ -6628,5 +6632,6 @@ export interface DB {
   'tax.purchase': TaxPurchase
   'tax.vatReturn': TaxVatReturn
   'tax.vatReturnItem': TaxVatReturnItem
+  'upkeep.beat': UpkeepBeat
   'upkeep.run': UpkeepRun
 }

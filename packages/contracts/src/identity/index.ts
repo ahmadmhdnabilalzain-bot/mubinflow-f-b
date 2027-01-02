@@ -538,6 +538,15 @@ export const identityApi = {
     body: UserInput,
     response: User,
   }),
+  restartScreen: endpoint({
+    method: 'POST',
+    path: '/identity/devices/:id/restart',
+    summary: 'Have a screen load itself afresh',
+    access: 'identity.manage_devices',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
   listCards: endpoint({
     method: 'GET',
     path: '/identity/users/:id/cards',

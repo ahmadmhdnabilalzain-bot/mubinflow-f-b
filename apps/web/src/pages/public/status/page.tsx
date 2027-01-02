@@ -1,4 +1,4 @@
-import { statusApi } from '@mubinflow/contracts'
+import { statusApi, upkeepApi } from '@mubinflow/contracts'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
@@ -11,6 +11,8 @@ export default function StatusPage() {
   const { lang } = useI18n()
   const format = useFormat()
   const status = useApi(statusApi.status, { every: 60_000 })
+  const uptime = useApi(upkeepApi.uptime, { every: 60_000 })
+  const words = useT('upkeep')
   return (
     <>
       <h1 className="mb-6 text-2xl font-semibold tracking-tight">{t('status.title')}</h1>
@@ -38,6 +40,20 @@ export default function StatusPage() {
                 </li>
               ))}
             </ul>
+            {uptime.data?.percent != null && uptime.data.since && (
+              <section className="grid gap-1 rounded-card border border-line bg-surface p-4">
+                <h2 className="font-semibold">{words('uptime.title')}</h2>
+                <p className="text-2xl font-semibold num" dir="ltr">
+                  {uptime.data.percent.toFixed(2)}%
+                </p>
+                <p className="text-sm text-ink-soft">
+                  {words('uptime.note', {
+                    since: format.dateTime(uptime.data.since),
+                    minutes: uptime.data.downMinutes,
+                  })}
+                </p>
+              </section>
+            )}
             <section className="grid gap-3">
               <h2 className="font-semibold">{t('status.messages')}</h2>
               {notices.length === 0 && <p className="text-ink-soft">{t('status.nothing_planned')}</p>}

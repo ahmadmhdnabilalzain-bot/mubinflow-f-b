@@ -10,6 +10,7 @@ import {
   listDevices,
   pairDevice,
   pinLogin,
+  restartScreen,
   revokeDevice,
 } from '../application/devices.ts'
 import {
@@ -73,6 +74,7 @@ export function identityRoutes(implement: Implement): void {
   implement(identityApi.listDevices, (ctx) => listDevices(ctx))
   implement(identityApi.createDevice, (ctx, { body }) => createDevice(ctx, body))
   implement(identityApi.revokeDevice, (ctx, { params }) => revokeDevice(ctx, params.id))
+  implement(identityApi.restartScreen, (ctx, { params }) => restartScreen(ctx, params.id))
   implement(identityApi.deviceStaff, (ctx) => deviceStaff(ctx))
   implement(identityApi.pinLogin, (ctx, { body }, http) => pinLogin(ctx, body, http))
   implement(identityApi.cardLogin, (ctx, { body }, http) => cardLogin(ctx, body.code, http))

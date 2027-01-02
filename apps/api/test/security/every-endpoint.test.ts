@@ -264,6 +264,8 @@ describe('every table', () => {
       'platform.cloud_column',
       'platform.node',
       'platform.table_registry',
+      // Which minutes the server was running: a fact about the machine.
+      'upkeep.beat',
     ])
   })
 
