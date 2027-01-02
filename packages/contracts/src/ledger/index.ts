@@ -627,6 +627,8 @@ export const MonthEnd = z.object({
       info: z.boolean().optional(),
     }),
   ),
+  /** The branches that have answered about costs not billed yet. */
+  answeredBranches: z.array(Id.nullable()),
   closedThrough: IsoDate.nullable(),
   closed: z.boolean(),
   canClose: z.boolean(),
@@ -1384,6 +1386,17 @@ export const ledgerApi = {
         )
         .max(50),
     }),
+    // A second sending books nothing and gives back the first answer.
+    response: z.object({ id: Id, fils: z.int() }),
+  }),
+  takeBackAccruals: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/month-end/accruals/take-back',
+    summary: 'Take a month’s costs not billed yet back in full, and ask again',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
     response: Ok,
   }),
   monthEnd: endpoint({

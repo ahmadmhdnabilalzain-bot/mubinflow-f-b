@@ -2,7 +2,7 @@ import { ledgerApi } from '@mubinflow/contracts'
 import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
-import { answerAccruals } from '../application/accruals.ts'
+import { answerAccruals, takeBackAccruals } from '../application/accruals.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
 import { bankReport } from '../application/bank-report.ts'
@@ -184,8 +184,9 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
   implement(ledgerApi.bankReport, (ctx) => bankReport(ctx))
-  implement(ledgerApi.answerAccruals, async (ctx, { body }) => {
-    await answerAccruals(ctx, body)
+  implement(ledgerApi.answerAccruals, (ctx, { body }) => answerAccruals(ctx, body))
+  implement(ledgerApi.takeBackAccruals, async (ctx, { body }) => {
+    await takeBackAccruals(ctx, body.month)
     return ok
   })
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))

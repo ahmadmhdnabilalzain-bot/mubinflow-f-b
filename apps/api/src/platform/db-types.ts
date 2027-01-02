@@ -2881,6 +2881,18 @@ export interface LedgerAccrualAnswer {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  branchId: string | null
+  turn: number | null
+}
+
+export interface LedgerAccrualTakenBack {
+  id: string
+  companyId: string
+  answerId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface LedgerAllocation {
@@ -3582,6 +3594,23 @@ export interface NightlifeTablePrice {
   minSpendFils: number
   perPerson: Generated<boolean>
   createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeTerminalTask {
+  id: string
+  companyId: string
+  branchId: string
+  tabId: string
+  action: 'take' | 'release'
+  name: string
+  amountFils: number
+  code: string
+  createdAt: string
+  doneAt: string | null
+  doneByName: string | null
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -7856,6 +7885,7 @@ export interface DB {
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
   'ledger.accrualAnswer': LedgerAccrualAnswer
+  'ledger.accrualTakenBack': LedgerAccrualTakenBack
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
   'ledger.assetCredit': LedgerAssetCredit
@@ -7897,6 +7927,7 @@ export interface DB {
   'nightlife.shishaSession': NightlifeShishaSession
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
+  'nightlife.terminalTask': NightlifeTerminalTask
   'nightlife.ticketTier': NightlifeTicketTier
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt
