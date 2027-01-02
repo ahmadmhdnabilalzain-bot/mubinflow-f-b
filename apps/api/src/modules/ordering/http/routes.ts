@@ -1,4 +1,4 @@
-import { orderingApi } from '@mubinflow/contracts'
+import { orderingApi, returnsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { addOrderCode } from '../../catalog/index.ts'
 import { recipeCard } from '../application/cards.ts'
@@ -48,6 +48,7 @@ import {
 import { finishPacking, packingOf, tickPacking } from '../application/packing.ts'
 import { payQr } from '../application/pay-qr.ts'
 import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
+import { addReturnNote, myReturns, recordReturn, returnsBook } from '../application/returns.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
@@ -82,6 +83,13 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.boughtTogether, boughtTogetherHere)
+  implement(returnsApi.record, (ctx, { params, body }) => recordReturn(ctx, params.id, body))
+  implement(returnsApi.book, (ctx, { query }) => returnsBook(ctx, query.month))
+  implement(returnsApi.mine, (ctx) => myReturns(ctx))
+  implement(returnsApi.add, async (ctx, { params, body }) => {
+    await addReturnNote(ctx, params.id, body)
+    return ok
+  })
   implement(api.addLines, async (ctx, { params, body }) => {
     await addLines(ctx, params.id, body)
     return orderView(ctx, params.id)

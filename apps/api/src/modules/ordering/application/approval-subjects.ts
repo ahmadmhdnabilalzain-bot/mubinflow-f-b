@@ -1,7 +1,7 @@
 /**
  * What a manager is asked about, read from the order itself: the dish, what it costs now and what it will cost.
  */
-import { orderingApi } from '@mubinflow/contracts'
+import { orderingApi, returnsApi } from '@mubinflow/contracts'
 import { applyRate, roundDiv } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { describeApproval, type Subject } from '../../identity/index.ts'
@@ -105,6 +105,16 @@ export function describeOrderingApprovals(): void {
     keptPrices(ctx, params.id, body.keepPrices),
   )
   describeApproval(orderingApi.send, (ctx, { params, body }) => keptPrices(ctx, params.id, body.keepPrices))
+  describeApproval(returnsApi.record, async (ctx, { params, body }) => {
+    const line = await lineRow(ctx, params.id)
+    if (!line) return null
+    const asked = body.qty && body.qty < line.qty ? body.qty : line.qty
+    return {
+      name: line.name,
+      nameAr: line.nameAr,
+      amountFils: Number(roundDiv(BigInt(line.grossFils) * BigInt(asked), BigInt(line.qty))),
+    }
+  })
   describeApproval(orderingApi.cancelLine, async (ctx, { params, body }) => {
     const line = await lineRow(ctx, params.id)
     if (!line) return null

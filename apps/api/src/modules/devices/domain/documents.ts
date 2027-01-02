@@ -169,6 +169,8 @@ export interface TicketHead {
   stationNameAr: string | null
   course: number
   rush: boolean
+  /** Cooked a second time because it came back. */
+  again?: boolean
   allergies: readonly Allergen[]
   note: string | null
   /** When a pre-order is wanted. */
@@ -236,6 +238,9 @@ export function ticketRows(
     : both(words, 'paper.station_all')
   return [
     { type: 'banner', text: both(words, banner) },
+    ...(head.again && type.kind === 'new'
+      ? [{ type: 'banner' as const, text: both(words, 'paper.again') }]
+      : []),
     ...(head.rush && type.kind === 'new'
       ? [{ type: 'banner' as const, text: both(words, 'paper.rush') }]
       : []),

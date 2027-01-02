@@ -14,7 +14,7 @@ import { ingredientIndex, requirePlace } from './ingredients.ts'
 import { lockStock, type Move, post, requireInStock, today } from './movements.ts'
 import { bookInUse } from './substitutes.ts'
 
-function consume(
+export function consume(
   book: LoadedBook,
   parts: ReadonlyMap<string, number>,
   about: Pick<Move, 'kind' | 'sourceId' | 'placeId' | 'note'>,
