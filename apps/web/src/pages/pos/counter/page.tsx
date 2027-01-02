@@ -40,6 +40,7 @@ import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { useSingleRun } from '@/shared/lib/use-single-run.ts'
 import {
   Button,
   Dialog,
@@ -98,7 +99,7 @@ function Counter({
   // Dishes understood from words, waiting to go into the sale one by one.
   const [heard, setHeard] = useState<BasketLine[]>([])
   const [warning, setWarning] = useState<{ found: Allergen[]; confirm: () => void } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, run] = useSingleRun()
   // Kept when sending fails, also over a reload, so that trying again finds the order the items are already on.
   const opened = useRef<string | null>(localStorage.getItem(COUNTER_ORDER))
   const remember = (id: string | null) => {
@@ -165,79 +166,77 @@ function Counter({
   }
 
   /** Kept as an order on the tables screen, where any till can pick it up again. */
-  const hold = async () => {
-    if (!(await priced())) return
-    setBusy(true)
-    try {
-      if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
-      const path = { params: { id: opened.current as string } }
-      if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
-      // Before it is sent, so that the cup labels are made with it.
-      if (cupName.trim())
-        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
-      await handOut(path.params.id)
-      const order = await call(orderingApi.addLines, {
-        ...path,
-        body: { lines: basket.lines.map(toRequest), send: false },
+  const hold = () =>
+    run(async () => {
+      if (!(await priced())) return
+      try {
+        if (!opened.current)
+          remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
+        const path = { params: { id: opened.current as string } }
+        if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+        // Before it is sent, so that the cup labels are made with it.
+        if (cupName.trim())
+          await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
+        await handOut(path.params.id)
+        const order = await call(orderingApi.addLines, {
+          ...path,
+          body: { lines: basket.lines.map(toRequest), send: false },
+        })
+        const done = () => {
+          basket.clear()
+          nothingHeld()
+          remember(null)
+          setGuest(null)
+          setCupName('')
+          setBuzzer('')
+          toast('done', t('counter.held', { number: order.number }))
+        }
+        // A held sale may be paid without being sent again, so the ID is asked for now.
+        id.ensure(ageAsked(basket.lines, items), done, order.id)
+      } catch (error) {
+        setRefusal({ text: errorText(error), lines: basket.lines })
+      }
+    })
+
+  /** `hits` are the dishes the cashier just said yes to. */
+  const pay = (hits?: AllergyHit[]) =>
+    run(async () => {
+      if (!(await priced())) return
+      const lines = basket.lines.map((l) => {
+        const hit = hits?.find((h) => h.key === l.key)
+        return toRequest(hit ? { ...l, confirmAllergy: true, sawAllergens: hit.allergens } : l)
       })
-      const done = () => {
+      try {
+        // An order that was paid or cancelled meanwhile is not added to.
+        if (opened.current) {
+          const before = await call(orderingApi.order, { params: { id: opened.current } }).catch(() => null)
+          if (before?.status !== 'open') remember(null)
+        }
+        if (!opened.current)
+          remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
+        const path = { params: { id: opened.current as string } }
+        if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+        // Before it is sent, so that the cup labels are made with it.
+        if (cupName.trim())
+          await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
+        await handOut(path.params.id)
+        const order = await call(orderingApi.addLines, {
+          ...path,
+          body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
+        })
         basket.clear()
         nothingHeld()
         remember(null)
-        setGuest(null)
         setCupName('')
         setBuzzer('')
-        toast('done', t('counter.held', { number: order.number }))
+        const check = order.checks.find((c) => c.status === 'open')
+        if (check) navigate(`/pos/pay/${check.id}`)
+      } catch (error) {
+        if (id.ask(error, () => void pay(hits), opened.current ?? undefined)) return
+        if (!question.ask(error, (yes) => void pay(yes)))
+          setRefusal({ text: errorText(error), lines: basket.lines })
       }
-      // A held sale may be paid without being sent again, so the ID is asked for now.
-      id.ensure(ageAsked(basket.lines, items), done, order.id)
-    } catch (error) {
-      setRefusal({ text: errorText(error), lines: basket.lines })
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  /** `hits` are the dishes the cashier just said yes to. */
-  const pay = async (hits?: AllergyHit[]) => {
-    if (!(await priced())) return
-    setBusy(true)
-    const lines = basket.lines.map((l) => {
-      const hit = hits?.find((h) => h.key === l.key)
-      return toRequest(hit ? { ...l, confirmAllergy: true, sawAllergens: hit.allergens } : l)
     })
-    try {
-      // An order that was paid or cancelled meanwhile is not added to.
-      if (opened.current) {
-        const before = await call(orderingApi.order, { params: { id: opened.current } }).catch(() => null)
-        if (before?.status !== 'open') remember(null)
-      }
-      if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
-      const path = { params: { id: opened.current as string } }
-      if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
-      // Before it is sent, so that the cup labels are made with it.
-      if (cupName.trim())
-        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
-      await handOut(path.params.id)
-      const order = await call(orderingApi.addLines, {
-        ...path,
-        body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
-      })
-      basket.clear()
-      nothingHeld()
-      remember(null)
-      setCupName('')
-      setBuzzer('')
-      const check = order.checks.find((c) => c.status === 'open')
-      if (check) navigate(`/pos/pay/${check.id}`)
-    } catch (error) {
-      if (id.ask(error, () => void pay(hits), opened.current ?? undefined)) return
-      if (!question.ask(error, (yes) => void pay(yes)))
-        setRefusal({ text: errorText(error), lines: basket.lines })
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <div className="flex h-full flex-col">
