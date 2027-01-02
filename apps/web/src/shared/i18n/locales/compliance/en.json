@@ -942,9 +942,6 @@
   "equipment.life_years": "Expected life in years",
   "equipment.cost": "What it cost",
   "equipment.days_out": "Days out of use",
-<<<<<<< HEAD
-  "equipment.days_out_count": "{days} days out of use"
-=======
   "equipment.days_out_count": "{days} days out of use",
   "oil_use.title": "Frying oil",
   "oil_use.not_counting": "Press “Oil changed” to start counting",
@@ -968,5 +965,4 @@
   "notice.oil_due": "Change the oil in {name}: baskets fried {count}",
   "audit.fryer_rule_saved": "Set when a fryer’s oil is changed",
   "audit.oil_changed": "Changed the frying oil"
->>>>>>> origin/claude/stage-5
 }

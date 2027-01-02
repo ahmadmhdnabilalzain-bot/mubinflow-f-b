@@ -994,9 +994,6 @@
   "equipment.life_years": "العمر المتوقع بالسنوات",
   "equipment.cost": "التكلفة",
   "equipment.days_out": "أيام التوقف",
-<<<<<<< HEAD
-  "equipment.days_out_count": "أيام التوقف: {days}"
-=======
   "equipment.days_out_count": "أيام التوقف: {days}",
   "oil_use.title": "زيت القلي",
   "oil_use.not_counting": "اضغط «غُيّر الزيت» لبدء العدّ",
@@ -1020,5 +1017,4 @@
   "notice.oil_due": "غيّر زيت {name}: السلال المقلية {count}",
   "audit.fryer_rule_saved": "حدّد موعد تغيير زيت المقلاة",
   "audit.oil_changed": "غيّر زيت القلي"
->>>>>>> origin/claude/stage-5
 }
