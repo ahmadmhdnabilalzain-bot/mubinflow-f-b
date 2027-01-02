@@ -152,7 +152,13 @@ function Report({ report }: { report: InsightReport }) {
           />
         </div>
       )}
-      <div className="overflow-x-auto rounded-card border border-line bg-surface">
+      {/* A wide report scrolls sideways on a phone, so the keyboard must be able to reach it. */}
+      <section
+        aria-label={t('report.table', { name: t(`report.${kind}`) })}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs the keyboard
+        tabIndex={0}
+        className="overflow-x-auto rounded-card border border-line bg-surface"
+      >
         <table className="w-full border-collapse text-start">
           <caption className="sr-only">{t(`report.${kind}`)}</caption>
           <thead>
@@ -210,7 +216,7 @@ function Report({ report }: { report: InsightReport }) {
             </tr>
           </tfoot>
         </table>
-      </div>
+      </section>
       {report.rows.length > SHOWN && (
         <p className="text-sm text-ink-soft">{t('report.more', { count: report.rows.length - SHOWN })}</p>
       )}

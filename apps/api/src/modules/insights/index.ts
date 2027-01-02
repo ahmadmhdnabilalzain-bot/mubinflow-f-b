@@ -6,6 +6,7 @@ import { watchKitchen, watchScreens, watchServers } from './application/watch.ts
 import { insightsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from insights. */
+export { summarise } from './application/summary.ts'
 export const insightsModule: AppModule = {
   name: 'insights',
   routes: insightsRoutes,

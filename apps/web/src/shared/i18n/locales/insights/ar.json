@@ -1,5 +1,5 @@
 {
-  "nav.reports": "التقارير",
+  "nav.reports": "المبيعات والأرباح",
   "nav.alerts": "التنبيهات",
   "reports.title": "التقارير",
   "reports.choose": "التقرير",
@@ -91,7 +91,7 @@
   "col.total": "الإجمالي",
   "col.average": "متوسط الفاتورة",
   "col.discount": "الخصم",
-  "col.qty": "المباع",
+  "col.qty": "الكمية",
   "col.payments": "الدفعات",
   "col.amount": "المبلغ",
   "col.tips": "الإكراميات",
@@ -270,5 +270,6 @@
   "audit.fees_saved": "تم تغيير نسب العمولة ورسوم البطاقات",
   "audit.alert_rule_saved": "تم تغيير قاعدة تنبيه",
   "errors.bad_period": "الفترة تنتهي قبل أن تبدأ.",
-  "errors.unknown_person": "اختر شخصاً يعمل هنا."
+  "errors.unknown_person": "اختر شخصاً يعمل هنا.",
+  "report.table": "{name}، جدول"
 }

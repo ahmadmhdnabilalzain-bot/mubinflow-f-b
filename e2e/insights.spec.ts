@@ -1,0 +1,132 @@
+import { identityApi, insightsApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import type { Page } from '@playwright/test'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
+
+/** A venue that sold a little today: one bill printed three times, then changed and paid in cash. */
+async function tradingVenue(page: Page) {
+  const company = await signUp(page, { alcoholLicensed: true })
+  const { menu } = await stockVenue(company)
+  const branchId = company.branchId
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 10_000 }, branchId })
+  const order = await api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId })
+  const full = await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: {
+      lines: [
+        { menuItemId: menu.items.margherita, qty: 2_000 },
+        { menuItemId: menu.items.latte, qty: 3_000 },
+      ],
+      send: true,
+    },
+    branchId,
+  })
+  const checkId = full.checks[0]?.id as string
+  for (let i = 0; i < 3; i++) {
+    await api(page.request, orderingApi.printBill, { params: { id: checkId }, branchId })
+  }
+  await api(page.request, orderingApi.cancelLine, {
+    params: { id: full.lines.find((l) => l.name === 'Latte')?.id as string },
+    body: { reason: 'Changed their mind', made: false },
+    branchId,
+  })
+  const due = (await api(page.request, paymentsApi.check, { params: { id: checkId }, branchId })).cashDueFils
+  await api(page.request, paymentsApi.pay, {
+    params: { id: checkId },
+    body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: due },
+    branchId,
+  })
+  // The figures are filled in by background work.
+  await expect
+    .poll(async () => (await api(page.request, insightsApi.home, { query: {} })).salesFils)
+    .toBeGreaterThan(0)
+  return company
+}
+
+test('an owner sees the day on a phone, follows an alert and reads the reports', async ({ page }) => {
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Hello Huda' })).toBeVisible()
+  await expect(page.getByTestId('today')).toContainText(/AED\s[1-9]/)
+  await expect(page.getByTestId('profit')).toContainText('Net profit today')
+  await expect(page.getByTestId('sellers')).toContainText('Margherita')
+  await expectGoodPage(page)
+
+  const attention = page.getByTestId('attention')
+  await expect(attention).toContainText('cancelled after the bill was printed')
+  await attention.getByRole('link', { name: /after the bill/ }).click()
+  await expect(page).toHaveURL(/\/reports\/voids$/)
+  await expect(page.getByRole('row', { name: /Latte.*Changed their mind.*Yes/ })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByLabel('Report', { exact: true }).selectOption('days')
+  await expect(page.getByRole('row', { name: /^Total/ })).toContainText(/\d\.\d\d/)
+  await expectGoodPage(page)
+  const [excel] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Excel' }).click(),
+  ])
+  expect(excel.suggestedFilename()).toMatch(/^days-.*\.xlsx$/)
+  const [csv] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'CSV file' }).click(),
+  ])
+  expect(csv.suggestedFilename()).toMatch(/\.csv$/)
+
+  await page.getByLabel('Compare with').selectOption('week')
+  await expect(page.getByText(/Arrows compare with/)).toBeVisible()
+
+  await page.getByLabel('Report', { exact: true }).selectOption('profit_dishes')
+  await expect(page.getByText('Some dishes have no recipe')).toBeVisible()
+  await page.getByLabel('Card payment fee (%)').fill('1.8')
+  await page.getByRole('button', { name: 'Save rates' }).click()
+  await expect(page.getByText('Rates saved').first()).toBeVisible()
+  await expectGoodPage(page)
+
+  for (const kind of ['hours', 'items', 'methods', 'tax', 'discounts', 'forecast', 'summaries']) {
+    await page.goto(`/reports/${kind}`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports')
+    await expectGoodPage(page)
+  }
+})
+
+test('an owner changes who hears about what', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/')
+  await openFromMenu(page, 'Settings', 'Alerts')
+  const rule = page.getByTestId('rule-cash_short')
+  await rule.getByLabel('From (AED)').fill('75')
+  await rule.getByRole('button', { name: 'Save rule' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  await page.reload()
+  await expect(rule.getByLabel('From (AED)')).toHaveValue('75.00')
+  await page.getByTestId('rule-low_stock').getByRole('switch').click()
+  await page.getByTestId('rule-low_stock').getByRole('button', { name: 'Save rule' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('the dashboard, reports and alerts read right in Arabic on a phone', async ({ page }) => {
+  await useArabic(page)
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByTestId('today')).toContainText('مبيعات اليوم')
+  await expectGoodPage(page)
+  for (const path of [
+    '/reports',
+    '/reports/profit_dishes',
+    '/reports/voids',
+    '/reports/forecast',
+    '/settings/alerts',
+  ]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    await expectGoodPage(page)
+  }
+})

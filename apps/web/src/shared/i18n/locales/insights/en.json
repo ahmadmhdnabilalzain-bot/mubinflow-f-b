@@ -1,5 +1,5 @@
 {
-  "nav.reports": "Reports",
+  "nav.reports": "Sales and profit",
   "nav.alerts": "Alerts",
   "reports.title": "Reports",
   "reports.choose": "Report",
@@ -91,7 +91,7 @@
   "col.total": "Total",
   "col.average": "Average bill",
   "col.discount": "Discount",
-  "col.qty": "Sold",
+  "col.qty": "Quantity",
   "col.payments": "Payments",
   "col.amount": "Amount",
   "col.tips": "Tips",
@@ -270,5 +270,6 @@
   "audit.fees_saved": "Commission and card rates changed",
   "audit.alert_rule_saved": "Alert rule changed",
   "errors.bad_period": "The period ends before it starts.",
-  "errors.unknown_person": "Choose somebody who works here."
+  "errors.unknown_person": "Choose somebody who works here.",
+  "report.table": "{name}, table"
 }
