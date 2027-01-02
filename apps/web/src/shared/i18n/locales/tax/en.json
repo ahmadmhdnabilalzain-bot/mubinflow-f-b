@@ -401,5 +401,9 @@
   "vat.find_einvoices_not_sent": "E-invoices that have not been delivered: {count}.",
   "notice.vat_health": "The VAT check found things to put right: {count}",
   "errors.walk_out_closed": "This walk-out’s debt is already paid or written off. The bill stays as it is.",
-  "errors.walk_out_at_venue": "Correct this bill at the venue’s own computer."
+  "errors.walk_out_at_venue": "Correct this bill at the venue’s own computer.",
+  "records.title": "Keeping the records",
+  "records.until": "For VAT, keep this period’s records until {date}.",
+  "records.corporate": "Corporate tax asks for 7 years. Nothing here deletes invoices or the books.",
+  "records.claim_open": "A refund claim for this period is still undecided"
 }

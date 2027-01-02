@@ -446,6 +446,10 @@ export const VatReturn = z.object({
 })
 export type VatReturn = z.infer<typeof VatReturn>
 
+/** Records of a period are kept longer while a refund claim for it is undecided. */
+export const RefundClaims = z.object({ openFor: z.array(IsoDate) })
+export type RefundClaims = z.infer<typeof RefundClaims>
+
 export const TaxChoices = z.object({
   /** Whether output VAT is charged on a bill paid wholly as a staff meal. Unanswered: it is. */
   staffMealVat: z.enum(['unasked', 'charge', 'none']),
@@ -853,6 +857,24 @@ export const taxApi = {
     wholeCompany: true,
     body: VatPeriodInput,
     response: VatPeriod,
+  }),
+  refundClaims: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/refund-claims',
+    summary: 'VAT periods with a refund claim still undecided',
+    access: 'tax.view',
+    response: RefundClaims,
+  }),
+  saveRefundClaim: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/refund-claims',
+    summary: 'Mark a period’s refund claim as undecided, or as decided',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: z.object({ periodTo: IsoDate, open: z.boolean() }),
+    response: RefundClaims,
   }),
   vatHealth: endpoint({
     only: 'cloud',

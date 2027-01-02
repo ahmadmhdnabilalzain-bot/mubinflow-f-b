@@ -51,9 +51,9 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | FTA, all | Large e-commerce sellers report by the customer's emirate | 2023-07-01 | [VATP033][VATP033] | No delivery emirate on a sale | Missing |
 | FTA, all | Tax group: one return, sales inside disregarded | in force | [PwC][GROUP] | `A/tax/application/scope.ts`; `A/tax/entities.test.ts`, `e2e/entities.spec.ts` | Kept |
 | FTA, all | Companies outside a group: VAT on stock moved | in force | [law][LAW] | Asked; valued at cost (`intercompany.ts`; `entities.test.ts`). The ledger does not post it; no e-invoice | Kept |
-| FTA, all | Tax records 5 years, 2 more while a refund claim is open | 2026-04-01 | [MoF][RET] | Nothing is deleted. No mark for an open claim | Partly |
-| FTA, all | Corporate tax records 7 years; legal hold; full export; read-only auditor | in force | [law][LAW] | Records kept; hold and export in `A/operator`; `A/operator/leaving.test.ts`. No read-only auditor role | Partly |
-| FTA, all | Electronic records complete and reachable, system access included | 2026-07-30 | [FTA dec.][EREC] | Invoices only added; audit file (`A/tax/audit-file.test.ts`). No auditor sign-in | Partly |
+| FTA, all | Tax records 5 years, 2 more while a refund claim is open | 2026-04-01 | [MoF][RET] | Nothing is deleted. A period is marked on the VAT page while its refund claim is undecided, and the page says until when its records are kept (`T/retention.test.ts`, `AT/refund-claim.test.ts`, `e2e/ledger.spec.ts`) | Done |
+| FTA, all | Corporate tax records 7 years; legal hold; full export; read-only auditor | in force | [law][LAW] | Records kept; hold and export in `A/operator`; `A/operator/leaving.test.ts`. Read-only auditor: the role "Accountant from outside" (`AT/outside-accountant.test.ts`, `e2e/outside-accountant.spec.ts`) | Done |
+| FTA, all | Electronic records complete and reachable, system access included | 2026-07-30 | [FTA dec.][EREC] | Invoices only added; audit file (`A/tax/audit-file.test.ts`); an auditor signs in with the read-only "Accountant from outside" role (`AT/outside-accountant.test.ts`) | Done |
 | FTA, all | VAT penalties | 2026-04-14 | [CD][PEN] | Nothing is shown | Not software |
 
 ## E-invoicing

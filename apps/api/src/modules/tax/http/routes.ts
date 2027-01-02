@@ -30,6 +30,7 @@ import {
   intercompanyState,
   saveIntercompanyAnswer,
 } from '../application/intercompany.ts'
+import { refundClaims, saveRefundClaim } from '../application/refund-claims.ts'
 import { reissueInvoice } from '../application/reissue.ts'
 import { saveTaxGroup, taxGroup } from '../application/scope.ts'
 import { vatHealth } from '../application/vat-health.ts'
@@ -59,6 +60,8 @@ export function taxRoutes(implement: Implement): void {
 
   implement(taxApi.checkCashLimit, (ctx, { body }) => checkCashLimit(ctx, body))
 
+  implement(taxApi.refundClaims, (ctx) => refundClaims(ctx))
+  implement(taxApi.saveRefundClaim, (ctx, { body }) => saveRefundClaim(ctx, body))
   implement(taxApi.choices, (ctx) => taxChoices(ctx))
   implement(taxApi.saveChoices, (ctx, { body }) => {
     wholeCompany(ctx, 'tax.manage_settings')
