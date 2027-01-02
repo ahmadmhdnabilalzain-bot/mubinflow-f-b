@@ -22,7 +22,7 @@ function rawKeys(text: string): string[] {
     text.match(/(?<![\w@./-])[a-z][a-z0-9_/-]+\.[a-z][a-z0-9_]+(?:\.[a-z0-9_]+)*(?![\w@/-])/g) ?? []
   const unfilled = text.match(/\{[a-zA-Z_]+\}/g) ?? []
   return [
-    ...keys.filter((k) => !/\.(com|ae|net|org|app|test|local|csv|xlsx|pdf|png|jpg|json)$/.test(k)),
+    ...keys.filter((k) => !/\.(com|ae|ai|net|org|app|test|local|csv|xlsx|pdf|png|jpg|json)$/.test(k)),
     ...unfilled,
   ]
 }
