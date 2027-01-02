@@ -2,6 +2,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../../platform/context.ts'
 import { conflict } from '../../../../platform/errors.ts'
 import { addFeedback } from '../../../guests/index.ts'
+import { guestSettings } from './visit.ts'
 
 export interface Answer {
   rating: number
@@ -98,7 +99,7 @@ export async function recordRating(
   names: readonly string[],
   answer: Answer,
   from: { guestId: string | null; invoiceId: string | null; source: 'table_order' | 'receipt' },
-): Promise<{ ok: true }> {
+): Promise<{ ok: true; reviewUrl: string | null }> {
   // Two pages pressed at once wait for one another.
   await ctx.lock(`ordering.rating:${ctx.branch}`)
   const again = () => conflict('already_rated', 'You told us already. Thank you')
@@ -119,5 +120,6 @@ export async function recordRating(
     if (!first) throw again()
   }
   await addFeedback(ctx, { ...answer, ...from })
-  return { ok: true }
+  const { reviewUrl, reviewFor } = await guestSettings(ctx)
+  return { ok: true, reviewUrl: reviewFor === 'everyone' || answer.rating >= 4 ? reviewUrl : null }
 }

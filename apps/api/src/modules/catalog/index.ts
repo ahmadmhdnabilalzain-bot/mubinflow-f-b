@@ -4,6 +4,7 @@ import { endExpired, noteStock } from './application/availability.ts'
 import { applyDueChanges } from './application/items-edit.ts'
 import { catalogRoutes } from './http/routes.ts'
 
+export { allergensNow, type OrderedDish } from './application/allergens-now.ts'
 /** The only file other modules may import from catalog. */
 export {
   type PortionLine,

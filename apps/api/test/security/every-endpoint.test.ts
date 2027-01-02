@@ -289,7 +289,8 @@ describe('every table', () => {
     expect(rows.map((r) => r.name)).toEqual([
       'channels.delivery.tracking_token', // the guest's link, sent again and shown to the driver, only shows the way
       'floor.dining_table.qr_token', // printed on the table, and replaced there
-      'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
+      'guests.guest.unsubscribe_token',
+      'guests.subscription.token', // the guest's own link to pause or end it, shown again by the till // sent in every marketing message, and only unsubscribes
       'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
       'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp

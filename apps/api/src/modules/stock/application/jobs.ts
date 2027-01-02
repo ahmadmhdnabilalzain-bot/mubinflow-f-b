@@ -73,5 +73,11 @@ export async function jobCost(
     ])
     .where('lineId', 'in', [...lineIds])
     .executeTakeFirstOrThrow()
-  return { costFils: Number(row.fils), incomplete: row.incomplete }
+  // What bills entered since have changed.
+  const late = await ctx.tx
+    .selectFrom('stock.recost')
+    .select(sql<number>`coalesce(round(sum(delta_micro) / 10000.0), 0)::bigint`.as('fils'))
+    .where('lineId', 'in', [...lineIds])
+    .executeTakeFirstOrThrow()
+  return { costFils: Number(row.fils) + Number(late.fils), incomplete: row.incomplete }
 }

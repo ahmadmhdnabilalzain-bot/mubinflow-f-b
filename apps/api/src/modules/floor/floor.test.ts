@@ -72,6 +72,31 @@ describe('setting up a floor', () => {
     expect(after.tables).toHaveLength(17)
   })
 
+  it('keeps a table’s code when it is renamed and moved to another area, and tells what kind it is', async () => {
+    const company = await venue()
+    const plan = await company.owner.call(floorApi.getPlan)
+    const [table] = plan.tables
+    const outside = plan.areas.at(-1)
+    if (!table || !outside) throw new Error('no floor')
+    const before = (await company.owner.call(floorApi.qrCards)).find((c) => c.tableId === table.id)
+    await company.owner.call(floorApi.saveTable, {
+      params: { id: table.id },
+      body: { areaId: outside.id, name: 'Window', seats: 6, minSeats: 1, kind: 'room', combinesWith: [] },
+    })
+    await company.owner.call(floorApi.saveLayout, {
+      body: {
+        tables: [{ id: table.id, x: 900, y: 600, width: 120, height: 120, rotation: 45, shape: 'round' }],
+      },
+    })
+    const after = (await company.owner.call(floorApi.qrCards)).find((c) => c.tableId === table.id)
+    expect(after).toMatchObject({ url: before?.url, name: 'Window', kind: 'room' })
+    // The card printed before the change still leads to the same table, under its new name.
+    expect(await tableByQrToken(t.app, codeOf(before?.url ?? ''))).toMatchObject({
+      tableId: table.id,
+      tableName: 'Window',
+    })
+  })
+
   it('needs the permission, and never reaches another branch or company', async () => {
     const company = await venue()
     const rival = await venue()

@@ -1,4 +1,5 @@
 import type { Channel } from '@mubinflow/contracts'
+import { idTime } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { offerDiscountIds, offersFor, recordUses } from '../../catalog/index.ts'
 import { onOrderChanged } from './shared.ts'
@@ -26,7 +27,7 @@ export async function applyPromotionDiscounts(ctx: Ctx, orderId: string): Promis
       menuItemId: l.menuItemId,
       qty: l.qty,
       grossFils: l.grossFils,
-      at: new Date(l.createdAt),
+      at: idTime(l.id),
     })),
   )
   const current = standing.filter((d) => ours.has(d.id))

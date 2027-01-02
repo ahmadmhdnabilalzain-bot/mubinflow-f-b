@@ -46,14 +46,9 @@ async function tradingVenue(page: Page) {
   return company
 }
 
-/** The venue that sold a little today, looked at on the owner's phone. */
-async function ownerOnThePhone(page: Page) {
+test('an owner sees the day on a phone and follows an alert to its report', async ({ page }) => {
   await tradingVenue(page)
   await page.setViewportSize({ width: 390, height: 844 })
-}
-
-test('an owner sees the day on a phone and follows an alert', async ({ page }) => {
-  await ownerOnThePhone(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Hello Huda' })).toBeVisible()
   await expect(page.getByTestId('today')).toContainText(/AED\s[1-9]/)
@@ -69,8 +64,9 @@ test('an owner sees the day on a phone and follows an alert', async ({ page }) =
   await expectGoodPage(page)
 })
 
-test('an owner reads a report on a phone, takes it away as a file and compares it', async ({ page }) => {
-  await ownerOnThePhone(page)
+test('an owner takes the days as a file and compares them on a phone', async ({ page }) => {
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/reports/voids')
   await page.getByLabel('Report', { exact: true }).selectOption('days')
   await expect(page.getByRole('row', { name: /^Total/ })).toContainText(/\d\.\d\d/)
@@ -93,7 +89,12 @@ test('an owner reads a report on a phone, takes it away as a file and compares i
 
   await page.getByLabel('Compare with').selectOption('week')
   await expect(page.getByText(/Arrows compare with/)).toBeVisible()
+})
 
+test('an owner reads profit, drinks, forecast and refunds on a phone', async ({ page }) => {
+  await tradingVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/days')
   await page.getByLabel('Report', { exact: true }).selectOption('profit_dishes')
   await expect(page.getByText('Some dishes have no recipe')).toBeVisible()
   await page.getByLabel('Card payment fee (%)').fill('1.8')
@@ -107,36 +108,28 @@ test('an owner reads a report on a phone, takes it away as a file and compares i
   // The lattes were cancelled before the bill was paid, so no drink was sold.
   await page.getByRole('button', { name: 'Drinks', exact: true }).click()
   await expect(page.getByText('Nothing sold in this period')).toBeVisible()
-})
 
-test('an owner opens every kind of report on a phone', async ({ page }) => {
-  await ownerOnThePhone(page)
   await page.goto('/reports/forecast')
   // Only today has been sold, and today teaches nothing until it is over.
   await expect(page.getByText('Nothing to learn from yet')).toBeVisible()
   await page.goto('/reports/refunds')
   await expect(page.getByText('Nothing sold in this period')).toBeVisible()
-
-  for (const kind of [
-    'hours',
-    'items',
-    'methods',
-    'tax',
-    'discounts',
-    'forecast',
-    'dishes',
-    'prep',
-    'what_if',
-    'custom',
-    'prime',
-    'actions',
-    'summaries',
-  ]) {
-    await page.goto(`/reports/${kind}`)
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports')
-    await expectGoodPage(page)
-  }
 })
+
+for (const kinds of [
+  ['hours', 'items', 'methods', 'tax', 'discounts', 'forecast', 'dishes'],
+  ['prep', 'what_if', 'custom', 'prime', 'actions', 'summaries'],
+]) {
+  test(`reports open on a phone: ${kinds.join(', ')}`, async ({ page }) => {
+    await tradingVenue(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const kind of kinds) {
+      await page.goto(`/reports/${kind}`)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports')
+      await expectGoodPage(page)
+    }
+  })
+}
 
 test('an owner changes who hears about what', async ({ page }) => {
   await signUp(page)

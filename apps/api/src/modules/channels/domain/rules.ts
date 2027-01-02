@@ -27,7 +27,7 @@ export function mayAutoAccept(
   return (
     rules.autoAccept &&
     now.storeOpen &&
-    order.problems.length === 0 &&
+    order.problems.every((p) => p === 'price_differs' && !rules.autoHoldPrices) &&
     order.totalFils <= rules.autoMaxFils &&
     now.cooking < rules.autoMaxCooking &&
     !(rules.autoHoldNotes && order.note)

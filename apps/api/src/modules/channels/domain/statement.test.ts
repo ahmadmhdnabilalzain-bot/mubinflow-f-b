@@ -134,6 +134,7 @@ describe('the small rules', () => {
       autoMaxFils: 100,
       autoMaxCooking: 2,
       autoHoldNotes: true,
+      autoHoldPrices: true,
       alertAfterMinutes: 2,
       lateAfterMinutes: 10,
       whenCutOff: 'refuse' as const,

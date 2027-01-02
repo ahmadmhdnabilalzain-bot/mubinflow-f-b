@@ -481,7 +481,7 @@
   "audit.containers_settled": "استُرد عربون عبوات",
   "notice.returnables_due": "{count} × {name} يجب إرجاعها إلى {supplier}",
   "link.tab": "صفحتهم",
-  "link.intro": "يفتح المورّد صفحته الخاصة بهذا الرابط دون حساب، ولا يرى فيها إلا طلباته وأسعاره.",
+  "link.intro": "يفتح المورّد صفحته الخاصة بهذا الرابط دون حساب، ولا يرى فيها إلا طلباته وأسعاره. وتنتهي صلاحيته بعد 90 يوماً دون استخدام.",
   "link.make": "أنشئ رابطاً",
   "link.renew": "أنشئ رابطاً جديداً",
   "link.withdraw": "ألغِ الرابط",
@@ -544,5 +544,16 @@
   "portal.order.sent": "للتسليم",
   "portal.order.partly_received": "سُلّم جزئياً",
   "portal.order.received": "تم التسليم",
-  "portal.order.cancelled": "ملغي"
+  "portal.order.cancelled": "ملغي",
+  "errors.link_ended": "انتهت صلاحية هذا الرابط. اطلب من المطعم رابطاً جديداً.",
+  "link.ended": "انتهت صلاحية الرابط. أنشئ رابطاً جديداً وأرسله.",
+  "compare.choice": "الشراء من",
+  "compare.choice_for": "{item} من {supplier}",
+  "compare.by_price": "حسب السعر",
+  "compare.preferred": "المفضّل",
+  "compare.backup": "الاحتياطي",
+  "orders.why.preferred": "المورّد المفضّل لديك",
+  "orders.why.backup": "المورّد الاحتياطي: لا سعر لهذا الصنف عند المفضّل",
+  "errors.same_supplier_twice": "يجب أن يكون الاحتياطي مورّداً آخر.",
+  "audit.preference_saved": "اختار المورّد لأحد المكوّنات"
 }
