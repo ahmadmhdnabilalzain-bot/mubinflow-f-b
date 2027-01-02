@@ -123,6 +123,7 @@
   "counter.allergy_add": "Add anyway",
   "pay.title": "Payment for order {number}",
   "pay.bill": "The bill",
+  "pay.items": "Items",
   "pay.no_table": "No table",
   "pay.address_title": "Company address needed",
   "pay.address_why": "This bill is for a company and is over AED 10,000. Its tax invoice must show the company's address. Add it before taking any money.",

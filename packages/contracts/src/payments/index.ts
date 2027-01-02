@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { Check } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
 import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
@@ -207,6 +208,8 @@ export const PayView = z.object({
   checkNumber: z.int(),
   tableNames: z.array(z.string()),
   status: z.enum(['open', 'paid']),
+  /** What is on this bill. */
+  lines: Check.shape.lines,
   /** The company the invoice is for. */
   buyer: Buyer.nullable(),
   /** Over AED 10,000 a company's address is needed first: no money can be taken until it is given. */

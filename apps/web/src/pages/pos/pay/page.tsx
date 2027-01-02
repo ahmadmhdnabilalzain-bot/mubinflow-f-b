@@ -8,6 +8,7 @@ import {
 import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
@@ -53,7 +54,7 @@ export default function PayPage() {
           {(data) =>
             data.status === 'paid' ? (
               <Paid view={data} done={done} />
-            ) : data.totalFils === 0 ? (
+            ) : data.totalFils === 0 && data.lines.length > 0 ? (
               <NothingToPay view={data} />
             ) : data.buyerAddressMissing ? (
               <AddressFirst view={data} />
@@ -174,6 +175,33 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
         </LinkButton>
       </div>
     </div>
+  )
+}
+
+/** What the money is for, with sizes and other choices, to read back to the guest. */
+function Items({ lines }: { lines: PayView['lines'] }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const localName = useLocalName()
+  const qtyText = useQtyText()
+  const optionsText = useOptionsText()
+  return (
+    <ul
+      aria-label={t('pay.items')}
+      className="max-h-64 divide-y divide-line overflow-y-auto rounded-card border border-line bg-surface px-3"
+    >
+      {lines.map((line) => (
+        <li key={line.lineId} className="flex justify-between gap-2 py-2">
+          <span className="min-w-0">
+            <span className="num">{qtyText(line)}</span> {localName(line)}
+            {line.options.length > 0 && (
+              <span className="block text-sm text-ink-soft">{optionsText(line.options)}</span>
+            )}
+          </span>
+          <span className="num">{format.amount(line.amountFils)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -298,6 +326,7 @@ function Take({
             {t('pay.change')}: <span className="num">{format.money(done.changeFils)}</span>
           </p>
         )}
+        <Items lines={view.lines} />
         {view.pending.map((attempt) => (
           <AttemptCard key={attempt.id} attempt={attempt} connected={connected} />
         ))}

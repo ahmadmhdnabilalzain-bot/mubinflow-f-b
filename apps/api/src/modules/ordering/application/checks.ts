@@ -1,6 +1,7 @@
 import {
   type Bill,
   type Buyer,
+  type Check,
   type InvoiceDocument,
   PaymentMethod,
   type SalePayment,
@@ -15,6 +16,7 @@ import { getBranch, getCompany } from '../../identity/index.ts'
 import { issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { sendLines } from './kitchen.ts'
+import { billLines } from './lines-of-check.ts'
 import { release } from './orders.ts'
 import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -133,7 +135,7 @@ export interface CheckForPayment {
   tableNames: string[]
   invoiceId: string | null
   invoiceNumber: string | null
-  lines: { lineId: string; menuItemId: string | null; qty: number; grossFils: number }[]
+  lines: (Check['lines'][number] & { menuItemId: string | null })[]
   buyer: Buyer | null
   /** The invoice could not be made as things stand, so no money may be taken yet. */
   buyerAddressMissing: boolean
@@ -174,12 +176,7 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     tableNames: names(state.tableIds),
     invoiceId: check.row.invoiceId,
     invoiceNumber: check.row.invoiceNumber,
-    lines: check.lines.map((l) => ({
-      lineId: l.lineId,
-      menuItemId: l.menuItemId,
-      qty: l.qty,
-      grossFils: l.grossFils,
-    })),
+    lines: billLines(state, check).map((l, i) => ({ ...l, menuItemId: check.lines[i]?.menuItemId ?? null })),
   }
 }
 

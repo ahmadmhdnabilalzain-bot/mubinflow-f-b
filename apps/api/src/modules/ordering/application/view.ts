@@ -3,6 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
+import { billLines } from './lines-of-check.ts'
 import { guestOf, tableNames } from './shared.ts'
 import {
   billable,
@@ -33,23 +34,12 @@ async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, Kit
 }
 
 function checkView(state: OrderState, check: OrderState['checks'][number]): Check {
-  const byId = new Map(state.lines.map((l) => [l.id, l]))
   return {
     id: check.row.id,
     number: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
     rest: check.row.rest,
-    lines: check.lines.map((l) => ({
-      lineId: l.lineId,
-      name: l.name,
-      nameAr: l.nameAr,
-      qty: l.qty,
-      soldBy: (byId.get(l.lineId)?.soldBy ?? 'portion') as Check['lines'][number]['soldBy'],
-      grossFils: l.grossFils,
-      discountFils: l.discountFils,
-      amountFils: l.amountFils,
-      options: l.options,
-    })),
+    lines: billLines(state, check),
     totals: check.totals,
     paidFils: check.paidFils,
     openFils: check.openFils,

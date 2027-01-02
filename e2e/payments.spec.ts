@@ -269,3 +269,30 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByRole('heading', { name: lang === 'en' ? 'Paid' : 'تم الدفع' })).toBeVisible()
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the counter and the pay screen say what is in each drink (${lang})`, async ({ page }) => {
+    const { company } = await venue(page)
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId: company.branchId,
+    })
+    if (lang === 'ar') await useArabic(page)
+    const latte = lang === 'en' ? 'Latte' : 'لاتيه'
+    await page.goto('/pos/counter')
+    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذه العملية' })
+    await menuItem(page, latte).click()
+    await expect(basket.getByText('Full fat')).toBeVisible()
+    await basket.getByRole('button', { name: new RegExp(`^${latte}`) }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^Oat/ }).click()
+    await button(page, lang === 'en' ? 'Save' : 'حفظ').click()
+    await expect(basket.getByText('Oat')).toBeVisible()
+    await expectGoodPage(page)
+
+    await button(page, lang === 'en' ? 'Take payment' : 'استلام الدفع').click()
+    const items = page.getByRole('list', { name: lang === 'en' ? 'Items' : 'الأصناف' })
+    await expect(items).toContainText(latte)
+    await expect(items).toContainText('Oat')
+    await expectGoodPage(page)
+  })
+}

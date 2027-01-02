@@ -23,6 +23,7 @@ import {
   toRequest,
   useBasket,
 } from '@/features/ordering/basket.ts'
+import { BasketDetails } from '@/features/ordering/basket-details.tsx'
 import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
@@ -206,7 +207,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
                     className="min-h-14 min-w-0 flex-1 text-start"
                     onClick={() => setSheet({ ...line, isNew: false })}
                   >
-                    <span className="block truncate font-medium">{localName(item)}</span>
+                    <span className="block font-medium">{localName(item)}</span>
+                    <BasketDetails line={line} items={items} allergies={allergies} showStandard />
                     <span className="text-sm text-ink-soft num">{format.amount(estimate(line, items))}</span>
                   </button>
                   <IconButton size="lg" label={ordering('sheet.less')} onClick={() => step(line, -1_000)}>
