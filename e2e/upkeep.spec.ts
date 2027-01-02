@@ -30,6 +30,16 @@ test('the owner sees that the backups are made and what is left to set up', asyn
   await expect(page.getByTestId('check-backup')).toContainText('Last backup')
 })
 
+test('the owner prints what to do when the computer breaks, before it does', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/settings/health')
+  await page.getByRole('link', { name: 'If this computer breaks' }).click()
+  await expect(page.getByRole('heading', { name: 'If the computer breaks' })).toBeVisible()
+  await expect(page.getByText('Recovery key:')).toBeVisible()
+  await expect(page.getByText('Palm Kitchen')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Print' })).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`the health page is accessible and fits a phone (${lang})`, async ({ page, baseURL }) => {
     backupWentThrough(baseURL ?? '')
@@ -42,6 +52,9 @@ for (const lang of ['en', 'ar'] as const) {
       await page.setViewportSize(size)
       await page.goto('/settings/health')
       await expect(page.getByTestId('check-backup')).toBeVisible()
+      await expectGoodPage(page)
+      await page.goto('/print/computer-broke')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expectGoodPage(page)
     }
   })

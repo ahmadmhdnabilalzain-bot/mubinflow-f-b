@@ -2,7 +2,7 @@
 
 Checked on 2 January 2027 against `claude/stage-2` (commit 7edd9f8). Later in the night more branches were pushed; they were read in a second pass and show as `being built`, or as "On claude/…" in the last column. They were still moving, so their rows can be out of date. The operator's rows (7.24.7, 7.24.8, 7.24.13, 7.24.14, 7.25.6 to 7.25.8 and request 23) were read again on `claude/operator`. Proof was read; of the tests, only those on `claude/stage-2` at 7edd9f8 were run (lint clean, 794 unit and database tests and 78 browser tests passed). The report, with the ten gaps that matter most, is [build/reports/audit.md](build/reports/audit.md).
 
-Rows 7.7 and 7.8 were brought up to date after `claude/guest-rest`; their proof names that branch's tests.
+Rows 22, 7.23.7, 7.24.1, 7.24.4, 7.24.5, 7.24.8 and 7.24.15 were brought up to date on `claude/installer`. Rows 7.7 and 7.8 were brought up to date after `claude/guest-rest`; their proof names that branch's tests.
 
 **States.** `done`: works from the screen to the database and a named test proves it. `partly`: some of it is there. `missing`: nothing usable. `being built`: on another branch, not joined yet.
 
@@ -39,15 +39,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.20 Compliance and food safety hooks | 11 | 6 | 4 | 1 | 0 |
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 5 | 3 | 0 | 0 |
-| 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
+| 7.23 Hardware | 9 | 0 | 3 | 2 | 4 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 6 | 8 | 2 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
-| **Total** | 298 | 120 | 111 | 37 | 30 |
+| **Total** | 298 | 121 | 112 | 36 | 29 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 58 | 48 | 1 | 15 |
-| Should | 148 | 58 | 55 | 21 | 14 |
+| Should | 148 | 59 | 56 | 20 | 13 |
 | Differentiator | 28 | 4 | 8 | 15 | 1 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -440,7 +440,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23.4 | M | Integrated card terminals | being built (devices) | dev: api:devices/application/terminal.ts; devices.test.ts "charges once however often the till asks" | Only a test terminal. N-Genius refuses. Payments does not call `startTerminalPayment`/`setCardTerminal`. Stage-2: amount keyed in by hand |
 | 7.23.5 | S | Label printer, scale, bump bar, kiosk, order-ready screen | being built (devices) | Stage-2: kiosk (e2e/guest-ordering "a tablet at the counter..."), pickup screen (ordering.test "shows numbers of orders without a table"), number keys as bump bar (e2e/ordering). dev: labels, scale | Label printer and scale unmerged and untried on hardware |
 | 7.23.6 | S | Card/wristband login; caller ID box; buzzers | partly | Caller pop-up from phone systems: api:inbox phone webhook; inbox.test "shows who is calling" | No card or wristband login, no buzzers, no caller ID box |
-| 7.23.7 | S | Device health page, remote assistance | being built (devices) | dev: web:pages/console/printers (ready/problem), widgets/print-problems; stage-2 devices page shows "Last used" only | Only printers and bridge. No health page for server/disk/backup. No remote assistance. On claude/installer: health page for database, disk, clock, backups, cloud line (console/health; upkeep.test; e2e/upkeep.spec.ts); nothing in deploy/ writes its backup or update reports yet; no remote assistance |
+| 7.23.7 | S | Device health page, remote assistance | partly | web:pages/console/health (upkeep.test, lines.test "names a printer that is out of paper", e2e/upkeep.spec.ts): database, disk, clock, backups, cloud line, printers, card terminal, printing computer, delivery apps, messages | No remote assistance |
 | 7.23.8 | S | UPS and 4G failover guidance | missing | nothing in docs/ on either branch | All |
 | 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | missing | none | All. No hardware has been tested |
 
@@ -448,21 +448,21 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.24.1 | M | Offline: orders, kitchen print, cash, table moves, receipts on LAN | partly | Venue server: api:ordering/two-servers.test "takes orders, voids, splits and closes"; payments two-servers "opens, sells and counts with the line down"; e2e/sync "...works without internet" | Kitchen and receipt printing is on devices. Needs a venue server: a cloud-only branch stops when internet drops. Offline reload of the till is on devices and needs https, but a venue is plain http |
+| 7.24.1 | M | Offline: orders, kitchen print, cash, table moves, receipts on LAN | partly | Venue server: api:ordering/two-servers.test "takes orders, voids, splits and closes"; payments two-servers "opens, sells and counts with the line down"; e2e/sync "...works without internet" | Kitchen and receipt printing is on devices. Needs a venue server: a cloud-only branch stops when internet drops. Offline reload of the till needs https: a venue server can have it now (docs/INSTALL.md), but it has to be set up, and offline the name needs a router entry |
 | 7.24.2 | M | No lost/duplicated order on reconnect; visible sync status | partly | api:sync/chaos.test, two-servers tests; idempotency keys (identity.test "treats a repeated request as one"); web:widgets/server-status; connection banner | Till can double an order after an allergy confirmation or a reload (see Faults) |
 | 7.24.3 | M | No dependence on one main till | done | Browser tills against one server; payments/till.test "lets one of two tills take the same bill" | The venue server itself is a single point |
-| 7.24.4 | M | Automatic backup, tested restore | done | deploy/nightly.sh, restore.sh; deploy/test.sh (backup, wipe, restore), CI job "package"; src/restored.test.ts | A failed backup is only logged; same disk unless `--backups` is given |
-| 7.24.5 | M | Encryption, MFA for managers, device revocation | partly | Sealed secrets; TOTP (identity.test); revoke (identity.test "pairs once with a code..." expects 401 after revoke); web:pages/console/devices | MFA is optional, cannot be required, not for PIN sign-in, no recovery or turn-off. Venue traffic is unencrypted http. No disk/backup encryption. On claude/security: PIN sessions get no office rights; replacing two-step needs the current code (test/security/accounts.test.ts) |
+| 7.24.4 | M | Automatic backup, tested restore | done | deploy/test.sh and deploy/box/install.test "makes the nightly backup, tries it, copies it away encrypted, and the app shows it"; upkeep.test and two-servers.test (owner told, venue and cloud) | A copy away from the computer has to be set up. The Windows version has not run on Windows |
+| 7.24.5 | M | Encryption, MFA for managers, device revocation | partly | Sealed secrets; TOTP (identity.test); revoke (identity.test "pairs once with a code..." expects 401 after revoke); web:pages/console/devices | MFA is optional, cannot be required, not for PIN sign-in, no recovery or turn-off. Venue traffic is https only where set up (docs/INSTALL.md); plain http still works. The copy away from the computer is encrypted; the disk and the backups on it are not. On claude/security: PIN sessions get no office rights; replacing two-step needs the current code (test/security/accounts.test.ts) |
 | 7.24.6 | M | Card data never stored | done | Hosted gateway pages (api:payments/infrastructure), terminal external; no card columns in migrations | Shown by reading the code only; no test can name it |
 | 7.24.7 | M | Data export at any time, incl. on leaving | done | operator: Settings, Subscription, Your data; leaving.test "hands over the records readable, without passwords, and nobody else’s" and "closes on the day"; zip.test (large groups) | Download tried by the test and the browser journey, never with a real large group |
-| 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/install.sh, update.sh, test.sh; signed licence: operator/two-servers.test "receives a signed licence when the plan changes", "loads a licence file by hand..."; standalone.test "says so, and goes on selling" | Linux+Docker only (no Windows installer). Rollback only if the migration fails (see Faults). No offline install of the database image |
+| 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/test.sh "installs without internet from the one file", "a version that does not start is taken back"; deploy/box/install.test; deploy/windows and .github/workflows/installer.yml; signed licence: operator/two-servers.test, standalone.test | The Windows installer has never been compiled or run. Not code-signed |
 | 7.24.9 | S | Remote access for owners without router ports | done | Venue opens the line; cloud passes requests: api:sync (sync.test), e2e/sync.spec | Only for cloud-linked venues. Owner's phone home page is just a greeting |
 | 7.24.10 | S | Hybrid; switch cloud/local later | partly | e2e/sync.spec (cloud to venue and "Move to the cloud") | A stand-alone venue with its own data cannot later move to a cloud |
 | 7.24.11 | S | Public API, webhooks, sandbox, scoped keys | missing | only /api/openapi.json (identity.test); inbound webhooks for payments/phone | No API keys, no outgoing webhooks, no sandbox |
 | 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
 | 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; operator leaving.test "keeps planned work out of service hours, and shows it to everybody until it is over" | The seller writes notices by hand. No uptime target and nothing measures it |
 | 7.24.14 | S | White-label and reseller console | partly | Reseller console with its own customers, prices, people, books and name: operator/resellers.test, e2e/operator "the seller adds a reseller..." | The product a restaurant sees keeps its own name and logo. What a reseller pays the seller is not billed |
-| 7.24.15 | S | Update windows outside service hours | missing | deploy/update.sh runs when typed | No window, no open-shift check. On claude/installer: only a health page text that says updates go in at night; no tool does it yet |
+| 7.24.15 | S | Update windows outside service hours | done | deploy/box/install.test "puts in no new version while a till has an open shift", "waits for the night"; timing.test; deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default and needs an address that serves signed versions. Windows not run |
 | 7.24.16 | D | Spare till takeover under a minute | partly | Pair a new screen with a code (e2e/identity); orders live on the server | No takeover test or timing; unsent basket is lost with the device; printers/drawer not re-assigned |
 
 ## 7.25 Onboarding, migration and commercial
@@ -506,7 +506,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 19 | Till, floor, printer, drawer, display, terminal, shifts | partly (hardware being built) | till/shift e2e/payments; devices branch | No: never on real hardware | Terminal and automatic receipt/drawer not wired |
 | 20 | Every UAE authority | partly | uae-rules, tax, compliance, people | No "rule by rule" proof; rules not re-checked against official texts (PLAN section 3) | FoodWatch, real e-invoice provider, official re-check |
 | 21 | Very simple setup | missing | see 7.25.1; claude/setup: setup.test | No | Setup wizard. On claude/setup: guide, sample menu, imports with undo and go-live on the server; practice mode has a screen; no wizard screen |
-| 22 | Cloud or own small server, one installer | partly | deploy/; claude/installer: upkeep.test, sync recovery.test, swap.test | No: deploy/test.sh does not install with the internet off, and would fail (compose pulls postgres) | Offline install, Windows. On claude/installer: health page, cloud restore and server swap; deploy/ unchanged |
+| 22 | Cloud or own small server, one installer | partly | deploy/test.sh (install without internet, recover, update), deploy/box/install.test, sync recovery.test, swap.test | The Windows installer has never been compiled or run |
 | 23 | Your operator console | done | Console at /operator: customers, plans, invoices, support, messages, team, resellers; apps/api/src/modules/operator/*.test.ts | Yes: e2e/operator.spec.ts "a customer is signed up, takes a plan, is invoiced and pays" | Never run with a real customer or payment |
 | 24 | No other system needed | partly | modules above; on claude/insights: /reports | No proof defined | Delivery apps, nightlife, reports, operator, hardware unfinished. On claude/nightlife and claude/operator: night screens built; operator has no screens |
 | 25 | Order from table code without waiter | done | api:ordering/guest | Yes: e2e "two phones and a waiter at one table" (pizza, "No onion", note, sent, then on /pos/kitchen); guest.test "goes straight to the kitchen and onto the bill" and "waits for staff only where an ID has to be seen" | |
