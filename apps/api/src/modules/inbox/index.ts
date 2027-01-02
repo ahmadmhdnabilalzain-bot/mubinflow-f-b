@@ -1,8 +1,10 @@
 import type { AppModule } from '../../platform/module.ts'
 import { setNoticeMessenger } from '../../platform/notices/messenger.ts'
 import { setGuestCodeSender, setGuestReceiptSender } from '../ordering/index.ts'
+import { addHealthCheck } from '../upkeep/index.ts'
 import { sendCampaigns } from './application/campaigns.ts'
 import { startDelivery } from './application/delivery.ts'
+import { messageHealth } from './application/health.ts'
 import { listeners } from './application/listeners.ts'
 import {
   canAlertStaff,
@@ -30,6 +32,8 @@ export {
   sendSupplierMessage,
   sendTrackingLink,
 } from './application/outbox.ts'
+
+addHealthCheck(messageHealth)
 
 export const inboxModule: AppModule = {
   name: 'inbox',

@@ -35,6 +35,8 @@ ok 'one command, and secrets only the owner can read'
 curl -sS "$url/" | has '<div id="root"' || fail 'the screens are not served'
 curl -sS "$url/api/health" | has '"node":"venue"' || fail 'health'
 ok 'screens and server answer'
+sorts() { [ "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select datlocprovider from pg_database where datname = 'mubinflow'")" = i ]; }
+sorts || fail 'the database does not sort with ICU'
 post /identity/sign-up '{"companyName":"Palm","ownerName":"Noura","email":"owner@example.com","password":"correct horse battery","language":"en","branch":{"name":"Marina","emirate":"DXB","venueTypes":["restaurant"]}}' >/dev/null || fail 'sign up'
 [ -n "$(token)" ] || fail 'sign in'
 ok 'a company can sign up and sign in'
@@ -79,6 +81,7 @@ docker compose down -v >/dev/null 2>&1
 session=$(token)
 [ -n "$session" ] || fail 'sign in after restoring'
 curl -sS --fail-with-body -H "authorization: Bearer $session" "$url/api/files/$file" | cmp -s - compose.yaml || fail 'the file is gone'
+sorts || fail 'the restored database does not sort with ICU'
 ok 'people, passwords and files are back'
 [ "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select count(*) from platform.audit where action = 'sync.backup_restored'")" = 1 ] || fail 'the step after restoring did not run'
 ok 'invoices go on with a new prefix'
@@ -125,6 +128,7 @@ printf 'FROM %s\nUSER root\nRUN echo "process.exit(1)" > /app/apps/api/src/main.
 ./update.sh "$dead" --yes >/dev/null 2>&1 && fail 'took a version that does not start'
 [ -n "$(token)" ] || fail 'the old version did not come back'
 [ -z "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select to_regclass('public.half_done')")" ] || fail 'the database was not put back'
+sorts || fail 'the database put back after the update does not sort with ICU'
 ok 'a version that does not start is taken back, database and all'
 branch=$(curl -sS -H "authorization: Bearer $(token)" "$url/api/identity/me" | sed -n 's/.*"branches":\[{"id":"\([^"]*\)".*/\1/p')
 post /payments/shifts '{"drawer":"Front","floatFils":0}' -H "authorization: Bearer $(token)" -H "x-branch-id: $branch" >/dev/null || fail 'open a shift'

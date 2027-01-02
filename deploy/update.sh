@@ -45,7 +45,8 @@ sed -i "s|^MF_IMAGE=.*|MF_IMAGE=$old|" .env
 docker compose stop app
 in_backup() { docker compose exec -T backup "$@"; }
 # Nothing was sold since the backup, so going back to it loses nothing.
-in_backup psql -qd postgres -c 'drop database mubinflow with (force)' -c 'create database mubinflow'
+in_backup psql -qd postgres -c 'drop database mubinflow with (force)' \
+  -c "create database mubinflow template template0 locale_provider icu icu_locale 'en-US'"
 in_backup pg_restore --exit-on-error --no-owner --dbname=mubinflow "/backups/$backup"
 ./install.sh
 mkdir -p "$(setting MF_BACKUP_DIR)/status"

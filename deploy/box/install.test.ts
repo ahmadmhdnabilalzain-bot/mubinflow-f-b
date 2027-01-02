@@ -225,6 +225,9 @@ describe('a computer in a venue', () => {
     await healthy()
     expect(await signIn()).toBeTruthy()
     await startCluster(settings)
+    expect(
+      await query(settings, 'select datlocprovider from pg_database where datname = current_database()'),
+    ).toBe('i')
     // Invoices go on with a new series: sales after the copy may have used the next numbers.
     expect(
       await query(settings, "select count(*) from platform.audit where action = 'sync.backup_restored'"),

@@ -29,6 +29,8 @@ services:
       POSTGRES_USER: mubinflow
       POSTGRES_PASSWORD: ${MF_ADMIN_PASSWORD:?Run install.sh first}
       POSTGRES_DB: mubinflow
+      # Lists sort the way people read, in Arabic too. Only read when the database is first made.
+      POSTGRES_INITDB_ARGS: --locale-provider=icu --icu-locale=en-US
     volumes: [db:/var/lib/postgresql/data]
     shm_size: 256m
     stop_grace_period: 1m
