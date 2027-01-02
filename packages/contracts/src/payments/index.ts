@@ -4,6 +4,7 @@ import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { Phone } from '../reservations/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Language, Ok, Page, paged } from '../shared/fields.ts'
+import { WalletLinks } from '../shared/wallet.ts'
 import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
@@ -553,6 +554,16 @@ export const giftPublicApi = {
     params: GiftBranch,
     body: GiftOrderInput,
     response: z.object({ payUrl: z.string() }),
+  }),
+  wallet: endpoint({
+    method: 'GET',
+    path: '/public/payments/gift-cards/:branchId/orders/:id/wallet',
+    summary: 'A gift card for the buyer’s wallet, while the buyer may see its code',
+    access: 'public',
+    limit: { max: 60, minutes: 10 },
+    secret: true,
+    params: z.object({ branchId: Id, id: Id }),
+    response: WalletLinks,
   }),
   status: endpoint({
     method: 'GET',

@@ -13,6 +13,7 @@ import {
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { renderSVG } from 'uqr'
+import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -237,6 +238,7 @@ function Shop({ current }: { current: ShopState }) {
             </div>
           </div>
         )}
+        {current.enabled && <BrandPages url={url} />}
         <Toggle label={t('guests.shop_on')} checked={form.enabled} onChange={(enabled) => set({ enabled })} />
         {form.enabled && (
           <>
@@ -551,5 +553,35 @@ function OwnAddress() {
         )}
       </div>
     </Card>
+  )
+}
+
+/** A kitchen that runs several brands gives each its own page and code. */
+function BrandPages({ url }: { url: string }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const { me } = useSession()
+  if (me.brands.length < 2) return null
+  return (
+    <ul className="grid gap-3" aria-label={t('guests.brand_pages')}>
+      {me.brands.map((brand) => {
+        const own = `${url}${url.includes('?') ? '&' : '?'}brand=${brand.id}`
+        return (
+          <li key={brand.id} className="flex flex-wrap items-center gap-4 rounded-control bg-sunken p-3">
+            <img
+              className="size-28 bg-white p-1"
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(own))}`}
+              alt={t('guests.brand_code', { brand: localName(brand) })}
+            />
+            <div>
+              <p className="font-medium">{localName(brand)}</p>
+              <a className="text-brand underline" href={own} target="_blank" rel="noreferrer" dir="ltr">
+                {own}
+              </a>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
