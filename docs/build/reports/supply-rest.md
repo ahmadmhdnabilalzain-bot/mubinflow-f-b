@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `a69715b` (with `claude/stage-2` at `0426882` merged in). Only this report comes after it.
+`claude/supply-rest`, code at `a69715b` (with `claude/stage-2` at `0426882` merged in, and tested). After it come only this report and a merge of `01e52dd`, which changed `docs/HANDOVER.md` alone.
 
 ## 2. What a user can now do
 
