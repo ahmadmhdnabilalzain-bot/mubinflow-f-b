@@ -45,8 +45,11 @@ async function savedBefore(ctx: Ctx, sendingKey: string) {
 export async function receive(
   ctx: Ctx,
   input: Input,
-  /** came: the day the goods arrived, when that is not today. */
-  options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
+  /**
+   * came: the day the goods arrived, when that is not today. billed: the prices are the bill's own, where a line of
+   * nothing is written down by the supplier.
+   */
+  options: { checkTemperature: boolean; came?: string; billed?: boolean } = { checkTemperature: true },
 ) {
   // Before anything is judged: the order may have moved on because of this very delivery.
   const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
@@ -168,8 +171,10 @@ export async function receive(
         }
       }
     }
-    const priceFils = known ? (known[i] ?? 0) : line.priceFils
-    if (priceFils === null || priceFils === undefined) {
+    // Nothing paid for on this line: free or sent back, so there is no price to ask for.
+    const priceFils = known ? (known[i] ?? 0) : (line.priceFils ?? (line.packs === 0 ? 0 : null))
+    // Goods taken in at nothing raise the stock and lower what it cost: a free delivery is counted as free packs.
+    if (priceFils === null || (priceFils === 0 && line.packs > 0 && !known && !options.billed)) {
       throw invalid('price_needed', `${ingredient.name}: enter the price`, { name: ingredient.name })
     }
     return {

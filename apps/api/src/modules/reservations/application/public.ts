@@ -584,14 +584,27 @@ export async function moveByGuest(
   await mustBeOffered(ctx, input.date, input.time, input.partySize, row.id)
   const { tableId, confirmedAge, ...when } = input
   if (!tableId) {
-    await change(ctx, row.id, when)
+    await change(ctx, row.id, when, { byGuest: true })
   } else {
     const picked = await pickTables(ctx, { ...input, tableId, ignore: row.id })
     ageNeeded(picked.table.ageAsk, Math.max(confirmedAge ?? 0, row.ageConfirmed ?? 0))
-    await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true })
+    await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true, byGuest: true })
   }
   await payForMove(ctx, row, rules.holdMinutes)
 }
+
+const kept = (row: Row) => ({
+  businessDay: row.businessDay,
+  startsAt: row.startsAt,
+  durationMinutes: row.durationMinutes,
+  partySize: row.partySize,
+  tableIds: row.tableIds,
+  depositFils: Number(row.depositFils),
+  noShowFeeFils: Number(row.noShowFeeFils),
+  minSpendFils: Number(row.minSpendFils),
+  depositTerms: row.depositTerms,
+  spendTerms: row.spendTerms,
+})
 
 /** A move that asks for more in advance keeps the table only while it is paid, as a new booking does. */
 async function payForMove(ctx: Ctx, before: Row, holdMinutes: number): Promise<void> {
@@ -604,8 +617,15 @@ async function payForMove(ctx: Ctx, before: Row, holdMinutes: number): Promise<v
   if (owed && !payBy && asksMore && after.spendTerms && (await takesOnline(ctx))) {
     payBy = new Date(ctx.now.getTime() + holdMinutes * 60_000).toISOString()
   }
-  if (payBy === after.payBy) return
-  await ctx.tx.updateTable('reservations.reservation').set({ payBy }).where('id', '=', after.id).execute()
+  // Somebody who has paid something keeps it: should this raise lapse, they get back the booking they had.
+  const beforeRaise =
+    payBy && (paid > 0 || Number(after.aheadFils) > 0) ? (before.beforeRaise ?? kept(before)) : null
+  if (payBy === after.payBy && !beforeRaise === !after.beforeRaise) return
+  await ctx.tx
+    .updateTable('reservations.reservation')
+    .set({ payBy, beforeRaise: beforeRaise ? JSON.stringify(beforeRaise) : null })
+    .where('id', '=', after.id)
+    .execute()
   await ctx.live('reservations', { id: after.id })
 }
 
@@ -638,7 +658,7 @@ export async function myAllergies(
       throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
     }
     if ([...allergies].sort().join() !== [...row.allergies].sort().join()) {
-      await change(c, row.id, { allergies })
+      await change(c, row.id, { allergies }, { byGuest: true })
       await c.notify({
         kind: 'reservations.allergy_changed',
         severity: 'warning',

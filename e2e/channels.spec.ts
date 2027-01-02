@@ -276,7 +276,7 @@ test('a courier company is added, priced and booked for a paid order', async ({ 
 
   await page.getByRole('tab', { name: 'Deliveries' }).click()
   const card = page.getByRole('article').filter({ hasText: 'Jumeirah' })
-  await card.getByRole('button', { name: 'Ask Practice riders for a price' }).click()
+  await card.getByRole('button', { name: 'Compare couriers' }).click()
   await card.getByRole('button', { name: /^Book for/ }).click()
   await expect(card).toContainText('Practice riders · Booked')
   await expectGoodPage(page)

@@ -381,8 +381,17 @@ export async function disconnect(ctx: Ctx, key: ConnectionKey): Promise<void> {
     ctx.require('channels.manage')
     // Switched off, not forgotten: the keys stay for the day it is switched on again.
     for (const c of (await courierAccounts(ctx)).filter((account) => account.active)) {
-      const { id, name, provider, auto } = c
-      await saveCourier(ctx, id, { name, provider, auto, active: false, fields: {} })
+      const { id, name, provider, auto, areas, etaMinutes, priority } = c
+      await saveCourier(ctx, id, {
+        name,
+        provider,
+        auto,
+        areas,
+        etaMinutes,
+        priority,
+        active: false,
+        fields: {},
+      })
     }
   } else if (key === 'booking_sites') {
     ctx.require('reservations.settings')
