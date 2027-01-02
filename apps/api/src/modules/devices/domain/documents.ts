@@ -148,6 +148,7 @@ export interface TicketDish {
 
 export interface TicketHead {
   orderNumber: number
+  brand?: string | null
   tableNames: readonly string[]
   channel: string
   customerName: string | null
@@ -227,6 +228,7 @@ export function ticketRows(
       ? [{ type: 'banner' as const, text: both(words, 'paper.rush') }]
       : []),
     center(station, { bold: true }),
+    ...(head.brand ? [center(head.brand, { size: 2, bold: true })] : []),
     center(where, { size: 3, bold: true }),
     pair(`${both(words, 'paper.order')} #${head.orderNumber}`, clock(head.at), { size: 2 }),
     ...(head.waiterName ? [pair(both(words, 'paper.waiter'), head.waiterName)] : []),

@@ -431,6 +431,8 @@ export const Ticket = z.object({
   orderNumber: z.int(),
   channel: Channel,
   practice: z.boolean(),
+  /** Whose food it is, where one kitchen cooks for several brands. */
+  brand: z.string().nullable(),
   tableNames: z.array(z.string()),
   handover: Handover.nullable(),
   car: z.string().nullable(),
