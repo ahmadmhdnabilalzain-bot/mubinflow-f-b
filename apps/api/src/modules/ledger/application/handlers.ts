@@ -129,6 +129,10 @@ export async function onSupplierCredit(ctx: Ctx, credit: EventPayload<'purchasin
     .execute()
 }
 
+export async function onRebate(ctx: Ctx, rebate: EventPayload<'purchasing.rebate_received'>) {
+  await post(ctx, rules.rebateDraft(rebate, await claimableVat(ctx, rebate.vatFils)))
+}
+
 const post = (ctx: Ctx, draft: rules.Draft) => postDraft(ctx, draft).then(() => undefined)
 
 export const onCaptured = (ctx: Ctx, p: EventPayload<'payments.captured'>) =>

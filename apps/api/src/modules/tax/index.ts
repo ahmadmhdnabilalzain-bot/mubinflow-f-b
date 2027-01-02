@@ -12,6 +12,7 @@ import {
   purchaseFromCredit,
   purchaseFromExpense,
   purchaseFromPayout,
+  purchaseFromRebate,
   saleFromAsset,
 } from './application/purchases.ts'
 import { taxRoutes } from './http/routes.ts'
@@ -46,6 +47,7 @@ export const taxModule: AppModule = {
     on('tax.credit_note_issued', 'tax.queue_einvoice_credit', queueCreditNote),
     on('purchasing.bill_posted', 'tax.purchase_from_bill', purchaseFromBill),
     on('purchasing.supplier_credit_posted', 'tax.purchase_from_credit', purchaseFromCredit),
+    on('purchasing.rebate_received', 'tax.purchase_from_rebate', purchaseFromRebate),
     on('ledger.expense_recorded', 'tax.purchase_from_expense', purchaseFromExpense),
     on('ledger.supplier_paid', 'tax.cash_paid_to_supplier', noteCashPayment),
     on('payments.settled', 'tax.purchase_from_payout', purchaseFromPayout),

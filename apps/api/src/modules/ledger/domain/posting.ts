@@ -466,6 +466,30 @@ export function supplierCreditDraft(
   }
 }
 
+/**
+ * A rebate the supplier owed and has now given: off what is owed to them, or money in the bank. It lowers the cost of
+ * what was sold; VAT the company cannot claim stays in that figure.
+ */
+export function rebateDraft(
+  rebate: EventPayload<'purchasing.rebate_received'>,
+  claimableVatFils: number,
+): Draft {
+  const about = { partyId: rebate.supplierId }
+  const totalFils = rebate.netFils + rebate.vatFils
+  return {
+    sourceType: 'rebate',
+    sourceKey: rebate.receivedId,
+    date: rebate.date,
+    memoKey: 'rebate',
+    memo: { supplier: rebate.supplierName },
+    lines: [
+      rebate.how === 'money' ? debit('bank', totalFils) : debit('payables', totalFils, about),
+      credit('rebates', totalFils - claimableVatFils),
+      credit('vat_input', claimableVatFils),
+    ],
+  }
+}
+
 const monthRange = (month: string) => {
   const [y, m] = month.split('-').map(Number) as [number, number]
   const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)

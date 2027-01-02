@@ -162,6 +162,23 @@ export async function saleFromAsset(ctx: Ctx, sale: EventPayload<'ledger.asset_s
     .execute()
 }
 
+/** The VAT inside a rebate was claimed with the purchases it is for, so it is given back. */
+export async function purchaseFromRebate(ctx: Ctx, rebate: EventPayload<'purchasing.rebate_received'>) {
+  if (rebate.vatFils === 0) return
+  // A business without a tax number never claimed it.
+  const claimed = (await entityAt(ctx, ctx.branchId, rebate.date)).trn
+  await record(ctx, {
+    sourceType: 'supplier_credit',
+    sourceId: rebate.receivedId,
+    number: `Rebate ${rebate.date}`,
+    date: rebate.date,
+    party: rebate.supplierName,
+    netFils: -rebate.netFils,
+    vatFils: -rebate.vatFils,
+    recoverableVatFils: claimed ? -rebate.vatFils : 0,
+  })
+}
+
 /**
  * A payout arrives with the company's fee already taken out, VAT included. That VAT is claimed like any other
  * purchase. The fee's invoice must then not be entered again as a bill or an expense.
