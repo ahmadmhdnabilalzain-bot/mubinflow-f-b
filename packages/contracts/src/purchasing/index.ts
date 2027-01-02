@@ -622,6 +622,8 @@ export const ReceiptLineInput = z.object({
   refuseReason: OptionalText,
 })
 export const ReceiptInput = z.object({
+  /** Made by the screen once per form and kept until an answer comes. */
+  sendingKey: Id.nullish(),
   supplierId: Id,
   orderId: Id.nullish(),
   /** The delivery note number. */
@@ -1463,7 +1465,12 @@ export const purchasingApi = {
     access: 'purchasing.receive',
     scope: 'branch',
     body: ReceiptInput,
-    response: z.object({ id: Id, valueFils: z.int().nullable() }),
+    response: z.object({
+      id: Id,
+      valueFils: z.int().nullable(),
+      /** Set when this form had already been saved: what is there. */
+      already: z.object({ number: z.int(), lines: z.array(z.string()) }).optional(),
+    }),
   }),
 
   returnables: endpoint({

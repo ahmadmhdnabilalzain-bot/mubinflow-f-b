@@ -119,4 +119,4 @@ Not done: a missed upsell brings no lesson by itself (nothing records what was o
 | `pnpm build` | `12124f57`, `066fa21d` | passed |
 | `pnpm e2e` (all) | `12124f57` | 382 passed, 2 failed, both in `ordering.spec.ts` |
 | ordering, people and AI journeys | `066fa21d` (newest stage-5) | 47 passed, 1 failed: `ordering.spec.ts:946`, whose `/Latte/` now matches the till's "One more Latte" and "One less Latte" too |
-| `deploy/test.sh` | not run again after `aa0b6f43` | |
+| `deploy/test.sh` | `df507a90` | "All good" |

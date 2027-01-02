@@ -23,6 +23,31 @@ export interface CatalogAvailability {
   haveItSince: string | null
 }
 
+export interface CatalogBranchFreedom {
+  id: string
+  companyId: string
+  branchId: string
+  priceBandBp: Generated<number>
+  mayHide: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogBranchItem {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  priceFils: number | null
+  hidden: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogComboChoice {
   id: string
   companyId: string
@@ -1470,6 +1495,9 @@ export interface GuestsCampaign {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  goal: string | null
+  guestIds: string[] | null
+  holdoutPercent: Generated<number>
 }
 
 export interface GuestsCampaignMessage {
@@ -1481,7 +1509,7 @@ export interface GuestsCampaignMessage {
   address: string
   language: string
   body: string
-  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled'
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'held'
   dueAt: string
   sentAt: string | null
   createdAt: Generated<string>
@@ -3882,6 +3910,7 @@ export interface OrderingOrderLine {
   rowVersion: Generated<number>
   rowNode: string | null
   clientKey: string | null
+  priceSet: Generated<boolean>
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
 }
@@ -4768,6 +4797,8 @@ export interface PeopleNote {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  toDay: string | null
+  toUserId: string | null
 }
 
 export interface PeopleNoteTranslation {
@@ -5387,6 +5418,32 @@ export interface PlatformTableRegistry {
   appendOnly: boolean
 }
 
+export interface PublicpagePage {
+  id: string
+  companyId: string
+  branchId: string
+  slug: string
+  published: Generated<boolean>
+  content: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PublicpageVisit {
+  id: string
+  companyId: string
+  branchId: string
+  source: 'direct' | 'instagram' | 'google' | 'print'
+  step: 'view' | 'dine_in' | 'delivery' | 'pickup' | 'booked'
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingBill {
   id: string
   companyId: string
@@ -5667,6 +5724,7 @@ export interface PurchasingReceipt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sendingKey: string | null
 }
 
 export interface PurchasingReceiptLine {
@@ -7317,6 +7375,8 @@ export interface UpkeepRun {
 
 export interface DB {
   'catalog.availability': CatalogAvailability
+  'catalog.branchFreedom': CatalogBranchFreedom
+  'catalog.branchItem': CatalogBranchItem
   'catalog.comboChoice': CatalogComboChoice
   'catalog.comboStep': CatalogComboStep
   'catalog.item': CatalogItem
@@ -7635,6 +7695,8 @@ export interface DB {
   'platform.syncTable': PlatformSyncTable
   'platform.syncWaiting': PlatformSyncWaiting
   'platform.tableRegistry': PlatformTableRegistry
+  'publicpage.page': PublicpagePage
+  'publicpage.visit': PublicpageVisit
   'purchasing.bill': PurchasingBill
   'purchasing.billDraft': PurchasingBillDraft
   'purchasing.billLine': PurchasingBillLine

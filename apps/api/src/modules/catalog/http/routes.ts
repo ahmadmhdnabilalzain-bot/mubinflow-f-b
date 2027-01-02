@@ -1,6 +1,7 @@
 import { catalogApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { availabilityBoard, getSettings, saveSettings, setAvailability } from '../application/availability.ts'
+import { branchMenu, freedoms, saveBranchItem, saveFreedom } from '../application/branch-menu.ts'
 import { archiveGroup, listGroups, saveGroup } from '../application/groups.ts'
 import { importItems } from '../application/import.ts'
 import { itemIndex } from '../application/item-index.ts'
@@ -19,6 +20,10 @@ import { saveUpsell, upsells } from '../application/upsells.ts'
 import * as versions from '../application/versions.ts'
 
 export function catalogRoutes(implement: Implement): void {
+  implement(api.branchFreedoms, (ctx) => freedoms(ctx))
+  implement(api.saveBranchFreedom, (ctx, { body }) => saveFreedom(ctx, body))
+  implement(api.branchMenu, (ctx) => branchMenu(ctx))
+  implement(api.saveBranchItem, (ctx, { params, body }) => saveBranchItem(ctx, params.id, body))
   implement(api.itemIndex, itemIndex)
   implement(api.madePictures, (ctx) => made.madePictures(ctx))
   implement(api.saveMadePictures, (ctx, { body }) => made.saveMadePictures(ctx, body))

@@ -143,27 +143,38 @@ export function ItemSheet({
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState('')
   const [agreed, setAgreed] = useState(false)
-  // One dish per step of a set menu, with that dish's own choices.
-  const [steps, setSteps] = useState<Record<string, { itemId: string; picked: Picked }>>(() =>
+  // The dishes chosen in each step of a set menu, with each dish's own choices.
+  type Chosen = { itemId: string; picked: Picked }
+  const [steps, setSteps] = useState<Record<string, Chosen[]>>(() =>
     Object.fromEntries(
       item.comboSteps.flatMap((s) => {
         const only = s.choices.length === 1 ? items.get(s.choices[0]?.itemId ?? '') : undefined
-        return only ? [[s.id, { itemId: only.id, picked: defaults(only) }]] : []
+        return only ? [[s.id, [{ itemId: only.id, picked: defaults(only) }]]] : []
       }),
     ),
   )
-  const choices = item.comboSteps.flatMap((s) => {
-    const chosen = steps[s.id]
-    return chosen
-      ? [
-          {
-            stepId: s.id,
-            menuItemId: chosen.itemId,
-            options: optionsOf(items.get(chosen.itemId), chosen.picked),
-          },
-        ]
-      : []
-  })
+  const choices = item.comboSteps.flatMap((s) =>
+    (steps[s.id] ?? []).map((chosen) => ({
+      stepId: s.id,
+      menuItemId: chosen.itemId,
+      options: optionsOf(items.get(chosen.itemId), chosen.picked),
+    })),
+  )
+  /** A step of one swaps its dish; a step of several takes dishes until it is full, and a tap takes one out. */
+  const pick = (step: { id: string; max: number }, dish: GuestItem) => {
+    const now = steps[step.id] ?? []
+    const without = now.filter((c) => c.itemId !== dish.id)
+    const added = { itemId: dish.id, picked: defaults(dish) }
+    const next =
+      step.max === 1
+        ? [added]
+        : without.length < now.length
+          ? without
+          : now.length < step.max
+            ? [...now, added]
+            : now
+    setSteps({ ...steps, [step.id]: next })
+  }
   const input: GuestLineInput = {
     menuItemId: item.id,
     qty: qty * 1000,
@@ -176,9 +187,14 @@ export function ItemSheet({
   const ready =
     complete(item, picked) &&
     item.comboSteps.every((s) => {
-      const chosen = steps[s.id]
-      const dish = chosen && items.get(chosen.itemId)
-      return s.min === 0 || (dish !== undefined && complete(dish, chosen?.picked ?? {}))
+      const chosen = steps[s.id] ?? []
+      return (
+        chosen.length >= s.min &&
+        chosen.every((c) => {
+          const dish = items.get(c.itemId)
+          return dish !== undefined && complete(dish, c.picked)
+        })
+      )
     }) &&
     (conflicts.length === 0 || agreed)
   const orderable = canOrder && !item.soldOut && !item.askStaff
@@ -261,11 +277,17 @@ export function ItemSheet({
           <>
             <Choices item={item} picked={picked} onChange={setPicked} />
             {item.comboSteps.map((step) => {
-              const chosen = steps[step.id]
-              const dish = chosen && items.get(chosen.itemId)
+              const chosen = steps[step.id] ?? []
               return (
                 <fieldset key={step.id} className="grid gap-2">
-                  <legend className="mb-1 font-semibold">{x.name(step)}</legend>
+                  <legend className="mb-1 font-semibold">
+                    {x.name(step)}
+                    {step.max > 1 && (
+                      <span className="ms-2 font-normal text-ink-soft">
+                        {x.t('picked_of', { picked: chosen.length, count: step.max })}
+                      </span>
+                    )}
+                  </legend>
                   <div className="flex flex-wrap gap-2">
                     {step.choices.map((c) => {
                       const option = items.get(c.itemId)
@@ -273,14 +295,12 @@ export function ItemSheet({
                         <button
                           key={c.itemId}
                           type="button"
-                          aria-pressed={chosen?.itemId === c.itemId}
+                          aria-pressed={chosen.some((x) => x.itemId === c.itemId)}
                           disabled={option.soldOut || option.askStaff !== null}
-                          onClick={() =>
-                            setSteps({ ...steps, [step.id]: { itemId: c.itemId, picked: defaults(option) } })
-                          }
+                          onClick={() => pick(step, option)}
                           className={cx(
                             'min-h-12 rounded-control border px-4 disabled:opacity-50',
-                            chosen?.itemId === c.itemId
+                            chosen.some((x) => x.itemId === c.itemId)
                               ? 'border-brand bg-brand text-on-brand'
                               : 'border-line bg-surface',
                           )}
@@ -292,15 +312,24 @@ export function ItemSheet({
                       ) : null
                     })}
                   </div>
-                  {dish && (
-                    <Choices
-                      item={dish}
-                      picked={chosen.picked}
-                      onChange={(next) =>
-                        setSteps({ ...steps, [step.id]: { itemId: dish.id, picked: next } })
-                      }
-                    />
-                  )}
+                  {chosen.map((c) => {
+                    const dish = items.get(c.itemId)
+                    return dish ? (
+                      <Choices
+                        key={c.itemId}
+                        item={dish}
+                        picked={c.picked}
+                        onChange={(next) =>
+                          setSteps({
+                            ...steps,
+                            [step.id]: chosen.map((o) =>
+                              o.itemId === c.itemId ? { ...o, picked: next } : o,
+                            ),
+                          })
+                        }
+                      />
+                    ) : null
+                  })}
                 </fieldset>
               )
             })}
