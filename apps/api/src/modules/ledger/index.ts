@@ -52,6 +52,7 @@ export const ledgerModule: AppModule = {
     on('people.payroll_approved', 'ledger.payroll', h.onPayroll),
     on('people.payroll_paid', 'ledger.payroll_paid', h.onPayrollPaid),
     on('people.advance_paid', 'ledger.advance', h.onAdvance),
+    on('compliance.fine_paid', 'ledger.fine', h.onFinePaid),
     on('guests.points_changed', 'ledger.points', h.onPoints),
     on('guests.credit_changed', 'ledger.stored_value', h.onCreditChange),
     onArrival(['ledger.charge'], 'ledger.account_charges_arrived', (ctx, { table, ids }) =>

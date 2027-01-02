@@ -1016,6 +1016,52 @@ export interface ComplianceEquipmentEvent {
   rowNode: string | null
 }
 
+export interface ComplianceFine {
+  id: string
+  companyId: string
+  branchId: string
+  visitViolationId: string | null
+  authority: string
+  reference: string | null
+  category: 'food_safety' | 'licence' | 'municipality' | 'labour' | 'tax' | 'alcohol_shisha' | 'traffic' | 'other'
+  what: string
+  place: string | null
+  issuedOn: string
+  amountFils: number
+  payBy: string | null
+  objectBy: string | null
+  fileIds: Generated<string[]>
+  prevention: string | null
+  preventionUserId: string | null
+  preventionDue: string | null
+  recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceFineStep {
+  id: string
+  companyId: string
+  branchId: string
+  fineId: string
+  kind: 'objected' | 'decided' | 'paid' | 'prevented' | 'withdrawn'
+  happenedOn: string
+  outcome: 'upheld' | 'reduced' | 'cancelled' | null
+  amountFils: number | null
+  payBy: string | null
+  paidFrom: string | null
+  reference: string | null
+  note: string | null
+  proofIds: Generated<string[]>
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceIdCheck {
   id: string
   companyId: string
@@ -1292,6 +1338,36 @@ export interface ComplianceVisit {
   fileIds: Generated<string[]>
   recordedByName: string
   recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceWallCheck {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  state: 'ok' | 'missing' | 'old' | 'damaged'
+  photoId: string | null
+  note: string | null
+  recordId: string | null
+  checkedByName: string
+  checkedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceWallItem {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  title: string | null
+  notNeededReason: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3331,6 +3407,51 @@ export interface LedgerMonthTotal {
   month: string
   debitFils: number
   creditFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerPartner {
+  id: string
+  companyId: string
+  name: string
+  userId: string | null
+  fromMonth: string
+  endedMonth: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerPartnerPayment {
+  id: string
+  companyId: string
+  partnerId: string
+  date: string
+  kind: 'paid_out' | 'put_in'
+  amountFils: number
+  money: string
+  note: string | null
+  entryId: string
+  cancelled: Generated<boolean>
+  recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerPartnerShare {
+  id: string
+  companyId: string
+  partnerId: string
+  fromMonth: string
+  shareBp: number
+  setByName: string
+  setAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8312,6 +8433,8 @@ export interface DB {
   'compliance.chemical': ComplianceChemical
   'compliance.equipment': ComplianceEquipment
   'compliance.equipmentEvent': ComplianceEquipmentEvent
+  'compliance.fine': ComplianceFine
+  'compliance.fineStep': ComplianceFineStep
   'compliance.idCheck': ComplianceIdCheck
   'compliance.incident': ComplianceIncident
   'compliance.incidentNote': ComplianceIncidentNote
@@ -8327,6 +8450,8 @@ export interface DB {
   'compliance.sentLine': ComplianceSentLine
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
+  'compliance.wallCheck': ComplianceWallCheck
+  'compliance.wallItem': ComplianceWallItem
   'devices.bridge': DevicesBridge
   'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
@@ -8447,6 +8572,9 @@ export interface DB {
   'ledger.line': LedgerLine
   'ledger.loan': LedgerLoan
   'ledger.monthTotal': LedgerMonthTotal
+  'ledger.partner': LedgerPartner
+  'ledger.partnerPayment': LedgerPartnerPayment
+  'ledger.partnerShare': LedgerPartnerShare
   'ledger.payment': LedgerPayment
   'ledger.periodLock': LedgerPeriodLock
   'ledger.receipt': LedgerReceipt

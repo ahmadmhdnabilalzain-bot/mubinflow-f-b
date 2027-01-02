@@ -328,6 +328,8 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['money/accounts', 'accounting'],
   ['money/customer-accounts', 'accounting'],
   ['money/month-end', 'accounting'],
+  ['money/partners', 'accounting'],
+  ['money/my-share', 'accounting'],
   ['pos/accounts', 'accounting'],
   ['print/asset-sale', 'accounting'],
   ['print/bank-report', 'accounting'],

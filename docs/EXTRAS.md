@@ -166,7 +166,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
 | E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
-| E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | idea |
+| E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | done (claude/x-business): `/money/partners`, `/money/my-share`, not yet on main |
 | E87 | Ready to sell or franchise: three years of clean figures, contracts and licences in one sealed folder | A better price for the business | idea |
 | E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | done (claude/x-decisions) |
 
@@ -175,10 +175,10 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E89 | Inspection report read in: the paper or PDF is kept, readable and searchable, each remark becomes a task with a person, a deadline and a photo of the repair | The owner's own wish | building (segments) |
-| E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | idea |
+| E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | done (claude/x-business): `/compliance/fines`, not yet on main |
 | E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | building (segments) |
 | E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
-| E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | idea |
+| E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | done (claude/x-business): `/compliance/walk`, not yet on main |
 | E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | idea |
 
 ## Nights, beach and events

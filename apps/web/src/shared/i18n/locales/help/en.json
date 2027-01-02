@@ -310,5 +310,13 @@
   "came-back.body": "Only dishes you served or cooked. Write your side; managers read it beside the record.",
   "came-back.first": "Write what happened and tap Add my side.",
   "containers.body": "Trays, pots and other things that go out with food. See who has one, since when, and the deposit held.",
-  "containers.first": "List your pots and trays, then lend one out."
+  "containers.first": "List your pots and trays, then lend one out.",
+  "compliance/fines.body": "Every fine with its last day to pay or object, what was done about it and what stops the next one. You are reminded before each day.",
+  "compliance/fines.first": "Write in the last fine you received",
+  "compliance/walk.body": "The papers, signs and notices that must be seen on the wall of this branch, with their dates. Photograph each one; you are asked to look again when a paper is renewed or thirty days have passed.",
+  "compliance/walk.first": "Walk through the list with your phone",
+  "money/partners.body": "Each partner’s share of the profit, taken from the books month by month. Money paid out or put in is booked here, once.",
+  "money/partners.first": "Add the first partner and their share",
+  "money/my-share.body": "Your own statement as a partner. It shows the profit of the business, your part and what was paid to you.",
+  "money/my-share.first": "Choose a month to read its statement"
 }

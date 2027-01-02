@@ -334,5 +334,6 @@
   "setting.tax.einvoicing": "E-invoicing",
   "setting.tax.group": "Tax group",
   "setting.tax.intercompany": "Sales between own companies",
-  "setting.tax.refund_claims": "VAT refund claims"
+  "setting.tax.refund_claims": "VAT refund claims",
+  "role.partner": "Partner"
 }
