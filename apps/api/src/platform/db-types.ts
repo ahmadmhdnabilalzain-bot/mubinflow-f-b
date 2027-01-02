@@ -3991,6 +3991,8 @@ export interface PaymentsAttempt {
   rowNode: string | null
   linkId: string | null
   payPage: NullableJson
+  cardScheme: string | null
+  cardArea: string | null
 }
 
 export interface PaymentsCashMovement {
@@ -4050,6 +4052,35 @@ export interface PaymentsDepositSlip {
   bankedFils: number | null
 }
 
+export interface PaymentsFeeClaim {
+  id: string
+  companyId: string
+  settlementId: string
+  state: 'claimed' | 'recovered' | 'accepted'
+  byName: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsFeeRule {
+  id: string
+  companyId: string
+  method: 'card' | 'online'
+  provider: Generated<string>
+  scheme: string | null
+  area: 'domestic' | 'international' | null
+  rateBp: number
+  fixedFils: Generated<number>
+  payoutDays: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -4081,6 +4112,8 @@ export interface PaymentsGatewayEvent {
   rowVersion: Generated<number>
   rowNode: string | null
   currency: string | null
+  cardScheme: string | null
+  cardArea: string | null
 }
 
 export interface PaymentsGiftOrder {
@@ -4188,6 +4221,8 @@ export interface PaymentsPayment {
   foreignFils: number | null
   tipsPaymentId: string | null
   linkId: string | null
+  cardScheme: string | null
+  cardArea: string | null
 }
 
 export interface PaymentsReceipt {
@@ -7259,6 +7294,8 @@ export interface DB {
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
   'payments.depositSlip': PaymentsDepositSlip
+  'payments.feeClaim': PaymentsFeeClaim
+  'payments.feeRule': PaymentsFeeRule
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.giftOrder': PaymentsGiftOrder

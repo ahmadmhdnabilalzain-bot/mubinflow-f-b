@@ -264,5 +264,7 @@
   "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
   "guide.first": "Press Start here",
   "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
-  "pos/guide.first": "Press Start here"
+  "pos/guide.first": "Press Start here",
+  "money/fee-check.body": "Write down the fee each company agreed to. Payouts that kept more and money that has not arrived are listed, with a letter ready to send.",
+  "money/fee-check.first": "Add the fee from your agreement."
 }
