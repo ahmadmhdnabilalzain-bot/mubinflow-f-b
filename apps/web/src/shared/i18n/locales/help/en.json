@@ -247,6 +247,8 @@
   "purchasing/from-suppliers.first": "Open the oldest one and check it",
   "pos/take-over.body": "Carry on here when a till or tablet stops working. What was typed and not sent, and its printers and drawer, come to this one.",
   "pos/take-over.first": "Choose the device that stopped working",
+  "stock/cold.body": "A fridge or freezer that reads too warm shows here, with what is inside, what it is worth and what to move first. It goes away once a new reading is good again.",
+  "stock/cold.first": "Say which storage place each fridge is.",
   "menu/made-pictures.body": "Pictures made by a computer for dishes that have no photo. Nothing reaches guests until you approve it, and guests are told what it is. A photo of your own always wins.",
   "menu/made-pictures.first": "Switch it on, then make a picture for one dish.",
   "approvals.body": "Requests from staff who need a manager’s yes, such as a cancelled item or a large discount. Answer from your own phone.",
