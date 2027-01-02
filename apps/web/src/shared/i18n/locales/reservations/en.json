@@ -408,5 +408,16 @@
   "rules.per_person": "Amounts are for each guest",
   "rules.part.spend": "Price rules",
   "rules.part.holdMinutes": "Minutes a table is held",
-  "rules.part.pickTable": "Choosing a table"
+  "rules.part.pickTable": "Choosing a table",
+  "guest.cancel_back": "The {back} you paid comes back to you.",
+  "guest.cancel_kept": "{kept} of what you paid is kept, and {back} comes back to you.",
+  "guest.allergies_save": "Save allergies",
+  "guest.allergies_saved": "The venue has your change",
+  "fee_money": "Paid: {paid}. If the fee applies, {kept} is kept and {back} goes back. If not, all of it goes back.",
+  "notice.allergy_changed": "{name} changed the allergies of the booking at {at}. Open it and check.",
+  "guest.whatsapp": "Ask us on WhatsApp",
+  "plan.min_short": "min {amount}",
+  "rules.whatsapp": "WhatsApp number for questions",
+  "rules.whatsapp_hint": "The booking page shows a button that opens a chat. Nobody needs it to book.",
+  "rules.part.whatsapp": "WhatsApp number"
 }

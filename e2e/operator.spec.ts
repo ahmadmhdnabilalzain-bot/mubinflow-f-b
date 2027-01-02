@@ -1,4 +1,4 @@
-import { identityApi } from '@mubinflow/contracts'
+import { devicesApi, identityApi, supportAccessApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { endFreeDays, newSeller, SELLER_PASSWORD, signInToConsole } from './support/seller.ts'
 
@@ -252,3 +252,39 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('support asks to print a test page, and nothing happens until the venue allows it', async ({
+  page,
+  browser,
+}) => {
+  const email = await newSeller()
+  const seller = await (await browser.newContext()).newPage()
+  await signInToConsole(seller, email)
+  const company = await signUp(page)
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: { kind: 'printer', name: 'Grill printer', connection: 'test' },
+  })
+  await api(page.request, supportAccessApi.allowSupport, { body: { hours: 1 } })
+
+  await seller.goto(`/operator/customers/${company.companyId}`)
+  await seller.getByRole('button', { name: 'Open their account, read only' }).click()
+  await openFromMenu(seller, 'Settings', 'Health')
+  await expectGoodPage(seller)
+  await seller.getByRole('button', { name: 'Ask: Print a test page on Grill printer' }).click()
+  await expect(seller.getByText('The venue has been asked.').first()).toBeVisible()
+
+  await page.goto('/')
+  const question = page.getByRole('alertdialog', { name: 'Support asks' })
+  await expect(question).toContainText('asks to print a test page on Grill printer')
+  await expectGoodPage(page)
+  await question.getByRole('button', { name: 'Allow' }).click()
+  await expect(question).toHaveCount(0)
+  await expect
+    .poll(async () =>
+      (
+        await api(page.request, devicesApi.jobs, { query: { show: 'recent' }, branchId: company.branchId })
+      ).map((j) => j.title),
+    )
+    .toContain('Grill printer')
+})

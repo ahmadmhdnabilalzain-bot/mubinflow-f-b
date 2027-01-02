@@ -8,9 +8,10 @@ import { holdings, today } from './floor.ts'
 import { loadRules } from './rules.ts'
 
 async function withMoney(ctx: Ctx, rows: Row[]) {
+  // Money paid stays in sight also when the booking moved to a table that asks for none.
   const paid = await bookingMoney(
     ctx,
-    rows.filter((r) => r.depositFils > 0).map((r) => r.id),
+    rows.map((r) => r.id),
   )
   const blocked = await blockedGuests(
     ctx,

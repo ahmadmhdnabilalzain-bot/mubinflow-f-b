@@ -38,6 +38,7 @@ export {
   receiveForAccount,
   receivePayment,
 } from './application/from-account.ts'
+export { checkKeys } from './application/key-check.ts'
 export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
   closeOpenPayments,
@@ -48,6 +49,7 @@ export {
   startOnlinePayment,
 } from './application/online.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
+export { lastOnlinePayment } from './application/proof.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { guardReopen } from './application/reopen.ts'
 export { cashRounding } from './application/settings.ts'

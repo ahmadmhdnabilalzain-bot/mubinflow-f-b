@@ -67,6 +67,14 @@ export function SpendRules({
             onChange={(pickTable) => onChange({ pickTable })}
           />
           <TextField
+            label={t('rules.whatsapp')}
+            hint={t('rules.whatsapp_hint')}
+            type="tel"
+            dir="ltr"
+            value={rules.whatsapp}
+            onChange={(e) => onChange({ whatsapp: e.target.value })}
+          />
+          <TextField
             label={t('rules.hold_minutes')}
             hint={t('rules.hold_minutes_hint')}
             inputMode="numeric"

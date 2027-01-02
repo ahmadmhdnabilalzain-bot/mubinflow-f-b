@@ -30,6 +30,8 @@ export interface TableDecoration {
   tone?: TableTone
   /** A short line under the table name, such as a time or a waiter. */
   badge?: string | undefined
+  /** A second short line, such as a price. */
+  extra?: string | undefined
   /** What the colour and badge mean, for screen readers. */
   description?: string | undefined
   /** Cannot be chosen. It stays readable. */
@@ -368,6 +370,7 @@ export function FloorPlan({
                 <span className="grid" style={{ transform: `rotate(${-b.rotation}deg)` }}>
                   <span className="font-semibold">{table.name}</span>
                   {look.badge && <Badge>{look.badge}</Badge>}
+                  {look.extra && <Badge>{look.extra}</Badge>}
                 </span>
               </button>
               {selected && handles('table', table.id, b)}

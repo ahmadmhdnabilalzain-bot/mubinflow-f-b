@@ -137,3 +137,6 @@ withdrawn link takes nothing. The guest's page is `/pay/<token>`; it needs no si
 money is for and the sum. Staff make, send (WhatsApp or text message through the inbox), show as a code and withdraw
 links from the till's pay screen, a booking on the host screen and a house account. A deposit link does not check
 that the booking still stands: money for a cancelled booking is settled by reservations as any late deposit.
+
+**A payment's number survives a reload.** The till keeps it on the device from the moment a payment is sent until
+the server answers or the bill shows the money, so a reload and a second press take nothing twice.

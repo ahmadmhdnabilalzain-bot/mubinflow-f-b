@@ -79,7 +79,7 @@ export default function SuppliersPage() {
           list.length === 0 ? (
             <EmptyState
               title={t('suppliers.empty')}
-              body={t('suppliers.empty_body')}
+              body={t(manage ? 'suppliers.empty_body' : 'suppliers.empty_ask')}
               action={
                 manage ? <Button onClick={() => setOpen('new')}>{t('suppliers.add')}</Button> : undefined
               }
@@ -334,7 +334,8 @@ function Prices({ supplierId }: { supplierId: string }) {
         ...item.packs,
       ]
     : []
-  const chosen = packs.find((p) => p.name === pack) ?? packs[0]
+  // A price list is in the packs the supplier sells, so the first of them is offered and not the kilo.
+  const chosen = packs.find((p) => p.name === pack) ?? item?.packs[0] ?? packs[0]
   return (
     <div className="grid gap-4">
       {can('purchasing.suppliers') && (

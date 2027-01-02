@@ -25,7 +25,7 @@ export default function PickupPage() {
     return board.error ? <ErrorState error={board.error} onRetry={() => board.refetch()} /> : <Loading />
   }
   return (
-    <main data-theme="night" className="grid min-h-dvh grid-rows-[auto_1fr] bg-page p-4 text-ink sm:p-8">
+    <main data-theme="night" className="grid min-h-dvh grid-rows-[auto_1fr] bg-canvas p-4 text-ink sm:p-8">
       <h1 className="pb-4 text-2xl font-semibold">{t('pickup.title')}</h1>
       <div className="grid content-start gap-6 md:grid-cols-2">
         <Numbers title={t('pickup.preparing')} numbers={board.data.preparing} />
