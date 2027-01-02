@@ -1,4 +1,4 @@
-import { devicesApi, orderingApi, paymentsApi, phoneOrderApi } from '@mubinflow/contracts'
+import { orderingApi, paymentsApi, phoneOrderApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { openBill } from '../../../test/guest-fixture.ts'
@@ -44,14 +44,14 @@ const ordered = async (held = HELD) => {
   return { orderId: order.id, checkId, depositId, totalFils: order.totals.totalFils }
 }
 const check = (checkId: string) => company.owner.call(paymentsApi.check, { params: { id: checkId } })
-const pay = (checkId: string, method: 'cash' | 'card', amountFils: number) =>
+const pay = (checkId: string, method: 'cash', amountFils: number) =>
   company.owner.call(paymentsApi.pay, {
     params: { id: checkId },
     body: {
       paymentId: newId(),
       method,
       amountFils,
-      ...(method === 'cash' ? { tenderedFils: amountFils } : {}),
+      tenderedFils: amountFils,
     },
   })
 const taken = async (checkId: string) =>
