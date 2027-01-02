@@ -23,6 +23,15 @@ export const PrintUse = z.enum(['kitchen', 'receipt', 'report', 'label'])
 export type PrintUse = z.infer<typeof PrintUse>
 
 /** An empty list means "all". A dish or document goes to every route that matches, so one item can print twice. */
+export const ReplaceableDevice = z.object({
+  id: Id,
+  name: z.string(),
+  kind: z.string(),
+  /** Names of the printers and other hardware set up for this device in particular. */
+  hardware: z.array(z.string()),
+})
+export type ReplaceableDevice = z.infer<typeof ReplaceableDevice>
+
 export const PrintRoute = z.object({
   use: PrintUse,
   stationIds: z.array(Id).default([]),
@@ -448,6 +457,23 @@ export const devicesApi = {
     response: z.array(z.object({ id: Id, name: z.string() })),
   }),
 
+  replaceable: endpoint({
+    method: 'GET',
+    path: '/devices/replaceable',
+    summary: 'Tills and tablets this one can take the place of, and the hardware each has',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    response: z.array(ReplaceableDevice),
+  }),
+  takeOverHardware: endpoint({
+    method: 'POST',
+    path: '/devices/take-over',
+    summary: 'Move the printers, drawer, card terminal and scale of a till that broke to this one',
+    access: 'payments.take',
+    scope: 'branch',
+    body: z.object({ deviceId: Id }),
+    response: z.object({ moved: z.array(z.string()) }),
+  }),
   bridgeHello: endpoint({
     method: 'POST',
     path: '/devices/bridge/hello',

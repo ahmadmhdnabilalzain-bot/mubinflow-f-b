@@ -40,15 +40,15 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 1 | 8 | 0 | 0 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 6 | 7 | 2 | 1 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 7 | 6 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 184 | 100 | 12 | 2 |
+| **Total** | 298 | 185 | 99 | 12 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 85 | 36 | 0 | 1 |
 | Should | 148 | 86 | 56 | 5 | 1 |
-| Differentiator | 28 | 13 | 8 | 7 | 0 |
+| Differentiator | 28 | 14 | 7 | 7 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -463,7 +463,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; operator leaving.test "keeps planned work out of service hours, and shows it to everybody until it is over" | The seller writes notices by hand. No uptime target and nothing measures it |
 | 7.24.14 | S | White-label and reseller console | partly | Reseller console with its own customers, prices, people, books and name: operator/resellers.test, e2e/operator "the seller adds a reseller..." | The product a restaurant sees keeps its own name and logo. What a reseller pays the seller is not billed |
 | 7.24.15 | S | Update windows outside service hours | done | deploy/box/timing.test and install.test (night only, never with an open shift); deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default, and needs somewhere to serve signed versions. Windows not run |
-| 7.24.16 | D | Spare till takeover under a minute | partly | Pair a new screen with a code (e2e/identity); orders live on the server | No takeover test or timing; unsent basket is lost with the device; printers/drawer not re-assigned |
+| 7.24.16 | D | Spare till takeover under a minute | done | web:pages/pos/take-over; ordering/take-over.test (unsent items, once only; printers, drawer, terminal); e2e/devices.spec "a spare till carries on from one that broke, in under a minute" (times pairing to cash in the drawer) | Timed by a script (about 3 s), not by a person. A printer cabled to the broken computer is moved by hand; the guest screen is re-pointed by hand |
 
 ## 7.25 Onboarding, migration and commercial
 

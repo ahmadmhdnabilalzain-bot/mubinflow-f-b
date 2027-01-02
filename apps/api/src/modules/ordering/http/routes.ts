@@ -49,7 +49,7 @@ import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
-import { noteUnsent } from '../application/unsent.ts'
+import { noteCounterUnsent, noteUnsent, takeOverUnsent, unsentByDevice } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
 export function orderingRoutes(implement: Implement): void {
@@ -166,6 +166,12 @@ export function orderingRoutes(implement: Implement): void {
     await noteUnsent(ctx, params.id, body)
     return { ok: true as const }
   })
+  implement(api.noteCounterUnsent, async (ctx, { body }) => {
+    await noteCounterUnsent(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.unsentByDevice, (ctx) => unsentByDevice(ctx))
+  implement(api.takeOverUnsent, (ctx, { body }) => takeOverUnsent(ctx, body))
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
   implement(api.idCheck, async (ctx, { params, body }) => {
     await answerIdCheck(ctx, params.id, body)

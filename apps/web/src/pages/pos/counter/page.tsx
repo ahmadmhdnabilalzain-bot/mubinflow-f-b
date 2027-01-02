@@ -31,6 +31,7 @@ import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { useRefusalText } from '@/features/ordering/refusal.ts'
 import { suggestionsFor } from '@/features/ordering/suggest.ts'
 import { Suggestions } from '@/features/ordering/suggestions.tsx'
+import { useNoteUnsent } from '@/features/ordering/unsent.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useApi } from '@/shared/api'
@@ -69,6 +70,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const navigate = useNavigate()
   const basket = useBasket('counter')
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
+  // So that a spare till can carry the sale on.
+  const nothingHeld = useNoteUnsent(null, [], basket.lines, items)
   const [guest, setGuest] = useState<GuestCard | null>(null)
   const [finding, setFinding] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
@@ -127,6 +130,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
       })
       const done = () => {
         basket.clear()
+        nothingHeld()
         remember(null)
         setGuest(null)
         setCupName('')
@@ -165,6 +169,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
         body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
       })
       basket.clear()
+      nothingHeld()
       remember(null)
       setCupName('')
       const check = order.checks.find((c) => c.status === 'open')

@@ -3531,7 +3531,7 @@ export interface OrderingUnsentBasket {
   id: string
   companyId: string
   branchId: string
-  orderId: string
+  orderId: string | null
   holder: string
   holderName: string
   items: number
@@ -3540,6 +3540,8 @@ export interface OrderingUnsentBasket {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  deviceId: string | null
+  lines: NullableJson
 }
 
 export interface OrderingVisitRating {

@@ -1,15 +1,15 @@
-import { orderingApi, type SellableItem, type Unsent } from '@mubinflow/contracts'
+import { type OrderLineRequest, orderingApi, type SellableItem, type Unsent } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { PencilLine } from 'lucide-react'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import type { BasketLine } from './basket.ts'
+import { type BasketLine, toRequest } from './basket.ts'
 
 const HOLDER_KEY = 'mf.holder'
 /** This browser's own name among the devices that may hold a basket. */
-function holder(): string {
+export function holder(): string {
   const saved = localStorage.getItem(HOLDER_KEY)
   if (saved) return saved
   const made = newId()
@@ -21,16 +21,18 @@ function holder(): string {
 export const heldElsewhere = (unsent: readonly Unsent[]) => unsent.filter((u) => u.holder !== holder())
 
 /**
- * Keeps the server told how much this device holds for an order, so that other staff know. The items themselves stay
- * here. Comparing with what the server says also puts right a note that was lost on the way.
+ * Keeps the server told what this device holds and has not sent, for an order or, without one, for the counter
+ * sale: other staff see how much, and a spare till can carry on if this device breaks. Comparing with what the
+ * server says also puts right a note that was lost on the way.
  */
 export function useNoteUnsent(
-  orderId: string,
+  orderId: string | null,
   unsent: readonly Unsent[],
   basket: readonly BasketLine[],
   items: ReadonlyMap<string, SellableItem>,
 ) {
-  const { mutate } = useAction(orderingApi.noteUnsent, { refreshes: [orderingApi.order, orderingApi.board] })
+  const order = useAction(orderingApi.noteUnsent, { refreshes: [orderingApi.order, orderingApi.board] })
+  const counter = useAction(orderingApi.noteCounterUnsent)
   const count = Math.min(
     999,
     basket.reduce(
@@ -38,16 +40,30 @@ export function useNoteUnsent(
       0,
     ),
   )
-  const known = unsent.find((u) => u.holder === holder())?.items ?? 0
+  const known = orderId ? (unsent.find((u) => u.holder === holder())?.items ?? 0) : null
+  const content = JSON.stringify(basket.map(toRequest))
+  const inOrder = order.mutate
+  const atCounter = counter.mutate
   const note = useCallback(
-    (held: number) => mutate({ params: { id: orderId }, body: { holder: holder(), items: held } }),
-    [mutate, orderId],
+    (held: number, lines: string) => {
+      const body = { holder: holder(), items: held, lines: JSON.parse(lines) as OrderLineRequest[] }
+      if (orderId) inOrder({ params: { id: orderId }, body })
+      else atCounter({ body })
+    },
+    [inOrder, atCounter, orderId],
   )
+  // A change that keeps the count, such as another option, is sent as well: a spare till carries on from this.
+  const sent = useRef<string | null>(null)
   useEffect(() => {
-    if (count !== known) note(count)
-  }, [count, known, note])
+    // Nothing to say about a basket that was empty from the start and that the server knows nothing of.
+    if (count === 0 && !known && sent.current === null) return
+    const agreed = known === null || count === known
+    if (agreed && (sent.current === content || (count === 0 && known !== null))) return
+    sent.current = content
+    note(count, content)
+  }, [count, known, content, note])
   /** For the moment the basket is sent and the screen is left at once. */
-  return useCallback(() => note(0), [note])
+  return useCallback(() => note(0, '[]'), [note])
 }
 
 /** "Somebody typed items and has not sent them", so that nobody thinks the table ordered nothing more. */

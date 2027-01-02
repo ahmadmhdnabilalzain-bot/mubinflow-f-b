@@ -191,5 +191,7 @@
   "paper.of": "of",
   "paper.offer_off": "{percent}% off your next order",
   "paper.offer_until": "Use by",
-  "paper.offer_how": "Order online and type the code"
+  "paper.offer_how": "Order online and type the code",
+  "audit.till_taken_over": "Moved a till’s hardware to a spare",
+  "errors.take_over_on_a_till": "Do this on the till that takes over."
 }
