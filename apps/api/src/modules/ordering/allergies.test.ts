@@ -4,7 +4,7 @@ import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { openForReservation } from './application/events.ts'
-import { applyPayment, placeGuestOrder } from './index.ts'
+import { applyPayment, placeGuestOrder, repeatAndSend } from './index.ts'
 
 /** Every way an allergy could get lost or be passed over between the table and the plate. */
 
@@ -333,5 +333,18 @@ describe('unsent dishes that were already on the order', () => {
     await expect(send(false)).rejects.toMatchObject({ code: 'allergy' })
     const view = await send(true)
     expect(view.lines.map((l) => l.state)).toEqual(['sent', 'sent'])
+  })
+})
+
+describe('the bar’s one-tap repeat', () => {
+  it('does not send a waiting dish past an allergy told since', async () => {
+    const order = await open(tables.T1)
+    await add(order.id, [item(menu.items.latte)])
+    await add(order.id, [cashewPizza()], false)
+    await tell(order.id, ['tree_nuts'])
+    await expect(t.as(company, (ctx) => repeatAndSend(ctx, order.id))).rejects.toMatchObject({
+      code: 'allergy',
+    })
+    expect((await get(order.id)).lines.map((l) => l.state)).toEqual(['sent', 'draft'])
   })
 })

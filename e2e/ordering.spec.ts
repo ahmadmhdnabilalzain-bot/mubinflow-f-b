@@ -31,7 +31,7 @@ async function staffScreen(owner: Page, browser: Browser, branchId: string) {
   await page.getByRole('button', { name: 'Sara' }).click()
   await page.keyboard.type('2468')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  await expect(page).toHaveURL(/\/pos$/)
   return page
 }
 
@@ -368,7 +368,14 @@ test('a call from a table reaches every till screen, and a paid table waits to b
     .getByRole('button', { name: /^Send to the kitchen/ })
     .click()
   await page.getByRole('link', { name: '1 table is waiting' }).click()
-  await expect(table(page, 'T5')).toBeVisible()
+
+  // Whoever accepts the drink is asked for the ID, and it reaches the bar only after that.
+  await table(page, 'T5').click()
+  await page.getByRole('button', { name: 'Accept and send' }).click()
+  const idCheck = page.getByRole('dialog', { name: 'Check the ID' })
+  await expect(idCheck).toContainText('21 or older')
+  await idCheck.getByRole('button', { name: 'Emirates ID' }).click()
+  await expect(page.getByRole('button', { name: 'Accept and send' })).toHaveCount(0)
 })
 
 test('a counter sale is held and picked up again, and a price is changed with a manager', async ({
@@ -390,6 +397,30 @@ test('a counter sale is held and picked up again, and a price is changed with a 
   await expect(dialog).toHaveCount(0)
   const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   expect(orders[0]?.totalFils).toBe(1_500)
+})
+
+test('a free meal is closed on the pay screen', async ({ page }) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const order = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    branchId,
+  })
+  const free = await api(page.request, orderingApi.addDiscount, {
+    params: { id: order.id },
+    body: { kind: 'free', value: 0, reason: 'On the house' },
+    branchId,
+  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 0 }, branchId })
+  await page.goto(`/pos/pay/${free.checks[0]?.id}`)
+  await expect(page.getByText('being paid')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close, nothing to pay' }).click()
+  await expect(page.getByRole('status').getByRole('heading')).toBeVisible()
 })
 
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
@@ -468,6 +499,8 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await screen.goto('/device')
   await screen.getByLabel('Pairing code').fill(pairingCode)
   await screen.getByRole('button', { name: 'Connect' }).click()
+  // Leaving the page earlier would break off the connecting.
+  await expect(screen.getByText('No till is connected yet')).toBeVisible()
   await screen.goto('/pickup')
   await expect(screen.getByRole('region', { name: 'Preparing' }).getByRole('listitem')).toHaveText(['1'])
   await page.goto('/pos/kitchen')
@@ -521,5 +554,40 @@ for (const lang of ['en', 'ar'] as const) {
         await expectGoodPage(page)
       }
     }
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`others are told of items typed and not sent, and nothing is lost (${lang})`, async ({
+    page,
+    browser,
+  }) => {
+    await venue(page)
+    // The other screen: signed in, with its own storage.
+    const context = await browser.newContext()
+    await context.addCookies(await page.context().cookies())
+    const other = await context.newPage()
+    if (lang === 'ar') await useArabic(other)
+    const note = lang === 'en' ? 'Huda: 2 items not sent' : 'Huda: صنفان لم يُرسلا'
+
+    await page.goto('/pos')
+    await table(page, 'T1').click()
+    await menuItem(page, 'Latte').click()
+    await menuItem(page, 'Latte').click()
+
+    await other.goto('/pos')
+    await expect(table(other, 'T1')).toContainText(note)
+    await expectGoodPage(other)
+    await table(other, 'T1').click()
+    await expect(other.getByRole('status').filter({ hasText: note })).toBeVisible()
+    await expectGoodPage(other)
+
+    // Still on the device it was typed on, which is not told about itself.
+    await page.reload()
+    await expect(page.getByRole('complementary')).toContainText('Latte')
+    await expect(page.getByText(/items? not sent,/)).toHaveCount(0)
+    await send(page).click()
+    await expect(other.getByRole('status').filter({ hasText: note })).toHaveCount(0)
+    await context.close()
   })
 }

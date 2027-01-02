@@ -1,4 +1,27 @@
-/** Joins the lines read from a bill to what the company already knows. Pure: no database. */
+/** What is read from a bill, and joining its lines to what the company already knows. Pure: no database. */
+
+export interface ReadLine {
+  /** As printed. */
+  text: string
+  /** In the unit printed, such as 10 for "10 kg". */
+  quantity: number | null
+  unit: string | null
+  /** Money in dirhams as printed, without VAT. */
+  netAed: number | null
+  vatAed: number | null
+}
+
+export interface ReadBill {
+  supplierName: string | null
+  supplierTrn: string | null
+  number: string | null
+  /** YYYY-MM-DD. */
+  date: string | null
+  netAed: number | null
+  vatAed: number | null
+  totalAed: number | null
+  lines: ReadLine[]
+}
 
 export interface KnownIngredient {
   id: string

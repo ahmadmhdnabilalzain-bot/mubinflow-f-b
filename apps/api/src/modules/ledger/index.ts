@@ -3,6 +3,7 @@ import { assetsAfterCredit, assetsFromBill } from './application/assets.ts'
 import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
 import { chargesArrived, warnOverdue } from './application/house-accounts.ts'
+import { remindOfDueBills } from './application/payables.ts'
 import { recognise } from './application/recurring.ts'
 import { today } from './application/reports.ts'
 import { matchStock } from './application/stock-worth.ts'
@@ -55,6 +56,7 @@ export const ledgerModule: AppModule = {
       run: async (ctx) => recognise(ctx, await today(ctx)),
     },
     { name: 'ledger.stock_worth', every: { day: '05:30' }, each: 'company', run: matchStock },
+    { name: 'ledger.bills_due', every: { day: '07:15' }, each: 'company', run: remindOfDueBills },
     { name: 'ledger.cash_warning', every: { day: '07:00' }, each: 'company', run: warnLowCash },
     { name: 'ledger.overdue_accounts', every: { day: '09:20' }, each: 'company', run: warnOverdue },
   ],

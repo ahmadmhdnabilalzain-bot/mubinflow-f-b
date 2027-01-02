@@ -10,6 +10,36 @@ import { addOpenPrice, openCheckOf, readSettings } from './shared.ts'
 
 const addMinutes = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60_000).toISOString()
 
+/**
+ * Whether each session is on its bill. Pipes on a bill count for its sessions in the order they started, so two
+ * sessions on a bill with one shisha leave the second uncharged.
+ */
+async function billingOf(ctx: Ctx, orderId: string | null, sessionId: string) {
+  if (!orderId) return { orderId: null, orderNumber: null, billing: 'no_order' as const }
+  const view = await orderView(ctx, orderId)
+  if (view.status === 'cancelled') return { orderId: null, orderNumber: null, billing: 'no_order' as const }
+  const sessions = await ctx.tx
+    .selectFrom('nightlife.shishaSession')
+    .select('id')
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', orderId)
+    .orderBy('startedAt')
+    .orderBy('id')
+    .execute()
+  const pipes = view.lines
+    .filter((l) => l.type === 'shisha' && (l.state === 'sent' || l.state === 'draft'))
+    .reduce((sum, l) => sum + l.qty / 1000, 0)
+  const billed = sessions.findIndex((s) => s.id === sessionId) < pipes
+  const billing = !billed ? 'not_billed' : view.status === 'closed' ? 'paid' : 'billed'
+  return { orderId, orderNumber: view.number, billing: billing as 'not_billed' | 'billed' | 'paid' }
+}
+
+/** The bill a session may go on: one of this branch's that is still open. */
+async function openBill(ctx: Ctx, orderId: string) {
+  const view = await orderView(ctx, orderId)
+  if (view.status !== 'open') throw conflict('bill_closed', 'That bill is already closed')
+}
+
 const running = (ctx: Ctx) =>
   ctx.tx
     .selectFrom('nightlife.shishaSession')
@@ -36,7 +66,10 @@ export async function shishaBoard(ctx: Ctx): Promise<ShishaBoard> {
   const now = ctx.now.toISOString()
   const settings = await readSettings(ctx)
   const serving = await mayServe(ctx, { kind: 'shisha' })
+  const bills = new Map<string, Awaited<ReturnType<typeof billingOf>>>()
+  for (const r of rows) bills.set(r.id, await billingOf(ctx, r.orderId, r.id))
   const sessions: ShishaSession[] = rows.map((r) => ({
+    ...(bills.get(r.id) as Awaited<ReturnType<typeof billingOf>>),
     id: r.id,
     label: r.label,
     flavour: r.flavour,
@@ -67,6 +100,7 @@ export async function startShisha(ctx: Ctx, input: z.output<typeof ShishaStart>)
     throw invalid('age_not_checked', 'Check that everyone is 18 or older')
   }
   if (input.deposit) ctx.require('payments.take')
+  if (input.orderId) await openBill(ctx, input.orderId)
   const settings = await readSettings(ctx)
   if (settings.shishaSeats === 0) {
     throw invalid('no_seat_limit', 'Enter the number of seats on your shisha permit first')
@@ -89,6 +123,7 @@ export async function startShisha(ctx: Ctx, input: z.output<typeof ShishaStart>)
       label: input.label,
       flavour: input.flavour,
       seats: input.seats,
+      orderId: input.orderId ?? null,
       startedAt: ctx.now.toISOString(),
       endsBy: addMinutes(ctx.now, settings.sessionMinutes),
       coalEveryMinutes: settings.coalEveryMinutes,
@@ -125,6 +160,13 @@ async function lockSession(ctx: Ctx, id: string) {
   if (!row) throw notFound('Session')
   if (row.endedAt) throw conflict('session_over', 'This session is over')
   return row
+}
+
+export async function setShishaOrder(ctx: Ctx, id: string, orderId: string): Promise<void> {
+  await lockSession(ctx, id)
+  await openBill(ctx, orderId)
+  await ctx.tx.updateTable('nightlife.shishaSession').set({ orderId }).where('id', '=', id).execute()
+  await ctx.live('nightlife')
 }
 
 export async function coalDone(ctx: Ctx, id: string): Promise<void> {
@@ -212,6 +254,17 @@ export async function endShisha(ctx: Ctx, id: string, input: ShishaEnd): Promise
     .set({ endedAt: ctx.now.toISOString(), depositState })
     .where('id', '=', id)
     .execute()
+  const { billing } = await billingOf(ctx, session.orderId, id)
+  if (billing === 'no_order' || billing === 'not_billed') {
+    await ctx.notify({
+      kind: 'nightlife.shisha_unbilled',
+      severity: 'warning',
+      permission: 'nightlife.manage',
+      params: { name: session.label },
+      link: '/pos/shisha',
+      dedupeKey: `nightlife.shisha_unbilled:${id}`,
+    })
+  }
   await ctx.live('nightlife')
 }
 

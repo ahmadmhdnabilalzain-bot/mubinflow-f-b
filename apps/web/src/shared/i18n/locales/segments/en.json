@@ -566,5 +566,6 @@
   "client.state.replaced": "There is a newer quotation. Ask us for its link.",
   "client.state.expired": "This quotation has expired. Ask us for a new one.",
   "client.state.closed": "This quotation is closed.",
-  "errors.too_many_unpaid": "Many bookings are waiting to be paid. Please try again in a little while."
+  "errors.too_many_unpaid": "Many bookings are waiting to be paid. Please try again in a little while.",
+  "errors.billed_to_hotel": "This is billed to the hotel, not the room"
 }
