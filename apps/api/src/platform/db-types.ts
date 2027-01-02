@@ -2030,6 +2030,9 @@ export interface NightlifeShishaSession {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositPaymentId: string | null
+  depositFils: Generated<number>
+  depositState: Generated<'none' | 'held' | 'returned' | 'kept'>
 }
 
 export interface NightlifeTab {

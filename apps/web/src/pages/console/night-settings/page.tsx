@@ -162,6 +162,11 @@ function Form({ view }: { view: NightSettingsView }) {
           {number('shishaSeats', t('settings.seats'))}
           {number('coalEveryMinutes', t('settings.coal'))}
           {number('sessionMinutes', t('settings.session'))}
+          <MoneyField
+            label={t('settings.shisha_deposit')}
+            value={settings.shishaDepositFils}
+            onChange={(v) => set({ shishaDepositFils: v ?? 0 })}
+          />
           <TextArea
             label={t('settings.flavours')}
             value={flavours}

@@ -8,6 +8,7 @@ import { paymentWebhooks } from './http/webhooks.ts'
 
 /** The only file other modules may import from payments. */
 export { cardResult, startCard } from './application/card.ts'
+export { takeDeposit } from './application/deposits.ts'
 export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
 export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
@@ -16,6 +17,8 @@ export {
   onlinePayment,
   startOnlinePayment,
 } from './application/online.ts'
+export { takePayment } from './application/pay.ts'
+export { refundDeposit } from './application/refunds.ts'
 
 export { type CardTerminal, setCardTerminal, type TerminalAnswer } from './infrastructure/terminal.ts'
 

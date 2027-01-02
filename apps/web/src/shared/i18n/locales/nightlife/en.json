@@ -390,5 +390,15 @@
   "vip.plan": "Floor plan",
   "vip.list": "List",
   "vip.choose": "Touch a table to see it",
-  "vip.booked": "Booked"
+  "vip.booked": "Booked",
+  "shisha.deposit": "Deposit for the pipe",
+  "shisha.paid_by": "Paid by",
+  "shisha.cash": "Cash",
+  "shisha.card": "Card",
+  "shisha.return": "Return {amount} and end",
+  "shisha.keep": "Keep {amount} and end",
+  "settings.shisha_deposit": "Deposit asked for a pipe",
+  "errors.deposit_decide": "Say whether the deposit goes back or is kept",
+  "audit.deposit_returned": "Returned a shisha deposit",
+  "audit.deposit_kept": "Kept a shisha deposit"
 }

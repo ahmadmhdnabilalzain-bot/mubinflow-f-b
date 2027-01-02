@@ -2,9 +2,9 @@ import type { NightSettings, NightSettingsView } from '@mubinflow/contracts'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { ensureHouseItems } from '../../catalog/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { testHoldAvailable } from '../infrastructure/card-hold.ts'
+import { houseItems } from './house.ts'
 import { minimumAge, readSettings, SETTINGS_KEY, tradingDay } from './shared.ts'
 
 const MADE = 'nightlife.items_made'
@@ -18,20 +18,13 @@ async function makeItemsOnce(ctx: Ctx): Promise<void> {
   await ctx.lock(MADE)
   if (await ctx.setting(MADE, z.boolean(), false)) return
   const settings = await readSettings(ctx)
-  const ids = await ensureHouseItems(
-    ctx,
-    { name: 'Door and table charges', nameAr: 'رسوم الباب والطاولات' },
-    [
-      { sku: 'night-entry', name: 'Entry', nameAr: 'رسم الدخول' },
-      { sku: 'night-shortfall', name: 'Minimum spend top-up', nameAr: 'استكمال الحد الأدنى' },
-    ],
-  )
+  const ids = await houseItems(ctx)
   await ctx.saveSetting(
     SETTINGS_KEY,
     {
       ...settings,
-      entryItemId: settings.entryItemId ?? ids['night-entry'] ?? null,
-      shortfallItemId: settings.shortfallItemId ?? ids['night-shortfall'] ?? null,
+      entryItemId: settings.entryItemId ?? ids.entry,
+      shortfallItemId: settings.shortfallItemId ?? ids.shortfall,
     },
     ctx.branch,
   )

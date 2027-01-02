@@ -23,6 +23,8 @@ export const NightSettings = z.object({
   shishaSeats: z.int().min(0).max(2000).default(0),
   coalEveryMinutes: z.int().min(5).max(120).default(20),
   sessionMinutes: z.int().min(15).max(600).default(90),
+  /** Asked for the pipe when a session starts, and given back or kept when it ends. Zero: none is suggested. */
+  shishaDepositFils: Money.default(0),
   bottleDays: z.int().min(1).max(365).default(30),
   /** Set menus sold as bottle service: a bottle with its mixers, in one tap at the bar and at VIP tables. */
   packageItemIds: z.array(Id).max(60).default([]),
@@ -315,7 +317,16 @@ export const ShishaStart = z.object({
   seats: z.int().min(1).max(30),
   /** Everyone smoking was seen to be 18 or older. */
   ageChecked: z.boolean(),
+  /** A deposit for the pipe, taken now. */
+  deposit: z
+    .object({ paymentId: Id, amountFils: Money.min(100), method: z.enum(['cash', 'card']) })
+    .nullish(),
 })
+export const ShishaEnd = z.object({
+  /** What happens to a held deposit. */
+  deposit: z.enum(['return', 'keep']).optional(),
+})
+export type ShishaEnd = z.infer<typeof ShishaEnd>
 export type ShishaStart = z.infer<typeof ShishaStart>
 
 export const ShishaSession = z.object({
@@ -327,6 +338,8 @@ export const ShishaSession = z.object({
   endsBy: IsoDateTime,
   nextCoalAt: IsoDateTime,
   coalRounds: z.int(),
+  /** Still held for this session. Zero when none. */
+  depositFils: Money,
   coalDue: z.boolean(),
   overTime: z.boolean(),
 })
@@ -336,6 +349,7 @@ export const ShishaBoard = z.object({
   seatsUsed: z.int(),
   seatLimit: z.int(),
   flavours: z.array(z.string()),
+  depositFils: Money,
   allowed: z.boolean(),
   reason: z.string().nullable(),
 })
@@ -796,9 +810,11 @@ export const nightlifeApi = {
   endShisha: endpoint({
     method: 'POST',
     path: '/nightlife/shisha/:id/end',
-    summary: 'The session is over',
+    summary: 'The session is over. A held deposit is given back or kept',
     ...floor,
+    approval: true,
     params: IdParams,
+    body: ShishaEnd,
     response: Ok,
   }),
 

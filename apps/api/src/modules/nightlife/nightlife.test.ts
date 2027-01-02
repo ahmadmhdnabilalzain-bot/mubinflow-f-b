@@ -701,8 +701,47 @@ describe('shisha', () => {
     await c.owner.call(nightlifeApi.coalDone, { params: { id: first.id } })
     board = await c.owner.call(nightlifeApi.shishaBoard)
     expect(board.sessions).toMatchObject([{ coalDue: false, coalRounds: 1 }])
-    await c.owner.call(nightlifeApi.endShisha, { params: { id: first.id } })
+    await c.owner.call(nightlifeApi.endShisha, { params: { id: first.id }, body: {} })
     expect((await c.owner.call(nightlifeApi.shishaBoard)).seatsUsed).toBe(0)
+  })
+
+  it('holds a deposit for the pipe and gives it back, or keeps it as a sale, to the fil', async () => {
+    const c = await club()
+    await giveTrn(c.company)
+    await openNight(c)
+    const start = (label: string) =>
+      c.owner.call(nightlifeApi.startShisha, {
+        body: {
+          label,
+          flavour: 'Mint',
+          seats: 1,
+          ageChecked: true,
+          deposit: { paymentId: crypto.randomUUID(), amountFils: 10_000, method: 'card' },
+        },
+      })
+    const first = await start('T1')
+    const second = await start('T2')
+    expect((await c.owner.call(nightlifeApi.shishaBoard)).sessions.map((s) => s.depositFils)).toEqual([
+      10_000, 10_000,
+    ])
+    const end = (who: typeof c.owner, id: string, deposit?: 'return' | 'keep') =>
+      who.call(nightlifeApi.endShisha, { params: { id }, body: deposit ? { deposit } : {} })
+    await expect(end(c.owner, first.id)).rejects.toMatchObject({ code: 'deposit_decide' })
+    const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
+    await expect(end(waiter, first.id, 'return')).rejects.toMatchObject({ status: 403 })
+    await end(c.owner, first.id, 'return')
+    await end(c.owner, second.id, 'keep')
+    await expect(end(c.owner, second.id, 'keep')).rejects.toMatchObject({ code: 'session_over' })
+    await t.drainEvents()
+
+    const accounts = await books(c.company, '2027-01-01')
+    expect(Object.values(accounts).reduce((sum, fils) => sum + fils, 0)).toBe(0)
+    // AED 200 in by card, AED 100 back; the kept AED 100 is a sale with 5% VAT inside, nothing is owed.
+    expect(accounts['Card payments on the way to the bank']).toBe(10_000)
+    expect(accounts['VAT collected on sales']).toBe(-476)
+    expect(Object.entries(accounts).filter(([name]) => /deposit/i.test(name))).toEqual([])
+    const { items } = await c.owner.call(taxApi.listInvoices, { query: {} })
+    expect(items.map((i) => i.totalFils)).toEqual([10_000])
   })
 
   it('is never started in Sharjah', async () => {

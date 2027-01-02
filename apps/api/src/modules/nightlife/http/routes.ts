@@ -72,7 +72,7 @@ export function nightlifeRoutes(implement: Implement): void {
   implement(api.shishaBoard, (ctx) => shisha.shishaBoard(ctx))
   implement(api.startShisha, async (ctx, { body }) => ({ id: await shisha.startShisha(ctx, body) }))
   implement(api.coalDone, (ctx, { params }) => done(shisha.coalDone(ctx, params.id)))
-  implement(api.endShisha, (ctx, { params }) => done(shisha.endShisha(ctx, params.id)))
+  implement(api.endShisha, (ctx, { params, body }) => done(shisha.endShisha(ctx, params.id, body)))
 
   implement(api.cloak, (ctx) => cloak.cloakList(ctx))
   implement(api.takeCoat, (ctx, { body }) => cloak.takeCoat(ctx, body))
