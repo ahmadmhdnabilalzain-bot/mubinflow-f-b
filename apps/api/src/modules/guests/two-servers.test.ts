@@ -1,7 +1,11 @@
 import { floorApi, guestsApi, identityApi, reservationsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
+import { decrypt, pushPhone } from '../../../test/push-fixture.ts'
 import { createTwoServers, linkOf, sell, until } from '../../../test/two-servers.ts'
+import { setPushTransport } from '../../platform/notices/send.ts'
+import { sendAppOffers, subscribeApp } from './application/app-offers.ts'
+import { prepareCampaigns } from './application/campaigns.ts'
 import { findMissingRegulars } from './application/rhythm.ts'
 import { redeem, spend } from './index.ts'
 
@@ -303,4 +307,44 @@ describe('guests with a server in the venue', () => {
       till.call(guestsApi.merge, { body: { fromId: early.id, intoId: early.id } }),
     ).rejects.toMatchObject({ code: 'cloud_only' })
   })
+})
+
+describe('a phone signed up for offers at the venue server', () => {
+  it('is written to by the cloud, which can read what the venue sealed', async () => {
+    const { company, venue } = servers
+    const device = pushPhone()
+    const guest = await add(cloud, 'Noor', '0501239876')
+    await inStep()
+    await venue.as(company, (ctx) =>
+      subscribeApp(
+        ctx.inBranch(company.branchId),
+        guest.id,
+        { endpoint: 'https://push.example.com/noor', keys: device.keys, path: '/order/here' },
+        'en',
+      ),
+    )
+    const reached: string[] = []
+    setPushTransport(servers.cloud.app.services, async (_endpoint, _headers, body) => {
+      reached.push(JSON.parse(decrypt(body, device.ecdh, device.auth)).url)
+      return 201
+    })
+    await cloud.call(guestsApi.saveMarketingSettings, {
+      body: { from: '07:00', to: '21:00', maxPerWeek: 5, approvalConfirmed: true },
+    })
+    await inStep()
+    servers.cloud.clock.set('2027-01-20T06:00:00Z')
+    await cloud.call(guestsApi.createCampaign, {
+      body: {
+        name: 'From the venue',
+        audience: { ready: 'all' },
+        channel: 'app',
+        messageEn: 'Come back',
+        messageAr: 'عودوا إلينا',
+        sendAt: '2027-01-20T06:00:00Z',
+      },
+    })
+    await servers.cloud.as(company, prepareCampaigns)
+    await servers.cloud.as(company, sendAppOffers)
+    expect(reached).toEqual(['/order/here'])
+  }, 60_000)
 })

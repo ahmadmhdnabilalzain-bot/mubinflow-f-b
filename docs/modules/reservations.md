@@ -15,6 +15,42 @@
 - The rule a guest agreed to is kept on the booking (`deposit_terms`). On a no-show or a late cancellation the fee is kept from the deposit with a tax invoice, the rest goes back (online money by itself, other money by a person, who is told).
 - Messages are not sent here. The inbox sends them when it hears `reservations.*` events.
 
+## Booking channels
+
+A booking site or search partner books over `modules/reservations/application/channels.ts`. Each connection belongs to one branch and has its own address and secret (Settings, Booking rules, Booking sites). The partner sends `POST <address>/<operation>` with a JSON body and two headers: `x-mf-timestamp` (seconds since 1970, within 5 minutes of ours) and `x-mf-signature`: `sha256=` followed by the HMAC-SHA256, in hex, with the secret, of `timestamp.operation.body`.
+
+| Operation | Body | Answer |
+| --- | --- | --- |
+| `availability` | `date`, `partySize` | `times`: `time` and `at` of each free time |
+| `book` | `ref` (the partner's own), `date`, `time`, `partySize`, `name`, `phone`, `language?`, `notes?` | `ref`, `status`, `date`, `time`, `at`, `partySize`, `manageUrl` |
+| `change` | `ref`, `date`, `time`, `partySize` | the booking |
+| `cancel` | `ref` | the booking |
+| `status` | `ref` | the booking |
+
+- The same `ref` sent to `book` again answers with the booking it made before, and never books a second table.
+- A channel gets only what the booking page would offer: online booking switched on, party sizes, notice, days ahead, free tables, a few bookings per phone number.
+- A change follows the guest's own rules. A cancellation is always taken while the booking stands; a late one costs a fee where the deposit rule says so.
+- `manageUrl` is the guest's own page. A deposit is paid there; a partner cannot take it.
+- Errors are the system's own: 401 signature, 404 unknown channel, operation or booking, 409 no table or too late, 400 unreadable.
+- Only the cloud answers. The practice channel does not exist on a live system.
+
+### Reserve with Google and other named services
+
+**No real service is connected, and none was tried.** Google's documentation host could not be reached from the build machine, so nothing here follows its interface. Search summaries only say it calls the venue's "booking server" over HTTPS with its own methods (`/v3/BatchAvailabilityLookup`, `CreateBooking`, `UpdateBooking` and others) and a user name and password. That is not this signed interface: a second adapter has to translate it onto the same use cases. With a partner account, check:
+
+- who may be a partner (Google admits booking providers, not single restaurants, as far as we know);
+- the exact methods, fields and error answers, and how it signs in;
+- how it names a venue (matching by name and address) and the data feeds it wants ahead of time;
+- what it does with deposits, cancellations and no-shows, and what it must be told when staff change a booking: **nothing is sent to a partner today**, it has to ask with `status`.
+
+## Allergies on a booking
+
+A booking carries the allergens somebody in the party must not eat, set by staff (booking, walk-in, waiting list, edit) or by the guest on the booking page. When the party is seated they go onto the order with the booking's note (`reservations.arrived`), and from there to the ticket on screen and paper. Written after the party sat down, they follow (`reservations.noted`). Nothing written on the order is ever taken away by this; taking an allergy off the booking leaves the table's order as it is.
+
+- A WhatsApp booking in which the guest wrote about an allergy keeps their words as the note and asks a person to look. No allergen is guessed from free text, so it warns nobody by itself: a person picks it on the booking.
+- Somebody practising who seats a party gets a practice order. The booking itself is real.
+- A party seated from the waiting list, or given a table only after it arrived, now gets its order too.
+
 ## With a server in the venue
 
 - Links and QR cards carry `services.guestUrl()`: the address of the cloud, which guests can reach from anywhere.
@@ -27,5 +63,5 @@
 - `infrastructure/guests.ts` is to call `findOrCreateGuest` of the guests module.
 - A fee without a deposit cannot be collected: no card is held. Staff are told.
 - A fee stays when staff cancel late; to waive it, give the fee's invoice back.
-- Booking channels such as Reserve with Google, private events with quotations, a forecast of booking value, covers per waiter section.
+- A real connection to Reserve with Google or a booking site (see above), telling a partner of changes made by staff, private events with quotations, a forecast of booking value, covers per waiter section.
 - Dragging tables on a real tablet and scanning a printed card with a phone were not tried.

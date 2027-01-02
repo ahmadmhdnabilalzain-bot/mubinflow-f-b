@@ -70,7 +70,7 @@ function Customer({ customer: c }: { customer: CustomerDetail }) {
         </Link>
         <PageHeader
           title={c.name}
-          intro={[c.legalName, c.ownerName, c.ownerEmail].filter(Boolean).join(' · ')}
+          intro={[c.legalName, c.ownerName, c.ownerEmail, c.ownerPhone].filter(Boolean).join(' · ')}
         />
       </div>
       {c.problems.length > 0 && (

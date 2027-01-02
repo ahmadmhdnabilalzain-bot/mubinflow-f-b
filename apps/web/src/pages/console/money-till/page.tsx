@@ -1,6 +1,7 @@
-import { type GatewaySettings, paymentsApi, type TillSettings } from '@mubinflow/contracts'
+import { Currency, type GatewaySettings, paymentsApi, type TillSettings } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { DecimalField } from '@/features/payments/foreign.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import {
@@ -15,6 +16,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { GiftPageCard } from './gift-page.tsx'
 
 export default function TillSettingsPage() {
   const t = useT('payments')
@@ -29,6 +31,7 @@ export default function TillSettingsPage() {
         {can('payments.manage') && (
           <QueryView query={gateway}>{(data) => <Online settings={data} />}</QueryView>
         )}
+        {can('payments.manage') && <GiftPageCard />}
       </div>
     </>
   )
@@ -90,11 +93,60 @@ function Till({ settings }: { settings: TillSettings }) {
             { value: 'connected', label: t('settings.terminal_connected') },
           ]}
         />
+        <Currencies list={form.currencies} onChange={(currencies) => setForm({ ...form, currencies })} />
         <Button type="submit" className="justify-self-start" busy={save.isPending}>
           {t('common:save')}
         </Button>
       </form>
     </Card>
+  )
+}
+
+/** Notes of other currencies the till takes, each at the rate the owner sets. */
+function Currencies({
+  list,
+  onChange,
+}: {
+  list: TillSettings['currencies']
+  onChange: (list: TillSettings['currencies']) => void
+}) {
+  const t = useT('payments')
+  const unused = Currency.options.filter((code) => !list.some((c) => c.code === code))
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-sm font-medium">{t('settings.currencies')}</legend>
+      <p className="text-sm text-ink-soft">{t('settings.currencies_hint')}</p>
+      {list.map((entry) => (
+        <div key={entry.code} className="flex flex-wrap items-end gap-2">
+          <DecimalField
+            label={t('settings.rate', { currency: t(`currency.${entry.code}`) })}
+            places={6}
+            value={entry.rateMicros || null}
+            onChange={(rate) =>
+              onChange(list.map((c) => (c.code === entry.code ? { ...c, rateMicros: rate ?? 0 } : c)))
+            }
+          />
+          <Button
+            variant="quiet"
+            aria-label={t('settings.currency_remove', { currency: t(`currency.${entry.code}`) })}
+            onClick={() => onChange(list.filter((c) => c.code !== entry.code))}
+          >
+            {t('settings.remove')}
+          </Button>
+        </div>
+      ))}
+      {unused.length > 0 && (
+        <SelectField
+          label={t('settings.currency_add')}
+          value=""
+          placeholder={t('settings.currency_choose')}
+          onChange={(e) =>
+            e.target.value && onChange([...list, { code: Currency.parse(e.target.value), rateMicros: 0 }])
+          }
+          options={unused.map((code) => ({ value: code, label: t(`currency.${code}`) }))}
+        />
+      )}
+    </fieldset>
   )
 }
 

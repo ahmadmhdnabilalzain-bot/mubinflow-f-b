@@ -244,6 +244,9 @@ function Tile({
           )}
           {order.dueAt && <span className="text-sm font-semibold">{dueText(order.dueAt)}</span>}
           <UnsentNote unsent={order.unsent} className="flex items-center gap-1 text-sm font-semibold" />
+          {order.leaveBy && (
+            <span className="text-sm">{t('tables.leave_by', { time: format.time(order.leaveBy) })}</span>
+          )}
           {order.carHereAt && <span className="text-sm font-bold">{t('handover.here_badge')}</span>}
           {order.pending > 0 && (
             <span className="flex items-center gap-1 text-sm font-semibold">

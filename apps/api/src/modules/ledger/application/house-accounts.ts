@@ -20,6 +20,9 @@ import { writeEntry } from './journal.ts'
 
 type Row = Selectable<DB['ledger.houseAccount']>
 
+/** Tenders that an account pays later. A room charge is one: the hotel pays it. */
+const SIGNED: readonly string[] = ['house_account', 'room_charge']
+
 /** One account's debt changes in one place at a time. */
 const lockAccount = (ctx: Ctx, id: string) => ctx.lock(`ledger.house:${id}`)
 
@@ -259,7 +262,7 @@ export async function noteInvoice(
   ctx: Ctx,
   invoice: { number: string; payments: { paymentId: string; method: string }[] },
 ): Promise<void> {
-  const ids = invoice.payments.filter((p) => p.method === 'house_account').map((p) => p.paymentId)
+  const ids = invoice.payments.filter((p) => SIGNED.includes(p.method)).map((p) => p.paymentId)
   if (ids.length === 0) return
   await ctx.tx
     .updateTable('ledger.charge')
@@ -281,7 +284,7 @@ export async function refundCharge(
     businessDay: string
   },
 ): Promise<void> {
-  if (refund.method !== 'house_account') return
+  if (!SIGNED.includes(refund.method)) return
   const original = await ctx.tx
     .selectFrom('ledger.charge')
     .selectAll()

@@ -17,6 +17,7 @@ import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { consignedHere } from './consigned.ts'
 import { mergedInto } from './merged.ts'
 import { announceLow, defaultPlace, lockStock, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
@@ -187,9 +188,15 @@ export async function stockWorth(ctx: Ctx): Promise<number> {
     .execute()
   if (levels.length === 0) return 0
   const book = await loadBook(ctx)
+  // Less what is still a supplier's. What of theirs was used and not yet billed counts against the value, as in the
+  // books, where its cost has gone out and its bill has not come in.
+  const theirs = await consignedHere(ctx)
   return levels.reduce((sum, { ingredientId, qty }) => {
     const unit = book.unit(ingredientId)
-    return sum + (unit.missing.length === 0 ? microToFils(costOf(Number(qty), unit.cost)) : 0)
+    const own = Number(qty) - (theirs.get(ingredientId) ?? 0)
+    return (
+      sum + (unit.missing.length === 0 ? Math.sign(own) * microToFils(costOf(Math.abs(own), unit.cost)) : 0)
+    )
   }, 0)
 }
 

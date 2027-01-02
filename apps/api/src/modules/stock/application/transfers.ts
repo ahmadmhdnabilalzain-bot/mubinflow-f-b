@@ -109,6 +109,7 @@ async function dispatch(ctx: Ctx, transferId: string, toBranchId: string, lines:
     await ctx.emit('stock.value_changed', {
       sourceId: transferId,
       kind: 'transfer_out',
+      otherBranchId: toBranchId,
       valueFils: -valueFils,
       businessDay: day,
     })

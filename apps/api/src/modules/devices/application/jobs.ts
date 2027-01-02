@@ -21,6 +21,8 @@ export interface Doc {
   /** Of a kitchen ticket: its dishes and the allergies it warned of, to print it again as things stand. */
   lineIds?: string[]
   allergies?: string[]
+  /** A code that stands at {secret} in the rows, sealed, and until when it may be printed. */
+  sealed?: { value: string; until: string }
 }
 
 export interface NewJob {
@@ -160,7 +162,7 @@ export async function jobView(ctx: Ctx, id: string): Promise<PrintJob & { grams:
 }
 
 /** What is added above the rows when a page is a copy or came out of another printer. */
-export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
+export async function rowsToPrint(ctx: Ctx, job: JobRow, reveal = false): Promise<Row[]> {
   const doc = job.doc as Doc | null
   if (!doc?.rows) return []
   const mark: Row[] = []
@@ -183,7 +185,16 @@ export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
       space,
     )
   }
-  return [...mark, ...doc.rows]
+  return [...mark, ...(await filled(ctx, doc, reveal))]
+}
+
+/** The rows with the sealed code in its place. Only paper gets it, and only while it may still be given out. */
+async function filled(ctx: Ctx, doc: Doc, reveal: boolean): Promise<Row[]> {
+  const rows = doc.rows ?? []
+  if (!doc.sealed) return rows
+  const open = reveal && doc.sealed.until > ctx.now.toISOString()
+  const [value] = open ? await ctx.unseal([doc.sealed.value]) : []
+  return JSON.parse(JSON.stringify(rows).replaceAll('{secret}', value ?? '••••')) as Row[]
 }
 
 /**

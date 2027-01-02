@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { ReopenBill } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -191,6 +192,8 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
           )}
         </>
       )}
+      {/* Only a bill nothing was given back from can be opened again. */}
+      {view.invoice.lines.every((l) => view.left[l.lineId] === l.qty) && <ReopenBill invoiceId={id} />}
       <ConfirmDialog
         open={terminal !== null}
         onClose={() => setTerminal(null)}

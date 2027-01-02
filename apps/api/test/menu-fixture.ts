@@ -6,10 +6,13 @@ import type { TestApp, TestCompany } from './harness.ts'
  * A small live menu for tests of modules that sell things: pizza with sizes, extras and "no onion", a latte with
  * milk choices, a mojito, steak by weight and a lunch set. Prices in fils.
  */
-export async function seedMenu(t: TestApp, company: TestCompany) {
+/** brandId: a second brand's own copy of the menu. */
+export async function seedMenu(t: TestApp, company: TestCompany, brandId?: string) {
   return t.as(company, async (ctx) => {
     const { companyId } = ctx
-    const brand = await ctx.tx.selectFrom('identity.brand').select('id').executeTakeFirstOrThrow()
+    const brand = brandId
+      ? { id: brandId }
+      : await ctx.tx.selectFrom('identity.brand').select('id').executeTakeFirstOrThrow()
     const menuId = ctx.newId()
     await ctx.tx
       .insertInto('catalog.menu')

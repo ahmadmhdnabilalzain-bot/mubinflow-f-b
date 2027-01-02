@@ -12,6 +12,7 @@ import {
   type ChatInput,
   type ChatStep,
   languageOf,
+  mentionsAllergy,
   readDay,
   readParty,
   readTime,
@@ -65,12 +66,17 @@ export async function keep(ctx: Ctx, thread: Thread, step: ChatStep, data: objec
 /** The automatic exchange did not understand, or was asked to stop: a person takes over. */
 export async function handOver(ctx: Ctx, thread: Thread, language: 'en' | 'ar') {
   await end(ctx, thread)
+  await askForPerson(ctx, thread)
+  await say(ctx, thread, CHAT[language].person)
+}
+
+/** Marks the conversation and tells the people who answer it. */
+async function askForPerson(ctx: Ctx, thread: Thread) {
   await ctx.tx
     .updateTable('inbox.thread')
     .set({ needsPersonAt: ctx.now.toISOString() })
     .where('id', '=', thread.id)
     .execute()
-  await say(ctx, thread, CHAT[language].person)
   await ctx.notify({
     kind: 'inbox.needs_person',
     severity: 'warning',
@@ -115,7 +121,7 @@ async function askTime(ctx: Ctx, thread: Thread, data: ChatData & { date: string
   const times = await freeTimes(ctx, data.date, data.party)
   const values = { date: dayName(data.date, data.language), people: String(data.party) }
   if (times.length === 0) {
-    await keep(ctx, thread, 'day', { language: data.language })
+    await keep(ctx, thread, 'day', { language: data.language, notes: data.notes })
     await say(ctx, thread, fillMessage(t.full, values))
     return
   }
@@ -159,11 +165,12 @@ export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): 
     await end(ctx, thread)
     return
   }
+  const remark = mentionsAllergy(input.text) ? input.text.trim().slice(0, 500) : undefined
   if (!open) {
-    await askDay(ctx, thread, { language: languageOf(input.text) })
+    await askDay(ctx, thread, { language: languageOf(input.text), notes: remark })
     return
   }
-  const data = open.data as ChatData
+  const data = { ...(open.data as ChatData), ...(remark ? { notes: remark } : {}) }
   const t = CHAT[data.language]
   if (asksForPerson(input.text)) return handOver(ctx, thread, data.language)
   const step = open.step as ChatStep
@@ -224,6 +231,7 @@ export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): 
     phone: thread.phone,
     language: data.language,
     source: 'whatsapp',
+    notes: data.notes,
   })
   if (!booking.success) return handOver(ctx, thread, data.language)
   try {
@@ -236,4 +244,6 @@ export async function continueChat(ctx: Ctx, thread: Thread, input: ChatInput): 
   }
   // The confirmation goes out when reservations announces the booking.
   await end(ctx, thread)
+  // The allergy is on the booking; whether the kitchen can serve them safely is for a person to say.
+  if (data.notes) await askForPerson(ctx, thread)
 }
