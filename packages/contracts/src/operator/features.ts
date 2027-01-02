@@ -242,6 +242,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'settings/emergency',
   'setup/imports',
   'setup/old-till',
+  'setup/old-till/:day',
   'sign-up',
   'sold-out',
   'status',

@@ -330,5 +330,9 @@
   "oldtill.unpair": "“{name}” is not this dish",
   "oldtill.qty_old": "Quantity, old till",
   "oldtill.qty_new": "Quantity, this system",
-  "audit.old_till_paired": "Matched a name of the old till"
+  "audit.old_till_paired": "Matched a name of the old till",
+  "oldtill.lines_read_zero": "{count} lines read",
+  "oldtill.lines_read_two": "{count} lines read",
+  "oldtill.lines_read_few": "{count} lines read",
+  "oldtill.lines_read_many": "{count} lines read"
 }

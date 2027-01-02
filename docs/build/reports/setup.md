@@ -136,3 +136,21 @@ can be connected by a venue. Nothing was tried against a real service.
 **Proof on `c3f0bd7d`:** lint, typecheck, `db:types`, build clean; vitest 2847 of 2850; e2e 312 of 312; image built;
 `deploy/test.sh` "All good". The three failures are `money-days.test.ts` seeds 7, 10 and 11, which fail the same way on
 `claude/stage-5` alone (`02f53024`).
+
+## Own AI assistant, and moving over in one night (E40)
+
+**Done.**
+
+| What | Where |
+| --- | --- |
+| A restaurant's own AI assistant reaches its data over MCP, at `/api/mcp`, with an API key. The tools are the public API's calls. It changes nothing unless the key was given such a right, it never exceeds what the key's maker may do today, and every message is logged. Address and steps are on Settings, Integrations | `docs/modules/integrations.md` |
+| A day on the old till beside the same day here: its report of items sold and its cash and card totals are brought in, every difference is shown, and an unmatched name is paired by a person | `/setup/old-till/:day`, `docs/modules/setup.md` |
+| Connections also shows the language model, courier companies and booking sites, and says missing fields of SMS and e-mail companies in words | `/settings/connections` |
+
+**Not done.** No real assistant was connected, and there is no sign-in without a key (OAuth). No real old till's export
+was read. Dishes are compared by name, not by size or extra; cash refunds by credit note are not taken off the cash
+figure. Payment companies still show no check and their names as stored.
+
+**Outside `setup`.** `integrations`: migration `2701` (who made a key; in that module's range, because its table does
+not exist yet when `24xx` runs), `serve` taken out of the v1 route handler. Exports added to `channels` and
+`reservations`. A line in `every-endpoint.test.ts` for the two MCP addresses.
