@@ -11,6 +11,7 @@ import { expireValue } from './application/value.ts'
 import { guestsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from guests. */
+export { profileIds, renameGuest } from './application/account.ts'
 export { appOffersOpen, type PushAddress, subscribeApp, unsubscribeApp } from './application/app-offers.ts'
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
 export { type GuestContact, guestContact, servedBefore } from './application/contact.ts'
