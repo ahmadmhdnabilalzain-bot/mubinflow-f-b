@@ -27,6 +27,8 @@ export const NightSettings = z.object({
   flavours: z.array(Name).max(100).default([]),
   /** Ras Al Khaimah only: the owner says the lower age of 18 applies. Uncertain in law. */
   rakAge18: z.boolean().default(false),
+  /** The door must log which ID it saw before anyone new comes in. */
+  requireId: z.boolean().default(false),
   /**
    * Whether the accountant claims VAT back on written-off walk-outs. The conditions are only known from secondary
    * sources, so off unless chosen.

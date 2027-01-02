@@ -183,6 +183,23 @@ describe('the door', () => {
     expect((await c.owner.call(nightlifeApi.doorBoard)).minAge).toBe(21)
   })
 
+  it('refuses an admission without an ID only where the venue asks for one', async () => {
+    const c = await club()
+    const id = await openNight(c, { coverFils: 0, creditFils: 0 })
+    await admit(c.company, id, { wristband: 'N1' })
+    await setUpNights(c.company, c.menu.items, { requireId: true })
+    await expect(admit(c.company, id, {})).rejects.toMatchObject({ code: 'id_required' })
+    expect((await c.owner.call(nightlifeApi.doorBoard)).event?.inside).toBe(1)
+    await admit(c.company, id, { wristband: 'N2', idDocument: 'passport' })
+    await c.owner.call(nightlifeApi.exit, {
+      params: { id },
+      body: { exitId: crypto.randomUUID(), people: 1, wristband: 'N2' },
+    })
+    await admit(c.company, id, { wristband: 'N2', reentry: true })
+    const { checks } = await c.owner.call(complianceApi.serving)
+    expect(checks).toMatchObject([{ outcome: 'passed', document: 'passport' }])
+  })
+
   it('charges the cover on a bill, and gives the credit back at the bar once it is paid', async () => {
     const c = await club()
     const id = await openNight(c)

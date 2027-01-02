@@ -70,6 +70,13 @@ function Form({ view }: { view: NightSettingsView }) {
         <p className="rounded-card border border-line bg-warn-soft p-3 text-warn">{t('settings.dry')}</p>
       )}
       {view.minAge !== null && <p className="font-medium">{t('settings.age', { age: view.minAge })}</p>}
+      {view.minAge !== null && (
+        <CheckboxField
+          label={t('settings.require_id')}
+          checked={settings.requireId}
+          onChange={(requireId) => set({ requireId })}
+        />
+      )}
       {branch.emirate === 'RAK' && (
         <CheckboxField
           label={t('settings.rak')}

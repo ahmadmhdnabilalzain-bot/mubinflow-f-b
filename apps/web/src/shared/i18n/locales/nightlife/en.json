@@ -375,5 +375,7 @@
   "relief.told_on": "Told on {date}",
   "audit.debt_collected": "Collected a walk-out debt",
   "audit.debtor_told": "Told a debtor of a write-off",
-  "errors.no_shift": "Open your shift first"
+  "errors.no_shift": "Open your shift first",
+  "settings.require_id": "The door must log an ID before letting anyone in",
+  "errors.id_required": "Choose the ID you saw before letting them in"
 }

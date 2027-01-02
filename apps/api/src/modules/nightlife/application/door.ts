@@ -6,7 +6,16 @@ import { addIdCheck } from '../../compliance/index.ts'
 import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
-import { type EventRow, eventRow, openBill, openCheckOf, tonight, tradingDay } from './shared.ts'
+import {
+  type EventRow,
+  eventRow,
+  minimumAge,
+  openBill,
+  openCheckOf,
+  readSettings,
+  tonight,
+  tradingDay,
+} from './shared.ts'
 
 type Admit = z.output<typeof AdmitInput>
 
@@ -230,6 +239,12 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
     throw conflict('wristband_used', 'This wristband number is already in use tonight')
   }
 
+  // Somebody who comes back was checked when they first came in.
+  if (!input.reentry && !input.idDocument && (await minimumAge(ctx, event.businessDate)) !== null) {
+    if ((await readSettings(ctx)).requireId) {
+      throw invalid('id_required', 'Choose the ID you saw before letting them in')
+    }
+  }
   const entry = await entryFor(ctx, eventId, input)
   if (!fits(inside, input.people, event.capacity)) {
     throw conflict('at_capacity', 'The venue is full', { inside, capacity: event.capacity })

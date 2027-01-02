@@ -375,5 +375,7 @@
   "relief.told_on": "أُبلغ في {date}",
   "audit.debt_collected": "حصّل دين مغادرة",
   "audit.debtor_told": "أبلغ مديناً بالشطب",
-  "errors.no_shift": "افتح ورديتك أولاً"
+  "errors.no_shift": "افتح ورديتك أولاً",
+  "settings.require_id": "يجب تسجيل الهوية عند الباب قبل إدخال أي شخص",
+  "errors.id_required": "اختر الهوية التي رأيتها قبل إدخالهم"
 }
