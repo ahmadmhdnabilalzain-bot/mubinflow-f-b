@@ -27,7 +27,7 @@ async function findItem(ctx: Ctx, brandId: string, values: ImportValues) {
 }
 
 /** The section of the menu with this name, made when there is none. */
-async function sectionFor(ctx: Ctx, menuId: string, name: string, nameAr?: string): Promise<string> {
+export async function sectionFor(ctx: Ctx, menuId: string, name: string, nameAr?: string): Promise<string> {
   const sections = await ctx.tx
     .selectFrom('catalog.section')
     .select(['id', 'name', 'nameAr', 'position'])

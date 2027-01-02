@@ -1,4 +1,5 @@
-import { nameFit, normalize, words } from './text.ts'
+import { INGREDIENTS } from './ingredients.ts'
+import { nameFit, words } from './text.ts'
 import type { LibraryIngredient } from './types.ts'
 
 /** What a venue already has in its store room, as far as matching needs it. */
@@ -22,15 +23,31 @@ const singular = (name: string) =>
     .map((w) => w.replace(/(oe)?s$/, (_, oe) => (oe ? 'o' : '')))
     .join(' ')
 
+/** Every name the library gives an ingredient of its own, and which one that is. */
+const NAMED = new Map(
+  INGREDIENTS.flatMap((i) => [i.name, i.nameAr].map((n) => [singular(n), i.key] as const)),
+)
+
+/** Whether the venue's ingredient is plainly something else, as "Olive oil" is when vegetable oil is wanted. */
+function isAnother(own: OwnIngredient, wanted: LibraryIngredient): boolean {
+  const known = NAMED.get(singular(own.name))
+  return known !== undefined && known !== wanted.key
+}
+
 export function matchIngredient(wanted: LibraryIngredient, own: readonly OwnIngredient[]): IngredientMatch {
   const names = [wanted.name, wanted.nameAr, ...wanted.aliases]
   const exact = new Set(names.map(singular))
   const same = own.filter((o) => exact.has(singular(o.name)) || (o.nameAr && exact.has(singular(o.nameAr))))
-  // The same name twice, or counted differently (pieces against grams), is for a person to decide.
-  const first = same[0]
-  if (first && same.length === 1 && first.baseUnit === wanted.unit) return { kind: 'sure', candidates: same }
+  // Different things under one of its names, or counted differently (pieces against grams), are for a person to
+  // decide. The very same name twice, as two servers can make it, is not: either one will do.
+  const alike = same.toSorted((a, b) => a.id.localeCompare(b.id))
+  const first = alike[0]
+  if (first && alike.every((o) => singular(o.name) === singular(first.name) && o.baseUnit === wanted.unit)) {
+    return { kind: 'sure', candidates: alike }
+  }
 
   const close = own
+    .filter((o) => same.includes(o) || !isAnother(o, wanted))
     .map((o) => {
       const theirs = [o.name, ...(o.nameAr ? [o.nameAr] : [])]
       const score = Math.max(
@@ -40,7 +57,7 @@ export function matchIngredient(wanted: LibraryIngredient, own: readonly OwnIngr
       )
       return { o, score: same.includes(o) ? 2 : score }
     })
-    .filter((c) => c.score >= 0.75 && normalize(c.o.name) !== '')
+    .filter((c) => c.score >= 0.75)
     .sort((a, b) => b.score - a.score || a.o.name.localeCompare(b.o.name))
     .slice(0, 5)
     .map((c) => c.o)

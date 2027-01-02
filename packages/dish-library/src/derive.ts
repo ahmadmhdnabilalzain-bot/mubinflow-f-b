@@ -10,6 +10,21 @@ export interface DishFacts {
   containsAlcohol: boolean
   /** Energy of one portion, worked out from the recipe. A starting point a person confirms. */
   calories: number
+  /** Plain words for what is in it, matched with what guests avoid. */
+  tags: string[]
+}
+
+/** Things people often ask to leave out, and the ingredients that bring them. */
+const TAGGED: Record<string, readonly string[]> = {
+  onion: ['onion', 'red_onion', 'spring_onion', 'fried_onion'],
+  garlic: ['garlic', 'garlic_sauce'],
+  coriander: ['coriander'],
+  pickles: ['pickles'],
+  mushroom: ['mushroom'],
+  tomato: ['tomato', 'cherry_tomato', 'tomato_sauce', 'tomato_paste'],
+  olives: ['olives'],
+  chilli: ['green_chilli', 'red_chilli', 'chilli_powder', 'jalapeno', 'hot_sauce', 'sriracha'],
+  mayonnaise: ['mayonnaise'],
 }
 
 const NOT_FOR_VEGETARIANS: readonly Source[] = ['meat', 'pork', 'seafood', 'gelatine']
@@ -46,5 +61,18 @@ export function factsOf(dish: LibraryDish): DishFacts {
     containsPork: sources.has('pork'),
     containsAlcohol,
     calories: shisha ? 0 : Math.round(kcal),
+    tags: Object.keys(TAGGED).filter((tag) => lines.some((l) => TAGGED[tag]?.includes(l.ingredient))),
   }
+}
+
+const RULED_OUT: Partial<Record<Diet, readonly Allergen[]>> = {
+  gluten_free: ['gluten'],
+  dairy_free: ['milk'],
+  vegetarian: ['fish', 'crustaceans', 'molluscs'],
+  vegan: ['fish', 'crustaceans', 'molluscs', 'milk', 'eggs'],
+}
+
+/** The claims that still hold once a person has corrected the allergens. The catalog refuses the others. */
+export function dietsAllowed(diets: readonly Diet[], allergens: readonly Allergen[]): Diet[] {
+  return diets.filter((d) => !RULED_OUT[d]?.some((a) => allergens.includes(a)))
 }

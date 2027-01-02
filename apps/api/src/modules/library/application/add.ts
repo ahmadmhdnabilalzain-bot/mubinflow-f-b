@@ -1,0 +1,158 @@
+import { ItemInput, type LibraryAdded, type LibraryAddition } from '@mubinflow/contracts'
+import {
+  dietsAllowed,
+  factsOf,
+  ingredientOf,
+  type LibraryDish,
+  matchIngredient,
+  pictureOf,
+} from '@mubinflow/dish-library'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { invalid, notFound } from '../../../platform/errors.ts'
+import { addLibraryItem, libraryItems, lockMenus } from '../../catalog/index.ts'
+import { saveIngredient, saveRecipe } from '../../stock/index.ts'
+import { type Chosen, COURSE_SECTIONS, ingredientsOf, recipeFor } from '../domain/plan.ts'
+import { dishOf, ownIngredients } from './dishes.ts'
+import { pictureFile } from './pictures.ts'
+
+type Addition = z.output<typeof LibraryAddition>
+
+/**
+ * The venue's ingredient for each one the recipes call for: the person's answer, else the sure match, else a new one.
+ * Where it is unsure and nobody answered, nothing is guessed.
+ */
+async function chooseIngredients(ctx: Ctx, dishes: readonly LibraryDish[], input: Addition) {
+  const own = await ownIngredients(ctx)
+  const answers = new Map(input.ingredients.map((c) => [c.key, c]))
+  const chosen = new Map<string, Chosen>()
+  let created = 0
+  for (const key of ingredientsOf(dishes)) {
+    const of = ingredientOf(key)
+    const answer = answers.get(key)
+    const found = matchIngredient(of, own)
+    let use = answer?.use
+    if (!use) {
+      if (found.kind === 'unsure') {
+        throw invalid('library_choose_ingredient', `Say which ingredient is ${of.name}`, { about: of.name })
+      }
+      use = found.kind === 'sure' ? (found.candidates[0]?.id ?? 'leave') : 'create'
+    }
+    if (use === 'leave') continue
+    const gramsPerPiece = answer?.gramsPerPiece ?? null
+    if (use !== 'create') {
+      const pick = own.find((o) => o.id === use)
+      if (!pick) throw notFound('Ingredient')
+      chosen.set(key, { own: pick, gramsPerPiece })
+      continue
+    }
+    // Somebody may have typed the same name in meanwhile, or the store room counts it another way.
+    const same = own.find((o) => o.name.toLowerCase() === of.name.toLowerCase())
+    if (same && same.baseUnit === of.unit) {
+      chosen.set(key, { own: same, gramsPerPiece })
+      continue
+    }
+    ctx.require('stock.manage')
+    const id = ctx.newId()
+    const name = same ? `${of.name} (${of.unit})` : of.name
+    await saveIngredient(ctx, id, {
+      name,
+      nameAr: of.nameAr,
+      category: of.category,
+      baseUnit: of.unit,
+      usableBp: of.usableBp,
+      allergens: [...of.allergens],
+    })
+    const made = { id, name, nameAr: of.nameAr, baseUnit: of.unit }
+    own.push(made)
+    chosen.set(key, { own: made, gramsPerPiece })
+    created += 1
+  }
+  return { chosen, created }
+}
+
+async function itemValues(ctx: Ctx, dish: LibraryDish, wanted: Addition['dishes'][number], input: Addition) {
+  const facts = factsOf(dish)
+  const picture = pictureOf(dish)
+  const allergens = wanted.allergens ?? facts.allergens
+  return ItemInput.parse({
+    brandId: input.brandId,
+    name: dish.name,
+    nameAr: dish.nameAr,
+    description: dish.description,
+    descriptionAr: dish.descriptionAr,
+    type: facts.type,
+    soldBy: 'portion',
+    priceFils: wanted.priceFils,
+    vatCategory: 'S',
+    prepArea: dish.prepArea,
+    picture: { fileId: await pictureFile(ctx, picture), origin: picture.kind, credit: picture.credit },
+    allergens,
+    allergensConfirmed: input.confirmed,
+    diets: dietsAllowed(facts.diets, allergens),
+    tags: facts.tags,
+    containsAlcohol: facts.containsAlcohol,
+    containsPork: facts.containsPork,
+    minAge: null,
+    calories: wanted.calories ?? facts.calories,
+    prepMinutes: dish.prepMinutes,
+    barcode: null,
+    sku: null,
+    notInBranches: [],
+    groupIds: [],
+    comboSteps: [],
+  })
+}
+
+export async function addDishes(ctx: Ctx, input: Addition): Promise<LibraryAdded> {
+  await lockMenus(ctx)
+  const onMenu = await libraryItems(ctx, input.brandId)
+  const wanted = [...new Map(input.dishes.map((d) => [d.key, d])).values()]
+  const skipped = wanted.filter((d) => onMenu.has(d.key)).map((d) => d.key)
+  const fresh = wanted.filter((d) => !onMenu.has(d.key)).map((w) => ({ wanted: w, dish: dishOf(w.key) }))
+
+  const recipes = input.recipes && fresh.length > 0
+  if (recipes) ctx.require('stock.recipes')
+  const { chosen, created } = recipes
+    ? await chooseIngredients(
+        ctx,
+        fresh.map((f) => f.dish),
+        input,
+      )
+    : { chosen: new Map<string, Chosen>(), created: 0 }
+
+  const result: LibraryAdded = {
+    added: [],
+    skipped,
+    ingredientsCreated: created,
+    recipes: 0,
+    incompleteRecipes: [],
+  }
+  for (const { wanted: w, dish } of fresh) {
+    const section = COURSE_SECTIONS[dish.course] ?? { name: 'Menu', nameAr: 'القائمة' }
+    const place = !input.menuId
+      ? null
+      : input.sectionId
+        ? { menuId: input.menuId, sectionId: input.sectionId }
+        : { menuId: input.menuId, ...section }
+    const itemId = await addLibraryItem(ctx, dish.key, await itemValues(ctx, dish, w, input), place)
+    result.added.push({ key: dish.key, itemId })
+    if (!recipes) continue
+    const recipe = recipeFor(dish, chosen)
+    if (!recipe.complete) result.incompleteRecipes.push(dish.key)
+    if (recipe.lines.length === 0) continue
+    await saveRecipe(ctx, 'item', itemId, {
+      outputQty: 1_000,
+      scaleBp: 10_000,
+      method: null,
+      lines: recipe.lines.map((l) => ({ ...l, mode: 'add', channels: [] })),
+    })
+    result.recipes += 1
+  }
+  if (result.added.length > 0) {
+    await ctx.audit('library.dishes_added', {
+      details: { count: result.added.length, recipes: result.recipes, ingredients: created },
+    })
+  }
+  return result
+}

@@ -180,6 +180,25 @@ describe('matching a venue’s own ingredients', () => {
     expect(matchIngredient(ingredientOf('egg'), [own('Eggs', null, 'g')]).kind).toBe('unsure')
   })
 
+  it('takes either of two with the very same name', () => {
+    const twice = [
+      { ...own('Parsley'), id: 'b' },
+      { ...own('Parsley'), id: 'a' },
+    ]
+    expect(matchIngredient(ingredientOf('parsley'), twice)).toMatchObject({
+      kind: 'sure',
+      candidates: [{ id: 'a' }, { id: 'b' }],
+    })
+  })
+
+  it('does not ask about what is plainly something else', () => {
+    const pantry = [own('Olive oil', 'زيت زيتون', 'ml'), own('Tomato sauce')]
+    expect(matchIngredient(ingredientOf('oil'), pantry).kind).toBe('new')
+    expect(matchIngredient(ingredientOf('tomato'), pantry).kind).toBe('new')
+    expect(matchIngredient(ingredientOf('oil'), [own('Frying oil', null, 'ml')]).kind).toBe('sure')
+    expect(matchIngredient(ingredientOf('oil'), [own('Oil (drum)', null, 'ml')]).kind).toBe('unsure')
+  })
+
   it('turns pieces into grams only when it knows the weight of one', () => {
     expect(inOwnUnit(2, 'pc', 'g', 55)).toBe(110)
     expect(inOwnUnit(100, 'g', 'pc', 50)).toBe(2)

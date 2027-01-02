@@ -13,8 +13,14 @@ import { onTransfersArrived } from './application/transfers.ts'
 import { stockRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from stock. */
-export { ingredientIndex, recentUse, stockList, stockWorth } from './application/ingredients.ts'
-export { allergensOf, costOf, expectedCost } from './application/recipes.ts'
+export {
+  ingredientIndex,
+  recentUse,
+  saveIngredient,
+  stockList,
+  stockWorth,
+} from './application/ingredients.ts'
+export { allergensOf, costOf, expectedCost, saveRecipe } from './application/recipes.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',
