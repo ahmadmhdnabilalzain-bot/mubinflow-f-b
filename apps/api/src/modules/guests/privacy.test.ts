@@ -371,11 +371,16 @@ describe('the pages guests open themselves', () => {
     const known = await add(c, 'Known', '0501110010')
     const before = await c.owner.call(guestsApi.get, { params: { id: known.id } })
 
+    // The code goes to the phone. Only the test sender hands it back.
+    const answer = ({ testCode: _code, ...rest }: { ok: true; confirm?: boolean; testCode?: string }) => rest
     const fresh = await join(code, '0501110011')
-    expect(fresh).toEqual({ ok: true })
-    expect(await join(code, '0501110011')).toEqual(fresh)
+    expect(answer(fresh)).toEqual({ ok: true, confirm: true })
+    const again = await join(code, '0501110011')
+    expect(answer(again)).toEqual(answer(fresh))
     // Somebody types another person's number: nothing is told and nothing is recorded for them.
-    expect(await join(code, '0501110010', ['sms', 'whatsapp'], 'Somebody else')).toEqual(fresh)
+    expect(answer(await join(code, '0501110010', ['sms', 'whatsapp'], 'Somebody else'))).toEqual(
+      answer(fresh),
+    )
     const after = await c.owner.call(guestsApi.get, { params: { id: known.id } })
     expect(after).toMatchObject({ name: 'Known', marketing: [], consents: [] })
     expect(after.consents).toEqual(before.consents)
@@ -384,8 +389,31 @@ describe('the pages guests open themselves', () => {
     const noor = await c.owner.call(guestsApi.get, {
       params: { id: list.items.find((g) => g.name === 'Noor')?.id ?? '' },
     })
-    expect(noor.marketing).toEqual(['whatsapp'])
+    // Asked for, not given: nobody has shown yet that the number is theirs.
+    expect(noor.marketing).toEqual([])
+    expect(noor.consents.map((x) => [x.granted, x.source])).toEqual([[false, 'sign_up_asked']])
+    const confirm = (phone: string, entered: string) =>
+      t.anonymous().call(guestsApi.confirmJoin, { params: { code }, body: { phone, code: entered } })
+    const sent = again.testCode ?? ''
+    const wrong = sent === '000000' ? '111111' : '000000'
+    expect(await confirm('0501110011', wrong)).toEqual({ confirmed: false })
+    expect(await confirm('0501110099', sent)).toEqual({ confirmed: false })
+    expect(await confirm('+971501110011', sent)).toEqual({ confirmed: true })
+    const proven = await c.owner.call(guestsApi.get, { params: { id: noor.id } })
+    expect(proven.marketing).toEqual(['whatsapp'])
+    // A code works once.
+    expect(await confirm('0501110011', sent)).toEqual({ confirmed: false })
     await expect(join('wrong', '0501110012')).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('cannot be used to send one number codes without end', async () => {
+    const c = await t.company()
+    const [link] = await c.owner.call(guestsApi.joinLinks)
+    const answers = []
+    for (let i = 0; i < 6; i++) answers.push(await join(link?.code ?? '', '0501110020'))
+    // Three in an hour, and the page answers as before either way.
+    expect(answers.filter((a) => a.testCode)).toHaveLength(3)
+    expect(new Set(answers.map((a) => a.confirm))).toEqual(new Set([true]))
   })
 
   it('stop a flood from one address and ignore robots', async () => {

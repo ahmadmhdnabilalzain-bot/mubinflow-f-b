@@ -43,8 +43,10 @@ export async function consentHistory(ctx: Ctx, guestId: string): Promise<Consent
 
 /** The latest answer for each purpose and channel, from a history sorted newest first. */
 export function currentConsent(history: ConsentRecord[]) {
+  // Something asked on a web page and never confirmed is no answer of the guest's, neither yes nor no.
+  const answers = history.filter((c) => c.source !== 'sign_up_asked')
   const latest = (purpose: string, channel: string | null) =>
-    history.find((c) => c.purpose === purpose && c.channel === channel)
+    answers.find((c) => c.purpose === purpose && c.channel === channel)
   return {
     allergy: latest('allergy', null)?.granted ?? false,
     marketing: MARKETING_CHANNELS.filter((channel) => latest('marketing', channel)?.granted),

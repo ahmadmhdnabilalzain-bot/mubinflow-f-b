@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
 
-/** Groups of branches: a central kitchen with internal orders, franchise fees and a locked menu. */
+/** Groups of branches: a central kitchen with internal orders and franchise fees. */
 
 export const SupplyItem = z.object({
   id: Id,
@@ -12,6 +12,10 @@ export const SupplyItem = z.object({
   unit: z.string(),
   transferPriceFils: z.int(),
   active: z.boolean(),
+  /** The stock ingredient it is. Without one, an order only plans and values: nothing moves in stock. */
+  ingredientId: Id.nullable(),
+  /** Milli base units of the ingredient in one unit. */
+  unitQty: z.int().nullable(),
 })
 export type SupplyItem = z.infer<typeof SupplyItem>
 
@@ -21,9 +25,18 @@ export const SupplyItemInput = z.object({
   unit: z.string().trim().min(1).max(30),
   transferPriceFils: z.int().min(0).max(100_000_000),
   active: z.boolean().default(true),
+  ingredientId: Id.nullish(),
+  unitQty: z.int().min(1).max(1_000_000_000).nullish(),
 })
 
-export const KitchenSetup = z.object({ kitchenBranchId: Id.nullable(), items: z.array(SupplyItem) })
+export const KitchenSetup = z.object({
+  kitchenBranchId: Id.nullable(),
+  items: z.array(SupplyItem),
+  /** What an item can be linked to. */
+  ingredients: z.array(
+    z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), baseUnit: z.string() }),
+  ),
+})
 export type KitchenSetup = z.infer<typeof KitchenSetup>
 
 export const InternalLine = z.object({
@@ -54,6 +67,8 @@ export const InternalOrder = z.object({
   totalFils: z.int(),
   requestedAt: IsoDateTime,
   requestedBy: z.string(),
+  /** The stock transfer that carries the goods, once sent. */
+  transferId: Id.nullable(),
 })
 export type InternalOrder = z.infer<typeof InternalOrder>
 
@@ -68,8 +83,6 @@ export const FranchiseTerms = z.object({
   marketingBp: z.int().min(0).max(10_000),
   /** The least franchise fee of a month. */
   minimumFils: z.int().min(0).max(1_000_000_000),
-  /** This branch's own people may not change the menu or its prices. */
-  lockMenu: z.boolean(),
   active: z.boolean(),
 })
 export type FranchiseTerms = z.infer<typeof FranchiseTerms>

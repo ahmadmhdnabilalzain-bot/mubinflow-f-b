@@ -40,7 +40,8 @@ export async function seedDemo(
       databaseUrl: withoutWaiting(config.databaseUrl),
       logLevel: config.logLevel === 'silent' ? 'silent' : 'error',
     },
-    { clock },
+    // The story runs the same few statements hundreds of thousands of times.
+    { clock, prepareStatements: true },
   )
   try {
     await app.http.ready()
@@ -82,13 +83,14 @@ export async function seedDemo(
     )
     await announce(venue, team, door.read)
     await takeFromLibrary(venue)
-    await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
     await holdBrunch(venue)
     await openDeliveries(venue, today, now)
     await venue.settle()
     await writeUpTheWeek(venue, today)
+    // Before the clock goes back to now: what it set off is due a minute later.
+    await venue.settle()
     await holdTonight(venue, now)
     await venue.settle()
     await finishSetup(venue)

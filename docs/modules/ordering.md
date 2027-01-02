@@ -7,15 +7,20 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Part | Rule |
 | --- | --- |
 | Order | One open order per table: opening it twice gives the same one. The number is short and starts again each business day. The fee profile is stored when it opens. |
-| Lines | Changed freely until sent. After that only cancelled, with permission or a manager's PIN, a reason and "was it made". Nothing is deleted. |
+| Lines | Changed freely until sent. After that only cancelled, with permission or a manager's PIN, a reason and "was it made". Seat can still change, and price with `ordering.change_price` and a reason. Nothing is deleted. |
+| Sent twice | The till gives every tapped item a `key`. A basket sent again after a lost answer adds only what is new, and the till drops what the server already has. |
 | Countdowns | `takePortions` when ordered, `returnPortions` when dropped before it was made. |
-| Allergies | A line with an allergen of the guest stops until a person confirms. The confirmation is logged and printed on the ticket. |
+| Allergies | A line with an allergen of the guest stops until a person confirms. The confirmation is logged and printed on the ticket. A yes counts only for the allergens shown (`sawAllergens`). |
+| Allergies that travel | Moving or merging carries allergies, notes and guest, and asks where food and allergy meet for the first time. A second phone or guest at the table adds theirs. Saving the form only adds (`allergies`) and removes by name (`removeAllergies`). |
+| Kitchen acknowledges | A ticket with an allergy nobody in the kitchen has said they saw cannot move on, also when it is told late; ready food comes back until somebody looks. |
+| ID | Alcohol and shisha need one answer per order before staff can send (`id_check`), logged in compliance. Alcohol is 21 everywhere until the RAK circular is seen. |
 | Discounts | Limits per role, approval above them. |
 | Checks | By seat, item, equal parts or amount. Every fils is accounted for. |
 | Payment | `applyPayment` locks the check, refuses more than is open, and issues the invoice with the last payment. The same `paymentId` counts once; sent again it returns the invoice's id. |
 | Guest orders | `placeGuestOrder` sends food to the kitchen at once. Only lines that need an ID check (alcohol, shisha) wait for staff, or everything when the branch asks for it. Notes are kept with their writer. |
 | Alcohol and shisha | `application/serving.ts` asks compliance when a line is added and again when it is sent: licence, hours, dry days, never outside the premises. The error `serve_<reason>` names the items. Nobody can wave it through, so there is no approval for it. |
-| Kitchen | Stations, tickets per station and course, bump, recall, expeditor view, late marks. One station makes everything until more are set up. |
+| Kitchen | Stations, tickets per station and course, bump, recall, expeditor view with what is ready to hand out, late marks. One station makes everything until more are set up. A ticket's age counts from when it was fired, so pre-orders are there on their day. |
+| Floor | Served and to-clear table states, my tables (floor sections), calls on every till screen, rush and fire all, hold a counter sale, repeat a regular's last visit. |
 
 ## Guests' phones
 
@@ -33,10 +38,26 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Busy kitchen | One tap on the tables screen: longer times and fewer orders per quarter of an hour. A full time is answered with the next free one. |
 | Pay first | Pick-up, delivery and kiosk, each on its own switch. The order has `pay_by`: it is on the bill, and `sendLines` refuses it. After 20 minutes the payment pages are closed, money already taken releases it, otherwise it is cancelled and its portions returned. While it waits it cannot be split, merged or have lines moved, and once the time is up no new payment page opens. Money that arrives later is a payment in doubt for a person. Dishes that need an ID check are ordered with staff. |
 | Receipt | A link, which the guest can send to their mobile through the inbox (3 times per receipt). |
-| Rating | Stars and a word once the bill is paid and the food was had (online and kiosk orders: handed out, or an hour in the kitchen), once per phone or receipt. It goes to the guests' feedback; 2 stars or less tell the manager. |
+| Rating | Stars and a word once the bill is paid and the food was had (online and kiosk orders: handed out, or an hour in the kitchen), once for each visit: a phone and the receipt of what it paid are one. It goes to the guests' feedback; 2 stars or less tell the manager. |
 | Look | The logo and colour of the brand whose menu is on sale (on a receipt, of what was bought), on every guest page and on table cards; `brandColours` in core darkens a colour until text reads (4.5 to 1). The shop has a picture across the top. |
 | Made-up online orders | Only orders from numbers nobody vouches for are counted (no code, never served, not paid, not accepted). Past the shop's number an hour (20) new ones wait for staff, who are told once; with 60 waiting unanswered, nobody unproven can order. Table orders are not part of this, and neither are orders that are paid first. |
 | Venue server | The cloud passes a guest's requests to the venue. While the venue is away the page shows the menu and asks to order with staff. On the venue's Wi-Fi it answers by itself. |
+
+### Orders taken on the phone
+
+The incoming-call window and the inbox open an order in the caller's name. Beside the menu, staff set pick-up or delivery, the area (its fee becomes a line), the address (past ones offered) and the time, see the promised time and add the usual with one tap. "Send a pay link" texts a link to `/bill/<token>`; with "cook only once paid" it is a pay-first order. Opening the link starts a short guest session, so that the cloud passes the payment to a venue's own server.
+
+### Ordering by WhatsApp
+
+Switched on under Settings, Calls and messages. "Order" gets the shop's link; it carries a pass, good for two hours, with which the shop knows the guest's allergies and usual. "The same again" is placed as a preview and undone, so that every rule of the shop answers before anything is offered, then read back with the total; only "yes" places it, and only at that total. Anything naming an allergy, and any dish that meets an allergy on the profile, goes to staff. A branch with its own server gets the link only: the order is then placed in the shop, which the cloud passes on.
+
+### Delivery areas
+
+An area is a name, a circle around the branch, or an outline the owner draws on a square with the branch in the middle (`core/geo.ts`, `covers`). For a circle or an outline the guest's phone gives its position; it is checked and not kept, and the first area that holds it is chosen. Staff taking a phone order pick the area themselves. There is no map: no account with a map company exists. To add one, implement `MapService.locate(address, near)` (`setMapService`) so that a typed address works without the phone's position, and put map tiles under the drawing. That needs an account with geocoding for UAE addresses, a server key, a browser key for tiles, and the company's terms on storing positions.
+
+### A restaurant's own web address
+
+Settings, Guest ordering, in the cloud. The owner enters a name, adds a CNAME to our host and a TXT record that shows the name is theirs, and presses "Check now". It works while both are true: `/` and `/menu` open the shop, `/book` the booking page. **Certificate:** with `install.sh --domain`, the bundled Caddy (`deploy/Caddyfile`) fetches one on the first visit, only for names `/api/guest/domain-allowed` says yes to. Behind any other web server a certificate for the name has to be installed there. Links the system sends (receipts, bills) still use the system's own address. Not tried with a real domain.
 
 ### A photographed table code
 
@@ -67,7 +88,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ## Testing
 
-`ordering.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
+`ordering.test.ts`, `allergies.test.ts`, `preorders.test.ts`, `id-check.test.ts`, `floor-service.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
 
 ## Open
 
@@ -78,5 +99,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 - No printing: tickets and bills are data and a browser print page.
 - No training mode, upsell prompts or voice.
+- Taking payment for alcohol that was never sent does not ask for an ID again: the till asks when it is tapped.
+- Holding an unsent basket at a table stays on the device it was typed on.
 - A bill cannot be reopened after it is paid. Corrections belong to payments and tax.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

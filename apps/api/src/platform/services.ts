@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import type pg from 'pg'
 import type { Actor } from './actor.ts'
 import type { Config } from './config.ts'
-import type { Database } from './db.ts'
+import type { Database, Tx } from './db.ts'
 import type { FileStore } from './files.ts'
 import type { LiveHub } from './live.ts'
 
@@ -38,7 +38,14 @@ export type EntitlementGate = (work: {
   endpoint: Endpoint
   companyId: string
   closingHour: number | null
-  branchId: string | null
+}) => Promise<void>
+
+/** Refuses a new order the account does not allow. Asked at the one place where ordering opens one. */
+export type NewOrderGate = (work: {
+  /** The transaction the order is opened in. */
+  tx: Tx
+  branchId: string
+  closingHour: number
 }) => Promise<void>
 
 /** Writes down what support looked at, before it is shown. */
@@ -66,6 +73,8 @@ export interface Services {
   gate: BranchGate | null
   /** Set by the operator module. */
   entitlement: EntitlementGate | null
+  /** Set by the operator module. */
+  newOrder: NewOrderGate | null
   /** Set by the operator module. */
   supportLog: SupportLog | null
   /**

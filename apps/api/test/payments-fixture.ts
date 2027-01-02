@@ -1,5 +1,6 @@
 import { identityApi, ledgerApi, type OrderLineRequest, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Client, TestApp, TestCompany } from './harness.ts'
+import { idChecked } from './id-checked.ts'
 
 /** Helpers for tests of modules that take money. */
 
@@ -29,8 +30,9 @@ export const giveTrn = (company: TestCompany) =>
   })
 
 /** A counter order that went to the kitchen, ready to be paid. */
-export async function counterOrder(who: Client, lines: OrderLineRequest[]) {
+export async function counterOrder(who: Client, lines: OrderLineRequest[], { sawId = false } = {}) {
   const order = await who.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+  if (sawId) await idChecked(who, order.id)
   const full = await who.call(orderingApi.addLines, { params: { id: order.id }, body: { lines, send: true } })
   const check = full.checks[0]
   if (!check) throw new Error('The order has no check')

@@ -46,8 +46,7 @@ if [ ! -f .env ]; then
     ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p') || ip=''
     if [ -n "$https_name" ]; then
       [ -n "$https_token" ] || stop '--https-name needs --https-token'
-      # Devices come through the front door. The app itself is reached by this computer only.
-      address="https://$https_name" listen=127.0.0.1:8080 profiles=https-venue
+      address="https://$https_name" profiles=https-venue
       provider=cloudflare
       [[ $https_name == *.duckdns.org ]] && provider=duckdns
     fi
@@ -55,6 +54,9 @@ if [ ! -f .env ]; then
       address="http://${ip:-localhost}"
       [ "$listen" = 80 ] || address="$address:$listen"
     fi
+    # With a name of its own, or a cloud that may give it one, devices come through the front door, which also speaks
+    # https. The app itself is then reached by this computer only.
+    if [ -n "$https_name$cloud" ]; then listen=127.0.0.1:8080 profiles=https-venue; fi
   fi
   (
     umask 077
@@ -87,22 +89,24 @@ elif [ -n "$address$port$domain$cloud$image$backups$copy$https_name$https_token"
   stop 'Already installed. Change .env in this folder, then run ./install.sh without choices.'
 fi
 
+# Backups hold guests, staff and sales. The folder is for whoever installed, and closed to every other account here.
+backup_dir=$(sed -n 's/^MF_BACKUP_DIR=//p' .env)
+[ -d "$backup_dir" ] || mkdir -p "$backup_dir"
+chmod 700 "$backup_dir" 2>/dev/null || say "Close $backup_dir to other users of this computer: it holds backups."
+
 # Marks the drive or folder, so that a backup is never "copied" into an empty mount point on this disk.
 copy_dir=$(sed -n 's/^MF_COPY_DIR=//p' .env)
 if [ -n "$copy_dir" ] && [ -n "$copy" ]; then
   [ -d "$copy_dir" ] || stop "There is no folder $copy_dir"
   touch "$copy_dir/.mubinflow-copy-here"
 fi
-# The backup container writes what happened here, and the app reads it.
-backup_dir=$(sed -n 's/^MF_BACKUP_DIR=//p' .env)
-# An older installation may have a folder only root can write in. Docker then makes this one.
+# The backup container writes what happened here, and the app reads it. An older installation may have a folder only root
+# can write in: Docker then makes this one.
 mkdir -p "$backup_dir/status" 2>/dev/null || true
-# Backups hold guests, staff and sales. The folder is for whoever installed, and closed to every other account here.
-[ -d "$backup_dir" ] || mkdir -p "$backup_dir"
-chmod 700 "$backup_dir" 2>/dev/null || say "Close $backup_dir to other users of this computer: it holds backups."
 
 say 'Starting...'
-if ! docker compose up -d --quiet-pull; then
+# MF_PULL=never: this computer has no internet, and everything it needs came in image.tar.
+if ! docker compose up -d --quiet-pull --pull "${MF_PULL:-missing}"; then
   docker compose logs --tail 20 migrate app >&2
   stop 'It did not start. The lines above say why.'
 fi

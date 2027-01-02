@@ -1,5 +1,6 @@
 import { customersApi, EMIRATES, type SellerBusiness, SellerBusinessInput } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
+import { useOperator } from '@/entities/operator'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
@@ -26,6 +27,7 @@ export default function BusinessPage() {
 }
 
 function Form({ data }: { data: SellerBusiness }) {
+  const { isSeller } = useOperator()
   const t = useT('operator')
   const common = useT('common')
   const toast = useToast()
@@ -68,20 +70,24 @@ function Form({ data }: { data: SellerBusiness }) {
           {...form.register('emirate')}
           options={EMIRATES.map((e) => ({ value: e, label: common(`emirate.${e}`) }))}
         />
-        <TextField
-          label={t('business.trialDays')}
-          type="number"
-          inputMode="numeric"
-          error={errors.trialDays?.message}
-          {...form.register('trialDays')}
-        />
-        <TextField
-          label={t('business.pausePercent')}
-          type="number"
-          inputMode="numeric"
-          error={errors.pausePercent?.message}
-          {...form.register('pausePercent')}
-        />
+        {isSeller && (
+          <>
+            <TextField
+              label={t('business.trialDays')}
+              type="number"
+              inputMode="numeric"
+              error={errors.trialDays?.message}
+              {...form.register('trialDays')}
+            />
+            <TextField
+              label={t('business.pausePercent')}
+              type="number"
+              inputMode="numeric"
+              error={errors.pausePercent?.message}
+              {...form.register('pausePercent')}
+            />
+          </>
+        )}
         {text('supportPhone')}
         <TextField
           label={t('business.supportEmail')}
@@ -101,12 +107,14 @@ function Form({ data }: { data: SellerBusiness }) {
         </Button>
       </form>
       {data.companyName && <BooksLogin email={data.booksEmail} />}
-      <Card title={t('business.licence_key')} className="max-w-xl">
-        <p className="mb-2 text-sm text-ink-soft">{t('business.licence_key_body')}</p>
-        <code dir="ltr" className="break-all text-sm select-all">
-          {data.licenceKey}
-        </code>
-      </Card>
+      {isSeller && (
+        <Card title={t('business.licence_key')} className="max-w-xl">
+          <p className="mb-2 text-sm text-ink-soft">{t('business.licence_key_body')}</p>
+          <code dir="ltr" className="break-all text-sm select-all">
+            {data.licenceKey}
+          </code>
+        </Card>
+      )}
     </div>
   )
 }

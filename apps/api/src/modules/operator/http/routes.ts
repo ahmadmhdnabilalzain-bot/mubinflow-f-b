@@ -4,6 +4,7 @@ import {
   licenceApi,
   operatorAuthApi,
   operatorStaffApi,
+  resellerApi,
   statusApi,
   subscriptionApi,
   supportAccessApi,
@@ -19,6 +20,7 @@ import * as customers from '../application/customers.ts'
 import * as leaving from '../application/leaving.ts'
 import * as licence from '../application/licence.ts'
 import * as notices from '../application/notices.ts'
+import * as resellers from '../application/resellers.ts'
 import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
 import * as staff from '../application/staff.ts'
 import * as subscriptions from '../application/subscriptions.ts'
@@ -44,11 +46,16 @@ export function operatorRoutes(implement: Implement): void {
   console(operatorStaffApi.createStaff, (ctx, { body }) => staff.createStaff(ctx, body))
   console(operatorStaffApi.updateStaff, (ctx, { params, body }) => staff.updateStaff(ctx, params.id, body))
 
+  console(resellerApi.listResellers, (ctx) => resellers.listResellers(ctx))
+  console(resellerApi.createReseller, (ctx, { body }) => resellers.createReseller(ctx, body))
+  console(resellerApi.endReseller, (ctx, { params }) => resellers.endReseller(ctx, params.id))
+
   console(customersApi.listCustomers, (ctx) => customers.listCustomers(ctx))
   console(customersApi.customer, (ctx, { params }) => customers.customer(ctx, params.id))
   console(customersApi.createCustomer, async (ctx, { body }) => {
     ctx.require('customers_create')
-    const { id } = await customers.createCustomer(ctx.services, body)
+    const { id } = await customers.createCustomer(ctx.services, body, ctx.services.side)
+    await customers.takeOn(ctx, id)
     await ctx.log('customer_created', { companyId: id })
     return { id }
   })
@@ -72,7 +79,7 @@ export function operatorRoutes(implement: Implement): void {
   console(customersApi.saveBooksLogin, (ctx, { body }) => saveBooksLogin(ctx, body))
   console(customersApi.saveSellerBusiness, async (ctx, { body }) => {
     ctx.require('business')
-    await ensureSeller(ctx.services, body)
+    await ensureSeller(ctx.services, body, ctx.staff.resellerId)
     return saveSellerBusiness(ctx, body)
   })
 
@@ -99,6 +106,8 @@ export function operatorRoutes(implement: Implement): void {
   implement(licenceApi.importLicence, (ctx, { body }) => licence.importLicence(ctx, body))
   console(customersApi.issueLicence, async (ctx, { body }) => {
     ctx.require('subscriptions')
+    // A reseller writes licences for its own customers only.
+    if (ctx.staff.resellerId) await customers.mustBeCustomer(ctx, body.installationId)
     const file = await licence.issueOffline(ctx.services, body)
     await ctx.log('licence_written', { details: { ...body } })
     return file

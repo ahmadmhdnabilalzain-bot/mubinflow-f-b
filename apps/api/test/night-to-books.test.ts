@@ -1,6 +1,7 @@
 import { floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createTestApp, type TestApp } from './harness.ts'
+import { idChecked } from './id-checked.ts'
 import { eventBody, payByCard, seedNightMenu, setUpNights } from './night-fixture.ts'
 import { books, giveTrn } from './payments-fixture.ts'
 
@@ -44,6 +45,7 @@ it('books every fil of a night, once', async () => {
 
   // They drink AED 110 of it; nothing is left to pay and the credit is used once.
   const tab = await owner.call(nightlifeApi.openTab, { body: { name: 'Wristband 101', tableId: barTable } })
+  await idChecked(owner, tab.orderId)
   await owner.call(nightlifeApi.addDrink, { params: { id: tab.id }, body: { menuItemId: menu.items.mojito } })
   await owner.call(nightlifeApi.repeatRound, { params: { id: tab.id } })
   await owner.call(nightlifeApi.useCredit, { params: { id: tab.orderId }, body: { wristband: '101' } })
@@ -55,6 +57,7 @@ it('books every fil of a night, once', async () => {
     body: { eventId: id, tableId: vipTable, name: 'Khalid', covers: 6 },
   })
   const { orderId } = await owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
+  await idChecked(owner, orderId)
   await owner.call(orderingApi.addLines, {
     params: { id: orderId },
     body: { lines: [{ menuItemId: menu.items.bottle, qty: 1_000 }], send: true },
@@ -62,10 +65,11 @@ it('books every fil of a night, once', async () => {
   await owner.call(nightlifeApi.shortfall, { params: { id: booking.id }, body: { action: 'charge' } })
   await payByCard(owner, orderId, await checkOf(orderId))
 
-  // A third guest leaves: AED 300 of the AED 800 bottle is on the card, the rest is written off.
+  // A third guest leaves: AED 300 of the AED 800 bottle is on the card, the rest is owed and then written off.
   const runner = await owner.call(nightlifeApi.openTab, {
     body: { name: 'Gone', card: { amountFils: 30_000, approvalCode: 'A1' } },
   })
+  await idChecked(owner, runner.orderId)
   await owner.call(nightlifeApi.addDrink, {
     params: { id: runner.id },
     body: { menuItemId: menu.items.bottle },
@@ -78,8 +82,8 @@ it('books every fil of a night, once', async () => {
 
   const { items: invoices } = await owner.call(taxApi.listInvoices, { query: {} })
   const total = invoices.reduce((s, i) => s + i.totalFils, 0)
-  // Cover 300 + VIP 1000 + walk-out 300; the drinks of the credit are free on their own bill.
-  expect(total).toBe(160_000)
+  // Cover 300 + VIP 1000 + the walk-out's full 800; the drinks of the credit are free on their own bill.
+  expect(total).toBe(210_000)
 
   const accounts = await books(company, '2027-01-01')
   expect(Object.values(accounts).reduce((s, fils) => s + fils, 0)).toBe(0)
@@ -90,6 +94,9 @@ it('books every fil of a night, once', async () => {
   expect(sales + vat).toBe(total)
   // 5% VAT inside the prices.
   expect(Math.abs(vat - Math.round((total * 5) / 105))).toBeLessThanOrEqual(2)
+
+  expect(accounts['Bills never paid (bad debts)']).toBe(50_000)
+  expect(accounts['Owed by account customers'] ?? 0).toBe(0)
 
   const report = await owner.call(nightlifeApi.report, { params: { id } })
   expect(report.takingsFils).toBe(total - vat)

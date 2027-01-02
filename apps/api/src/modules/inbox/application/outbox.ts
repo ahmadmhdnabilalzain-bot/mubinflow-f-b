@@ -15,6 +15,8 @@ export interface Extra {
   choices?: { id: string; title: string }[]
   listLabel?: string
   template?: { name: string; language: 'en' | 'ar'; values: string[] }
+  /** What stands where a template value says {secret}. */
+  sealedSecret?: string
 }
 
 export interface Queued {
@@ -171,27 +173,34 @@ export async function sendSignInCode(
   })
 }
 
-/** Whether anything is connected that a message to a guest can leave through. */
-export async function canMessageGuests(ctx: Ctx): Promise<boolean> {
-  // A venue that switched the receipt text off does not offer what would never be sent.
-  if (!(await textOf(ctx, 'receipt')).enabled) return false
+/** Whether a link of this kind can reach a guest: something is connected and the text is not switched off. */
+export async function canMessageGuests(ctx: Ctx, kind: 'receipt' | 'payment_link'): Promise<boolean> {
+  if (!(await textOf(ctx, kind)).enabled) return false
   const channels = await connectedChannels(ctx)
   return channels.whatsapp || channels.sms
 }
 
-/** The link to a receipt a guest asked for. Needs a ctx with a branch. */
-export async function sendReceiptLink(
+/** A link a guest is waiting for: their receipt, or the page to pay an order. Needs a ctx with a branch. */
+export async function sendGuestLink(
   ctx: Ctx,
-  input: { phone: string; link: string; language: 'en' | 'ar'; key: string },
+  input: {
+    kind: 'receipt' | 'payment_link'
+    phone: string
+    link: string
+    number?: string
+    amount?: string
+    language: 'en' | 'ar'
+    key: string
+  },
 ): Promise<void> {
   await announce(ctx, {
-    kind: 'receipt',
+    kind: input.kind,
     phone: input.phone,
     name: null,
     guestId: null,
     language: input.language,
-    values: { link: input.link },
-    dedupeKey: `receipt:${input.key}`,
+    values: { link: input.link, number: input.number ?? '', amount: input.amount ?? '' },
+    dedupeKey: `${input.kind}:${input.key}`,
     expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
   })
 }
@@ -215,17 +224,29 @@ export async function sendSupplierMessage(
     dedupeKey: string
     /** An approved text, needed when the supplier has not written to us in the last 24 hours. */
     template?: Extra['template']
+    /** A part of the text, such as a link's key, that nobody may read in the inbox or the database. */
+    secret?: string
   },
 ): Promise<string | null> {
+  const { secret } = input
+  const hidden = (text: string, by: string) => (secret ? text.replaceAll(secret, by) : text)
+  const template = input.template && {
+    ...input.template,
+    values: input.template.values.map((value) => hidden(value, '{secret}')),
+  }
   const threadId = await ensureThread(ctx, input.phone, { name: input.name })
   return queueMessage(ctx, {
     threadId,
     channel: 'whatsapp',
     kind: 'supplier_order',
-    body: input.text,
+    body: hidden(input.text, '…'),
+    ...(secret ? { sealedBody: await ctx.seal(input.text) } : {}),
     dedupeKey: input.dedupeKey,
     expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
-    extra: input.template ? { template: input.template } : {},
+    extra: {
+      ...(template ? { template } : {}),
+      ...(secret ? { sealedSecret: await ctx.seal(secret) } : {}),
+    },
     sentBy: ctx.actor.name,
   })
 }
@@ -253,4 +274,52 @@ export async function messageStates(
       { status: known.find((s) => s === r.status) ?? ('failed' as const), problem: r.problem },
     ]),
   )
+}
+
+/** Whether a quotation can go to a client's phone from this branch. */
+export async function canSendQuotations(ctx: Ctx): Promise<boolean> {
+  if (!(await textOf(ctx, 'quotation')).enabled) return false
+  const channels = await connectedChannels(ctx)
+  return channels.whatsapp || channels.sms
+}
+
+/** The link to a quotation. Returns the message, so that the sender can show how far it got. Needs a ctx with a branch. */
+export async function sendQuotationLink(
+  ctx: Ctx,
+  input: { phone: string; name: string; link: string; language: 'en' | 'ar'; key: string },
+): Promise<string | null> {
+  return announce(ctx, {
+    kind: 'quotation',
+    phone: input.phone,
+    name: input.name,
+    guestId: null,
+    language: input.language,
+    values: { link: input.link },
+    dedupeKey: `quotation:${input.key}`,
+    expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
+  })
+}
+
+/** Whether a colleague can be told by WhatsApp or text message from this branch. */
+export async function canAlertStaff(ctx: Ctx): Promise<boolean> {
+  if (!(await textOf(ctx, 'staff_alert')).enabled) return false
+  const channels = await connectedChannels(ctx)
+  return channels.whatsapp || channels.sms
+}
+
+/** A short alert to a colleague's phone: the few words that may show on a locked screen, and where to look. */
+export async function sendStaffAlert(
+  ctx: Ctx,
+  input: { phone: string; name: string; language: 'en' | 'ar'; title: string; link: string; key: string },
+): Promise<void> {
+  await announce(ctx, {
+    kind: 'staff_alert',
+    phone: input.phone,
+    name: input.name,
+    guestId: null,
+    language: input.language,
+    values: { title: input.title, link: input.link },
+    dedupeKey: `alert:${input.key}`,
+    expiresAt: new Date(ctx.now.getTime() + 12 * 60 * MINUTE),
+  })
 }

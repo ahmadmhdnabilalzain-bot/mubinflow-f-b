@@ -7,7 +7,6 @@ import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
-  Badge,
   Button,
   Card,
   CheckboxField,
@@ -120,13 +119,10 @@ function Terms() {
                   <span>
                     <span className="font-medium">{branchName(b.id)}</span>{' '}
                     {own?.active ? (
-                      <>
-                        {t('franchise.summary', {
-                          royalty: format.number(own.royaltyBp / 100),
-                          marketing: format.number(own.marketingBp / 100),
-                        })}{' '}
-                        {own.lockMenu && <Badge tone="info">{t('franchise.locked')}</Badge>}
-                      </>
+                      t('franchise.summary', {
+                        royalty: format.number(own.royaltyBp / 100),
+                        marketing: format.number(own.marketingBp / 100),
+                      })
                     ) : (
                       <span className="text-ink-soft">{t('franchise.own_branch')}</span>
                     )}
@@ -141,7 +137,6 @@ function Terms() {
                           royaltyBp: 600,
                           marketingBp: 200,
                           minimumFils: 0,
-                          lockMenu: true,
                           active: true,
                         },
                       )
@@ -168,7 +163,6 @@ function TermsForm({ start, onClose }: { start: FranchiseTerms; onClose: () => v
   const [royalty, setRoyalty] = useState<number | null>(start.royaltyBp / 100)
   const [marketing, setMarketing] = useState<number | null>(start.marketingBp / 100)
   const [minimum, setMinimum] = useState<Fils | null>(start.minimumFils)
-  const [lockMenu, setLock] = useState(start.lockMenu)
   const [active, setActive] = useState(start.active)
   const save = useAction(groupsApi.saveFranchise, {
     refreshes: [groupsApi.franchise, groupsApi.fees],
@@ -183,7 +177,6 @@ function TermsForm({ start, onClose }: { start: FranchiseTerms; onClose: () => v
           royaltyBp: (royalty ?? 0) * 100,
           marketingBp: (marketing ?? 0) * 100,
           minimumFils: minimum ?? 0,
-          lockMenu,
           active,
         },
       },
@@ -197,7 +190,6 @@ function TermsForm({ start, onClose }: { start: FranchiseTerms; onClose: () => v
         <CountField label={t('franchise.royalty_percent')} value={royalty} onChange={setRoyalty} />
         <CountField label={t('franchise.marketing_percent')} value={marketing} onChange={setMarketing} />
         <MoneyField label={t('franchise.minimum')} value={minimum} onChange={setMinimum} />
-        <CheckboxField label={t('franchise.lock')} checked={lockMenu} onChange={setLock} />
         <Button type="submit" busy={save.isPending}>
           {t('common:save')}
         </Button>

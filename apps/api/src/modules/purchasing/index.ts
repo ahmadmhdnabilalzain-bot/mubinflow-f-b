@@ -2,6 +2,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { onSupplierPaid } from './application/bills.ts'
 import { readWaitingBills } from './application/drafts.ts'
 import { startOrderEmails } from './application/sending.ts'
+import { makeStandingOrders } from './application/standing.ts'
 import { alertLicences, onIngredientsJoined } from './application/suppliers.ts'
 import { purchasingRoutes } from './http/routes.ts'
 
@@ -18,5 +19,8 @@ export const purchasingModule: AppModule = {
   ],
   // Also on a venue server, so it warns when the line is down. The shared key makes the two warnings one in the cloud.
   start: async (services) => startOrderEmails(services, readWaitingBills),
-  schedules: [{ name: 'purchasing.licences', every: { day: '07:00' }, each: 'server', run: alertLicences }],
+  schedules: [
+    { name: 'purchasing.standing', every: { day: '06:00' }, each: 'branch', run: makeStandingOrders },
+    { name: 'purchasing.licences', every: { day: '07:00' }, each: 'server', run: alertLicences },
+  ],
 }

@@ -131,7 +131,7 @@ export async function readiness(
 
 /** Every open branch the person may see. A venue server holds only its own, so it lists only that. */
 export async function visibleBranches(ctx: Ctx): Promise<string[]> {
-  const venue = await followsCloud(ctx.services)
+  const venue = await followsCloud(ctx.services, ctx.tx)
   const ids: string[] = []
   for (const branch of await listBranches(ctx)) {
     if (branch.status === 'closed' || !can(ctx.actor, 'compliance.view', branch.id)) continue

@@ -179,6 +179,12 @@ export function Receipt({
                 {line.options.map((o) => (
                   <span key={`${o.optionId}${o.name}`} className="block ps-3">
                     + {o.name}
+                    {o.nameAr && (
+                      <>
+                        {' · '}
+                        <bdi lang="ar">{o.nameAr}</bdi>
+                      </>
+                    )}
                   </span>
                 ))}
                 {line.discountFils > 0 && (

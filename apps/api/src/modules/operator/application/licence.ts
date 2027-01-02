@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { seal, unseal } from '../../../platform/crypto.ts'
 import { type Tx, withSystem } from '../../../platform/db.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
+import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
 import { standingOn } from '../domain/account.ts'
 import { LICENCE, type LicenceBody, withLicenceAge } from '../domain/licence.ts'
@@ -30,12 +31,12 @@ interface SigningKey {
 /** The seller's key, made the first time it is needed. */
 export async function signingKey(services: Services): Promise<SigningKey> {
   const load = () =>
-    withSystem(services.db, (tx) => tx.selectFrom('operator.signingKey').selectAll().executeTakeFirst())
+    withSystem(services.side, (tx) => tx.selectFrom('operator.signingKey').selectAll().executeTakeFirst())
   let row = await load()
   if (!row) {
     const pair = generateKeyPairSync('ed25519')
     const privateKey = pair.privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64url')
-    await withSystem(services.db, (tx) =>
+    await withSystem(services.side, (tx) =>
       tx
         .insertInto('operator.signingKey')
         .values({
@@ -69,7 +70,7 @@ async function write(services: Services, body: LicenceBody): Promise<LicenceFile
 /** The key this server believes: the one built in, or the one of the first licence it accepted. */
 async function knownKey(services: Services): Promise<string | null> {
   if (services.config.licencePublicKey) return services.config.licencePublicKey
-  const row = await withSystem(services.db, (tx) =>
+  const row = await withSystem(services.side, (tx) =>
     tx.selectFrom('operator.trustedKey').select('publicKey').executeTakeFirst(),
   )
   return row?.publicKey ?? null
@@ -88,7 +89,7 @@ async function read(services: Services, file: LicenceFile, meet = false): Promis
     if (!known && !meet) return null
     if (!signedBy(known ?? file.publicKey, file)) return null
     if (!known) {
-      await withSystem(services.db, (tx) =>
+      await withSystem(services.side, (tx) =>
         tx
           .insertInto('operator.trustedKey')
           .values({ publicKey: file.publicKey })
@@ -108,7 +109,10 @@ const ownLicence = (tx: Tx) =>
     .select(['id', 'branchId', 'body', 'signature', 'publicKey'])
     .executeTakeFirst()
 
-/** Where the account stands according to the licence on this server. null: there is none, so nothing is limited. */
+/**
+ * Where the account stands according to the licence on this server. A server without one is never limited. One that also
+ * has no cloud to send it one says so.
+ */
 export async function licensed(
   tx: Tx,
   services: Services,
@@ -116,7 +120,11 @@ export async function licensed(
   closingHour: number,
 ): Promise<Account | null> {
   const row = await ownLicence(tx)
-  if (!row) return null
+  if (!row) {
+    if (services.config.cloudUrl || (await followsCloud(services, tx))) return null
+    const warnings = [{ code: 'no_licence' as const, on: businessDay(now, closingHour) }]
+    return { level: 'full', reason: 'ok', warnings, features: [...PLAN_FEATURES] }
+  }
   const body = await read(services, row, true)
   if (!body) {
     // Only the office waits: food safety and the rest of service must not depend on a file being intact.

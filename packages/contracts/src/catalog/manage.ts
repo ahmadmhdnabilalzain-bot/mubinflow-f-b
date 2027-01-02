@@ -31,6 +31,15 @@ export const Picture = z
   })
 export type Picture = z.infer<typeof Picture>
 
+/**
+ * The credit to show with a picture wherever guests see it. Public-domain and CC0 photos ask for nothing; the venue's
+ * own and AI pictures have none.
+ */
+export function creditToShow(origin: string | null, credit: string | null): string | null {
+  if (origin !== 'licensed' || !credit || /\b(CC0|Public domain)\b/i.test(credit)) return null
+  return credit
+}
+
 export const ComboStepInput = z
   .object({
     id: Id,

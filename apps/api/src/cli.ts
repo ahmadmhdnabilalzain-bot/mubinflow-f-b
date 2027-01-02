@@ -67,10 +67,36 @@ const commands: Record<string, () => Promise<void>> = {
     )
     say('Change it after signing in. Two-step sign-in is set up at the first sign-in.')
   },
+  // For whoever has the server itself when nobody can get in: node src/cli.ts recover owner@example.com
+  recover: async () => {
+    const email = process.argv[3]
+    if (!email) throw new Error('Give the email address: node src/cli.ts recover <email>')
+    const { buildApp } = await import('./app.ts')
+    const { recoverFromServer } = await import('./modules/identity/index.ts')
+    const app = await buildApp(config)
+    try {
+      const accounts = await recoverFromServer(app.services, email)
+      if (accounts.length === 0) say('No account has this email address')
+      for (const a of accounts) {
+        say(`${a.companyName}: ${a.name} can sign in with the temporary password ${a.password}`)
+        say('Two-step sign-in is off. Change the password and turn it on again under My account.')
+      }
+    } finally {
+      await app.close()
+    }
+  },
+  // pnpm seed [restaurant|cafe|hotel|bakery|nightclub]
   seed: async () => {
     await runMigrate()
-    const { seedDemo } = await import('./demo/index.ts')
-    await seedDemo(config, say)
+    const { DEMO_KINDS, seedVenue } = await import('./demo/venues.ts')
+    const kind = process.argv.slice(3).find((a) => a !== '--') ?? 'restaurant'
+    if (!(DEMO_KINDS as readonly string[]).includes(kind)) {
+      say(`Choose one of: ${DEMO_KINDS.join(', ')}`)
+      process.exitCode = 1
+      return
+    }
+    if (kind === 'restaurant') await (await import('./demo/index.ts')).seedDemo(config, say)
+    else await seedVenue(config, kind as 'cafe', say)
   },
 }
 

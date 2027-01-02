@@ -30,6 +30,7 @@ import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import {
+  Badge,
   Button,
   ConfirmDialog,
   EmptyState,
@@ -299,6 +300,7 @@ function Row({
             {r.occasion && <Cake className="size-4" role="img" aria-label={t(`occasion.${r.occasion}`)} />}
             {r.notes && <StickyNote className="size-4" role="img" aria-label={r.notes} />}
             <StatusBadge reservation={r} late={isLate(r, day.now, day.graceMinutes)} />
+            {r.blocked && <Badge tone="danger">{t('blocked')}</Badge>}
           </span>
         </span>
       </button>

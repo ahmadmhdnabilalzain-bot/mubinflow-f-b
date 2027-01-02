@@ -1,38 +1,22 @@
-import { type Endpoint, nightlifeApi } from '@mubinflow/contracts'
-import type { Ctx } from '../../../platform/context.ts'
-import { conflict } from '../../../platform/errors.ts'
+import { nightlifeApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
-import { isPractising } from '../../ordering/index.ts'
+import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as cloak from '../application/cloakroom.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
+import { sellPackage } from '../application/packages.ts'
+import { debtorTold, reliefList } from '../application/relief.ts'
 import { nightReport } from '../application/report.ts'
 import { saveSettings, settingsView } from '../application/settings.ts'
 import * as shisha from '../application/shisha.ts'
 import * as tabs from '../application/tabs.ts'
 import * as vip from '../application/vip.ts'
-
-/**
- * The door, tabs and tables of a night keep records and hold cards of their own, which are all real. Somebody
- * practising may look at them and change none.
- */
-const notWhilePractising = (implement: Implement): Implement =>
-  ((endpoint: Endpoint, handler: (ctx: Ctx, input: unknown) => unknown) =>
-    (implement as (e: Endpoint, h: typeof handler) => void)(
-      endpoint,
-      endpoint.method === 'GET'
-        ? handler
-        : async (ctx, input) => {
-            if (await isPractising(ctx)) {
-              throw conflict('practice_no_nightlife', 'Not in practise mode. End practising first')
-            }
-            return handler(ctx, input)
-          },
-    )) as Implement
+import { carryDoorId } from '../application/wristband.ts'
 
 export function nightlifeRoutes(register: Implement): void {
-  const implement = notWhilePractising(register)
+  // The door, tabs and card holds of a night are real.
+  const implement = lookOnlyWhilePractising(register)
   const api = nightlifeApi
   const ok = { ok: true as const }
   /** For operations that only answer that they were done. */
@@ -64,6 +48,7 @@ export function nightlifeRoutes(register: Implement): void {
     const { leftFils } = await door.creditOf(ctx, query.wristband)
     return { wristband: query.wristband, leftFils }
   })
+  implement(api.linkWristband, (ctx, { params, body }) => carryDoorId(ctx, params.id, body.wristband))
   implement(api.useCredit, (ctx, { params, body }) => door.useCredit(ctx, params.id, body.wristband))
 
   implement(api.vipBoard, (ctx, { query }) => vip.vipBoard(ctx, query.eventId))
@@ -82,14 +67,17 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.addDrink, (ctx, { params, body }) => done(tabs.addDrink(ctx, params.id, body.menuItemId)))
   implement(api.repeatRound, (ctx, { params }) => done(tabs.repeatRound(ctx, params.id)))
   implement(api.topUpHold, (ctx, { params, body }) => done(tabs.holdCard(ctx, params.id, body)))
-  implement(api.releaseHold, (ctx, { params }) => done(tabs.releaseTabHold(ctx, params.id)))
+  implement(api.releaseHold, (ctx, { params }) => done(tabs.releaseByHand(ctx, params.id)))
   implement(api.walkOut, (ctx, { params, body }) => tabs.walkOut(ctx, params.id, body.approvalCode || null))
+  implement(api.collectDebt, (ctx, { params, body }) => done(tabs.collectDebt(ctx, params.id, body)))
+  implement(api.vatRelief, (ctx) => reliefList(ctx))
+  implement(api.debtorTold, (ctx, { params }) => done(debtorTold(ctx, params.id)))
   implement(api.writeOff, (ctx, { params }) => done(tabs.writeOff(ctx, params.id)))
 
   implement(api.shishaBoard, (ctx) => shisha.shishaBoard(ctx))
   implement(api.startShisha, async (ctx, { body }) => ({ id: await shisha.startShisha(ctx, body) }))
   implement(api.coalDone, (ctx, { params }) => done(shisha.coalDone(ctx, params.id)))
-  implement(api.endShisha, (ctx, { params }) => done(shisha.endShisha(ctx, params.id)))
+  implement(api.endShisha, (ctx, { params, body }) => done(shisha.endShisha(ctx, params.id, body)))
 
   implement(api.cloak, (ctx) => cloak.cloakList(ctx))
   implement(api.takeCoat, (ctx, { body }) => cloak.takeCoat(ctx, body))
@@ -101,6 +89,7 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.storeBottle, (ctx, { body }) => done(cloak.storeBottle(ctx, body)))
   implement(api.closeBottle, (ctx, { params, body }) => done(cloak.closeBottle(ctx, params.id, body.state)))
 
+  implement(api.sellPackage, (ctx, { params, body }) => done(sellPackage(ctx, params.id, body)))
   implement(api.compLeft, (ctx) => compLeft(ctx))
   implement(api.giveComp, (ctx, { body }) => done(giveComp(ctx, body)))
   implement(api.issueTokens, (ctx, { body }) => issueTokens(ctx, body))

@@ -26,6 +26,18 @@ const Env = z.object({
   /** Venue servers: address of the cloud they sync with. */
   MF_CLOUD_URL: z.url().optional(),
   MF_WEB_DIR: z.string().optional(),
+  /**
+   * Cloud: a domain of yours under which venue servers get a name and a certificate, and a Cloudflare token that may
+   * change its DNS. Without both, venues are offered no certificate.
+   */
+  MF_VENUE_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/)
+    .optional(),
+  MF_VENUE_DNS_TOKEN: z.string().optional(),
+  MF_ACME_DIRECTORY: z.url().optional(),
+  /** Venue: where the certificate from the cloud is put for the front door to use. */
+  MF_CERT_DIR: z.string().optional(),
   /** Where the backup and update tools say what happened. Unset: this server is looked after by somebody else. */
   MF_STATUS_DIR: z.string().optional(),
   MF_LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
@@ -52,6 +64,10 @@ export interface Config {
   cloudUrl: string | null
   webDir: string | null
   statusDir: string | null
+  venueDomain: string | null
+  venueDnsToken: string | null
+  acmeDirectory: string | null
+  certDir: string | null
   logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
   scryptCost: number
   licencePublicKey: string | null
@@ -96,6 +112,10 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     cloudUrl: env.MF_CLOUD_URL?.replace(/\/$/, '') ?? null,
     webDir: env.MF_WEB_DIR ?? null,
     statusDir: env.MF_STATUS_DIR ?? null,
+    venueDomain: env.MF_VENUE_DOMAIN ?? null,
+    venueDnsToken: env.MF_VENUE_DNS_TOKEN ?? null,
+    acmeDirectory: env.MF_ACME_DIRECTORY ?? null,
+    certDir: env.MF_CERT_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,
     scryptCost: env.MF_SCRYPT_COST,
     licencePublicKey: env.MF_LICENCE_PUBLIC_KEY ?? null,

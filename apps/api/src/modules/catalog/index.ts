@@ -6,10 +6,11 @@ import { catalogRoutes } from './http/routes.ts'
 /** The only file other modules may import from catalog. */
 export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
 export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
-export { guardMenuChanges } from './application/guards.ts'
+export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
+export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
 export { importItems } from './application/import.ts'
 export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
-export { getItem, setItemStatus, updateItem } from './application/items.ts'
+export { drawnItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
 export { archivePriceRule, savePriceRule } from './application/prices.ts'
@@ -20,7 +21,7 @@ export {
   resolveLines,
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
-export type { LineRequest } from './domain/selection.ts'
+export { type LineRequest, lineAmount } from './domain/selection.ts'
 
 export const catalogModule: AppModule = {
   name: 'catalog',

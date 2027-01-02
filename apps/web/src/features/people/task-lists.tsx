@@ -1,6 +1,7 @@
 import { peopleApi, type TaskList } from '@mubinflow/contracts'
 import { Camera, Check, Image } from 'lucide-react'
 import { useId, useState } from 'react'
+import { useSession } from '@/entities/session'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -42,6 +43,8 @@ export function TaskLists() {
 }
 
 function TaskItem({ item }: { item: TaskList['items'][number] }) {
+  // The photo is for whoever checks the work.
+  const canSee = useSession().can('people.manage_tasks')
   const t = useT('people')
   const format = useFormat()
   const toast = useToast()
@@ -128,7 +131,7 @@ function TaskItem({ item }: { item: TaskList['items'][number] }) {
         {box}
         {text}
       </button>
-      {item.done?.photoFileId && (
+      {item.done?.photoFileId && canSee && (
         <a
           href={fileUrl(item.done.photoFileId)}
           target="_blank"

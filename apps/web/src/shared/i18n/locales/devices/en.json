@@ -149,6 +149,8 @@
   "display.order": "Your order",
   "display.open": "Open the customer screen",
   "errors.printer_address": "Write the address like 192.168.1.50 or 192.168.1.50:9100",
+  "errors.device_address": "Choose a port or a printer of the venue computer, such as COM3, /dev/usb/lp0 or its printer name",
+  "errors.test_device": "Practice devices only work on a practice server",
   "errors.address_needed": "Say how to reach it",
   "errors.provider_needed": "Choose the card terminal",
   "errors.spare_printer": "Choose another printer as the spare",
@@ -164,5 +166,6 @@
   "audit.changed": "changed a device",
   "audit.removed": "removed a device",
   "audit.drawer_opened": "opened the cash drawer",
-  "audit.reprinted": "printed a copy"
+  "audit.reprinted": "printed a copy",
+  "display.practice": "PRACTICE. Nothing to pay"
 }
