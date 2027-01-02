@@ -50,6 +50,7 @@ export const telrCheck = (authKey: string, form: URLSearchParams) =>
     .digest('hex')
 
 interface Order {
+  cartid?: string
   ref?: string
   url?: string
   amount?: string | number
@@ -77,7 +78,12 @@ function statusOf(order: Order): GatewayStatus {
   else if (code === 3 && (transaction === undefined || transaction === 'A') && amountFils !== null) {
     state = 'paid'
   }
-  return { state, amountFils, ...(order.currency ? { currency: order.currency } : {}) }
+  return {
+    state,
+    amountFils,
+    ...(order.currency ? { currency: order.currency } : {}),
+    ...(order.cartid ? { reference: order.cartid } : {}),
+  }
 }
 
 const xml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)

@@ -30,7 +30,7 @@
 - `confirmed: false` is shown to the owner as "not yet tried with a real account". It becomes true only after a real test.
 - Secret fields are sealed one by one and never sent to a screen. `secretKey` and `webhookSecret` keep their old columns, so accounts saved before work unchanged.
 - A callback is believed only when its proof is right, or when `readCallback` answers `askAgain` and the company confirms it. Every open payment is also asked about each minute.
-- A payment in another currency or of another amount is never booked: a person looks.
+- A payment in another currency or of another amount is never booked: a person looks. So is an answer that carries another payment's number.
 - A company reached by a posted form or its own script gives `page` instead of `payUrl`; the guest sees `/api/payments/pay-page/<id>`. Companies send the browser back to `/api/payments/return/<id>`.
 - A company that might pay twice when a refund is sent twice (`repeatableRefunds: false`) is never sent it again: a person looks in the company's dashboard and records it.
 - One account of each `kind` can be on: one `card` and one `pay_later`. `startOnlinePayment` takes `provider` to use the other one.

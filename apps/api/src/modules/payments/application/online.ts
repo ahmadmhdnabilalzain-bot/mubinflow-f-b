@@ -12,6 +12,7 @@ import {
   GatewayRefused,
   type GatewayStatus,
   GatewayUnreachable,
+  sameReference,
 } from '../infrastructure/gateway.ts'
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
@@ -298,6 +299,13 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
   if (attempt.kind !== 'charge' || attempt.method !== 'online') return
   // Money already written down is never written twice.
   if (await findPayment(own, attempt.id)) return
+  // An answer about another payment says nothing about this one.
+  if (!sameReference(news.reference, attempt.id)) {
+    if (news.state === 'paid' && attempt.problem !== 'amount_differs') {
+      await finish(own, attempt, 'in_doubt', 'amount_differs')
+    }
+    return
+  }
   if (news.state === 'paid') {
     // Money in another currency is not what was asked for: a person looks.
     if (news.currency && news.currency !== 'AED') {

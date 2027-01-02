@@ -29,6 +29,7 @@ import {
  */
 
 interface Link {
+  reference?: string
   id?: string
   status?: string
   payment_id?: string
@@ -99,6 +100,7 @@ export function checkoutComGateway(account: GatewayAccount, send: Fetch, now: Da
       state: taken ? 'paid' : failed ? 'failed' : 'pending',
       amountFils: typeof amount === 'number' ? amount : null,
       ...(currency ? { currency } : {}),
+      ...(found.reference ? { reference: found.reference } : {}),
     }
   }
 
