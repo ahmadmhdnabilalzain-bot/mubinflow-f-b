@@ -15,6 +15,20 @@ import { currentBranch } from './shared.ts'
 const KEY = 'compliance.serving'
 const OFF_PREMISES: readonly Channel[] = ['takeaway', 'own_delivery', 'aggregator']
 
+type AlcoholAge = (ctx: Ctx, day: string) => Promise<number>
+let lowerAge: AlcoholAge | null = null
+
+/**
+ * Where an emirate may serve alcohol younger than the federal age, the module that asks the owner about it says here
+ * which age the owner confirmed. Without an answer it is the federal age.
+ */
+export function useAlcoholAge(age: AlcoholAge): void {
+  lowerAge = age
+}
+
+const alcoholAge = async (ctx: Ctx, day: string): Promise<number> =>
+  lowerAge ? lowerAge(ctx, day) : SERVING.alcohol.minAge
+
 const settingsOf = (ctx: Ctx) => ctx.setting(KEY, ServingSettings, ServingSettings.parse({}))
 
 /**
@@ -27,12 +41,18 @@ export async function mayServe(
 ): Promise<MayServe> {
   const { kind } = input
   const at = input.at ?? ctx.now
-  const minAge = SERVING[kind].minAge
   const no = (reason: ServeReason): MayServe => ({ allowed: false, reason, minAge })
   const branch = await currentBranch(ctx)
+  const minAge =
+    kind === 'alcohol' ? await alcoholAge(ctx, businessDay(at, branch.closingHour)) : SERVING.shisha.minAge
   if (branch.emirate === 'SHJ') return no('emirate_ban')
   if (!(kind === 'alcohol' ? branch.alcoholLicensed : branch.shishaLicensed)) return no('not_licensed')
   if (input.channel && OFF_PREMISES.includes(input.channel)) return no('not_in_delivery')
+  // Whether an order by phone or from the website may carry alcohol for collection is the owner's to say.
+  const pickup = input.channel === 'phone' || input.channel === 'web'
+  if (kind === 'alcohol' && pickup && (await settingsOf(ctx)).alcoholPickup === 'block') {
+    return no('not_in_delivery')
+  }
 
   // A licence on file that has run out stops sales. None on file yet does not: the branch record says it is licensed.
   const record = await ctx.tx

@@ -22,6 +22,7 @@ import {
   returnPortions,
   takePortions,
 } from '../../catalog/index.ts'
+import { mayServe } from '../../compliance/index.ts'
 import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { bringAllergensUpToDate } from './allergens.ts'
@@ -145,13 +146,20 @@ export async function priceLines(
     throw conflict('allergy', 'This contains something the guest is allergic to', { lines: unconfirmed })
   }
 
+  // The age alcohol is served from in this branch.
+  const drinks = resolved.some((line) => [line, ...line.parts].some((d) => d.item.containsAlcohol))
+  const drinkingAge = drinks ? (await mayServe(ctx, { kind: 'alcohol' })).minAge : SERVING.alcohol.minAge
+
   const lines = resolved.map((line, i): Priced => {
     const input = inputs[i] as LineInput
     const dishes = [line, ...line.parts]
-    // An item saved with a lower age than the law's is still served from the law's.
-    const ages = dishes.flatMap((d) =>
-      d.item.containsAlcohol ? Math.max(d.item.minAge ?? 0, SERVING.alcohol.minAge) : (d.item.minAge ?? []),
-    )
+    // An item saved with a lower age than the law's is still served from the law's. Only an age above the federal one
+    // is the item's own wish, and is kept where the branch may serve younger.
+    const ages = dishes.flatMap((d) => {
+      if (!d.item.containsAlcohol) return d.item.minAge ?? []
+      const own = d.item.minAge ?? 0
+      return own > SERVING.alcohol.minAge ? own : drinkingAge
+    })
     const found = conflicts[i] ?? []
     return {
       ...(input.key ? { clientKey: input.key } : {}),

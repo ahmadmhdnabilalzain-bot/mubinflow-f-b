@@ -577,5 +577,10 @@
   "trace.nobody_known": "لم يُخدم في هذه الأيام أي ضيف له ملف.",
   "trace.guest": "الضيف",
   "trace.phone": "الهاتف",
-  "trace.last_on": "آخر زيارة"
+  "trace.last_on": "آخر زيارة",
+  "serving.pickup": "الكحول في طلبات الهاتف أو الموقع التي يستلمها الضيف",
+  "serving.pickup_hint": "يحدد ذلك ترخيصك. لا يُسمح أبداً بالتوصيل أو السفري. ولا يعرض المتجر الإلكتروني الكحول في أي حال.",
+  "serving.pickup_unasked": "لم تتم الإجابة (مسموح في طلبات الهاتف)",
+  "serving.pickup_allow": "مسموح",
+  "serving.pickup_block": "غير مسموح"
 }

@@ -550,6 +550,7 @@ export const INCIDENT_GUIDES: Record<IncidentKind, IncidentGuide> = {
 export const SERVING = {
   alcohol: {
     minAge: 21,
+    validFrom: '2022-01-02',
     source: `${R} §9 A1, A2; Federal Decree-Law 31 of 2021. RAK is reported as 18 since 2026: 21 until the circular is seen`,
     confidence: 'official' as Confidence,
   },
@@ -557,7 +558,9 @@ export const SERVING = {
     minAge: 18,
     /** Cafés, unless specially licensed. */
     hours: { from: '10:00', to: '00:00' },
-    source: `${R} §9 S1, S2; Cabinet Decision 24 of 2013`,
+    // The research gives the year of the decision, not the day it started.
+    validFrom: '2013-01-01',
+    source: `${R} §9 S1, S2; Cabinet Decision 24 of 2013, https://uaelegislation.gov.ae/en/legislations/1205/download`,
     confidence: 'reported' as Confidence,
   },
 }
