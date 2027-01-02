@@ -133,7 +133,10 @@ test('a booking deposit is paid by a link the host sends', async ({ page, browse
   // The guest books and leaves without paying.
   const phone = await (await browser.newContext({ viewport: PHONE })).newPage()
   await phone.goto(`/book/${branchId}`)
-  await phone.getByLabel('Date').fill(tomorrow())
+  // The page shows a calendar: the day is a button that says its date.
+  const day = new Date(`${tomorrow()}T12:00:00Z`)
+  const named = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
+  await phone.getByRole('button', { name: new RegExp(`, ${named.format(day)}$`) }).click()
   await phone.getByRole('button', { name: '20:00', exact: true }).click()
   await phone.getByLabel('Name').fill('Mariam')
   await phone.getByLabel('Phone').fill('0501239999')

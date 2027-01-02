@@ -237,7 +237,13 @@ function Counter({
     <div className="flex h-full flex-col">
       <TillHeader title={t('nav.counter')} />
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-1">
-        <MenuPane menu={menu} items={items} counts={counts} onPick={pick} />
+        <MenuPane
+          menu={menu}
+          items={items}
+          counts={counts}
+          onPick={pick}
+          onDone={basket.lines.length > 0 && prices.changes.length === 0 ? () => void pay() : undefined}
+        />
         <section
           aria-label={t('counter.basket')}
           className="flex max-h-[50dvh] min-h-0 flex-col border-t border-line bg-surface lg:max-h-none lg:border-s lg:border-t-0"

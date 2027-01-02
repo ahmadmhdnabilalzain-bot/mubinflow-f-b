@@ -55,6 +55,8 @@
   "menu.empty_hint": "Add items and a menu in the back office, then come back here.",
   "menu.search": "Search the menu",
   "menu.sections": "Menu sections",
+  "menu.this_hour": "Selling now",
+  "rules.this_hour": "Offer first what sells most at this hour (twenty dishes)",
   "menu.popular": "Popular",
   "menu.sold_out": "Sold out",
   "menu.open_price": "Any price",

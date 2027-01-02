@@ -55,6 +55,8 @@
   "menu.empty_hint": "أضف الأصناف والقائمة من الإدارة ثم عد إلى هنا.",
   "menu.search": "ابحث في القائمة",
   "menu.sections": "أقسام القائمة",
+  "menu.this_hour": "الأكثر طلباً الآن",
+  "rules.this_hour": "قدّم أولًا الأكثر طلباً في هذه الساعة (عشرون صنفًا)",
   "menu.popular": "الأكثر طلباً",
   "menu.sold_out": "نفد",
   "menu.open_price": "سعر مفتوح",
