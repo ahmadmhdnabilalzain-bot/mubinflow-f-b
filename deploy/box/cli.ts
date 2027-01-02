@@ -4,19 +4,25 @@
  *   node deploy/box/cli.ts setup   --home <folder> --release <folder> [--cloud <address>] [--address <address>]
  *                                  [--https-name <name> --https-provider duckdns|cloudflare --https-token <token>]
  *                                  [--copy-dir <folder>] [--restore-from <copy folder> --key <recovery key>]
+ *                                  [--answers <file.json>] [--result <file>]
+ *                                  [--pg-bin <folder>] [--http-port <n>] [--https-port <n>]
+ *
+ * The installer writes its answers, some of them secret, into a file rather than on the command line, where any program
+ * could read them, and reads the address and the recovery key back from the result file.
  *   node deploy/box/cli.ts run     --home <folder>
  *   node deploy/box/cli.ts backup  --home <folder>
  *   node deploy/box/cli.ts restore --home <folder> <backup name>
  *   node deploy/box/cli.ts status  --home <folder>
  */
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { command, migrate } from './app.ts'
 import { backupsIn, fetchCopy, nightly, restore } from './backup.ts'
-import { createCluster, startCluster, stopCluster } from './database.ts'
+import { createCluster, isRunning, startCluster, stopCluster } from './database.ts'
 import { localAddress } from './dns.ts'
+import { linkPackages } from './release.ts'
 import { defaults, folders, loadSettings, type Settings, saveSettings } from './settings.ts'
 import { readStatus } from './status.ts'
 import { startSupervisor } from './supervisor.ts'
@@ -40,6 +46,21 @@ export interface SetupOptions {
   overrides?: Partial<Settings>
 }
 
+/** The service runs the database; a command used while it is stopped starts it for as long as it needs. */
+export async function withDatabase<T>(s: Settings, work: () => Promise<T>): Promise<T> {
+  if (!s.managedDatabase || (await isRunning(s))) return work()
+  await startCluster(s)
+  try {
+    return await work()
+  } finally {
+    await stopCluster(s)
+  }
+}
+
+/** A DuckDNS name says where it lives by itself. Any other name is looked after at Cloudflare. */
+export const providerFor = (name: string): Settings['httpsProvider'] =>
+  /\.duckdns\.org$/i.test(name) ? 'duckdns' : 'cloudflare'
+
 /** Puts a backup back and makes the database fit for use: new columns, and a new series of invoice numbers. */
 export async function putBack(s: Settings, release: string, name: string): Promise<void> {
   await restore(s, name)
@@ -58,13 +79,14 @@ function addressFor(s: Settings, given: string | undefined): string {
 export async function setup(options: SetupOptions): Promise<{ settings: Settings; staged: boolean }> {
   const home = path.resolve(options.home)
   const release = path.resolve(options.release)
+  linkPackages(release)
   if (existsSync(folders(home).settings)) {
     const settings = loadSettings(home)
     // The owner may add these later by running the installer again.
     if (options.copyDir !== undefined) settings.copyDir = options.copyDir
     if (options.httpsName) {
       settings.httpsName = options.httpsName
-      settings.httpsProvider = options.httpsProvider ?? settings.httpsProvider
+      settings.httpsProvider = options.httpsProvider ?? providerFor(options.httpsName)
       settings.httpsToken = options.httpsToken ?? settings.httpsToken
       settings.publicUrl = addressFor(settings, options.address)
     }
@@ -81,7 +103,7 @@ export async function setup(options: SetupOptions): Promise<{ settings: Settings
     cloudUrl: options.cloud?.replace(/\/$/, '') ?? '',
     copyDir: options.copyDir ?? '',
     httpsName: options.httpsName ?? '',
-    httpsProvider: options.httpsProvider ?? '',
+    httpsProvider: options.httpsName ? (options.httpsProvider ?? providerFor(options.httpsName)) : '',
     httpsToken: options.httpsToken ?? '',
     ...(options.key ? { secretKey: options.key.toLowerCase() } : {}),
   }
@@ -106,6 +128,25 @@ export async function setup(options: SetupOptions): Promise<{ settings: Settings
 
 const say = (text: string) => process.stdout.write(`${text}\n`)
 
+/** Settings of a new installation that only special cases change. */
+function chosen(values: Record<string, unknown>): Partial<Settings> {
+  const text = (name: string) => (typeof values[name] === 'string' ? (values[name] as string) : '')
+  const ports = {
+    httpPort: 'http-port',
+    httpsPort: 'https-port',
+    databasePort: 'database-port',
+    appPort: 'app-port',
+  }
+  return {
+    ...Object.fromEntries(
+      Object.entries(ports).flatMap(([setting, option]) =>
+        text(option) ? [[setting, Number(text(option))]] : [],
+      ),
+    ),
+    ...(text('pg-bin') ? { pgBin: text('pg-bin') } : {}),
+  }
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -120,6 +161,13 @@ async function main(): Promise<void> {
       'copy-dir': { type: 'string' },
       'restore-from': { type: 'string' },
       key: { type: 'string' },
+      answers: { type: 'string' },
+      result: { type: 'string' },
+      'pg-bin': { type: 'string' },
+      'http-port': { type: 'string' },
+      'https-port': { type: 'string' },
+      'database-port': { type: 'string' },
+      'app-port': { type: 'string' },
     },
   })
   const [verb, argument] = positionals
@@ -129,6 +177,16 @@ async function main(): Promise<void> {
     (value ? { [name]: value } : {}) as Partial<Record<K, string>>
 
   if (verb === 'setup') {
+    if (values.answers) {
+      const answers = JSON.parse(readFileSync(values.answers, 'utf8').replace(/^\uFEFF/, '')) as Record<
+        string,
+        string
+      >
+      // An answer left empty in the installer is not given.
+      for (const [name, value] of Object.entries(answers)) {
+        if (value) (values as Record<string, string>)[name] = value
+      }
+    }
     const provider = values['https-provider'] as Settings['httpsProvider'] | undefined
     if (provider && provider !== 'duckdns' && provider !== 'cloudflare')
       throw new Error('Unknown name service')
@@ -143,13 +201,17 @@ async function main(): Promise<void> {
       ...given('copyDir', values['copy-dir']),
       ...given('restoreFrom', values['restore-from']),
       ...given('key', values.key),
+      overrides: chosen(values),
     })
-    say(
+    const done = [
       staged
         ? 'The new version is put in tonight, when no till has an open shift.'
         : `Open ${settings.publicUrl}`,
-    )
-    say(`Recovery key, write it down and keep it away from this computer:\n${settings.secretKey}`)
+      'Recovery key. Write it down and keep it away from this computer:',
+      settings.secretKey,
+    ].join('\r\n')
+    if (values.result) writeFileSync(values.result, done)
+    else say(done)
     return
   }
 
@@ -174,11 +236,11 @@ async function main(): Promise<void> {
     return
   }
   if (verb === 'backup') {
-    await nightly(settings)
+    await withDatabase(settings, () => nightly(settings))
     say(`Saved ${backupsIn(folders(settings.home).backups).at(-1)}`)
   } else if (verb === 'restore') {
     if (!argument) throw new Error(`Name a backup: ${backupsIn(folders(settings.home).backups).join(', ')}`)
-    await putBack(settings, currentRelease(settings), argument)
+    await withDatabase(settings, () => putBack(settings, currentRelease(settings), argument))
     say('The backup is back. Invoices go on with a new prefix.')
   } else if (verb === 'status') {
     say(`Version: ${currentRelease(settings)}`)
