@@ -2,16 +2,13 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. Code and proof are at `90f6b45e`, which is `claude/stage-5` with this branch merged into it. The commit after it changes only documents.
+`claude/nightlife`. Code and proof are at `db92c1a3`, which includes `claude/stage-5` up to `af1b592b`. The commit after it changes only this report.
 
-## Fourth round (lead's list on stage-5)
+## Fifth round
 
-1. **Third audit:** the token now also spends the money limit of the manager who made it, like a comp. The wristband and Excel faults were already fixed (previous round); the Excel rows now have a unit test, written after the fix, so it never failed first. Everything else below had a failing test first, except the guest screens, which have browser journeys written with them.
-2. **Double booking:** a supplier credit note on a deposit line is taken only for containers that never came. For recorded ones it is refused.
-3. **7.12 Guests:** 12 done, 2 partly.
-   - Done now: "Guest" on the order screen and one tap, or the guest's own printed card and a barcode reader (7.12.2); cashback (7.12.7); campaigns by email (7.12.9); a do-not-serve list (7.12.11).
-   - 7.12.12: answering a bad review can give credit for next time. Still partly: reviews on outside sites need those accounts.
-   - 7.12.13: still partly, no subscriptions. Renewing by itself needs a payment company that can charge a saved card, and passes are guest-money's files. Guest-money answered after the run: subscriptions, campaign email and cashback were not theirs. The lead has since given subscriptions to this package; they are the next round.
+- **7.20.9 done.** Floor areas can be marked as covered by the liquor licence; where the owner says so, alcohol goes to those tables only, also when a bill moves. Store rooms can be kept for pork or alcohol: the wrong room is refused and pork is not received before there is one. A menu section mixing pork with other dishes is an error, not a warning.
+- **7.12.13 partly.** Coffee and meal plans: sold and renewed at the till, paused and ended by the guest from their own link, each month a prepaid pass. A month does not charge itself (needs a payment company that keeps the card) and cannot be paid online.
+- **VAT:** your note said "VAT at payment as for passes". Passes put VAT on the invoice at each use, not when the money is taken, and subscriptions follow the passes. If payment was meant, that is a change to passes too.
 
 ## 2. What a user can now do
 
@@ -32,17 +29,19 @@ Asked for after the first report, all done:
 7. **ID at the door** can be required (off by default).
 8. **`docs/CHECKLIST.md`:** 7.13 rows and counts updated (15 done, 3 partly).
 
-## 3. Proof (on `90f6b45e`)
+## 3. Proof (on `db92c1a3`)
 
 ```
-pnpm lint        Checked 2177 files in 1315ms. No fixes applied.
+pnpm lint        Checked 2298 files in 1655ms. No fixes applied.
 pnpm typecheck   exit 0
 pnpm db:types    no diff (git status clean)
-npx vitest run   Test Files  330 passed (330)   Tests  2649 passed (2649)
+npx vitest run   Test Files  1 failed | 379 passed (380)   Tests  3 failed | 2842 passed (2845)
 pnpm build       exit 0
-pnpm e2e         265 passed (15.4m)
-deploy/test.sh   All good (23 checks ok)
+pnpm e2e         311 passed (18.2m)
+deploy/test.sh   All good (24 checks ok)
 ```
+
+**The three failures** are `apps/api/test/money-days.test.ts` (seeds 7, 10, 11). The same three fail on a clean checkout of `stage-5` at `af1b592b`, without this branch. On `stage-5` at `441dd3db` the file passes (21 of 21); that commit is not merged here.
 
 ## 4. Not done
 
@@ -56,6 +55,13 @@ deploy/test.sh   All good (23 checks ok)
 - Tickets are sold by staff only; nothing prints tickets or tokens.
 
 ## 5. Changes outside the module
+
+Fifth round:
+
+- `floor`: `area.licensed`, `tablesOutsideLicence`. `compliance`: `alcoholLicensedAreasOnly`, export `alcoholOnlyInLicensedArea`. `ordering`: the area check on add, send, move. `catalog`: `pork_not_apart` is an error.
+- `stock`: `ingredient.containsPork`, `place.keeps`, export `assertStorable`; `purchasing` receiving and transfers ask it.
+- `guests`: meal plans and subscriptions. `payments`: `subscribe`, `renewSubscription`, `sellValue(..., { priced })`. Pages `pos/subscriptions`, `meal-plan/:token`.
+- Migrations `2258`, `2259`, `1563`, `2121`. Security lists: the subscription link token; `meal-plan` links are masked in logs.
 
 Fourth round:
 

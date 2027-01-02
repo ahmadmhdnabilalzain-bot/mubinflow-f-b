@@ -63,6 +63,16 @@ export const GuestBill = z.object({
   expired: z.boolean().optional(),
   /** The code of one bill rather than of a whole order: a share of it may be paid. */
   oneBill: z.boolean().optional(),
+  /** Other ways to pay the venue has switched on beside cards, such as Tabby or Aani. */
+  otherWays: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.object({ en: z.string(), ar: z.string() }),
+        asksPhone: z.boolean(),
+      }),
+    )
+    .optional(),
 })
 export type GuestBill = z.infer<typeof GuestBill>
 
@@ -135,6 +145,10 @@ export const phoneOrderApi = {
       amountFils: z.int().min(1).max(100_000_000).optional(),
       /** A number this phone made up for itself, so that pressing Pay again finds the same payment page. */
       payer: Id.optional(),
+      /** One of otherWays. Left out: the card company. */
+      provider: z.string().max(30).optional(),
+      /** For a way that asks for it. */
+      phone: z.string().max(30).optional(),
     }),
     response: z.object({ paymentId: Id, payUrl: z.string() }),
   }),

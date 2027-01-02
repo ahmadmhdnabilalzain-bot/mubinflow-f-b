@@ -1,5 +1,13 @@
 import { z } from 'zod'
-import { Channel, Id, IsoDateTime, Name, PositiveFils } from '../shared/fields.ts'
+import {
+  Channel,
+  Id,
+  IsoDateTime,
+  inEitherLanguage,
+  Name,
+  NameInEitherLanguage,
+  PositiveFils,
+} from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
 import { WeeklySchedule } from '../shared/schedule.ts'
 
@@ -40,16 +48,18 @@ export function creditToShow(origin: string | null, credit: string | null): stri
   return credit
 }
 
-export const ComboStepInput = z
-  .object({
-    id: Id,
-    name: Name,
-    nameAr: OptionalName,
-    min: z.int().min(0).max(20),
-    max: z.int().min(1).max(20),
-    choices: z.array(z.object({ itemId: Id, surchargeFils: Price })).min(1),
-  })
-  .refine((s) => s.max >= s.min, { message: 'max_below_min', path: ['max'] })
+export const ComboStepInput = inEitherLanguage(
+  z
+    .object({
+      id: Id,
+      name: NameInEitherLanguage,
+      nameAr: OptionalName,
+      min: z.int().min(0).max(20),
+      max: z.int().min(1).max(20),
+      choices: z.array(z.object({ itemId: Id, surchargeFils: Price })).min(1),
+    })
+    .refine((s) => s.max >= s.min, { message: 'max_below_min', path: ['max'] }),
+)
 export type ComboStepInput = z.infer<typeof ComboStepInput>
 
 const itemShape = {
@@ -81,17 +91,20 @@ const itemShape = {
   notInBranches: z.array(Id),
 }
 
-export const ItemInput = z.object({
-  ...itemShape,
-  /** Option groups, in the order they are asked. */
-  groupIds: z.array(Id).max(20),
-  /** Filled for set menus only. */
-  comboSteps: z.array(ComboStepInput).max(12),
-  /** The version that was opened. Saving fails when someone else has saved since. */
-  version: z.int().optional(),
-  /** Where to put a new item. Ignored when changing one. */
-  sectionId: Id.nullish(),
-})
+export const ItemInput = inEitherLanguage(
+  z.object({
+    ...itemShape,
+    name: NameInEitherLanguage,
+    /** Option groups, in the order they are asked. */
+    groupIds: z.array(Id).max(20),
+    /** Filled for set menus only. */
+    comboSteps: z.array(ComboStepInput).max(12),
+    /** The version that was opened. Saving fails when someone else has saved since. */
+    version: z.int().optional(),
+    /** Where to put a new item. Ignored when changing one. */
+    sectionId: Id.nullish(),
+  }),
+)
 export type ItemInput = z.infer<typeof ItemInput>
 
 export const ItemDetail = z.object({
@@ -144,17 +157,19 @@ export type ItemRow = z.infer<typeof ItemRow>
 
 export const MenuStatus = z.enum(['draft', 'live', 'archived'])
 
-export const MenuInput = z.object({
-  brandId: Id,
-  name: Name,
-  nameAr: OptionalName,
-  /** Empty means every channel. */
-  channels: z.array(Channel),
-  /** Null means every branch. */
-  branchIds: z.array(Id).min(1).nullable(),
-  /** Null means always. */
-  schedule: WeeklySchedule.nullable(),
-})
+export const MenuInput = inEitherLanguage(
+  z.object({
+    brandId: Id,
+    name: NameInEitherLanguage,
+    nameAr: OptionalName,
+    /** Empty means every channel. */
+    channels: z.array(Channel),
+    /** Null means every branch. */
+    branchIds: z.array(Id).min(1).nullable(),
+    /** Null means always. */
+    schedule: WeeklySchedule.nullable(),
+  }),
+)
 export type MenuInput = z.infer<typeof MenuInput>
 
 export const MenuSummary = z.object({
@@ -190,7 +205,9 @@ export const MenuDetail = MenuSummary.extend({
 })
 export type MenuDetail = z.infer<typeof MenuDetail>
 
-export const MenuSectionInput = z.object({ name: Name, nameAr: OptionalName })
+export const MenuSectionInput = inEitherLanguage(
+  z.object({ name: NameInEitherLanguage, nameAr: OptionalName }),
+)
 
 export const CheckProblem = z.object({
   /** error: the menu cannot be published. warning: worth fixing. */
@@ -205,9 +222,9 @@ export const CheckProblem = z.object({
 })
 export type CheckProblem = z.infer<typeof CheckProblem>
 
-export const GroupOption = z.object({
+const optionShape = {
   id: Id,
-  name: Name,
+  name: NameInEitherLanguage,
   nameAr: OptionalName,
   /** Added to the price of the item. */
   priceFils: Price,
@@ -219,19 +236,22 @@ export const GroupOption = z.object({
   calories: z.int().min(0).max(20_000).nullable(),
   /** One more question asked of whoever takes this option, such as the dressing of a salad. */
   followGroupId: Id.nullable().optional(),
-})
+}
+export const GroupOption = inEitherLanguage(z.object(optionShape))
 export type GroupOption = z.infer<typeof GroupOption>
 
-export const GroupInput = z
-  .object({
-    kind: OptionGroupKind,
-    name: Name,
-    nameAr: OptionalName,
-    min: z.int().min(0).max(20),
-    max: z.int().min(1).max(20),
-    options: z.array(GroupOption).min(1).max(40),
-  })
-  .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] })
+export const GroupInput = inEitherLanguage(
+  z
+    .object({
+      kind: OptionGroupKind,
+      name: NameInEitherLanguage,
+      nameAr: OptionalName,
+      min: z.int().min(0).max(20),
+      max: z.int().min(1).max(20),
+      options: z.array(GroupOption).min(1).max(40),
+    })
+    .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] }),
+)
 export type GroupInput = z.infer<typeof GroupInput>
 
 export const OptionGroup = z.object({
@@ -241,7 +261,9 @@ export const OptionGroup = z.object({
   nameAr: z.string().nullable(),
   min: z.int(),
   max: z.int(),
-  options: z.array(GroupOption.extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() })),
+  options: z.array(
+    z.object(optionShape).extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() }),
+  ),
   /** How many active items ask this. */
   usedBy: z.int(),
 })

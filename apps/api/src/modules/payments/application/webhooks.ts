@@ -14,6 +14,7 @@ import {
   GatewayUnreachable,
   type PaymentGateway,
 } from '../infrastructure/gateway.ts'
+import { companyNamed } from '../infrastructure/registry.ts'
 import { type AccountRow, gatewayFor } from './account.ts'
 import { applyNews } from './online.ts'
 
@@ -76,7 +77,7 @@ export async function receiveWebhook(
   services: Services,
   accountId: string,
   message: Callback,
-): Promise<void> {
+): Promise<Record<string, unknown>> {
   const account = await withSystem(services.db, (tx) =>
     tx.selectFrom('payments.gateway').selectAll().where('id', '=', accountId).executeTakeFirst(),
   )
@@ -85,6 +86,7 @@ export async function receiveWebhook(
     const news = await newsIn(await gatewayFor(ctx, account), message, ctx.now)
     if (news) await store(ctx, account, news)
   })
+  return companyNamed(account.provider)?.callbackAnswer ?? { ok: true }
 }
 
 /** On a venue server: news the cloud heard for us has arrived. */

@@ -1,4 +1,4 @@
-import { type Figures, ledgerApi, type ProfitNow } from '@mubinflow/contracts'
+import { type Figures, ledgerApi, PROFIT_PERIODS, type ProfitNow } from '@mubinflow/contracts'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -31,7 +31,7 @@ export default function ProfitPage() {
           label={t('profit.period')}
           value={[period]}
           onChange={(v) => setPeriod((v.find((x) => x !== period) as Period['period']) ?? period)}
-          options={(['today', 'week', 'month'] as const).map((p) => ({ value: p, label: t(`profit.${p}`) }))}
+          options={PROFIT_PERIODS.map((p) => ({ value: p, label: t(`profit.${p}`) }))}
         />
         <div className="w-48">
           <BranchFilter value={branchId} onChange={setBranchId} />

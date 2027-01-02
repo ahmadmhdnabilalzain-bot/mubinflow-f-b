@@ -452,5 +452,8 @@
   "alerts.guest_cluster_figure": "From bill number",
   "alerts.discount_cluster": "Many discounts by one person",
   "alerts.discount_cluster_hint": "When one person gives this many discounts in one day.",
-  "alerts.discount_cluster_figure": "From discount number"
+  "alerts.discount_cluster_figure": "From discount number",
+  "report.empty_voids": "Nothing was cancelled in this period",
+  "report.empty_discounts": "No discounts or comps in this period",
+  "report.empty_refunds": "No refunds in this period"
 }

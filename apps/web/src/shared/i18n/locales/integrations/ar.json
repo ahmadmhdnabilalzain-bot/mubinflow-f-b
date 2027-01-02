@@ -28,7 +28,7 @@
   "scope.menu_read": "قراءة قائمة الطعام",
   "scope.menu_write": "تعليم الأطباق بأنها نفدت",
   "scope.orders_read": "قراءة الطلبات",
-  "scope.orders_write": "إضافة طلبات إلى نقطة البيع",
+  "scope.orders_write": "إضافة طلبات إلى جهاز البيع",
   "scope.invoices_read": "قراءة الفواتير",
   "scope.payments_read": "قراءة المدفوعات",
   "scope.stock_read": "قراءة كميات المخزون",

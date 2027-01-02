@@ -45,7 +45,11 @@ const WITHOUT_CONTRACT = [
   'POST /api/sync/node/files/missing',
   'GET /api/sync/node/files/:id',
   'POST /api/sync/node/files/:id',
-  'POST /api/payments/webhooks/:id', // signed by the gateway
+  'GET /api/payments/webhooks/:id', // signed by the payment company, or asked about at that company
+  'POST /api/payments/webhooks/:id',
+  'GET /api/payments/pay-page/:id', // the guest's own payment page, by the payment's number
+  'GET /api/payments/return/:id', // where a payment company sends the guest back; nothing it brings is believed
+  'POST /api/payments/return/:id',
   'GET /api/payments/test-pay/:id', // the pretend gateway, refused in production
   'POST /api/payments/test-pay/:id',
   'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
@@ -415,7 +419,8 @@ describe('an answer that carries a secret', () => {
     const kept = endpoints.filter((e) => {
       if (e.secret || e.method === 'GET') return false
       const shape = z.toJSONSchema(e.response, { io: 'output', unrepresentable: 'any' })
-      return /"\w*secret\w*":\{/i.test(JSON.stringify(shape))
+      // A yes or no only says that a field holds a secret, as the forms of outside services do.
+      return /"\w*secret\w*":\{(?!"type":"boolean"\})/i.test(JSON.stringify(shape))
     })
     expect(kept.map(named)).toEqual([])
   })

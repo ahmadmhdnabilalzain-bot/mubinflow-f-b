@@ -255,7 +255,6 @@
   "method.deposit": "Deposit",
   "method.house_account": "House account",
   "method.room_charge": "Room charge",
-  "method.owner": "Owner’s account",
   "method.staff_meal": "Staff meal",
   "method.bank_transfer": "Bank transfer",
   "method.other": "Other",
@@ -383,6 +382,8 @@
   "audit.station_saved": "saved a kitchen station",
   "audit.reason_saved": "saved a reason",
   "audit.settings_saved": "changed the order rules",
+  "notice.guest_allergy_served": "Order #{number}: a guest is allergic to something already served: {dishes}. Go to them now.",
+  "notice.guest_allergy": "Order #{number}: the guest has just told of an allergy. Open it and check with them.",
   "notice.guest_order": "Order #{number} from a guest’s phone waits for you",
   "errors.allergy": "This contains something the guest is allergic to.",
   "errors.already_paid": "Money was already taken for this.",
@@ -881,7 +882,6 @@
   "words.consent_yes": "I agree",
   "errors.serve_outside_area": "{names}: the licence does not cover table {tables}",
   "errors.offer_discount": "This comes from an offer. Give your own discount on the dish to replace it",
-  "errors.bill_code_old": "This code is old. Please ask our staff for a new bill.",
   "errors.code_unknown": "No offer has this code",
   "more.code": "Coupon code",
   "more.code_apply": "Use this code",
@@ -895,5 +895,8 @@
   "qr.why_practice": "A practice bill cannot be paid.",
   "qr.print": "Scan to pay this bill",
   "qr.print_until": "Valid until {time}",
+  "errors.bill_code_old": "This code is old. Please ask our staff for a new bill.",
+  "method.owner": "Owner’s account",
+  "audit.code_added": "typed a discount code",
   "takeOver.not_here": "Do this on a till or tablet that is connected to this branch."
 }

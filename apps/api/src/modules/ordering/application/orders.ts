@@ -11,6 +11,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { recordUses } from '../../catalog/index.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
@@ -363,6 +364,8 @@ async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<vo
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
+  // An order that came to nothing does not use up a capped offer.
+  await recordUses(ctx, order.id, [])
   await announce(ctx, order, 'ordering.order_cancelled', { ...about(order, tables), reason })
 }
 

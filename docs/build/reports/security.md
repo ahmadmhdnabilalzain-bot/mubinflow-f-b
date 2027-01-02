@@ -2,14 +2,16 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, holding `claude/stage-5` as it stood when 28298f98 was made. The code was last changed there; the
-commit after it changes only this report.
+`claude/security`, holding `claude/stage-5` up to its commit before "Handover: who builds the connectors" and the ten or
+so joins just before that one, which are not in it. The code was last changed in 8df5624a; the commit after it changes only
+this report.
 
 ## 2. What a user gets
 
-The threats, what stops them, 47 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 60 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
+- A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
 - A manager could give themselves more rights, or take over a colleague's account.
 - Enough sign-in attempts at once hung the whole server.
 - Rights in one Branch changed money and menus of the whole Company.
@@ -41,24 +43,28 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On 28298f98:
+On 8df5624a:
 
 ```
-pnpm lint       Checked 2178 files. No fixes applied.
+pnpm lint       Checked 2286 files. No fixes applied.
 pnpm typecheck  no errors
 pnpm db:types   no change to db-types.ts
-npx vitest run  Test Files  331 passed (331), Tests  2655 passed (2655)
+npx vitest run  Test Files  375 passed (375), Tests  2813 passed (2813)
 pnpm build      built
-pnpm e2e        265 passed (16.8m)
+pnpm e2e        303 passed (18.8m)
 ```
 
+An earlier whole run had 5 failures: one missing label (added) and one floor plan test that passed in both runs since.
+`pnpm db:types` was run on the commit before, which differs by two lines of text.
+
 `bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
-(1 low, 1 moderate). CI does not run on this branch.
+(1 low, 1 moderate). `deploy/restore.sh` was changed since (a clean-up on failure) and only syntax-checked. CI does not
+run on this branch.
 
 After the review of stage 4, on the lead's orders: the public API with scoped keys, webhooks and a sandbox (7.24.11,
-`docs/modules/integrations.md`), and two reviews of what stage 5 brought (rows 37 to 47 of the table). A partner's
-signed change now counts once. Password reset by the shared mail sender was checked: limited, the same answer for every
-address, a link that works once, old sessions ended.
+`docs/modules/integrations.md`), and reviews of what stage 5 brought (rows 37 to 60 of the table). A partner's signed
+change counts once. A manager's yes from their own screen now holds for one request. There is a one-page incident guide,
+also as a page in the product (Settings).
 
 ## 4. Not done
 
@@ -108,10 +114,9 @@ The package is the whole system, so changes are spread. What other branches must
 
 ## 6. For the lead to decide
 
-- **Who earns on a bill:** a waiter can put any guest on it, and cashback is money. Ask the guest's code to spend it, or
-  a manager to put a guest on a bill already paid for, if that risk is too much.
-- **A taken-over till** stays connected until somebody disconnects it.
-- **Supplier links** never expire, and those opened before this fix may be in old logs.
+- Decided by the lead and done here: staff earn nothing on their company's bills, and many bills of one guest by one
+  person are reported. Decided and given to others: a taken-over till is disconnected at once; supplier links end.
+- **Bank deposits:** one person who may confirm them can record and confirm the same one. Ask a second person, if wanted.
 
 1. **Limits chosen without data:** 60 unproven orders waiting before the shop refuses; 3 open orders a number; 50 wrong
    table codes per Branch in 3 hours; 30 wrong PINs a day; 6 web bookings per number a day. (The 20 an hour is now a setting.)

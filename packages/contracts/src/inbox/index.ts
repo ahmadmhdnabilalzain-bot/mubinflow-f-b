@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { GuestCard } from '../guests/index.ts'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDateTime, Language, Name, Ok } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
@@ -204,8 +205,11 @@ export const MessagingAccountInput = z.discriminatedUnion('channel', [
   }),
   z.object({
     channel: z.literal('sms'),
-    provider: z.enum(['http', 'test']),
+    /** One of the companies the server lists, or test. */
+    provider: z.string().max(40),
     url: z.union([z.url({ protocol: /^https$/ }), z.literal('')]).default(''),
+    /** What that company asks for, by field name. A secret left empty keeps the saved one. */
+    fields: ConnectorValues.default({}),
     senderId: z
       .string()
       .trim()
@@ -218,14 +222,17 @@ export type MessagingAccountInput = z.infer<typeof MessagingAccountInput>
 
 export const MessagingAccount = z.object({
   channel: MessagingChannel,
-  provider: z.enum(['meta', 'http', 'test']),
+  provider: z.string(),
+  /** What was typed in and is not secret, and which secrets are saved. */
+  values: z.record(z.string(), z.string()),
+  saved: z.array(z.string()),
   phoneNumberId: z.string(),
   url: z.string(),
   senderId: z.string(),
   hasAccessToken: z.boolean(),
   hasAppSecret: z.boolean(),
   /** What still has to be filled in before it works. */
-  missing: z.array(z.enum(['provider', 'phoneNumberId', 'accessToken', 'appSecret', 'url', 'senderId'])),
+  missing: z.array(z.string()),
   webhookUrl: z.string().nullable(),
   verifyToken: z.string().nullable(),
 })
@@ -491,7 +498,11 @@ export const inboxApi = {
     access: 'inbox.settings',
     only: 'cloud',
     params: z.object({ branchId: Id }),
-    response: z.object({ items: z.array(MessagingAccount), testAvailable: z.boolean() }),
+    response: z.object({
+      items: z.array(MessagingAccount),
+      smsCompanies: z.array(ConnectorInfo),
+      testAvailable: z.boolean(),
+    }),
   }),
   saveAccount: endpoint({
     method: 'PUT',

@@ -58,9 +58,9 @@ test('the owner draws an area and a guest inside it is reached by their location
   await dialog.getByRole('button', { name: /^أضف/ }).click()
   await guest.getByRole('button', { name: /طلبك/ }).last().click()
   await dialog.getByRole('button', { name: 'توصيل', exact: true }).click()
-  await dialog.getByRole('button', { name: 'استخدموا موقعي' }).click()
-  await expect(dialog.getByText('نوصل إليكم: Marina.')).toBeVisible()
-  await dialog.getByRole('button', { name: 'استخدموا موقعي' }).scrollIntoViewIfNeeded()
+  await dialog.getByRole('button', { name: 'استخدم موقعي' }).click()
+  await expect(dialog.getByText('نوصل إليك: Marina.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'استخدم موقعي' }).scrollIntoViewIfNeeded()
   await look(guest, 'ar-phone-location')
   await expectGoodPage(guest)
 

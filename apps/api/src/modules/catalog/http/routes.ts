@@ -7,6 +7,7 @@ import { itemIndex } from '../application/item-index.ts'
 import { copyItem, createItem, getItem, itemRows, setItemStatus, updateItem } from '../application/items.ts'
 import * as itemsEdit from '../application/items-edit.ts'
 import * as made from '../application/made-pictures.ts'
+import { applyMenuReading, menuReading, readMenu } from '../application/menu-reading.ts'
 import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
@@ -28,6 +29,7 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.translations, (ctx, { query }) => translated.translations(ctx, query.lang))
   implement(api.saveTranslations, (ctx, { body }) => translated.saveTranslations(ctx, body))
   implement(api.draftTranslations, (ctx, { body }) => translated.draftTranslations(ctx, body.lang))
+  implement(api.translationJob, (ctx, { params }) => translated.translationJob(ctx, params.id))
   implement(api.approveTranslations, (ctx, { body }) => translated.approveTranslations(ctx, body))
   implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
 
@@ -89,5 +91,8 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.saveSettings, (ctx, { body }) => saveSettings(ctx, body))
 
   implement(api.importItems, (ctx, { body }) => importItems(ctx, body))
+  implement(api.readMenu, (ctx, { body }) => readMenu(ctx, body.fileId))
+  implement(api.menuReading, (ctx, { params }) => menuReading(ctx, params.id))
+  implement(api.applyMenuReading, (ctx, { params, body }) => applyMenuReading(ctx, params.id, body))
   implement(api.printableMenu, (ctx, { params }) => printableMenu(ctx, params.id))
 }

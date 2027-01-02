@@ -47,6 +47,9 @@ test('a waiter asks, the manager approves from their own screen, and the dish is
   await page.goto('/approvals')
   await expect(page.getByText('Cancel items already sent to the kitchen')).toBeVisible()
   await expect(page.getByText(/Sara/)).toBeVisible()
+  // What is being agreed to comes from the request itself, not from the asker's words.
+  await expect(page.getByText(/Guest changed their mind/)).toBeVisible()
+  await page.screenshot({ path: '.data/shots/approval-figures.png' })
   await expectGoodPage(page)
   await page.getByRole('button', { name: 'Approve' }).click()
   await expect(page.getByText('Nothing is waiting')).toBeVisible()
