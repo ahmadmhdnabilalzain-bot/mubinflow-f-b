@@ -374,17 +374,24 @@ export async function cancelOrder(
   const order = await lockOpenOrder(ctx, orderId)
   const state = await loadState(ctx, order)
   if (hasPayments(state)) throw conflict('already_paid', 'Money was already taken for this')
-  const sent = state.lines.filter((l) => l.state === 'sent')
+  // A fee is on the bill like a sent line, but the kitchen never had it.
+  const isFee = (l: (typeof state.lines)[number]) => !l.chargeable && l.state === 'sent' && !l.sentAt
+  const sent = state.lines.filter((l) => l.state === 'sent' && !isFee(l))
   if (sent.length > 0) await ctx.allow('ordering.void_sent')
   await voidSent(ctx, order, sent, input)
   await resetSplit(ctx, state)
-  const unsent = state.lines.filter((l) => l.state === 'draft' || l.state === 'pending')
-  await ctx.tx
-    .updateTable('ordering.orderLine')
-    .set({ state: 'removed' })
-    .where('orderId', '=', orderId)
-    .where('state', 'in', ['draft', 'pending'])
-    .execute()
+  const unsent = state.lines.filter((l) => l.state === 'draft' || l.state === 'pending' || isFee(l))
+  if (unsent.length > 0) {
+    await ctx.tx
+      .updateTable('ordering.orderLine')
+      .set({ state: 'removed' })
+      .where(
+        'id',
+        'in',
+        unsent.map((l) => l.id),
+      )
+      .execute()
+  }
   await giveBack(ctx, unsent)
   await ctx.audit('ordering.cancelled', {
     entity: 'order',

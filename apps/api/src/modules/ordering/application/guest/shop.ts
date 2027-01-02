@@ -1,0 +1,133 @@
+import { type GuestShopInfo, type GuestVisit, ShopSettings, type ShopState } from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import { z } from 'zod'
+import { SYSTEM_ACTOR } from '../../../../platform/actor.ts'
+import type { Ctx } from '../../../../platform/context.ts'
+import { json, withSystem } from '../../../../platform/db.ts'
+import { invalid, notFound } from '../../../../platform/errors.ts'
+import { type PublicCtx, runAs } from '../../../../platform/http.ts'
+import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
+import { openAt } from '../../domain/guest.ts'
+import { startVisit } from './visit.ts'
+
+const shopRow = (ctx: Ctx) =>
+  ctx.tx
+    .selectFrom('ordering.shop')
+    .select(['settings', 'paused'])
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+
+export async function shopSettings(ctx: Ctx): Promise<ShopSettings & { paused: boolean }> {
+  const row = await shopRow(ctx)
+  return { ...ShopSettings.parse(row?.settings ?? {}), paused: row?.paused ?? false }
+}
+
+export async function shopState(ctx: Ctx): Promise<ShopState> {
+  return { ...(await shopSettings(ctx)), url: `${ctx.services.guestUrl()}/order/${ctx.branch}` }
+}
+
+async function store(ctx: Ctx, change: { settings?: ShopSettings; paused?: boolean }): Promise<void> {
+  const columns = {
+    ...(change.settings ? { settings: json(change.settings) } : {}),
+    ...(change.paused === undefined ? {} : { paused: change.paused }),
+  }
+  await ctx.tx
+    .insertInto('ordering.shop')
+    .values({
+      id: sql<string>`platform.stable_id(${ctx.companyId}::text, ${ctx.branch}::text, 'shop')`,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      settings: json(change.settings ?? ShopSettings.parse({})),
+      paused: change.paused ?? false,
+    })
+    .onConflict((c) => c.column('branchId').doUpdateSet(columns))
+    .execute()
+  await ctx.live('ordering')
+}
+
+export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: true }> {
+  if (settings.enabled && !settings.pickup && !settings.delivery) {
+    throw invalid('shop_without_way', 'Offer pick-up, delivery or both')
+  }
+  if (settings.enabled && settings.delivery && settings.zones.length === 0) {
+    throw invalid('shop_without_area', 'Name at least one delivery area')
+  }
+  await store(ctx, { settings })
+  await ctx.audit('ordering.shop_changed', {
+    entity: 'branch',
+    entityId: ctx.branch,
+    details: { enabled: settings.enabled },
+  })
+  return { ok: true }
+}
+
+export async function pauseShop(ctx: Ctx, paused: boolean): Promise<{ ok: true }> {
+  await store(ctx, { paused })
+  await ctx.audit(paused ? 'ordering.shop_paused' : 'ordering.shop_resumed', {
+    entity: 'branch',
+    entityId: ctx.branch,
+  })
+  return { ok: true }
+}
+
+/** Runs work in the branch whose shop an address names. A branch that never set one up has none. */
+async function atShop<T>(ctx: PublicCtx, branchId: string, work: (inside: Ctx) => Promise<T>): Promise<T> {
+  const row = z.uuid().safeParse(branchId).success
+    ? await withSystem(ctx.services.db, (tx) =>
+        tx
+          .selectFrom('ordering.shop')
+          .select('companyId')
+          .where('branchId', '=', branchId)
+          .executeTakeFirst(),
+      )
+    : undefined
+  if (!row) throw notFound('Shop')
+  return runAs(
+    ctx.services,
+    { companyId: row.companyId, branchId, actor: { ...SYSTEM_ACTOR, kind: 'guest', name: 'Guest' } },
+    work,
+  )
+}
+
+export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInfo> {
+  return atShop(ctx, branchId, async (c) => {
+    const shop = await shopSettings(c)
+    const branch = await getBranch(c)
+    const company = await getCompany(c)
+    const [brand] = await listBrands(c)
+    return {
+      name: brand?.name ?? company.name,
+      nameAr: brand?.nameAr ?? null,
+      branchName: branch.name,
+      branchNameAr: branch.nameAr,
+      address: branch.address,
+      addressAr: branch.addressAr,
+      phone: branch.phone,
+      closed:
+        !shop.enabled || branch.status !== 'active'
+          ? 'off'
+          : shop.paused
+            ? 'paused'
+            : openAt(shop, c.now)
+              ? null
+              : 'hours',
+      pickup: shop.pickup,
+      delivery: shop.delivery,
+      zones: shop.delivery ? shop.zones : [],
+      leadMinutes: shop.leadMinutes,
+      openFrom: shop.openFrom,
+      openTo: shop.openTo,
+    }
+  })
+}
+
+export function shopStart(ctx: PublicCtx, branchId: string): Promise<GuestVisit> {
+  return atShop(ctx, branchId, async (c) => {
+    if (!(await shopSettings(c)).enabled) throw notFound('Shop')
+    return startVisit(
+      c,
+      { place: 'shop', tableId: null, areaId: null, tableName: null, path: `/order/${branchId}` },
+      ctx,
+    )
+  })
+}

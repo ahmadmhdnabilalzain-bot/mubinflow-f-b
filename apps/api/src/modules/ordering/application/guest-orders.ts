@@ -1,4 +1,4 @@
-import { OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
+import { type Allergen, OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
 import { sendLines } from './kitchen.ts'
@@ -19,6 +19,16 @@ export interface GuestOrderInput {
   customerName?: string | null
   phone?: string | null
   note?: string | null
+  /** For the online shop: where to deliver, and when it is wanted. */
+  address?: string | null
+  dueAt?: string | null
+  /** The name this phone gave, shown next to its lines. */
+  signedAs?: string | null
+  /** Of the person ordering, known from their confirmed phone number. */
+  allergic?: readonly Allergen[]
+  avoids?: readonly string[]
+  /** Staff accept it first, whatever the branch does for tables. The online shop has its own switch. */
+  hold?: boolean | undefined
 }
 
 export interface GuestOrderResult {
@@ -50,6 +60,26 @@ async function signOrder(ctx: Ctx, orderId: string, by: string, note: string | u
 }
 
 /**
+ * A table the host seated or a waiter opened, on which nothing was taken yet: what follows is a guest's own order
+ * and reports should see it so. It stays a table order, with its tables and its charges.
+ */
+async function markAsGuestOrder(ctx: Ctx, order: OrderRow): Promise<void> {
+  if (order.channel === 'table_qr') return
+  const taken = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select('id')
+    .where('orderId', '=', order.id)
+    .where('state', '!=', 'removed')
+    .executeTakeFirst()
+  if (taken) return
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ channel: 'table_qr' })
+    .where('id', '=', order.id)
+    .execute()
+}
+
+/**
  * An order a guest places alone, from their phone. It joins the table's order and goes straight to the
  * kitchen. Only what needs an ID check waits for staff, or everything when the branch accepts by hand.
  *
@@ -68,17 +98,26 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
         customerName: input.customerName,
         phone: input.phone,
         guestId: input.guestId,
+        address: input.address,
+        dueAt: input.dueAt,
       })
     ).order.id
   let order = await lockOpenOrder(ctx, orderId)
   if (input.guestId && !order.guestId) await attachGuest(ctx, order, input.guestId)
   order = await lockOpenOrder(ctx, orderId)
-  const priced = await priceLines(ctx, order, lines, { channel, confirmedBy: 'Guest' })
-  const by = priced.guest?.name ?? input.customerName ?? 'Guest'
+  if (input.tableId) await markAsGuestOrder(ctx, order)
+  order = await lockOpenOrder(ctx, orderId)
+  const priced = await priceLines(ctx, order, lines, {
+    channel,
+    confirmedBy: 'Guest',
+    ...(input.allergic ? { alsoAllergic: input.allergic } : {}),
+    ...(input.avoids ? { alsoAvoids: input.avoids } : {}),
+  })
+  const by = input.signedAs ?? priced.guest?.name ?? input.customerName ?? 'Guest'
   const note = input.note?.trim().slice(0, 300)
   order = await signOrder(ctx, orderId, by, note)
   const { acceptGuestOrders } = await readSettings(ctx)
-  const waits = priced.lines.map((l) => acceptGuestOrders || l.needsIdCheck)
+  const waits = priced.lines.map((l) => (input.hold ?? acceptGuestOrders) || l.needsIdCheck)
   const lineIds = await insertLines(
     ctx,
     order,
@@ -86,6 +125,7 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     (i) => (waits[i] ? 'pending' : 'draft'),
     by,
     'Guest',
+    true,
   )
   const waitingLineIds = lineIds.filter((_, i) => waits[i])
   const goNow = lineIds.filter((_, i) => !waits[i])
@@ -109,6 +149,26 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   }
 }
 
+/** A delivery fee without anything to deliver is not owed. */
+async function dropLoneFee(ctx: Ctx, orderId: string): Promise<void> {
+  const left = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select(['id', 'chargeable', 'sentAt'])
+    .where('orderId', '=', orderId)
+    .where('state', 'in', ['draft', 'pending', 'sent'])
+    .execute()
+  if (left.length === 0 || left.some((l) => l.chargeable || l.sentAt)) return
+  await ctx.tx
+    .updateTable('ordering.orderLine')
+    .set({ state: 'removed' })
+    .where(
+      'id',
+      'in',
+      left.map((l) => l.id),
+    )
+    .execute()
+}
+
 /** Staff answer what a guest ordered from their phone. */
 export async function answerGuestLines(
   ctx: Ctx,
@@ -130,7 +190,10 @@ export async function answerGuestLines(
     .where('id', 'in', ids)
     .execute()
   const lines = await linesById(ctx, ids)
-  if (!input.accept) await giveBack(ctx, lines)
+  if (!input.accept) {
+    await giveBack(ctx, lines)
+    await dropLoneFee(ctx, orderId)
+  }
   await ctx.audit(input.accept ? 'ordering.guest_accepted' : 'ordering.guest_refused', {
     entity: 'order',
     entityId: orderId,

@@ -128,13 +128,19 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   if (config.webDir && existsSync(config.webDir)) {
     await http.register(fastifyStatic, {
       root: path.resolve(config.webDir),
+      // The build leaves a gzipped copy beside each script and style sheet.
+      preCompressed: true,
       setHeaders: (reply, file) => {
         const forever = file.includes(`${path.sep}assets${path.sep}`)
         reply.header('cache-control', forever ? 'public, max-age=31536000, immutable' : 'no-cache')
       },
     })
+    // Guests get their own small app (apps/web/guest.html), everybody else the main one.
+    const guestPages = /^\/(t|order|receipt)\/|^\/kiosk(\?|$)/
     http.setNotFoundHandler((request, reply) =>
-      request.method === 'GET' ? reply.sendFile('index.html') : reply.code(404).send(),
+      request.method === 'GET'
+        ? reply.sendFile(guestPages.test(request.url) ? 'guest.html' : 'index.html')
+        : reply.code(404).send(),
     )
   }
 

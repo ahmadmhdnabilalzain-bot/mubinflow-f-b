@@ -1621,6 +1621,23 @@ export interface OrderingDiscount {
   rowNode: string | null
 }
 
+export interface OrderingGuestCall {
+  id: string
+  companyId: string
+  branchId: string
+  visitId: string
+  tableId: string
+  orderId: string | null
+  kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card'
+  at: string
+  doneAt: string | null
+  doneBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCheck {
   id: string
   companyId: string
@@ -1676,6 +1693,34 @@ export interface OrderingGuestOrder {
   rowNode: string | null
 }
 
+export interface OrderingGuestVisit {
+  id: string
+  companyId: string
+  branchId: string
+  place: 'table' | 'shop' | 'kiosk'
+  tableId: string | null
+  orderId: string | null
+  name: string | null
+  startedAt: string
+  codeOk: Generated<boolean>
+  codeTries: Generated<number>
+  lineIds: Generated<string[]>
+  sentAt: Generated<string[]>
+  phoneHash: string | null
+  phoneSealed: string | null
+  phoneCodeHash: string | null
+  phoneCodeAt: string | null
+  phoneSentAt: Generated<string[]>
+  phoneTries: Generated<number>
+  guestId: string | null
+  paymentIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  phoneSentTo: Generated<string[]>
+}
+
 export interface OrderingOrderLine {
   id: string
   companyId: string
@@ -1715,6 +1760,8 @@ export interface OrderingOrderLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fromGuest: Generated<boolean>
+  chargeable: Generated<boolean>
 }
 
 export interface OrderingOrderTable {
@@ -1738,6 +1785,18 @@ export interface OrderingReason {
   nameAr: string | null
   position: Generated<number>
   archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingShop {
+  id: string
+  companyId: string
+  branchId: string
+  settings: Json
+  paused: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3594,11 +3653,14 @@ export interface DB {
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount
+  'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
+  'ordering.guestVisit': OrderingGuestVisit
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.reason': OrderingReason
+  'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine

@@ -9,6 +9,7 @@ import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
 import { Office } from './office.ts'
+import { openForPhones } from './phones.ts'
 import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
@@ -45,6 +46,7 @@ export async function seedDemo(
     const venue = await DemoVenue.open(app, clock)
     const dishes = await writeMenu(venue)
     await setUpFloor(venue)
+    await openForPhones(venue)
     const team = await hireTeam(venue, today)
     await startLoyalty(venue, dishes)
     await connectInbox(venue)
