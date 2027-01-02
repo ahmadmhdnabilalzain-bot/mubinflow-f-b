@@ -152,6 +152,9 @@ export const CHART = {
     'تغيّر قيمة المخزون بتغيّر الأسعار',
   ),
 
+  // A credit here: what suppliers pay back on goods already used lowers what those goods cost.
+  rebates: a('5140', 'expense', 'food', 'Rebates from suppliers', 'حوافز وخصومات من الموردين'),
+
   salaries: a('6000', 'expense', 'staff', 'Salaries and wages', 'الرواتب والأجور'),
   gratuity_cost: a('6010', 'expense', 'staff', 'End-of-service cost', 'تكلفة نهاية الخدمة'),
   pension_cost: a('6020', 'expense', 'staff', 'Pension cost', 'تكلفة التقاعد'),

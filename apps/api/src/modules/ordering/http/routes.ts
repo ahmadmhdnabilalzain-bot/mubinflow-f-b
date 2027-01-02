@@ -4,6 +4,7 @@ import { recipeCard } from '../application/cards.ts'
 import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
 import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
+import { spendPerGuest } from '../application/export.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
 import { answerIdCheck } from '../application/id-check.ts'
@@ -34,6 +35,7 @@ import {
   board,
   cancelOrder,
   clearTable,
+  guestSeen,
   handOver,
   moveLines,
   openFromScreen,
@@ -63,6 +65,7 @@ export function orderingRoutes(implement: Implement): void {
     if (body.userId && body.userId !== ctx.actor.id) ctx.require('ordering.practice')
     return stopPractice(ctx, body.userId)
   })
+  implement(api.spendPerGuest, (ctx) => spendPerGuest(ctx))
   implement(api.board, (ctx) => board(ctx))
   implement(api.popularItems, (ctx) => popularItems(ctx))
   implement(api.openOrder, async (ctx, { body }) => orderView(ctx, await openFromScreen(ctx, body)))
@@ -138,6 +141,10 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.staff, (ctx) => activeStaff(ctx))
+  implement(api.guestSeen, async (ctx, { params }) => {
+    await guestSeen(ctx, params.id)
+    return orderView(ctx, params.id)
+  })
   implement(api.takeOrderDeposit, async (ctx, { params, body }) => {
     await takeOrderDeposit(ctx, params.id, body)
     return orderView(ctx, params.id)

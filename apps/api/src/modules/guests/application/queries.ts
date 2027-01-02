@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { planSearch } from '../domain/names.ts'
 import { readAllergies } from '../infrastructure/health.ts'
 import { consentHistory, currentConsent } from './consent.ts'
+import { loyaltyFor } from './loyalty.ts'
 import { phonesOf, requireGuest } from './profiles.ts'
 
 /** Profiles that are people: not erased, not merged away. */
@@ -126,8 +127,18 @@ export async function lookupGuests(ctx: Ctx, typed: string): Promise<GuestCard[]
     await phonesOf(ctx, ids),
     ctx.can('guests.health') ? await readAllergies(ctx, ids) : new Map(),
   ]
+  // One after another: they share the transaction's one connection.
+  const stamps = new Map<string, GuestCard['stamps']>()
+  for (const id of ids) {
+    const state = await loyaltyFor(ctx, id)
+    stamps.set(
+      id,
+      state.stamps.map(({ name, nameAr, have, need }) => ({ name, nameAr, have, need })),
+    )
+  }
   return rows.map((row) => ({
     id: row.id,
+    stamps: stamps.get(row.id) ?? [],
     name: row.name,
     regularNumber: String(row.regularNumber),
     phoneEnd: phones.get(row.id)?.[0]?.slice(-4) ?? null,

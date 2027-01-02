@@ -122,6 +122,24 @@ export async function noteDiscount(ctx: Ctx, event: EventPayload<'ordering.disco
       }),
     )
     .execute()
+
+  // Many discounts from one hand in one day is worth a look, whatever each of them was for.
+  const rule = await alertRule(ctx, 'discount_cluster')
+  const { count } = await ctx.tx
+    .selectFrom('insights.discount')
+    .select((eb) => eb.fn.countAll<string>().as('count'))
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '=', event.businessDay)
+    .where('byName', '=', event.byName)
+    .where('removed', '=', false)
+    .executeTakeFirstOrThrow()
+  if (Number(count) >= (rule.threshold ?? 5)) {
+    await raise(ctx, rule, {
+      branchId: ctx.branch,
+      once: `${ctx.branch}:${event.businessDay}:${event.byName}`,
+      params: { count: Number(count), name: event.byName },
+    })
+  }
 }
 
 export async function noteDiscountRemoved(

@@ -15,6 +15,8 @@ interface SignedUp extends PushAddress {
   path: string
 }
 
+const MOST_PHONES = 5
+
 const hashOf = (ctx: Ctx, endpoint: string) => ctx.keyedHash(`guests.app_subscription:${endpoint}`)
 
 /** Offered only once the company confirmed that it may do telemarketing at all. */
@@ -44,6 +46,20 @@ export async function subscribeApp(
       ...values,
     })
     .onConflict((c) => c.column('id').doUpdateSet(values))
+    .execute()
+  // Offers are sent to each in turn, so a guest has only so many phones: the oldest give way.
+  await ctx.tx
+    .deleteFrom('guests.appSubscription')
+    .where('guestId', '=', guestId)
+    .where('id', 'not in', (eb) =>
+      eb
+        .selectFrom('guests.appSubscription')
+        .select('id')
+        .where('guestId', '=', guestId)
+        .orderBy('createdAt', 'desc')
+        .orderBy('id', 'desc')
+        .limit(MOST_PHONES),
+    )
     .execute()
   await recordConsent(ctx, guestId, {
     purpose: 'marketing',

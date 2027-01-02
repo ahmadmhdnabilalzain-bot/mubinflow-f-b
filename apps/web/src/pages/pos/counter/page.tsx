@@ -35,10 +35,19 @@ import { Suggestions } from '@/features/ordering/suggestions.tsx'
 import { useNoteUnsent } from '@/features/ordering/unsent.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
-import { call, useApi } from '@/shared/api'
+import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog, ErrorState, IconButton, Loading, TextField, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  ErrorState,
+  IconButton,
+  Loading,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 /** Tap, pay, next: the coffee bar. The order is made when the cashier asks for the money. */
 export default function CounterPage() {
@@ -87,7 +96,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
   }
   const id = useIdQuestion(null)
   const question = useAllergyQuestion()
-  const [cupName, setCupName] = useState('')
+  // Kept like the basket, so that a look at another screen does not lose it.
+  const [cupName, setCupName] = useStored('mf.counter.cup')
   const pagers = useApi(devicesApi.buzzers)
   const [buzzer, setBuzzer] = useState('')
   const handOut = async (id: string) => {
@@ -345,6 +355,7 @@ function GuestBar({
   onFind: () => void
   onRemove: () => void
 }) {
+  const localName = useLocalName()
   const t = useT('payments')
   const words = useFoodWords()
   const { can } = useSession()
@@ -379,7 +390,70 @@ function GuestBar({
           {words.allergens(guest.allergies.map((a) => a.allergen))}
         </p>
       )}
+      {guest.stamps.map((card) => (
+        <p
+          key={card.name}
+          className={
+            card.have >= card.need ? 'rounded-control bg-brand-soft p-2 font-semibold' : 'text-sm num'
+          }
+        >
+          {card.have >= card.need
+            ? t('counter.stamps_ready', { name: localName(card) })
+            : t('counter.stamps', { name: localName(card), have: card.have, need: card.need })}
+        </p>
+      ))}
       {guest.note && <p className="text-sm">{guest.note}</p>}
+    </div>
+  )
+}
+
+/** A word kept on this device until it is cleared. */
+function useStored(key: string): [string, (value: string) => void] {
+  const [value, setValue] = useState(() => localStorage.getItem(key) ?? '')
+  const store = (next: string) => {
+    if (next) localStorage.setItem(key, next)
+    else localStorage.removeItem(key)
+    setValue(next)
+  }
+  return [value, store]
+}
+
+/** A first-time guest, added without leaving the sale. */
+function NewGuest({ typed, onPick }: { typed: string; onPick: (guest: GuestCard) => void }) {
+  const t = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('guests')
+  // Digits typed into the search are the phone number, words the name.
+  const isPhone = /^[+\d][\d\s-]{6,}$/.test(typed)
+  const [name, setName] = useState(isPhone ? '' : typed)
+  const [phone, setPhone] = useState(isPhone ? typed : '')
+  const create = useAction(guestsApi.create, { refreshes: [guestsApi.lookup] })
+  const add = () =>
+    create.mutate(
+      { body: { name: name.trim(), phones: phone.trim() ? [phone.trim()] : [] } },
+      {
+        onSuccess: async () => {
+          const found = await call(guestsApi.lookup, { query: { q: phone.trim() || name.trim() } })
+          const guest = found.find((g) => g.name === name.trim())
+          if (guest) onPick(guest)
+        },
+        onError: (e) => toast('error', errorText(e)),
+      },
+    )
+  return (
+    <div className="grid gap-3 border-t border-line pt-3">
+      <h3 className="font-semibold">{t('counter.guest_new')}</h3>
+      <TextField label={t('counter.guest_name')} value={name} onChange={(e) => setName(e.target.value)} />
+      <TextField
+        label={t('counter.guest_phone')}
+        type="tel"
+        dir="ltr"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+      />
+      <Button size="lg" busy={create.isPending} disabled={!name.trim()} onClick={add}>
+        {t('counter.guest_add')}
+      </Button>
     </div>
   )
 }
@@ -387,6 +461,7 @@ function GuestBar({
 /** By phone, name or regular number. One tap opens it, one picks the guest. */
 function FindGuest({ onClose, onPick }: { onClose: () => void; onPick: (guest: GuestCard) => void }) {
   const t = useT('payments')
+  const { can } = useSession()
   const [q, setQ] = useState('')
   const found = useApi(guestsApi.lookup, { query: { q: q.trim() }, enabled: q.trim().length >= 2 })
   return (
@@ -408,7 +483,12 @@ function FindGuest({ onClose, onPick }: { onClose: () => void; onPick: (guest: G
             </li>
           ))}
         </ul>
-        {found.data?.length === 0 && <p className="text-ink-soft">{t('counter.guest_none')}</p>}
+        {found.data?.length === 0 && (
+          <>
+            <p className="text-ink-soft">{t('counter.guest_none')}</p>
+            {can('guests.edit') && <NewGuest key={q.trim()} typed={q.trim()} onPick={onPick} />}
+          </>
+        )}
       </div>
     </Dialog>
   )

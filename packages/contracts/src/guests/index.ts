@@ -128,6 +128,10 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Their stamp cards, so that whoever serves them sees a free one coming. */
+  stamps: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+  ),
 })
 export type GuestCard = z.infer<typeof GuestCard>
 
@@ -172,8 +176,14 @@ export const ConsentRecord = z.object({
 })
 export type ConsentRecord = z.infer<typeof ConsentRecord>
 
+/** Stands for the guest's cashback among the rewards of a bill. Not a reward somebody set up. */
+export const CASHBACK_REWARD = '00000000-0000-0000-0000-000000000001'
+
 export const LoyaltyState = z.object({
+  cashbackFils: z.int(),
   points: z.int(),
+  /** Whether the house gives points at all. */
+  pointsOn: z.boolean(),
   pointsValueFils: z.int(),
   tier: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
   stamps: z.array(
@@ -323,6 +333,8 @@ export const LoyaltySettings = z.object({
   expiryMonths: z.int().min(0).max(60),
   birthdayPoints: z.int().min(0).max(100_000),
   tiers: z.array(Tier).max(5),
+  /** A share of what is paid, given back as money off a later bill. Zero: none. */
+  cashbackBp: z.int().min(0).max(2_000).default(0),
 })
 export type LoyaltySettings = z.infer<typeof LoyaltySettings>
 
@@ -347,6 +359,7 @@ export const Liability = z.object({
   pointsCount: z.int(),
   pointsFils: z.int(),
   stampsFils: z.int(),
+  cashbackFils: z.int(),
   giftCardFils: z.int(),
   storeCreditFils: z.int(),
   passFils: z.int(),
@@ -413,6 +426,8 @@ export const READY_SEGMENTS = [
   'birthdays',
   'lunch',
   'vip',
+  /** The do-not-serve list. No campaign reaches them. */
+  'blocked',
 ] as const
 export const ReadySegment = z.enum(READY_SEGMENTS)
 export type ReadySegment = z.infer<typeof ReadySegment>
@@ -466,6 +481,8 @@ export const Feedback = z.object({
   handledNote: z.string().nullable(),
   handledBy: z.string().nullable(),
   handledAt: IsoDateTime.nullable(),
+  /** Credit put on the guest's account to make up for the visit. */
+  offerFils: z.int().nullable(),
 })
 export type Feedback = z.infer<typeof Feedback>
 
@@ -842,7 +859,11 @@ export const guestsApi = {
     summary: 'Note how a complaint was answered',
     access: 'guests.view',
     params: IdParams,
-    body: z.object({ note: short(500).min(3) }),
+    body: z.object({
+      note: short(500).min(3),
+      /** Credit for the guest's next visit. Needs the right to issue credit. */
+      offerFils: z.int().min(100).max(1_000_000).optional(),
+    }),
     response: Ok,
   }),
 

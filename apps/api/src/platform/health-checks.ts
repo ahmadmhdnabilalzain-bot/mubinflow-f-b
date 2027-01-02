@@ -1,9 +1,11 @@
 import type { HealthCheck } from '@mubinflow/contracts'
-import type { Ctx } from '../../../platform/context.ts'
+import type { Ctx } from './context.ts'
 
 export type ExtraCheck = (ctx: Ctx) => Promise<HealthCheck[]>
 
 const checks: ExtraCheck[] = []
+
+// In the platform, not in upkeep: modules register as they load, and upkeep may still be loading then.
 
 /**
  * Lets another module put lines on the health page, such as one for each printer. The texts "health.<key>.<code>" and

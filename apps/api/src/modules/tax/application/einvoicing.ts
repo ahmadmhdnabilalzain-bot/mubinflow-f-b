@@ -13,7 +13,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { getCompany, listBranches, listLegalEntities } from '../../identity/index.ts'
+import { entityAt, getCompany, listBranches, listLegalEntities } from '../../identity/index.ts'
 import { addBusinessDays, buildEInvoice, checkEInvoice, type EInvoiceData } from '../domain/einvoice.ts'
 import { einvoiceProvider } from '../infrastructure/einvoice-provider.ts'
 import { creditNoteDocument, loadCreditNotes, loadInvoice } from '../infrastructure/rows.ts'
@@ -274,7 +274,7 @@ export async function receiveEInvoices(ctx: Ctx): Promise<number> {
 export async function incomingEInvoices(
   ctx: Ctx,
   options: { status?: 'new' | 'used' } = {},
-): Promise<(IncomingEInvoice & { data: unknown })[]> {
+): Promise<(IncomingEInvoice & { data: unknown; entityId: string })[]> {
   let select = ctx.tx.selectFrom('tax.incomingEinvoice').selectAll().orderBy('receivedAt', 'desc')
   if (options.status) select = select.where('status', '=', options.status)
   const rows = await select.execute()
@@ -290,11 +290,22 @@ export async function incomingEInvoices(
     status: r.status,
     receivedAt: r.receivedAt,
     data: r.data,
+    entityId: r.legalEntityId ?? ctx.companyId,
   }))
 }
 
 /** Purchasing says which bill it made of a received e-invoice. */
 export async function markIncomingUsed(ctx: Ctx, id: string, billId: string): Promise<void> {
+  const invoice = await ctx.tx
+    .selectFrom('tax.incomingEinvoice')
+    .select(['legalEntityId', 'date'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  // The bill is the branch's, and its VAT is claimed by the branch's company: it must be the one invoiced. Checked
+  // here as well as when a draft is made, for a bill that names its e-invoice itself.
+  if (invoice && stored(ctx, await entityAt(ctx, ctx.branchId, invoice.date)) !== invoice.legalEntityId) {
+    throw conflict('einvoice_other_company', 'This e-invoice is for another of your companies')
+  }
   const row = await ctx.tx
     .updateTable('tax.incomingEinvoice')
     .set({ status: 'used', usedBy: billId })

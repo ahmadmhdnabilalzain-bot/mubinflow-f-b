@@ -6,7 +6,7 @@ import type {
   Reward,
   RewardInput,
 } from '@mubinflow/contracts'
-import { LoyaltySettings as Settings } from '@mubinflow/contracts'
+import { CASHBACK_REWARD, LoyaltySettings as Settings } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
@@ -26,6 +26,7 @@ export const DEFAULT_LOYALTY: LoyaltySettings = {
   expiryMonths: 12,
   birthdayPoints: 0,
   tiers: [],
+  cashbackBp: 0,
 }
 const KEY = 'guests.loyalty'
 
@@ -86,6 +87,7 @@ export async function earnTerms(ctx: Ctx, businessDay: string, yearFils: number)
     pointsPerAed: settings.pointsPerAed,
     pointValueFils: settings.pointValueFils,
     multiplierBp: tierFor(settings.tiers, yearFils)?.multiplierBp ?? 10_000,
+    cashbackBp: settings.cashbackBp,
     expiresOn: expiryDay(businessDay, settings.expiryMonths),
     cards: cards.map((r) => ({
       rewardId: r.id,
@@ -129,7 +131,8 @@ export async function addEntry(ctx: Ctx, entry: NewEntry): Promise<boolean> {
   if (!added) return false
   await ctx.emit('guests.points_changed', {
     guestId: entry.guestId,
-    points: card === POINTS ? entry.amount : 0,
+    // Cashback counts in fils, and the books follow the sign of this figure.
+    points: card === POINTS || card === CASHBACK_REWARD ? entry.amount : 0,
     valueFils: entry.valueFils,
   })
   await ctx.live('guests', { id: entry.guestId, branchId: null })
@@ -179,7 +182,26 @@ export async function settleInvoice(ctx: Ctx, invoiceId: string): Promise<void> 
       sourceKey: `invoice:${invoiceId}:${card}:${credits.length}`,
       expiresOn: amount > 0 ? terms.expiresOn : null,
     })
+    if (amount < 0 || valueFils < 0) await forgive(ctx, fact.guestId, card, invoiceId, credits.length)
   }
+}
+
+/**
+ * A refund takes back no more than the guest still has: what was spent meanwhile was a reward fairly given. Written
+ * as its own entry, not tied to the invoice, so that working the invoice out again asks for nothing twice.
+ */
+async function forgive(ctx: Ctx, guestId: string, card: string, invoiceId: string, refunds: number) {
+  const held = (await balances(ctx, guestId)).find((b) => b.card === card)
+  if (!held || (held.balance >= 0 && held.valueFils >= 0)) return
+  await addEntry(ctx, {
+    guestId,
+    card,
+    kind: 'adjust',
+    amount: Math.max(0, -held.balance),
+    valueFils: Math.max(0, -held.valueFils),
+    sourceKey: `forgive:${invoiceId}:${card}:${refunds}`,
+    reason: 'Refunded after it had been used',
+  })
 }
 
 interface Card {
@@ -245,8 +267,27 @@ export async function loyaltyFor(ctx: Ctx, guestId: string): Promise<LoyaltyStat
     .executeTakeFirst()
   const tier = tierFor(settings.tiers, habit?.yearFils ?? 0)
   const allowed = guest.blockedReason === null
+  const cashbackFils = have(CASHBACK_REWARD)
+  const cashback: LoyaltyState['rewards'] =
+    cashbackFils > 0
+      ? [
+          {
+            rewardId: CASHBACK_REWARD,
+            name: 'Cashback',
+            nameAr: 'استرداد نقدي',
+            paysWith: 'points',
+            cost: cashbackFils,
+            gives: 'amount',
+            menuItemIds: [],
+            amountFils: cashbackFils,
+            available: allowed,
+          },
+        ]
+      : []
   return {
+    cashbackFils,
     points: have(POINTS),
+    pointsOn: settings.pointsPerAed > 0,
     pointsValueFils: usable.get(POINTS)?.valueFils ?? 0,
     tier: tier && { name: tier.name, nameAr: tier.nameAr ?? null },
     stamps: rewards
@@ -258,17 +299,20 @@ export async function loyaltyFor(ctx: Ctx, guestId: string): Promise<LoyaltyStat
         have: have(r.id),
         need: r.cost,
       })),
-    rewards: rewards.map((r) => ({
-      rewardId: r.id,
-      name: r.name,
-      nameAr: r.nameAr ?? null,
-      paysWith: r.paysWith,
-      cost: r.cost,
-      gives: r.gives,
-      menuItemIds: r.menuItemIds,
-      amountFils: r.amountFils ?? null,
-      available: allowed && have(r.paysWith === 'points' ? POINTS : r.id) >= r.cost,
-    })),
+    rewards: [
+      ...cashback,
+      ...rewards.map((r) => ({
+        rewardId: r.id,
+        name: r.name,
+        nameAr: r.nameAr ?? null,
+        paysWith: r.paysWith,
+        cost: r.cost,
+        gives: r.gives,
+        menuItemIds: r.menuItemIds,
+        amountFils: r.amountFils ?? null,
+        available: allowed && have(r.paysWith === 'points' ? POINTS : r.id) >= r.cost,
+      })),
+    ],
     birthdayToday:
       guest.birthMonth !== null &&
       guest.birthDay !== null &&
@@ -291,12 +335,16 @@ export interface Redemption {
  */
 export async function redeem(
   ctx: Ctx,
-  input: { guestId: string; rewardId: string; checkId: string },
+  /** upToFils: for cashback, no more than what is left to pay. */
+  input: { guestId: string; rewardId: string; checkId: string; upToFils?: number },
 ): Promise<Redemption> {
   const guest = await requireGuest(ctx, input.guestId)
   if (guest.blockedReason !== null) throw invalid('guest_blocked', 'This guest is blocked')
   await lockGuest(ctx, guest.id)
-  const reward = (await listRewards(ctx)).find((r) => r.id === input.rewardId && r.active)
+  const reward =
+    input.rewardId === CASHBACK_REWARD
+      ? await cashbackReward(ctx, guest.id, input.checkId, input.upToFils)
+      : (await listRewards(ctx)).find((r) => r.id === input.rewardId && r.active)
   if (!reward) throw notFound('Reward')
   const answer = (redemptionId: string): Redemption => ({
     redemptionId,
@@ -350,6 +398,32 @@ export async function redeem(
     details: { reward: reward.name },
   })
   return answer(id)
+}
+
+/** Cashback as a reward of exactly what this bill can take of it. */
+async function cashbackReward(ctx: Ctx, guestId: string, checkId: string, upToFils: number | undefined) {
+  // Asked again for the same bill, it is what was taken the first time.
+  const before = await ctx.tx
+    .selectFrom('guests.redemption')
+    .select('cost')
+    .where('checkId', '=', checkId)
+    .where('rewardId', '=', CASHBACK_REWARD)
+    .where('status', '=', 'active')
+    .executeTakeFirst()
+  await expireGuest(ctx, guestId)
+  const held = (await balances(ctx, guestId)).find((b) => b.card === CASHBACK_REWARD)?.balance ?? 0
+  const fils = before?.cost ?? Math.min(held, upToFils ?? held)
+  if (fils <= 0) throw invalid('not_enough_points', 'Not enough points or stamps for this reward')
+  return {
+    id: CASHBACK_REWARD,
+    name: 'Cashback',
+    nameAr: 'استرداد نقدي',
+    paysWith: 'stamps' as const,
+    cost: fils,
+    gives: 'amount' as const,
+    menuItemIds: [] as string[],
+    amountFils: fils,
+  }
 }
 
 /** Gives the points or stamps back, for a reward taken off a check again. Safe to repeat. */
@@ -442,7 +516,7 @@ export async function loyaltyHistory(ctx: Ctx, guestId: string): Promise<Loyalty
       'e.id',
       'e.at',
       'e.kind',
-      'r.name as card',
+      sql<string | null>`case when e.card_id = ${CASHBACK_REWARD} then 'Cashback' else r.name end`.as('card'),
       'e.amount',
       'e.reason',
       'e.expiresOn',
@@ -513,7 +587,12 @@ export async function loyaltyLiability(ctx: Ctx): Promise<Liability> {
     .select([
       sql<number>`coalesce(sum(balance) filter (where card_id = ${POINTS}), 0)::bigint`.as('pointsCount'),
       sql<number>`coalesce(sum(value_fils) filter (where card_id = ${POINTS}), 0)::bigint`.as('pointsFils'),
-      sql<number>`coalesce(sum(value_fils) filter (where card_id <> ${POINTS}), 0)::bigint`.as('stampsFils'),
+      sql<number>`coalesce(sum(value_fils) filter (where card_id not in (${POINTS}, ${CASHBACK_REWARD})), 0)::bigint`.as(
+        'stampsFils',
+      ),
+      sql<number>`coalesce(sum(value_fils) filter (where card_id = ${CASHBACK_REWARD}), 0)::bigint`.as(
+        'cashbackFils',
+      ),
     ])
     .where('companyId', '=', ctx.companyId)
     .executeTakeFirstOrThrow()
@@ -534,6 +613,11 @@ export async function loyaltyLiability(ctx: Ctx): Promise<Liability> {
   return {
     ...result,
     totalFils:
-      result.pointsFils + result.stampsFils + result.giftCardFils + result.storeCreditFils + result.passFils,
+      result.pointsFils +
+      result.stampsFils +
+      result.cashbackFils +
+      result.giftCardFils +
+      result.storeCreditFils +
+      result.passFils,
   }
 }

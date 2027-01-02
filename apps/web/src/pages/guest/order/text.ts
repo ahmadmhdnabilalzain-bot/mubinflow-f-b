@@ -14,8 +14,9 @@ export function firstLanguage(): Lang {
   return navigator.language.startsWith('ar') ? 'ar' : 'en'
 }
 
-export function tools(lang: Lang) {
-  const table = texts[lang]
+/** `over` replaces texts, which the further menu languages do for allergens and warnings. */
+export function tools(lang: Lang, over: Record<string, string> = {}) {
+  const table = { ...texts[lang], ...over }
   const locale = lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-AE'
   const amount = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'Asia/Dubai' })

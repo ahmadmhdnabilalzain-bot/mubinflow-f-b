@@ -1,8 +1,10 @@
 import type { Feedback } from '@mubinflow/contracts'
+import { addDays, localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
-import { notFound } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { resolveGuest } from './profiles.ts'
+import { issue } from './value.ts'
 
 export async function addFeedback(
   ctx: Ctx,
@@ -67,6 +69,7 @@ export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
       'f.handledNote',
       'f.handledBy',
       'f.handledAt',
+      'f.offerFils',
     ])
     .where('f.companyId', '=', ctx.companyId)
     .orderBy('f.at', 'desc')
@@ -89,15 +92,48 @@ export async function listFeedback(ctx: Ctx, show: 'open' | 'all') {
   }
 }
 
-export async function handleFeedback(ctx: Ctx, id: string, note: string): Promise<void> {
+/** How long a guest has to use what was offered to make up for a visit. */
+const OFFER_DAYS = 90
+
+/**
+ * Notes how a poor visit was answered. With it the guest can be given credit for next time: it waits on their
+ * account and the till offers it when they are on the bill.
+ */
+export async function handleFeedback(ctx: Ctx, id: string, note: string, offerFils?: number): Promise<void> {
   const seen = branchesSeen(ctx)
-  let update = ctx.tx
-    .updateTable('guests.feedback')
-    .set({ handledNote: note, handledBy: ctx.actor.name, handledAt: ctx.now.toISOString() })
+  let found = ctx.tx
+    .selectFrom('guests.feedback')
+    .select(['guestId', 'offerFils'])
     .where('id', '=', id)
-  if (seen) update = update.where('branchId', 'in', seen)
-  const row = await update.returning('id').executeTakeFirst()
+    .forUpdate()
+  if (seen) found = found.where('branchId', 'in', seen)
+  const row = await found.executeTakeFirst()
   if (!row) throw notFound('Feedback')
-  await ctx.audit('guests.feedback_handled', { entity: 'feedback', entityId: id })
+  let offer: { offerFils: number; offerAccountId: string } | null = null
+  if (offerFils) {
+    ctx.require('guests.credit')
+    if (!row.guestId) throw invalid('offer_needs_guest', 'Nobody to give it to: no guest is on this feedback')
+    if (row.offerFils !== null) throw conflict('offer_made', 'Something was already offered for this visit')
+    const guest = await resolveGuest(ctx, row.guestId)
+    if (!guest) throw notFound('Guest')
+    const { id: offerAccountId } = await issue(ctx, {
+      kind: 'store_credit',
+      amount: offerFils,
+      guestId: guest.id,
+      expiresOn: addDays(localDate(ctx.now), OFFER_DAYS),
+      reason: 'Making up for a visit',
+    })
+    offer = { offerFils, offerAccountId }
+  }
+  await ctx.tx
+    .updateTable('guests.feedback')
+    .set({ handledNote: note, handledBy: ctx.actor.name, handledAt: ctx.now.toISOString(), ...offer })
+    .where('id', '=', id)
+    .execute()
+  await ctx.audit('guests.feedback_handled', {
+    entity: 'feedback',
+    entityId: id,
+    details: offer ? { amountFils: offer.offerFils } : {},
+  })
   await ctx.live('guests', { branchId: null })
 }

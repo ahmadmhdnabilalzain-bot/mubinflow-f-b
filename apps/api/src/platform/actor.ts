@@ -25,6 +25,8 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'identity.manage_company',
   'identity.manage_users',
   'payments.manage',
+  'payments.chargebacks',
+  'operator.grant_support',
   'sync.manage',
   'guests.export',
   'ledger.manage',

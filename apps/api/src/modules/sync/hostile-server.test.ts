@@ -246,6 +246,18 @@ describe('a venue server that misbehaves', () => {
       active: true,
     }
     await push('integrations.webhook', [webhook])
+    // Nor the email account, which carries the links that set a new password.
+    const mail = {
+      ...common,
+      id: crypto.randomUUID(),
+      provider: 'http',
+      url: 'https://example.com/mine',
+      from_address: 'a@example.com',
+      from_name: 'x',
+      sealed_token: 'x',
+    }
+    await push('platform.mail_account', [mail])
+    expect(await stored(company, 'platform.mail_account', mail.id)).toBeUndefined()
     expect(await stored(company, 'integrations.webhook', webhook.id)).toBeUndefined()
     expect(await stored(company, 'ledger.house_account', account.id)).toBeUndefined()
     expect(await stored(company, 'payments.gateway_event', news.id)).toBeUndefined()

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useHasFeature } from '@/entities/account'
 import { ItemChoice } from '@/features/guests/item-choice'
 import { GuestSearch } from '@/features/guests/parts'
+import { Code } from '@/features/payments/code.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -19,6 +20,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { LostCode } from './lost-code.tsx'
 
 const REFRESH = [paymentsApi.valueSales, paymentsApi.till]
 const METHODS = ['cash', 'card', 'bank_transfer'] as const
@@ -36,6 +38,7 @@ export default function GiftCardsPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           <Sell />
+          <LostCode />
           <QueryView query={sales}>
             {(list) =>
               list.length === 0 ? (
@@ -117,6 +120,7 @@ function Sell() {
   const [method, setMethod] = useState<(typeof METHODS)[number]>('cash')
   const [guest, setGuest] = useState<{ id: string; name: string } | null>(null)
   const [expiresOn, setExpiresOn] = useState('')
+  const [buyerPhone, setBuyerPhone] = useState('')
   const [uses, setUses] = useState('10')
   const [items, setItems] = useState<string[]>([])
   const [paymentId, setPaymentId] = useState(newId)
@@ -125,6 +129,7 @@ function Sell() {
     setAmount(null)
     setGuest(null)
     setExpiresOn('')
+    setBuyerPhone('')
     setItems([])
     setPaymentId(newId())
     sell.reset()
@@ -148,6 +153,7 @@ function Sell() {
                 method,
                 guestId: guest?.id ?? null,
                 expiresOn: expiresOn || null,
+                buyerPhone: buyerPhone.trim() || null,
                 ...(kind === 'pass' ? { uses: Number(uses), menuItemIds: items } : {}),
               },
             },
@@ -202,6 +208,13 @@ function Sell() {
           />
         )}
         <TextField
+          label={t('cards.buyer_phone')}
+          type="tel"
+          dir="ltr"
+          value={buyerPhone}
+          onChange={(e) => setBuyerPhone(e.target.value)}
+        />
+        <TextField
           label={t('cards.expires')}
           type="date"
           value={expiresOn}
@@ -230,9 +243,7 @@ function Sell() {
           </>
         }
       >
-        <p className="text-center text-3xl font-semibold tracking-wider num" data-testid="code">
-          <bdi dir="ltr">{sell.data?.code}</bdi>
-        </p>
+        <Code value={sell.data?.code ?? ''} />
       </Dialog>
     </>
   )

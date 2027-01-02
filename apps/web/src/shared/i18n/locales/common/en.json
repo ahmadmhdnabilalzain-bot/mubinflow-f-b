@@ -133,5 +133,11 @@
   "errors.move_in_past": "Choose today or a later day.",
   "business.which": "Company",
   "errors.group_incomplete": "A tax group needs its number and at least two companies.",
-  "business.summed": "Figures of all your branches include every one of your companies together."
+  "business.summed": "Figures of all your branches include every one of your companies together.",
+  "errors.einvoice_other_company": "This e-invoice is for another of your companies. Choose one of its branches first.",
+  "approval.ask": "Ask a manager on their phone",
+  "approval.waiting": "Waiting for a manager’s answer…",
+  "approval.refused": "A manager said no.",
+  "approval.gone": "Nobody answered in time.",
+  "errors.history_limit": "You cannot look that far back."
 }

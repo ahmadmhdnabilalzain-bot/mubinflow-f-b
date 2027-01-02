@@ -1,4 +1,10 @@
-import type { InsightColumn, InsightQuery, InsightReport, ReportKind } from '@mubinflow/contracts'
+import type {
+  CustomGroup,
+  InsightColumn,
+  InsightQuery,
+  InsightReport,
+  ReportKind,
+} from '@mubinflow/contracts'
 import { addDays, daysBetween } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
@@ -8,6 +14,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { listNames } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
 import { holidaysOf } from '../../people/index.ts'
+import { shareOverhead } from '../domain/net-profit.ts'
 import { previousRange } from '../domain/periods.ts'
 import { basisPoints, besides, columns, type Draft, ratio, sumColumns } from '../domain/reports.ts'
 import { branchesFor } from './access.ts'
@@ -27,6 +34,9 @@ interface Options {
   hour: InsightQuery['hour']
   /** Whether costs and profit may be shown. */
   seeCost: boolean
+  by?: InsightQuery['by']
+  show?: InsightQuery['show']
+  channel?: InsightQuery['channel']
 }
 
 type Builder = (ctx: Ctx, options: Options) => Promise<Built>
@@ -37,7 +47,7 @@ const query = async <T>(ctx: Ctx, statement: ReturnType<typeof sql<T>>): Promise
 const namesOfPeople = async (ctx: Ctx) => new Map((await listNames(ctx)).map((p) => [p.id, p]))
 
 /** Bills, covers and money of the sales grouped by an expression over insights.sale. */
-function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>) {
+function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>, channel?: string) {
   return query(
     ctx,
     sql<{
@@ -48,11 +58,13 @@ function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>) {
       service: string
       fee: string
       vat: string
+      rounding: string
       total: string
       discount: string
     }>`
     select g.key, count(*) filter (where g.is_bill) as bills, coalesce(sum(g.covers), 0) as covers,
-      sum(g.net) as net, sum(g.service) as service, sum(g.fee) as fee, sum(g.vat) as vat, sum(g.total) as total,
+      sum(g.net) as net, sum(g.service) as service, sum(g.fee) as fee, sum(g.vat) as vat, sum(g.rounding) as rounding,
+      sum(g.total) as total,
       sum(g.discount) as discount
     from (
       select ${key}::text as key, s.doc = 'invoice' and s.replaces_invoice_id is null as is_bill,
@@ -61,8 +73,8 @@ function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>) {
           and s.id = first_value(s.id) over (partition by coalesce(s.order_id, s.id) order by s.replaces_invoice_id nulls first, s.issued_at, s.id)
           then s.covers end as covers,
         s.net_fils as net, s.service_charge_fils as service, s.municipality_fee_fils as fee, s.vat_fils as vat,
-        s.total_fils as total, s.discount_fils as discount
-      from insights.sale s where ${within(scope, 's')}
+        s.rounding_fils as rounding, s.total_fils as total, s.discount_fils as discount
+      from insights.sale s where ${within(scope, 's')} ${channel ? sql`and s.channel = ${channel}` : sql``}
     ) g group by g.key order by g.key`,
   )
 }
@@ -74,6 +86,8 @@ const MONEY_COLUMNS = columns([
   ['service', 'money'],
   ['fee', 'money'],
   ['vat', 'money'],
+  // Cash is rounded to what can be paid in coins: the difference stands here, so that every row adds up.
+  ['rounding', 'money'],
   ['total', 'money'],
   ['average', 'money'],
 ])
@@ -85,6 +99,7 @@ const moneyValues = (r: Awaited<ReturnType<typeof salesBy>>[number]) => [
   Number(r.service),
   Number(r.fee),
   Number(r.vat),
+  Number(r.rounding),
   Number(r.total),
   ratio(Number(r.net), Number(r.bills)),
 ]
@@ -92,14 +107,14 @@ const moneyValues = (r: Awaited<ReturnType<typeof salesBy>>[number]) => [
 /** The totals of a report whose last column is the average bill. */
 function moneyTotals(rows: Draft[]) {
   const totals = sumColumns(MONEY_COLUMNS, rows)
-  totals[7] = ratio(totals[2] as number, totals[0] as number)
+  totals[8] = ratio(totals[2] as number, totals[0] as number)
   return totals
 }
 
 const simple =
   (key: ReturnType<typeof sql>, name: (k: string) => Omit<Draft, 'key' | 'values'>): Builder =>
-  async (ctx, { scope }) => {
-    const rows = (await salesBy(ctx, scope, key)).map((r) => ({
+  async (ctx, { scope, channel }) => {
+    const rows = (await salesBy(ctx, scope, key, channel)).map((r) => ({
       key: r.key ?? '',
       ...name(r.key ?? ''),
       values: moneyValues(r),
@@ -148,7 +163,7 @@ const staff: Builder = async (ctx, { scope }) => {
 }
 
 /** What was sold of each dish, per channel when asked. */
-async function itemSums(ctx: Ctx, { scope, group, hour }: Options, byChannel = false) {
+async function itemSums(ctx: Ctx, { scope, group, hour, channel }: Options, byChannel = false) {
   const types: string[] | null = group ? [...GROUP_TYPES[group]] : null
   const rows = await query(
     ctx,
@@ -172,6 +187,7 @@ async function itemSums(ctx: Ctx, { scope, group, hour }: Options, byChannel = f
     from insights.sale_line l
     ${hour === undefined ? sql`` : sql`join insights.sale s on s.id = l.sale_id and s.hour = ${hour}`}
     where ${within(scope, 'l')} ${types ? sql`and l.type = any(${types})` : sql``}
+      ${channel ? sql`and l.channel = ${channel}` : sql``}
     group by l.menu_item_id, case when l.menu_item_id is null then l.name end${byChannel ? sql`, l.channel` : sql``}`,
   )
   return rows.map((r) => ({
@@ -487,7 +503,75 @@ const profitDishes: Builder = async (ctx, options) => {
   const sums = await itemSums(ctx, options, true)
   const dishes = new Map<string, Draft>()
   for (const s of sums) addInto(dishes, s.key, { name: s.name, nameAr: s.nameAr }, profitRow(fees, share, s))
-  return { ...profit([...dishes.values()]), incomplete: sums.some((s) => s.incomplete) }
+  const built = { ...profit([...dishes.values()]), incomplete: sums.some((s) => s.incomplete) }
+  return withNetProfit(ctx, options, built)
+}
+
+/**
+ * Adds each dish's share of wages, rent and everything else in the books. Only for whoever may read the books, and only
+ * where all dishes are listed: a share of a part of the menu would not mean anything.
+ */
+async function withNetProfit(ctx: Ctx, { scope, group, hour }: Options, built: Built): Promise<Built> {
+  const seesBooks = scope.branchIds.every((id) => ctx.inBranch(id).can('ledger.view'))
+  if (group || hour !== undefined || !seesBooks || !(await runsCompanyWork(ctx))) return built
+  let profitFils = 0
+  for (const branchId of scope.branchIds) {
+    profitFils += (await profitNowFigures(ctx, { from: scope.from, to: scope.to, branchId })).leftFils
+  }
+  const shares = shareOverhead(
+    built.rows.map((r) => ({ netFils: r.values[1] as number, costFils: r.values[2] as number })),
+    profitFils,
+  )
+  const rows = built.rows.map((row, i) => {
+    const overhead = shares[i] as number
+    return {
+      ...row,
+      values: [...row.values, overhead, (row.values[1] as number) - (row.values[2] as number) - overhead],
+    }
+  })
+  const list = [
+    ...built.columns,
+    ...columns([
+      ['overhead', 'money'],
+      ['net_profit', 'money'],
+    ]),
+  ]
+  const totals = sumColumns(list, rows)
+  totals[6] = built.totals[6] ?? null
+  return { ...built, columns: list, rows, totals }
+}
+
+/** Ingredients and wages are the two costs a venue can steer day by day. Read from the books, one row a day. */
+const prime: Builder = async (ctx, { scope }) => {
+  for (const id of scope.branchIds) if (!ctx.inBranch(id).can('ledger.view')) throw forbidden('ledger.view')
+  const list = columns([
+    ['net', 'money'],
+    ['food', 'money'],
+    ['staff_cost', 'money'],
+    ['prime', 'money'],
+    ['prime_percent', 'percent'],
+  ])
+  const rows: Draft[] = []
+  for (let day = scope.from; day <= scope.to; day = addDays(day, 1)) {
+    let sales = 0
+    let food = 0
+    let staffCost = 0
+    for (const branchId of scope.branchIds) {
+      const figures = await profitNowFigures(ctx, { from: day, to: day, branchId })
+      sales += figures.salesFils
+      food += figures.foodFils
+      staffCost += figures.staffFils ?? 0
+    }
+    if (sales === 0 && food === 0) continue
+    rows.push({
+      key: day,
+      name: day,
+      values: [sales, food, staffCost, food + staffCost, basisPoints(food + staffCost, sales)],
+    })
+  }
+  const totals = sumColumns(list, rows)
+  totals[4] = basisPoints(totals[3] as number, totals[0] as number)
+  return { columns: list, rows, totals }
 }
 
 const profitChannels: Builder = async (ctx, options) => {
@@ -567,7 +651,53 @@ const branches: Builder = async (ctx, { scope, seeCost }) => {
   }
 }
 
+const byBranch: Builder = async (ctx, options) => {
+  const names = new Map((await branchesFor(ctx, 'insights.view')).map((b) => [b.id, b]))
+  const built = await simple(sql`s.branch_id`, (k) => ({
+    name: names.get(k)?.name ?? '',
+    nameAr: names.get(k)?.nameAr ?? null,
+  }))(ctx, options)
+  return built
+}
+
+const byPerson: Builder = async (ctx, options) => {
+  const names = await namesOfPeople(ctx)
+  return simple(sql`coalesce(s.staff_id::text, '')`, (k) => {
+    const person = names.get(k)
+    return person ? { name: person.name, nameAr: person.nameAr } : { code: 'no_one' }
+  })(ctx, options)
+}
+
+const GROUPINGS: Record<CustomGroup, Builder> = {
+  day: days,
+  weekday: weekdays,
+  hour: hours,
+  channel: channels,
+  table: tables,
+  staff: byPerson,
+  branch: byBranch,
+  dish: items,
+  section: sections,
+}
+
+/** A report somebody put together: one of the groupings above, with only the columns asked for. */
+const custom: Builder = async (ctx, options) => {
+  const built = await GROUPINGS[options.by ?? 'day'](ctx, options)
+  const wanted = new Set(options.show?.split(',').filter(Boolean))
+  const keep = built.columns.flatMap((c, i) => (wanted.size === 0 || wanted.has(c.key) ? [i] : []))
+  // A choice that names no column of this grouping shows them all rather than an empty table.
+  const picked = keep.length > 0 ? keep : built.columns.map((_, i) => i)
+  const pick = <T>(values: readonly T[]) => picked.map((i) => values[i] as T)
+  return {
+    ...built,
+    columns: pick(built.columns),
+    rows: built.rows.map((row) => ({ ...row, values: pick(row.values) })),
+    totals: pick(built.totals),
+  }
+}
+
 const BUILDERS: Record<ReportKind, Builder> = {
+  custom,
   days,
   hours,
   weekdays,
@@ -583,12 +713,15 @@ const BUILDERS: Record<ReportKind, Builder> = {
   refunds,
   profit_dishes: profitDishes,
   profit_channels: profitChannels,
+  prime,
   branches,
 }
 
-const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
+const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels', 'prime']
 /** Lists of single events, where there is no row to set beside another. */
 const LISTS: readonly ReportKind[] = ['voids', 'discounts', 'refunds']
+
+const MOST_DAYS = 1_100
 
 /** The company's own holiday calendar for the years of the period and the year before each. */
 async function holidayDates(ctx: Ctx, range: { from: string; to: string }) {
@@ -602,6 +735,10 @@ async function holidayDates(ctx: Ctx, range: { from: string; to: string }) {
 
 export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): Promise<InsightReport> {
   if (input.to < input.from) throw invalid('bad_period', 'The period ends before it starts')
+  // Some reports are worked out day by day: a period of centuries would hold the database for hours.
+  if (daysBetween(input.from, input.to) >= MOST_DAYS) {
+    throw invalid('report_too_long', 'Ask for at most three years at a time')
+  }
   const allowed = await branchesFor(ctx, 'insights.view', input.branchId)
   const seeCost = allowed.every((b) => ctx.inBranch(b.id).can('stock.view_cost'))
   if (NEEDS_COST.includes(kind) && !seeCost) throw forbidden('stock.view_cost')
@@ -614,12 +751,23 @@ export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): P
     input.compare === 'holiday' ? await holidayDates(ctx, range) : [],
   )
   const build = (r: { from: string; to: string }) =>
-    BUILDERS[kind](ctx, { scope: { ...r, branchIds }, group: input.group, hour: input.hour, seeCost })
+    BUILDERS[kind](ctx, {
+      scope: { ...r, branchIds },
+      group: input.group,
+      hour: input.hour,
+      seeCost,
+      by: input.by,
+      show: input.show,
+      channel: input.channel,
+    })
   const now = await build(range)
   const before = previous ? await build(previous) : null
   // A day is set beside the day that far back, not beside the same date.
   const offset = previous ? daysBetween(previous.from, range.from) : 0
-  const keyOf = kind === 'days' ? (key: string) => addDays(key, offset) : undefined
+  const keyOf =
+    kind === 'days' || kind === 'prime' || (kind === 'custom' && (input.by ?? 'day') === 'day')
+      ? (key: string) => addDays(key, offset)
+      : undefined
   return {
     report: kind,
     range,

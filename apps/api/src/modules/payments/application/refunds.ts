@@ -12,6 +12,7 @@ import { type AttemptRow, finish } from './attempts.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney, today } from './money.ts'
+import { owedOnCheck } from './owed.ts'
 import { checkOfInvoice } from './receipts.ts'
 import { tillSettings } from './settings.ts'
 import { requireShift } from './shift.ts'
@@ -35,7 +36,7 @@ interface Source {
 
 export async function sourcesWhere(
   ctx: Ctx,
-  where: { checkId: string } | { paymentId: string } | { storedFor: string },
+  where: { checkId: string } | { paymentId: string } | { paymentIds: string[] } | { storedFor: string },
 ) {
   const { rows } = await sql<Source>`
     select p.id, p.method, p.purpose, p.amount_fils, p.tip_fils, p.reference_id, p.guest_id, p.staff_id,
@@ -63,7 +64,9 @@ export async function sourcesWhere(
           ? sql`p.check_id = ${where.checkId}`
           : 'paymentId' in where
             ? sql`p.id = ${where.paymentId}`
-            : sql`p.purpose = 'store_credit' and p.reference_id = ${where.storedFor}`
+            : 'paymentIds' in where
+              ? sql`p.id = any(${where.paymentIds}::uuid[])`
+              : sql`p.purpose = 'store_credit' and p.reference_id = ${where.storedFor}`
       }
     order by p.taken_at desc, p.id desc
   `.execute(ctx.tx)
@@ -98,19 +101,24 @@ export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundVie
     checkId,
     left: detail.left,
     givenBackFils: sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0),
+    owedFils: await owedOnCheck(ctx, checkId),
   }
 }
 
-type Lines = { lineId: string; qty?: number | null | undefined }[] | null | undefined
+export type Lines = { lineId: string; qty?: number | null | undefined }[] | null | undefined
 
 /** Issues the credit note and works out the money. Nothing left of the sale: all that was paid goes back. */
-async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: string, tips: boolean) {
+export async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: string, tips: boolean) {
   const checkId = await checkOfInvoice(ctx, invoiceId)
   const note = await issueCreditNote(ctx, { invoiceId, reason, lines })
   const { left } = await getInvoice(ctx, invoiceId)
   const sources = await sourcesWhere(ctx, { checkId })
   const nothingLeft = Object.values(left).every((qty) => qty <= 0)
-  const paid = sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0)
+  // Money already owed on an earlier credit note is spoken for.
+  const paid = Math.max(
+    0,
+    sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0) - (await owedOnCheck(ctx, checkId)),
+  )
   const total = nothingLeft ? paid : Math.min(paid, note.totals.totalFils)
   return { checkId, note, parts: plan(sources, total, tips) }
 }
@@ -207,7 +215,8 @@ async function writeRefund(
 /** Puts gift card or credit money back: on the same card when all of it goes back, else on a new one. */
 async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | null> {
   const { source, amountFils, tipFils } = part
-  if (!source.valueAccountId) return null
+  // A deposit names itself there, not a card: what is left of it is counted from its payments and refunds.
+  if (!source.valueAccountId || source.method === 'deposit') return null
   const whole = amountFils + tipFils
   if (whole === source.amountFils + source.tipFils) {
     await giveBack(ctx, { accountId: source.valueAccountId, sourceId: source.id })
@@ -395,6 +404,8 @@ export async function refundDeposit(
   depositId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  // The same lock a chargeback takes, so the same money is not returned twice.
+  await lockCheckMoney(ctx, depositId)
   await lockDeposit(ctx, depositId)
   if (await done(ctx, input.refundId)) return
   const [deposit] = await openDeposits(ctx, depositId)
@@ -435,6 +446,7 @@ export async function refundValue(
   paymentId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  await lockCheckMoney(ctx, paymentId)
   await ctx.lock(`payments.value_sale:${paymentId}`)
   if (await done(ctx, input.refundId)) return
   const [source] = await sourcesWhere(ctx, { paymentId })

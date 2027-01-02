@@ -1,4 +1,5 @@
 import {
+  CASHBACK_REWARD,
   devicesApi,
   ledgerApi,
   orderingApi,
@@ -10,16 +11,17 @@ import {
 } from '@mubinflow/contracts'
 import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { ReopenedBalance } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
-import { PackPayActions, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
+import { PackPayActions, useCashless, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -44,12 +46,24 @@ interface Done {
   invoiceId: string | null
 }
 
+/**
+ * What the last payment on this screen came to. It stays with this place in the history, so the change is still
+ * there after a look at the receipt, and a bill opened anew does not ask for it to be handed over twice.
+ */
+function useLastPayment(): [Done | null, (done: Done) => void] {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const done = (location.state as { done?: Done } | null)?.done ?? null
+  const setDone = (next: Done) => navigate(location, { replace: true, state: { done: next } })
+  return [done, setDone]
+}
+
 export default function PayPage() {
   const { id = '' } = useParams()
   const t = useT('payments')
   const view = useApi(paymentsApi.check, { params: { id }, live: ['payments', 'ordering'] })
   const till = useApi(paymentsApi.till, { live: ['payments'] })
-  const [done, setDone] = useState<Done | null>(null)
+  const [done, setDone] = useLastPayment()
   const number = view.data?.orderNumber
   return (
     <div className="flex h-full flex-col">
@@ -263,6 +277,7 @@ function Take({
   const errorText = useErrorText('payments')
   const { can } = useSession()
   const hotelConnected = useHotelSystemConnected()
+  const cashless = useCashless()
   const onError = (e: unknown) => toast('error', errorText(e))
 
   const [ways, setWays] = useState(1)
@@ -366,7 +381,46 @@ function Take({
             {t('pay.change')}: <span className="num">{format.money(done.changeFils)}</span>
           </p>
         )}
+        {view.loyalty && (view.loyalty.applied || view.loyalty.rewards.length > 0) && (
+          <section aria-label={t('pay.rewards')} className="grid gap-2">
+            <h2 className={heading}>
+              {view.loyalty.points === null
+                ? t('pay.rewards')
+                : t('pay.points', { points: view.loyalty.points })}
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              {view.loyalty.applied ? (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  busy={removeReward.isPending}
+                  onClick={() => removeReward.mutate({ params: { id: view.checkId } }, { onError })}
+                >
+                  {t('pay.remove_reward', { name: localName(view.loyalty.applied) })}
+                </Button>
+              ) : (
+                view.loyalty.rewards.map((reward) => (
+                  <Button
+                    key={reward.rewardId}
+                    size="lg"
+                    busy={addReward.isPending}
+                    onClick={() =>
+                      addReward.mutate(
+                        { params: { id: view.checkId }, body: { rewardId: reward.rewardId } },
+                        { onError },
+                      )
+                    }
+                  >
+                    {localName(reward)}
+                    {reward.rewardId === CASHBACK_REWARD && ` · ${format.money(reward.amountFils ?? 0)}`}
+                  </Button>
+                ))
+              )}
+            </div>
+          </section>
+        )}
         <Items lines={view.lines} />
+        <ChargeRows linesFils={view.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={view.totals} />
         {view.pending.map((attempt) => (
           <AttemptCard key={attempt.id} attempt={attempt} connected={connected} />
         ))}
@@ -441,62 +495,66 @@ function Take({
             </div>
           </fieldset>
 
-          <section
-            aria-labelledby="cash"
-            className="grid gap-2 rounded-card border border-line bg-surface p-3"
-          >
-            <h2 id="cash" className="flex justify-between text-xl font-semibold">
-              <span>{t('method.cash')}</span>
-              <span className="num">{format.money(cashDue)}</span>
-            </h2>
-            {hasShift ? (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  {quick.map((received) => (
-                    <Button
-                      key={received}
-                      size="lg"
-                      variant={received === cashDue ? 'primary' : 'secondary'}
-                      disabled={busy || part <= 0}
-                      onClick={() => cash(received)}
-                    >
-                      {received === cashDue ? t('pay.exact') : format.amount(received)}
-                    </Button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-40">
-                    <MoneyField label={t('pay.received')} value={tendered} onChange={setTendered} />
+          {cashless ? (
+            <p className="text-lg font-semibold">{t('pay.no_cash')}</p>
+          ) : (
+            <section
+              aria-labelledby="cash"
+              className="grid gap-2 rounded-card border border-line bg-surface p-3"
+            >
+              <h2 id="cash" className="flex justify-between text-xl font-semibold">
+                <span>{t('method.cash')}</span>
+                <span className="num">{format.money(cashDue)}</span>
+              </h2>
+              {hasShift ? (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {quick.map((received) => (
+                      <Button
+                        key={received}
+                        size="lg"
+                        variant={received === cashDue ? 'primary' : 'secondary'}
+                        disabled={busy || part <= 0}
+                        onClick={() => cash(received)}
+                      >
+                        {received === cashDue ? t('pay.exact') : format.amount(received)}
+                      </Button>
+                    ))}
                   </div>
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    disabled={busy || tendered === null || tendered < cashDue}
-                    onClick={() => tendered !== null && cash(tendered)}
-                  >
-                    {t('pay.take_cash')}
-                  </Button>
-                  {foreign && foreign.currencies.length > 0 && (
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="w-40">
+                      <MoneyField label={t('pay.received')} value={tendered} onChange={setTendered} />
+                    </div>
                     <Button
                       size="lg"
                       variant="secondary"
-                      disabled={busy || part <= 0}
-                      onClick={() => setAbroad(true)}
+                      disabled={busy || tendered === null || tendered < cashDue}
+                      onClick={() => tendered !== null && cash(tendered)}
                     >
-                      {t('foreign.title')}
+                      {t('pay.take_cash')}
                     </Button>
-                  )}
+                    {foreign && foreign.currencies.length > 0 && (
+                      <Button
+                        size="lg"
+                        variant="secondary"
+                        disabled={busy || part <= 0}
+                        onClick={() => setAbroad(true)}
+                      >
+                        {t('foreign.title')}
+                      </Button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p>{t('pay.cash_needs_shift')}</p>
+                  <LinkButton to="/pos/shift" size="lg">
+                    {t('till.open_shift')}
+                  </LinkButton>
                 </div>
-              </>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <p>{t('pay.cash_needs_shift')}</p>
-                <LinkButton to="/pos/shift" size="lg">
-                  {t('till.open_shift')}
-                </LinkButton>
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          )}
 
           <div className="flex flex-wrap gap-2">
             <Button size="lg" disabled={busy || part <= 0} onClick={startCard}>
@@ -527,40 +585,6 @@ function Take({
               ))}
           </div>
 
-          {view.loyalty && (view.loyalty.applied || view.loyalty.rewards.length > 0) && (
-            <section aria-label={t('pay.rewards')} className="grid gap-2">
-              <h2 className={heading}>{t('pay.points', { points: view.loyalty.points })}</h2>
-              <div className="flex flex-wrap gap-2">
-                {view.loyalty.applied ? (
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    busy={removeReward.isPending}
-                    onClick={() => removeReward.mutate({ params: { id: view.checkId } }, { onError })}
-                  >
-                    {t('pay.remove_reward', { name: localName(view.loyalty.applied) })}
-                  </Button>
-                ) : (
-                  view.loyalty.rewards.map((reward) => (
-                    <Button
-                      key={reward.rewardId}
-                      size="lg"
-                      variant="secondary"
-                      busy={addReward.isPending}
-                      onClick={() =>
-                        addReward.mutate(
-                          { params: { id: view.checkId }, body: { rewardId: reward.rewardId } },
-                          { onError },
-                        )
-                      }
-                    >
-                      {localName(reward)}
-                    </Button>
-                  ))
-                )}
-              </div>
-            </section>
-          )}
           {!can('payments.on_account') && (
             <p className="text-sm text-ink-soft">{t('pay.account_needs_manager')}</p>
           )}

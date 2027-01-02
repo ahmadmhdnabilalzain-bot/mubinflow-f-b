@@ -102,6 +102,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     reopened: check.reopened,
     lines: check.lines,
     totalFils: check.totalFils,
+    totals: check.totals,
     openFils: check.openFils,
     reservedFils: reservedNow,
     freeFils,
@@ -125,10 +126,15 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
       check.practice || !loyalty
         ? null
         : {
-            points: loyalty.points,
+            points: loyalty.pointsOn || loyalty.points > 0 ? loyalty.points : null,
             rewards: loyalty.rewards
               .filter((r) => r.available)
-              .map((r) => ({ rewardId: r.rewardId, name: r.name, nameAr: r.nameAr })),
+              .map((r) => ({
+                rewardId: r.rewardId,
+                name: r.name,
+                nameAr: r.nameAr,
+                amountFils: r.amountFils,
+              })),
             applied: await appliedReward(ctx, checkId),
           },
     invoiceId: check.invoiceId,

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { GuestCard } from '../guests/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDateTime, Language, Name, Ok } from '../shared/fields.ts'
+import { Allergen } from '../shared/food.ts'
 
 /** Public contract of the inbox module: endpoints, schemas and types. */
 
@@ -95,6 +96,8 @@ export const BookingBrief = z.object({
   partySize: z.int(),
   name: z.string(),
   status: z.enum(['booked', 'arrived', 'cancelled', 'no_show']),
+  /** What the booked party must not eat. Empty for those who may not see health information. */
+  allergies: z.array(Allergen).default([]),
 })
 export type BookingBrief = z.infer<typeof BookingBrief>
 

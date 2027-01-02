@@ -9,13 +9,15 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { codeForSale, issue } from '../../guests/index.ts'
 import { assertSelling, getBranch, listBrands } from '../../identity/index.ts'
-import { canSendGiftCards, sendGiftCard } from '../../inbox/index.ts'
+import { giftCardSender } from '../infrastructure/gift-sender.ts'
 import { activeAccount } from './account.ts'
 import type { AttemptRow } from './attempts.ts'
 import { onlinePayment, startOnlinePayment } from './online.ts'
 
 /** How long the buyer's own page still shows the code, in case the message did not arrive. */
 const SHOWN_FOR_MS = 24 * 60 * 60_000
+
+const canSendGiftCards = async (ctx: Ctx) => (await giftCardSender(ctx)?.ready(ctx)) ?? false
 
 const isOnline = async (ctx: Ctx) =>
   (
@@ -101,6 +103,10 @@ const orderRow = (ctx: Ctx, id: string) =>
     .forUpdate()
     .executeTakeFirst()
 
+const orderExists = async (ctx: Ctx, id: string) =>
+  (await ctx.tx.selectFrom('payments.giftOrder').select('id').where('id', '=', id).executeTakeFirst()) !==
+  undefined
+
 export function buyGiftCard(
   ctx: PublicCtx,
   branchId: string,
@@ -114,8 +120,9 @@ export function buyGiftCard(
     if (!buyerPhone || !friendPhone) throw invalid('bad_phone', 'Enter a mobile number')
     await c.lock(`payments.gift_order:${input.requestId}`)
     const before = await orderRow(c, input.requestId)
-    // Somebody else's purchase: say nothing about it.
-    if (before && before.buyerPhone !== buyerPhone) throw notFound('Gift card')
+    // Somebody else's purchase: say nothing about it. The same number asked for through another branch is one too.
+    const elsewhere = !before && (await orderExists(c, input.requestId))
+    if (elsewhere || (before && before.buyerPhone !== buyerPhone)) throw notFound('Gift card')
     if (before?.accountId) throw conflict('check_paid', 'This is already paid')
     const words = {
       amountFils: input.amountFils,
@@ -197,7 +204,9 @@ export async function makeGiftCard(ctx: Ctx, attempt: AttemptRow): Promise<strin
   )
   if (!order) return accountId
   if (order.friendPhone) {
-    await sendGiftCard(ctx, {
+    const sender = giftCardSender(ctx)
+    if (!sender) throw new Error('Nothing is set up to send gift cards')
+    await sender.send(ctx, {
       phone: order.friendPhone,
       name: order.friendName,
       from: order.buyerName,

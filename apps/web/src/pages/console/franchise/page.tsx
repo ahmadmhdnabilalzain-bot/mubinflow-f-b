@@ -112,41 +112,48 @@ function Terms() {
       <QueryView query={terms}>
         {(rows) => (
           <ul className="grid gap-2">
-            {me.branches.map((b) => {
-              const own = rows.find((r) => r.branchId === b.id)
-              return (
-                <li key={b.id} className="flex flex-wrap items-center justify-between gap-3">
-                  <span>
-                    <span className="font-medium">{branchName(b.id)}</span>{' '}
-                    {own?.active ? (
-                      t('franchise.summary', {
-                        royalty: format.number(own.royaltyBp / 100),
-                        marketing: format.number(own.marketingBp / 100),
-                      })
-                    ) : (
-                      <span className="text-ink-soft">{t('franchise.own_branch')}</span>
-                    )}
-                  </span>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      setEditing(
-                        own ?? {
-                          branchId: b.id,
-                          royaltyBp: 600,
-                          marketingBp: 200,
-                          minimumFils: 0,
-                          active: true,
-                        },
-                      )
-                    }
-                  >
-                    {t('edit')}
-                  </Button>
-                </li>
+            {/* Franchised branches first: with many of the company's own they were lost among them. */}
+            {[...me.branches]
+              .sort(
+                (a, b) =>
+                  Number(rows.some((r) => r.branchId === b.id && r.active)) -
+                  Number(rows.some((r) => r.branchId === a.id && r.active)),
               )
-            })}
+              .map((b) => {
+                const own = rows.find((r) => r.branchId === b.id)
+                return (
+                  <li key={b.id} className="flex flex-wrap items-center justify-between gap-3">
+                    <span>
+                      <span className="font-medium">{branchName(b.id)}</span>{' '}
+                      {own?.active ? (
+                        t('franchise.summary', {
+                          royalty: format.number(own.royaltyBp / 100),
+                          marketing: format.number(own.marketingBp / 100),
+                        })
+                      ) : (
+                        <span className="text-ink-soft">{t('franchise.own_branch')}</span>
+                      )}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setEditing(
+                          own ?? {
+                            branchId: b.id,
+                            royaltyBp: 600,
+                            marketingBp: 200,
+                            minimumFils: 0,
+                            active: true,
+                          },
+                        )
+                      }
+                    >
+                      {t('edit')}
+                    </Button>
+                  </li>
+                )
+              })}
           </ul>
         )}
       </QueryView>

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Channel, Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
-
+import { MadePictures } from './made-pictures.ts'
 import {
   AvailabilityBoard,
   BulkPriceChange,
@@ -32,8 +32,17 @@ import {
   SetAvailability,
   SoldBy,
 } from './manage.ts'
+import {
+  MenuLanguage,
+  MenuTextKind,
+  TranslationInput,
+  TranslationRow,
+  TranslationSettings,
+} from './translations.ts'
 
+export * from './made-pictures.ts'
 export * from './manage.ts'
+export * from './translations.ts'
 
 /** Public contract of the catalog module: endpoints, schemas and types. */
 
@@ -92,7 +101,11 @@ export const SellableItem = z.object({
   imageFileId: Id.nullable(),
   /** Shown with the picture when its licence asks for it. */
   pictureCredit: z.string().nullable(),
+  /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
+  pictureMade: z.boolean().optional(),
   allergens: z.array(Allergen),
+  /** Of those, the ones that are there only because the kitchen is using something else today. */
+  substituteAllergens: z.array(Allergen).default([]),
   diets: z.array(Diet),
   tags: z.array(FoodTag),
   containsAlcohol: z.boolean(),
@@ -188,6 +201,111 @@ export const IndexedItem = z.object({
 export type IndexedItem = z.infer<typeof IndexedItem>
 
 export const catalogApi = {
+  madePictures: endpoint({
+    method: 'GET',
+    path: '/catalog/made-pictures',
+    summary: 'Dishes without a photo, and pictures waiting to be approved',
+    access: 'catalog.manage_menu',
+    response: MadePictures,
+  }),
+  saveMadePictures: endpoint({
+    method: 'PUT',
+    path: '/catalog/made-pictures',
+    summary: 'Switch pictures made by a computer on or off',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({ enabled: z.boolean() }),
+    response: Ok,
+  }),
+  makePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/make',
+    summary: 'Have a picture made for one dish, to be looked at',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    response: z.object({ fileId: Id }),
+  }),
+  approvePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/approve',
+    summary: 'A person approves the picture they see',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ fileId: Id }),
+    response: Ok,
+  }),
+  refusePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/refuse',
+    summary: 'Throw a waiting picture away, or take an approved one off',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
+  translationSettings: endpoint({
+    method: 'GET',
+    path: '/catalog/translations/settings',
+    summary: 'The menu languages guests may choose, and whether drafts can be made',
+    access: 'catalog.manage_menu',
+    response: TranslationSettings.extend({ canDraft: z.boolean() }),
+  }),
+  saveTranslationSettings: endpoint({
+    method: 'PUT',
+    path: '/catalog/translations/settings',
+    summary: 'Choose the menu languages',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: TranslationSettings,
+    response: Ok,
+  }),
+  translations: endpoint({
+    method: 'GET',
+    path: '/catalog/translations',
+    summary: 'Every text of the menu with its translation into one language',
+    access: 'catalog.manage_menu',
+    query: z.object({ lang: MenuLanguage }),
+    response: z.array(TranslationRow),
+  }),
+  saveTranslations: endpoint({
+    method: 'PUT',
+    path: '/catalog/translations',
+    summary: 'Keep typed or imported translations, to be approved',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({
+      lang: MenuLanguage,
+      origin: z.enum(['typed', 'imported']),
+      rows: z.array(TranslationInput).max(2_000),
+    }),
+    response: Ok,
+  }),
+  draftTranslations: endpoint({
+    method: 'POST',
+    path: '/catalog/translations/draft',
+    summary: 'Have the translating service draft what is missing',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({ lang: MenuLanguage }),
+    response: z.object({ drafted: z.int() }),
+  }),
+  approveTranslations: endpoint({
+    method: 'POST',
+    path: '/catalog/translations/approve',
+    summary: 'A person approves translations, which guests then see',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({
+      lang: MenuLanguage,
+      rows: z
+        .array(z.object({ kind: MenuTextKind, id: Id, name: z.string().trim().min(1).max(200) }))
+        .max(2_000),
+    }),
+    response: z.object({ approved: z.int() }),
+  }),
+
   itemIndex: endpoint({
     method: 'GET',
     path: '/catalog/item-index',

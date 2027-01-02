@@ -1,6 +1,6 @@
 import { guestOrderingApi, webAddressApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { setDomainProbe } from '../src/modules/ordering/index.ts'
+import { setDomainProbe, shopLink } from '../src/modules/ordering/index.ts'
 import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
 
 /** A restaurant's own address: proved theirs, pointing here, then it opens their shop. */
@@ -45,6 +45,10 @@ it('works only once it is theirs and points here, and then only for them', async
   const checked = await company.owner.call(webAddressApi.check)
   expect(checked).toMatchObject({ verified: true, found: { owned: true, pointsHere: true, secure: true } })
   expect(await allowed(host)).toBe(200)
+  // Links the system sends from now on carry their own name.
+  expect(await t.as(company, (ctx) => shopLink(ctx.inBranch(company.branchId), null))).toBe(
+    `https://${host}/order/${company.branchId}`,
+  )
 
   const visit = (url: string, at = host) => t.app.http.inject({ method: 'GET', url, headers: { host: at } })
   expect((await visit('/')).headers.location).toBe(`/order/${company.branchId}`)

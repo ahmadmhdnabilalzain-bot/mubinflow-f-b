@@ -80,6 +80,8 @@ export default function RotaPage() {
   const copy = useAction(peopleApi.copyWeek, { refreshes: REFRESH })
   const publish = useAction(peopleApi.publishWeek, { refreshes: REFRESH })
   const start = week.data?.weekStart ?? day
+  // While another week loads, the old one is still shown: nothing may be planned or published into it by mistake.
+  const ready = week.isPlaceholderData ? undefined : week.data
   return (
     <>
       <PageHeader
@@ -97,7 +99,7 @@ export default function RotaPage() {
             <Button
               variant="secondary"
               icon={<Wand2 className="size-4" aria-hidden />}
-              disabled={!week.data || week.data.staff.length === 0}
+              disabled={!ready || ready.staff.length === 0}
               onClick={() => setSuggesting(true)}
             >
               {t('suggest.open')}
@@ -106,7 +108,7 @@ export default function RotaPage() {
               variant="secondary"
               icon={<Copy className="size-4" aria-hidden />}
               busy={copy.isPending}
-              disabled={!week.data || week.data.shifts.length > 0}
+              disabled={!ready || ready.shifts.length > 0}
               onClick={() =>
                 copy.mutate({ body: { fromWeek: addDays(start, -7), toWeek: start } }, { onError: fail })
               }
@@ -116,7 +118,7 @@ export default function RotaPage() {
             <Button
               icon={<Send className="size-4 rtl:-scale-x-100" aria-hidden />}
               busy={publish.isPending}
-              disabled={!week.data?.unpublished}
+              disabled={!ready?.unpublished}
               onClick={() =>
                 publish.mutate(
                   { body: { week: start } },

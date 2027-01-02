@@ -4,7 +4,7 @@ import { watch } from './application/watch.ts'
 import { upkeepRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from upkeep. */
-export { addBundleSection, addHealthCheck, type ExtraCheck } from './application/extra-checks.ts'
+export { addHealthCheck, type ExtraCheck } from '../../platform/health-checks.ts'
 
 export const upkeepModule: AppModule = {
   name: 'upkeep',

@@ -6,15 +6,28 @@ import { importItems } from '../application/import.ts'
 import { itemIndex } from '../application/item-index.ts'
 import { copyItem, createItem, getItem, itemRows, setItemStatus, updateItem } from '../application/items.ts'
 import * as itemsEdit from '../application/items-edit.ts'
+import * as made from '../application/made-pictures.ts'
 import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
+import * as translated from '../application/translations.ts'
 import { saveUpsell, upsells } from '../application/upsells.ts'
 import * as versions from '../application/versions.ts'
 
 export function catalogRoutes(implement: Implement): void {
   implement(api.itemIndex, itemIndex)
+  implement(api.madePictures, (ctx) => made.madePictures(ctx))
+  implement(api.saveMadePictures, (ctx, { body }) => made.saveMadePictures(ctx, body))
+  implement(api.makePicture, (ctx, { params }) => made.makePicture(ctx, params.id))
+  implement(api.approvePicture, (ctx, { params, body }) => made.approvePicture(ctx, params.id, body.fileId))
+  implement(api.refusePicture, (ctx, { params }) => made.refusePicture(ctx, params.id))
+  implement(api.translationSettings, (ctx) => translated.translationSettings(ctx))
+  implement(api.saveTranslationSettings, (ctx, { body }) => translated.saveTranslationSettings(ctx, body))
+  implement(api.translations, (ctx, { query }) => translated.translations(ctx, query.lang))
+  implement(api.saveTranslations, (ctx, { body }) => translated.saveTranslations(ctx, body))
+  implement(api.draftTranslations, (ctx, { body }) => translated.draftTranslations(ctx, body.lang))
+  implement(api.approveTranslations, (ctx, { body }) => translated.approveTranslations(ctx, body))
   implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
 
   implement(api.listMenus, (ctx) => menus.listMenus(ctx))

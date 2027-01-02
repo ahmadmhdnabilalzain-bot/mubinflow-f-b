@@ -1,20 +1,26 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { leaveOffGuestMenus } from '../ordering/index.ts'
 import { guardTillMethod } from '../payments/index.ts'
-import { onBookingRefund } from './application/beach.ts'
+import { onBookingRefund, spotItemIds } from './application/beach.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit, onEventInvoiceReplaced, onEventRefund } from './application/catering.ts'
 import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
 import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
+import { applyDueRollouts } from './application/many.ts'
+import { assertTakesCash } from './application/popup.ts'
 import { sendQueuedQuotes } from './application/quote-send.ts'
 import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
 guardTillMethod(assertTillRoomCharge)
+leaveOffGuestMenus(spotItemIds)
+guardTillMethod(assertTakesCash)
 
 /** The only file other modules may import from segments. */
-export { type EventDish, eventDishes } from './application/demand.ts'
+export { spotItemIds } from './application/beach.ts'
+export { type EventDish, eventDishes, eventValues } from './application/demand.ts'
 export { type HotelSystem, setHotelSystem } from './infrastructure/hotel-system.ts'
 
 export const segmentsModule: AppModule = {
@@ -45,6 +51,8 @@ export const segmentsModule: AppModule = {
   schedules: [
     { name: 'segments.buffet_time', every: { minutes: 1 }, each: 'branch', run: warnSittings },
     // Only the server that holds the company's email account sends.
+    // Prices are the whole company's: changed where the company's work is done.
+    { name: 'segments.rollouts', every: { minutes: 15 }, each: 'company', run: applyDueRollouts },
     { name: 'segments.send_quotes', every: { minutes: 1 }, each: 'company', run: sendQueuedQuotes },
   ],
 }

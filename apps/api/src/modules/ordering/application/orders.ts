@@ -21,7 +21,7 @@ import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { announce, discardPractice, trainingFor } from './practice.ts'
 import { readSettings } from './settings.ts'
-import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
+import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched, unseenNews } from './shared.ts'
 import {
   assertInCharge,
   assertNotAwaitingPayment,
@@ -219,6 +219,16 @@ function checkHandover(handover: Handover | undefined, channel: Channel, tableId
   return handover
 }
 
+export async function guestSeen(ctx: Ctx, orderId: string): Promise<void> {
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ guestSeenAt: ctx.now.toISOString() })
+    .where('id', '=', orderId)
+    .where('branchId', '=', ctx.branch)
+    .execute()
+  await ctx.live('ordering', { id: orderId })
+}
+
 export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typeof OrderChanges>) {
   const order = await lockOpenOrder(ctx, orderId)
   const { allergies: told, removeAllergies, noteWas, carHere, ...fields } = input
@@ -271,6 +281,8 @@ export async function attachFound(ctx: Ctx, orderId: string, guestId: string): P
   if (order.guestId) throw conflict('has_guest', 'This order already has a guest')
   if (!(await guestForOrder(ctx, guestId))) throw notFound('Guest')
   await attachGuest(ctx, order, guestId)
+  // The guest on a bill earns its points and cashback: who put them there is written down.
+  await ctx.audit('ordering.guest_attached', { entity: 'order', entityId: orderId, details: { guestId } })
   await touched(ctx, orderId)
 }
 
@@ -638,6 +650,12 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
               .where('readyAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString()),
           ),
         ]),
+        // Paid from the guest's phone and closed by it: it stays until somebody has seen that it came.
+        eb.and([
+          eb('status', '=', 'closed'),
+          eb('guestNewsAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString()),
+          eb.or([eb('guestSeenAt', 'is', null), eb('guestSeenAt', '<', eb.ref('guestNewsAt'))]),
+        ]),
       ]),
     )
     .orderBy('openedAt')
@@ -696,6 +714,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
             t.firedAt !== null &&
             dueBy(t.firedAt, t.prepMinutes, lateAfterMinutes) < now,
         ),
+        guestNewsAt: unseenNews(order),
         leaveBy: order.leaveBy,
         // A time of its own, from a booking or from staff, counts before the venue's usual one.
         overTime:

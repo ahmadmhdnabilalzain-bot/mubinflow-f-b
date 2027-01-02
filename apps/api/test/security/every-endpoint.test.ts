@@ -2,6 +2,7 @@ import * as contracts from '@mubinflow/contracts'
 import { type Endpoint, identityApi, purchasingApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { withSystem } from '../../src/platform/db.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../harness.ts'
 import { seedMenu } from '../menu-fixture.ts'
@@ -56,6 +57,7 @@ const WITHOUT_CONTRACT = [
   'POST /api/reservations/channel/:channelId/:operation', // signed by the booking site
   'GET /api/library/pictures/:key', // drawings that are the same for everybody
   'GET /api/operator/export', // signed in with its permission, never for support
+  'POST /api/purchasing/public/portal/:token/file', // the secret in the supplier's link
 ]
 
 const endpoints = Object.entries(contracts)
@@ -404,5 +406,16 @@ describe('a change that is not tied to a branch', () => {
       .filter((e) => e.method !== 'GET' && e.scope !== 'branch' && !e.wholeCompany)
       .map(named)
     expect([...new Set(open)].sort()).toEqual(Object.values(ONE_BRANCH_MAY_CALL).flat().sort())
+  })
+})
+
+describe('an answer that carries a secret', () => {
+  it('is never kept for a repeated request', () => {
+    const kept = endpoints.filter((e) => {
+      if (e.secret || e.method === 'GET') return false
+      const shape = z.toJSONSchema(e.response, { io: 'output', unrepresentable: 'any' })
+      return /"\w*secret\w*":\{/i.test(JSON.stringify(shape))
+    })
+    expect(kept.map(named)).toEqual([])
   })
 })

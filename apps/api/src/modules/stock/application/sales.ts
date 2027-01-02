@@ -11,6 +11,7 @@ import { noteConsigned } from './consigned.ts'
 import { type Move, post } from './movements.ts'
 import { alertDearBill } from './price-check.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
+import { bookInUse } from './substitutes.ts'
 
 /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
 const partOf = (line: { part?: number | undefined }) => line.part ?? 0
@@ -38,7 +39,7 @@ export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_
   )
   const fresh = event.lines.filter((l) => !done.has(keyOf(l)))
   if (fresh.length === 0) return
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   const byWeight = new Set(
     book.recipes.size === 0
       ? []

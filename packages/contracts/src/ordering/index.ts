@@ -259,6 +259,8 @@ export const Order = z.object({
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),
+  /** When a guest last ordered from their phone, while nobody of the staff has looked. */
+  guestNewsAt: IsoDateTime.nullable(),
   /** When the table has to be free again. */
   leaveBy: IsoDateTime.nullable(),
   carHereAt: IsoDateTime.nullable(),
@@ -304,6 +306,8 @@ export const OrderSummary = z.object({
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),
+  /** When a guest last ordered from their phone, while nobody of the staff has looked. */
+  guestNewsAt: IsoDateTime.nullable(),
   /** When the table has to be free again. */
   leaveBy: IsoDateTime.nullable(),
   carHereAt: IsoDateTime.nullable(),
@@ -664,6 +668,14 @@ export const orderingApi = {
     body: z.object({ userId: Id.optional() }),
     response: PracticeStatus,
   }),
+  spendPerGuest: endpoint({
+    method: 'GET',
+    path: '/ordering/spend-per-guest',
+    summary: 'What a guest has spent on average lately, to put a value on bookings ahead',
+    ...branch,
+    access: 'reservations.view_report',
+    response: z.object({ fils: z.int().nullable() }),
+  }),
   board: endpoint({
     method: 'GET',
     path: '/ordering/board',
@@ -930,6 +942,14 @@ export const orderingApi = {
     summary: 'People an order can be handed to',
     ...take,
     response: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })),
+  }),
+  guestSeen: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/guest-seen',
+    summary: 'What a guest ordered has been seen',
+    ...take,
+    params: IdParams,
+    response: Order,
   }),
   takeOrderDeposit: endpoint({
     method: 'POST',

@@ -27,3 +27,20 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 
 The owner chooses up to six dishes to offer after a dish or a category (Menu, Suggestions); a dish's own rule wins over its category's. Nothing is offered until then. `SellableItem.upsellIds` carries them; the till and order screen show at most three that can be sold now, are not on the order, and hold nothing the guest or table is allergic to (`features/ordering/suggest.ts`).
 
+## Menu languages
+
+Menu, Menu languages. English and Arabic are on the item; Russian, Hindi, Urdu, Tagalog and Chinese are rows of `catalog.translation`, each remembering the English it was made from. A guest sees one only when a person approved it and the English is still the same; otherwise English. The owner chooses which languages guests can pick. Texts are typed, imported from a spreadsheet, or drafted by a translating service (`Translator`, `setTranslator`); without an account a stand-in marks the text and is refused in production. A draft never overwrites what a person wrote.
+
+Allergens, diets and warnings never come from a service: they are a fixed list on the guest page (`fixed-words.json`), shown with the English beside them. **No native speaker has checked that list.** The page around the menu stays English.
+
+## Pictures made by a computer
+
+Menu, Pictures by computer; off until switched on. Only for a dish with no picture or a library drawing: a photo a person chose, or a fetched one, keeps it out. A made picture is a private file until a person approves the one they see; approving makes a public copy with origin `ai`. The guest page says it was made by a computer, and channels never send it to a delivery app. The service is `ImageMaker` (`setImageMaker`).
+
+### What needs an account
+
+| What | Without it |
+| --- | --- |
+| A service that makes pictures (`setImageMaker`) | A stand-in writes "PRACTICE PICTURE"; refused in production |
+| A translating service (`setTranslator`) | People type or import translations |
+

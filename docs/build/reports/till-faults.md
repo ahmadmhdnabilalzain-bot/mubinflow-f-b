@@ -101,3 +101,37 @@ failed 3 of 6 times on `f1cf67a` with only the start fix, and 2 of 4 on this bra
 - Chargebacks are typed in by a person. Bad-debt VAT relief on a lost one is a question for a tax agent.
 - Suggestions are on the till and order screen only, not on the guest's phone.
 - No `two-servers` test was written for re-opening, suggestions, foreign cash or chargebacks.
+
+## Merged with `claude/stage-4` (73bc8a60) and checked again
+
+Everything below was run on `5596dcd8`.
+
+```
+pnpm typecheck, pnpm build        clean
+npx vitest run                    Test Files 267 passed, Tests 2357 passed
+npx playwright test --trace off   205 passed
+docker build -f deploy/Dockerfile, bash deploy/test.sh mubinflow:test    All good
+```
+
+The five failures and the restore test reported above no longer fail. The published stage-4 is now merged.
+
+Re-opening a closed bill was checked against what came since, which found three money faults, now fixed:
+a minimum spend top-up charged on top of what was added to a re-opened bill; a walked-out bill could be re-opened
+under its debt (now refused); and any partial refund of a bill paid from a deposit failed as an unknown gift card,
+which was not only about re-opening.
+
+## Audit 3: five till faults
+
+Passed on by the audit session (`docs/build/reports/audit-3.md` on `claude/audit`). Numbers are the audit's.
+
+| Fault | What changed | Proof |
+| --- | --- | --- |
+| 6. A table order makes no sound | An order that goes to the kitchen by itself, or is paid first, is put on the floor's list as "Table T1 ordered from a phone". The bell counts it, and rings again for a second round | `ordering.test.ts` (2), `guest-ordering.spec.ts` |
+| 13. Bill lines do not add up | One rule, `billRows` in core: charges, then the VAT on them, then the total; what the prices already carry is named under it. Used on the till's bill window, pay screen, printed bill, guest bill and guest receipt. It also stops a discount being listed under prices that already had it | `bill-rows.test.ts` (4), `payments.spec.ts` "every bill adds up" EN and AR |
+| 18. No new guest at the counter, cup name lost | "Add as a new guest" inside Find guest, with the typed number filled in. The cup name is kept with the basket | `segments.spec.ts` "first-time guest" EN and AR |
+| 19. A free coffee is easy to miss | Stamp cards show under the guest's name at the counter. The reward sits right under the amount to pay. No "Points: 0" where the house gives no points | `payments.spec.ts` "earned" EN and AR, on a phone |
+| 20. The change disappears | The pay screen keeps it with its place in the history, so Close brings it back | `payments.spec.ts` "closing a receipt" EN and AR |
+
+Found on the way: tests under `packages/*/src` never ran (`vitest.config.ts` looked only in `test/`). They are included now; the five files there pass.
+
+Not covered: a guest picked at the counter (not the cup name) is still forgotten on leaving the screen. Web orders and kiosk orders do not ring this bell; they have no table.

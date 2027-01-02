@@ -1,5 +1,5 @@
+import { addBundleSection, addHealthCheck } from '../../platform/health-checks.ts'
 import { type AppModule, on } from '../../platform/module.ts'
-import { addBundleSection, addHealthCheck } from '../upkeep/index.ts'
 import { hardwareSection } from './application/bundle.ts'
 import { ringForReady } from './application/buzzers.ts'
 import { hardwareHealth } from './application/health.ts'
