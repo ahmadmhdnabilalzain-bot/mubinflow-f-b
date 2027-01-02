@@ -6,6 +6,7 @@ import {
   orderingApi,
   type Tab,
 } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -205,6 +206,7 @@ function OpenTab({ tab }: { tab: Tab }) {
   const drink = useAction(nightlifeApi.addDrink, act)
   const repeat = useAction(nightlifeApi.repeatRound, act)
   const release = useAction(nightlifeApi.releaseHold, act)
+  const collect = useAction(nightlifeApi.collectDebt, act)
   const open = tab.status === 'open'
   const toPay = order.data?.checks.find((c) => c.status === 'open')
   const lines = (order.data?.lines ?? []).filter((l) => l.state === 'sent' || l.state === 'draft')
@@ -259,11 +261,17 @@ function OpenTab({ tab }: { tab: Tab }) {
           )}
           {tab.status === 'walked_out' && (
             <>
-              {toPay && can('payments.take') && (
-                <LinkButton size="lg" to={`/pos/pay/${toPay.id}`}>
-                  {t('bar.pay')}
-                </LinkButton>
-              )}
+              {can('payments.take') &&
+                (['cash', 'card'] as const).map((method) => (
+                  <Button
+                    key={method}
+                    size="lg"
+                    busy={collect.isPending}
+                    onClick={() => collect.mutate({ params, body: { paymentId: newId(), method } }, failed)}
+                  >
+                    {t(`bar.collect.${method}`)}
+                  </Button>
+                ))}
               {can('nightlife.manage') && (
                 <Button size="lg" variant="danger" onClick={() => setAsk('writeoff')}>
                   {t('bar.write_off')}

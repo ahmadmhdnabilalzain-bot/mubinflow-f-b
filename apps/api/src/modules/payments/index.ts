@@ -8,6 +8,7 @@ import { paymentWebhooks } from './http/webhooks.ts'
 
 /** The only file other modules may import from payments. */
 export { cardResult, startCard } from './application/card.ts'
+export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
   type OnlinePaymentRequest,
   type OnlinePaymentStatus,

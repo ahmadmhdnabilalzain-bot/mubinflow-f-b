@@ -57,16 +57,11 @@ export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): P
     .selectFrom('nightlife.tab')
     .select(['id', 'status'])
     .where('orderId', '=', orderId)
-    .where('status', '<>', 'closed')
+    .where('status', '=', 'open')
     .executeTakeFirst()
   if (tab) {
     await releaseTabHold(ctx, tab.id)
-    await ctx.tx
-      .updateTable('nightlife.tab')
-      // A walk-out that was paid after all is no longer a loss.
-      .set({ status: 'closed', ...(paid ? { walkoutFils: 0 } : {}) })
-      .where('id', '=', tab.id)
-      .execute()
+    await ctx.tx.updateTable('nightlife.tab').set({ status: 'closed' }).where('id', '=', tab.id).execute()
     await ctx.live('nightlife')
   }
   const booking = await ctx.tx

@@ -4,6 +4,7 @@ import * as cloak from '../application/cloakroom.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
+import { debtorTold, reliefList } from '../application/relief.ts'
 import { nightReport } from '../application/report.ts'
 import { saveSettings, settingsView } from '../application/settings.ts'
 import * as shisha from '../application/shisha.ts'
@@ -62,6 +63,9 @@ export function nightlifeRoutes(implement: Implement): void {
   implement(api.topUpHold, (ctx, { params, body }) => done(tabs.holdCard(ctx, params.id, body)))
   implement(api.releaseHold, (ctx, { params }) => done(tabs.releaseTabHold(ctx, params.id)))
   implement(api.walkOut, (ctx, { params, body }) => tabs.walkOut(ctx, params.id, body.approvalCode || null))
+  implement(api.collectDebt, (ctx, { params, body }) => done(tabs.collectDebt(ctx, params.id, body)))
+  implement(api.vatRelief, (ctx) => reliefList(ctx))
+  implement(api.debtorTold, (ctx, { params }) => done(debtorTold(ctx, params.id)))
   implement(api.writeOff, (ctx, { params }) => done(tabs.writeOff(ctx, params.id)))
 
   implement(api.shishaBoard, (ctx) => shisha.shishaBoard(ctx))

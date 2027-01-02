@@ -27,6 +27,11 @@ export const NightSettings = z.object({
   flavours: z.array(Name).max(100).default([]),
   /** Ras Al Khaimah only: the owner says the lower age of 18 applies. Uncertain in law. */
   rakAge18: z.boolean().default(false),
+  /**
+   * Whether the accountant claims VAT back on written-off walk-outs. The conditions are only known from secondary
+   * sources, so off unless chosen.
+   */
+  walkOutVatRelief: z.boolean().default(false),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })
@@ -275,6 +280,23 @@ export const WalkOutInput = z.object({
   /** The code of the capture on a stand-alone terminal. */
   approvalCode: OptionalText,
 })
+
+export const CollectInput = z.object({ paymentId: Id, method: z.enum(['cash', 'card']) })
+
+/** A written-off walk-out whose VAT may be claimed back once the conditions hold. */
+export const ReliefItem = z.object({
+  id: Id,
+  name: z.string(),
+  suppliedOn: IsoDate,
+  amountFils: Money,
+  vatFils: Money,
+  /** The first day it may be claimed. */
+  from: IsoDate,
+  toldOn: IsoDate.nullable(),
+  /** The date has come and the guest was told. */
+  ready: z.boolean(),
+})
+export type ReliefItem = z.infer<typeof ReliefItem>
 
 export const ShishaStart = z.object({
   label: Name,
@@ -695,7 +717,7 @@ export const nightlifeApi = {
   walkOut: endpoint({
     method: 'POST',
     path: '/nightlife/tabs/:id/walkout',
-    summary: 'The guest left without paying: take what the card holds and record the rest',
+    summary: 'The guest left without paying: invoice in full, take what the card holds, the rest is owed',
     ...manage,
     access: 'nightlife.floor',
     approval: true,
@@ -703,10 +725,35 @@ export const nightlifeApi = {
     body: WalkOutInput,
     response: z.object({ capturedFils: Money, outstandingFils: Money }),
   }),
+  collectDebt: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/collect',
+    summary: 'The guest paid what a walk-out left owing',
+    ...bar,
+    params: IdParams,
+    body: CollectInput,
+    response: Ok,
+  }),
+  vatRelief: endpoint({
+    method: 'GET',
+    path: '/nightlife/vat-relief',
+    summary: 'Written-off walk-outs whose VAT may be claimed back',
+    access: 'nightlife.reports',
+    ...branch,
+    response: z.array(ReliefItem),
+  }),
+  debtorTold: endpoint({
+    method: 'POST',
+    path: '/nightlife/vat-relief/:id/told',
+    summary: 'The guest was told what was written off',
+    ...manage,
+    params: IdParams,
+    response: Ok,
+  }),
   writeOff: endpoint({
     method: 'POST',
     path: '/nightlife/tabs/:id/write-off',
-    summary: 'Give up on a walk-out and close the bill',
+    summary: 'Give up on what a walk-out owes and book the loss',
     ...manage,
     params: IdParams,
     response: Ok,

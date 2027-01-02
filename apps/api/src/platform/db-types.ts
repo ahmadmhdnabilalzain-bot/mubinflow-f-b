@@ -1868,6 +1868,24 @@ export interface NightlifeVipBooking {
   rowNode: string | null
 }
 
+export interface NightlifeWalkOutDebt {
+  id: string
+  companyId: string
+  branchId: string
+  tabId: string
+  name: string
+  suppliedOn: string
+  amountFils: number
+  vatFils: number
+  state: Generated<'owed' | 'written_off' | 'collected'>
+  writtenOffOn: string | null
+  toldOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingCheckItem {
   id: string
   companyId: string
@@ -3967,6 +3985,7 @@ export interface DB {
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
   'nightlife.vipBooking': NightlifeVipBooking
+  'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount

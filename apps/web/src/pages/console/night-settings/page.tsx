@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
   Card,
   CheckboxField,
+  ExportButton,
   LinkButton,
   MoneyField,
   PageHeader,
@@ -34,7 +36,7 @@ const digits = (v: string) => Number(v.replace(/\D/g, '') || 0)
 function Form({ view }: { view: NightSettingsView }) {
   const t = useT('nightlife')
   const localName = useLocalName()
-  const { branch } = useSession()
+  const { branch, can } = useSession()
   const toast = useToast()
   const errorText = useErrorText('nightlife')
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' } })
@@ -140,6 +142,17 @@ function Form({ view }: { view: NightSettingsView }) {
         </div>
       </Card>
       <Card title={t('settings.other')}>{number('bottleDays', t('settings.bottle_days'))}</Card>
+      <Card title={t('relief.title')}>
+        <div className="grid gap-3">
+          <CheckboxField
+            label={t('relief.claim')}
+            checked={settings.walkOutVatRelief}
+            onChange={(walkOutVatRelief) => set({ walkOutVatRelief })}
+          />
+          <p className="text-sm text-ink-soft">{t('relief.hint')}</p>
+          {view.settings.walkOutVatRelief && can('nightlife.reports') && <ReliefList />}
+        </div>
+      </Card>
       <div>
         <Button
           busy={save.isPending}
@@ -162,5 +175,54 @@ function Form({ view }: { view: NightSettingsView }) {
         </Button>
       </div>
     </div>
+  )
+}
+
+function ReliefList() {
+  const t = useT('nightlife')
+  const format = useFormat()
+  const list = useApi(nightlifeApi.vatRelief, { live: ['nightlife'] })
+  const told = useAction(nightlifeApi.debtorTold, { refreshes: [nightlifeApi.vatRelief] })
+  return (
+    <QueryView query={list}>
+      {(all) =>
+        all.length === 0 ? (
+          <p className="text-ink-soft">{t('relief.empty')}</p>
+        ) : (
+          <div className="grid gap-2">
+            <ExportButton
+              fileName="vat-relief"
+              rows={all}
+              columns={[
+                { header: t('entry.name'), value: (r) => r.name },
+                { header: t('relief.supplied'), value: (r) => r.suppliedOn },
+                { header: t('relief.amount'), value: (r) => r.amountFils / 100 },
+                { header: t('relief.vat'), value: (r) => r.vatFils / 100 },
+                { header: t('relief.from'), value: (r) => r.from },
+              ]}
+            />
+            <ul className="grid gap-2">
+              {all.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {r.name} · {t('relief.vat')} <span className="num">{format.money(r.vatFils)}</span> ·{' '}
+                    {r.ready ? t('relief.ready') : t('relief.not_before', { date: format.date(r.from) })}
+                  </span>
+                  {r.toldOn === null ? (
+                    <Button variant="secondary" onClick={() => told.mutate({ params: { id: r.id } })}>
+                      {t('relief.told')}
+                    </Button>
+                  ) : (
+                    <span className="text-sm text-ink-soft">
+                      {t('relief.told_on', { date: format.date(r.toldOn) })}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )
+      }
+    </QueryView>
   )
 }

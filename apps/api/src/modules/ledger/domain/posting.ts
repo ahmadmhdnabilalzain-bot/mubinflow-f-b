@@ -182,6 +182,18 @@ const CASH_COUNTER: Record<string, AccountKey> = {
   pay_out: 'cash_other',
 }
 
+/** An unpaid bill given up: it stops being owed and becomes a cost. Sales and VAT stay as invoiced. */
+export function badDebtDraft(debt: EventPayload<'nightlife.debt_written_off'>): Draft {
+  return {
+    sourceType: 'bad_debt',
+    sourceKey: debt.debtId,
+    date: debt.businessDay,
+    memoKey: 'bad_debt',
+    memo: {},
+    lines: [debit('bad_debts', debt.amountFils), credit('house_receivable', debt.amountFils)],
+  }
+}
+
 export function cashMovedDraft(move: EventPayload<'payments.cash_moved'>): Draft {
   return {
     sourceType: 'cash_move',

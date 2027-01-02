@@ -27,6 +27,7 @@ export const ledgerModule: AppModule = {
     on('people.payroll_paid', 'ledger.payroll_paid', h.onPayrollPaid),
     on('people.advance_paid', 'ledger.advance', h.onAdvance),
     on('guests.points_changed', 'ledger.points', h.onPoints),
+    on('nightlife.debt_written_off', 'ledger.bad_debt', h.onBadDebt),
   ],
   schedules: [
     {
