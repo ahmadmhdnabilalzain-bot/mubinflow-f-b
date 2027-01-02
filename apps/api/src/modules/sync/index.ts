@@ -8,6 +8,8 @@ import { trimChangeLog } from './infrastructure/change-log.ts'
 import { CloudLine } from './infrastructure/cloud-line.ts'
 import { VenueConnections } from './infrastructure/venue-connections.ts'
 
+export { venuesSeen } from './application/seen.ts'
+
 /** Each running server has its own connections. */
 const connectionsOf = new WeakMap<Services, VenueConnections>()
 const lineOf = new WeakMap<Services, CloudLine>()

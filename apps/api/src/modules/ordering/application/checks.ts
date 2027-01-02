@@ -227,6 +227,13 @@ export async function printBill(ctx: Ctx, checkId: string): Promise<void> {
     })
     .where('id', '=', order.id)
     .execute()
+  await ctx.emit('ordering.bill_printed', {
+    ...about(order, await tableIdsOf(ctx, order.id)),
+    checkId,
+    copy: check.row.billPrints + 1,
+    totalFils: check.totals.totalFils,
+    byName: ctx.actor.name,
+  })
   await ctx.audit('ordering.bill_printed', {
     entity: 'order',
     entityId: order.id,
