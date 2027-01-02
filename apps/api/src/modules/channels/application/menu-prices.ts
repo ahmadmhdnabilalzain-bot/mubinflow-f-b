@@ -1,12 +1,12 @@
 import { localDate } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
-import { connectionOf } from '../infrastructure/apps.ts'
+import { tells } from '../infrastructure/apps.ts'
 import { sendMenu } from './menu.ts'
 import { branchAccounts } from './shared.ts'
 
 /**
  * After a price change the apps that were given a menu are given it again, so that nobody has to remember to. An app
- * that takes its menu through its own website cannot be told, so whoever manages the apps is.
+ * that takes its menu through its own website cannot be given one, so whoever manages the apps is told.
  */
 export async function sendNewPrices(ctx: Ctx): Promise<void> {
   const apps = await ctx.tx
@@ -18,7 +18,8 @@ export async function sendNewPrices(ctx: Ctx): Promise<void> {
   for (const { branchId } of apps) {
     const here = ctx.inBranch(branchId)
     for (const app of await branchAccounts(here)) {
-      if (app.mode === 'by_hand') {
+      // Only the test app takes a menu from us today; every other one is changed on the app's own website.
+      if (app.mode !== 'test') {
         await here.notify({
           kind: 'channels.prices_by_hand',
           permission: 'channels.manage',
@@ -29,7 +30,7 @@ export async function sendNewPrices(ctx: Ctx): Promise<void> {
         })
         continue
       }
-      if (!connectionOf(here.services.config, app.mode as 'test')) continue
+      if (!tells(here.services.config, app.mode)) continue
       const sent = await here.tx
         .selectFrom('channels.appSeen')
         .select('menuSentAt')
