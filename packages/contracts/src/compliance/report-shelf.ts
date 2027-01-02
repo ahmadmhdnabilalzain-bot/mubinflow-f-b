@@ -88,7 +88,7 @@ export const REPORT_SHELF = [
     key: 'vat_return',
     group: 'tax',
     page: 'money/vat',
-    permission: 'tax.view',
+    permission: 'ledger.view',
     when: 'vat',
     needs: 'vat',
     goes: 'by_hand',

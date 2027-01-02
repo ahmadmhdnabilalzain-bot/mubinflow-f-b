@@ -46,20 +46,44 @@ const estimateOf = (prices: ReadonlyMap<string, number>, lines: readonly CakeLin
     return sum + lineAmount((prices.get(l.menuItemId) ?? 0) + extras, l.qty, l.byWeight)
   }, 0)
 
+/** When an order is for, if that is still to come. Without a time, midday stands for a later day. */
+function laterThanNow(ctx: Ctx, dueDay: string, dueTime: string | null): Date | undefined {
+  if (!dueTime && dueDay <= localDate(ctx.now)) return undefined
+  const due = new Date(`${dueDay}T${dueTime || '12:00'}:00+04:00`)
+  return due > ctx.now ? due : undefined
+}
+
+/** The price list of the day each order is for, so that tonight's end-of-day price is not promised for tomorrow. */
+function pricesByDue(ctx: Ctx) {
+  const seen = new Map<number, Promise<Map<string, number>>>()
+  return (dueDay: string, dueTime: string | null) => {
+    const at = laterThanNow(ctx, dueDay, dueTime)
+    const key = at?.getTime() ?? 0
+    const found = seen.get(key) ?? counterPrices(ctx, at)
+    seen.set(key, found)
+    return found
+  }
+}
+
 async function views(
   ctx: Ctx,
   rows: Awaited<ReturnType<ReturnType<typeof select>['execute']>>,
 ): Promise<CakeOrder[]> {
-  const prices = rows.length ? await counterPrices(ctx) : new Map<string, number>()
-  return rows.map((r) => {
+  const pricesFor = pricesByDue(ctx)
+  const out: CakeOrder[] = []
+  for (const r of rows) {
     const lines = r.lines as unknown as CakeLine[]
-    return {
+    const estimateFils = estimateOf(await pricesFor(r.dueDay, r.dueTime), lines)
+    const open = r.status === 'ordered' || r.status === 'ready'
+    out.push({
       ...r,
       status: r.status as CakeOrder['status'],
       lines,
-      estimateFils: estimateOf(prices, lines),
-    }
-  })
+      estimateFils,
+      overFils: open ? Math.max(0, r.depositFils - estimateFils) : 0,
+    })
+  }
+  return out
 }
 
 export async function listOrders(ctx: Ctx, which: 'open' | 'past') {
@@ -106,7 +130,7 @@ export async function takeCakeOrder(ctx: Ctx, id: string, input: z.output<typeof
   await ctx.lock(`segments.cake:${id}`)
   const before = await ctx.tx
     .selectFrom('segments.cakeOrder')
-    .select(['status', 'branchId', 'depositPaymentId', 'orderId'])
+    .select(['status', 'branchId', 'depositPaymentId', 'orderId', 'depositFils'])
     .where('id', '=', id)
     .forUpdate()
     .executeTakeFirst()
@@ -117,7 +141,8 @@ export async function takeCakeOrder(ctx: Ctx, id: string, input: z.output<typeof
   if (!before && input.dueDay < (await tradingDay(ctx))) throw invalid('day_past', 'This day is over')
   const lines = await menuLines(ctx, input.lines)
   if (input.deposit && input.deposit.paymentId !== before?.depositPaymentId) {
-    if (input.deposit.amountFils > estimateOf(await counterPrices(ctx), lines)) {
+    const prices = await pricesByDue(ctx)(input.dueDay, input.dueTime || null)
+    if (input.deposit.amountFils > estimateOf(prices, lines)) {
       throw invalid('deposit_over_price', 'The deposit is more than the order costs')
     }
   }
@@ -179,7 +204,19 @@ export async function takeCakeOrder(ctx: Ctx, id: string, input: z.output<typeof
     details: { number, name: input.name, dueDay: input.dueDay },
   })
   await ctx.live('segments', { id })
-  return one(ctx, id)
+  const saved = await one(ctx, id)
+  // A change that takes the price below what was paid: whoever can give money back is told how much.
+  if (before && saved.overFils > 0) {
+    await ctx.notify({
+      kind: 'segments.deposit_over',
+      severity: 'warning',
+      params: { number, name: saved.name, amount: formatAed(saved.overFils) },
+      link: '/pos/deposits',
+      permission: 'payments.refund',
+      dedupeKey: `segments.deposit_over:${id}:${saved.overFils}`,
+    })
+  }
+  return saved
 }
 
 async function lockCake(ctx: Ctx, id: string) {
@@ -237,6 +274,8 @@ export async function collect(ctx: Ctx, id: string): Promise<{ checkId: string }
     })),
     // It was made from the list: paying for it asks nothing of the kitchen.
     made: true,
+    // Handed out early, it still costs what its own day asks.
+    dueAt: laterThanNow(ctx, row.dueDay, row.dueTime)?.toISOString() ?? null,
   })
   const checkId = order.checks[0]?.id
   if (!checkId) throw new Error('The order has no check')

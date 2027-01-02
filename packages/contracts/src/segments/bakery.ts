@@ -42,6 +42,8 @@ export const CakeOrder = z.object({
   designNote: z.string().nullable(),
   photoFileId: Id.nullable(),
   /** What it costs at today's prices. The bill at collection is what counts. */
+  /** Deposit above today's price of the order, after an edit: owed back. */
+  overFils: z.int(),
   estimateFils: z.int(),
   depositFils: z.int(),
   checkId: Id.nullable(),

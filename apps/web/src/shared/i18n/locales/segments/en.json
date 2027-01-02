@@ -741,5 +741,7 @@
   "audit.container_saved": "Changed a tray or pot",
   "audit.container_lent": "Lent trays or pots",
   "audit.container_returned": "Took back trays or pots",
-  "notice.container_overdue": "{holder} still has {count} × {name}"
+  "notice.container_overdue": "{holder} still has {count} × {name}",
+  "bakery.deposit_over": "{amount} of the deposit is more than the order now costs and is owed to {name}. Give it back under Deposits.",
+  "notice.deposit_over": "Order {number} of {name} now costs less than its deposit: {amount} is owed back."
 }

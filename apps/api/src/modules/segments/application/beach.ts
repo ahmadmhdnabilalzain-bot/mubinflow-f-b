@@ -34,8 +34,8 @@ const findBooking = async (ctx: Ctx, id: string): Promise<SpotBooking | undefine
 }
 
 /** Prices on today's menu, as a person at the counter would be charged. */
-export async function counterPrices(ctx: Ctx): Promise<Map<string, number>> {
-  const menu = await sellableMenu(ctx, { channel: 'counter' })
+export async function counterPrices(ctx: Ctx, at?: Date): Promise<Map<string, number>> {
+  const menu = await sellableMenu(ctx, { channel: 'counter', at })
   return new Map(menu.items.flatMap((i) => (i.priceFils === null ? [] : [[i.id, i.priceFils]])))
 }
 

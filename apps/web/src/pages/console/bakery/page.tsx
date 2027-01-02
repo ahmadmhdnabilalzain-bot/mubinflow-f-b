@@ -284,6 +284,11 @@ function Order({ order, onEdit }: { order: CakeOrder; onEdit: () => void }) {
           </div>
         </Dialog>
       )}
+      {order.overFils > 0 && (
+        <p role="status" className="text-sm font-medium text-warn">
+          {t('bakery.deposit_over', { amount: format.money(order.overFils), name: order.name })}
+        </p>
+      )}
       {order.status === 'cancelled' && order.depositFils > 0 && (
         <LinkButton size="sm" variant="secondary" to="/pos/deposits">
           {t('bakery.give_back')}

@@ -770,5 +770,7 @@
   "audit.container_saved": "عدّل صينية أو قدرًا",
   "audit.container_lent": "أعار صواني أو قدورًا",
   "audit.container_returned": "استلم صواني أو قدورًا",
-  "notice.container_overdue": "لا يزال لدى {holder} ‏{count} × {nameAr}"
+  "notice.container_overdue": "لا يزال لدى {holder} ‏{count} × {nameAr}",
+  "bakery.deposit_over": "{amount} من العربون يزيد على سعر الطلب الحالي وهو مستحق لـ {name}. أعده من صفحة العرابين.",
+  "notice.deposit_over": "طلب {name} رقم {number} صار أقل من العربون: {amount} مستحق الإرجاع."
 }

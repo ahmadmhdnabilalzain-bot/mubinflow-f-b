@@ -52,6 +52,7 @@ const pages = globSync('pages/console/**/route.ts', { cwd: src }).map((file) => 
   return {
     path: /path: '([^']*)'/.exec(text)?.[1] ?? '',
     group: /group: '([^']*)'/.exec(text)?.[1] ?? '',
+    permission: /permission: '([^']*)'/.exec(text)?.[1] ?? '',
   }
 })
 
@@ -66,6 +67,15 @@ describe('the report shelf', () => {
   it('lists each report once', () => {
     const keys = REPORT_SHELF.map((r) => r.key)
     expect(keys).toEqual([...new Set(keys)])
+  })
+
+  it('shows a report only to somebody who may open its page', () => {
+    const wrong = REPORT_SHELF.filter((r) => {
+      const needed = pages.find((p) => p.path === r.page)?.permission
+      // A report may ask for more than its page, as the alcohol figures on the serving page do.
+      return needed !== r.permission && r.key !== 'alcohol'
+    }).map((r) => r.key)
+    expect(wrong).toEqual([])
   })
 
   it('opens only pages that exist', () => {

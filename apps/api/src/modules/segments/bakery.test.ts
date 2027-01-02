@@ -202,6 +202,42 @@ describe('a day played in the bakery (#303 to #363)', () => {
     expect(board.tickets).toEqual([])
   })
 
+  it('takes the price of the day an order is for, not tonight’s (#307)', async () => {
+    const markdown = { on: true, from: '20:00', percent: 25, itemIds: [dishes.items.latte] }
+    await shop.owner.call(bakeryApi.saveMarkdown, { body: markdown })
+    // Tonight, after the end-of-day price has started.
+    t.clock.set('2027-01-01T20:30:00+04:00')
+    const cakeId = id()
+    const taken = await book({ dueTime: '12:00', deposit: deposit(2_000) }, cakeId)
+    const tomorrow = taken.estimateFils
+    const tonight = await book({ dueDay: '2027-01-01', dueTime: null })
+    expect(tonight.estimateFils).toBeLessThan(tomorrow)
+    // Handed out early, in the evening before: still the price of its day.
+    const { checkId } = await shop.owner.call(bakeryApi.collect, { params: { id: cakeId } })
+    expect((await check(checkId)).totalFils).toBe(tomorrow)
+    t.clock.set('2027-01-01T08:00:00Z')
+    await shop.owner.call(bakeryApi.saveMarkdown, { body: { ...markdown, on: false } })
+  })
+
+  it('says what is owed back when an edit takes the price below the deposit (#308)', async () => {
+    const cakeId = id()
+    const paymentId = id()
+    const two = [{ menuItemId: dishes.items.latte, qty: 2_000 }]
+    const taken = await book({ name: 'Salma', lines: two, deposit: deposit(3_000, paymentId) }, cakeId)
+    expect(taken.overFils).toBe(0)
+    const edited = await book({ name: 'Salma', deposit: deposit(3_000, paymentId) }, cakeId)
+    expect(edited).toMatchObject({ depositFils: 3_000, overFils: 3_000 - edited.estimateFils })
+    const notices = await t.as(shop, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select(['kind', 'params'])
+        .where('kind', '=', 'segments.deposit_over')
+        .execute(),
+    )
+    expect(notices).toHaveLength(1)
+    expect(notices[0]?.params).toMatchObject({ name: 'Salma' })
+  })
+
   it('says the deposit is owed when an order is called off (#359)', async () => {
     const cakeId = id()
     await book({ name: 'Fatima', deposit: deposit(500) }, cakeId)
