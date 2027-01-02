@@ -245,7 +245,7 @@ export async function expireValue(ctx: Ctx): Promise<void> {
   for (const { id } of due) {
     const account = await lockedAccount(ctx, { accountId: id })
     const left = await totals(ctx, id)
-    if (left.balance === 0) continue
+    if (left.balance <= 0) continue
     await addValue(ctx, account, {
       kind: 'expire',
       amount: -left.balance,

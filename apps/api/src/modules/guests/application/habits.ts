@@ -3,6 +3,7 @@ import { addDays, localDate } from '@mubinflow/core'
 import { RAMADAN_AND_EID } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
+import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { type CreditFact, habitsOf, type SaleFact, type SoldLine } from '../domain/habits.ts'
 import { type Pause, rhythmOf, yearlyPauses } from '../domain/rhythm.ts'
 import { stableId } from '../infrastructure/stable.ts'
@@ -69,9 +70,11 @@ export async function factsOf(ctx: Ctx, guestId: string) {
 
 /**
  * Rebuilds a guest's habits from their invoices and notes a missing regular who came back.
- * The caller holds the guest's lock. With slips off, only the figures of this server are rebuilt.
+ * The caller holds the guest's lock.
  */
-export async function recalculate(ctx: Ctx, guestId: string, notes = { slips: true }): Promise<void> {
+export async function recalculate(ctx: Ctx, guestId: string): Promise<void> {
+  // A venue only has the sales of its own branch. It shows what the cloud worked out from all of them.
+  if (!(await runsCompanyWork(ctx))) return
   const { sales, credits } = await factsOf(ctx, guestId)
   const { favourites, visitDays, channels, regular: _regular, ...habit } = habitsOf(sales, credits)
   const settings = await rhythmSettings(ctx)
@@ -91,10 +94,15 @@ export async function recalculate(ctx: Ctx, guestId: string, notes = { slips: tr
   }
   await ctx.tx
     .insertInto('guests.habit')
-    .values({ id: ctx.newId(), companyId: ctx.companyId, guestId, ...values })
+    .values({
+      id: stableId('guests.habit', ctx.companyId, guestId),
+      companyId: ctx.companyId,
+      guestId,
+      ...values,
+    })
     .onConflict((c) => c.column('guestId').doUpdateSet(values))
     .execute()
-  if (notes.slips) await noteReturns(ctx, guestId, visitDays)
+  await noteReturns(ctx, guestId, visitDays)
   await ctx.live('guests', { id: guestId, branchId: null })
 }
 

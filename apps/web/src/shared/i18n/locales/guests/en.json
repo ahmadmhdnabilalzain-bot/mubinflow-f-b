@@ -539,5 +539,7 @@
   "errors.same_guest": "These are already one profile.",
   "segment.count": "Count matches",
   "errors.amount_invalid": "Enter an amount above zero.",
-  "slipping.follow_up": "Record follow-up"
+  "slipping.follow_up": "Record follow-up",
+  "notice.overspent_points": "{{name}} used more points than they had: they were spent in two places while offline",
+  "notice.overspent_card": "Card ending {{code}} was spent twice while offline and is below zero"
 }

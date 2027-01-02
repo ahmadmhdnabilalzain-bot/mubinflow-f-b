@@ -1,4 +1,4 @@
-import { guestsApi, type ImportResult, type ImportRow } from '@mubinflow/contracts'
+import { type GuestImportResult, guestsApi, type ImportRow } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -39,7 +39,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [unreadable, setUnreadable] = useState(false)
   const [columns, setColumns] = useState<Partial<Record<FieldName, number>>>({})
   const [consent, setConsent] = useState(false)
-  const [preview, setPreview] = useState<ImportResult | null>(null)
+  const [preview, setPreview] = useState<GuestImportResult | null>(null)
   const [busy, setBusy] = useState(false)
   const send = useAction(guestsApi.importRows, { refreshes: [guestsApi.list] })
 
@@ -73,7 +73,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   /** The server takes a thousand rows at a time. */
   const run = async (onlyCheck: boolean) => {
     setBusy(true)
-    const total: ImportResult = { rows: [], created: 0, updated: 0, skipped: 0 }
+    const total: GuestImportResult = { rows: [], created: 0, updated: 0, skipped: 0 }
     try {
       for (let from = 0; from < rows.length; from += 1000) {
         const part = await send.mutateAsync({

@@ -1,4 +1,4 @@
-import type { ExportRow, ImportResult, ImportRow } from '@mubinflow/contracts'
+import type { ExportRow, GuestImportResult, ImportRow } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { type CleanRow, cleanRow } from '../domain/import.ts'
@@ -45,10 +45,10 @@ async function agree(ctx: Ctx, guestId: string, row: CleanRow): Promise<void> {
 export async function importGuests(
   ctx: Ctx,
   input: { rows: ImportRow[]; preview: boolean; consentConfirmed: boolean },
-): Promise<ImportResult> {
+): Promise<GuestImportResult> {
   await ctx.lock('guests.import')
   const inFile = new Set<string>()
-  const result: ImportResult = { rows: [], created: 0, updated: 0, skipped: 0 }
+  const result: GuestImportResult = { rows: [], created: 0, updated: 0, skipped: 0 }
   for (const [index, raw] of input.rows.entries()) {
     const { row, problem: invalidBecause } = cleanRow(raw)
     const key = row.phone ?? row.email

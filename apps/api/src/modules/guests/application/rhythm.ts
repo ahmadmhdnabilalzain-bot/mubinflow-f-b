@@ -48,7 +48,7 @@ export async function findMissingRegulars(ctx: Ctx): Promise<number> {
         id: stableId('guests.slip', ctx.companyId, guest.id, silence.lastVisit),
         companyId: ctx.companyId,
         guestId: guest.id,
-        branchId: guest.usualBranchId,
+        usualBranchId: guest.usualBranchId,
         lastVisit: silence.lastVisit,
         detectedOn: today,
         daysSince: silence.daysSince,

@@ -1,33 +1,45 @@
-import { guestsApi, identityApi } from '@mubinflow/contracts'
+import { floorApi, guestsApi, identityApi, reservationsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
-import { createTwoServers, sell, until } from '../../../test/two-servers.ts'
+import { createTwoServers, linkOf, sell, until } from '../../../test/two-servers.ts'
 import { findMissingRegulars } from './application/rhythm.ts'
+import { redeem, spend } from './index.ts'
 
 let servers: Awaited<ReturnType<typeof createTwoServers>>
 /** The owner in the cloud. */
 let cloud: Client
 /** The till, talking to the server in the venue. */
 let till: Client
-/** A gift card code and a guest that the cloud knew before the venue server was there. */
-let card: string
+/** What the cloud knew before the venue server was there. */
 let early: { id: string; regularNumber: string }
+let card: string
+let reward: string
+let otherBranch: string
 
 beforeAll(async () => {
   servers = await createTwoServers()
-  cloud = servers.company.owner
+  const { company } = servers
+  cloud = company.owner
+  otherBranch = (
+    await cloud.call(identityApi.createBranch, {
+      body: { name: 'Second', emirate: 'DXB', venueTypes: ['cafe'] },
+    })
+  ).id
+  await cloud.call(floorApi.quickSetup, { body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] } })
   early = await add(cloud, 'Layla', '0501230001')
-  await cloud.call(guestsApi.setAllergies, {
-    params: { id: early.id },
-    body: { allergies: [{ allergen: 'peanuts', note: 'severe' }], consent: true },
-  })
+  await allergies(cloud, early.id, ['peanuts'])
   card = (await cloud.call(guestsApi.issueValue, { body: { kind: 'gift_card', amount: 10_000 } })).code
+  reward = crypto.randomUUID()
+  await cloud.call(guestsApi.saveReward, {
+    params: { id: reward },
+    body: { name: 'Dessert', paysWith: 'points', cost: 100, gives: 'amount', amountFils: 2_000 },
+  })
   await servers.connect()
   const login = await servers.venue.anonymous().call(identityApi.login, {
     body: { email: 'owner1@example.com', password: 'correct horse battery' },
   })
   if (login.next !== 'done') throw new Error('Sign-in did not finish')
-  till = new Client(servers.venue.app, { token: login.token, branchId: servers.company.branchId })
+  till = new Client(servers.venue.app, { token: login.token, branchId: company.branchId })
 }, 40_000)
 afterAll(() => servers.close())
 
@@ -42,14 +54,40 @@ const allergies = (who: Client, id: string, list: ('peanuts' | 'milk' | 'sesame'
     params: { id },
     body: { allergies: list.map((allergen) => ({ allergen, note: null })), consent: list.length > 0 },
   })
-const rows = (t: TestApp, table: 'guests.health' | 'guests.phone' | 'guests.guest') =>
-  t.as(servers.company, (ctx) => ctx.tx.selectFrom(table).selectAll().orderBy('id').execute())
-const inStep = async () => {
-  await servers.settled()
-  await servers.cloud.drainEvents()
-  await servers.settled()
-  await servers.venue.drainEvents()
-  await servers.settled()
+const stored = (t: TestApp, table: 'guests.health' | 'platform.syncWaiting') =>
+  t.as(servers.company, (ctx) => ctx.tx.selectFrom(table).selectAll().execute())
+
+/** Both have everything of the other, and have done what follows from it. */
+async function inStep(): Promise<void> {
+  const arrived = async () => {
+    await servers.settled()
+    const { rows } = await servers.cloud.as(servers.company, async (ctx) => ({
+      rows: await ctx.tx
+        .selectFrom('platform.changeLog')
+        .select('seq')
+        .orderBy('seq', 'desc')
+        .limit(1)
+        .execute(),
+    }))
+    const peer = await servers.venue.as(servers.company, (ctx) =>
+      ctx.tx.selectFrom('platform.syncPeer').select('receivedPosition').executeTakeFirstOrThrow(),
+    )
+    return (
+      Number(peer.receivedPosition) >= Number(rows[0]?.seq ?? 0) && (await linkOf(servers.venue)).unsent === 0
+    )
+  }
+  // Handlers write records of their own, which travel in turn.
+  for (let round = 0; round < 3; round++) {
+    await until('both to be in step', arrived)
+    await servers.cloud.drainEvents()
+    await servers.venue.drainEvents()
+  }
+  await until('both to be in step', arrived)
+}
+async function reconnect(): Promise<void> {
+  servers.cable.plugIn()
+  await until('the venue to be back', async () => (await linkOf(servers.venue)).online)
+  await inStep()
 }
 
 describe('guests with a server in the venue', () => {
@@ -57,12 +95,11 @@ describe('guests with a server in the venue', () => {
     await inStep()
     await servers.unplug()
     const [found] = await till.call(guestsApi.lookup, { query: { q: early.regularNumber } })
-    expect(found?.allergies).toEqual([{ allergen: 'peanuts', note: 'severe' }])
+    expect(found?.allergies).toEqual([{ allergen: 'peanuts', note: null }])
     expect(await till.call(guestsApi.checkValue, { body: { code: card } })).toMatchObject({
       balance: 10_000,
     })
-    servers.cable.plugIn()
-    await inStep()
+    await reconnect()
   }, 30_000)
 
   it('keeps the allergies added on both sides, and a removal', async () => {
@@ -72,28 +109,25 @@ describe('guests with a server in the venue', () => {
     await servers.unplug()
     await allergies(till, guest.id, ['peanuts', 'milk'])
     await allergies(cloud, guest.id, ['peanuts', 'sesame'])
-    servers.cable.plugIn()
-    await inStep()
+    await reconnect()
     for (const who of [cloud, till]) {
       expect(await allergens(who, guest.id)).toEqual(['milk', 'peanuts', 'sesame'])
     }
     await servers.unplug()
     await allergies(till, guest.id, ['milk', 'sesame'])
-    servers.cable.plugIn()
-    await inStep()
+    await reconnect()
     for (const who of [cloud, till]) expect(await allergens(who, guest.id)).toEqual(['milk', 'sesame'])
     for (const t of [servers.cloud, servers.venue]) {
-      expect(JSON.stringify(await rows(t, 'guests.health'))).not.toMatch(/peanuts|milk|sesame/)
+      expect(JSON.stringify(await stored(t, 'guests.health'))).not.toMatch(/peanuts|milk|sesame/)
     }
   }, 40_000)
 
   it('makes one guest of a new number entered on both sides', async () => {
     await servers.unplug()
     const onSite = await add(till, 'Aisha at the till', '0501230003')
-    const inCloud = await add(cloud, 'Aisha online', '0501230003')
-    expect(onSite.id).toBe(inCloud.id)
-    servers.cable.plugIn()
-    await inStep()
+    const online = await add(cloud, 'Aisha online', '0501230003')
+    expect(onSite.id).toBe(online.id)
+    await reconnect()
     for (const who of [cloud, till]) {
       expect((await search(who, '0501230003')).map((g) => g.id)).toEqual([onSite.id])
     }
@@ -120,31 +154,36 @@ describe('guests with a server in the venue', () => {
         .where('id', '=', younger.id)
         .execute(),
     )
-    servers.cable.plugIn()
-    await servers.settled()
-    const both = await search(cloud, older.regularNumber)
-    expect(both.map((g) => g.name).sort()).toEqual(['Older', 'Younger'])
-    await inStep()
-    await until('the new number to reach the venue', async () => {
-      await servers.venue.drainEvents()
-      return (await search(till, older.regularNumber)).length === 1
-    })
+    await reconnect()
+    const renumbered = (await profile(cloud, younger.id)).regularNumber
+    expect(renumbered).not.toBe(older.regularNumber)
     for (const who of [cloud, till]) {
       expect((await search(who, older.regularNumber)).map((g) => g.id)).toEqual([older.id])
-      const renumbered = (await profile(who, younger.id)).regularNumber
-      expect(renumbered).not.toBe(older.regularNumber)
       expect((await search(who, renumbered)).map((g) => g.id)).toEqual([younger.id])
     }
+    // Until the cloud has done that, a search by the number shows both.
+    await servers.venue.as(servers.company, (ctx) =>
+      ctx.tx
+        .updateTable('guests.guest')
+        .set({ regularNumber: Number(older.regularNumber) })
+        .where('id', '=', younger.id)
+        .execute(),
+    )
+    expect(await search(till, older.regularNumber)).toHaveLength(2)
+    await inStep()
   }, 40_000)
 
-  it('counts visits made in the venue, and takes back an alarm that was wrong', async () => {
+  it('shows at the venue the figures the cloud worked out from every branch', async () => {
     const regular = await add(cloud, 'Regular', '0501230006')
+    await sell(servers.cloud, { ...servers.company, branchId: otherBranch }, 6_000, regular.id)
+    await servers.cloud.drainEvents()
     await inStep()
     await servers.unplug()
     await sell(servers.venue, servers.company, 4_000, regular.id)
     await servers.venue.drainEvents()
+    // A venue works nothing out itself: it only has its own sales.
     expect((await profile(till, regular.id)).habits?.visits).toBe(1)
-    // The cloud has not heard of the visit and thinks they stayed away.
+    // The cloud has not heard of today's visit and thinks they stayed away.
     await servers.cloud.as(servers.company, (ctx) =>
       ctx.tx
         .insertInto('guests.slip')
@@ -159,18 +198,95 @@ describe('guests with a server in the venue', () => {
         })
         .execute(),
     )
-    servers.cable.plugIn()
-    await inStep()
-    await until('the cloud to count the visit', async () => {
-      await servers.cloud.drainEvents()
-      return (await profile(cloud, regular.id)).habits?.visits === 1
-    })
+    await reconnect()
+    for (const who of [cloud, till]) {
+      expect((await profile(who, regular.id)).habits).toMatchObject({ totalFils: 10_000 })
+    }
     const slips = await servers.cloud.as(servers.company, (ctx) =>
       ctx.tx.selectFrom('guests.slip').selectAll().where('guestId', '=', regular.id).execute(),
     )
     expect(slips).toEqual([])
     expect(await servers.cloud.as(servers.company, findMissingRegulars)).toBe(0)
   }, 40_000)
+
+  it('lets a card and points be spent on both sides, then tells the owner', async () => {
+    const guest = await add(cloud, 'Spender', '0501230007')
+    await cloud.call(guestsApi.adjustLoyalty, {
+      params: { id: guest.id },
+      body: { amount: 100, reason: 'Opening balance' },
+    })
+    await inStep()
+    await servers.unplug()
+    for (const t of [servers.venue, servers.cloud]) {
+      await t.as(servers.company, async (ctx) => {
+        await spend(ctx, { code: card, amount: 10_000, sourceId: crypto.randomUUID() })
+        await redeem(ctx, { guestId: guest.id, rewardId: reward, checkId: crypto.randomUUID() })
+      })
+    }
+    await reconnect()
+    for (const who of [cloud, till]) {
+      expect(await who.call(guestsApi.checkValue, { body: { code: card } })).toMatchObject({
+        balance: -10_000,
+      })
+      const { state } = await who.call(guestsApi.loyalty, { params: { id: guest.id } })
+      expect(state.points).toBe(-100)
+    }
+    const told = await servers.cloud.as(servers.company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select('kind')
+        .where('kind', 'like', 'guests.overspent%')
+        .orderBy('kind')
+        .execute(),
+    )
+    expect([...new Set(told.map((n) => n.kind))]).toEqual([
+      'guests.overspent_card',
+      'guests.overspent_points',
+    ])
+    for (const t of [servers.cloud, servers.venue]) {
+      expect(await stored(t, 'platform.syncWaiting')).toEqual([])
+    }
+  }, 40_000)
+
+  it('forgets at the venue somebody erased in the cloud while the line was down', async () => {
+    const booking = await till.call(reservationsApi.book, {
+      body: { date: '2027-01-02', time: '20:00', partySize: 2, name: 'Forgettable', phone: '0501230008' },
+    })
+    await inStep()
+    const [guest] = await search(cloud, '0501230008')
+    expect(guest?.name).toBe('Forgettable')
+    await servers.unplug()
+    await cloud.call(guestsApi.erase, { params: { id: guest?.id ?? '' } })
+    await servers.cloud.drainEvents()
+    // The venue does not know yet and goes on working with the booking and the profile.
+    await till.call(reservationsApi.change, { params: { id: booking.id }, body: { notes: 'By the window' } })
+    await till.call(guestsApi.update, {
+      params: { id: guest?.id ?? '' },
+      body: { name: 'Forgettable', phones: ['0501230008'], note: 'Likes the window' },
+    })
+    await reconnect()
+    for (const t of [servers.cloud, servers.venue]) {
+      const left = await t.as(servers.company, async (ctx) => ({
+        bookings: await ctx.tx.selectFrom('reservations.reservation').selectAll().execute(),
+        guests: await ctx.tx
+          .selectFrom('guests.guest')
+          .selectAll()
+          .where('id', '=', guest?.id ?? '')
+          .execute(),
+        phones: await ctx.tx
+          .selectFrom('guests.phone')
+          .selectAll()
+          .where('guestId', '=', guest?.id ?? '')
+          .execute(),
+      }))
+      expect(JSON.stringify(left)).not.toMatch(/Forgettable|971501230008|window/)
+      expect(left.bookings).toMatchObject([{ guestId: null, phone: null }])
+    }
+    const announced = await servers.venue.as(servers.company, (ctx) =>
+      ctx.tx.selectFrom('platform.event').select('id').where('type', '=', 'guests.erased').execute(),
+    )
+    expect(announced).toHaveLength(1)
+  }, 60_000)
 
   it('leaves decisions about the whole company to the cloud', async () => {
     await expect(till.call(guestsApi.campaigns)).rejects.toMatchObject({ code: 'cloud_only' })

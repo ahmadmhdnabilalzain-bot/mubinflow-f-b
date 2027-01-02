@@ -6,6 +6,7 @@ import { invalid } from '../../../platform/errors.ts'
 import { openLots } from '../domain/loyalty.ts'
 import { readAllergies, writeAllergies } from '../infrastructure/health.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
+import { remember } from './forgotten.ts'
 import { recalculate } from './habits.ts'
 import { addEntry, balances, entriesOf, loyaltyHistory, POINTS } from './loyalty.ts'
 import { lockGuest, phonesOf, refreshSearch, requireGuest } from './profiles.ts'
@@ -44,7 +45,7 @@ export async function exportPerson(ctx: Ctx, id: string): Promise<Record<string,
 }
 
 /** Takes the person's name out of alerts already sent. */
-async function scrubAlerts(ctx: Ctx, guestId: string): Promise<void> {
+export async function scrubAlerts(ctx: Ctx, guestId: string): Promise<void> {
   await ctx.tx
     .updateTable('platform.notification')
     .set({ params: json({ name: '—' }) })
@@ -131,7 +132,10 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     })
     .where('id', 'in', ids)
     .execute()
-  for (const guestId of ids) await scrubAlerts(ctx, guestId)
+  for (const guestId of ids) {
+    await scrubAlerts(ctx, guestId)
+    await remember(ctx, guestId, 'erased', null)
+  }
   await ctx.emit('guests.erased', { guestId: guest.id })
   await ctx.audit('guests.erased', { entity: 'guest', entityId: guest.id })
   await ctx.live('guests', { id: guest.id, branchId: null })
@@ -349,6 +353,7 @@ export async function mergeGuests(ctx: Ctx, input: { fromId: string; intoId: str
     .execute()
   await refreshSearch(ctx, into.id)
   await recalculate(ctx, into.id)
+  await remember(ctx, from.id, 'merged', into.id)
   await ctx.emit('guests.merged', { fromId: from.id, intoId: into.id })
   await ctx.audit('guests.merged', { entity: 'guest', entityId: into.id, details: { fromId: from.id } })
   await ctx.live('guests', { branchId: null })

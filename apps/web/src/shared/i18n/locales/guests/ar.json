@@ -539,5 +539,7 @@
   "errors.same_guest": "هذان ملف واحد بالفعل.",
   "segment.count": "احسب العدد",
   "errors.amount_invalid": "أدخل قيمة أكبر من صفر.",
-  "slipping.follow_up": "تسجيل المتابعة"
+  "slipping.follow_up": "تسجيل المتابعة",
+  "notice.overspent_points": "استخدم {{name}} نقاطًا أكثر من رصيده: صُرفت في مكانين أثناء انقطاع الاتصال",
+  "notice.overspent_card": "صُرفت البطاقة المنتهية بـ {{code}} مرتين أثناء انقطاع الاتصال وأصبح رصيدها سالبًا"
 }

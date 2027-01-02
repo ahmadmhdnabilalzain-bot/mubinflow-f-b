@@ -136,7 +136,8 @@ create table guests.habit (
   favourite_item_ids uuid[] not null default '{}',
   channels jsonb not null default '{}'
 );
-select platform.register_table('guests.habit', 'none');
+-- Figures over all branches: worked out by the cloud and sent to every server. A venue only has its own sales.
+select platform.register_table('guests.habit', 'both');
 create index on guests.habit (company_id, last_visit);
 create index on guests.habit (company_id, monthly_fils desc);
 
@@ -145,7 +146,8 @@ create table guests.slip (
   id uuid primary key,
   company_id uuid not null,
   guest_id uuid not null,
-  branch_id uuid,
+  -- Not named branch_id: every server shows who is missing, wherever they usually go.
+  usual_branch_id uuid,
   last_visit date not null,
   detected_on date not null,
   days_since integer not null,
@@ -366,3 +368,14 @@ create table guests.join_link (
   code text not null unique
 );
 select platform.register_table('guests.join_link', 'both');
+
+-- What this server has already dealt with for a profile that was erased or merged away.
+create table guests.forgotten (
+  id uuid primary key,
+  company_id uuid not null,
+  guest_id uuid not null,
+  what text not null check (what in ('erased', 'merged')),
+  into_id uuid,
+  unique (company_id, guest_id, what)
+);
+select platform.register_table('guests.forgotten', 'none');

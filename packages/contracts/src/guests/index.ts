@@ -479,7 +479,7 @@ export const ImportRow = z.object({
   marketing: short(10).nullish(),
 })
 export type ImportRow = z.infer<typeof ImportRow>
-export const ImportResult = z.object({
+export const GuestImportResult = z.object({
   rows: z.array(
     z.object({
       row: z.int(),
@@ -492,7 +492,7 @@ export const ImportResult = z.object({
   updated: z.int(),
   skipped: z.int(),
 })
-export type ImportResult = z.infer<typeof ImportResult>
+export type GuestImportResult = z.infer<typeof GuestImportResult>
 
 export const ExportRow = z.object({
   regularNumber: z.string(),
@@ -895,7 +895,7 @@ export const guestsApi = {
       /** The people in the file agreed to receive offers where the file says so. */
       consentConfirmed: z.boolean().default(false),
     }),
-    response: ImportResult,
+    response: GuestImportResult,
   }),
   exportList: endpoint({
     method: 'POST',

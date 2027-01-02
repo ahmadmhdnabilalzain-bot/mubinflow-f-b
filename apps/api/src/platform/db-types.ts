@@ -408,6 +408,18 @@ export interface GuestsFeedback {
   rowNode: string | null
 }
 
+export interface GuestsForgotten {
+  id: string
+  companyId: string
+  guestId: string
+  what: 'erased' | 'merged'
+  intoId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsGuest {
   id: string
   companyId: string
@@ -617,7 +629,7 @@ export interface GuestsSlip {
   id: string
   companyId: string
   guestId: string
-  branchId: string | null
+  usualBranchId: string | null
   lastVisit: string
   detectedOn: string
   daysSince: number
@@ -1322,6 +1334,7 @@ export interface DB {
   'guests.creditFact': GuestsCreditFact
   'guests.expected': GuestsExpected
   'guests.feedback': GuestsFeedback
+  'guests.forgotten': GuestsForgotten
   'guests.guest': GuestsGuest
   'guests.habit': GuestsHabit
   'guests.health': GuestsHealth
