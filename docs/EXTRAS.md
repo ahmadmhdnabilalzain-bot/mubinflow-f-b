@@ -149,9 +149,9 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E71 | Too much: who had too many late nights, short rests or hours, told before they leave | Keeps good people | done (claude/x-team): on `/team/attendance` |
 | E72 | What each person will cost next year: visa, health card, ticket, end of service, month by month | No surprise bills | done (claude/x-team): `/team/costs` |
 | E73 | Shift handover that is read: what broke, what ran out, who is unhappy, signed by the next shift | Nothing falls between two shifts | done (claude/x-team): `/my` and `/team/handover` |
-| E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | idea |
+| E74 | Something is wrong: voids after the bill, drawer opened without a sale, discounts for the same friend, shown with the facts and never as an accusation | Stops theft fairly | done (operator): `/worth-a-look` |
 | E75 | How was your shift: one tap without a name, seen only from five people up | Trouble seen early | done (claude/x-team): on `/my` and `/team/attendance` |
-| E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | building (operator) |
+| E76 | Camera moment: from a void or a drawer count to that minute in the venue's own recording | Minutes instead of hours | done (operator): camera link on voids, refunds, drawer openings and cash differences; never tried with a real camera system |
 
 ## Money and decisions
 
@@ -177,7 +177,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E89 | Inspection report read in: the paper or PDF is kept, readable and searchable, each remark becomes a task with a person, a deadline and a photo of the repair | The owner's own wish | done (claude/segments): `/compliance/inspection` |
 | E90 | Fines book: what, where, how much, until when to pay or object, and what stops the next one | Fines are not paid twice | done (claude/x-business): `/compliance/fines`, not yet on main |
 | E91 | Report shelf: every ready-made report for the municipality, tax, tourism and labour in one place, each with when it is due and whether it is done | The owner's own wish | done (claude/segments): `/compliance/reports` |
-| E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | idea |
+| E92 | A rule changed: who it concerns, which of our settings or papers, and from which day | No owner can read every circular | done (operator): seller console → `/settings/rules` |
 | E93 | Walk round with the phone: each sign, paper and date that must hang on the wall, checked with a photo | Ready before the inspector comes | done (claude/x-business): `/compliance/walk`, not yet on main |
 | E94 | Renewals in the cash forecast: licences, visas and permits with what they cost | Never a surprise | done (claude/x-team): on `/money/cash-flow` |
 
@@ -195,4 +195,4 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | --- | --- | --- | --- |
 | E98 | Fire drill for the system: ten minutes of practice without internet or without the card machine | Nobody panics on the real day | idea |
 | E99 | Any phone becomes the spare till in a minute, and stops being one when the till is back | Never closed by a broken screen | idea |
-| E100 | Take it back: any setting changed in the last day can be undone, with who changed what | Nobody is afraid to touch it | idea |
+| E100 | Take it back: any setting changed in the last day can be undone, with who changed what | Nobody is afraid to touch it | done (operator): on Activity; general settings only |
