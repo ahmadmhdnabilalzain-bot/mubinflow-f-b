@@ -201,3 +201,81 @@ describe('waiter sections', () => {
     ).rejects.toMatchObject({ status: 404 })
   })
 })
+
+describe('the room', () => {
+  const wall = {
+    id: crypto.randomUUID(),
+    kind: 'wall' as const,
+    x: 0,
+    y: 0,
+    width: 800,
+    height: 20,
+    rotation: 0,
+  }
+  const room = { width: 800, height: 600, elements: [wall], backdrop: null }
+
+  it('keeps what is drawn, and refuses a save made from an older copy', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const id = hall?.id ?? ''
+    expect(hall?.room).toEqual({ width: null, height: null, elements: [], backdrop: null })
+    const saved = await company.owner.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } })
+    expect(saved.version).toBe(1)
+    await expect(
+      company.owner.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } }),
+    ).rejects.toMatchObject({ code: 'room_changed' })
+    // Changing the name of the area leaves the room as it is.
+    await company.owner.call(floorApi.saveArea, {
+      params: { id },
+      body: { name: 'Main hall', smoking: false, outdoor: false, licensed: false },
+    })
+    const [after] = (await company.owner.call(floorApi.getPlan)).areas
+    expect(after).toMatchObject({ name: 'Main hall', room, roomVersion: 1 })
+  })
+
+  it('lets only one of two people who draw at the same moment win', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const save = () =>
+      company.owner.call(floorApi.saveRoom, { params: { id: hall?.id ?? '' }, body: { room, version: 0 } })
+    const results = await Promise.allSettled([save(), save(), save()])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+  })
+
+  it('copies a table with its seats and features under the next free number, beside it', async () => {
+    const company = await venue()
+    const [first] = (await company.owner.call(floorApi.getPlan)).tables
+    if (!first) throw new Error('no table')
+    await company.owner.call(floorApi.saveTable, {
+      params: { id: first.id },
+      body: { ...first, combinesWith: [], features: ['view', 'accessible'] },
+    })
+    const copy = await company.owner.call(floorApi.copyTable, { params: { id: first.id } })
+    expect(copy).toMatchObject({
+      name: '19',
+      seats: first.seats,
+      areaId: first.areaId,
+      features: ['view', 'accessible'],
+      x: first.x + 50,
+    })
+    expect((await company.owner.call(floorApi.qrCards)).map((c) => c.url)).toHaveLength(19)
+  })
+
+  it('is closed to another company and to somebody who may not change the floor', async () => {
+    const company = await venue()
+    const rival = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const [table] = (await company.owner.call(floorApi.getPlan)).tables
+    const id = hall?.id ?? ''
+    await expect(
+      rival.owner.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } }),
+    ).rejects.toMatchObject({ status: 404 })
+    await expect(
+      rival.owner.call(floorApi.copyTable, { params: { id: table?.id ?? '' } }),
+    ).rejects.toMatchObject({ status: 404 })
+    const waiter = await t.person(company, 'waiter')
+    await expect(
+      waiter.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+})

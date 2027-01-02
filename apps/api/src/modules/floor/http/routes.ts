@@ -2,11 +2,13 @@ import { floorApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import {
   addTable,
+  copyTable,
   quickSetup,
   removeArea,
   removeTable,
   saveArea,
   saveLayout,
+  saveRoom,
   saveTable,
 } from '../application/editing.ts'
 import { qrCards, replaceCode } from '../application/qr.ts'
@@ -28,6 +30,8 @@ export function floorRoutes(implement: Implement): void {
   implement(floorApi.addTable, (ctx, { body }) => addTable(ctx, body))
   implement(floorApi.saveTable, (ctx, { params, body }) => saveTable(ctx, params.id, body))
   implement(floorApi.saveLayout, (ctx, { body }) => saveLayout(ctx, body))
+  implement(floorApi.saveRoom, (ctx, { params, body }) => saveRoom(ctx, params.id, body))
+  implement(floorApi.copyTable, (ctx, { params }) => copyTable(ctx, params.id))
   implement(floorApi.removeTable, (ctx, { params }) => removeTable(ctx, params.id))
   implement(floorApi.qrCards, qrCards)
   implement(floorApi.replaceCode, (ctx, { params }) => replaceCode(ctx, params.id))

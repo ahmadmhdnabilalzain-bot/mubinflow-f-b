@@ -1235,6 +1235,8 @@ export interface FloorArea {
   rowVersion: Generated<number>
   rowNode: string | null
   licensed: Generated<boolean>
+  room: DefaultedJson
+  roomVersion: Generated<number>
 }
 
 export interface FloorDiningTable {
@@ -1259,6 +1261,7 @@ export interface FloorDiningTable {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  features: Generated<string[]>
 }
 
 export interface FloorSection {
