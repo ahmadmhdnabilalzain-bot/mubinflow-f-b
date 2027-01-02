@@ -1,7 +1,7 @@
 /** Short notes between staff, each readable in the reader's own language. */
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Job } from './jobs.ts'
 
 export const NOTE_LANGUAGES = ['en', 'ar', 'hi', 'ur', 'bn', 'tl', 'ml', 'ne', 'ta'] as const
@@ -14,6 +14,12 @@ export const StaffNote = z.object({
   mine: z.boolean(),
   /** Empty: for everyone. */
   toJob: Job.nullable(),
+  /** For the people on a shift that day. */
+  toDay: IsoDate.nullable(),
+  /** An answer to one person: who it is to. */
+  toName: z.string().nullable(),
+  /** Who wrote it, to answer them. Empty for a message from the system. */
+  fromUserId: Id.nullable(),
   lang: NoteLanguage,
   body: z.string(),
   at: IsoDateTime,
@@ -45,6 +51,8 @@ export const notesApi = {
       body: z.string().trim().min(1).max(500),
       lang: NoteLanguage,
       toJob: Job.nullable(),
+      toDay: IsoDate.nullish(),
+      toUserId: Id.nullish(),
     }),
     response: Ok,
   }),
