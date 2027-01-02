@@ -27,6 +27,8 @@ interface VisitData {
   startedAt: string
   /** Who this is, when they came from a link sent to their own number. */
   guestId?: string | undefined
+  /** At a kiosk: the paired tablet, which may have a card machine of its own. */
+  deviceId?: string | undefined
 }
 
 export function visitData(ctx: Ctx): VisitData {

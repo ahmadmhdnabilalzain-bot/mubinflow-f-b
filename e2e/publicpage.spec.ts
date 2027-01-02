@@ -37,6 +37,7 @@ for (const arabic of [false, true]) {
         pickup: 'استلام',
         chat: 'تحدث معنا',
         booked: 'حجزوا',
+        yours: 'حجوزاتك',
       }
     : {
         publish: 'Publish the page',
@@ -46,6 +47,7 @@ for (const arabic of [false, true]) {
         pickup: 'Pick-up',
         chat: 'Chat with us',
         booked: 'Booked',
+        yours: 'Your bookings',
       }
   test(`the owner publishes the page and a guest from Instagram chooses (${arabic ? 'ar' : 'en'})`, async ({
     page,
@@ -93,6 +95,38 @@ for (const arabic of [false, true]) {
         return view.sources.find((s) => s.source === 'instagram')?.choices
       })
       .toBe(2)
+    // A booking made in this browser is listed with its own page. Somebody else's browser lists nothing.
+    const open = await api(page.request, reservationsApi.venue, { params: { branchId: company.branchId } })
+    const day = open.lastDate
+    const times = await api(page.request, reservationsApi.onlineTimes, {
+      params: { branchId: company.branchId },
+      query: { date: day, partySize: 2 },
+    })
+    const booked = await api(page.request, reservationsApi.onlineBook, {
+      params: { branchId: company.branchId },
+      body: {
+        date: day,
+        time: times[0]?.time ?? '',
+        partySize: 2,
+        name: 'Mona',
+        phone: '0507654321',
+        language: 'en',
+        requestKey: crypto.randomUUID(),
+      },
+    })
+    await guest.goto(`/v/${name}`)
+    await expect(guest.getByRole('region', { name: words.yours })).toHaveCount(0)
+    await guest.evaluate(
+      ([branchId, manageToken]) =>
+        localStorage.setItem('mf.guest.bookings', JSON.stringify([{ branchId, manageToken }])),
+      [company.branchId, booked.token],
+    )
+    await guest.reload()
+    await expect(guest.getByRole('region', { name: words.yours }).getByRole('link')).toHaveAttribute(
+      'href',
+      `/book/manage/${booked.token}`,
+    )
+    await expectGoodPage(guest)
     await context.close()
   })
 }
