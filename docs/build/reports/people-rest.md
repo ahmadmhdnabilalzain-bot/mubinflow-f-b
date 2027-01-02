@@ -61,3 +61,27 @@ Exported by `people/index.ts`: `certificatesOfBranch(ctx, branchId): Promise<{ c
 - **Decided, please confirm:** "late hours go into the next month" means they count in the next month's sharing. The alternative, sharing the locked month again, would take money back from people already paid.
 - Custom roles that should send announcements need the new permission.
 - `docs/CHECKLIST.md` rows 7.19.6, 7, 9, 10 and 11 can be updated after merging. I did not edit that file.
+
+## Second round (asked by the lead)
+
+### Test speed: not under 45 s
+
+| | before | after |
+| --- | --- | --- |
+| `demo.test.ts` alone, 4 cores | 79 to 84 s (once it passed at all) | 57 to 62 s |
+| `demo.test.ts` inside the whole run | 97 to 99 s | 76 s at that size; 109 s after the latest merge added to the demo |
+| whole run, 197 files | 202 to 218 s | about 210 s; 311 s now with 240 files |
+
+The cost is one 50-day story: about 322,000 database round trips of about 0.06 ms each and about 31 s of Node CPU, mostly building queries and writing to the socket. Done without testing less: prepared statements for the seed only, events delivered three at a time, and the scheduler finds finished jobs with one query (a change to the product). Tried with no clear gain: a Unix socket, `jit` and `fsync` off, fewer days of safety checks. Left for the lead: 43 days instead of 50 in the test (about 8 s, the thresholds still hold, less history), or `begin` and `set_config` in one round trip (about 5 s, touches how companies are kept apart).
+
+Slowest files at 197: demo 76 s, `deploy/box/install` 24 (real processes, backup and restore), `sync/recovery` 23 (one test waits about 21 s of real time for a venue to notice), `security/public` 18 (hundreds of requests to reach rate limits), `ordering/guest` 16 (56 tests), `cafe-rush` 10 (60 orders), `stock` 10, `guests/two-servers` 10, `demo/venues` 9, `sync/chaos` 9. The order is much the same at 240.
+
+### Staff's own screens as a phone app
+
+`/my`, the clock screen and the payslip read in English, Arabic, Hindi, Urdu, Bengali, Filipino, Malayalam, Nepali and Tamil, chosen per person and kept on the device. Added to a phone's home screen from `/my`, it opens there. A person sees their own papers that run out within 60 days. Clocking by phone with the place check now has a browser journey.
+
+**Machine-made wording, for a person to check:** every file in `apps/web/src/shared/i18n/staff/` (`hi`, `ur`, `bn`, `tl`, `ml`, `ne`, `ta`, about 207 texts each). The pay, deduction and leave words matter most: a wrong one misleads somebody about their money. Holiday names, what a person types, sign-in and alerts stay English or Arabic. The journeys read Hindi and Urdu only.
+
+### Found on the integration branch and fixed here
+
+The app did not start (`implement.public` lost in the practice guard), the demo planned the rota twice, left events undelivered, and guests' pages crashed on the plan guard. The lead has since fixed some of these the same way.
