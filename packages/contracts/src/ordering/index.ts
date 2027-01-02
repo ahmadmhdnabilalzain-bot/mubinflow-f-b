@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ServeKind } from '../compliance/index.ts'
 import { OrderGuest } from '../guests/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import {
@@ -222,6 +223,8 @@ export const Order = z.object({
   billAskedAt: IsoDateTime.nullable(),
   /** Something changed after a bill was printed. */
   changedAfterBill: z.boolean(),
+  /** The age whoever is here was checked for. Alcohol and shisha wait for it. */
+  idCheckedAge: z.int().nullable(),
   lines: z.array(OrderLine),
   discounts: z.array(Discount),
   checks: z.array(Check),
@@ -682,6 +685,20 @@ export const orderingApi = {
     summary: 'Close a check with nothing to pay',
     ...take,
     params: IdParams,
+    response: Order,
+  }),
+  idCheck: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/id-check',
+    summary: 'Answer the ID question for alcohol or shisha',
+    ...take,
+    params: IdParams,
+    body: z.object({
+      kind: ServeKind,
+      outcome: z.enum(['passed', 'refused']),
+      document: z.enum(['emirates_id', 'passport', 'driving_licence', 'gcc_id', 'none']),
+      reason: z.enum(['under_age', 'no_id']).nullish(),
+    }),
     response: Order,
   }),
   acceptGuestLines: endpoint({

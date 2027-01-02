@@ -232,7 +232,7 @@ export async function answerGuestLines(
       ctx.actor.name,
     )
     await takeOn(ctx, order)
-    await sendLines(ctx, order, lines)
+    await sendLines(ctx, order, lines, { askId: true })
   }
   await touched(ctx, orderId)
 }

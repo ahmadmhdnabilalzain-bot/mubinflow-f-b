@@ -31,7 +31,7 @@ export async function send(ctx: Ctx, orderId: string, input: BodyOf<typeof order
     : drafts.map((d) => d.id)
   if (ids.length === 0) throw conflict('nothing_to_send', 'Everything is already sent')
   await checkAgain(ctx, order, ids, input.confirmAllergy)
-  await sendLines(ctx, order, await linesById(ctx, ids), input)
+  await sendLines(ctx, order, await linesById(ctx, ids), { ...input, askId: true })
   await touched(ctx, orderId)
 }
 
@@ -54,7 +54,7 @@ export async function addLines(
   if (input.send) {
     const waiting = (await unsentLines(ctx, order)).map((d) => d.id).filter((id) => !added.includes(id))
     await checkAgain(ctx, order, waiting, input.confirmAllergy)
-    await sendLines(ctx, order, await linesById(ctx, [...waiting, ...added]), input)
+    await sendLines(ctx, order, await linesById(ctx, [...waiting, ...added]), { ...input, askId: true })
   }
   await touched(ctx, orderId)
 }

@@ -6,6 +6,7 @@ import {
   type OrderLineRequest,
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
+import { SERVING } from '@mubinflow/uae-rules'
 import type { Insertable } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -137,7 +138,10 @@ export async function priceLines(
   const lines = resolved.map((line, i): Priced => {
     const input = inputs[i] as LineInput
     const dishes = [line, ...line.parts]
-    const ages = dishes.flatMap((d) => d.item.minAge ?? (d.item.containsAlcohol ? 21 : []))
+    // An item saved with a lower age than the law's is still served from the law's.
+    const ages = dishes.flatMap((d) =>
+      d.item.containsAlcohol ? Math.max(d.item.minAge ?? 0, SERVING.alcohol.minAge) : (d.item.minAge ?? []),
+    )
     const found = conflicts[i] ?? []
     return {
       ...(input.key ? { clientKey: input.key } : {}),

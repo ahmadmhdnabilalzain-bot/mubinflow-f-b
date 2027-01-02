@@ -12,6 +12,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { type AllergyHit, useAllergyQuestion } from '@/features/ordering/allergy-question.tsx'
 import {
   type BasketLine,
   conflictsOf,
@@ -21,6 +22,7 @@ import {
   toRequest,
   useBasket,
 } from '@/features/ordering/basket.ts'
+import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -51,6 +53,8 @@ export default function CounterPage() {
   )
 }
 
+const COUNTER_ORDER = 'mf.counter.order'
+
 type Sheet = BasketLine & { isNew: boolean }
 
 const defaultsOf = (item: SellableItem) =>
@@ -77,8 +81,15 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [warning, setWarning] = useState<{ found: Allergen[]; confirm: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
-  // Kept when sending fails, so that trying again does not open a second order.
-  const opened = useRef<string | null>(null)
+  // Kept when sending fails, also over a reload, so that trying again finds the order the items are already on.
+  const opened = useRef<string | null>(localStorage.getItem(COUNTER_ORDER))
+  const remember = (id: string | null) => {
+    opened.current = id
+    if (id) localStorage.setItem(COUNTER_ORDER, id)
+    else localStorage.removeItem(COUNTER_ORDER)
+  }
+  const id = useIdQuestion(null)
+  const question = useAllergyQuestion()
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
   const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
@@ -88,7 +99,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const addChecked = (next: BasketLine) => {
     const found = conflictsOf(next, items, allergies)
     if (found.length && !next.confirmAllergy) {
-      setWarning({ found, confirm: () => basket.add({ ...next, confirmAllergy: true }) })
+      setWarning({ found, confirm: () => basket.add({ ...next, confirmAllergy: true, sawAllergens: found }) })
     } else basket.add(next)
   }
   const pick = (item: SellableItem) => {
@@ -101,21 +112,33 @@ function Counter({ menu }: { menu: SellableMenu }) {
     else basket.replace(line.key, { ...line, qty: line.qty + by })
   }
 
-  const pay = async () => {
+  /** `hits` are the dishes the cashier just said yes to. */
+  const pay = async (hits?: AllergyHit[]) => {
     setBusy(true)
+    const lines = basket.lines.map((l) => {
+      const hit = hits?.find((h) => h.key === l.key)
+      return toRequest(hit ? { ...l, confirmAllergy: true, sawAllergens: hit.allergens } : l)
+    })
     try {
-      opened.current ??= (await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id
-      const path = { params: { id: opened.current } }
+      // An order that was paid or cancelled meanwhile is not added to.
+      if (opened.current) {
+        const before = await call(orderingApi.order, { params: { id: opened.current } }).catch(() => null)
+        if (before?.status !== 'open') remember(null)
+      }
+      if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
+      const path = { params: { id: opened.current as string } }
       if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
       const order = await call(orderingApi.addLines, {
         ...path,
-        body: { lines: basket.lines.map(toRequest), send: true },
+        body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
       })
       basket.clear()
+      remember(null)
       const check = order.checks.find((c) => c.status === 'open')
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
-      toast('error', errorText(error))
+      if (id.ask(error, () => void pay(hits), opened.current ?? undefined)) return
+      if (!question.ask(error, (yes) => void pay(yes))) toast('error', errorText(error))
     } finally {
       setBusy(false)
     }
@@ -220,6 +243,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
           {words.allergens(warning?.found ?? [])}
         </p>
       </Dialog>
+      {id.dialog}
+      {question.dialog}
       {finding && (
         <FindGuest
           onClose={() => setFinding(false)}

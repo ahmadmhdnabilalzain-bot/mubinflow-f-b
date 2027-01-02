@@ -15,6 +15,7 @@ import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { dueBy, nextState, stationFor } from '../domain/kitchen.ts'
+import { assertIdChecked } from './id-check.ts'
 import { checkServing } from './serving.ts'
 import { readSettings } from './settings.ts'
 import { about, allergiesOf, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -88,10 +89,17 @@ export async function sendLines(
   ctx: Ctx,
   order: OrderRow,
   lines: readonly LineRow[],
-  options: { holdCourses?: readonly number[]; rush?: boolean } = {},
+  options: {
+    holdCourses?: readonly number[]
+    rush?: boolean
+    /** Staff sending, as opposed to food already paid for: the ID question must have been answered. */
+    askId?: boolean
+  } = {},
 ): Promise<void> {
   if (lines.length === 0) return
   await checkServing(ctx, order, order.channel, lines)
+  // After the law's own "no": nobody is asked for an ID for what may not be sold anyway.
+  if (options.askId) assertIdChecked(ctx, order, lines)
   const stations = await listStations(ctx)
   const { releaseLeadMinutes } = await readSettings(ctx)
   const releaseAt = order.dueAt

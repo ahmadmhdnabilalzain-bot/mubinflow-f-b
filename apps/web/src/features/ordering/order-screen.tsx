@@ -29,6 +29,7 @@ import {
 } from './basket.ts'
 import { BillDialog } from './bill-dialog.tsx'
 import { Chip } from './choice-chip.tsx'
+import { ageAsked, useIdQuestion } from './id-question.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { MenuPane } from './menu-pane.tsx'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
@@ -85,7 +86,8 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   // What the server already has leaves the basket: the answer to a send can be lost while the send itself arrived.
   useEffect(() => basket.setLines((all) => stillToSend(all, order.lines)), [order.lines, basket.setLines])
 
-  const put = (next: BasketLine) => setLast(basket.add(next))
+  const id = useIdQuestion(order)
+  const put = (next: BasketLine) => id.ensure(ageAsked(next, items), () => setLast(basket.add(next)))
   /** Adds at once, unless the guest is allergic to something in it. */
   const addChecked = (item: SellableItem, next: BasketLine) => {
     const found = conflictsOf(next, items, allergies)
@@ -164,6 +166,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         })
       : basket.lines
     const onError = (e: unknown) => {
+      if (id.ask(e, () => submit(hits))) return
       if (!sendQuestion.ask(e, submit)) toast('error', errorText(e))
     }
     // Only a yes about dishes that were on the order before covers those.
@@ -191,6 +194,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       { params: { id: order.id }, body: { accept: true, confirmAllergy } },
       {
         onError: (e) => {
+          if (id.ask(e, () => accept(confirmAllergy))) return
           if (!acceptQuestion.ask(e, () => accept(true))) toast('error', errorText(e))
         },
       },
@@ -448,7 +452,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           onClose={() => setSheet(null)}
           onSave={(next) => {
             if (sheet.isNew) put(next)
-            else basket.replace(sheet.key, next)
+            else id.ensure(ageAsked(next, items), () => basket.replace(sheet.key, next))
             setSheet(null)
           }}
           onRemove={
@@ -490,6 +494,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           </p>
         </Dialog>
       )}
+      {id.dialog}
       {sendQuestion.dialog}
       {acceptQuestion.dialog}
       {line && <LineDialog order={order} line={line} onClose={() => setLine(null)} />}

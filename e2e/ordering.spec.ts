@@ -77,7 +77,12 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   const warning = phone.getByRole('dialog', { name: 'Allergy check' })
   await expect(warning).toContainText('nuts')
   await warning.getByRole('button', { name: 'Add anyway, guest agrees' }).click()
+  // Alcohol: the till asks for an ID before it goes on the order.
   await menuItem(phone, 'Mojito').click()
+  const idCheck = phone.getByRole('dialog', { name: 'Check the ID' })
+  await expect(idCheck).toContainText('21 or older')
+  await idCheck.getByRole('button', { name: 'Emirates ID' }).click()
+  await expect(idCheck).toHaveCount(0)
   await menuItem(phone, 'Latte').click()
   await menuItem(phone, 'Latte').click()
   await phone.getByLabel('Search the menu').fill('steak')
@@ -198,6 +203,7 @@ test('a lost answer does not order twice, and a pre-order shows when it is wante
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'All', exact: true }).click()
   await menuItem(page, 'Mojito').click()
+  await page.getByRole('dialog', { name: 'Check the ID' }).getByRole('button', { name: 'Passport' }).click()
   await send(page).click()
   await expect(table(page, 'T1')).toContainText('Ordered')
   const order = (await api(page.request, orderingApi.board, { branchId })).orders.find((o) =>
@@ -270,6 +276,16 @@ test('an extra is taken twice, and the kitchen marks a dish sold out from its ow
   ).toBeVisible()
 })
 
+test('a beer at the counter waits for an ID', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Mojito').click()
+  await page.getByRole('button', { name: 'Take payment' }).click()
+  const idCheck = page.getByRole('dialog', { name: 'Check the ID' })
+  await idCheck.getByRole('button', { name: 'GCC ID card' }).click()
+  await expect(page).toHaveURL(/\/pos\/pay\//)
+})
+
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
   await page.setViewportSize(PHONE)
@@ -277,6 +293,7 @@ test('the bill is split, shown and traced in the order history', async ({ page }
   await table(page, 'T3').click()
   await menuItem(page, 'Margherita').click()
   await menuItem(page, 'Mojito').click()
+  await page.getByRole('dialog', { name: 'Check the ID' }).getByRole('button', { name: 'Passport' }).click()
   await send(page).click()
   await table(page, 'T3').click()
   await page.getByRole('button', { name: 'Bill', exact: true }).click()
@@ -342,6 +359,11 @@ for (const lang of ['en', 'ar'] as const) {
     const branchId = company.branchId
     const order = await api(page.request, orderingApi.openOrder, {
       body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+      branchId,
+    })
+    await api(page.request, orderingApi.idCheck, {
+      params: { id: order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
       branchId,
     })
     const full = await api(page.request, orderingApi.addLines, {

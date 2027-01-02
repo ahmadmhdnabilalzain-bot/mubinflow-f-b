@@ -4,6 +4,7 @@ import { bill, closeFree, printBill, setBuyer, split } from '../application/chec
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
+import { answerIdCheck } from '../application/id-check.ts'
 import {
   bumpLine,
   bumpTicket,
@@ -116,6 +117,10 @@ export function orderingRoutes(implement: Implement): void {
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
+  implement(api.idCheck, async (ctx, { params, body }) => {
+    await answerIdCheck(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
   implement(api.acceptGuestLines, async (ctx, { params, body }) => {
     await answerGuestLines(ctx, params.id, body)
     return orderView(ctx, params.id)

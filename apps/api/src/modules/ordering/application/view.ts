@@ -159,6 +159,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     closedAt: row.closedAt,
     billAskedAt: row.billAskedAt,
     changedAfterBill: row.changedAfterBill,
+    idCheckedAge: row.idCheckedAge,
     lines,
     discounts: state.discounts.map((d) => ({
       id: d.id,

@@ -1,6 +1,6 @@
 import { Allergen, type Channel, type Order, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
 import { placeGuestOrder } from '../modules/ordering/index.ts'
-import { ApiError } from '../platform/local-client.ts'
+import { ApiError, type Client } from '../platform/local-client.ts'
 import type { Crew } from './crew.ts'
 import type { DemoGuest } from './guests.ts'
 import type { DemoDish } from './menu.ts'
@@ -63,6 +63,21 @@ function choose({ venue: { dice }, dishes: all }: House, party: Party, away = fa
   }))
 }
 
+/** Does something with alcohol or shisha in it, showing an ID when the till asks for one. */
+async function withId(client: Client, orderId: string, work: () => Promise<unknown>): Promise<void> {
+  try {
+    await work()
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'id_check') throw error
+    const { kind } = error.details as { kind: 'alcohol' | 'shisha' }
+    await client.call(orderingApi.idCheck, {
+      params: { id: orderId },
+      body: { kind, outcome: 'passed', document: 'emirates_id' },
+    })
+    await work()
+  }
+}
+
 /** Sends the order to the kitchen. When something would hurt the guest, the waiter offers the rest. */
 async function takeOrder(
   house: House,
@@ -74,7 +89,7 @@ async function takeOrder(
   const send = (wanted: OrderLineRequest[]) =>
     client.call(orderingApi.addLines, { params: { id: orderId }, body: { lines: wanted, send: true } })
   try {
-    await send(lines)
+    await withId(client, orderId, () => send(lines))
   } catch (error) {
     if (!(error instanceof ApiError) || error.code !== 'allergy') throw error
     const unsafe = new Set((error.details as { lines: { index: number }[] }).lines.map((l) => l.index))
@@ -175,10 +190,10 @@ export function atTable(house: House, party: Party, sitDown: () => Promise<strin
     )
     // Shisha waits until somebody has seen an ID.
     if (placed.waitingLineIds.length > 0) {
-      await (await crew.signIn(waiter)).call(orderingApi.acceptGuestLines, {
-        params: { id: placed.orderId },
-        body: { accept: true },
-      })
+      const client = await crew.signIn(waiter)
+      await withId(client, placed.orderId, () =>
+        client.call(orderingApi.acceptGuestLines, { params: { id: placed.orderId }, body: { accept: true } }),
+      )
     }
     return placed.orderId
   }
