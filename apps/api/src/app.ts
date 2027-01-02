@@ -100,6 +100,20 @@ export async function buildApp(
     },
     strictTransportSecurity: config.publicUrl.startsWith('https:'),
   })
+  // A restaurant puts its booking page into its own website. Only that page: it holds no sign-in, so a frame around
+  // it can steal nothing. A guest's private link and every other page refuse to be framed.
+  const framable = /^\/book\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(\?|$)/i
+  http.addHook('onSend', async (request, reply, payload) => {
+    if (request.method === 'GET' && framable.test(request.url)) {
+      const policy = reply.getHeader('content-security-policy')
+      reply.header(
+        'content-security-policy',
+        String(policy).replace("frame-ancestors 'self'", 'frame-ancestors *'),
+      )
+      reply.removeHeader('x-frame-options')
+    }
+    return payload
+  })
   await http.register(cookie)
   await http.register(rateLimit, { global: false, allowList: () => config.env === 'test' })
   await http.register(multipart)

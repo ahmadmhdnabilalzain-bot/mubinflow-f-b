@@ -25,12 +25,31 @@ export function IncomingCall() {
   return can('inbox.calls') ? <Calls /> : null
 }
 
+const CLOSED = 'mf.calls.closed'
+
+/** A card closed stays closed, also after the screen is reloaded. A few are enough: a call rings for minutes. */
+const closedCalls = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(CLOSED) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+const close = (id: string): string[] => {
+  const next = [...closedCalls(), id].slice(-30)
+  localStorage.setItem(CLOSED, JSON.stringify(next))
+  return next
+}
+
+/** A phone has no room for an open card over the work: it starts folded there. */
+const narrow = () => window.matchMedia('(max-width: 639px)').matches
+
 function Calls() {
   const t = useT('inbox')
   const { pathname } = useLocation()
   // 'inbox' too: a booking changed or cancelled from the card shows at once.
   const ringing = useApi(inboxApi.ringing, { live: ['inbox.calls', 'inbox'], every: 30_000 })
-  const [closed, setClosed] = useState<string[]>([])
+  const [closed, setClosed] = useState<string[]>(closedCalls)
   const calls = (ringing.data ?? []).filter((c) => !closed.includes(c.id))
   if (calls.length === 0) return null
   return (
@@ -41,11 +60,12 @@ function Calls() {
         'fixed z-30 grid max-h-[75dvh] gap-2 overflow-y-auto',
         BUSY.test(pathname)
           ? 'inset-x-2 top-1 mx-auto max-w-96'
-          : 'start-2 end-2 bottom-2 sm:end-auto sm:w-96',
+          : // At the top on a phone, where it covers a heading and not the buttons of a list.
+            'start-2 end-2 top-1 sm:top-auto sm:end-auto sm:bottom-2 sm:w-96',
       )}
     >
       {calls.map((call) => (
-        <CallCard key={call.id} call={call} onClose={() => setClosed((all) => [...all, call.id])} />
+        <CallCard key={call.id} call={call} onClose={() => setClosed(close(call.id))} />
       ))}
     </aside>
   )
@@ -58,7 +78,7 @@ function CallCard({ call, onClose }: { call: Call; onClose: () => void }) {
   const toast = useToast()
   // Decided when the call arrives: whatever is going on then is not pushed aside.
   const [open, setOpen] = useState(
-    () => !BUSY.test(window.location.pathname) && !document.querySelector('[role="dialog"]'),
+    () => !narrow() && !BUSY.test(window.location.pathname) && !document.querySelector('[role="dialog"]'),
   )
   const [note, setNote] = useState('')
   const save = useAction(inboxApi.note, {
@@ -98,9 +118,11 @@ function CallCard({ call, onClose }: { call: Call; onClose: () => void }) {
           <X className="size-5" aria-hidden />
         </IconButton>
       </header>
-      {!open && caller.guest && caller.guest.allergies.length > 0 && (
-        <p className="px-3 pb-2 text-sm font-semibold text-danger">{t('has_allergies')}</p>
-      )}
+      {!open &&
+        ((caller.guest?.allergies.length ?? 0) > 0 ||
+          [...caller.today, ...caller.next].some(
+            (b) => b.status !== 'cancelled' && b.allergies.length > 0,
+          )) && <p className="px-3 pb-2 text-sm font-semibold text-danger">{t('has_allergies')}</p>}
       {open && (
         <div className="grid gap-3 border-t border-line p-3">
           <CallerFacts caller={caller} />
