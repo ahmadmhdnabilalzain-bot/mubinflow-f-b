@@ -557,6 +557,40 @@ export const LateEntry = z.object({
 })
 export type LateEntry = z.infer<typeof LateEntry>
 
+export const MONTH_STEPS = [
+  'over',
+  'sales_matched',
+  'bills_in',
+  'cash_explained',
+  'bank_imported',
+  'bank_matched',
+  'cheques_done',
+  'loans_paid',
+  'payroll',
+  'payouts_waiting',
+] as const
+export const MonthEnd = z.object({
+  month: z.string(),
+  from: IsoDate,
+  to: IsoDate,
+  steps: z.array(
+    z.object({
+      key: z.enum(MONTH_STEPS),
+      done: z.boolean(),
+      count: z.int(),
+      amountFils: z.int(),
+      /** Where it is done. */
+      link: z.string().nullable().optional(),
+      /** Worth knowing, nothing to do. */
+      info: z.boolean().optional(),
+    }),
+  ),
+  closedThrough: IsoDate.nullable(),
+  closed: z.boolean(),
+  canClose: z.boolean(),
+})
+export type MonthEnd = z.infer<typeof MonthEnd>
+
 export const FORECAST_KINDS = [
   'sales',
   'settlements',
@@ -1140,5 +1174,15 @@ export const ledgerApi = {
     access: 'ledger.receivables',
     params: IdParams,
     response: Ok,
+  }),
+
+  monthEnd: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/month-end',
+    summary: 'What is left to do before a month is closed',
+    access: 'ledger.view',
+    query: z.object({ month: Month }),
+    response: MonthEnd,
   }),
 }

@@ -17,6 +17,7 @@ import {
 import { closePeriod, getLock, journal, lateEntries, postManual, reverse } from '../application/journal.ts'
 import { addLoan, listLoans, payInstalment, settleLoan } from '../application/loans.ts'
 import { moneyBalances, transfer } from '../application/money.ts'
+import { monthEnd } from '../application/month-end.ts'
 import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../application/payables.ts'
 import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
@@ -164,4 +165,5 @@ export function ledgerRoutes(implement: Implement): void {
     await recordReminder(ctx, params.id)
     return ok
   })
+  implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
 }
