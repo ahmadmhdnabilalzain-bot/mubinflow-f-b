@@ -77,6 +77,8 @@ function InPlan({ path, children }: { path: string; children: ReactNode }) {
   )
 }
 
+const SIGNED_IN: readonly PageRoute['area'][] = ['console', 'pos', 'print']
+
 function toRoute(route: PageRoute): RouteObject {
   const Page: ComponentType = lazy(route.page)
   const loaded = (
@@ -85,9 +87,15 @@ function toRoute(route: PageRoute): RouteObject {
     </Suspense>
   )
   const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
-  const planned = featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
+  // What fits the plan and the kind of branch is asked of somebody signed in. Guests' pages have nobody to ask.
+  const signedIn = SIGNED_IN.includes(route.area)
+  const planned = signedIn && featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
   const page =
-    route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned
+    signedIn && (route.venues || route.group || route.needsTables) ? (
+      <ForVenue route={route}>{planned}</ForVenue>
+    ) : (
+      planned
+    )
   return {
     path: `/${route.path}`,
     element: route.permission ? <Allowed route={route}>{page}</Allowed> : page,
