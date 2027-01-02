@@ -34,7 +34,9 @@ describe('allergen names', () => {
 
   it('are all there in a staff language that has any of them', () => {
     for (const { path, texts } of staff) {
-      for (const prefix of new Set(Object.keys(texts).flatMap((k) => k.match(/^\w+:allergen\./)?.[0] ?? []))) {
+      for (const prefix of new Set(
+        Object.keys(texts).flatMap((k) => k.match(/^\w+:allergen\./)?.[0] ?? []),
+      )) {
         expect([path, prefix, namesIn(texts, prefix)]).toEqual([path, prefix, expected])
       }
     }
