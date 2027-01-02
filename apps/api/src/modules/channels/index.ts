@@ -14,6 +14,7 @@ addHealthCheck((ctx) => deliveryHealth(ctx, async () => !(await venueLink(ctx.se
 export { listApps } from './application/setup.ts'
 // For the connections page: the ways orders can arrive by themselves.
 export { deliveryCompanies } from './infrastructure/delivery/registry.ts'
+export { courierCompanies } from './infrastructure/riders/registry.ts'
 
 export const channelsModule: AppModule = {
   name: 'channels',

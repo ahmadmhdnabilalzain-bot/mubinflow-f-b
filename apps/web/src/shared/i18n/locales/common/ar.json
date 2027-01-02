@@ -159,5 +159,7 @@
   "paper_head.period": "الفترة: من {from} إلى {to}",
   "paper_head.printed": "طُبع في {date}",
   "errors.connect_in_cloud": "اربطوا التطبيق من النظام السحابي لا من جهاز الفرع.",
-  "errors.connection_incomplete": "أكملوا كل ما تطلبه هذه الشركة."
+  "errors.connection_incomplete": "أكملوا كل ما تطلبه هذه الشركة.",
+  "errors.courier_partner_only": "تتيح هذه الشركة الربط لشركائها فقط. احجزوا من تطبيقها.",
+  "errors.courier_no_answer": "لم تقبل شركة التوصيل الطلب. حاولوا مجدداً أو استعينوا بسائق."
 }

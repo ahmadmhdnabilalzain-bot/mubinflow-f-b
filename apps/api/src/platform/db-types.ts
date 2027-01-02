@@ -536,6 +536,20 @@ export interface ChannelsCourier {
   rowNode: string | null
 }
 
+export interface ChannelsCourierConnection {
+  id: string
+  companyId: string
+  branchId: string
+  courierId: string
+  fields: DefaultedJson
+  sealedFields: string | null
+  secretKeys: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsCourierInvoice {
   id: string
   companyId: string
@@ -6912,6 +6926,7 @@ export interface DB {
   'channels.cashHanded': ChannelsCashHanded
   'channels.complaint': ChannelsComplaint
   'channels.courier': ChannelsCourier
+  'channels.courierConnection': ChannelsCourierConnection
   'channels.courierInvoice': ChannelsCourierInvoice
   'channels.courierJob': ChannelsCourierJob
   'channels.delivery': ChannelsDelivery

@@ -454,10 +454,13 @@ export type Driver = z.infer<typeof Driver>
 export const DeliveryState = z.enum(['waiting', 'assigned', 'out', 'delivered', 'failed'])
 export type DeliveryState = z.infer<typeof DeliveryState>
 
-export const CourierProvider = z.enum(['practice'])
+/** 'practice', or a company of the courier registry. */
+export const CourierProvider = z.string().max(40)
 export type CourierProvider = z.infer<typeof CourierProvider>
 
 export const CourierAccountInput = z.object({
+  /** What the company asks for. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   name: z.string().trim().min(1).max(60),
   provider: CourierProvider,
   /** Called by itself when no driver of our own is free. */
@@ -466,6 +469,9 @@ export const CourierAccountInput = z.object({
 })
 export type CourierAccountInput = z.input<typeof CourierAccountInput>
 export const CourierAccount = z.object({
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
   id: Id,
   name: z.string(),
   provider: CourierProvider,
@@ -939,6 +945,14 @@ export const channelsApi = {
       proofFileId: Id.nullish(),
     }),
     response: Ok,
+  }),
+  courierCompanies: endpoint({
+    method: 'GET',
+    path: '/channels/courier-companies',
+    summary: 'The courier companies that can be chosen, and what each asks for',
+    ...branch,
+    access: 'channels.manage',
+    response: z.array(ConnectorInfo),
   }),
   couriers: endpoint({
     method: 'GET',

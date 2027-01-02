@@ -285,7 +285,7 @@
   "track.gone": "هذا الرابط لا يخص أي طلب",
   "errors.invoice_checked": "تمت مراجعة هذه الفاتورة من قبل.",
   "errors.has_driver": "أزل الطلب من السائق أولاً.",
-  "errors.courier_not_here": "مندوب التجربة غير متاح على النظام الفعلي.",
+  "errors.courier_not_here": "شركة التوصيل هذه غير مُعدّة على هذا النظام.",
   "errors.courier_price_changed": "تغيّر السعر. اطلبه من جديد.",
   "errors.courier_has_food": "المندوب استلم الطعام بالفعل.",
   "errors.courier_no_cash": "استلم الدفع أولاً: شركة التوصيل لا تحصّل النقد.",
@@ -403,7 +403,6 @@
   "courier.name": "الاسم",
   "courier.practice_off": "مندوب تجربة: غير متاح على النظام الفعلي",
   "courier.practice": "مندوب تجربة: لن يأتي أحد",
-  "courier.only_practice": "المتاح مندوب التجربة فقط. ربط شركة حقيقية يحتاج حساباً لديها.",
   "courier.none_hint": "اطلب مندوب شركة أخرى عندما يكون سائقوك مشغولين.",
   "courier.none": "لا توجد شركة توصيل بعد",
   "courier.change": "تعديل",
@@ -476,5 +475,9 @@
   "ads.take_back": "عكس القيد",
   "errors.already_reversed": "سبق عكس هذا القيد.",
   "audit.ad_spend_added": "سُجّل إعلان",
-  "audit.ad_spend_reversed": "عُكس قيد إعلان"
+  "audit.ad_spend_reversed": "عُكس قيد إعلان",
+  "courier.through": "شركة التوصيل",
+  "courier.practice_company": "مندوب تجريبي",
+  "courier.connected": "مربوط بحسابكم",
+  "courier.not_here": "مفاتيحها ليست على هذا الجهاز"
 }
