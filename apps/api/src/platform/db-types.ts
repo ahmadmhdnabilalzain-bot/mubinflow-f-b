@@ -4795,6 +4795,7 @@ export interface PaymentsOwedRefund {
   rowVersion: Generated<number>
   rowNode: string | null
   parts: DefaultedJson
+  byItself: Generated<boolean>
 }
 
 export interface PaymentsPayLink {
@@ -4996,7 +4997,7 @@ export interface PaymentsTestSession {
   companyId: string
   branchId: string
   amountFils: number
-  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable' | 'refuses'>
+  state: Generated<'pending' | 'paid' | 'failed' | 'unreachable' | 'refuses' | 'drops'>
   description: string
   language: Generated<string>
   successUrl: string
@@ -5005,6 +5006,7 @@ export interface PaymentsTestSession {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  refunds: DefaultedJson
 }
 
 export interface PaymentsValueBuyer {
@@ -6525,8 +6527,8 @@ export interface ReservationsReservation {
   aheadFils: Generated<number>
   aheadRule: NullableJson
   aheadRefund: 'due' | 'done' | null
-  beforeRaise: NullableJson
   occasionDone: Generated<string[]>
+  beforeRaise: NullableJson
 }
 
 export interface ReservationsRules {

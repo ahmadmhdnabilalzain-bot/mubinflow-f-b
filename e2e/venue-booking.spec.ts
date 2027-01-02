@@ -353,6 +353,12 @@ test('the host sends back what cannot be served, and the guest is told', async (
 
   await guest.reload()
   await expect(guest.getByText('No more dough tonight')).toBeVisible()
+  // What the payment company has done, not a promise.
+  await expect(guest.getByTestId('refund')).toContainText('was sent back on', { timeout: 30_000 })
+  await expectGoodPage(guest)
+  await guest.evaluate(() => localStorage.setItem('mf.lang', 'ar'))
+  await guest.reload()
+  await expect(guest.getByTestId('refund')).toContainText('أُعيد مبلغ')
   await guest.close()
 })
 

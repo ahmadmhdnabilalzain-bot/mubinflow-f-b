@@ -37,14 +37,15 @@ import {
 export default function MyBookingPage() {
   const t = useT('reservations')
   const { token = '' } = useParams()
-  // Somebody in a queue watches their place: asked again every few seconds.
-  const [queued, setQueued] = useState(false)
+  // Somebody in a queue watches their place, and money on its way is watched until the payment company has it.
+  const [watching, setWatching] = useState(false)
   const booking = useApi(reservationsApi.myBooking, {
     params: { token },
-    ...(queued ? { every: 15_000 } : {}),
+    ...(watching ? { every: 15_000 } : {}),
   })
   const waiting = booking.data?.status === 'waiting' || booking.data?.status === 'ready'
-  if (waiting !== queued) setQueued(waiting)
+  const watched = waiting || booking.data?.refund?.state === 'sending'
+  if (watched !== watching) setWatching(watched)
   return (
     <GuestShell>
       <h1 className="mb-4 text-2xl font-semibold">{t('guest.yours')}</h1>
@@ -168,6 +169,14 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {!['booked', 'waiting', 'ready'].includes(booking.status) && (
           <p role="status" className="font-medium">
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
+          </p>
+        )}
+        {booking.refund && (
+          <p role="status" className="rounded-card border border-line bg-surface p-3" data-testid="refund">
+            {t(`refund.${booking.refund.state}`, {
+              amount: format.money(booking.refund.fils),
+              date: booking.refund.sentAt ? format.date(booking.refund.sentAt) : '',
+            })}
           </p>
         )}
         {(booking.depositFils > 0 || booking.depositPaidFils > 0) && (

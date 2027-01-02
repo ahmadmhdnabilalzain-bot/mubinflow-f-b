@@ -460,7 +460,7 @@
   "ahead.id_at_table": "Bring your ID. It is seen at your table before this is served.",
   "ahead.cancel_back": "The {amount} you paid for food and drinks is sent back to you.",
   "ahead.cancel_kept": "The {amount} you paid for food and drinks is not refunded.",
-  "ahead.cancel_choice": "{amount} was paid ahead. If the venue is cancelling, choose \"Our doing or excused\": it is all sent back. If the guest is cancelling, their refund rule applies.",
+  "ahead.cancel_choice": "{amount} was paid ahead. If the venue is cancelling, choose \"Our doing or excused\": it is sent back to the card through the payment company. If the guest is cancelling, their refund rule applies.",
   "ahead.id_needed": "Alcohol or shisha is paid and waiting. See the guest's ID first.",
   "ahead.document": "Document seen",
   "ahead.document.emirates_id": "Emirates ID",
@@ -547,5 +547,8 @@
   "tonight.avoids": "Avoids: {names}",
   "tonight.complaint": "Unhappy on {day} ({rating} of 5):",
   "guest.private": "A large group or a private event?",
-  "audit.raise_lapsed": "let an unpaid change to a booking lapse"
+  "audit.raise_lapsed": "let an unpaid change to a booking lapse",
+  "refund.sending": "{amount} is on its way back to you.",
+  "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
+  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it."
 }

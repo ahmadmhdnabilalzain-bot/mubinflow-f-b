@@ -386,6 +386,7 @@
   "audit.fired": "fired a held course",
   "audit.recalled": "brought a ticket back",
   "audit.line_cancelled": "cancelled an item",
+  "audit.ahead_given_up": "gave up food ordered ahead",
   "audit.discount_given": "gave a discount",
   "audit.discount_removed": "removed a discount",
   "audit.tables_changed": "changed tables",
