@@ -418,10 +418,12 @@ export function CorporateTaxPaper() {
               note={
                 data.smallBusinessRelief
                   ? t('tax.relief')
-                  : t('tax.rate', {
-                      threshold: format.money(data.thresholdFils),
-                      rate: format.percent(data.rateBp),
-                    })
+                  : data.profile?.freeZonePerson === 'yes'
+                    ? t('tax.rate_free_zone', { rate: format.percent(data.rateBp) })
+                    : t('tax.rate', {
+                        threshold: format.money(data.thresholdFils),
+                        rate: format.percent(data.rateBp),
+                      })
               }
             />
             <dl className="grid gap-1 rounded-card border border-line bg-surface p-5">

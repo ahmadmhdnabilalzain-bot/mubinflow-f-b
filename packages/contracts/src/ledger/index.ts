@@ -1015,6 +1015,7 @@ export const ledgerApi = {
     path: '/ledger/corporate-tax/profile',
     summary: 'Free zone and tax group answers, and the years already filed',
     access: 'ledger.manage',
+    wholeCompany: true,
     body: CorporateTaxProfile,
     response: CorporateTaxProfile,
   }),

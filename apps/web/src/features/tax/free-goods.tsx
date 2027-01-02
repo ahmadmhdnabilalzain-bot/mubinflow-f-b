@@ -75,7 +75,9 @@ function Report({ data, entityId }: { data: FreeSupplyReport; entityId: string |
         <p className="text-ink-soft">{t('free.empty')}</p>
       ) : (
         <>
-          <ExportButton fileName={t('free.title')} rows={data.entries} columns={columns} />
+          <div>
+            <ExportButton fileName={t('free.title')} rows={data.entries} columns={columns} />
+          </div>
           <Table
             caption={t('free.title')}
             rows={data.entries}

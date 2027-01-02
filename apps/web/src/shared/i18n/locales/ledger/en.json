@@ -675,5 +675,6 @@
   "tax.answer_no": "No",
   "tax.mark_filed": "Mark the {year} return as filed",
   "tax.filed": "The {year} return is marked as filed.",
-  "audit.corporate_tax_profile_saved": "Saved the corporate tax answers"
+  "audit.corporate_tax_profile_saved": "Saved the corporate tax answers",
+  "tax.rate_free_zone": "{rate} on all taxable profit (Free Zone Person)"
 }

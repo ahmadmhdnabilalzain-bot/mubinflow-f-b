@@ -681,5 +681,6 @@
   "tax.answer_no": "لا",
   "tax.mark_filed": "تسجيل إقرار سنة {year} على أنه قُدّم",
   "tax.filed": "سُجّل أن إقرار سنة {year} قُدّم.",
-  "audit.corporate_tax_profile_saved": "حفظ إجابات ضريبة الشركات"
+  "audit.corporate_tax_profile_saved": "حفظ إجابات ضريبة الشركات",
+  "tax.rate_free_zone": "{rate} على كامل الربح الخاضع (شخص في منطقة حرة)"
 }
