@@ -12,7 +12,9 @@ import { rowsOfBranch } from './hardware.ts'
 export const STUCK_SECONDS = 20
 
 export interface Doc {
-  rows: Row[]
+  rows?: Row[]
+  /** On a card payment: the till that sent it. */
+  tillId?: string | null
   /** On a kitchen ticket: the cancellations it already left out, so no slip follows for them. */
   cancelledSeen?: string[]
   openDrawer?: boolean
@@ -134,7 +136,7 @@ export async function jobView(ctx: Ctx, id: string): Promise<PrintJob & { grams:
 /** What is added above the rows when a page is a copy or came out of another printer. */
 export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
   const doc = job.doc as Doc | null
-  if (!doc) return []
+  if (!doc?.rows) return []
   const mark: Row[] = []
   if (job.copy) {
     const copy = words('paper.copy')

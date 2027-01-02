@@ -38,7 +38,7 @@ export async function hello(ctx: Ctx, input: BodyOf<typeof devicesApi.bridgeHell
 async function bytesOf(ctx: Ctx, job: JobRow, printer: PeripheralRow): Promise<Uint8Array | null> {
   if (job.kind === 'drawer') return drawerOnly()
   const doc = job.doc as Doc | null
-  if (!doc) return null
+  if (!doc?.rows) return null
   const dots = await render(await rowsToPrint(ctx, job), printer.widthDots)
   return page(dots, { cut: printer.cuts, drawer: (doc.openDrawer ?? false) && printer.drawer })
 }

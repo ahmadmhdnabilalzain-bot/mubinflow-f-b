@@ -14,5 +14,7 @@ export const devicesEvents = {
     result: z.enum(['approved', 'declined', 'cancelled', 'unsure']),
     /** The number on the terminal's slip. */
     slip: z.string().nullable(),
+    /** The till that sent the amount, for what is printed after it. */
+    tillId: z.string().nullable().optional(),
   }),
 } satisfies EventDefs

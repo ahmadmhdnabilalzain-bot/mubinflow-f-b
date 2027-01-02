@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { devicesApi, identityApi } from '@mubinflow/contracts'
+import { devicesApi, identityApi, paymentsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { Bridge, pair } from '../apps/bridge/src/bridge.ts'
 import { type FakePrinter, fakePrinter, readPage } from '../apps/bridge/test/fake-printer.ts'
@@ -269,5 +269,42 @@ test('a weight label is printed and read back by the scanner on the order', asyn
   await expect(page.getByRole('complementary')).toContainText('Steak')
   await expect(page.getByRole('complementary')).toContainText('350 g')
   await bridge.stop()
+  printer.close()
+})
+
+test('cash at the counter prints the receipt and opens the drawer', async ({ page, baseURL }) => {
+  const { company } = await venue(page)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  const printer = await fakePrinter()
+  const bridge = await hardware(page, company, printer, baseURL ?? '')
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: {
+      kind: 'printer',
+      name: 'Counter printer',
+      connection: 'network',
+      address: printer.address,
+      drawer: true,
+      routes: [{ use: 'receipt' }],
+    },
+  })
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+  const drawerKicks = () => printer.pages.filter((p) => readPage(p).drawer).length
+
+  await page.goto('/pos/counter')
+  await item(page, 'Latte').click()
+  await page.getByRole('button', { name: 'Take payment', exact: true }).click()
+  await page.getByRole('button', { name: '50.00', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
+  await expect.poll(drawerKicks).toBe(1)
+
+  await page.getByRole('button', { name: 'Print receipt', exact: true }).click()
+  await expect(page.getByText('Sent to the receipt printer')).toBeVisible()
+  bridge.stop()
   printer.close()
 })

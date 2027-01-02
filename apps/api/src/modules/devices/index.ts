@@ -8,6 +8,7 @@ export { openDrawer, printReceipt, printReport, type ReceiptRequest } from './ap
 export {
   askTerminalPayment,
   cancelTerminalPayment,
+  hasTerminal,
   startTerminalPayment,
   type TerminalPayment,
   terminalPayment,

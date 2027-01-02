@@ -2,7 +2,7 @@ import type { BridgeResult } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { rowsOfBranch } from './hardware.ts'
-import { type JobRow, queue } from './jobs.ts'
+import { type Doc, type JobRow, queue } from './jobs.ts'
 
 /** A terminal that has said nothing for this long has lost its answer. */
 export const TERMINAL_SILENT_SECONDS = 150
@@ -19,6 +19,10 @@ const terminalFor = async (ctx: Ctx, tillId: string | null) => {
   const terminals = (await rowsOfBranch(ctx)).filter((p) => p.kind === 'terminal')
   return terminals.find((t) => tillId && t.tillId === tillId) ?? terminals.find((t) => t.tillId === null)
 }
+
+/** Whether the till of this branch can send amounts to a terminal. */
+export const hasTerminal = async (ctx: Ctx, tillId?: string | null): Promise<boolean> =>
+  (await terminalFor(ctx, tillId ?? ctx.actor.deviceId)) !== undefined
 
 const saleOf = (ctx: Ctx, attemptId: string) =>
   ctx.tx
@@ -49,6 +53,7 @@ async function announce(
     amountFils: sale.amountFils ?? 0,
     result,
     slip,
+    tillId: (sale.doc as Doc | null)?.tillId ?? null,
   })
   await ctx.live('printing', { id: sale.id })
 }
@@ -79,6 +84,7 @@ export async function startTerminalPayment(
     sourceKey: `sale:${input.attemptId}`,
     refId: input.attemptId,
     amountFils: input.amountFils,
+    doc: { tillId: input.tillId ?? ctx.actor.deviceId },
   })
   return { state: 'waiting', slip: null }
 }
