@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listBranches } from '../../identity/index.ts'
+import { createTransfer, ingredientIndex, moveTransfer } from '../../stock/index.ts'
 import { monthFees, transferValue } from '../domain/groups.ts'
 import { tradingDay } from './venue.ts'
 
@@ -25,10 +26,13 @@ const kitchenId = async (ctx: Ctx) =>
 export async function kitchenSetup(ctx: Ctx): Promise<KitchenSetup> {
   const items = await ctx.tx
     .selectFrom('segments.supplyItem')
-    .select(['id', 'name', 'nameAr', 'unit', 'transferPriceFils', 'active'])
+    .select(['id', 'name', 'nameAr', 'unit', 'transferPriceFils', 'active', 'ingredientId', 'unitQty'])
     .orderBy('name')
     .execute()
-  return { kitchenBranchId: await kitchenId(ctx), items }
+  const ingredients = (await ingredientIndex(ctx))
+    .filter((i) => i.status === 'active')
+    .map((i) => ({ id: i.id, name: i.name, nameAr: i.nameAr, baseUnit: i.baseUnit }))
+  return { kitchenBranchId: await kitchenId(ctx), items, ingredients }
 }
 
 async function assertBranch(ctx: Ctx, id: string) {
@@ -44,7 +48,16 @@ export async function setKitchen(ctx: Ctx, input: { kitchenBranchId: string | nu
 }
 
 export async function saveSupplyItem(ctx: Ctx, id: string, input: z.output<typeof SupplyItemInput>) {
-  const values = { ...input, nameAr: input.nameAr || null }
+  if (input.ingredientId) {
+    if ((await ingredientIndex(ctx, [input.ingredientId])).length === 0) throw notFound('Ingredient')
+    if (!input.unitQty) throw invalid('unit_qty_needed', 'Say how much of the ingredient one unit holds')
+  }
+  const values = {
+    ...input,
+    nameAr: input.nameAr || null,
+    ingredientId: input.ingredientId ?? null,
+    unitQty: input.ingredientId ? (input.unitQty ?? null) : null,
+  }
   await ctx.tx
     .insertInto('segments.supplyItem')
     .values({ id, companyId: ctx.companyId, ...values })
@@ -81,6 +94,7 @@ const view = (r: Row): InternalOrder => {
     totalFils: transferValue(lines),
     requestedAt: r.requestedAt,
     requestedBy: r.requestedBy,
+    transferId: r.transferId,
   }
 }
 
@@ -172,6 +186,37 @@ export async function requestOrder(
   return view(row)
 }
 
+/**
+ * What was sent and is a stock ingredient leaves the kitchen's stock as a transfer to the branch. Two lines of the same
+ * ingredient travel together.
+ */
+async function dispatchGoods(
+  ctx: Ctx,
+  toBranchId: string,
+  number: number,
+  lines: readonly InternalLine[],
+): Promise<string | null> {
+  const items = await ctx.tx
+    .selectFrom('segments.supplyItem')
+    .select(['id', 'ingredientId', 'unitQty'])
+    .execute()
+  const goods = new Map<string, number>()
+  for (const line of lines) {
+    const item = items.find((i) => i.id === line.itemId)
+    if (!item?.ingredientId || !item.unitQty) continue
+    const qty = Math.round(((line.sentQty ?? 0) * item.unitQty) / 1_000)
+    if (qty > 0) goods.set(item.ingredientId, (goods.get(item.ingredientId) ?? 0) + qty)
+  }
+  if (goods.size === 0) return null
+  const { id } = await createTransfer(ctx, {
+    direction: 'send',
+    otherBranchId: toBranchId,
+    note: `Kitchen order ${number}`,
+    lines: [...goods].map(([ingredientId, qty]) => ({ ingredientId, qty })),
+  })
+  return id
+}
+
 export async function sendOrder(
   ctx: Ctx,
   id: string,
@@ -185,9 +230,10 @@ export async function sendOrder(
     ...l,
     sentQty: input.lines?.find((x) => x.itemId === l.itemId)?.qty ?? l.qty,
   }))
+  const transferId = await dispatchGoods(ctx, row.fromBranchId, row.number, lines)
   await ctx.tx
     .updateTable('segments.internalOrder')
-    .set({ status: 'sent', lines: json(lines) })
+    .set({ status: 'sent', lines: json(lines), transferId })
     .where('id', '=', id)
     .execute()
   await ctx.audit('segments.internal_sent', { entity: 'internal_order', entityId: id })
@@ -202,6 +248,12 @@ export async function setInternalStatus(ctx: Ctx, id: string, input: { status: '
   const from = input.status === 'received' ? 'sent' : 'requested'
   if (row.status !== from) {
     throw conflict('already_sent', 'This order is already on its way or closed')
+  }
+  if (input.status === 'received' && row.transferId) {
+    // Books the goods in. Already received on the stock page: nothing is booked twice.
+    await moveTransfer(ctx, row.transferId, 'receive', []).catch((error: { code?: string }) => {
+      if (error.code !== 'transfer_state') throw error
+    })
   }
   await ctx.tx
     .updateTable('segments.internalOrder')
@@ -253,14 +305,7 @@ export async function productionPlan(ctx: Ctx, day: string) {
 const terms = (ctx: Ctx) =>
   ctx.tx
     .selectFrom('segments.franchise')
-    .select([
-      'franchiseBranchId as branchId',
-      'royaltyBp',
-      'marketingBp',
-      'minimumFils',
-      'lockMenu',
-      'active',
-    ])
+    .select(['franchiseBranchId as branchId', 'royaltyBp', 'marketingBp', 'minimumFils', 'active'])
     .execute()
 
 export const listFranchise = (ctx: Ctx): Promise<FranchiseTerms[]> => terms(ctx)
@@ -325,26 +370,4 @@ export async function monthStatement(ctx: Ctx, month: string): Promise<FeeRow[]>
       const netSalesFils = Number(sales.find((s) => s.branchId === t.branchId)?.net ?? 0)
       return { branchId: t.branchId, netSalesFils, ...monthFees(netSalesFils, t) }
     })
-}
-
-/**
- * A franchisee's own people run their branch but do not change the brand's menu or its prices. Head office, with
- * rights in every branch, is never held back.
- */
-export async function assertMenuOpen(ctx: Ctx): Promise<void> {
-  const { actor } = ctx
-  if (actor.kind !== 'user') return
-  if ([...actor.everywhere].some((p) => p.startsWith('catalog.'))) return
-  const branches = [...actor.byBranch.keys()]
-  if (branches.length === 0) return
-  const locked = await ctx.tx
-    .selectFrom('segments.franchise')
-    .select('franchiseBranchId')
-    .where('lockMenu', '=', true)
-    .where('active', '=', true)
-    .execute()
-  const ids = new Set(locked.map((l) => l.franchiseBranchId))
-  if (branches.every((b) => ids.has(b))) {
-    throw invalid('menu_locked', 'The menu of this franchise is set by head office')
-  }
 }

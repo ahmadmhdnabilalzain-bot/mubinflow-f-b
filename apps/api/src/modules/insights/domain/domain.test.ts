@@ -24,6 +24,21 @@ describe('periods', () => {
     expect(previousRange(tenth, 'ramadan')).toEqual({ from: '2026-02-27', to: '2026-02-27' })
   })
 
+  it('sets a holiday beside the same holiday a year before', () => {
+    const holidays = [
+      { date: '2026-03-19', name: 'Eid Al Fitr' },
+      { date: '2026-03-20', name: 'Eid Al Fitr' },
+      { date: '2027-03-09', name: 'Eid Al Fitr' },
+      { date: '2027-03-10', name: 'Eid Al Fitr' },
+    ]
+    // The eve and the first two days of Eid 2027 beside those of 2026, 355 days earlier.
+    expect(previousRange({ from: '2027-03-08', to: '2027-03-10' }, 'holiday', [], holidays)).toEqual({
+      from: '2026-03-18',
+      to: '2026-03-20',
+    })
+    expect(previousRange({ from: '2027-04-01', to: '2027-04-02' }, 'holiday', [], holidays)).toBeNull()
+  })
+
   it('has nothing to compare with before the first known Ramadan', () => {
     expect(previousRange({ from: '2026-03-01', to: '2026-03-02' }, 'ramadan')).toBeNull()
   })

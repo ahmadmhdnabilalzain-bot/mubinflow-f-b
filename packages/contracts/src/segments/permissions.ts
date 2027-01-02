@@ -53,8 +53,8 @@ export const segmentsPermissions = {
     roles: ['manager', 'store_keeper', 'kitchen'],
   },
   'segments.groups': {
-    en: 'Set transfer prices, franchise fees and the menu lock',
-    ar: 'ضبط أسعار التحويل ورسوم الامتياز وقفل القائمة',
+    en: 'Set transfer prices and franchise fees',
+    ar: 'ضبط أسعار التحويل ورسوم الامتياز',
     roles: ['accountant'],
   },
 } satisfies PermissionDefs

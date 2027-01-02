@@ -35,7 +35,7 @@ try {
   const browser = await chromium.launch()
   const first = await browser.newContext({ baseURL })
   const demo = await first.request.post('/api/identity/login', {
-    data: { email: 'demo@example.com', password: 'demo password' },
+    data: { email: process.env.MF_SHOTS_EMAIL ?? 'demo@example.com', password: 'demo password' },
   })
   if (!demo.ok()) {
     await first.request.post('/api/identity/sign-up', {

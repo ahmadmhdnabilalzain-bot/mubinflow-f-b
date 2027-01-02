@@ -8,4 +8,6 @@ export const identityEvents = {
   'identity.branch_created': z.object({ branchId: Id }),
   /** Where it is, what it may serve, when it closes: anything about a branch was changed. */
   'identity.branch_updated': z.object({ branchId: Id }),
+  /** An alert was written down: who hears of it outside the app is worked out from this. */
+  'identity.notification_raised': z.object({ notificationId: Id }),
 } satisfies EventDefs

@@ -16,6 +16,7 @@ import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
+import { hasTables } from '@/shared/lib/route'
 import { IconButton } from '@/shared/ui'
 import { CallBell } from './call-bell.tsx'
 
@@ -57,7 +58,7 @@ export function PosHeader({
         aria-label={t('nav.screens')}
         className={cx('flex gap-1', compact && 'max-sm:[&>a:not(:first-child)]:hidden')}
       >
-        {can('ordering.take_orders') && (
+        {can('ordering.take_orders') && hasTables(branch) && (
           <NavLink to="/pos" end className={tab} aria-label={t('nav.tables')}>
             <LayoutGrid className="size-6" aria-hidden />
             <span className="hidden lg:inline">{t('nav.tables')}</span>

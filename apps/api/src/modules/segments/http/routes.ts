@@ -1,9 +1,11 @@
 import {
   bakeryApi,
+  beachPublicApi,
   buffetApi,
   cafeApi,
   canteenApi,
   cateringApi,
+  cateringPublicApi,
   groupsApi,
   hotelApi,
   packingApi,
@@ -13,14 +15,17 @@ import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as bakery from '../application/bakery.ts'
 import * as beach from '../application/beach.ts'
+import * as online from '../application/beach-online.ts'
 import * as buffet from '../application/buffet.ts'
 import * as cafe from '../application/cafe.ts'
 import * as canteen from '../application/canteen.ts'
 import * as catering from '../application/catering.ts'
+import * as costs from '../application/catering-costs.ts'
 import * as groups from '../application/groups.ts'
 import * as hotel from '../application/hotel.ts'
 import * as packing from '../application/packing.ts'
 import * as popup from '../application/popup.ts'
+import * as sending from '../application/quote-send.ts'
 
 export function segmentsRoutes(register: Implement): void {
   // Room charges, bookings, deposits and cake orders are real. Selling by weight only makes an order.
@@ -97,10 +102,36 @@ export function segmentsRoutes(register: Implement): void {
   implement(canteenApi.accounts, (ctx, { query }) => canteen.listAccounts(ctx, query.search))
   implement(canteenApi.saveAccount, (ctx, { params, body }) => canteen.saveAccount(ctx, params.id, body))
   implement(canteenApi.topUp, (ctx, { params, body }) => canteen.topUp(ctx, params.id, body))
+  implement(canteenApi.giveBack, (ctx, { params, body }) => canteen.giveBack(ctx, params.id, body))
+  implement(canteenApi.importAccounts, (ctx, { body }) => canteen.importAccounts(ctx, body.rows))
   implement(canteenApi.payMeal, (ctx, { params, body }) => canteen.payMeal(ctx, params.id, body))
   implement(canteenApi.statements, (ctx, { query }) => canteen.statements(ctx, query.month))
   implement(canteenApi.billPaid, (ctx, { body }) => canteen.billPaid(ctx, body))
   implement(popupApi.list, (ctx) => popup.listPopups(ctx))
   implement(popupApi.open, (ctx, { params, body }) => popup.openPopup(ctx, params.id, body))
   implement(popupApi.close, (ctx, { params }) => popup.closePopup(ctx, params.id))
+  implement(cateringApi.costs, (ctx, { params }) => costs.eventCosts(ctx, params.id))
+  implement(cateringApi.takeGoods, (ctx, { params }) => costs.takeGoods(ctx, params.id))
+  implement(cateringApi.setOtherCost, (ctx, { params, body }) => costs.setOtherCost(ctx, params.id, body))
+  implement(hotelApi.beachPage, (ctx) => online.beachPageSettings(ctx))
+  implement(hotelApi.saveBeachPage, (ctx, { body }) => online.saveBeachPage(ctx, body))
+  implement.public(beachPublicApi.page, (ctx, { params, query }) =>
+    online.onlineBeach(ctx, params.branchId, query.day),
+  )
+  implement.public(beachPublicApi.book, (ctx, { params, body }) =>
+    online.bookOnline(ctx, params.branchId, body),
+  )
+  implement.public(beachPublicApi.status, (ctx, { params }) =>
+    online.onlineStatus(ctx, params.branchId, params.id),
+  )
+  implement(cateringApi.send, async (ctx, { params, body }) => {
+    await sending.sendQuote(ctx, params.id, body)
+    return catering.eventDetail(ctx, params.id)
+  })
+  implement.public(cateringPublicApi.quote, (ctx, { params }) =>
+    sending.clientQuote(ctx, params.branchId, params.token),
+  )
+  implement.public(cateringPublicApi.accept, (ctx, { params, body }) =>
+    sending.clientAccept(ctx, params.branchId, params.token, body),
+  )
 }

@@ -73,9 +73,11 @@ export async function listCups(ctx: Ctx) {
     .where('madeAt', 'is', null)
     // A label nobody ticked off yesterday is not today's work.
     .where('createdAt', '>', new Date(ctx.now.getTime() - 12 * 3_600_000).toISOString())
-    .orderBy('createdAt')
+    // The order guests ordered in, whenever the label itself was made.
+    .orderBy('orderNumber')
     .orderBy('id')
-    .limit(100)
+    // A rush of sixty orders is some hundred and fifty drinks.
+    .limit(400)
     .execute()
   const seen = new Map<string, number>()
   return rows.map((r) => {
