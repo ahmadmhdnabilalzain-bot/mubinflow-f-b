@@ -79,6 +79,7 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
       <Part title={t('report.drawer')}>
         <Row label={t('report.float')} value={format.money(cash.floatFils)} />
         <Row label={t('report.cash_sales')} value={format.money(cash.salesFils)} />
+        {cash.aheadFils !== 0 && <Row label={t('report.cash_ahead')} value={format.money(cash.aheadFils)} />}
         <Row label={t('report.cash_tips')} value={format.money(cash.tipsFils)} />
         <Row label={t('report.cash_refunds')} value={format.money(cash.refundsFils)} />
         <Row label={t('report.pay_in')} value={format.money(cash.payInFils)} />

@@ -52,6 +52,7 @@ function rowsOf(report: MoneyReport): Row[] {
     heading('report.drawer'),
     line('report.float', formatAed(cash.floatFils)),
     line('report.cash_sales', formatAed(cash.salesFils)),
+    ...(cash.aheadFils ? [line('report.cash_ahead', formatAed(cash.aheadFils))] : []),
     line('report.cash_tips', formatAed(cash.tipsFils)),
     line('report.cash_refunds', formatAed(cash.refundsFils)),
     line('report.pay_in', formatAed(cash.payInFils)),

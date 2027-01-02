@@ -150,6 +150,42 @@ describe('the day report while a drawer is still open', () => {
   })
 })
 
+describe('what the till itself moves to the safe', () => {
+  it('stands on the report as its own figure, with no English words beside it (open fault 124)', async () => {
+    await openShift()
+    const { due } = await sell()
+    const shiftId = await closeShift(5_000, 20_000 + due)
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shiftId } })
+    expect(report.cash.closingDropFils).toBe(5_000)
+    // The till's own move is no movement somebody typed a reason for.
+    expect(report.movements.map((m) => [m.kind, m.reason])).toEqual([['float', '']])
+  })
+})
+
+describe('cash in the drawer that is no sale', () => {
+  it('is told apart from cash sales on the shift report (open fault 141)', async () => {
+    await openShift()
+    const { due } = await sell()
+    await manager.call(paymentsApi.sellValue, {
+      body: {
+        paymentId: id(),
+        kind: 'pass',
+        amountFils: 15_000,
+        uses: 10,
+        menuItemIds: [menu.items.latte],
+        method: 'cash',
+      },
+    })
+    const shift = (await manager.call(paymentsApi.till)).shift
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shift?.id ?? '' } })
+    expect(report.cash).toMatchObject({
+      salesFils: due,
+      aheadFils: 15_000,
+      expectedFils: 20_000 + due + 15_000,
+    })
+  })
+})
+
 describe('a card refund at the till', () => {
   it('stands on the shift report, so that it agrees with the card machine', async () => {
     await openShift()

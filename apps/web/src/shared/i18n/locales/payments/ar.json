@@ -332,6 +332,7 @@
   "report.drawer": "درج النقد",
   "report.float": "رصيد البداية",
   "report.cash_sales": "المبيعات النقدية",
+  "report.cash_ahead": "نقد لبطاقات الهدايا والاشتراكات والعربون والحسابات",
   "report.cash_tips": "الإكراميات النقدية",
   "report.cash_refunds": "النقد المعاد",
   "report.pay_in": "الإيداعات",
