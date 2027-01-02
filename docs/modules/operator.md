@@ -59,7 +59,7 @@ Changes apply when a business day starts, never during service, and are announce
 - Closing leaves staff files, supplier contacts, messages of unknown numbers and connection secrets in the database.
 - The export is built in memory: fine for one restaurant's years, not for a large group with many photos.
 - One cloud process is assumed for the status page's figures, as for sync.
-- A server without any cloud is not limited until a licence file is loaded on it.
+- A server without any cloud is not limited until a licence file is loaded on it. Until then every screen says it has no licence; selling never stops for that.
 - No card or online payment of the subscription, no reminder by email.
 - With a plan without guests, the till's guest search says it is not included instead of hiding.
 - Catering events that are invoiced without an order are not stopped on a stopped account.

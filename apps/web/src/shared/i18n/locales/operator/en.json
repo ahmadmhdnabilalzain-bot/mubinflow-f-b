@@ -87,6 +87,7 @@
   "warning.suspension": "The account stops on {date}: no new orders from that day.",
   "warning.pause_starts": "Your pause starts on {date}.",
   "warning.payment_due": "An invoice is due on {date}.",
+  "warning.no_licence": "This server has no licence yet. Selling works as usual. Ask your seller for a licence and load it under Settings, Subscription.",
   "warning.licence_old": "This server has not heard from us for a long time. Connect it to the internet before {date}, or load a new licence.",
   "plan.start": "Start",
   "plan.restaurant": "Restaurant",

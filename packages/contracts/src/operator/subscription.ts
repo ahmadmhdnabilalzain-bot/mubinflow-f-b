@@ -30,6 +30,7 @@ export const AccountWarning = z.object({
     'pause_starts',
     'payment_due',
     'licence_old',
+    'no_licence',
   ]),
   on: IsoDate,
 })

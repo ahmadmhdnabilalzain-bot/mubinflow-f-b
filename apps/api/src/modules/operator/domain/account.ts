@@ -47,6 +47,7 @@ export type WarningCode =
   | 'pause_starts'
   | 'payment_due'
   | 'licence_old'
+  | 'no_licence'
 export interface Warning {
   code: WarningCode
   /** The first day the change applies. */
