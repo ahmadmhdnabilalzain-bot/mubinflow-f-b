@@ -1,4 +1,4 @@
-import { nightlifeApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, nightlifeApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockNightVenue } from './support/night.ts'
 
@@ -14,7 +14,44 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   test.setTimeout(90_000)
   const company = await signUp(page, CLUB)
   const { branchId } = company
-  await stockNightVenue(company)
+  const { menu } = await stockNightVenue(company)
+  // A bottle package is a set menu: here a bottle on its own.
+  await api(page.request, catalogApi.createItem, {
+    body: {
+      brandId: menu.brandId,
+      name: 'Gin service',
+      nameAr: 'خدمة الجن',
+      type: 'alcohol',
+      soldBy: 'portion',
+      priceFils: 90_000,
+      vatCategory: 'S',
+      prepArea: 'bar',
+      picture: null,
+      allergens: [],
+      allergensConfirmed: true,
+      diets: [],
+      tags: [],
+      containsAlcohol: true,
+      containsPork: false,
+      minAge: 21,
+      calories: null,
+      prepMinutes: null,
+      barcode: null,
+      sku: null,
+      notInBranches: [],
+      groupIds: [],
+      comboSteps: [
+        {
+          id: crypto.randomUUID(),
+          name: 'Bottle',
+          min: 1,
+          max: 1,
+          choices: [{ itemId: menu.items.bottle, surchargeFils: 0 }],
+        },
+      ],
+      sectionId: menu.sectionId,
+    },
+  })
 
   await page.goto('/')
   await openFromMenu(page, 'Settings', 'Night settings')
@@ -27,6 +64,8 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   }
   await page.getByLabel('Seats your shisha permit allows').fill('8')
   await page.getByLabel('Flavours, one on each line').fill('Mint\nDouble apple')
+  await page.getByRole('button', { name: 'Gin service' }).click()
+  await page.getByLabel('Deposit asked for a pipe').fill('100')
   await page.getByRole('button', { name: 'Save settings' }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()
 
@@ -96,6 +135,12 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await expect(page.getByRole('region', { name: 'On this tab' })).toContainText('Mojito')
   await page.getByRole('button', { name: 'Same again' }).click()
   await expect(page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')).toHaveCount(2)
+  // One tap for a package with nothing to choose; what is left is kept under the guest's name.
+  await page.getByRole('button', { name: /^Gin service/ }).click()
+  await expect(page.getByRole('region', { name: 'On this tab' }).getByRole('listitem')).toHaveCount(3)
+  await page.getByRole('button', { name: /Keep the rest of Bottle of house/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Keep bottle' }).click()
+  await expect(page.getByText('Bottle kept').first()).toBeVisible()
   await page.getByRole('button', { name: 'Use entry credit' }).click()
   await page.getByRole('dialog').getByLabel('Wristband number').fill('101')
   await page.getByRole('dialog').getByRole('button', { name: 'Use entry credit' }).click()
@@ -127,12 +172,16 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   const start = page.getByRole('dialog')
   await start.getByLabel('Table or seat').fill('T2')
   await start.getByLabel('Seats').fill('3')
+  await expect(start.getByLabel('Deposit for the pipe')).toHaveValue(/^100/)
+  await start.getByLabel('Paid by').selectOption({ label: 'Card' })
   await start.getByLabel(/18 or older/).check()
   await start.getByRole('button', { name: 'Start session' }).click()
   await expect(page.getByText('Seats used: 3 of 8')).toBeVisible()
   await page.locator('[data-session="T2"]').getByRole('button', { name: 'Coal brought' }).click()
   await expect(page.locator('[data-session="T2"]')).toContainText('Coal rounds: 1')
   await expectGoodPage(page)
+  await page.getByRole('button', { name: /^Return AED\s100/ }).click()
+  await expect(page.getByText('Seats used: 0 of 8')).toBeVisible()
 
   await page.goto('/pos/cloakroom')
   await page.getByRole('button', { name: 'Give a ticket' }).click()

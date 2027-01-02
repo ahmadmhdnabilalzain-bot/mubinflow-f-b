@@ -344,7 +344,11 @@ function Drinks({ onPick }: { onPick: (id: string, name: string) => void }) {
   const popular = useApi(orderingApi.popularItems)
   const rank = new Map((popular.data ?? []).map((id, i) => [id, i]))
   const drinks = (menu.data?.items ?? [])
-    .filter((i) => (i.type === 'drink' || i.type === 'alcohol') && i.soldBy === 'portion')
+    // Set menus need their choices made: bottle packages have their own buttons.
+    .filter(
+      (i) =>
+        (i.type === 'drink' || i.type === 'alcohol') && i.soldBy === 'portion' && i.comboSteps.length === 0,
+    )
     .sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999))
   return (
     <section aria-label={t('bar.drinks')}>
