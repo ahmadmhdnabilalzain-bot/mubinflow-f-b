@@ -1,3 +1,4 @@
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   callGateway,
@@ -46,6 +47,7 @@ interface Entry {
   _links?: Record<string, Link | undefined>
 }
 interface Payment extends Entry {
+  paymentMethod?: { name?: string }
   _embedded?: { 'cnp:capture'?: Entry[]; 'cnp:refund'?: Entry[] }
 }
 interface Order {
@@ -77,12 +79,14 @@ function statusOf(order: Order): GatewayStatus {
   const amountFils = Number.isSafeInteger(money?.value) ? (money?.value as number) : null
   let state = STATE[payment?.state ?? ''] ?? 'pending'
   if (state === 'paid' && amountFils === null) state = 'pending'
-  return {
+  const status: GatewayStatus = {
     state,
     amountFils,
     ...(money?.currencyCode ? { currency: money.currencyCode } : {}),
     ...(order.merchantOrderReference ? { reference: order.merchantOrderReference } : {}),
   }
+  // No field for the country that issued the card could be confirmed.
+  return paidWith(status, payment?.paymentMethod?.name)
 }
 
 /** Where a refund of this payment is asked for, as Network's library chooses it. */
@@ -247,6 +251,7 @@ const company: GatewayCompany = {
     'https://github.com/network-international/ngenius-woocommerce-plugin (commit 26de5de), read 2027-01-02',
     'https://github.com/network-international/ngenius-magento-plugin (commit 4bfb9be), read 2027-01-02',
     'https://github.com/network-international/ngenius-common (commit ba2a9db), read 2027-01-02',
+    '_embedded.payment[].paymentMethod.name: ngenius-common ApiProcessor.php (commit ba2a9db above), seen 2027-01-02',
   ],
   connect: (account, { send }) =>
     nGeniusGateway(

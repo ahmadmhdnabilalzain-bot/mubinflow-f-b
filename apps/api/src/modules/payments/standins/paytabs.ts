@@ -26,6 +26,7 @@ const standin: Standin = {
       tran_currency: 'AED',
       tran_total: s.status === 'A' ? formatAed(s.amount) : '0',
       payment_result: { response_status: s.status, response_message: '-' },
+      ...(s.status === 'A' ? { payment_info: { card_scheme: 'Visa' } } : {}),
     })
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {
       const input = JSON.parse(body || '{}') as Record<string, unknown>

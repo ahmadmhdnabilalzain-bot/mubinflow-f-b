@@ -570,6 +570,9 @@ export const TonightOrder = z.object({
   totalFils: z.int(),
   /** Above zero: nothing more could be added without waste, and the supplier's minimum is not met. */
   shortOfMinimumFils: z.int(),
+  /** Public holidays in the days the goods must last, and whether any of them falls in Ramadan. */
+  holidays: z.array(z.object({ date: IsoDate, name: z.string(), nameAr: z.string() })),
+  ramadan: z.boolean(),
   lines: z.array(
     z.object({
       ingredientId: Id,
@@ -590,6 +593,8 @@ export const TonightOrder = z.object({
         /** Same weekdays the usual use rests on; 0 means it is too new to know. */
         weeks: z.int(),
         toppedUpPacks: z.int(),
+        eventQty: z.int(),
+        seasonQty: z.int(),
       }),
     }),
   ),
@@ -841,11 +846,16 @@ export const BuyingSettings = z.object({
    * the difference is only shown.
    */
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().default(null),
+  /** How much more (or, below zero, less) is used on public holidays and in Ramadan than on an ordinary day. */
+  holidayPercent: z.int().min(-90).max(300).default(0),
+  ramadanPercent: z.int().min(-90).max(300).default(0),
 })
 /** Only what is given changes. */
 export const BuyingSettingsChange = z.object({
   approvalAboveFils: Money.nullable().optional(),
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().optional(),
+  holidayPercent: z.int().min(-90).max(300).optional(),
+  ramadanPercent: z.int().min(-90).max(300).optional(),
 })
 
 export const SupplierImportRow = z

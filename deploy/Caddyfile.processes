@@ -1,0 +1,31 @@
+# The same as Caddyfile, with the busy screens' addresses shared between several processes of the app.
+# Used with MF_CADDYFILE=./Caddyfile.processes and MF_EXTRA_APPS in .env. docs/PERFORMANCE.md.
+{
+	on_demand_tls {
+		ask http://app:4000/api/guest/domain-allowed
+	}
+}
+
+(shared) {
+	# What a branch's screens and guests ask for all evening. Everything else, sign-in, pairing, settings,
+	# reports and the lines of venue servers, stays with the first process.
+	@busy path /api/ordering/* /api/payments/* /api/guest/* /api/reservations/* /api/live /api/identity/notifications
+	reverse_proxy @busy {
+		# The name the first process and the extra ones share in compose.yaml.
+		dynamic a shared 4000
+		lb_policy round_robin
+		lb_try_duration 5s
+	}
+	reverse_proxy app:4000
+}
+
+{$MF_DOMAIN:localhost} {
+	import shared
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	import shared
+}

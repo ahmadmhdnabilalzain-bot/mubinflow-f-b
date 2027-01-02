@@ -4,7 +4,7 @@ import { useHasFeature } from '@/entities/account'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, useErrorText, useToast } from '@/shared/ui'
-import { LetGo } from './let-go.tsx'
+import { ReasonDialog } from './reason-dialog.tsx'
 import { SpendBar } from './spend-bar.tsx'
 
 const LIVE = ['ordering', 'nightlife']
@@ -58,7 +58,9 @@ export function OrderSpendMeter({ orderId }: { orderId: string }) {
         </div>
       )}
       {letting && (
-        <LetGo
+        <ReasonDialog
+          title={t('nightlife:minimum.let_go')}
+          confirm={t('nightlife:minimum.confirm')}
           busy={settle.isPending}
           onClose={() => setLetting(false)}
           onConfirm={(reason) => act({ action: 'waive', reason })}

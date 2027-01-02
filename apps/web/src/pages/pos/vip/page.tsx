@@ -3,9 +3,9 @@ import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
-import { LetGo } from '@/features/nightlife/let-go'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { TableBottles } from '@/features/nightlife/packages.tsx'
+import { ReasonDialog } from '@/features/nightlife/reason-dialog'
 import { SpendBar } from '@/features/nightlife/spend-bar.tsx'
 import { useSelectedTable, VipPlan } from '@/features/nightlife/vip-plan.tsx'
 import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
@@ -212,7 +212,9 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
         )}
       </div>
       {letting && b && (
-        <LetGo
+        <ReasonDialog
+          title={t('minimum.let_go')}
+          confirm={t('minimum.confirm')}
           busy={short.isPending}
           onClose={() => setLetting(false)}
           onConfirm={(reason) =>

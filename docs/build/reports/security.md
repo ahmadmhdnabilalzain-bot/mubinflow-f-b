@@ -2,12 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, with `claude/stage-5` joined as it stood at about 11:35 on 2 January. The code was last changed in bf539ac3;
-the commit after it changes only documents.
+`claude/security`, with `claude/round-5` (the frozen release) joined in. The code was last changed in 97e17756; the commit
+after it changes only documents.
 
 ## 2. What a user gets
 
-The threats, what stops them, 69 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 74 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
@@ -42,26 +42,23 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On bf539ac3:
+The release gate, on 71d51106:
 
 ```
-pnpm lint       Checked 2502 files. No fixes applied.
+pnpm lint       Checked 2579 files. No fixes applied.
 pnpm typecheck  no errors
-npx vitest run  Test Files  1 failed | 422 passed (423), Tests  8 failed | 3373 passed (3381)
+pnpm db:types   no change to db-types.ts
+npx vitest run  Test Files  442 passed (442), Tests  3478 passed (3478)
 pnpm build      built
-pnpm e2e        332 passed, 4 failed (20.8m)
+pnpm e2e        353 passed, 2 failed (21.5m)
 ```
 
-**Not green.** All twelve failures come with `claude/stage-5` and are in files this branch did not change:
+The two failures were journeys that still typed a date into the booking page, which now has a calendar. Changed in 97e17756
+(browser tests only), after which `e2e/pay-links.spec.ts` and `e2e/reservations.spec.ts` ran 14 of 14. The whole
+browser run was not repeated after that.
 
-- 8 in `apps/web/src/shared/i18n/words.test.ts`: Arabic texts of other work that do not follow the glossary.
-- `e2e/payment-companies.spec.ts`, both journeys: the page now has several payment forms, and the journey expects one.
-- `e2e/payments.spec.ts:465` in Arabic: the journey looks for the wording this message had before.
-- `e2e/identity.spec.ts:5`: the waiter's home no longer shows the link the journey expects.
-
-The payment and pay-at-the-venue code was attacked on the lead's orders (rows 61 to 69, and "Paying online and at the
-table" under Open). The attacks are tests in `apps/api/src/modules/payments/outsider.test.ts`, which failed before the
-fixes. No real payment company or card machine was tried.
+Attacked for the gate: payment callbacks and return addresses, payment links, card machines, booking holds and minimums,
+the AI settings. Rows 61 to 74 of the table came out of it. No real payment company, card machine or model was tried.
 
 `bash deploy/test.sh` and `pnpm audit` were last run before stage 5. `deploy/restore.sh` was changed since and only
 syntax-checked. CI does not run on this branch.

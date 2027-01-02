@@ -178,9 +178,11 @@ export async function pull(
   after: number,
   confirmed: number | null,
 ): Promise<z.input<typeof PullPage>> {
+  // When the venue was heard: waiting for earlier writing must not make a request from before an outage look later.
+  const heard = services.clock.now().toISOString()
   const through = await settledThrough(services.db, peer.companyId)
   return asPeer(services, peer, async (ctx) => {
-    const { tx, now } = ctx
+    const { tx } = ctx
     // A backup may have been put back without the step that says so. Then this database knows less of the venue than it
     // once confirmed, or the venue has read further than this log goes.
     const known = await tx
@@ -194,14 +196,14 @@ export async function pull(
     if (recover) {
       await tx
         .updateTable('platform.syncPeer')
-        .set({ recoverId: recover, ackedPosition: 0, lastSeenAt: now.toISOString() })
+        .set({ recoverId: recover, ackedPosition: 0, lastSeenAt: heard })
         .where('id', '=', peer.id)
         .execute()
       return { changes: [], position: after, more: false, state: peer.state, recover }
     }
     await tx
       .updateTable('platform.syncPeer')
-      .set({ ackedPosition: after, lastSeenAt: now.toISOString() })
+      .set({ ackedPosition: after, lastSeenAt: heard })
       .where('id', '=', peer.id)
       .execute()
     // Somebody here is still writing: the venue asks again at once, or it would hear of it much later.

@@ -44,6 +44,7 @@ const standin: Standin = {
     const debit = (payment: Payment, attempt: Payment['attempts'][number]) => ({
       id: attempt.id,
       paymentType: 'DB',
+      paymentBrand: 'VISA',
       amount: formatAed(payment.fils),
       currency: 'AED',
       merchantTransactionId: payment.ref,

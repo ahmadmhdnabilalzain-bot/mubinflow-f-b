@@ -434,7 +434,14 @@ describe('money, bank and what is coming', () => {
     })
     expect(without.warningWeek).toBeNull()
 
-    await company.owner.call(ledgerApi.cancelExpense, { params: { id: expense.id } })
+    // It is matched to the statement, so cancelling it has to be meant.
+    await expect(
+      company.owner.call(ledgerApi.cancelExpense, { params: { id: expense.id } }),
+    ).rejects.toMatchObject({ code: 'expense_matched' })
+    await company.owner.call(ledgerApi.cancelExpense, {
+      params: { id: expense.id },
+      body: { unmatch: true },
+    })
     await expect(
       company.owner.call(ledgerApi.cancelExpense, { params: { id: expense.id } }),
     ).rejects.toMatchObject({ code: 'already_cancelled' })

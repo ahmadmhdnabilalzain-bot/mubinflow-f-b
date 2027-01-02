@@ -579,5 +579,12 @@
   "watch.were_late": "{late} of {dated} deliveries came after the day we asked for.",
   "watch.had_refused": "We had to refuse goods on {count} delivery lines.",
   "watch.dearer": "Your prices rose by {percent}% on average.",
-  "watch.thanks": "Can we talk about it? Thank you."
+  "watch.thanks": "Can we talk about it? Thank you.",
+  "tonight.events": "Booked events take {qty}.",
+  "tonight.season_more": "The holiday or Ramadan adds {qty}.",
+  "tonight.season_less": "The holiday or Ramadan takes off {qty}.",
+  "tonight.ramadan": "Ramadan",
+  "tonight.holidayPercent": "On public holidays, use changes by (%)",
+  "tonight.ramadanPercent": "In Ramadan, use changes by (%)",
+  "tonight.percent_hint": "Below zero for less. 0 leaves it as usual."
 }

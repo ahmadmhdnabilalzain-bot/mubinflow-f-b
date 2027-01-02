@@ -81,4 +81,32 @@ describe('asking a manager to approve from their phone', () => {
     await expect(decide(late.id, true)).rejects.toMatchObject({ code: 'approval_gone' })
     expect((await collect(late.id)).state).toBe('gone')
   })
+
+  it('says which dish and how much, from the order itself and not from the one who asks', async () => {
+    const order = await waiter.call(orderingApi.openOrder, { body: { channel: 'takeaway' } })
+    const sent = await waiter.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.margherita, qty: 2_000 }], send: true, holdCourses: [] },
+    })
+    const line = sent.lines[0]
+    const { id } = await waiter.call(identityApi.askApproval, {
+      body: {
+        permission: 'ordering.void_sent',
+        branchId: company.branchId,
+        what: 'Take order',
+        action: {
+          method: 'POST',
+          path: `/ordering/lines/${line?.id}/cancel`,
+          body: { reason: 'Cold', made: true, qty: 1_000 },
+        },
+      },
+    })
+    const row = (await manager.call(identityApi.waitingApprovals)).find((r) => r.id === id)
+    expect(row?.subject).toEqual({
+      name: 'Margherita',
+      nameAr: 'مارغريتا',
+      amountFils: (line?.amountFils ?? 0) / 2,
+    })
+    expect(row?.figures).toEqual({ reason: 'Cold' })
+  })
 })

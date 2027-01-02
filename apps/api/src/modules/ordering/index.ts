@@ -1,4 +1,6 @@
 // Keeps promotion discounts in step with what is on each order.
+import { describeApprovals } from '../identity/index.ts'
+import { approvalSubject } from './application/approval-subjects.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
@@ -103,6 +105,8 @@ export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'
 export { leaveOffGuestMenus } from './infrastructure/guest-exclusions.ts'
 export { type MapService, setMapService } from './infrastructure/maps.ts'
 export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from './infrastructure/receipts.ts'
+
+describeApprovals(approvalSubject)
 
 export const orderingModule: AppModule = {
   name: 'ordering',

@@ -413,6 +413,19 @@ function Figures({ report }: { report: NightReport }) {
           {...(report.walkoutFils > 0 ? { tone: 'danger' as const } : {})}
         />
       </div>
+      {report.openTabs.length > 0 && (
+        <Table
+          caption={t('report.open_tabs')}
+          rows={report.openTabs}
+          rowKey={(x) => x.name}
+          columns={[
+            { key: 'name', header: t('report.open_tab'), cell: (x) => x.name },
+            { key: 'owed', header: t('report.open_owed'), align: 'end', cell: (x) => money(x.openFils) },
+            { key: 'held', header: t('report.open_held'), align: 'end', cell: (x) => money(x.holdFils) },
+            { key: 'why', header: t('minimum.reason'), cell: (x) => x.keptReason ?? '' },
+          ]}
+        />
+      )}
       {report.promoters.length > 0 && (
         <Table
           caption={t('promoters.title')}

@@ -293,6 +293,28 @@ describe('the drawer', () => {
     await expect(confirm(company.owner)).rejects.toMatchObject({ code: 'deposit_confirmed' })
   })
 
+  it('wants a second person for a slip, unless only one may confirm it', async () => {
+    const own = await t.company()
+    await own.owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 10_000 } })
+    const take = async (who: Client) => {
+      await who.call(paymentsApi.drawer, {
+        body: { kind: 'bank_deposit', amountFils: 1_000, reason: 'Bank' },
+      })
+      const rows = await own.owner.call(paymentsApi.bankDeposits, {
+        query: { from: '2027-01-01', to: '2027-01-01' },
+      })
+      return rows.find((row) => !row.slip)?.id ?? ''
+    }
+    const confirm = (who: Client, id: string) =>
+      who.call(paymentsApi.confirmDeposit, { params: { id }, body: { reference: 'SL-1' } })
+    // The owner is the only one who may: they take it and confirm it.
+    await confirm(own.owner, await take(own.owner))
+    const accountant = await t.person(own, 'accountant')
+    const second = await take(own.owner)
+    await expect(confirm(own.owner, second)).rejects.toMatchObject({ code: 'second_person' })
+    await confirm(accountant, second)
+  })
+
   it('asks for a new count when money moved since', async () => {
     const shift = await openShift()
     await cashier.call(paymentsApi.countShift, {

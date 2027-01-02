@@ -6,6 +6,7 @@ import company, {
   ccavenueOrderId,
 } from '../infrastructure/gateways/ccavenue.ts'
 import standin from './ccavenue.ts'
+import { cardThatPaid } from './kit.ts'
 
 const NOW = new Date('2027-01-02T09:00:00Z')
 const ID = '0192f0c1-0000-7000-8000-000000000001'
@@ -78,6 +79,7 @@ describe('ccavenue', () => {
       state: 'paid',
       amountFils: 10_005,
       currency: 'AED',
+      card: { scheme: 'mastercard', area: null },
     })
   })
 
@@ -123,5 +125,11 @@ describe('ccavenue', () => {
     const body = JSON.stringify({ order_status: 'Shipped', order_amt: '1,000.00', status: 0 })
     const gateway = answering(`status=0&enc_response=${ccavenueEncrypt(body, standin.values.workingKey)}`)
     await expect(gateway.status('x')).resolves.toEqual({ state: 'pending', amountFils: null })
+  })
+})
+
+describe('ccavenue card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'mastercard', area: null })
   })
 })

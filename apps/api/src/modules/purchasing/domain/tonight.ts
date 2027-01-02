@@ -40,6 +40,9 @@ export interface History {
 }
 
 export interface Expected {
+  /** What booked events will take, and what a holiday or Ramadan adds or takes off. */
+  eventQty?: number
+  seasonQty?: number
   usualQty: number
   extraQty: number
   extraGuests: number
@@ -92,6 +95,8 @@ export interface Wanted {
 
 export interface Planned<T extends Wanted> {
   of: T
+  eventQty: number
+  seasonQty: number
   usualQty: number
   extraQty: number
   extraGuests: number
@@ -107,11 +112,15 @@ export function planOrder<T extends Wanted>(wanted: readonly T[], minOrderFils: 
   const lines: Planned<T>[] = wanted.flatMap((w) => {
     const usualQty = sum(w.days.map((d) => d.usualQty))
     const extraQty = sum(w.days.map((d) => d.extraQty))
-    const short = usualQty + extraQty + w.keepQty - w.haveQty - w.onOrderQty
+    const eventQty = sum(w.days.map((d) => d.eventQty ?? 0))
+    const seasonQty = sum(w.days.map((d) => d.seasonQty ?? 0))
+    const short = usualQty + extraQty + eventQty + seasonQty + w.keepQty - w.haveQty - w.onOrderQty
     if (short <= 0) return []
     return [
       {
         of: w,
+        eventQty,
+        seasonQty,
         usualQty,
         extraQty,
         extraGuests: sum(w.days.map((d) => d.extraGuests)),
@@ -122,7 +131,8 @@ export function planOrder<T extends Wanted>(wanted: readonly T[], minOrderFils: 
     ]
   })
   const total = () => sum(lines.map((l) => priceOfPacks(l.of.priceFils, l.packs)))
-  const daily = (l: Planned<T>) => (l.usualQty + l.extraQty) / Math.max(1, l.of.days.length)
+  const daily = (l: Planned<T>) =>
+    (l.usualQty + l.extraQty + l.eventQty + l.seasonQty) / Math.max(1, l.of.days.length)
   const lasts = (l: Planned<T>, packs: number) =>
     (l.of.haveQty + l.of.onOrderQty + qtyOf(l.of.packQty, packs)) / daily(l)
   // Up to the minimum with what will be used soonest, never more of anything than keeps.

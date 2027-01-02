@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import company from '../infrastructure/gateways/tap.ts'
-import { jsonCallback, network, type StandinAnswer } from './kit.ts'
+import { cardThatPaid, jsonCallback, network, type StandinAnswer } from './kit.ts'
 import standin from './tap.ts'
 
 const NOW = new Date('2027-01-01T09:00:00Z')
@@ -57,5 +57,11 @@ describe('tap', () => {
       askAgain: true,
     })
     expect(gateway.readCallback(jsonCallback({ id: '../x' }), NOW)).toBeNull()
+  })
+})
+
+describe('tap card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: null })
   })
 })
