@@ -522,5 +522,13 @@
   "rules.tell_free_hint": "When a booking is cancelled, everyone waiting for that time gets a message. The first to book has the table.",
   "rules.part.tellWhenFree": "Tell guests when a table frees up",
   "errors.not_full": "That time can be booked now.",
-  "errors.too_many_wanted": "No more requests can be taken for this day."
+  "errors.too_many_wanted": "No more requests can be taken for this day.",
+  "guest.occasion": "Is it an occasion?",
+  "occasion_tasks": "Get ready",
+  "rules.occasions": "Occasions",
+  "rules.occasions_hint": "What staff get ready, one task on each line. Guests can pick an occasion that has tasks. Cake or flowers to be paid ahead go under offered while booking.",
+  "rules.part.occasionTasks": "Occasions",
+  "audit.task_ticked": "Ticked a task for an occasion",
+  "notice.occasion": "{name} booked for an occasion. Open the booking to see what to get ready.",
+  "errors.unknown_task": "That task is not on the list any more."
 }

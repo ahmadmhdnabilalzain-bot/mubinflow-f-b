@@ -143,6 +143,11 @@ export const BookingRules = z.object({
   aheadExtras: z.array(Id).max(12).default([]),
   /** Guests can ask to be told when a full time frees up. */
   tellWhenFree: z.boolean().default(false),
+  /** What staff get ready for a booking with an occasion, such as flowers or a song. */
+  occasionTasks: z
+    .array(z.object({ occasion: Occasion, tasks: z.array(z.string().trim().min(1).max(80)).max(12) }))
+    .max(4)
+    .default([]),
   /** After a guest takes a table, offer a free one with a view for its higher minimum spend. */
   offerBetter: z.boolean().default(false),
   /** Guests can book on the public page. */
@@ -440,6 +445,8 @@ export const BookingVenue = z.object({
       }),
     )
     .default([]),
+  /** Occasions the venue gets something ready for, offered while booking. */
+  occasions: z.array(Occasion).default([]),
   /** A guest can ask to be told when a full time frees up. */
   tellWhenFree: z.boolean().default(false),
   /** The waiting list can be joined from a phone now. */
@@ -514,6 +521,7 @@ export const OnlineBookInput = z.object({
   language: Language,
   allergies: z.array(Allergen).default([]),
   marketingConsent: z.boolean().default(false),
+  occasion: Occasion.nullish(),
   /** Made up by the page, so that tapping twice books once. */
   requestKey: z.uuid(),
   /** The table picked on the plan. Left out, the best free one is given. */
@@ -595,6 +603,9 @@ export const AheadOrder = z.object({
   lines: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
 })
 export type AheadOrder = z.infer<typeof AheadOrder>
+
+export const OccasionList = z.object({ tasks: z.array(z.object({ task: z.string(), done: z.boolean() })) })
+export type OccasionList = z.infer<typeof OccasionList>
 
 export const OrderAhead = z.object({
   menu: GuestMenu,
@@ -683,6 +694,25 @@ export const reservationsApi = {
     scope: 'branch',
     params: IdParams,
     response: z.object({ url: z.string() }),
+  }),
+  occasionList: endpoint({
+    method: 'GET',
+    path: '/reservations/:id/occasion',
+    summary: 'What is to be got ready for the occasion of a booking',
+    access: 'reservations.view',
+    scope: 'branch',
+    params: IdParams,
+    response: OccasionList,
+  }),
+  occasionTick: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/occasion',
+    summary: 'Tick off something got ready',
+    access: 'reservations.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ task: z.string().max(80), done: z.boolean() }),
+    response: OccasionList,
   }),
   setStatus: endpoint({
     method: 'POST',

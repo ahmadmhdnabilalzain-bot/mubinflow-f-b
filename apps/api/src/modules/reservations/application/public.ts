@@ -25,6 +25,7 @@ import { lateHours, type Row } from '../infrastructure/mapping.ts'
 import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { addToWaitlist, availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
+import { offeredOccasions, tellOccasion } from './occasion.ts'
 import {
   ageNeeded,
   guestPlan,
@@ -107,6 +108,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       extras: await bookingExtras(c, rules),
       pickTable: rules.pickTable,
       pricedByTable: rules.spend.length > 0,
+      occasions: await offeredOccasions(c),
       tellWhenFree: rules.online && rules.tellWhenFree,
       waitlist: await waitlistOpen(c),
       whatsapp: (normalisePhone(rules.whatsapp) ?? rules.whatsapp).replace(/\D/g, '') || null,
@@ -447,6 +449,7 @@ export async function onlineBook(
     )
     await releaseHold(c, holdKey)
     const row = await getRow(c, made.id)
+    await tellOccasion(c, row)
     return { token: token(row), booking: await guestView(c, row) }
   })
 }

@@ -2,6 +2,7 @@ import {
   type Allergen,
   type BookingVenue,
   type GuestBooking,
+  type Occasion,
   OnlineBookInput,
   reservationsApi,
 } from '@mubinflow/contracts'
@@ -24,7 +25,16 @@ import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
-import { BrandArea, Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
+import {
+  BrandArea,
+  Button,
+  CheckboxField,
+  EmptyState,
+  Loading,
+  SelectField,
+  TextField,
+  useErrorText,
+} from '@/shared/ui'
 
 export default function BookPage() {
   const t = useT('reservations')
@@ -123,6 +133,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
     keepPrevious: true,
   })
   const [picks, setPicks] = useState<Picks>({})
+  const [occasion, setOccasion] = useState<Occasion | ''>('')
   const book = useAction(reservationsApi.onlineBook, {
     refreshes: [reservationsApi.onlineTimes, reservationsApi.onlinePlan, reservationsApi.onlineDays],
     // So that the guest's own page lists it, and the next booking is filled in.
@@ -154,6 +165,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       allergies,
       marketingConsent: consent,
       requestKey,
+      ...(occasion ? { occasion } : {}),
       ...(held.table ? { tableId: held.table.id } : {}),
       ...(held.key ? { holdKey: held.key } : {}),
       ...(age && oldEnough ? { confirmedAge: age } : {}),
@@ -245,6 +257,17 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
         <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
       </div>
+      {venue.occasions.length > 0 && (
+        <SelectField
+          label={t('guest.occasion')}
+          value={occasion}
+          onChange={(e) => setOccasion(e.target.value as Occasion | '')}
+          options={[
+            { value: '', label: t('occasion.none') },
+            ...venue.occasions.map((o) => ({ value: o, label: t(`occasion.${o}`) })),
+          ]}
+        />
+      )}
       {venue.extras.length > 0 && <BookingExtras extras={venue.extras} picks={picks} onChange={setPicks} />}
       {venue.pricedByTable
         ? price && <PriceTerms price={price} />

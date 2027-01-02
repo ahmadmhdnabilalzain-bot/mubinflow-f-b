@@ -18,7 +18,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E5 | Order before arriving: book, choose the food, it is fired when the party sits down | Faster lunch turns | idea |
 | E6 | "When will my food come": an honest time worked out from the kitchen's load now | Fewer complaints | idea |
 | E7 | Ask the menu: "something light without nuts under 60 dirhams", in any of the offered languages, answers only from real recipes | Sells more, helps tourists | idea |
-| E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | idea |
+| E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | building (venue-booking): built, not yet on main |
 | E9 | Waiting list that fills gaps: a cancelled table is offered by WhatsApp to those waiting, first to answer and pay has it | No empty tables | building (venue-booking): built, not yet on main; WhatsApp never tried with Meta |
 | E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | idea |
 

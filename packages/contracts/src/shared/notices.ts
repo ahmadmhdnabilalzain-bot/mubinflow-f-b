@@ -262,6 +262,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A guest changed their allergies',
     ar: 'ضيف غيّر الحساسية',
   },
+  'reservations.occasion': {
+    permission: 'reservations.manage',
+    en: 'A guest booked for an occasion',
+    ar: 'ضيف حجز لمناسبة',
+  },
   'reservations.ahead_started': {
     permission: 'reservations.manage',
     en: 'Food of a cancelled booking is being made',

@@ -51,7 +51,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 38 | 26 | 12 | 0 | 0 |
+| Customer requests (PLAN section 2) | 39 | 27 | 12 | 0 | 0 |
 | Authority rules (PLAN section 3) | 73 | 62 | 11 | 0 | 0 |
 | Venue type features (PLAN section 4) | 54 | 46 | 8 | 0 | 0 |
 
@@ -522,6 +522,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 36 | See the table before booking: sun or shade, noise, distance to the stage (E1) | done | floor area settings, features/reservations/table-facts.ts, table picker | Yes: table-facts.test; e2e/venue-booking | Sun hours are what the venue says, one stretch a day all year |
 | 37 | A better table offered for a higher minimum spend (E2) | done | booking rules offerBetter, features/reservations/better-table.ts, table picker | Yes: better-table.test; e2e/venue-booking | "Better" means the table is marked as having a view and its price rule asks more |
 | 38 | Told by message when a full time frees up; first to book has it (E9) | done | reservations/application/wanted.ts, inbox table_free, features/reservations/tell-me.tsx | Yes: wanted.test; e2e/venue-booking | Only cancellations and no-shows send it; the WhatsApp template has never been approved at Meta |
+| 39 | Birthday or other occasion booked, paid extras, task list for staff (E8) | done | booking rules occasionTasks, application/occasion.ts, features/reservations/occasion-tasks.tsx | Yes: occasion.test; e2e/venue-booking | Flowers and music are paid ahead only if the venue makes them menu items |
 
 ## Authorities (PLAN section 3)
 

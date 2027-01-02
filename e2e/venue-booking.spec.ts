@@ -510,6 +510,37 @@ test('a guest asks to be told when a full time frees up', async ({ page }) => {
   )
 })
 
+test('a guest books a birthday and the host ticks off what is got ready', async ({ page, browser }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
+  await page.goto('/settings/bookings')
+  await page.getByTestId('occasion-rules').getByLabel('Birthday').fill('Order flowers\nTell the DJ')
+  await page.getByRole('button', { name: 'Save booking rules' }).click()
+  await expect(page.getByText(/saved/i).first()).toBeVisible()
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}`)
+  await pickDay(guest, tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByLabel('Name').fill('Mona')
+  await guest.getByLabel('Phone').fill('0501230010')
+  await guest.getByLabel('Is it an occasion?').selectOption('birthday')
+  await expectGoodPage(guest)
+  await guest.getByRole('button', { name: 'Book my table' }).click()
+  await expect(guest.getByText('Your table is booked')).toBeVisible()
+  await guest.close()
+  await page.goto(`/host?date=${tomorrow()}`)
+  await page.locator('[data-reservation="Mona"]').getByText('Mona').click()
+  const tasks = page.getByTestId('occasion-tasks')
+  await tasks.getByText('Order flowers').click()
+  await expect(tasks.getByRole('checkbox', { name: 'Order flowers' })).toBeChecked()
+  await expectGoodPage(page)
+  await look(page, 'en-occasion-tasks')
+})
+
 test('a guest at the door joins the queue from their phone and sees the table is ready', async ({
   page,
   browser,

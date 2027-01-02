@@ -13,6 +13,7 @@ import {
 } from '../application/booking.ts'
 import { listChannels, practiceBooking, replaceChannelSecret, saveChannel } from '../application/channels.ts'
 import { hostDay, report } from '../application/host.ts'
+import { occasionList, tickTask } from '../application/occasion.ts'
 import {
   manageLink,
   myAllergies,
@@ -49,6 +50,8 @@ export function reservationsRoutes(implement: Implement): void {
       : change(ctx, body.reservationId, body.change, { force: true }),
   )
   implement(api.change, (ctx, { params, body }) => change(ctx, params.id, body))
+  implement(api.occasionList, (ctx, { params }) => occasionList(ctx, params.id))
+  implement(api.occasionTick, (ctx, { params, body }) => tickTask(ctx, params.id, body.task, body.done))
   implement(api.setStatus, (ctx, { params, body }) => setStatus(ctx, params.id, body))
   implement(api.guestLink, async (ctx, { params }) => ({ url: await manageLink(ctx, params.id) }))
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
