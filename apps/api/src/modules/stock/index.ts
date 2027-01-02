@@ -2,6 +2,7 @@ import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { useRecipeMarks } from '../../platform/recipe-marks.ts'
 import { alertColdRisk } from './application/cold.ts'
 import { askOwner, moveJoinedStock } from './application/decisions.ts'
+import { shareDeliveryCosts } from './application/delivery-costs.ts'
 import { dishMarks } from './application/dish-marks.ts'
 import { alertLow } from './application/ingredients.ts'
 import { levelsChanged, linkSoldAsBought, reportPortions } from './application/portions.ts'
@@ -89,6 +90,8 @@ export const stockModule: AppModule = {
       onBatchBlocked(ctx, event, 'released'),
     ),
     on('compliance.batch_disposed', 'stock.take_out_recalled', (ctx, event) => onBatchDisposed(ctx, event)),
+    // Deliveries taken in at a venue reach the cloud as rows. Their cost is passed on to the other venues.
+    onArrival(['stock.movement'], 'stock.share_delivery_costs', (ctx) => shareDeliveryCosts(ctx)),
     onArrival(['stock.price', 'stock.price_correction'], 'stock.average_prices', (ctx, event) =>
       onPricesArrived(ctx, event),
     ),
@@ -107,6 +110,13 @@ export const stockModule: AppModule = {
   schedules: [
     { name: 'stock.expiring', every: { day: '07:00' }, each: 'branch', run: alertExpiring },
     // A change set aside by sync announces nothing, so the cloud also looks for itself.
+    // Also what was delivered before this was written down.
+    {
+      name: 'stock.delivery_costs',
+      every: { day: '04:00' },
+      each: 'company',
+      run: (ctx) => shareDeliveryCosts(ctx),
+    },
     { name: 'stock.decisions', every: { minutes: 15 }, each: 'company', run: askOwner },
     // One list, early enough to order the same day.
     { name: 'stock.low', every: { day: '09:00' }, each: 'branch', run: alertLow },

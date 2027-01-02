@@ -1,8 +1,9 @@
 import { type CostingMethodInput, CostingSettings } from '@mubinflow/contracts'
-import { costFromBills, localDate, type UnitCostMicro, unitCostFrom } from '@mubinflow/core'
+import { costFromBills, localDate, type UnitCostMicro } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { type Book, type IngredientFacts, type Recipe, unitCosts } from '../domain/recipes.ts'
+import { newestDeliveryCosts } from './delivery-costs.ts'
 import { mergedInto } from './merged.ts'
 
 export const SETTINGS_KEY = 'stock.costing'
@@ -101,30 +102,10 @@ export async function loadBook(
       (a) => [a.ingredientId, a.unitCostMicro],
     ),
   )
-  // Goods that arrived but have no bill yet are costed at the delivery price. The last delivery is looked up for each
-  // ingredient by itself, through the index: there are far more movements than ingredients.
-  const delivered = !options.prices
-    ? []
-    : await ctx.tx
-        .selectFrom('stock.ingredient as i')
-        .innerJoinLateral(
-          (eb) =>
-            eb
-              .selectFrom('stock.movement as m')
-              .select(['m.qty', 'm.valueMicro'])
-              .whereRef('m.ingredientId', '=', 'i.id')
-              .where('m.kind', '=', 'receipt')
-              .where('m.valueMicro', '>', 0)
-              .orderBy('m.at', 'desc')
-              .limit(1)
-              .as('last'),
-          (join) => join.onTrue(),
-        )
-        .select(['i.id as ingredientId', 'last.qty', 'last.valueMicro'])
-        .execute()
-  const fromDelivery = new Map(
-    delivered.map((d) => [d.ingredientId, unitCostFrom(Math.round(d.valueMicro / 10_000), d.qty)]),
-  )
+  // Goods that arrived but have no bill yet are costed at the delivery price.
+  const fromDelivery: ReadonlyMap<string, UnitCostMicro> = options.prices
+    ? await newestDeliveryCosts(ctx)
+    : new Map()
 
   const bought = (asked: string): UnitCostMicro | null => {
     const id = merged.get(asked) ?? asked

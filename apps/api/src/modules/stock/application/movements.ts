@@ -8,6 +8,7 @@ import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { crossings, takeFefo } from '../domain/stock.ts'
 import { rightRoom, roomsOf } from './apart.ts'
 import { costingSettings, type LoadedBook, loadBook } from './book.ts'
+import { shareDeliveryCosts } from './delivery-costs.ts'
 import { ingredientIndex } from './ingredients.ts'
 import { mergedInto } from './merged.ts'
 import { levelsChanged } from './portions.ts'
@@ -194,6 +195,9 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
         .execute()
     }
   }
+  await shareDeliveryCosts(ctx, [
+    ...new Set(real.filter((m) => m.kind === 'receipt').map((m) => m.ingredientId)),
+  ])
   await alertCrossings(ctx, before, blocked)
   await levelsChanged(ctx, ids)
   await ctx.live('stock')
