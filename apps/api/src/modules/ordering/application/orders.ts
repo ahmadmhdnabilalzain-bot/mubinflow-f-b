@@ -648,6 +648,12 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
               .where('readyAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString()),
           ),
         ]),
+        // Paid from the guest's phone and closed by it: it stays until somebody has seen that it came.
+        eb.and([
+          eb('status', '=', 'closed'),
+          eb('guestNewsAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString()),
+          eb.or([eb('guestSeenAt', 'is', null), eb('guestSeenAt', '<', eb.ref('guestNewsAt'))]),
+        ]),
       ]),
     )
     .orderBy('openedAt')
