@@ -213,6 +213,19 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
   }
 }
 
+/** Which of these orders, or bookings with an order, have been settled. */
+export async function closedBills(ctx: Ctx, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select(['id', 'reservationId'])
+    .where('branchId', '=', ctx.branch)
+    .where('status', '=', 'closed')
+    .where((eb) => eb.or([eb('id', 'in', [...ids]), eb('reservationId', 'in', [...ids])]))
+    .execute()
+  return new Set(rows.flatMap((r) => (r.reservationId ? [r.id, r.reservationId] : [r.id])))
+}
+
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
 export async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
   if (use === 'write') await assertInCharge(ctx)

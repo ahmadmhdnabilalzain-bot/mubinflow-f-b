@@ -3,7 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { AppError, conflict } from '../../../platform/errors.ts'
 import { feeProfile, issueInvoice } from '../../tax/index.ts'
 import { activeAccount } from './account.ts'
-import { lockDeposit, openDeposits } from './deposits.ts'
+import { depositList, lockDeposit, openDeposits } from './deposits.ts'
 import { bookMoney } from './money.ts'
 import { onlinePayment, startOnlinePayment } from './online.ts'
 import { returnOnlineDeposit } from './refunds.ts'
@@ -25,6 +25,20 @@ export async function bookingMoney(
     group by d.reference_id
   `.execute(ctx.tx)
   return new Map(rows.map((r) => [r.id, r.fils]))
+}
+
+/** What became of a booking's deposit: how much paid its bill, and what of the rest is the guest's again. */
+export async function bookingDepositUse(
+  ctx: Ctx,
+  reservationId: string,
+): Promise<{ usedFils: number; backFils: number }> {
+  const paid = (await bookingMoney(ctx, [reservationId])).get(reservationId) ?? 0
+  const mine = (await openDeposits(ctx)).filter((d) => d.referenceId === reservationId)
+  const held = await depositList(ctx, mine)
+  return {
+    usedFils: paid - held.reduce((sum, d) => sum + d.leftFils, 0),
+    backFils: held.filter((d) => d.toReturn).reduce((sum, d) => sum + d.leftFils, 0),
+  }
 }
 
 /** Whether the restaurant can take money online at all. */

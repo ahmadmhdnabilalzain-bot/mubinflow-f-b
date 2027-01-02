@@ -263,6 +263,8 @@ export const Till = z.object({
   shift: ShiftSummary.nullable(),
   /** Payments somebody has to decide about. */
   doubts: z.int(),
+  /** Deposits left over from a paid bill, not yet given back. */
+  depositsToReturn: z.int().default(0),
   settings: TillSettings,
   onlineEnabled: z.boolean(),
   /** Foreign notes my open shift has taken, to be counted when it closes. No amounts: counting is blind. */
@@ -316,6 +318,11 @@ export const Deposit = z.object({
   detail: z.string().nullable(),
   /** It belongs to the reservation or guest of this bill. */
   matches: z.boolean(),
+  /** Whose booking it was taken for, and when that is. Null: taken at the till under `detail`. */
+  who: z.string().nullable().default(null),
+  forAt: IsoDateTime.nullable().default(null),
+  /** The bill it was for is paid, and this much was not needed: it is the guest's. */
+  toReturn: z.boolean().default(false),
 })
 export type Deposit = z.infer<typeof Deposit>
 
