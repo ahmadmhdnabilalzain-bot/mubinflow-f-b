@@ -4,7 +4,7 @@ import type { PermissionDefs } from '../shared/permission.ts'
 export const peoplePermissions = {
   'people.self': {
     en: 'Clock in, and see own rota, leave and payslips',
-    ar: 'تسجيل الحضور ومشاهدة جدوله وإجازاته وقسائم راتبه',
+    ar: 'تسجيل الحضور، وعرض الموظف لوردياته وإجازاته وقسائم راتبه',
     roles: ['manager', 'cashier', 'waiter', 'kitchen', 'store_keeper', 'host', 'accountant', 'driver'],
   },
   'people.view_staff': { en: 'See staff files', ar: 'عرض ملفات الموظفين', roles: ['manager', 'accountant'] },
@@ -25,7 +25,7 @@ export const peoplePermissions = {
   },
   'people.plan_rota': {
     en: 'Plan the rota and approve swaps',
-    ar: 'إعداد جدول المناوبات واعتماد التبديل',
+    ar: 'إعداد جدول الورديات واعتماد التبديل',
     roles: ['manager'],
   },
   'people.manage_attendance': {

@@ -43,6 +43,6 @@ test('the computer pictures page reads in Arabic', async ({ page }) => {
   await stockVenue(company)
   await useArabic(page)
   await page.goto('/menu/made-pictures')
-  await expect(page.getByRole('heading', { name: 'صور من الحاسوب' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'صور من الكمبيوتر' })).toBeVisible()
   await expectGoodPage(page)
 })

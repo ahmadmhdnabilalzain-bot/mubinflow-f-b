@@ -52,6 +52,6 @@ test('integrations are accessible and fit a phone, in both languages', async ({ 
   await useArabic(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'الربط مع البرامج' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'مساعد الذكاء الاصطناعي الخاص بكم' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'مساعد الذكاء الاصطناعي الخاص بك' })).toBeVisible()
   await expectGoodPage(page)
 })

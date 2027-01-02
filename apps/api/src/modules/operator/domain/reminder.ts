@@ -42,7 +42,7 @@ export function reminderEmail(input: {
   return language === 'ar'
     ? {
         subject: `${title} (${company})`,
-        text: `عزيزنا ${name}،\n\n${title}، بخصوص حساب ${company}.\n\nالتفاصيل: ${link}\n`,
+        text: `مرحباً ${name}،\n\n${title}، بخصوص حساب ${company}.\n\nالتفاصيل: ${link}\n`,
       }
     : {
         subject: `${title} (${company})`,

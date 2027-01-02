@@ -75,7 +75,7 @@ export async function complianceStatus(
         branchId,
         severity: 'critical',
         kind: 'checks',
-        title: own('Food safety checks missed or not re-checked', 'فحوص سلامة فائتة أو لم تعد'),
+        title: own('Food safety checks missed or not re-checked', 'فحوص سلامة فائتة أو لم يُعَد فحصها'),
         state: 'missed',
         dueOn: today(ctx),
         count: one.missedToday + one.failedOpen,

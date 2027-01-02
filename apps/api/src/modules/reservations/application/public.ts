@@ -567,7 +567,7 @@ export async function myWallet(ctx: PublicCtx, link: string) {
       color: where.brand.color,
       fields: [
         { key: 'when', label: ar ? 'الموعد' : 'When', value: date },
-        { key: 'people', label: ar ? 'الأشخاص' : 'Guests', value: String(booking.partySize) },
+        { key: 'people', label: ar ? 'الضيوف' : 'Guests', value: String(booking.partySize) },
         { key: 'name', label: ar ? 'الاسم' : 'Name', value: booking.name },
       ],
     },
