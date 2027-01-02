@@ -5,6 +5,7 @@
 ## How it works
 
 - Stock only changes by adding rows to `stock.movement`. `stock.level` is a total filled by a trigger. Mistakes are corrected with new movements.
+- The weighted average speaks for: what is on the shelves, less what the new bills' own deliveries already put there, plus what earlier bills added whose delivery has not arrived yet (at most 45 days). So the order in which bills and deliveries reach the cloud does not matter (`average.test.ts`). A bill tied to no delivery is for goods already on the shelf.
 - Selling deducts when lines are sent to the kitchen (`ordering.lines_sent`). The cost of each line is frozen in `stock.sale_line`. A set menu is announced as itself (part 0) and each dish in it (part 1 and up), all with the same line id.
 - A recipe is saved as a new version. The current one is the highest (version, id).
 - The owner chooses how a dish is costed: last bill, average of the last bills, or a moving weighted average. A delivery without a bill is costed at the delivery price.
@@ -28,5 +29,4 @@
 
 - A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
 - Two servers can add an ingredient with the same name while apart. Both are kept, and somebody has to archive one.
-- The average can be slightly off when a venue's bill reaches the cloud before the delivery it covers.
 - The owner is not told when both sides changed the same recipe. Both versions are stored, no screen lists them.
