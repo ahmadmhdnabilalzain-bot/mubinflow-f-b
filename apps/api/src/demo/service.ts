@@ -1,4 +1,4 @@
-import { type Channel, type Order, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
+import { Allergen, type Channel, type Order, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
 import { placeGuestOrder } from '../modules/ordering/index.ts'
 import { ApiError } from '../platform/local-client.ts'
 import type { Crew } from './crew.ts'
@@ -90,7 +90,10 @@ function cook(house: House, waiter: DemoPerson, ordered: Date, orderId: () => st
   let tickets: string[] = []
   const bump = async (from: 'new' | 'preparing') => {
     const kitchen = await crew.signIn(chef)
-    for (const id of tickets) await kitchen.call(orderingApi.bumpTicket, { params: { id }, body: { from } })
+    for (const id of tickets) {
+      const body = { from, sawAllergies: [...Allergen.options] }
+      await kitchen.call(orderingApi.bumpTicket, { params: { id }, body })
+    }
   }
   return [
     {

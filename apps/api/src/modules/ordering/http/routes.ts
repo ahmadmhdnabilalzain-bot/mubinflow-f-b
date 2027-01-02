@@ -70,8 +70,8 @@ export function orderingRoutes(implement: Implement): void {
     await fireHeld(ctx, await lockOpenOrder(ctx, params.id), body)
     return orderView(ctx, params.id)
   })
-  implement(api.repeatRound, async (ctx, { params }) => {
-    await repeatRound(ctx, await lockOpenOrder(ctx, params.id))
+  implement(api.repeatRound, async (ctx, { params, body }) => {
+    await repeatRound(ctx, await lockOpenOrder(ctx, params.id), body.confirmAllergy)
     await touched(ctx, params.id)
     return orderView(ctx, params.id)
   })
@@ -127,7 +127,7 @@ export function orderingRoutes(implement: Implement): void {
 
   implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
-    await bumpTicket(ctx, params.id, body.from)
+    await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok
   })
   implement(api.bumpLine, async (ctx, { params, body }) => {

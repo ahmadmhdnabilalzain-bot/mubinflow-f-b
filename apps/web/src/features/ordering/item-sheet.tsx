@@ -164,7 +164,9 @@ export function ItemSheet({
           <Button
             size="lg"
             disabled={!ready}
-            onClick={() => onSave({ ...draft, confirmAllergy: conflicts.length > 0 })}
+            onClick={() =>
+              onSave({ ...draft, confirmAllergy: conflicts.length > 0, sawAllergens: conflicts })
+            }
           >
             {conflicts.length > 0 ? t('sheet.add_anyway') : line.isNew ? t('sheet.add') : t('common:save')}
           </Button>

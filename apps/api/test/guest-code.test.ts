@@ -41,6 +41,8 @@ it('sends the code by text message, tells the page nothing, and lets the guest i
   const sent = testOutbox.filter((m) => m.to === '+971501110002')
   expect(sent).toHaveLength(1)
   const code = /\d{6}/.exec(sent[0]?.text ?? '')?.[0] ?? ''
-  const { known } = await guest.call(api.phoneVerify, { body: { code, name: 'Layla Hassan', language: 'en' } })
+  const { known } = await guest.call(api.phoneVerify, {
+    body: { code, name: 'Layla Hassan', language: 'en' },
+  })
   expect(known).toMatchObject({ name: 'Layla Hassan' })
 })

@@ -33,7 +33,16 @@ export default function KitchenPage() {
   const line = useAction(orderingApi.bumpLine, { refreshes })
   const recall = useAction(orderingApi.recallTicket, { refreshes, onDone: () => setView(null) })
   const bumpTicket = (ticket: Ticket) =>
-    bump.mutate({ params: { id: ticket.id }, body: { from: ticket.state } }, { onError })
+    bump.mutate(
+      {
+        params: { id: ticket.id },
+        body: {
+          from: ticket.state,
+          ...(ticket.unseenAllergies.length ? { sawAllergies: ticket.allergies } : {}),
+        },
+      },
+      { onError },
+    )
   const recallTicket = (id: string) => recall.mutate({ params: { id } }, { onError })
 
   const tickets = board.data?.tickets ?? []

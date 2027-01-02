@@ -15,6 +15,8 @@ export interface BasketLine {
   course: number
   note: string
   confirmAllergy: boolean
+  /** What the person was shown when saying yes. */
+  sawAllergens?: Allergen[] | undefined
 }
 
 export const toRequest = ({ key: _key, ...line }: BasketLine): OrderLineRequest => ({

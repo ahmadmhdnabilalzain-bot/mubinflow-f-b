@@ -42,6 +42,8 @@ export const OrderLineInput = z.object({
   note: OptionalText,
   /** A person checked the allergy warning with the guest. */
   confirmAllergy: z.boolean().default(false),
+  /** The allergens that person was shown. A yes does not count for one that was told since. */
+  sawAllergens: z.array(Allergen).max(14).optional(),
 })
 export type OrderLineInput = z.infer<typeof OrderLineInput>
 export type OrderLineRequest = z.input<typeof OrderLineInput>
@@ -56,6 +58,8 @@ export const AddLinesInput = SendOptions.extend({
   lines: z.array(OrderLineInput).min(1).max(100),
   /** Send to the kitchen in the same step. */
   send: z.boolean().default(false),
+  /** The yes to the allergy question for unsent dishes that were already on the order and go along. */
+  confirmAllergy: z.boolean().default(false),
 })
 export type AddLinesInput = z.input<typeof AddLinesInput>
 
@@ -81,8 +85,14 @@ export const OrderChanges = z.object({
   covers: z.int().min(1).max(500).nullable().optional(),
   /** Long enough for the notes of a whole table's phones. */
   note: z.string().trim().max(4000).nullish(),
-  /** Allergies told to the waiter for this table, on top of what a guest profile says. */
+  /**
+   * Allergies told to the waiter for this table, on top of what a guest profile says. They are added to what is
+   * there, and only removed by name, so a screen that is behind never wipes what another one saved.
+   */
   allergies: z.array(Allergen).max(14).optional(),
+  removeAllergies: z.array(Allergen).max(14).optional(),
+  /** The note as this screen last saw it. When given and out of date, the note is not written over. */
+  noteWas: z.string().nullish(),
   customerName: OptionalText,
   phone: OptionalText,
   address: OptionalText,
@@ -365,6 +375,9 @@ export const Ticket = z.object({
   recalled: z.boolean(),
   /** Every allergy known for the order, shown on top of the ticket. */
   allergies: z.array(Allergen),
+  /** Those the kitchen has not yet said it saw. While there are any, nothing on the ticket moves on. */
+  unseenAllergies: z.array(Allergen),
+  allergySeenBy: z.string().nullable(),
   note: z.string().nullable(),
   firedAt: IsoDateTime.nullable(),
   releaseAt: IsoDateTime.nullable(),
@@ -535,6 +548,7 @@ export const orderingApi = {
     summary: 'Order the last round again',
     ...take,
     params: IdParams,
+    body: z.object({ confirmAllergy: z.boolean().default(false) }),
     response: Order,
   }),
   addDiscount: endpoint({
@@ -582,6 +596,8 @@ export const orderingApi = {
       lineIds: z.array(Id).min(1).max(300),
       toOrderId: Id.optional(),
       toTableId: Id.optional(),
+      /** A person checked with the guests that food and allergies that meet by this move are all right. */
+      confirmAllergy: z.boolean().default(false),
     }),
     response: z.object({ from: Order, to: Order }),
   }),
@@ -667,7 +683,7 @@ export const orderingApi = {
     summary: 'Accept or refuse what a guest ordered from their phone',
     ...take,
     params: IdParams,
-    body: z.object({ accept: z.boolean(), reason: OptionalText }),
+    body: z.object({ accept: z.boolean(), reason: OptionalText, confirmAllergy: z.boolean().default(false) }),
     response: Order,
   }),
 
@@ -696,7 +712,8 @@ export const orderingApi = {
     ...branch,
     access: 'session',
     params: IdParams,
-    body: z.object({ from: KitchenState }),
+    /** sawAllergies says "I saw the allergy". On a ticket already cooking it only says that. */
+    body: z.object({ from: KitchenState, sawAllergies: z.array(Allergen).max(14).optional() }),
     response: Ok,
   }),
   bumpLine: endpoint({

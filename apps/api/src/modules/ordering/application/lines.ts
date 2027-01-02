@@ -48,6 +48,11 @@ const requestOf = (line: LineInput): LineRequest => ({
   openPriceFils: line.openPriceFils,
 })
 
+/** A yes counts for what the person was shown, not for an allergy told since. */
+const confirmed = (input: LineInput | undefined, found: readonly Allergen[]) =>
+  input?.confirmAllergy === true &&
+  (input.sawAllergens === undefined || found.every((a) => input.sawAllergens?.includes(a)))
+
 /** Adds the "leave out" options a guest's wishes ask for. */
 function withWishes(request: LineRequest, resolved: ResolvedLine, avoids: readonly string[]): LineRequest {
   const chosen = request.options.map((o) => o.optionId)
@@ -112,7 +117,7 @@ export async function priceLines(
   ])
   const conflicts = resolved.map((l) => l.allergens.filter((a) => known.includes(a)))
   const unconfirmed = resolved.flatMap((line, i) =>
-    conflicts[i]?.length && !inputs[i]?.confirmAllergy
+    conflicts[i]?.length && !confirmed(inputs[i], conflicts[i])
       ? [
           {
             index: i,
@@ -260,6 +265,50 @@ export async function linesById(ctx: Ctx, ids: readonly string[]): Promise<LineR
     .where('id', 'in', [...ids])
     .orderBy('position')
     .execute()
+}
+
+/**
+ * Stops on lines that contain an allergen nobody has confirmed for them yet, and records the yes. Used wherever
+ * lines that were added earlier go on: sending, accepting a guest's order, moving to another table.
+ */
+export async function confirmAllergies(
+  ctx: Ctx,
+  order: OrderRow,
+  lines: readonly LineRow[],
+  known: readonly Allergen[],
+  yes: boolean,
+): Promise<void> {
+  const open = lines
+    .map((line) => ({
+      line,
+      found: (line.allergens as Allergen[]).filter((a) => known.includes(a)),
+    }))
+    .filter(({ line, found }) => found.some((a) => !line.allergyConflicts.includes(a)))
+  if (open.length === 0) return
+  if (!yes) {
+    throw conflict('allergy', 'This contains something the guest is allergic to', {
+      lines: open.map(({ line, found }) => ({
+        lineId: line.id,
+        menuItemId: line.menuItemId,
+        name: line.name,
+        nameAr: line.nameAr,
+        allergens: found,
+      })),
+    })
+  }
+  for (const { line, found } of open) {
+    await ctx.tx
+      .updateTable('ordering.orderLine')
+      .set({ allergyConflicts: found, allergyConfirmedBy: ctx.actor.name })
+      .where('id', '=', line.id)
+      .execute()
+  }
+  await logAllergyConfirmations(
+    ctx,
+    order,
+    open.map(({ line, found }) => ({ name: line.name, conflicts: found })),
+    ctx.actor.name,
+  )
 }
 
 /** Finds a line and locks its order. */
@@ -470,7 +519,7 @@ export async function cancelLine(
 }
 
 /** Orders the last round again at today's prices, unsent, so the waiter can check it first. */
-export async function repeatRound(ctx: Ctx, order: OrderRow): Promise<void> {
+export async function repeatRound(ctx: Ctx, order: OrderRow, confirmAllergy: boolean): Promise<void> {
   const last = await ctx.tx
     .selectFrom('ordering.orderLine')
     .select((eb) => eb.fn.max('sentAt').as('at'))
@@ -502,8 +551,9 @@ export async function repeatRound(ctx: Ctx, order: OrderRow): Promise<void> {
       seat: line.seat,
       course: line.course,
       note: line.note,
-      // It was confirmed for the same guest a moment ago.
-      confirmAllergy: line.allergyConfirmedBy !== null,
+      // What was confirmed a moment ago for the same table stays confirmed. Anything told since is asked again.
+      confirmAllergy: confirmAllergy || line.allergyConfirmedBy !== null,
+      sawAllergens: confirmAllergy ? undefined : line.allergyConflicts,
     }),
   )
   const { lines } = await priceLines(ctx, order, inputs)

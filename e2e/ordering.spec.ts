@@ -121,6 +121,61 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   await expect(other.getByText('Cancelled')).toBeVisible()
 })
 
+test('an allergy survives two screens, a move to another table and the kitchen', async ({ page }) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  await page.setViewportSize(PHONE)
+  const openWith = async (tableId: string | undefined) => {
+    const order = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tableId ?? ''] },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+      branchId,
+    })
+    return order.id
+  }
+  const one = await openWith(tables.T1)
+
+  // Somebody else saves an allergy while this screen has the form open: neither is lost.
+  await page.goto(`/pos/order/${one}`)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Guests, allergies and notes' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'milk', exact: true }).click()
+  await api(page.request, orderingApi.updateOrder, {
+    params: { id: one },
+    body: { allergies: ['tree_nuts'] },
+    branchId,
+  })
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/Allergy at this table: .*nuts/)).toContainText('milk')
+
+  // The other table's latte is on its way: bringing the allergy there has to be checked.
+  const two = await openWith(tables.T2)
+  await page.goto(`/pos/order/${two}`)
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Move items to another table' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Everything' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'T1', exact: true }).click()
+  await api(page.request, orderingApi.updateOrder, {
+    params: { id: two },
+    body: { allergies: ['milk'] },
+    branchId,
+  })
+  await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click()
+
+  // In the kitchen no tap moves anything on before somebody says they saw it.
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/pos/kitchen')
+  const first = page.getByRole('article', { name: /T1/ }).first()
+  await expect(first.getByRole('button', { name: /Latte/ })).toBeDisabled()
+  await expectGoodPage(page)
+  await first.getByRole('button', { name: 'I saw the allergy, start' }).click()
+  await expect(first.getByRole('button', { name: /Latte/ })).toBeEnabled()
+})
+
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
   await page.setViewportSize(PHONE)
