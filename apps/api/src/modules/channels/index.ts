@@ -4,6 +4,9 @@ import { venueLink } from '../sync/index.ts'
 import { describeChannelsApprovals } from './application/approval-subjects.ts'
 import { watchCouriers } from './application/couriers.ts'
 import { checkDocuments } from './application/drivers.ts'
+
+export { ridersOfOrders } from './application/drivers.ts'
+
 import { deliveryHealth } from './application/health.ts'
 import { everyMinuteCloud, listeners } from './application/listeners.ts'
 import { watchOrders } from './application/schedules.ts'

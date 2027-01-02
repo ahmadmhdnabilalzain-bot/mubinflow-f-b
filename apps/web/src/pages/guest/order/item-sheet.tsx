@@ -140,7 +140,8 @@ export function ItemSheet({
   const x = useText()
   const items = new Map(menu.items.map((i) => [i.id, i]))
   const [picked, setPicked] = useState<Picked>(() => defaults(item))
-  const [qty, setQty] = useState(1)
+  const least = item.soldBy === 'portion' ? (item.minQty ?? 1) : 1
+  const [qty, setQty] = useState(least)
   const [note, setNote] = useState('')
   const [agreed, setAgreed] = useState(false)
   // The dishes chosen in each step of a set menu, with each dish's own choices.
@@ -345,7 +346,7 @@ export function ItemSheet({
               <Button
                 look="secondary"
                 aria-label={x.t('less')}
-                disabled={qty <= 1}
+                disabled={qty <= least}
                 onClick={() => setQty(qty - 1)}
               >
                 −

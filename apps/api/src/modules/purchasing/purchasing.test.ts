@@ -1079,3 +1079,24 @@ describe('a delivery at a price unlike the order', () => {
     expect(await told()).toEqual([])
   })
 })
+
+describe('a delivery needs a price, or is said to be free', () => {
+  it('is not taken in at nothing by leaving the price out', async () => {
+    for (const priceFils of [0, null]) {
+      await expect(
+        company.owner.call(api.receive, {
+          body: { supplierId: supplier, lines: [received({ priceFils })] },
+        }),
+      ).rejects.toMatchObject({ code: 'price_needed' })
+    }
+    expect(await company.owner.call(api.receipts)).toHaveLength(0)
+  })
+
+  it('takes free packs without any price', async () => {
+    await company.owner.call(api.receive, {
+      body: { supplierId: supplier, lines: [received({ packs: 0, freePacks: 1_000, priceFils: null })] },
+    })
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept?.valueFils).toBe(0)
+  })
+})

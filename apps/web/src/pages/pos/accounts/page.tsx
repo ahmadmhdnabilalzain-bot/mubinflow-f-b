@@ -5,7 +5,16 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog, EmptyState, MoneyField, QueryView, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  MoneyField,
+  QueryView,
+  ScreenBody,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 interface Choice {
   id: string
@@ -24,7 +33,7 @@ export default function TillAccountsPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('accounts.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           <QueryView query={query}>
             {(accounts) =>
@@ -54,7 +63,7 @@ export default function TillAccountsPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
       {chosen && <Collect account={chosen} onClose={() => setChosen(null)} />}
     </div>
   )

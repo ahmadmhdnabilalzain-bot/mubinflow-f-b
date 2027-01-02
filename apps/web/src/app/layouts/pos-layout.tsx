@@ -5,9 +5,11 @@ import { GuidePanel } from '@/features/guides/guide-panel.tsx'
 import { useRestart } from '@/features/identity/use-restart.ts'
 import { Heartbeat } from '@/features/insights/heartbeat'
 import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
+import { useHoldStaffLanguage } from '@/shared/i18n'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
 import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
+import { DemoBanner } from '@/widgets/demo-banner'
 import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
@@ -28,12 +30,15 @@ function Screen() {
   const has = useHasFeature()
   const { me } = useSession()
   useRestart(me.device?.id)
+  // Whoever is signed in reads every working screen in the language they chose.
+  useHoldStaffLanguage(me.user.id)
   // The company insists on two-step sign-in: set it up first. A PIN session is never asked.
   if (me.twoStep === 'required') return <Navigate to="/account" replace />
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <ConnectionBanner />
       <ServerStatus />
+      <DemoBanner />
       <AccountBanner />
       <PausedBanner />
       <PracticeBanner />

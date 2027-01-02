@@ -2,7 +2,7 @@ import { packingApi } from '@mubinflow/contracts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { EmptyState, QueryView } from '@/shared/ui'
+import { EmptyState, QueryView, ScreenBody } from '@/shared/ui'
 
 /** A screen riders can read from the door: which orders are ready, and which are still being made. */
 export default function RidersPage() {
@@ -11,7 +11,7 @@ export default function RidersPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('riders.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-6">
+      <ScreenBody className="p-3 sm:p-6">
         <QueryView query={bags}>
           {(rows) =>
             rows.length === 0 ? (
@@ -42,7 +42,7 @@ export default function RidersPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

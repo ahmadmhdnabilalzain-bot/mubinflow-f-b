@@ -61,8 +61,11 @@ describe('what a swap would change', () => {
     // Eight hours there already, three paid hours more.
     expect(got.overtimeMinutes).toBe(180)
     expect(got.costChangeFils).toBeGreaterThan(0)
-    // Overtime is paid, not forbidden.
-    expect(got.needsAccept).toBe(false)
+    // The law allows two hours of overtime a day: the third has to be accepted knowingly.
+    expect(got.needsAccept).toBe(true)
+    // Within the two hours it is paid, not forbidden.
+    const within = effect([shift('s', 'a', '2027-01-04', '19:00', '21:00'), shift('t', 'b', '2027-01-04')])
+    expect(within.needsAccept).toBe(false)
   })
 
   it('says how short the night would be', () => {

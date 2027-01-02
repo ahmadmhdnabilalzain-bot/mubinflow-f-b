@@ -209,6 +209,10 @@ test('the guest chooses a tip on their own screen and the till takes it over', a
   // The till's question closes by itself, with the guest's answer in the tip.
   await expect(till.getByRole('dialog')).toHaveCount(0)
   await expect(till.getByLabel('Another tip')).toHaveValue('3.00')
+  // Asked again, it waits for an answer to this question: the one before is not given twice.
+  await till.getByRole('button', { name: 'Ask the guest' }).click()
+  await till.waitForTimeout(2_500)
+  await expect(till.getByRole('dialog')).toBeVisible()
   await till.context().close()
 })
 

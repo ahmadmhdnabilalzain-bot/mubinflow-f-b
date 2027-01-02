@@ -5,7 +5,7 @@ export const taxPermissions = {
   'tax.view': {
     en: 'See invoices and tax reports',
     ar: 'عرض الفواتير وتقارير الضريبة',
-    roles: ['manager', 'accountant', 'cashier'],
+    roles: ['manager', 'accountant', 'cashier', 'outside_accountant'],
   },
   'tax.issue_credit_notes': {
     en: 'Refund invoices and correct buyer details',
@@ -18,9 +18,14 @@ export const taxPermissions = {
     roles: [],
   },
   'tax.file_returns': {
-    en: 'File the VAT return and export audit files',
-    ar: 'تقديم إقرار ضريبة القيمة المضافة وتصدير ملفات التدقيق',
+    en: 'File the VAT return',
+    ar: 'تقديم إقرار ضريبة القيمة المضافة',
     roles: ['accountant'],
+  },
+  'tax.export_audit_file': {
+    en: 'Download the audit file for the tax office',
+    ar: 'تنزيل ملف التدقيق للهيئة الضريبية',
+    roles: ['accountant', 'outside_accountant'],
   },
   'tax.manage_einvoicing': {
     en: 'Manage e-invoicing',

@@ -1,10 +1,11 @@
-import type { PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
+import type { EventPayload, PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
 import { formatAed, localDate, priceAtPack } from '@mubinflow/core'
-import { receivingLimit } from '@mubinflow/uae-rules'
+import { receivingRange, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
+import { getBranch } from '../../identity/index.ts'
 import { assertStorable, ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
@@ -44,8 +45,11 @@ async function savedBefore(ctx: Ctx, sendingKey: string) {
 export async function receive(
   ctx: Ctx,
   input: Input,
-  /** came: the day the goods arrived, when that is not today. */
-  options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
+  /**
+   * came: the day the goods arrived, when that is not today. billed: the prices are the bill's own, where a line of
+   * nothing is written down by the supplier.
+   */
+  options: { checkTemperature: boolean; came?: string; billed?: boolean } = { checkTemperature: true },
 ) {
   // Before anything is judged: the order may have moved on because of this very delivery.
   const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
@@ -76,6 +80,23 @@ export async function receive(
     input.lines.map((l) => l.ingredientId),
   )
   const day = localDate(ctx.now)
+  const { emirate } = await getBranch(ctx)
+  // A delivery checked at the door. A bill typed later records what already happened.
+  const licence = supplierLicence(supplier.licenceExpiresOn, emirate, day)
+  const takesGoods = input.lines.some((l) => l.packs > 0 || l.freePacks > 0)
+  if (options.checkTemperature && licence.blocks && takesGoods) {
+    if (!input.licenceOverride || !ctx.can('purchasing.approve_order')) {
+      throw invalid('supplier_licence_lapsed', `The licence of ${supplier.name} has run out`, {
+        name: supplier.name,
+      })
+    }
+    await ctx.audit('purchasing.lapsed_supplier_accepted', {
+      entity: 'supplier',
+      entityId: supplier.id,
+      details: { reason: input.licenceOverride },
+    })
+  }
+  const deviations: EventPayload<'purchasing.goods_deviation'>['lines'] = []
   // Somebody who may not see prices does not set them either.
   const known = ctx.can('purchasing.view')
     ? null
@@ -107,15 +128,53 @@ export async function receive(
           name: ingredient.name,
         })
       }
-      const limit = receivingLimit(ingredient.storage, day)
-      if (limit !== undefined && line.temperatureTenthC > limit && !input.note) {
+      const range = receivingRange(ingredient.storage, day, emirate)
+      if (range && line.temperatureTenthC > range.maxTenthC && !input.note) {
         throw invalid('too_warm', `${ingredient.name} is too warm. Refuse it, or write why it was accepted`, {
           name: ingredient.name,
         })
       }
+      if (range?.minTenthC !== undefined && line.temperatureTenthC < range.minTenthC && !input.note) {
+        throw invalid('too_cold', `${ingredient.name} is too cold. Refuse it, or write why it was accepted`, {
+          name: ingredient.name,
+        })
+      }
     }
-    const priceFils = known ? (known[i] ?? 0) : line.priceFils
-    if (priceFils === null || priceFils === undefined) {
+    if (options.checkTemperature) {
+      const about = {
+        lineNo: input.lines.indexOf(line),
+        ingredientName: ingredient.name,
+        temperatureTenthC: line.temperatureTenthC ?? null,
+        batchCode: line.batchCode || null,
+      }
+      if (line.refusedPacks > 0) {
+        deviations.push({ ...about, problem: 'refused', note: line.refuseReason ?? null })
+      }
+      if (line.packs > 0) {
+        const range =
+          ingredient.storage === 'chilled' || ingredient.storage === 'frozen'
+            ? receivingRange(ingredient.storage, day, emirate)
+            : undefined
+        const temp = line.temperatureTenthC
+        if (range && temp !== null && temp !== undefined) {
+          if (temp > range.maxTenthC)
+            deviations.push({ ...about, problem: 'too_warm', note: input.note ?? null })
+          if (range.minTenthC !== undefined && temp < range.minTenthC) {
+            deviations.push({ ...about, problem: 'too_cold', note: input.note ?? null })
+          }
+        }
+        if (line.expiresOn && line.expiresOn < day) {
+          deviations.push({ ...about, problem: 'expired', note: input.note ?? null })
+        }
+        if (licence.lapsed) {
+          deviations.push({ ...about, problem: 'supplier_licence', note: input.licenceOverride ?? null })
+        }
+      }
+    }
+    // Nothing paid for on this line: free or sent back, so there is no price to ask for.
+    const priceFils = known ? (known[i] ?? 0) : (line.priceFils ?? (line.packs === 0 ? 0 : null))
+    // Goods taken in at nothing raise the stock and lower what it cost: a free delivery is counted as free packs.
+    if (priceFils === null || (priceFils === 0 && line.packs > 0 && !known && !options.billed)) {
       throw invalid('price_needed', `${ingredient.name}: enter the price`, { name: ingredient.name })
     }
     return {
@@ -220,6 +279,15 @@ export async function receive(
         baseUnit: l.ingredient.baseUnit,
         storage: l.ingredient.storage,
       })),
+    })
+  }
+  if (deviations.length > 0) {
+    await ctx.emit('purchasing.goods_deviation', {
+      receiptId: id,
+      supplierId: input.supplierId,
+      supplierName: supplier.name,
+      receivedOn: options.came ?? day,
+      lines: deviations,
     })
   }
   const unlikeOrder = lines.flatMap((l) => {

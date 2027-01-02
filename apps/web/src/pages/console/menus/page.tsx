@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Can, useSession } from '@/entities/session'
 import { MenuDialog } from '@/features/catalog/menu-dialog'
+import { MenuStyleCard } from '@/features/catalog/menu-style-card'
 import { useScheduleText } from '@/features/catalog/schedule-fields'
 import { Sortable } from '@/features/catalog/sortable'
 import { useAction, useApi } from '@/shared/api'
@@ -50,6 +51,11 @@ export default function MenusPage() {
           )
         }
       </QueryView>
+      <Can permission="catalog.manage_menu">
+        <div className="mt-6">
+          <MenuStyleCard />
+        </div>
+      </Can>
       {creating && (
         <MenuDialog
           menu={null}

@@ -343,21 +343,30 @@ describe('closing the drawer the same evening', () => {
 })
 
 describe('what is to be done on the card terminal', () => {
-  it('is answered to whoever closes the tab, with amount and code', async () => {
+  const owed = (c: Awaited<ReturnType<typeof openedTab>>) => c.owner.call(nightlifeApi.terminalTasks)
+
+  it('stays on the server until somebody says it is done, whether or not the answer arrived', async () => {
     const c = await openedTab(true)
-    const onTill = () => c.owner.call(nightlifeApi.terminalTasks, { params: { id: c.tab.orderId } })
-    await c.pay()
-    expect(await onTill()).toEqual([{ action: 'release', name: 'Samir', amountFils: 3_000, code: 'B777' }])
+    // The answer is thrown away, as when the line drops: what is owed is read again.
+    await c.owner.call(nightlifeApi.releaseHold, { params: { id: c.tab.id } })
+    const [task, ...others] = await owed(c)
+    expect(others).toEqual([])
+    expect(task).toMatchObject({ action: 'release', name: 'Samir', amountFils: 3_000, code: 'B777' })
+    const bar = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
+    await bar.call(nightlifeApi.terminalTaskDone, { params: { id: task?.id ?? '' } })
+    expect(await owed(c)).toEqual([])
+    // Said twice, as when that answer was lost too.
+    await bar.call(nightlifeApi.terminalTaskDone, { params: { id: task?.id ?? '' } })
   })
 
-  it('is answered by a walk-out and by giving the card back', async () => {
+  it('is written down by a walk-out and by paying the bill', async () => {
     const walked = await openedTab(true)
-    const out = await walked.owner.call(nightlifeApi.walkOut, { params: { id: walked.tab.id }, body: {} })
-    expect(out.byHand).toEqual([{ action: 'take', name: 'Samir', amountFils: 3_000, code: 'B777' }])
+    await walked.owner.call(nightlifeApi.walkOut, { params: { id: walked.tab.id }, body: {} })
+    expect(await owed(walked)).toMatchObject([{ action: 'take', amountFils: 3_000, code: 'B777' }])
 
-    const given = await openedTab(true)
-    const back = await given.owner.call(nightlifeApi.releaseHold, { params: { id: given.tab.id } })
-    expect(back.byHand).toEqual([{ action: 'release', name: 'Samir', amountFils: 3_000, code: 'B777' }])
+    const paid = await openedTab(true)
+    await paid.pay()
+    expect(await owed(paid)).toMatchObject([{ action: 'release', amountFils: 3_000, code: 'B777' }])
   })
 })
 

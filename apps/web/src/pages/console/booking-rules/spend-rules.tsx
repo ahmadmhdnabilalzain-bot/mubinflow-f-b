@@ -85,6 +85,14 @@ export function SpendRules({
             checked={rules.pickTable}
             onChange={(pickTable) => onChange({ pickTable })}
           />
+          {rules.pickTable && (
+            <Toggle
+              label={t('rules.offer_better')}
+              hint={t('rules.offer_better_hint')}
+              checked={rules.offerBetter}
+              onChange={(offerBetter) => onChange({ offerBetter })}
+            />
+          )}
           <Toggle
             label={t('rules.order_ahead')}
             hint={t('rules.order_ahead_hint')}

@@ -19,12 +19,14 @@ import {
   EmptyState,
   IconButton,
   QueryView,
+  ScreenBody,
   Tabs,
   TextField,
   Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { MarketPrices } from './market.tsx'
 import { StockList, StockSettings, stockRefreshes, useStockReason } from './stock.tsx'
 
 interface Row {
@@ -52,7 +54,7 @@ export default function SoldOutPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('soldOut.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ScreenBody>
         <div className="mx-auto grid max-w-6xl gap-4 p-4">
           <header className="flex flex-wrap items-center gap-3">
             <div className="flex-1">
@@ -65,6 +67,7 @@ export default function SoldOutPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </header>
+          {can('catalog.manage_prices') && <MarketPrices />}
           <QueryView query={board}>
             {(data) => {
               const items: Row[] = data.items.filter(matches).map((i) => ({
@@ -101,7 +104,7 @@ export default function SoldOutPage() {
           </QueryView>
           {can('catalog.manage_menu') && <StockSettings />}
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

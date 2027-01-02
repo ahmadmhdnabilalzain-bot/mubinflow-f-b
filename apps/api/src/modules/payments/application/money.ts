@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { applyPayment, checkForPayment, type PaymentOptions } from '../../ordering/index.ts'
 import type { CardSeen } from '../infrastructure/card.ts'
+import { matchDepositInvoice } from './deposit-invoices.ts'
 import { saveReceipt } from './receipts.ts'
 
 export type Purpose = 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
@@ -36,6 +37,8 @@ export interface Money {
   providerRef?: string | null
   detail?: string | null
   valueAccountId?: string | null
+  /** A deposit for a booking: by default one paid online, which only bookings are. */
+  booking?: boolean
   /** Cash handed over in another currency, and what it was taken to be worth. */
   foreign?: { currency: string; minor: number; fils: number } | null
 }
@@ -158,6 +161,11 @@ export async function bookMoney(
       : {}),
   })
   await ctx.live('payments', { id: money.paymentId })
+  if (money.purpose === 'deposit') {
+    await matchDepositInvoice(ctx, money.paymentId, money.booking ?? money.method === 'online')
+  } else if (money.method === 'deposit' && money.valueAccountId) {
+    await matchDepositInvoice(ctx, money.valueAccountId)
+  }
 }
 
 /** Takes money off a check through ordering, which issues the invoice with the last of it, and writes it down. */
