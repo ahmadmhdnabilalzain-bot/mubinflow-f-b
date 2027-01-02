@@ -581,5 +581,8 @@
   "plans.branch_costs": "Rent and other costs: {amount}",
   "plans.payback": "Months to pay back the set-up: {count}",
   "plans.never_back": "It would not pay back the set-up.",
-  "plans.from_unknown": "No branch of yours is open then, so sales are not guessed. Wages are spread evenly over the selling hours."
+  "plans.from_unknown": "No branch of yours is open then, so sales are not guessed. Wages are spread evenly over the selling hours.",
+  "notice.summary_missing": "{branch} has not sent {day}: its server is not connected. Figures for all branches leave it out.",
+  "reach.missing": "{branch} is not connected: nothing from it since {since} is counted here.",
+  "reach.one_branch": "This server holds {branch} only. See the other branches at {url}"
 }

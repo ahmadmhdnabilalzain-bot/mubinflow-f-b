@@ -14,6 +14,7 @@ import { home } from '../application/home.ts'
 import { lostSales } from '../application/lost.ts'
 import { plan } from '../application/plan.ts'
 import { prep } from '../application/prep.ts'
+import { reach } from '../application/reach.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
@@ -33,6 +34,7 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.whatIf, (ctx, { query }) => whatIf(ctx, query))
   implement(insightsApi.plan, (ctx, { query }) => plan(ctx, query))
   implement(insightsApi.lost, (ctx, { query }) => lostSales(ctx, query))
+  implement(insightsApi.reach, (ctx) => reach(ctx))
   implement(insightsApi.branchCauses, (ctx) => branchCauses(ctx))
   implement(insightsApi.suggestedActions, (ctx) => suggestedActions(ctx))
   implement(insightsApi.raisePrice, async (ctx, { body }) => {
