@@ -5,6 +5,7 @@ import { listTables } from '../../../floor/index.ts'
 import { LIMITS } from '../../domain/guest.ts'
 import { requestBill } from '../orders.ts'
 import { assertInCharge } from '../state.ts'
+import { raiseCall } from './calls.ts'
 import { type Answer, recordRating, visitNames, visitOver } from './rating.ts'
 import { shopSettings } from './shop.ts'
 import {
@@ -77,38 +78,12 @@ export async function callStaff(
   if (wantsBill && (await blockedBy(ctx, visit, at))) {
     throw conflict('table_code_needed', 'Please ask our staff')
   }
-  const open = await ctx.tx
-    .selectFrom('ordering.guestCall')
-    .select('id')
-    .where('branchId', '=', ctx.branch)
-    .where('tableId', '=', data.tableId)
-    .where('kind', '=', kind)
-    .where('doneAt', 'is', null)
-    .executeTakeFirst()
   if (wantsBill && at.orderId) await requestBill(ctx, at.orderId)
-  if (open) return { ok: true }
-  const id = ctx.newId()
-  await ctx.tx
-    .insertInto('ordering.guestCall')
-    .values({
-      id,
-      companyId: ctx.companyId,
-      branchId: ctx.branch,
-      visitId: visit.id,
-      tableId: data.tableId,
-      orderId: at.orderId,
-      kind,
-      at: ctx.now.toISOString(),
-    })
-    .execute()
-  await ctx.notify({
-    kind: kind === 'waiter' ? 'ordering.guest_call' : 'ordering.guest_bill',
-    permission: 'ordering.take_orders',
-    params: { table: data.tableName ?? '' },
-    link: at.orderId ? `/pos/order/${at.orderId}` : '/pos',
-    dedupeKey: `ordering.guest_call:${id}`,
-  })
-  await ctx.live('ordering', { id })
+  await raiseCall(
+    ctx,
+    { kind, tableId: data.tableId, orderId: at.orderId, visitId: visit.id },
+    data.tableName ?? '',
+  )
   return { ok: true }
 }
 

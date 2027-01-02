@@ -15,6 +15,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { getInvoice, issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
+import { raiseCall } from './guest/calls.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
 import { release } from './orders.ts'
@@ -370,6 +371,11 @@ export async function closeCheck(
     await ctx.tx.updateTable('ordering.guestOrder').set({ payBy: null }).where('id', '=', order.id).execute()
   }
   if (!order.payBy || !owing) await sendLines(ctx, order, drafts, { paid: true })
+  // A table that paid first hands nothing to anybody: without a ring only the kitchen would know.
+  const [paidTable] = order.payBy && !owing ? await tableIdsOf(ctx, order.id) : []
+  if (paidTable && drafts.length > 0) {
+    await raiseCall(ctx, { kind: 'order', tableId: paidTable, orderId: order.id })
+  }
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
   if (order.practice) return closePractice(ctx, order, check, extra.roundingFils)
 

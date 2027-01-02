@@ -56,11 +56,20 @@ test('two phones and a waiter at one table', async ({ page, browser }) => {
   await layla.getByRole('button', { name: /^See your order: 2 items/ }).click()
   await dialog(layla).getByLabel('Your name (if you like)').fill('Layla')
   await expectGoodPage(layla)
+  // One person serving stands at the counter, and has to hear of it there.
+  await page.goto('/pos/counter')
+  await expect(page.getByRole('link', { name: /waiting/i })).toHaveCount(0)
   await dialog(layla)
     .getByRole('button', { name: /^Send to the kitchen/ })
     .click()
   await expect(layla.getByText(/Order \d+ is with the kitchen/)).toBeVisible()
   await expect(layla.getByText('Received').first()).toBeVisible()
+  const bell = page.getByRole('link', { name: /waiting/i })
+  await expect(bell).toBeVisible()
+  await bell.click()
+  await expect(page.getByRole('region', { name: 'From guests’ phones' })).toContainText(
+    'Table T1 ordered from a phone',
+  )
 
   const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   expect(orders).toHaveLength(1)
@@ -94,7 +103,15 @@ test('two phones and a waiter at one table', async ({ page, browser }) => {
   await page.goto('/pos')
   const calls = page.getByRole('region', { name: 'From guests’ phones' })
   await expect(calls).toContainText('Table T1 calls a waiter')
+  await expect(calls).toContainText('Table T1 ordered from a phone')
   await expectGoodPage(page)
+  // Arabic says the same, and then back.
+  await page.getByRole('button', { name: 'العربية' }).click()
+  await expect(page.getByText('الطاولة T1 طلبت من الهاتف')).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'English' }).click()
+  await calls.getByRole('button', { name: 'Done' }).first().click()
+  await expect(calls.getByRole('button', { name: 'Done' })).toHaveCount(1)
   await calls.getByRole('button', { name: 'Done' }).click()
   await expect(calls).toHaveCount(0)
   expect(errors).toEqual([])

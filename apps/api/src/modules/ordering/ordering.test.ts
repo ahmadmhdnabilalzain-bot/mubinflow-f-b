@@ -1,6 +1,7 @@
 import {
   catalogApi,
   complianceApi,
+  guestOrderingApi,
   identityApi,
   type OrderGuest,
   type OrderLineRequest,
@@ -668,6 +669,45 @@ describe('orders from a guest’s phone', () => {
     expect(placed).toMatchObject({ orderId: order.id, awaitingStaff: false })
     const [ticket] = await ticketsOf(order.id)
     expect(ticket?.lines[0]).toMatchObject({ name: 'Latte', note: 'Extra hot' })
+  })
+
+  it('tells the floor about it, once for each time, until somebody has seen it', async () => {
+    const calls = async () =>
+      (await waiter.call(guestOrderingApi.desk)).calls.filter(
+        // Earlier tests of this file left other tables on the list.
+        (c) => c.kind === 'order' && (c.tableName === 'T5' || c.tableName === 'T6'),
+      )
+    await open([tables.T5])
+    const placed = await guestOrder([item(menu.items.latte)])
+    const [first] = await calls()
+    expect(first).toMatchObject({ tableName: 'T5', orderId: placed.orderId })
+
+    // A second round rings again, and stays one line on the screen.
+    t.clock.advance({ minutes: 1 })
+    await guestOrder([item(menu.items.latte)])
+    const again = await calls()
+    expect(again).toHaveLength(1)
+    expect(again[0]?.at).not.toBe(first?.at)
+
+    await waiter.call(guestOrderingApi.answerCall, { params: { id: first?.id ?? '' } })
+    expect(await calls()).toHaveLength(0)
+
+    // What waits for an answer already rings as waiting, not a second time.
+    await guestOrder([item(menu.items.mojito)], tables.T6)
+    expect(await calls()).toHaveLength(0)
+  })
+
+  it('rings for a table that pays first only when the money has come', async () => {
+    const onT4 = async () =>
+      (await waiter.call(guestOrderingApi.desk)).calls.filter((c) => c.tableName === 'T4')
+    const payBy = new Date(t.clock.now().getTime() + 600_000).toISOString()
+    const placed = await t.as(company, (ctx) =>
+      placeGuestOrder(ctx, { tableId: tables.T4, lines: [item(menu.items.latte)], payBy }),
+    )
+    expect(await onT4()).toHaveLength(0)
+    const [check] = (await get(placed.orderId)).checks
+    await pay(check?.id ?? '', check?.totals.totalFils ?? 0)
+    expect(await onT4()).toMatchObject([{ kind: 'order', orderId: placed.orderId }])
   })
 
   it('waits for staff when an ID must be checked, or when the branch says so', async () => {

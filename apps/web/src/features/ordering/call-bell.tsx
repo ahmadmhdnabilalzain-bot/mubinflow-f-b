@@ -7,7 +7,7 @@ import { useT } from '@/shared/i18n'
 import { chime } from './chime.ts'
 
 /**
- * Calls from tables and guest orders waiting to be accepted, on every till screen, with a sound for a new one:
+ * Calls and orders from tables, and guest orders waiting to be accepted, on every till screen, with a sound for a new one:
  * the waiter holding the handheld may be on any of them.
  */
 export function CallBell() {
@@ -15,7 +15,8 @@ export function CallBell() {
   const desk = useApi(guestOrderingApi.desk, { live: ['ordering'], every: 30_000 })
   const board = useApi(orderingApi.board, { live: ['ordering'] })
   const waiting = [
-    ...(desk.data?.calls.map((c) => c.id) ?? []),
+    // A second round moves its line to now, and rings again.
+    ...(desk.data?.calls.map((c) => `${c.id}@${c.at}`) ?? []),
     ...(board.data?.orders.filter((o) => o.pending > 0).map((o) => `${o.id}:${o.pending}`) ?? []),
   ]
   const seen = useRef<Set<string> | null>(null)

@@ -3008,10 +3008,10 @@ export interface OrderingGuestCall {
   id: string
   companyId: string
   branchId: string
-  visitId: string
+  visitId: string | null
   tableId: string
   orderId: string | null
-  kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card'
+  kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card' | 'order'
   at: string
   doneAt: string | null
   doneBy: string | null

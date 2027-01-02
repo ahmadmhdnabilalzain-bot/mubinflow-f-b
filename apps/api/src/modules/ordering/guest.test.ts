@@ -622,16 +622,18 @@ describe('calling staff', () => {
     await guest.call(api.call, { body: { kind: 'bill_card' } })
     const { calls } = await company.owner.call(api.desk)
     expect(calls.map((c) => [c.kind, c.tableName])).toEqual([
+      // The order the guest sent first is on the floor's list too.
+      ['order', 'T1'],
       ['waiter', 'T1'],
       ['bill_card', 'T1'],
     ])
     expect((await board())[0]?.state).toBe('bill_asked')
-    await company.owner.call(api.answerCall, { params: { id: calls[0]?.id ?? '' } })
-    expect((await company.owner.call(api.desk)).calls).toHaveLength(1)
+    await company.owner.call(api.answerCall, { params: { id: calls[1]?.id ?? '' } })
+    expect((await company.owner.call(api.desk)).calls).toHaveLength(2)
 
     const other = await t.company()
     await expect(
-      other.owner.call(api.answerCall, { params: { id: calls[1]?.id ?? '' } }),
+      other.owner.call(api.answerCall, { params: { id: calls[2]?.id ?? '' } }),
     ).rejects.toMatchObject({
       status: 404,
     })

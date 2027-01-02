@@ -384,7 +384,7 @@ export const GuestKnown = z.object({
 
 export const GuestCall = z.object({
   id: Id,
-  kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card']),
+  kind: z.enum(['waiter', 'bill', 'bill_cash', 'bill_card', 'order']),
   tableName: z.string(),
   orderId: Id.nullable(),
   at: IsoDateTime,
