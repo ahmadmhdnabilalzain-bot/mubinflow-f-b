@@ -1,4 +1,5 @@
-import { ALLERGENS, type Allergen } from '@mubinflow/contracts'
+import type { Allergen } from '@mubinflow/contracts'
+import { ALLERGENS } from '@mubinflow/core'
 import { useState } from 'react'
 import { useText } from './text.ts'
 import { Button, cx, Sheet } from './ui.tsx'
