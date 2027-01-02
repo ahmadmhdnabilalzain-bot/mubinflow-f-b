@@ -429,5 +429,16 @@
   "recipe.swap_hint": "عند الاستبدال تُؤخذ الكمية نفسها التي يستخدمها الطبق من المكوّن المستبدَل وبالحجم نفسه. الكمية المكتوبة هنا تُحتسب فقط لطبق لا يستخدمه.",
   "costing.bill_rise": "نبّهني إذا كانت الفاتورة أغلى من آخر ثلاث فواتير بنسبة (%)",
   "notice.bill_dearer": "فاتورة {nameAr} أعلى من آخر ثلاث فواتير بنسبة {percent}%",
-  "notice.bill_dearer_dishes": "فاتورة {nameAr} أعلى من آخر ثلاث فواتير بنسبة {percent}%. أطباق تجاوزت التكلفة المستهدفة ({count}): {dishesAr}"
+  "notice.bill_dearer_dishes": "فاتورة {nameAr} أعلى من آخر ثلاث فواتير بنسبة {percent}%. أطباق تجاوزت التكلفة المستهدفة ({count}): {dishesAr}",
+  "count.barcode": "الباركود",
+  "count.barcode_hint": "اكتبه أو امسحه بالماسح اليدوي.",
+  "count.scan": "امسح بالكاميرا",
+  "count.camera_refused": "تعذّر فتح الكاميرا. اسمح باستخدامها أو اكتب الرمز.",
+  "count.which": "أي صنف يحمل الرمز {code}؟",
+  "count.arrange": "تغيير الترتيب",
+  "count.arranged": "تم",
+  "count.up": "انقل {name} إلى الأعلى",
+  "count.down": "انقل {name} إلى الأسفل",
+  "count.waiting": "محفوظة على هذا الهاتف حتى يعود الاتصال: {count}",
+  "count.refused": "لم يُقبل {name}. {reason}"
 }

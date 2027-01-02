@@ -4857,6 +4857,17 @@ export interface StockAveraged {
   rowNode: string | null
 }
 
+export interface StockBarcode {
+  id: string
+  companyId: string
+  code: string
+  ingredientId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockBatch {
   id: string
   companyId: string
@@ -4883,6 +4894,7 @@ export interface StockBranchIngredient {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  walkOrder: number | null
 }
 
 export interface StockCount {
@@ -5699,6 +5711,7 @@ export interface DB {
   'setup.oldTillDay': SetupOldTillDay
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
+  'stock.barcode': StockBarcode
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
   'stock.count': StockCount

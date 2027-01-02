@@ -425,6 +425,43 @@ describe('what a dish costs', () => {
 })
 
 describe('counting, waste, preparation and transfers', () => {
+  it('walks a shelf in the order set, knows printed codes, and compares a late entry with that moment', async () => {
+    const company = w.company
+    const sheetOf = async () => {
+      const { id } = await company.owner.call(api.startCount, { body: { kind: 'full' } })
+      return { id, ...(await company.owner.call(api.countSheet, { params: { id } })) }
+    }
+    const first = await sheetOf()
+    const order = [w.tomato, w.beef, w.onion]
+    await company.owner.call(api.arrangeShelf, { body: { ingredientIds: order } })
+    await company.owner.call(api.linkBarcode, {
+      params: { code: '6291001234567' },
+      body: { ingredientId: w.beef },
+    })
+    await company.owner.call(api.linkBarcode, {
+      params: { code: '6291001234567' },
+      body: { ingredientId: w.onion },
+    })
+    const sheet = await company.owner.call(api.countSheet, { params: { id: first.id } })
+    expect(sheet.lines.slice(0, 3).map((l) => l.ingredientId)).toEqual(order)
+    // The newest answer for a code stands.
+    expect(sheet.barcodes).toEqual([{ code: '6291001234567', ingredientId: w.onion }])
+
+    // Counted 9 kg ten minutes ago; 100 g was sold five minutes ago and the entry arrives only now.
+    const held = (await row(company, w.beef)).onHandQty
+    t.clock.advance({ minutes: 5 })
+    await send(company, sold(w.menu.items.margherita))
+    t.clock.advance({ minutes: 5 })
+    const place = sheet.lines.find((l) => l.ingredientId === w.beef)?.placeId ?? ''
+    await company.owner.call(api.countLine, {
+      params: { id: first.id },
+      body: { ingredientId: w.beef, placeId: place, qty: held, ageSeconds: 600 },
+    })
+    const review = await company.owner.call(api.reviewCount, { params: { id: first.id } })
+    expect(review.lines).toMatchObject([{ ingredientId: w.beef, expectedQty: held, differenceQty: 0 }])
+    await company.owner.call(api.closeCount, { params: { id: first.id }, body: { action: 'cancel' } })
+  })
+
   it('counts blind, values the difference once it is approved, and only once', async () => {
     const cook = await t.person(w.company, 'kitchen')
     const { id } = await cook.call(api.startCount, { body: { kind: 'full' } })

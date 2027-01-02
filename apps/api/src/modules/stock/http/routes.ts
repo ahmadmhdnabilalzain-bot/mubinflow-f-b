@@ -33,6 +33,10 @@ export function stockRoutes(implement: Implement): void {
   implement(api.startCount, (ctx, { body }) => counts.startCount(ctx, body))
   implement(api.countSheet, (ctx, { params }) => counts.countSheet(ctx, params.id))
   implement(api.countLine, (ctx, { params, body }) => counts.enterLine(ctx, params.id, body))
+  implement(api.arrangeShelf, (ctx, { body }) => counts.arrangeShelf(ctx, body.ingredientIds))
+  implement(api.linkBarcode, (ctx, { params, body }) =>
+    counts.linkBarcode(ctx, params.code, body.ingredientId),
+  )
   implement(api.submitCount, (ctx, { params }) => counts.submitCount(ctx, params.id))
   implement(api.reviewCount, (ctx, { params }) => counts.reviewCount(ctx, params.id))
   implement(api.closeCount, (ctx, { params, body }) => counts.closeCount(ctx, params.id, body.action))

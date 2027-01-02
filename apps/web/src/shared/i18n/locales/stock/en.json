@@ -425,5 +425,16 @@
   "recipe.swap_hint": "A swap takes as much as the dish used of what it replaces, in that size. The amount written here counts only for a dish that used none.",
   "costing.bill_rise": "Warn when a bill is dearer than the last three by (%)",
   "notice.bill_dearer": "{name} was billed {percent}% above the last three bills",
-  "notice.bill_dearer_dishes": "{name} was billed {percent}% above the last three bills. Over the cost target ({count}): {dishes}"
+  "notice.bill_dearer_dishes": "{name} was billed {percent}% above the last three bills. Over the cost target ({count}): {dishes}",
+  "count.barcode": "Barcode",
+  "count.barcode_hint": "Type it, or scan with a hand scanner.",
+  "count.scan": "Scan with camera",
+  "count.camera_refused": "The camera could not be opened. Allow it, or type the code.",
+  "count.which": "Which item has the code {code}?",
+  "count.arrange": "Change the order",
+  "count.arranged": "Done",
+  "count.up": "Move {name} up",
+  "count.down": "Move {name} down",
+  "count.waiting": "Kept on this phone until the connection is back: {count}",
+  "count.refused": "{name} was not accepted. {reason}"
 }

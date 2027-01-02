@@ -343,7 +343,20 @@ export const CountLine = z.object({
   countedBy: z.string().nullable(),
 })
 export type CountLine = z.infer<typeof CountLine>
-export const CountSheet = z.object({ count: Count, places: z.array(Place), lines: z.array(CountLine) })
+/** A printed code as a scanner gives it: digits on most packs, letters on some. */
+export const Barcode = z
+  .string()
+  .trim()
+  .min(4)
+  .max(64)
+  .regex(/^[0-9A-Za-z-]+$/)
+export const CountSheet = z.object({
+  count: Count,
+  places: z.array(Place),
+  /** In walking order, where one was set. */
+  lines: z.array(CountLine),
+  barcodes: z.array(z.object({ code: z.string(), ingredientId: Id })),
+})
 export const CountReview = z.object({
   count: Count,
   lines: z.array(
@@ -696,7 +709,31 @@ export const stockApi = {
     access: 'stock.count',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ ingredientId: Id, placeId: Id, qty: Qty.nullable() }),
+    body: z.object({
+      ingredientId: Id,
+      placeId: Id,
+      qty: Qty.nullable(),
+      /** For an entry sent late, such as after a lost connection: how long ago it was counted. */
+      ageSeconds: z.int().min(0).max(604_800).optional(),
+    }),
+    response: Ok,
+  }),
+  arrangeShelf: endpoint({
+    method: 'PUT',
+    path: '/stock/shelf-order',
+    summary: 'The order in which the things on a shelf are walked past',
+    access: 'stock.count',
+    scope: 'branch',
+    body: z.object({ ingredientIds: z.array(Id).min(1).max(500) }),
+    response: Ok,
+  }),
+  linkBarcode: endpoint({
+    method: 'PUT',
+    path: '/stock/barcodes/:code',
+    summary: 'Say which ingredient a printed code stands for',
+    access: 'stock.count',
+    params: z.object({ code: Barcode }),
+    body: z.object({ ingredientId: Id }),
     response: Ok,
   }),
   submitCount: endpoint({
