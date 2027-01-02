@@ -15,6 +15,7 @@ import { attachGuest } from './orders.ts'
 import { kitchenFull } from './pace.ts'
 import { touched } from './shared.ts'
 import { assertUnpaid, loadState, lockOpenOrder, type OrderRow, resetSplit, sumTotals } from './state.ts'
+import { guestBase } from './web-address.ts'
 
 /** Orders that are not served at a table, where somebody wants their food brought or collects it. */
 const AWAY = new Set(['phone', 'takeaway', 'own_delivery'])
@@ -181,7 +182,7 @@ export async function sendPayLink(
   await send(ctx, {
     kind: 'payment_link',
     phone,
-    link: `${ctx.services.guestUrl()}/bill/${await linkToken(ctx, 'bill', orderId)}`,
+    link: `${await guestBase(ctx)}/bill/${await linkToken(ctx, 'bill', orderId)}`,
     number: String(order.number),
     amount: `AED ${formatAed(open)}`,
     language: input.language,
