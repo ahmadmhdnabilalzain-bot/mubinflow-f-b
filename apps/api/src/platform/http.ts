@@ -85,11 +85,13 @@ const NOT_NOTED = ['/api/identity/me', '/api/identity/notifications', '/api/oper
 /** Support only reads, and every read is written down first. Signing out is theirs to do. */
 async function supportMay(services: Services, request: FastifyRequest, actor: Actor, companyId: string) {
   const path = request.url.split('?')[0] ?? ''
-  if (path === '/api/identity/logout') return
+  if (request.routeOptions.url === '/api/identity/logout') return
   if (request.method !== 'GET') {
     throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
   }
-  if (CLOSED_TO_SUPPORT.includes(path.slice('/api'.length))) throw forbidden('support')
+  // By the route that matched, not by what was typed: the server reads "%69ncidents" as "incidents".
+  if (CLOSED_TO_SUPPORT.includes((request.routeOptions.url ?? '').slice('/api'.length)))
+    throw forbidden('support')
   if (!NOT_NOTED.includes(path))
     await services.supportLog?.({ companyId, actor, path: path.slice('/api'.length) })
 }

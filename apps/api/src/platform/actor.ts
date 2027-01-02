@@ -85,6 +85,12 @@ export const CLOSED_TO_SUPPORT: readonly string[] = [
   '/floor/qr-cards',
   '/ordering/guest-desk',
   '/ordering/guest-settings',
+  // Incident reports tell who was ill and how.
+  '/compliance/incidents',
+  '/compliance/inspection',
+  // Whole books in one file are taking the data away.
+  '/ledger/export',
+  '/tax/audit-file',
 ]
 
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */
