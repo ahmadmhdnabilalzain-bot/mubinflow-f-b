@@ -37,6 +37,7 @@ import {
   onlineWant,
   venue,
 } from '../application/public.ts'
+import { confirmRequest } from '../application/requests.ts'
 import { getRules, saveRules } from '../application/rules.ts'
 
 export function reservationsRoutes(implement: Implement): void {
@@ -55,6 +56,7 @@ export function reservationsRoutes(implement: Implement): void {
   implement(api.change, (ctx, { params, body }) => change(ctx, params.id, body))
   implement(api.occasionList, (ctx, { params }) => occasionList(ctx, params.id))
   implement(api.occasionTick, (ctx, { params, body }) => tickTask(ctx, params.id, body.task, body.done))
+  implement(api.confirmRequest, (ctx, { params, body }) => confirmRequest(ctx, params.id, body.yes))
   implement(api.setStatus, (ctx, { params, body }) => setStatus(ctx, params.id, body))
   implement(api.guestLink, async (ctx, { params }) => ({ url: await manageLink(ctx, params.id) }))
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
@@ -92,7 +94,7 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.onlineWait, (ctx, { params, body }) => onlineWait(ctx, params.branchId, body))
   implement.public(api.onlineFull, (ctx, { params, query }) => onlineFull(ctx, params.branchId, query))
   implement.public(api.onlineWant, (ctx, { params, body }) => onlineWant(ctx, params.branchId, body))
-  implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
+  implement.public(api.myCancel, (ctx, { params, body }) => myCancel(ctx, params.token, body))
   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
   implement.public(api.myWallet, (ctx, { params }) => myWallet(ctx, params.token))
 }

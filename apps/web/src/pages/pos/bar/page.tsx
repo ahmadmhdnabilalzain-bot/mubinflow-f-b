@@ -16,9 +16,10 @@ import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
 import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
 import { PendingTerminalTasks, TerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
+import { useSettled } from '@/features/nightlife/use-settled.ts'
 import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useIdQuestion } from '@/features/ordering/id-question.tsx'
-import { useAction, useApi } from '@/shared/api'
+import { ApiError, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
@@ -51,6 +52,7 @@ export default function BarPage() {
   const tabs = useApi(nightlifeApi.tabs, { live: ['nightlife', 'ordering'] })
   const [chosen, setChosen] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
+  const [settled, settle] = useSettled()
   return (
     <div data-theme={night ? 'night' : 'day'} className="flex h-full flex-col bg-canvas">
       <NightHeader title={t('bar.title')}>
@@ -65,7 +67,7 @@ export default function BarPage() {
           {(all) => {
             const current = all.find((x) => x.id === chosen) ?? null
             return (
-              <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
+              <div className="grid gap-4 lg:grid-cols-[20rem_1fr]" inert={settled}>
                 <div className="grid content-start gap-2">
                   <Button size="lg" onClick={() => setOpening(true)}>
                     {t('bar.new')}
@@ -93,6 +95,7 @@ export default function BarPage() {
         <NewTab
           onClose={() => setOpening(false)}
           onDone={(id) => {
+            settle()
             setChosen(id)
             setOpening(false)
           }}
@@ -140,6 +143,22 @@ function useTables() {
   return useApi(floorApi.listTables)
 }
 
+function SameCode({ error, busy, onYes }: { error: unknown; busy: boolean; onYes: () => void }) {
+  const t = useT('nightlife')
+  return (
+    <div className="grid gap-2 rounded-card border border-line bg-warn-soft p-3" role="alert">
+      <p className="font-medium text-warn">
+        {t('errors.hold_code_in_use', {
+          name: error instanceof ApiError ? String(error.details.name ?? '') : '',
+        })}
+      </p>
+      <Button size="lg" variant="secondary" busy={busy} onClick={onYes}>
+        {t('bar.same_code')}
+      </Button>
+    </div>
+  )
+}
+
 function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string) => void }) {
   const t = useT('nightlife')
   const errorText = useErrorText('nightlife')
@@ -156,6 +175,25 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
     once: true,
     onDone: (r) => onDone(r.id),
   })
+  // The server asks before one code of the card machine stands on two open tabs.
+  const asked = open.error?.code === 'hold_code_in_use'
+  const send = (sameCodeMeant: boolean) =>
+    open.mutate(
+      {
+        body: {
+          name,
+          tableId: tableId || null,
+          ...(tableId && Number(covers) > 0 ? { covers: Math.floor(Number(covers)) } : {}),
+          wristband: wristband.trim() || null,
+          card: hold ? { amountFils: hold, approvalCode: code, sameCodeMeant } : null,
+        },
+      },
+      {
+        onError: (e) => {
+          if (e.code !== 'hold_code_in_use') toast('error', errorText(e))
+        },
+      },
+    )
   return (
     <Dialog
       open
@@ -166,20 +204,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
           size="lg"
           busy={open.isPending}
           disabled={!name.trim() && !tableId && !wristband.trim()}
-          onClick={() =>
-            open.mutate(
-              {
-                body: {
-                  name,
-                  tableId: tableId || null,
-                  ...(tableId && Number(covers) > 0 ? { covers: Math.floor(Number(covers)) } : {}),
-                  wristband: wristband.trim() || null,
-                  card: hold ? { amountFils: hold, approvalCode: code } : null,
-                },
-              },
-              { onError: (e) => toast('error', errorText(e)) },
-            )
-          }
+          onClick={() => send(false)}
         >
           {t('bar.open')}
         </Button>
@@ -211,6 +236,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
           dir="ltr"
           onChange={(e) => setWristband(e.target.value)}
         />
+        {asked && <SameCode error={open.error} busy={open.isPending} onYes={() => send(true)} />}
         <MoneyField label={t('bar.hold_amount')} value={hold} onChange={setHold} />
         {hold ? (
           <TextField
@@ -236,6 +262,12 @@ function OpenTab({ tab }: { tab: Tab }) {
   const { can } = useSession()
   const order = useApi(orderingApi.order, { params: { id: tab.orderId }, live: ['ordering'] })
   const [ask, setAsk] = useState<Ask>(null)
+  // A second press must not land on what was under the dialog.
+  const [settled, settle] = useSettled()
+  const done = () => {
+    settle()
+    setAsk(null)
+  }
   const [picked, setPicked] = useState<OrderLine | null>(null)
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const act = { refreshes: REFRESH }
@@ -271,7 +303,7 @@ function OpenTab({ tab }: { tab: Tab }) {
   const params = { id: tab.id }
 
   return (
-    <div className="grid content-start gap-3">
+    <div className="grid content-start gap-3" inert={settled}>
       <div className="rounded-card border border-line bg-surface p-3">
         <h2 className="text-lg font-semibold">{tab.name}</h2>
         <p className="text-ink-soft">
@@ -399,22 +431,22 @@ function OpenTab({ tab }: { tab: Tab }) {
           title={t(ask === 'keep' ? 'bar.keep_open' : 'bar.give_up')}
           confirm={t(ask === 'keep' ? 'bar.keep_open' : 'bar.give_up')}
           busy={keep.isPending || giveUp.isPending}
-          onClose={() => setAsk(null)}
+          onClose={() => done()}
           onConfirm={(reason) => {
             if (ask === 'keep') {
-              keep.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => setAsk(null) })
+              keep.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => done() })
               return
             }
-            giveUp.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => setAsk(null) })
+            giveUp.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => done() })
           }}
         />
       )}
-      {ask === 'move' && <Move tab={tab} onClose={() => setAsk(null)} />}
-      {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
-      {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}
-      {ask === 'tokens' && <Tokens onClose={() => setAsk(null)} />}
-      {ask === 'walkout' && <WalkOut tab={tab} onClose={() => setAsk(null)} />}
-      {ask === 'writeoff' && <WriteOff tab={tab} onClose={() => setAsk(null)} />}
+      {ask === 'move' && <Move tab={tab} onClose={() => done()} />}
+      {ask === 'hold' && <Hold tab={tab} onClose={() => done()} />}
+      {ask === 'credit' && <Credit tab={tab} onClose={() => done()} />}
+      {ask === 'tokens' && <Tokens onClose={() => done()} />}
+      {ask === 'walkout' && <WalkOut tab={tab} onClose={() => done()} />}
+      {ask === 'writeoff' && <WriteOff tab={tab} onClose={() => done()} />}
       {picked && <Give tab={tab} line={picked} onClose={() => setPicked(null)} />}
     </div>
   )
@@ -523,28 +555,30 @@ function Hold({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const [amount, setAmount] = useState<number | null>(null)
   const [code, setCode] = useState('')
   const hold = useAction(nightlifeApi.topUpHold, { refreshes: REFRESH, once: true, onDone: onClose })
+  const send = (sameCodeMeant: boolean) =>
+    hold.mutate(
+      { params: { id: tab.id }, body: { amountFils: amount ?? 0, approvalCode: code, sameCodeMeant } },
+      {
+        onError: (e) => {
+          if (e.code !== 'hold_code_in_use') toast('error', errorText(e))
+        },
+      },
+    )
   return (
     <Dialog
       open
       onClose={onClose}
       title={tab.holdState === 'held' ? t('bar.top_up') : t('bar.card')}
       footer={
-        <Button
-          size="lg"
-          busy={hold.isPending}
-          disabled={!amount}
-          onClick={() =>
-            hold.mutate(
-              { params: { id: tab.id }, body: { amountFils: amount ?? 0, approvalCode: code } },
-              { onError: (e) => toast('error', errorText(e)) },
-            )
-          }
-        >
+        <Button size="lg" busy={hold.isPending} disabled={!amount} onClick={() => send(false)}>
           {t('bar.card')}
         </Button>
       }
     >
       <div className="grid gap-3">
+        {hold.error?.code === 'hold_code_in_use' && (
+          <SameCode error={hold.error} busy={hold.isPending} onYes={() => send(true)} />
+        )}
         <MoneyField label={t('bar.hold_amount')} value={amount} onChange={setAmount} autoFocus />
         <TextField
           label={t('bar.approval')}

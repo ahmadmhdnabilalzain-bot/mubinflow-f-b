@@ -70,7 +70,7 @@ const company: ReviewCompany = {
   confirmed: false,
   note: {
     en: 'Google must first approve your project for the Business Profile APIs. The business must be verified.',
-    ar: 'يجب أن توافق Google أولاً على مشروعكم لاستخدام واجهات الملف التجاري، وأن يكون النشاط موثّقاً.',
+    ar: 'يجب أن توافق Google أولاً على مشروعك لاستخدام واجهات الملف التجاري، وأن يكون النشاط موثّقاً.',
   },
   sources: [
     'developers.google.com/my-business reference v4 accounts.locations.reviews (list, updateReply), seen only as search summaries 2027-01-02: the site cannot be opened from here',

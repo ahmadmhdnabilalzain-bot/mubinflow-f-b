@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
 
 /** Public contract of the upkeep module: endpoints, schemas and types. */
 
@@ -97,6 +97,8 @@ export const Uptime = z.object({
   plannedMinutes: z.int().min(0),
   /** What the seller aims for, where it has said. */
   targetPercent: z.number().nullable(),
+  /** The last 30 days, oldest first, by the UAE's calendar. Null: not watched, or announced work all day. */
+  days: z.array(z.object({ date: IsoDate, percent: z.number().min(0).max(100).nullable() })),
 })
 export type Uptime = z.infer<typeof Uptime>
 

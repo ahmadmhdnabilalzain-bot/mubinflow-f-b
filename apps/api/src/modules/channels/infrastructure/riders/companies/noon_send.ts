@@ -5,7 +5,7 @@ export default partnerOnly(
   { en: 'noon Send', ar: 'noon Send' },
   {
     en: 'noon publishes no booking interface. Book in their app.',
-    ar: 'لا تنشر نون واجهة للحجز. احجزوا من تطبيقهم.',
+    ar: 'لا تنشر نون واجهة للحجز. احجز من تطبيقهم.',
   },
   ['No public interface found, 2027-01-02'],
 )

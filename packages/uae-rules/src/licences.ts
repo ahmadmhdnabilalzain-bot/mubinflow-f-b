@@ -1452,7 +1452,7 @@ function activity(profile: BranchProfile, a: Activity): boolean {
   return profile.answers[a] === true
 }
 
-export function appliesTo(requirement: Requirement, profile: BranchProfile): boolean {
+export function appliesTo(requirement: Pick<Requirement, 'applies'>, profile: BranchProfile): boolean {
   const a = requirement.applies
   if (a.emirates && !a.emirates.includes(profile.emirate)) return false
   if (a.venues && !profile.venueTypes.some((v) => a.venues?.includes(v))) return false

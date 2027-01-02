@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import {
   BadSignature,
@@ -12,8 +13,9 @@ export const TEST_SIGNATURE_HEADER = 'x-test-signature'
 
 const statusOf = (row: { state: string; amountFils: number }): GatewayStatus => {
   if (row.state === 'unreachable') throw new GatewayUnreachable('The test gateway was told not to answer')
-  // 'refuses' was paid, and says no when asked to give it back.
-  const state = row.state === 'refuses' ? 'paid' : (row.state as GatewayStatus['state'])
+  // 'refuses' was paid, and says no when asked to give it back. 'drops' does it and loses the answer.
+  const paid = row.state === 'refuses' || row.state === 'drops'
+  const state = paid ? 'paid' : (row.state as GatewayStatus['state'])
   return { state, amountFils: row.amountFils }
 }
 
@@ -64,10 +66,17 @@ export function testGateway(ctx: Ctx, payAddress: (ref: string) => string, secre
         .execute()
       return statusOf(await find(ref))
     },
-    async refund({ ref, refundId }) {
+    async refund({ ref, refundId, amountFils }) {
       const row = await find(ref)
       statusOf(row)
       if (row.state === 'refuses') throw new GatewayRefused('The test gateway was told to refuse')
+      // One entry for each refund number: asked twice, it pays once.
+      await ctx.tx
+        .updateTable('payments.testSession')
+        .set({ refunds: sql`refunds || jsonb_build_object(${refundId}::text, ${amountFils}::int)` })
+        .where('id', '=', ref)
+        .execute()
+      if (row.state === 'drops') throw new GatewayUnreachable('The test gateway lost its answer')
       return { state: 'done', ref: `test-${refundId}` }
     },
     readCallback({ rawBody, headers }) {

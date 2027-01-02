@@ -1,12 +1,16 @@
-import type { Allergen, Channel, RecipeCard } from '@mubinflow/contracts'
+import type { Allergen, Channel, CookLanguage, RecipeCard } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { menuPictures } from '../../catalog/index.ts'
-import { recipeAsOrdered } from '../../stock/index.ts'
+import { plateGuide, recipeAsOrdered } from '../../stock/index.ts'
 import { type LineRow, optionsOf, partsOf } from './state.ts'
 
 /** The card of one dish on a ticket: a set menu is made dish by dish, so each of its dishes has its own. */
-export async function recipeCard(ctx: Ctx, ticketLineId: string): Promise<RecipeCard> {
+export async function recipeCard(
+  ctx: Ctx,
+  ticketLineId: string,
+  language?: CookLanguage,
+): Promise<RecipeCard> {
   const dish = await ctx.tx
     .selectFrom('ordering.ticketLine')
     .select(['lineId', 'name', 'nameAr', 'setName'])
@@ -34,6 +38,9 @@ export async function recipeCard(ctx: Ctx, ticketLineId: string): Promise<Recipe
     options: options.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : [])),
   })
   const [picture] = await menuPictures(ctx, [menuItemId])
+  const plate = menuItemId
+    ? await plateGuide(ctx, menuItemId, recipe.method, language)
+    : { photoIds: [], steps: [], stepsLanguage: null }
   return {
     name: dish.name,
     nameAr: dish.nameAr,
@@ -46,9 +53,8 @@ export async function recipeCard(ctx: Ctx, ticketLineId: string): Promise<Recipe
     note: line.note,
     allergens: line.allergens as Allergen[],
     ingredients: recipe.ingredients,
-    steps: (recipe.method ?? '')
-      .split('\n')
-      .map((s) => s.trim())
-      .filter(Boolean),
+    platePhotoIds: plate.photoIds,
+    stepsLanguage: plate.stepsLanguage,
+    steps: plate.steps,
   }
 }

@@ -7,6 +7,11 @@ export const orderingPermissions = {
     ar: 'أخذ الطلبات وإرسالها وخدمة الطاولات',
     roles: ['manager', 'cashier', 'waiter'],
   },
+  'ordering.answer_unhappy': {
+    en: 'Be told when a guest is not happy, and go to them',
+    ar: 'التنبيه عند استياء ضيف والتوجه إليه',
+    roles: ['manager'],
+  },
   'ordering.void_sent': {
     en: 'Cancel items already sent to the kitchen',
     ar: 'إلغاء أصناف أُرسلت إلى المطبخ',
