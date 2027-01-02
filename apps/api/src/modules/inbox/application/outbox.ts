@@ -123,6 +123,9 @@ export async function announce(ctx: Ctx, a: Announcement): Promise<string | null
 
 const MINUTE = 60_000
 
+/** WhatsApp refuses a free text to somebody who never wrote to the venue, so codes need text messages. */
+export const canSendCodes = async (ctx: Ctx): Promise<boolean> => (await connectedChannels(ctx)).sms
+
 /**
  * For whoever signs guests in: sends the code. It is kept sealed, so that the inbox never shows it. Needs a ctx with a
  * branch.

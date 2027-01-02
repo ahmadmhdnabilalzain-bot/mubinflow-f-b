@@ -106,8 +106,7 @@ const transfer = (t: TestApp, id: string) =>
   )
 const notices = async (who: Client, kind: string) =>
   (await who.call(identityApi.listNotifications, { query: {} })).items.filter((n) => n.kind === kind)
-const both = (what: string, check: (t: TestApp) => Promise<boolean>) =>
-  until(what, async () => (await check(servers.cloud)) && (await check(servers.venue)))
+const both = (what: string, check: (t: TestApp) => Promise<boolean>) => servers.both(what, check)
 async function reconnect() {
   servers.cable.plugIn()
   await servers.settled()
