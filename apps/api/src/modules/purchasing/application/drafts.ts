@@ -2,6 +2,9 @@ import type { BillDraft, BillDraftSummary, ReaderSettings, ReaderState } from '@
 import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
+import { aiProblem } from '../../../platform/ai/account.ts'
+import { askModel } from '../../../platform/ai/ask.ts'
+import { AiError } from '../../../platform/ai/types.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json, withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -15,9 +18,13 @@ import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
 import { billKey } from '../domain/amounts.ts'
 import { joinLine, type KnownIngredient, type Learned, textKey } from '../domain/reading.ts'
 import {
+  BILL_INSTRUCTIONS,
+  BILL_SCHEMA,
   type BillDocument,
+  billFromAnswer,
   claudeReader,
   fileReader,
+  practiceBillAnswer,
   practiceReader,
   type ReadBill,
   ReadError,
@@ -76,7 +83,7 @@ const HERE = /^(image\/|application\/pdf)/
 
 /** Some files are read here; a photo needs the reader to be set up. */
 export const canRead = async (ctx: Ctx, mime: string): Promise<boolean> =>
-  HERE.test(mime) || (await readerReady(ctx))
+  HERE.test(mime) || (await readerReady(ctx)) || (await aiProblem(ctx)) === null
 
 export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: string }> {
   const file = await ctx.tx
@@ -390,8 +397,58 @@ export async function useDraft(
   return { fileId: row.fileId, einvoiceId: row.einvoiceId }
 }
 
+type Who = { companyId: string; branchId: string | null; actor: typeof SYSTEM_ACTOR }
+type Saved = {
+  status: 'waiting' | 'ready' | 'failed'
+  problem?: string | null
+  reading?: ReadBill
+  reader?: string
+}
+
 const RETRY_MS = 30_000
 const STALE_MS = 10 * 60_000
+
+/** The company's language model, for a bill the server could not read by itself. */
+async function readWithModel(services: Services, who: Who, document: BillDocument): Promise<ReadBill> {
+  const text = /^text\//.test(document.mime)
+  const answer = await askModel(services, who, 'bill.read', {
+    instructions: BILL_INSTRUCTIONS,
+    text: text ? document.data.toString('utf8') : 'Read this bill.',
+    files: text ? [] : [document],
+    schema: BILL_SCHEMA,
+    practice: practiceBillAnswer,
+  })
+  return billFromAnswer(answer)
+}
+
+/**
+ * A PDF's own text is read on this server, for nothing. Only when that finds no lines is the file sent to the
+ * company's model. A photo or PDF that neither can read is still opened for the person to type from.
+ */
+async function readHereFirst(
+  services: Services,
+  who: Who,
+  document: BillDocument,
+  save: (change: Saved) => Promise<unknown>,
+) {
+  const readable = HERE.test(document.mime)
+  const own = readable ? await fileReader.read(document) : null
+  const model = own?.lines.length
+    ? false
+    : await runAs(services, who, async (ctx) => (await aiProblem(ctx)) === null)
+  if (model) {
+    try {
+      const reading = await readWithModel(services, who, document)
+      await save({ status: 'ready', reading, reader: 'model' })
+      return
+    } catch (error) {
+      if (!(error instanceof AiError || error instanceof ReadError)) throw error
+      if (!own) throw new ReadError(error.code)
+    }
+  }
+  if (own) await save({ status: 'ready', reading: own, reader: 'file' })
+  else await save({ status: 'failed', problem: 'not_connected' })
+}
 
 /** Reads the oldest waiting bill. The reading itself is done outside any transaction: it takes a while. */
 async function readNext(services: Services): Promise<boolean> {
@@ -422,12 +479,7 @@ async function readNext(services: Services): Promise<boolean> {
   })
   if (!claimed) return false
   const who = { companyId: claimed.companyId, branchId: claimed.branchId, actor: SYSTEM_ACTOR }
-  const save = (change: {
-    status: 'waiting' | 'ready' | 'failed'
-    problem?: string | null
-    reading?: ReadBill
-    reader?: string
-  }) =>
+  const save = (change: Saved) =>
     runAs(services, who, async (ctx) => {
       await ctx.tx
         .updateTable('purchasing.billDraft')
@@ -460,8 +512,8 @@ async function readNext(services: Services): Promise<boolean> {
         reader: found.provider === 'test' ? practiceReader : claudeReader(key),
       }
     })
-    if (account.provider === 'file' && !HERE.test(document.mime)) {
-      await save({ status: 'failed', problem: 'not_connected' })
+    if (account.provider === 'file') {
+      await readHereFirst(services, who, document, save)
       return true
     }
     const reading = await account.reader.read(document)
