@@ -2,6 +2,7 @@ import { CamelCasePlugin, Kysely, PostgresDialect, type RawBuilder, sql, type Tr
 import pg from 'pg'
 import type { DB } from './db-types.ts'
 import { EmptyListsPlugin } from './empty-lists.ts'
+import { isoMoment } from './timestamp.ts'
 
 // bigint holds fils, milli quantities and versions, all far below 2^53.
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => {
@@ -11,7 +12,7 @@ pg.types.setTypeParser(pg.types.builtins.INT8, (v) => {
 })
 // Dates stay text: 'YYYY-MM-DD' for days, ISO for moments.
 pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v)
-pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, (v) => new Date(v).toISOString())
+pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, isoMoment)
 
 export type Database = Kysely<DB>
 export type Tx = Transaction<DB>

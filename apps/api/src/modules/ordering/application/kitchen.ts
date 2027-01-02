@@ -417,9 +417,14 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     )
     .execute()
 
+  // Looked up by id: searched through for every ticket, the work grew with the square of the tickets on the screen.
+  const ticketById = new Map(tickets.map((t) => [t.id, t]))
+  const orderById = new Map(orders.map((o) => [o.id, o]))
+  const tablesOf = Map.groupBy(tables, (t) => t.orderId)
+  const linesOf = Map.groupBy(lines, (l) => l.ticketId)
   return ticketIds.flatMap((id) => {
-    const ticket = tickets.find((t) => t.id === id)
-    const order = orders.find((o) => o.id === ticket?.orderId)
+    const ticket = ticketById.get(id)
+    const order = ticket && orderById.get(ticket.orderId)
     if (!ticket || !order) return []
     const station = stations.find((s) => s.id === ticket.stationId)
     return {
@@ -428,8 +433,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       orderNumber: order.number,
       channel: order.channel as Ticket['channel'],
       tableNames: names(
-        tables
-          .filter((t) => t.orderId === order.id && (!t.releasedAt || order.status !== 'open'))
+        (tablesOf.get(order.id) ?? [])
+          .filter((t) => !t.releasedAt || order.status !== 'open')
           .map((t) => t.tableId),
       ),
       customerName: order.customerName,
@@ -448,26 +453,24 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       releaseAt: ticket.releaseAt,
       readyAt: ticket.readyAt,
       dueBy: ticket.firedAt ? dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes) : null,
-      lines: lines
-        .filter((l) => l.ticketId === id)
-        .map(
-          (l): TicketLine => ({
-            id: l.id,
-            name: l.name,
-            nameAr: l.nameAr,
-            qty: l.qty,
-            soldBy: l.soldBy as TicketLine['soldBy'],
-            options: l.options as TicketLine['options'],
-            setName: l.setName,
-            seat: l.seat,
-            note: l.note,
-            leaveOut: l.leaveOut,
-            allergyConflicts: l.allergyConflicts as TicketLine['allergyConflicts'],
-            allergyConfirmedBy: l.allergyConfirmedBy,
-            ready: l.readyAt !== null,
-            cancelled: l.cancelledAt !== null,
-          }),
-        ),
+      lines: (linesOf.get(id) ?? []).map(
+        (l): TicketLine => ({
+          id: l.id,
+          name: l.name,
+          nameAr: l.nameAr,
+          qty: l.qty,
+          soldBy: l.soldBy as TicketLine['soldBy'],
+          options: l.options as TicketLine['options'],
+          setName: l.setName,
+          seat: l.seat,
+          note: l.note,
+          leaveOut: l.leaveOut,
+          allergyConflicts: l.allergyConflicts as TicketLine['allergyConflicts'],
+          allergyConfirmedBy: l.allergyConfirmedBy,
+          ready: l.readyAt !== null,
+          cancelled: l.cancelledAt !== null,
+        }),
+      ),
     }
   })
 }

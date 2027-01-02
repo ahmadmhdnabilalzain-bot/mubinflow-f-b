@@ -450,9 +450,10 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
     : []
   const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
   const now = ctx.now.toISOString()
+  const ticketsOf = Map.groupBy(tickets, (t) => t.orderId)
   return {
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
-      const own = tickets.filter((t) => t.orderId === order.id)
+      const own = ticketsOf.get(order.id) ?? []
       const onBill = lines.filter(billable)
       return {
         id: order.id,
