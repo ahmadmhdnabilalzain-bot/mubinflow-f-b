@@ -11,6 +11,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import { OWN_PACKAGES } from '../box/release.ts'
 
 const REPOSITORY = path.resolve(import.meta.dirname, '../..')
 
@@ -45,7 +46,7 @@ function prune(target: string): void {
       }
     }
   }
-  for (const own of ['apps/api', 'packages/contracts', 'packages/core', 'packages/uae-rules']) {
+  for (const own of ['apps/api', ...OWN_PACKAGES.map((name) => `packages/${name}`)]) {
     visit(path.join(target, own))
   }
   const remove = (name: string) => rmSync(path.join(root, name), { recursive: true, force: true })
@@ -71,9 +72,9 @@ const PARTS = [
   'apps/api/src',
   'apps/api/migrations',
   'apps/web/dist',
-  'packages/contracts',
-  'packages/core',
-  'packages/uae-rules',
+  // What the server prints and writes uses the words of the screens.
+  'apps/web/src/shared/i18n/locales',
+  ...OWN_PACKAGES.map((name) => `packages/${name}`),
   'scripts/load-env.ts',
   'deploy/box',
   'apps/bridge/package.json',
@@ -82,6 +83,28 @@ const PARTS = [
 
 const leftOut = (file: string) =>
   /(\.test\.ts|test-support\.ts|test-authority\.ts)$|[\\/](node_modules|test)([\\/]|$)/.test(file)
+
+/**
+ * What the program asks for and would not find. The server starts without a build step, so a file left behind is only
+ * noticed when it starts, at the customer's.
+ */
+export function missingParts(target: string): string[] {
+  const missing: string[] = []
+  for (const part of ['apps/api/src', 'apps/bridge/src', 'packages', 'deploy/box']) {
+    const folder = path.join(target, part)
+    for (const entry of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
+      if (!/(?<!\.d)\.ts$/.test(entry) || entry.includes('node_modules')) continue
+      const file = path.join(folder, entry)
+      for (const [, name = ''] of readFileSync(file, 'utf8').matchAll(IMPORTS)) {
+        const own = /^@mubinflow\/([^/]+)/.exec(name)?.[1]
+        const wanted = own ? path.join(target, 'packages', own) : path.resolve(path.dirname(file), name)
+        if (!existsSync(wanted)) missing.push(`${path.relative(target, file)} needs ${name}`)
+      }
+    }
+  }
+  return missing
+}
+const IMPORTS = /^(?:import|export|\} from)\b[^'\n]*?'(\.{1,2}\/[^']+|@mubinflow\/[^']+)'/gm
 
 export function assembleProgram(target: string): void {
   if (!existsSync(path.join(REPOSITORY, 'apps/web/dist/index.html')))
@@ -110,9 +133,11 @@ export function assembleProgram(target: string): void {
   prune(target)
   // Linked again on the computer it is installed on, see deploy/box/release.ts.
   rmSync(path.join(target, 'node_modules', '@mubinflow'), { recursive: true, force: true })
-  for (const inner of ['apps/api', 'apps/web', 'packages/contracts', 'packages/core', 'packages/uae-rules']) {
+  for (const inner of ['apps/api', 'apps/web', ...OWN_PACKAGES.map((name) => `packages/${name}`)]) {
     rmSync(path.join(target, inner, 'node_modules'), { recursive: true, force: true })
   }
+  const missing = missingParts(target)
+  if (missing.length > 0) throw new Error(`The package is not complete:\n${missing.join('\n')}`)
 }
 
 async function download(url: string, file: string): Promise<string> {

@@ -26,7 +26,8 @@ WizardStyle=modern
 SetupLogging=yes
 
 [Files]
-Source: "{#Source}\release\*"; DestDir: "{app}\versions\{#Version}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; A version is never changed once it is there: run again, for example to add a backup drive, it is the one in use.
+Source: "{#Source}\release\*"; DestDir: "{app}\versions\{#Version}"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs
 ; The database programs are in use while the service runs, and stay as first installed.
 Source: "{#Source}\pgsql\*"; DestDir: "{app}\pgsql"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs
 Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
@@ -35,24 +36,40 @@ Source: "stop.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "task.ps1"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{commondesktop}\MubinFlow"; Filename: "http://localhost"
+; The shortcut that opens MubinFlow is made by install.ps1, which knows the port.
 Name: "{commonprograms}\MubinFlow\Back up now"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\task.ps1"" -Do backup -App ""{app}"" -Data ""{commonappdata}\MubinFlow"""
 Name: "{commonprograms}\MubinFlow\Put a backup back"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\task.ps1"" -Do restore -App ""{app}"" -Data ""{commonappdata}\MubinFlow"""
 
 [Run]
-Filename: "http://localhost"; Description: "Open MubinFlow"; Flags: shellexec postinstall skipifsilent nowait
+Filename: "{commondesktop}\MubinFlow.url"; Description: "Open MubinFlow"; Flags: shellexec postinstall skipifsilent nowait; Check: Works
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\stop.ps1"" -App ""{app}"" -Data ""{commonappdata}\MubinFlow"""; Flags: runhidden waituntilterminated; RunOnceId: "stop"
-Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName MubinFlow -Confirm:$false -ErrorAction SilentlyContinue; Remove-NetFirewallRule -DisplayName 'MubinFlow 80','MubinFlow 443' -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "task"
+Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Unregister-ScheduledTask -TaskName MubinFlow -Confirm:$false -ErrorAction SilentlyContinue; Remove-NetFirewallRule -Group 'MubinFlow server' -ErrorAction SilentlyContinue"""; Flags: runhidden waituntilterminated; RunOnceId: "task"
 
 [UninstallDelete]
 ; The program only. The records in ProgramData stay, and so do the backups.
 Type: filesandordirs; Name: "{app}"
+Type: files; Name: "{commondesktop}\MubinFlow.url"
 
 [Code]
 var
   CloudPage, CopyPage, HttpsPage, RestorePage: TInputQueryWizardPage;
+  SetupFailed: Boolean;
+
+{ An exception after the files are copied is only shown: setup would still end as if all were well. }
+function GetCustomSetupExitCode: Integer;
+begin
+  if SetupFailed then
+    Result := 1
+  else
+    Result := 0;
+end;
+
+function Works: Boolean;
+begin
+  Result := not SetupFailed;
+end;
 
 function Installed: Boolean;
 begin
@@ -128,7 +145,9 @@ begin
   if (not Exec('powershell.exe', Parameters, '', SW_HIDE, ewWaitUntilTerminated, Code)) or (Code <> 0) then
   begin
     DeleteFile(Answers);
-    RaiseException(ExpandConstant('MubinFlow could not be set up. See {commonappdata}\MubinFlow\setup.log'));
+    SetupFailed := True;
+    SuppressibleMsgBox(ExpandConstant('MubinFlow could not be set up. Your records are kept. Run this installer again, and if it fails again send us the file {commonappdata}\MubinFlow\setup.log'), mbCriticalError, MB_OK, IDOK);
+    exit;
   end;
   DeleteFile(Answers);
   if LoadStringFromFile(ResultFile, Said) then
