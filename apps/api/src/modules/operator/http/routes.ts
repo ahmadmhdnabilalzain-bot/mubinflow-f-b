@@ -1,7 +1,10 @@
 import {
   customersApi,
+  leavingApi,
+  licenceApi,
   operatorAuthApi,
   operatorStaffApi,
+  statusApi,
   subscriptionApi,
   supportAccessApi,
 } from '@mubinflow/contracts'
@@ -13,6 +16,9 @@ import { accountIn, asState } from '../application/account.ts'
 import { chargeInvoice } from '../application/billing.ts'
 import { ensureSeller, saveSellerBusiness, sellerBusiness } from '../application/business.ts'
 import * as customers from '../application/customers.ts'
+import * as leaving from '../application/leaving.ts'
+import * as licence from '../application/licence.ts'
+import * as notices from '../application/notices.ts'
 import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
 import * as staff from '../application/staff.ts'
 import * as subscriptions from '../application/subscriptions.ts'
@@ -60,7 +66,9 @@ export function operatorRoutes(implement: Implement): void {
   console(customersApi.savePlanPrice, (ctx, { params, body }) =>
     customers.savePlanPrice(ctx, params.code, body),
   )
-  console(customersApi.sellerBusiness, (ctx) => sellerBusiness(ctx, ''))
+  console(customersApi.sellerBusiness, async (ctx) =>
+    sellerBusiness(ctx, (await licence.signingKey(ctx.services)).publicKey),
+  )
   console(customersApi.saveSellerBusiness, async (ctx, { body }) => {
     ctx.require('business')
     await ensureSeller(ctx.services, body)
@@ -69,7 +77,11 @@ export function operatorRoutes(implement: Implement): void {
 
   implement(subscriptionApi.accountState, async (ctx) => {
     const branch = await getBranch(ctx)
-    return asState(await accountIn(ctx.tx, ctx.now, branch.closingHour), isSupport(ctx.actor))
+    const account = await accountIn(ctx.tx, ctx.services, ctx.now, branch.closingHour)
+    return asState(account, {
+      notices: await notices.current(ctx.tx, ctx.now),
+      support: isSupport(ctx.actor),
+    })
   })
   implement(supportAccessApi.supportAccess, (ctx) => support.supportAccess(ctx))
   implement(supportAccessApi.allowSupport, (ctx, { body }) => support.allowSupport(ctx, body))
@@ -81,6 +93,23 @@ export function operatorRoutes(implement: Implement): void {
     setSessionCookie(reply, 'user', session.token, new Date(session.expiresAt), secure)
     return session
   })
+
+  implement(licenceApi.licence, (ctx) => licence.licenceState(ctx))
+  implement(licenceApi.importLicence, (ctx, { body }) => licence.importLicence(ctx, body))
+  console(customersApi.issueLicence, async (ctx, { body }) => {
+    ctx.require('subscriptions')
+    const file = await licence.issueOffline(ctx.services, body)
+    await ctx.log('licence_written', { details: { ...body } })
+    return file
+  })
+
+  implement(leavingApi.closure, (ctx) => leaving.closure(ctx))
+  implement(leavingApi.leave, (ctx, { body }) => leaving.leave(ctx, body))
+  implement(leavingApi.stay, (ctx) => leaving.stay(ctx))
+  implement.public(statusApi.status, ({ services, now }) => notices.status(services, now))
+  console(customersApi.operatorNotices, (ctx) => notices.listNotices(ctx))
+  console(customersApi.saveNotice, (ctx, { params, body }) => notices.saveNotice(ctx, params.id, body))
+  console(customersApi.resolveNotice, (ctx, { params }) => notices.resolveNotice(ctx, params.id))
 
   implement(subscriptionApi.subscription, (ctx) => subscriptions.viewSubscription(ctx))
   implement(subscriptionApi.choosePlan, (ctx, { body }) => subscriptions.choosePlan(ctx, body))

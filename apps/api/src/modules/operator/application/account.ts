@@ -3,6 +3,7 @@ import { businessDay } from '@mubinflow/core'
 import { type Tx, withCompany } from '../../../platform/db.ts'
 import type { Services } from '../../../platform/services.ts'
 import { type AccountFacts, type Standing, standingOn } from '../domain/account.ts'
+import { licensed } from './licence.ts'
 
 /** The hour a company's day turns when no branch is in question. */
 export const COMPANY_CLOSING_HOUR = 5
@@ -46,17 +47,30 @@ async function known(tx: Tx): Promise<Known | null> {
  * Where the company stands now. null when nobody charges it: then nothing is limited.
  * tx must be limited to the company.
  */
-export async function accountIn(tx: Tx, now: Date, closingHour: number | null): Promise<Account | null> {
+export async function accountIn(
+  tx: Tx,
+  services: Services,
+  now: Date,
+  closingHour: number | null,
+): Promise<Account | null> {
+  const hour = closingHour ?? COMPANY_CLOSING_HOUR
+  // A venue's own server goes by the licence the cloud signed; the cloud by its own records.
+  if (services.config.nodeKind === 'venue') return licensed(tx, services, now, hour)
   const found = await known(tx)
   if (!found) return null
-  const today = businessDay(now, closingHour ?? COMPANY_CLOSING_HOUR)
-  return { ...standingOn(found.facts, today), features: found.features }
+  return { ...standingOn(found.facts, businessDay(now, hour)), features: found.features }
 }
 
-export const accountOf = (services: Services, companyId: string, closingHour: number | null) =>
-  withCompany(services.db, companyId, (tx) => accountIn(tx, services.clock.now(), closingHour))
+/** What a licence written now would say. */
+export const licensable = known
 
-export const asState = (account: Account | null, support: boolean): AccountState => ({
+export const accountOf = (services: Services, companyId: string, closingHour: number | null) =>
+  withCompany(services.db, companyId, (tx) => accountIn(tx, services, services.clock.now(), closingHour))
+
+export const asState = (
+  account: Account | null,
+  about: Pick<AccountState, 'notices' | 'support'>,
+): AccountState => ({
   ...(account ?? { level: 'full', reason: 'ok', warnings: [], features: [...PLAN_FEATURES] }),
-  support,
+  ...about,
 })

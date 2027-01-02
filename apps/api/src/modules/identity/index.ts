@@ -10,6 +10,7 @@ export {
   updateCompany,
 } from './application/branches.ts'
 /** The only file other modules may import from identity. */
+export { closeCompany } from './application/closing.ts'
 export { clearFailures, noteFailure, refuseIfGuessing } from './application/guard.ts'
 export { createCompany } from './application/sign-up.ts'
 export { listNames, ownerOf } from './application/users.ts'

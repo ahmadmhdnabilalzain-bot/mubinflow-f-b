@@ -46,6 +46,7 @@ export const HIDDEN_FROM_SUPPORT: readonly Permission[] = [
   'people.run_payroll',
   'people.approve_payroll',
   'people.manage_staff',
+  'operator.manage_subscription',
 ]
 
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */

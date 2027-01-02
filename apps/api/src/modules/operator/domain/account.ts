@@ -33,9 +33,16 @@ export interface AccountFacts {
 
 /** limited: office work stops, selling goes on. stopped and paused: also no new orders; open ones are finished. */
 export type AccountLevel = 'full' | 'limited' | 'paused' | 'stopped'
-export type AccountReason = 'ok' | 'trial' | 'trial_ended' | 'payment_late' | 'paused' | 'suspended'
+export type AccountReason =
+  'ok' | 'trial' | 'trial_ended' | 'payment_late' | 'paused' | 'suspended' | 'licence_old'
 export type WarningCode =
-  'trial_ends' | 'limited_soon' | 'selling_stops' | 'suspension' | 'pause_starts' | 'payment_due'
+  | 'trial_ends'
+  | 'limited_soon'
+  | 'selling_stops'
+  | 'suspension'
+  | 'pause_starts'
+  | 'payment_due'
+  | 'licence_old'
 export interface Warning {
   code: WarningCode
   /** The first day the change applies. */

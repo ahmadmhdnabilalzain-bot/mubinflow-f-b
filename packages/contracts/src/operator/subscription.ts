@@ -19,6 +19,7 @@ export const AccountReasonSchema = z.enum([
   'payment_late',
   'paused',
   'suspended',
+  'licence_old',
 ])
 export const AccountWarning = z.object({
   code: z.enum([
@@ -33,12 +34,41 @@ export const AccountWarning = z.object({
   on: IsoDate,
 })
 
+export const NoticeKind = z.enum(['info', 'maintenance', 'incident'])
+export const Notice = z.object({
+  id: Id,
+  kind: NoticeKind,
+  titleEn: z.string(),
+  titleAr: z.string(),
+  bodyEn: z.string(),
+  bodyAr: z.string(),
+  startsAt: IsoDateTime,
+  endsAt: IsoDateTime.nullable(),
+  emergency: z.boolean(),
+  resolvedAt: IsoDateTime.nullable(),
+})
+export type Notice = z.infer<typeof Notice>
+
+export const NoticeInput = z.object({
+  kind: NoticeKind,
+  titleEn: z.string().trim().min(3).max(120),
+  titleAr: z.string().trim().min(3).max(120),
+  bodyEn: z.string().trim().min(3).max(1_000),
+  bodyAr: z.string().trim().min(3).max(1_000),
+  startsAt: IsoDateTime,
+  endsAt: IsoDateTime.nullish(),
+  emergency: z.boolean().default(false),
+})
+export type NoticeInput = z.infer<typeof NoticeInput>
+
 export const AccountState = z.object({
   level: AccountLevelSchema,
   reason: AccountReasonSchema,
   warnings: z.array(AccountWarning),
   /** What the plan includes. Screens hide the rest. */
   features: z.array(z.enum(PLAN_FEATURES)),
+  /** Messages of the seller that apply now or are coming. */
+  notices: z.array(Notice),
   /** The seller's support is the one looking, and can change nothing. */
   support: z.boolean(),
 })
@@ -150,6 +180,94 @@ export const supportAccessApi = {
     ...help,
     params: IdParams,
     response: Ok,
+  }),
+}
+
+/** A licence as a file: what a server without a connection to the cloud goes by. */
+export const LicenceFile = z.object({
+  body: z.string().max(5_000),
+  signature: z.string().max(200),
+  publicKey: z.string().max(200),
+})
+export type LicenceFile = z.infer<typeof LicenceFile>
+
+export const LicenceState = z.object({
+  /** What the seller needs to know to write a licence for a server on its own. */
+  installationId: Id,
+  onOwnServer: z.boolean(),
+  /** The last day the licence is good for without hearing from the seller. */
+  validUntil: IsoDate.nullable(),
+})
+export type LicenceState = z.infer<typeof LicenceState>
+
+export const licenceApi = {
+  licence: endpoint({
+    method: 'GET',
+    path: '/operator/licence',
+    summary: 'The licence of this server',
+    access: 'operator.manage_subscription',
+    scope: 'branch',
+    response: LicenceState,
+  }),
+  importLicence: endpoint({
+    method: 'POST',
+    path: '/operator/licence',
+    summary: 'Load a licence file',
+    access: 'operator.manage_subscription',
+    scope: 'branch',
+    body: LicenceFile,
+    response: Ok,
+  }),
+}
+
+export const AccountClosure = z.object({
+  closeOn: IsoDate.nullable(),
+  requestedByName: z.string().nullable(),
+  /** The earliest day that can be chosen now. */
+  earliest: IsoDate,
+  /** How long what the law wants is kept after leaving. */
+  keptYears: z.int(),
+})
+export type AccountClosure = z.infer<typeof AccountClosure>
+
+export const CloseAccountInput = z.object({ closeOn: IsoDate, reason: z.string().trim().max(500).nullish() })
+
+export const leavingApi = {
+  closure: endpoint({
+    method: 'GET',
+    path: '/operator/leaving',
+    summary: 'Whether the account is about to close',
+    ...own,
+    response: AccountClosure,
+  }),
+  leave: endpoint({
+    method: 'POST',
+    path: '/operator/leaving',
+    summary: 'Close the account on a day',
+    ...own,
+    body: CloseAccountInput,
+    response: Ok,
+  }),
+  stay: endpoint({
+    method: 'DELETE',
+    path: '/operator/leaving',
+    summary: 'Keep the account after all',
+    ...own,
+    response: Ok,
+  }),
+}
+
+export const statusApi = {
+  status: endpoint({
+    method: 'GET',
+    path: '/operator/status',
+    summary: 'Whether the service works, and what is planned',
+    access: 'public',
+    limit: { max: 120, minutes: 5 },
+    response: z.object({
+      checks: z.array(z.object({ name: z.enum(['service', 'database', 'background']), ok: z.boolean() })),
+      notices: z.array(Notice),
+    }),
   }),
 }
 

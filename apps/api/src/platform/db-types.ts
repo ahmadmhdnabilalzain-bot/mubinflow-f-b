@@ -1607,6 +1607,33 @@ export interface OperatorCharge {
   rowNode: string | null
 }
 
+export interface OperatorClosure {
+  id: string
+  companyId: string
+  requestedByName: string
+  reason: string | null
+  closeOn: string
+  closedAt: string | null
+  erasedGuests: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorLicence {
+  id: string
+  companyId: string
+  branchId: string
+  body: string
+  signature: string
+  publicKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OperatorLog {
   id: string
   at: string
@@ -1615,6 +1642,20 @@ export interface OperatorLog {
   action: string
   aboutCompanyId: string | null
   details: DefaultedJson
+}
+
+export interface OperatorNotice {
+  id: string
+  kind: 'info' | 'maintenance' | 'incident'
+  titleEn: string
+  titleAr: string
+  bodyEn: string
+  bodyAr: string
+  startsAt: string
+  endsAt: string | null
+  emergency: Generated<boolean>
+  resolvedAt: string | null
+  createdAt: Generated<string>
 }
 
 export interface OperatorPause {
@@ -1634,6 +1675,12 @@ export interface OperatorPlan {
   monthlyFils: number
   yearlyFils: number
   sort: number
+}
+
+export interface OperatorSigningKey {
+  singleton: Generated<boolean>
+  privateSealed: string
+  publicKey: string
 }
 
 export interface OperatorStaff {
@@ -1696,6 +1743,11 @@ export interface OperatorSupportView {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface OperatorTrustedKey {
+  singleton: Generated<boolean>
+  publicKey: string
 }
 
 export interface OrderingCheckItem {
@@ -3782,13 +3834,18 @@ export interface DB {
   'operator.backupReport': OperatorBackupReport
   'operator.business': OperatorBusiness
   'operator.charge': OperatorCharge
+  'operator.closure': OperatorClosure
+  'operator.licence': OperatorLicence
   'operator.log': OperatorLog
+  'operator.notice': OperatorNotice
   'operator.pause': OperatorPause
   'operator.plan': OperatorPlan
+  'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff
   'operator.subscription': OperatorSubscription
   'operator.supportGrant': OperatorSupportGrant
   'operator.supportView': OperatorSupportView
+  'operator.trustedKey': OperatorTrustedKey
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount

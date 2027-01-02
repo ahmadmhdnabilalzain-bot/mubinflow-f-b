@@ -27,6 +27,11 @@ const Env = z.object({
   MF_CLOUD_URL: z.url().optional(),
   MF_WEB_DIR: z.string().optional(),
   MF_LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+  /**
+   * The seller's public key, which licences are checked with. Set in the product as it is delivered. Without it a venue
+   * server keeps the first one it is told.
+   */
+  MF_LICENCE_PUBLIC_KEY: z.string().optional(),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
 })
@@ -46,6 +51,7 @@ export interface Config {
   webDir: string | null
   logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
   scryptCost: number
+  licencePublicKey: string | null
 }
 
 const DEVELOPMENT_KEY = '11'.repeat(32)
@@ -88,5 +94,6 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     webDir: env.MF_WEB_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,
     scryptCost: env.MF_SCRYPT_COST,
+    licencePublicKey: env.MF_LICENCE_PUBLIC_KEY ?? null,
   }
 }

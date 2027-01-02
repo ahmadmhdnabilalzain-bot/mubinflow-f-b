@@ -20,5 +20,13 @@
   "errors.wrong_code": "This code is not right. Check the time on your phone.",
   "errors.wrong_login": "The email or password is not right.",
   "errors.too_many_attempts": "Too many attempts. Try again in 15 minutes.",
-  "errors.no_support_access": "The customer has not allowed support access."
+  "errors.no_support_access": "The customer has not allowed support access.",
+  "errors.licence_invalid": "This licence file was not written for this server, or was changed.",
+  "errors.licence_older": "A newer licence is already loaded.",
+  "errors.already_leaving": "The account is already set to close.",
+  "errors.leaving_too_soon": "Choose a day at least 7 days ahead.",
+  "errors.not_leaving": "The account is not set to close.",
+  "errors.notice_backwards": "It ends before it starts.",
+  "errors.work_needs_end": "Say when the planned work ends.",
+  "errors.work_in_service": "Planned work stays between 04:00 and 10:00, UAE time. Mark it as urgent if it cannot wait."
 }

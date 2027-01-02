@@ -20,5 +20,13 @@
   "errors.wrong_code": "الرمز غير صحيح. تأكد من ضبط الوقت في هاتفك.",
   "errors.wrong_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "errors.too_many_attempts": "محاولات كثيرة. حاول مرة أخرى بعد 15 دقيقة.",
-  "errors.no_support_access": "لم يسمح العميل للدعم بالاطلاع."
+  "errors.no_support_access": "لم يسمح العميل للدعم بالاطلاع.",
+  "errors.licence_invalid": "ملف الترخيص ليس لهذا الخادم أو تم تعديله.",
+  "errors.licence_older": "يوجد ترخيص أحدث محمّل بالفعل.",
+  "errors.already_leaving": "الحساب مجدول للإغلاق بالفعل.",
+  "errors.leaving_too_soon": "اختر يوماً بعد 7 أيام على الأقل.",
+  "errors.not_leaving": "الحساب غير مجدول للإغلاق.",
+  "errors.notice_backwards": "وقت الانتهاء قبل وقت البدء.",
+  "errors.work_needs_end": "حدّد وقت انتهاء الأعمال المجدولة.",
+  "errors.work_in_service": "الأعمال المجدولة تكون بين 04:00 و10:00 بتوقيت الإمارات. حدّدها كعاجلة إن لم تحتمل الانتظار."
 }

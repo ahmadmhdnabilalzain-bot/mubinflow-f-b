@@ -8,7 +8,7 @@ import { getCompany, listBranches, ownerOf } from '../../identity/index.ts'
 import { receiveFromCustomer } from '../../ledger/index.ts'
 import { feeProfile, issueCreditNote, issueInvoice, receiptDocument, taxDocument } from '../../tax/index.ts'
 import { type ChargeLine, chargeLines, PAYMENT_DAYS, periodEnd } from '../domain/billing.ts'
-import { findSubscription, lockSubscription, today } from './subscriptions.ts'
+import { changed, findSubscription, lockSubscription, today } from './subscriptions.ts'
 
 const PLAN_NAMES: Record<string, { en: string; ar: string }> = {
   start: { en: 'Start plan', ar: 'باقة البداية' },
@@ -180,7 +180,7 @@ export async function billIfDue(ctx: Ctx): Promise<string | null> {
     link: '/settings/subscription',
     permission: 'operator.manage_subscription',
   })
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
   return invoice.number
 }
 
@@ -219,7 +219,7 @@ export async function recordPayment(ctx: Ctx, id: string, input: PaymentInput) {
     }),
   )
   await ctx.audit('operator.payment_recorded', { details: { number: charge.invoiceNumber, ...input } })
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
 }
 
 /** An invoice written by mistake is never deleted: a credit note takes it back. */
@@ -246,7 +246,7 @@ export async function cancelCharge(ctx: Ctx, id: string, reason: string) {
     .where('id', '=', id)
     .execute()
   await ctx.audit('operator.invoice_cancelled', { details: { number: charge.invoiceNumber, reason } })
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
 }
 
 /** The legal document of a charge, as the seller's books hold it. */

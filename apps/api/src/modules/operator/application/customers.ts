@@ -26,7 +26,7 @@ async function look(staff: StaffCtx, company: { id: string; createdAt: string })
     const about = await getCompany(ctx)
     const branches = await listBranches(ctx)
     const subscription = await subscriptions.findSubscription(ctx)
-    const account = await accountIn(ctx.tx, ctx.now, null)
+    const account = await accountIn(ctx.tx, ctx.services, ctx.now, null)
     const venues = await servers(ctx)
     const sales = await lastSales(ctx)
     const signIn = await ctx.tx

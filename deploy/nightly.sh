@@ -25,8 +25,14 @@ backup() {
   echo "$name"
 }
 
+# A venue that works with a cloud tells it how the backup went, so that somebody hears of a failed one.
+note() {
+  psql -qtAc "select operator.note_backup($1)" >/dev/null 2>&1 || true
+}
+
 if [ "${1:-}" = now ]; then
   backup
+  note true
   exit
 fi
 while true; do
@@ -36,5 +42,8 @@ while true; do
   [ "$next" -gt "$now" ] || next=$(date -d "tomorrow $at" +%s)
   sleep $((next - now))
   # As a program of its own: inside "backup || ..." bash would carry on after an error.
-  bash "$0" now || echo 'THE BACKUP FAILED' >&2
+  bash "$0" now || {
+    echo 'THE BACKUP FAILED' >&2
+    note false
+  }
 done

@@ -13,8 +13,15 @@ import { conflict, invalid } from '../../../platform/errors.ts'
 import { DAYS } from '../domain/account.ts'
 import { COMPANY_CLOSING_HOUR } from './account.ts'
 import { listCharges } from './charges.ts'
+import { refreshLicences } from './licence.ts'
 
 const ok = { ok: true as const }
+
+/** The account changed: venue servers hear of it, and open screens. */
+export async function changed(ctx: Ctx): Promise<void> {
+  await refreshLicences(ctx)
+  await ctx.live('operator', { branchId: null })
+}
 
 export const today = (ctx: Ctx) => businessDay(ctx.now, COMPANY_CLOSING_HOUR)
 
@@ -122,7 +129,7 @@ export async function choosePlan(ctx: Ctx, input: ChoosePlanInput) {
     .onConflict((c) => c.column('companyId').doUpdateSet(values))
     .execute()
   await ctx.audit('operator.plan_chosen', { details: { plan: input.plan, addons, period: input.period } })
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
   return ok
 }
 
@@ -156,7 +163,7 @@ export async function pause(ctx: Ctx, input: BodyOf<typeof subscriptionApi.pause
     .where('id', '=', row.id)
     .execute()
   await ctx.audit('operator.paused', { details: { ...input } })
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
   return ok
 }
 
@@ -184,7 +191,7 @@ export async function resume(ctx: Ctx) {
     .where('id', '=', row.id)
     .execute()
   await ctx.audit('operator.resumed')
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
   return ok
 }
 
@@ -199,7 +206,7 @@ export async function setTrial(ctx: Ctx, endsOn: string) {
     .onConflict((c) => c.column('companyId').doUpdateSet({ trialEndsOn: endsOn }))
     .execute()
   await ctx.audit('operator.trial_set', { details: { endsOn } })
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
   return ok
 }
 
@@ -223,7 +230,7 @@ export async function suspend(ctx: Ctx, input: { from: string; reason: string })
     link: '/settings/subscription',
     permission: 'operator.manage_subscription',
   })
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
   return ok
 }
 
@@ -235,6 +242,6 @@ export async function unsuspend(ctx: Ctx) {
     .where('id', '=', row.id)
     .execute()
   await ctx.audit('operator.suspension_lifted')
-  await ctx.live('operator', { branchId: null })
+  await changed(ctx)
   return ok
 }
