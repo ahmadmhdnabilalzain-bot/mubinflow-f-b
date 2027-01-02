@@ -333,7 +333,7 @@ async function bookingExtras(ctx: Ctx, rules: BookingRules): Promise<BookingVenu
 }
 
 /** The queue is open while the venue takes parties today: from half an hour before the first arrival to the last. */
-async function waitlistOpen(ctx: Ctx): Promise<boolean> {
+export async function waitlistOpen(ctx: Ctx): Promise<boolean> {
   const rules = await loadRules(ctx)
   if (!rules.online || !rules.waitlistOnline || (await getBranch(ctx)).status !== 'active') return false
   const now = ctx.now.getTime()

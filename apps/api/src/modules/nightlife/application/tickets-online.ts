@@ -259,3 +259,10 @@ export function ticketStatus(ctx: PublicCtx, branchId: string, requestId: string
     }
   })
 }
+
+/** Whether this branch has a night with tickets on sale online. */
+export async function ticketsOffered(ctx: Ctx): Promise<boolean> {
+  const branch = await getBranch(ctx, ctx.branch)
+  if (branch.status !== 'active' || !(await onlinePaymentsOn(ctx))) return false
+  return (await onSale(ctx)).length > 0
+}
