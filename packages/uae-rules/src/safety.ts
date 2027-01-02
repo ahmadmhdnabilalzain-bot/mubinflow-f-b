@@ -5,7 +5,7 @@
 import type { Emirate, VenueType } from '@mubinflow/contracts'
 import type { Text } from './licences.ts'
 import { receivingRange } from './receiving.ts'
-import type { Confidence } from './rule.ts'
+import type { Confidence, Dated } from './rule.ts'
 
 const t = (en: string, ar: string): Text => ({ en, ar })
 
@@ -60,7 +60,7 @@ export interface Limits {
   minTenthC?: number | undefined
 }
 
-export interface CheckRule extends Limits {
+export interface CheckRule extends Limits, Dated {
   kind: CheckKind
   name: Text
   /** What the person reads: a temperature, or yes or no. */
@@ -69,14 +69,13 @@ export interface CheckRule extends Limits {
   everyDays?: number
   /** A venue may not check less often than everyDays. Only where the research is sure. */
   everyDaysIsMax?: boolean
-  source: string
-  confidence: Confidence
 }
 
 const R = 'Research 02'
 export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   fridge: {
     kind: 'fridge',
+    validFrom: '2013-01-01',
     name: t('Fridge temperature', 'درجة حرارة الثلاجة'),
     reads: 'temperature',
     maxTenthC: 50,
@@ -85,6 +84,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   freezer: {
     kind: 'freezer',
+    validFrom: '2013-01-01',
     name: t('Freezer temperature', 'درجة حرارة الفريزر'),
     reads: 'temperature',
     maxTenthC: -180,
@@ -93,6 +93,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   hot_holding: {
     kind: 'hot_holding',
+    validFrom: '2013-01-01',
     name: t('Hot holding temperature', 'درجة حرارة الحفظ الساخن'),
     reads: 'temperature',
     minTenthC: 600,
@@ -101,6 +102,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   cooking: {
     kind: 'cooking',
+    validFrom: '2013-01-01',
     name: t('Cooking core temperature', 'درجة حرارة قلب الطعام عند الطهي'),
     reads: 'temperature',
     minTenthC: 750,
@@ -109,6 +111,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   cooling: {
     kind: 'cooling',
+    validFrom: '2013-01-01',
     name: t('Cooling cooked food', 'تبريد الطعام المطهو'),
     reads: 'cooling',
     source: `${R} §1.1: 60 to 20°C within 2 hours, then to 5°C within 4 more`,
@@ -116,6 +119,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   reheating: {
     kind: 'reheating',
+    validFrom: '2013-01-01',
     name: t('Reheating core temperature', 'درجة حرارة قلب الطعام عند إعادة التسخين'),
     reads: 'temperature',
     // "Above 75", so 75.0 itself does not pass.
@@ -125,6 +129,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   delivery: {
     kind: 'delivery',
+    validFrom: '2022-01-01',
     name: t('Delivery received', 'استلام التوريد'),
     reads: 'temperature',
     source: `${R} §1.1; DM GU63`,
@@ -132,6 +137,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   frying_oil: {
     kind: 'frying_oil',
+    validFrom: '2019-01-01',
     name: t('Frying oil', 'زيت القلي'),
     reads: 'pass',
     everyDays: 1,
@@ -140,6 +146,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   cleaning: {
     kind: 'cleaning',
+    validFrom: '2019-01-01',
     name: t('Cleaning', 'التنظيف'),
     reads: 'pass',
     source: `${R} §3 FS5`,
@@ -147,6 +154,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   staff_health: {
     kind: 'staff_health',
+    validFrom: '2019-01-01',
     name: t('Hand washing and staff health', 'غسل اليدين وصحة العاملين'),
     reads: 'pass',
     source: `${R} §3 FS5: illness and fitness to work`,
@@ -154,6 +162,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   pest: {
     kind: 'pest',
+    validFrom: '2019-01-01',
     name: t('Pest control visit', 'زيارة مكافحة الآفات'),
     reads: 'pass',
     everyDays: 30,
@@ -162,6 +171,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   water_tank: {
     kind: 'water_tank',
+    validFrom: '2019-01-01',
     name: t('Water tank cleaning', 'تنظيف خزان المياه'),
     reads: 'pass',
     everyDays: 180,
@@ -171,6 +181,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   grease_trap: {
     kind: 'grease_trap',
+    validFrom: '2002-01-01',
     name: t('Grease trap cleaning', 'تنظيف مصيدة الشحوم'),
     reads: 'pass',
     everyDays: 14,
@@ -179,6 +190,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   calibration: {
     kind: 'calibration',
+    validFrom: '2019-01-01',
     name: t('Thermometer check in iced water', 'معايرة مقياس الحرارة في ماء مثلج'),
     reads: 'temperature',
     maxTenthC: 10,
@@ -189,6 +201,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   holding: {
     kind: 'holding',
+    validFrom: '2013-01-01',
     name: t('Food out of temperature', 'طعام خارج درجة الحرارة الآمنة'),
     reads: 'timer',
     source: `${R} §1.1; Dubai Food Code 2013: hot food between 5 and 60°C is discarded after 2 hours, cold high-risk food after 4`,
@@ -196,6 +209,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   thawing: {
     kind: 'thawing',
+    validFrom: '2013-01-01',
     name: t('Thawing', 'إذابة الثلج'),
     reads: 'timer',
     source: `${R} §1.1: thaw in the fridge or in cold water and cook within 72 hours. The Arabic text was garbled, so check with the authority`,
@@ -203,6 +217,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   water_tank_inspection: {
     kind: 'water_tank_inspection',
+    validFrom: '2019-01-01',
     name: t('Water tank monthly inspection', 'الفحص الشهري لخزان المياه'),
     reads: 'pass',
     everyDays: 30,
@@ -212,6 +227,7 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
   allergen: {
     kind: 'allergen',
+    validFrom: '2013-01-01',
     name: t('Allergen separation', 'فصل مسببات الحساسية'),
     reads: 'pass',
     source: `${R} §3.1 M2, M3`,
@@ -219,11 +235,24 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
   },
 }
 
+const FOOD_CODE = {
+  validFrom: '2013-01-01',
+  source: 'Dubai Municipality Food Code 2013 (research 02, §1.1)',
+  confidence: 'official' as Confidence,
+}
+
+/** Abu Dhabi guidance uses a 63°C danger zone. */
+export const HOT_HOLDING_AUH = {
+  minTenthC: 630,
+  validFrom: '2012-01-01',
+  source: 'ADAFSA Code of Practice 22 of 2012 (research 02, §1.1)',
+  confidence: 'reported' as Confidence,
+}
+
 /** What the law sets for this emirate, before the venue makes it stricter. */
 export function legalLimits(kind: CheckKind, emirate: Emirate): Limits {
   const r = CHECK_RULES[kind]
-  // Abu Dhabi guidance uses a 63°C danger zone.
-  if (kind === 'hot_holding' && emirate === 'AUH') return { minTenthC: 630 }
+  if (kind === 'hot_holding' && emirate === 'AUH') return { minTenthC: HOT_HOLDING_AUH.minTenthC }
   return { maxTenthC: r.maxTenthC, minTenthC: r.minTenthC }
 }
 
@@ -257,12 +286,9 @@ export type Storage = 'chilled' | 'frozen' | 'hot' | 'ambient'
 
 /** What goods and food in transit must arrive at. Sharjah also has a lower bound for chilled food. */
 export function deliveryLimits(storage: Storage, emirate?: Emirate): Limits {
-  if (storage === 'chilled') {
-    const min = receivingRange('chilled', '9999-12-31', emirate)?.minTenthC
-    return min === undefined ? { maxTenthC: 50 } : { maxTenthC: 50, minTenthC: min }
-  }
-  if (storage === 'frozen') return { maxTenthC: -180 }
-  if (storage === 'hot') return { minTenthC: 600 }
+  if (storage === 'chilled' || storage === 'frozen')
+    return receivingRange(storage, '9999-12-31', emirate) ?? {}
+  if (storage === 'hot') return { minTenthC: CHECK_RULES.hot_holding.minTenthC }
   return {}
 }
 
@@ -277,14 +303,22 @@ export const COOLING = {
   stage: { maxTenthC: 200, withinMinutes: 120 },
   end: { maxTenthC: 50, withinMinutes: 360 },
   roomFood: { maxTenthC: 50, withinMinutes: 240 },
-} as const
-export const REHEAT_WITHIN_MINUTES = 60
-/** A failed temperature is checked again after this. */
+  ...FOOD_CODE,
+}
+export const REHEATING = { withinMinutes: 60, ...FOOD_CODE }
+export const REHEAT_WITHIN_MINUTES = REHEATING.withinMinutes
+/** How the software asks, not a figure of the law: a failed temperature is checked again after this. */
 export const RECHECK_MINUTES = 30
-/** A timed check counts as missed this long after its time. */
+/** Also the software's own: a timed check counts as missed this long after its time. */
 export const GRACE_MINUTES = 120
 
-export const FOOD_RECORD_YEARS = 5
+export const FOOD_RECORDS = {
+  years: 5,
+  validFrom: '2017-01-01',
+  source: 'Cabinet Resolution 26/2017 for traceability; 5 years as the default elsewhere (research 02, §1.2)',
+  confidence: 'reported' as Confidence,
+}
+export const FOOD_RECORD_YEARS = FOOD_RECORDS.years
 
 /**
  * How long food may be outside temperature control before it is thrown away. Dubai Food Code 2013,
@@ -323,7 +357,7 @@ export const deliveryOverTime = (emirate: Emirate, minutes: number, activelyCont
   !activelyControlled && DELIVERY_TRANSIT.emirates.includes(emirate) && minutes > DELIVERY_TRANSIT.maxMinutes
 
 /** Chilled ready-to-eat food kept longer than this carries a use-by time. Dubai Food Code 2013. */
-export const CHILLED_LABEL_AFTER_HOURS = 6
+export const CHILLED_LABEL = { afterHours: 6, ...FOOD_CODE }
 
 // ----- Default schedules by kind of venue -----
 
