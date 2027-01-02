@@ -501,11 +501,11 @@ export const devicesApi = {
     scope: 'branch',
     response: z.array(ReplaceableDevice),
   }),
-  takeOverHardware: endpoint({
+  takeOverDevice: endpoint({
     method: 'POST',
     path: '/devices/take-over',
-    summary: 'Move the printers, drawer, card terminal and scale of a till that broke to this one',
-    access: 'payments.take',
+    summary: 'Disconnect a till or tablet that broke, and move its printers, drawer and terminal here',
+    access: 'ordering.take_orders',
     scope: 'branch',
     body: z.object({ deviceId: Id }),
     response: z.object({ moved: z.array(z.string()) }),

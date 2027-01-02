@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net'
 import { devicesApi, identityApi, orderingApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { addPrinter, route } from '../../../test/devices-fixture.ts'
@@ -68,8 +69,8 @@ describe('a spare till taking over', () => {
       params: { id: order.id },
       body: { lines: taken[0]?.lines ?? [], send: true },
     })
-    // The broken till comes back and sends what it still holds: nothing is added a second time.
-    const after = await dead.screen.call(orderingApi.addLines, {
+    // The same taps sent again, from anywhere, add nothing: their ids were taken over with them.
+    const after = await spare.screen.call(orderingApi.addLines, {
       params: { id: order.id },
       body: { lines: typed(key), send: true },
     })
@@ -140,7 +141,7 @@ describe('a spare till taking over', () => {
     expect(listed.find((d) => d.id === dead.id)?.hardware).toEqual(['Card machine', 'Counter'])
     expect(listed.map((d) => d.id)).not.toContain(spare.id)
 
-    const { moved } = await spare.screen.call(devicesApi.takeOverHardware, { body: { deviceId: dead.id } })
+    const { moved } = await spare.screen.call(devicesApi.takeOverDevice, { body: { deviceId: dead.id } })
     expect(moved).toEqual(['Card machine', 'Counter'])
     const { peripherals } = await company.owner.call(devicesApi.hardware, {})
     const byId = (id: string) => peripherals.find((p) => p.id === id)
@@ -149,18 +150,59 @@ describe('a spare till taking over', () => {
     expect(byId(theirs.id)?.routes[0]?.tillIds).toEqual([other.id])
   })
 
-  it('moves hardware only to a till, and only for somebody who takes money', async () => {
+  it('disconnects the broken till at once: its sign-in and its pairing are refused', async () => {
+    const dead = await till('Front till', '1111')
+    const spare = await till('Spare till', '2222')
+    await expect(dead.screen.call(identityApi.me)).resolves.toBeTruthy()
+    await spare.screen.call(devicesApi.takeOverDevice, { body: { deviceId: dead.id } })
+
+    // Whoever was signed in on it.
+    await expect(dead.screen.call(identityApi.me)).rejects.toMatchObject({ status: 401 })
+    await expect(
+      dead.screen.call(orderingApi.openOrder, { body: { channel: 'counter' } }),
+    ).rejects.toMatchObject({ status: 401 })
+    // And the device's own token, with which the next person would sign in.
+    const device = new Client(t.app, {
+      deviceToken: dead.screen.deviceToken ?? '',
+      branchId: company.branchId,
+    })
+    await expect(device.call(identityApi.deviceStaff)).rejects.toMatchObject({ status: 401 })
+    expect((await company.owner.call(identityApi.listDevices)).map((d) => d.id)).not.toContain(dead.id)
+    // Nobody else is touched.
+    await expect(spare.screen.call(identityApi.me)).resolves.toBeTruthy()
+  })
+
+  it('closes the line the broken till already has open, so it hears nothing more', async () => {
+    const dead = await till('Front till', '1111')
+    const spare = await till('Spare till', '2222')
+    await t.app.services.live.start()
+    await t.app.http.listen({ port: 0, host: '127.0.0.1' })
+    const { port } = t.app.http.server.address() as AddressInfo
+    // Node's WebSocket takes headers in this place; the type of the browser's does not say so.
+    const line = new WebSocket(`ws://127.0.0.1:${port}/api/live`, {
+      headers: { 'x-device-token': dead.screen.deviceToken },
+    } as unknown as string[])
+    await new Promise((resolve) => line.addEventListener('message', resolve, { once: true }))
+    const closed = new Promise<number>((resolve) =>
+      line.addEventListener('close', (event) => resolve(event.code), { once: true }),
+    )
+    await spare.screen.call(devicesApi.takeOverDevice, { body: { deviceId: dead.id } })
+    expect(await closed).toBe(4401)
+  })
+
+  it('asks for a screen in the branch, a till for hardware, and somebody who takes money to end a till', async () => {
     const dead = await till('Front till', '1111')
     const tablet = await till('Waiter tablet', '2222', 'waiter')
-    await expect(
-      tablet.screen.call(devicesApi.takeOverHardware, { body: { deviceId: dead.id } }),
-    ).rejects.toMatchObject({ code: 'take_over_on_a_till' })
-    await expect(
-      company.owner.call(devicesApi.takeOverHardware, { body: { deviceId: dead.id } }),
-    ).rejects.toMatchObject({ code: 'take_over_on_a_till' })
+    await addPrinter(company.owner, 'Counter', '192.168.1.60', {
+      routes: [{ ...route('receipt'), tillIds: [dead.id] }],
+    })
+    const end = (from: Client) => from.call(devicesApi.takeOverDevice, { body: { deviceId: dead.id } })
+    // The office, and a tablet that could not take the printer.
+    await expect(end(company.owner)).rejects.toMatchObject({ code: 'take_over_on_a_till' })
+    await expect(end(tablet.screen)).rejects.toMatchObject({ code: 'take_over_on_a_till' })
+    await expect(end(dead.screen)).rejects.toMatchObject({ code: 'take_over_on_a_till' })
     const chef = await t.person(company, 'kitchen')
-    await expect(
-      chef.call(devicesApi.takeOverHardware, { body: { deviceId: dead.id } }),
-    ).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(end(chef)).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(dead.screen.call(identityApi.me)).resolves.toBeTruthy()
   })
 })
