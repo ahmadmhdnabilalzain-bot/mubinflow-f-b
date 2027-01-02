@@ -8,6 +8,7 @@ import {
   copy,
   goLive,
   hello,
+  mayFetchFile,
   missingFiles,
   mustServe,
   ownsFile,
@@ -59,7 +60,7 @@ export function nodeRoutes(app: FastifyInstance, services: Services, connections
     const { id } = FileId.parse(request.params)
     const peer = await peerOf(request)
     mustServe(peer)
-    if (!(await ownsFile(services, peer, id)) || !(await services.files.has(id))) throw notFound('File')
+    if (!(await mayFetchFile(services, peer, id)) || !(await services.files.has(id))) throw notFound('File')
     return reply.type('application/octet-stream').send(await services.files.read(id))
   })
   app.register(async (scope) => {

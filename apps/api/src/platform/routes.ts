@@ -1,6 +1,8 @@
+import type { Permission } from '@mubinflow/contracts'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
+import { can } from './actor.ts'
 import type { LiveMessage } from './context.ts'
 import { withSystem } from './db.ts'
 import { invalid, notFound, unauthenticated } from './errors.ts'
@@ -49,7 +51,7 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
     const file = await withSystem(services.db, (tx) =>
       tx
         .selectFrom('platform.file')
-        .select(['companyId', 'mime', 'isPublic', 'name'])
+        .select(['companyId', 'mime', 'isPublic', 'name', 'permission'])
         .where('id', '=', id)
         .executeTakeFirst(),
     )
@@ -57,6 +59,7 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
     if (!file.isPublic) {
       const who = await identify(services, request, ['user', 'device'])
       if (who?.companyId !== file.companyId) throw notFound('File')
+      if (file.permission && !can(who.actor, file.permission as Permission)) throw notFound('File')
     }
     const image = file.mime.startsWith('image/')
     const data = image && w ? await services.files.resized(id, w) : await services.files.read(id)
@@ -64,7 +67,11 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
       .type(file.mime)
       .header(
         'cache-control',
-        file.isPublic ? 'public, max-age=31536000, immutable' : 'private, max-age=3600',
+        file.isPublic
+          ? 'public, max-age=31536000, immutable'
+          : file.permission
+            ? 'no-store'
+            : 'private, max-age=3600',
       )
       .header('x-content-type-options', 'nosniff')
     if (!image)
