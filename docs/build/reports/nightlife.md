@@ -11,7 +11,7 @@
 3. **7.12 Guests:** 12 done, 2 partly.
    - Done now: "Guest" on the order screen and one tap, or the guest's own printed card and a barcode reader (7.12.2); cashback (7.12.7); campaigns by email (7.12.9); a do-not-serve list (7.12.11).
    - 7.12.12: answering a bad review can give credit for next time. Still partly: reviews on outside sites need those accounts.
-   - 7.12.13: still partly, no subscriptions. Renewing by itself needs a payment company that can charge a saved card, and passes are guest-money's files. I asked guest-money what they had taken and got no answer, so I took only what their checklist rows showed as open.
+   - 7.12.13: still partly, no subscriptions. Renewing by itself needs a payment company that can charge a saved card, and passes are guest-money's files. Guest-money answered after the run: subscriptions, campaign email and cashback were not theirs. The lead has since given subscriptions to this package; they are the next round.
 
 ## 2. What a user can now do
 
