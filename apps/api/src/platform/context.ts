@@ -9,6 +9,7 @@ import { json, type Tx } from './db.ts'
 import { allBranchesNeeded, forbidden, invalid } from './errors.ts'
 import { once } from './remember.ts'
 import type { Services } from './services.ts'
+import { REVERSIBLE } from './setting-history.ts'
 
 export interface LiveMessage {
   topic: string
@@ -52,6 +53,8 @@ export class Ctx {
   readonly actor: Actor
   readonly now: Date
   readonly services: Services
+  /** The right the screen asked for, when this work is one person's request. */
+  readonly right: Permission | null
   #approvedBy: string | null
   readonly #redeem: ((permission: Permission) => Promise<string | null>) | null
 
@@ -65,7 +68,9 @@ export class Ctx {
     approvedBy?: string | null
     /** Uses up a manager's approval sent with the request. Only on endpoints that allow approval. */
     redeem?: ((permission: Permission) => Promise<string | null>) | null
+    right?: Permission | null
   }) {
+    this.right = init.right ?? null
     this.tx = init.tx
     this.companyId = init.companyId
     this.branchId = init.branchId
@@ -280,6 +285,25 @@ export class Ctx {
     return first.value
   }
 
+  /** Writes down what a person changed, so that it can be taken back for a day. */
+  async #remember(key: string, value: unknown, branchId: string | null): Promise<void> {
+    if (!this.right || this.actor.kind !== 'user' || !REVERSIBLE[key]) return
+    const before = await this.tx
+      .selectFrom('platform.setting')
+      .select('value')
+      .where('key', '=', key)
+      .where('branchId', branchId ? '=' : 'is', branchId)
+      .executeTakeFirst()
+    // The database compares the two, so that the order of a record's keys does not matter.
+    await sql`
+      insert into platform.setting_change (id, company_id, branch_id, key, before, after, permission, by_user_id, by_name, at)
+      select ${this.newId()}, ${this.companyId}, ${branchId}, ${key}, ${before ? json(before.value) : null}::jsonb,
+        ${json(value)}::jsonb, ${this.right}, ${this.actor.id}, ${this.actor.name}, ${this.now.toISOString()}
+      where ${before ? json(before.value) : null}::jsonb is distinct from ${json(value)}::jsonb`.execute(
+      this.tx,
+    )
+  }
+
   /** Reads a setting: the branch's own value, then the company's, then the default. */
   async setting<S extends z.ZodType>(key: string, schema: S, fallback: z.output<S>): Promise<z.output<S>> {
     const rows = await once(this.tx, 'platform.setting', `${this.companyId} ${this.branchId} ${key}`, () =>
@@ -299,6 +323,7 @@ export class Ctx {
   async saveSetting(key: string, value: unknown, forBranch: string | null = this.branchId): Promise<void> {
     // Two people saving it for the first time at once would clash on the fixed id.
     await this.lock(`setting:${forBranch}:${key}`)
+    await this.#remember(key, value, forBranch)
     await this.tx
       .insertInto('platform.setting')
       .values({

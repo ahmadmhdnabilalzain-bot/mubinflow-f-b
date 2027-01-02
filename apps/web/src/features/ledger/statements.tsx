@@ -5,6 +5,7 @@ import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { EmptyState, ExportButton, QueryView, Table } from '@/shared/ui'
+import { Behind } from './behind.tsx'
 
 type Kind = 'pl' | 'balance' | 'trial' | 'flow'
 
@@ -13,11 +14,14 @@ export function Statement({
   from,
   to,
   branchId,
+  drill = false,
 }: {
   kind: Kind
   from: string
   to: string
   branchId: string
+  /** Lines open into their entries. Not on paper. */
+  drill?: boolean
 }) {
   const t = useT('ledger')
   const [entityId, setEntityId] = useState('')
@@ -34,12 +38,30 @@ export function Statement({
           <EntitySelect value={entityId} onChange={setEntityId} all={t('books.all_companies')} />
         </div>
       )}
-      <QueryView query={query}>{(data) => <View kind={kind} data={data} />}</QueryView>
+      <QueryView query={query}>
+        {(data) => (
+          <View
+            kind={kind}
+            data={data}
+            open={!drill || entityId ? null : { from, to, ...(branchId ? { branchId } : {}) }}
+          />
+        )}
+      </QueryView>
     </div>
   )
 }
 
-function View({ kind, data }: { kind: Kind; data: Statements }) {
+function View({
+  kind,
+  data,
+  open,
+}: {
+  kind: Kind
+  data: Statements
+  /** What an income or expense line opens into. Null where the entries cannot be told apart. */
+  open: { from: string; to: string; branchId?: string } | null
+}) {
+  const [behind, setBehind] = useState<{ accountId: string; label: string; fils: number } | null>(null)
   const t = useT('ledger')
   const format = useFormat()
   const name = useLocalName()
@@ -93,9 +115,15 @@ function View({ kind, data }: { kind: Kind; data: Statements }) {
     )
   }
 
-  const sections: { title: string; rows: { label: string; fils: number }[]; total?: number }[] = []
+  const sections: {
+    title: string
+    rows: { label: string; fils: number; accountId?: string }[]
+    total?: number
+  }[] = []
   const pick = (rows: StatementRow[], type: StatementRow['type']) =>
-    rows.filter((r) => r.type === type).map((r) => ({ label: name(r), fils: r.amountFils }))
+    rows
+      .filter((r) => r.type === type)
+      .map((r) => ({ label: name(r), fils: r.amountFils, accountId: r.accountId }))
   const sum = (rows: { fils: number }[]) => rows.reduce((s, r) => s + r.fils, 0)
   if (kind === 'pl') {
     for (const type of ['income', 'expense'] as const) {
@@ -155,7 +183,20 @@ function View({ kind, data }: { kind: Kind; data: Statements }) {
                 <div key={r.label} className="flex justify-between gap-3 py-1">
                   <dt>{r.label}</dt>
                   <dd>
-                    <bdi className="num">{format.amount(r.fils)}</bdi>
+                    {kind === 'pl' && open && r.accountId ? (
+                      <button
+                        type="button"
+                        className="num text-brand underline"
+                        aria-label={t('books.why', { account: r.label, amount: format.money(r.fils) })}
+                        onClick={() =>
+                          setBehind({ accountId: r.accountId as string, label: r.label, fils: r.fils })
+                        }
+                      >
+                        <bdi>{format.amount(r.fils)}</bdi>
+                      </button>
+                    ) : (
+                      <bdi className="num">{format.amount(r.fils)}</bdi>
+                    )}
                   </dd>
                 </div>
               ))}
@@ -163,6 +204,14 @@ function View({ kind, data }: { kind: Kind; data: Statements }) {
           )}
         </section>
       ))}
+      {behind && open && (
+        <Behind
+          title={behind.label}
+          query={{ ...open, accountId: behind.accountId }}
+          figureFils={behind.fils}
+          onClose={() => setBehind(null)}
+        />
+      )}
     </div>
   )
 }

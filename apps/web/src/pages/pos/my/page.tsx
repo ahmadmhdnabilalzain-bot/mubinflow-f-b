@@ -7,6 +7,8 @@ import { MyContests } from '@/features/contests/my-contests'
 import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { thisMonth, today, useDuration, useMonthName } from '@/features/people/common'
+import { MyFirstDay } from '@/features/people/first-day'
+import { MyHandovers } from '@/features/people/handover'
 import { StaffHelp } from '@/features/people/help'
 import { LeaveForm } from '@/features/people/leave-form'
 import { MyLessons } from '@/features/people/lessons'
@@ -111,9 +113,11 @@ function Today() {
       <Card>
         <ClockPanel />
       </Card>
+      <MyFirstDay />
       <MyContests />
       <MyLessons />
       <MyAnnouncements />
+      <MyHandovers />
       <StaffNotes />
       <StaffHelp />
       <MyPapers />

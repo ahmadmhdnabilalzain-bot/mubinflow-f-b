@@ -1,0 +1,226 @@
+From f1b61b321656f5eabb7d16db7a665f8008845a33 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 17:01:34 +0000
+Subject: [PATCH 7/7] Fault 267: bringing a party back undoes the no-show fee
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpy9n2X3nh4yycEvz4M
+---
+ .../payments/application/booking-money.ts     | 77 +++++++++++++++----
+ apps/api/src/modules/payments/index.ts        |  1 +
+ .../reservations/application/booking.ts       |  4 +-
+ .../reservations/application/listeners.ts     | 15 ++++
+ .../src/modules/reservations/deposits.test.ts | 18 +++++
+ 5 files changed, 97 insertions(+), 18 deletions(-)
+
+diff --git a/apps/api/src/modules/payments/application/booking-money.ts b/apps/api/src/modules/payments/application/booking-money.ts
+index 44140929..0bfeb33b 100644
+--- a/apps/api/src/modules/payments/application/booking-money.ts
++++ b/apps/api/src/modules/payments/application/booking-money.ts
+@@ -1,11 +1,12 @@
+ import { sql } from 'kysely'
+ import type { Ctx } from '../../../platform/context.ts'
+ import { AppError, conflict } from '../../../platform/errors.ts'
+-import { feeProfile, issueInvoice } from '../../tax/index.ts'
++import { feeProfile, getInvoice, issueInvoice } from '../../tax/index.ts'
+ import { activeAccount } from './account.ts'
+ import { lockDeposit, openDeposits } from './deposits.ts'
+ import { bookMoney } from './money.ts'
+ import { onlinePayment, startOnlinePayment } from './online.ts'
++import { creditInvoice } from './owed-refunds.ts'
+ import { returnOnlineDeposit } from './refunds.ts'
+ 
+ /** The money of a booking: its deposit, and the fee the guest agreed to. */
+@@ -81,26 +82,68 @@ async function heldFor(ctx: Ctx, reservationId: string) {
+   return mine()
+ }
+ 
+-/** Keeps the fee out of the deposits of a booking, with a tax invoice. Says what was kept. */
+-async function keepFee(
+-  ctx: Ctx,
+-  input: { reservationId: string; feeFils: number; vat: boolean; name: string },
+-): Promise<number> {
+-  // What was kept before, also if the fee's invoice was given back since: it is not taken a second time. A bill has
+-  // one invoice, so each time more is kept it is under its own number, worked out from what was kept until then.
+-  let before = 0
+-  let billId = input.reservationId
++/** The reason on the refunds of a fee that was undone: such a fee may be taken again. */
++const BROUGHT_BACK = 'Booking brought back'
++
++/**
++ * The bills a booking's fee was kept on. A bill has one invoice, so each time more is kept it is under its own number,
++ * worked out from all that was kept until then.
++ */
++async function feeBills(ctx: Ctx, reservationId: string) {
++  const bills: { billId: string; invoiceIds: string[] }[] = []
++  let kept = 0
++  let undone = 0
++  let billId = reservationId
+   for (;;) {
+-    const { fils } = await ctx.tx
++    const rows = await ctx.tx
+       .selectFrom('payments.payment')
+-      .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
++      .select(['id', 'amountFils', 'invoiceId'])
+       .where('checkId', '=', billId)
+       .where('method', '=', 'deposit')
+-      .executeTakeFirstOrThrow()
+-    if (fils === 0) break
+-    before += fils
+-    billId = await stableId(ctx, input.reservationId, 'fee-bill', String(before))
++      .execute()
++    if (rows.length === 0) return { bills, billId, kept, undone }
++    const back = await ctx.tx
++      .selectFrom('payments.refund')
++      .select('amountFils')
++      .where(
++        'paymentId',
++        'in',
++        rows.map((r) => r.id),
++      )
++      .where('reason', '=', BROUGHT_BACK)
++      .execute()
++    kept += rows.reduce((sum, r) => sum + r.amountFils, 0)
++    undone += back.reduce((sum, r) => sum + r.amountFils, 0)
++    bills.push({ billId, invoiceIds: [...new Set(rows.flatMap((r) => (r.invoiceId ? [r.invoiceId] : [])))] })
++    billId = await stableId(ctx, reservationId, 'fee-bill', String(kept))
++  }
++}
++
++/** A party brought back was not a no-show after all: the fee is credited and its money is on the deposit again. */
++export async function undoBookingFee(ctx: Ctx, reservationId: string): Promise<void> {
++  await ctx.lock(`payments.booking:${reservationId}`)
++  for (const { invoiceIds } of (await feeBills(ctx, reservationId)).bills) {
++    for (const invoiceId of invoiceIds) {
++      // Given back already by somebody: nothing is left to credit.
++      const { left } = await getInvoice(ctx, invoiceId)
++      if (Object.values(left).every((qty) => qty <= 0)) continue
++      await creditInvoice(ctx, invoiceId, {
++        refundId: await stableId(ctx, reservationId, 'undo-fee', invoiceId),
++        reason: BROUGHT_BACK,
++      })
++    }
+   }
++}
++
++/** Keeps the fee out of the deposits of a booking, with a tax invoice. Says what was kept. */
++async function keepFee(
++  ctx: Ctx,
++  input: { reservationId: string; feeFils: number; vat: boolean; name: string },
++): Promise<number> {
++  // What was kept before, also if the fee's invoice was given back since: it is not taken a second time. Only a fee
++  // undone by bringing the booking back can be taken again.
++  const { billId, kept: ever, undone } = await feeBills(ctx, input.reservationId)
++  const before = ever - undone
+   if (before >= input.feeFils) return input.feeFils
+   const held = (await heldFor(ctx, input.reservationId)).reverse()
+   const parts: { paymentId: string; depositId: string; fils: number }[] = []
+@@ -108,7 +151,7 @@ async function keepFee(
+   for (const deposit of held) {
+     const fils = Math.min(left, deposit.leftFils)
+     if (fils <= 0) continue
+-    const paymentId = await stableId(ctx, input.reservationId, 'fee', deposit.id, String(before))
++    const paymentId = await stableId(ctx, input.reservationId, 'fee', deposit.id, String(ever))
+     parts.push({ paymentId, depositId: deposit.id, fils })
+     left -= fils
+   }
+diff --git a/apps/api/src/modules/payments/index.ts b/apps/api/src/modules/payments/index.ts
+index cdb94689..fbcaa668 100644
+--- a/apps/api/src/modules/payments/index.ts
++++ b/apps/api/src/modules/payments/index.ts
+@@ -20,6 +20,7 @@ export {
+   payBookingDeposit,
+   settleBookingMoney,
+   takesOnline,
++  undoBookingFee,
+ } from './application/booking-money.ts'
+ export { openShiftCount } from './application/busy.ts'
+ export {
+diff --git a/apps/api/src/modules/reservations/application/booking.ts b/apps/api/src/modules/reservations/application/booking.ts
+index ea12f017..9449c949 100644
+--- a/apps/api/src/modules/reservations/application/booking.ts
++++ b/apps/api/src/modules/reservations/application/booking.ts
+@@ -14,10 +14,11 @@ import type { Updateable } from 'kysely'
+ import type { Ctx } from '../../../platform/context.ts'
+ import type { ReservationsReservation } from '../../../platform/db-types.ts'
+ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
++import { runsThisBranch } from '../../../platform/responsibility.ts'
+ import { blockedGuests } from '../../guests/index.ts'
+ import { nightOn } from '../../nightlife/index.ts'
+ import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
+-import { takesOnline } from '../../payments/index.ts'
++import { takesOnline, undoBookingFee } from '../../payments/index.ts'
+ import {
+   amountsDue,
+   chooseTables,
+@@ -599,6 +600,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
+     }
+   }
+   const after = await update(ctx, id, values)
++  if (input.action === 'restore' && (await runsThisBranch(ctx))) await undoBookingFee(ctx, id)
+   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
+   if (input.action === 'cancel' || input.action === 'no_show') {
+     // A booking let go because it was not paid for is not one the venue called off.
+diff --git a/apps/api/src/modules/reservations/application/listeners.ts b/apps/api/src/modules/reservations/application/listeners.ts
+index 510a2859..8bcdc369 100644
+--- a/apps/api/src/modules/reservations/application/listeners.ts
++++ b/apps/api/src/modules/reservations/application/listeners.ts
+@@ -1,6 +1,7 @@
+ import { type EventHandler, on } from '../../../platform/module.ts'
+ import { runsThisBranch } from '../../../platform/responsibility.ts'
+ import { bindMinimum } from '../../nightlife/index.ts'
++import { undoBookingFee } from '../../payments/index.ts'
+ import { toEvent } from '../infrastructure/mapping.ts'
+ import { noteAheadPaid, refundAhead } from './ahead.ts'
+ import { settleArrival } from './booking.ts'
+@@ -33,6 +34,20 @@ export const listeners: EventHandler[] = [
+       .execute()
+     for (const { id, branchId } of over) await settleDeposit(ctx.inBranch(branchId), id)
+   }),
++  // Brought back in the cloud after the fee was kept here.
++  on('sync.rows_arrived', 'reservations.undo_arrived_fees', async (ctx, event) => {
++    if (event.table !== 'reservations.reservation') return
++    const back = await ctx.tx
++      .selectFrom('reservations.reservation')
++      .select(['id', 'branchId'])
++      .where('id', 'in', event.ids)
++      .where('status', '=', 'booked')
++      .execute()
++    for (const { id, branchId } of back) {
++      const branch = ctx.inBranch(branchId)
++      if (await runsThisBranch(branch)) await undoBookingFee(branch, id)
++    }
++  }),
+   on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
+     if (event.table !== 'reservations.reservation') return
+     const arrived = await ctx.tx
+diff --git a/apps/api/src/modules/reservations/deposits.test.ts b/apps/api/src/modules/reservations/deposits.test.ts
+index b1d883b0..6dd201f3 100644
+--- a/apps/api/src/modules/reservations/deposits.test.ts
++++ b/apps/api/src/modules/reservations/deposits.test.ts
+@@ -290,4 +290,22 @@ describe('bringing back, cancelling and no-shows are as they were promised', ()
+     await v.guest.call(api.myCancel, { params: { token }, body: now })
+     expect(await v.mine(token)).toMatchObject({ status: 'cancelled' })
+   })
++
++  it('undoes the no-show fee when the party is brought back, and takes it again if they still do not come', async () => {
++    const v = await venue()
++    const { token } = await v.book()
++    await v.pay(token)
++    t.clock.set('2027-01-03T18:00:00Z')
++    await act(v, 'no_show')
++    expect((await v.books())[HELD]).toBeUndefined()
++    await act(v, 'restore')
++    // The fee is back on the deposit; what had already gone back to the card stays gone.
++    const b = await v.books()
++    expect(b[HELD]).toBe(-8_000)
++    expect(b['VAT collected on sales']).toBeUndefined()
++    expect(await v.mine(token)).toMatchObject({ status: 'booked', depositPaidFils: 8_000, canPay: true })
++    await act(v, 'no_show')
++    expect((await v.books())[HELD]).toBeUndefined()
++    expect((await v.books())['VAT collected on sales']).toBe(-381)
++  })
+ })
+-- 
+2.43.0
+

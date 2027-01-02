@@ -25,6 +25,7 @@ import { FindGuest } from './find-guest.tsx'
 import { useOrderAction } from './order-action.ts'
 import { ReasonField } from './reason-field.tsx'
 import { useRepeatRound } from './repeat-round.tsx'
+import { ReturnForm } from './return-form.tsx'
 
 const REFRESH = [orderingApi.order, orderingApi.board]
 
@@ -200,7 +201,7 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
       action.onDone()
     },
   })
-  const [view, setView] = useState<'cancel' | 'discount' | 'price'>('cancel')
+  const [view, setView] = useState<'cancel' | 'back' | 'discount' | 'price'>('cancel')
   const [reason, setReason] = useState('')
   const [made, setMade] = useState<boolean | null>(null)
   const count = Math.round(line.qty / 1000)
@@ -209,18 +210,30 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
   return (
     <Dialog open onClose={onClose} title={`${qtyText(line)} ${localName(line)}`}>
       <div className="grid gap-5">
-        {can('ordering.discount') && line.state !== 'pending' && (
-          <div className="flex gap-2">
+        {(sent || can('ordering.discount')) && line.state !== 'pending' && (
+          <div className="flex flex-wrap gap-2">
             <Chip on={view === 'cancel'} onClick={() => setView('cancel')}>
               {sent ? t('cancel.item') : t('sheet.remove')}
             </Chip>
-            <Chip on={view === 'discount'} onClick={() => setView('discount')}>
-              {t('discount.title')}
-            </Chip>
-            <Chip on={view === 'price'} onClick={() => setView('price')}>
-              {t('price.title')}
-            </Chip>
+            {sent && (
+              <Chip on={view === 'back'} onClick={() => setView('back')}>
+                {t('back.title')}
+              </Chip>
+            )}
+            {can('ordering.discount') && (
+              <>
+                <Chip on={view === 'discount'} onClick={() => setView('discount')}>
+                  {t('discount.title')}
+                </Chip>
+                <Chip on={view === 'price'} onClick={() => setView('price')}>
+                  {t('price.title')}
+                </Chip>
+              </>
+            )}
           </div>
+        )}
+        {view === 'back' && sent && (
+          <ReturnForm lineId={line.id} portions={line.soldBy === 'portion' ? count : 1} onDone={onClose} />
         )}
         {view === 'price' && <PriceForm line={line} onDone={onClose} />}
         {line.state !== 'cancelled' && <SeatPicker order={order} line={line} />}

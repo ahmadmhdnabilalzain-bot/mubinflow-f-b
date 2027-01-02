@@ -14,7 +14,7 @@ import { VenueConnections } from './infrastructure/venue-connections.ts'
 /** The only file other modules may import from sync. */
 export { type LinkedBranch, linkedBranch, type VenueServerInfo } from './application/about.ts'
 export { readCompany, writeCompany } from './application/move.ts'
-export { venuesSeen } from './application/seen.ts'
+export { silentVenues, venuesSeen } from './application/seen.ts'
 
 /** The venue servers of this company, with whether each has its line to the cloud open. */
 export const venueServers = (ctx: Ctx) =>

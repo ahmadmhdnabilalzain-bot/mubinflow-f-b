@@ -55,9 +55,12 @@ export {
   holdValue,
   issue,
   listValue,
+  reopenValue,
+  returnable,
   spend,
   takeBackGiftCard,
 } from './application/value.ts'
+export { expiryDay } from './domain/loyalty.ts'
 // For the connections page: which review sites can be connected.
 export { reviewCompanies } from './infrastructure/reviews/registry.ts'
 

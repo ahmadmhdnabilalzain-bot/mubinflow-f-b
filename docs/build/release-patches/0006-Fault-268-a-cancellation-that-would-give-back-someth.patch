@@ -1,0 +1,241 @@
+From 244af99fd44ac6c962468a789904d8a0b0881da7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 17:01:00 +0000
+Subject: [PATCH 6/7] Fault 268: a cancellation that would give back something
+ else is asked again
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpy9n2X3nh4yycEvz4M
+---
+ .../reservations/application/public.ts        | 22 +++++++++++-
+ .../src/modules/reservations/deposits.test.ts | 18 ++++++++++
+ .../src/modules/reservations/http/routes.ts   |  2 +-
+ apps/web/src/pages/guest/booking/page.tsx     | 25 +++++++++++--
+ .../shared/i18n/locales/reservations/ar.json  |  3 +-
+ .../shared/i18n/locales/reservations/en.json  |  3 +-
+ e2e/venue-booking.spec.ts                     | 36 +++++++++++++++++++
+ packages/contracts/src/reservations/index.ts  |  2 ++
+ 8 files changed, 105 insertions(+), 6 deletions(-)
+
+diff --git a/apps/api/src/modules/reservations/application/public.ts b/apps/api/src/modules/reservations/application/public.ts
+index cfb62b0f..0b84b626 100644
+--- a/apps/api/src/modules/reservations/application/public.ts
++++ b/apps/api/src/modules/reservations/application/public.ts
+@@ -205,6 +205,21 @@ async function aheadRefundState(ctx: Ctx, row: Row): Promise<GuestBooking['refun
+   return invoiceId ? refundOfInvoice(ctx, invoiceId) : null
+ }
+ 
++/** The page may have stood open past the last free moment: then the guest is asked again with today's figures. */
++async function stillAsShown(ctx: Ctx, row: Row, shown: NonNullable<BodyOf<typeof reservationsApi.myCancel>>) {
++  if (row.status !== 'booked') return
++  const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
++  const now = cancellation(row, paid, ctx.now)
++  const food = guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0
++  if (
++    now.cancelKeptFils !== shown.keptFils ||
++    now.cancelBackFils !== shown.backFils ||
++    food !== shown.aheadBackFils
++  ) {
++    throw conflict('cancel_changed', 'What a cancellation gives back has changed. Please look again')
++  }
++}
++
+ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
+   const rules = await loadRules(ctx)
+   const branch = await getBranch(ctx)
+@@ -532,10 +547,15 @@ export async function myOrderTime(
+   })
+ }
+ 
+-export async function myCancel(ctx: PublicCtx, token: string) {
++export async function myCancel(
++  ctx: PublicCtx,
++  token: string,
++  shown?: BodyOf<typeof reservationsApi.myCancel>,
++) {
+   return onMine(ctx, token, async (c, row) => {
+     if (row.status !== 'cancelled') {
+       await mustBeChangeable(c, row)
++      if (shown?.keptFils !== undefined) await stillAsShown(c, row, shown)
+       await setStatus(c, row.id, { action: 'cancel' })
+     }
+     return guestView(c, await getRow(c, row.id))
+diff --git a/apps/api/src/modules/reservations/deposits.test.ts b/apps/api/src/modules/reservations/deposits.test.ts
+index b45fe34b..b1d883b0 100644
+--- a/apps/api/src/modules/reservations/deposits.test.ts
++++ b/apps/api/src/modules/reservations/deposits.test.ts
+@@ -272,4 +272,22 @@ describe('bringing back, cancelling and no-shows are as they were promised', ()
+     await act(v, 'no_show')
+     expect(await v.mine(token)).toMatchObject({ status: 'no_show' })
+   })
++
++  it('refuses a cancellation that would keep more than the guest was shown', async () => {
++    const v = await venue()
++    const { token } = await v.book()
++    await v.pay(token)
++    const shown = await v.mine(token)
++    expect(shown).toMatchObject({ cancelKeptFils: 0, cancelBackFils: 10_000 })
++    // The dialog stood open past the last free moment.
++    t.clock.set('2027-01-02T16:01:00Z')
++    const promised = { keptFils: 0, backFils: 10_000, aheadBackFils: 0 }
++    await expect(v.guest.call(api.myCancel, { params: { token }, body: promised })).rejects.toMatchObject({
++      code: 'cancel_changed',
++    })
++    expect(await v.mine(token)).toMatchObject({ status: 'booked', cancelKeptFils: 8_000 })
++    const now = { keptFils: 8_000, backFils: 2_000, aheadBackFils: 0 }
++    await v.guest.call(api.myCancel, { params: { token }, body: now })
++    expect(await v.mine(token)).toMatchObject({ status: 'cancelled' })
++  })
+ })
+diff --git a/apps/api/src/modules/reservations/http/routes.ts b/apps/api/src/modules/reservations/http/routes.ts
+index c77cc3f3..979ec137 100644
+--- a/apps/api/src/modules/reservations/http/routes.ts
++++ b/apps/api/src/modules/reservations/http/routes.ts
+@@ -77,7 +77,7 @@ export function reservationsRoutes(implement: Implement): void {
+   implement.public(api.myOrderAhead, (ctx, { params }) => myOrderAhead(ctx, params.token))
+   implement.public(api.myOrderSend, (ctx, { params, body }) => myOrderSend(ctx, params.token, body))
+   implement.public(api.myOrderTime, (ctx, { params, body }) => myOrderTime(ctx, params.token, body))
+-  implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
++  implement.public(api.myCancel, (ctx, { params, body }) => myCancel(ctx, params.token, body))
+   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
+   implement.public(api.myWallet, (ctx, { params }) => myWallet(ctx, params.token))
+ }
+diff --git a/apps/web/src/pages/guest/booking/page.tsx b/apps/web/src/pages/guest/booking/page.tsx
+index f8349dc4..edd5fffe 100644
+--- a/apps/web/src/pages/guest/booking/page.tsx
++++ b/apps/web/src/pages/guest/booking/page.tsx
+@@ -1,4 +1,5 @@
+ import { type Allergen, type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
++import { useQueryClient } from '@tanstack/react-query'
+ import { CalendarPlus, MapPin } from 'lucide-react'
+ import { useState } from 'react'
+ import { useParams } from 'react-router'
+@@ -64,6 +65,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
+   const wallet = useApi(reservationsApi.myWallet, { params: { token }, enabled: booking.status === 'booked' })
+   const refreshes = [reservationsApi.myBooking, reservationsApi.onlineTimes, reservationsApi.myWallet]
+   const cancel = useAction(reservationsApi.myCancel, { refreshes, onDone: () => setAsking(false) })
++  const queries = useQueryClient()
+   const v = venue.data
+   return (
+     <div className="grid gap-4">
+@@ -196,7 +198,20 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
+         <ConfirmDialog
+           open={asking}
+           onClose={() => setAsking(false)}
+-          onConfirm={() => cancel.mutate({ params: { token } })}
++          onConfirm={() =>
++            cancel.mutate(
++              {
++                params: { token },
++                body: {
++                  keptFils: booking.cancelKeptFils,
++                  backFils: booking.cancelBackFils,
++                  aheadBackFils: booking.aheadBackFils,
++                },
++              },
++              // Refused because the figures moved: read them again, the dialog stays open with the new ones.
++              { onError: () => void queries.invalidateQueries() },
++            )
++          }
+           title={t('guest.cancel_title')}
+           body={`${
+             booking.aheadFils > 0
+@@ -217,7 +232,13 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
+           }`}
+           action={t('guest.cancel')}
+           busy={cancel.isPending}
+-        />
++        >
++          {cancel.error && (
++            <p role="alert" className="text-danger">
++              {errorText(cancel.error)}
++            </p>
++          )}
++        </ConfirmDialog>
+       </BrandArea>
+     </div>
+   )
+diff --git a/apps/web/src/shared/i18n/locales/reservations/ar.json b/apps/web/src/shared/i18n/locales/reservations/ar.json
+index 20b2d017..2af25a63 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/ar.json
++++ b/apps/web/src/shared/i18n/locales/reservations/ar.json
+@@ -509,5 +509,6 @@
+   "refund.sending": "مبلغ {amount} في طريقه إليك.",
+   "refund.sent": "أُعيد مبلغ {amount} بتاريخ {date}. قد يستغرق ظهوره في حسابك البنكي أيامًا.",
+   "refund.problem": "تعذّرت إعادة مبلغ {amount} تلقائيًا. أُبلغ المطعم وسيتولى الأمر.",
+-  "errors.no_show_early": "الوقت مبكر: انتظر حتى يحين موعد الحجز وتنقضي مهلة التأخير."
++  "errors.no_show_early": "الوقت مبكر: انتظر حتى يحين موعد الحجز وتنقضي مهلة التأخير.",
++  "errors.cancel_changed": "تغيّر المبلغ الذي يعود إليك منذ أن فتحت هذه النافذة. اقرأه مرة أخرى ثم أكّد."
+ }
+diff --git a/apps/web/src/shared/i18n/locales/reservations/en.json b/apps/web/src/shared/i18n/locales/reservations/en.json
+index 6b59abb8..faec3c31 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/en.json
++++ b/apps/web/src/shared/i18n/locales/reservations/en.json
+@@ -479,5 +479,6 @@
+   "refund.sending": "{amount} is on its way back to you.",
+   "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
+   "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
+-  "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed."
++  "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed.",
++  "errors.cancel_changed": "What you get back has changed since you opened this. Read it again and confirm."
+ }
+diff --git a/e2e/venue-booking.spec.ts b/e2e/venue-booking.spec.ts
+index 422e0a58..33a6b63a 100644
+--- a/e2e/venue-booking.spec.ts
++++ b/e2e/venue-booking.spec.ts
+@@ -361,3 +361,39 @@ test('the host sends back what cannot be served, and the guest is told', async (
+   await expect(guest.getByTestId('refund')).toContainText('أُعيد مبلغ')
+   await guest.close()
+ })
++
++test('a cancel window left open past the last free moment asks again with the new figure', async ({
++  page,
++}) => {
++  const company = await signUp(page)
++  const { branchId } = company
++  await api(page.request, floorApi.quickSetup, {
++    body: { areas: [{ name: 'Hall', count: 1, seats: 4 }] },
++    branchId,
++  })
++  await api(page.request, reservationsApi.saveRules, {
++    body: BookingRules.parse({ online: true }),
++    branchId,
++  })
++  await page.goto(`/book/${branchId}`)
++  await pickDay(page, tomorrow())
++  await page.getByRole('button', { name: '20:00', exact: true }).click()
++  await page.getByLabel('Name').fill('Salem')
++  await page.getByLabel('Phone').fill('0501230013')
++  await page.getByRole('button', { name: 'Book my table' }).click()
++  // The only table: the time is gone from the list, and the guest must still be told that it is theirs.
++  await expect(page.getByText('Your table is booked')).toBeVisible()
++  await page.getByRole('link', { name: 'Change or cancel' }).click()
++  await page.getByRole('button', { name: 'Cancel booking' }).click()
++  // The server's answer to an old promise, whatever made it old.
++  await page.route('**/reservations/manage/*/cancel', (route) =>
++    route.fulfill({
++      status: 409,
++      contentType: 'application/json',
++      body: JSON.stringify({ error: { code: 'cancel_changed', message: 'changed' } }),
++    }),
++  )
++  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
++  await expect(page.getByRole('dialog')).toContainText('has changed since you opened this')
++  await expectGoodPage(page)
++})
+diff --git a/packages/contracts/src/reservations/index.ts b/packages/contracts/src/reservations/index.ts
+index 0b53b958..27ae318a 100644
+--- a/packages/contracts/src/reservations/index.ts
++++ b/packages/contracts/src/reservations/index.ts
+@@ -1003,6 +1003,8 @@ export const reservationsApi = {
+     access: 'public',
+     limit: WRITE,
+     params: TokenParams,
++    /** What the guest was shown before saying yes. Nothing is cancelled if it is no longer so. */
++    body: z.object({ keptFils: z.int(), backFils: z.int(), aheadBackFils: z.int() }).partial().nullish(),
+     response: GuestBooking,
+   }),
+ }
+-- 
+2.43.0
+

@@ -81,6 +81,35 @@ export async function hasPractisedSale(ctx: Ctx): Promise<boolean> {
   return done !== undefined
 }
 
+/**
+ * What one person has done on the practice till of this branch in training shifts started since a moment: for the
+ * first-day list of a new colleague.
+ */
+export async function practisedSteps(
+  ctx: Ctx,
+  userId: string,
+  since: string,
+): Promise<{ ordered: boolean; sent: boolean; paid: boolean }> {
+  const made = ctx.tx
+    .selectFrom('ordering.training as s')
+    .innerJoin('ordering.guestOrder as o', 'o.trainingId', 's.id')
+    .where('s.branchId', '=', ctx.branch)
+    .where('s.userId', '=', userId)
+    .where('s.startedAt', '>=', since)
+    .select('o.id')
+  const ordered = await made
+    .innerJoin('ordering.orderLine as l', 'l.orderId', 'o.id')
+    .limit(1)
+    .executeTakeFirst()
+  const sent = await made.innerJoin('ordering.ticket as t', 't.orderId', 'o.id').limit(1).executeTakeFirst()
+  const paid = await made
+    .innerJoin('ordering.guestCheck as c', 'c.orderId', 'o.id')
+    .where('c.status', '=', 'paid')
+    .limit(1)
+    .executeTakeFirst()
+  return { ordered: !!ordered, sent: !!sent, paid: !!paid }
+}
+
 /** The only way ordering announces something about an order. */
 export async function announce<N extends EventName>(
   ctx: Ctx,
