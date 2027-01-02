@@ -14,6 +14,7 @@ export { type GuestContact, guestContact, servedBefore } from './application/con
 export { addFeedback } from './application/feedback.ts'
 export { guestForOrder } from './application/for-order.ts'
 export {
+  adjustLoyalty,
   cancelRedemption,
   loyaltyFor,
   loyaltyLiability,
@@ -22,7 +23,16 @@ export {
 } from './application/loyalty.ts'
 export { findOrCreateGuest } from './application/profiles.ts'
 export { lookupGuests } from './application/queries.ts'
-export { balance, giveBack, issue, listValue, spend } from './application/value.ts'
+export { type ImportedBefore, importGuests, takeBackImportedGuest } from './application/transfer.ts'
+export {
+  balance,
+  bringOverGiftCard,
+  giveBack,
+  issue,
+  listValue,
+  spend,
+  takeBackGiftCard,
+} from './application/value.ts'
 
 export const guestsModule: AppModule = {
   name: 'guests',

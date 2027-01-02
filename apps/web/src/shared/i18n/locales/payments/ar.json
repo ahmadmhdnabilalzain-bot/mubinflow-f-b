@@ -337,5 +337,10 @@
   "errors.nothing_to_discount": "لا يوجد ما يُخصم منه بعد.",
   "errors.order_closed": "هذا الطلب مغلق.",
   "errors.empty_check": "لا يوجد شيء في هذه الفاتورة.",
-  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد."
+  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد.",
+  "pay.practice_done": "تدريب فقط: لم تُستلم أموال ولم تصدر فاتورة.",
+  "errors.practice_order": "هذه فاتورة تدريبية. ابدأ التدريب لدفعها.",
+  "errors.practice_only": "أنت في وضع التدريب، ولا يمكن دفع الفواتير الحقيقية.",
+  "errors.practice_no_online": "لا تُدفع فاتورة التدريب عبر الإنترنت.",
+  "errors.practice_no_rewards": "لا يمكن استخدام النقاط في فاتورة تدريبية."
 }

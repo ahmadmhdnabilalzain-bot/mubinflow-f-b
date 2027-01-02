@@ -4,6 +4,7 @@ import { alertLicences } from './application/suppliers.ts'
 import { purchasingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from purchasing. */
+export { listSuppliers, saveSupplier } from './application/suppliers.ts'
 export const purchasingModule: AppModule = {
   name: 'purchasing',
   routes: purchasingRoutes,

@@ -15,10 +15,12 @@ import { taxRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from tax. */
 export { issueCreditNote } from './application/credit-note.ts'
+export { salesByDay } from './application/daily-sales.ts'
 export { creditNoteReceipt, getInvoice, markPrinted, receiptDocument } from './application/documents.ts'
 export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts'
 export { type DocumentFilter, documentsFor, type TaxDocuments } from './application/export.ts'
 export { feeProfile } from './application/fee-profile.ts'
+export { feeSettings } from './application/fee-settings.ts'
 export { issueInvoice } from './application/issue-invoice.ts'
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
 export { reissueInvoice } from './application/reissue.ts'

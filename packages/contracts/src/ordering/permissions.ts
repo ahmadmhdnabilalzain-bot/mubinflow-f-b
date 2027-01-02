@@ -37,6 +37,11 @@ export const orderingPermissions = {
     ar: 'عرض الطلبات السابقة ومن قام بماذا',
     roles: ['manager', 'accountant'],
   },
+  'ordering.practice': {
+    en: 'Start practise mode, where nothing is really sold',
+    ar: 'بدء وضع التدريب الذي لا يُباع فيه شيء فعليًا',
+    roles: ['manager'],
+  },
   'ordering.setup': {
     en: 'Set up kitchen stations, reasons and discount limits',
     ar: 'إعداد محطات المطبخ والأسباب وحدود الخصم',

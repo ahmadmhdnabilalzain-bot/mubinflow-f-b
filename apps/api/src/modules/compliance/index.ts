@@ -6,7 +6,7 @@ import { complianceRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from compliance. */
 export { addIdCheck, mayServe } from './application/serving.ts'
-export { setUpCompliance } from './application/setup.ts'
+export { setUpCompliance, storedAnswers } from './application/setup.ts'
 export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'
 export { blockedStock } from './application/trace.ts'
 

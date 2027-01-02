@@ -3,7 +3,7 @@ import { IssueValue, type ValueAccount } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
-import { invalid, notFound } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { stableId } from '../infrastructure/stable.ts'
 import { requireGuest } from './profiles.ts'
 
@@ -31,7 +31,17 @@ interface Account {
 async function addValue(
   ctx: Ctx,
   account: Account,
-  entry: { kind: Reason; amount: number; valueFils: number; sourceKey: string; reason?: string | null },
+  {
+    opening,
+    ...entry
+  }: {
+    kind: Reason
+    amount: number
+    valueFils: number
+    sourceKey: string
+    reason?: string | null
+    opening?: boolean
+  },
 ): Promise<void> {
   await ctx.tx
     .insertInto('guests.valueEntry')
@@ -50,6 +60,7 @@ async function addValue(
     kind: account.kind,
     reason: entry.kind,
     valueFils: entry.valueFils,
+    ...(opening ? { opening } : {}),
   })
   await ctx.live('guests', { branchId: null })
 }
@@ -81,7 +92,61 @@ async function lockedAccount(ctx: Ctx, by: { code: string } | { accountId: strin
 }
 
 /** Creates a gift card, pass or store credit. The code is returned once and never stored readable. */
-export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; code: string }> {
+export function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; code: string }> {
+  return createAccount(ctx, input)
+}
+
+/**
+ * A gift card sold by the system used before, with the code that is printed on it and the money still on it.
+ * It is booked as owed from the start, with no money taken here.
+ */
+export async function bringOverGiftCard(
+  ctx: Ctx,
+  card: { code: string; amountFils: number; expiresOn: string | null; guestId: string | null },
+): Promise<{ id: string }> {
+  await ctx.lock(`guests.code:${card.code.toUpperCase()}`)
+  const taken = await ctx.tx
+    .selectFrom('guests.valueAccount')
+    .select('id')
+    .where('companyId', '=', ctx.companyId)
+    .where('codeHash', '=', await hashCode(ctx, card.code))
+    .executeTakeFirst()
+  if (taken) throw conflict('code_taken', 'A card with this code is here already')
+  return createAccount(
+    ctx,
+    { kind: 'gift_card', amount: card.amountFils, expiresOn: card.expiresOn, guestId: card.guestId },
+    card.code,
+  )
+}
+
+/** Takes a card brought over by mistake off the books, unless somebody has used it. Says whether it did. */
+export async function takeBackGiftCard(ctx: Ctx, accountId: string): Promise<boolean> {
+  const account = await lockedAccount(ctx, { accountId })
+  const entries = await ctx.tx
+    .selectFrom('guests.valueEntry')
+    .select(['kind', 'amount', 'valueFils'])
+    .where('accountId', '=', accountId)
+    .execute()
+  if (entries.some((e) => e.kind !== 'issue' && e.kind !== 'adjust')) return false
+  const { balance: left, owedFils } = await totals(ctx, accountId)
+  if (left === 0) return true
+  await addValue(ctx, account, {
+    kind: 'adjust',
+    amount: -left,
+    valueFils: -owedFils,
+    sourceKey: `take_back:${accountId}`,
+    reason: 'import undone',
+    opening: true,
+  })
+  await ctx.audit('guests.value_taken_back', { entity: 'value_account', entityId: accountId })
+  return true
+}
+
+async function createAccount(
+  ctx: Ctx,
+  input: IssueValue,
+  broughtCode?: string,
+): Promise<{ id: string; code: string }> {
   const value = IssueValue.parse(input)
   const guestId = value.guestId ? (await requireGuest(ctx, value.guestId)).id : null
   if (value.kind === 'store_credit' && !guestId)
@@ -95,7 +160,7 @@ export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; 
   const paidFils = value.paidFils ?? (value.kind === 'gift_card' ? value.amount : 0)
   // A pass is owed as what was paid for it; money cards as their face value.
   const owed = value.kind === 'pass' ? paidFils : value.amount
-  const code = newCode()
+  const code = broughtCode ?? newCode()
   const account: Account = {
     id: ctx.newId(),
     kind: value.kind,
@@ -122,6 +187,7 @@ export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; 
     valueFils: owed,
     sourceKey: `issue:${account.id}`,
     reason: value.reason ?? null,
+    ...(broughtCode ? { opening: true } : {}),
   })
   await ctx.audit('guests.value_issued', {
     entity: 'value_account',
