@@ -257,5 +257,8 @@
   "notice.approval_asked": "{name} asks for your approval.",
   "audit.approval_given": "Approved from their phone",
   "audit.approval_refused": "Refused a request",
-  "errors.approval_gone": "This was already answered, or asked too long ago."
+  "errors.approval_gone": "This was already answered, or asked too long ago.",
+  "people.report_days": "How far back they may look (days)",
+  "people.report_days_hint": "Leave empty for no limit. Applies to dated lists and reports.",
+  "errors.history_limit": "You cannot look that far back."
 }

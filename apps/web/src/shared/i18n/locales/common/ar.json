@@ -148,5 +148,6 @@
   "approval.ask": "اطلب من المدير على هاتفه",
   "approval.waiting": "بانتظار رد المدير…",
   "approval.refused": "رفض المدير الطلب.",
-  "approval.gone": "لم يرد أحد في الوقت المناسب."
+  "approval.gone": "لم يرد أحد في الوقت المناسب.",
+  "errors.history_limit": "لا يمكنك الرجوع إلى هذا التاريخ البعيد."
 }

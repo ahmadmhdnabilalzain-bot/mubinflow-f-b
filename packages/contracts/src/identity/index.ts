@@ -168,6 +168,8 @@ export const User = z.object({
   hasPassword: z.boolean(),
   hasPin: z.boolean(),
   hasTwoStep: z.boolean(),
+  /** How far back this person may look. Null: no limit. */
+  reportDays: z.int().nullable(),
   roles: z.array(RoleRef),
 })
 export type User = z.infer<typeof User>
@@ -182,6 +184,8 @@ export const UserInput = z.object({
   /** Leave out to keep the current one. */
   password: Password.optional(),
   pin: Pin.optional(),
+  /** Days back in dated lists and reports. Null: no limit. Left out: unchanged. */
+  reportDays: z.int().min(1).max(3650).nullable().optional(),
 })
 export type UserInput = z.infer<typeof UserInput>
 

@@ -138,5 +138,6 @@
   "approval.ask": "Ask a manager on their phone",
   "approval.waiting": "Waiting for a manager’s answer…",
   "approval.refused": "A manager said no.",
-  "approval.gone": "Nobody answered in time."
+  "approval.gone": "Nobody answered in time.",
+  "errors.history_limit": "You cannot look that far back."
 }
