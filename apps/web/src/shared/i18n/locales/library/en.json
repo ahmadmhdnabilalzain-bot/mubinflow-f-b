@@ -93,5 +93,11 @@
   "done.incomplete_other": "{count} recipes are missing an ingredient. Finish them under Stock, Recipes.",
   "done.skipped_one": "{count} dish was already on your list",
   "done.skipped_other": "{count} dishes were already on your list",
-  "audit.dishes_added": "Added dishes from the dish library"
+  "audit.dishes_added": "Added dishes from the dish library",
+  "groups.title": "Sizes and extras",
+  "groups.add": "Add the usual sizes and extras",
+  "groups.add_hint": "Sizes, milk, spice level, extras and what a guest can leave out. Change any of it later under Sizes and extras.",
+  "groups.existing": "Yours, with your prices",
+  "groups.locked": "This has prices, which you may not set.",
+  "groups.price": "{group}: extra price of {name} (AED)"
 }

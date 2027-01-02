@@ -7,6 +7,7 @@ import {
   CUISINES,
   DISHES,
   factsOf,
+  groupsOf,
   INGREDIENTS,
   ingredientOf,
   inOwnUnit,
@@ -211,5 +212,61 @@ describe('matching a venue’s own ingredients', () => {
     expect(inOwnUnit(100, 'g', 'pc', 50)).toBe(2)
     expect(inOwnUnit(100, 'g', 'ml', null)).toBe(100)
     expect(inOwnUnit(1, 'pc', 'g', null)).toBeNull()
+  })
+})
+
+describe('sizes, extras and things to leave out', () => {
+  const groups = (key: string) => groupsOf(libraryDish(key) as NonNullable<ReturnType<typeof libraryDish>>)
+  const kinds = (key: string) => groups(key).map((g) => g.key)
+
+  it('come with the dishes that usually have them', () => {
+    expect(kinds('cafe-latte')).toEqual(['size-coffee', 'milk', 'extras-coffee'])
+    expect(kinds('margherita')).toEqual(['size-pizza', 'extras-pizza'])
+    expect(kinds('orange-juice')).toEqual(['size-juice'])
+    expect(kinds('lemon-mint')).toEqual(['size-juice', 'without-ice-sugar'])
+    expect(kinds('classic-beef-burger')).toEqual([
+      'extras-burger',
+      'without-onion-tomato-lettuce-pickles-mayonnaise',
+    ])
+    expect(kinds('butter-chicken')).toEqual([])
+    expect(kinds('chicken-biryani')).toEqual(['spice'])
+    expect(kinds('ribeye-steak')).toEqual(['doneness'])
+    expect(kinds('shisha-mint')).toEqual(['shisha-head', 'extras-shisha'])
+  })
+
+  it('never claim that another milk takes the milk out when something else holds it', () => {
+    const oat = (key: string) =>
+      groups(key)
+        .flatMap((g) => g.options)
+        .find((o) => o.key === 'oat_milk')
+    expect(oat('cappuccino')?.removesAllergens).toEqual(['milk'])
+    // The chocolate sauce of a mocha has milk in it.
+    expect(oat('mocha')?.removesAllergens).toEqual([])
+    expect(kinds('mocha')).toContain('milk-mixed')
+  })
+
+  it('are complete for every dish, and one key always means one group', () => {
+    const seen = new Map<string, string>()
+    for (const dish of DISHES) {
+      for (const group of groupsOf(dish)) {
+        expect(group.nameAr).toMatch(ARABIC)
+        expect(group.options.length).toBeGreaterThan(0)
+        for (const o of group.options) {
+          expect(o.nameAr, `${group.key}.${o.key}`).toMatch(ARABIC)
+          expect(o.priceFils).toBeGreaterThanOrEqual(0)
+          for (const line of o.adds) ingredientOf(line.ingredient)
+          for (const key of o.removes) ingredientOf(key)
+        }
+        if (group.kind === 'size' || group.kind === 'choice') {
+          expect(
+            group.options.filter((o) => o.isDefault),
+            group.key,
+          ).toHaveLength(1)
+        }
+        const same = JSON.stringify(group)
+        expect(seen.get(group.key) ?? same, group.key).toBe(same)
+        seen.set(group.key, same)
+      }
+    }
   })
 })

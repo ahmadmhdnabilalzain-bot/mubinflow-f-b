@@ -2,8 +2,10 @@ import { ItemInput, type LibraryAdded, type LibraryAddition } from '@mubinflow/c
 import {
   dietsAllowed,
   factsOf,
+  groupsOf,
   ingredientOf,
   type LibraryDish,
+  type LibraryGroup,
   matchIngredient,
   pictureOf,
 } from '@mubinflow/dish-library'
@@ -12,8 +14,9 @@ import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { addLibraryItem, libraryItems, lockMenus } from '../../catalog/index.ts'
 import { saveIngredient, saveRecipe } from '../../stock/index.ts'
-import { type Chosen, COURSE_SECTIONS, ingredientsOf, recipeFor } from '../domain/plan.ts'
+import { type Chosen, COURSE_SECTIONS, ingredientsOf, optionRecipe, recipeFor } from '../domain/plan.ts'
 import { dishOf, ownIngredients } from './dishes.ts'
+import { ensureGroups } from './options.ts'
 import { pictureFile } from './pictures.ts'
 
 type Addition = z.output<typeof LibraryAddition>
@@ -22,12 +25,17 @@ type Addition = z.output<typeof LibraryAddition>
  * The venue's ingredient for each one the recipes call for: the person's answer, else the sure match, else a new one.
  * Where it is unsure and nobody answered, nothing is guessed.
  */
-async function chooseIngredients(ctx: Ctx, dishes: readonly LibraryDish[], input: Addition) {
+async function chooseIngredients(
+  ctx: Ctx,
+  dishes: readonly LibraryDish[],
+  groups: readonly LibraryGroup[],
+  input: Addition,
+) {
   const own = await ownIngredients(ctx)
   const answers = new Map(input.ingredients.map((c) => [c.key, c]))
   const chosen = new Map<string, Chosen>()
   let created = 0
-  for (const key of ingredientsOf(dishes)) {
+  for (const key of ingredientsOf(dishes, groups)) {
     const of = ingredientOf(key)
     const answer = answers.get(key)
     const found = matchIngredient(of, own)
@@ -75,7 +83,13 @@ async function chooseIngredients(ctx: Ctx, dishes: readonly LibraryDish[], input
   return { chosen, created }
 }
 
-async function itemValues(ctx: Ctx, dish: LibraryDish, wanted: Addition['dishes'][number], input: Addition) {
+async function itemValues(
+  ctx: Ctx,
+  dish: LibraryDish,
+  wanted: Addition['dishes'][number],
+  input: Addition,
+  groupIds: string[],
+) {
   const facts = factsOf(dish)
   const picture = pictureOf(dish)
   const allergens = wanted.allergens ?? facts.allergens
@@ -103,7 +117,7 @@ async function itemValues(ctx: Ctx, dish: LibraryDish, wanted: Addition['dishes'
     barcode: null,
     sku: null,
     notInBranches: [],
-    groupIds: [],
+    groupIds,
     comboSteps: [],
   })
 }
@@ -115,12 +129,18 @@ export async function addDishes(ctx: Ctx, input: Addition): Promise<LibraryAdded
   const skipped = wanted.filter((d) => onMenu.has(d.key)).map((d) => d.key)
   const fresh = wanted.filter((d) => !onMenu.has(d.key)).map((w) => ({ wanted: w, dish: dishOf(w.key) }))
 
+  const dishes = fresh.map((f) => f.dish)
+  const groups = input.options
+    ? await ensureGroups(ctx, dishes, input.groups)
+    : { ids: new Map<string, string>(), made: [] }
+
   const recipes = input.recipes && fresh.length > 0
   if (recipes) ctx.require('stock.recipes')
   const { chosen, created } = recipes
     ? await chooseIngredients(
         ctx,
-        fresh.map((f) => f.dish),
+        dishes,
+        groups.made.map((m) => m.group),
         input,
       )
     : { chosen: new Map<string, Chosen>(), created: 0 }
@@ -139,7 +159,9 @@ export async function addDishes(ctx: Ctx, input: Addition): Promise<LibraryAdded
       : input.sectionId
         ? { menuId: input.menuId, sectionId: input.sectionId }
         : { menuId: input.menuId, ...section }
-    const itemId = await addLibraryItem(ctx, dish.key, await itemValues(ctx, dish, w, input), place)
+    const groupIds = groupsOf(dish).flatMap((g) => groups.ids.get(g.key) ?? [])
+    const values = await itemValues(ctx, dish, w, input, groupIds)
+    const itemId = await addLibraryItem(ctx, dish.key, values, place)
     result.added.push({ key: dish.key, itemId })
     if (!recipes) continue
     const recipe = recipeFor(dish, chosen)
@@ -152,6 +174,15 @@ export async function addDishes(ctx: Ctx, input: Addition): Promise<LibraryAdded
       lines: recipe.lines.map((l) => ({ ...l, mode: 'add', channels: [] })),
     })
     result.recipes += 1
+  }
+  // Once the items are there that ask them, each new option gets what it adds to or takes from the store room.
+  if (recipes) {
+    for (const { group, optionIds } of groups.made) {
+      for (const option of group.options) {
+        const recipe = optionRecipe(option, chosen)
+        if (recipe) await saveRecipe(ctx, 'option', optionIds.get(option.key) as string, recipe)
+      }
+    }
   }
   if (result.added.length > 0) {
     await ctx.audit('library.dishes_added', {

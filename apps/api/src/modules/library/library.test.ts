@@ -52,6 +52,8 @@ const addition = (
   confirmed: false,
   recipes: true,
   ingredients: [],
+  options: true,
+  groups: [],
   dishes: keys.map((key) => ({ key, priceFils: 4_000 })),
   ...more,
 })
@@ -321,5 +323,114 @@ describe('who may, and whose it is', () => {
       itemId: null,
     })
     expect((await t.app.http.inject({ url: `/api/files/${filled.fileId}` })).statusCode).toBe(200)
+  })
+})
+
+describe('sizes, extras and things to leave out', () => {
+  const groupsOfItem = async (company: TestCompany, itemId: string) => {
+    const item = await company.owner.call(catalogApi.getItem, { params: { id: itemId } })
+    const all = await company.owner.call(catalogApi.listGroups)
+    return item.groupIds.map((id) => all.find((g) => g.id === id))
+  }
+
+  it('come with a dish in both languages, priced as the person left them, with their own recipes', async () => {
+    const { company, brandId, menuId } = await venue()
+    const plan = await company.owner.call(libraryApi.plan, { body: { brandId, keys: ['cafe-latte'] } })
+    expect(plan.groups.map((g) => [g.key, g.existing])).toEqual([
+      ['size-coffee', false],
+      ['milk', false],
+      ['extras-coffee', false],
+    ])
+    expect(plan.ingredients.map((i) => i.key)).toEqual(expect.arrayContaining(['oat_milk', 'vanilla_syrup']))
+    const result = await company.owner.call(libraryApi.add, {
+      body: addition(brandId, menuId, ['cafe-latte'], {
+        confirmed: true,
+        groups: [{ key: 'size-coffee', include: true, prices: { large: 600 } }],
+      }),
+    })
+    // Arabic names everywhere, so the menu can be published at once.
+    await company.owner.call(catalogApi.publishMenu, { params: { id: menuId } })
+    const [size, milk, extras] = await groupsOfItem(company, result.added[0]?.itemId ?? '')
+    expect(size).toMatchObject({ kind: 'size', nameAr: 'الحجم', min: 1, max: 1 })
+    expect(size?.options.map((o) => [o.name, o.nameAr, o.priceFils, o.isDefault])).toEqual([
+      ['Regular', 'عادي', 0, true],
+      ['Large', 'كبير', 600, false],
+    ])
+    expect(milk?.options.find((o) => o.name === 'Oat milk')).toMatchObject({
+      addsAllergens: ['gluten'],
+      removesAllergens: ['milk'],
+    })
+    expect(extras?.options.find((o) => o.name === 'Extra shot')?.calories).toBe(0)
+
+    const stock = await company.owner.call(stockApi.list)
+    const id = (name: string) => stock.find((s) => s.name === name)?.id
+    const recipeOf = (optionId = '') =>
+      company.owner.call(stockApi.recipe, { params: { kind: 'option', id: optionId } })
+    expect((await recipeOf(size?.options[1]?.id)).scaleBp).toBe(13_500)
+    const oat = await recipeOf(milk?.options.find((o) => o.name === 'Oat milk')?.id)
+    expect(oat.lines).toEqual([
+      { ingredientId: id('Oat milk'), qty: 200_000, mode: 'add', channels: [] },
+      { ingredientId: id('Full fat milk'), qty: 0, mode: 'remove', channels: [] },
+    ])
+  })
+
+  it('are made once and shared, keeping the venue’s own prices', async () => {
+    const { company, brandId } = await venue()
+    const first = await company.owner.call(libraryApi.add, { body: addition(brandId, null, ['cafe-latte']) })
+    const [size] = await groupsOfItem(company, first.added[0]?.itemId ?? '')
+    await company.owner.call(catalogApi.saveGroup, {
+      params: { id: size?.id ?? '' },
+      body: {
+        kind: 'size',
+        name: 'Size',
+        nameAr: 'الحجم',
+        min: 1,
+        max: 1,
+        options: (size?.options ?? []).map((o) => ({
+          ...o,
+          removesTag: null,
+          priceFils: o.isDefault ? 0 : 900,
+        })),
+      },
+    })
+    const plan = await company.owner.call(libraryApi.plan, { body: { brandId, keys: ['cappuccino'] } })
+    expect(plan.groups.every((g) => g.existing)).toBe(true)
+    expect(plan.groups[0]?.options.map((o) => o.priceFils)).toEqual([0, 900])
+    const second = await company.owner.call(libraryApi.add, { body: addition(brandId, null, ['cappuccino']) })
+    const [again] = await groupsOfItem(company, second.added[0]?.itemId ?? '')
+    expect(again?.id).toBe(size?.id)
+    expect(await company.owner.call(catalogApi.listGroups)).toHaveLength(3)
+  })
+
+  it('takes onion out of the recipe when a guest leaves it out', async () => {
+    const { company, brandId } = await venue()
+    const result = await company.owner.call(libraryApi.add, {
+      body: addition(brandId, null, ['classic-beef-burger']),
+    })
+    const groups = await groupsOfItem(company, result.added[0]?.itemId ?? '')
+    const without = groups.find((g) => g?.kind === 'remove')
+    const onion = without?.options.find((o) => o.name === 'No onion')
+    expect(onion).toMatchObject({ nameAr: 'بدون بصل', removesTag: 'onion', priceFils: 0 })
+    const recipe = await company.owner.call(stockApi.recipe, {
+      params: { kind: 'option', id: onion?.id ?? '' },
+    })
+    expect(recipe.lines.map((l) => [l.mode, l.qty])).toEqual([['remove', 0]])
+  })
+
+  it('can be left off, one group or all of them', async () => {
+    const { company, brandId } = await venue()
+    const some = await company.owner.call(libraryApi.add, {
+      body: addition(brandId, null, ['cafe-latte'], {
+        groups: [{ key: 'milk', include: false, prices: {} }],
+      }),
+    })
+    expect((await groupsOfItem(company, some.added[0]?.itemId ?? '')).map((g) => g?.name)).toEqual([
+      'Size',
+      'Extras',
+    ])
+    const none = await company.owner.call(libraryApi.add, {
+      body: addition(brandId, null, ['margherita'], { options: false }),
+    })
+    expect(await groupsOfItem(company, none.added[0]?.itemId ?? '')).toEqual([])
   })
 })

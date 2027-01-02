@@ -45,6 +45,8 @@ test('an owner takes dishes from the library, prices them and gets a menu with r
   const margherita = page.getByRole('listitem').filter({ hasText: 'Margherita pizza' }).first()
   await margherita.getByText('about 1015 kcal').click()
   await margherita.getByLabel('Calories per portion').fill('990')
+  // The usual sizes and extras come with suggested prices that are the owner's to change.
+  await page.getByLabel('Size: extra price of Large (AED)').first().fill('5')
   await page.getByLabel('I have checked the allergens, pork, alcohol and calories of these dishes').click()
   await add.click()
 
@@ -62,6 +64,13 @@ test('an owner takes dishes from the library, prices them and gets a menu with r
     ['Margherita pizza', 4_600],
   ])
   expect(items.find((i) => i.name === 'Margherita pizza')?.calories).toBe(990)
+  const groups = await api(page.request, catalogApi.listGroups)
+  expect(
+    groups
+      .flatMap((g) => g.options)
+      .filter((o) => o.name === 'Large')
+      .map((o) => o.priceFils),
+  ).toContain(500)
   const stock = await api(page.request, stockApi.list, {
     branchId: (await api(page.request, identityApi.me)).branches[0]?.id ?? '',
   })

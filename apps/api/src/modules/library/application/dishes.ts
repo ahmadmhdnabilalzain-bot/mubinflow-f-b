@@ -20,6 +20,7 @@ import { notFound } from '../../../platform/errors.ts'
 import { libraryItems } from '../../catalog/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { ingredientsOf } from '../domain/plan.ts'
+import { planGroups } from './options.ts'
 import { pictureFile } from './pictures.ts'
 
 export function dishOf(key: string): LibraryDish {
@@ -74,8 +75,12 @@ export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): 
   const onMenu = await libraryItems(ctx, brandId)
   const canAddRecipes = ctx.can('stock.recipes') && ctx.can('stock.view')
   const own = canAddRecipes ? await ownIngredients(ctx) : []
+  const groups = await planGroups(
+    ctx,
+    dishes.filter((d) => !onMenu.has(d.key)),
+  )
   const ingredients = canAddRecipes
-    ? ingredientsOf(dishes).map((key) => {
+    ? ingredientsOf(dishes, groups.fresh).map((key) => {
         const of = ingredientOf(key)
         const found = matchIngredient(of, own)
         return {
@@ -90,6 +95,7 @@ export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): 
       })
     : []
   return {
+    groups: groups.plans,
     dishes: dishes.map((d) => detail(d, onMenu)),
     ingredients: ingredients.sort((a, b) => ASK_FIRST[a.match] - ASK_FIRST[b.match]),
     own,

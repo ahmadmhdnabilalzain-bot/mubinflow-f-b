@@ -2117,6 +2117,17 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface LibraryOptionGroup {
+  id: string
+  companyId: string
+  groupKey: string
+  groupId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LibraryPictureFile {
   id: string
   companyId: string
@@ -5358,6 +5369,7 @@ export interface DB {
   'ledger.periodLock': LedgerPeriodLock
   'ledger.recurring': LedgerRecurring
   'ledger.settlement': LedgerSettlement
+  'library.optionGroup': LibraryOptionGroup
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
   'nightlife.bottle': NightlifeBottle
