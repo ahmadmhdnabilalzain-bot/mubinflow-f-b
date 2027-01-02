@@ -4057,6 +4057,7 @@ export interface PaymentsRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  roundingFils: Generated<number>
 }
 
 export interface PaymentsReopenedInvoice {
