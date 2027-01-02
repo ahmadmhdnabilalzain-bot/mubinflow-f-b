@@ -612,5 +612,10 @@
   "serving.reason.licence_missing": "No alcohol licence on file",
   "serving.reason.not_self_order": "Guests may not order it themselves",
   "serving.self_order": "May guests order alcohol by table QR code or kiosk?",
-  "serving.self_order_hint": "Until you answer yes, guests ask a member of staff."
+  "serving.self_order_hint": "Until you answer yes, guests ask a member of staff.",
+  "checks.receiving": "Deliveries checked today: {done} of at least {expected}",
+  "position.title": "Where checks are made",
+  "position.hint": "Dubai asks for the place of a digital record where required. When this is on, the tablet saves its position with each check.",
+  "position.record": "Save the position with each check",
+  "records.place": "Position"
 }

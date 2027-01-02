@@ -656,5 +656,10 @@
   "serving.reason.licence_missing": "لا توجد رخصة كحول مسجلة",
   "serving.reason.not_self_order": "لا يطلبه الضيوف بأنفسهم",
   "serving.self_order": "هل يمكن للضيوف طلب الكحول عبر رمز الطاولة أو الكشك؟",
-  "serving.self_order_hint": "حتى تجيبوا بنعم، يطلبه الضيوف من أحد الموظفين."
+  "serving.self_order_hint": "حتى تجيبوا بنعم، يطلبه الضيوف من أحد الموظفين.",
+  "checks.receiving": "التوريدات المفحوصة اليوم: {done} من {expected} على الأقل",
+  "position.title": "مكان إجراء الفحوص",
+  "position.hint": "تشترط دبي تسجيل مكان السجل الرقمي حيث يلزم. عند التشغيل يحفظ الجهاز موقعه مع كل فحص.",
+  "position.record": "حفظ الموقع مع كل فحص",
+  "records.place": "الموقع"
 }

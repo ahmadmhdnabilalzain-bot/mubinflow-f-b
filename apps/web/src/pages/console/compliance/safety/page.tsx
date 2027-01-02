@@ -137,6 +137,10 @@ function RecordsTab() {
             { header: t('records.person'), value: (e) => e.userName },
             { header: t('records.device'), value: (e) => e.deviceName ?? '' },
             { header: t('records.correction'), value: (e) => e.correctionReason ?? '' },
+            {
+              header: t('records.place'),
+              value: (e) => (e.position ? `${e.position.lat.toFixed(5)}, ${e.position.lng.toFixed(5)}` : ''),
+            },
           ]}
         />
         <PrintButton />
@@ -562,6 +566,34 @@ function ThawRule() {
   )
 }
 
+function PositionRule() {
+  const t = useT('compliance')
+  const errorText = useErrorText('compliance')
+  const { can } = useSession()
+  const rule = useApi(complianceApi.positionRule)
+  const save = useAction(complianceApi.savePositionRule, {
+    refreshes: [complianceApi.positionRule, complianceApi.today],
+  })
+  if (!rule.data || !can('compliance.manage')) return null
+  return (
+    <Card title={t('position.title')}>
+      <div className="grid gap-3">
+        <p className="text-ink-soft">{t('position.hint')}</p>
+        <Toggle
+          label={t('position.record')}
+          checked={rule.data.record}
+          onChange={(record) => save.mutate({ body: { record } })}
+        />
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function PlansTab() {
   const t = useT('compliance')
   const text = useText()
@@ -587,6 +619,7 @@ function PlansTab() {
   return (
     <div className="grid gap-6">
       <ThawRule />
+      <PositionRule />
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t('plans.schedule')}</h2>

@@ -10,12 +10,14 @@ import {
   listEquipment,
   listLimits,
   listPlans,
+  positionRule,
   recordCheck,
   records,
   saveChemical,
   saveEquipment,
   saveLimit,
   savePlan,
+  savePositionRule,
   saveThawRule,
   thawRule,
   todayView,
@@ -76,6 +78,8 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.limits, (ctx) => listLimits(ctx))
   implement(complianceApi.thawRule, (ctx) => thawRule(ctx))
   implement(complianceApi.saveThawRule, (ctx, { body }) => saveThawRule(ctx, body))
+  implement(complianceApi.positionRule, (ctx) => positionRule(ctx))
+  implement(complianceApi.savePositionRule, (ctx, { body }) => savePositionRule(ctx, body))
   implement(complianceApi.saveLimit, (ctx, { body }) => saveLimit(ctx, body))
   implement(complianceApi.chemicals, (ctx) => listChemicals(ctx))
   implement(complianceApi.saveChemical, (ctx, { params, body }) => saveChemical(ctx, params.id, body))

@@ -24,6 +24,7 @@ import {
   isStricter,
   legalLimits,
   limitsFor,
+  RECEIVING_CHECKS_A_DAY,
   RECHECK_MINUTES,
   THAWING,
   timesProblem,
@@ -56,6 +57,30 @@ async function ownLimits(ctx: Ctx, branchId: string): Promise<z.output<typeof Ow
     .where('branchId', '=', branchId)
     .executeTakeFirst()
   return row ? OwnLimits.parse(row.value) : {}
+}
+
+const POSITION_KEY = 'compliance.record_position'
+const PositionRule = z.object({ record: z.boolean() })
+
+export async function recordsPosition(ctx: Ctx, branchId: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('platform.setting')
+    .select('value')
+    .where('key', '=', POSITION_KEY)
+    .where('branchId', '=', branchId)
+    .executeTakeFirst()
+  return row ? PositionRule.parse(row.value).record : false
+}
+
+export async function positionRule(ctx: Ctx) {
+  return { record: await recordsPosition(ctx, ctx.branch) }
+}
+
+export async function savePositionRule(ctx: Ctx, body: z.output<typeof PositionRule>) {
+  await ctx.saveSetting(POSITION_KEY, body, ctx.branch)
+  await ctx.audit('compliance.position_changed', { entity: 'branch', entityId: ctx.branch, details: body })
+  await ctx.live('compliance.checks')
+  return { ok: true as const }
 }
 
 const THAW_KEY = 'compliance.thawing'
@@ -292,6 +317,18 @@ export async function checkHealth(ctx: Ctx, branch: Branch) {
   }
 }
 
+/** Delivery checks recorded today against what the authority expects, where it expects a number. */
+async function receivingToday(ctx: Ctx, branch: Branch, day: string): Promise<Today['receiving']> {
+  const rule = RECEIVING_CHECKS_A_DAY
+  if (!rule.emirates.includes(branch.emirate) || rule.validFrom > day) return null
+  const logs = await logsOf(ctx, branch.id)
+    .where('kind', '=', 'delivery')
+    .where('businessDay', '=', day)
+    .where('correctsId', 'is', null)
+    .execute()
+  return { done: logs.length, expected: rule.count }
+}
+
 export async function todayView(ctx: Ctx): Promise<Today> {
   const branch = await currentBranch(ctx)
   const state = await dayState(ctx, branch)
@@ -306,6 +343,8 @@ export async function todayView(ctx: Ctx): Promise<Today> {
   return {
     ...state,
     equipment,
+    recordPosition: await recordsPosition(ctx, branch.id),
+    receiving: await receivingToday(ctx, branch, state.businessDay),
     kinds: Object.fromEntries(
       CHECK_KINDS.map((kind) => [kind, { name: CHECK_RULES[kind].name, reads: CHECK_RULES[kind].reads }]),
     ),
@@ -471,6 +510,12 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
     }
   }
 
+  if (kind === 'dispatch' && storage !== 'hot' && storage !== 'chilled') {
+    throw invalid('storage_needed', 'Say if the food is kept hot or cold')
+  }
+  // Kept only where the branch asks for it: a person's whereabouts are not collected otherwise.
+  const position = input.position && (await recordsPosition(ctx, branch.id)) ? input.position : null
+
   const reading = {
     kind,
     tempTenthC: input.tempTenthC,
@@ -518,6 +563,7 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
         ...(storage ? { storage } : {}),
         ...(method ? { method } : {}),
         ...(input.freshBatch ? { freshBatch: true } : {}),
+        ...(position ? { position } : {}),
         ...(input.passed === null || input.passed === undefined ? {} : { passed: input.passed }),
         limits,
       }),
@@ -618,6 +664,7 @@ function toEntry(
     correctionReason: log.correctionReason,
     recheckOf: log.recheckOf,
     followsId: log.followsId,
+    position: (log.data as { position?: CheckEntry['position'] }).position ?? null,
   }
 }
 

@@ -156,6 +156,7 @@ export const CheckKindKey = z.enum([
   'holding',
   'thawing',
   'water_tank_inspection',
+  'dispatch',
 ])
 export type CheckKindKey = z.infer<typeof CheckKindKey>
 export const EquipmentKindKey = z.enum([
@@ -196,6 +197,14 @@ export const LogInput = z.object({
   correctiveAction: OptionalText,
   note: OptionalText,
   fileIds: Files,
+  /** Where the tablet was, kept only when the branch asks for it (GU63: "location where required"). */
+  position: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      accuracyM: z.number().min(0).max(100_000),
+    })
+    .nullish(),
   /** An uploaded drawing of the person's signature. Only those who may see records can open it. */
   signatureId: Id.nullish(),
   followsId: Id.nullish(),
@@ -235,6 +244,7 @@ export const CheckEntry = z.object({
   correctionReason: z.string().nullable(),
   recheckOf: Id.nullable(),
   followsId: Id.nullable(),
+  position: z.object({ lat: z.number(), lng: z.number(), accuracyM: z.number() }).nullable().optional(),
 })
 export type CheckEntry = z.infer<typeof CheckEntry>
 
@@ -296,6 +306,10 @@ export const Today = z.object({
     }),
   ),
   equipment: z.array(z.object({ id: Id, kind: EquipmentKindKey, name: z.string() })),
+  /** The tablet says where it is with each record. Off until the branch switches it on. */
+  recordPosition: z.boolean().default(false),
+  /** Where the authority expects a number of delivery checks a day. Null elsewhere. */
+  receiving: z.object({ done: z.int(), expected: z.int() }).nullable().default(null),
   limits: z.record(z.string(), Limits),
   /** Name of every check, and whether it reads a temperature or a yes or no. */
   kinds: z.record(
@@ -1018,6 +1032,23 @@ export const complianceApi = {
     access: Manage,
     ...branch,
     body: z.object({ cookWithinHours: z.int().min(1).max(168) }),
+    response: Ok,
+  }),
+  positionRule: endpoint({
+    method: 'GET',
+    path: '/compliance/record-position',
+    summary: 'Whether checks save where the tablet was',
+    access: View,
+    ...branch,
+    response: z.object({ record: z.boolean() }),
+  }),
+  savePositionRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/record-position',
+    summary: 'Switch saving the position with each check on or off',
+    access: Manage,
+    ...branch,
+    body: z.object({ record: z.boolean() }),
     response: Ok,
   }),
   chemicals: endpoint({
