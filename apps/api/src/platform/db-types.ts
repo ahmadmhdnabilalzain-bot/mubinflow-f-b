@@ -3576,6 +3576,7 @@ export interface OrderingGuestOrder {
   unproven: Generated<boolean>
   practice: Generated<boolean>
   trainingId: string | null
+  statedAllergies: Generated<string[]>
 }
 
 export interface OrderingGuestVisit {

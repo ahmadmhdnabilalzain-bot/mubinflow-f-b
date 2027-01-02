@@ -16,6 +16,7 @@ import { attachGuest, openOrder } from './orders.ts'
 import { readSettings } from './settings.ts'
 import { allergiesOf, takeOn, touched } from './shared.ts'
 import { lockOpenOrder, type OrderRow } from './state.ts'
+import { noteStated } from './stated-allergies.ts'
 
 export interface GuestOrderInput {
   /** The table the code was scanned on. Without it, a new takeaway or web order. */
@@ -38,6 +39,8 @@ export interface GuestOrderInput {
   avoids?: readonly string[]
   /** Staff accept it first, whatever the branch does for tables. The online shop has its own switch. */
   hold?: boolean | undefined
+  /** Of `allergic`, what is to be forgotten once the visit is over. */
+  forThisVisit?: readonly Allergen[] | undefined
   /** The kitchen gets it only once it is paid, which has to happen by this moment. */
   payBy?: string | undefined
 }
@@ -136,6 +139,8 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   })
   const by = input.signedAs ?? priced.guest?.name ?? input.customerName ?? 'Guest'
   const note = input.note?.trim().slice(0, 300)
+  // Before they are written on the order: one that is there already is not this guest's to take away.
+  await noteStated(ctx, order, input.forThisVisit ?? [])
   order = await signOrder(ctx, orderId, by, note, input.allergic ?? [])
   if (input.allergic?.length) await warnKitchen(ctx, orderId)
   const { acceptGuestOrders } = await readSettings(ctx)

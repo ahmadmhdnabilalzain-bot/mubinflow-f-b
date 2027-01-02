@@ -251,6 +251,14 @@ export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typ
           (a) => !removeAllergies?.includes(a as Allergen),
         )
       : undefined
+  // What a waiter writes down is theirs to keep, also when a guest had said it first.
+  if (told?.length) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ statedAllergies: order.statedAllergies.filter((a) => !told.includes(a as Allergen)) })
+      .where('id', '=', orderId)
+      .execute()
+  }
   if (Object.keys(changes).length > 0 || allergies) {
     await ctx.tx
       .updateTable('ordering.guestOrder')

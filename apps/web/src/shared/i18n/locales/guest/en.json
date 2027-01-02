@@ -304,5 +304,10 @@
   "menu_language": "Menu language",
   "picture_made": "Picture made by a computer, not a photo of this dish",
   "picture_made_short": "Computer picture",
-  "offer.off_amount": "{amount} comes off your bill."
+  "offer.off_amount": "{amount} comes off your bill.",
+  "mine.save": "Done",
+  "mine.consent": "Yes, use this to prepare my food. It is health information: it is removed after my visit unless I ask to be remembered.",
+  "mine.title": "Your allergies",
+  "mine.told": "Allergic to: {list}",
+  "mine.open": "I have an allergy"
 }
