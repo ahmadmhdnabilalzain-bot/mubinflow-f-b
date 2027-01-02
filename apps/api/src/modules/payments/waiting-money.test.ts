@@ -1,0 +1,150 @@
+import { orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
+
+/** A card payment waits at one till while somebody at another changes the same bill (open fault 270). */
+
+let t: TestApp
+let company: TestCompany
+let menu: SeededMenu
+let first: Awaited<ReturnType<TestApp['person']>>
+let second: Awaited<ReturnType<TestApp['person']>>
+
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+beforeEach(async () => {
+  t.clock.set('2027-01-01T08:00:00Z')
+  company = await t.company()
+  menu = await seedMenu(t, company)
+  await giveTrn(company)
+  first = await t.person(company, 'cashier')
+  second = await t.person(company, 'manager')
+  await first.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 20_000 } })
+  await second.call(paymentsApi.openShift, { body: { drawer: 'Till 2', floatFils: 20_000 } })
+})
+
+const id = () => crypto.randomUUID()
+
+/** Two dishes, all of it at the card machine of the first till, with no answer yet. */
+async function waiting(result?: 'unsure') {
+  const bill = await counterOrder(
+    first,
+    [menu.items.margherita, menu.items.latte].map((menuItemId) => ({ menuItemId, qty: 1_000 })),
+  )
+  const order = await first.call(orderingApi.order, { params: { id: bill.order.id } })
+  const paymentId = id()
+  await first.call(paymentsApi.startCard, {
+    params: { id: bill.checkId },
+    body: { paymentId, amountFils: bill.totalFils },
+  })
+  if (result) await first.call(paymentsApi.cardResult, { params: { id: paymentId }, body: { result } })
+  return { ...bill, paymentId, lines: order.lines }
+}
+type Bill = Awaited<ReturnType<typeof waiting>>
+
+/** Everything another till can do that would leave less on the bill than the card may take. */
+const LOWERING: Record<string, (bill: Bill) => Promise<unknown>> = {
+  'a discount': (bill) =>
+    second.call(orderingApi.addDiscount, {
+      params: { id: bill.order.id },
+      body: { kind: 'percent', value: 5_000, reason: 'test' },
+    }),
+  'giving it free': (bill) =>
+    second.call(orderingApi.addDiscount, {
+      params: { id: bill.order.id },
+      body: { kind: 'percent', value: 10_000, reason: 'test' },
+    }),
+  'taking a dish off': (bill) =>
+    second.call(orderingApi.cancelLine, {
+      params: { id: bill.lines[0]?.id ?? '' },
+      body: { reason: 'test', made: false },
+    }),
+  'cancelling the order': (bill) =>
+    second.call(orderingApi.cancelOrder, {
+      params: { id: bill.order.id },
+      body: { reason: 'test', made: false },
+    }),
+  'moving a dish away': async (bill) => {
+    const other = await second.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+    return second.call(orderingApi.moveLines, {
+      params: { id: bill.order.id },
+      body: { lineIds: [bill.lines[0]?.id ?? ''], toOrderId: other.id },
+    })
+  },
+}
+
+describe('while a card payment waits at a till', () => {
+  for (const [what, act] of Object.entries(LOWERING)) {
+    it(`${what} on another till is refused, and names the till that waits`, async () => {
+      const bill = await waiting()
+      await expect(act(bill)).rejects.toMatchObject({ code: 'payment_waiting', details: { till: 'Till 1' } })
+      // The approved money still finds its bill.
+      const answer = await first.call(paymentsApi.cardResult, {
+        params: { id: bill.paymentId },
+        body: { result: 'approved' },
+      })
+      expect(answer).toMatchObject({ openFils: 0, invoiceId: expect.any(String) })
+    })
+  }
+
+  it('splitting it was refused before, and still is', async () => {
+    const bill = await waiting()
+    await expect(
+      second.call(orderingApi.split, { params: { id: bill.order.id }, body: { by: 'even', ways: 2 } }),
+    ).rejects.toMatchObject({ code: 'payment_in_progress' })
+  })
+
+  it('is just as strict once nobody knows what the machine did', async () => {
+    const bill = await waiting('unsure')
+    await expect(LOWERING['a discount']?.(bill)).rejects.toMatchObject({ code: 'payment_waiting' })
+  })
+
+  it('lets more be ordered, and the bill be changed once the payment is stopped', async () => {
+    const bill = await waiting()
+    await second.call(orderingApi.addLines, {
+      params: { id: bill.order.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    })
+    await first.call(paymentsApi.cardResult, { params: { id: bill.paymentId }, body: { result: 'declined' } })
+    await LOWERING['a discount']?.(bill)
+  })
+
+  it('shows on the order where it waits', async () => {
+    const bill = await waiting()
+    const order = await second.call(orderingApi.order, { params: { id: bill.order.id } })
+    expect(order.checks[0]?.waiting).toMatchObject([{ amountFils: bill.totalFils, till: 'Till 1' }])
+  })
+})
+
+describe('a card payment that was given back', () => {
+  it('takes no tip any more', async () => {
+    const bill = await waiting()
+    const paid = await first.call(paymentsApi.cardResult, {
+      params: { id: bill.paymentId },
+      body: { result: 'approved' },
+    })
+    const invoiceId = paid.invoiceId ?? ''
+    const view = await second.call(paymentsApi.refundView, { params: { id: invoiceId } })
+    await second.call(paymentsApi.refund, {
+      params: { id: invoiceId },
+      body: {
+        refundId: id(),
+        lines: view.invoice.lines.map((l) => ({ lineId: l.lineId })),
+        reason: 'Wrong table',
+        cardDone: true,
+      },
+    })
+    await expect(
+      first.call(paymentsApi.addCardTip, {
+        params: { id: bill.paymentId },
+        body: { adjustId: id(), tipFils: 500 },
+      }),
+    ).rejects.toMatchObject({ code: 'tip_given_back' })
+    expect(await first.call(paymentsApi.cardTips)).toEqual([])
+  })
+})

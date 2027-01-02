@@ -3,6 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { knownAllergies, type OrderRow } from './state.ts'
+import { assertWaitingCovered } from './waiting-money.ts'
 
 /** The part every ordering event carries. */
 /** What a guest ordered that nobody of the staff has looked at yet. */
@@ -76,7 +77,13 @@ async function watch(ctx: Ctx, orderId: string): Promise<void> {
   }
 }
 
-export async function touched(ctx: Ctx, orderId: string): Promise<void> {
+export async function touched(
+  ctx: Ctx,
+  orderId: string,
+  /** Money is being written down: the payment that settles still counts as waiting, and nothing got smaller. */
+  settling = false,
+): Promise<void> {
+  if (!settling) await assertWaitingCovered(ctx, orderId)
   await watch(ctx, orderId)
   if (ctx.actor.kind === 'user') {
     await ctx.tx

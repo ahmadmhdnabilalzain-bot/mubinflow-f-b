@@ -780,5 +780,6 @@
   "pay.choose_signer": "اختر الشخص",
   "pay.signer_left": "{name}، المتبقي هذا الشهر {amount}",
   "errors.person_required": "حدّد من يوقّع عن هذه الشركة.",
-  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر."
+  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر.",
+  "errors.tip_given_back": "رُدّت هذه الدفعة، فلا تقبل إكرامية."
 }
