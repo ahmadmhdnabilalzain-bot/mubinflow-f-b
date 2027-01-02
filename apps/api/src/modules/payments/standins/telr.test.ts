@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { BadSignature, GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
-import { telrCheck, telrGateway } from '../infrastructure/gateways/telr.ts'
-import { network } from './kit.ts'
+import company, { telrCheck, telrGateway } from '../infrastructure/gateways/telr.ts'
+import { cardThatPaid, network } from './kit.ts'
+import standin from './telr.ts'
 
 const answering = (body: unknown) => telrGateway('1', 'key', true, network(() => ({ body })).send, 'remote')
 const order = (code: number | string, more: object = {}) => ({
@@ -66,5 +67,11 @@ describe('Telr', () => {
     await expect(gateway.refund({ ref: 'o', refundId: 'r', amountFils: 1 })).rejects.toBeInstanceOf(
       GatewayUnreachable,
     )
+  })
+})
+
+describe('telr card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: 'domestic' })
   })
 })

@@ -3,6 +3,7 @@ import { assetsAfterCredit, assetsFromBill } from './application/assets.ts'
 import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
 import { chargesArrived, warnOverdue } from './application/house-accounts.ts'
+import { noteLateArrivals } from './application/year-end.ts'
 
 export { claimsWithoutPaper } from './application/expenses.ts'
 
@@ -52,6 +53,9 @@ export const ledgerModule: AppModule = {
     on('guests.credit_changed', 'ledger.stored_value', h.onCreditChange),
     on('sync.rows_arrived', 'ledger.account_charges_arrived', (ctx, { table, ids }) =>
       chargesArrived(ctx, table, ids),
+    ),
+    on('sync.rows_arrived', 'ledger.late_into_closed_year', (ctx, { table, ids }) =>
+      noteLateArrivals(ctx, table, ids),
     ),
     on('nightlife.debt_written_off', 'ledger.bad_debt', h.onBadDebt),
     on('guests.credit_changed', 'ledger.opening_credit', h.onOpeningCredit),

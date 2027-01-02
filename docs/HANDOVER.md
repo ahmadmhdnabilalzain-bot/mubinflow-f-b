@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 12:57 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 13:28 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -26,7 +26,7 @@ Nothing is hosted anywhere yet. No customer uses the system.
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
 | `claude/round-4` | Merged with pull request 9 | Finished |
 | `claude/urgent`, `claude/urgent-guest` | Gift card payment numbers, subscription and approval corrections; nothing ordered or booked twice after a lost answer | Merged with pull requests 10 and 11. Finished |
-| `claude/round-5` | The next release: payment companies and QR for a bill, booking a table on the venue's layout with minimum spend, order ahead (first version), menu that follows the stock, year end, connectors, image makers, menu boards, price changes | Frozen. Its pull request goes to `main` when every check is green. The security session's six blockers are in it |
+| `claude/round-5` | The next release, pull request 12: payment companies and QR for a bill, booking a table on the venue's layout with minimum spend, order ahead (first version), menu that follows the stock, year end, connectors, image makers, menu boards, price changes | Frozen at 16abf469. Green so far: types, unit (3554), install, Windows, phones and tablets; browser tests running. It waits for the last money corrections of `build/reports/open-faults.md` (deposit offered first, phone approval with amount, rounding in a refund), is then frozen once more from stage 5 and merged when green |
 | `claude/stage-5` | `main` plus the next round of everybody. **New work starts from it** | Went on after round 5 was taken |
 | The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults`, `pay-online`, `pay-venue`, `venue-booking` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
@@ -50,14 +50,14 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | setup | Full proof; first sale in under ten minutes for a cafeteria, a nightclub and a hotel |
 | insights | E25, E26 |
 | supply-rest | E15 to E19; audit 6: nothing received or ordered twice, last portion, price unlike the order |
-| segments | The ten gaps of `build/reports/law-check.md`, alcohol first |
+| segments | First merge stage 5 (480 commits behind at 13:25, 51 clashes), then the ten gaps of `build/reports/law-check.md` |
 | nightlife | Audit 6: typed card holds, tabs on a minimum table, open tabs at closing, money after the closing hour |
 | installer | Support restart and test print with consent, handheld job in the checks, `docs/HOSTING.md` |
 | accounts-rest | Fixed copy of a closed year; audit 6, ledger; bank feeds |
 | guest-money | Correcting a walked-out bill, who changed a price, then wallet cards, bring a friend |
 | guest-rest | Cause of the three unsteady two-server tests; then the guest's own account with one sign-in |
 | venue-booking | Order ahead with the booking: full proof, refund when the venue cancels; then waiting list by phone |
-| speed | Load on today's code: 30 branches, a year of data |
+| speed | Slower than the old base since round 5: pay 1.16 s, guest order 1.09 s at p95 on a venue server offline. Finding which change did it; target under 0.4 s |
 | audit | `build/reports/open-faults.md`: every open fault tried on the joined code. None of rank safety or money may be open at the release |
 | security | Gate on round 5, then the four decisions of the lead |
 

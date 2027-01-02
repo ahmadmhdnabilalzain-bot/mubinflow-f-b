@@ -97,7 +97,8 @@ describe('a new financial year', () => {
     await correct(true)
     // The carried result follows by itself.
     expect((await books(company, '2027-01-01', '2027-01-05')).of('3100')).toBe(45_000)
-    expect((await years())[0]?.resultFils).toBe(-45_000)
+    // The closed year still shows what it was closed with, and beside it what the books have today.
+    expect((await years())[0]).toMatchObject({ resultFils: -40_000, nowResultFils: -45_000 })
 
     await company.owner.call(ledgerApi.reopenYear, { body: { yearEnd: '2026-12-31' } })
     expect((await years())[0]?.state).toBe('open')
@@ -116,5 +117,44 @@ describe('a new financial year', () => {
     await expect(
       company.owner.call(ledgerApi.closeYear, { body: { yearEnd: '2027-12-31' } }),
     ).rejects.toMatchObject({ code: 'period_open' })
+  })
+})
+
+describe('a closed year', () => {
+  it('keeps the figures it was closed with, and lists what changed afterwards, by whom and when', async () => {
+    const company = await twoYears()
+    const of2026 = async () => {
+      const found = (await company.owner.call(ledgerApi.years)).find((y) => y.to === '2026-12-31')
+      if (!found) expect.fail('no such year')
+      return found
+    }
+    await company.owner.call(ledgerApi.closeYear, { body: { yearEnd: '2026-12-31' } })
+    expect((await of2026()).changes).toEqual([])
+    t.clock.set('2027-01-06T08:00:00Z')
+    await company.owner.call(ledgerApi.postJournal, {
+      body: {
+        date: '2026-12-31',
+        branchId: company.branchId,
+        note: 'Rent for December, found late',
+        intoClosedYear: true,
+        lines: [
+          { accountId: company.id('rent'), debitFils: 5_000, creditFils: 0 },
+          { accountId: company.id('bank'), debitFils: 0, creditFils: 5_000 },
+        ],
+      },
+    })
+    await company.owner.call(ledgerApi.fileYear, { body: { yearEnd: '2026-12-31' } })
+    const year = await of2026()
+    // What was closed stays as it was; what it comes to now is said beside it.
+    expect([year.resultFils, year.nowResultFils]).toEqual([-45_000, -45_000])
+    expect(year.changes).toMatchObject([
+      {
+        date: '2026-12-31',
+        note: 'Rent for December, found late',
+        totalFils: 5_000,
+        postedAt: '2027-01-06T08:00:00.000Z',
+      },
+    ])
+    expect(year.changes[0]?.by).toBeTruthy()
   })
 })

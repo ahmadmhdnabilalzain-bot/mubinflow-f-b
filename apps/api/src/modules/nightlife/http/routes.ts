@@ -2,6 +2,7 @@ import { nightlifeApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as cloak from '../application/cloakroom.ts'
+import * as closing from '../application/closing.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
@@ -71,6 +72,10 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.repeatRound, (ctx, { params }) => done(tabs.repeatRound(ctx, params.id)))
   implement(api.topUpHold, (ctx, { params, body }) => done(tabs.holdCard(ctx, params.id, body)))
   implement(api.releaseHold, (ctx, { params }) => done(tabs.releaseByHand(ctx, params.id)))
+  implement(api.keepTab, (ctx, { params, body }) => done(closing.keepTab(ctx, params.id, body.reason)))
+  implement(api.writeOffTab, (ctx, { params, body }) =>
+    done(closing.writeOffTab(ctx, params.id, body.reason)),
+  )
   implement(api.walkOut, (ctx, { params, body }) => tabs.walkOut(ctx, params.id, body.approvalCode || null))
   implement(api.collectDebt, (ctx, { params, body }) => done(tabs.collectDebt(ctx, params.id, body)))
   implement(api.vatRelief, (ctx) => reliefList(ctx))

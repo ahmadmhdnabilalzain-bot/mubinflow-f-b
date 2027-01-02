@@ -1,4 +1,4 @@
-import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contracts'
+import { purchasingApi as api, identityApi, peopleApi, stockApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { saveFile } from '../../platform/files.ts'
@@ -131,6 +131,8 @@ describe('a bill above the ordered price', () => {
     expect(await company.owner.call(api.settings)).toEqual({
       approvalAboveFils: null,
       billAboveOrderPercent: 5,
+      holidayPercent: 0,
+      ramadanPercent: 0,
     })
     const accountant = await t.person(company, 'accountant')
     await billed(accountant, 18_900, 'AT')
@@ -677,6 +679,22 @@ describe('what to order tonight', () => {
           why: { usualQty: 4_000_000, haveQty: 1_000_000, weeks: 4, toppedUpPacks: 2_000 },
         },
       ],
+    })
+    expect(plan).toMatchObject({ holidays: [], ramadan: false })
+    // The company makes tomorrow a holiday, on which it uses half as much again.
+    await company.owner.call(peopleApi.saveHolidays, {
+      params: { year: '2027' },
+      body: {
+        days: [{ date: '2027-01-02', name: 'Day off', nameAr: 'عطلة' }],
+        ramadanFrom: null,
+        ramadanTo: null,
+      },
+    })
+    await company.owner.call(api.saveSettings, { body: { holidayPercent: 50 } })
+    const [busier] = await company.owner.call(api.tonight)
+    expect(busier).toMatchObject({
+      holidays: [{ date: '2027-01-02', name: 'Day off' }],
+      lines: [{ why: { usualQty: 4_000_000, seasonQty: 2_000_000 } }],
     })
   })
 })

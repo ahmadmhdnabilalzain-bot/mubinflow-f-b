@@ -5,6 +5,7 @@ import { BranchFilter, todayDate, useStartBranch } from '@/features/ledger/commo
 import { Statement } from '@/features/ledger/statements'
 import { useT } from '@/shared/i18n'
 import { PageHeader, PrintButton, Tabs, TextField } from '@/shared/ui'
+import { PaperHead } from '@/widgets/paper-head'
 
 export default function AccountsPage() {
   const t = useT('ledger')
@@ -20,6 +21,8 @@ export default function AccountsPage() {
   return (
     <>
       <PageHeader title={t('books.title')} intro={t('books.intro')} actions={<PrintButton />} />
+      {/* On paper the statements say whose they are and for which days. */}
+      {dated && <PaperHead period={{ from, to }} />}
       {dated && (
         <div className="mb-4 grid gap-3 sm:grid-cols-3 lg:w-3/4">
           <TextField

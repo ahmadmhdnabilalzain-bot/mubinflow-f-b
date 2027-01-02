@@ -763,5 +763,6 @@
   "meal.save_rules": "Save rules",
   "meal.pause_rules": "Pause rules",
   "meal.pause_min_days": "Shortest pause, in days",
-  "meal.pause_per_year": "Pauses in twelve months"
+  "meal.pause_per_year": "Pauses in twelve months",
+  "report.on_account": "On account, not yet paid"
 }

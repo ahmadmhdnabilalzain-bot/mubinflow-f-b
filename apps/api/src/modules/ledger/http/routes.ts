@@ -66,8 +66,8 @@ export function ledgerRoutes(implement: Implement): void {
 
   implement(ledgerApi.listExpenses, (ctx, { query }) => listExpenses(ctx, query))
   implement(ledgerApi.addExpense, (ctx, { body }) => addExpense(ctx, body))
-  implement(ledgerApi.cancelExpense, async (ctx, { params }) => {
-    await cancelExpense(ctx, params.id, await today(ctx))
+  implement(ledgerApi.cancelExpense, async (ctx, { params, body }) => {
+    await cancelExpense(ctx, params.id, await today(ctx), body?.unmatch)
     return ok
   })
   implement(ledgerApi.listRecurring, async (ctx) => listRecurring(ctx, await today(ctx)))

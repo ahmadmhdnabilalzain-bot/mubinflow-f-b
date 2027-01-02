@@ -763,5 +763,6 @@
   "meal.save_rules": "حفظ القواعد",
   "meal.pause_rules": "قواعد الإيقاف المؤقت",
   "meal.pause_min_days": "أقصر مدة للإيقاف، بالأيام",
-  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً"
+  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً",
+  "report.on_account": "على الحساب، لم يُدفع بعد"
 }

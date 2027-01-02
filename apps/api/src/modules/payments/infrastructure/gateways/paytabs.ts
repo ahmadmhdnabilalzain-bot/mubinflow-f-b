@@ -1,4 +1,5 @@
 import { formatAed, parseAed } from '@mubinflow/core'
+import { paidWith } from '../card.ts'
 import {
   BadSignature,
   callGateway,
@@ -48,6 +49,7 @@ interface Transaction {
   tran_total?: string | number
   tran_currency?: string
   payment_result?: { response_status?: string }
+  payment_info?: { card_scheme?: string }
   code?: number
   message?: string
 }
@@ -74,12 +76,14 @@ function statusOf(transaction: Transaction): GatewayStatus {
   let state: GatewayStatus['state'] = FAILED.includes(code) ? 'failed' : 'pending'
   // An "auth" that is authorised has only held the money.
   if (code === 'A' && (!type || type === 'sale') && amountFils !== null) state = 'paid'
-  return {
+  const status: GatewayStatus = {
     state,
     amountFils,
     ...(currency ? { currency } : {}),
     ...(transaction.cart_id ? { reference: transaction.cart_id } : {}),
   }
+  // No field for the country that issued the card could be confirmed.
+  return paidWith(status, transaction.payment_info?.card_scheme)
 }
 
 /** The signature of what the guest's browser posts back: the filled fields in order, encoded as PHP does. */
@@ -269,6 +273,7 @@ const company: GatewayCompany = {
   sources: [
     'https://github.com/paytabscom/php-sdk (commit 6a4aba5), read 2027-01-02',
     'https://github.com/paytabscom/paytabs-php-laravel-package (commit 1097113), read 2027-01-02',
+    'payment_info.card_scheme: github.com/paytabscom/php-sdk PaymentInfo.php and paytabs-woocommerce (commit 3be94c6), seen 2027-01-02',
   ],
   connect: ({ values }, { send }) =>
     paytabsGateway(

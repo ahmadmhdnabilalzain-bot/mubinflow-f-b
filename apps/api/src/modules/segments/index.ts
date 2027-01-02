@@ -1,10 +1,12 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { leaveOffGuestMenus } from '../ordering/index.ts'
 import { guardTillMethod } from '../payments/index.ts'
+import { setBookedDishes } from '../purchasing/index.ts'
 import { onBookingRefund, spotItemIds } from './application/beach.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
 import { onEventCredit, onEventInvoiceReplaced, onEventRefund } from './application/catering.ts'
+import { eventDishes } from './application/demand.ts'
 import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
 import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
@@ -15,6 +17,7 @@ import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
 guardTillMethod(assertTillRoomCharge)
+setBookedDishes(eventDishes)
 leaveOffGuestMenus(spotItemIds)
 guardTillMethod(assertTakesCash)
 

@@ -18,6 +18,12 @@ describe('a basket begun before a price changed', () => {
     expect(priceChanges([{ key: 'b' }], () => coffee)).toEqual([])
   })
 
+  it('is not told of a changed price when it is the line that changed', () => {
+    const plain = { key: 'a', told: { ...coffee, of: 'full fat' } }
+    expect(priceChanges([plain], () => ({ unit: 2_000, extras: 400, of: 'oat' }))).toEqual([])
+    expect(priceChanges([plain], () => ({ unit: 2_500, extras: 300, of: 'full fat' }))).toHaveLength(1)
+  })
+
   it('adds up at the old price until then, by the portion and by weight', () => {
     expect(amountAt(coffee, 2_000, false)).toBe(4_600)
     expect(amountAt({ unit: 32_000, extras: 0 }, 250_000, true)).toBe(8_000)

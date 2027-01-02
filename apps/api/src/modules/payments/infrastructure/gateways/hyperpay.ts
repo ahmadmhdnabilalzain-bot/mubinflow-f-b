@@ -1,5 +1,6 @@
 import { createDecipheriv } from 'node:crypto'
 import { formatAed, parseAed } from '@mubinflow/core'
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   BadSignature,
@@ -57,6 +58,7 @@ interface Transaction {
   amount?: string
   currency?: string
   merchantTransactionId?: string
+  paymentBrand?: string
   timestamp?: string
   result?: { code?: string }
 }
@@ -87,11 +89,13 @@ function statusOf(transactions: Transaction[], testMode: boolean): GatewayStatus
   const debits = transactions.filter((t) => t.paymentType === 'DB')
   const paid = paidOne(debits, testMode)
   if (paid) {
-    return {
+    const status: GatewayStatus = {
       state: 'paid',
       amountFils: filsOf(paid.amount),
       ...(paid.currency ? { currency: paid.currency } : {}),
     }
+    // No field for the country that issued the card could be confirmed.
+    return paidWith(status, paid.paymentBrand)
   }
   const failed = debits.length > 0 && debits.every((t) => rejected(t.result?.code ?? ''))
   return { state: failed ? 'failed' : 'pending', amountFils: null }
@@ -316,6 +320,7 @@ const company: GatewayCompany = {
     'HyperPay\'s WooCommerce plugin "hyperpay-gateways" 5.0.0 (mirror github.com/common-repository/hyperpay-gateways), read 2027-01-02',
     "HyperPay's Magento 2 plugin (github.com/HyperpayOpenSource/Magento-2-Plugin), read 2027-01-02",
     "ACI's WooCommerce plugin (github.com/ACI-plugin/aci-woo-commerce): result codes, refund, webhook decryption, read 2027-01-02",
+    "paymentBrand of a transaction: ACI's WooCommerce plugin above (commit 80cea75), seen 2027-01-02",
   ],
   connect: (account, { send }) => hyperpayGateway(account, send),
 }
