@@ -27,28 +27,28 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.8 Own online ordering, kiosk and phone | 8 | 1 | 7 | 0 | 0 |
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 4 | 1 | 0 | 0 |
-| 7.11 Reservations, waitlist and events | 9 | 4 | 5 | 0 | 0 |
+| 7.11 Reservations, waitlist and events | 9 | 5 | 4 | 0 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 9 | 5 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 11 | 4 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 11 | 2 | 0 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
-| 7.18 Accounting, cash flow and tax | 14 | 10 | 4 | 0 | 0 |
+| 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
 | 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
-| 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
+| 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 195 | 93 | 8 | 2 |
+| **Total** | 298 | 201 | 89 | 6 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 87 | 34 | 0 | 1 |
-| Should | 148 | 94 | 50 | 3 | 1 |
-| Differentiator | 28 | 14 | 9 | 5 | 0 |
+| Must | 122 | 88 | 33 | 0 | 1 |
+| Should | 148 | 95 | 49 | 3 | 1 |
+| Differentiator | 28 | 18 | 7 | 3 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -236,7 +236,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11.6 | S | Reserve with Google and other channels | partly | api:reservations/application/channels.ts, channels.test.ts, two-servers.test.ts; e2e/reservations.spec.ts | Own signed interface and a practice channel only. No real service connected or tried; Google needs its own adapter and a partner account; partners are not told of changes staff make |
 | 7.11.7 | S | Private events: enquiry to final invoice | partly | On claude/segments: console/catering, catering-event, guest/quote, print/quote; catering.test; quote-send.test; e2e/segments.spec.ts | Catering venues only: no private room or area booking for a restaurant |
 | 7.11.8 | S | Occasion notes passed to service team | done | booking form; pos/host; the order's note carries occasion, notes and allergies to the waiter, kitchen screen and paper; api:test/booking-to-kitchen.test.ts | - |
-| 7.11.9 | D | Booking value forecast for prep and rota | partly | bookings raise the expected load of the rota suggestion (people/application/suggest.ts); people/suggest.test.ts:55; e2e/people.spec.ts:459 | Head count only, no money value; nothing for prep |
+| 7.11.9 | D | Booking value forecast for prep and rota | done | Bookings are valued at the usual spend per guest in the forecast, catering events at their agreed price, and feed the prep list and missing shifts (api:insights/application/forecast.ts, prep.ts) | Catering guests do not raise the rota: events have no time of day |
 
 ## 7.12 Guests, regulars, loyalty and marketing
 
@@ -363,11 +363,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.18.7 | S | E-invoicing through accredited provider, B2B sales and purchases | partly | tax/einvoice.test.ts (PINT AE; XML passed the schematron by hand), purchasing/einvoice-bill.test.ts | Test provider only; official examples and data dictionary not reachable; gaps listed in docs/modules/tax.md |
 | 7.18.8 | S | Cash-flow forecast: rent cheques, payroll, suppliers, VAT, loans | done | ledger.test.ts, ledger/assets-loans.test.ts; e2e/ledger.spec.ts; /money/cash-flow | - |
 | 7.18.9 | S | Configurable levy stack with correct VAT order | done | packages/core/test/tax.test.ts:67; tax.test.ts:66; /settings/charges | One fee field per branch (no several levies at once) |
-| 7.18.10 | S | Budget vs actual; prime cost daily or weekly | partly | /money/budget; web:pages/console/profit/page.tsx (prime line); ledger.test.ts:394 | Test checks only that a budget is saved; prime cost is computed in the page, untested |
+| 7.18.10 | S | Budget vs actual; prime cost daily or weekly | partly | /money/budget; web:pages/console/profit/page.tsx (prime line); ledger.test.ts:394 | Budget against actual is tested only for saving; prime cost is tested and daily |
 | 7.18.11 | S | Fixed assets, depreciation, prepaid rent and fees | done | ledger/assets-loans.test.ts, bill-assets.test.ts, apps/api/test/equipment-to-books.test.ts; e2e/ledger.spec.ts | - |
 | 7.18.12 | S | Corporate-tax working papers; period lock | done | ledger.test.ts (lock), ledger/reports.test.ts (9% and relief), month-end.test.ts; /money/month-end | - |
 | 7.18.13 | S | Accountant login at no extra charge | done | built-in `accountant` role; tax.test.ts:207-252; plans are priced by branch, not by user | - |
-| 7.18.14 | D | Daily true profit per branch, channel, dish | partly | /money/profit; /reports profit_channels and profit_dishes; till-to-reports.test "has the cost the books have" | Per dish is after ingredients, commission and card fees, not full net |
+| 7.18.14 | D | Daily true profit per branch, channel, dish | done | Each dish has its full net profit: wages, rent and other costs of the books shared by sales, adding up to the books (api:insights/application/reports.ts, domain/net-profit.ts; till-to-reports.test) | The share is by sales, not by time or space; not for one food group or hour |
 
 ## 7.19 Staff, rota and payroll
 
@@ -409,13 +409,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21.2 | M | Best and worst sellers, food and drinks apart | done | /reports/items (food and drinks apart, by hour) and the owner's home; till-to-reports.test.ts `ranks food and drinks apart`; e2e/insights.spec.ts | On claude/insights |
 | 7.21.3 | M | Voids, comps, discounts, refunds report | done | /reports/voids, /reports/discounts (with comps), /reports/refunds; till-to-reports.test.ts; e2e/insights.spec.ts | On claude/insights |
 | 7.21.4 | M | Live owner app with daily summary by WhatsApp or email | done | owner home made for a phone; closing summary in the app, on the phone and by email with its figures; api:insights/application/summary.ts; insights/alerts.test.ts; platform/notices/notices.test.ts | On claude/insights. WhatsApp carries the kind and a link, not the figures. The email and WhatsApp services were only tried with the practice senders |
-| 7.21.5 | M | Every report exports to Excel and PDF; figures match | partly | /reports: Excel, CSV, print (PDF from the browser); till-to-reports.test.ts ties them to the ledger and the VAT return | No print on /money/payouts and /money/e-invoicing. A printed report stops at 500 rows |
+| 7.21.5 | M | Every report exports to Excel and PDF; figures match | done | Every report exports to Excel and CSV and prints all its rows; payouts and e-invoicing print too (web:features/insights/printing.ts) | PDF is the browser’s print |
 | 7.21.6 | S | Alerts: low stock, high void, cash short, late order, device offline, price rise, negative margin | done | /settings/alerts, /account (phone, email, WhatsApp, quiet hours); insights/alerts.test.ts, insights/two-servers.test.ts, platform/notices/notices.test.ts; e2e/insights.spec.ts | On claude/insights. Web Push was never tried against a real push service or an iPhone |
 | 7.21.7 | S | Compare with last week, year, Ramadan, holidays | done | compare with week, month, year, the Ramadan before and the same public holiday; insights/domain/domain.test.ts, till-to-reports.test.ts | On claude/insights. 2026 holiday dates are estimates |
-| 7.21.8 | S | Custom report builder; scheduled reports | partly | scheduled reports under /settings/alerts, as Excel by email with a sign-in link; insights/schedules.test.ts; e2e/insights.spec.ts | No custom report builder |
+| 7.21.8 | S | Custom report builder; scheduled reports | done | A report built from one grouping, its columns and a channel, kept by name, beside the scheduled reports (api:insights/application/custom-reports.ts, web:reports/custom) | One grouping at a time; a saved report cannot be scheduled |
 | 7.21.9 | S | Sales forecast | done | /reports/forecast, with how far off it was last week; insights/domain/domain.test.ts, insights/alerts.test.ts; e2e/insights.spec.ts | On claude/insights |
-| 7.21.10 | D | Ask in Arabic or English | missing | - | All |
-| 7.21.11 | D | Suggested actions with value, approved first | missing | only fixed advice per group on /stock/menu | All |
+| 7.21.10 | D | Ask in Arabic or English | done | Questions in English or Arabic about known topics, periods, branches and dishes, answered with a report and its figures, and said when not understood (api:insights/domain/question.ts, web:reports/ask) | No language service yet: it plugs in behind QuestionReader |
+| 7.21.11 | D | Suggested actions with value, approved first | done | Price rises (at most 15%) and dishes to take off, each with its value over four weeks, applied only when approved; Not now hides it for 30 days (api:insights/application/suggestions.ts, web:reports/actions) | Only menu prices and dishes: no actions on stock, staff or suppliers |
 
 ## 7.22 Segment packs
 

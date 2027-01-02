@@ -1,4 +1,10 @@
-import { type CompareWith, type InsightReport, insightsApi, type ReportKind } from '@mubinflow/contracts'
+import {
+  type CompareWith,
+  type InsightQuery,
+  type InsightReport,
+  insightsApi,
+  type ReportKind,
+} from '@mubinflow/contracts'
 import { ArrowDownRight, ArrowUpRight, FileDown } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -22,14 +28,30 @@ import { FeesCard } from './fees.tsx'
 import { useReportFilter } from './filters.tsx'
 import { changeBp, useReportText } from './format.ts'
 
-/** A screen shows this many rows. Excel, CSV and print have them all. */
+import { usePrinting } from './printing.ts'
+
+/** A screen shows this many rows. Excel, CSV and paper have them all. */
 const SHOWN = 500
 /** Reports whose rows follow an order worth a picture, with the column drawn. */
-const CHARTED: Partial<Record<ReportKind, string>> = { days: 'net', hours: 'net', weekdays: 'net' }
+const CHARTED: Partial<Record<ReportKind, string>> = {
+  days: 'net',
+  hours: 'net',
+  weekdays: 'net',
+  prime: 'prime',
+}
 const GROUPED: readonly ReportKind[] = ['items', 'sections', 'profit_dishes', 'profit_channels']
 const PROFIT: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
 
-export function ReportView({ kind }: { kind: ReportKind }) {
+export function ReportView({
+  kind,
+  extra,
+  heading,
+}: {
+  kind: ReportKind
+  /** More of the question than the filter bar asks, and what to call the first column then. */
+  extra?: Partial<InsightQuery>
+  heading?: string
+}) {
   const t = useT('insights')
   const filter = useReportFilter()
   const [group, setGroup] = useState<'food' | 'drinks' | ''>('')
@@ -39,6 +61,7 @@ export function ReportView({ kind }: { kind: ReportKind }) {
     params: { report: kind },
     query: {
       ...filter.query,
+      ...extra,
       ...(group && GROUPED.includes(kind) ? { group } : {}),
       ...(hour && GROUPED.includes(kind) ? { hour: Number(hour) } : {}),
     },
@@ -74,16 +97,25 @@ export function ReportView({ kind }: { kind: ReportKind }) {
       )}
       {PROFIT.includes(kind) && can('insights.manage_alerts') && <FeesCard />}
       <QueryView query={query}>
-        {(report) => <Report report={report} compare={filter.query.compare} />}
+        {(report) => <Report report={report} compare={filter.query.compare} heading={heading} />}
       </QueryView>
     </>
   )
 }
 
-function Report({ report, compare }: { report: InsightReport; compare: CompareWith }) {
+function Report({
+  report,
+  compare,
+  heading,
+}: {
+  report: InsightReport
+  compare: CompareWith
+  heading?: string | undefined
+}) {
   const t = useT('insights')
   const format = useFormat()
   const text = useReportText()
+  const printing = usePrinting()
   const kind = report.report
   const charted = CHARTED[kind]
   const chartAt = report.columns.findIndex((c) => c.key === charted)
@@ -99,7 +131,10 @@ function Report({ report, compare }: { report: InsightReport; compare: CompareWi
   }
   const name = `${kind}-${report.range.from}-${report.range.to}`
   const sheet = [
-    { header: t(`report.${kind}`), value: (row: InsightReport['rows'][number]) => text.rowName(kind, row) },
+    {
+      header: heading ?? t(`report.${kind}`),
+      value: (row: InsightReport['rows'][number]) => text.rowName(kind, row),
+    },
     ...report.columns.map((column, i) => ({
       header:
         column.kind === 'money'
@@ -123,7 +158,7 @@ function Report({ report, compare }: { report: InsightReport; compare: CompareWi
       }),
     ),
   ]
-  const shown = report.rows.slice(0, SHOWN)
+  const shown = printing ? report.rows : report.rows.slice(0, SHOWN)
 
   return (
     <div className="grid gap-4">
@@ -186,17 +221,17 @@ function Report({ report, compare }: { report: InsightReport; compare: CompareWi
       )}
       {/* A wide report scrolls sideways on a phone, so the keyboard must be able to reach it. */}
       <section
-        aria-label={t('report.table', { name: t(`report.${kind}`) })}
+        aria-label={t('report.table', { name: heading ?? t(`report.${kind}`) })}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs the keyboard
         tabIndex={0}
         className="overflow-x-auto rounded-card border border-line bg-surface"
       >
         <table className="w-full border-collapse text-start">
-          <caption className="sr-only">{t(`report.${kind}`)}</caption>
+          <caption className="sr-only">{heading ?? t(`report.${kind}`)}</caption>
           <thead>
             <tr className="border-b border-line text-sm text-ink-soft">
               <th scope="col" className="px-3 py-2.5 text-start font-medium">
-                {t(`report.${kind}`)}
+                {heading ?? t(`report.${kind}`)}
               </th>
               {report.columns.map((column) => (
                 <th
@@ -249,7 +284,7 @@ function Report({ report, compare }: { report: InsightReport; compare: CompareWi
           </tfoot>
         </table>
       </section>
-      {report.rows.length > SHOWN && (
+      {report.rows.length > shown.length && (
         <p className="text-sm text-ink-soft">{t('report.more', { count: report.rows.length - SHOWN })}</p>
       )}
     </div>

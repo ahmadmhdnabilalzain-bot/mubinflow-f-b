@@ -3,10 +3,12 @@ import { addDays } from '@mubinflow/core'
 import { holidayYear } from '@mubinflow/uae-rules'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { bookedParties } from '../../reservations/index.ts'
+import { eventValues } from '../../segments/index.ts'
 import { averageMiss, type DayHistory, estimate } from '../domain/forecast.ts'
 import { branchesFor } from './access.ts'
 import { tradingDay } from './signals.ts'
-import { within } from './totals.ts'
+import { type Scope, within } from './totals.ts'
 
 const holidaysAround = (day: string): Set<string> => {
   const year = Number(day.slice(0, 4))
@@ -41,5 +43,46 @@ export async function forecast(ctx: Ctx, branchId?: string): Promise<SalesForeca
       actualFils: history.get(date)?.salesFils ?? 0,
     }
   })
-  return { days, lastWeek, missBp: averageMiss(lastWeek) }
+  const perGuestFils = await spendPerGuest(ctx, {
+    from: addDays(today, -28),
+    to: addDays(today, -1),
+    branchIds,
+  })
+  const until = addDays(today, 6)
+  const booked = new Map<string, number>()
+  const events = new Map<string, number>()
+  for (const branchId of branchIds) {
+    const here = ctx.inBranch(branchId)
+    for (const b of await bookedParties(here, today, until)) {
+      booked.set(b.businessDay, (booked.get(b.businessDay) ?? 0) + b.partySize)
+    }
+    for (const e of await eventValues(here, today, until))
+      events.set(e.day, (events.get(e.day) ?? 0) + e.totalFils)
+  }
+  return {
+    days: days.map((d) => {
+      const bookedGuests = booked.get(d.date) ?? 0
+      return {
+        ...d,
+        bookedGuests,
+        bookedValueFils: perGuestFils === null ? null : bookedGuests * perGuestFils,
+        eventsFils: events.get(d.date) ?? 0,
+      }
+    }),
+    perGuestFils,
+    lastWeek,
+    missBp: averageMiss(lastWeek),
+  }
+}
+
+/** Fewer counted guests than this say nothing about what one spends. */
+const NEEDED_GUESTS = 50
+
+/** From bills that say how many sat down, so that a bill without guests does not make one look rich. */
+async function spendPerGuest(ctx: Ctx, scope: Scope): Promise<number | null> {
+  const { rows } = await sql<{ net: string | null; guests: string | null }>`
+    select sum(s.net_fils) as net, sum(s.covers) as guests from insights.sale s
+    where ${within(scope, 's')} and s.covers > 0 and s.order_id is not null`.execute(ctx.tx)
+  const guests = Number(rows[0]?.guests ?? 0)
+  return guests >= NEEDED_GUESTS ? Math.round(Number(rows[0]?.net ?? 0) / guests) : null
 }

@@ -80,6 +80,24 @@ export function ForecastView() {
                   </li>
                 ))}
               </ul>
+              {day && (day.bookedGuests > 0 || day.eventsFils > 0) && (
+                <ul className="grid gap-1" data-testid="booked-value">
+                  {day.bookedGuests > 0 && (
+                    <li>
+                      {day.bookedValueFils === null
+                        ? t('forecast.booked', { count: day.bookedGuests })
+                        : t('forecast.booked_value', {
+                            count: day.bookedGuests,
+                            amount: format.money(day.bookedValueFils),
+                            each: format.money(data.perGuestFils ?? 0),
+                          })}
+                    </li>
+                  )}
+                  {day.eventsFils > 0 && (
+                    <li>{t('forecast.events_value', { amount: format.money(day.eventsFils) })}</li>
+                  )}
+                </ul>
+              )}
               {day && day.hours.length > 0 && (
                 <div className="rounded-card border border-line bg-surface p-4">
                   <ColumnChart

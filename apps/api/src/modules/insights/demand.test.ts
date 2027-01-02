@@ -1,4 +1,5 @@
 import {
+  catalogApi,
   cateringApi,
   floorApi,
   insightsApi,
@@ -193,6 +194,62 @@ describe('dishes to expect', () => {
     const found = await co.owner.call(insightsApi.branchCauses, {})
     expect(found).toMatchObject({ leaderId: null, needed: 7 })
     expect(found.branches).toEqual([expect.objectContaining({ tradingDays: 4, causes: [] })])
+  })
+
+  it('suggests a price, changes nothing until approved, and then leaves the dish alone', async () => {
+    t.clock.set('2027-01-30T11:00:00Z')
+    const list = () => co.owner.call(insightsApi.suggestedActions, {})
+    // Four trading days are not enough to advise on.
+    expect(await list()).toMatchObject({ enough: false, actions: [] })
+    for (const day of ['2027-01-09', '2027-01-16', '2027-01-23']) await sellOn(day, 3)
+    t.clock.set('2027-01-30T11:00:00Z')
+    // A dish whose ingredients now take far more than the venue aims for.
+    const recipe = (grams: number) =>
+      co.owner.call(stockApi.saveRecipe, {
+        params: { kind: 'item', id: menu.items.margherita },
+        body: {
+          outputQty: 1_000,
+          lines: [{ ingredientId: flourId, qty: grams * 1_000 }],
+        },
+      })
+    const flourId = (await co.owner.call(insightsApi.whatIf, { query: {} })).ingredients.find(
+      (i) => i.name === 'Pizza flour',
+    )?.id as string
+    await recipe(5_000)
+    const advised = await list()
+    const [action] = advised.actions
+    expect(action).toMatchObject({ kind: 'raise_price', menuItemId: menu.items.margherita, costFils: 2_000 })
+    expect(action?.worthFils).toBeGreaterThan(0)
+    const price = async () =>
+      (await co.owner.call(catalogApi.getItem, { params: { id: menu.items.margherita } })).priceFils
+    const before = await price()
+    expect(before).toBe(action?.priceFils)
+    await expect(
+      co.owner.call(insightsApi.raisePrice, {
+        body: { menuItemId: menu.items.margherita, priceFils: before * 3 },
+      }),
+    ).rejects.toMatchObject({ code: 'suggestion_changed' })
+    await co.owner.call(insightsApi.raisePrice, {
+      body: { menuItemId: menu.items.margherita, priceFils: action?.newPriceFils as number },
+    })
+    expect(await price()).toBe(action?.newPriceFils)
+    expect((await list()).actions).toEqual([])
+  })
+
+  it('puts money on the bookings once enough guests have been counted', async () => {
+    t.clock.set('2027-01-30T12:00:00Z')
+    const early = await co.owner.call(insightsApi.forecast, { query: {} })
+    // Counter sales here name no guests, so nothing says what one spends.
+    expect(early.perGuestFils).toBeNull()
+    const friday = early.days.find((d) => d.date === '2027-02-05')
+    expect(friday).toMatchObject({ bookedValueFils: null })
+    expect(friday?.bookedGuests).toBeGreaterThan(0)
+    expect(friday?.eventsFils).toBeGreaterThan(0)
+    await t.as(co, (ctx) => ctx.tx.updateTable('insights.sale').set({ covers: 10 }).execute())
+    const later = await co.owner.call(insightsApi.forecast, { query: {} })
+    const day = later.days.find((d) => d.date === '2027-02-05')
+    expect(day?.bookedValueFils).toBe((day?.bookedGuests ?? 0) * (later.perGuestFils ?? 0))
+    expect(later.perGuestFils).toBeGreaterThan(0)
   })
 
   it('is not shown to a waiter', async () => {
