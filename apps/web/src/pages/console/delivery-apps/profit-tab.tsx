@@ -5,6 +5,7 @@ import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { EmptyState, ExportButton, PrintButton, QueryView, Table, TextField } from '@/shared/ui'
+import { AdSpendCard } from './ads-card.tsx'
 
 export function ProfitTab() {
   const t = useT('channels')
@@ -13,7 +14,14 @@ export function ProfitTab() {
   const [from, setFrom] = useState(() => addDays(localDate(new Date()), -29))
   const rows = useApi(channelsApi.profit, { query: { from, to } })
   const money = (
-    key: 'salesFils' | 'discountFils' | 'commissionFils' | 'packagingFils' | 'foodFils' | 'profitFils',
+    key:
+      | 'salesFils'
+      | 'discountFils'
+      | 'commissionFils'
+      | 'packagingFils'
+      | 'foodFils'
+      | 'adsFils'
+      | 'profitFils',
   ) =>
     ({
       salesFils: 'sales',
@@ -21,6 +29,7 @@ export function ProfitTab() {
       commissionFils: 'commission',
       packagingFils: 'packaging',
       foodFils: 'food',
+      adsFils: 'ads',
       profitFils: 'left',
     })[key]
   const columns = [
@@ -29,6 +38,7 @@ export function ProfitTab() {
     'commissionFils',
     'packagingFils',
     'foodFils',
+    'adsFils',
     'profitFils',
   ] as const
   return (
@@ -92,6 +102,7 @@ export function ProfitTab() {
           )
         }
       </QueryView>
+      <AdSpendCard from={from} to={to} />
     </div>
   )
 }
