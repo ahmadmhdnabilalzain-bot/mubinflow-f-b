@@ -46,7 +46,10 @@ for (const lang of ['en', 'ar'] as const) {
   test(`a whole sale by keyboard, and by scanner (${lang})`, async ({ page }) => {
     const { company, menu } = await venue(page)
     await giveBarcode(company, menu.items.latte, '6291000000017')
-    const words = lang === 'en' ? { typed: 'lat', paid: 'Paid' } : { typed: 'لا', paid: 'تم الدفع' }
+    const words =
+      lang === 'en'
+        ? { typed: 'lat', paid: 'Paid', dish: /^Latte/ }
+        : { typed: 'لا', paid: 'تم الدفع', dish: /^لاتيه/ }
     if (lang === 'ar') await useArabic(page)
     await page.goto('/pos/counter')
     await expect(page.getByRole('searchbox')).toBeVisible()
@@ -68,8 +71,10 @@ for (const lang of ['en', 'ar'] as const) {
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/pos\/counter$/)
 
-    // By scanner: its digits and Enter, twice, with nothing aimed at first.
-    await expect(page.getByRole('searchbox')).toBeVisible()
+    // By scanner: its digits and Enter, twice, with nothing aimed at first. The dishes are on the screen by then.
+    await expect(page.getByRole('button', { name: words.dish }).first()).toBeVisible()
+    // A number nothing here has must not stay in the way of the next one.
+    await page.keyboard.type('5000000000000\n')
     await page.keyboard.type('6291000000017\n')
     await page.keyboard.type('6291000000017\n')
     const basket = page.locator('section', { has: page.locator('ul') }).last()
