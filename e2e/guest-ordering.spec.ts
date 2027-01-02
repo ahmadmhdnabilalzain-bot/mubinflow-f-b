@@ -124,7 +124,7 @@ test('the owner sets up the online shop and somebody orders a delivery', async (
   await dialog(guest).getByLabel('Building, flat and street').fill('Tower 3, flat 1204')
   await expectGoodPage(guest)
   await dialog(guest)
-    .getByRole('button', { name: /^Place the order · AED 30\.00/ })
+    .getByRole('button', { name: /^Place the order · AED\s30\.00/ })
     .click()
   await expect(guest.getByText(/Order \d+ is with the kitchen/)).toBeVisible()
   await expectGoodPage(guest)
