@@ -764,6 +764,27 @@ export interface ChannelsStore {
   rowNode: string | null
 }
 
+export interface ComplianceAlcoholSale {
+  id: string
+  companyId: string
+  branchId: string
+  documentId: string
+  lineId: string
+  documentNumber: string
+  credit: boolean
+  soldAt: string
+  businessDay: string
+  itemName: string
+  itemNameAr: string | null
+  qty: number
+  netFils: number
+  vatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceBatch {
   id: string
   companyId: string
@@ -6898,6 +6919,7 @@ export interface DB {
   'channels.statement': ChannelsStatement
   'channels.statementLine': ChannelsStatementLine
   'channels.store': ChannelsStore
+  'compliance.alcoholSale': ComplianceAlcoholSale
   'compliance.batch': ComplianceBatch
   'compliance.checkPlan': ComplianceCheckPlan
   'compliance.chemical': ComplianceChemical

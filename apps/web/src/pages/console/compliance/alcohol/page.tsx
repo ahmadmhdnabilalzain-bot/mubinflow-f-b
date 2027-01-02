@@ -5,7 +5,7 @@ import { useSession } from '@/entities/session'
 import { dubaiToday } from '@/features/compliance/common'
 import { IdCheckDialog } from '@/features/compliance/id-check-dialog'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
@@ -73,6 +73,7 @@ export default function ServingPage() {
               {(branch.emirate === 'DXB' || branch.emirate === 'SHJ') && can('compliance.manage') && (
                 <Ramadan settings={data.settings} />
               )}
+              {can('compliance.alcohol_report') && branch.alcoholLicensed && <AlcoholSales />}
               <h2 className="font-semibold">{t('serving.log')}</h2>
               {data.checks.length === 0 ? (
                 <EmptyState title={t('serving.log_empty')} body={t('serving.log_empty_body')} />
@@ -329,6 +330,111 @@ function Ramadan({ settings }: { settings: ServingSettings }) {
           </Button>
         </div>
       </form>
+    </Card>
+  )
+}
+
+/** The records of alcohol sold, received and held that the licence holder may be asked for. */
+function AlcoholSales() {
+  const t = useT('compliance')
+  const format = useFormat()
+  const name = useLocalName()
+  const [from, setFrom] = useState(() => dubaiToday(-29))
+  const [to, setTo] = useState(() => dubaiToday())
+  const report = useApi(complianceApi.alcoholReport, { query: { from, to }, keepPrevious: true })
+  const amount = (qty: number, unit?: string | null) =>
+    [format.number(qty / 1000), unit ? t(`alcohol.unit.${unit}`) : ''].filter(Boolean).join(' ')
+  const sales = report.data?.sales ?? []
+  return (
+    <Card title={t('alcohol.title')}>
+      <div className="grid gap-4">
+        <p className="text-ink-soft">{t('alcohol.intro')}</p>
+        <div className="flex flex-wrap items-end gap-3 print:hidden">
+          <TextField
+            type="date"
+            label={t('period.from')}
+            value={from}
+            max={to}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+          <TextField
+            type="date"
+            label={t('period.to')}
+            value={to}
+            min={from}
+            onChange={(e) => setTo(e.target.value)}
+          />
+          <ExportButton
+            fileName={t('alcohol.title')}
+            rows={sales}
+            columns={[
+              { header: t('records.when'), value: (s) => format.dateTime(s.soldAt) },
+              { header: t('alcohol.document'), value: (s) => s.documentNumber },
+              { header: t('alcohol.item'), value: (s) => name(s) },
+              { header: t('alcohol.quantity'), value: (s) => s.qty / 1000 },
+              { header: t('alcohol.net'), value: (s) => s.netFils / 100 },
+              { header: t('alcohol.vat'), value: (s) => s.vatFils / 100 },
+            ]}
+          />
+          <PrintButton />
+        </div>
+        <QueryView query={report}>
+          {(data) => (
+            <div className="grid gap-4">
+              <p className="font-semibold">
+                {t('alcohol.total', {
+                  value: format.money(data.sales.reduce((sum, s) => sum + s.netFils, 0)),
+                })}
+              </p>
+              {data.sales.length === 0 ? (
+                <EmptyState title={t('alcohol.none')} body={t('alcohol.none_body')} />
+              ) : (
+                <Table
+                  caption={t('alcohol.title')}
+                  rows={data.sales}
+                  rowKey={(s) => s.id}
+                  columns={[
+                    { key: 'when', header: t('records.when'), cell: (s) => format.dateTime(s.soldAt) },
+                    { key: 'item', header: t('alcohol.item'), cell: (s) => name(s) },
+                    { key: 'qty', header: t('alcohol.quantity'), cell: (s) => amount(s.qty) },
+                    { key: 'net', header: t('alcohol.net'), cell: (s) => format.money(s.netFils) },
+                    {
+                      key: 'doc',
+                      header: t('alcohol.document'),
+                      optional: true,
+                      cell: (s) => s.documentNumber,
+                    },
+                  ]}
+                />
+              )}
+              {data.received.length > 0 && (
+                <Table
+                  caption={t('alcohol.received')}
+                  rows={data.received}
+                  rowKey={(r) => r.id}
+                  columns={[
+                    { key: 'when', header: t('records.when'), cell: (r) => format.date(r.receivedOn) },
+                    { key: 'item', header: t('alcohol.item'), cell: (r) => name(r) },
+                    { key: 'qty', header: t('alcohol.quantity'), cell: (r) => amount(r.qty, r.baseUnit) },
+                    { key: 'from', header: t('alcohol.supplier'), cell: (r) => r.supplierName ?? '' },
+                  ]}
+                />
+              )}
+              {data.stock.length > 0 && (
+                <Table
+                  caption={t('alcohol.in_stock')}
+                  rows={data.stock}
+                  rowKey={(s) => s.ingredientId}
+                  columns={[
+                    { key: 'item', header: t('alcohol.item'), cell: (s) => name(s) },
+                    { key: 'qty', header: t('alcohol.in_stock'), cell: (s) => amount(s.qty, s.baseUnit) },
+                  ]}
+                />
+              )}
+            </div>
+          )}
+        </QueryView>
+      </div>
     </Card>
   )
 }

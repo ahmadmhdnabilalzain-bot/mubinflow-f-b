@@ -1,5 +1,6 @@
 import { complianceApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { alcoholReport } from '../application/alcohol.ts'
 import {
   addEquipmentEvent,
   addPlan,
@@ -96,6 +97,7 @@ export function complianceRoutes(implement: Implement): void {
 
   implement(complianceApi.oilCollections, (ctx) => oilCollections(ctx))
   implement(complianceApi.addOilCollection, (ctx, { body }) => addOilCollection(ctx, body))
+  implement(complianceApi.alcoholReport, (ctx, { query }) => alcoholReport(ctx, query))
   implement(complianceApi.visits, (ctx) => listVisits(ctx))
   implement(complianceApi.addVisit, (ctx, { body }) => addVisit(ctx, body))
   implement(complianceApi.closeViolation, (ctx, { params, body }) => closeViolation(ctx, params.id, body))

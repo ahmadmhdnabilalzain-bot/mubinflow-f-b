@@ -730,6 +730,46 @@ export const OilCollection = z.object({
 })
 export type OilCollection = z.infer<typeof OilCollection>
 
+export const AlcoholReport = z.object({
+  /** One row a line sold. Credit notes are their own rows with minus figures. Quantities in thousandths. */
+  sales: z.array(
+    z.object({
+      id: Id,
+      soldAt: IsoDateTime,
+      businessDay: IsoDate,
+      documentNumber: z.string(),
+      credit: z.boolean(),
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      netFils: z.int(),
+      vatFils: z.int(),
+    }),
+  ),
+  received: z.array(
+    z.object({
+      id: Id,
+      receivedOn: IsoDate,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      supplierName: z.string().nullable(),
+      qty: z.int(),
+      baseUnit: z.enum(['g', 'ml', 'pc']).nullable(),
+    }),
+  ),
+  /** In stock now, not at the end of the period. */
+  stock: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      baseUnit: z.enum(['g', 'ml', 'pc']),
+    }),
+  ),
+})
+export type AlcoholReport = z.infer<typeof AlcoholReport>
+
 export const Inspection = z.object({
   oilCollections: z.array(OilCollection),
   from: IsoDate,
@@ -1102,6 +1142,15 @@ export const complianceApi = {
     ...branch,
     body: OilCollectionInput,
     response: z.object({ id: Id }),
+  }),
+  alcoholReport: endpoint({
+    method: 'GET',
+    path: '/compliance/alcohol-report',
+    summary: 'Alcohol sold, received and in stock, for the holder of the licence',
+    access: 'compliance.alcohol_report',
+    ...branch,
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: AlcoholReport,
   }),
   visits: endpoint({
     method: 'GET',

@@ -585,5 +585,21 @@
   "sign.shisha": "No shisha under 18",
   "sign.unknown": "There is no such sign",
   "sign.print": "Print the sign",
-  "topic.oil": "Used cooking oil"
+  "topic.oil": "Used cooking oil",
+  "alcohol.title": "Alcohol sales report",
+  "alcohol.intro": "Alcohol sold, received and in stock in this branch, for the holder of the licence.",
+  "alcohol.document": "Invoice",
+  "alcohol.item": "Drink",
+  "alcohol.quantity": "Quantity",
+  "alcohol.net": "Value without VAT",
+  "alcohol.vat": "VAT",
+  "alcohol.total": "Sold in this period: {value} without VAT",
+  "alcohol.none": "No alcohol sold in this period",
+  "alcohol.none_body": "Sales appear here when a bill with alcohol is paid.",
+  "alcohol.received": "Received in this period",
+  "alcohol.supplier": "Supplier",
+  "alcohol.in_stock": "In stock now",
+  "alcohol.unit.g": "g",
+  "alcohol.unit.ml": "ml",
+  "alcohol.unit.pc": "pc"
 }

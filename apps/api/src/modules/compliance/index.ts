@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { noteAlcoholSales } from './application/alcohol.ts'
 import { dailyReminders, followBranches, refreshList, warnMissedChecks } from './application/reminders.ts'
 import { setUpCompliance } from './application/setup.ts'
 import { followStaffCertificatesHere } from './application/staff-certificates.ts'
@@ -46,6 +47,12 @@ export const complianceModule: AppModule = {
     ),
     on('channels.delivery_overtime', 'compliance.note_slow_delivery', (ctx, payload) =>
       noteSlowDelivery(ctx, payload),
+    ),
+    on('tax.invoice_issued', 'compliance.alcohol_sold', (ctx, invoice) =>
+      noteAlcoholSales(ctx, invoice, false),
+    ),
+    on('tax.credit_note_issued', 'compliance.alcohol_credited', (ctx, note) =>
+      noteAlcoholSales(ctx, note, true),
     ),
     on('ordering.lines_sent', 'compliance.note_sent_lines', (ctx, payload, event) =>
       noteSentLines(ctx, payload, event.occurredAt),

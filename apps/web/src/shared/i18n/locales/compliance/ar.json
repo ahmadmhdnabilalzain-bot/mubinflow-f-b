@@ -629,5 +629,21 @@
   "sign.shisha": "ممنوع تقديم الشيشة لمن هم دون 18 عاماً",
   "sign.unknown": "لا توجد لافتة بهذا الاسم",
   "sign.print": "اطبع اللافتة",
-  "topic.oil": "زيت الطهي المستعمل"
+  "topic.oil": "زيت الطهي المستعمل",
+  "alcohol.title": "تقرير مبيعات الكحول",
+  "alcohol.intro": "الكحول المبيع والمستلم والموجود في مخزون هذا الفرع، لصاحب الرخصة.",
+  "alcohol.document": "الفاتورة",
+  "alcohol.item": "المشروب",
+  "alcohol.quantity": "الكمية",
+  "alcohol.net": "القيمة دون الضريبة",
+  "alcohol.vat": "ضريبة القيمة المضافة",
+  "alcohol.total": "المبيعات في هذه الفترة: {value} دون الضريبة",
+  "alcohol.none": "لا مبيعات كحول في هذه الفترة",
+  "alcohol.none_body": "تظهر المبيعات هنا عند دفع فاتورة تحتوي على كحول.",
+  "alcohol.received": "المستلم في هذه الفترة",
+  "alcohol.supplier": "المورد",
+  "alcohol.in_stock": "الموجود الآن في المخزون",
+  "alcohol.unit.g": "غ",
+  "alcohol.unit.ml": "مل",
+  "alcohol.unit.pc": "قطعة"
 }
