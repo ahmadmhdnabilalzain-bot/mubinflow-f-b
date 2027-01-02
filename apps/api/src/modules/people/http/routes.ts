@@ -3,6 +3,9 @@ import type { Implement } from '../../../platform/http.ts'
 import * as announcements from '../application/announcements.ts'
 import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
+import * as costs from '../application/costs.ts'
+import * as firstDay from '../application/first-day.ts'
+import * as handover from '../application/handover.ts'
 import * as help from '../application/help.ts'
 import * as hiring from '../application/hiring.ts'
 import * as leave from '../application/leave.ts'
@@ -14,6 +17,7 @@ import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
 import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
+import * as strain from '../application/strain.ts'
 import { giveSubstituteDay, substituteDays } from '../application/substitute.ts'
 import * as suggestion from '../application/suggest.ts'
 import * as tasks from '../application/tasks.ts'
@@ -103,6 +107,21 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.translateNote, (ctx, { params, body }) =>
     staffNotes.translateNote(ctx, params.id, body.lang),
   )
+  implement(peopleApi.handovers, (ctx) => handover.latest(ctx))
+  implement(peopleApi.writeHandover, (ctx, { body }) => handover.write(ctx, body))
+  implement(peopleApi.signHandover, (ctx, { params }) => handover.sign(ctx, params.id))
+  implement(peopleApi.handoverBook, (ctx) => handover.book(ctx))
+  implement(peopleApi.myFirstDay, (ctx) => firstDay.myFirstDay(ctx))
+  implement(peopleApi.tickFirstDay, (ctx, { params, body }) =>
+    firstDay.tickFirstDay(ctx, params.id, body.task),
+  )
+  implement(peopleApi.firstDays, (ctx) => firstDay.firstDays(ctx))
+  implement(peopleApi.startFirstDay, (ctx, { body }) => firstDay.startFirstDay(ctx, body))
+  implement(peopleApi.signFirstDay, (ctx, { params }) => firstDay.signFirstDay(ctx, params.id))
+  implement(peopleApi.staffCosts, (ctx) => costs.staffCosts(ctx))
+  implement(peopleApi.saveStaffCostPrices, (ctx, { body }) => costs.saveCostPrices(ctx, body))
+  implement(peopleApi.strain, (ctx) => strain.strainView(ctx))
+  implement(peopleApi.saveStrainLimits, (ctx, { body }) => strain.saveStrainLimits(ctx, body))
   implement(peopleApi.procedures, (ctx) => help.procedures(ctx))
   implement(peopleApi.saveProcedure, (ctx, { params, body }) => help.saveProcedure(ctx, params.id, body))
   implement(peopleApi.findHelp, (ctx, { query }) => help.findHelp(ctx, query.q))

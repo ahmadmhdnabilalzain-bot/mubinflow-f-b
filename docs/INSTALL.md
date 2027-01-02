@@ -109,6 +109,8 @@ Not carried: who is signed in, keys of other software that calls the API (make n
 
 ## A computer that broke
 
+One page with pictures, for the person in the venue: `docs/guides/venue-server-replacement.md` (Arabic: `.ar.md`).
+
 - **With the cloud** (nothing is restored, the cloud has everything): install the new computer with the cloud address left empty, then in the cloud choose Settings, Venue servers, Move to the cloud, "The computer is lost or broken", connect a server, and type the code on the new computer. Invoices go on with a new prefix.
 - **Without a cloud:** install the new computer and give the copy folder and the recovery key: in the Windows installer, or on Linux `./install.sh` and then `./recover.sh /mnt/usb <recovery key>`.
 

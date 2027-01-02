@@ -1,14 +1,8 @@
 import type { Allergen, Channel, SellableItem } from '@mubinflow/contracts'
-import type { Fils } from '@mubinflow/core'
+import { dishAllergens, type Fils } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError } from '../../../platform/errors.ts'
-import {
-  allergensWith,
-  checkOptions,
-  type LineRequest,
-  lineAmount,
-  SelectionError,
-} from '../domain/selection.ts'
+import { checkOptions, type LineRequest, lineAmount, SelectionError } from '../domain/selection.ts'
 import { sellableMenu } from './sellable-menu.ts'
 
 export interface ResolvedOption {
@@ -74,16 +68,10 @@ export async function resolveLines(
         removesTag: option.removesTag,
         ...(onSide ? { onSide } : {}),
       })),
-      // What an option takes out cannot take out what is there because of a substitute.
-      allergens: [
-        ...new Set([
-          ...allergensWith(
-            item,
-            picked.map((p) => p.option),
-          ),
-          ...item.substituteAllergens,
-        ]),
-      ],
+      allergens: dishAllergens(
+        item,
+        picked.map((p) => p.option),
+      ),
     }
   }
   const sumOptions = (options: readonly ResolvedOption[]) =>

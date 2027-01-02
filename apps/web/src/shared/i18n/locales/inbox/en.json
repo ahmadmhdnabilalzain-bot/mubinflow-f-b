@@ -341,6 +341,7 @@
   "kind.staff_alert": "Alert to a colleague",
   "kind.quotation": "Quotation",
   "kind.gift_card": "Gift card for a friend",
+  "kind.complaint_followup": "Did we put it right?",
   "kind.table_free": "A table came free",
   "assistant.title": "Assistant on the telephone",
   "assistant.intro": "It answers in Arabic and English and takes table bookings. It says it is a machine, passes to a person whenever asked, and never answers about allergies.",

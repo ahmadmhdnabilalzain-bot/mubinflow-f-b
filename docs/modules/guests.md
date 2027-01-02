@@ -30,6 +30,14 @@ it says that this may be chance. A language model, where one is set up, only wor
 sentence and the offer, never a guest.
 - **Bringing a friend** (`application/referrals.ts`), off until the owner puts an amount on it. A member gets their own link after proving their number on the sign-up page. Both get money off (cashback) only for a friend who was new to us, proved their number and paid a bill of the smallest size within 90 days; a refund takes it back. Staff are left out, and a member is rewarded for a limited number of friends a month. The answer of the sign-up page is the same for a known number. Offers are not asked for in exchange.
 
+## A complaint to the end
+
+Three stars or fewer from our own guest is a complaint (`application/complaint-cases.ts`). It is the feedback row itself.
+It has a deadline from the start (24 hours, set on the page), one person in charge, and on answering it what it cost:
+the credit offered and anything else written down. Where the guest agreed to one message, they are asked some days later
+whether it was put right (`/ask/<token>`). "No" opens it again for the same person with a new deadline. Late ones are
+told once, by the server of the branch. The first answer of the guest stands.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.

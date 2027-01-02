@@ -247,9 +247,13 @@ async function loadItems(
     isDefault: o.isDefault,
     maxQty: o.maxQty,
     soldOut: isOut(o.id),
-    addsAllergens: o.addsAllergens as Allergen[],
+    // What the recipe of an extra holds counts as much as what was ticked on it.
+    addsAllergens: [
+      ...new Set([...(o.addsAllergens as Allergen[]), ...(marks.options.get(o.id)?.allergens ?? [])]),
+    ],
     removesAllergens: o.removesAllergens as Allergen[],
     removesTag: o.removesTag,
+    calories: o.calories,
   })
   const groupShape = (g: (typeof followGroups)[number]) => ({
     id: g.id,

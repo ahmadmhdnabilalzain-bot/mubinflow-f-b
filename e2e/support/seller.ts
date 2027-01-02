@@ -3,6 +3,7 @@ import { buildApp } from '../../apps/api/src/app.ts'
 import { createFirstOwner } from '../../apps/api/src/modules/operator/index.ts'
 import { loadConfig } from '../../apps/api/src/platform/config.ts'
 import { totpCode } from '../../apps/api/src/platform/crypto.ts'
+import { withSystem } from '../../apps/api/src/platform/db.ts'
 import { endFreeDays as endFreeDaysIn } from '../../apps/api/test/billing-fixture.ts'
 import { expect } from './fixtures.ts'
 
@@ -41,4 +42,21 @@ export async function signInToConsole(page: Page, email: string) {
 
 export async function endFreeDays(companyId: string) {
   await inDatabase((app) => endFreeDaysIn(app.services, companyId))
+}
+
+/** As if this server had been running, and been watched, for the last two days. */
+export async function watchedForTwoDays(): Promise<void> {
+  const now = Math.floor(Date.now() / 60_000) * 60_000
+  const minutes = Array.from({ length: 2 * 24 * 60 }, (_, i) => ({
+    minute: new Date(now - i * 60_000).toISOString(),
+  }))
+  await inDatabase((app) =>
+    withSystem(app.services.db, async (tx) => {
+      await tx
+        .insertInto('upkeep.beat')
+        .values(minutes)
+        .onConflict((c) => c.doNothing())
+        .execute()
+    }),
+  )
 }

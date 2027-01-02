@@ -12,6 +12,7 @@ import {
   remindWages,
 } from './application/reminders.ts'
 import { forgetFormerStaff } from './application/retention.ts'
+import { warnStrain } from './application/strain.ts'
 import { peopleRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from people. */
@@ -54,6 +55,7 @@ export const peopleModule: AppModule = {
       each: 'company',
       run: forgetOldApplicants,
     },
+    { name: 'people.too_much', every: { day: '10:00' }, each: 'branch', run: warnStrain },
     { name: 'people.open_tasks', every: { day: '13:00' }, each: 'branch', run: remindOpenTasks },
   ],
 }

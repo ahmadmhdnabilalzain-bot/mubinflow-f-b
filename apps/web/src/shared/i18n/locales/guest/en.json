@@ -403,5 +403,20 @@
   "checkout.food": "Food and drinks",
   "checkout.delivery_fee": "Delivery",
   "charge.municipality_note_added": "A {percent}% municipality fee is added to the bill.",
-  "charge.municipality_note_included": "Prices include a {percent}% municipality fee."
+  "charge.municipality_note_included": "Prices include a {percent}% municipality fee.",
+  "call.manager": "Not happy? Tell the manager quietly",
+  "called.manager": "The manager has been told and will come to you.",
+  "fair.open": "Split fairly",
+  "fair.title": "Fair split",
+  "fair.person": "Person {number}",
+  "fair.remove": "Remove",
+  "fair.drinks": "Drinks alcohol",
+  "fair.child": "Child",
+  "fair.paid": "Paid {amount}",
+  "fair.pay": "Pay {amount}",
+  "fair.add": "Add a person",
+  "fair.confirm": "This is our table",
+  "fair.who_had": "Who had what?",
+  "error.split_changed": "The split was changed. Look at it once more",
+  "error.share_paid": "This share is already paid"
 }

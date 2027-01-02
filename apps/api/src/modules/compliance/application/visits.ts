@@ -3,6 +3,7 @@ import { gradeBelowPermit } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
+import { finesOfViolations } from './fines.ts'
 import { checkFiles, currentBranch, today } from './shared.ts'
 
 export async function listVisits(ctx: Ctx): Promise<Visit[]> {
@@ -91,11 +92,12 @@ export async function addVisit(ctx: Ctx, input: VisitInput) {
     })
     .execute()
   if (violations.length > 0) {
+    const numbered = violations.map((v) => ({ ...v, id: ctx.newId() }))
     await ctx.tx
       .insertInto('compliance.violation')
       .values(
-        violations.map((v) => ({
-          id: ctx.newId(),
+        numbered.map((v) => ({
+          id: v.id,
           companyId: ctx.companyId,
           branchId: ctx.branch,
           visitId: id,
@@ -107,6 +109,16 @@ export async function addVisit(ctx: Ctx, input: VisitInput) {
         })),
       )
       .execute()
+    await finesOfViolations(
+      ctx,
+      input,
+      numbered.map((v) => ({
+        id: v.id,
+        text: v.text,
+        fineFils: v.fineFils ?? 0,
+        photoIds: v.photoIds ?? [],
+      })),
+    )
   }
   const branch = await currentBranch(ctx)
   if (gradeBelowPermit(branch.emirate, today(ctx), input.grade || null)) {

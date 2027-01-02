@@ -339,6 +339,44 @@ export async function spend(
   return { accountId: account.id, balance: before.balance - input.amount, valueFils }
 }
 
+/**
+ * Before money goes back onto a card or from it onto another: a card on hold takes none. Says whether the card has run
+ * out, and how its code ends.
+ */
+export async function returnable(
+  ctx: Ctx,
+  accountId: string,
+): Promise<{ codeEnd: string; expired: boolean }> {
+  const account = await lockedAccount(ctx, { accountId })
+  if (account.held) {
+    throw conflict('card_held', 'This card is held while a card company takes back what was paid for it')
+  }
+  const { codeEnd } = await ctx.tx
+    .selectFrom('guests.valueAccount')
+    .select('codeEnd')
+    .where('id', '=', accountId)
+    .executeTakeFirstOrThrow()
+  return { codeEnd, expired: account.expiresOn !== null && account.expiresOn < localDate(ctx.now) }
+}
+
+/**
+ * A card that had run out is good again, so that money put back on it can be spent. What had lapsed is written off
+ * first, whether or not the night has done so yet: only what comes back is spent. Call before putting the money on.
+ */
+export async function reopenValue(ctx: Ctx, accountId: string, until: string): Promise<void> {
+  await writeOffLapsed(ctx, await lockedAccount(ctx, { accountId }))
+  await ctx.tx
+    .updateTable('guests.valueAccount')
+    .set({ expiresOn: until })
+    .where('id', '=', accountId)
+    .execute()
+  await ctx.audit('guests.value_reopened', {
+    entity: 'value_account',
+    entityId: accountId,
+    details: { until },
+  })
+}
+
 /** Puts back what one spend took, when that payment is undone. Safe to repeat. */
 export async function giveBack(ctx: Ctx, input: { accountId: string; sourceId: string }): Promise<void> {
   const account = await lockedAccount(ctx, { accountId: input.accountId })
@@ -405,16 +443,17 @@ export async function expireValue(ctx: Ctx): Promise<void> {
     .where('companyId', '=', ctx.companyId)
     .where('expiresOn', '<', localDate(ctx.now))
     .execute()
-  for (const { id } of due) {
-    const account = await lockedAccount(ctx, { accountId: id })
-    const left = await totals(ctx, id)
-    if (left.balance <= 0) continue
-    await addValue(ctx, account, {
-      kind: 'expire',
-      amount: -left.balance,
-      valueFils: -left.owedFils,
-      // With the day: money put back on a card that had run out is written off again.
-      sourceKey: `expire:${id}:${localDate(ctx.now)}`,
-    })
-  }
+  for (const { id } of due) await writeOffLapsed(ctx, await lockedAccount(ctx, { accountId: id }))
+}
+
+async function writeOffLapsed(ctx: Ctx, account: Account): Promise<void> {
+  const left = await totals(ctx, account.id)
+  if (left.balance <= 0) return
+  await addValue(ctx, account, {
+    kind: 'expire',
+    amount: -left.balance,
+    valueFils: -left.owedFils,
+    // With the day: money put back on a card that had run out is written off again.
+    sourceKey: `expire:${account.id}:${localDate(ctx.now)}`,
+  })
 }

@@ -2,6 +2,7 @@ import { type AttentionItem, insightsApi, type OwnerHome } from '@mubinflow/cont
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { MissingBranches, OneBranchHere, useReach } from '@/entities/reach'
 import { useSession } from '@/entities/session'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -10,7 +11,9 @@ import { cx } from '@/shared/lib/cx'
 import { Card, ChipGroup, EmptyState, LinkButton, QueryView, SelectField, Stat } from '@/shared/ui'
 import { BarList, ColumnChart } from './charts.tsx'
 import { changeBp } from './format.ts'
-import { ActAndAsk, ProfitSoFar, Staff, Tonight, Yesterday } from './home-cards.tsx'
+import { ActAndAsk, BreakEvenClock, ProfitSoFar, Staff, Tonight, Yesterday } from './home-cards.tsx'
+import { ThreeThings } from './three-things.tsx'
+import { WhyButton } from './why.tsx'
 
 /** The day at a glance, made for a phone held in one hand. */
 export function Dashboard() {
@@ -18,7 +21,10 @@ export function Dashboard() {
   const localName = useLocalName()
   const { me, branch } = useSession()
   const everywhere = me.permissions.includes('insights.view')
-  const [branchId, setBranchId] = useState(everywhere && me.branches.length > 1 ? '' : branch.id)
+  const [chosen, setBranchId] = useState(everywhere && me.branches.length > 1 ? '' : branch.id)
+  // A venue's own server has one branch to show, and no other to choose.
+  const here = useReach()?.here
+  const branchId = here ?? chosen
   const query = useApi(insightsApi.home, {
     query: branchId ? { branchId } : {},
     live: ['tax', 'ordering', 'payments', 'notifications'],
@@ -28,7 +34,9 @@ export function Dashboard() {
   return (
     <div className="grid gap-4 lg:max-w-4xl">
       {/* Past a handful, buttons push the day's figures off a phone: a list takes one line. */}
-      {me.branches.length > 6 && everywhere && (
+      <OneBranchHere />
+      <MissingBranches {...(branchId ? { branchId } : {})} />
+      {me.branches.length > 6 && everywhere && !here && (
         <SelectField
           label={t('common:branch')}
           className="sm:max-w-xs"
@@ -40,7 +48,7 @@ export function Dashboard() {
           ]}
         />
       )}
-      {me.branches.length > 1 && me.branches.length <= 6 && everywhere && (
+      {me.branches.length > 1 && me.branches.length <= 6 && everywhere && !here && (
         <ChipGroup
           label={t('common:branch')}
           value={[branchId || 'all']}
@@ -54,12 +62,13 @@ export function Dashboard() {
           ]}
         />
       )}
-      <QueryView query={query}>{(home) => <Today home={home} />}</QueryView>
+      <ThreeThings branchId={branchId} />
+      <QueryView query={query}>{(home) => <Today home={home} branchId={branchId} />}</QueryView>
     </div>
   )
 }
 
-function Today({ home }: { home: OwnerHome }) {
+function Today({ home, branchId }: { home: OwnerHome; branchId: string }) {
   const t = useT('insights')
   const format = useFormat()
   const change = changeBp(home.salesFils, home.lastWeek.salesFils)
@@ -68,7 +77,26 @@ function Today({ home }: { home: OwnerHome }) {
     <>
       <section className="rounded-card border border-line bg-surface p-5" data-testid="today">
         <p className="text-ink-soft">{t('home.sales_today')}</p>
-        <p className="mt-1 text-4xl font-semibold num">{format.money(home.salesFils)}</p>
+        <p className="mt-1 text-4xl font-semibold num">
+          {home.salesFils === 0 ? (
+            format.money(0)
+          ) : (
+            <WhyButton
+              why={{
+                report: 'days',
+                column: 'net',
+                key: home.businessDay,
+                from: home.businessDay,
+                to: home.businessDay,
+                ...(branchId ? { branchId } : {}),
+              }}
+              title={t('home.sales_today')}
+              label={t('why.button', { amount: format.money(home.salesFils) })}
+            >
+              {format.money(home.salesFils)}
+            </WhyButton>
+          )}
+        </p>
         <p className="mt-2 flex items-start gap-1 text-sm">
           {change !== null &&
             (change >= 0 ? (
@@ -91,6 +119,7 @@ function Today({ home }: { home: OwnerHome }) {
         </p>
       </section>
 
+      <BreakEvenClock home={home} />
       <ProfitSoFar home={home} />
 
       {home.attention.length > 0 && <Attention items={home.attention} />}

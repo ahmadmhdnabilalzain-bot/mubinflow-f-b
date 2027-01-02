@@ -407,5 +407,20 @@
   "checkout.food": "المأكولات والمشروبات",
   "checkout.delivery_fee": "التوصيل",
   "charge.municipality_note_added": "تُضاف رسوم البلدية بنسبة {percent}% إلى الفاتورة.",
-  "charge.municipality_note_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%."
+  "charge.municipality_note_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%.",
+  "call.manager": "غير راضٍ؟ أبلغ المدير بهدوء",
+  "called.manager": "أبلغنا المدير وسيأتي إليك.",
+  "fair.open": "قسمة عادلة",
+  "fair.title": "القسمة العادلة",
+  "fair.person": "الشخص {number}",
+  "fair.remove": "إزالة",
+  "fair.drinks": "يشرب الكحول",
+  "fair.child": "طفل",
+  "fair.paid": "دفع {amount}",
+  "fair.pay": "ادفع {amount}",
+  "fair.add": "أضف شخصاً",
+  "fair.confirm": "هذه طاولتنا",
+  "fair.who_had": "من شارك في ماذا؟",
+  "error.split_changed": "تغيّرت القسمة. راجعها مرة أخرى",
+  "error.share_paid": "هذا النصيب مدفوع"
 }

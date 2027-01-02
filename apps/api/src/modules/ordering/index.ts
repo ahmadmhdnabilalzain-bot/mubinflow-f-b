@@ -87,6 +87,7 @@ export { shopLocation, shopWays } from './application/guest/shop.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { historyDetail } from './application/history.ts'
 export { carryIdCheck } from './application/id-check.ts'
+export { iftarAt, readIftar, saveIftar } from './application/iftar.ts'
 export {
   listStations,
   type PrintedLine,
@@ -105,11 +106,17 @@ export {
 } from './application/money-rules.ts'
 export { openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
-export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
+export {
+  hasPractisedSale,
+  isPractising,
+  practiceShift,
+  practiceStatus,
+  practisedSteps,
+} from './application/practice.ts'
 export { preOrders } from './application/pre-orders.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
-export { onOrderChanged } from './application/shared.ts'
+export { onOrderChanged, paymentGone } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 /** The only file other modules may import from ordering. */
 export { leftoversOffered } from './application/surplus.ts'

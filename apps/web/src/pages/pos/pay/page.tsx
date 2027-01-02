@@ -1,6 +1,7 @@
 import {
   CASHBACK_REWARD,
   devicesApi,
+  fairSplitApi,
   ledgerApi,
   orderingApi,
   type PayView,
@@ -21,6 +22,7 @@ import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
+import { FairSplitDialog } from '@/features/payments/fair-split-dialog.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { HeldDeposit } from '@/features/payments/held-deposit.tsx'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
@@ -338,6 +340,15 @@ function Take({
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const number = usePaymentNumber(view.checkId, shownOn(view))
+  // Whose share of a fair split is being taken: said before the money, so that a lost answer loses nothing.
+  const [fair, setFair] = useState(false)
+  const [person, setPerson] = useState<{ id: string; dueFils: number } | null>(null)
+  const whose = useAction(fairSplitApi.whose)
+  const sayWhose = async (paymentId: string) => {
+    if (person && person.dueFils === part) {
+      await whose.mutateAsync({ params: { id: view.checkId }, body: { personId: person.id, paymentId } })
+    }
+  }
 
   const pay = useAction(paymentsApi.pay, { refreshes: REFRESH })
   const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
@@ -360,11 +371,13 @@ function Take({
   const take = async (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => {
     try {
       number.keep()
+      await sayWhose(number.id)
       const result = await pay.mutateAsync({
         params: { id: view.checkId },
         body: { ...input, paymentId: number.id, tipFils },
       })
       number.done()
+      setPerson(null)
       setTyped(null)
       setTip(0)
       setTendered(null)
@@ -376,9 +389,14 @@ function Take({
     }
   }
   const cash = (received: number) => take({ method: 'cash', amountFils: cashPart, tenderedFils: received })
-  const startCard = () => {
+  const startCard = async () => {
     const paymentId = number.id
     number.keep()
+    try {
+      await sayWhose(paymentId)
+    } catch (error) {
+      return onError(error)
+    }
     card.mutate(
       { params: { id: view.checkId }, body: { paymentId, amountFils: part, tipFils } },
       {
@@ -386,6 +404,7 @@ function Take({
         onSuccess: (result) => {
           if (connected && result.state === 'waiting') send.mutate({ params: { id: paymentId } }, { onError })
           number.done()
+          setPerson(null)
           setTyped(null)
           setTip(0)
         },
@@ -528,6 +547,9 @@ function Take({
               <div className="w-40">
                 <MoneyField label={t('pay.other_amount')} value={typed} onChange={setTyped} />
               </div>
+              <Button size="lg" variant="secondary" onClick={() => setFair(true)}>
+                {t('fair.open')}
+              </Button>
             </div>
           </fieldset>
           <fieldset className="grid gap-2">
@@ -686,6 +708,17 @@ function Take({
             setTip(tip)
           }}
           onClose={() => setAsking(false)}
+        />
+      )}
+      {fair && (
+        <FairSplitDialog
+          checkId={view.checkId}
+          onClose={() => setFair(false)}
+          onTake={(id, dueFils) => {
+            setPerson({ id, dueFils })
+            setTyped(dueFils)
+            setFair(false)
+          }}
         />
       )}
       {scan && <PayQrDialog checkId={view.checkId} onClose={() => setScan(false)} />}

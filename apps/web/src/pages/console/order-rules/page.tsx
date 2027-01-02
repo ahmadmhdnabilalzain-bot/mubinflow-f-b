@@ -2,6 +2,7 @@ import { catalogApi, type OrderingSettings, orderingApi, type Reason } from '@mu
 import { newId } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { IftarCard } from '@/features/ordering/iftar-settings.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -28,6 +29,7 @@ export default function OrderRulesPage() {
       <PageHeader title={t('rules.title')} intro={t('rules.intro')} />
       <div className="grid gap-6">
         <QueryView query={settings}>{(data) => <Limits current={data} />}</QueryView>
+        <IftarCard />
         <QueryView query={reasons}>
           {(list) => (
             <div className="grid gap-6 md:grid-cols-2">

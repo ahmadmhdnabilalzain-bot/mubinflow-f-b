@@ -26,6 +26,10 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - A place for a day is a real branch, closed afterwards, so its sales stay apart.
 - The buffet clock is a warning only. Nothing is charged for staying over.
 
+## Trays and pots
+
+`/containers` (E69, every venue, part of the stock plan feature): what goes out with food and must come home. Each branch lists its kinds with how many it has and the deposit for each. A loan says who, since when, back by when and what is held. The deposit is an ordinary deposit in payments, referenced by the loan, so the drawer and books need nothing of their own; taking it needs `payments.take`, giving it back `payments.refund` (or a manager's PIN) and only when everything is home. Returns are only added. What does not come back stays counted as away and its money stays held: ring it up on a bill and pay with that deposit at the till. A branch is reminded each morning of what is past its day. Open: names and numbers of borrowers are not yet covered by the privacy export and erasure; no message is sent to the borrower; a deposit cannot be given back in part.
+
 ## With a server in the venue
 
 - Everything used during service works at the venue without internet (`two-servers.test.ts`).

@@ -260,7 +260,8 @@ const optionShape = {
   addsAllergens: z.array(Allergen),
   removesAllergens: z.array(Allergen),
   removesTag: FoodTag.nullable(),
-  calories: z.int().min(0).max(20_000).nullable(),
+  /** What taking it adds to the dish's figure. A minus figure takes away. */
+  calories: z.int().min(-20_000).max(20_000).nullable(),
   /** One more question asked of whoever takes this option, such as the dressing of a salad. */
   followGroupId: Id.nullable().optional(),
 }

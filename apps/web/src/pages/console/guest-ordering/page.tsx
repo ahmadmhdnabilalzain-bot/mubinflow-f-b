@@ -202,6 +202,11 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           onChange={(callWaiter) => setForm({ ...form, callWaiter })}
         />
         <Toggle
+          label={t('guests.call_manager')}
+          checked={form.callManager}
+          onChange={(callManager) => setForm({ ...form, callManager })}
+        />
+        <Toggle
           label={t('guests.kiosk_pay_first')}
           checked={form.kioskPayFirst}
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
