@@ -4,7 +4,7 @@ import { guardReopen, guardShiftClose, referToDeposits } from '../payments/index
 import { assertNoTabsLeft } from './application/closing.ts'
 import { followOrder } from './application/follow.ts'
 import { noteGiven, takeBack } from './application/given.ts'
-import { noteDocument, noteOrderOver } from './application/listeners.ts'
+import { noteDocument, noteOrderOver, voidRefunded } from './application/listeners.ts'
 import { assertMinimumMet } from './application/minimum.ts'
 import { remindCoal } from './application/shisha.ts'
 import { assertNotWalkedOut } from './application/tabs.ts'
@@ -30,6 +30,7 @@ export const nightlifeModule: AppModule = {
   handlers: [
     on('tax.invoice_issued', 'nightlife.note_sale', (ctx, invoice) => noteDocument(ctx, invoice, 1)),
     on('tax.credit_note_issued', 'nightlife.note_refund', (ctx, note) => noteDocument(ctx, note, -1)),
+    on('tax.credit_note_issued', 'nightlife.void_ticket', voidRefunded),
     on('ordering.order_closed', 'nightlife.order_over', (ctx, order) =>
       noteOrderOver(ctx, order.orderId, true),
     ),

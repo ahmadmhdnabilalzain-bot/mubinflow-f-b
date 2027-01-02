@@ -1,4 +1,10 @@
-import { type DoorBoard, type DoorReason, nightlifeApi, REFUSAL_REASONS_DOOR } from '@mubinflow/contracts'
+import {
+  type DoorBoard,
+  type DoorReason,
+  nightlifeApi,
+  REFUSAL_REASONS_DOOR,
+  ticketsApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -102,8 +108,18 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
     )
 
   const needle = search.trim().toLowerCase()
+  // A scanned ticket types its code into the search box.
+  const code = /^t[0-9a-z_-]{10}$/.test(needle) ? needle : null
+  const scanned = useApi(ticketsApi.find, {
+    params: { id: night.id },
+    query: { code: code ?? '' },
+    enabled: code !== null,
+  })
   const found = board.entries.filter(
-    (e) => !needle || e.name.toLowerCase().includes(needle) || (e.phone ?? '').includes(needle),
+    (e) =>
+      !needle ||
+      (code ? e.id === scanned.data?.entryId : e.name.toLowerCase().includes(needle)) ||
+      (!code && (e.phone ?? '').includes(needle)),
   )
   const full = night.inside >= night.capacity
 

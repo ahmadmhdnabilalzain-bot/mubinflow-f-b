@@ -3191,6 +3191,7 @@ export interface NightlifeEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  online: Generated<boolean>
 }
 
 export interface NightlifeListEntry {
@@ -3211,6 +3212,8 @@ export interface NightlifeListEntry {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  tierId: string | null
+  requestId: string | null
 }
 
 export interface NightlifeLostItem {
@@ -3326,6 +3329,22 @@ export interface NightlifeTablePrice {
   tableId: string
   minSpendFils: number
   perPerson: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeTicketTier {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  name: string
+  nameAr: string | null
+  priceFils: number
+  places: number
+  position: Generated<number>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7489,6 +7508,7 @@ export interface DB {
   'nightlife.shishaSession': NightlifeShishaSession
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
+  'nightlife.ticketTier': NightlifeTicketTier
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport

@@ -51,7 +51,7 @@ export async function noteDocument(
 async function noteDoorBill(ctx: Ctx, orderId: string, paid: boolean): Promise<void> {
   const bill = await ctx.tx
     .selectFrom('nightlife.doorBill')
-    .select(['id', 'eventId'])
+    .select(['id', 'eventId', 'entryId'])
     .where('orderId', '=', orderId)
     .where('paidAt', 'is', null)
     .executeTakeFirst()
@@ -64,6 +64,15 @@ async function noteDoorBill(ctx: Ctx, orderId: string, paid: boolean): Promise<v
       .execute()
   } else {
     await ctx.tx.deleteFrom('nightlife.doorBill').where('id', '=', bill.id).execute()
+    // A ticket a guest did not pay for gives its places back.
+    if (bill.entryId) {
+      await ctx.tx
+        .updateTable('nightlife.listEntry')
+        .set({ status: 'cancelled' })
+        .where('id', '=', bill.entryId)
+        .where('requestId', 'is not', null)
+        .execute()
+    }
   }
   await ctx.live('nightlife', { id: bill.eventId })
 }
@@ -107,4 +116,25 @@ export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): P
     })
   }
   await ctx.live('nightlife', { id: booking.eventId ?? undefined })
+}
+
+/** A ticket whose whole price was given back no longer opens the door. */
+export async function voidRefunded(
+  ctx: Ctx,
+  note: { orderId: string | null; totals: { totalFils: number } },
+): Promise<void> {
+  if (!note.orderId) return
+  const bill = await ctx.tx
+    .selectFrom('nightlife.doorBill')
+    .select(['entryId', 'eventId', 'amountFils'])
+    .where('orderId', '=', note.orderId)
+    .where('kind', '=', 'ticket')
+    .executeTakeFirst()
+  if (!bill?.entryId || note.totals.totalFils < bill.amountFils) return
+  await ctx.tx
+    .updateTable('nightlife.listEntry')
+    .set({ status: 'cancelled' })
+    .where('id', '=', bill.entryId)
+    .execute()
+  await ctx.live('nightlife', { id: bill.eventId })
 }

@@ -10,6 +10,8 @@ const Count = z.int().min(1).max(10_000)
 const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
+export * from './tickets.ts'
+
 export const NightSettings = z.object({
   /** An open-price dish the cover charge and entry tickets are sold as. */
   entryItemId: Id.nullable().default(null),

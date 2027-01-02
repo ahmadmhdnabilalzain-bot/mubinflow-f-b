@@ -53,6 +53,7 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
+export { payOrderBy } from './application/expiry.ts'
 export {
   coversByDay,
   type ExportedOrder,
