@@ -12,6 +12,7 @@ import {
   popupApi,
 } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as bakery from '../application/bakery.ts'
 import * as beach from '../application/beach.ts'
 import * as online from '../application/beach-online.ts'
@@ -26,7 +27,9 @@ import * as packing from '../application/packing.ts'
 import * as popup from '../application/popup.ts'
 import * as sending from '../application/quote-send.ts'
 
-export function segmentsRoutes(implement: Implement): void {
+export function segmentsRoutes(register: Implement): void {
+  // Room charges, bookings, deposits and cake orders are real. Selling by weight only makes an order.
+  const implement = lookOnlyWhilePractising(register, [bakeryApi.weighAndSell])
   implement(hotelApi.settings, (ctx) => hotel.hotelSettings(ctx))
   implement(hotelApi.saveSettings, (ctx, { body }) => hotel.saveHotelSettings(ctx, body))
   implement(hotelApi.packages, (ctx) => hotel.listPackages(ctx))

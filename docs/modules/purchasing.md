@@ -5,6 +5,7 @@
 ## How it works
 
 - Suggestions: what is under its reorder level, minus what is already ordered, rounded up to whole packs of the supplier who is cheapest per unit at their newest price.
+- An order can repeat on chosen weekdays ("Repeat this order"). At 06:00 each branch makes today's, at the supplier's price of the day; a person still sends it. Above the approval amount it waits for a manager.
 - An order that arrived in part can be closed ("Nothing more is coming"); the rest is then suggested again.
 - Something else delivered in place of an ordered line is received against that line (same unit): it counts towards it, and the order and the delivery say what it replaced.
 - Goods past their date need a written reason to be accepted. A bill shows what it asks above or below the order's price.

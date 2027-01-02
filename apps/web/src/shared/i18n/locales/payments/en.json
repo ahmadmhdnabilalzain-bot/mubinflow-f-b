@@ -108,6 +108,8 @@
   "till.bill_asked": "Asked for the bill",
   "till.bill_number": "Bill {number}",
   "till.which_bill": "Which bill?",
+  "counter.held": "Held as order {number}",
+  "counter.hold": "Hold for later",
   "counter.basket": "This sale",
   "counter.empty": "Tap an item to start.",
   "counter.total": "Total",

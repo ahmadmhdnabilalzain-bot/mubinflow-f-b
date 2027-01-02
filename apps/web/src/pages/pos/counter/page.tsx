@@ -10,8 +10,10 @@ import {
 import { Minus, Plus, TriangleAlert, UserRound, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { type AllergyHit, useAllergyQuestion } from '@/features/ordering/allergy-question.tsx'
 import {
   type BasketLine,
   conflictsOf,
@@ -21,6 +23,7 @@ import {
   toRequest,
   useBasket,
 } from '@/features/ordering/basket.ts'
+import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -52,6 +55,8 @@ export default function CounterPage() {
   )
 }
 
+const COUNTER_ORDER = 'mf.counter.order'
+
 type Sheet = BasketLine & { isNew: boolean }
 
 const defaultsOf = (item: SellableItem) =>
@@ -68,6 +73,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const localName = useLocalName()
   const format = useFormat()
   const words = useFoodWords()
+  const { can } = useSession()
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const navigate = useNavigate()
@@ -78,9 +84,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [warning, setWarning] = useState<{ found: Allergen[]; confirm: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
+  // Kept when sending fails, also over a reload, so that trying again finds the order the items are already on.
+  const opened = useRef<string | null>(localStorage.getItem(COUNTER_ORDER))
+  const remember = (id: string | null) => {
+    opened.current = id
+    if (id) localStorage.setItem(COUNTER_ORDER, id)
+    else localStorage.removeItem(COUNTER_ORDER)
+  }
+  const id = useIdQuestion(null)
+  const question = useAllergyQuestion()
   const [cupName, setCupName] = useState('')
-  // Kept when sending fails, so that trying again does not open a second order.
-  const opened = useRef<string | null>(null)
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
   const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
@@ -90,7 +103,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const addChecked = (next: BasketLine) => {
     const found = conflictsOf(next, items, allergies)
     if (found.length && !next.confirmAllergy) {
-      setWarning({ found, confirm: () => basket.add({ ...next, confirmAllergy: true }) })
+      setWarning({ found, confirm: () => basket.add({ ...next, confirmAllergy: true, sawAllergens: found }) })
     } else basket.add(next)
   }
   const pick = (item: SellableItem) => {
@@ -103,25 +116,67 @@ function Counter({ menu }: { menu: SellableMenu }) {
     else basket.replace(line.key, { ...line, qty: line.qty + by })
   }
 
-  const pay = async () => {
+  /** Kept as an order on the tables screen, where any till can pick it up again. */
+  const hold = async () => {
     setBusy(true)
     try {
-      opened.current ??= (await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id
-      const path = { params: { id: opened.current } }
+      if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
+      const path = { params: { id: opened.current as string } }
       if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
       // Before it is sent, so that the cup labels are made with it.
       if (cupName.trim())
         await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
       const order = await call(orderingApi.addLines, {
         ...path,
-        body: { lines: basket.lines.map(toRequest), send: true },
+        body: { lines: basket.lines.map(toRequest), send: false },
+      })
+      const done = () => {
+        basket.clear()
+        remember(null)
+        setGuest(null)
+        setCupName('')
+        toast('done', t('counter.held', { number: order.number }))
+      }
+      // A held sale may be paid without being sent again, so the ID is asked for now.
+      id.ensure(ageAsked(basket.lines, items), done, order.id)
+    } catch (error) {
+      toast('error', errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** `hits` are the dishes the cashier just said yes to. */
+  const pay = async (hits?: AllergyHit[]) => {
+    setBusy(true)
+    const lines = basket.lines.map((l) => {
+      const hit = hits?.find((h) => h.key === l.key)
+      return toRequest(hit ? { ...l, confirmAllergy: true, sawAllergens: hit.allergens } : l)
+    })
+    try {
+      // An order that was paid or cancelled meanwhile is not added to.
+      if (opened.current) {
+        const before = await call(orderingApi.order, { params: { id: opened.current } }).catch(() => null)
+        if (before?.status !== 'open') remember(null)
+      }
+      if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
+      const path = { params: { id: opened.current as string } }
+      if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      // Before it is sent, so that the cup labels are made with it.
+      if (cupName.trim())
+        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
+      const order = await call(orderingApi.addLines, {
+        ...path,
+        body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
       })
       basket.clear()
+      remember(null)
       setCupName('')
       const check = order.checks.find((c) => c.status === 'open')
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
-      toast('error', errorText(error))
+      if (id.ask(error, () => void pay(hits), opened.current ?? undefined)) return
+      if (!question.ask(error, (yes) => void pay(yes))) toast('error', errorText(error))
     } finally {
       setBusy(false)
     }
@@ -176,6 +231,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
             <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
               {t('counter.pay')}
             </Button>
+            {can('ordering.take_orders') && (
+              <Button
+                size="lg"
+                variant="secondary"
+                disabled={busy || basket.lines.length === 0}
+                onClick={() => void hold()}
+              >
+                {t('counter.hold')}
+              </Button>
+            )}
           </div>
         </section>
       </div>
@@ -227,6 +292,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
           {words.allergens(warning?.found ?? [])}
         </p>
       </Dialog>
+      {id.dialog}
+      {question.dialog}
       {finding && (
         <FindGuest
           onClose={() => setFinding(false)}
@@ -253,7 +320,8 @@ function GuestBar({
   const t = useT('payments')
   const words = useFoodWords()
   const { can } = useSession()
-  if (!can('guests.find')) return null
+  const has = useHasFeature()
+  if (!can('guests.find') || !has('guests')) return null
   if (!guest) {
     return (
       <div className="p-2">

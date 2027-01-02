@@ -1,6 +1,6 @@
 # Is everything there? MubinFlow F&B against its promises
 
-Checked on 2 January 2027 against `claude/stage-2` (commit 7edd9f8). Later in the night more branches were pushed; they were read in a second pass and show as `being built`, or as "On claude/…" in the last column. They were still moving, so their rows can be out of date. Proof was read; of the tests, only those on `claude/stage-2` at 7edd9f8 were run (lint clean, 794 unit and database tests and 78 browser tests passed). The report, with the ten gaps that matter most, is [build/reports/audit.md](build/reports/audit.md).
+Checked on 2 January 2027 against `claude/stage-2` (commit 7edd9f8). Later in the night more branches were pushed; they were read in a second pass and show as `being built`, or as "On claude/…" in the last column. They were still moving, so their rows can be out of date. The operator's rows (7.24.7, 7.24.8, 7.24.13, 7.24.14, 7.25.6 to 7.25.8 and request 23) were read again on `claude/operator`. Proof was read; of the tests, only those on `claude/stage-2` at 7edd9f8 were run (lint clean, 794 unit and database tests and 78 browser tests passed). The report, with the ten gaps that matter most, is [build/reports/audit.md](build/reports/audit.md).
 
 **States.** `done`: works from the screen to the database and a named test proves it. `partly`: some of it is there. `missing`: nothing usable. `being built`: on another branch, not joined yet.
 
@@ -28,7 +28,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13 Bars, lounges and nightclubs | 18 | 3 | 2 | 2 | 11 |
 | 7.14 Inventory | 15 | 8 | 4 | 2 | 1 |
 | 7.15 Recipes, costing and menu engineering | 13 | 7 | 3 | 2 | 1 |
-| 7.16 Purchasing and suppliers | 13 | 6 | 4 | 3 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 7 | 3 | 3 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 2 | 5 | 2 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 6 | 6 | 0 | 2 |
 | 7.19 Staff, rota and payroll | 11 | 7 | 2 | 1 | 1 |
@@ -36,19 +36,19 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 5 | 3 | 0 | 0 |
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 4 | 7 | 5 | 0 |
-| 7.25 Onboarding, migration and commercial | 9 | 0 | 4 | 5 | 0 |
-| **Total** | 298 | 99 | 113 | 44 | 42 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
+| 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
+| **Total** | 298 | 103 | 113 | 40 | 42 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 54 | 49 | 1 | 18 |
-| Should | 148 | 44 | 56 | 27 | 21 |
+| Must | 122 | 55 | 48 | 1 | 18 |
+| Should | 148 | 47 | 57 | 23 | 21 |
 | Differentiator | 28 | 1 | 8 | 16 | 3 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 27 | 11 | 11 | 4 | 1 |
+| Customer requests (PLAN section 2) | 27 | 12 | 11 | 3 | 1 |
 | Authority rules (PLAN section 3) | 73 | 52 | 15 | 3 | 3 |
 | Venue type features (PLAN section 4) | 54 | 35 | 8 | 3 | 8 |
 
@@ -323,7 +323,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.3 | M | Request, approval, order, receipt, bill: three-way match | partly | purchasing.test "needs a manager above that percentage"; bill shows the difference from the order and the delivery | No separate purchase request. Only lines tied to a delivery of an order are compared with its price. On claude/supply-rest. |
 | 7.16.4 | M | Short, damaged, substituted; credits and returns | done | Refused packs, partly received, close a short order, credit with returned qty; purchasing.test "lets a short order be closed", "links what came instead to the line that was ordered" | - On claude/supply-rest. |
 | 7.16.5 | M | Payables ageing and due reminders | partly | /money/pay-suppliers: overdue and due in 7 days (web:features/ledger/bills.tsx:70) | No age buckets, no reminder notification |
-| 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | partly | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order | No standing orders. Real email service and WhatsApp template never tried. On claude/supply-rest. |
+| 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | done | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order; standing orders: purchasing.test "makes the same order again", e2e/purchasing | Real email service and WhatsApp template never tried. On claude/supply-rest. |
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - On claude/supply-rest. |
 | 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; purchasing/reading.test; e2e/purchasing "photographs a bill" | Real reader never tried against the Claude API. On claude/supply-rest. |
 | 7.16.9 | S | Compare quotes; preferred and backup supplier | missing | Suggestions just take the latest price recorded | Comparison view, preferred, backup |
@@ -450,14 +450,14 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.4 | M | Automatic backup, tested restore | done | deploy/nightly.sh, restore.sh; deploy/test.sh (backup, wipe, restore), CI job "package"; src/restored.test.ts | A failed backup is only logged; same disk unless `--backups` is given |
 | 7.24.5 | M | Encryption, MFA for managers, device revocation | partly | Sealed secrets; TOTP (identity.test); revoke (identity.test "pairs once with a code..." expects 401 after revoke); web:pages/console/devices | MFA is optional, cannot be required, not for PIN sign-in, no recovery or turn-off. Venue traffic is unencrypted http. No disk/backup encryption. On claude/security: PIN sessions get no office rights; replacing two-step needs the current code (test/security/accounts.test.ts) |
 | 7.24.6 | M | Card data never stored | done | Hosted gateway pages (api:payments/infrastructure), terminal external; no card columns in migrations | Shown by reading the code only; no test can name it |
-| 7.24.7 | M | Data export at any time, incl. on leaving | partly | ExportButton on lists; ledger exportJournal (ledger.test); guest list and person export (privacy.test) | No "export everything"; no leaving process; uploaded files not exportable |
-| 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/install.sh, update.sh, test.sh "a version that cannot start leaves the old one running" | Linux+Docker only (no Windows installer). Rollback only if the migration fails (see Faults). No offline install of the database image. No licence at all. On claude/installer: health page, cloud-restore and server-swap tests (sync recovery.test, swap.test); installer and update scripts unchanged |
+| 7.24.7 | M | Data export at any time, incl. on leaving | done | operator: Settings, Subscription, Your data; leaving.test "hands over the records readable, without passwords, and nobody else’s" and "closes on the day"; zip.test (large groups) | Download tried by the test and the browser journey, never with a real large group |
+| 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/install.sh, update.sh, test.sh; signed licence: operator/two-servers.test "receives a signed licence when the plan changes", "loads a licence file by hand..."; standalone.test "says so, and goes on selling" | Linux+Docker only (no Windows installer). Rollback only if the migration fails (see Faults). No offline install of the database image |
 | 7.24.9 | S | Remote access for owners without router ports | done | Venue opens the line; cloud passes requests: api:sync (sync.test), e2e/sync.spec | Only for cloud-linked venues. Owner's phone home page is just a greeting |
 | 7.24.10 | S | Hybrid; switch cloud/local later | partly | e2e/sync.spec (cloud to venue and "Move to the cloud") | A stand-alone venue with its own data cannot later move to a cloud |
 | 7.24.11 | S | Public API, webhooks, sandbox, scoped keys | missing | only /api/openapi.json (identity.test); inbound webhooks for payments/phone | No API keys, no outgoing webhooks, no sandbox |
 | 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
-| 7.24.13 | S | Status page, uptime target | missing | /api/health only | All |
-| 7.24.14 | S | White-label and reseller console | missing | api:operator/index.ts is an empty stub; docs/build/operator.md | All. On claude/operator: server-only operator console with customers, plans and support access (api:operator tests); no screens, no white-label or reseller |
+| 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; operator leaving.test "keeps planned work out of service hours, and shows it to everybody until it is over" | The seller writes notices by hand. No uptime target and nothing measures it |
+| 7.24.14 | S | White-label and reseller console | partly | Reseller console with its own customers, prices, people, books and name: operator/resellers.test, e2e/operator "the seller adds a reseller..." | The product a restaurant sees keeps its own name and logo. What a reseller pays the seller is not billed |
 | 7.24.15 | S | Update windows outside service hours | missing | deploy/update.sh runs when typed | No window, no open-shift check. On claude/installer: only a health page text that says updates go in at night; no tool does it yet |
 | 7.24.16 | D | Spare till takeover under a minute | partly | Pair a new screen with a code (e2e/identity); orders live on the server | No takeover test or timing; unsent basket is lost with the device; printers/drawer not re-assigned |
 
@@ -470,9 +470,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Excel/CSV with column matching | No ready importer for any named system. On claude/setup: more spreadsheet import kinds on the server; still no named-system importer |
 | 7.25.4 | S | Parallel run and go-live checklist | missing | only docs/build/setup.md | All. On claude/setup: server only: go-live checks and daily totals beside the old till (setup.test); no screen |
 | 7.25.5 | S | In-app training, videos, practice mode | missing | none (only practice payment/SMS providers outside production) | All. On claude/setup: practice mode with screen (pos/practice; practice.test); no training or videos |
-| 7.25.6 | S | Support with published response times | missing | none | All (also a business task) |
-| 7.25.7 | S | Trial without card; clear exit terms | partly | Public sign-up, company status `trial` (identity.test) | Trial never ends or limits anything; no terms. On claude/operator: server only: trial warns, then limits, then stops new orders (subscriptions.test); no screens, no exit terms |
-| 7.25.8 | S | Seasonal pause | missing | Branch dialog offers status "Paused" (web:features/identity/branch-dialog.tsx:92) | Nothing acts on `paused`; no billing pause. On claude/operator: server only: seasonal pause stops new orders and is billed at a share (subscriptions.test, billing.test); no screen |
+| 7.25.6 | S | Support with published response times | partly | Support access the owner opens and can read back (operator/support.test); support contact on the subscription pages | No published response times (a business decision) |
+| 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
+| 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |
 | 7.25.9 | D | Self-service one-day go-live for a cafe | missing | self-service sign-up exists | No wizard, no proof. On claude/setup: server-side guide and sample menu; no wizard screen, no timed proof |
 
 ## Customer requests (PLAN section 2)
@@ -503,7 +503,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 20 | Every UAE authority | partly | uae-rules, tax, compliance, people | No "rule by rule" proof; rules not re-checked against official texts (PLAN section 3) | FoodWatch, real e-invoice provider, official re-check |
 | 21 | Very simple setup | missing | see 7.25.1; claude/setup: setup.test | No | Setup wizard. On claude/setup: guide, sample menu, imports with undo and go-live on the server; practice mode has a screen; no wizard screen |
 | 22 | Cloud or own small server, one installer | partly | deploy/; claude/installer: upkeep.test, sync recovery.test, swap.test | No: deploy/test.sh does not install with the internet off, and would fail (compose pulls postgres) | Offline install, Windows. On claude/installer: health page, cloud restore and server swap; deploy/ unchanged |
-| 23 | Your operator console | missing | api:operator stub; claude/operator: api:operator tests | No | All. On claude/operator: console for customers, plans, invoices and support on the server only; no screens |
+| 23 | Your operator console | done | Console at /operator: customers, plans, invoices, support, messages, team, resellers; apps/api/src/modules/operator/*.test.ts | Yes: e2e/operator.spec.ts "a customer is signed up, takes a plan, is invoiced and pays" | Never run with a real customer or payment |
 | 24 | No other system needed | partly | modules above; on claude/insights: /reports | No proof defined | Delivery apps, nightlife, reports, operator, hardware unfinished. On claude/nightlife and claude/operator: night screens built; operator has no screens |
 | 25 | Order from table code without waiter | done | api:ordering/guest | Yes: e2e "two phones and a waiter at one table" (pizza, "No onion", note, sent, then on /pos/kitchen); guest.test "goes straight to the kitchen and onto the bill" and "waits for staff only where an ID has to be seen" | |
 | 26 | Bookings by phone | done | api:inbox, call window | Partly: e2e/inbox "the phone rings on the host screen..." (known caller), change/cancel; inbox.test "turns an unanswered call into a to-do". Unknown number has no browser test or assertion of what is shown | Real phone system never tried |

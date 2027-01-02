@@ -2506,6 +2506,16 @@ export interface OperatorClosure {
   rowNode: string | null
 }
 
+export interface OperatorCustomerOf {
+  id: string
+  companyId: string
+  resellerId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OperatorLicence {
   id: string
   companyId: string
@@ -2563,6 +2573,25 @@ export interface OperatorPlan {
   sort: number
 }
 
+export interface OperatorReseller {
+  id: string
+  name: string
+  supportPhone: string | null
+  supportEmail: string | null
+  supportHours: string | null
+  sellerCompanyId: string | null
+  sellerBranchId: string | null
+  disabledAt: string | null
+  createdAt: Generated<string>
+}
+
+export interface OperatorResellerPrice {
+  resellerId: string
+  code: string
+  monthlyFils: number
+  yearlyFils: number
+}
+
 export interface OperatorSigningKey {
   singleton: Generated<boolean>
   privateSealed: string
@@ -2579,6 +2608,7 @@ export interface OperatorStaff {
   createdAt: Generated<string>
   role: Generated<'owner' | 'sales' | 'support'>
   totpLastStep: number | null
+  resellerId: string | null
 }
 
 export interface OperatorSubscription {
@@ -2760,9 +2790,12 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  idCheckedAge: number | null
+  idCheckedBy: string | null
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
+  trainingId: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -2832,6 +2865,7 @@ export interface OrderingOrderLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clientKey: string | null
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
 }
@@ -2847,6 +2881,7 @@ export interface OrderingOrderTable {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clearedAt: string | null
 }
 
 export interface OrderingReason {
@@ -2927,6 +2962,8 @@ export interface OrderingTicket {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allergySeen: Generated<string[]>
+  allergySeenBy: string | null
 }
 
 export interface OrderingTicketLine {
@@ -2962,6 +2999,9 @@ export interface OrderingTraining {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  screenId: string | null
+  screenName: string | null
+  live: Generated<boolean>
 }
 
 export interface OrderingVisitRating {
@@ -4117,10 +4157,10 @@ export interface PurchasingOrderSend {
   channel: 'email' | 'whatsapp'
   recipient: string
   subject: Generated<string>
-  body: string
+  sealedBody: string | null
   status: 'queued' | 'sending' | 'sent' | 'failed'
   problem: string | null
-  linkKey: string
+  linkHash: string
   messageId: string | null
   claimedAt: string | null
   sentBy: string | null
@@ -4210,6 +4250,22 @@ export interface PurchasingReceiptLine {
   refusedPacks: Generated<number>
   refuseReason: string | null
   position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingStandingOrder {
+  id: string
+  companyId: string
+  branchId: string
+  supplierId: string
+  weekdays: number[]
+  lines: Json
+  note: string | null
+  active: Generated<boolean>
+  lastMadeOn: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5500,11 +5556,14 @@ export interface DB {
   'operator.business': OperatorBusiness
   'operator.charge': OperatorCharge
   'operator.closure': OperatorClosure
+  'operator.customerOf': OperatorCustomerOf
   'operator.licence': OperatorLicence
   'operator.log': OperatorLog
   'operator.notice': OperatorNotice
   'operator.pause': OperatorPause
   'operator.plan': OperatorPlan
+  'operator.reseller': OperatorReseller
+  'operator.resellerPrice': OperatorResellerPrice
   'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff
   'operator.subscription': OperatorSubscription
@@ -5606,6 +5665,7 @@ export interface DB {
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
+  'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder

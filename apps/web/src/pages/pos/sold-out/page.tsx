@@ -1,8 +1,8 @@
 import { type AvailabilityState, catalogApi, type SetAvailability } from '@mubinflow/contracts'
-import { ChevronLeft, Minus, Plus } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -44,61 +44,56 @@ export default function SoldOutPage() {
     `${x.name} ${x.nameAr ?? ''}`.toLowerCase().includes(query)
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto grid max-w-6xl gap-4 p-4">
-        <header className="flex flex-wrap items-center gap-3">
-          <Link
-            to="/"
-            aria-label={t('common:back')}
-            className="grid size-14 place-items-center rounded-control border border-line bg-surface"
-          >
-            <ChevronLeft className="size-6 rtl:-scale-x-100" aria-hidden />
-          </Link>
-          <div className="flex-1">
-            <h1 className="text-2xl font-semibold">{t('soldOut.title')}</h1>
-            <p className="text-ink-soft">{localName(branch)}</p>
-          </div>
-          <TextField
-            className="w-full sm:w-72"
-            label={t('common:search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </header>
-        <QueryView query={board}>
-          {(data) => {
-            const items: Row[] = data.items.filter(matches).map((i) => ({
-              id: i.itemId,
-              target: { itemId: i.itemId },
-              name: localName(i),
-              group: localName({ name: i.sectionName, nameAr: i.sectionNameAr }),
-              countable: i.soldBy !== 'weight',
-              state: i.state,
-            }))
-            const options: Row[] = data.options.filter(matches).map((o) => ({
-              id: o.optionId,
-              target: { optionId: o.optionId },
-              name: localName(o),
-              group: localName({ name: o.groupName, nameAr: o.groupNameAr }),
-              countable: true,
-              state: o.state,
-            }))
-            if (data.items.length === 0) {
-              return <EmptyState title={t('soldOut.empty')} body={t('soldOut.empty_body')} />
-            }
-            return (
-              <Tabs
-                value={tab}
-                onChange={setTab}
-                tabs={[
-                  { key: 'items', label: t('soldOut.dishes'), content: <Tiles rows={items} /> },
-                  { key: 'options', label: t('soldOut.options'), content: <Tiles rows={options} /> },
-                ]}
-              />
-            )
-          }}
-        </QueryView>
-        {can('catalog.manage_menu') && <AutoSetting />}
+    <div className="flex h-full flex-col">
+      <PosHeader title={t('soldOut.title')} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto grid max-w-6xl gap-4 p-4">
+          <header className="flex flex-wrap items-center gap-3">
+            <div className="flex-1">
+              <p className="text-ink-soft">{localName(branch)}</p>
+            </div>
+            <TextField
+              className="w-full sm:w-72"
+              label={t('common:search')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </header>
+          <QueryView query={board}>
+            {(data) => {
+              const items: Row[] = data.items.filter(matches).map((i) => ({
+                id: i.itemId,
+                target: { itemId: i.itemId },
+                name: localName(i),
+                group: localName({ name: i.sectionName, nameAr: i.sectionNameAr }),
+                countable: i.soldBy !== 'weight',
+                state: i.state,
+              }))
+              const options: Row[] = data.options.filter(matches).map((o) => ({
+                id: o.optionId,
+                target: { optionId: o.optionId },
+                name: localName(o),
+                group: localName({ name: o.groupName, nameAr: o.groupNameAr }),
+                countable: true,
+                state: o.state,
+              }))
+              if (data.items.length === 0) {
+                return <EmptyState title={t('soldOut.empty')} body={t('soldOut.empty_body')} />
+              }
+              return (
+                <Tabs
+                  value={tab}
+                  onChange={setTab}
+                  tabs={[
+                    { key: 'items', label: t('soldOut.dishes'), content: <Tiles rows={items} /> },
+                    { key: 'options', label: t('soldOut.options'), content: <Tiles rows={options} /> },
+                  ]}
+                />
+              )
+            }}
+          </QueryView>
+          {can('catalog.manage_menu') && <AutoSetting />}
+        </div>
       </div>
     </div>
   )

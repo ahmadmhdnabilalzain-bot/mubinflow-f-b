@@ -47,6 +47,14 @@ interface Ready {
 
 type Plan = Ready | { stop: 'failed' | 'skipped' | 'expired'; problem: string }
 
+/** The template with what was kept encrypted put back, just before it leaves. */
+async function withSecret(ctx: Ctx, extra: Extra) {
+  const { template, sealedSecret } = extra
+  if (!template || !sealedSecret) return template
+  const [secret = ''] = await ctx.unseal([sealedSecret])
+  return { ...template, values: template.values.map((value) => value.replaceAll('{secret}', secret)) }
+}
+
 /** Decides how a claimed message leaves, or why it does not. */
 async function planSend(ctx: Ctx, id: string): Promise<Plan> {
   const m = await ctx.tx
@@ -101,7 +109,9 @@ async function planSend(ctx: Ctx, id: string): Promise<Plan> {
         message: {
           to: m.phone,
           text,
-          ...(open ? { choices: extra.choices, listLabel: extra.listLabel } : { template: extra.template }),
+          ...(open
+            ? { choices: extra.choices, listLabel: extra.listLabel }
+            : { template: await withSecret(ctx, extra) }),
         },
       }
     }

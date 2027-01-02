@@ -8,6 +8,7 @@
 !apps/bridge/package.json
 !apps/api/src
 !apps/api/migrations
+!apps/bridge/package.json
 !apps/web
 !packages
 **/node_modules

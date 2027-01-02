@@ -1,0 +1,93 @@
+# Ordering faults: report
+
+## 1. Branch and last commit
+
+`claude/ordering-faults`, started from `claude/stage-2` and merged with it again (up to 29b48ad). All checks below ran on
+e8b1772; the only commit after it adds this report.
+
+## 2. What a user can now do
+
+Audit faults, all fixed, each with a test that failed first: **A1, A2, A3, A4, A5, A6, A7, A8, C7, D4, D5, E1**.
+
+- **Allergies** travel with moves and merges, cannot be wiped by a screen that is behind, and the kitchen has to say it saw
+  one before anything on the ticket moves, also when it is told late. Other routes found and closed: accepting a guest's
+  order, repeating a round, a yes given before a second allergy was told, a second phone at the table, a booked guest joining
+  a table that has one, unsent dishes that could never be confirmed. Splitting a bill and moving a party to other tables
+  keep the order, so nothing is lost there. A dish paid before it was sent is flagged to the kitchen.
+- **Alcohol and shisha** ask for an ID once per order, on the till, the counter and when accepting a guest's order. The
+  server refuses to send until then, and the answer is in the compliance log. Alcohol is 21.
+- **Pre-orders** reach the kitchen and pickup screens on their day and show when they are wanted.
+- A basket sent again after a lost answer or a reload is taken once.
+- Extras can be taken twice. Sold out is on the till's top bar. A repeated round after the bill is flagged.
+
+Checklist gaps closed: portions left while ordering (7.1.9); open price tested (7.1.6); hold a counter sale, a regular's
+usual (7.1.7); served and to-clear tables (7.2.2); hold starters, fire all, fire in 10 minutes, rush (7.2.4); a sent dish's
+seat (7.2.5); my tables (7.2.9); calls with sound on every till screen (7.2.10); long stays tested (7.2.12); price change
+with approval (7.5.2); bank deposit tested (7.5.9); ready-to-hand-out list and all-day count tested (7.6.4); allergy
+acknowledgement enforced and recorded (7.6.12).
+
+## 3. Proof
+
+```
+pnpm lint       Checked 988 files in 587ms. No fixes applied.
+pnpm typecheck  tsc -p packages/core && ... && tsc -p .   (exit 0)
+pnpm db:types   no diff after the last commit
+npx vitest run  Test Files  88 passed (88)
+                     Tests  832 passed (832)
+pnpm build      ✓ built in 764ms
+pnpm e2e        85 passed (5.0m)
+bash deploy/test.sh mubinflow:test   All good
+pnpm audit --prod --audit-level high  2 vulnerabilities found: 1 low | 1 moderate (none high)
+```
+
+The demo restaurant seeds. Looked at with `pnpm shots` and a script: tables, kitchen with an unseen allergy, order screen,
+ID question (English and Arabic), counter, sold out. This found the allergy banner unreadable on the night theme and a
+till header that wrapped on phones; both fixed. Not every new dialog was looked at by eye.
+
+## 4. Not done
+
+Gaps still open in 7.1, 7.2, 7.5 and 7.6:
+
+- 7.1.1 drive-thru and curbside: new order types for every module.
+- 7.1.3 options inside options, "on the side".
+- 7.1.7 an unsent basket at a table stays on the device it was typed on.
+- 7.1.11 a deposit tied to an order (payments).
+- 7.1.14 card, fingerprint, auto-lock (identity).
+- 7.2.10 no push to a locked phone.
+- 7.2.11 service charge by area or party size (tax; research C5 says it is restricted).
+- 7.2.12 a limit per table or booking. 7.2.13 alerts for a table not yet served or billed.
+- 7.5.1 amount limits for refunds and pay-outs. 7.5.2 approval by card or push. 7.5.9 bank slip follow-up.
+  7.5.10 report access by date. 7.5.11 more fraud signals (reprints are on `claude/insights`).
+- 7.6.8 automatic throttling.
+
+Limits of what was built:
+
+- Taking payment for alcohol that was never sent does not ask again; the till asks when it is tapped and when it is held.
+- No kitchen ticket is printed on this branch. When `claude/devices` is joined, tickets and reprints must carry the
+  allergies and the due time.
+- Nothing was tried on real hardware or a real phone. The Arabic was not reviewed by a native speaker.
+
+## 5. Changes outside the module
+
+- catalog: `lineAmount` exported; the sellable menu gives the law's age for alcohol and shisha.
+- compliance: `addIdCheck` exported as `recordIdCheck(ctx, input)`.
+- uae-rules: `alcoholMinAge` is 21 also in RAK. Its test expected 18 and was changed on purpose (research 02, A2).
+- web shared: `--color-on-danger` in the theme, used by the danger button. `entities/floor` (`shiftNow`,
+  `useMyTables`); `useDueText` in `entities/order`. Small edits to the sections page, order history and counter texts.
+- demo: the waiter answers the ID question; the cook says they saw allergies.
+- Tests of others: `e2e/payments.spec.ts` and two ordering tests record an ID before a staff member sells alcohol; a till
+  test was added to payments; the menu fixture's extra cheese can be taken twice.
+- `apps/web/src/pages/guest` was not touched.
+- Migrations 1201-1204.
+
+Contract changes in ordering: `allergies` on update now **adds** (remove with `removeAllergies`); line input takes
+`key` and `sawAllergens`; bump takes `sawAllergies`; move, accept, add and repeat take `confirmAllergy`; new endpoints
+`idCheck`, `rush`, `setSeat`, `setPrice`, `tableCleared`, `repeatLastVisit`; new table state `served`; new permission
+`ordering.change_price`. No event shape changed.
+
+## 6. For the lead
+
+1. Branches joined after this one: a test or screen that has **staff** send alcohol or shisha must answer the ID question
+   first (`orderingApi.idCheck`), and one that bumps a ticket with an allergy must pass `sawAllergies`.
+2. Decide the RAK age when the circular is seen (`SERVING` in `packages/uae-rules`).
+3. Guest pages (`claude/guest-rest`): a line's `key` is now read by the server and must be a UUID if sent.

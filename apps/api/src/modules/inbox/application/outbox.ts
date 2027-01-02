@@ -15,6 +15,8 @@ export interface Extra {
   choices?: { id: string; title: string }[]
   listLabel?: string
   template?: { name: string; language: 'en' | 'ar'; values: string[] }
+  /** What stands where a template value says {secret}. */
+  sealedSecret?: string
 }
 
 export interface Queued {
@@ -215,17 +217,29 @@ export async function sendSupplierMessage(
     dedupeKey: string
     /** An approved text, needed when the supplier has not written to us in the last 24 hours. */
     template?: Extra['template']
+    /** A part of the text, such as a link's key, that nobody may read in the inbox or the database. */
+    secret?: string
   },
 ): Promise<string | null> {
+  const { secret } = input
+  const hidden = (text: string, by: string) => (secret ? text.replaceAll(secret, by) : text)
+  const template = input.template && {
+    ...input.template,
+    values: input.template.values.map((value) => hidden(value, '{secret}')),
+  }
   const threadId = await ensureThread(ctx, input.phone, { name: input.name })
   return queueMessage(ctx, {
     threadId,
     channel: 'whatsapp',
     kind: 'supplier_order',
-    body: input.text,
+    body: hidden(input.text, '…'),
+    ...(secret ? { sealedBody: await ctx.seal(input.text) } : {}),
     dedupeKey: input.dedupeKey,
     expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
-    extra: input.template ? { template: input.template } : {},
+    extra: {
+      ...(template ? { template } : {}),
+      ...(secret ? { sealedSecret: await ctx.seal(secret) } : {}),
+    },
     sentBy: ctx.actor.name,
   })
 }
