@@ -275,6 +275,26 @@ const EXAMPLES: [string, Draft, string[]][] = [
     ['grni 40000', 'inventory 2000', 'vat_input 2100', '-payables 44100'],
   ],
   [
+    'a bill of a repair shop with its delivery',
+    billDraft({
+      billId: id(7),
+      supplierId: id(6),
+      supplierName: 'Workshop',
+      number: '11',
+      date: '2027-01-03',
+      dueDate: '2027-02-02',
+      lines: [
+        { account: 'maintenance', description: 'Oven door', netFils: 30_000, vatFils: 1_500 },
+        { account: 'delivery', description: 'Van', netFils: 5_000, vatFils: 250 },
+      ],
+      netFils: 35_000,
+      vatFils: 1_750,
+      totalFils: 36_750,
+      recoverableVatFils: 1_750,
+    }),
+    ['repairs 30000', 'transport 5000', 'vat_input 1750', '-payables 36750'],
+  ],
+  [
     'goods sent back to the supplier',
     supplierCreditDraft({
       creditId: id(8),

@@ -8,6 +8,8 @@ import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
+import { Office } from './office.ts'
+import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 
@@ -49,7 +51,10 @@ export async function seedDemo(
     say(`Palm Kitchen opens on ${first}`)
     const crew = await Crew.open(venue, team)
     const calendar = { first, today, now, crowd: options.crowd ?? 1 }
-    await playDays({ venue, crew, dishes }, guests, calendar, say)
+    const house = { venue, crew, dishes }
+    const storeRoom = await StoreRoom.open(house, first, today)
+    const office = await Office.open(house, first, today)
+    await playDays(house, guests, calendar, (day) => [...storeRoom.plan(day), ...office.plan(day)], say)
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)

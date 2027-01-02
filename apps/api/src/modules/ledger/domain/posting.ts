@@ -1,5 +1,12 @@
-import type { CreditNoteDocument, EventPayload, InvoiceDocument, InvoiceLine } from '@mubinflow/contracts'
+import type {
+  CreditNoteDocument,
+  EventPayload,
+  ExpenseAccount,
+  InvoiceDocument,
+  InvoiceLine,
+} from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
+import type { z } from 'zod'
 import type { AccountKey } from './chart.ts'
 
 /**
@@ -284,24 +291,21 @@ export function goodsReceivedDraft(receipt: EventPayload<'purchasing.goods_recei
   }
 }
 
-const BILL_ACCOUNTS: readonly AccountKey[] = [
-  'utilities',
-  'licences',
-  'marketing',
-  'repairs',
-  'cleaning',
-  'supplies',
-  'professional',
-  'software',
-  'transport',
-  'rent',
-  'equipment',
-  'other_costs',
-]
-
-/** What the bill's line says the money was for. Goods belong to the value of the stock. */
-const billAccount = (key: string): AccountKey =>
-  key === 'stock' ? 'inventory' : (BILL_ACCOUNTS.find((a) => a === key) ?? 'other_costs')
+/** What a bill's line says the money was for. Goods belong to the value of the stock. */
+const BILL_ACCOUNT: Record<z.infer<typeof ExpenseAccount>, AccountKey> = {
+  stock: 'inventory',
+  rent: 'rent',
+  utilities: 'utilities',
+  cleaning: 'cleaning',
+  maintenance: 'repairs',
+  equipment: 'equipment',
+  marketing: 'marketing',
+  licences: 'licences',
+  delivery: 'transport',
+  other: 'other_costs',
+}
+const billAccount = (name: string): AccountKey =>
+  (BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs'
 
 /**
  * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
