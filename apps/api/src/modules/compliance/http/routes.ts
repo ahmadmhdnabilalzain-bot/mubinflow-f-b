@@ -22,6 +22,7 @@ import {
   thawRule,
   todayView,
 } from '../application/checks.ts'
+import { haccpPlan, reviewHaccp, saveHaccpStep, startHaccp } from '../application/haccp.ts'
 import { guides, listIncidents, reportIncident, updateIncident } from '../application/incidents.ts'
 import { inspection } from '../application/inspection.ts'
 import {
@@ -36,6 +37,18 @@ import {
   updateItem,
 } from '../application/items.ts'
 import { addOilCollection, oilCollections } from '../application/oil.ts'
+import {
+  addCameraFlag,
+  addContractorVisit,
+  addIllness,
+  cameraFlags,
+  contractorVisits,
+  currentRating,
+  illnesses,
+  returnFromIllness,
+  saveCameraWarnAt,
+  saveRating,
+} from '../application/records-book.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
 import {
   batchContacts,
@@ -81,6 +94,22 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.positionRule, (ctx) => positionRule(ctx))
   implement(complianceApi.savePositionRule, (ctx, { body }) => savePositionRule(ctx, body))
   implement(complianceApi.saveLimit, (ctx, { body }) => saveLimit(ctx, body))
+  implement(complianceApi.haccp, (ctx) => haccpPlan(ctx))
+  implement(complianceApi.startHaccp, (ctx, { body }) => startHaccp(ctx, body.language))
+  implement(complianceApi.saveHaccpStep, (ctx, { params, body }) => saveHaccpStep(ctx, params.id, body))
+  implement(complianceApi.reviewHaccp, (ctx, { body }) => reviewHaccp(ctx, body.note || null))
+  implement(complianceApi.contractorVisits, (ctx) => contractorVisits(ctx))
+  implement(complianceApi.addContractorVisit, (ctx, { body }) => addContractorVisit(ctx, body))
+  implement(complianceApi.illnesses, (ctx) => illnesses(ctx))
+  implement(complianceApi.addIllness, (ctx, { body }) => addIllness(ctx, body))
+  implement(complianceApi.returnFromIllness, (ctx, { params, body }) =>
+    returnFromIllness(ctx, params.id, body),
+  )
+  implement(complianceApi.cameraFlags, (ctx) => cameraFlags(ctx))
+  implement(complianceApi.addCameraFlag, (ctx, { body }) => addCameraFlag(ctx, body))
+  implement(complianceApi.saveCameraWarnAt, (ctx, { body }) => saveCameraWarnAt(ctx, body))
+  implement(complianceApi.rating, async (ctx) => ({ rating: await currentRating(ctx) }))
+  implement(complianceApi.saveRating, (ctx, { body }) => saveRating(ctx, body))
   implement(complianceApi.chemicals, (ctx) => listChemicals(ctx))
   implement(complianceApi.saveChemical, (ctx, { params, body }) => saveChemical(ctx, params.id, body))
 

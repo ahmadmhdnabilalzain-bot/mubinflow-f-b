@@ -608,5 +608,6 @@
   "suppliers.approval_suspended": "Suspended",
   "licence.pending": "This supplier is not approved yet.",
   "licence.suspended": "You suspended this supplier.",
-  "errors.supplier_not_approved": "This supplier is not approved. Only someone who may approve orders can go on, and has to write why."
+  "errors.supplier_not_approved": "This supplier is not approved. Only someone who may approve orders can go on, and has to write why.",
+  "audit.unapproved_supplier_accepted": "Took goods from a supplier who is not approved"
 }

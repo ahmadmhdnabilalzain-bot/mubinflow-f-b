@@ -14,9 +14,11 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { CameraTab, ContractorTab, IllnessTab, RatingCard } from '@/features/compliance/books-tabs'
 import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialog'
 import { dubaiToday, FileLinks, FilePicker, useDegrees, useText } from '@/features/compliance/common'
 import { TemperatureChart } from '@/features/compliance/fridge-chart'
+import { HaccpTab } from '@/features/compliance/haccp-tab'
 import { useAction, useApi } from '@/shared/api'
 import { fileUrl } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
@@ -50,6 +52,12 @@ export default function SafetyRecordsPage() {
   const chemicals = can('compliance.record')
     ? [{ key: 'chemicals', label: t('chemicals.tab'), content: <ChemicalsTab /> }]
     : []
+  const emirate = useSession().branch.emirate
+  const health = can('compliance.manage')
+    ? [{ key: 'illness', label: t('illness.tab'), content: <IllnessTab /> }]
+    : []
+  // Dubai’s camera programme and Abu Dhabi’s rating are asked of nobody else.
+  const cameras = emirate === 'DXB' ? [{ key: 'camera', label: t('camera.tab'), content: <CameraTab /> }] : []
   return (
     <>
       <PageHeader
@@ -73,7 +81,20 @@ export default function SafetyRecordsPage() {
           { key: 'records', label: t('records.tab'), content: <RecordsTab /> },
           { key: 'equipment', label: t('equipment.tab'), content: <EquipmentTab /> },
           { key: 'plans', label: t('plans.tab'), content: <PlansTab /> },
+          { key: 'haccp', label: t('haccp.tab'), content: <HaccpTab /> },
+          {
+            key: 'contractors',
+            label: t('contractors.tab'),
+            content: (
+              <div className="grid gap-4">
+                {emirate === 'AUH' && <RatingCard />}
+                <ContractorTab />
+              </div>
+            ),
+          },
           { key: 'oil', label: t('oil.tab'), content: <OilTab /> },
+          ...health,
+          ...cameras,
           ...chemicals,
         ]}
       />

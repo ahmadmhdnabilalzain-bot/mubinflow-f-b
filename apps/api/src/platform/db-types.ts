@@ -946,6 +946,22 @@ export interface ComplianceBatch {
   baseUnit: 'g' | 'ml' | 'pc' | null
 }
 
+export interface ComplianceCameraFlag {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  flaggedAt: string
+  what: string
+  correctiveAction: string
+  recordedByName: string
+  recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceCheckPlan {
   id: string
   companyId: string
@@ -977,6 +993,25 @@ export interface ComplianceChemical {
   hazard: string | null
   sdsFileId: string | null
   active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceContractorVisit {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'pest' | 'grease_trap' | 'water_tank' | 'used_oil' | 'hood' | 'fire' | 'other'
+  contractor: string
+  technician: string | null
+  visitedOn: string
+  findings: string | null
+  nextDueOn: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  recordedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1016,6 +1051,43 @@ export interface ComplianceEquipmentEvent {
   rowNode: string | null
 }
 
+export interface ComplianceHaccpReview {
+  id: string
+  companyId: string
+  branchId: string
+  steps: Json
+  note: string | null
+  reviewedByName: string
+  reviewedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceHaccpStep {
+  id: string
+  companyId: string
+  branchId: string
+  position: Generated<number>
+  step: string
+  hazardKind: 'biological' | 'chemical' | 'physical' | 'allergen'
+  hazard: string
+  likelihood: number | null
+  severity: number | null
+  control: Generated<string>
+  isCcp: Generated<boolean>
+  criticalLimit: Generated<string>
+  monitoring: Generated<string>
+  correctiveAction: Generated<string>
+  verification: Generated<string>
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceIdCheck {
   id: string
   companyId: string
@@ -1029,6 +1101,38 @@ export interface ComplianceIdCheck {
   userName: string
   deviceId: string | null
   at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceIllness {
+  id: string
+  companyId: string
+  branchId: string
+  personSealed: string
+  symptomsSealed: string
+  reportedOn: string
+  action: 'excluded' | 'restricted' | 'no_restriction'
+  recordedByName: string
+  recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceIllnessReturn {
+  id: string
+  companyId: string
+  branchId: string
+  illnessId: string
+  returnedOn: string
+  noteSealed: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  recordedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1152,6 +1256,21 @@ export interface ComplianceProfile {
   branchId: string
   answers: DefaultedJson
   answered: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ComplianceRating {
+  id: string
+  companyId: string
+  branchId: string
+  level: number
+  link: string | null
+  awardedOn: string
+  recordedByName: string
+  recordedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7893,11 +8012,17 @@ export interface DB {
   'channels.store': ChannelsStore
   'compliance.alcoholSale': ComplianceAlcoholSale
   'compliance.batch': ComplianceBatch
+  'compliance.cameraFlag': ComplianceCameraFlag
   'compliance.checkPlan': ComplianceCheckPlan
   'compliance.chemical': ComplianceChemical
+  'compliance.contractorVisit': ComplianceContractorVisit
   'compliance.equipment': ComplianceEquipment
   'compliance.equipmentEvent': ComplianceEquipmentEvent
+  'compliance.haccpReview': ComplianceHaccpReview
+  'compliance.haccpStep': ComplianceHaccpStep
   'compliance.idCheck': ComplianceIdCheck
+  'compliance.illness': ComplianceIllness
+  'compliance.illnessReturn': ComplianceIllnessReturn
   'compliance.incident': ComplianceIncident
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
@@ -7905,6 +8030,7 @@ export interface DB {
   'compliance.oilCollection': ComplianceOilCollection
   'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile
+  'compliance.rating': ComplianceRating
   'compliance.recall': ComplianceRecall
   'compliance.recallAction': ComplianceRecallAction
   'compliance.renewalStep': ComplianceRenewalStep
