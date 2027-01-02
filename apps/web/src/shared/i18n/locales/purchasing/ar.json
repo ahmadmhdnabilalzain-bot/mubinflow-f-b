@@ -608,5 +608,14 @@
   "receive.price_differs": "السعر غير السعر المطلوب",
   "receive.price_differs_body": "راجع إشعار التسليم. إذا كان هذا سعر المورّد فاحفظ التوريد وسيُبلَّغ المدير.",
   "receive.price_confirm": "احفظ بهذا السعر",
-  "notice.price_differs": "وصل الطلب {number} من {supplier} بسعر آخر: {prices}"
+  "notice.price_differs": "وصل الطلب {number} من {supplier} بسعر آخر: {prices}",
+  "suppliers.approval": "الاعتماد",
+  "suppliers.approval_hint": "اشترِ فقط من المورّدين المعتمدين لديك. دبي تشترط ذلك.",
+  "suppliers.approval_approved": "معتمد",
+  "suppliers.approval_pending": "لم يُعتمد بعد",
+  "suppliers.approval_suspended": "موقوف",
+  "licence.pending": "هذا المورّد لم يُعتمد بعد.",
+  "licence.suspended": "أوقفتَ هذا المورّد.",
+  "errors.supplier_not_approved": "هذا المورّد غير معتمد. لا يتابع إلا من له صلاحية اعتماد الطلبات، ويجب أن يكتب السبب.",
+  "audit.unapproved_supplier_accepted": "استلم بضاعة من مورّد غير معتمد"
 }

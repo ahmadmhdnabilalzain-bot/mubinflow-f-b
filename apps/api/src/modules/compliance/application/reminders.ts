@@ -1,6 +1,6 @@
 import { type Emirate, ServingSettings } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
-import { ramadanAsks, ramadanToConfirm } from '@mubinflow/uae-rules'
+import { RECALL_AUTHORITY, ramadanAsks, ramadanToConfirm } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { entityAt, listBranches, listLegalEntities } from '../../identity/index.ts'
@@ -60,6 +60,7 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
     }
 
     await askForRamadan(ctx, branch.id, branch.emirate)
+    await askToTellAuthority(ctx, branch.id, branch.emirate)
 
     const violations = await ctx.tx
       .selectFrom('compliance.violation')
@@ -79,6 +80,42 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
         dedupeKey: `compliance.violation:${v.id}`,
       })
     }
+  }
+}
+
+/** Food that stays blocked and that nobody has recorded telling the authority about. Federal Law 10/2015. */
+async function askToTellAuthority(ctx: Ctx, branchId: string, emirate: Emirate): Promise<void> {
+  const open = await ctx.tx
+    .selectFrom('compliance.recall as r')
+    .innerJoin('compliance.batch as b', 'b.id', 'r.batchId')
+    .select(['r.id', 'b.ingredientName', 'b.batchCode'])
+    .where('r.branchId', '=', branchId)
+    .where('r.releasedAt', 'is', null)
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('compliance.recallAction as a')
+            .select('a.id')
+            .whereRef('a.recallId', '=', 'r.id')
+            .where('a.action', '=', 'authority_told'),
+        ),
+      ),
+    )
+    .execute()
+  for (const recall of open) {
+    await ctx.notify({
+      kind: 'compliance.recall_tell_authority',
+      severity: 'warning',
+      params: {
+        name: [recall.ingredientName, recall.batchCode].filter(Boolean).join(' '),
+        authority: RECALL_AUTHORITY[emirate].en,
+        authorityAr: RECALL_AUTHORITY[emirate].ar,
+      },
+      link: '/compliance/trace',
+      permission: 'compliance.manage',
+      branchId,
+      dedupeKey: `compliance.recall_authority:${recall.id}`,
+    })
   }
 }
 

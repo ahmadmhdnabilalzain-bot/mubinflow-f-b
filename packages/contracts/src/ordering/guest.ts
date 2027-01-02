@@ -233,6 +233,8 @@ export const GuestItem = z.object({
   containsPork: z.boolean(),
   minAge: z.int().nullable(),
   calories: z.int().nullable(),
+  healthyApproved: z.boolean().optional(),
+  nutriMark: z.enum(['a', 'b', 'c', 'd', 'e']).optional(),
   soldOut: z.boolean(),
   /** Why it cannot be ordered here although it is on the menu. */
   askStaff: z.enum(['by_weight', 'not_now', 'market']).nullable(),

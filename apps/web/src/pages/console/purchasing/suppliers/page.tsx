@@ -60,6 +60,7 @@ export default function SuppliersPage() {
                 { header: t('suppliers.trn'), value: (s) => s.trn },
                 { header: t('suppliers.licence'), value: (s) => s.licenceNo },
                 { header: t('suppliers.licence_expires'), kind: 'date', value: (s) => s.licenceExpiresOn },
+                { header: t('suppliers.approval'), value: (s) => t(`suppliers.approval_${s.approval}`) },
                 { header: t('suppliers.terms'), kind: 'number', value: (s) => s.termsDays },
                 { header: t('suppliers.contact'), value: (s) => s.contactName },
                 { header: t('suppliers.phone'), value: (s) => s.phone },
@@ -184,6 +185,7 @@ function SupplierForm({ supplier, onSaved }: { supplier: Supplier | null; onSave
     email: supplier?.email ?? '',
     orderLanguage: supplier?.orderLanguage ?? ('en' as 'en' | 'ar'),
     active: supplier?.status !== 'archived',
+    approval: supplier?.approval ?? ('approved' as 'approved' | 'pending' | 'suspended'),
   })
   const [tried, setTried] = useState(false)
   const set = (change: Partial<typeof f>) => setForm((x) => ({ ...x, ...change }))
@@ -252,6 +254,16 @@ function SupplierForm({ supplier, onSaved }: { supplier: Supplier | null; onSave
         label={t('suppliers.licence_expires')}
         value={f.licenceExpiresOn}
         onChange={(e) => set({ licenceExpiresOn: e.target.value })}
+      />
+      <SelectField
+        label={t('suppliers.approval')}
+        hint={t('suppliers.approval_hint')}
+        value={f.approval}
+        onChange={(e) => set({ approval: e.target.value as typeof f.approval })}
+        options={(['approved', 'pending', 'suspended'] as const).map((value) => ({
+          value,
+          label: t(`suppliers.approval_${value}`),
+        }))}
       />
       {text('contactName')}
       {text('phone', { dir: 'ltr', type: 'tel' })}

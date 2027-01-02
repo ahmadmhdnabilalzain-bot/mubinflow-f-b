@@ -6,7 +6,7 @@ import {
   type PurchaseOrder,
 } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
-import { supplierLicence } from '@mubinflow/uae-rules'
+import { supplierApprovalBlocks, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -147,6 +147,12 @@ export async function createOrder(
   const { emirate } = await getBranch(ctx)
   const licence = supplierLicence(supplier.licenceExpiresOn, emirate, localDate(ctx.now))
   const mayApprove = !unattended && ctx.can('purchasing.approve_order')
+  const unapproved = supplierApprovalBlocks(supplier.approval, emirate, localDate(ctx.now))
+  if (unapproved && mayApprove && !input.licenceOverride) {
+    throw invalid('supplier_not_approved', `${supplier.name} is not an approved supplier`, {
+      name: supplier.name,
+    })
+  }
   // Where a lapsed licence blocks, only somebody who may approve orders buys anyway, and says why.
   if (licence.blocks && mayApprove && !input.licenceOverride) {
     throw invalid('supplier_licence_lapsed', `The licence of ${supplier.name} has run out`, {
@@ -154,7 +160,7 @@ export async function createOrder(
     })
   }
   const waits =
-    (licence.blocks && !mayApprove) ||
+    ((licence.blocks || unapproved) && !mayApprove) ||
     (approvalAboveFils !== null && totalFils > approvalAboveFils && !mayApprove)
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.order')
@@ -208,6 +214,9 @@ export async function createOrder(
       number,
       totalFils,
       ...(licence.lapsed ? { licenceLapsed: true, reason: input.licenceOverride ?? null } : {}),
+      ...(supplier.approval === 'approved'
+        ? {}
+        : { approval: supplier.approval, reason: input.licenceOverride ?? null }),
     },
   })
   await ctx.live('purchasing')

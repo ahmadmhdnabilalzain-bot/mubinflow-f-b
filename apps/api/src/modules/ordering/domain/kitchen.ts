@@ -3,14 +3,22 @@ import type { KitchenState, PrepArea } from '@mubinflow/contracts'
 export interface StationAreas {
   id: string
   areas: readonly string[]
+  /** Dishes with pork are made here, apart from the rest. */
+  takesPork?: boolean | undefined
 }
 
 /**
- * Which station makes a dish: the one that lists its preparation area, otherwise the first one. Null when the
- * branch set up no stations, which means one kitchen for everything.
+ * Which station makes a dish: for a dish with pork the station kept for pork, otherwise the one that lists its
+ * preparation area, otherwise the first one that is not kept for pork. Null when the branch set up no stations,
+ * which means one kitchen for everything.
  */
-export function stationFor(area: PrepArea, stations: readonly StationAreas[]): string | null {
-  return (stations.find((s) => s.areas.includes(area)) ?? stations[0])?.id ?? null
+export function stationFor(area: PrepArea, stations: readonly StationAreas[], pork = false): string | null {
+  const station =
+    (pork ? stations.find((s) => s.takesPork) : undefined) ??
+    stations.find((s) => s.areas.includes(area)) ??
+    stations.find((s) => !s.takesPork) ??
+    stations[0]
+  return station?.id ?? null
 }
 
 const NEXT: Record<KitchenState, KitchenState | null> = {

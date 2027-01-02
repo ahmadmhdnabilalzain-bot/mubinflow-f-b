@@ -331,6 +331,8 @@ async function loadItems(
             ? (row.minAge ?? SERVING.shisha.minAge)
             : row.minAge,
       calories: row.calories,
+      ...(row.healthyApprovedOn && row.diets.includes('healthy') ? { healthyApproved: true } : {}),
+      ...(row.nutriMark ? { nutriMark: row.nutriMark as NonNullable<SellableItem['nutriMark']> } : {}),
       prepMinutes: row.prepMinutes,
       barcode: row.barcode,
       soldOut: isOut(row.id),

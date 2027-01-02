@@ -104,6 +104,8 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
       containsAlcohol: item.containsAlcohol || item.type === 'alcohol',
       containsPork: item.containsPork,
       calories: item.calories,
+      ...(item.diets.includes('healthy') && item.healthyApprovedOn ? { healthyApproved: true } : {}),
+      ...(item.nutriMark ? { nutriMark: item.nutriMark as 'a' | 'b' | 'c' | 'd' | 'e' } : {}),
     }
   }
   const part = (pork: boolean) =>

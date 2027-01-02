@@ -188,10 +188,11 @@ export async function board(ctx: Ctx) {
     })
     .filter((d) => all || (me !== null && d.driverId === me.id))
   const lateness = await transitRule(ctx)
+  const courierLateness = await transitRule(ctx, false)
   for (const d of deliveries) {
-    if (!d.outAt || d.courier) continue
+    if (!d.outAt) continue
     const until = d.deliveredAt ? Date.parse(d.deliveredAt) : d.state === 'out' ? ctx.now.getTime() : null
-    if (until !== null) d.overTime = lateness(minutesBetween(d.outAt, until))
+    if (until !== null) d.overTime = (d.courier ? courierLateness : lateness)(minutesBetween(d.outAt, until))
   }
   const views = await driverViews(ctx, drivers, rows)
   return {
@@ -217,13 +218,14 @@ async function orderOf(ctx: Ctx, orderId: string): Promise<DeliveryOrder> {
   return order
 }
 
-const minutesBetween = (from: string, until: number) => Math.floor((until - Date.parse(from)) / 60_000)
+export const minutesBetween = (from: string, until: number) => Math.floor((until - Date.parse(from)) / 60_000)
 
 /** Whether a delivery out for this many minutes breaks the rule in this branch. */
-async function transitRule(ctx: Ctx): Promise<(minutes: number) => boolean> {
+export async function transitRule(ctx: Ctx, ownBags = true): Promise<(minutes: number) => boolean> {
   const { emirate } = await getBranch(ctx, ctx.branch)
-  const { temperatureControlled } = await driverRules(ctx)
-  return (minutes) => deliveryOverTime(emirate, minutes, temperatureControlled ?? false)
+  // The venue's answer about bags that keep the temperature is about its own, not another company's.
+  const controlled = ownBags ? ((await driverRules(ctx)).temperatureControlled ?? false) : false
+  return (minutes) => deliveryOverTime(emirate, minutes, controlled)
 }
 
 /** Nobody is made to ride in the summer midday hours without having agreed to it. */
