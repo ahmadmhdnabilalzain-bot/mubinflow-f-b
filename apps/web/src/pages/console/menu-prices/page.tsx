@@ -1,9 +1,10 @@
-import { catalogApi, type PriceChangeRow, type PriceRuleRow } from '@mubinflow/contracts'
+import { catalogApi, type PriceChangeRow, type PriceRuleRow, type PromotionRow } from '@mubinflow/contracts'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { BulkPrices } from '@/features/catalog/bulk-prices'
 import { PriceRuleDialog } from '@/features/catalog/price-rule-dialog'
+import { PromotionDialog, Promotions } from '@/features/catalog/promotions'
 import { useScheduleText } from '@/features/catalog/schedule-fields'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -25,6 +26,7 @@ export default function MenuPricesPage() {
   const { can } = useSession()
   const [tab, setTab] = useState('offers')
   const [rule, setRule] = useState<PriceRuleRow | 'new' | null>(null)
+  const [offer, setOffer] = useState<PromotionRow | 'new' | null>(null)
   const prices = can('catalog.manage_prices')
   const add = (
     <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setRule('new')}>
@@ -36,7 +38,15 @@ export default function MenuPricesPage() {
       <PageHeader
         title={t('prices.title')}
         intro={t('prices.intro')}
-        actions={tab === 'offers' && prices ? add : null}
+        actions={
+          !prices ? null : tab === 'offers' ? (
+            add
+          ) : tab === 'promotions' ? (
+            <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setOffer('new')}>
+              {t('promo.new')}
+            </Button>
+          ) : null
+        }
       />
       <Tabs
         value={tab}
@@ -47,10 +57,16 @@ export default function MenuPricesPage() {
             label: t('prices.offers'),
             content: <Offers onOpen={prices ? setRule : undefined} />,
           },
+          {
+            key: 'promotions',
+            label: t('prices.promotions'),
+            content: <Promotions onOpen={prices ? setOffer : undefined} />,
+          },
           ...(prices ? [{ key: 'bulk', label: t('prices.bulk'), content: <BulkPrices /> }] : []),
           { key: 'history', label: t('prices.history'), content: <History /> },
         ]}
       />
+      {offer && <PromotionDialog offer={offer === 'new' ? null : offer} onClose={() => setOffer(null)} />}
       {rule && <PriceRuleDialog rule={rule === 'new' ? null : rule} onClose={() => setRule(null)} />}
     </>
   )

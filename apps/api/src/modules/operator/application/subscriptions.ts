@@ -113,6 +113,8 @@ export async function viewSubscription(ctx: Ctx): Promise<Subscription> {
       phone: contact.supportPhone,
       email: contact.supportEmail,
       hours: contact.supportHours,
+      urgentHours: contact.supportUrgentHours,
+      normalHours: contact.supportNormalHours,
     },
   }
 }

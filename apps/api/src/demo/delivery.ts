@@ -38,7 +38,10 @@ export async function openDeliveries(venue: DemoVenue, today: string, now: Date)
     { id: newId(), name: 'Ramesh Nair', phone: '050 000 0102', licence: addDays(today, 12) },
   ]
   for (const { id, licence, ...driver } of drivers) {
-    await owner.call(channelsApi.saveDriver, { params: { id }, body: { ...driver, expires: { licence } } })
+    await owner.call(channelsApi.saveDriver, {
+      params: { id },
+      body: { ...driver, expires: { licence, rider_permit: licence } },
+    })
   }
 
   const menu = await owner.call(channelsApi.menu, { params: { id: talabat } })

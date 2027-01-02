@@ -4,10 +4,11 @@ import { billRefundsFor } from '../../payments/index.ts'
 import { saleCostsFor } from '../../stock/index.ts'
 import { documentsFor } from '../../tax/index.ts'
 import { recordCosts, recordCreditNote, recordInvoice, recordRefunds } from './facts.ts'
-import { watchMargins } from './signals.ts'
+import { watchGuestCluster, watchMargins } from './signals.ts'
 
 export async function onInvoice(ctx: Ctx, invoice: EventPayload<'tax.invoice_issued'>) {
   await watchMargins(ctx, await recordInvoice(ctx, invoice))
+  await watchGuestCluster(ctx, invoice)
 }
 
 export const onCreditNote = (ctx: Ctx, note: EventPayload<'tax.credit_note_issued'>) =>

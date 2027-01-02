@@ -863,5 +863,11 @@
   "takeOver.carry_on": "متابعة البيع",
   "takeOver.none": "لا يوجد جهاز آخر",
   "takeOver.none_body": "تظهر أجهزة البيع والأجهزة اللوحية هنا بعد ربطها بهذا الفرع.",
-  "audit.baskets_taken_over": "استلم الأصناف غير المرسلة من جهاز متعطل"
+  "audit.baskets_taken_over": "استلم الأصناف غير المرسلة من جهاز متعطل",
+  "errors.serve_outside_area": "{names}: الترخيص لا يشمل الطاولة {tables}",
+  "errors.offer_discount": "هذا من عرض. أعطِ خصمك على الصنف ليحل محله",
+  "errors.code_unknown": "لا يوجد عرض بهذا الرمز",
+  "more.code": "رمز القسيمة",
+  "more.code_apply": "استخدم الرمز",
+  "errors.offer_not_better": "على طلبك عرض أفضل بالفعل. احتفظ بالرمز للمرة القادمة."
 }

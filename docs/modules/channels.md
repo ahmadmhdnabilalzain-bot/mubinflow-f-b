@@ -49,6 +49,10 @@ Apps can only call the cloud. An order travels to the venue by sync and is accep
 - Talabat, Careem, Keeta, noon: no mapping at all. Their documentation hosts could not be opened from the build machine.
 - Statement column names offered as guesses on the first import. Commission counted on the price before or after the restaurant's discount is a setting.
 
+## Riders
+
+From 1 January 2027 an order goes only to a rider whose permit is in date (`domain/rules.ts` `dispatchBlock`). A licence or vehicle registration that has run out stops them too. A courier is called as if such a driver were not there. A branch whose drivers use cars switches that off on the drivers page.
+
 ## Open
 
 - A real connection, with a sandbox account of each app, and pushing menus and availability to it.

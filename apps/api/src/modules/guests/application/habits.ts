@@ -8,6 +8,7 @@ import { type CreditFact, habitsOf, type SaleFact, type SoldLine } from '../doma
 import { type Pause, rhythmOf, yearlyPauses } from '../domain/rhythm.ts'
 import { stableId } from '../infrastructure/stable.ts'
 import { earnTerms, settleInvoice } from './loyalty.ts'
+import { isOwnStaff } from './own-staff.ts'
 import { lockGuest, resolveGuest } from './profiles.ts'
 
 export const DEFAULT_RHYTHM: RhythmSettings = {
@@ -150,11 +151,14 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
     options: line.options.map((o) => ({ name: o.name, nameAr: o.nameAr })),
     amountFils: line.amountFils,
   }))
-  const terms = await earnTerms(
+  const usual = await earnTerms(
     ctx,
     invoice.businessDay,
     before.reduce((s, f) => s + f.totalFils, 0),
   )
+  // Somebody on the staff who is their own guest earns nothing on a bill that staff took.
+  const own = invoice.staffId !== null && (await isOwnStaff(ctx, guest.id))
+  const terms = own ? { ...usual, pointsPerAed: 0, cashbackBp: 0, cards: [] } : usual
   await ctx.tx
     .insertInto('guests.invoiceFact')
     .values({

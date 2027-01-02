@@ -17,6 +17,7 @@ export interface Money {
   tipFils: number
   roundingFils?: number
   tenderedFils?: number | null
+  pass?: boolean
   checkId?: string | null
   /** For money that is not for a bill: the reservation, card or account it belongs to. */
   referenceId?: string | null
@@ -120,6 +121,7 @@ export async function bookMoney(
     staffId: money.staffId,
     shiftId: money.shiftId,
     businessDay: day,
+    ...(money.pass ? { pass: true } : {}),
   })
   await ctx.live('payments', { id: money.paymentId })
 }

@@ -650,5 +650,6 @@
   "hotel.excluded": "Dishes the package does not cover: {count}",
   "hotel.children": "Children among them",
   "errors.package_covers_nothing": "The package covers nothing on this bill",
-  "errors.package_hours": "The package is not good at this hour"
+  "errors.package_hours": "The package is not good at this hour",
+  "hotel.invoice": "Invoice"
 }

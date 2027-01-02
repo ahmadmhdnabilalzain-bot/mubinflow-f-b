@@ -5,27 +5,56 @@ $ErrorActionPreference = 'Stop'
 $data = Join-Path $env:ProgramData 'MubinFlow'
 $app = Join-Path $env:ProgramFiles 'MubinFlow'
 
+# Everything that tells why it does not work.
+function Show-Cause {
+  $ErrorActionPreference = 'Continue'
+  Write-Host '--- installer.log'; Get-Content installer.log -Tail 30 | Out-Host
+  Write-Host '--- data folder'; Get-ChildItem $data -Force | Select-Object Mode, Length, Name | Format-Table | Out-Host
+  foreach ($log in @(Join-Path $data 'setup.log') + @(Get-ChildItem (Join-Path $data 'logs') -File -ErrorAction SilentlyContinue).FullName) {
+    if ($log) { Write-Host "--- $log"; Get-Content $log -Tail 60 -ErrorAction SilentlyContinue | Out-Host }
+  }
+  Write-Host '--- task'; Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue | Get-ScheduledTaskInfo | Format-List | Out-Host
+  Write-Host '--- who listens'; Get-NetTCPConnection -State Listen | Where-Object LocalPort -in 80, 443, 4000, 4010, 5433, 8080, 8443 | Select-Object LocalAddress, LocalPort, OwningProcess | Format-Table | Out-Host
+  Write-Host '--- programs'; Get-Process node, postgres, caddy -ErrorAction SilentlyContinue | Select-Object Name, Id, Path | Format-Table | Out-Host
+}
 function Install {
   $run = Start-Process $Installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LOG=installer.log' -Wait -PassThru
   if ($run.ExitCode -ne 0) {
-    Get-Content installer.log -Tail 40
-    Get-Content (Join-Path $data 'setup.log') -ErrorAction SilentlyContinue
+    Show-Cause
     throw "The installer ended with $($run.ExitCode)"
   }
 }
+# Where the shortcut on the desktop leads, as a person would open it.
+function Address {
+  $shortcut = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'MubinFlow.url'
+  ((Get-Content $shortcut) -match '^URL=') -replace '^URL=', ''
+}
+function Uninstall {
+  $uninstall = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
+  if ($uninstall.ExitCode -ne 0) { throw 'Uninstall failed' }
+  Start-Sleep 5
+  if (Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue) { throw 'The task is still there' }
+  if (Get-NetFirewallRule -Group 'MubinFlow server' -ErrorAction SilentlyContinue) { throw 'The firewall is still open' }
+}
 function Wait-Healthy {
-  foreach ($i in 1..120) {
-    try { return Invoke-RestMethod http://localhost/api/health -TimeoutSec 2 } catch { Start-Sleep 2 }
+  # Windows needs about two seconds to find out that nobody listens on the first address of "localhost" (IPv6).
+  $until = (Get-Date).AddMinutes(3)
+  while ((Get-Date) -lt $until) {
+    try { return Invoke-RestMethod "$(Address)/api/health" -TimeoutSec 15 } catch { $why = $_; Start-Sleep 2 }
   }
-  Get-Content (Join-Path $data 'logs\*.log') -Tail 40
+  Write-Host "--- $(Address): $why"
+  Show-Cause
   throw 'The server does not answer'
 }
 
+# This computer has Windows' own web server on port 80, as a computer a venue already owns may have.
+if (-not (Get-NetTCPConnection -LocalPort 80 -State Listen -ErrorAction SilentlyContinue)) { Start-Service W3SVC }
 Install
+if ((Address) -eq 'http://localhost') { throw 'Port 80 is taken and was chosen all the same' }
 if ((Wait-Healthy).node -ne 'venue') { throw 'Not a venue server' }
 $body = @{ companyName = 'Palm'; ownerName = 'Noura'; email = 'owner@example.com'; password = 'correct horse battery'
   language = 'en'; branch = @{ name = 'Marina'; emirate = 'DXB'; venueTypes = @('restaurant') } } | ConvertTo-Json -Depth 4
-Invoke-RestMethod http://localhost/api/identity/sign-up -Method Post -ContentType 'application/json' -Body $body | Out-Null
+Invoke-RestMethod "$(Address)/api/identity/sign-up" -Method Post -ContentType 'application/json' -Body $body | Out-Null
 $release = (Get-Content -Raw (Join-Path $data 'current-version')).Trim()
 & (Join-Path $release 'node\node.exe') (Join-Path $release 'deploy\box\cli.ts') backup --home $data
 if ($LASTEXITCODE -ne 0) { throw 'The backup failed' }
@@ -48,11 +77,16 @@ Wait-Healthy | Out-Null
 Start-ScheduledTask MubinFlow
 Wait-Healthy | Out-Null
 $login = @{ email = 'owner@example.com'; password = 'correct horse battery' } | ConvertTo-Json
-Invoke-RestMethod http://localhost/api/identity/login -Method Post -ContentType 'application/json' -Body $login | Out-Null
+Invoke-RestMethod "$(Address)/api/identity/login" -Method Post -ContentType 'application/json' -Body $login | Out-Null
 
-$uninstall = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
-if ($uninstall.ExitCode -ne 0) { throw 'Uninstall failed' }
-Start-Sleep 5
-if (Get-ScheduledTask MubinFlow -ErrorAction SilentlyContinue) { throw 'The task is still there' }
+Uninstall
 if (-not (Test-Path (Join-Path $data 'backups'))) { throw 'Uninstalling must keep the records' }
+
+# A computer with nothing on port 80 gets the plain address.
+Remove-Item -Recurse -Force $data
+Stop-Service W3SVC, WAS -Force
+Install
+if ((Address) -ne 'http://localhost') { Show-Cause; throw "Port 80 is free, and $(Address) was chosen" }
+Wait-Healthy | Out-Null
+Uninstall
 Write-Host 'All good'
