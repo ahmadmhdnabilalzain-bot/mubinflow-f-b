@@ -166,7 +166,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
 | E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
-| E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | idea |
+| E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | done (claude/x-business): `/money/partners`, `/money/my-share`, not yet on main |
 | E87 | Ready to sell or franchise: three years of clean figures, contracts and licences in one sealed folder | A better price for the business | idea |
 | E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | idea |
 

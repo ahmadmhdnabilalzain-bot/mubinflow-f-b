@@ -3373,6 +3373,51 @@ export interface LedgerMonthTotal {
   rowNode: string | null
 }
 
+export interface LedgerPartner {
+  id: string
+  companyId: string
+  name: string
+  userId: string | null
+  fromMonth: string
+  endedMonth: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerPartnerPayment {
+  id: string
+  companyId: string
+  partnerId: string
+  date: string
+  kind: 'paid_out' | 'put_in'
+  amountFils: number
+  money: string
+  note: string | null
+  entryId: string
+  cancelled: Generated<boolean>
+  recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface LedgerPartnerShare {
+  id: string
+  companyId: string
+  partnerId: string
+  fromMonth: string
+  shareBp: number
+  setByName: string
+  setAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerPayment {
   id: string
   companyId: string
@@ -8314,6 +8359,9 @@ export interface DB {
   'ledger.line': LedgerLine
   'ledger.loan': LedgerLoan
   'ledger.monthTotal': LedgerMonthTotal
+  'ledger.partner': LedgerPartner
+  'ledger.partnerPayment': LedgerPartnerPayment
+  'ledger.partnerShare': LedgerPartnerShare
   'ledger.payment': LedgerPayment
   'ledger.periodLock': LedgerPeriodLock
   'ledger.receipt': LedgerReceipt

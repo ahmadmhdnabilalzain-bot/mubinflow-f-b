@@ -3,6 +3,7 @@ import {
   complianceApi,
   finesApi,
   ledgerApi,
+  partnersApi,
   peopleApi,
   type Task,
   wallApi,
@@ -288,6 +289,19 @@ export class Office {
     }
   }
 
+  /** Two partners, who took some of their share out last month. */
+  async #addPartners(day: string): Promise<void> {
+    const since = this.#first.slice(0, 7)
+    const first = await this.#owner.call(partnersApi.add, {
+      body: { name: 'Khalid', shareBp: 6000, fromMonth: since },
+    })
+    await this.#owner.call(partnersApi.add, { body: { name: 'Mariam', shareBp: 4000, fromMonth: since } })
+    await this.#owner.call(partnersApi.pay, {
+      params: { id: first.id },
+      body: { date: addDays(day, -2), kind: 'paid_out', amountFils: 1_500_000, money: 'bank' },
+    })
+  }
+
   /** One fine paid, one that was objected to, one that has to be paid this week. */
   async #writeFines(): Promise<void> {
     const write = (reference: string, what: string, amountFils: number, ago: number, left: number) =>
@@ -359,6 +373,7 @@ export class Office {
     if (day === addDays(this.#today, -1)) {
       story.push({ when: at(day, '16:30'), happens: () => this.#importStatement(day) })
       story.push({ when: at(day, '16:45'), happens: () => this.#writeFines() })
+      story.push({ when: at(day, '16:55'), happens: () => this.#addPartners(day) })
     }
     if (weekday(day) === 4) story.push({ when: at(day, '15:00'), happens: () => this.#paySuppliers(day) })
     if (weekday(day) === 1) story.push({ when: at(day, '12:50'), happens: () => this.#clearCheques(day) })
