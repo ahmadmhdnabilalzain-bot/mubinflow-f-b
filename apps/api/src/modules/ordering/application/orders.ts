@@ -648,15 +648,16 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         .where('orderId', 'in', ids)
         .execute()
     : []
+  const unsent = await unsentOf(ctx, ids)
   const settings = await readSettings(ctx)
   const { lateAfterMinutes, tableMinutes } = settings
   const limits = { ...settings, screenInUse: await screenInUse(ctx) }
-  const unsent = await unsentOf(ctx, ids)
   const now = ctx.now.toISOString()
+  const ticketsOf = Map.groupBy(tickets, (t) => t.orderId)
   return {
     toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
-      const own = tickets.filter((t) => t.orderId === order.id)
+      const own = ticketsOf.get(order.id) ?? []
       const onBill = lines.filter(billable)
       return {
         id: order.id,

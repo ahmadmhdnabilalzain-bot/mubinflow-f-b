@@ -112,3 +112,23 @@ GitHub CI has not run on this branch.
 - `.dockerignore`: lets in `apps/bridge/package.json`. **Without it the product image does not build on `claude/stage-3`, and `claude/stage-4` has the same line missing.**
 - Ordering exports for inbox: `shopLink`, `lastOrder`, `previewOrder`, `orderAgain`, `setGuestLinkSender`; also `setMapService`, `setDomainProbe`, `ownAddressPage`.
 - Migration 2156. No new dependencies. No event shape changed.
+
+## After joining stage-4 (2 January 2027)
+
+**Fault of the second audit, fixed.** An item whose price staff type in (entry, minimum spend top-up) is no longer on any guest menu, and an order that names one is refused. Items sold by weight keep "ask our staff". Test: `ordering/guest.test.ts`, "is never offered an item whose price staff type in".
+
+**Two faults met while joining, fixed.** The practise guard dropped `implement.public`, so the API did not start on stage-4. A pre-order showed its wanted time twice on the order screen (the phone panel repeated the header).
+
+**Not green.** Lint, types and the build pass. 5 of 1974 unit and database tests and 8 of 159 browser tests fail; the same ones fail on `claude/stage-4` at f1cf67a with only the practise guard fixed.
+
+| Failing | What it says |
+| --- | --- |
+| `test/security/every-endpoint.test.ts` | `segments.quote_send.link_key` is a secret kept unsealed and not listed |
+| `operator/plan-lists.test.ts` (2) | new segments and notices endpoints, and pages `pos/brands`, `quote`, `beach-book`, are in no list of `features.ts` |
+| `demo/demo.test.ts` | 6 events left undone |
+| `test/practice-evening.test.ts` | `id_check: Check the ID first` |
+| `e2e/guests.spec.ts` (3) | the join page does not show its form; a guest screen scrolls sideways |
+| `e2e/reservations.spec.ts` (3) | the guest booking page has no heading |
+| `e2e/channels.spec.ts`, `e2e/purchasing.spec.ts` | the guest's tracking page and the supplier's page do not show their content |
+
+The install test in containers was not run again.

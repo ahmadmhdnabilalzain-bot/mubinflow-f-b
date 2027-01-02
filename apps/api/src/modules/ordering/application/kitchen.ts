@@ -539,14 +539,19 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     )
     .execute()
 
+  // Looked up by id: searched through for every ticket, the work grew with the square of the tickets on the screen.
+  const ticketById = new Map(tickets.map((t) => [t.id, t]))
+  const orderById = new Map(orders.map((o) => [o.id, o]))
+  const tablesOf = Map.groupBy(tables, (t) => t.orderId)
+  const linesOf = Map.groupBy(lines, (l) => l.ticketId)
   return ticketIds.flatMap((id) => {
-    const ticket = tickets.find((t) => t.id === id)
-    const order = orders.find((o) => o.id === ticket?.orderId)
+    const ticket = ticketById.get(id)
+    const order = ticket && orderById.get(ticket.orderId)
     // A practice order that was put away leaves the screen with it.
     if (!ticket || !order || (order.practice && order.status === 'cancelled')) return []
     const station = stations.find((s) => s.id === ticket.stationId)
     const known = allergies.get(order.id) ?? []
-    const own = lines.filter((l) => l.ticketId === id)
+    const own = linesOf.get(id) ?? []
     const warnings = warningsOf(known, own)
     const unseen = own.every((l) => l.cancelledAt) ? [] : warnings
     return {
@@ -556,8 +561,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       channel: order.channel as Ticket['channel'],
       practice: order.practice,
       tableNames: names(
-        tables
-          .filter((t) => t.orderId === order.id && (!t.releasedAt || order.status !== 'open'))
+        (tablesOf.get(order.id) ?? [])
+          .filter((t) => !t.releasedAt || order.status !== 'open')
           .map((t) => t.tableId),
       ),
       handover: order.handover as Ticket['handover'],

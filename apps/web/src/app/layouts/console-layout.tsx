@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { SessionProvider, useSession } from '@/entities/session'
+import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
@@ -59,6 +60,10 @@ function Shell() {
         <ServerStatus />
         {has('delivery') && <AppOrdersAlert />}
         <AccountBanner />
+        {/* Cards and money are refused while practising, here as on the till. */}
+        <PracticeBanner />
+        {/* Cards and money are refused while practising, here as on the till. */}
+        <PracticeBanner />
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           <Outlet />
         </main>

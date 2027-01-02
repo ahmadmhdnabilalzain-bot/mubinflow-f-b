@@ -60,6 +60,8 @@ export async function takeSample(ctx: Ctx): Promise<void> {
       price: String(d.priceFils / 100),
       type: d.type,
       allergens: d.allergens.join(', '),
+      ...(d.sizes ? { sizes: d.sizes } : {}),
+      ...(d.choice ? { choice: d.choice } : {}),
     })),
   })
   // A company that already sells dishes of these names would have them changed: say so and leave them alone.

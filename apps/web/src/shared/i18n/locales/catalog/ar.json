@@ -447,7 +447,7 @@
   "import.action.skip": "مستبعد",
   "import.problem.needed": "هذه الخانة مطلوبة",
   "import.problem.too_long": "النص طويل جداً",
-  "import.problem.not_a_price": "ليس سعراً صحيحاً",
+  "import.problem.not_a_price": "ليس سعرًا. اكتبه مثل 12.50",
   "import.problem.unknown_value": "قيمة غير معروفة",
   "import.problem.yes_or_no": "اكتب yes أو no",
   "import.problem.not_a_number": "ليس رقماً صحيحاً",
@@ -528,5 +528,7 @@
   "audit.marked_sold_out": "حدده كنافد",
   "audit.countdown_set": "بدأ عدّ الحصص",
   "audit.marked_available": "أعاده للتوفر",
-  "audit.settings_saved": "غيّر إعدادات القائمة"
+  "audit.settings_saved": "غيّر إعدادات القائمة",
+  "import.price": "السعر",
+  "check.warnings_live": "يستحق المراجعة:"
 }
