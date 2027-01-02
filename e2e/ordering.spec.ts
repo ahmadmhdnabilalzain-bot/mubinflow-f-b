@@ -499,8 +499,8 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await screen.goto('/device')
   await screen.getByLabel('Pairing code').fill(pairingCode)
   await screen.getByRole('button', { name: 'Connect' }).click()
-  // Leaving before the answer is back would leave the screen unpaired.
-  await expect(screen.getByRole('button', { name: 'Connect' })).toHaveCount(0)
+  // Leaving the page earlier would break off the connecting.
+  await expect(screen.getByText('No till is connected yet')).toBeVisible()
   await screen.goto('/pickup')
   await expect(screen.getByRole('region', { name: 'Preparing' }).getByRole('listitem')).toHaveText(['1'])
   await page.goto('/pos/kitchen')

@@ -301,6 +301,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   'the use case checks the branch of the person or record': [
     'POST /identity/users',
     'PUT /identity/users/:id',
+    'POST /identity/users/:id/reset-two-step',
     'PUT /identity/roles/:id',
     'PUT /inbox/accounts/:branchId',
     'DELETE /inbox/accounts/:branchId/:channel',
@@ -321,6 +322,15 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'DELETE /ledger/bank/:id/match',
     'PUT /ledger/settings',
     'PUT /ledger/budget',
+    'POST /ledger/assets',
+    'POST /ledger/assets/:id/dispose',
+    'POST /ledger/loans',
+    'POST /ledger/loans/:id/settle',
+    'POST /ledger/instalments/:id/pay',
+    'PUT /ledger/house-accounts/:id',
+    'POST /ledger/house-accounts/:id/charges',
+    'POST /ledger/house-accounts/:id/receipts',
+    'POST /ledger/house-accounts/:id/reminders',
     'PUT /people/announcements/:id',
     'POST /people/announcements/:id/withdraw',
     'POST /people/training',
@@ -356,7 +366,12 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   'works something out and saves nothing': [
     'POST /library/plan',
     'POST /library/prefill',
+    'POST /library/photos/match',
+    'POST /library/photos/prepare', // makes a new picture beside the old one
     'POST /stock/costing/preview',
+  ],
+  'a printed code stands for the same product everywhere, and is learned while counting': [
+    'PUT /stock/barcodes/:code',
   ],
   'a supplier book shared by all, kept day to day by branch managers': [
     'PUT /purchasing/suppliers/:id',
