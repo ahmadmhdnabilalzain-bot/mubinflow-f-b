@@ -2224,6 +2224,7 @@ export interface IdentityCompany {
   registeredAddress: string | null
   registeredAddressAr: string | null
   registeredEmirate: string | null
+  demo: Generated<boolean>
 }
 
 export interface IdentityDevice {
