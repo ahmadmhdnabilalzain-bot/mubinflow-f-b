@@ -4579,6 +4579,22 @@ export interface PeopleAnnouncementRead {
   rowNode: string | null
 }
 
+export interface PeopleApplicant {
+  id: string
+  companyId: string
+  openingId: string
+  name: string
+  sealedPhone: string
+  sealedEmail: string | null
+  note: string | null
+  at: string
+  status: 'new' | 'declined'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleBank {
   id: string
   companyId: string
@@ -4760,6 +4776,20 @@ export interface PeopleNoteTranslation {
   noteId: string
   lang: string
   body: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleOpening {
+  id: string
+  companyId: string
+  branchId: string
+  title: string
+  job: string
+  about: string
+  open: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -7575,6 +7605,7 @@ export interface DB {
   'people.advanceRepayment': PeopleAdvanceRepayment
   'people.announcement': PeopleAnnouncement
   'people.announcementRead': PeopleAnnouncementRead
+  'people.applicant': PeopleApplicant
   'people.bank': PeopleBank
   'people.checklist': PeopleChecklist
   'people.checklistItem': PeopleChecklistItem
@@ -7587,6 +7618,7 @@ export interface DB {
   'people.need': PeopleNeed
   'people.note': PeopleNote
   'people.noteTranslation': PeopleNoteTranslation
+  'people.opening': PeopleOpening
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine

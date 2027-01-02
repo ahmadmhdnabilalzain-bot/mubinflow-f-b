@@ -365,6 +365,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Checklist tasks still open',
     ar: 'مهام لم تُنجز بعد',
   },
+  'people.applicant': {
+    permission: 'people.manage_staff',
+    en: 'Somebody applied for a job',
+    ar: 'تقدّم أحدهم لوظيفة',
+  },
   'people.message': { permission: null, en: 'A message from the team', ar: 'رسالة من الفريق' },
   'people.lesson': { permission: null, en: 'A short lesson for you', ar: 'درس قصير لك' },
   'people.payslip_ready': { permission: null, en: 'Your payslip is ready', ar: 'قسيمة راتبك جاهزة' },

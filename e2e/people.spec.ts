@@ -747,3 +747,39 @@ test('a procedure written in the office is found on a phone, beside the printer 
   await expect(page.getByTestId('help-check')).toContainText('حاسوب الموقع')
   await expectGoodPage(page)
 })
+
+test('somebody applies from the public link and is hired, in English and Arabic', async ({
+  page,
+  browser,
+}) => {
+  await signUp(page)
+  await page.goto('/team/hiring')
+  await page.getByRole('button', { name: 'Post an opening' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('What you are looking for').fill('Waiter for evenings')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  const link = await page.getByTestId('opening').getByRole('link').getAttribute('href')
+
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(new URL(link ?? '').pathname)
+  await guest.getByLabel('Your name').fill('Ravi Kumar')
+  await guest.getByLabel('Telephone').fill('050 123 4567')
+  await expect(guest.getByRole('button', { name: 'Send' })).toBeDisabled()
+  await guest.getByLabel(/I agree that my details/).check()
+  await expectGoodPage(guest)
+  await guest.screenshot({ path: '.data/shots/apply.png', fullPage: true })
+  await guest.getByRole('button', { name: 'Send' }).click()
+  await expect(guest.getByText('Thank you. We have your details.')).toBeVisible()
+
+  await expect(page.getByTestId('applicant')).toContainText('Ravi Kumar')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/team/hiring')
+  await expect(page.getByRole('heading', { name: 'التوظيف' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'وظِّف' }).click()
+  await expect(page.getByTestId('applicant')).toHaveCount(0)
+  await page.goto('/team/staff')
+  await expect(page.getByRole('row', { name: /Ravi Kumar/ })).toBeVisible()
+  await guest.close()
+})

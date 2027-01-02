@@ -280,5 +280,7 @@
   "pos/calls.body": "Every table that waits for you: calls, requests for the bill and orders sent from a guest’s phone. Tap Done when you have been to the table.",
   "pos/calls.first": "Start with the top of the list.",
   "team/procedures.body": "Write down how things are done here, such as closing the kitchen or what to do for an allergy. Staff search them on their phones.",
-  "team/procedures.first": "Press “Write a procedure” and start with the one new staff ask about most."
+  "team/procedures.first": "Press “Write a procedure” and start with the one new staff ask about most.",
+  "team/hiring.body": "Post an opening and share its link or print it. People fill in a short form. Hire turns one into a staff file, and everyone’s details are deleted after the time you choose.",
+  "team/hiring.first": "Press “Post an opening” and write what you are looking for."
 }
