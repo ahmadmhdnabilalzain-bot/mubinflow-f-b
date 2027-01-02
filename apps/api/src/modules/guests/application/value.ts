@@ -231,6 +231,15 @@ async function createAccount(
 }
 
 /** Stops a card being spent, or lets it be again, while a card company takes its money back. */
+/** A subscription's month: when it runs out, and whether it waits while paused. */
+export async function setValueTerms(
+  ctx: Ctx,
+  accountId: string,
+  terms: { held?: boolean; expiresOn?: string | null },
+): Promise<void> {
+  await ctx.tx.updateTable('guests.valueAccount').set(terms).where('id', '=', accountId).execute()
+}
+
 export async function holdValue(ctx: Ctx, accountId: string, held: boolean): Promise<void> {
   await lockedAccount(ctx, { accountId })
   await ctx.tx.updateTable('guests.valueAccount').set({ held }).where('id', '=', accountId).execute()

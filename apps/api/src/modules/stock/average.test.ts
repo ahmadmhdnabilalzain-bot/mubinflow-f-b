@@ -2,6 +2,7 @@ import { stockApi as api, type EventPayload } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { stockWorth } from './index.ts'
 
 /**
  * The moving weighted average when a bill is worked out before the delivery it covers has arrived, as happens when a
@@ -169,5 +170,47 @@ describe('the average when bills and deliveries arrive in any order', () => {
     await bill(w, third)
     // 15 kg on the shelves at AED 15, then 10 kg at AED 30.
     expect(await average(w)).toBe(21)
+  })
+})
+
+describe('a credit that only corrects a price', () => {
+  const credit = (w: World, p: Purchase, offFils: number) =>
+    t.as(w.company, async (ctx) =>
+      ctx.emit('purchasing.supplier_credit_posted', {
+        creditId: newId(),
+        billId: p.billId,
+        supplierId,
+        date: '2027-01-02',
+        netFils: offFils,
+        vatFils: 0,
+        totalFils: offFils,
+        priceCuts: [{ billLine: 0, ingredientId: w.rice, costFils: offFils }],
+      }),
+    )
+  const worth = (w: World) => t.as(w.company, (ctx) => stockWorth(ctx.inBranch(w.company.branchId)))
+
+  it('takes the money off what the goods cost, in the average and on the shelves', async () => {
+    const w = await world()
+    // Typed as 100 a kilo, really 10.
+    const p = purchase(100)
+    await delivery(w, p)
+    await bill(w, p)
+    await credit(w, p, p.fils * 0.9)
+    await t.drainEvents()
+    expect(await average(w)).toBe(10)
+    expect(await worth(w)).toBe(10_000)
+  })
+
+  it('does so whichever way dishes are costed', async () => {
+    const w = await world()
+    await w.company.owner.call(api.saveCosting, {
+      body: { method: { kind: 'last_bill' }, targetCostBp: 3_000, alertRiseBp: 500 },
+    })
+    const p = purchase(100)
+    await delivery(w, p)
+    await bill(w, p)
+    await credit(w, p, p.fils * 0.9)
+    await t.drainEvents()
+    expect(await worth(w)).toBe(10_000)
   })
 })

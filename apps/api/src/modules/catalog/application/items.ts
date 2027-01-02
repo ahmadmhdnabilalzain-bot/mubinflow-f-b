@@ -407,6 +407,9 @@ export async function writeItem(
       ? [{ itemId: id, itemName: input.name, oldFils: before?.priceFils ?? null, newFils: input.priceFils }]
       : []
   await recordPrices(ctx, source, price)
+  if (before && input.allergens.some((a) => !before.allergens.includes(a))) {
+    await ctx.emit('catalog.allergens_changed', { itemIds: [id] })
+  }
   await ctx.audit(before ? 'catalog.item_changed' : 'catalog.item_created', {
     entity: 'item',
     entityId: id,

@@ -205,6 +205,8 @@ export const SupplierLink = z.object({
       createdAt: IsoDateTime,
       createdByName: z.string().nullable(),
       openedAt: IsoDateTime.nullable(),
+      /** It no longer opens: unused too long, or the supplier was switched off. */
+      ended: z.boolean(),
     })
     .nullable(),
 })
@@ -405,8 +407,10 @@ export const BillDraft = BillDraftSummary.extend({
 export type BillDraft = z.infer<typeof BillDraft>
 
 /** Each supplier's newest price of one ingredient, cheapest for the same quantity first. */
+export const SupplierChoice = z.object({ preferredId: Id.nullable(), backupId: Id.nullable() })
 export const PriceComparison = z.object({
   ingredientId: Id,
+  ...SupplierChoice.shape,
   name: z.string(),
   nameAr: z.string().nullable(),
   baseUnit: z.enum(['g', 'ml', 'pc']),
@@ -509,6 +513,8 @@ export const OrderSuggestion = z.object({
           nextName: z.string().nullable(),
           nextNameAr: z.string().nullable(),
           nextMorePercent: z.int().nullable(),
+          /** Set when the buyer's choice put this supplier first, whatever the price. */
+          chosen: z.enum(['preferred', 'backup']).nullable(),
         })
         .nullable(),
     }),
@@ -1238,6 +1244,16 @@ export const purchasingApi = {
     only: 'cloud',
     body: ReaderSettings,
     response: ReaderState,
+  }),
+  savePreference: endpoint({
+    method: 'PUT',
+    path: '/purchasing/preferences/:id',
+    summary: 'Whom an ingredient is bought from first, and as backup',
+    access: 'purchasing.suppliers',
+    wholeCompany: true,
+    params: IdParams,
+    body: SupplierChoice,
+    response: Ok,
   }),
   priceComparison: endpoint({
     method: 'GET',

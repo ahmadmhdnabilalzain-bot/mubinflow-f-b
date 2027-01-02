@@ -501,5 +501,14 @@
   "book.unit.pc": "pc",
   "audit.recipe_approved": "Approved a recipe",
   "audit.recipe_unlocked": "Unlocked a recipe",
-  "errors.recipe_locked": "This recipe is approved and locked. Unlock it first."
+  "errors.recipe_locked": "This recipe is approved and locked. Unlock it first.",
+  "ingredient.bottleFullG": "Full bottle weighs (g)",
+  "ingredient.bottleTareG": "Empty bottle weighs (g)",
+  "count.weigh": "Open bottle of {name} on the scale (g)",
+  "count.weigh_add": "Add",
+  "costing.below_zero": "Waste, meals, preparation and transfers of more than is in stock",
+  "costing.below_zero.allow": "Allow, and flag it to be counted",
+  "costing.below_zero.refuse": "Refuse until it is counted",
+  "errors.below_zero": "There is not that much in stock: {names}. Count it first.",
+  "errors.bottle_weights": "Give both weights, the full one above the empty one."
 }

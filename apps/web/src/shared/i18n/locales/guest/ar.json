@@ -229,6 +229,7 @@
   "receipt.emailed": "سنرسله إلى بريدكم خلال دقائق.",
   "error.messages_unavailable": "لا يمكننا إرسال الرسائل. يرجى سؤال فريقنا.",
   "error.receipt_too_often": "أُرسل هذا الإيصال عدة مرات. يرجى سؤال فريقنا.",
+  "rate.public": "أخبروا الآخرين أيضاً على صفحتنا العامة",
   "rate.title": "كيف كانت زيارتكم؟",
   "rate.stars_one": "نجمة واحدة",
   "rate.stars_two": "نجمتان",

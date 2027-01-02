@@ -505,5 +505,14 @@
   "book.unit.pc": "حبة",
   "audit.recipe_approved": "اعتمد وصفة",
   "audit.recipe_unlocked": "فك قفل وصفة",
-  "errors.recipe_locked": "هذه الوصفة معتمدة ومقفلة. فك قفلها أولًا."
+  "errors.recipe_locked": "هذه الوصفة معتمدة ومقفلة. فك قفلها أولًا.",
+  "ingredient.bottleFullG": "وزن الزجاجة ممتلئة (غ)",
+  "ingredient.bottleTareG": "وزن الزجاجة فارغة (غ)",
+  "count.weigh": "وزن زجاجة {name} المفتوحة على الميزان (غ)",
+  "count.weigh_add": "أضف",
+  "costing.below_zero": "الهدر والوجبات والتحضير والتحويل بأكثر من المخزون",
+  "costing.below_zero.allow": "اسمح، وأشر إليه ليُجرد",
+  "costing.below_zero.refuse": "ارفض حتى يُجرد",
+  "errors.below_zero": "لا تتوفر هذه الكمية في المخزون: {names}. اجرده أولاً.",
+  "errors.bottle_weights": "أدخل الوزنين، على أن يكون وزن الممتلئة أكبر من الفارغة."
 }

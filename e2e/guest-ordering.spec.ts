@@ -351,3 +351,23 @@ test('the floor pauses table orders and the guest is told, in Arabic', async ({ 
   })
   expect(errors).toEqual([])
 })
+
+test('a phone from before cascade layers still gets a styled menu', async ({ page, browser }) => {
+  const { tables, address } = await venue(page)
+  const old = await phone(browser, [])
+  await old.goto(address(tables.T1))
+  await expect(dish(old, 'Latte')).toBeVisible()
+  // Chrome 90 skips whatever is inside @layer, so there must be none, and a height it can read comes before dvh.
+  const sheets = await old.evaluate(async () => {
+    const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
+    return Promise.all(links.map(async (l) => (await fetch(l.href)).text()))
+  })
+  const css = sheets.join('')
+  expect(css.length).toBeGreaterThan(5_000)
+  expect(css).not.toContain('@layer')
+  expect(css).toContain('min-height:100vh;min-height:100dvh')
+  // Without the layers the page still looks as it should: the buttons have their size and colour.
+  await expect(dish(old, 'Latte')).not.toHaveCSS('padding-top', '0px')
+  await expectGoodPage(old)
+  await old.screenshot({ path: '.data/shots/guest-without-layers.png' })
+})
