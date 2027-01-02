@@ -1,5 +1,6 @@
 import {
   bakeryApi,
+  beachPublicApi,
   buffetApi,
   cafeApi,
   canteenApi,
@@ -12,6 +13,7 @@ import {
 import type { Implement } from '../../../platform/http.ts'
 import * as bakery from '../application/bakery.ts'
 import * as beach from '../application/beach.ts'
+import * as online from '../application/beach-online.ts'
 import * as buffet from '../application/buffet.ts'
 import * as cafe from '../application/cafe.ts'
 import * as canteen from '../application/canteen.ts'
@@ -106,4 +108,15 @@ export function segmentsRoutes(implement: Implement): void {
   implement(cateringApi.costs, (ctx, { params }) => costs.eventCosts(ctx, params.id))
   implement(cateringApi.takeGoods, (ctx, { params }) => costs.takeGoods(ctx, params.id))
   implement(cateringApi.setOtherCost, (ctx, { params, body }) => costs.setOtherCost(ctx, params.id, body))
+  implement(hotelApi.beachPage, (ctx) => online.beachPageSettings(ctx))
+  implement(hotelApi.saveBeachPage, (ctx, { body }) => online.saveBeachPage(ctx, body))
+  implement.public(beachPublicApi.page, (ctx, { params, query }) =>
+    online.onlineBeach(ctx, params.branchId, query.day),
+  )
+  implement.public(beachPublicApi.book, (ctx, { params, body }) =>
+    online.bookOnline(ctx, params.branchId, body),
+  )
+  implement.public(beachPublicApi.status, (ctx, { params }) =>
+    online.onlineStatus(ctx, params.branchId, params.id),
+  )
 }

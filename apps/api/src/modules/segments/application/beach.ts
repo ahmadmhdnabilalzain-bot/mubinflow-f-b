@@ -84,6 +84,7 @@ export async function bookSpot(
   ctx: Ctx,
   id: string,
   input: z.output<typeof SpotBookingInput>,
+  online: { payBy: string } | null = null,
 ): Promise<SpotBooking> {
   await requireVenue(ctx, HOTEL)
   await ctx.lock(`segments.beach:${ctx.branch}:${input.day}`)
@@ -114,9 +115,10 @@ export async function bookSpot(
   // A sunbed or cabana is sold once. A pass is sold for each person.
   const qty = input.spotId ? 1000 : input.persons * 1000
   const order = await placeStaffOrder(ctx, {
-    channel: 'counter',
+    channel: online ? 'web' : 'counter',
     customerName: input.name,
     phone: input.phone,
+    payBy: online?.payBy ?? null,
     lines: [{ menuItemId, qty }],
   })
   const check = order.checks[0]

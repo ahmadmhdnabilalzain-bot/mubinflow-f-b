@@ -4258,6 +4258,18 @@ export interface SegmentsBag {
   rowNode: string | null
 }
 
+export interface SegmentsBeachPage {
+  id: string
+  companyId: string
+  branchId: string
+  online: Generated<boolean>
+  passItemIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsBuffetSitting {
   id: string
   companyId: string
@@ -5493,6 +5505,7 @@ export interface DB {
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
   'segments.bag': SegmentsBag
+  'segments.beachPage': SegmentsBeachPage
   'segments.buffetSitting': SegmentsBuffetSitting
   'segments.cakeOrder': SegmentsCakeOrder
   'segments.calibration': SegmentsCalibration
