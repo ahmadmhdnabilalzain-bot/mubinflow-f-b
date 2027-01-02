@@ -38,6 +38,7 @@ for (const arabic of [false, true]) {
         chat: 'تحدث معنا',
         booked: 'حجزوا',
         yours: 'حجوزاتك',
+        download: 'تنزيل بياناتي',
         account: 'حسابي',
         name: 'اسمك',
         mobile: 'رقم الهاتف المحمول',
@@ -55,6 +56,7 @@ for (const arabic of [false, true]) {
         chat: 'Chat with us',
         booked: 'Booked',
         yours: 'Your bookings',
+        download: 'Download my data',
         account: 'My account',
         name: 'Your name',
         mobile: 'Mobile number',
@@ -155,6 +157,9 @@ for (const arabic of [false, true]) {
     await expect(guest.locator(`a[href="/book/manage/${booked.token}"]`)).toBeVisible()
     await expectGoodPage(guest)
     await look(guest, `page-account-${arabic ? 'ar' : 'en'}`)
+    const file = guest.waitForEvent('download')
+    await guest.getByRole('button', { name: words.download }).click()
+    expect((await file).suggestedFilename()).toBe('my-data.json')
     await guest.getByRole('button', { name: words.signOut, exact: true }).click()
     await expect(guest.getByRole('button', { name: words.sendCode })).toBeVisible()
     await context.close()
