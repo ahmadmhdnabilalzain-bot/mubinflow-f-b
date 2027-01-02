@@ -171,8 +171,9 @@ export async function pull(
       .set({ ackedPosition: after, lastSeenAt: now.toISOString() })
       .where('id', '=', peer.id)
       .execute()
+    // Somebody here is still writing: the venue asks again at once, or it would hear of it much later.
     if (peer.state === 'replaced' || through === null) {
-      return { changes: [], position: after, more: false, state: peer.state }
+      return { changes: [], position: after, more: peer.state !== 'replaced', state: peer.state }
     }
     // Something may have been solved here since, such as an email address that existed twice.
     await applyChanges(ctx, peer, [])
