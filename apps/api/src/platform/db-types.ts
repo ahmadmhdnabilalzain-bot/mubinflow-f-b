@@ -20,6 +20,7 @@ export interface CatalogAvailability {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  haveItSince: string | null
 }
 
 export interface CatalogComboChoice {
@@ -355,6 +356,51 @@ export interface CatalogStockBlock {
   itemId: string
   ingredientId: string
   out: boolean
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockNever {
+  id: string
+  companyId: string
+  itemId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockOutage {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string | null
+  optionId: string | null
+  wentAt: string
+  cameAt: string | null
+  short: NullableJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockState {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string | null
+  optionId: string | null
+  portions: number | null
+  portionsPacked: number | null
+  short: NullableJson
+  countNeeded: Generated<boolean>
+  freshAt: string | null
+  asked: Generated<boolean>
+  agreed: Generated<boolean>
   at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -7107,6 +7153,9 @@ export interface DB {
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.stockNever': CatalogStockNever
+  'catalog.stockOutage': CatalogStockOutage
+  'catalog.stockState': CatalogStockState
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
   'channels.adSpend': ChannelsAdSpend
