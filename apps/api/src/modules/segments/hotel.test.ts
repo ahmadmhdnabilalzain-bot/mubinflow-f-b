@@ -336,3 +336,15 @@ describe('a bill refunded after it left the till', () => {
     await expect(book()).resolves.toBeTruthy()
   })
 })
+
+describe('paying from a package is paying later', () => {
+  it('needs the same approval as any other bill that is not paid at the till', async () => {
+    const cashier = await t.person(hotel, 'cashier')
+    await expect(
+      cashier.call(hotelApi.chargePackage, {
+        params: { id: (await order()).checkId },
+        body: { paymentId: id(), room: '112' },
+      }),
+    ).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})
