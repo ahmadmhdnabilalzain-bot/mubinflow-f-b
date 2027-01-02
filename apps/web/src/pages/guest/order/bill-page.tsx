@@ -1,4 +1,5 @@
 import type { GuestBill } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
@@ -7,6 +8,22 @@ import { problemText, useText } from './text.ts'
 import { Button, cx, Note, Problem } from './ui.tsx'
 
 const TIPS = [0, 500, 1000, 2000]
+const SHARES = [1, 2, 3, 4]
+
+/** This phone's own number: pressing Pay again finds the same payment page. */
+function payer(): string {
+  const KEY = 'mf.payer'
+  try {
+    const known = localStorage.getItem(KEY)
+    if (known) return known
+    const made = newId()
+    localStorage.setItem(KEY, made)
+    return made
+  } catch {
+    // Private browsing without storage: each press is a payment of its own.
+    return newId()
+  }
+}
 
 /** What a caller was sent: their order, what it costs and a button to pay it. */
 export function BillPage({ token }: { token: string }) {
@@ -14,6 +31,7 @@ export function BillPage({ token }: { token: string }) {
   const [bill, setBill] = useState<GuestBill | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [tip, setTip] = useState(0)
+  const [ways, setWays] = useState(1)
   const [busy, setBusy] = useState(false)
   const [paid, setPaid] = useState<'waiting' | 'paid' | 'failed' | 'in_doubt' | null>(null)
   useBrand(bill?.brand)
@@ -48,12 +66,17 @@ export function BillPage({ token }: { token: string }) {
 
   if (error && !bill) return <Problem>{problemText(x, error)}</Problem>
   if (!bill) return <p className="py-8 text-center">{x.t('loading')}</p>
+  const amountFils = Math.ceil(bill.openFils / ways)
   const pay = async () => {
     setBusy(true)
     setError(null)
     try {
       await api.openBill(token)
-      const { payUrl } = await api.payOpenedBill({ tipFils: tip, language: x.lang })
+      const { payUrl } = await api.payOpenedBill({
+        tipFils: tip,
+        language: x.lang,
+        ...(bill.oneBill ? { payer: payer(), amountFils } : {}),
+      })
       location.assign(payUrl)
     } catch (e) {
       setError(e)
@@ -100,8 +123,28 @@ export function BillPage({ token }: { token: string }) {
           <span className="num">{x.money(bill.totals.totalFils)}</span>
         </li>
       </ul>
+      {bill.expired && <Problem>{x.t('error.bill_code_old')}</Problem>}
       {bill.canPay && bill.state === 'open' && (
         <>
+          {bill.oneBill && (
+            <fieldset className="grid grid-cols-4 gap-2">
+              <legend className="mb-1 font-semibold">{x.t('bill.share')}</legend>
+              {SHARES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={ways === n}
+                  onClick={() => setWays(n)}
+                  className={cx(
+                    'min-h-12 rounded-control border font-semibold',
+                    ways === n ? 'border-brand bg-brand text-on-brand' : 'border-line',
+                  )}
+                >
+                  {n === 1 ? x.t('bill.share_all') : `1/${n}`}
+                </button>
+              ))}
+            </fieldset>
+          )}
           <fieldset className="grid grid-cols-4 gap-2">
             <legend className="mb-1 font-semibold">{x.t('pay.tip')}</legend>
             {TIPS.map((value) => (
@@ -120,7 +163,7 @@ export function BillPage({ token }: { token: string }) {
             ))}
           </fieldset>
           <Button wide disabled={busy} onClick={pay}>
-            {x.t('pay.now', { amount: x.money(bill.openFils + tip) })}
+            {x.t('pay.now', { amount: x.money(amountFils + tip) })}
           </Button>
         </>
       )}

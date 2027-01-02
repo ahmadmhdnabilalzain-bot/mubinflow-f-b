@@ -61,12 +61,57 @@ export const PeripheralInput = z.object({
   /** The till that uses this terminal or scale. Empty: every till. */
   tillId: Id.nullable().default(null),
   /** Card terminals only. */
-  provider: z.enum(['test', 'ngenius']).nullable().default(null),
+  /** A card machine's maker, such as "adyen". The server knows which ones there are. */
+  provider: z
+    .string()
+    .regex(/^[a-z0-9_]{2,30}$/)
+    .nullable()
+    .default(null),
+  /** By field key, for a card machine. An empty secret keeps the stored one. */
+  fields: z.record(z.string().max(40), z.string().trim().max(5000)).default({}),
+  /** The maker's own practice account. */
+  testMode: z.boolean().default(false),
   routes: z.array(PrintRoute).max(20).default([]),
 })
 export type PeripheralInput = z.infer<typeof PeripheralInput>
 
+const Words = z.object({ en: z.string(), ar: z.string() })
+
+/** What a maker of card machines is and can do, as its driver declares it. The hardware page is built from this. */
+export const TerminalMakerInfo = z.object({
+  id: z.string(),
+  name: Words,
+  fields: z.array(
+    z.object({
+      key: z.string(),
+      label: Words,
+      hint: Words.optional(),
+      secret: z.boolean(),
+      optional: z.boolean().optional(),
+      options: z.array(z.object({ value: z.string(), label: Words })).optional(),
+    }),
+  ),
+  /** address: a machine on the venue's network. cloud: reached through its maker's service. */
+  reach: z.enum(['address', 'cloud']),
+  can: z.object({
+    sale: z.boolean(),
+    cancel: z.boolean(),
+    inquiry: z.boolean(),
+    refund: z.boolean(),
+    void: z.boolean(),
+    tip: z.boolean(),
+    preauth: z.boolean(),
+  }),
+  /** False: not yet tried with a real account or machine. */
+  confirmed: z.boolean(),
+})
+export type TerminalMakerInfo = z.infer<typeof TerminalMakerInfo>
+
 export const Peripheral = PeripheralInput.extend({
+  /** Only the fields that are not secret. */
+  fields: z.record(z.string(), z.string()),
+  /** The secret fields that are stored. */
+  saved: z.array(z.string()),
   id: Id,
   status: PeripheralStatus,
   statusAt: IsoDateTime.nullable(),
@@ -98,6 +143,8 @@ export type Bridge = z.infer<typeof Bridge>
 export const Hardware = z.object({
   peripherals: z.array(Peripheral),
   bridges: z.array(Bridge),
+  /** Every card machine maker that can be chosen. */
+  makers: z.array(TerminalMakerInfo),
   /** The paired tills, to say which one a terminal, scale or printer stands at. */
   tills: z.array(z.object({ id: Id, name: z.string() })),
 })
@@ -218,6 +265,8 @@ export const DisplaySnapshot = z.object({
   practice: z.boolean().optional(),
   lines: z.array(DisplayLine).max(200).default([]),
   totalFils: Fils.default(0),
+  /** With mode pay: the address the guest scans to pay from their phone. */
+  payUrl: z.string().max(500).optional(),
 })
 export type DisplaySnapshot = z.infer<typeof DisplaySnapshot>
 
@@ -251,6 +300,9 @@ export const BridgeJob = z.object({
   amountFils: z.int().nullable(),
   /** Which guest buzzer to ring. */
   buzzer: z.int().nullable(),
+  /** What the venue typed in for its card machine, opened: sent only to its own bridge. */
+  fields: z.record(z.string(), z.string()).optional(),
+  testMode: z.boolean().optional(),
 })
 export type BridgeJob = z.infer<typeof BridgeJob>
 

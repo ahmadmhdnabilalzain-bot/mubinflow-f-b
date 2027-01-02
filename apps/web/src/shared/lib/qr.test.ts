@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeQr } from '../../../../../../e2e/support/decode-qr.ts'
+import { decodeQr } from '../../../../../e2e/support/decode-qr.ts'
 import { qrDrawing } from './qr.ts'
 
 describe('table codes on paper', () => {

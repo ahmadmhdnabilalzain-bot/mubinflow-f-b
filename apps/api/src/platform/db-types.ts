@@ -1206,7 +1206,7 @@ export interface DevicesPeripheral {
   drawer: Generated<boolean>
   spareId: string | null
   tillId: string | null
-  provider: 'test' | 'ngenius' | null
+  provider: string | null
   routes: DefaultedJson
   status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
   statusAt: string | null
@@ -1216,6 +1216,8 @@ export interface DevicesPeripheral {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
+  testMode: Generated<boolean>
 }
 
 export interface FloorArea {

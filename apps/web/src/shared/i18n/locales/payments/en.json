@@ -624,5 +624,6 @@
   "settings.check_unreachable": "The company did not answer. Try again in a few minutes.",
   "errors.unknown_company": "This payment company is not known.",
   "errors.bad_choice": "Choose one of the choices offered.",
-  "errors.refund_not_repeatable": "Look in your account with the payment company whether the money went back. If it did, record it as given back."
+  "errors.refund_not_repeatable": "Look in your account with the payment company whether the money went back. If it did, record it as given back.",
+  "card.ask": "Ask the card machine"
 }

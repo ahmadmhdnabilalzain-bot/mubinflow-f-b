@@ -883,5 +883,14 @@
   "errors.code_unknown": "No offer has this code",
   "more.code": "Coupon code",
   "more.code_apply": "Use this code",
-  "errors.offer_not_better": "Your order already has a better offer. Keep the code for next time."
+  "errors.offer_not_better": "Your order already has a better offer. Keep the code for next time.",
+  "qr.title": "Pay by phone",
+  "qr.show": "Show QR code",
+  "qr.scan": "Ask the guest to scan it with their phone camera.",
+  "qr.waiting": "Waiting for the payment…",
+  "qr.why_off": "Online payment is not set up. Connect your payment company in Money, Till settings.",
+  "qr.why_paid": "There is nothing left to pay on this bill.",
+  "qr.why_practice": "A practice bill cannot be paid.",
+  "qr.print": "Scan to pay this bill",
+  "qr.print_until": "Valid until {time}"
 }
