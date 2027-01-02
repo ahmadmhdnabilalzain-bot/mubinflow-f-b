@@ -37,7 +37,6 @@ export async function moneyRows(ctx: Ctx, filter: Filter): Promise<PaymentRow[]>
     left join payments.settlement_item i on i.item_id = m.id
     where true ${where}
     order by m.at desc, m.id desc
-    limit 5000
   `.execute(ctx.tx)
   return rows
 }
@@ -49,7 +48,6 @@ export async function payouts(ctx: Ctx): Promise<Payout[]> {
       s.recorded_by
     from payments.settlement s
     order by s.date desc, s.id desc
-    limit 200
   `.execute(ctx.tx)
   return rows
 }
