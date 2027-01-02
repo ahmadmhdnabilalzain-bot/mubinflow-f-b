@@ -93,7 +93,7 @@ test('the phone rings on the host screen, who it is appears, and a table is book
 
   await call.getByLabel('Note about this call').fill('Wants the window table')
   await call.getByRole('button', { name: 'Save note' }).click()
-  await expect(page.getByText('Note saved')).toBeVisible()
+  await expect(page.getByText('Note saved').first()).toBeVisible()
 
   await call.getByRole('button', { name: 'Book a table' }).click()
   await expect(dialog.getByLabel('Name')).toHaveValue('Yusuf Demir')

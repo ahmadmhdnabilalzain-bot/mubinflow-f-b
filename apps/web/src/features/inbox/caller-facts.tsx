@@ -19,7 +19,6 @@ const orderPath = Object.keys(orderPages)[0]?.split('/').at(-2)
 /** Everything a host wants before saying hello, and the few things they may do next. */
 export function CallerFacts({ caller }: { caller: Caller }) {
   const t = useT('inbox')
-  const guests = useT('guests')
   const format = useFormat()
   const { can } = useSession()
   const [booking, setBooking] = useState(false)
@@ -47,7 +46,7 @@ export function CallerFacts({ caller }: { caller: Caller }) {
       {guest?.note && <p className="rounded-control bg-sunken px-3 py-2 text-sm">{guest.note}</p>}
       {guest && guest.usual.length > 0 && (
         <p className="text-sm">
-          <span className="text-ink-soft">{guests('today.usually')}: </span>
+          <span className="text-ink-soft">{t('usual')} </span>
           <Names items={guest.usual} />
         </p>
       )}

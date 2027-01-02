@@ -1,6 +1,7 @@
 import { identityApi } from '@mubinflow/contracts'
 import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import type { App } from '../app.ts'
+import { deliverOutbox } from '../modules/inbox/index.ts'
 import { SYSTEM_ACTOR } from '../platform/actor.ts'
 import type { Ctx } from '../platform/context.ts'
 import { runAs } from '../platform/http.ts'
@@ -135,6 +136,8 @@ export class DemoVenue {
       if (result === 'failed')
         throw new Error('An event could not be handled. Run again with MF_LOG_LEVEL=error')
     }
+    // The messages those events queued leave now, dated as the story has it.
+    await deliverOutbox(this.app.services)
     // A sign-in lasts 30 days, the story longer.
     if (this.clock.now().getTime() - this.#signedInAt.getTime() > 20 * 86_400_000) {
       const login = await new Client(this.app).call(identityApi.login, { body: DEMO_LOGIN })

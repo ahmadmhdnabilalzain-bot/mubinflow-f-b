@@ -5,6 +5,7 @@ import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
+import { connectInbox, talkToGuests } from './inbox.ts'
 import { writeMenu } from './menu.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
@@ -38,11 +39,13 @@ export async function seedDemo(
     const tables = await setUpFloor(venue)
     const team = await hireTeam(venue, today)
     await startLoyalty(venue, dishes)
+    await connectInbox(venue)
     const guests = await welcomeGuests(venue)
     say(`Palm Kitchen opens on ${first}`)
     await playDays(venue, { dishes, guests, team, tables }, { first, today, now }, say)
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
+    await talkToGuests(venue, guests, today)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

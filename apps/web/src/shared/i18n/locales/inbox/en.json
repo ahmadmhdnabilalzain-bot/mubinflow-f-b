@@ -129,6 +129,7 @@
   "kind_in.location": "Location",
   "kind_in.button": "Answer",
   "kind_in.other": "Something this inbox cannot show",
+  "usual": "Usually has:",
   "vip": "VIP",
   "blocked": "Blocked",
   "visits_one": "{count} visit",

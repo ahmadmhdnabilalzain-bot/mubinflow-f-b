@@ -26,10 +26,11 @@ function Loaded({ detail, onBack }: { detail: ThreadDetail; onBack: () => void }
   const t = useT('inbox')
   const { can } = useSession()
   const { thread, messages, caller } = detail
-  const newest = useRef<HTMLLIElement>(null)
+  const list = useRef<HTMLUListElement>(null)
   const count = messages.length
   useEffect(() => {
-    if (count) newest.current?.scrollIntoView({ block: 'nearest' })
+    // Only the list scrolls to the newest; the page stays where it is.
+    if (count) list.current?.scrollTo({ top: list.current.scrollHeight })
   }, [count])
   const [about, setAbout] = useState(false)
   return (
@@ -70,14 +71,14 @@ function Loaded({ detail, onBack }: { detail: ThreadDetail; onBack: () => void }
         <ul
           // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling area must take the keyboard
           tabIndex={0}
-          className="grid max-h-[55dvh] content-start gap-2 overflow-y-auto"
+          ref={list}
+          className="grid max-h-[55dvh] grid-cols-[minmax(0,1fr)] content-start gap-2 overflow-y-auto"
           aria-label={t('messages')}
         >
           {messages.length === 0 && <li className="py-6 text-center text-ink-soft">{t('no_messages')}</li>}
           {messages.map((m) => (
             <Bubble key={m.id} message={m} />
           ))}
-          <li ref={newest} aria-hidden />
         </ul>
         {can('inbox.reply') && <Composer detail={detail} />}
       </section>
@@ -201,7 +202,7 @@ function Bubble({ message: m }: { message: Message }) {
       {m.kind !== 'text' && m.direction === 'out' && m.kind !== 'auto' && (
         <p className="text-xs font-semibold text-ink-soft">{t(`kind.${m.kind}`)}</p>
       )}
-      <p className="break-words whitespace-pre-wrap" dir="auto">
+      <p className="wrap-anywhere whitespace-pre-wrap" dir="auto">
         {m.body || (m.direction === 'in' && !m.fileId ? t(`kind_in.${m.kind}`) : '')}
       </p>
       <p className="mt-1 flex flex-wrap gap-x-2 text-xs text-ink-soft">

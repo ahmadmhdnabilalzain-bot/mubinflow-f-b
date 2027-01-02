@@ -80,10 +80,10 @@ function CallCard({ call, onClose }: { call: Call; onClose: () => void }) {
             {call.line && ` · ${call.line}`}
           </p>
         </div>
-        <Button variant="quiet" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button variant="quiet" size="lg" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? t('hide') : t('show')}
         </Button>
-        <IconButton label={t('close_call')} onClick={onClose}>
+        <IconButton label={t('close_call')} size="lg" onClick={onClose}>
           <X className="size-5" aria-hidden />
         </IconButton>
       </header>
@@ -108,12 +108,12 @@ function CallCard({ call, onClose }: { call: Call; onClose: () => void }) {
                 onChange={(e) => setNote(e.target.value)}
               />
               <div className="flex flex-wrap justify-between gap-2">
-                <Button type="submit" variant="secondary" busy={save.isPending} disabled={!note.trim()}>
+                <Button type="submit" variant="secondary" size="lg" busy={save.isPending} disabled={!note.trim()}>
                   {t('save_note')}
                 </Button>
                 <Link
                   to={`/inbox?thread=${caller.threadId}`}
-                  className="flex min-h-11 items-center gap-2 px-2 text-brand underline"
+                  className="flex min-h-14 items-center gap-2 px-2 text-brand underline"
                 >
                   <MessageSquare className="size-4" aria-hidden />
                   {t('open_conversation')}
