@@ -41,6 +41,35 @@ Day 1 is the nightclub, day 2 the beach club, day 3 the café. All were reproduc
 
 Fault 21's missing allergy is in the call card, which the booking-allergy change did not touch.
 
+## Second round: two beach club days, and a café to its first VAT return
+
+The lead asked for longer days. Played on `claude/audit` with `claude/stage-4` 73bc8a60 merged. The nightclub night was not played again.
+
+**Gate** on `claude/audit` 6a52edf: lint, typecheck and build pass, `vitest` 2335 of 2335, `pnpm e2e` 199 of 199.
+
+**Numbers:** sales, VAT, drawers, ledger, trial balance and profit agree to the fil over both beach days and over two quarters of the café; both filed VAT returns matched every invoice, bill and expense, and the closed period held. The exceptions are faults 27, 28 and 30.
+
+Numbers continue from the first round. All reproduced by the day's reader; I confirmed in the code the causes of 27, 31 and 33.
+
+| # | Fault | How to see it | Module | Told to |
+| --- | --- | --- | --- | --- |
+| 27 | Refunding yesterday's package meal adds that money to today's allowance: 838.02 billed to the hotel for a 600.00 package | Take a meal from the package, next day refund it, look the room up | segments | segments session |
+| 28 | A drawer left open past closing time: neither day report adds up, and both say nothing is wrong | Open a second drawer, sell, leave it, sell and refund next day, print both day reports | payments | gift cards and passes session |
+| 29 | Room charges show money given back as a plus, and the Excel has no date: adding the column bills 1,900.72 instead of 535.40 | Refund a package meal, Room charges > Excel | segments | segments session |
+| 30 | A credit that corrects a wrongly priced supplier bill leaves stock cost unchanged, and the 05:30 job writes it back into the books (900.00) | Bill with a typing error, credit the difference with no goods returned, run past 05:30 | stock | stock session |
+| 31 | The VAT page says boxes 3, 6, 7 and 10 are not recorded, while showing figures in 3 and 10 | Enter a reverse-charge bill, open the VAT return | tax | accounts and tax session |
+| 32 | Nowhere to record that the VAT return was paid or refunded, short of a three-line manual journal entry | File a return | tax, ledger | accounts and tax session |
+| 33 | A bill entered after its date books its goods today, so that month end asks for ever for a bill it has | Enter a bill dated last month with "add to stock" | purchasing, ledger | accounts and tax session |
+| 34 | A bill ordered last night and settled this morning comes out of today's package | Leave a table bill open past closing, pay it from the package | segments | segments session (owner's rule to decide) |
+| 35 | "Open shift" fills in the drawer somebody else has open, then refuses it | Leave a drawer open, open a shift as somebody else | payments | gift cards and passes session |
+
+### Fixed by me in this round (test failed first)
+
+- **Sales reports did not add up with cash rounding** (part of fault 14): a "Cash rounding" column. `apps/api/test/report-rounding.test.ts`. The invoices Excel part of fault 14 is still open.
+- **The call card did not show the allergies of the caller's booking** (part of fault 21): it does now, to those who may see health information. Migration 2201; `inbox.test.ts` and the phone journey in `e2e/inbox.spec.ts`, English and Arabic.
+
+Faults 1 to 26 that belong to a running session were sent to it. Faults 1, 4, 8, 9, 11 and 14 were seen again.
+
 ## What the earlier audits found, seen again
 
 | Earlier fault | Now |
@@ -479,3 +508,200 @@ No dead end stopped the day. In order of weight:
 - Offline / venue server, online payment from the table, PIN sign-in on a paired phone (the owner stayed signed in).
 - A day report across midnight, filing the VAT return (the quarter has not ended).
 - Whether the phone keyboard covers the bottom sheets (Find guest, Pay out): no on-screen keyboard in this browser.
+
+
+---
+
+## Second round, record of day 2
+
+### Day 2: two consecutive days at an all-inclusive hotel beach club (Dubai)
+
+Copy w2, stage-4 audit build, real server on :4020, Chromium. No product code changed. Server and browser clocks shifted with day2/clock.cjs: Sat 2 Jan 2027 10:00 to Sun 3 Jan 22:00 Dubai, closing hour 3. Database `created_at` kept real time. Charges: service 10%, fee 7%, VAT on fee, "VAT included, charges added" (guest pays menu x 1.177). Package BB AED 300 a person a day; practice hotel system and practice payments. Scripts, screenshots and Excel files in a4/day2/.
+
+#### What was played
+
+| Step | How |
+|---|---|
+| Sign-up, staff, menu, ingredients, recipes, opening stock bill, floor | API |
+| Charges, hotel system, package, practice gateway's use, one sunbed, online booking and passes | screen (gateway and the other 9 spots by API) |
+| Day 1: online bookings for tomorrow (paid, unpaid, one unpaid across midnight, one paid after midnight), counter sunbed today and tomorrow, cabana for tomorrow left unpaid | screen |
+| Day 1: room 104 (2 persons, two nights) and 101 package, room 105 charge with manager PIN, cash, table order for 104 left open overnight (waiter on a phone), second drawer "Pool bar" left open overnight, package meal at 00:20 | screen |
+| Till 1 counted and closed after midnight; day report, Z | screen |
+| Day 2: allowance reset, open bill and unpaid cabana settled, guests marked arrived, paid booking refunded and cancelled, refunds of day-1 package, room and cash sales, over-allowance meal, both drawers closed | screen |
+| Room charges (two days, Excel), reports by day and for the two days, invoices, payments, VAT return, trial balance, profit, stock, home, hotel payment by manual journal entry | screen |
+| Arabic: room charges, day report (looked at) | screen |
+
+#### Numbers
+
+Expected worked out in day2/calc.py (per invoice: net = menu/1.05, service 10%, fee 7% of both, VAT 5% of all three).
+
+| Figure | Expected | Where read | Actual | Agrees |
+|---|---|---|---|---|
+| 11 invoices of 2 Jan (with cash rounding) | 2,409.34 | invoices, sales report | 2,409.34 | yes |
+| 6 invoices of 3 Jan less 4 credit notes | 929.90 | sales report | 929.90 | yes |
+| Both days | 3,339.24 | sales report, invoices, payments | same | yes |
+| Net / service / fee / VAT, both days | 2,701.91 / 270.21 / 208.05 / 159.02 | sales report, trial balance | same | yes |
+| VAT return Q1 box 1b / output | 3,180.17 / 159.02 | VAT screen, VAT Excel, account 2200 | same | yes |
+| Box 9 / net VAT | 2,610.00 / 130.50; 28.52 | VAT screen | same | yes |
+| Trial balance | balanced | screen, Excel | 6,181.99 = 6,181.99 | yes |
+| Profit | 2,972.12 - 236.00 + 0.05 = 2,736.17 | accounts, profit | 2,736.17 | yes |
+| Cost of food / stock value | 236.00 / 2,374.00 | accounts, stock, account 1400 | same | yes |
+| Card / online on the way | 588.50 / 823.92 | accounts 1200, 1210 | same | yes |
+| Till 1, 2 Jan | 500 + 433.00 = 933.00 | count, Z | 933.00 | yes |
+| Pool bar (open across both days) | 200 + 42.50 + 21.25 - 80 = 183.75 | count, Z | 183.75 | yes |
+| Till 1, 3 Jan | 500 + 41.25 - 176.50 = 364.75 | count | 364.75 | yes |
+| Cash in tills / safe | 383.75 / -102.25 | trial balance | same | yes |
+| Hotel owes, 2 Jan / 3 Jan | 1,109.92 / 535.40 | Room charges page | same | yes (but see faults 1, 3) |
+| Hotel owes, two days | 1,645.32 | account 1230 | 1,645.32; 0.00 after the journal entry | yes |
+| Room 104 allowance, 3 Jan before anything | 600.00 | room screen | 600.00 | yes |
+| Room 104 allowance after refunding a 2 Jan meal | 600.00 - 155.36 = 444.64 | room screen | **785.97** | **no (fault 1)** |
+| Day report 2 Jan, drawer | 700 + 475.50 - 0 = 1,175.50 | day report | **1,116.75** | **no (fault 2)** |
+| Day report 3 Jan, drawer | 500 + 62.50 - 256.50 = 306.00 | day report | **364.75** | **no (fault 2)** |
+| Online booking unpaid | freed after 35 minutes, late payment refused | map, payment page | freed; page offers only "Go back" | yes |
+
+#### Faults, worst first
+
+**1. Refunding yesterday's package meal gives the room that money again on top of today's allowance.**
+- Harm: the guest can eat far over the package and the hotel is billed for it. Room 104 (2 x 300) had 838.02 taken from its package on 3 Jan.
+- Steps: 2 Jan 00:20, cashier takes 341.33 from room 104's package. 3 Jan, pay a 155.36 bill from the package. Manager: /pos/refund/<the 2 Jan invoice> > Everything > Give back. Open any new bill > Charge to a room > 104 > Find.
+- Happened: "All inclusive: AED 785.97 left today"; a 682.66 meal was then taken from the package without a word. Expected: 444.64 left; a refund of an earlier day does not raise today's allowance.
+- Cause: the reversal is dated the day of the refund and `usedToday` subtracts it from that day.
+- Files: apps/api/src/modules/segments/application/hotel.ts `addPosting`, `usedToday`, `onRefund`. Module: segments.
+
+**2. With a drawer open across the closing hour, neither day report adds up, and both say nothing is wrong.**
+- Harm: cash looks 58.75 missing on one day and 58.75 extra on the other; the owner cannot reconcile either day. Before that drawer is closed the day report also shows "Should be 1,175.50, Counted 933.00" (a seeming 242.50 shortage) with no word that a drawer is still open.
+- Steps: manager opens drawer "Pool bar" (200) on 2 Jan, sells 42.50 cash, leaves it open. Next day sells 21.25 and refunds 80.00 in cash from it, closes it. Money > Shifts > set To > Day report, for each date.
+- Happened: 3 Jan: started 500.00, sales 62.50, given back 256.50, "Should be in the drawer 364.75" (the lines give 306.00). 2 Jan: 700.00 + 475.50, "Should be 1,116.75" (lines give 1,175.50). The Pool bar shift is listed under 2 Jan only; nothing warned anyone that it was still open the next day.
+- Expected: the drawer lines and the total cover the same money; an open drawer is named.
+- Files: apps/api/src/modules/payments/application/reports.ts `figures`, `dayReport` (sales by payment day, float/expected/counted by the day the shift opened). Module: payments.
+
+**3. The hotel cannot be sent the room charges: money given back shows as a plus, and the Excel has no date.**
+- Harm: whoever adds up the column bills the hotel 1,900.72 for 3 Jan instead of 535.40; two days' files cannot be told apart.
+- Steps: after a refund of a package meal or room charge, open Room charges for that day > Excel.
+- Happened: rows "Given back 341.33" (positive), on screen, print page and Excel, English and Arabic; Excel columns are Room, Guest's name, Type, Amount, Status only (no date, time or invoice number). The "Total for the day" does subtract them. Expected: a minus sign, and date and invoice number in the file.
+- Files: apps/web/src/pages/console/hotel/page.tsx (`Postings`, export columns). Module: segments.
+
+**4. A bill ordered last night and settled this morning is taken from today's package.**
+- Harm: yesterday's cap is bypassed (room 104 had 23.26 left on 2 Jan) and the guest starts today with 155.36 less; the hotel statement puts the dinner on the wrong day.
+- Steps: 2 Jan 20:00, table order 155.36, leave it unpaid past 3:00. 3 Jan: Charge to a room > 104 > Take from the package.
+- Happened: "600.00 left today", all 155.36 taken, posted to 3 Jan. Expected: counted against the day it was eaten, or at least the cashier told. This is a rule for the owner to decide.
+- Files: segments/application/hotel.ts `chargePackage` (`tradingDay(now)`). Module: segments.
+
+**Smaller (reproduced).**
+- Open shift fills in the drawer somebody else has open: on 3 Jan Asha's form said "Pool bar" (Mansour's open drawer), "Left there last time: AED 0.00"; pressing Open shift was refused ("Somebody else has this drawer open"). Module: payments, pages/pos/shift.
+- Audit 3 fault 9 (new date after midnight) also hits Room charges and Sunbeds and day passes: at 00:20 on business day 2 Jan, Room charges said "Nothing was charged to a room on this day" and the map showed 3 Jan. Files: pages/console/{hotel,beach}/page.tsx (`todayDate`). Module: segments.
+
+#### Re-checked
+
+| Earlier fault (audit 3) | Now |
+|---|---|
+| 1 package paid with no manager approval | still there (cashier took every package amount with no PIN) |
+| 4 online booking shows price without charges | still there (150.00 chosen, 176.56 on the payment page) |
+| 8 no hotel account, statement or payment screen | still there; Customer accounts "No customer accounts yet" while the hotel owed 1,645.32. Over two days the only statement is the day page twice; paid by manual journal entry (Bank / 1230), after which nothing on the room page says it is paid |
+| 9 after midnight, new date | still there (day report), and on two more pages, above |
+| 11 Z says "Moved to the safe 0.00" | still there (433.00 and 164.75 moved) |
+| 14 columns do not add | still there: invoices Excel has no service or fee; sales report rows are 0.05 under the total (cash rounding) |
+| 10 unrounded cash refund | not re-run (these refunds were of rounded cash bills and came out exact) |
+
+Worked across midnight: business day on the 00:20 sales; allowance reset at the new day; tomorrow's paid and unpaid bookings showed on the map next morning; unpaid online bookings were freed; the open table bill and unpaid cabana carried over and were paid; a paid booking could only be cancelled after its refund; refunds of day-1 sales landed on day 2 in the drawer, ledger and VAT.
+
+#### Not played, and why
+- A real hotel system, card terminal, payment company, printer: none here. "Paper" is the print pages and on-screen reports; print layouts were not rendered.
+- A real month end, a hotel check-out or a new guest taking the same room: the practice hotel's rooms never change.
+- VAT filing and closing the books: the quarter has not ended.
+- Till and waiter screens in Arabic: English only; Arabic looked at on room charges and the day report.
+
+
+---
+
+## Second round, record of day 3
+
+### Day 3: one-person cafe on a phone, sign-up to first VAT return (Q1 2027)
+
+Working copy a4/w3 (stage-4 73bc8a60 merged), real server on :4033 (4030 was already taken by a process I did not start), Chromium 390x844 with touch, one owner. Server and browser clocks shifted with a preload script: 2 Jan, 15 Jan, 10 Feb, 31 Mar 23:30, 1 Apr 00:30, 5-6 Apr, then 5 Jul. No product code changed. Scripts, screenshots, VAT Excel, audit file and invoice Excel are in a4/day3/. Database timestamps (created_at) kept real time.
+
+**Verdict:** the VAT return adds up to the fil against every invoice, credit note, bill and expense, and a filed quarter holds. But a corrected bill does not correct stock cost, and the books undo the correction overnight.
+
+#### What was played
+
+All on screens; the API was used only for two read-only checks of the Q2/Q3 VAT figures.
+
+| Step | Notes |
+|---|---|
+| Sign-up, guide (business, TRN, hours, VAT, 3 tables, sample menu), go live | kitchen screens, team, practise left for later |
+| 4 suppliers (2 with TRN), 4 ingredients, 9 supplier bills over the quarter incl. one without TRN, one reverse charge, one with VAT not claimable, one typed wrong | |
+| Rent with VAT (by hand, then repeating), licence and private dinner without VAT, DEWA with VAT | |
+| Shifts on 2 Jan, 15 Jan, 10 Feb, 31 Mar/1 Apr: cash and card sales, company invoice at the till, card and cash refunds, back-office credit note, invoice reissued to a company | |
+| Supplier credit for returned milk; 5 Apr: wrong bill corrected by credit; late March bill | |
+| VAT Q1: drill-down, Excel, audit file, filed with reference; books closed to 31 Mar | |
+| In the closed period: expense, cancel expense, supplier bill, manual entry, refund, invoice reissue, recurring cost from January, refiling | |
+| 5 Jul: Q2 filed (payable 62.80), "paid" by manual journal entry | |
+| Arabic: VAT, month end, expenses, bill, payments | looked at, no Arabic sale |
+
+Not in scope of "pay": Q1 came out as a refund, so payment was played on Q2.
+
+#### Numbers
+
+| Figure | Expected | Where read | Actual | Agrees |
+|---|---|---|---|---|
+| Sales 2 Jan (44+36+46+136+40) | 302.00 | report By day, drawer, card | 302.00 | yes |
+| Drawers (2 Jan, 15 Jan, 10 Feb, 31 Mar, 6 Apr) | 430 / 344 / 392 / 340 / 278 | blind count | exactly right each time | yes |
+| Q1 sales incl. VAT after 4 credit notes | 1,204.00 | report Q1, VAT box 1b | 1,204.00 | yes |
+| Q1 output VAT (14 invoices 63.50 - 4 credit notes 6.19) | 57.31 | box 1b, drill-down, Excel, audit file, report | 57.31 | yes |
+| Q1 net sales | 1,146.69 | box 1b, report, P&L | 1,146.69 | yes |
+| Reverse charge | 200.00 / 10.00 | boxes 3 and 10 | same | yes |
+| Box 9 before correction (bills 2,365 + expenses 15,600) | 17,965.00 / 898.25 | VAT page | same | yes |
+| Box 9 after -900/-45 and late bill +60/+3 | 17,125.00 / 856.25 | VAT page, filed snapshot | same | yes |
+| Bill without supplier TRN with VAT typed | refused | bill dialog | "VAT cannot be claimed..." | yes |
+| Not-claimable VAT 2.50 | out of the return, 52.50 cost | box 9, account 6130 | same | yes |
+| Q1 net VAT | -798.94 | VAT page EN and AR | -798.94 | yes |
+| Accounts 2200 / 1500 at 31 Mar | 67.31 / 866.25 | trial balance | same | yes |
+| Trial balance | balanced | accounts | 20,990.75 = 20,990.75; 32,037.75 = 32,037.75 | yes |
+| Late bill 20 Mar entered after close | in Q2, marked late | Q2 box 9, month end | "From a period already filed" | yes |
+| Cancelled DEWA expense after close | -600 / -30 in Q2, Q1 unchanged | VAT page | same | yes |
+| Q2 (285.80 - 223.00) | 62.80 | VAT page, filed | 62.80 | yes |
+| Invoices page, sales after refunds | 7,206.00 | invoices, invoice Excel | 7,206.00 | yes |
+| Owed to suppliers | 2,096.75 | pay suppliers, account 2000 | same | yes |
+| Stock value after correcting GR-141 | books and stock page agree on the corrected cost | stock page / account 1400 | 2,605.00 / 1,705.00, then books forced to 2,605.00 | **no (fault 1)** |
+
+#### Faults, worst first (all reproduced)
+
+**1. Correcting a wrongly priced supplier bill does not correct the stock cost, and the next morning the books take the correction back.**
+Harm: stock and profit overstated by the whole typing error (here 900.00); ingredient price stays 10x too high (beans "AED 1,000.00 per kg"), so dish costs built on it would be wrong (recipes not played).
+Steps: bill for 1 kg coffee beans at 1,000.00 + 50.00, "Also add these goods to stock now". Open the bill, Record a credit note, amount 900, no quantity sent back. Open Stock; run the clock past 05:30; open Money > Accounts.
+Happened: VAT and "owed to suppliers" corrected; Stock value stays 900 higher than account 1400; Prices still shows 1,000.00 per kg; at 05:30 the journal gets "Stock set to what it is worth 900.00" and P&L shows "Changes in what stock is worth -900.00". Expected: the credit lowers the cost of those goods (docs/modules/ledger.md: "Supplier credits lower the value of the stock too"). There is no other way to correct a bill (no edit or cancel).
+Files: apps/api/src/modules/stock/application/sales.ts `onSupplierCredit` (returns early unless goods were sent back), purchasing/application/bills.ts, ledger/application/stock-worth.ts. Module: stock.
+
+**2. There is no way to record that the VAT return was paid (or the refund received).**
+Harm: a one-person owner files and stops; accounts 2200 and 1500 keep the quarter's figures for ever and the bank is wrong by the payment.
+Steps: Money > VAT return > Mark as filed. No "paid" step on the page, month end or home. The only way found: Accounts > Journal > Manual entry with three lines (Dr 2200 285.80, Cr 1500 223.00, Cr Bank 62.80), which needs an accountant. Importing a bank statement and "Record it" takes one account per line (read in bank/page.tsx, not run). Files: apps/web/src/pages/console/vat/page.tsx, modules/tax, modules/ledger. Module: tax / ledger. (A gap.)
+
+**3. The VAT page says reverse charge and imports are not recorded, while it records them.**
+Harm: the text tells the accountant to add boxes 3, 6, 7 and 10 on the portal; those already filled would be declared twice.
+Steps: enter a bill with "Service from abroad or reverse charge", open Money > VAT return. Boxes 3 and 10 show 200.00 / 10.00; below: "Imports and reverse charge (boxes 3, 6, 7 and 10) are not recorded here. Your accountant adds them on the portal." Same in Arabic, and after filing.
+Files: apps/web/src/shared/i18n/locales/tax/{en,ar}.json `vat.note`. Module: tax.
+
+**4. A bill entered after its date leaves that month's end asking for ever for a bill it already has.**
+Harm: the month end shows "Supplier bills for all goods received: to do, AED -60.00" with "Do it" leading to a page where nothing is to be done; stock at the month's end is short of the goods; closing warns "still open".
+Steps: on 5 Apr enter a bill dated 29 Mar with "Also add these goods to stock now"; Money > Month end > March. Goods are booked on 5 Apr, the bill on 29 Mar (Journal). Expected: goods received with the bill take the bill's date, or the delivery date can be set.
+Files: apps/api/src/modules/purchasing/application/bills.ts / receipts.ts (`receiveNow`), ledger/application/month-end.ts. Module: purchasing / ledger.
+
+#### Re-checked
+
+| Earlier item | Now |
+|---|---|
+| Audit 2 day 4 #4, back-office "Refund" gives no money back, paper says "Difference refunded" | same (B1-CN-000003, 48.00). It now also shows in month end as "Every bill has its payment: to do AED -48.00", and "Do it" opens Payments, where nothing can be done; account 1240 stays -48.00 |
+| Audit 3 #3, day report opens on the calendar day after midnight | same ("Day report 1 Apr, Nothing yet" at 00:30) |
+| Audit 3 #7, allergen.eggs / allergen.peanuts | same |
+| Audit 3 #24, emirate "DXB" on credit note | same |
+| Audit 3 "not played": filing a VAT return, closing | played; works. A running period and overlapping filed dates are refused |
+
+Closed period held: expense and manual entry dated March refused ("The books are closed for this date"); late bill and backdated repeating cost booked on the first open day and listed under "Arrived after the books were closed"; cancel and refund booked today; filed returns unchanged.
+
+Seen, not counted: the supplier bills list and bill window show GR-141 as 1,050.00 "To pay" with no "left to pay" (Pay suppliers correctly says 105.00). The audit file lists no-VAT expenses (licence, private dinner) as standard-rated purchases with the category as invoice number; ask the tax agent. The VAT Excel has documents only, no box totals. Home shows "15 kitchen tickets are late" for a cafe that left the kitchen screen for later.
+
+#### Not played, and why
+
+- Real card terminal, printer, tax portal: none here. Card answers pressed by hand.
+- Bank statement import, reading a bill from a photo, recipes and cost of goods, a VAT refund received.
+- Arabic sale and Arabic paper; audit-file layout against the official one.
