@@ -851,3 +851,103 @@ describe('my own papers', () => {
     expect(await company.owner.call(peopleApi.myPapers)).toEqual([])
   })
 })
+
+describe('what a swap shows before it is approved', () => {
+  it('shows the manager the rule it breaks and the cost, and approves only with that accepted', async () => {
+    t.clock.set('2027-01-01T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const omar = await member(company, 'Omar')
+    const plan = async (staffId: string, from: string, to: string) => {
+      const id = newId()
+      await company.owner.call(peopleApi.saveShift, {
+        params: { id },
+        body: { staffId, day: '2027-01-05', from, to, breakMinutes: 0, job: 'waiter' },
+      })
+      return id
+    }
+    const shiftId = await plan(sara.staffId, '12:00', '16:00')
+    await plan(omar.staffId, '14:00', '18:00')
+    await company.owner.call(peopleApi.publishWeek, { body: { week: '2027-01-04' } })
+    await sara.client.call(peopleApi.requestSwap, { body: { shiftId, toStaffId: omar.staffId } })
+    const [offer] = (await omar.client.call(peopleApi.myRota)).offered
+    // The colleague sees what it means for them, and no money.
+    expect(offer?.check).toMatchObject({ needsAccept: true, restMinutes: 0, costChangeFils: null })
+    const id = offer?.id ?? ''
+    await omar.client.call(peopleApi.answerSwap, { params: { id }, body: { answer: 'accept' } })
+    const week = await company.owner.call(peopleApi.rotaWeek, { query: { week: '2027-01-04' } })
+    expect(week.swaps[0]?.check?.warnings.map((w) => w.code)).toContain('overlap')
+    expect(week.swaps[0]?.check?.costChangeFils).not.toBeNull()
+    const approve = (acceptWarnings?: boolean) =>
+      company.owner.call(peopleApi.decideSwap, { params: { id }, body: { approve: true, acceptWarnings } })
+    await expect(approve()).rejects.toMatchObject({ code: 'swap_breaks_rules' })
+    await expect(approve(true)).resolves.toEqual({ ok: true })
+  })
+})
+
+describe('this month’s tips as a person on the team sees them', () => {
+  it('shows how they are split and only one’s own part, from the same rule as payroll', async () => {
+    t.clock.set('2027-01-20T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const omar = await member(company, 'Omar')
+    const settings = await company.owner.call(peopleApi.payrollSettings)
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { ...settings, tipsThroughPayroll: true, serviceChargeShareBp: 5_000, shareBy: 'hours' },
+    })
+    await t.as(company, async (ctx) => {
+      const punch = (staffId: string, kind: 'in' | 'out', at: string) =>
+        ctx.tx
+          .insertInto('people.punch')
+          .values({
+            id: ctx.newId(),
+            companyId: ctx.companyId,
+            branchId: company.branchId,
+            staffId,
+            day: '2027-01-12',
+            kind,
+            at: `2027-01-12T${at}:00Z`,
+            source: 'device' as const,
+          })
+          .execute()
+      // Sara six hours, Omar two.
+      await punch(sara.staffId, 'in', '06:00')
+      await punch(sara.staffId, 'out', '12:00')
+      await punch(omar.staffId, 'in', '06:00')
+      await punch(omar.staffId, 'out', '08:00')
+      await ctx.tx
+        .insertInto('people.sale')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: company.branchId,
+          sourceId: ctx.newId(),
+          invoiceId: ctx.newId(),
+          businessDay: '2027-01-12',
+          netFils: 100_000,
+          serviceChargeFils: 2_000,
+          tipFils: 4_000,
+        })
+        .execute()
+    })
+    const seen = await sara.client.call(peopleApi.myTips)
+    expect(seen).toMatchObject({
+      month: '2027-01',
+      shareBy: 'hours',
+      tipsInPayroll: true,
+      branches: [
+        {
+          tipsFils: 4_000,
+          serviceShareFils: 1_000,
+          people: 2,
+          totalMinutes: 480,
+          myMinutes: 360,
+          myTipsFils: 3_000,
+          myServiceFils: 750,
+        },
+      ],
+    })
+    // Nothing of anybody else's part is in the answer.
+    expect(JSON.stringify(seen)).not.toContain(omar.staffId)
+  })
+})
