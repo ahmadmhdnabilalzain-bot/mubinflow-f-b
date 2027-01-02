@@ -2,6 +2,7 @@ import { customersApi, operatorAuthApi, operatorStaffApi, subscriptionApi } from
 import type { Implement } from '../../../platform/http.ts'
 import { getBranch } from '../../identity/index.ts'
 import { accountIn, asState } from '../application/account.ts'
+import { chargeInvoice } from '../application/billing.ts'
 import { ensureSeller, saveSellerBusiness, sellerBusiness } from '../application/business.ts'
 import * as customers from '../application/customers.ts'
 import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
@@ -42,6 +43,10 @@ export function operatorRoutes(implement: Implement): void {
   )
   console(customersApi.suspendCustomer, (ctx, { params, body }) => customers.suspend(ctx, params.id, body))
   console(customersApi.unsuspendCustomer, (ctx, { params }) => customers.unsuspend(ctx, params.id))
+  console(customersApi.openCharges, (ctx) => customers.openCharges(ctx))
+  console(customersApi.billCustomer, (ctx, { params }) => customers.billCustomer(ctx, params.id))
+  console(customersApi.recordPayment, (ctx, { params, body }) => customers.pay(ctx, params.id, body))
+  console(customersApi.cancelCharge, (ctx, { params, body }) => customers.cancel(ctx, params.id, body))
   console(customersApi.operatorPlans, (ctx) => customers.listPlans(ctx))
   console(customersApi.savePlanPrice, (ctx, { params, body }) =>
     customers.savePlanPrice(ctx, params.code, body),
@@ -60,5 +65,6 @@ export function operatorRoutes(implement: Implement): void {
   implement(subscriptionApi.subscription, (ctx) => subscriptions.viewSubscription(ctx))
   implement(subscriptionApi.choosePlan, (ctx, { body }) => subscriptions.choosePlan(ctx, body))
   implement(subscriptionApi.pauseSubscription, (ctx, { body }) => subscriptions.pause(ctx, body))
+  implement(subscriptionApi.chargeInvoice, (ctx, { params }) => chargeInvoice(ctx, params.id))
   implement(subscriptionApi.resumeSubscription, (ctx) => subscriptions.resume(ctx))
 }

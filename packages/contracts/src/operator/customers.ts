@@ -103,6 +103,19 @@ export const NewCustomer = z.object({
 })
 export type NewCustomer = z.infer<typeof NewCustomer>
 
+export const PaymentInput = z.object({
+  customerId: Id,
+  paidOn: IsoDate,
+  method: z.enum(['bank_transfer', 'cheque', 'cash', 'payment_link']),
+  reference: z.string().trim().max(100).nullish(),
+})
+export type PaymentInput = z.infer<typeof PaymentInput>
+
+export const CancelCharge = z.object({ customerId: Id, reason: z.string().trim().min(3).max(300) })
+
+export const OpenCharge = Charge.extend({ customerId: Id, customerName: z.string() })
+export type OpenCharge = z.infer<typeof OpenCharge>
+
 export const TrialInput = z.object({ endsOn: IsoDate })
 export const SuspendInput = z.object({ from: IsoDate, reason: z.string().trim().min(3).max(300) })
 
@@ -199,6 +212,39 @@ export const customersApi = {
     summary: 'Let an account sell again',
     ...staff,
     params: IdParams,
+    response: Ok,
+  }),
+  openCharges: endpoint({
+    method: 'GET',
+    path: '/operator/charges',
+    summary: 'Invoices waiting for payment, the oldest first',
+    ...staff,
+    response: z.array(OpenCharge),
+  }),
+  billCustomer: endpoint({
+    method: 'POST',
+    path: '/operator/customers/:id/charges',
+    summary: 'Write the next invoice now, if one is due',
+    ...staff,
+    params: IdParams,
+    response: z.object({ invoiceNumber: z.string().nullable() }),
+  }),
+  recordPayment: endpoint({
+    method: 'POST',
+    path: '/operator/charges/:id/payment',
+    summary: 'Note that an invoice was paid',
+    ...staff,
+    params: IdParams,
+    body: PaymentInput,
+    response: Ok,
+  }),
+  cancelCharge: endpoint({
+    method: 'POST',
+    path: '/operator/charges/:id/cancel',
+    summary: 'Take an invoice back with a credit note',
+    ...staff,
+    params: IdParams,
+    body: CancelCharge,
     response: Ok,
   }),
   operatorPlans: endpoint({

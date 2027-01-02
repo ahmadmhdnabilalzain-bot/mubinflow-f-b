@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { billIfDue } from './application/billing.ts'
 import { entitlementGate } from './application/gate.ts'
 import { startTrial } from './application/subscriptions.ts'
 import { operatorRoutes } from './http/routes.ts'
@@ -13,4 +14,15 @@ export const operatorModule: AppModule = {
     services.entitlement = entitlementGate(services)
   },
   handlers: [on('identity.company_created', 'operator.start_trial', (ctx) => startTrial(ctx))],
+  schedules: [
+    {
+      name: 'operator.billing',
+      // After the night's business, early enough for the invoice to be read the same day.
+      every: { day: '08:00' },
+      each: 'company',
+      run: async (ctx) => {
+        await billIfDue(ctx)
+      },
+    },
+  ],
 }

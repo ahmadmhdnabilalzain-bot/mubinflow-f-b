@@ -3,6 +3,8 @@ import type {
   CustomerDetail,
   CustomerSummary,
   NewCustomer,
+  OpenCharge,
+  PaymentInput,
   PlanPrice,
 } from '@mubinflow/contracts'
 import { conflict, notFound } from '../../../platform/errors.ts'
@@ -10,6 +12,8 @@ import type { Services } from '../../../platform/services.ts'
 import { createCompany, getCompany, listBranches, ownerOf } from '../../identity/index.ts'
 import { lastSales } from '../../tax/index.ts'
 import { accountIn } from './account.ts'
+import { billIfDue, cancelCharge, recordPayment } from './billing.ts'
+import { listCharges } from './charges.ts'
 import { problems, servers } from './problems.ts'
 import type { StaffCtx } from './staff-context.ts'
 import * as subscriptions from './subscriptions.ts'
@@ -199,5 +203,67 @@ export async function savePlanPrice(
     .executeTakeFirst()
   if (!saved) throw conflict('unknown_plan', 'This plan does not exist')
   await staff.log('price_changed', { details: { code, ...input } })
+  return ok
+}
+
+export async function billCustomer(staff: StaffCtx, id: string) {
+  staff.require('billing')
+  const [company] = await companies(staff, id)
+  if (!company) throw notFound('Customer')
+  const seller = await staff.tx
+    .selectFrom('operator.business')
+    .select('sellerCompanyId')
+    .executeTakeFirstOrThrow()
+  if (!seller.sellerCompanyId) throw conflict('no_seller', 'Set up your own business first')
+  const invoiceNumber = await staff.inCompany(id, billIfDue)
+  if (invoiceNumber) await staff.log('invoiced', { companyId: id, details: { invoiceNumber } })
+  return { invoiceNumber }
+}
+
+export async function openCharges(staff: StaffCtx): Promise<OpenCharge[]> {
+  staff.require('billing')
+  const rows = await staff.tx
+    .selectFrom('operator.charge as ch')
+    .innerJoin('identity.company as c', 'c.id', 'ch.companyId')
+    .select(['ch.companyId', 'c.name'])
+    .where('ch.paidOn', 'is', null)
+    .where('ch.cancelledAt', 'is', null)
+    .orderBy('ch.dueOn')
+    .execute()
+  const found: OpenCharge[] = []
+  for (const companyId of new Set(rows.map((r) => r.companyId))) {
+    const charges = await staff.inCompany(companyId, listCharges)
+    const name = rows.find((r) => r.companyId === companyId)?.name ?? ''
+    found.push(
+      ...charges
+        .filter((c) => !c.paidOn && !c.cancelled)
+        .map((c) => ({ ...c, customerId: companyId, customerName: name })),
+    )
+  }
+  return found.sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+}
+
+export async function pay(staff: StaffCtx, chargeId: string, input: PaymentInput) {
+  staff.require('billing')
+  const [company] = await companies(staff, input.customerId)
+  if (!company) throw notFound('Customer')
+  await staff.inCompany(input.customerId, (ctx) => recordPayment(ctx, chargeId, input))
+  await staff.log('payment_recorded', { companyId: input.customerId, details: { chargeId, ...input } })
+  return ok
+}
+
+export async function cancel(
+  staff: StaffCtx,
+  chargeId: string,
+  input: { customerId: string; reason: string },
+) {
+  staff.require('billing')
+  const [company] = await companies(staff, input.customerId)
+  if (!company) throw notFound('Customer')
+  await staff.inCompany(input.customerId, (ctx) => cancelCharge(ctx, chargeId, input.reason))
+  await staff.log('invoice_cancelled', {
+    companyId: input.customerId,
+    details: { chargeId, reason: input.reason },
+  })
   return ok
 }

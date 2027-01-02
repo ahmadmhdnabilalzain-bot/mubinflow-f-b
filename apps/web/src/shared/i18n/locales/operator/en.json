@@ -1,0 +1,23 @@
+{
+  "errors.already_paying": "This customer already has a plan.",
+  "errors.charge_cancelled": "This invoice was taken back.",
+  "errors.charge_paid": "This invoice is already paid.",
+  "errors.email_taken": "Somebody already uses this email.",
+  "errors.last_owner": "At least one owner must stay.",
+  "errors.no_seller": "Set up your own business first.",
+  "errors.not_billed": "This company has no subscription.",
+  "errors.not_paused": "There is no pause to end.",
+  "errors.password_needed": "Give the new person a first password.",
+  "errors.pause_backwards": "The last day is before the first.",
+  "errors.pause_needs_plan": "Choose a plan before pausing.",
+  "errors.pause_too_long": "A pause can be at most 120 days within a year.",
+  "errors.pause_too_soon": "A pause starts tomorrow at the earliest.",
+  "errors.already_paused": "A pause is already planned.",
+  "errors.short_notice": "Give at least 14 days' notice.",
+  "errors.trial_past": "Choose a day that has not passed.",
+  "errors.unknown_plan": "This plan does not exist.",
+  "errors.wrong_password": "The current password is not right.",
+  "errors.wrong_code": "This code is not right. Check the time on your phone.",
+  "errors.wrong_login": "The email or password is not right.",
+  "errors.too_many_attempts": "Too many attempts. Try again in 15 minutes."
+}

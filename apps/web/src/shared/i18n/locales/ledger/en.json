@@ -364,6 +364,7 @@
   "memo.recurring_paid": "{name} paid",
   "memo.supplier_paid": "Paid {supplier}",
   "memo.cheque_received": "Cheque from {party}",
+  "memo.customer_receipt": "Account settled: {party}",
   "memo.cheque_given": "Cheque to {party}",
   "memo.cheque_clear": "Cheque of {party} cashed",
   "memo.cheque_bounce": "Cheque of {party} bounced",

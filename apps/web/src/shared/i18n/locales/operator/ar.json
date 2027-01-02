@@ -1,0 +1,23 @@
+{
+  "errors.already_paying": "لدى هذا العميل باقة بالفعل.",
+  "errors.charge_cancelled": "تم إلغاء هذه الفاتورة.",
+  "errors.charge_paid": "هذه الفاتورة مدفوعة بالفعل.",
+  "errors.email_taken": "هذا البريد مستخدم من قبل.",
+  "errors.last_owner": "يجب أن يبقى مالك واحد على الأقل.",
+  "errors.no_seller": "أعدّ بيانات شركتك أولاً.",
+  "errors.not_billed": "لا يوجد اشتراك لهذه الشركة.",
+  "errors.not_paused": "لا يوجد إيقاف مؤقت لإنهائه.",
+  "errors.password_needed": "حدّد كلمة مرور أولى للشخص الجديد.",
+  "errors.pause_backwards": "آخر يوم يسبق أول يوم.",
+  "errors.pause_needs_plan": "اختر باقة قبل الإيقاف المؤقت.",
+  "errors.pause_too_long": "أقصى مدة للإيقاف المؤقت 120 يوماً في السنة.",
+  "errors.pause_too_soon": "يبدأ الإيقاف المؤقت من الغد على أقرب تقدير.",
+  "errors.already_paused": "يوجد إيقاف مؤقت مجدول بالفعل.",
+  "errors.short_notice": "يجب الإشعار قبل 14 يوماً على الأقل.",
+  "errors.trial_past": "اختر يوماً لم يمضِ بعد.",
+  "errors.unknown_plan": "هذه الباقة غير موجودة.",
+  "errors.wrong_password": "كلمة المرور الحالية غير صحيحة.",
+  "errors.wrong_code": "الرمز غير صحيح. تأكد من ضبط الوقت في هاتفك.",
+  "errors.wrong_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+  "errors.too_many_attempts": "محاولات كثيرة. حاول مرة أخرى بعد 15 دقيقة."
+}

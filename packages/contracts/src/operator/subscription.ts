@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IsoDate, Ok } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, Ok } from '../shared/fields.ts'
+import { ReceiptDocument } from '../tax/index.ts'
 import { ADDON_CODES, PLAN_CODES, PLAN_FEATURES } from './features.ts'
 
 /** What a company sees of its own account with the seller. */
@@ -130,6 +131,14 @@ export const subscriptionApi = {
     ...own,
     body: PauseInput,
     response: Ok,
+  }),
+  chargeInvoice: endpoint({
+    method: 'GET',
+    path: '/operator/subscription/invoices/:id',
+    summary: 'The tax invoice of one charge',
+    ...own,
+    params: IdParams,
+    response: ReceiptDocument,
   }),
   resumeSubscription: endpoint({
     method: 'POST',
