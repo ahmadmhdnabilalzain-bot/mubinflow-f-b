@@ -35,6 +35,11 @@ export const orderingEvents = {
   /** A sent line was cancelled. made: it was already prepared, so the ingredients are lost. */
   'ordering.line_voided': About.extend({
     line: SoldItem,
+    /**
+     * Cancelling part of a line gives that part an id of its own (`line.lineId`). This is the line that was sent to
+     * the kitchen, which is what stock knows.
+     */
+    sentAsLineId: Id.optional(),
     made: z.boolean(),
     reason: z.string(),
     valueFils: z.int(),

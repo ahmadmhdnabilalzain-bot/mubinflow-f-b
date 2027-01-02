@@ -124,7 +124,9 @@ export async function onLineVoided(
   event: EventPayload<'ordering.line_voided'>,
   eventId: string,
 ): Promise<void> {
-  const { lineId, qty } = event.line
+  const { qty } = event.line
+  // A part cancelled off a line has its own id, but its ingredients left stock under the line that was sent.
+  const lineId = event.sentAsLineId ?? event.line.lineId
   const part = partOf(event.line)
   await ctx.lock(`stock.line:${lineId}`)
   const seen = await ctx.tx
