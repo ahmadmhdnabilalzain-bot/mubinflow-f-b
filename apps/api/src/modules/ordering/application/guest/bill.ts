@@ -85,7 +85,13 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
       lines: old
         ? []
         : checks.flatMap((c) =>
-            c.lines.map((l) => ({ name: l.name, nameAr: l.nameAr, qty: l.qty, amountFils: l.amountFils })),
+            c.lines.map((l) => ({
+              name: l.name,
+              nameAr: l.nameAr,
+              qty: l.qty,
+              amountFils: l.amountFils,
+              ...(l.soldBy === 'weight' ? { weighed: true } : {}),
+            })),
           ),
       totals,
       openFils,

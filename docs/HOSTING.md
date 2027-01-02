@@ -127,9 +127,10 @@ From `docs/PERFORMANCE.md`, on 4 processors and 16 GB, with the load generator o
 - A backup dump is about **a seventh** of the database (measured on the demo restaurant: 116 MB of records made a
   17 MB dump). So one year of one busy branch is a dump of about 0.55 GB.
 
-So **one installation is good for about 30 busy branches**, whatever the size of the machine. Beyond that, today's
-answer is several installations, each with its own address and customers. Running several program processes against
-one database was not tried, and the passing of requests to venue servers assumes one.
+So **one program process is good for about 30 busy branches**, whatever the size of the machine. Extra processes
+beside it are now possible (`MF_EXTRA_APPS`, `deploy/Caddyfile.processes`, `docs/PERFORMANCE.md`), but **not with this
+folder's front door and updating without a stop**, which were not built or tried for them. The figures below therefore
+still count one installation for every 30 busy branches: on the high side.
 
 Most restaurants are far quieter than this "busy branch". The figures below are therefore high.
 

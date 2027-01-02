@@ -39,7 +39,11 @@ function useFulfilment(shop: GuestShopInfo | null) {
   const saved = JSON.parse(localStorage.getItem('mf.guest.me') ?? '{}') as Partial<
     Record<'name' | 'phone' | 'address', string>
   >
-  const [kind, setKind] = useState<'pickup' | 'delivery'>(shop?.pickup === false ? 'delivery' : 'pickup')
+  // The venue's public page asks first, and says here what was chosen.
+  const chosen = new URLSearchParams(location.search).get('way')
+  const [kind, setKind] = useState<'pickup' | 'delivery'>(
+    shop?.pickup === false || (chosen === 'delivery' && shop?.delivery) ? 'delivery' : 'pickup',
+  )
   const [zone, setZone] = useState(shop?.zones[0]?.name ?? '')
   const [form, setForm] = useState({
     name: saved.name ?? '',

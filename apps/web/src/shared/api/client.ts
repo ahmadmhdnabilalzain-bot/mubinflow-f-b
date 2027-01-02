@@ -47,6 +47,8 @@ export interface CallOptions<E> {
   /** Keep the same key when sending the same thing again, so it only happens once. */
   requestKey?: string | undefined
   signal?: AbortSignal | undefined
+  /** Finish sending even though the page is being left. */
+  keepalive?: boolean | undefined
 }
 
 /** The address of one call, as the server sees it. */
@@ -81,6 +83,7 @@ export async function call<E extends Endpoint>(
       headers,
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
       ...(options.signal ? { signal: options.signal } : {}),
+      ...(options.keepalive ? { keepalive: true } : {}),
     })
   } catch (error) {
     if ((error as Error).name === 'AbortError') throw error

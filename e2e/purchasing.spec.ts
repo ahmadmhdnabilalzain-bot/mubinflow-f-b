@@ -687,3 +687,47 @@ test('a cook receives an ordered delivery on a phone and sees no price', async (
   expect(kept?.valueFils).toBe(36_000)
   await theirs.context().close()
 })
+
+test('a delivery saved again after a lost answer is booked once, and a changed one says what is there', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [
+        { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 2_000 },
+      ],
+    },
+  })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: /Order 1/ }).click()
+  await page.getByLabel('Packs accepted').fill('1')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Expiry date').fill('2030-01-05')
+  // The server saves it, the answer never arrives.
+  await page.route('**/api/purchasing/receipts', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+  const save = page.getByRole('button', { name: 'Save delivery' })
+  await save.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/purchasing/receipts')
+
+  await page.getByLabel('Temperature (°C)').fill('4')
+  await save.click()
+  await expect(page.getByText('Delivery 1 was already saved')).toBeVisible()
+  await expect(page.getByText('1 × Box 10 kg: Chicken')).toBeVisible()
+  await expect(save).toBeDisabled()
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(1)
+})
