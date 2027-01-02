@@ -1134,3 +1134,48 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill goes to a house account or the owner, never to a typed name (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const words =
+      lang === 'en'
+        ? {
+            house: 'House account',
+            none: 'There is no house account yet.',
+            add: 'Add a house account',
+            owner: 'Owner’s account',
+            who: 'Which owner, and for whom',
+            take: /^Take AED/,
+            paid: 'Paid',
+          }
+        : {
+            house: 'حساب آجل',
+            none: 'لا يوجد حساب آجل بعد.',
+            add: 'إضافة حساب آجل',
+            owner: 'حساب المالك',
+            who: 'أي مالك، ولمن',
+            take: /^استلام/,
+            paid: 'تم الدفع',
+          }
+    if (lang === 'ar') await useArabic(page)
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/pos/pay/${order.checks[0]?.id}`)
+
+    await button(page, words.house).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(words.none)
+    await expect(dialog.getByRole('link', { name: words.add })).toBeVisible()
+    await expect(dialog.getByRole('textbox')).toHaveCount(0)
+    await expectGoodPage(page)
+    await page.keyboard.press('Escape')
+
+    await button(page, words.owner).click()
+    await dialog.getByLabel(words.who).fill('Mr Khalid')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.take }).click()
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+  })
+}

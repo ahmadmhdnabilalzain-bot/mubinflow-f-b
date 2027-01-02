@@ -53,6 +53,7 @@ export const TILL_METHODS = [
   'room_charge',
   'house_account',
   'staff_meal',
+  'owner',
   'bank_transfer',
 ] as const
 export const TillMethod = z.enum(TILL_METHODS)
