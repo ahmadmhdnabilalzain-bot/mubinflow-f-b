@@ -24,6 +24,7 @@ import {
   allStaff,
   branchesWith,
   findStaff,
+  myStaff,
   reaches,
   refuseOwn,
   requireStaff,
@@ -442,4 +443,33 @@ export async function importStaff(ctx: Ctx, rows: StaffImportRow[]): Promise<Sta
     }
   }
   return { added: people.length, problems: [] }
+}
+
+/** How early a person is told that one of their own papers runs out. */
+const PAPERS_WITHIN_DAYS = 60
+
+export async function myPapers(ctx: Ctx) {
+  const me = await myStaff(ctx)
+  if (!me) return []
+  const today = localDate(ctx.now)
+  const rows = await documents(ctx)
+    .select(['id', 'kind', 'expiresOn'])
+    .where('staffId', '=', me.id)
+    .where('expiresOn', '<=', addDays(today, PAPERS_WITHIN_DAYS))
+    .execute()
+  // A renewed paper of the same kind answers for the old one.
+  const renewed = await documents(ctx)
+    .select('kind')
+    .where('staffId', '=', me.id)
+    .where('expiresOn', '>', addDays(today, PAPERS_WITHIN_DAYS))
+    .execute()
+  const held = new Set(renewed.map((r) => r.kind))
+  return rows
+    .filter((r) => !held.has(r.kind))
+    .map((r) => ({
+      id: r.id,
+      kind: r.kind as DocumentKind,
+      expiresOn: r.expiresOn as string,
+      daysLeft: daysBetween(today, r.expiresOn as string),
+    }))
 }
