@@ -163,7 +163,8 @@ export async function porkStatusOf(ctx: Ctx, branch: Branch): Promise<PorkStatus
 
 export const porkStatusHere = async (ctx: Ctx) => porkStatusOf(ctx, await currentBranch(ctx))
 
-const OFF_BY_DAY: readonly Channel[] = ['takeaway', 'own_delivery', 'aggregator']
+/** Eaten elsewhere: collected, delivered or ordered on the online shop. Allowed by day with the permit. */
+const OFF_BY_DAY: readonly Channel[] = ['takeaway', 'own_delivery', 'aggregator', 'phone', 'web']
 
 /** The venue's confirmed Ramadan, when this moment falls inside it. */
 export async function ramadanAt(ctx: Ctx, at: Date) {

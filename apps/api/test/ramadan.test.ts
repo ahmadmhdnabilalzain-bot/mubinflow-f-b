@@ -1,7 +1,7 @@
 import { complianceApi, orderingApi } from '@mubinflow/contracts'
 import { ramadanToConfirm } from '@mubinflow/uae-rules'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { eventReadiness } from '../src/modules/compliance/index.ts'
+import { eventReadiness, ramadanStop } from '../src/modules/compliance/index.ts'
 import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
 import { seedMenu } from './menu-fixture.ts'
 
@@ -41,6 +41,11 @@ describe('Ramadan', () => {
     })
     await expect(sell('counter')).rejects.toMatchObject({ code: 'ramadan_dine_in' })
     await expect(sell('takeaway')).rejects.toMatchObject({ code: 'ramadan_permit' })
+    // The online shop and the telephone sell food to take away: the permit covers them, they are not dine-in.
+    for (const channel of ['web', 'phone'] as const) {
+      const stop = await t.as(company, (ctx) => ramadanStop(ctx, { channel, at: ctx.now }))
+      expect(stop, channel).toBe('ramadan_permit')
+    }
   })
 
   it('stops a DJ night in Dubai when the circular says so', async () => {

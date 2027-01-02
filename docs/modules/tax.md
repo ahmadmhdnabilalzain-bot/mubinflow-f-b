@@ -23,7 +23,6 @@
 - The audit file (FAF) layout and the VAT return boxes were checked against second-hand copies only, see below.
 - Imports and reverse charge: said on the supplier bill. Box 6 (goods), 3 (services and reverse charge), 7 (credits on imports), 10 (claimed). Box 6 must still be compared with what customs reports. A business without a TRN declares nothing.
 - VAT inside fees taken out of card and delivery payouts is claimed from the payout (box 9). Do not enter the same fee invoice again.
-- Working-day deadlines skip weekends, not public holidays.
 - The pro-forma bill belongs to ordering (`print/bill`). It carries no tax number and says it is not a tax invoice.
 
 ## Audit file and VAT return
