@@ -2,12 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, with `claude/stage-5` joined up to b14c737b. The code was last changed in fe72f3f7; the commit after it
-changes only documents.
+`claude/security`: the release candidate 8955f914 (`claude/round-5`) plus this review's corrections. The code was last
+changed in 64d0e6ae; the commit after it changes only documents.
 
 ## 2. What a user gets
 
-The threats, what stops them, 78 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 82 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
@@ -42,32 +42,22 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-**The release gate** (71d51106, on `claude/round-5`): lint and types clean, `vitest` 3478 of 3478, `pnpm e2e` 353 of
-355. The two were journeys that still typed a date into the booking page; changed, their files then ran 14 of 14.
-
-**After the lead's four rulings, on fe72f3f7:**
+On 64d0e6ae, the release candidate with the corrections:
 
 ```
-pnpm lint       Checked 2706 files. No fixes applied.
+pnpm lint       Checked 2813 files. No fixes applied.
 pnpm typecheck  no errors
-npx vitest run  Test Files  1 failed | 469 passed (470), Tests  1 failed | 3622 passed | 1 skipped
+pnpm db:types   no change to db-types.ts
+npx vitest run  Test Files  488 passed (488), Tests  3730 passed | 1 skipped (3731)
 pnpm build      built
-pnpm e2e        390 passed, 4 failed (25.5m)
+pnpm e2e        427 passed (25.4m)
 ```
 
-**Not green, and not from this branch:**
-
-- `stock/notice-kinds.test.ts`: a new fridge alert was not yet on the list of alerts. Later `claude/stage-5` has it.
-- `e2e/devices.spec.ts` (two label journeys) and the bakery journey in `e2e/segments.spec.ts` fail the same way on an
-  untouched copy of `claude/stage-5` at b14c737b.
-- The bill split journey timed out once and then passed 4 of 4.
-
-Before that join, on the rulings alone: `vitest` 3558 of 3558, `pnpm e2e` 384 of 385. The one was a price warning
-that `claude/stage-5` showed when an option was chosen, corrected there.
-
-Attacked for the gate: payment callbacks and return addresses, payment links, card machines, booking holds and minimums,
-the AI settings. No real payment company, card machine or model was tried. `bash deploy/test.sh` and `pnpm audit` were
-last run before stage 5. `deploy/restore.sh` was changed since and only syntax-checked. CI does not run on this branch.
+Reviewed for the release gate, by reading and by tests: payments, payment links, card machines, booking and holds, order
+ahead and its refunds, event tickets, the public venue page, wallet passes, remote approvals, the marketing assistant,
+kiosk and tip screens, several server processes. No real payment company, card machine, wallet or model was tried.
+`bash deploy/test.sh` and `pnpm audit` were last run before stage 5. `deploy/restore.sh` and `update.sh` were changed
+since and only syntax-checked. CI does not run on this branch.
 
 ## 4. Not done
 

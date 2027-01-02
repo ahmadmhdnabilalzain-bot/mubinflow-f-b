@@ -504,5 +504,6 @@
   "errors.slot_full": "المطبخ ممتلئ في هذا الوقت. اختر وقتًا آخر.",
   "errors.id_check": "تحقق من الهوية أولًا.",
   "errors.nothing_held": "لا يوجد ما ينتظر.",
-  "errors.nothing_to_pay": "لا يوجد ما يُدفع."
+  "errors.nothing_to_pay": "لا يوجد ما يُدفع.",
+  "audit.raise_lapsed": "ألغى تعديلاً غير مدفوع على الحجز"
 }
