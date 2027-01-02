@@ -162,7 +162,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | idea |
 | E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | idea |
 | E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | idea |
-| E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | idea |
+| E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | built |
 | E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
 | E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
