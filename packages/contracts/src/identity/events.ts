@@ -6,4 +6,6 @@ import { Id } from '../shared/fields.ts'
 export const identityEvents = {
   'identity.company_created': z.object({ companyId: Id }),
   'identity.branch_created': z.object({ branchId: Id }),
+  /** Where it is, what it may serve, when it closes: anything about a branch was changed. */
+  'identity.branch_updated': z.object({ branchId: Id }),
 } satisfies EventDefs

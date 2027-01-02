@@ -238,7 +238,7 @@ export class Office {
     const { venue, crew } = this.#house
     const cook = await crew.signIn(crew.pick('kitchen'))
     const { tasks } = await cook.call(complianceApi.today)
-    for (const task of tasks.filter((t) => t.status === 'due')) {
+    for (const task of tasks.filter((t) => t.status === 'due' || (t.status === 'missed' && !t.dueAt))) {
       // Nobody is perfect: a few are forgotten.
       if (venue.dice.chance(0.03)) continue
       await cook.call(complianceApi.record, { body: this.#reading(task) })
@@ -252,7 +252,9 @@ export class Office {
       fridge: () => dice.between(15, 44),
       freezer: () => -dice.between(184, 215),
       hot_holding: () => dice.between(640, 740),
-    }[task.kind as 'fridge' | 'freezer' | 'hot_holding']
+      // The probe in iced water.
+      calibration: () => dice.between(0, 9),
+    }[task.kind as 'fridge' | 'freezer' | 'hot_holding' | 'calibration']
     if (!temperature) return { ...answers, passed: true }
     if (task.kind === 'fridge' && dice.chance(0.02)) {
       return {

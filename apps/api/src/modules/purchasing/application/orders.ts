@@ -30,6 +30,7 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
       'o.number',
       'o.supplierId',
       's.name as supplierName',
+      's.nameAr as supplierNameAr',
       'o.status',
       'o.createdAt',
       'o.expectedOn',

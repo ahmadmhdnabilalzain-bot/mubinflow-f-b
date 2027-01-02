@@ -1,3 +1,4 @@
+import { SYSTEM_NAME } from '@mubinflow/contracts'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 export type Lang = 'en' | 'ar'
@@ -101,6 +102,12 @@ export function useT(namespace: string) {
 }
 
 /** Shows the name in the person's language, falling back to the other one. */
+/** The name of whoever did something, also when it was the system. */
+export function useActorName() {
+  const t = useT('common')
+  return useCallback((name: string) => (name === SYSTEM_NAME ? t('by_system') : name), [t])
+}
+
 export function useLocalName() {
   const { lang } = useI18n()
   return useCallback(

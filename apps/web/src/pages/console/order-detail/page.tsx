@@ -1,8 +1,8 @@
-import { orderingApi, type ResponseOf } from '@mubinflow/contracts'
+import { orderingApi, type ResponseOf, SYSTEM_NAME } from '@mubinflow/contracts'
 import { Link, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useActorName, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Badge, Card, PageHeader, PrintButton, QueryView, Table } from '@/shared/ui'
 
@@ -17,11 +17,14 @@ export default function OrderDetailPage() {
 function Detail({ data }: { data: Detail }) {
   const t = useT('ordering')
   const localName = useLocalName()
+  const actorName = useActorName()
   const format = useFormat()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
   const { order, payments, log } = data
-  const where = order.tableNames.join(' + ') || (order.customerName ?? t(`channel.${order.channel}`))
+  const where = order.tableNames.length
+    ? t('history.table', { name: order.tableNames.join(' + ') })
+    : (order.customerName ?? t(`channel.${order.channel}`))
   return (
     <>
       <PageHeader
@@ -123,7 +126,7 @@ function Detail({ data }: { data: Detail }) {
             {log.map((entry) => (
               <li key={entry.id} className="flex flex-wrap justify-between gap-x-4 px-4 py-3">
                 <span>
-                  <span className="font-medium">{entry.who ?? t('history.system')}</span>{' '}
+                  <span className="font-medium">{actorName(entry.who ?? SYSTEM_NAME)}</span>{' '}
                   {t(entry.action.replace('ordering.', 'audit.'))}
                   {typeof entry.details.name === 'string' && `: ${entry.details.name}`}
                   {typeof entry.details.reason === 'string' && ` (${entry.details.reason})`}

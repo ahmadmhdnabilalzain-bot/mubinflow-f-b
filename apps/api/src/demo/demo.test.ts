@@ -1,7 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { guestsApi, identityApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
+import {
+  complianceApi,
+  guestsApi,
+  identityApi,
+  paymentsApi,
+  reservationsApi,
+  stockApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp } from '../../test/harness.ts'
 import { seedDemo } from './index.ts'
@@ -61,6 +68,15 @@ it('leaves no job or event undone', async () => {
       (select count(*)::int from platform.job_run where status <> 'done') as jobs; commit`)
     .then((r) => (r as unknown as { rows: { events: number; jobs: number }[] }[])[2] ?? { rows: [] })
   expect(rows).toEqual([{ events: 0, jobs: 0 }])
+})
+
+it('keeps its store room and its safety book in order', async () => {
+  const huda = await owner()
+  const stock = await huda.call(stockApi.list)
+  expect(stock.length).toBeGreaterThan(20)
+  expect(stock.filter((s) => s.onHandQty < 0).map((s) => s.name)).toEqual([])
+  const { tasks } = await huda.call(complianceApi.today)
+  expect(tasks.filter((t) => t.dueAt === null && t.status === 'missed').map((t) => t.title.en)).toEqual([])
 })
 
 it('does nothing the second time', async () => {

@@ -64,7 +64,15 @@ export function PosHeader({
           </NavLink>
         )}
       </nav>
-      <h1 className="min-w-0 flex-1 truncate px-2 text-lg font-semibold">{title}</h1>
+      <h1
+        className={cx(
+          'min-w-0 flex-1 truncate px-2 text-lg font-semibold',
+          // On a phone the marked screen already says it, and the buttons need the room.
+          !compact && 'max-sm:sr-only',
+        )}
+      >
+        {title}
+      </h1>
       {children}
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>

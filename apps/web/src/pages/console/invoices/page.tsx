@@ -1,7 +1,7 @@
 import { type InvoiceSummary, taxApi } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { InvoicePanel } from '@/features/tax/invoice-panel'
-import { useApi } from '@/shared/api'
+import { callAll, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -32,15 +32,14 @@ export default function InvoicesPage() {
   const [open, setOpen] = useState<string | null>(null)
   const cursor = cursors.at(-1)
   const filtered = !!(from || to || search || show !== 'all')
+  const wanted = {
+    show,
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(search.trim() ? { search: search.trim() } : {}),
+  }
   const query = useApi(taxApi.listInvoices, {
-    query: {
-      limit: PAGE,
-      show,
-      ...(cursor ? { cursor } : {}),
-      ...(from ? { from } : {}),
-      ...(to ? { to } : {}),
-      ...(search.trim() ? { search: search.trim() } : {}),
-    },
+    query: { ...wanted, limit: PAGE, ...(cursor ? { cursor } : {}) },
     live: ['tax'],
     keepPrevious: true,
   })
@@ -64,7 +63,12 @@ export default function InvoicesPage() {
         intro={t('invoices.intro')}
         actions={
           <>
-            <ExportButton fileName={t('invoices.title')} columns={columns} rows={query.data?.items ?? []} />
+            <ExportButton
+              fileName={t('invoices.title')}
+              columns={columns}
+              rows={query.data?.items ?? []}
+              all={() => callAll(taxApi.listInvoices, wanted)}
+            />
             <PrintButton />
           </>
         }
@@ -99,7 +103,7 @@ export default function InvoicesPage() {
         />
       </div>
       <QueryView query={query}>
-        {({ items, nextCursor }) =>
+        {({ items, nextCursor, count, salesFils }) =>
           items.length === 0 ? (
             <EmptyState
               title={t(filtered ? 'invoices.none_found' : 'invoices.empty')}
@@ -108,11 +112,8 @@ export default function InvoicesPage() {
           ) : (
             <>
               <div className="mb-4 grid gap-3 sm:grid-cols-2">
-                <Stat
-                  label={t('invoices.listed_total')}
-                  value={format.money(items.reduce((s, i) => s + i.totalFils - i.creditedFils, 0))}
-                />
-                <Stat label={t('invoices.listed_count')} value={format.number(items.length)} />
+                <Stat label={t('invoices.found_total')} value={format.money(salesFils)} />
+                <Stat label={t('invoices.found_count')} value={format.number(count)} />
               </div>
               <Table
                 caption={t('invoices.title')}

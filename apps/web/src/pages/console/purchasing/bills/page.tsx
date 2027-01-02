@@ -9,6 +9,7 @@ import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { useSupplierName } from '@/entities/supplier'
 import { parseMoney } from '@/features/purchasing/lines'
 import { QtyField, useUnits } from '@/features/stock/units'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
@@ -37,6 +38,7 @@ const tone = { open: 'warn', part_paid: 'info', paid: 'good' } as const
 
 export default function BillsPage() {
   const t = useT('purchasing')
+  const supplierName = useSupplierName()
   const format = useFormat()
   const { can } = useSession()
   const bills = useApi(purchasingApi.bills, { live: ['purchasing'] })
@@ -53,7 +55,7 @@ export default function BillsPage() {
               fileName="supplier-bills"
               rows={bills.data ?? []}
               columns={[
-                { header: t('suppliers.one'), value: (b) => b.supplierName },
+                { header: t('suppliers.one'), value: supplierName },
                 { header: t('bills.number'), value: (b) => b.number },
                 { header: t('bills.date'), kind: 'date', value: (b) => b.date },
                 { header: t('bills.due'), kind: 'date', value: (b) => b.dueDate },
@@ -90,7 +92,7 @@ export default function BillsPage() {
                   header: t('suppliers.one'),
                   cell: (b) => (
                     <span>
-                      {b.supplierName}
+                      {supplierName(b)}
                       <bdi className="block text-sm text-ink-soft">{b.number}</bdi>
                     </span>
                   ),
@@ -407,6 +409,7 @@ function NewBill({ onClose }: { onClose: () => void }) {
 
 function OneBill({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT('purchasing')
+  const supplierName = useSupplierName()
   const format = useFormat()
   const { can } = useSession()
   const bill = useApi(purchasingApi.bill, { params: { id }, live: ['purchasing'] })
@@ -419,7 +422,7 @@ function OneBill({ id, onClose }: { id: string; onClose: () => void }) {
       open
       onClose={onClose}
       kind="panel"
-      title={data ? `${data.supplierName} ${data.number}` : t('common:loading')}
+      title={data ? `${supplierName(data)} ${data.number}` : t('common:loading')}
       footer={
         can('purchasing.bills') && data ? (
           <Button variant="secondary" onClick={() => setCrediting(true)}>
