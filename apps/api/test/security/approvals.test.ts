@@ -56,13 +56,38 @@ describe('a yes from a manager’s phone', () => {
     const other = await openBill()
     const { id } = await ask(bill, 2_000)
     expect(await manager.call(identityApi.waitingApprovals)).toContainEqual(
-      expect.objectContaining({ id, figures: { percentBp: 2_000, reason: 'Late' } }),
+      expect.objectContaining({
+        id,
+        figures: { reason: 'Late' },
+        subject: expect.objectContaining({ fromFils: 4_500, toFils: 3_600 }),
+      }),
     )
     const token = await yes(id)
     // Asked for twenty percent on one bill: not spent on fifty, nor on another bill.
     await expect(give(bill, 5_000, token)).rejects.toMatchObject({ status: 403 })
     await expect(give(other, 2_000, token)).rejects.toMatchObject({ status: 403 })
     await expect(give(bill, 2_000, token)).resolves.toBeTruthy()
+  })
+
+  it('shows the sum the server works out, never one the asker sends along', async () => {
+    const bill = await openBill()
+    await waiter.call(identityApi.askApproval, {
+      body: {
+        permission: 'ordering.void_sent',
+        branchId: company.branchId,
+        what: 'Table T1',
+        action: {
+          method: 'POST',
+          path: `/ordering/orders/${bill}/cancel`,
+          body: { reason: 'Left', made: false, amountFils: 1 },
+        },
+      },
+    })
+    const row = (await manager.call(identityApi.waitingApprovals)).find(
+      (r) => r.permission === 'ordering.void_sent',
+    )
+    expect(row?.subject?.amountFils).toBeGreaterThan(100)
+    expect(row?.figures).toEqual({ reason: 'Left' })
   })
 
   it('is asked for in a branch of the one who asks, and answered there', async () => {
