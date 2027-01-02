@@ -1,6 +1,6 @@
 import { guestOrderingApi, guestsApi, ledgerApi, paymentsApi, taxApi } from '@mubinflow/contracts'
 import { seedTables } from '../floor-fixture.ts'
-import type { TestApp, TestCompany } from '../harness.ts'
+import type { Client, TestApp, TestCompany } from '../harness.ts'
 import { type SeededMenu, seedMenu } from '../menu-fixture.ts'
 import { giveTrn, useTestGateway } from '../payments-fixture.ts'
 import type { Tally } from './day.ts'
@@ -8,8 +8,18 @@ import type { Random } from './random.ts'
 
 /** A restaurant with everything that moves money switched on. */
 export interface Venue {
+  /** The server that runs the branch. */
   t: TestApp
+  /** Its owner there. With a server in the venue, \`company.owner\` is the same person in the cloud. */
+  till: Client
+  clock: { set(iso: string): void; advance(by: { minutes: number }): void }
+  /** Waits until every event is handled, and with two servers until they are in step. */
+  settle(): Promise<void>
+  /** Guests pay from their phones on the server they can reach. Only one server: not played on two. */
+  guests: boolean
   company: TestCompany
+  /** The line to the cloud, where there is one to cut. */
+  line?: { down(): Promise<void>; up(): Promise<void> }
   menu: SeededMenu
   tables: string[]
   guestId: string
@@ -18,13 +28,30 @@ export interface Venue {
   tally: Tally
 }
 
+/** One may sell alcohol and may have a walk-out written against it. */
+export const VENUE = { alcoholLicensed: true, venueTypes: ['restaurant' as const, 'lounge' as const] }
+
 export async function openVenue(t: TestApp, rng: Random): Promise<Venue> {
   // Every day starts on the same morning, whatever was played before it.
   t.clock.set('2027-01-01T06:00:00Z')
-  // One venue may sell alcohol and may have a walk-out written against it.
-  const company = await t.company({ alcoholLicensed: true, venueTypes: ['restaurant', 'lounge'] })
-  await giveTrn(company)
+  const company = await t.company(VENUE)
   const menu = await seedMenu(t, company)
+  const set = await furnish(t, company, rng)
+  return {
+    t,
+    till: company.owner,
+    clock: t.clock,
+    settle: () => t.drainEvents(),
+    guests: true,
+    company,
+    menu,
+    ...set,
+  }
+}
+
+/** Switches on everything that moves money, in a company that has its menu. */
+export async function furnish(t: TestApp, company: TestCompany, rng: Random) {
+  await giveTrn(company)
   const tables = await seedTables(t, company)
   await useTestGateway(company)
   const { todayCode: _, ...guests } = await company.owner.call(guestOrderingApi.getSettings)
@@ -57,12 +84,9 @@ export async function openVenue(t: TestApp, rng: Random): Promise<Venue> {
     body: { name: 'Creek Offices', limitFils: null, termsDays: 30 },
   })
   return {
-    t,
-    company,
-    menu,
     tables: Object.values(tables).slice(0, 6),
     guestId: guest.id,
     accountId,
-    tally: { shifts: [], money: [], log: [], cards: [] },
+    tally: { shifts: [], money: [], log: [], cards: [] } as Tally,
   }
 }

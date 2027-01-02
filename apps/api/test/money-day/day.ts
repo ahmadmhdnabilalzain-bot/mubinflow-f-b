@@ -46,8 +46,9 @@ interface Card {
 }
 
 export async function playDays(venue: Venue, rng: Random, actions = 10): Promise<Tally> {
-  const { t, company, menu } = venue
-  const till: Client = company.owner
+  const { t, company, menu, till, clock } = venue
+  /** The back office, for what is only done in the cloud. */
+  const office: Client = company.owner
   const tally: Tally = venue.tally
   const cards: Card[] = []
   const deposits: { id: string; left: number }[] = []
@@ -265,6 +266,7 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   }
 
   const guestSale = async () => {
+    if (!venue.guests) return sale()
     const guest = await phoneAt(t, company, rng.pick(venue.tables))
     const wanted = lines(rng.between(1, 2)).filter((l) => l.menuItemId !== menu.items.mojito)
     if (wanted.length === 0) return
@@ -281,7 +283,7 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
       return
     }
     await payOnline(t, started.payUrl)
-    await t.drainEvents()
+    await venue.settle()
     const paid = await guest.call(guestOrderingApi.payment, { params: { id: started.paymentId } })
     if (paid.state !== 'paid') throw new Error(`The guest's payment is ${paid.state}`)
     const row = await t.as(company, (ctx) =>
@@ -496,11 +498,12 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   }
 
   const collect = async () => {
-    const [account] = await till.call(ledgerApi.houseAccounts)
+    await venue.settle()
+    const [account] = await office.call(ledgerApi.houseAccounts)
     const owes = account?.owedFils ?? 0
     if (!account || owes <= 0) return
     const amountFils = rng.chance(0.5) ? owes : rng.between(1, owes)
-    await till.call(ledgerApi.receiveFromAccount, {
+    await office.call(ledgerApi.receiveFromAccount, {
       params: { id: account.id },
       body: { date: day, method: 'bank', amountFils, reference: 'TRF' },
     })
@@ -531,33 +534,39 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   }
 
   // Noon to the evening, then past midnight before the drawer is closed: the same trading day.
-  t.clock.set('2027-01-01T08:00:00Z')
+  clock.set('2027-01-01T08:00:00Z')
   await openShift()
+  // With a server in the venue, the afternoon is played with the line to the cloud down.
+  await venue.line?.down()
   for (let i = 0; i < actions; i++) {
-    t.clock.advance({ minutes: rng.between(3, 40) })
+    if (i === Math.ceil(actions / 2)) await venue.line?.up()
+    clock.advance({ minutes: rng.between(3, 40) })
     await move()
   }
-  t.clock.set('2027-01-01T19:55:00Z')
+  clock.set('2027-01-01T19:55:00Z')
   await sale()
-  t.clock.set('2027-01-01T20:10:00Z')
+  clock.set('2027-01-01T20:10:00Z')
   await sale()
   await refund()
   await closeShift()
-  await t.drainEvents()
+  await venue.settle()
 
   day = DAYS[1]
-  t.clock.set('2027-01-02T08:00:00Z')
+  clock.set('2027-01-02T08:00:00Z')
   await openShift()
   // Yesterday's bills are given back today too.
   await refund()
   await officeRefund()
   for (let i = 0; i < actions / 2; i++) {
-    t.clock.advance({ minutes: rng.between(3, 40) })
+    clock.advance({ minutes: rng.between(3, 40) })
     await move()
   }
   await handOver()
+  // The day is closed with the line down again: the cloud hears of it afterwards.
+  await venue.line?.down()
   await closeShift()
-  await t.drainEvents()
+  await venue.line?.up()
+  await venue.settle()
   tally.cards = cards.filter((c) => c.kind !== 'pass').map(({ code, left }) => ({ code, left }))
   return tally
 }

@@ -118,3 +118,20 @@ Each with a test that failed first.
 - A code sold before this change is found only through its guest or its online payment.
 
 Proof on 91366597 (`claude/stage-5` up to 6529f4ef merged in): `db:types` without a diff, `pnpm lint` and `pnpm typecheck` clean, `npx vitest run` 334 files and 2663 tests passed, `pnpm build`, `pnpm e2e --trace off` 268 passed. `deploy/test.sh` and CI were not run on it. The new back office list and the code screens were looked at (both languages for the list, English for the codes); the day report warnings were not looked at.
+
+## 11. One proof that the money agrees (lead's task)
+
+`apps/api/test/money-days.test.ts` plays 20 fixed random days in under a minute; `money-days-two-servers.test.ts` plays one on a venue server, with the line to the cloud cut twice. `MF_MONEY_SEEDS=100:149` plays other days (at most about 60 in one run: each signs up a company, and sign-up is limited). A failure prints its seed and what happened.
+
+A day has counter, table and phone orders, splits, voids, discounts and comps, service charge and fee, tips, cash rounding, deposits, gift cards, store credit, passes, house accounts, refunds the same and the next day, back office credit notes, a walk-out, drawer pay-ins and drops, and bills after midnight. At the end these agree to the fils with each other and with what the test itself took and gave back: both drawers, both day reports, every invoice with its payments, credit notes, the VAT return, the ledger (balanced; sales, service, fees, VAT, tips, card and online money, deposits, cards, credit, customers' debts, money still to give back), the sales and payment-method reports, and every card's balance.
+
+Faults it found, each now with a small test of its own:
+
+1. A till refund could take money already owed by a back office credit note on a bill paid two ways; the owed amount could then never be handed over (`owed-refunds.test`, migration `2133`).
+2. A back office credit on a walked-out bill took the money off what customers owe while the walk-out debt stayed, to be collected again. It is now refused, as opening such a bill again is (`nightlife.test`).
+
+Both were in the back office refund added in section 10.
+
+For the owner of walk-outs: there is no way to correct a walked-out bill (a wrong dish, say). It needs the debt and the credit note to move together.
+
+Not covered: delivery app orders, hotel room charges, catering invoices, foreign cash, chargebacks, loyalty rewards, and re-opened bills are not played. Guests paying from their phones are not played on the two-server day.

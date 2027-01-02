@@ -16,7 +16,7 @@ const clean = (sums: Record<string, number>) =>
   Object.fromEntries(Object.entries(sums).filter(([, v]) => v !== 0))
 
 /** Invoices and credit notes of the two days, as the tax module tells them. */
-async function papers(who: Client) {
+export async function papers(who: Client) {
   const invoices = []
   let cursor: string | undefined
   do {
