@@ -111,12 +111,18 @@ function Board({ view }: { view: MenuBoardView }) {
  * rather than in the reader's language.
  */
 const WORDS = {
-  en: { soldOut: 'Sold out', kcal: 'kcal', perKg: 'per kg', daily: 'Adults need about 2000 kcal a day.' },
+  en: {
+    soldOut: 'Sold out',
+    kcal: 'kcal',
+    perKg: 'per kg',
+    daily: 'Daily energy needs: 2000 kcal for ages 13 and over, 1500 kcal for ages 4 to 12.',
+  },
   ar: {
     soldOut: 'نفد',
     kcal: 'سعرة',
     perKg: 'للكيلو',
-    daily: 'يحتاج الشخص البالغ إلى نحو 2000 سعرة حرارية في اليوم.',
+    daily:
+      'الاحتياج اليومي من الطاقة: 2000 سعرة حرارية لمن عمره 13 سنة فأكثر، و1500 سعرة للأطفال من 4 إلى 12 سنة.',
   },
 }
 

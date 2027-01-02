@@ -37,4 +37,14 @@ export const ledgerPermissions = {
     ar: 'إدارة الدفاتر: القيود والبنك والموازنة وإقفال الفترات',
     roles: ['accountant'],
   },
+  'ledger.partners': {
+    en: 'Keep the partners’ shares and pay them out',
+    ar: 'إدارة حصص الشركاء وصرفها',
+    roles: ['accountant'],
+  },
+  'ledger.partner_own': {
+    en: 'See my own share as a partner',
+    ar: 'عرض حصتي كشريك',
+    roles: ['partner'],
+  },
 } satisfies PermissionDefs

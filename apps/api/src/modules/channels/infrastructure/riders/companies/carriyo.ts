@@ -84,7 +84,7 @@ const company: CourierCompany = {
   confirmed: false,
   note: {
     en: 'For couriers you hold accounts with inside Carriyo.',
-    ar: 'لشركات التوصيل التي لديكم حسابات معها داخل Carriyo.',
+    ar: 'لشركات التوصيل التي لديك حسابات معها داخل Carriyo.',
   },
   sources: [
     'github.com/quiqupltd/gocarryio spec/spec.yml (e4ee116), Carriyo’s OpenAPI file, read 2027-01-02',

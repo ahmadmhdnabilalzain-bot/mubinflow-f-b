@@ -10,13 +10,13 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn:
       'Hello {name}, your table at {venue} is booked for {date} at {time}, {people} guests.\nChange or cancel: {link}',
     bodyAr:
-      'مرحباً {name}، تم حجز طاولتكم في {venue} بتاريخ {date} الساعة {time} لعدد {people}.\nللتعديل أو الإلغاء: {link}',
+      'مرحباً {name}، تم حجز طاولتكم في {venue} بتاريخ {date} الساعة {time} لعدد {people} من الضيوف.\nللتعديل أو الإلغاء: {link}',
   },
   booking_changed: {
     bodyEn:
       'Hello {name}, your booking at {venue} is now {date} at {time}, {people} guests.\nChange or cancel: {link}',
     bodyAr:
-      'مرحباً {name}، أصبح حجزكم في {venue} بتاريخ {date} الساعة {time} لعدد {people}.\nللتعديل أو الإلغاء: {link}',
+      'مرحباً {name}، أصبح حجزكم في {venue} بتاريخ {date} الساعة {time} لعدد {people} من الضيوف.\nللتعديل أو الإلغاء: {link}',
   },
   booking_cancelled: {
     bodyEn:
@@ -30,7 +30,7 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
   },
   table_ready: {
     bodyEn: 'Hello {name}, your table at {venue} is ready. Please come to the front desk.',
-    bodyAr: 'مرحباً {name}، طاولتكم في {venue} جاهزة. تفضلوا إلى الاستقبال.',
+    bodyAr: 'مرحباً {name}، طاولتكم في {venue} جاهزة. يرجى التوجه إلى الاستقبال.',
   },
   table_free: {
     bodyEn:
@@ -44,7 +44,7 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
   },
   driver_on_way: {
     bodyEn: 'Hello {name}, your order from {venue} is on its way. Follow it here: {link}',
-    bodyAr: 'مرحباً {name}، طلبكم من {venue} في الطريق إليكم. تابعوه من هنا: {link}',
+    bodyAr: 'مرحباً {name}، طلبكم من {venue} في الطريق إليكم. للمتابعة: {link}',
   },
   receipt: {
     bodyEn: 'Your receipt from {venue}: {link}',
@@ -60,7 +60,7 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
   },
   sign_in_code: {
     bodyEn: '{code} is your code for {venue}. Do not share it.',
-    bodyAr: '{code} هو رمزكم لدى {venue}. لا تشاركوه مع أحد.',
+    bodyAr: '{code} هو رمزكم لدى {venue}. يرجى عدم مشاركته مع أحد.',
   },
   // To a colleague: only what may show on a locked screen.
   staff_alert: {
@@ -69,12 +69,17 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
   },
   quotation: {
     bodyEn: 'Dear {name}, here is our quotation from {venue}. You can read and accept it here: {link}',
-    bodyAr: 'عزيزنا {name}، إليكم عرض السعر من {venue}. يمكنكم الاطلاع عليه وقبوله من هنا: {link}',
+    bodyAr: 'مرحباً {name}، إليكم عرض السعر من {venue}. يمكنكم الاطلاع عليه وقبوله من هنا: {link}',
   },
   gift_card: {
     bodyEn:
       'Hello {name}, {from} sent you a gift card of AED {amount} for {venue}. Your code: {code}\n{note}',
-    bodyAr: 'مرحباً {name}، أهداك {from} بطاقة هدية بقيمة {amount} درهم من {venue}. رمزك: {code}\n{note}',
+    bodyAr: 'مرحباً {name}، أهداكم {from} بطاقة هدية بقيمة {amount} درهم من {venue}. رمزكم: {code}\n{note}',
+  },
+  // Sent once, and only where the guest said they may be asked.
+  complaint_followup: {
+    bodyEn: 'Hello {name}, about your last visit to {venue}: did we put it right? {link}',
+    bodyAr: 'مرحباً {name}، بخصوص زيارتكم الأخيرة إلى {venue}: هل أصلحنا الأمر؟ {link}',
   },
   // Only the WhatsApp template name matters here: the words are the campaign's own.
   campaign: { bodyEn: '{text}', bodyAr: '{text}' },
@@ -101,6 +106,7 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   staff_alert: 'staff_alert',
   quotation: 'quotation',
   gift_card: 'gift_card',
+  complaint_followup: 'complaint_followup',
 }
 
 /** The places each text can use, for the editing screen and for checking what was typed. */
@@ -121,6 +127,7 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   campaign: ['text'],
   quotation: ['name', 'venue', 'link'],
   gift_card: ['name', 'from', 'amount', 'venue', 'code', 'note'],
+  complaint_followup: ['name', 'venue', 'link'],
 }
 
 const local = (iso: string) => new Date(Date.parse(iso) + UAE_OFFSET_MINUTES * 60_000)

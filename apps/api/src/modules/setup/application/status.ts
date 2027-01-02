@@ -178,7 +178,7 @@ export async function goLive(ctx: Ctx): Promise<SetupStatus> {
   const { people } = await practiceStatus(ctx)
   if (people.length > 0) {
     const names = people.map((p) => p.userName).join(', ')
-    throw conflict('still_practising', `${names} is still practising. End practise mode first`, { names })
+    throw conflict('still_practising', `${names} is still practising. End practice mode first`, { names })
   }
   await setMark(ctx, LIVE, 'done')
   await markSetupComplete(ctx)

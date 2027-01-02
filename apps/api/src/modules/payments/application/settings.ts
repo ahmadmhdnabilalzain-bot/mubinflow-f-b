@@ -11,6 +11,7 @@ const STANDARD: TillSettings = {
   explainAboveFils: 100,
   terminal: 'manual',
   refundLimitFils: 50_000,
+  refundedCardMonths: 12,
   payOutLimitFils: 20_000,
   currencies: [],
 }

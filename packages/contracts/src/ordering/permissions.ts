@@ -7,6 +7,11 @@ export const orderingPermissions = {
     ar: 'أخذ الطلبات وإرسالها وخدمة الطاولات',
     roles: ['manager', 'cashier', 'waiter'],
   },
+  'ordering.answer_unhappy': {
+    en: 'Be told when a guest is not happy, and go to them',
+    ar: 'التنبيه عند استياء ضيف والتوجه إليه',
+    roles: ['manager'],
+  },
   'ordering.void_sent': {
     en: 'Cancel items already sent to the kitchen',
     ar: 'إلغاء أصناف أُرسلت إلى المطبخ',
@@ -29,7 +34,7 @@ export const orderingPermissions = {
   },
   'ordering.change_price': {
     en: 'Change the price of a dish on a bill',
-    ar: 'تغيير سعر طبق في الفاتورة',
+    ar: 'تغيير سعر طبق في الحساب',
     roles: ['manager'],
   },
   'ordering.run_kitchen': {
@@ -39,11 +44,11 @@ export const orderingPermissions = {
   },
   'ordering.view_history': {
     en: 'See past orders and who did what',
-    ar: 'عرض الطلبات السابقة ومن قام بماذا',
+    ar: 'عرض الطلبات السابقة ومعرفة من فعل ماذا',
     roles: ['manager', 'accountant'],
   },
   'ordering.practice': {
-    en: 'Start practise mode, where nothing is really sold',
+    en: 'Start practice mode, where nothing is really sold',
     ar: 'بدء وضع التدريب الذي لا يُباع فيه شيء فعليًا',
     roles: ['manager'],
   },

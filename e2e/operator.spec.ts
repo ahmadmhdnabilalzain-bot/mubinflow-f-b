@@ -1,7 +1,13 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { devicesApi, identityApi, supportAccessApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
-import { endFreeDays, newSeller, SELLER_PASSWORD, signInToConsole } from './support/seller.ts'
+import {
+  endFreeDays,
+  newSeller,
+  SELLER_PASSWORD,
+  signInToConsole,
+  watchedForTwoDays,
+} from './support/seller.ts'
 
 test.describe.configure({ timeout: 90_000 })
 
@@ -157,6 +163,7 @@ test('the seller tells everybody about a problem, on the status page and in the 
   await seller.getByRole('button', { name: 'Publish' }).click()
   await page.goto('/')
   await expect(page.getByText(title)).toBeVisible()
+  await watchedForTwoDays()
   await page.goto('/status')
   await expect(page.getByText(title)).toBeVisible()
   await expect(page.getByText('Everything works.')).toBeVisible()
@@ -165,7 +172,20 @@ test('the seller tells everybody about a problem, on the status page and in the 
   await card.getByRole('button', { name: 'It is over' }).click()
   await expect(card.getByText('Over', { exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByText(title)).toHaveCount(0)
+  // Over: gone from what is wrong now, and kept under what went wrong lately.
+  const past = page.getByRole('region', { name: 'Problems of the last 30 days, now over' })
+  await expect(past).toContainText(title)
+  await expect(page.getByText(title)).toHaveCount(1)
+  await expect(page.getByRole('list', { name: 'The last 30 days' }).getByRole('listitem')).toHaveCount(30)
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/status-en.png', fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'العربية' }).click()
+  await expect(page.getByRole('heading', { name: 'مشكلات آخر 30 يوماً، وقد انتهت' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/status-ar-phone.png', fullPage: true })
+  await page.getByRole('button', { name: 'English' }).click()
+  await page.setViewportSize({ width: 1366, height: 768 })
 })
 
 test('the seller adds a reseller, who signs in to a console under its own name', async ({

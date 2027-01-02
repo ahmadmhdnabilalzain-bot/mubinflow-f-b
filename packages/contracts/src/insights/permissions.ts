@@ -19,12 +19,17 @@ export const insightsPermissions = {
   },
   'insights.cameras': {
     en: 'Look at the cameras from a cancellation, refund or cash difference',
-    ar: 'مشاهدة الكاميرات من إلغاء أو استرداد أو فرق نقدي',
+    ar: 'فتح تسجيل الكاميرا من عملية إلغاء أو استرداد أو فرق نقدي',
     roles: ['manager'],
   },
   'insights.manage_contests': {
     en: 'Run sales contests for the staff',
     ar: 'إدارة مسابقات المبيعات للموظفين',
+    roles: ['manager'],
+  },
+  'insights.review_exceptions': {
+    en: 'See what is worth a look: cancellations after the bill, drawer openings, repeated discounts',
+    ar: 'مشاهدة ما يستحق النظر: الإلغاء بعد الفاتورة وفتح الدرج والخصومات المتكررة',
     roles: ['manager'],
   },
 } satisfies PermissionDefs

@@ -1,4 +1,4 @@
-import { guestsApi, privacyApi } from '@mubinflow/contracts'
+import { complaintsApi, guestsApi, privacyApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
@@ -11,6 +11,15 @@ import {
   listCampaigns,
   saveMarketingSettings,
 } from '../application/campaigns.ts'
+import {
+  answerQuestion,
+  complaintFigures,
+  complaintPeople,
+  complaintSettings,
+  guestQuestion,
+  saveComplaintSettings,
+  takeComplaint,
+} from '../application/complaint-cases.ts'
 import { addFeedback, handleFeedback, listFeedback } from '../application/feedback.ts'
 import { rhythmSettings, saveRhythmSettings } from '../application/habits.ts'
 import {
@@ -167,6 +176,22 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement(guestsApi.feedback, (ctx, { query }) => listFeedback(ctx, query.show))
+  implement(complaintsApi.people, (ctx) => complaintPeople(ctx))
+  implement(complaintsApi.figures, (ctx) => complaintFigures(ctx))
+  implement(complaintsApi.settings, (ctx) => complaintSettings(ctx))
+  implement(complaintsApi.saveSettings, async (ctx, { body }) => {
+    await saveComplaintSettings(ctx, body)
+    return ok
+  })
+  implement(complaintsApi.take, async (ctx, { params, body }) => {
+    await takeComplaint(ctx, params.id, body)
+    return ok
+  })
+  implement.public(complaintsApi.question, (ctx, { params }) => guestQuestion(ctx, params.token))
+  implement.public(complaintsApi.answer, async (ctx, { params, body }) => {
+    await answerQuestion(ctx, params.token, body)
+    return ok
+  })
   implement(guestsApi.reviewSettings, (ctx) => reviewSettings(ctx))
   implement(guestsApi.saveReviewAccount, async (ctx, { body }) => {
     await saveReviewAccount(ctx, body.provider, body.fields)
@@ -191,7 +216,7 @@ export function guestsRoutes(implement: Implement): void {
   })
   // Credit is money: not while somebody practises.
   lookOnlyWhilePractising(implement)(guestsApi.handleFeedback, async (ctx, { params, body }) => {
-    await handleFeedback(ctx, params.id, body.note, body.offerFils)
+    await handleFeedback(ctx, params.id, body)
     return ok
   })
 

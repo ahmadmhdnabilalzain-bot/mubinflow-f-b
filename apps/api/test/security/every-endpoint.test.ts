@@ -337,7 +337,9 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /guests/feedback/:id',
   ],
   'the use case checks the branch of the person or record': [
+    'POST /operator/rules-for-me/:id/read',
     'POST /insights/cameras/open',
+    'POST /guests/feedback/:id/charge',
     'POST /guests/feedback/:id/draft',
     'POST /guests/feedback/:id/reply',
     'PUT /public-page-settings/:branchId',
@@ -402,6 +404,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /ledger/loans/:id/settle',
   ],
   'one’s own records': [
+    'POST /insights/home/three/later', // waved away on one's own home page only
     'POST /people/me/announcements/:id/read',
     'POST /people/me/lessons/:id/read',
     'POST /people/me/swaps',

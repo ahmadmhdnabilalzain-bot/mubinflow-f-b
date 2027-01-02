@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 17:16 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 18:20 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -26,8 +26,8 @@ Nothing is hosted anywhere yet. No customer uses the system.
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
 | `claude/round-4` | Merged with pull request 9 | Finished |
 | `claude/urgent`, `claude/urgent-guest` | Gift card payment numbers, subscription and approval corrections; nothing ordered or booked twice after a lost answer | Merged with pull requests 10 and 11. Finished |
-| `claude/round-5` | The next release, pull request 12, not merged. 8955f914 passed 427 of 427 browser journeys. Since then every fault that the audit's gate, security and the sessions named is in, except 270 | At bce11300; waits for **270** (till-faults: a card waiting at the machine while another till makes the bill free or cancels). Then freeze: full run in worktree `lead-base`, container test, audit and security on what came after 8955f914, every check green, merge. pay-venue's 200 random evenings on 5220126d: every money figure agreed |
-| `claude/stage-5` | The round after the release: law rules with the alcohol licence, menu patterns, guest sign-in, waiting list, private events, leftovers, profit tonight, outside accountant, staff languages, valet, lost sales and what-if plans, demo venues, bring a friend, restore drill. **New work starts from it** | Everything pushed until 17:10 is being joined. Full run on b3e7fd11: 3935 unit tests passed, 1 failed (two servers: corrected by waking only the modules concerned, `onArrival`); 493 browser journeys passed, 9 failed: receipt words (corrected), guest page 94 KB against 88 (guest-rest), six page walks and one booking journey that ran out of 30 seconds on a busy machine, **to be run again alone** |
+| `claude/round-5` | The next release, pull request 12, not merged. Frozen at **e09a0a2a**: every fault the gates named is in, lastly 270, 278 (offers and split parts) and 279 (second return of a deposit). 1682 tests of the changed parts pass on it; 50 more random evenings passed on 2ba0c666; security said go on bc9198af | Running: full run in worktree `lead-base`. Then container test, audit and security on the last commit, every check green, merge |
+| `claude/stage-5` | The round after the release. **New work starts from it** | Joined until 18:15: all older sessions, x-texts, x-stock, x-decisions, x-team. Guards: 362 passed, 1 failed (plan list, corrected after). No full run since b3e7fd11 (3935 passed, 1 failed; 493 browser journeys passed, 9 failed, most corrected since, six page walks still to be run alone). Does not hold round 5's last commits yet: venue-booking prepares that merge |
 | The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults`, `pay-online`, `pay-venue`, `venue-booking` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
@@ -40,26 +40,26 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 
 | Session | Rows |
 |---|---|
-| ordering-faults | Suggestions joined. Now the mistakes and returns book (E60, 3340-3349), then review after paying, E6, E21, E7, E4 |
-| till-faults | **For the release:** 270. Then the pay screen that opens scrolled, 264, 265, its queue |
-| dishes | Joined. Now what the product owner's 13 menus need (`docs/research/08-menus-sent-by-owner.md`, 3330-3339), then library prices and costs |
-| pay-online | Old payment pages take no money (261) joined; stand-ins refuse what the real companies refuse |
-| pay-venue | 200 random evenings done. Now its gaps of `docs/research/06-second-sweep.md` |
+| ordering-faults | Mistakes and returns book (E60) joined. Now review after paying, E6, E21, E7, E4 |
+| till-faults | **Played-day faults first:** double taps make two bills or orders, offline cash and send are silent and lost on reload, paid bills still shown as to pay, drawer and refund screens. Then 264, 265 |
+| dishes | What the product owner's 13 menus need: reported as built. Then library prices and costs |
+| pay-online | Treat a friend (E51) and E82 joined. Now office round (E53) |
+| pay-venue | Played-day faults: day report counts floats twice, deposits counted twice or offered to the wrong guest, tips on refunded bills. Then E45, E99, E98 |
 | people-rest | Staff languages joined (machine-made, a native speaker must read them). Going on with its queue (3260-3269) |
 | operator | Joined: courier choice. Now camera link, contests (3280-3289) |
-| setup | Demo venues, tours, licence question joined. Now all nine demo venues at 90 days |
-| insights | E25 and E26 joined, full proof of E26 running. Now: totals say which branch is missing while its server is offline |
+| setup | Menu import that drops rows, its gate |
+| insights | 273, 276 joined. Now Home: app commission, cash over, late tickets that never clear; then reviews x-decisions |
 | supply-rest | Release faults done. Now "Changed in two places" in words with a choice (274), random weeks for stock (1364-1369) |
-| segments | Retention joined. Now inspection reports readable with tasks (E89), report shelf (E91), E32, E33, rows still "Partly" (3300-3319) |
-| nightlife | Valet, licence at the door, promoter figures, bottle way joined. Now random nights, 266 |
+| segments | E89, E91; bakery faults of the played day |
+| nightlife | Random nights, 266 joined. Now double tab with one card hold, then E95, E96, E97 (3440-3449) |
 | installer | Update without a stop, monthly restore drill, dead-server guide, status page (3250-3259) |
 | accounts-rest | E14 and tax rows joined, next ones running (3290-3299) |
-| guest-money | Release fault 271 done. Bring a friend built, being joined. Now E12, E13 |
-| guest-rest | E3 joined. Now page weight, then a plus button on every dish |
-| venue-booking | All its release faults are in. Now booking while the venue server is offline: a request, confirmed when the line is back (272) |
-| speed | Venue offline p95: pay 451 ms, guest order 446, add lines 351 (target 400). Now shared kitchen reads, then 30 branches |
-| audit | Waits for the freeze: last gate on 39, 255-260, 263, 267-271 |
-| security | Unproved numbers never join a profile: being joined. Then the last gate |
+| guest-money | Delivery-app faults of the played day (3450-3459), then E12, E13 |
+| guest-rest | Page weight joined (81 KB). Now a plus button on every dish, fee sentence in the basket, refund on the guest's page |
+| venue-booking | Merge of round 5 into stage 5, 272, bookings of another day seated today |
+| speed | Venue offline p95: pay 240 ms, guest order 246, add lines 182 (target 400). Now 30 branches, small box, slow line, 3 years of data |
+| audit | Last gate on e09a0a2a |
+| security | Last look at e09a0a2a |
 | x-guest | E41, E50, E48, E44, E42, E47, E52, E54, E43 (3370-3379) |
 | x-regulars | E57, E56, E59, E58, E55 (3380-3389) |
 | x-kitchen | E49, E63, E61, E46, E62, E64 (3390-3399) |
@@ -67,7 +67,7 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | x-team | E73, E70, E72, E71, E75, E94 (3410-3419) |
 | x-decisions | E77, E88, E78, E80, E79, E81, E84, E83 (3420-3429) |
 | x-business | E90, E93, E86, E87, E85 (3430-3439) |
-| x-play | Builds nothing: plays whole days of seven kinds of venue on stage 5 and reports faults |
+| x-play | Seven kinds of venue played by hand: about 50 faults, given to their owners; list in `docs/build/reports/play.md` on its branch |
 | x-texts | Reads and improves every English and Arabic text, module by module |
 
 ### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above

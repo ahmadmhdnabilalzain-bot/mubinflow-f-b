@@ -43,6 +43,7 @@ import {
 } from './state.ts'
 import { unsentOf } from './unsent.ts'
 import { screenInUse } from './waiting.ts'
+import { assertWaitingCovered } from './waiting-money.ts'
 
 async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return
@@ -602,6 +603,7 @@ export async function cancelOrder(
     details: { number: order.number, reason: input.reason },
   })
   await closeEmpty(ctx, order, input.reason)
+  await assertWaitingCovered(ctx, orderId)
   await ctx.live('ordering', { id: orderId })
 }
 

@@ -15,7 +15,7 @@ import {
 } from '../../guests/index.ts'
 import { listBranches } from '../../identity/index.ts'
 import { receiptToken } from '../../ordering/index.ts'
-import { bookingsOfGuests } from '../../reservations/index.ts'
+import { bookingsOfGuests, forgetUnlinkedBookings } from '../../reservations/index.ts'
 import { invoicesOfGuests } from '../../tax/index.ts'
 import { signedOut } from './errors.ts'
 import { phoneHash, secretHash } from './sign-in.ts'
@@ -44,7 +44,7 @@ export async function readAccount(ctx: Ctx, token: string): Promise<GuestAccount
   const { guest, phone } = await signedIn(ctx, token)
   const ids = await profileIds(ctx, guest.id)
   const branches = new Map((await listBranches(ctx)).map((b) => [b.id, b]))
-  const bookings = (await bookingsOfGuests(ctx, ids, SHOWN)).map(({ branchId, ...booking }) => ({
+  const bookings = (await bookingsOfGuests(ctx, ids, SHOWN, phone)).map(({ branchId, ...booking }) => ({
     ...booking,
     branchName: branches.get(branchId)?.name ?? '',
     branchNameAr: branches.get(branchId)?.nameAr ?? null,
@@ -107,9 +107,9 @@ const COMING = new Set(['waiting', 'ready', 'booked'])
  * Not while something would be left stranded: a table still held for them, or their money.
  */
 export async function eraseData(ctx: Ctx, token: string): Promise<{ ok: true }> {
-  const { guest, phoneHash: hash } = await signedIn(ctx, token)
+  const { guest, phone, phoneHash: hash } = await signedIn(ctx, token)
   const ids = await profileIds(ctx, guest.id)
-  const bookings = await bookingsOfGuests(ctx, ids, SHOWN)
+  const bookings = await bookingsOfGuests(ctx, ids, SHOWN, phone)
   if (bookings.some((b) => COMING.has(b.status) && Date.parse(b.at) > ctx.now.getTime())) {
     throw conflict('booking_coming', 'Cancel your coming booking first')
   }
@@ -117,6 +117,7 @@ export async function eraseData(ctx: Ctx, token: string): Promise<{ ok: true }> 
     throw conflict('money_left', 'There is still money or a pass on your account')
   }
   await eraseGuest(ctx, guest.id)
+  await forgetUnlinkedBookings(ctx, phone)
   // Both hold the number itself, sealed.
   for (const table of ['guestaccount.session', 'guestaccount.code'] as const) {
     await ctx.tx.deleteFrom(table).where('phoneHash', '=', hash).execute()

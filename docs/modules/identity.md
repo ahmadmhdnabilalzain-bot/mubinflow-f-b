@@ -40,3 +40,7 @@ Beside the PIN pad, "Ask a manager on their phone" sends the question to everybo
 
 Settings, People. A number of days; empty means no limit, and whoever may manage the company is never limited. Every GET with a date in its question (`from`, `to`, `date`, `day`, `month`, `year`) that reaches further back is refused (`history_limit`), and a list that would start at the beginning starts at the limit (`platform/history-limit.ts`). A list with no date of its own is not limited.
 
+
+## Take it back (E100)
+
+`platform/setting-history.ts` lists the settings a person changes on screens. Each change through `ctx.saveSetting` in a request is written to `platform.setting_change` with the right it needed. Activity shows the last day of them; taking one back needs that right and works on the newest standing change only. Law and money settings are refused once a sale, payment or payroll has followed, and in the cloud for a branch with its own server. Settings kept in their own tables (charges, branch details, alert rules, roles) are not covered.

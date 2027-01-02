@@ -13,6 +13,7 @@ import { useMyTables } from '@/entities/floor'
 import { minutesSince, useDueText, useNow } from '@/entities/order'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
+import { RunnerIftarBar } from '@/features/ordering/iftar.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { usePractising } from '@/features/ordering/practice-banner.tsx'
 import { UnsentNote } from '@/features/ordering/unsent.tsx'
@@ -71,6 +72,7 @@ export default function TablesPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('nav.tables')} />
+      <RunnerIftarBar />
       <ScreenBody className="p-3 sm:p-4">
         <GuestDesk />
         <div className="mb-4 flex flex-wrap gap-2">
