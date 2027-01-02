@@ -5,13 +5,21 @@ import {
   type VenueConnectionState,
 } from '@mubinflow/contracts'
 import { sql } from 'kysely'
+import {
+  aiProblem,
+  aiSettings,
+  saveAiSettings,
+  saveOwnKey,
+  spentThisMonth,
+} from '../../../platform/ai/account.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { mailAccount, mailMissing, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
-import { listApps } from '../../channels/index.ts'
+import { courierAccounts, listApps, saveCourier } from '../../channels/index.ts'
 import { hardware, removePeripheral, testPeripheral } from '../../devices/index.ts'
 import { checkWhatsApp, listAccounts, listLines, removeAccount, removeLine } from '../../inbox/index.ts'
 import { gatewaySettings, saveGateway } from '../../payments/index.ts'
+import { listChannels, saveChannel } from '../../reservations/index.ts'
 
 /**
  * Every account a venue brings, gathered in one place. Each module keeps its own forms and rules: this only reads how
@@ -27,6 +35,9 @@ const SAVED_AS: Partial<Record<ConnectionKey, { action: string; channel?: string
   sms: { action: 'inbox.account_saved', channel: 'sms' },
   phone: { action: 'inbox.line_added' },
   delivery_apps: { action: 'channels.app_saved' },
+  couriers: { action: 'channels.courier_saved' },
+  booking_sites: { action: 'reservations.channel_saved' },
+  ai: { action: 'ai.settings_saved' },
 }
 
 type State = Pick<VenueConnection, 'state' | 'notes' | 'name'> &
@@ -78,13 +89,19 @@ async function peripherals(ctx: Ctx, kind: 'printer' | 'terminal'): Promise<Stat
   }
 }
 
+const NAMED_FIELDS = new Set(['provider', 'phoneNumberId', 'accessToken', 'appSecret', 'senderId'])
+
 async function messaging(ctx: Ctx, channel: 'whatsapp' | 'sms', checked: boolean): Promise<State> {
   const account = (await listAccounts(ctx, ctx.branch)).items.find((a) => a.channel === channel)
   if (!account) return { ...none(), canCheck: false }
   const practice = account.provider === 'test'
   return {
     state: stateFrom(account.missing.length > 0, !practice && checked),
-    notes: [...account.missing.map((m) => `missing_${m}`), ...(practice ? ['practice_only'] : [])],
+    notes: [
+      // Each company asks for other things: those without words of their own are "keys".
+      ...new Set(account.missing.map((m) => (NAMED_FIELDS.has(m) ? `missing_${m}` : 'missing_keys'))),
+      ...(practice ? ['practice_only'] : []),
+    ],
     name: account.phoneNumberId || account.senderId || account.provider,
     canCheck: channel === 'whatsapp' && !practice && account.missing.length === 0,
     canDisconnect: true,
@@ -131,6 +148,30 @@ const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<Stat
     if (joined.length === 0) return none(typed.length ? ['by_hand'] : [])
     return { state: 'untried', notes: [], name: joined.map((a) => a.name).join(', ') }
   },
+  async couriers(ctx) {
+    const active = (await courierAccounts(ctx)).filter((c) => c.active)
+    if (active.length === 0) return none()
+    const real = active.filter((c) => c.provider !== 'practice')
+    return {
+      state: stateFrom(
+        active.some((c) => !c.usable),
+        false,
+      ),
+      notes: real.length === 0 ? ['practice_only'] : [],
+      name: active.map((c) => c.name).join(', '),
+      canDisconnect: true,
+    }
+  },
+  async booking_sites(ctx) {
+    const on = (await listChannels(ctx)).channels.filter((c) => c.enabled)
+    if (on.length === 0) return none()
+    return {
+      state: 'untried',
+      notes: on.every((c) => c.kind === 'practice') ? ['practice_only'] : [],
+      name: on.map((c) => c.name).join(', '),
+      canDisconnect: true,
+    }
+  },
   async email(ctx, checked) {
     const account = await mailAccount(ctx)
     if (!account) return none()
@@ -138,9 +179,22 @@ const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<Stat
     const missing = mailMissing(account)
     return {
       state: stateFrom(missing, !practice && checked),
-      notes: practice ? ['practice_only'] : [],
+      notes: [...(missing ? ['missing_keys'] : []), ...(practice ? ['practice_only'] : [])],
       name: account.fromAddress,
       canCheck: !missing,
+      canDisconnect: true,
+    }
+  },
+  // A language model has nothing harmless to ask: it counts as tried once it has answered this month.
+  async ai(ctx) {
+    const settings = await aiSettings(ctx)
+    if (!settings.provider) return none()
+    const problem = await aiProblem(ctx)
+    const answered = (await spentThisMonth(ctx)).uses.length > 0
+    return {
+      state: stateFrom(problem !== null, answered),
+      notes: [...(problem ? [problem] : []), ...(settings.keySource === 'seller' ? ['seller_key'] : [])],
+      name: settings.provider,
       canDisconnect: true,
     }
   },
@@ -258,6 +312,23 @@ export async function disconnect(ctx: Ctx, key: ConnectionKey): Promise<void> {
   } else if (key === 'email') {
     ctx.require('identity.manage_company')
     await removeMailAccount(ctx)
+  } else if (key === 'couriers') {
+    ctx.require('channels.manage')
+    // Switched off, not forgotten: the keys stay for the day it is switched on again.
+    for (const c of (await courierAccounts(ctx)).filter((account) => account.active)) {
+      const { id, name, provider, auto } = c
+      await saveCourier(ctx, id, { name, provider, auto, active: false, fields: {} })
+    }
+  } else if (key === 'booking_sites') {
+    ctx.require('reservations.settings')
+    for (const c of (await listChannels(ctx)).channels.filter((channel) => channel.enabled)) {
+      await saveChannel(ctx, c.id, { name: c.name, kind: c.kind, enabled: false })
+    }
+  } else if (key === 'ai') {
+    ctx.require('ai.manage')
+    const settings = await aiSettings(ctx)
+    if (settings.provider && settings.keySource === 'own') await saveOwnKey(ctx, settings.provider, null)
+    await saveAiSettings(ctx, { ...settings, provider: null })
   } else throw invalid('nothing_to_disconnect', 'Nothing is connected here')
   await ctx.tx
     .deleteFrom('setup.connectionCheck')

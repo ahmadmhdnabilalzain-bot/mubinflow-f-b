@@ -23,6 +23,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/v1/orders',
   'GET /api/v1/orders/:id',
   'POST /api/v1/orders',
+  // The venue's own assistant: an API key, and no web page (modules/integrations/http/mcp.ts).
+  'GET /api/mcp',
+  'POST /api/mcp',
   'GET /api/v1/invoices',
   'GET /api/v1/payments',
   'GET /api/v1/stock',

@@ -2462,6 +2462,7 @@ export interface IntegrationsApiKey {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  madeById: string | null
 }
 
 export interface IntegrationsApiOrder {
@@ -6212,6 +6213,21 @@ export interface SetupOldTillDay {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  items: NullableJson
+  cashFils: number | null
+  cardFils: number | null
+}
+
+export interface SetupOldTillName {
+  id: string
+  companyId: string
+  branchId: string
+  oldName: string
+  name: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface StockAverage {
@@ -7344,6 +7360,7 @@ export interface DB {
   'setup.importRun': SetupImportRun
   'setup.mark': SetupMark
   'setup.oldTillDay': SetupOldTillDay
+  'setup.oldTillName': SetupOldTillName
   'stock.average': StockAverage
   'stock.averaged': StockAveraged
   'stock.barcode': StockBarcode
