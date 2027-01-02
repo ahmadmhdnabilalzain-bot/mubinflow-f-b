@@ -248,5 +248,7 @@
   "pos/take-over.body": "If a till or tablet breaks, carry on here. What was typed on it and not sent comes to this one, with its printers and cash drawer.",
   "pos/take-over.first": "Choose the one that stopped working and press Take over.",
   "menu/made-pictures.body": "Pictures made by a computer for dishes that have no photo. Nothing reaches guests until you approve it, and guests are told what it is. A photo of your own always wins.",
-  "menu/made-pictures.first": "Switch it on, then make a picture for one dish."
+  "menu/made-pictures.first": "Switch it on, then make a picture for one dish.",
+  "approvals.body": "Requests from staff who need a manager’s yes, such as a cancelled item or a large discount. Answer from your own phone.",
+  "approvals.first": "Allow notices on your phone so that you hear of them."
 }

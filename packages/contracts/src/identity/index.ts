@@ -264,6 +264,15 @@ export const BrandInput = z.object({
 })
 export type BrandInput = z.infer<typeof BrandInput>
 
+export const ApprovalRequestRow = z.object({
+  id: Id,
+  permission: z.string(),
+  what: z.string().nullable(),
+  requestedName: z.string(),
+  askedAt: IsoDateTime,
+})
+export type ApprovalRequestRow = z.infer<typeof ApprovalRequestRow>
+
 export const identityApi = {
   signUp: endpoint({
     method: 'POST',
@@ -434,6 +443,49 @@ export const identityApi = {
     secret: true,
     body: z.object({ pin: Pin, permission: PermissionKey, branchId: Id.nullish() }),
     response: z.object({ approvalToken: z.string(), approverName: z.string() }),
+  }),
+
+  askApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests',
+    summary: 'Ask a manager to approve one action from their own phone',
+    access: 'session',
+    limit: { max: 30, minutes: 10 },
+    body: z.object({
+      permission: PermissionKey,
+      branchId: Id.nullish(),
+      what: z.string().trim().max(120).nullish(),
+    }),
+    response: z.object({ id: Id, expiresAt: IsoDateTime }),
+  }),
+  waitingApprovals: endpoint({
+    method: 'GET',
+    path: '/identity/approval-requests',
+    summary: 'Questions waiting that this person can answer',
+    access: 'session',
+    response: z.array(ApprovalRequestRow),
+  }),
+  decideApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests/:id/decide',
+    summary: 'Approve or refuse what somebody asked',
+    access: 'session',
+    params: IdParams,
+    body: z.object({ approve: z.boolean() }),
+    response: Ok,
+  }),
+  collectApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests/:id/collect',
+    summary: 'The answer to a question, and the approval when it is yes',
+    access: 'session',
+    secret: true,
+    params: IdParams,
+    response: z.object({
+      state: z.enum(['waiting', 'approved', 'refused', 'gone']),
+      approvalToken: z.string().nullable(),
+      approverName: z.string().nullable(),
+    }),
   }),
 
   legalEntities: endpoint({

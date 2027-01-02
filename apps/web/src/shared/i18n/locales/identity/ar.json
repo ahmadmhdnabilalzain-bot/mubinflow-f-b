@@ -256,5 +256,15 @@
   "audit.card_removed": "سحب بطاقة دخول",
   "devices.restart": "إعادة تشغيل الشاشة",
   "devices.restarted": "أُرسل إلى الشاشة طلب إعادة التحميل.",
-  "audit.screen_restarted": "أعاد تشغيل شاشة"
+  "audit.screen_restarted": "أعاد تشغيل شاشة",
+  "approvals.title": "الموافقات",
+  "approvals.intro": "يطلب الموظفون موافقتك هنا. كل رد يسري على إجراء واحد.",
+  "approvals.none": "لا شيء بالانتظار",
+  "approvals.none_body": "عندما يطلب أحدهم موافقتك يظهر الطلب هنا.",
+  "approvals.approve": "موافقة",
+  "approvals.refuse": "رفض",
+  "notice.approval_asked": "{name} يطلب موافقتك.",
+  "audit.approval_given": "وافق من هاتفه",
+  "audit.approval_refused": "رفض طلبًا",
+  "errors.approval_gone": "تم الرد على هذا الطلب أو مضى عليه وقت طويل."
 }
