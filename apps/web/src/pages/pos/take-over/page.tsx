@@ -25,18 +25,20 @@ export default function TakeOverPage() {
   const [asked, setAsked] = useState<ReplaceableDevice | null>(null)
   const [done, setDone] = useState<Done | null>(null)
   const baskets = useAction(orderingApi.takeOverUnsent, { refreshes: [orderingApi.unsentByDevice] })
-  const hardware = useAction(devicesApi.takeOverHardware, { refreshes: [devicesApi.replaceable] })
-  // Money and printers go to a till, moved by somebody who takes money.
-  const movesHardware = me.device?.kind === 'till' && can('payments.take')
+  const end = useAction(devicesApi.takeOverDevice, { refreshes: [devicesApi.replaceable] })
+  // A paired screen takes over. A till is ended only by somebody who takes money, and what is set up for it in
+  // particular moves to a till. The server holds the same rules.
+  const onScreen = me.device?.kind === 'till' || me.device?.kind === 'waiter'
+  const may = (device: ReplaceableDevice) =>
+    onScreen &&
+    (device.kind !== 'till' || can('payments.take')) &&
+    (device.hardware.length === 0 || me.device?.kind === 'till')
 
   const takeOver = async (device: ReplaceableDevice) => {
     try {
       const taken = await baskets.mutateAsync({ body: { deviceId: device.id, holder: holder() } })
       keepTaken(taken)
-      const moved =
-        movesHardware && device.hardware.length
-          ? (await hardware.mutateAsync({ body: { deviceId: device.id } })).moved
-          : []
+      const { moved } = await end.mutateAsync({ body: { deviceId: device.id } })
       const orders = taken.flatMap((b) => (b.orderId ? [b.orderId] : []))
       setDone({ name: device.name, orders, counter: orders.length < taken.length, hardware: moved })
     } catch {
@@ -44,13 +46,14 @@ export default function TakeOverPage() {
     }
     setAsked(null)
   }
-  const failed = baskets.error ?? hardware.error
+  const failed = baskets.error ?? end.error
 
   return (
     <div className="min-h-dvh">
       <PosHeader title={t('takeOver.title')} />
       <main className="mx-auto grid max-w-2xl gap-4 p-4">
         <p className="text-ink-soft">{t('takeOver.intro')}</p>
+        {!onScreen && <p className="font-medium">{t('takeOver.not_here')}</p>}
         {failed && (
           <p role="alert" className="font-medium text-danger">
             {errorText(failed)}
@@ -103,13 +106,13 @@ export default function TakeOverPage() {
                         </span>
                         {device.hardware.length > 0 && (
                           <span>
-                            {t(movesHardware ? 'takeOver.has' : 'takeOver.has_but', {
+                            {t(may(device) ? 'takeOver.has' : 'takeOver.has_but', {
                               list: device.hardware.join(t('takeOver.and')),
                             })}
                           </span>
                         )}
                       </div>
-                      <Button size="lg" onClick={() => setAsked(device)}>
+                      <Button size="lg" disabled={!may(device)} onClick={() => setAsked(device)}>
                         {t('takeOver.action')}
                       </Button>
                     </li>
@@ -127,7 +130,7 @@ export default function TakeOverPage() {
         title={t('takeOver.confirm_title', { name: asked?.name ?? '' })}
         body={t('takeOver.confirm_body')}
         action={t('takeOver.action')}
-        busy={baskets.isPending || hardware.isPending}
+        busy={baskets.isPending || end.isPending}
       />
     </div>
   )

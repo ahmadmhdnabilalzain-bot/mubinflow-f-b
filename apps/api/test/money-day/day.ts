@@ -46,8 +46,9 @@ interface Card {
 }
 
 export async function playDays(venue: Venue, rng: Random, actions = 10): Promise<Tally> {
-  const { t, company, menu } = venue
-  const till: Client = company.owner
+  const { t, company, menu, till, clock } = venue
+  /** The back office, for what is only done in the cloud. */
+  const office: Client = company.owner
   const tally: Tally = venue.tally
   const cards: Card[] = []
   const deposits: { id: string; left: number }[] = []
@@ -55,6 +56,7 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   const tabs: string[] = []
   const walkedOut: string[] = []
   let day: string = DAYS[0]
+  const { coinFils: coin } = (await till.call(paymentsApi.till)).settings
 
   const note = (text: string) => tally.log.push(`${t.clock.now().toISOString().slice(5, 16)} ${text}`)
   const shift = () => tally.shifts.at(-1) as Tally['shifts'][number]
@@ -265,6 +267,7 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   }
 
   const guestSale = async () => {
+    if (!venue.guests) return sale()
     const guest = await phoneAt(t, company, rng.pick(venue.tables))
     const wanted = lines(rng.between(1, 2)).filter((l) => l.menuItemId !== menu.items.mojito)
     if (wanted.length === 0) return
@@ -281,7 +284,7 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
       return
     }
     await payOnline(t, started.payUrl)
-    await t.drainEvents()
+    await venue.settle()
     const paid = await guest.call(guestOrderingApi.payment, { params: { id: started.paymentId } })
     if (paid.state !== 'paid') throw new Error(`The guest's payment is ${paid.state}`)
     const row = await t.as(company, (ctx) =>
@@ -317,9 +320,21 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
       params: { id: invoiceId },
       body: { refundId: rng.id(), reason: 'Cold food', cardDone: true, ...back },
     })
-    const sum = preview.parts.reduce((s, p) => s + p.amountFils + p.tipFils, 0)
-    if (sum !== result.totalFils) throw new Error('A refund gave back something other than it announced')
-    for (const p of preview.parts) record(p.method, p.amountFils, p.tipFils, true)
+    const announced = preview.parts.reduce((s, p) => s + p.amountFils + p.tipFils, 0)
+    const inCash = preview.parts.filter((p) => p.method === 'cash')
+    const cash = inCash.reduce((s, p) => s + p.amountFils + p.tipFils, 0)
+    // Only cash is rounded, to the coin, and the till says what to hand over.
+    if (result.totalFils - announced !== result.cashFils - (inCash.length ? cash : 0)) {
+      throw new Error('A refund gave back something other than it announced')
+    }
+    if (result.cashFils % coin !== 0) throw new Error(`There is no coin for ${result.cashFils} fils`)
+    for (const p of preview.parts.filter((p) => p.method !== 'cash')) {
+      record(p.method, p.amountFils, p.tipFils, true)
+    }
+    if (inCash.length) {
+      const tipFils = inCash.reduce((s, p) => s + p.tipFils, 0)
+      record('cash', result.cashFils - tipFils, tipFils, true)
+    }
     // Part of a gift card goes back on a new card.
     if (result.code) {
       const card = await till.call(paymentsApi.giftCard, { body: { code: result.code } })
@@ -333,12 +348,17 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   const noting = async <T>(call: () => Promise<T>): Promise<T> => {
     const rows = () =>
       t.as(company, (ctx) =>
-        ctx.tx.selectFrom('payments.refund').select(['id', 'method', 'amountFils', 'tipFils']).execute(),
+        ctx.tx
+          .selectFrom('payments.refund')
+          .select(['id', 'method', 'amountFils', 'tipFils', 'roundingFils'])
+          .execute(),
       )
     const seen = new Set((await rows()).map((r) => r.id))
     const result = await call()
-    for (const r of (await rows()).filter((r) => !seen.has(r.id)))
-      record(r.method, r.amountFils, r.tipFils, true)
+    for (const r of (await rows()).filter((r) => !seen.has(r.id))) {
+      // Cash handed back is rounded to a coin; the difference is written beside it.
+      record(r.method, r.amountFils + r.roundingFils, r.tipFils, true)
+    }
     return result
   }
 
@@ -410,33 +430,16 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   const takeBackCard = async () => {
     const card = cards.find((c) => c.paymentId && !c.used)
     if (!card) return
-    const before = await t.as(company, (ctx) =>
-      ctx.tx
-        .selectFrom('payments.payment')
-        .select(['method'])
-        .where('id', '=', card.paymentId)
-        .executeTakeFirstOrThrow(),
+    await noting(() =>
+      till.call(paymentsApi.refundValue, {
+        params: { id: card.paymentId },
+        body: { refundId: rng.id(), reason: 'Not wanted', cardDone: true },
+      }),
     )
-    await till.call(paymentsApi.refundValue, {
-      params: { id: card.paymentId },
-      body: { refundId: rng.id(), reason: 'Not wanted', cardDone: true },
-    })
-    const amount = card.kind === 'pass' ? await refunded(card.paymentId) : card.left
-    record(before.method, amount, 0, true)
     card.left = 0
     card.used = true
     note(`gave back a ${card.kind}`)
   }
-  const refunded = (paymentId: string) =>
-    t.as(company, async (ctx) => {
-      const rows = await ctx.tx
-        .selectFrom('payments.refund')
-        .select('amountFils')
-        .where('paymentId', '=', paymentId)
-        .execute()
-      return rows.reduce((s, r) => s + r.amountFils, 0)
-    })
-
   const takeDeposit = async () => {
     const paymentId = rng.id()
     const method = rng.pick(['cash', 'card'] as const)
@@ -450,24 +453,30 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   }
 
   const returnDeposit = async () => {
-    const open = await till.call(paymentsApi.deposits)
-    const deposit = open[0]
+    const [deposit] = await till.call(paymentsApi.deposits)
     if (!deposit) return
-    const method = await t.as(company, (ctx) =>
-      ctx.tx
-        .selectFrom('payments.payment')
-        .select('method')
-        .where('id', '=', deposit.id)
-        .executeTakeFirstOrThrow(),
+    await noting(() =>
+      till.call(paymentsApi.refundDeposit, {
+        params: { id: deposit.id },
+        body: { refundId: rng.id(), reason: 'Cancelled', cardDone: true },
+      }),
     )
-    await till.call(paymentsApi.refundDeposit, {
-      params: { id: deposit.id },
-      body: { refundId: rng.id(), reason: 'Cancelled', cardDone: true },
-    })
-    record(method.method, deposit.leftFils, 0, true)
     const mine = deposits.find((d) => d.id === deposit.id)
     if (mine) mine.left = 0
     note(`deposit ${deposit.leftFils} returned`)
+  }
+
+  /** A tip the guest wrote on the card slip, keyed in afterwards. */
+  const slipTip = async () => {
+    const open = await till.call(paymentsApi.cardTips)
+    if (open.length === 0) return
+    const tipFils = rng.pick([300, 1_000])
+    await till.call(paymentsApi.addCardTip, {
+      params: { id: rng.pick(open).paymentId },
+      body: { adjustId: rng.id(), tipFils },
+    })
+    record('card', 0, tipFils)
+    note(`tip ${tipFils} from a slip`)
   }
 
   const moveCash = async () => {
@@ -496,11 +505,12 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   }
 
   const collect = async () => {
-    const [account] = await till.call(ledgerApi.houseAccounts)
+    await venue.settle()
+    const [account] = await office.call(ledgerApi.houseAccounts)
     const owes = account?.owedFils ?? 0
     if (!account || owes <= 0) return
     const amountFils = rng.chance(0.5) ? owes : rng.between(1, owes)
-    await till.call(ledgerApi.receiveFromAccount, {
+    await office.call(ledgerApi.receiveFromAccount, {
       params: { id: account.id },
       body: { date: day, method: 'bank', amountFils, reference: 'TRF' },
     })
@@ -520,6 +530,7 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
     [5, moveCash],
     [3, walkOut],
     [3, collect],
+    [4, slipTip],
   ]
   const total = moves.reduce((s, [w]) => s + w, 0)
   const move = async () => {
@@ -531,33 +542,39 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   }
 
   // Noon to the evening, then past midnight before the drawer is closed: the same trading day.
-  t.clock.set('2027-01-01T08:00:00Z')
+  clock.set('2027-01-01T08:00:00Z')
   await openShift()
+  // With a server in the venue, the afternoon is played with the line to the cloud down.
+  await venue.line?.down()
   for (let i = 0; i < actions; i++) {
-    t.clock.advance({ minutes: rng.between(3, 40) })
+    if (i === Math.ceil(actions / 2)) await venue.line?.up()
+    clock.advance({ minutes: rng.between(3, 40) })
     await move()
   }
-  t.clock.set('2027-01-01T19:55:00Z')
+  clock.set('2027-01-01T19:55:00Z')
   await sale()
-  t.clock.set('2027-01-01T20:10:00Z')
+  clock.set('2027-01-01T20:10:00Z')
   await sale()
   await refund()
   await closeShift()
-  await t.drainEvents()
+  await venue.settle()
 
   day = DAYS[1]
-  t.clock.set('2027-01-02T08:00:00Z')
+  clock.set('2027-01-02T08:00:00Z')
   await openShift()
   // Yesterday's bills are given back today too.
   await refund()
   await officeRefund()
   for (let i = 0; i < actions / 2; i++) {
-    t.clock.advance({ minutes: rng.between(3, 40) })
+    clock.advance({ minutes: rng.between(3, 40) })
     await move()
   }
   await handOver()
+  // The day is closed with the line down again: the cloud hears of it afterwards.
+  await venue.line?.down()
   await closeShift()
-  await t.drainEvents()
+  await venue.line?.up()
+  await venue.settle()
   tally.cards = cards.filter((c) => c.kind !== 'pass').map(({ code, left }) => ({ code, left }))
   return tally
 }

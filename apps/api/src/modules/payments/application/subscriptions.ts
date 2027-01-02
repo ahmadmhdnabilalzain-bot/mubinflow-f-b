@@ -1,9 +1,10 @@
 import type { RenewInput, SubscribeInput } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
+import { invalid } from '../../../platform/errors.ts'
 import { codeForSale, mealPlan, nextMonth, renewed, startSubscription } from '../../guests/index.ts'
 import { findPayment } from './money.ts'
-import { sellValue } from './value-sales.ts'
+import { codeStillTheirs, sellValue } from './value-sales.ts'
 
 /*
  * A month of a coffee or meal plan is sold as a prepaid pass, at the price the manager set for the plan, so the
@@ -57,7 +58,20 @@ export async function subscribe(ctx: Ctx, input: z.output<typeof SubscribeInput>
 export async function renewSubscription(ctx: Ctx, id: string, input: z.output<typeof RenewInput>) {
   await ctx.lock(`payments.subscription:${id}`)
   // Asked again after a lost answer: the month is paid, and no second one is taken.
-  if (await findPayment(ctx, input.paymentId)) return { code: await codeForSale(ctx, input.paymentId) }
+  const again = await findPayment(ctx, input.paymentId)
+  if (again) {
+    // The code is money: only for this subscription's own payment, and only to the till that just took it.
+    const sale = await ctx.tx
+      .selectFrom('payments.subscriptionSale')
+      .select('id')
+      .where('id', '=', input.paymentId)
+      .where('subscriptionId', '=', id)
+      .executeTakeFirst()
+    if (!sale || !codeStillTheirs(ctx, again)) {
+      throw invalid('payment_reused', 'This payment number was used for something else')
+    }
+    return { code: await codeForSale(ctx, input.paymentId) }
+  }
   const next = await nextMonth(ctx, id)
   const sale = await passFor(ctx, next.planId, next.guestId, input)
   await renewed(ctx, id, sale.accountId, next.period)

@@ -292,5 +292,12 @@
   "charges.inside": "{rate} inside your prices",
   "menu.no_alcohol": "No drinks with alcohol are included: this branch is not marked as licensed for alcohol.",
   "menu.no_shisha": "No shisha is included: this branch is not marked as permitted for shisha.",
-  "menu.licence_where": "Change it under Company and branches"
+  "menu.licence_where": "Change it under Company and branches",
+  "step.connections": "Your accounts",
+  "why.connections": "Payment company, WhatsApp, phone, delivery apps: each is yours. Connect what you have.",
+  "connections.open": "Open connections",
+  "audit.connection_checked": "Checked a connection",
+  "audit.disconnected": "Disconnected an account",
+  "errors.nothing_to_ask": "Fill the account in first.",
+  "errors.nothing_to_disconnect": "Nothing is connected here."
 }

@@ -51,3 +51,35 @@ export class Journal {
     appendFileSync(this.#file, `${JSON.stringify({ id, result })}\n`, { flush: true })
   }
 }
+
+/** What card machine drivers must remember about a payment, across restarts. */
+export class Notes {
+  readonly #file: string
+  readonly #notes = new Map<string, string>()
+
+  constructor(dir: string) {
+    mkdirSync(dir, { recursive: true })
+    this.#file = path.join(dir, 'notes.jsonl')
+    if (!existsSync(this.#file)) return
+    for (const line of readFileSync(this.#file, 'utf8').split('\n')) {
+      try {
+        const [key, value] = JSON.parse(line) as [string, string]
+        this.#notes.set(key, value)
+      } catch {
+        // The last line of a computer that lost power in the middle of writing it.
+      }
+    }
+    const kept = [...this.#notes].slice(-KEEP)
+    writeFileSync(`${this.#file}.tmp`, kept.map((entry) => `${JSON.stringify(entry)}\n`).join(''))
+    renameSync(`${this.#file}.tmp`, this.#file)
+  }
+
+  get(key: string): string | undefined {
+    return this.#notes.get(key)
+  }
+
+  set(key: string, value: string): void {
+    this.#notes.set(key, value)
+    appendFileSync(this.#file, `${JSON.stringify([key, value])}\n`, { flush: true })
+  }
+}

@@ -12,7 +12,8 @@ export function useRestart(deviceId?: string): void {
     const mine = deviceId ?? localStorage.getItem(KEY)
     if (!mine) return
     return subscribeLive((message) => {
-      if (message.topic === 'screen.restart' && message.id === mine) location.reload()
+      const forMe = message.topic === 'screen.restart' || message.topic === 'device.ended'
+      if (forMe && message.id === mine) location.reload()
     })
   }, [deviceId])
 }

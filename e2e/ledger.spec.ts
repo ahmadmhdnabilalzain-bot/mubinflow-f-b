@@ -218,3 +218,10 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('the budget says that its sales row holds the service charge', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/money/budget')
+  // Reports call the smaller figure without it "net sales": one word must not mean both.
+  await expect(page.getByText('Sales and service charge').first()).toBeVisible()
+})

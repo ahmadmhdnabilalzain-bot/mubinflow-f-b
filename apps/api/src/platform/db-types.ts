@@ -1206,7 +1206,7 @@ export interface DevicesPeripheral {
   drawer: Generated<boolean>
   spareId: string | null
   tillId: string | null
-  provider: 'test' | 'ngenius' | null
+  provider: string | null
   routes: DefaultedJson
   status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
   statusAt: string | null
@@ -1216,6 +1216,8 @@ export interface DevicesPeripheral {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
+  testMode: Generated<boolean>
 }
 
 export interface FloorArea {
@@ -1708,6 +1710,7 @@ export interface GuestsValueAccount {
   rowVersion: Generated<number>
   rowNode: string | null
   held: Generated<boolean>
+  paused: Generated<boolean>
 }
 
 export interface GuestsValueEntry {
@@ -1762,6 +1765,7 @@ export interface IdentityApproval {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  actionHash: string | null
 }
 
 export interface IdentityApprovalRequest {
@@ -1781,6 +1785,7 @@ export interface IdentityApprovalRequest {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  action: NullableJson
 }
 
 export interface IdentityBranch {
@@ -2613,6 +2618,7 @@ export interface LedgerCheque {
   rowNode: string | null
   claimedVatFils: number | null
   houseAccountId: string | null
+  transfer: Generated<boolean>
 }
 
 export interface LedgerEntry {
@@ -3572,6 +3578,7 @@ export interface OrderingGuestOrder {
   leaveBy: string | null
   guestNewsAt: string | null
   guestSeenAt: string | null
+  statedAllergies: Generated<string[]>
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
@@ -3916,6 +3923,7 @@ export interface PaymentsAttempt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  payPage: NullableJson
 }
 
 export interface PaymentsCashMovement {
@@ -3978,7 +3986,7 @@ export interface PaymentsDepositSlip {
 export interface PaymentsGateway {
   id: string
   companyId: string
-  provider: 'ziina' | 'stripe' | 'test'
+  provider: string
   active: Generated<boolean>
   testMode: Generated<boolean>
   secretSealed: string | null
@@ -3988,6 +3996,7 @@ export interface PaymentsGateway {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  fields: DefaultedJson
 }
 
 export interface PaymentsGatewayEvent {
@@ -4004,6 +4013,7 @@ export interface PaymentsGatewayEvent {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  currency: string | null
 }
 
 export interface PaymentsGiftOrder {
@@ -4654,6 +4664,54 @@ export interface PeopleTick {
   userName: string
   at: string
   photoFileId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformAiJob {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: string
+  input: Json
+  status: 'waiting' | 'working' | 'done' | 'failed'
+  problem: string | null
+  result: NullableJson
+  claimedAt: string | null
+  madeBy: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  usedAt: string | null
+}
+
+export interface PlatformAiKey {
+  id: string
+  companyId: string
+  provider: 'anthropic' | 'gemini' | 'openai' | 'fal'
+  sealedKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformAiUse {
+  id: string
+  companyId: string
+  at: string
+  month: string
+  purpose: string
+  provider: string
+  model: string
+  keySource: 'seller' | 'own'
+  inputTokens: number
+  outputTokens: number
+  images: Generated<number>
+  costMicro: number
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6009,6 +6067,21 @@ export interface SegmentsSupplyItem {
   unitQty: number | null
 }
 
+export interface SetupConnectionCheck {
+  id: string
+  companyId: string
+  branchId: string
+  key: string
+  ok: boolean
+  problem: string | null
+  at: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SetupImportChange {
   id: string
   companyId: string
@@ -7106,6 +7179,9 @@ export interface DB {
   'people.staffTerms': PeopleStaffTerms
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
+  'platform.aiJob': PlatformAiJob
+  'platform.aiKey': PlatformAiKey
+  'platform.aiUse': PlatformAiUse
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.cloudColumn': PlatformCloudColumn
@@ -7189,6 +7265,7 @@ export interface DB {
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking
   'segments.supplyItem': SegmentsSupplyItem
+  'setup.connectionCheck': SetupConnectionCheck
   'setup.importChange': SetupImportChange
   'setup.importRun': SetupImportRun
   'setup.mark': SetupMark

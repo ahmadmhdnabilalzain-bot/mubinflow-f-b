@@ -1,0 +1,77 @@
+import { inboxApi, setupApi, type VenueConnection } from '@mubinflow/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp } from '../../../test/harness.ts'
+import type { callOutside } from '../../platform/outside.ts'
+import { checkWhatsApp } from '../inbox/index.ts'
+
+let t: TestApp
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+const of = (list: VenueConnection[], key: string) => list.find((c) => c.key === key) as VenueConnection
+
+describe('the connections of a venue', () => {
+  it('says how each stands, who saved it, and takes it out again', async () => {
+    const company = await t.company()
+    const read = () => company.owner.call(setupApi.connections)
+    const before = await read()
+    expect(before.map((c) => c.state)).toEqual(before.map(() => 'not_connected'))
+
+    await company.owner.call(inboxApi.saveAccount, {
+      params: { branchId: company.branchId },
+      body: { channel: 'whatsapp', provider: 'meta', phoneNumberId: '100200' },
+    })
+    const half = of(await read(), 'whatsapp')
+    expect(half.state).toBe('needs_attention')
+    expect(half.notes).toEqual(['missing_accessToken', 'missing_appSecret'])
+    expect(half.webhookUrl).toContain('/api/inbox/whatsapp/')
+    expect(half.verifyToken).toBeTruthy()
+    expect(half.connectedBy).toBeTruthy()
+
+    await company.owner.call(inboxApi.addLine, { body: { name: 'Front desk', system: 'generic' } })
+    expect(of(await read(), 'phone').state).toBe('untried')
+
+    await expect(
+      company.owner.call(setupApi.checkConnection, { params: { key: 'einvoice' }, body: {} }),
+    ).rejects.toThrow('nothing_to_ask')
+    const after = await company.owner.call(setupApi.disconnect, { params: { key: 'whatsapp' } })
+    expect(of(after, 'whatsapp').state).toBe('not_connected')
+    const gone = await company.owner.call(setupApi.disconnect, { params: { key: 'phone' } })
+    expect(of(gone, 'phone').state).toBe('not_connected')
+  })
+
+  it('asks Meta for the venue’s own number and its texts, and believes only the answer', async () => {
+    const company = await t.company()
+    await company.owner.call(inboxApi.saveAccount, {
+      params: { branchId: company.branchId },
+      body: {
+        channel: 'whatsapp',
+        provider: 'meta',
+        phoneNumberId: '100200',
+        accessToken: 'tok',
+        appSecret: 's',
+      },
+    })
+    const asked: string[] = []
+    const meta = (status: number) =>
+      (async (address: string) => {
+        asked.push(address)
+        const body = address.includes('message_templates')
+          ? { data: [{ name: 'booking_confirmed', status: 'APPROVED' }] }
+          : { display_phone_number: '+971 50 000 0000' }
+        return { status, headers: {}, body: Buffer.from(JSON.stringify(body)) }
+      }) as unknown as typeof callOutside
+    const ask = (status: number) =>
+      t.as(company, (ctx) => checkWhatsApp(ctx, company.branchId, '555', meta(status)))
+    expect(await ask(200)).toEqual({
+      ok: true,
+      problem: null,
+      templates: [{ name: 'booking_confirmed', status: 'APPROVED' }],
+    })
+    expect(asked[0]).toContain('/100200?fields=display_phone_number')
+    expect(asked[1]).toContain('/555/message_templates')
+    expect(await ask(401)).toMatchObject({ ok: false, problem: 'keys' })
+  })
+})

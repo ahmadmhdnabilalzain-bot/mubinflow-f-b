@@ -130,6 +130,7 @@
   "code.deposit": "Deposit",
   "code.house_account": "Account customer",
   "code.room_charge": "Charged to room",
+  "code.owner": "Owner’s account",
   "code.staff_meal": "Staff meal",
   "code.bank_transfer": "Bank transfer",
   "code.other": "Other",

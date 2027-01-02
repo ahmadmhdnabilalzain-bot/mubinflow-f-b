@@ -207,6 +207,24 @@ describe('a busy kitchen and a rating at a venue', () => {
 })
 
 describe('a guest’s phone when the branch has its own server', () => {
+  it('is not offered to pay while the venue has no line to the cloud', async () => {
+    const { company } = servers
+    await company.owner.call(guestOrderingApi.saveSettings, {
+      body: { tableCheck: 'none', defaultMode: 'pay', areaModes: {}, callWaiter: true },
+    })
+    const guest = await phoneAt(servers.venue, { ...company, owner: till }, tables[3] ?? '')
+    const canPay = async () => (await guest.call(guestOrderingApi.state)).canPayOnline
+    await until('the venue to be in touch', async () => (await canPay()) === true)
+    await servers.unplug()
+    await until('the button to go', async () => (await canPay()) === false)
+    servers.cable.plugIn()
+    await servers.settled()
+    await company.owner.call(guestOrderingApi.saveSettings, {
+      body: { tableCheck: 'none', defaultMode: 'order', areaModes: {}, callWaiter: true },
+    })
+    await servers.settled()
+  }, 60_000)
+
   it('orders through the cloud onto the venue server, and says so kindly when the venue is offline', async () => {
     const { menu, company } = servers
     const guest = await phoneAt(servers.cloud, company, tables[2] ?? '')
