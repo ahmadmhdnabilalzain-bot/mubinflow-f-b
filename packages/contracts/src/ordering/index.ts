@@ -234,7 +234,7 @@ export const Order = z.object({
 })
 export type Order = z.infer<typeof Order>
 
-export const TableState = z.enum(['seated', 'ordered', 'food_ready', 'bill_asked'])
+export const TableState = z.enum(['seated', 'ordered', 'food_ready', 'served', 'bill_asked'])
 
 export const OrderSummary = z.object({
   id: Id,
@@ -446,7 +446,11 @@ export const orderingApi = {
     path: '/ordering/board',
     summary: 'Open orders and what each table is waiting for',
     ...take,
-    response: z.object({ orders: z.array(OrderSummary) }),
+    response: z.object({
+      orders: z.array(OrderSummary),
+      /** Tables whose party paid and left, and that nobody has cleared yet. */
+      toClear: z.array(Id),
+    }),
   }),
   popularItems: endpoint({
     method: 'GET',
@@ -551,6 +555,14 @@ export const orderingApi = {
       inMinutes: z.int().min(1).max(240).optional(),
     }),
     response: Order,
+  }),
+  tableCleared: endpoint({
+    method: 'POST',
+    path: '/ordering/tables/:id/cleared',
+    summary: 'A table was cleared and can be given away',
+    ...take,
+    params: IdParams,
+    response: Ok,
   }),
   rush: endpoint({
     method: 'POST',

@@ -50,6 +50,8 @@ const openOn = (ctx: Ctx, tableIds: readonly string[]) =>
 
 async function seat(ctx: Ctx, orderId: string, tableIds: readonly string[]): Promise<void> {
   if (tableIds.length === 0) return
+  // Somebody sits there again, so it was cleared.
+  await markCleared(ctx, tableIds)
   await ctx.tx
     .insertInto('ordering.orderTable')
     .values(
@@ -493,8 +495,39 @@ export async function requestBill(ctx: Ctx, orderId: string): Promise<void> {
   await touched(ctx, orderId)
 }
 
+/** Where a party paid and left in the last few hours, and nobody has sat down or cleared since. */
+async function tablesToClear(ctx: Ctx): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.orderTable as t')
+    .innerJoin('ordering.guestOrder as o', 'o.id', 't.orderId')
+    .select('t.tableId')
+    .distinct()
+    .where('t.branchId', '=', ctx.branch)
+    .where('o.status', '=', 'closed')
+    .where('t.clearedAt', 'is', null)
+    .where('t.releasedAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString())
+    .execute()
+  return rows.map((r) => r.tableId)
+}
+
+export async function clearTable(ctx: Ctx, tableId: string): Promise<void> {
+  await assertInCharge(ctx)
+  await markCleared(ctx, [tableId])
+  await ctx.live('ordering', { id: tableId })
+}
+
+const markCleared = (ctx: Ctx, tableIds: readonly string[]) =>
+  ctx.tx
+    .updateTable('ordering.orderTable')
+    .set({ clearedAt: ctx.now.toISOString() })
+    .where('branchId', '=', ctx.branch)
+    .where('tableId', 'in', [...tableIds])
+    .where('releasedAt', 'is not', null)
+    .where('clearedAt', 'is', null)
+    .execute()
+
 /** Open orders, and what has been paid but not yet handed over. */
-export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
+export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear: string[] }> {
   const orders = await ctx.tx
     .selectFrom('ordering.guestOrder')
     .selectAll()
@@ -531,6 +564,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
   const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
   const now = ctx.now.toISOString()
   return {
+    toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
       const own = tickets.filter((t) => t.orderId === order.id)
       const onBill = lines.filter(billable)
@@ -546,9 +580,11 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[] }> {
           ? 'food_ready'
           : order.billAskedAt
             ? 'bill_asked'
-            : onBill.some((l) => l.state === 'sent')
-              ? 'ordered'
-              : 'seated',
+            : own.length > 0 && own.every((t) => t.state === 'served')
+              ? 'served'
+              : onBill.some((l) => l.state === 'sent')
+                ? 'ordered'
+                : 'seated',
         pending: lines.filter((l) => l.state === 'pending').length,
         late: own.some(
           (t) =>

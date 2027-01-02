@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
 import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { applyPayment } from './index.ts'
 
 /** What staff do during service beyond taking an order. */
 
@@ -63,5 +64,44 @@ describe('courses (7.2.4)', () => {
     await expect(waiter.call(orderingApi.rush, { params: { id: order.id } })).rejects.toMatchObject({
       code: 'nothing_to_rush',
     })
+  })
+})
+
+describe('what a table is up to (7.2.2)', () => {
+  const board = () => waiter.call(orderingApi.board)
+  const stateOf = async (orderId: string) => (await board()).orders.find((o) => o.id === orderId)?.state
+
+  it('says when all the food has reached them', async () => {
+    const order = await open(tables.T3)
+    await add(order.id, [line(menu.items.latte)])
+    expect(await stateOf(order.id)).toBe('ordered')
+    const [ticket] = await ticketsOf(order.id)
+    for (const from of ['new', 'preparing'] as const) {
+      await kitchen.call(orderingApi.bumpTicket, { params: { id: ticket?.id ?? '' }, body: { from } })
+    }
+    await waiter.call(orderingApi.serve, { params: { id: order.id } })
+    expect(await stateOf(order.id)).toBe('served')
+  })
+
+  it('asks for a paid table to be cleared, until somebody did or new guests sit down', async () => {
+    const pay = async (table: string) => {
+      const order = await open(table)
+      const view = await add(order.id, [line(menu.items.latte)])
+      const check = view.checks[0]
+      await t.as(company, (ctx) =>
+        applyPayment(ctx, check?.id ?? '', {
+          paymentId: crypto.randomUUID(),
+          method: 'card',
+          amountFils: check?.openFils ?? 0,
+          tipFils: 0,
+        }),
+      )
+    }
+    await pay(tables.T4)
+    await pay(tables.T5)
+    expect((await board()).toClear.sort()).toEqual([tables.T4, tables.T5].sort())
+    await waiter.call(orderingApi.tableCleared, { params: { id: tables.T4 } })
+    await open(tables.T5)
+    expect((await board()).toClear).toEqual([])
   })
 })

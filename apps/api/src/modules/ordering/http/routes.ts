@@ -22,6 +22,7 @@ import {
   attachFound,
   board,
   cancelOrder,
+  clearTable,
   handOver,
   moveLines,
   openFromScreen,
@@ -71,6 +72,10 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.fire, async (ctx, { params, body }) => {
     await fireHeld(ctx, await lockOpenOrder(ctx, params.id), body)
     return orderView(ctx, params.id)
+  })
+  implement(api.tableCleared, async (ctx, { params }) => {
+    await clearTable(ctx, params.id)
+    return ok
   })
   implement(api.rush, async (ctx, { params }) => {
     await rushOrder(ctx, await lockOpenOrder(ctx, params.id))

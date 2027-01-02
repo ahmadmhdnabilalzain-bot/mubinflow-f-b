@@ -1,4 +1,4 @@
-import { catalogApi, identityApi, orderingApi } from '@mubinflow/contracts'
+import { catalogApi, floorApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -317,6 +317,51 @@ test('portions left show, and held courses are fired and rushed from the order',
   await expect(page.getByText('The kitchen was asked to hurry').first()).toBeVisible()
   await page.goto('/pos/kitchen')
   await expect(page.getByRole('article', { name: /T1/ }).first()).toContainText('Rush')
+})
+
+test('a call from a table reaches every till screen, and a paid table waits to be cleared', async ({
+  page,
+  browser,
+}) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const order = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T4 ?? ''] },
+    branchId,
+  })
+  const full = await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 0 }, branchId })
+  const check = full.checks[0]
+  await api(page.request, paymentsApi.pay, {
+    params: { id: check?.id ?? '' },
+    body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: check?.openFils ?? 0 },
+    branchId,
+  })
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await expect(table(page, 'T4')).toContainText('To clear')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Table T4 cleared' }).click()
+  await expect(table(page, 'T4')).toContainText('Free')
+
+  // A guest orders a drink from their phone. It waits for a waiter, whatever screen they are on.
+  const cards = await api(page.request, floorApi.qrCards, { branchId })
+  const guest = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await guest.goto(new URL(cards.find((c) => c.tableId === tables.T5)?.url ?? '').pathname)
+  await page.goto(`/pos/order/${order.id}`)
+  await guest.getByRole('button', { name: /^Mojito/ }).click()
+  await guest.getByRole('dialog').getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await guest
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await page.getByRole('link', { name: '1 table is waiting' }).click()
+  await expect(table(page, 'T5')).toBeVisible()
 })
 
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
