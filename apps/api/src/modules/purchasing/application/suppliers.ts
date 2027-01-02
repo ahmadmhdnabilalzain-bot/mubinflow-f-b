@@ -1,6 +1,7 @@
 import {
   type EventPayload,
   PLASTIC_ITEMS,
+  type PriceComparison,
   type Supplier,
   SupplierInput,
   type SupplierPrice,
@@ -108,6 +109,68 @@ export async function priceHistory(ctx: Ctx, supplierId: string): Promise<Suppli
     (await ingredientIndex(ctx, [...new Set(rows.map((r) => r.ingredientId))])).map((i) => [i.id, i.name]),
   )
   return rows.map((r) => ({ ...r, ingredientName: names.get(r.ingredientId) ?? '' }))
+}
+
+/** What each supplier still in use asks for an ingredient, by their newest price. Biggest saving first. */
+export async function priceComparison(ctx: Ctx): Promise<PriceComparison[]> {
+  const newest = await ctx.tx
+    .selectFrom('purchasing.price as p')
+    .innerJoin('purchasing.supplier as s', 's.id', 'p.supplierId')
+    .distinctOn(['p.ingredientId', 'p.supplierId', 'p.packName'])
+    .select([
+      'p.ingredientId',
+      'p.supplierId',
+      'p.packName',
+      'p.packQty',
+      'p.priceFils',
+      'p.validFrom',
+      's.name as supplierName',
+      's.nameAr as supplierNameAr',
+    ])
+    .where('s.status', '=', 'active')
+    .orderBy('p.ingredientId')
+    .orderBy('p.supplierId')
+    .orderBy('p.packName')
+    .orderBy('p.recordedAt', 'desc')
+    .execute()
+  const ingredients = new Map(
+    (await ingredientIndex(ctx, [...new Set(newest.map((p) => p.ingredientId))]))
+      .filter((i) => i.status === 'active')
+      .map((i) => [i.id, i]),
+  )
+  const out = [...Map.groupBy(newest, (p) => p.ingredientId)].flatMap(([ingredientId, rows]) => {
+    const ingredient = ingredients.get(ingredientId)
+    if (!ingredient) return []
+    // Pieces are priced one by one, weight and volume by the kilogram or litre.
+    const per = ingredient.baseUnit === 'pc' ? 1_000 : 1_000_000
+    const priced = rows.map((p) => ({ ...p, unit: (p.priceFils * per) / p.packQty }))
+    // Of a supplier's pack sizes, the one that comes out cheapest.
+    const best = [...Map.groupBy(priced, (p) => p.supplierId).values()]
+      .flatMap((own) => own.toSorted((a, b) => a.unit - b.unit).slice(0, 1))
+      .sort((a, b) => a.unit - b.unit)
+    const cheapest = best[0]?.unit ?? 0
+    return [
+      {
+        ingredientId,
+        name: ingredient.name,
+        nameAr: ingredient.nameAr ?? null,
+        baseUnit: ingredient.baseUnit,
+        offers: best.map((p) => ({
+          supplierId: p.supplierId,
+          supplierName: p.supplierName,
+          supplierNameAr: p.supplierNameAr,
+          packName: p.packName,
+          packQty: p.packQty,
+          priceFils: p.priceFils,
+          since: p.validFrom,
+          unitFils: Math.round(p.unit),
+          overBp: cheapest > 0 ? Math.round(((p.unit - cheapest) * 10_000) / cheapest) : 0,
+        })),
+      },
+    ]
+  })
+  const spread = (c: PriceComparison) => c.offers.at(-1)?.overBp ?? 0
+  return out.sort((a, b) => spread(b) - spread(a) || a.name.localeCompare(b.name))
 }
 
 export async function addPrice(

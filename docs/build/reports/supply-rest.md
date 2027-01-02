@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `e40fc6b`, based on `claude/stage-4` (`cfd884f`). Only this report comes after it.
+`claude/supply-rest`, code at `f934fbe`, based on `claude/stage-4` at `cf3a721`. Only this report comes after it. `claude/stage-4` has moved on since (the lead is joining branches); those later commits were not tested here.
 
 ## 2. What a user can now do
 
@@ -21,39 +21,38 @@
 
 ## 3. Proof
 
-Run on `e40fc6b`, after merging `claude/stage-4`. **Not all green: every failure below also happens on an untouched copy of `cfd884f`.**
+Run on `f934fbe`. **One thing is not green: the browser suite.**
 
 ```
 $ pnpm lint
-Checked 1588 files in 972ms. No fixes applied.
+Checked 1588 files in 979ms. No fixes applied.
 
 $ pnpm typecheck        exit 0
 $ pnpm db:types         no change
 
 $ npx vitest run
- Test Files  3 failed | 176 passed (179)
-      Tests  4 failed | 1837 passed | 8 skipped (1849)
+ Test Files  179 passed (179)
+      Tests  1849 passed (1849)
 
 $ pnpm build
-✓ built in 784ms
+✓ built in 887ms
 
 $ pnpm e2e --trace off
-  47 failed, 98 passed
+  46 failed, 99 passed
 $ pnpm e2e --trace off --shard=1/2
   1 failed, 72 passed
 $ pnpm e2e --trace off --shard=2/2
   72 passed
 ```
 
-Failing on `claude/stage-4`, none in `stock` or `purchasing`:
+Neither failure is in `stock` or `purchasing`, and their browser tests pass in the halves.
 
-| What | Where it comes from |
-| --- | --- |
-| Whole browser run: 45 of the 47 are `429` on sign-up. The limit is 100 an hour from one address (`identity.signUp`) and the joined suite signs up more often. Each half passes by itself, but for the next row | shared test setup |
-| `e2e/operator.spec.ts` "takes a plan": the Guests menu is still shown | operator |
-| `segments/groups.test.ts` "keeps the menu out of the hands of the franchisee": `forbidden` instead of `menu_locked` | segments |
-| `demo.test.ts`: `leave_overlaps` in `demo/team.ts` `planRota` | team demo |
-| `security/every-endpoint.test.ts`, 3 tests: five routes not listed (library, channels, operator, sync recover); `identity.operator_user` listed but gone; `channels.delivery.tracking_token` and `operator.staff.totp_secret` not listed | channels, operator and others |
+- **The whole suite in one run:** 45 of the 46 are `429` on sign-up. `identity.signUp` allows 100 an hour from one address, and the joined suite signs up more often. Somebody has to decide: exempt the test server, or raise the limit.
+- **`e2e/operator.spec.ts`, "takes a plan":** the Guests menu is still shown where the plan leaves it out. It failed the same way on an untouched copy of `cfd884f`.
+
+Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
+
+Screens were looked at with `pnpm shots` on the seeded demo, English and Arabic, desktop and phone, before the merge with stage 4.
 
 ### The supplier link's secret
 

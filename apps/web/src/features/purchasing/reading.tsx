@@ -9,7 +9,10 @@ import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Badge, Button, Loading, SelectField, TextField, useErrorText, useToast } from '@/shared/ui'
 
-/** Take a picture of a bill or choose a PDF: it is read and waits to be checked. Off without a reader. */
+/**
+ * Take a picture of a bill or choose a PDF: it waits to be checked beside the file. Without a reading service only a
+ * PDF's own text is filled in.
+ */
 export function ReadBillButton() {
   const t = useT('purchasing')
   const toast = useToast()
@@ -18,7 +21,7 @@ export function ReadBillButton() {
   const channels = useApi(purchasingApi.channels, { live: ['purchasing'] })
   const read = useAction(purchasingApi.readBill, { refreshes: [purchasingApi.billDrafts] })
   const [busy, setBusy] = useState(false)
-  if (!channels.data?.reader) return null
+  if (!channels.data) return null
   const choose = async (file: File | undefined) => {
     if (!file) return
     setBusy(true)
@@ -38,7 +41,7 @@ export function ReadBillButton() {
       {t('reading.add')}
       <input
         type="file"
-        accept="image/*,application/pdf,text/plain"
+        accept={`image/*,application/pdf${channels.data.reader ? ',text/plain' : ''}`}
         className="sr-only"
         disabled={busy}
         onChange={(e) => {
