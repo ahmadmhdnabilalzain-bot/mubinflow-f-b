@@ -30,6 +30,7 @@ export const isLate = (r: Reservation, now: string, graceMinutes: number) =>
 export function StatusBadge({ reservation, late }: { reservation: Reservation; late: boolean }) {
   const t = useT('reservations')
   if (late) return <Badge tone="warn">{t('status.late')}</Badge>
+  if (reservation.confirmBy) return <Badge tone="warn">{t('request.badge')}</Badge>
   return <Badge tone={TONES[reservation.status]}>{t(`status.${reservation.status}`)}</Badge>
 }
 

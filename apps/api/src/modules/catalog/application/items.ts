@@ -84,6 +84,7 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     tags: row.tags,
     containsAlcohol: row.containsAlcohol,
     containsPork: row.containsPork,
+    forChildren: row.forChildren,
     minAge: row.minAge,
     calories: row.calories,
     calorieMethod: row.calorieMethod as ItemDetail['calorieMethod'],
@@ -354,6 +355,7 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
   tags: [...new Set(input.tags)],
   containsAlcohol: input.containsAlcohol || input.type === 'alcohol',
   containsPork: input.containsPork,
+  ...(input.forChildren === undefined ? {} : { forChildren: input.forChildren }),
   // Alcohol always carries an age, the strictest of the branches when the owner gave none.
   minAge: input.minAge ?? (input.type === 'alcohol' ? alcoholAge : null),
   calories: input.calories,

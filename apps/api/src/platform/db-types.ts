@@ -126,6 +126,7 @@ export interface CatalogItem {
   minQty: Generated<number>
   perPerson: Generated<boolean>
   marketPrice: Generated<boolean>
+  forChildren: Generated<boolean>
 }
 
 export interface CatalogItemOptionGroup {
@@ -480,6 +481,19 @@ export interface CatalogUpsell {
   targetId: string
   targetKind: 'item' | 'section'
   itemIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogWaitingPlace {
+  id: string
+  companyId: string
+  menuId: string
+  itemId: string
+  section: string
+  sectionAr: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1724,11 +1738,22 @@ export interface GuestsCampaignMessage {
   claimedAt: string | null
 }
 
+export interface GuestsChild {
+  id: string
+  companyId: string
+  guestId: string
+  sealed: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsConsent {
   id: string
   companyId: string
   guestId: string
-  purpose: 'allergy' | 'marketing'
+  purpose: 'allergy' | 'marketing' | 'family'
   channel: 'sms' | 'whatsapp' | 'email' | 'call' | 'app' | null
   granted: boolean
   at: string
@@ -2043,6 +2068,27 @@ export interface GuestsProcessingActivity {
   rowNode: string | null
 }
 
+export interface GuestsPromise {
+  id: string
+  companyId: string
+  guestId: string
+  what: string
+  madeAt: string
+  madeBy: string
+  madeAtBranchId: string
+  validUntil: string | null
+  feedbackId: string | null
+  state: Generated<'open' | 'kept' | 'withdrawn'>
+  closedAt: string | null
+  closedBy: string | null
+  closedAtBranchId: string | null
+  closedReason: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsRedemption {
   id: string
   companyId: string
@@ -2137,6 +2183,12 @@ export interface GuestsSlip {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  askedAt: string | null
+  questionHash: string | null
+  why: 'price' | 'food' | 'service' | 'waiting' | 'moved' | 'elsewhere' | 'busy' | 'other' | null
+  whyComment: string | null
+  whyAt: string | null
+  whyBy: string | null
 }
 
 export interface GuestsSubscription {
@@ -4778,6 +4830,7 @@ export interface OrderingTicket {
   startedAt: string | null
   again: Generated<boolean>
   startedById: string | null
+  forChildren: Generated<boolean>
 }
 
 export interface OrderingTicketLine {
@@ -6574,6 +6627,20 @@ export interface PurchasingPreference {
   rowNode: string | null
 }
 
+export interface PurchasingPrepTick {
+  id: string
+  companyId: string
+  branchId: string
+  day: string
+  ingredientId: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPrice {
   id: string
   companyId: string
@@ -6952,6 +7019,9 @@ export interface ReservationsReservation {
   occasionDone: Generated<string[]>
   madeFrom: string | null
   phoneProven: Generated<boolean>
+  confirmBy: string | null
+  blind: Generated<boolean>
+  declined: Generated<boolean>
 }
 
 export interface ReservationsRules {
@@ -7918,6 +7988,20 @@ export interface StockRecipePhoto {
   rowNode: string | null
 }
 
+export interface StockRecipeSteps {
+  id: string
+  companyId: string
+  menuItemId: string
+  language: string
+  text: string
+  source: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockRecipeVersion {
   id: string
   companyId: string
@@ -8445,6 +8529,7 @@ export interface DB {
   'catalog.stockState': CatalogStockState
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
+  'catalog.waitingPlace': CatalogWaitingPlace
   'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
   'channels.appConnection': ChannelsAppConnection
@@ -8513,6 +8598,7 @@ export interface DB {
   'guests.callAttempt': GuestsCallAttempt
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
+  'guests.child': GuestsChild
   'guests.consent': GuestsConsent
   'guests.creditFact': GuestsCreditFact
   'guests.expected': GuestsExpected
@@ -8531,6 +8617,7 @@ export interface DB {
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.processingActivity': GuestsProcessingActivity
+  'guests.promise': GuestsPromise
   'guests.redemption': GuestsRedemption
   'guests.referral': GuestsReferral
   'guests.reviewAccount': GuestsReviewAccount
@@ -8808,6 +8895,7 @@ export interface DB {
   'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.preference': PurchasingPreference
+  'purchasing.prepTick': PurchasingPrepTick
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.rebate': PurchasingRebate
@@ -8887,6 +8975,7 @@ export interface DB {
   'stock.priceNet': StockPriceNet
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
+  'stock.recipeSteps': StockRecipeSteps
   'stock.recipeVersion': StockRecipeVersion
   'stock.recost': StockRecost
   'stock.saleLine': StockSaleLine

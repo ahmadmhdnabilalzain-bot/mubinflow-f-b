@@ -29,6 +29,7 @@ export default function OrderRulesPage() {
       <PageHeader title={t('rules.title')} intro={t('rules.intro')} />
       <div className="grid gap-6">
         <QueryView query={settings}>{(data) => <Limits current={data} />}</QueryView>
+        <QueryView query={settings}>{(data) => <ChildrenCard current={data} />}</QueryView>
         <IftarCard />
         <QueryView query={reasons}>
           {(list) => (
@@ -348,5 +349,46 @@ function ReasonDialog({ reason, onClose }: { reason: Reason | 'cancel' | 'discou
         />
       </div>
     </Dialog>
+  )
+}
+
+function ChildrenCard({ current }: { current: OrderingSettings }) {
+  const t = useT('ordering')
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const [on, setOn] = useState(current.childrenFirst)
+  const [wait, setWait] = useState(String(current.childrenHeadStartMinutes))
+  const save = useAction(orderingApi.saveSettings, {
+    refreshes: [orderingApi.settings],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  return (
+    <Card title={t('rules.children_title')}>
+      <div className="grid gap-4">
+        <p className="text-ink-soft">{t('rules.children_intro')}</p>
+        <Toggle label={t('rules.children_first')} checked={on} onChange={setOn} />
+        <TextField
+          label={t('rules.children_wait')}
+          type="number"
+          min={0}
+          max={20}
+          value={wait}
+          onChange={(e) => setWait(e.target.value)}
+        />
+        <div>
+          <Button
+            busy={save.isPending}
+            onClick={() =>
+              save.mutate(
+                { body: { ...current, childrenFirst: on, childrenHeadStartMinutes: Number(wait) || 0 } },
+                { onError: (e) => toast('error', errorText(e)) },
+              )
+            }
+          >
+            {t('rules.children_save')}
+          </Button>
+        </div>
+      </div>
+    </Card>
   )
 }

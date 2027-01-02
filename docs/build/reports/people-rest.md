@@ -146,7 +146,8 @@ The full suite and the deploy test were not run again on `9e4f23f2`.
 ## Languages and accessibility of the staff's working screens
 
 - The person signed in reads every screen of the staff area in the language they chose: the layout holds it (`useHoldStaffLanguage`), and the header's language button lists all nine. Urdu runs right to left. A text with no translation shows whole in English.
-- 1,048 texts of the waiter, kitchen, bar, calls, own page and clock screens were added to the seven staff languages, all machine-made. They were found by tracing what those screens import; other staff screens (till, door, host and so on) still show English for their own texts.
+- Every text the staff screens use is in all seven staff languages (2,350 a language), all machine-made. They were found by tracing what every screen of the staff area, the clock and the payslip import.
+- A new kitchen ticket, a call from a table and food that is ready are now said aloud to a screen reader (`features/ordering/arrivals.tsx`); before, there was only a sound and a colour.
 - The operator's console, Staff texts, lists every staff text with its English, marked "Machine-made" until a speaker's name is recorded against it; a changed text or changed English is marked again. It exports to a sheet.
 - `e2e/access.spec.ts`: Hindi and Urdu on the waiter's screens; an order taken, sent and made ready with the keyboard alone; every staff screen without a record to open at twice the text size on a phone, with axe and no sideways scroll.
 - Fault found and fixed: with large text, screens whose body scrolls could not be scrolled by keyboard. Their body is now one shared `ScreenBody`.

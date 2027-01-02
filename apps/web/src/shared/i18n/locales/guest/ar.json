@@ -415,5 +415,11 @@
   "fair.confirm": "هذه طاولتنا",
   "fair.who_had": "من شارك في ماذا؟",
   "error.split_changed": "تغيّرت القسمة. راجعها مرة أخرى",
-  "error.share_paid": "هذا النصيب مدفوع"
+  "error.share_paid": "هذا النصيب مدفوع",
+  "add_dish": "أضف {name}",
+  "edit_dish": "عدّل {name}",
+  "edit": "تعديل",
+  "save_line": "حفظ · {amount}",
+  "children.open": "قائمة الأطفال",
+  "children.all": "القائمة كاملة"
 }

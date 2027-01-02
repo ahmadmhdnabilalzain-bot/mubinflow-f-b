@@ -1071,7 +1071,7 @@
   "iftar.typed_count": "Days typed in: {count}. A typed time wins over the worked-out one.",
   "iftar.worked": "Worked out: {time}",
   "iftar.official_on": "Official Maghrib on {date}",
-  "iftar.save": "Save iftar settings",
+  "iftar.save": "Apply to iftar",
   "errors.split_changed": "The split was changed. Look at it once more.",
   "errors.share_paid": "This share is already paid.",
   "audit.ahead_given_up": "gave up food ordered ahead",
@@ -1079,5 +1079,18 @@
   "waiting.title": "A card payment is waiting",
   "waiting.at": "{amount} at {time}, {till}.",
   "waiting.no_till": "another screen",
-  "waiting.settle": "Ask the machine or stop it"
+  "waiting.settle": "Ask the machine or stop it",
+  "split.percent_unread": "Type a share such as 25 or 12.5.",
+  "split.percent_over": "Together the shares must stay under 100%.",
+  "arrivals.ticket": "New ticket: {names}",
+  "arrivals.call": "A table is calling",
+  "arrivals.ready": "Food ready: {names}",
+  "kds.plate": "The right plate",
+  "kds.plate_photo": "Photo {number} of the finished plate",
+  "kds.children": "Children first",
+  "rules.children_title": "Children first",
+  "rules.children_intro": "Dishes marked “a children’s dish” on the menu are cooked first, and guests see them as pictures.",
+  "rules.children_first": "Cook children’s dishes first",
+  "rules.children_wait": "Minutes the rest of the table’s food waits",
+  "rules.children_save": "Apply to children’s food"
 }

@@ -22,11 +22,34 @@ export const ComplaintFigures = z.object({
 })
 export type ComplaintFigures = z.infer<typeof ComplaintFigures>
 
+/** Why a regular stopped coming. */
+export const WHY_REASONS = [
+  'price',
+  'food',
+  'service',
+  'waiting',
+  'moved',
+  'elsewhere',
+  'busy',
+  'other',
+] as const
+export const WhyReason = z.enum(WHY_REASONS)
+export type WhyReason = z.infer<typeof WhyReason>
+
+export const WhyFigures = z.object({
+  /** Regulars asked, or whose answer was written down, in the last twelve months. */
+  asked: z.int(),
+  answered: z.int(),
+  /** The most given first. */
+  reasons: z.array(z.object({ reason: WhyReason, count: z.int() })),
+})
+export type WhyFigures = z.infer<typeof WhyFigures>
+
 export const GuestQuestion = z.object({
   venue: z.string(),
   brand: GuestBrand,
   language: z.enum(['en', 'ar']),
-  kind: z.enum(['complaint']),
+  kind: z.enum(['complaint', 'why_left']),
   answered: z.boolean(),
 })
 export type GuestQuestion = z.infer<typeof GuestQuestion>
@@ -74,6 +97,30 @@ export const complaintsApi = {
     body: ComplaintSettings,
     response: Ok,
   }),
+  askWhy: endpoint({
+    method: 'POST',
+    path: '/guests/slipping/:id/ask',
+    summary: 'Send a missing regular one question: what kept them away',
+    access: 'guests.view',
+    params: IdParams,
+    response: Ok,
+  }),
+  writeWhy: endpoint({
+    method: 'POST',
+    path: '/guests/slipping/:id/why',
+    summary: 'Write down why a regular stopped coming, as they told it',
+    access: 'guests.view',
+    params: IdParams,
+    body: z.object({ why: WhyReason, comment: z.string().trim().max(500).nullish() }),
+    response: Ok,
+  }),
+  whyFigures: endpoint({
+    method: 'GET',
+    path: '/guests/why-left',
+    summary: 'Why regulars stopped coming, counted',
+    access: 'guests.view',
+    response: WhyFigures,
+  }),
   question: endpoint({
     method: 'GET',
     path: '/guest/question/:token',
@@ -90,7 +137,13 @@ export const complaintsApi = {
     access: 'public',
     limit: { max: 20, minutes: 60 },
     params: Token,
-    body: z.object({ answer: z.enum(['yes', 'no']), comment: z.string().trim().max(500).nullish() }),
+    body: z.object({
+      /** For a complaint. */
+      answer: z.enum(['yes', 'no']).optional(),
+      /** For a regular who stopped coming. */
+      why: WhyReason.optional(),
+      comment: z.string().trim().max(500).nullish(),
+    }),
     response: Ok,
   }),
 }

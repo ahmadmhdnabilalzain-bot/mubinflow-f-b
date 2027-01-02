@@ -14,6 +14,7 @@ export {
   setAvailability,
   takePortions,
 } from './application/availability.ts'
+export { childrenDishes } from './application/children.ts'
 export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
 export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { ensureHouseItems, type HouseItem } from './application/house-items.ts'

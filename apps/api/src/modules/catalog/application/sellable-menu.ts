@@ -327,6 +327,7 @@ async function loadItems(
       tags: row.tags,
       containsAlcohol: row.containsAlcohol || type === 'alcohol',
       containsPork: row.containsPork,
+      ...(row.forChildren ? { forChildren: true } : {}),
       // The law's age where it is higher than, or missing from, the item's: screens ask for ID by this.
       minAge:
         row.containsAlcohol || type === 'alcohol'
