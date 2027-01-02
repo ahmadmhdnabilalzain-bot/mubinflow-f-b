@@ -244,5 +244,7 @@
   "stock/substitutes.body": "What may be used when something runs out. While a substitute is in use, dishes are costed and taken from stock with it and show its allergens.",
   "stock/substitutes.first": "Add the swap you make most often",
   "purchasing/from-suppliers.body": "Price changes, new delivery dates and bills that suppliers sent from their own pages. Nothing changes until you accept it.",
-  "purchasing/from-suppliers.first": "Open the oldest one and check it"
+  "purchasing/from-suppliers.first": "Open the oldest one and check it",
+  "pos/take-over.body": "Carry on here when a till or tablet stops working. What was typed and not sent, and its printers and drawer, come to this one.",
+  "pos/take-over.first": "Choose the device that stopped working"
 }

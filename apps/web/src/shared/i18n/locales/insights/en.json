@@ -399,7 +399,6 @@
   "errors.suggestion_changed": "The figures changed since you looked. Read the suggestion again.",
   "audit.price_raised": "Suggested price approved",
   "audit.dish_taken_off": "Dish taken off the menu on a suggestion",
-  "col.rounding": "Cash rounding",
   "report.prime": "Prime cost",
   "about.prime": "Ingredients and wages each day, as the books have them.",
   "col.food": "Ingredients",
