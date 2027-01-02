@@ -101,6 +101,18 @@ async function cardAttempt(ctx: Ctx, id: string): Promise<AttemptRow> {
 }
 
 /** Writes down what the terminal said. A person decides about anything said twice differently. */
+/**
+ * A person books card money that no machine has confirmed and that they cannot show a code for. The payment says so
+ * beside it for ever.
+ */
+export async function noteUnconfirmed(ctx: Ctx, id: string, reason: string): Promise<void> {
+  await ctx.tx
+    .updateTable('payments.attempt')
+    .set({ handReason: reason, handByName: ctx.actor.name })
+    .where('id', '=', id)
+    .execute()
+}
+
 export async function cardResult(
   ctx: Ctx,
   id: string,
