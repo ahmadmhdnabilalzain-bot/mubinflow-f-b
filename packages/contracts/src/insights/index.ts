@@ -434,6 +434,40 @@ export const TownEvent = TownEventInput.extend({
 })
 export type TownEvent = z.infer<typeof TownEvent>
 
+export const NeighbourPriceInput = z.object({
+  branchId: Id,
+  itemId: Id,
+  /** The place, as people there call it. */
+  place: z.string().trim().min(2).max(60),
+  /** As on their menu, with VAT. */
+  priceFils: z.int().min(1).max(100_000_000),
+  seenOn: IsoDate,
+})
+export type NeighbourPriceInput = z.infer<typeof NeighbourPriceInput>
+
+export const NeighbourDish = z.object({
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** What a guest pays here, with VAT. Null when the dish is not on sale here now. */
+  oursFils: z.int().nullable(),
+  /** The middle price of the neighbours, the newest of each place. */
+  middleFils: z.int(),
+  /** Ours over the middle, in basis points: above zero, we are dearer. */
+  overBp: z.int().nullable(),
+  places: z.array(
+    z.object({
+      id: Id,
+      place: z.string(),
+      priceFils: z.int(),
+      seenOn: IsoDate,
+      /** Noted more than half a year ago. */
+      old: z.boolean(),
+    }),
+  ),
+})
+export type NeighbourDish = z.infer<typeof NeighbourDish>
+
 export const TODAY_KINDS = [
   'raise_price',
   'take_off',
@@ -1206,6 +1240,31 @@ export const insightsApi = {
     wholeCompany: true,
     body: TownImport,
     response: z.object({ saved: z.int() }),
+  }),
+  neighbourPrices: endpoint({
+    method: 'GET',
+    path: '/insights/neighbours',
+    summary: 'Neighbours’ prices beside ours, for one branch',
+    access: 'insights.view',
+    query: z.object({ branchId: Id }),
+    response: z.array(NeighbourDish),
+  }),
+  noteNeighbourPrice: endpoint({
+    method: 'PUT',
+    path: '/insights/neighbours/:id',
+    summary: 'Write down what a neighbour asks',
+    access: 'insights.plan',
+    params: IdParams,
+    body: NeighbourPriceInput,
+    response: Ok,
+  }),
+  removeNeighbourPrice: endpoint({
+    method: 'DELETE',
+    path: '/insights/neighbours/:id',
+    summary: 'Take a noted price off',
+    access: 'insights.plan',
+    params: IdParams,
+    response: Ok,
   }),
   forecast: endpoint({
     method: 'GET',

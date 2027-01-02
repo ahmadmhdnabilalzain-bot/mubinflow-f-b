@@ -76,6 +76,10 @@
 - What one did: its days against what that weekday would have brought without it (`domain/town.ts`). The next one of the same name is expected to do the same; another of its kind only after three days of that kind. Never more than double or less than half.
 - The forecast, dishes to expect and so the prep list and missing shifts include it; ordinary days are learned without event days.
 
+## Neighbours' prices (E83)
+
+- `/reports/neighbours`, per branch, noted by hand (`insights.neighbour_price`). Ours is the price on that branch's menu for a table now (a running offer included), theirs the newest per place; the comparison is against the middle one. Noted over half a year ago is marked.
+
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
 `ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.

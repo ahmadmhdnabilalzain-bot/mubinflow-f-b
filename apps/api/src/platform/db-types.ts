@@ -2744,6 +2744,21 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsNeighbourPrice {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  place: string
+  priceFils: number
+  seenOn: string
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsOutage {
   id: string
   companyId: string
@@ -8252,6 +8267,7 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.neighbourPrice': InsightsNeighbourPrice
   'insights.outage': InsightsOutage
   'insights.priceTrial': InsightsPriceTrial
   'insights.reportSchedule': InsightsReportSchedule

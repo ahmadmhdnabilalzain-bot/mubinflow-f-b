@@ -163,7 +163,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | done (claude/x-decisions) |
 | E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | done (claude/x-decisions) |
 | E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | built |
-| E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
+| E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | done (claude/x-decisions) |
 | E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | done (claude/x-decisions) |
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
 | E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | idea |

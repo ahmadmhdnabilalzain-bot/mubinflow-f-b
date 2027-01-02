@@ -13,6 +13,7 @@ import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
 import { home } from '../application/home.ts'
 import { lostSales } from '../application/lost.ts'
+import { neighbourPrices, noteNeighbour, removeNeighbour } from '../application/neighbours.ts'
 import { plan } from '../application/plan.ts'
 import { prep } from '../application/prep.ts'
 import { rebuild } from '../application/rebuild.ts'
@@ -73,6 +74,15 @@ export function insightsRoutes(implement: Implement): void {
     return ok
   })
   implement(insightsApi.importTownEvents, (ctx, { body }) => importTown(ctx, body))
+  implement(insightsApi.neighbourPrices, (ctx, { query }) => neighbourPrices(ctx, query.branchId))
+  implement(insightsApi.noteNeighbourPrice, async (ctx, { params, body }) => {
+    await noteNeighbour(ctx, params.id, body)
+    return ok
+  })
+  implement(insightsApi.removeNeighbourPrice, async (ctx, { params }) => {
+    await removeNeighbour(ctx, params.id)
+    return ok
+  })
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))

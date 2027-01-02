@@ -814,5 +814,22 @@
   "forecast.town_more": "{titles}: {percent} above ordinary, and included",
   "forecast.town_less": "{titles}: {percent} below ordinary, and included",
   "errors.event_too_long": "An event lasts four months at most",
-  "errors.event_row": "Row {row} needs a name and dates such as 12/03/2027"
+  "errors.event_row": "Row {row} needs a name and dates such as 12/03/2027",
+  "report.neighbours": "Neighbours’ prices",
+  "about.neighbours": "What places nearby ask for the same things, noted by hand, beside what you ask.",
+  "neighbours.add": "Note a price",
+  "neighbours.save": "Save the price",
+  "neighbours.dish": "Our dish",
+  "neighbours.place": "Place",
+  "neighbours.their_price": "Their price",
+  "neighbours.seen": "Seen on",
+  "neighbours.ours": "Our price",
+  "neighbours.empty": "No neighbour’s price yet",
+  "neighbours.empty_body": "When you eat or pass by somewhere, note what they ask for a dish you sell too.",
+  "neighbours.compare": "You ask {ours}. The middle price nearby is {middle}.",
+  "neighbours.not_sold": "This dish is not on sale here now.",
+  "neighbours.dearer": "You are {percent} dearer.",
+  "neighbours.cheaper": "You are {percent} cheaper.",
+  "neighbours.same": "You ask the same as the middle.",
+  "neighbours.old": "noted long ago"
 }

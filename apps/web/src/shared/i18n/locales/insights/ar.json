@@ -814,5 +814,22 @@
   "forecast.town_more": "{titles}: أعلى من المعتاد بنسبة {percent}، وهي محسوبة",
   "forecast.town_less": "{titles}: أقل من المعتاد بنسبة {percent}، وهي محسوبة",
   "errors.event_too_long": "أقصى مدة للفعالية أربعة أشهر",
-  "errors.event_row": "الصف {row} يحتاج إلى اسم وتواريخ مثل 12/03/2027"
+  "errors.event_row": "الصف {row} يحتاج إلى اسم وتواريخ مثل 12/03/2027",
+  "report.neighbours": "أسعار الجيران",
+  "about.neighbours": "ما تطلبه المحال القريبة للأطباق نفسها، مدوّناً باليد، بجانب سعرك.",
+  "neighbours.add": "دوّن سعراً",
+  "neighbours.save": "احفظ السعر",
+  "neighbours.dish": "طبقنا",
+  "neighbours.place": "المكان",
+  "neighbours.their_price": "سعرهم",
+  "neighbours.seen": "رُئي في",
+  "neighbours.ours": "سعرنا",
+  "neighbours.empty": "لا توجد أسعار للجيران بعد",
+  "neighbours.empty_body": "حين تأكل أو تمر بمكان ما، دوّن ما يطلبونه لطبق تبيعه أنت أيضاً.",
+  "neighbours.compare": "سعرك {ours}. والسعر الأوسط في الجوار {middle}.",
+  "neighbours.not_sold": "هذا الطبق غير متاح للبيع هنا الآن.",
+  "neighbours.dearer": "سعرك أعلى بنسبة {percent}.",
+  "neighbours.cheaper": "سعرك أقل بنسبة {percent}.",
+  "neighbours.same": "سعرك مثل السعر الأوسط.",
+  "neighbours.old": "مدوّن منذ زمن"
 }
