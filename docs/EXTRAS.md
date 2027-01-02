@@ -20,7 +20,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E7 | Ask the menu: "something light without nuts under 60 dirhams", in any of the offered languages, answers only from real recipes | Sells more, helps tourists | idea |
 | E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | building (venue-booking): built, not yet on main |
 | E9 | Waiting list that fills gaps: a cancelled table is offered by WhatsApp to those waiting, first to answer and pay has it | No empty tables | building (venue-booking): built, not yet on main; WhatsApp never tried with Meta |
-| E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | idea |
+| E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | partly there |
 
 ## Regulars
 
@@ -76,9 +76,9 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E36 | Promoter truth: who really brought guests and what those spent, commission worked out | No arguments | partly there |
-| E37 | Bottle on the way: from the bar to the table, each hand-over scanned, measured against the stock | Stops theft | idea |
-| E38 | Crowd and licence count: people inside against the allowed number, from door and bills | Safety and licence | partly there |
+| E36 | Promoter truth: who really brought guests and what those spent, commission worked out | No arguments | done |
+| E37 | Bottle on the way: from the bar to the table, each hand-over scanned, measured against the stock | Stops theft | partly there |
+| E38 | Crowd and licence count: people inside against the allowed number, from door and bills | Safety and licence | done |
 
 ## Running it
 

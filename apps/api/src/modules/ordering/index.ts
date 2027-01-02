@@ -99,6 +99,7 @@ export {
   type GiftWatcher,
   onGiveAway,
 } from './application/money-rules.ts'
+export { openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
