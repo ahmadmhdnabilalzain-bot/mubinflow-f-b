@@ -154,6 +154,7 @@
   "diet.keto": "Keto",
   "diet.healthy": "Healthy",
   "diet.spicy": "Spicy",
+  "error.card_ended": "This table has a new code. Please scan the card on your table again.",
   "error.already_sent": "Part of your basket had already reached us. Check what is left and send it.",
   "error.unexpected": "Something went wrong. Please try again, or ask our staff.",
   "error.network": "No connection. Nothing is confirmed until you see it here. Check the internet on your phone.",

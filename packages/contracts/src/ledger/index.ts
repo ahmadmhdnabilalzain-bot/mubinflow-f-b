@@ -669,6 +669,8 @@ export const LedgerSettings = z.object({
   vatPeriodMonths: z.union([z.literal(1), z.literal(3)]),
   /** A month in which a quarterly VAT period starts. */
   vatFirstMonth: z.int().min(1).max(3),
+  /** The month the financial year ends with. Left out: December. */
+  yearEndMonth: z.int().min(1).max(12).optional(),
 })
 export type LedgerSettings = z.infer<typeof LedgerSettings>
 
@@ -708,6 +710,28 @@ export const BankReport = z.object({
   loansFils: z.int(),
 })
 export type BankReport = z.infer<typeof BankReport>
+
+export const FinancialYear = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  state: z.enum(['open', 'closed', 'filed']),
+  /** The last day has passed, so it can be closed. */
+  over: z.boolean(),
+  /** Income less costs. */
+  resultFils: z.int(),
+  /** The closing entry: what brings each income and cost account back to nothing. */
+  closing: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      nameAr: z.string(),
+      debitFils: z.int(),
+      creditFils: z.int(),
+    }),
+  ),
+})
+export type FinancialYear = z.infer<typeof FinancialYear>
+const YearEnd = z.object({ yearEnd: IsoDate })
 
 export const ledgerApi = {
   profitNow: endpoint({
@@ -781,6 +805,8 @@ export const ledgerApi = {
     body: z.object({
       date: IsoDate,
       branchId: Id.nullable(),
+      /** A correction dated in a closed financial year that is not filed yet. */
+      intoClosedYear: z.boolean().optional(),
       note: z.string().trim().min(2).max(300),
       lines: z.array(JournalLine).min(2).max(100),
     }),
@@ -803,6 +829,44 @@ export const ledgerApi = {
     summary: 'Up to which day the books are closed',
     access: 'ledger.view',
     response: z.object({ through: IsoDate.nullable(), lockedAt: IsoDateTime.nullable() }),
+  }),
+  years: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/years',
+    summary: 'The financial years, where each stands and what closing it moves',
+    access: 'ledger.view',
+    response: z.array(FinancialYear),
+  }),
+  closeYear: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/years/close',
+    summary: 'Close a financial year that is over',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: YearEnd,
+    response: Ok,
+  }),
+  reopenYear: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/years/reopen',
+    summary: 'Take the closing of a year back, before it is filed',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: YearEnd,
+    response: Ok,
+  }),
+  fileYear: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/years/file',
+    summary: 'Mark a closed year as filed: it changes no more',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: YearEnd,
+    response: Ok,
   }),
   closePeriod: endpoint({
     only: 'cloud',

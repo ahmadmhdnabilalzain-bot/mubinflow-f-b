@@ -5,7 +5,7 @@ import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { Badge } from '@/shared/ui'
-import { type BasketLine, estimate } from './basket.ts'
+import type { BasketLine } from './basket.ts'
 import { Allergy, BasketDetails, Details } from './basket-details.tsx'
 
 const TONES = { held: 'neutral', new: 'info', preparing: 'warn', ready: 'good', served: 'neutral' } as const
@@ -16,6 +16,7 @@ export function TicketPane({
   basket,
   items,
   allergies,
+  amountOf,
   onEdit,
   onStep,
   onLine,
@@ -24,6 +25,8 @@ export function TicketPane({
   basket: readonly BasketLine[]
   items: ReadonlyMap<string, SellableItem>
   allergies: readonly Allergen[]
+  /** At the price the line was added at. */
+  amountOf: (line: BasketLine) => number
   onEdit: (line: BasketLine) => void
   onStep: (line: BasketLine, by: 1 | -1) => void
   onLine: (line: OrderLine) => void
@@ -61,7 +64,7 @@ export function TicketPane({
                         </span>{' '}
                         {item ? localName(item) : ''}
                       </span>
-                      <span className="num">{format.amount(estimate(line, items))}</span>
+                      <span className="num">{format.amount(amountOf(line))}</span>
                     </span>
                     <BasketDetails line={line} items={items} allergies={allergies} />
                   </button>

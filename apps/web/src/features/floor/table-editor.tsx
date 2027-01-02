@@ -19,6 +19,7 @@ import {
   ConfirmDialog,
   SelectField,
   TextField,
+  Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -54,6 +55,7 @@ export function TableEditor({
   })
   const [problem, setProblem] = useState<string>()
   const [ask, setAsk] = useState<'remove' | 'code' | null>(null)
+  const [endVisits, setEndVisits] = useState(true)
   const refreshes = [floorApi.getPlan, floorApi.listTables]
   const save = useAction(floorApi.saveTable, { refreshes, onDone: () => toast('done', t('common:saved')) })
   const remove = useAction(floorApi.removeTable, { refreshes, onDone: onRemoved })
@@ -179,12 +181,15 @@ export function TableEditor({
       <ConfirmDialog
         open={ask === 'code'}
         onClose={() => setAsk(null)}
-        onConfirm={() => replace.mutate({ params: { id: table.id } })}
+        onConfirm={() => replace.mutate({ params: { id: table.id }, body: { endVisits } })}
         title={t('code.replace_title', { name: table.name })}
         body={t('code.replace_body')}
         action={t('code.replace')}
         busy={replace.isPending}
-      />
+      >
+        <Toggle label={t('code.end_visits')} checked={endVisits} onChange={setEndVisits} />
+        <p className="text-sm text-ink-soft">{t('code.end_visits_hint')}</p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={ask === 'remove'}
         onClose={() => setAsk(null)}

@@ -193,6 +193,35 @@ describe('the books with a server in the venue', () => {
     await clean()
   }, 60_000)
 
+  it('carries what a venue spent in a closed year, when the venue only comes back afterwards', async () => {
+    const owner = await login(servers.cloud)
+    const till = await login(servers.venue)
+    const carried = async () => {
+      const s = await owner.call(ledgerApi.statements, { query: { from: '2027-01-01', to: '2027-12-31' } })
+      return s.trialBalance
+        .filter((r) => r.code === '3100')
+        .reduce((n, r) => n + r.debitFils - r.creditFils, 0)
+    }
+    const before = await carried()
+    await servers.unplug()
+    await till.call(ledgerApi.addExpense, {
+      body: {
+        date: '2026-12-30',
+        accountId: await account(till, '6140'),
+        grossFils: 7_000,
+        vatFils: 0,
+        paidFrom: 'petty_cash',
+        branchId: servers.company.branchId,
+      },
+    })
+    // The cloud closes the year without having heard of it.
+    await owner.call(ledgerApi.closeYear, { body: { yearEnd: '2026-12-31' } })
+    servers.cable.plugIn()
+    await servers.settled()
+    await until('the late cost to be carried', async () => (await carried()) === before + 7_000)
+    await clean()
+  }, 60_000)
+
   it('holds the credit limit in the venue while it is offline, and adds it all up when it returns', async () => {
     const accountId = crypto.randomUUID()
     const owner = await login(servers.cloud)
