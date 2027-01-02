@@ -63,6 +63,20 @@ export async function listNames(
   }))
 }
 
+/** Whether this is a colleague who can be named for work in the branch, such as for a tip. */
+export async function mayWorkAt(ctx: Ctx, userId: string, branchId: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('identity.appUser as u')
+    .innerJoin('identity.userRole as r', 'r.userId', 'u.id')
+    .select('u.id')
+    .where('u.id', '=', userId)
+    .where('u.status', '=', 'active')
+    .where('u.deletedAt', 'is', null)
+    .where((eb) => eb.or([eb('r.branchId', 'is', null), eb('r.branchId', '=', branchId)]))
+    .executeTakeFirst()
+  return row !== undefined
+}
+
 async function getUser(ctx: Ctx, id: string): Promise<User> {
   const [user] = await listUsers(ctx, id)
   if (!user) throw notFound('Person')
@@ -240,11 +254,13 @@ export async function saveRole(ctx: Ctx, id: string, input: z.output<typeof Role
 }
 
 /** The first owner of the company: the person to write to about the account. */
-export async function ownerOf(ctx: Ctx): Promise<{ name: string; email: string | null } | null> {
+export async function ownerOf(
+  ctx: Ctx,
+): Promise<{ name: string; email: string | null; phone: string | null; language: string } | null> {
   const owner = await ctx.tx
     .selectFrom('identity.appUser as u')
     .innerJoin('identity.userRole as r', 'r.userId', 'u.id')
-    .select(['u.name', 'u.email'])
+    .select(['u.name', 'u.email', 'u.phone', 'u.language'])
     .where('r.builtinRole', '=', 'owner')
     .where('u.deletedAt', 'is', null)
     .orderBy('u.createdAt')

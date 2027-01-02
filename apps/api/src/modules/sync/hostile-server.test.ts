@@ -279,6 +279,66 @@ describe('a venue server that misbehaves', () => {
     }
   })
 
+  it('gains nothing by saying the cloud lost records and sending its own back', async () => {
+    const recovery = async () =>
+      (await node('GET', 'pull?after=999999999999')).json().recover as string | undefined
+    const id = (await recovery()) ?? ''
+    expect(id).not.toBe('')
+    const recoverWith = (rows: [string, Record<string, unknown>, 'INSERT' | 'DELETE'][], as = id) =>
+      node('POST', 'recover', {
+        recover: as,
+        changes: rows.map(([table, data, op]) => {
+          const version = Date.now() * 1_000 + 500_000_000
+          return {
+            table,
+            id: data.id,
+            op,
+            version,
+            node: about.nodeId,
+            data: op === 'DELETE' ? null : { ...data, row_version: version, row_node: about.nodeId },
+          }
+        }),
+      })
+
+    expect((await recoverWith([], crypto.randomUUID())).json().error.code).toBe('not_asked')
+
+    const user = await rowOf('identity.app_user', other)
+    const branch = (await stored(company, 'identity.branch', secondBranch)) ?? {}
+    const invoice = await rowOf('tax.invoice', company)
+    const forged = { ...invoice, id: crypto.randomUUID(), branch_id: secondBranch, number: 'B2-000555' }
+    const common = { company_id: company.companyId, id: crypto.randomUUID() }
+    const gateway = { ...common, provider: 'stripe' }
+    const licence = {
+      ...common,
+      branch_id: company.branchId,
+      body: 'nonsense',
+      signature: 'x',
+      public_key: 'x',
+    }
+    const passport = await saveDocument('a third passport')
+    await cloud.as(company, (ctx) => protectFile(ctx, passport, 'people.view_staff'))
+    const response = await recoverWith([
+      ['identity.app_user', { ...user, company_id: company.companyId, name: 'Stolen' }, 'INSERT'],
+      ['identity.branch', { ...branch, run_mode: 'venue', node_id: about.nodeId }, 'DELETE'],
+      ['tax.invoice', forged, 'INSERT'],
+      ['payments.gateway', gateway, 'INSERT'],
+      ['operator.licence', licence, 'INSERT'],
+      ['platform.file', { id: passport }, 'DELETE'],
+    ])
+    expect(response.statusCode).toBe(200)
+
+    expect((await rowOf('identity.app_user', other)).name).toBe(user.name)
+    expect(await stored(company, 'identity.branch', secondBranch)).toMatchObject({ run_mode: 'cloud' })
+    expect(await stored(company, 'tax.invoice', forged.id)).toBeUndefined()
+    expect(await stored(company, 'payments.gateway', gateway.id)).toBeUndefined()
+    expect(await stored(company, 'operator.licence', licence.id)).toBeUndefined()
+    expect(await stored(company, 'platform.file', passport)).toMatchObject({
+      permission: 'people.view_staff',
+    })
+    expect((await node('POST', 'recovered', { recover: id })).statusCode).toBe(200)
+    expect((await recoverWith([])).json().error.code).toBe('not_asked')
+  })
+
   it('gets nothing and decides nothing once it was replaced, but may deliver late sales for a while', async () => {
     const supplier = crypto.randomUUID()
     await company.owner.call(purchasingApi.saveSupplier, {

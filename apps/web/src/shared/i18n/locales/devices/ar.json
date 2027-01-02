@@ -149,6 +149,8 @@
   "display.order": "طلبكم",
   "display.open": "افتح شاشة العميل",
   "errors.printer_address": "اكتب العنوان مثل 192.168.1.50 أو 192.168.1.50:9100",
+  "errors.device_address": "اختر منفذًا أو طابعة في كمبيوتر الفرع، مثل COM3 أو /dev/usb/lp0 أو اسم الطابعة",
+  "errors.test_device": "أجهزة التجربة تعمل على خادم التجربة فقط",
   "errors.address_needed": "حدّد كيفية الوصول إليه",
   "errors.provider_needed": "اختر جهاز الدفع",
   "errors.spare_printer": "اختر طابعة أخرى كبديلة",

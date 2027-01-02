@@ -210,5 +210,13 @@
   "errors.wrong_password": "The password is not right.",
   "errors.person_needed": "Sign in as yourself first.",
   "branch.status_hint": "Paused: no new orders, guest orders or card sales until it is active again.",
-  "errors.branch_paused": "This branch is paused and is not selling."
+  "errors.branch_paused": "This branch is paused and is not selling.",
+  "security.title": "Sign-in security",
+  "security.two_step": "Owners and managers must use two-step sign-in",
+  "security.two_step_hint": "Anyone with office rights enters a code from their phone as well as their password. Set it up for yourself first. Tills with PINs do not change.",
+  "account.two_step_required": "Your company requires two-step sign-in. Set it up to continue.",
+  "home.two_step": "Protect your account: a password alone can be guessed or seen.",
+  "home.two_step_link": "Set up two-step sign-in",
+  "errors.two_step_first": "Set up two-step sign-in for yourself first, on your account page.",
+  "errors.two_step_required": "Set up two-step sign-in first."
 }

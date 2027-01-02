@@ -39,6 +39,28 @@ const filesOf = (s: Settings) => {
   }
 }
 
+/**
+ * Takes the certificate the app got from the cloud (apps/api, certificate-keeper.ts) into use, and says how it stands:
+ * when it changed, and once a day. Returns what to remember for the next look.
+ */
+export async function useCloudCertificate(
+  directory: string,
+  status: string,
+  secure: (certificate: Certificate) => Promise<void>,
+  last: { cert: string; noted: number },
+  now = new Date(),
+): Promise<{ cert: string; noted: number }> {
+  const file = path.join(directory, 'cloud-certificate.json')
+  if (!existsSync(file)) return last
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as Certificate & { name: string }
+  const changed = saved.cert !== last.cert
+  if (!changed && now.getTime() - last.noted < DAY) return last
+  if (changed) await secure({ key: saved.key, cert: saved.cert })
+  const ends = new Date(new X509Certificate(saved.cert).validTo)
+  writeStatus(status, 'certificate', true, `${ends.toISOString()} ${saved.name}`)
+  return { cert: saved.cert, noted: now.getTime() }
+}
+
 export function savedCertificate(s: Settings): (Certificate & { ends: Date }) | null {
   const files = filesOf(s)
   if (!existsSync(files.cert) || !existsSync(files.key)) return null

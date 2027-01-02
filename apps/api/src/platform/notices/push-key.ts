@@ -8,13 +8,13 @@ const NAME = 'vapid'
 
 async function load(services: Services): Promise<VapidKeys> {
   const read = () =>
-    withSystem(services.db, (tx) =>
+    withSystem(services.side, (tx) =>
       tx.selectFrom('platform.serverKey').selectAll().where('name', '=', NAME).executeTakeFirst(),
     )
   let row = await read()
   if (!row) {
     const made = generateVapidKeys()
-    await withSystem(services.db, (tx) =>
+    await withSystem(services.side, (tx) =>
       tx
         .insertInto('platform.serverKey')
         .values({

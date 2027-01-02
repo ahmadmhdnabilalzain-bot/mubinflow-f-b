@@ -1,3 +1,5 @@
+import { globSync } from 'node:fs'
+import { featureOfApi, featureOfPage } from '@mubinflow/contracts'
 import { describe, expect, it } from 'vitest'
 import {
   commission,
@@ -65,5 +67,25 @@ describe('money', () => {
   it('does not let credit go below nothing', () => {
     expect(creditLeft(5_000, 2_000)).toBe(3_000)
     expect(creditLeft(5_000, 9_000)).toBe(0)
+  })
+})
+
+describe('the nightlife add-on', () => {
+  it('covers every night screen, so a plan without it shows none of them', () => {
+    const pages = globSync('apps/web/src/pages/*/{night*,door,bar,vip,shisha,cloakroom}/route.ts')
+    expect(pages.length).toBeGreaterThanOrEqual(8)
+    for (const path of [
+      'nights',
+      'nights/:id',
+      'settings/nightlife',
+      'pos/door',
+      'pos/bar',
+      'pos/vip',
+      'pos/shisha',
+      'pos/cloakroom',
+    ]) {
+      expect(featureOfPage(path), path).toBe('nightlife')
+    }
+    expect(featureOfApi('/nightlife/tabs')).toBe('nightlife')
   })
 })

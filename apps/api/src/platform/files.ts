@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Permission } from '@mubinflow/contracts'
@@ -30,8 +31,10 @@ export class FileStore {
   async write(id: string, data: Buffer, variant = ''): Promise<void> {
     const target = this.#pathOf(id, variant)
     await mkdir(path.dirname(target), { recursive: true })
-    await writeFile(`${target}.tmp`, data)
-    await rename(`${target}.tmp`, target)
+    // A name of its own: two requests may make the same copy at once, and each renames what it wrote.
+    const part = `${target}.${randomUUID()}.tmp`
+    await writeFile(part, data)
+    await rename(part, target)
   }
 
   /** Asked for files that are not here. Set by the sync module on a venue server. */

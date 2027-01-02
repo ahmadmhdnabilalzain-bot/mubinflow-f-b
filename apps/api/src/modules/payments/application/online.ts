@@ -41,6 +41,7 @@ export interface OnlinePaymentStatus {
   tipFils: number
   /** Once the check is paid in full. */
   invoiceId?: string
+  checkId?: string
 }
 
 const withParam = (path: string, param: string) => `${path}${path.includes('?') ? '&' : '?'}${param}`
@@ -320,6 +321,7 @@ export async function onlinePayment(ctx: Ctx, paymentId: string): Promise<Online
     amountFils: attempt.amountFils,
     tipFils: attempt.tipFils,
     ...(invoiceId ? { invoiceId } : {}),
+    ...(attempt.checkId ? { checkId: attempt.checkId } : {}),
   }
 }
 

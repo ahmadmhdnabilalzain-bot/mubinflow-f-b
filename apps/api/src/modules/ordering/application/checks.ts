@@ -7,6 +7,7 @@ import {
   type SplitInput,
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
+import { SIMPLIFIED_INVOICE_LIMIT } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -113,6 +114,8 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
 
 /** What payments needs to know about a check to take money for it. Reads only. */
 export interface CheckForPayment {
+  /** Money must not be taken until the buyer's address is added. */
+  buyerNeedsAddress: boolean
   checkId: string
   orderId: string
   orderNumber: number
@@ -161,6 +164,8 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     orderNumber: found.number,
     checkNumber: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
+    // A registered company above the limit gets a full invoice, which cannot be issued without their address.
+    buyerNeedsAddress: needsAddress(check.row.buyer as Buyer | null, check.totals.totalFils),
     rest: check.row.rest,
     totalFils: check.totals.totalFils,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
@@ -182,6 +187,9 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     })),
   }
 }
+
+const needsAddress = (buyer: Buyer | null, totalFils: number) =>
+  !!buyer?.trn && !buyer.address && totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils
 
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
 async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
@@ -513,60 +521,6 @@ export async function applyPayment(
   })
   await touched(ctx, order.id)
   return { openFils: 0, invoiceId: closed.invoice?.id ?? null, ...closed }
-}
-
-/**
- * Closes a check that was only partly paid, as when a guest walked out after their card gave less than the bill.
- * What is missing becomes a discount on the whole order with the reason, so the invoice says what was received.
- */
-export async function settleShort(ctx: Ctx, checkId: string, reason: string): Promise<void> {
-  const { order, state, check } = await lockCheck(ctx, checkId)
-  openCheck(check)
-  const paid = check.paidFils
-  if (paid <= 0 || check.openFils <= 0)
-    throw conflict('nothing_to_write_off', 'There is nothing to write off')
-  const lineFils = check.shares.reduce((s, x) => s + x.amountFils, 0)
-  const existing = state.discounts.find((d) => d.lineId === null && !d.removedAt)
-  if (existing && existing.kind !== 'amount') {
-    throw conflict('discount_in_the_way', 'Remove the discount on the whole order first')
-  }
-  const missing = Math.ceil((check.openFils * lineFils) / check.totals.totalFils)
-  await resetSplit(ctx, state)
-  const now = ctx.now.toISOString()
-  if (existing) {
-    await ctx.tx
-      .updateTable('ordering.discount')
-      .set({ removedAt: now, removedBy: ctx.actor.name })
-      .where('id', '=', existing.id)
-      .execute()
-  }
-  await ctx.tx
-    .insertInto('ordering.discount')
-    .values({
-      id: ctx.newId(),
-      companyId: ctx.companyId,
-      branchId: ctx.branch,
-      orderId: order.id,
-      lineId: null,
-      kind: 'amount',
-      value: (existing?.value ?? 0) + missing,
-      reason,
-      givenBy: ctx.actor.name,
-      approvedBy: ctx.approvedBy,
-      approvedByName: null,
-    })
-    .execute()
-  await ctx.audit('ordering.written_off', {
-    entity: 'order',
-    entityId: order.id,
-    details: { number: order.number, missingFils: check.openFils, reason },
-  })
-  const after = await loadState(ctx, order)
-  const again = after.checks.find((c) => c.row.id === checkId)
-  if (!again) throw conflict('check_changed', 'The bill was split again. Look at it once more')
-  // Rounding of fees and VAT can leave a few fils, which the invoice shows as rounding.
-  await closeCheck(ctx, order, after, again, { roundingFils: paid - again.totals.totalFils })
-  await touched(ctx, order.id)
 }
 
 /** A check with nothing to pay, such as a meal given free, still gets its invoice. */

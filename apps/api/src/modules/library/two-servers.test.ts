@@ -15,6 +15,8 @@ const addition = (keys: string[]): LibraryAddition => ({
   confirmed: false,
   recipes: true,
   ingredients: [],
+  options: true,
+  groups: [],
   dishes: keys.map((key) => ({ key, priceFils: 3_000 })),
 })
 

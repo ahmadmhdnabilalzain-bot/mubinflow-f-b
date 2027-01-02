@@ -269,6 +269,14 @@ export const TakePayment = z.object({
 })
 export type TakePayment = z.input<typeof TakePayment>
 
+export const CollectAccountInput = z.object({
+  /** Made by the till, once: sent again, the money is not counted again. */
+  paymentId: Id,
+  method: z.enum(['cash', 'card', 'bank_transfer']),
+  amountFils: z.int().positive(),
+})
+export type CollectAccountInput = z.infer<typeof CollectAccountInput>
+
 export const PayResult = z.object({
   changeFils: z.int(),
   openFils: z.int(),
@@ -498,6 +506,17 @@ export const paymentsApi = {
     scope: 'branch',
     params: IdParams,
     response: PayView,
+  }),
+  collectAccount: endpoint({
+    method: 'POST',
+    path: '/payments/house-accounts/:id/collect',
+    summary: 'Money a customer account brings to the till',
+    access: 'payments.take',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: CollectAccountInput,
+    response: Ok,
   }),
   pay: endpoint({
     method: 'POST',

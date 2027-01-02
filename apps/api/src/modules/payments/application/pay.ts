@@ -4,10 +4,12 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer, printReceipt } from '../../devices/index.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
+import { mayWorkAt } from '../../identity/index.ts'
+import { chargeHouseAccount } from '../../ledger/index.ts'
 import { applyPayment, type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
-import { findPayment, lockCheckMoney, payCheck, reservedFils } from './money.ts'
+import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
 import { appliedReward } from './rewards.ts'
 import { tillSettings } from './settings.ts'
 import { myShift, requireShift } from './shift.ts'
@@ -19,10 +21,21 @@ async function foundCheck(ctx: Ctx, checkId: string): Promise<CheckForPayment> {
 }
 
 /** The check, when this much of it can be taken now. Call with the check's money locked. */
+/** A tip is money owed to a person, so it names somebody who works here. */
+export async function requireTipPerson(ctx: Ctx, userId: string | null | undefined): Promise<void> {
+  if (userId && !(await mayWorkAt(ctx, userId, ctx.branch))) {
+    throw invalid('tip_person', 'Choose somebody who works in this branch for the tip')
+  }
+}
+
 export async function takable(ctx: Ctx, checkId: string, amountFils: number): Promise<CheckForPayment> {
   if (amountFils <= 0) throw invalid('bad_amount', 'The amount must be more than nothing')
   const check = await foundCheck(ctx, checkId)
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
+  // Before a card is charged: the invoice could not be issued after.
+  if (check.buyerNeedsAddress) {
+    throw invalid('buyer_address_needed', 'Add the company address before taking the money')
+  }
   const free = check.openFils - (await reservedFils(ctx, checkId))
   // Cash rounded up to the coin may be a few fils more than is open.
   const { coinFils } = await tillSettings(ctx)
@@ -190,6 +203,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
   }
   for (const guard of methodGuards) await guard(ctx, input.method)
   const check = await takable(ctx, checkId, input.amountFils)
+  await requireTipPerson(ctx, input.tipFor)
   const cash = input.method === 'cash'
   const shift = cash ? await requireShift(ctx) : await myShift(ctx)
 
@@ -218,6 +232,16 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     if (!input.detail) throw invalid('detail_required', 'Say whose it is')
   }
   const valueAccountId = await takeFromValue(ctx, input)
+  // The ledger refuses a bill the account may not take, before anything is written.
+  if (input.method === 'house_account') {
+    await chargeHouseAccount(ctx, {
+      accountId: input.accountId,
+      paymentId: input.paymentId,
+      amountFils: amountFils + input.tipFils,
+      number: String(check.orderNumber),
+      date: await today(ctx),
+    })
+  }
   await payCheck(
     ctx,
     {

@@ -25,6 +25,7 @@ export {
   receiveForAccount,
   receivePayment,
 } from './application/from-account.ts'
+export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
   closeOpenPayments,
   type OnlinePaymentRequest,
@@ -34,7 +35,7 @@ export {
   startOnlinePayment,
 } from './application/online.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
-export { returnStoredMoney } from './application/refunds.ts'
+export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { cashRounding } from './application/settings.ts'
 
 async function checkOnPayments(ctx: Ctx) {
