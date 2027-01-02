@@ -457,7 +457,7 @@
   "returnables.count": "Count",
   "returnables.counted": "How many are here",
   "returnables.count_note": "What is missing is written off with its deposit.",
-  "returnables.how_many": "How many",
+  "returnables.quantity": "How many",
   "returnables.bill": "Bill",
   "returnables.no_bill": "No deposit charged",
   "returnables.bill_line": "Bill {number}: {amount}",
