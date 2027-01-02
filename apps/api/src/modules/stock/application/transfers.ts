@@ -470,14 +470,17 @@ export async function moveTransfer(
       })),
       day,
     )
-    const valueFils = microToFils(arrived.reduce((s, a) => s + costOf(a.qty, a.line.unitCostMicro ?? 0), 0))
-    if (valueFils !== 0) {
-      await ctx.emit('stock.value_changed', {
-        sourceId: id,
-        kind: 'transfer_in',
-        valueFils,
-        businessDay: day,
-      })
+    // Everything that left comes off the way. What is not there when it is taken in is a difference, as at a count.
+    const worth = (of: (a: (typeof arrived)[number]) => number) =>
+      microToFils(arrived.reduce((s, a) => s + costOf(of(a), a.line.unitCostMicro ?? 0), 0))
+    const left = worth((a) => a.line.sentQty ?? 0)
+    const short = left - worth((a) => a.qty)
+    for (const [kind, valueFils] of [
+      ['transfer_in', left],
+      ['count', -short],
+    ] as const) {
+      if (valueFils === 0) continue
+      await ctx.emit('stock.value_changed', { sourceId: id, kind, valueFils, businessDay: day })
     }
     await set('received')
     if (arrived.some(({ line, qty }) => qty < (line.sentQty ?? 0)))

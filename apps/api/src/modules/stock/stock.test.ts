@@ -969,3 +969,43 @@ describe('an equal record whose answer this screen never saw', () => {
     expect(await count()).toBe(3)
   })
 })
+
+describe('a transfer that arrives short', () => {
+  it('leaves nothing on the way: what is missing is a stock difference', async () => {
+    const owner = w.company.owner
+    const other = await owner.call(identityApi.createBranch, {
+      body: { name: 'Second', emirate: 'DXB', venueTypes: ['restaurant'] },
+    })
+    const there = new Client(t.app, {
+      token: owner.token as string,
+      branchId: other.id,
+      companyId: w.company.companyId,
+    })
+    await owner.call(api.createTransfer, {
+      body: { direction: 'send', otherBranchId: other.id, lines: [{ ingredientId: w.beef, qty: 2_000_000 }] },
+    })
+    const [sent] = await there.call(api.transfers)
+    await there.call(api.moveTransfer, {
+      params: { id: sent?.id ?? '' },
+      body: {
+        action: 'receive',
+        lines: [{ ingredientId: w.beef, qty: 1_500_000 }],
+        reason: 'A box is missing',
+      },
+    })
+    await t.drainEvents()
+    const held = (key: string) =>
+      t.as(w.company, async ({ tx }) => {
+        const rows = await tx
+          .selectFrom('ledger.line as l')
+          .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
+          .select(['l.debitFils', 'l.creditFils'])
+          .where('a.key', '=', key)
+          .execute()
+        return rows.reduce((s, r) => s + r.debitFils - r.creditFils, 0)
+      })
+    expect(await held('stock_transit')).toBe(0)
+    // 500 g at AED 40 a kilo.
+    expect(await held('stock_differences')).toBe(2_000)
+  })
+})
