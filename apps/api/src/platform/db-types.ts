@@ -5381,6 +5381,7 @@ export interface OrderingTraining {
   screenId: string | null
   screenName: string | null
   live: Generated<boolean>
+  drill: 'no_card' | 'no_internet' | null
 }
 
 export interface OrderingUnsentBasket {

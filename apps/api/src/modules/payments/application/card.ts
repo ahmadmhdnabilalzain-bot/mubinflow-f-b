@@ -11,7 +11,7 @@ import {
   type TerminalPayment,
   terminalPayment,
 } from '../../devices/index.ts'
-import { applyPayment, checkForPayment } from '../../ordering/index.ts'
+import { applyPayment, checkForPayment, drillHere } from '../../ordering/index.ts'
 import { cardSeen } from '../infrastructure/card.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
@@ -52,6 +52,9 @@ export async function startCard(
   // A practice bill never reaches the terminal, and nothing is written down about it here.
   const practised = await checkForPayment(ctx, checkId)
   if (practised?.practice) {
+    if ((await drillHere(ctx)) === 'no_card') {
+      throw conflict('drill_no_card', 'The card machine is down in this drill. Take cash')
+    }
     const done = await applyPayment(ctx, checkId, { ...input, method: 'card' })
     return { id: input.paymentId, state: 'paid', openFils: done.openFils, invoiceId: null }
   }

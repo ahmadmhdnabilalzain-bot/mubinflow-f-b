@@ -1,4 +1,4 @@
-import type { Channel, EventName, EventPayload, PracticeStatus } from '@mubinflow/contracts'
+import type { Channel, DrillKind, EventName, EventPayload, PracticeStatus } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch, getCompany, getDevice } from '../../identity/index.ts'
@@ -12,6 +12,7 @@ import { loadStates, type OrderRow, sumTotals } from './state.ts'
 
 /** A training shift ends by itself: a working day while a venue is being set up, a short lesson once it sells. */
 const HOURS = { setup: 12, live: 2 }
+const DRILL_MINUTES = 10
 
 /** Orders that arrive from outside are somebody's real food and money, whoever is looking at the screen. */
 const NEVER_PRACTICE: readonly Channel[] = ['table_qr', 'web', 'kiosk', 'aggregator']
@@ -19,7 +20,7 @@ const NEVER_PRACTICE: readonly Channel[] = ['table_qr', 'web', 'kiosk', 'aggrega
 const running = (ctx: Ctx) =>
   ctx.tx
     .selectFrom('ordering.training')
-    .select(['id', 'userId', 'userName', 'startedAt', 'endsAt', 'screenId'])
+    .select(['id', 'userId', 'userName', 'startedAt', 'endsAt', 'screenId', 'drill'])
     .where('branchId', '=', ctx.branch)
     .where('endedAt', 'is', null)
     .where('endsAt', '>', ctx.now.toISOString())
@@ -28,7 +29,9 @@ const running = (ctx: Ctx) =>
 const screenOf = (ctx: Ctx) => ctx.actor.deviceId ?? ctx.actor.sessionId
 
 /** The training shift of the person on this screen, if one is running. */
-export async function myTraining(ctx: Ctx): Promise<{ id: string; endsAt: string } | null> {
+export async function myTraining(
+  ctx: Ctx,
+): Promise<{ id: string; endsAt: string; drill: string | null } | null> {
   const screen = screenOf(ctx)
   // Work on the whole company, such as the menu, is not done in a branch and is never practice.
   if (ctx.actor.kind !== 'user' || !ctx.actor.id || !screen || !ctx.branchId) return null
@@ -37,6 +40,31 @@ export async function myTraining(ctx: Ctx): Promise<{ id: string; endsAt: string
     .where('screenId', '=', screen)
     .executeTakeFirst()
   return row ?? null
+}
+
+/** What the drill on this screen pretends is gone. Null: no drill. */
+export async function drillHere(ctx: Ctx): Promise<DrillKind | null> {
+  return ((await myTraining(ctx))?.drill as DrillKind | undefined) ?? null
+}
+
+/** Whether something was sent to the kitchen in a shift, and whether a bill was paid off. */
+async function doneIn(ctx: Ctx, trainingId: string): Promise<PracticeStatus['done']> {
+  const sent = await ctx.tx
+    .selectFrom('ordering.guestOrder as o')
+    .innerJoin('ordering.ticket as t', 't.orderId', 'o.id')
+    .select('o.id')
+    .where('o.trainingId', '=', trainingId)
+    .limit(1)
+    .executeTakeFirst()
+  const paid = await ctx.tx
+    .selectFrom('ordering.guestOrder as o')
+    .innerJoin('ordering.guestCheck as c', 'c.orderId', 'o.id')
+    .select('o.id')
+    .where('o.trainingId', '=', trainingId)
+    .where('c.status', '=', 'paid')
+    .limit(1)
+    .executeTakeFirst()
+  return { sent: sent !== undefined, paid: paid !== undefined }
 }
 
 /** The id of that shift, for a module that has to hand it to ordering later, as a seated booking does. */
@@ -135,6 +163,8 @@ export async function practiceStatus(ctx: Ctx): Promise<PracticeStatus> {
   const mine = await myTraining(ctx)
   return {
     on: mine !== null,
+    drill: (mine?.drill as DrillKind | null | undefined) ?? null,
+    done: mine?.drill ? await doneIn(ctx, mine.id) : { sent: false, paid: false },
     endsAt: mine?.endsAt ?? null,
     people: people.map(({ userId, userName, startedAt, endsAt }) => ({
       userId,
@@ -184,11 +214,14 @@ async function finish(ctx: Ctx, which: { userId: string } | { expired: true }): 
     'userId' in which
       ? query.where('userId', '=', which.userId)
       : query.where('endsAt', '<=', ctx.now.toISOString())
-  const ended = await query.returning(['id', 'userName', 'live']).execute()
+  const ended = await query.returning(['id', 'userName', 'live', 'drill']).execute()
   for (const shift of ended) {
     const made = await madeIn(ctx, shift.id)
+    const drilled = shift.drill ? { drill: shift.drill, ...(await doneIn(ctx, shift.id)) } : {}
     await putAwayShift(ctx, shift.id)
-    await ctx.audit('ordering.practice_stopped', { details: { name: shift.userName, ...made } })
+    await ctx.audit('ordering.practice_stopped', {
+      details: { name: shift.userName, ...made, ...drilled },
+    })
     if (!shift.live) continue
     await ctx.notify({
       kind: 'ordering.practice_ended',
@@ -211,7 +244,7 @@ async function finish(ctx: Ctx, which: { userId: string } | { expired: true }): 
  * Starts practising on the screen in hand, and on no other: the person who takes over a shared till signs in as
  * themselves and sells for real.
  */
-export async function startPractice(ctx: Ctx): Promise<PracticeStatus> {
+export async function startPractice(ctx: Ctx, drill?: DrillKind): Promise<PracticeStatus> {
   const userId = ctx.actor.id
   const screenId = screenOf(ctx)
   if (ctx.actor.kind !== 'user' || !userId || !screenId) throw notFound('Person')
@@ -219,7 +252,8 @@ export async function startPractice(ctx: Ctx): Promise<PracticeStatus> {
   await finish(ctx, { userId })
   const live = await selling(ctx)
   const id = ctx.newId()
-  const endsAt = new Date(ctx.now.getTime() + HOURS[live ? 'live' : 'setup'] * 3_600_000).toISOString()
+  const minutes = drill ? DRILL_MINUTES : HOURS[live ? 'live' : 'setup'] * 60
+  const endsAt = new Date(ctx.now.getTime() + minutes * 60_000).toISOString()
   const screenName = ctx.actor.deviceId ? (await getDevice(ctx, ctx.actor.deviceId))?.name : null
   await ctx.tx
     .insertInto('ordering.training')
@@ -235,6 +269,7 @@ export async function startPractice(ctx: Ctx): Promise<PracticeStatus> {
       screenId,
       screenName,
       live,
+      drill: drill ?? null,
     })
     .execute()
   await ctx.audit('ordering.practice_started', {

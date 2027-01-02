@@ -711,7 +711,15 @@ const LineParams = IdParams
 const branch = { scope: 'branch' } as const
 const take = { ...branch, access: 'ordering.take_orders' } as const
 
+/** What a fire drill pretends is gone. */
+export const DrillKind = z.enum(['no_card', 'no_internet'])
+export type DrillKind = z.infer<typeof DrillKind>
+
 export const PracticeStatus = z.object({
+  /** The asker's practice is a ten-minute drill. */
+  drill: DrillKind.nullable().default(null),
+  /** What of the drill has been done. */
+  done: z.object({ sent: z.boolean(), paid: z.boolean() }).default({ sent: false, paid: false }),
   /** Whether the person asking is practising in this branch. */
   on: z.boolean(),
   endsAt: IsoDateTime.nullable(),
@@ -738,7 +746,7 @@ export const orderingApi = {
     // A waiter starts on the shared till and a manager puts in their PIN.
     approval: true,
     scope: 'branch',
-    body: z.object({}),
+    body: z.object({ drill: DrillKind.optional() }),
     response: PracticeStatus,
   }),
   stopPractice: endpoint({

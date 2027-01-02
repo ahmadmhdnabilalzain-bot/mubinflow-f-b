@@ -109,6 +109,7 @@ export {
 export { openBillIds, openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export {
+  drillHere,
   hasPractisedSale,
   isPractising,
   practiceShift,
