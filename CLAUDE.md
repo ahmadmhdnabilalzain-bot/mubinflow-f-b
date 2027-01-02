@@ -12,15 +12,16 @@ Anything less is reported as "not done", with what is missing. Never skip, weake
 
 ## Commands
 
-|                                      |                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------ |
-| `pnpm install`, `pnpm db:start`      | Set up. Starts PostgreSQL locally                                        |
-| `pnpm dev`                           | API on 4000, screens on 5173                                             |
-| `pnpm fix`, `pnpm typecheck`         | Format, lint, types                                                      |
-| `pnpm test`, `npx vitest run <path>` | Unit and database tests                                                  |
-| `pnpm build && pnpm e2e`             | Browser tests on the production build                                    |
-| `pnpm shots /path ...`               | Pictures of pages in both languages, desktop and phone, in `.data/shots` |
-| `pnpm db:types`                      | After adding a migration: applies it and regenerates `db-types.ts`       |
+|                                      |                                                                                        |
+| ------------------------------------ | -------------------------------------------------------------------------------------- |
+| `pnpm install`, `pnpm db:start`      | Set up. Starts PostgreSQL locally                                                      |
+| `pnpm dev`                           | API on 4000, screens on 5173                                                           |
+| `pnpm fix`, `pnpm typecheck`         | Format, lint, types                                                                    |
+| `pnpm test`, `npx vitest run <path>` | Unit and database tests                                                                |
+| `pnpm build && pnpm e2e`             | Browser tests on the production build                                                  |
+| `pnpm shots /path ...`               | Pictures of pages in both languages, desktop and phone, in `.data/shots`               |
+| `bash deploy/test.sh <image>`        | Installs the product in containers, backs up, restores and updates (`docs/INSTALL.md`) |
+| `pnpm db:types`                      | After adding a migration: applies it and regenerates `db-types.ts`                     |
 
 Several working copies on one machine: run `bash scripts/workspace.sh <number>` once in each. It writes `.env` with an own database and ports.
 
@@ -51,10 +52,12 @@ Modules use each other only through `modules/<other>/index.ts` or events. Never 
 - One sale starts from one event: `tax.invoice_issued` carries the whole invoice. Ledger, guests, loyalty and reports build on it. Event shapes in `contracts` are agreements between modules: add optional fields if you must, never change or remove one.
 - When two people could change the same thing, lock the row (`forUpdate()`) or the rule (`ctx.lock('name')`) before reading it.
 - Invoices, payments, stock movements, journal entries and logs are only added. Mistakes are corrected with new records.
+- A row with a `platform.stable_id` is inserted with `onConflict((c) => c.doNothing())` and no columns, or after a `ctx.lock`. With columns PostgreSQL forgives a clash on those only, and the id clashes too when two people do it at once.
 - Event handlers can run twice. Make the second run harmless: a unique key on the source event or document.
-- A branch can run on its own server and sync with the cloud (`docs/modules/sync.md`). So: recurring work names who runs it (`each: 'company' | 'branch' | 'server'`), unique keys on shared tables include the branch or use `platform.stable_id`, figures filled by event handlers are worked out again on `sync.rows_arrived`, and a branch never writes `'up'` rows of another branch.
+- A branch can run on its own server and sync with the cloud (`docs/modules/sync.md`). So: recurring work names who runs it (`each: 'company' | 'branch' | 'server'`), unique keys on shared tables include the branch or use `platform.stable_id`, figures filled by event handlers are worked out again on `sync.rows_arrived`, and a branch never writes `'up'` rows of another branch. Which rows a venue receives depends on their `branch_id`: see the table in `sync.md` before you design tables.
 - Work of the whole company that must be done in one place, such as filing a VAT return, is an endpoint with `only: 'cloud'`. A handler checks `runsCompanyWork(ctx)` or `runsThisBranch(ctx)` first (`platform/responsibility.ts`). Addresses for guests start with `services.guestUrl()`.
 - Secrets in the database go through `ctx.seal()`, `ctx.unseal()` and `ctx.keyedHash()`. Never use `config.secretKey` for them: every server has another one.
+- A record that takes in a private upload, such as a passport scan, calls `protectFile(ctx, fileId, permission)`. Otherwise any colleague with the address can open it.
 - Public endpoints carry a `limit`. A module whose records can change on two servers has a `two-servers.test.ts`, like reservations.
 - Numbers that come from the law carry a start date and a source, and live in `packages/uae-rules`. When the research says a rule is uncertain, make it a setting that asks.
 - Errors: `throw invalid('code', 'Sentence')`. The code gets a text in both languages as `errors.<code>`.

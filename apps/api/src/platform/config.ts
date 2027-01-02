@@ -9,8 +9,8 @@ const Env = z.object({
   MF_NODE_KIND: z.enum(['cloud', 'venue']).default('cloud'),
   /** Used by the running app: limited rights, tenant isolation applies. */
   MF_DATABASE_URL: z.string().default('postgres://mubinflow_app:mubinflow_app@localhost:5432/mubinflow_dev'),
-  /** Used only for migrations. */
-  MF_ADMIN_DATABASE_URL: z.string().default('postgres://mubinflow:mubinflow@localhost:5432/mubinflow_dev'),
+  /** The owner of the database. Only the migrate step gets it: a server that runs for real never knows it. */
+  MF_ADMIN_DATABASE_URL: z.string().optional(),
   MF_DATA_DIR: z.string().default(path.resolve(import.meta.dirname, '../../../../.data')),
   /** Encrypts stored secrets. 32 bytes in hex. */
   MF_SECRET_KEY: z
@@ -37,7 +37,7 @@ export interface Config {
   host: string
   nodeKind: 'cloud' | 'venue'
   databaseUrl: string
-  adminDatabaseUrl: string
+  adminDatabaseUrl: string | null
   dataDir: string
   secretKey: Buffer
   publicUrl: string
@@ -49,19 +49,37 @@ export interface Config {
 }
 
 const DEVELOPMENT_KEY = '11'.repeat(32)
+const DEVELOPMENT_ADMIN_URL = 'postgres://mubinflow:mubinflow@localhost:5432/mubinflow_dev'
 
-export function loadConfig(source: Record<string, string | undefined> = process.env): Config {
-  const env = Env.parse(source)
-  if (env.NODE_ENV === 'production' && !env.MF_SECRET_KEY) {
-    throw new Error('MF_SECRET_KEY is required in production')
+/** What is public in this repository must never protect a real restaurant. */
+function refuseDevelopmentValues(source: Record<string, string | undefined>): void {
+  const password = (url: string | undefined) => (url ? new URL(url).password : '')
+  const unsafe = [
+    (!source.MF_SECRET_KEY || source.MF_SECRET_KEY === DEVELOPMENT_KEY) && 'MF_SECRET_KEY',
+    ['', 'mubinflow_app'].includes(password(source.MF_DATABASE_URL)) && 'MF_DATABASE_URL',
+    source.MF_ADMIN_DATABASE_URL !== undefined &&
+      ['', 'mubinflow'].includes(password(source.MF_ADMIN_DATABASE_URL)) &&
+      'MF_ADMIN_DATABASE_URL',
+    !source.MF_PUBLIC_URL && 'MF_PUBLIC_URL',
+  ].filter((name) => name !== false)
+  if (unsafe.length > 0) {
+    throw new Error(`Set your own value for ${unsafe.join(', ')} before using this server for real`)
   }
+}
+
+export function loadConfig(given: Record<string, string | undefined> = process.env): Config {
+  // A setting left empty is not set.
+  const source = Object.fromEntries(Object.entries(given).filter(([, value]) => value))
+  const env = Env.parse(source)
+  if (env.NODE_ENV === 'production') refuseDevelopmentValues(source)
   return {
     env: env.NODE_ENV,
     port: env.MF_PORT,
     host: env.MF_HOST,
     nodeKind: env.MF_NODE_KIND,
     databaseUrl: env.MF_DATABASE_URL,
-    adminDatabaseUrl: env.MF_ADMIN_DATABASE_URL,
+    adminDatabaseUrl:
+      env.MF_ADMIN_DATABASE_URL ?? (env.NODE_ENV === 'production' ? null : DEVELOPMENT_ADMIN_URL),
     dataDir: env.MF_DATA_DIR,
     secretKey: Buffer.from(env.MF_SECRET_KEY ?? DEVELOPMENT_KEY, 'hex'),
     publicUrl: env.MF_PUBLIC_URL.replace(/\/$/, ''),

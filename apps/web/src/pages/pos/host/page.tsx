@@ -28,7 +28,16 @@ import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
-import { Button, ConfirmDialog, EmptyState, IconButton, QueryView, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  LinkButton,
+  QueryView,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 import { FloorPlan } from '@/widgets/floor-plan'
 
 const VIEWS = ['list', 'timeline', 'floor'] as const
@@ -185,9 +194,9 @@ function Day({
         body={t('no_tables_body')}
         action={
           <Can permission="floor.manage">
-            <Link to="/floor" className="inline-flex min-h-14 items-center underline">
+            <LinkButton to="/floor" size="lg">
               {t('set_up_tables')}
-            </Link>
+            </LinkButton>
           </Can>
         }
       />

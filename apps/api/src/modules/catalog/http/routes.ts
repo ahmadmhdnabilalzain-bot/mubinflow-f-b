@@ -1,0 +1,63 @@
+import { catalogApi as api } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import { availabilityBoard, getSettings, saveSettings, setAvailability } from '../application/availability.ts'
+import { archiveGroup, listGroups, saveGroup } from '../application/groups.ts'
+import { importItems } from '../application/import.ts'
+import { itemIndex } from '../application/item-index.ts'
+import { copyItem, createItem, getItem, itemRows, setItemStatus, updateItem } from '../application/items.ts'
+import * as menus from '../application/menus.ts'
+import * as prices from '../application/prices.ts'
+import { printableMenu } from '../application/print.ts'
+import { sellableMenu } from '../application/sellable-menu.ts'
+
+export function catalogRoutes(implement: Implement): void {
+  implement(api.itemIndex, itemIndex)
+  implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
+
+  implement(api.listMenus, (ctx) => menus.listMenus(ctx))
+  implement(api.getMenu, (ctx, { params }) => menus.getMenu(ctx, params.id))
+  implement(api.createMenu, (ctx, { body }) => menus.createMenu(ctx, body))
+  implement(api.updateMenu, (ctx, { params, body }) => menus.updateMenu(ctx, params.id, body))
+  implement(api.copyMenu, (ctx, { params }) => menus.copyMenu(ctx, params.id))
+  implement(api.publishMenu, (ctx, { params }) => menus.publishMenu(ctx, params.id))
+  implement(api.unpublishMenu, (ctx, { params }) => menus.setMenuStatus(ctx, params.id, 'draft'))
+  implement(api.archiveMenu, (ctx, { params }) => menus.setMenuStatus(ctx, params.id, 'archived'))
+  implement(api.reorderMenus, (ctx, { body }) => menus.reorderMenus(ctx, body.ids))
+  implement(api.checkMenu, (ctx, { params }) => menus.checkOneMenu(ctx, params.id))
+  implement(api.createSection, (ctx, { params, body }) => menus.createSection(ctx, params.id, body))
+  implement(api.updateSection, (ctx, { params, body }) => menus.updateSection(ctx, params.id, body))
+  implement(api.deleteSection, (ctx, { params }) => menus.deleteSection(ctx, params.id))
+  implement(api.reorderSections, (ctx, { params, body }) => menus.reorderSections(ctx, params.id, body.ids))
+  implement(api.addToSection, (ctx, { params, body }) => menus.addToSection(ctx, params.id, body.itemIds))
+  implement(api.removeFromSection, (ctx, { params, body }) =>
+    menus.removeFromSection(ctx, params.id, body.itemId),
+  )
+  implement(api.reorderItems, (ctx, { params, body }) => menus.reorderItems(ctx, params.id, body.ids))
+
+  implement(api.listItems, (ctx) => itemRows(ctx))
+  implement(api.getItem, (ctx, { params }) => getItem(ctx, params.id))
+  implement(api.createItem, (ctx, { body }) => createItem(ctx, body))
+  implement(api.updateItem, (ctx, { params, body }) => updateItem(ctx, params.id, body))
+  implement(api.copyItem, (ctx, { params }) => copyItem(ctx, params.id))
+  implement(api.archiveItem, (ctx, { params }) => setItemStatus(ctx, params.id, 'archived'))
+  implement(api.restoreItem, (ctx, { params }) => setItemStatus(ctx, params.id, 'active'))
+
+  implement(api.listGroups, (ctx) => listGroups(ctx))
+  implement(api.saveGroup, (ctx, { params, body }) => saveGroup(ctx, params.id, body))
+  implement(api.archiveGroup, (ctx, { params }) => archiveGroup(ctx, params.id))
+
+  implement(api.listPriceRules, (ctx) => prices.listPriceRules(ctx))
+  implement(api.savePriceRule, (ctx, { params, body }) => prices.savePriceRule(ctx, params.id, body))
+  implement(api.archivePriceRule, (ctx, { params }) => prices.archivePriceRule(ctx, params.id))
+  implement(api.previewPrices, (ctx, { body }) => prices.previewPrices(ctx, body))
+  implement(api.applyPrices, (ctx, { body }) => prices.applyPrices(ctx, body.change, body.expected))
+  implement(api.priceHistory, (ctx, { query }) => prices.priceHistory(ctx, query.itemId))
+
+  implement(api.availability, (ctx) => availabilityBoard(ctx))
+  implement(api.setAvailability, (ctx, { body }) => setAvailability(ctx, body))
+  implement(api.getSettings, (ctx) => getSettings(ctx))
+  implement(api.saveSettings, (ctx, { body }) => saveSettings(ctx, body))
+
+  implement(api.importItems, (ctx, { body }) => importItems(ctx, body))
+  implement(api.printableMenu, (ctx, { params }) => printableMenu(ctx, params.id))
+}

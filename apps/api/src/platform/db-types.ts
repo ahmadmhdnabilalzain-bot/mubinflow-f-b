@@ -81,6 +81,7 @@ export interface CatalogItem {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  notInBranches: Generated<string[]>
 }
 
 export interface CatalogItemOptionGroup {
@@ -145,6 +146,37 @@ export interface CatalogOptionGroup {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  status: Generated<'active' | 'archived'>
+}
+
+export interface CatalogPicture {
+  id: string
+  companyId: string
+  fileId: string
+  origin: 'own' | 'licensed' | 'ai'
+  credit: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogPriceChange {
+  id: string
+  companyId: string
+  itemId: string
+  optionId: string | null
+  itemName: string
+  optionName: string | null
+  oldFils: number | null
+  newFils: number
+  at: string
+  byName: string
+  source: 'edit' | 'bulk' | 'import'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface CatalogPriceRule {
@@ -187,6 +219,20 @@ export interface CatalogSectionItem {
   sectionId: string
   itemId: string
   position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogStockBlock {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  ingredientId: string
+  out: boolean
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -254,6 +300,381 @@ export interface FloorSectionAssignment {
   day: string
   shift: 'morning' | 'afternoon' | 'evening'
   userId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsCampaign {
+  id: string
+  companyId: string
+  name: string
+  audience: Json
+  channel: 'sms' | 'whatsapp' | 'email'
+  messageEn: string
+  messageAr: string
+  sendAt: string
+  status: 'scheduled' | 'prepared' | 'cancelled'
+  preparedAt: string | null
+  createdBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsCampaignMessage {
+  id: string
+  companyId: string
+  campaignId: string
+  guestId: string
+  channel: string
+  address: string
+  language: string
+  body: string
+  status: 'pending' | 'sent' | 'failed' | 'cancelled'
+  dueAt: string
+  sentAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsConsent {
+  id: string
+  companyId: string
+  guestId: string
+  purpose: 'allergy' | 'marketing'
+  channel: 'sms' | 'whatsapp' | 'email' | 'call' | null
+  granted: boolean
+  at: string
+  source: string
+  wording: string
+  language: string
+  recordedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsCreditFact {
+  id: string
+  companyId: string
+  creditNoteId: string
+  invoiceId: string
+  totalFils: number
+  lines: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsExpected {
+  id: string
+  companyId: string
+  branchId: string
+  reservationId: string
+  guestId: string | null
+  at: string
+  partySize: number
+  status: 'booked' | 'arrived' | 'cancelled' | 'no_show'
+  heardAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsFeedback {
+  id: string
+  companyId: string
+  branchId: string
+  guestId: string | null
+  invoiceId: string | null
+  rating: number
+  comment: string | null
+  source: string
+  at: string
+  handledNote: string | null
+  handledBy: string | null
+  handledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsForgotten {
+  id: string
+  companyId: string
+  guestId: string
+  what: 'erased' | 'merged'
+  intoId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsGuest {
+  id: string
+  companyId: string
+  regularNumber: number
+  name: string
+  nameKey: Generated<string>
+  language: Generated<'en' | 'ar'>
+  email: string | null
+  birthMonth: number | null
+  birthDay: number | null
+  birthYear: number | null
+  companyName: string | null
+  trn: string | null
+  note: string | null
+  tags: Generated<string[]>
+  avoids: Generated<string[]>
+  vip: Generated<boolean>
+  blockedReason: string | null
+  source: string
+  search: Generated<string>
+  unsubscribeToken: string
+  mergedInto: string | null
+  erasedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsHabit {
+  id: string
+  companyId: string
+  guestId: string
+  computedAt: string
+  visits: number
+  firstVisit: string | null
+  lastVisit: string | null
+  totalFils: number
+  averageFils: number
+  monthlyFils: number
+  yearFils: number
+  usualWeekday: number | null
+  usualHour: number | null
+  usualParty: number | null
+  usualBranchId: string | null
+  lunchVisits: Generated<number>
+  usualGapDays: number | null
+  regular: Generated<boolean>
+  visitDays: Generated<string[]>
+  favourites: DefaultedJson
+  favouriteItemIds: Generated<string[]>
+  channels: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsHealth {
+  id: string
+  companyId: string
+  guestId: string
+  sealed: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsInvoiceFact {
+  id: string
+  companyId: string
+  guestId: string
+  soldAtBranchId: string
+  invoiceId: string
+  orderId: string | null
+  businessDay: string
+  issuedAt: string
+  channel: string
+  covers: number | null
+  totalFils: number
+  lines: Json
+  terms: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsJoinLink {
+  id: string
+  companyId: string
+  branchId: string
+  code: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsLoyaltyBalance {
+  id: string
+  companyId: string
+  guestId: string
+  cardId: string
+  balance: number
+  valueFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsLoyaltyEntry {
+  id: string
+  companyId: string
+  guestId: string
+  cardId: string
+  kind: 'earn' | 'reverse' | 'redeem' | 'cancel' | 'expire' | 'adjust' | 'birthday' | 'merge'
+  amount: number
+  valueFils: number
+  invoiceId: string | null
+  redemptionId: string | null
+  sourceKey: string
+  reason: string | null
+  at: string
+  expiresOn: string | null
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsPhone {
+  id: string
+  companyId: string
+  guestId: string
+  number: string
+  position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsPresence {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  guestId: string | null
+  tableIds: Generated<string[]>
+  since: string
+  leftAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsRedemption {
+  id: string
+  companyId: string
+  guestId: string
+  rewardId: string
+  checkId: string
+  cost: number
+  status: 'active' | 'cancelled'
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsReward {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  paysWith: 'points' | 'stamps'
+  cost: number
+  gives: 'item' | 'amount'
+  menuItemIds: Generated<string[]>
+  amountFils: number | null
+  valueFils: Generated<number>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsSegment {
+  id: string
+  companyId: string
+  name: string
+  rules: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsSlip {
+  id: string
+  companyId: string
+  guestId: string
+  usualBranchId: string | null
+  lastVisit: string
+  detectedOn: string
+  daysSince: number
+  usualDays: number
+  action: 'called' | 'messaged' | 'noted' | 'offer' | 'dismissed' | null
+  actionNote: string | null
+  actionAt: string | null
+  actionBy: string | null
+  returnedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsValueAccount {
+  id: string
+  companyId: string
+  kind: 'gift_card' | 'store_credit' | 'pass'
+  codeHash: string
+  codeEnd: string
+  guestId: string | null
+  label: string | null
+  menuItemIds: Generated<string[]>
+  original: number
+  paidFils: number
+  expiresOn: string | null
+  issuedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsValueEntry {
+  id: string
+  companyId: string
+  accountId: string
+  kind: 'issue' | 'spend' | 'refund' | 'expire' | 'adjust'
+  amount: number
+  valueFils: number
+  sourceKey: string
+  reason: string | null
+  at: string
+  byName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -418,6 +839,379 @@ export interface IdentityUserRole {
   rowNode: string | null
 }
 
+export interface PeopleAdjustment {
+  id: string
+  companyId: string
+  staffId: string
+  month: string
+  kind: string
+  amountFils: number
+  note: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleAdvance {
+  id: string
+  companyId: string
+  staffId: string
+  amountFils: number
+  paidOn: string
+  months: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleAdvanceRepayment {
+  id: string
+  companyId: string
+  advanceId: string
+  payrollId: string
+  amountFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleBank {
+  id: string
+  companyId: string
+  staffId: string
+  labourPersonIdSealed: string | null
+  routingCode: string | null
+  ibanSealed: string | null
+  salaryCardSealed: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleChecklist {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  nameAr: string | null
+  moment: 'opening' | 'closing' | 'daily'
+  job: string | null
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleChecklistItem {
+  id: string
+  companyId: string
+  checklistId: string
+  title: string
+  titleAr: string | null
+  photoRequired: Generated<boolean>
+  position: number
+  removedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleCorrection {
+  id: string
+  companyId: string
+  branchId: string
+  staffId: string
+  day: string
+  fromTime: string
+  toTime: string
+  breakMinutes: number
+  reason: string
+  status: 'requested' | 'approved' | 'rejected'
+  requestedBy: string | null
+  decidedBy: string | null
+  decidedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleDocument {
+  id: string
+  companyId: string
+  staffId: string
+  kind: string
+  numberSealed: string | null
+  issuedOn: string | null
+  expiresOn: string | null
+  fileId: string | null
+  removedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleHolidayYear {
+  id: string
+  companyId: string
+  year: number
+  days: Json
+  ramadanFrom: string | null
+  ramadanTo: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleLeaveAdjustment {
+  id: string
+  companyId: string
+  staffId: string
+  daysMilli: number
+  reason: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleLeaveRequest {
+  id: string
+  companyId: string
+  staffId: string
+  kind: string
+  fromDate: string
+  toDate: string
+  note: string | null
+  fileId: string | null
+  status: 'requested' | 'approved' | 'rejected' | 'cancelled'
+  decidedBy: string | null
+  decidedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleNeed {
+  id: string
+  companyId: string
+  branchId: string
+  weekday: number
+  fromHour: number
+  toHour: number
+  job: string
+  count: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeoplePay {
+  id: string
+  companyId: string
+  staffId: string
+  fromDate: string
+  basicFils: number
+  housingFils: number
+  transportFils: number
+  otherFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeoplePayroll {
+  id: string
+  companyId: string
+  month: string
+  status: 'draft' | 'approved' | 'paid'
+  dueOn: string
+  paidOn: string | null
+  approvedAt: string | null
+  approvedBy: string | null
+  grossFils: Generated<number>
+  deductionsFils: Generated<number>
+  netFils: Generated<number>
+  gratuityFils: Generated<number>
+  employerPensionFils: Generated<number>
+  warnings: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeoplePayrollLine {
+  id: string
+  companyId: string
+  payrollId: string
+  staffId: string
+  costBranchId: string | null
+  earnings: Json
+  deductions: Json
+  grossFils: number
+  deductionsFils: number
+  netFils: number
+  provisionFils: number
+  variableFils: number
+  workedMinutes: number
+  corrections: DefaultedJson
+  advanceTaken: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeoplePunch {
+  id: string
+  companyId: string
+  branchId: string
+  staffId: string
+  day: string
+  kind: 'in' | 'break_start' | 'break_end' | 'out'
+  at: string
+  source: 'device' | 'phone' | 'correction'
+  deviceId: string | null
+  latitude: number | null
+  longitude: number | null
+  correctionId: string | null
+  voidsId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleSale {
+  id: string
+  companyId: string
+  branchId: string
+  sourceId: string
+  invoiceId: string
+  userId: string | null
+  businessDay: string
+  netFils: number
+  serviceChargeFils: number
+  tipFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleShift {
+  id: string
+  companyId: string
+  branchId: string
+  staffId: string | null
+  day: string
+  startTime: string
+  endTime: string
+  breakMinutes: number
+  job: string
+  publishedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleShiftTemplate {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  startTime: string
+  endTime: string
+  breakMinutes: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleStaff {
+  id: string
+  companyId: string
+  userId: string | null
+  name: string
+  nameAr: string | null
+  job: string
+  homeBranchId: string | null
+  branchIds: Generated<string[]>
+  startDate: string
+  endDate: string | null
+  endReason: string | null
+  contractType: string
+  weeklyHours: number
+  dailyHours: number
+  restDay: number
+  shiftWorker: Generated<boolean>
+  outdoor: Generated<boolean>
+  birthDate: string | null
+  phone: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleStaffTerms {
+  id: string
+  companyId: string
+  staffId: string
+  nationality: 'uae' | 'gcc' | 'other' | null
+  skilled: boolean
+  tipPoints: number
+  commissionBp: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleSwap {
+  id: string
+  companyId: string
+  branchId: string
+  shiftId: string
+  fromStaffId: string
+  toStaffId: string | null
+  status: 'requested' | 'accepted' | 'approved' | 'rejected' | 'cancelled'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleTick {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  day: string
+  userId: string
+  userName: string
+  at: string
+  photoFileId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformAudit {
   id: string
   companyId: string
@@ -521,6 +1315,7 @@ export interface PlatformFile {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  permission: string | null
 }
 
 export interface PlatformIdempotency {
@@ -897,13 +1692,38 @@ export interface DB {
   'catalog.menu': CatalogMenu
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
+  'catalog.picture': CatalogPicture
+  'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
+  'catalog.stockBlock': CatalogStockBlock
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
+  'guests.campaign': GuestsCampaign
+  'guests.campaignMessage': GuestsCampaignMessage
+  'guests.consent': GuestsConsent
+  'guests.creditFact': GuestsCreditFact
+  'guests.expected': GuestsExpected
+  'guests.feedback': GuestsFeedback
+  'guests.forgotten': GuestsForgotten
+  'guests.guest': GuestsGuest
+  'guests.habit': GuestsHabit
+  'guests.health': GuestsHealth
+  'guests.invoiceFact': GuestsInvoiceFact
+  'guests.joinLink': GuestsJoinLink
+  'guests.loyaltyBalance': GuestsLoyaltyBalance
+  'guests.loyaltyEntry': GuestsLoyaltyEntry
+  'guests.phone': GuestsPhone
+  'guests.presence': GuestsPresence
+  'guests.redemption': GuestsRedemption
+  'guests.reward': GuestsReward
+  'guests.segment': GuestsSegment
+  'guests.slip': GuestsSlip
+  'guests.valueAccount': GuestsValueAccount
+  'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
   'identity.branch': IdentityBranch
@@ -914,6 +1734,29 @@ export interface DB {
   'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
+  'people.adjustment': PeopleAdjustment
+  'people.advance': PeopleAdvance
+  'people.advanceRepayment': PeopleAdvanceRepayment
+  'people.bank': PeopleBank
+  'people.checklist': PeopleChecklist
+  'people.checklistItem': PeopleChecklistItem
+  'people.correction': PeopleCorrection
+  'people.document': PeopleDocument
+  'people.holidayYear': PeopleHolidayYear
+  'people.leaveAdjustment': PeopleLeaveAdjustment
+  'people.leaveRequest': PeopleLeaveRequest
+  'people.need': PeopleNeed
+  'people.pay': PeoplePay
+  'people.payroll': PeoplePayroll
+  'people.payrollLine': PeoplePayrollLine
+  'people.punch': PeoplePunch
+  'people.sale': PeopleSale
+  'people.shift': PeopleShift
+  'people.shiftTemplate': PeopleShiftTemplate
+  'people.staff': PeopleStaff
+  'people.staffTerms': PeopleStaffTerms
+  'people.swap': PeopleSwap
+  'people.tick': PeopleTick
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.cloudColumn': PlatformCloudColumn

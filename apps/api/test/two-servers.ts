@@ -86,13 +86,13 @@ export async function everything(t: TestApp, company: TestCompany): Promise<Reco
 }
 
 /** Sells one dish for cash, the short way: straight to the invoice. */
-export function sell(t: TestApp, company: TestCompany, amountFils: number) {
+export function sell(t: TestApp, company: TestCompany, amountFils: number, guestId: string | null = null) {
   const sale: Omit<SaleInput, 'feeProfile'> = {
     checkId: crypto.randomUUID(),
     orderId: null,
     orderNumber: null,
     channel: 'waiter',
-    guestId: null,
+    guestId,
     staffId: null,
     tableName: null,
     covers: null,

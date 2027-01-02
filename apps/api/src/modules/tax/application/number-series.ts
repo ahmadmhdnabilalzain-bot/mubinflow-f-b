@@ -1,4 +1,5 @@
 import type { Ctx } from '../../../platform/context.ts'
+import { branchesRunHere } from '../../../platform/responsibility.ts'
 
 /**
  * The branch's own prefix, so numbers stay unique across branches and servers. Given out in one place only: the cloud
@@ -29,6 +30,30 @@ export async function nextDocumentNumber(ctx: Ctx, document: 'invoice' | 'credit
   const prefix = await reserveSeries(ctx, ctx.branch)
   const number = String(await ctx.nextNumber(`tax.${document}`)).padStart(6, '0')
   return document === 'invoice' ? `${prefix}-${number}` : `${prefix}-CN-${number}`
+}
+
+/**
+ * After a backup was put back, sales made since then are unknown here, but guests hold their invoices. So every branch
+ * goes on with a new prefix. It carries the time, because the same backup can be put back twice: B1R2701312205.
+ */
+export async function startSeriesAfterRestore(ctx: Ctx): Promise<void> {
+  const here = await branchesRunHere(ctx)
+  if (here.length === 0) return
+  const stamp = ctx.now.toISOString().replace(/\D/g, '').slice(2, 12)
+  const all = await ctx.tx
+    .selectFrom('tax.numberSeries')
+    .select(['id', 'prefix'])
+    .where('branchId', 'in', here)
+    .forUpdate()
+    .execute()
+  for (const { id, prefix } of all) {
+    const base = prefix.replace(/R\d{10}[A-Z]*$/, '')
+    await ctx.tx
+      .updateTable('tax.numberSeries')
+      .set({ prefix: `${base}R${stamp}` })
+      .where('id', '=', id)
+      .execute()
+  }
 }
 
 /** Changes the branch's prefix, for when a lost server may have used numbers nobody here knows about. */
