@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Channel, Id, IdParams, Ok } from '../shared/fields.ts'
+import { Channel, Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
 
 import {
@@ -14,12 +14,16 @@ import {
   ItemDetail,
   ItemInput,
   ItemRow,
+  ItemsEdit,
+  MenuChange,
   MenuDetail,
   MenuInput,
   MenuSectionInput,
   MenuSummary,
+  MenuVersionRow,
   OptionGroup,
   OptionGroupKind,
+  PlannedChangeRow,
   PriceChangeRow,
   PriceRow,
   PriceRuleInput,
@@ -78,6 +82,11 @@ export const SellableItem = z.object({
   priceFils: z.int(),
   /** The usual price, when a timed price is lower. */
   usualPriceFils: z.int().nullable(),
+  /** The timed price that is on, so that staff and guests know until when it lasts. */
+  offer: z
+    .object({ name: z.string(), nameAr: z.string().nullable(), until: IsoDateTime.nullable() })
+    .nullable()
+    .optional(),
   vatCategory: VatCategory,
   prepArea: PrepArea,
   imageFileId: Id.nullable(),
@@ -172,7 +181,12 @@ export const catalogApi = {
     summary: 'What this branch sells right now on one channel, with current prices',
     access: 'session',
     scope: 'branch',
-    query: z.object({ channel: Channel }),
+    query: z.object({
+      channel: Channel,
+      /** Where the order sits and who it is for, when the prices depend on it. Tags are separated by commas. */
+      areaId: Id.optional(),
+      guestTags: z.string().max(500).optional(),
+    }),
     response: SellableMenu,
   }),
   listMenus: endpoint({
@@ -221,7 +235,58 @@ export const catalogApi = {
   publishMenu: endpoint({
     method: 'POST',
     path: '/catalog/menus/:id/publish',
-    summary: 'Put a menu in front of guests',
+    summary: 'Put a menu in front of guests, and keep it as it is now as a version',
+    access: 'catalog.manage_menu',
+    approval: true,
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
+  menuChanges: endpoint({
+    method: 'GET',
+    path: '/catalog/menus/:id/changes',
+    summary: 'What differs from the menu as it was last published',
+    access: 'catalog.view_menu',
+    params: IdParams,
+    response: z.object({ since: IsoDateTime.nullable(), changes: z.array(MenuChange) }),
+  }),
+  menuVersions: endpoint({
+    method: 'GET',
+    path: '/catalog/menus/:id/versions',
+    summary: 'How the menu was each time it was published',
+    access: 'catalog.view_menu',
+    params: IdParams,
+    response: z.array(MenuVersionRow),
+  }),
+  restoreVersion: endpoint({
+    method: 'POST',
+    path: '/catalog/menus/:id/versions/:versionId/restore',
+    summary: 'Put sections, dishes and prices back as they were in a version',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: z.object({ id: Id, versionId: Id }),
+    response: Ok,
+  }),
+  editItems: endpoint({
+    method: 'POST',
+    path: '/catalog/items-edit',
+    summary: 'Change several items at once, now or on a day to come',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: ItemsEdit,
+    response: z.object({ changed: z.int(), planned: z.boolean() }),
+  }),
+  plannedChanges: endpoint({
+    method: 'GET',
+    path: '/catalog/planned-changes',
+    summary: 'Changes that wait for their day, and what became of the recent ones',
+    access: 'catalog.view_menu',
+    response: z.array(PlannedChangeRow),
+  }),
+  cancelPlanned: endpoint({
+    method: 'POST',
+    path: '/catalog/planned-changes/:id/cancel',
+    summary: 'Do not make a planned change after all',
     access: 'catalog.manage_menu',
     wholeCompany: true,
     params: IdParams,

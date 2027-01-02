@@ -789,5 +789,7 @@
   "notice.table_waiting_order": "Table {table} sat down {minutes} min ago and has not ordered",
   "errors.practice_no_money": "A practice order takes no money.",
   "deposit.amount": "Deposit amount",
-  "deposit.held": "Deposit held: {amount}"
+  "deposit.held": "Deposit held: {amount}",
+  "menu.offer_until": "{name} until {time}",
+  "more.repriced": "{name} was {was} last round and is {now} now"
 }

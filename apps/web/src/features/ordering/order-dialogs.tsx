@@ -277,6 +277,18 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
 
 type Step = 'details' | 'tables' | 'move' | 'waiter' | 'discount' | 'deposit' | 'cancel'
 
+/** The dishes whose price in the new lines differs from what the table was last charged for them. */
+function repricedLines(before: readonly OrderLine[], after: readonly OrderLine[]) {
+  const seen = new Set(before.map((l) => l.id))
+  const last = new Map(before.filter((l) => l.sentAt).map((l) => [l.menuItemId, l.unitPriceFils]))
+  return after.flatMap((l) => {
+    const wasFils = last.get(l.menuItemId)
+    return seen.has(l.id) || wasFils === undefined || wasFils === l.unitPriceFils
+      ? []
+      : [{ name: l.name, nameAr: l.nameAr, wasFils, nowFils: l.unitPriceFils }]
+  })
+}
+
 /** The things done to a whole order, less often than adding to it. */
 export function MoreDialog({
   order,
@@ -291,7 +303,26 @@ export function MoreDialog({
   const { can } = useSession()
   const [step, setStep] = useState<Step | null>(null)
   const action = useOrderAction(onClose)
-  const repeat = useAction(orderingApi.repeatRound, action)
+  const toast = useToast()
+  const localName = useLocalName()
+  const format = useFormat()
+  const repeat = useAction(orderingApi.repeatRound, {
+    ...action,
+    onDone: (next) => {
+      // The round is priced as the menu is now. Whoever takes it has to tell the table.
+      for (const change of repricedLines(order.lines, next.lines)) {
+        toast(
+          'done',
+          t('more.repriced', {
+            name: localName(change),
+            was: format.money(change.wasFils),
+            now: format.money(change.nowFils),
+          }),
+        )
+      }
+      action.onDone()
+    },
+  })
   const question = useAllergyQuestion()
   const usual = useAction(orderingApi.repeatLastVisit, action)
   const repeatUsual = (confirmAllergy: boolean) =>

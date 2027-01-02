@@ -797,5 +797,7 @@
   "notice.table_waiting_order": "جلست طاولة {table} منذ {minutes} دقيقة ولم تطلب بعد",
   "errors.practice_no_money": "طلب التدريب لا يأخذ مالاً.",
   "deposit.amount": "مبلغ العربون",
-  "deposit.held": "عربون محفوظ: {amount}"
+  "deposit.held": "عربون محفوظ: {amount}",
+  "menu.offer_until": "{name} حتى {time}",
+  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}"
 }

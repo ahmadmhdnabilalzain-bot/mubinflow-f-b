@@ -242,6 +242,8 @@ export const Order = z.object({
   status: z.enum(['open', 'closed', 'cancelled']),
   tableIds: z.array(Id),
   tableNames: z.array(z.string()),
+  /** The floor area of the first table, where prices can differ by area. */
+  areaId: Id.nullable().optional(),
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),
