@@ -47,7 +47,7 @@ export function ComplaintsTab() {
                   fileName={t('tab.complaints')}
                   rows={rows}
                   columns={[
-                    { header: t('complaint.when'), value: (r) => format.dateTime(r.loggedAt) },
+                    { header: t('complaint.when'), kind: 'datetime', value: (r) => r.loggedAt },
                     { header: t('menu.app'), value: (r) => r.appName },
                     { header: t('complaint.code'), value: (r) => r.code },
                     { header: t('complaint.what'), value: (r) => r.what, width: 40 },

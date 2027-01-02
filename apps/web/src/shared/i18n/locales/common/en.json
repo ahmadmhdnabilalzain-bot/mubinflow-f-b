@@ -73,6 +73,7 @@
   "errors.other_branch": "This server only works for its own branch. Open the other branch in the cloud.",
   "errors.cloud_only": "This is done in the cloud. Open MubinFlow at its cloud address.",
   "validation.required": "This is needed.",
+  "validation.name_needed": "Give a name, in Arabic or in English.",
   "validation.choose_one": "Choose at least one.",
   "validation.min_length_one": "At least {count} character.",
   "validation.min_length_other": "At least {count} characters.",

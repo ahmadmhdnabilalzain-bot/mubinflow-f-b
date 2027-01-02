@@ -39,6 +39,7 @@ export function profitPeriods(today: string) {
   const monday = addDays(today, -weekday)
   const month = monthOf(today)
   const before = monthRange(addMonths(month, -1))
+  const earlier = monthRange(addMonths(month, -2))
   const sameDay = `${before.from.slice(0, 8)}${today.slice(8)}`
   return [
     {
@@ -61,6 +62,13 @@ export function profitPeriods(today: string) {
       to: today,
       previousFrom: before.from,
       previousTo: sameDay < before.to ? sameDay : before.to,
+    },
+    {
+      period: 'last_month' as const,
+      from: before.from,
+      to: before.to,
+      previousFrom: earlier.from,
+      previousTo: earlier.to,
     },
   ]
 }

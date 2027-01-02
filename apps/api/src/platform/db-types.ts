@@ -1263,6 +1263,8 @@ export interface FloorArea {
   rowVersion: Generated<number>
   rowNode: string | null
   licensed: Generated<boolean>
+  room: DefaultedJson
+  roomVersion: Generated<number>
 }
 
 export interface FloorDiningTable {
@@ -1282,6 +1284,28 @@ export interface FloorDiningTable {
   width: Generated<number>
   height: Generated<number>
   rotation: Generated<number>
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  features: Generated<string[]>
+}
+
+export interface FloorPicture {
+  id: string
+  companyId: string
+  branchId: string
+  subject: 'venue' | 'area' | 'table'
+  subjectId: string
+  fileId: string
+  altEn: string
+  altAr: string
+  position: Generated<number>
+  view: Generated<boolean>
+  source: Generated<'photo' | 'made'>
+  status: Generated<'approved' | 'waiting'>
+  peopleConsent: Generated<boolean>
   archivedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -4701,6 +4725,18 @@ export interface PeopleTick {
   rowNode: string | null
 }
 
+export interface PlatformAiHold {
+  id: string
+  companyId: string
+  month: string
+  at: string
+  micro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformAiJob {
   id: string
   companyId: string
@@ -7015,6 +7051,7 @@ export interface DB {
   'devices.peripheral': DevicesPeripheral
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
+  'floor.picture': FloorPicture
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
   'guests.appSubscription': GuestsAppSubscription
@@ -7215,6 +7252,7 @@ export interface DB {
   'people.staffTerms': PeopleStaffTerms
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
+  'platform.aiHold': PlatformAiHold
   'platform.aiJob': PlatformAiJob
   'platform.aiKey': PlatformAiKey
   'platform.aiUse': PlatformAiUse

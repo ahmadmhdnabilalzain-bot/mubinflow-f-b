@@ -347,8 +347,8 @@ const WORDS = {
     save: 'حفظ',
     card: /^بطاقة ·/,
     exact: 'المبلغ بالضبط',
-    stuck: 'مبلغ مستلم دون فاتورة',
-    apply: 'أضِفه إلى الفاتورة',
+    stuck: 'مبلغ مستلم دون حساب',
+    apply: 'أضِفه إلى الحساب',
     none: 'لا شيء يحتاج إلى قرار',
   },
 }
@@ -444,7 +444,7 @@ for (const lang of ['en', 'ar'] as const) {
     if (lang === 'ar') await useArabic(page)
     const latte = lang === 'en' ? 'Latte' : 'لاتيه'
     await page.goto('/pos/counter')
-    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذه العملية' })
+    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذا البيع' })
     await menuItem(page, latte).click()
     await expect(basket.getByText('Full fat')).toBeVisible()
     await basket.getByRole('button', { name: new RegExp(`^${latte}`) }).click()
@@ -587,10 +587,10 @@ for (const lang of ['en', 'ar'] as const) {
           }
         : {
             latte: 'لاتيه',
-            open: 'إعادة فتح الفاتورة',
+            open: 'إعادة فتح الحساب',
             why: 'لماذا يُعاد فتحها؟',
-            confirm: 'افتح الفاتورة',
-            banner: 'أُعيد فتح هذه الفاتورة.',
+            confirm: 'فتح الحساب',
+            banner: 'أُعيد فتح هذا الحساب.',
             send: 'إرسال',
             pay: 'استلام الدفع',
             exact: 'المبلغ بالضبط',
@@ -654,7 +654,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: 'لاتيه',
             pizza: 'مارغريتا',
-            add: 'أضف اقتراحًا',
+            add: 'إضافة اقتراح',
             when: 'عند طلب',
             save: 'حفظ',
             offer: 'مع ذلك؟',
@@ -710,7 +710,7 @@ for (const lang of ['en', 'ar'] as const) {
             closed: 'Shift 1 is closed',
           }
         : {
-            add: 'أضف عملة',
+            add: 'إضافة عملة',
             rate: 'كم درهمًا يساوي 1 دولار أمريكي',
             save: 'حفظ',
             saved: 'تم الحفظ',
@@ -800,7 +800,7 @@ for (const lang of ['en', 'ar'] as const) {
             print: 'Print the evidence',
           }
         : {
-            add: 'سجّل اعتراضًا',
+            add: 'تسجيل اعتراض',
             which: 'أي دفعة؟',
             reason: 'السبب الذي تذكره الشركة',
             save: 'حفظ',
@@ -809,7 +809,7 @@ for (const lang of ['en', 'ar'] as const) {
             file: 'الملف 1',
             lost: 'خسرنا',
             state: 'خُسر',
-            print: 'اطبع الأدلة',
+            print: 'طباعة الأدلة',
           }
     if (lang === 'ar') await useArabic(page)
     await page.goto('/money/chargebacks')
@@ -986,7 +986,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: /^لاتيه/,
             find: 'البحث عن ضيف',
-            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            search: 'الهاتف أو الاسم أو رقم الضيف الدائم',
             ready: 'بطاقة القهوة: مجانًا الآن',
             pay: 'استلام الدفع',
             reward: 'بطاقة القهوة',
@@ -1210,5 +1210,63 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
     await dialog.getByRole('button', { name: words.take }).click()
     await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+  })
+}
+
+for (const language of ['en', 'ar'] as const) {
+  const words =
+    language === 'ar'
+      ? {
+          save: 'حفظ',
+          off: 'إيقاف',
+          add: 'إضافة جهاز',
+          untried: /لم (تُجرَّب|يُجرَّب) بعد/,
+          merchant: /حساب التاجر/,
+          key: /مفتاح الربط/,
+          terminal: /رقم الجهاز/,
+        }
+      : {
+          save: 'Save',
+          off: 'Switch off',
+          add: 'Add a device',
+          untried: /Not yet tried/,
+          merchant: /Merchant account/,
+          key: /API key/,
+          terminal: /Terminal ID/,
+        }
+
+  test(`an owner switches pay later on and sets up a card machine (${language})`, async ({ page }) => {
+    await venue(page)
+    if (language === 'ar') await useArabic(page)
+
+    await page.goto('/money/till')
+    const tabby = page.locator('[data-way="tabby"]')
+    await tabby.locator('summary').click()
+    await expect(tabby.getByText(words.untried)).toBeVisible()
+    const inputs = tabby.locator('input:not([type="checkbox"])')
+    await inputs.nth(0).fill('sk_test_0000')
+    await inputs.nth(1).fill('AE')
+    await tabby.getByRole('button', { name: words.save, exact: true }).click()
+    await expect(tabby.getByRole('button', { name: words.off, exact: true })).toBeVisible()
+    await expectGoodPage(page)
+
+    await page.goto('/settings/printers')
+    await page
+      .getByRole('button', { name: new RegExp(words.add) })
+      .first()
+      .click()
+    const panel = page.getByRole('dialog')
+    await panel.locator('select').first().selectOption('terminal')
+    await panel.locator('input:not([type="checkbox"])').first().fill('Front card machine')
+    await panel.locator('select').nth(1).selectOption('adyen')
+    await expect(panel.getByText(words.untried)).toBeVisible()
+    await panel.getByLabel(words.merchant).fill('PalmKitchen')
+    await panel.getByLabel(words.key).fill('key-1234')
+    await panel.getByLabel(words.terminal).fill('V400m-123456789')
+    await panel.locator('select').nth(2).selectOption('eu')
+    await expectGoodPage(page)
+    await panel.getByRole('button', { name: words.save, exact: true }).click()
+    await expect(panel).toBeHidden()
+    await expect(page.getByText('Front card machine')).toBeVisible()
   })
 }

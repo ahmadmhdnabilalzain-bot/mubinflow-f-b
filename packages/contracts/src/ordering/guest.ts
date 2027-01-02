@@ -431,6 +431,21 @@ export const GuestOrderSend = z
   })
 export type GuestOrderSend = z.input<typeof GuestOrderSend>
 
+/** Said after ordering. It reaches the order, the kitchen and the waiters at once. */
+export const GuestAllergiesSend = z.object({
+  allergies: z.array(Allergen).min(1).max(14),
+  /** They agreed that we use this. */
+  allergyConsent: z.literal(true),
+})
+
+export const GuestAllergiesTold = z.object({
+  /** Whether there was an order for it to reach. Without one it goes with the next one. */
+  told: z.boolean(),
+  /** Dishes already with them that hold it. */
+  served: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+})
+export type GuestAllergiesTold = z.infer<typeof GuestAllergiesTold>
+
 export const GuestSent = z.object({
   orderNumber: z.int(),
   waiting: z.boolean(),
@@ -549,6 +564,15 @@ export const guestOrderingApi = {
     limit: { max: 20, minutes: 10 },
     body: GuestOrderSend,
     response: GuestSent,
+  }),
+  allergies: endpoint({
+    method: 'POST',
+    path: '/guest/allergies',
+    summary: 'Say an allergy after ordering',
+    ...guest,
+    limit: { max: 30, minutes: 10 },
+    body: GuestAllergiesSend,
+    response: GuestAllergiesTold,
   }),
   checkOffer: endpoint({
     method: 'POST',

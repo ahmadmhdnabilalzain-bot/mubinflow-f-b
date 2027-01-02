@@ -177,7 +177,7 @@
   "statement.open": "Not entered",
   "statement.book": "Enter into the books",
   "statement.remove": "Remove this statement",
-  "statement.open_one": "Open statement of {app}",
+  "statement.open_of": "Open statement of {app}",
   "statement.clean": "Everything matches",
   "diff.title": "What does not match",
   "diff.kind": "What",
