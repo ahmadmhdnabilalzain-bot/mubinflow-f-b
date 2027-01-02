@@ -5,13 +5,14 @@ import {
   type GuestLineInput,
   type GuestSettings,
   guestsApi,
+  identityApi,
   orderingApi,
   type ShopSettings,
 } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
-import { phoneAt, scanCode, shopVisitor, tableCode } from '../../../test/guest-fixture.ts'
+import { kioskVisitor, phoneAt, scanCode, shopVisitor, tableCode } from '../../../test/guest-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
@@ -280,6 +281,66 @@ describe('a guest orders from the table', () => {
   })
 })
 
+describe("the restaurant's look", () => {
+  it('reaches the table page, the shop and the receipt, with its colour as the owner chose it', async () => {
+    const me = await company.owner.call(identityApi.me)
+    const logo = crypto.randomUUID()
+    const cover = crypto.randomUUID()
+    await company.owner.call(identityApi.saveBrand, {
+      params: { id: me.brands[0]?.id ?? '' },
+      body: { name: 'Palm', logoFileId: logo, color: '#f97316' },
+    })
+    await company.owner.call(api.saveShop, {
+      body: { enabled: true, coverFileId: cover },
+      branchId: company.branchId,
+    })
+    const code = await tableCode(company.owner, tables.T1)
+    const visit = await t.anonymous().call(api.scan, { body: { code } })
+    expect(visit.brand).toEqual({ logoFileId: logo, color: '#f97316' })
+    const info = await t.anonymous().call(api.shopInfo, { params: { branchId: company.branchId } })
+    expect(info).toMatchObject({ brand: { color: '#f97316' }, coverFileId: cover })
+  })
+})
+
+describe('a company with more than one brand', () => {
+  /** The first brand stays, and everything on the menu belongs to a second one. */
+  const secondBrandSells = async () => {
+    const id = crypto.randomUUID()
+    await company.owner.call(identityApi.saveBrand, {
+      params: { id },
+      body: { name: 'Night Wings', color: '#111111' },
+    })
+    await t.as(company, async (ctx) => {
+      await ctx.tx.updateTable('catalog.menu').set({ brandId: id }).execute()
+      await ctx.tx.updateTable('catalog.item').set({ brandId: id }).execute()
+    })
+  }
+
+  it('shows guests the brand whose food they are ordering (C8)', async () => {
+    await secondBrandSells()
+    await company.owner.call(api.saveShop, { body: { enabled: true } })
+    const code = await tableCode(company.owner, tables.T1)
+    const visit = await t.anonymous().call(api.scan, { body: { code } })
+    expect(visit).toMatchObject({ name: 'Night Wings', brand: { color: '#111111' } })
+    const info = await t.anonymous().call(api.shopInfo, { params: { branchId: company.branchId } })
+    expect(info).toMatchObject({ name: 'Night Wings', brand: { color: '#111111' } })
+  })
+
+  it('and on the receipt the brand of what was bought', async () => {
+    await secondBrandSells()
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay' })
+    const guest = await phone()
+    await send(guest)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    const paid = await guest.call(api.payment, { params: { id: started.paymentId } })
+    const receipt = await t.anonymous().call(api.receipt, { params: { token: paid.receiptToken ?? '' } })
+    expect(receipt.brand).toMatchObject({ color: '#111111' })
+  })
+})
+
 describe('a photographed code', () => {
   it('orders nothing until staff have opened the table, when the owner asks for that', async () => {
     await settings({ tableCheck: 'staff_opens' })
@@ -396,6 +457,104 @@ describe('the visit ends', () => {
     expect((await state(guest)).mode).toBe('look')
     await expect(send(guest)).rejects.toMatchObject({ code: 'look_only' })
     await send(await phone('B1'))
+  })
+})
+
+describe('an area where guests only pay', () => {
+  beforeEach(async () => {
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay_only' })
+  })
+
+  it('refuses orders from the phone, whatever the request says', async () => {
+    await expect(send(await phone())).rejects.toMatchObject({ code: 'look_only' })
+    expect(await board()).toHaveLength(0)
+  })
+
+  it('shows what the waiter took and takes the money for it', async () => {
+    const guest = await phone()
+    await waiterOpens('T1')
+    const order = await orderOf('T1')
+    await company.owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: {
+        lines: [
+          {
+            menuItemId: menu.items.latte,
+            qty: 1_000,
+            options: [{ optionId: menu.options['Full fat'] ?? '' }],
+          },
+        ],
+        send: true,
+      },
+    })
+    const seen = await state(guest)
+    expect(seen).toMatchObject({ mode: 'pay_only', canPayOnline: true })
+    expect(seen.order?.totals.totalFils).toBeGreaterThan(0)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    expect((await state(guest)).visit).toBe('over')
+    expect(await board()).toHaveLength(0)
+  })
+})
+
+describe('the receipt on the phone', () => {
+  const paidReceipt = async () => {
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay' })
+    const guest = await phone()
+    await send(guest)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    const paid = await guest.call(api.payment, { params: { id: started.paymentId } })
+    return paid.receiptToken ?? ''
+  }
+  const sendTo = (token: string, number: string) =>
+    t.anonymous().call(api.sendReceipt, { params: { token }, body: { phone: number, language: 'en' } })
+  it('asks once how it was, and a poor answer tells the manager at once', async () => {
+    const token = await paidReceipt()
+    const answer = (rating: number) =>
+      t.anonymous().call(api.rateReceipt, { params: { token }, body: { rating, comment: 'Cold food' } })
+    expect((await t.anonymous().call(api.receipt, { params: { token } })).canRate).toBe(true)
+    await answer(2)
+    expect((await t.anonymous().call(api.receipt, { params: { token } })).canRate).toBe(false)
+    await expect(answer(5)).rejects.toMatchObject({ code: 'already_rated' })
+    const feedback = await company.owner.call(guestsApi.feedback, { query: { show: 'open' } })
+    expect(feedback.items).toMatchObject([{ rating: 2, comment: 'Cold food', source: 'receipt' }])
+    const { items } = await company.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items.map((n) => n.kind)).toContain('guests.bad_feedback')
+  })
+
+  it('refuses land lines and stops after a few sends', async () => {
+    const token = await paidReceipt()
+    await expect(sendTo(token, '04 333 4444')).rejects.toMatchObject({ code: 'mobile_needed' })
+    await sendTo(token, '0505111001')
+    await sendTo(token, '0505111002')
+    await sendTo(token, '0505111003')
+    await expect(sendTo(token, '0505111004')).rejects.toMatchObject({ code: 'receipt_too_often' })
+    await expect(sendTo(`${token}x`, '0505111005')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('the question on the phone', () => {
+  it('comes once the bill is paid, not before, and only once', async () => {
+    const guest = await phone()
+    await send(guest)
+    expect((await state(guest)).canRate).toBe(false)
+    await expect(guest.call(api.rate, { body: { rating: 5 } })).rejects.toMatchObject({
+      code: 'not_rated_yet',
+    })
+    await payAll('T1')
+    expect((await state(guest)).canRate).toBe(true)
+    await guest.call(api.rate, { body: { rating: 5 } })
+    expect((await state(guest)).canRate).toBe(false)
+    await expect(guest.call(api.rate, { body: { rating: 1 } })).rejects.toMatchObject({
+      code: 'already_rated',
+    })
+    const feedback = await company.owner.call(guestsApi.feedback, { query: { show: 'all' } })
+    expect(feedback.items).toMatchObject([{ rating: 5, source: 'table_order' }])
   })
 })
 
@@ -545,6 +704,37 @@ describe('a known guest', () => {
   })
 })
 
+describe('a known guest and their usual', () => {
+  const recognise = async (who: Awaited<ReturnType<typeof phone>>) => {
+    const sent = await who.call(api.phoneCode, { body: { phone: '0505123456', language: 'en' } })
+    await who.call(api.phoneVerify, { body: { code: sent.testCode ?? '', name: 'Layla', language: 'en' } })
+  }
+
+  it('is what their own phone ordered, not what the whole table had', async () => {
+    const first = await phone()
+    await recognise(first)
+    expect((await state(first)).known).toMatchObject({ usual: null, liked: [] })
+    await send(first, [latte({ qty: 2_000 })])
+    const friend = await phone()
+    await send(friend, [pizza()])
+    await payAll('T1')
+
+    t.clock.advance({ days: 1 })
+    const again = await phone('T2')
+    await recognise(again)
+    const known = (await state(again)).known
+    expect(known?.usual).toMatchObject({
+      kind: 'last',
+      lines: [
+        { menuItemId: menu.items.latte, qty: 2_000, options: [{ optionId: menu.options['Full fat'] }] },
+      ],
+    })
+    // Sent again just as it was, and the allergy check is the server's.
+    await send(again, known?.usual?.lines ?? [])
+    expect((await orderOf('T2')).lines.map((l) => l.name)).toEqual(['Latte'])
+  })
+})
+
 describe('the limits hold', () => {
   it('counts by the token that signs in, whatever cookie comes with it', async () => {
     const guest = await phone()
@@ -617,6 +807,11 @@ describe('the online shop', () => {
     acceptFirst: false,
     onlinePayment: false,
     maxOrderFils: 20_000,
+    coverFileId: null,
+    payFirstPickup: false,
+    payFirstDelivery: false,
+    busyExtraMinutes: 20,
+    busyPerQuarter: 2,
   }
   const save = (change: Partial<ShopSettings> = {}) =>
     company.owner.call(api.saveShop, { body: { ...shop, ...change } })
@@ -634,6 +829,217 @@ describe('the online shop', () => {
     const all = await board()
     return Promise.all(all.map((o) => company.owner.call(orderingApi.order, { params: { id: o.id } })))
   }
+
+  describe('when it must be paid first', () => {
+    beforeEach(async () => {
+      await useTestGateway(company)
+      await save({ payFirstPickup: true })
+    })
+
+    const tickets = async () => (await company.owner.call(orderingApi.kitchen, { query: {} })).tickets
+    const order = async (who: Awaited<ReturnType<typeof visitor>>) => {
+      const sent = await send(who, [latte()], { fulfilment: pickup })
+      expect(sent.payBy).not.toBeNull()
+      return sent
+    }
+    const payFor = (who: Awaited<ReturnType<typeof visitor>>) =>
+      who.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    const expire = async () => {
+      t.clock.advance({ minutes: 21 })
+      await t.app.worker.runDueSchedules()
+    }
+
+    it('needs a payment company', async () => {
+      const other = await t.company()
+      await expect(
+        other.owner.call(api.saveShop, { body: { ...shop, payFirstPickup: true } }),
+      ).rejects.toMatchObject({ code: 'online_payments_off' })
+    })
+
+    it('keeps the kitchen empty until the money is there, and then sends it', async () => {
+      const guest = await visitor()
+      await order(guest)
+      expect(await tickets()).toEqual([])
+      const seen = await state(guest)
+      expect(seen).toMatchObject({ canPayOnline: true, notPaid: false })
+      expect(seen.payBy).not.toBeNull()
+      const [placed] = await board()
+      expect(placed?.payBy).not.toBeNull()
+      // No other door into the kitchen.
+      await expect(
+        company.owner.call(orderingApi.send, { params: { id: placed?.id ?? '' }, body: {} }),
+      ).rejects.toMatchObject({ code: 'waiting_for_payment' })
+      await expect(
+        guest.call(api.pay, { body: { pay: { what: 'share', ways: 2 }, tipFils: 0, language: 'en' } }),
+      ).rejects.toMatchObject({ code: 'pay_all_first' })
+
+      await payOnline(t, (await payFor(guest)).payUrl)
+      await t.drainEvents()
+      expect((await tickets()).map((x) => x.state)).toEqual(['new'])
+      expect((await state(guest)).payBy).toBeNull()
+    })
+
+    it('gives up an unpaid order, returns its portions and never shows it to the kitchen', async () => {
+      await company.owner.call(catalogApi.setAvailability, {
+        body: { itemId: menu.items.latte, action: 'count', remaining: 1 },
+      })
+      const guest = await visitor()
+      await order(guest)
+      await expire()
+      expect(await tickets()).toEqual([])
+      expect(await board()).toEqual([])
+      expect(await state(guest)).toMatchObject({ notPaid: true, payBy: null, order: null })
+      await expect(payFor(guest)).rejects.toMatchObject({ code: 'not_paid_in_time' })
+      // The portion can be ordered again.
+      await order(await visitor())
+    })
+
+    it('takes the money of a guest who paid at the last moment, and makes the food', async () => {
+      const guest = await visitor()
+      await order(guest)
+      const { payUrl } = await payFor(guest)
+      // Paid on the gateway's page, but the message about it never came.
+      await t.as(company, (ctx) =>
+        ctx.tx
+          .updateTable('payments.testSession')
+          .set({ state: 'paid' })
+          .where('id', '=', payUrl.split('/').pop() ?? '')
+          .execute(),
+      )
+      await expire()
+      await t.drainEvents()
+      expect((await tickets()).map((x) => x.state)).toEqual(['new'])
+      // Paid in full, so it is closed and done with.
+      expect((await state(guest)).payBy).toBeNull()
+      expect((await state(guest)).order?.openFils).toBe(0)
+    })
+
+    it('writes down money that arrives after the order was given up, for a person to decide', async () => {
+      const guest = await visitor()
+      await order(guest)
+      const { paymentId } = await payFor(guest)
+      await expire()
+      // The payment company took it after all.
+      await t.as(company, (ctx) =>
+        ctx.tx
+          .updateTable('payments.testSession')
+          .set({ state: 'paid' })
+          .where('id', '=', paymentId)
+          .execute(),
+      )
+      const payment = await guest.call(api.payment, { params: { id: paymentId } })
+      expect(payment.state).not.toBe('paid')
+      const late = await t.as(company, async (ctx) => {
+        const { applyNews } = await import('../payments/application/online.ts')
+        const attempt = await ctx.tx
+          .selectFrom('payments.attempt')
+          .select(['amountFils', 'branchId'])
+          .where('id', '=', paymentId)
+          .executeTakeFirstOrThrow()
+        await applyNews(ctx, paymentId, { state: 'paid', amountFils: attempt.amountFils })
+        return ctx.tx
+          .selectFrom('payments.attempt as a')
+          .innerJoin('payments.payment as p', 'p.id', 'a.id')
+          .select(['a.state', 'a.problem', 'p.amountFils'])
+          .where('a.id', '=', paymentId)
+          .executeTakeFirst()
+      })
+      expect(late).toMatchObject({ state: 'in_doubt', problem: 'order_closed' })
+      expect(late?.amountFils).toBeGreaterThan(0)
+      expect(await tickets()).toEqual([])
+    })
+
+    it('cannot be split or taken apart, so that part of the money never starts all of the food', async () => {
+      const guest = await visitor()
+      await send(guest, [latte(), pizza()], { fulfilment: pickup })
+      const [placed] = await board()
+      const id = placed?.id ?? ''
+      await expect(
+        company.owner.call(orderingApi.split, { params: { id }, body: { by: 'even', ways: 4 } }),
+      ).rejects.toMatchObject({ code: 'waiting_for_payment' })
+      const full = await company.owner.call(orderingApi.order, { params: { id } })
+      await expect(
+        company.owner.call(orderingApi.moveLines, {
+          params: { id },
+          body: { lineIds: [full.lines[0]?.id ?? ''], toTableId: tables.T2 },
+        }),
+      ).rejects.toMatchObject({ code: 'waiting_for_payment' })
+      expect(await tickets()).toEqual([])
+    })
+
+    it('does not say "not paid in time" when staff cancelled it', async () => {
+      const guest = await visitor()
+      await order(guest)
+      const [placed] = await board()
+      await company.owner.call(orderingApi.cancelOrder, {
+        params: { id: placed?.id ?? '' },
+        body: { reason: 'Sold out', made: false },
+      })
+      expect((await state(guest)).notPaid).toBe(false)
+    })
+
+    it('takes no new payment once the time is up', async () => {
+      const guest = await visitor()
+      await order(guest)
+      t.clock.advance({ minutes: 21 })
+      await expect(payFor(guest)).rejects.toMatchObject({ code: 'not_paid_in_time' })
+    })
+
+    it('asks how it was once the food has come, not when it was paid ahead', async () => {
+      const guest = await visitor()
+      await order(guest)
+      await payOnline(t, (await payFor(guest)).payUrl)
+      await t.drainEvents()
+      expect((await state(guest)).canRate).toBe(false)
+      await expect(guest.call(api.rate, { body: { rating: 5 } })).rejects.toMatchObject({
+        code: 'not_rated_yet',
+      })
+      t.clock.advance({ minutes: 61 })
+      expect((await state(guest)).canRate).toBe(true)
+    })
+
+    it('holds a kiosk order until it is paid at the counter', async () => {
+      await settings({ kioskPayFirst: true })
+      const guest = await kioskVisitor(t, company)
+      const sent = await send(guest, [latte()], { name: 'Sami' })
+      expect(sent.payBy).not.toBeNull()
+      expect(await tickets()).toEqual([])
+      const [placed] = await board()
+      const full = await company.owner.call(orderingApi.order, { params: { id: placed?.id ?? '' } })
+      await t.as(company, (ctx) =>
+        applyPayment(ctx, full.checks[0]?.id ?? '', {
+          paymentId: crypto.randomUUID(),
+          method: 'cash',
+          amountFils: full.openFils,
+          tipFils: 0,
+        }),
+      )
+      expect((await tickets()).map((x) => x.state)).toEqual(['new'])
+    })
+  })
+
+  it('slows down when the kitchen is busy: longer times and fewer orders a quarter of an hour', async () => {
+    await save()
+    await company.owner.call(api.slowShop, { body: { busy: true } })
+    const info = await t.anonymous().call(api.shopInfo, { params: { branchId: company.branchId } })
+    expect(info).toMatchObject({ busy: true, leadMinutes: 60, closed: null })
+    const guest = await visitor()
+    // 45 minutes ahead was fine before; a busy kitchen needs an hour.
+    await expect(
+      send(guest, [latte()], { fulfilment: { ...pickup, at: '2027-01-01T08:45:00Z' } }),
+    ).rejects.toMatchObject({ code: 'too_soon' })
+    const other = (number: string) => ({ ...pickup, phone: number, at: '2027-01-01T10:02:00Z' })
+    await send(guest, [latte()], { fulfilment: other('0503333301') })
+    await send(await visitor(), [latte()], { fulfilment: other('0503333302') })
+    await expect(send(await visitor(), [latte()], { fulfilment: other('0503333303') })).rejects.toMatchObject(
+      { code: 'slot_full', details: { at: '2027-01-01T10:15:00.000Z' } },
+    )
+    await send(await visitor(), [latte()], {
+      fulfilment: { ...pickup, phone: '0503333303', at: '2027-01-01T10:15:00Z' },
+    })
+    await company.owner.call(api.slowShop, { body: { busy: false } })
+    await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
+  })
 
   it('does not exist until it is switched on, and stops when paused', async () => {
     await expect(visitor()).rejects.toMatchObject({ status: 404 })

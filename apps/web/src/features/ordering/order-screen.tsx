@@ -286,6 +286,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       )}
       {order.changedAfterBill && <p className="bg-warn-soft px-4 py-1 text-sm">{t('bill.changed')}</p>}
       {!open && <p className="bg-sunken px-4 py-2 font-medium">{t(`status.${order.status}`)}</p>}
+      {order.payBy && (
+        <p role="status" className="bg-warn-soft px-4 py-2 font-medium">
+          {t('order.awaiting_payment', { time: format.time(order.payBy) })}
+        </p>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <div className={cx('min-w-0 flex-1 flex-col', showTicket ? 'hidden md:flex' : 'flex')}>

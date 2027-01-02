@@ -1,4 +1,11 @@
-import { catalogApi, floorApi, guestOrderingApi, identityApi, orderingApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  floorApi,
+  guestOrderingApi,
+  guestsApi,
+  identityApi,
+  orderingApi,
+} from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { phoneAt } from '../../../test/guest-fixture.ts'
@@ -125,6 +132,41 @@ describe('an evening at a venue without internet', () => {
       sql<{ n: number }>`select count(*)::int as n from platform.sync_waiting`.execute(tx),
     )
     expect(waiting.rows[0]?.n).toBe(0)
+  }, 60_000)
+})
+
+describe('a busy kitchen and a rating at a venue', () => {
+  it('slows the shop from the floor screen, and the rating reaches the cloud', async () => {
+    const { company, menu } = servers
+    await company.owner.call(guestOrderingApi.saveShop, { body: { enabled: true } })
+    await servers.settled()
+    // On the venue's screen, without asking the cloud.
+    await till.call(guestOrderingApi.slowShop, { body: { busy: true } })
+    await until('the cloud to hear of it', async () => {
+      const shop = await company.owner.call(guestOrderingApi.getShop)
+      return shop.busy
+    })
+
+    const guest = await phoneAt(servers.venue, { ...company, owner: till }, tables[1] ?? '')
+    const latte = { ...line(menu.items.latte), options: [{ optionId: menu.options['Full fat'] ?? '' }] }
+    await guest.call(guestOrderingApi.send, { body: { lines: [latte] } })
+    const order = (await till.call(orderingApi.board)).orders.find((o) =>
+      o.tableIds.includes(tables[1] ?? ''),
+    )
+    const full = await till.call(orderingApi.order, { params: { id: order?.id ?? '' } })
+    await servers.venue.as(company, (ctx) =>
+      applyPayment(ctx, full.checks[0]?.id ?? '', {
+        paymentId: crypto.randomUUID(),
+        method: 'cash',
+        amountFils: full.openFils,
+        tipFils: 0,
+      }),
+    )
+    await guest.call(guestOrderingApi.rate, { body: { rating: 4 } })
+    await until('the rating to reach the cloud', async () => {
+      const { items } = await company.owner.call(guestsApi.feedback, { query: { show: 'all' } })
+      return items.some((f) => f.rating === 4)
+    })
   }, 60_000)
 })
 

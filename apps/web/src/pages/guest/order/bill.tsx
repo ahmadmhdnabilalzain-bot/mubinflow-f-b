@@ -5,6 +5,7 @@ import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Note, Problem, Sheet } from './ui.tsx'
 
 const STATUS = {
+  unpaid: 'bg-warn-soft',
   waiting: 'bg-warn-soft',
   received: 'bg-info-soft',
   making: 'bg-info-soft',
@@ -114,7 +115,8 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
       <Problem>{error ? problemText(x, error) : null}</Problem>
       {state.visit === 'open' && (
         <div className="grid gap-2">
-          {state.canPayOnline && order && order.openFils > 0 && (
+          {/* Where the order waits for its money, the button above says so already. */}
+          {state.canPayOnline && !state.payBy && order && order.openFils > 0 && (
             <Button wide onClick={onPay}>
               {x.t('pay.open')}
             </Button>
@@ -207,10 +209,12 @@ export function Pay({ state, onClose }: { state: GuestState; onClose: () => void
       }
     >
       <div className="grid gap-4">
-        <fieldset className="grid grid-cols-2 gap-2">
+        {/* An order that waits for its money is paid whole: there is nothing to choose. */}
+        <fieldset className="grid grid-cols-2 gap-2" hidden={Boolean(state.payBy)}>
           <legend className="mb-1 font-semibold">{x.t('pay.what')}</legend>
           {(['all', 'items', 'share', 'amount'] as const)
-            .filter((w) => w !== 'items' || mine.length > 0)
+            // Part of the money does not start an order that waits for it.
+            .filter((w) => (w === 'all' || !state.payBy) && (w !== 'items' || mine.length > 0))
             .map((w) => (
               <button
                 key={w}

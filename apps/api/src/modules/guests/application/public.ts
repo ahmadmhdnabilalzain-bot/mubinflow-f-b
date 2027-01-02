@@ -4,7 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
-import { getBranch, getCompany, listBranches } from '../../identity/index.ts'
+import { getBranch, getCompany, listBranches, listBrands } from '../../identity/index.ts'
 import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
 import { addFeedback } from './feedback.ts'
@@ -51,7 +51,13 @@ async function atBranch<T>(ctx: PublicCtx, code: string, work: (inside: Ctx) => 
 export async function joinInfo(ctx: PublicCtx, code: string) {
   return atBranch(ctx, code, async (inside) => {
     const [company, branch] = [await getCompany(inside), await getBranch(inside)]
-    return { name: company.name, branch: branch.name, branchAr: branch.nameAr }
+    const [brand] = await listBrands(inside)
+    return {
+      name: company.name,
+      branch: branch.name,
+      branchAr: branch.nameAr,
+      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+    }
   })
 }
 
