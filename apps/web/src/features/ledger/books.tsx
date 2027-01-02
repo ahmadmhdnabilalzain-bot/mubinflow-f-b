@@ -688,7 +688,7 @@ function QualifyingIncome({
   put: (change: Partial<CorporateTaxProfile>) => void
 }) {
   const t = useT('ledger')
-  const saved = profile.qualifying.find((q) => q.year === year)?.profitFils ?? null
+  const saved = profile.qualifying?.find((q) => q.year === year)?.profitFils ?? null
   const [value, setValue] = useState<Fils | null>(saved as Fils | null)
   return (
     <div className="grid gap-2">
@@ -706,7 +706,7 @@ function QualifyingIncome({
           onClick={() =>
             put({
               qualifying: [
-                ...profile.qualifying.filter((q) => q.year !== year),
+                ...(profile.qualifying ?? []).filter((q) => q.year !== year),
                 { year, profitFils: value ?? 0 },
               ],
             })

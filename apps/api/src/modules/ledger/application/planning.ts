@@ -33,7 +33,7 @@ export async function corporateTaxPaper(ctx: Ctx, year: number, addBackFils: num
     addBackFils,
     freeZonePerson: profile.freeZonePerson === 'yes',
     taxGroup: profile.taxGroup === 'yes',
-    qualifyingFils: profile.qualifying.find((q) => q.year === year)?.profitFils ?? 0,
+    qualifyingFils: profile.qualifying?.find((q) => q.year === year)?.profitFils ?? 0,
   })
   return { ...paper, profile }
 }

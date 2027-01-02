@@ -737,7 +737,7 @@ export const CorporateTaxProfile = z.object({
   /** Years whose return was marked as filed. */
   filedYears: z.array(z.int()),
   /** A free zone person's profit from qualifying activities, year by year. What qualifies is for their adviser. */
-  qualifying: z.array(z.object({ year: z.int(), profitFils: z.int().min(0) })).default([]),
+  qualifying: z.array(z.object({ year: z.int(), profitFils: z.int().min(0) })).optional(),
 })
 export type CorporateTaxProfile = z.infer<typeof CorporateTaxProfile>
 
