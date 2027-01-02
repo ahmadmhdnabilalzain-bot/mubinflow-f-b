@@ -1,2 +1,860 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
+
 /** Public contract of the nightlife module: endpoints, schemas and types. */
-export {}
+
+const Money = z.int().min(0).max(100_000_000)
+const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+const Count = z.int().min(1).max(10_000)
+const Wristband = z.string().trim().min(1).max(20)
+const Phone = OptionalText
+
+export const NightSettings = z.object({
+  /** An open-price dish the cover charge and entry tickets are sold as. */
+  entryItemId: Id.nullable().default(null),
+  /** An open-price dish a minimum spend shortfall is charged as. */
+  shortfallItemId: Id.nullable().default(null),
+  shortfallRule: z.enum(['charge', 'waive']).default('charge'),
+  /** What one manager may give away in one night, and how many drink tokens. */
+  compLimitFils: Money.default(50_000),
+  tokenLimit: z.int().min(0).max(1000).default(20),
+  /** Seats the shisha permit allows. Zero means no shisha sessions until it is entered. */
+  shishaSeats: z.int().min(0).max(2000).default(0),
+  coalEveryMinutes: z.int().min(5).max(120).default(20),
+  sessionMinutes: z.int().min(15).max(600).default(90),
+  bottleDays: z.int().min(1).max(365).default(30),
+  flavours: z.array(Name).max(100).default([]),
+  /** Ras Al Khaimah only: the owner says the lower age of 18 applies. Uncertain in law. */
+  rakAge18: z.boolean().default(false),
+  /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
+  holdProvider: z.enum(['manual', 'test']).default('manual'),
+})
+export type NightSettings = z.infer<typeof NightSettings>
+
+export const NightSettingsView = z.object({
+  settings: NightSettings,
+  /** The trading day it is now, which after midnight is still the night before. */
+  businessDay: IsoDate,
+  minAge: z.int().nullable(),
+  /** Alcohol may never be sold in Sharjah. */
+  dry: z.boolean(),
+  testHoldAvailable: z.boolean(),
+})
+export type NightSettingsView = z.infer<typeof NightSettingsView>
+
+export const EventInput = z.object({
+  date: IsoDate,
+  name: Name,
+  nameAr: OptionalText,
+  doorsAt: ClockTime,
+  capacity: Count,
+  /** A DJ, band or show: needs the entertainment permit. */
+  entertainment: z.boolean(),
+  /** A one-off event with its own permit. */
+  special: z.boolean(),
+  ticketed: z.boolean(),
+  coverFils: Money,
+  /** Of the cover charge, what each person may use for drinks. */
+  creditFils: Money,
+  /** DJ or performer fee, promotion and other costs, for the profit of the night. */
+  feeFils: Money,
+  promoFils: Money,
+})
+export type EventInput = z.infer<typeof EventInput>
+
+export const Permit = z.object({
+  title: z.object({ en: z.string(), ar: z.string() }),
+  ready: z.boolean(),
+  blocks: z.boolean(),
+  applyBy: IsoDate,
+})
+export type Permit = z.infer<typeof Permit>
+
+export const NightEvent = EventInput.extend({
+  id: Id,
+  nameAr: z.string().nullable(),
+  status: z.enum(['draft', 'published', 'cancelled']),
+  minAge: z.int().nullable(),
+  /** People inside right now. */
+  inside: z.int(),
+  listed: z.int(),
+})
+export type NightEvent = z.infer<typeof NightEvent>
+
+export const EventDetail = z.object({ event: NightEvent, permits: z.array(Permit) })
+export type EventDetail = z.infer<typeof EventDetail>
+
+export const PromoterInput = z.object({
+  id: Id.optional(),
+  name: Name,
+  kind: z.enum(['promoter', 'host']),
+  /** Paid for each guest of their list who came. */
+  perGuestFils: Money,
+  /** Share of what their VIP tables spent, in basis points. */
+  spendBp: z.int().min(0).max(10_000),
+  active: z.boolean(),
+})
+export type PromoterInput = z.infer<typeof PromoterInput>
+export const Promoter = PromoterInput.extend({ id: Id })
+export type Promoter = z.infer<typeof Promoter>
+
+export const EntryInput = z.object({
+  kind: z.enum(['guest', 'ticket']),
+  name: Name,
+  phone: Phone,
+  plusOnes: z.int().min(0).max(50),
+  promoterId: Id.nullish(),
+  /** After this time they no longer get in as listed guests. */
+  cutoffAt: IsoDateTime.nullish(),
+  note: OptionalText,
+  /** Free entry as a listed guest, or the cover charge at the door. */
+  paysCover: z.boolean().default(false),
+})
+export type EntryInput = z.input<typeof EntryInput>
+
+export const ListEntry = z.object({
+  id: Id,
+  kind: z.enum(['guest', 'ticket']),
+  name: z.string(),
+  phone: z.string().nullable(),
+  plusOnes: z.int(),
+  promoter: z.string().nullable(),
+  cutoffAt: IsoDateTime.nullable(),
+  late: z.boolean(),
+  note: z.string().nullable(),
+  paysCover: z.boolean(),
+  /** For a ticket: whether it is paid, and the bill to take the money on. */
+  paid: z.boolean(),
+  checkId: Id.nullable(),
+  arrived: z.int(),
+  status: z.enum(['listed', 'cancelled']),
+})
+export type ListEntry = z.infer<typeof ListEntry>
+
+export const AdmitInput = z.object({
+  /** Made by the door phone, so a double tap lets them in once. */
+  admissionId: Id,
+  entryId: Id.nullish(),
+  people: z.int().min(1).max(50),
+  wristband: Wristband.nullish(),
+  /** They went out before and come back with the same wristband. */
+  reentry: z.boolean().default(false),
+  /** What ID was seen, when one was asked for. */
+  idDocument: z.enum(['emirates_id', 'passport', 'driving_licence', 'gcc_id']).nullish(),
+  /** Charge the cover for these people. */
+  charge: z.boolean().default(true),
+})
+export type AdmitInput = z.input<typeof AdmitInput>
+
+export const ExitInput = z.object({
+  exitId: Id,
+  people: z.int().min(1).max(50),
+  wristband: Wristband.nullish(),
+})
+
+export const REFUSAL_REASONS_DOOR = [
+  'under_age',
+  'no_id',
+  'intoxicated',
+  'dress_code',
+  'not_on_list',
+  'capacity',
+  'outside_hours',
+  'behaviour',
+] as const
+export const DoorReason = z.enum(REFUSAL_REASONS_DOOR)
+export type DoorReason = z.infer<typeof DoorReason>
+export const RefuseInput = z.object({
+  entryId: Id.nullish(),
+  name: OptionalText,
+  people: z.int().min(1).max(50),
+  reason: DoorReason,
+})
+
+export const DoorBoard = z.object({
+  /** Tonight's published event, by the business day. */
+  event: NightEvent.nullable(),
+  businessDay: IsoDate,
+  entries: z.array(ListEntry),
+  refused: z.int(),
+  /** Cover and ticket bills still to be paid. */
+  unpaid: z.array(z.object({ checkId: Id, name: z.string(), amountFils: Money })),
+  minAge: z.int().nullable(),
+})
+export type DoorBoard = z.infer<typeof DoorBoard>
+
+export const AdmitResult = z.object({
+  inside: z.int(),
+  capacity: z.int(),
+  /** The cover bill to pay, when one was made. */
+  checkId: Id.nullable(),
+  creditFils: Money,
+})
+
+export const CreditLeft = z.object({ wristband: z.string(), leftFils: Money })
+
+export const TablePrice = z.object({
+  tableId: Id,
+  minSpendFils: Money,
+  perPerson: z.boolean(),
+})
+export type TablePrice = z.infer<typeof TablePrice>
+
+export const VipBookingInput = z.object({
+  eventId: Id,
+  tableId: Id,
+  name: Name,
+  phone: Phone,
+  covers: z.int().min(1).max(100),
+  promoterId: Id.nullish(),
+})
+export type VipBookingInput = z.infer<typeof VipBookingInput>
+
+export const VipTable = z.object({
+  tableId: Id,
+  name: z.string(),
+  minSpendFils: Money,
+  perPerson: z.boolean(),
+  booking: z
+    .object({
+      id: Id,
+      name: z.string(),
+      phone: z.string().nullable(),
+      covers: z.int(),
+      promoter: z.string().nullable(),
+      status: z.enum(['booked', 'seated', 'closed']),
+      orderId: Id.nullable(),
+      minSpendFils: Money,
+      spentFils: Money,
+      remainingFils: Money,
+      shortfall: z.enum(['none', 'charged', 'waived']),
+    })
+    .nullable(),
+})
+export type VipTable = z.infer<typeof VipTable>
+export const VipBoard = z.object({
+  event: NightEvent.nullable(),
+  tables: z.array(VipTable),
+  rule: z.enum(['charge', 'waive']),
+})
+export type VipBoard = z.infer<typeof VipBoard>
+
+/** What the order screen shows for a table with a minimum spend. Nothing when there is none. */
+export const SpendMeter = z.object({ minSpendFils: Money, spentFils: Money, remainingFils: Money }).nullable()
+
+export const TabInput = z
+  .object({
+    name: OptionalText,
+    tableId: Id.nullish(),
+    /** A card held for the tab. */
+    card: z.object({ amountFils: Money.min(100), approvalCode: OptionalText }).nullish(),
+  })
+  .refine((v) => v.name || v.tableId, { path: ['name'], message: 'tab_needs_name' })
+export type TabInput = z.input<typeof TabInput>
+
+export const Tab = z.object({
+  id: Id,
+  orderId: Id,
+  name: z.string(),
+  status: z.enum(['open', 'closed', 'walked_out']),
+  tableNames: z.array(z.string()),
+  totalFils: Money,
+  openFils: Money,
+  holdFils: Money,
+  holdState: z.enum(['none', 'held', 'captured', 'released']),
+  /** Spent more than the card holds. */
+  overHold: z.boolean(),
+  walkoutFils: Money,
+  openedAt: IsoDateTime,
+})
+export type Tab = z.infer<typeof Tab>
+
+export const HoldChange = z.object({ amountFils: Money.min(100), approvalCode: OptionalText })
+export const WalkOutInput = z.object({
+  /** The code of the capture on a stand-alone terminal. */
+  approvalCode: OptionalText,
+})
+
+export const ShishaStart = z.object({
+  label: Name,
+  flavour: Name,
+  seats: z.int().min(1).max(30),
+  /** Everyone smoking was seen to be 18 or older. */
+  ageChecked: z.boolean(),
+})
+export type ShishaStart = z.infer<typeof ShishaStart>
+
+export const ShishaSession = z.object({
+  id: Id,
+  label: z.string(),
+  flavour: z.string(),
+  seats: z.int(),
+  startedAt: IsoDateTime,
+  endsBy: IsoDateTime,
+  nextCoalAt: IsoDateTime,
+  coalRounds: z.int(),
+  coalDue: z.boolean(),
+  overTime: z.boolean(),
+})
+export type ShishaSession = z.infer<typeof ShishaSession>
+export const ShishaBoard = z.object({
+  sessions: z.array(ShishaSession),
+  seatsUsed: z.int(),
+  seatLimit: z.int(),
+  flavours: z.array(z.string()),
+  allowed: z.boolean(),
+  reason: z.string().nullable(),
+})
+export type ShishaBoard = z.infer<typeof ShishaBoard>
+
+export const CloakInput = z.object({
+  items: z.int().min(1).max(50),
+  note: OptionalText,
+  wristband: Wristband.nullish(),
+})
+export const CloakTicket = z.object({
+  id: Id,
+  number: z.int(),
+  businessDay: IsoDate,
+  items: z.int(),
+  note: z.string().nullable(),
+  wristband: z.string().nullable(),
+  outAt: IsoDateTime,
+  returnedAt: IsoDateTime.nullable(),
+})
+export type CloakTicket = z.infer<typeof CloakTicket>
+
+export const LostInput = z.object({ description: Name, place: OptionalText })
+export const LostClose = z.object({ state: z.enum(['returned', 'discarded']), claimedBy: OptionalText })
+export const LostItem = z.object({
+  id: Id,
+  description: z.string(),
+  place: z.string().nullable(),
+  foundAt: IsoDateTime,
+  state: z.enum(['held', 'returned', 'discarded']),
+  claimedBy: z.string().nullable(),
+})
+export type LostItem = z.infer<typeof LostItem>
+
+export const BottleInput = z.object({
+  guestName: Name,
+  phone: Phone,
+  itemName: Name,
+  /** How much is left, in percent. */
+  levelPct: z.int().min(5).max(100),
+  place: OptionalText,
+})
+export const BottleClose = z.object({ state: z.enum(['returned', 'discarded']) })
+export const Bottle = BottleInput.extend({
+  id: Id,
+  phone: z.string().nullable(),
+  place: z.string().nullable(),
+  storedAt: IsoDateTime,
+  expiresOn: IsoDate,
+  expired: z.boolean(),
+  state: z.enum(['stored', 'returned', 'discarded']),
+})
+export type Bottle = z.infer<typeof Bottle>
+
+export const CompInput = z.object({
+  orderId: Id,
+  lineId: Id,
+  note: Name,
+})
+export const TokenIssue = z.object({ count: z.int().min(1).max(50), forName: OptionalText })
+export const TokenRedeem = z.object({ orderId: Id, lineId: Id, code: z.string().trim().min(3).max(12) })
+export const CompLeft = z.object({
+  limitFils: Money,
+  usedFils: Money,
+  tokenLimit: z.int(),
+  tokensUsed: z.int(),
+})
+export type CompLeft = z.infer<typeof CompLeft>
+
+export const NightReport = z.object({
+  event: NightEvent,
+  admitted: z.int(),
+  refused: z.int(),
+  /** Net sales of the business day, without VAT and municipality fee. */
+  takingsFils: z.int(),
+  coverFils: Money,
+  feeFils: Money,
+  promoFils: Money,
+  commissionFils: Money,
+  compFils: Money,
+  walkoutFils: Money,
+  /** Takings less fee, promotion and commission. The cost of drinks and food is not taken off. */
+  profitFils: z.int(),
+  promoters: z.array(
+    z.object({
+      name: z.string(),
+      kind: z.enum(['promoter', 'host']),
+      guests: z.int(),
+      spendFils: Money,
+      commissionFils: Money,
+    }),
+  ),
+})
+export type NightReport = z.infer<typeof NightReport>
+
+const branch = { scope: 'branch' } as const
+const manage = { access: 'nightlife.manage', ...branch } as const
+const door = { access: 'nightlife.door', ...branch } as const
+const floor = { access: 'nightlife.floor', ...branch } as const
+const bar = { access: 'ordering.take_orders', ...branch } as const
+const comp = { access: 'nightlife.comp', ...branch } as const
+
+export const nightlifeApi = {
+  settings: endpoint({
+    method: 'GET',
+    path: '/nightlife/settings',
+    summary: 'How nights are run in this branch',
+    access: 'session',
+    ...branch,
+    response: NightSettingsView,
+  }),
+  saveSettings: endpoint({
+    method: 'PUT',
+    path: '/nightlife/settings',
+    summary: 'Change how nights are run',
+    ...manage,
+    body: NightSettings,
+    response: Ok,
+  }),
+
+  events: endpoint({
+    method: 'GET',
+    path: '/nightlife/events',
+    summary: 'Nights of this branch, newest first',
+    access: 'session',
+    ...branch,
+    response: z.array(NightEvent),
+  }),
+  event: endpoint({
+    method: 'GET',
+    path: '/nightlife/events/:id',
+    summary: 'One night with the permits it needs',
+    access: 'session',
+    ...branch,
+    params: IdParams,
+    response: EventDetail,
+  }),
+  createEvent: endpoint({
+    method: 'POST',
+    path: '/nightlife/events',
+    summary: 'Plan a night',
+    ...manage,
+    body: EventInput,
+    response: z.object({ id: Id }),
+  }),
+  updateEvent: endpoint({
+    method: 'PATCH',
+    path: '/nightlife/events/:id',
+    summary: 'Change a night. A change of date, name or show takes it back to draft',
+    ...manage,
+    params: IdParams,
+    body: EventInput,
+    response: Ok,
+  }),
+  publishEvent: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/publish',
+    summary: 'Publish a night. Refused while a permit is missing',
+    ...manage,
+    params: IdParams,
+    response: Ok,
+  }),
+  cancelEvent: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/cancel',
+    summary: 'Call a night off',
+    ...manage,
+    params: IdParams,
+    response: Ok,
+  }),
+
+  promoters: endpoint({
+    method: 'GET',
+    path: '/nightlife/promoters',
+    summary: 'Promoters and hosts',
+    access: 'session',
+    ...branch,
+    response: z.array(Promoter),
+  }),
+  savePromoter: endpoint({
+    method: 'POST',
+    path: '/nightlife/promoters',
+    summary: 'Add or change a promoter or host',
+    ...manage,
+    body: PromoterInput,
+    response: z.object({ id: Id }),
+  }),
+
+  entries: endpoint({
+    method: 'GET',
+    path: '/nightlife/events/:id/list',
+    summary: 'The guest list and tickets of a night',
+    access: 'nightlife.door',
+    ...branch,
+    params: IdParams,
+    response: z.array(ListEntry),
+  }),
+  addEntry: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/list',
+    summary: 'Put a guest on the list or sell an entry ticket',
+    access: 'nightlife.door',
+    ...branch,
+    params: IdParams,
+    body: EntryInput,
+    response: z.object({ id: Id, checkId: Id.nullable() }),
+  }),
+  cancelEntry: endpoint({
+    method: 'POST',
+    path: '/nightlife/entries/:id/cancel',
+    summary: 'Take a guest off the list',
+    access: 'nightlife.door',
+    ...branch,
+    approval: true,
+    params: IdParams,
+    response: Ok,
+  }),
+
+  doorBoard: endpoint({
+    method: 'GET',
+    path: '/nightlife/door',
+    summary: 'Tonight at the door: list, people inside and bills to pay',
+    ...door,
+    response: DoorBoard,
+  }),
+  admit: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/admit',
+    summary: 'Let people in',
+    ...door,
+    approval: true,
+    params: IdParams,
+    body: AdmitInput,
+    response: AdmitResult,
+  }),
+  exit: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/exit',
+    summary: 'People going out',
+    ...door,
+    params: IdParams,
+    body: ExitInput,
+    response: z.object({ inside: z.int() }),
+  }),
+  refuse: endpoint({
+    method: 'POST',
+    path: '/nightlife/events/:id/refuse',
+    summary: 'Turn somebody away, with the reason',
+    ...door,
+    params: IdParams,
+    body: RefuseInput,
+    response: Ok,
+  }),
+  credit: endpoint({
+    method: 'GET',
+    path: '/nightlife/credit',
+    summary: 'What a wristband still has to spend on drinks tonight',
+    ...bar,
+    query: z.object({ wristband: Wristband }),
+    response: CreditLeft,
+  }),
+  useCredit: endpoint({
+    method: 'POST',
+    path: '/nightlife/orders/:id/credit',
+    summary: 'Use entry credit on a bill',
+    ...bar,
+    params: IdParams,
+    body: z.object({ wristband: Wristband }),
+    response: z.object({ usedFils: Money, leftFils: Money }),
+  }),
+
+  vipBoard: endpoint({
+    method: 'GET',
+    path: '/nightlife/vip',
+    summary: "Tonight's VIP tables with their minimum spend and what is left",
+    ...floor,
+    query: z.object({ eventId: Id.optional() }),
+    response: VipBoard,
+  }),
+  saveTablePrices: endpoint({
+    method: 'PUT',
+    path: '/nightlife/events/:id/tables',
+    summary: 'The minimum spend of each VIP table on one night',
+    ...manage,
+    params: IdParams,
+    body: z.object({ prices: z.array(TablePrice).max(300) }),
+    response: Ok,
+  }),
+  bookTable: endpoint({
+    method: 'POST',
+    path: '/nightlife/bookings',
+    summary: 'Keep a VIP table for a party',
+    ...floor,
+    body: VipBookingInput,
+    response: z.object({ id: Id }),
+  }),
+  seatBooking: endpoint({
+    method: 'POST',
+    path: '/nightlife/bookings/:id/seat',
+    summary: 'The party sits down: opens their order',
+    ...floor,
+    params: IdParams,
+    response: z.object({ orderId: Id }),
+  }),
+  cancelBooking: endpoint({
+    method: 'POST',
+    path: '/nightlife/bookings/:id/cancel',
+    summary: 'The party is not coming',
+    ...floor,
+    params: IdParams,
+    response: Ok,
+  }),
+  shortfall: endpoint({
+    method: 'POST',
+    path: '/nightlife/bookings/:id/shortfall',
+    summary: 'Charge what is missing to the minimum, or let it go with a manager',
+    ...floor,
+    approval: true,
+    params: IdParams,
+    body: z.object({ action: z.enum(['charge', 'waive']) }),
+    response: z.object({ remainingFils: Money }),
+  }),
+  spendMeter: endpoint({
+    method: 'GET',
+    path: '/nightlife/orders/:id/spend',
+    summary: 'How much of a minimum spend an order still lacks',
+    ...bar,
+    params: IdParams,
+    response: SpendMeter,
+  }),
+
+  tabs: endpoint({
+    method: 'GET',
+    path: '/nightlife/tabs',
+    summary: 'Open bar tabs and walk-outs',
+    ...bar,
+    response: z.array(Tab),
+  }),
+  openTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs',
+    summary: 'Open a tab by name, card or table',
+    ...bar,
+    body: TabInput,
+    response: z.object({ id: Id, orderId: Id }),
+  }),
+  moveTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/table',
+    summary: 'Move a tab to a table',
+    ...bar,
+    params: IdParams,
+    body: z.object({ tableId: Id }),
+    response: Ok,
+  }),
+  addDrink: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/drinks',
+    summary: 'Add one drink to a tab and send it to the bar',
+    ...bar,
+    params: IdParams,
+    body: z.object({ menuItemId: Id }),
+    response: Ok,
+  }),
+  repeatRound: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/repeat',
+    summary: 'The same again, sent to the bar',
+    ...bar,
+    params: IdParams,
+    response: Ok,
+  }),
+  topUpHold: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/hold',
+    summary: 'Hold a card, or hold more on it',
+    ...bar,
+    params: IdParams,
+    body: HoldChange,
+    response: Ok,
+  }),
+  releaseHold: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/release',
+    summary: 'Give the held card back after the tab was paid another way',
+    ...bar,
+    params: IdParams,
+    response: Ok,
+  }),
+  walkOut: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/walkout',
+    summary: 'The guest left without paying: take what the card holds and record the rest',
+    ...manage,
+    access: 'nightlife.floor',
+    approval: true,
+    params: IdParams,
+    body: WalkOutInput,
+    response: z.object({ capturedFils: Money, outstandingFils: Money }),
+  }),
+  writeOff: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/write-off',
+    summary: 'Give up on a walk-out and close the bill',
+    ...manage,
+    params: IdParams,
+    response: Ok,
+  }),
+
+  shishaBoard: endpoint({
+    method: 'GET',
+    path: '/nightlife/shisha',
+    summary: 'Running shisha sessions and coal rounds due',
+    ...floor,
+    response: ShishaBoard,
+  }),
+  startShisha: endpoint({
+    method: 'POST',
+    path: '/nightlife/shisha',
+    summary: 'Start a shisha session',
+    ...floor,
+    body: ShishaStart,
+    response: z.object({ id: Id }),
+  }),
+  coalDone: endpoint({
+    method: 'POST',
+    path: '/nightlife/shisha/:id/coal',
+    summary: 'Fresh coal was brought',
+    ...floor,
+    params: IdParams,
+    response: Ok,
+  }),
+  endShisha: endpoint({
+    method: 'POST',
+    path: '/nightlife/shisha/:id/end',
+    summary: 'The session is over',
+    ...floor,
+    params: IdParams,
+    response: Ok,
+  }),
+
+  cloak: endpoint({
+    method: 'GET',
+    path: '/nightlife/cloakroom',
+    summary: "Tonight's cloakroom tickets and what is still hanging",
+    ...floor,
+    response: z.array(CloakTicket),
+  }),
+  takeCoat: endpoint({
+    method: 'POST',
+    path: '/nightlife/cloakroom',
+    summary: 'Take things in and give a ticket number',
+    ...floor,
+    body: CloakInput,
+    response: CloakTicket,
+  }),
+  returnCoat: endpoint({
+    method: 'POST',
+    path: '/nightlife/cloakroom/:id/return',
+    summary: 'The things were handed back',
+    ...floor,
+    params: IdParams,
+    response: Ok,
+  }),
+  lost: endpoint({
+    method: 'GET',
+    path: '/nightlife/lost',
+    summary: 'Lost property',
+    ...floor,
+    response: z.array(LostItem),
+  }),
+  found: endpoint({
+    method: 'POST',
+    path: '/nightlife/lost',
+    summary: 'Something was found',
+    ...floor,
+    body: LostInput,
+    response: Ok,
+  }),
+  closeLost: endpoint({
+    method: 'POST',
+    path: '/nightlife/lost/:id/close',
+    summary: 'Returned or thrown away',
+    ...floor,
+    params: IdParams,
+    body: LostClose,
+    response: Ok,
+  }),
+  bottles: endpoint({
+    method: 'GET',
+    path: '/nightlife/bottles',
+    summary: 'Bottles kept for guests',
+    ...floor,
+    response: z.array(Bottle),
+  }),
+  storeBottle: endpoint({
+    method: 'POST',
+    path: '/nightlife/bottles',
+    summary: "Keep a guest's unfinished bottle",
+    ...floor,
+    body: BottleInput,
+    response: Ok,
+  }),
+  closeBottle: endpoint({
+    method: 'POST',
+    path: '/nightlife/bottles/:id/close',
+    summary: 'The bottle was given back or thrown away',
+    ...floor,
+    params: IdParams,
+    body: BottleClose,
+    response: Ok,
+  }),
+
+  compLeft: endpoint({
+    method: 'GET',
+    path: '/nightlife/comps',
+    summary: 'What is left of my limit tonight',
+    ...comp,
+    response: CompLeft,
+  }),
+  giveComp: endpoint({
+    method: 'POST',
+    path: '/nightlife/comps',
+    summary: 'Make one dish or drink on a bill free',
+    ...comp,
+    body: CompInput,
+    response: Ok,
+  }),
+  issueTokens: endpoint({
+    method: 'POST',
+    path: '/nightlife/tokens',
+    summary: 'Make drink tokens to hand out',
+    ...comp,
+    body: TokenIssue,
+    response: z.object({ codes: z.array(z.string()) }),
+  }),
+  redeemToken: endpoint({
+    method: 'POST',
+    path: '/nightlife/tokens/redeem',
+    summary: 'Use a drink token on a drink',
+    ...bar,
+    body: TokenRedeem,
+    response: Ok,
+  }),
+
+  report: endpoint({
+    method: 'GET',
+    path: '/nightlife/events/:id/report',
+    summary: 'Takings, costs and commissions of a night',
+    access: 'nightlife.reports',
+    ...branch,
+    params: IdParams,
+    response: NightReport,
+  }),
+}

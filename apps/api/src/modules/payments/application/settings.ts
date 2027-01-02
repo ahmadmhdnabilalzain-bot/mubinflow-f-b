@@ -2,7 +2,7 @@ import { TillSettings } from '@mubinflow/contracts'
 import { roundToCoin } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { terminalAvailable } from '../infrastructure/terminal.ts'
+import { hasTerminal } from '../../devices/index.ts'
 
 const KEY = 'payments.till'
 
@@ -17,7 +17,7 @@ export async function cashRounding(ctx: Ctx): Promise<(fils: number) => number> 
 }
 
 export async function saveTillSettings(ctx: Ctx, input: TillSettings): Promise<TillSettings> {
-  if (input.terminal === 'connected' && !terminalAvailable(ctx.services)) {
+  if (input.terminal === 'connected' && !(await hasTerminal(ctx))) {
     throw invalid('no_terminal', 'No card terminal is connected')
   }
   await ctx.saveSetting(KEY, input)

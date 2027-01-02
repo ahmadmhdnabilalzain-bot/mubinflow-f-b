@@ -6,8 +6,10 @@ import type { Ctx } from '../../../../platform/context.ts'
 import type { DB } from '../../../../platform/db-types.ts'
 import { AppError, conflict } from '../../../../platform/errors.ts'
 import { createSession, setSessionCookie } from '../../../../platform/session.ts'
-import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
+import { getBranch, getCompany } from '../../../identity/index.ts'
 import { VISIT_HOURS } from '../../domain/guest.ts'
+import { guestBrand, lookOf } from './brand.ts'
+import { CHANNEL_OF } from './menu.ts'
 
 export type Visit = Selectable<DB['ordering.guestVisit']>
 
@@ -141,7 +143,7 @@ export async function startVisit(
 ): Promise<GuestVisit> {
   const branch = await getBranch(ctx)
   const company = await getCompany(ctx)
-  const [brand] = await listBrands(ctx)
+  const brand = await guestBrand(ctx, { channel: CHANNEL_OF[data.place] })
   const id = ctx.newId()
   const expiresAt = new Date(ctx.now.getTime() + VISIT_HOURS[data.place] * 3_600_000)
   const token = await createSession(ctx.tx, {
@@ -161,5 +163,6 @@ export async function startVisit(
     branchName: branch.name,
     branchNameAr: branch.nameAr,
     tableName: data.tableName,
+    brand: lookOf(brand),
   }
 }

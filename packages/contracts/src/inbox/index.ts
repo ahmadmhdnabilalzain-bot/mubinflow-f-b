@@ -39,6 +39,7 @@ export const TextKind = z.enum([
   'table_ready',
   'order_ready',
   'driver_on_way',
+  'receipt',
   'missed_call',
   'sign_in_code',
   'campaign',

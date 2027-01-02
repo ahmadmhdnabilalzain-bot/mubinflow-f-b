@@ -3,7 +3,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { listNames } from '../../identity/index.ts'
 import { type DiscountRule, openShares } from '../domain/money.ts'
 import { readSettings } from './settings.ts'
-import { markChanged, touched } from './shared.ts'
+import { about, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
   assertUnpaid,
   billable,
@@ -61,12 +61,13 @@ export async function addDiscount(
 
   await resetSplit(ctx, state)
   const now = ctx.now.toISOString()
-  await ctx.tx
+  const replaced = await ctx.tx
     .updateTable('ordering.discount')
     .set({ removedAt: now, removedBy: ctx.actor.name })
     .where('orderId', '=', orderId)
     .where('lineId', lineId ? '=' : 'is', lineId)
     .where('removedAt', 'is', null)
+    .returning('id')
     .execute()
   const approver = ctx.approvedBy
     ? ((await listNames(ctx)).find((p) => p.id === ctx.approvedBy)?.name ?? null)
@@ -88,6 +89,19 @@ export async function addDiscount(
       approvedByName: approver,
     })
     .execute()
+  const tables = await tableIdsOf(ctx, orderId)
+  for (const old of replaced) {
+    await ctx.emit('ordering.discount_removed', { ...about(order, tables), discountId: old.id })
+  }
+  await ctx.emit('ordering.discount_given', {
+    ...about(order, tables),
+    discountId: id,
+    kind: input.kind,
+    value: input.value,
+    reason: input.reason,
+    byName: ctx.actor.name,
+    approvedByName: approver,
+  })
   await ctx.audit('ordering.discount_given', {
     entity: 'order',
     entityId: orderId,
@@ -124,6 +138,10 @@ export async function removeDiscount(ctx: Ctx, discountId: string): Promise<stri
     .set({ removedAt: ctx.now.toISOString(), removedBy: ctx.actor.name })
     .where('id', '=', discountId)
     .execute()
+  await ctx.emit('ordering.discount_removed', {
+    ...about(order, await tableIdsOf(ctx, order.id)),
+    discountId,
+  })
   await ctx.audit('ordering.discount_removed', {
     entity: 'order',
     entityId: order.id,

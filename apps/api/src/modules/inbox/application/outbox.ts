@@ -170,3 +170,28 @@ export async function sendSignInCode(
     expiresAt: new Date(ctx.now.getTime() + 10 * MINUTE),
   })
 }
+
+/** Whether anything is connected that a message to a guest can leave through. */
+export async function canMessageGuests(ctx: Ctx): Promise<boolean> {
+  // A venue that switched the receipt text off does not offer what would never be sent.
+  if (!(await textOf(ctx, 'receipt')).enabled) return false
+  const channels = await connectedChannels(ctx)
+  return channels.whatsapp || channels.sms
+}
+
+/** The link to a receipt a guest asked for. Needs a ctx with a branch. */
+export async function sendReceiptLink(
+  ctx: Ctx,
+  input: { phone: string; link: string; language: 'en' | 'ar'; key: string },
+): Promise<void> {
+  await announce(ctx, {
+    kind: 'receipt',
+    phone: input.phone,
+    name: null,
+    guestId: null,
+    language: input.language,
+    values: { link: input.link },
+    dedupeKey: `receipt:${input.key}`,
+    expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
+  })
+}
