@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Channel, Id, IdParams, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
-
 import {
   AvailabilityBoard,
   BulkPriceChange,
@@ -28,8 +27,16 @@ import {
   SetAvailability,
   SoldBy,
 } from './manage.ts'
+import {
+  MenuLanguage,
+  MenuTextKind,
+  TranslationInput,
+  TranslationRow,
+  TranslationSettings,
+} from './translations.ts'
 
 export * from './manage.ts'
+export * from './translations.ts'
 
 /** Public contract of the catalog module: endpoints, schemas and types. */
 
@@ -159,6 +166,67 @@ export const IndexedItem = z.object({
 export type IndexedItem = z.infer<typeof IndexedItem>
 
 export const catalogApi = {
+  translationSettings: endpoint({
+    method: 'GET',
+    path: '/catalog/translations/settings',
+    summary: 'The menu languages guests may choose, and whether drafts can be made',
+    access: 'catalog.manage_menu',
+    response: TranslationSettings.extend({ canDraft: z.boolean() }),
+  }),
+  saveTranslationSettings: endpoint({
+    method: 'PUT',
+    path: '/catalog/translations/settings',
+    summary: 'Choose the menu languages',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: TranslationSettings,
+    response: Ok,
+  }),
+  translations: endpoint({
+    method: 'GET',
+    path: '/catalog/translations',
+    summary: 'Every text of the menu with its translation into one language',
+    access: 'catalog.manage_menu',
+    query: z.object({ lang: MenuLanguage }),
+    response: z.array(TranslationRow),
+  }),
+  saveTranslations: endpoint({
+    method: 'PUT',
+    path: '/catalog/translations',
+    summary: 'Keep typed or imported translations, to be approved',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({
+      lang: MenuLanguage,
+      origin: z.enum(['typed', 'imported']),
+      rows: z.array(TranslationInput).max(2_000),
+    }),
+    response: Ok,
+  }),
+  draftTranslations: endpoint({
+    method: 'POST',
+    path: '/catalog/translations/draft',
+    summary: 'Have the translating service draft what is missing',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({ lang: MenuLanguage }),
+    response: z.object({ drafted: z.int() }),
+  }),
+  approveTranslations: endpoint({
+    method: 'POST',
+    path: '/catalog/translations/approve',
+    summary: 'A person approves translations, which guests then see',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: z.object({
+      lang: MenuLanguage,
+      rows: z
+        .array(z.object({ kind: MenuTextKind, id: Id, name: z.string().trim().min(1).max(200) }))
+        .max(2_000),
+    }),
+    response: z.object({ approved: z.int() }),
+  }),
+
   itemIndex: endpoint({
     method: 'GET',
     path: '/catalog/item-index',

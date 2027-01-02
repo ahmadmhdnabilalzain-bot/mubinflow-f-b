@@ -9,9 +9,16 @@ import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
+import * as translated from '../application/translations.ts'
 
 export function catalogRoutes(implement: Implement): void {
   implement(api.itemIndex, itemIndex)
+  implement(api.translationSettings, (ctx) => translated.translationSettings(ctx))
+  implement(api.saveTranslationSettings, (ctx, { body }) => translated.saveTranslationSettings(ctx, body))
+  implement(api.translations, (ctx, { query }) => translated.translations(ctx, query.lang))
+  implement(api.saveTranslations, (ctx, { body }) => translated.saveTranslations(ctx, body))
+  implement(api.draftTranslations, (ctx, { body }) => translated.draftTranslations(ctx, body.lang))
+  implement(api.approveTranslations, (ctx, { body }) => translated.approveTranslations(ctx, body))
   implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
 
   implement(api.listMenus, (ctx) => menus.listMenus(ctx))

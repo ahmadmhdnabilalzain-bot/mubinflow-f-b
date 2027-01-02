@@ -22,3 +22,10 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 
 - Allergens of an item are typed in. `allergensOf` of the stock module can fill them from the recipe.
 - Promotions (buy one get one, coupons), price lists per group of guests, menu versions to go back to, reading a menu from a photo.
+
+## Menu languages
+
+Menu, Menu languages. English and Arabic are on the item; Russian, Hindi, Urdu, Tagalog and Chinese are rows of `catalog.translation`, each remembering the English it was made from. A guest sees one only when a person approved it and the English is still the same; otherwise English. The owner chooses which languages guests can pick. Texts are typed, imported from a spreadsheet, or drafted by a translating service (`Translator`, `setTranslator`); without an account a stand-in marks the text and is refused in production. A draft never overwrites what a person wrote.
+
+Allergens, diets and warnings never come from a service: they are a fixed list on the guest page (`fixed-words.json`), shown with the English beside them. **No native speaker has checked that list.** The page around the menu stays English.
+

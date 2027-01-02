@@ -287,5 +287,6 @@
   "offline.menu": "No connection. This is the menu as it was on {when}. Prices and what is available may have changed. Nothing can be ordered or sent until you are connected.",
   "offline.now": "No connection. What you see may be out of date, and nothing can be sent until you are connected.",
   "error.guest_unknown": "Confirm your mobile number first.",
-  "error.offers_off": "Offers are not available here."
+  "error.offers_off": "Offers are not available here.",
+  "menu_language": "Menu language"
 }
