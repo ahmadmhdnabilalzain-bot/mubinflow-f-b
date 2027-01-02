@@ -1064,6 +1064,37 @@ export const guestsApi = {
     }),
     response: Ok,
   }),
+  myDataCode: endpoint({
+    method: 'POST',
+    path: '/guest/data/:code/ask',
+    summary:
+      'A guest asks for a code to see or remove what is kept about them. The answer is the same for any number',
+    access: 'public',
+    limit: { max: 20, minutes: 60 },
+    secret: true,
+    params: z.object({ code: short(20) }),
+    body: z.object({ phone: Phone, language: Language }),
+    response: z.object({ confirm: z.boolean(), testCode: z.string().optional() }),
+  }),
+  myData: endpoint({
+    method: 'POST',
+    path: '/guest/data/:code',
+    summary: 'With the code sent to their number, a guest takes a copy of their record or has it erased',
+    access: 'public',
+    limit: { max: 20, minutes: 60 },
+    secret: true,
+    params: z.object({ code: short(20) }),
+    body: z.object({
+      phone: Phone,
+      code: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/),
+      action: z.enum(['export', 'erase']),
+    }),
+    /** done: false when the code is wrong or nothing is kept for the number. It does not say which. */
+    response: z.object({ done: z.boolean(), record: z.record(z.string(), z.unknown()).nullable() }),
+  }),
   unsubscribe: endpoint({
     method: 'POST',
     path: '/guest/unsubscribe/:token',

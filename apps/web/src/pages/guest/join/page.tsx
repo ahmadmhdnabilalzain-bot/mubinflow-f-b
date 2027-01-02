@@ -1,6 +1,6 @@
 import { CONSENT_WORDING, guestsApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { GuestPage } from '@/features/guests/guest-chrome'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
@@ -120,6 +120,9 @@ export default function JoinPage() {
                     {t('join.submit')}
                   </Button>
                   <p className="text-sm text-ink-soft">{t('join.privacy')}</p>
+                  <Link to={`/my-data/${code}`} className="text-sm underline">
+                    {t('join.my_data')}
+                  </Link>
                 </form>
               </>
             )}

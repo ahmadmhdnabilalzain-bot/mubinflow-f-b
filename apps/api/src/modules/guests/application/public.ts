@@ -9,6 +9,7 @@ import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
 import { addFeedback } from './feedback.ts'
 import { askToConfirm, confirmAsked } from './join-codes.ts'
+import { eraseGuest, exportPerson } from './privacy.ts'
 import { createGuest, guestByPhone, lockPhones, readPhones, resolveGuest } from './profiles.ts'
 
 /** The addresses behind the QR on receipts and table cards. Made the first time someone asks for them. */
@@ -167,5 +168,30 @@ export async function unsubscribe(ctx: PublicCtx, token: string) {
         .execute()
     }
     return { ok: true as const }
+  })
+}
+
+/** The same answer for a number that is known and one that is not. */
+export async function myDataCode(ctx: PublicCtx, code: string, input: BodyOf<typeof guestsApi.myDataCode>) {
+  return atBranch(ctx, code, async (inside) => {
+    const [number] = readPhones([input.phone]) as [string]
+    await lockPhones(inside, [number])
+    return askToConfirm(inside, { number, channels: [], language: input.language })
+  })
+}
+
+/** A guest's own right to a copy and to be forgotten, proven by a code sent to their number. */
+export async function myData(ctx: PublicCtx, code: string, input: BodyOf<typeof guestsApi.myData>) {
+  return atBranch(ctx, code, async (inside) => {
+    const [number] = readPhones([input.phone]) as [string]
+    await lockPhones(inside, [number])
+    const nothing = { done: false, record: null }
+    if (!(await confirmAsked(inside, number, input.code))) return nothing
+    const id = await guestByPhone(inside, number)
+    if (!id) return nothing
+    if (input.action === 'export') return { done: true, record: await exportPerson(inside, id) }
+    await eraseGuest(inside, id)
+    await inside.audit('guests.erased_by_themselves', { entity: 'guest', entityId: id })
+    return { done: true, record: null }
   })
 }

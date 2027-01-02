@@ -18,6 +18,7 @@ import {
   sendSignInCode,
   sendStaffAlert,
 } from './application/outbox.ts'
+import { forgetOldMessages } from './application/retention.ts'
 import { isOnDoNotCall } from './application/texts.ts'
 import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
 
@@ -47,7 +48,10 @@ export const inboxModule: AppModule = {
   routes: inboxRoutes,
   rawRoutes: inboxWebhooks,
   handlers: listeners,
-  schedules: [{ name: 'inbox.campaigns', every: { minutes: 5 }, each: 'company', run: sendCampaigns }],
+  schedules: [
+    { name: 'inbox.retention', every: { day: '04:00' }, each: 'branch', run: forgetOldMessages },
+    { name: 'inbox.campaigns', every: { minutes: 5 }, each: 'company', run: sendCampaigns },
+  ],
   start: async (services) => {
     setNoticeMessenger(services, { ready: canAlertStaff, send: sendStaffAlert })
     setGuestCodeSender(services, { ready: canSendCodes, send: sendSignInCode })

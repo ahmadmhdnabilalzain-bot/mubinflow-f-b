@@ -589,5 +589,17 @@
   "errors.subscription_ended": "This subscription has ended",
   "errors.subscription_paused": "Resume it before renewing",
   "errors.subscription_lapsed": "This month is over: renew it first",
-  "errors.renew_early": "It can be renewed in the week before it ends"
+  "errors.renew_early": "It can be renewed in the week before it ends",
+  "mine.title": "My information",
+  "mine.intro": "See what is kept about you, take a copy, or have it erased. We send a code to your number first.",
+  "mine.send_code": "Send me a code",
+  "mine.code_hint": "One code does one thing. Ask again for a second.",
+  "mine.export": "Download my information",
+  "mine.erase": "Erase my information",
+  "mine.erase_hint": "Points are lost. Bills are kept, as the law requires.",
+  "mine.exported": "Your information was downloaded.",
+  "mine.erased": "Your information was erased.",
+  "mine.not_done": "The code is wrong, or nothing is kept for this number.",
+  "mine.ask_the_team": "Codes cannot be sent from here. Please ask the team at the venue.",
+  "join.my_data": "See or erase my information"
 }

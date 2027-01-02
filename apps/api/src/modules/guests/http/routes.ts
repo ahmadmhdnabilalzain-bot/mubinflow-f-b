@@ -37,7 +37,16 @@ import {
   setStatus,
   updateGuest,
 } from '../application/profiles.ts'
-import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
+import {
+  confirmJoin,
+  guestFeedback,
+  join,
+  joinInfo,
+  joinLinks,
+  myData,
+  myDataCode,
+  unsubscribe,
+} from '../application/public.ts'
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
 import {
   privacyRecords,
@@ -222,5 +231,7 @@ export function guestsRoutes(implement: Implement): void {
   implement.public(guestsApi.changeSubscription, (ctx, { params, body }) =>
     subscriptions.changeMySubscription(ctx, params.token, body.action),
   )
+  implement.public(guestsApi.myDataCode, (ctx, { params, body }) => myDataCode(ctx, params.code, body))
+  implement.public(guestsApi.myData, (ctx, { params, body }) => myData(ctx, params.code, body))
   implement.public(guestsApi.unsubscribe, (ctx, { params }) => unsubscribe(ctx, params.token))
 }
