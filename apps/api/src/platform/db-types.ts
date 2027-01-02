@@ -5369,6 +5369,32 @@ export interface PlatformTableRegistry {
   appendOnly: boolean
 }
 
+export interface PublicpagePage {
+  id: string
+  companyId: string
+  branchId: string
+  slug: string
+  published: Generated<boolean>
+  content: DefaultedJson
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PublicpageVisit {
+  id: string
+  companyId: string
+  branchId: string
+  source: 'direct' | 'instagram' | 'google' | 'print'
+  step: 'view' | 'dine_in' | 'delivery' | 'pickup' | 'booked'
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingBill {
   id: string
   companyId: string
@@ -7617,6 +7643,8 @@ export interface DB {
   'platform.syncTable': PlatformSyncTable
   'platform.syncWaiting': PlatformSyncWaiting
   'platform.tableRegistry': PlatformTableRegistry
+  'publicpage.page': PublicpagePage
+  'publicpage.visit': PublicpageVisit
   'purchasing.bill': PurchasingBill
   'purchasing.billDraft': PurchasingBillDraft
   'purchasing.billLine': PurchasingBillLine
