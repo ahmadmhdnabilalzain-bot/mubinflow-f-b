@@ -16,6 +16,7 @@ import {
 } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
 import { WalletLinks } from '../shared/wallet.ts'
+import { briefingApi } from './briefing.ts'
 
 /** Public contract of the reservations module: endpoints, schemas and types. */
 
@@ -573,6 +574,7 @@ const TokenParams = z.object({ token: z.string().min(20).max(200) })
 const Day = z.object({ date: IsoDate, partySize: z.coerce.number().int().min(1).max(500) })
 
 export const reservationsApi = {
+  ...briefingApi,
   day: endpoint({
     method: 'GET',
     path: '/reservations/day',
@@ -956,3 +958,5 @@ export const reservationsApi = {
     response: GuestBooking,
   }),
 }
+
+export * from './briefing.ts'

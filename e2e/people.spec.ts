@@ -1,4 +1,4 @@
-import { complianceApi, identityApi, peopleApi } from '@mubinflow/contracts'
+import { complianceApi, floorApi, identityApi, peopleApi, reservationsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { createCable } from '../apps/api/test/cable.ts'
 import { api, expect, expectGoodPage, type SignedUp, signUp, test, useArabic } from './support/fixtures.ts'
@@ -782,4 +782,35 @@ test('somebody applies from the public link and is hired, in English and Arabic'
   await page.goto('/team/staff')
   await expect(page.getByRole('row', { name: /Ravi Kumar/ })).toBeVisible()
   await guest.close()
+})
+
+test('the team reads who is coming today, in English and Arabic', async ({ page }) => {
+  const company = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 3, seats: 6 }] },
+    branchId: company.branchId,
+  })
+  await api(page.request, reservationsApi.book, {
+    body: {
+      date: day(),
+      time: '21:00',
+      partySize: 4,
+      name: 'Huda',
+      phone: '050 123 4567',
+      occasion: 'birthday',
+      allergies: ['tree_nuts'],
+    },
+    branchId: company.branchId,
+  })
+  await page.goto('/host/tonight')
+  const party = page.getByTestId('briefing-party')
+  await expect(party).toContainText('Allergy:')
+  await expect(party).toContainText('Birthday')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/tonight.png', fullPage: true })
+  await useArabic(page)
+  await page.goto('/host/tonight')
+  await expect(page.getByRole('heading', { name: 'من يأتي اليوم' })).toBeVisible()
+  await expect(page.getByTestId('briefing-party')).toContainText('حساسية')
+  await expectGoodPage(page)
 })

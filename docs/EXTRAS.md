@@ -26,7 +26,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | idea |
+| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | building (people-rest) |
 | E12 | Win-back by itself: a slipping regular gets the offer that worked for similar guests, with consent and a limit, and the owner sees what came back in dirhams | Measured return | idea |
 | E13 | What a regular is worth in a year, and what losing them costs | Right decisions on comps | idea |
 | E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | idea |

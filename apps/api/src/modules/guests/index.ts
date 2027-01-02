@@ -13,6 +13,7 @@ import { guestsRoutes } from './http/routes.ts'
 /** The only file other modules may import from guests. */
 export { appOffersOpen, type PushAddress, subscribeApp, unsubscribeApp } from './application/app-offers.ts'
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
+export { lastComplaints } from './application/complaints.ts'
 export { type GuestContact, guestContact, servedBefore } from './application/contact.ts'
 export { deliverCampaignEmails } from './application/email-campaigns.ts'
 export { eraseAllGuests } from './application/everybody.ts'

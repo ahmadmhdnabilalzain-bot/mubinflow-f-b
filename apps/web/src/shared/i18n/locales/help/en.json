@@ -149,6 +149,8 @@
   "pos/kitchen.first": "Turn the sound on.",
   "pos/practice.body": "Learn the till with your real menu and tables. Nothing here is sold, no money is taken and stock and reports do not change. It ends by itself.",
   "pos/practice.first": "Start practising and take one order.",
+  "host/tonight.body": "Today’s bookings with what the team should know about each guest. Print it for the briefing.",
+  "host/tonight.first": "Open it before service and read it aloud.",
   "host.body": "See the bookings of the day, seat guests and take walk-ins. Drag a booking to move its time or table. When a guest picked their table and you move them, you can tell them why.",
   "host.first": "Add a booking or a walk-in.",
   "pos/brands.body": "One column for each brand the kitchen cooks for, with what is still to be made and packed under its name. A dish leaves its column once it is checked into its bag.",
