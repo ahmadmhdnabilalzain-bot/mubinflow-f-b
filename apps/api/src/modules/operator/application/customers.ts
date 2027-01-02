@@ -115,6 +115,7 @@ export async function customer(staff: StaffCtx, id: string): Promise<CustomerDet
     trn: about.trn,
     ownerName: more.owner?.name ?? null,
     ownerEmail: more.owner?.email ?? null,
+    ownerPhone: more.owner?.phone ?? null,
     venues: branches.map((b) => {
       const server = venues.find((v) => v.branchId === b.id)
       return {

@@ -16,16 +16,11 @@ export {
 export { closeCompany } from './application/closing.ts'
 export { createDevice, getDevice, listDevices } from './application/devices.ts'
 export { attempt, clearFailures, forgive } from './application/guard.ts'
-export {
-  entityAt,
-  listBranchEntities,
-  listLegalEntities,
-} from './application/legal-entities.ts'
+export { entityAt, listBranchEntities, listLegalEntities } from './application/legal-entities.ts'
 export { recoverFromServer } from './application/recovery.ts'
 export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
 export {
-  assertTellApart,
   createUser,
   listNames,
   listUsers,

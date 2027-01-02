@@ -21,7 +21,16 @@ export const Allergen = z.enum(ALLERGENS)
 export type Allergen = z.infer<typeof Allergen>
 
 /** Claims a dish can carry on the menu. */
-export const DIETS = ['vegetarian', 'vegan', 'gluten_free', 'dairy_free', 'keto', 'healthy', 'spicy'] as const
+export const DIETS = [
+  'halal',
+  'vegetarian',
+  'vegan',
+  'gluten_free',
+  'dairy_free',
+  'keto',
+  'healthy',
+  'spicy',
+] as const
 export const Diet = z.enum(DIETS)
 export type Diet = z.infer<typeof Diet>
 

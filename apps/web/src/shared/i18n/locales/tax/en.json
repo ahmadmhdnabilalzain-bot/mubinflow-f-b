@@ -230,7 +230,7 @@
   "doc.original_invoice": "Original invoice",
   "doc.original_total": "Original value",
   "doc.corrected_total": "Corrected value",
-  "doc.difference": "Difference refunded",
+  "doc.difference": "Difference",
   "doc.reason": "Reason",
   "doc.item": "Item",
   "doc.qty": "Qty",

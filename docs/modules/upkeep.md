@@ -20,10 +20,10 @@ Keeps a server healthy and tells the owner when it is not. The tools that instal
 
 ## For other modules
 
-- A printing or devices module adds a line with `addHealthCheck(async (ctx) => [...])`, with texts `check.<key>`, `health.<key>.<code>` and `advice.<key>.<code>` in `locales/upkeep`.
+- Devices, delivery apps and the inbox add their lines with `addHealthCheck` (`application/health.ts` in each). Another module does the same, with `addHealthCheck(async (ctx) => [...])`, with texts `check.<key>`, `health.<key>.<code>` and `advice.<key>.<code>` in `locales/upkeep`.
 - `openShiftCount(ctx)` (payments) is asked by `node apps/api/src/cli.ts busy` before a new version is put in.
 
 ## Open
 
-- Printers are not on the page: there is no printing module yet.
+- The lines of other modules are shown for the server that answers; the cloud's list of venues shows backups, updates, line and clock only.
 - A backup that ran but whose status file is missing counts as not made.

@@ -233,6 +233,8 @@ export const SignUpInput = z.object({
   email: z.email(),
   password: Password,
   language: Language.default('en'),
+  /** The owner's own number, so that we can reach a new customer. Printed nowhere. */
+  phone: z.string().trim().max(30).optional(),
   branch: BranchInput,
 })
 export type SignUpInput = z.infer<typeof SignUpInput>

@@ -1,3 +1,6 @@
+import type { Ctx } from '../../../platform/context.ts'
+import { withSystem } from '../../../platform/db.ts'
+import { openMail } from '../../../platform/mail/account.ts'
 import type { Services } from '../../../platform/services.ts'
 
 export interface PasswordResetMessage {
@@ -8,26 +11,67 @@ export interface PasswordResetMessage {
   link: string
 }
 
-/** Sends password reset links. Whatever can send email plugs in here; nothing does yet. */
 export interface PasswordResetSender {
   send(message: PasswordResetMessage): Promise<void>
 }
 
 const senders = new WeakMap<Services, PasswordResetSender>()
 
+/** Takes the place of the company's email account, as in tests. */
 export function setPasswordResetSender(services: Services, sender: PasswordResetSender | null): void {
   if (sender) senders.set(services, sender)
   else senders.delete(services)
 }
 
-/** The real sender, or else the test one. A server that runs for real has no test sender. */
-export function passwordResetSender(services: Services): PasswordResetSender | null {
-  const sender = senders.get(services)
-  if (sender) return sender
-  if (services.config.env === 'production') return null
+/**
+ * Whether this server can send a link to anybody at all. Asked without an address, so that the answer cannot tell
+ * which addresses exist. A server that does not run for real notes the link in its log.
+ */
+export async function canSendResetLinks(services: Services): Promise<boolean> {
+  if (senders.has(services) || services.config.env !== 'production') return true
+  const account = await withSystem(services.db, (tx) =>
+    tx.selectFrom('platform.mailAccount').select('id').where('provider', '<>', 'test').executeTakeFirst(),
+  )
+  return account !== undefined
+}
+
+const words = {
+  en: (company: string, link: string) => ({
+    subject: 'Set a new password',
+    text: `Somebody asked to set a new password for your account at ${company}.\n\nOpen this link within 30 minutes:\n${link}\n\nIf it was not you, ignore this message. Your password stays as it is.`,
+  }),
+  ar: (company: string, link: string) => ({
+    subject: 'تعيين كلمة مرور جديدة',
+    text: `طُلب تعيين كلمة مرور جديدة لحسابك في ${company}.\n\nافتح هذا الرابط خلال 30 دقيقة:\n${link}\n\nإن لم تكن أنت من طلب ذلك فتجاهل الرسالة، وتبقى كلمة مرورك كما هي.`,
+  }),
+}
+
+/**
+ * How one company's link leaves: through its own email account. Opened inside the company's transaction, used after
+ * it, so that no transaction waits for the email service.
+ */
+export async function resetSenderOf(ctx: Ctx): Promise<PasswordResetSender> {
+  const given = senders.get(ctx.services)
+  if (given) return given
+  const mail = await openMail(ctx)
+  const { services } = ctx
+  if (!mail) {
+    return {
+      send: async (message) => {
+        if (services.config.env !== 'production') {
+          services.log.info({ link: message.link }, 'Test sender: password reset link')
+        }
+      },
+    }
+  }
   return {
     send: async (message) => {
-      services.log.info({ link: message.link }, 'Test sender: password reset link')
+      await mail.sender.send({
+        to: message.email,
+        from: mail.from,
+        fromName: mail.fromName,
+        ...words[message.language](message.companyName, message.link),
+      })
     },
   }
 }

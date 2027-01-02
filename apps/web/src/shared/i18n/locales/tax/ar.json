@@ -230,7 +230,7 @@
   "doc.original_invoice": "الفاتورة الأصلية",
   "doc.original_total": "القيمة الأصلية",
   "doc.corrected_total": "القيمة بعد التصحيح",
-  "doc.difference": "الفرق المسترجع",
+  "doc.difference": "الفرق",
   "doc.reason": "السبب",
   "doc.item": "الصنف",
   "doc.qty": "الكمية",

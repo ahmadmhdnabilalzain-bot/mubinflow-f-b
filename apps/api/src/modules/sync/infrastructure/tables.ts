@@ -70,6 +70,10 @@ const CLOUD_WRITES = new Set([
   'payments.gateway',
   'payments.gateway_event',
   'operator.licence',
+  // Who may owe how much is decided in the cloud; a venue's sales on account travel as their own records.
+  'ledger.house_account',
+  // Where a company's news is sent is decided in the cloud.
+  'integrations.webhook',
   // Which companies sell and which branch is whose is decided in the cloud.
   'identity.legal_entity',
   'identity.branch_entity',

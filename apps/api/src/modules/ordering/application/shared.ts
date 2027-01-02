@@ -25,6 +25,12 @@ export async function tableIdsOf(ctx: Ctx, orderId: string): Promise<string[]> {
   return rows.map((r) => r.tableId)
 }
 
+/** The floor area the order sits in: that of its first table. */
+export async function areaOf(ctx: Ctx, tableIds: readonly string[]): Promise<string | undefined> {
+  if (tableIds.length === 0) return undefined
+  return (await listTables(ctx)).find((t) => t.id === tableIds[0])?.areaId
+}
+
 export async function tableNames(ctx: Ctx): Promise<(ids: readonly string[]) => string[]> {
   const names = new Map((await listTables(ctx)).map((t) => [t.id, t.name]))
   return (ids) => ids.flatMap((id) => names.get(id) ?? [])

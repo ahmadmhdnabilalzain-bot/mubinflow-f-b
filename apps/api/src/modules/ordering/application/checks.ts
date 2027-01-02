@@ -13,7 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { entityAt, getBranch, getCompany } from '../../identity/index.ts'
-import { issueInvoice } from '../../tax/index.ts'
+import { getInvoice, issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
@@ -65,7 +65,9 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
   const state = await loadState(ctx, order)
   const rest = state.checks.find((c) => c.row.rest && c.row.status === 'open')
   if (!rest || rest.shares.length === 0) throw conflict('nothing_to_split', 'There is nothing left to split')
-  if (rest.paidFils > 0) throw conflict('already_paid', 'A part of this check was already paid')
+  if (rest.paidFils > 0 || rest.row.reopenedInvoiceId) {
+    throw conflict('already_paid', 'A part of this check was already paid')
+  }
 
   let checks: Share[][]
   if (input.by === 'even') checks = splitEvenly(rest.shares, input.ways)
@@ -124,6 +126,8 @@ export interface CheckForPayment {
   status: 'open' | 'paid'
   /** The check that holds everything nobody split off. */
   rest: boolean
+  /** Opened again after it was closed: what was paid is still on it. */
+  reopened: boolean
   totalFils: number
   openFils: number
   guestId: string | null
@@ -166,6 +170,7 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     checkNumber: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
     rest: check.row.rest,
+    reopened: check.row.status === 'open' && check.row.reopenedInvoiceId !== null,
     totalFils: check.totals.totalFils,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
     guestId: found.guestId,
@@ -182,7 +187,7 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
 }
 
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
-async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
+export async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
   if (use === 'write') await assertInCharge(ctx)
   const found = await ctx.tx
     .selectFrom('ordering.guestCheck')
@@ -324,8 +329,31 @@ async function settle(ctx: Ctx, order: OrderRow, state: OrderState): Promise<boo
   return true
 }
 
-/** Fixes what is on the check, issues its tax invoice and marks it paid. The order must be locked. */
-async function closeCheck(
+/** The payments of a check, less what was given back out of them when it was corrected. */
+async function paymentsOf(ctx: Ctx, checkId: string) {
+  const rows = await ctx.tx
+    .selectFrom('ordering.checkPayment')
+    .selectAll()
+    .where('checkId', '=', checkId)
+    .orderBy('id')
+    .execute()
+  const returned = (paymentId: string) =>
+    rows.filter((r) => r.returnsPaymentId === paymentId).reduce((s, r) => s + r.amountFils, 0)
+  return rows
+    .filter((r) => !r.returnsPaymentId)
+    .map((r) => ({
+      ...r,
+      amountFils: r.amountFils + returned(r.paymentId),
+      returnedFils: -returned(r.paymentId),
+    }))
+    .filter((r) => r.amountFils > 0 || r.tipFils > 0)
+}
+
+/**
+ * Fixes what is on the check, issues its tax invoice and marks it paid. The order must be locked. roundingFils comes
+ * on top of what the check already carries from before it was opened again.
+ */
+export async function closeCheck(
   ctx: Ctx,
   order: OrderRow,
   state: OrderState,
@@ -346,42 +374,51 @@ async function closeCheck(
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
   if (order.practice) return closePractice(ctx, order, check, extra.roundingFils)
 
-  const payments = await ctx.tx
-    .selectFrom('ordering.checkPayment')
-    .selectAll()
-    .where('checkId', '=', check.row.id)
-    .orderBy('id')
-    .execute()
+  const payments = await paymentsOf(ctx, check.row.id)
+  const replaced = check.row.reopenedInvoiceId
+    ? (await getInvoice(ctx, check.row.reopenedInvoiceId)).invoice
+    : null
+  const before = new Set(replaced?.payments.map((p) => p.paymentId))
+  const roundingFils = check.row.roundingFils + extra.roundingFils
   const tables = await tableNames(ctx)
   const byId = new Map(state.lines.map((l) => [l.id, l]))
-  const invoice = await issueInvoice(ctx, {
-    checkId: check.row.id,
-    orderId: order.id,
-    orderNumber: String(order.number),
-    channel: order.channel as InvoiceDocument['channel'],
-    guestId: order.guestId,
-    staffId: order.waiterId,
-    tableName: tables(await tableIdsOf(ctx, order.id)).join(', ') || null,
-    covers: order.covers,
-    buyer: extra.buyer === undefined ? (check.row.buyer as Buyer | null) : extra.buyer,
-    feeProfile: state.profile,
-    lines: check.shares.flatMap((share) => {
-      const line = byId.get(share.lineId)
-      return line ? [saleLine(line, share)] : []
-    }),
-    payments: payments.map((p) => ({
-      paymentId: p.paymentId,
-      method: PaymentMethod.parse(p.method),
-      amountFils: p.amountFils,
-      tipFils: p.tipFils,
-    })),
-    roundingFils: extra.roundingFils,
-  })
+  const invoice = await issueInvoice(
+    ctx,
+    {
+      checkId: check.row.id,
+      orderId: order.id,
+      orderNumber: String(order.number),
+      channel: order.channel as InvoiceDocument['channel'],
+      guestId: order.guestId,
+      staffId: order.waiterId,
+      // A re-opened order has let its tables go: the new invoice names the ones of the old.
+      tableName: tables(await tableIdsOf(ctx, order.id)).join(', ') || (replaced?.tableName ?? null),
+      covers: order.covers,
+      buyer: extra.buyer === undefined ? (check.row.buyer as Buyer | null) : extra.buyer,
+      feeProfile: state.profile,
+      lines: check.shares.flatMap((share) => {
+        const line = byId.get(share.lineId)
+        return line ? [saleLine(line, share)] : []
+      }),
+      payments: payments.map((p) => ({
+        paymentId: p.paymentId,
+        method: PaymentMethod.parse(p.method),
+        amountFils: p.amountFils,
+        tipFils: p.tipFils,
+        // Taken after the bill was opened again, so that reports count it and nothing twice.
+        ...(replaced && !before.has(p.paymentId) ? { fresh: true } : {}),
+        ...(p.returnedFils ? { returnedFils: p.returnedFils } : {}),
+      })),
+      roundingFils,
+    },
+    replaced?.id,
+  )
   await ctx.tx
     .updateTable('ordering.guestCheck')
     .set({
       status: 'paid',
-      roundingFils: extra.roundingFils,
+      roundingFils,
+      reopenedInvoiceId: null,
       totalFils: invoice.totals.totalFils,
       invoiceId: invoice.id,
       invoiceNumber: invoice.number,

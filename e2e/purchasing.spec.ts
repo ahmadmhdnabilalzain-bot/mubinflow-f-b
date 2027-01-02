@@ -414,6 +414,56 @@ test('something is asked for, ordered, and shown as ordered', async ({ page }) =
   await expect(page.getByText('Ordered: 1')).toBeVisible()
 })
 
+test('goods left on consignment are billed once used, and a rebate shows what is owed', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: 'Delivery without an order' }).click()
+  await page.getByLabel('Supplier').selectOption(supplierId)
+  await page.getByLabel('Ingredient').selectOption(ingredientId)
+  await page.getByLabel('Packs accepted').fill('10')
+  await page.getByLabel('Price of one pack, without VAT').fill('18')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('On consignment: pay only for what is used').click()
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(page.getByText('On consignment', { exact: true })).toBeVisible()
+
+  await api(page.request, stockApi.recordUsage, {
+    branchId,
+    body: { kind: 'waste', ingredientId, qty: 3_000_000, reason: 'spoiled' },
+  })
+  await page.goto('/purchasing/consignment')
+  await expect(page.getByText(/Used, not billed: 3\skg/)).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Bill what was used' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Bill number').fill('C-1')
+  await expect(panel.getByLabel('Amount without VAT')).toHaveValue('54.00')
+  await panel.getByRole('button', { name: /Save bill/ }).click()
+  await expect(page.getByText(/Used, not billed: 0\s(k?g)/)).toBeVisible()
+
+  await page.goto('/purchasing/rebates')
+  await page.getByRole('button', { name: 'Add agreement' }).click()
+  await panel.getByLabel('Supplier').selectOption(supplierId)
+  await panel.getByLabel('Share given back (%)').fill('10')
+  await panel.getByLabel('From', { exact: true }).fill('2026-01-01')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: /Emirates Poultry · 10%/ })).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Record what came' }).click()
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('button', { name: 'Record what came' })).toHaveCount(0)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -468,6 +518,8 @@ for (const lang of ['en', 'ar'] as const) {
       '/purchasing/prices',
       '/purchasing/tonight',
       '/purchasing/requests',
+      '/purchasing/consignment',
+      '/purchasing/rebates',
     ]
     for (const size of [
       { width: 1366, height: 768 },

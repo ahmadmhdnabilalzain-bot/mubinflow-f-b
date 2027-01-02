@@ -1,5 +1,6 @@
 import { type EventHandler, on } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { toEvent } from '../infrastructure/mapping.ts'
 import { settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 
@@ -40,6 +41,22 @@ export const listeners: EventHandler[] = [
       const branch = ctx.inBranch(branchId)
       if (!(await runsThisBranch(branch))) continue
       for (const { id } of rows) await settleArrival(branch, id)
+    }
+  }),
+
+  // Written on the other server after the party sat down here: their order has to hear of it.
+  on('sync.rows_arrived', 'reservations.pass_on_notes', async (ctx, event) => {
+    if (event.table !== 'reservations.reservation') return
+    const here = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .selectAll()
+      .where('id', 'in', event.ids)
+      .where('status', 'in', ['arrived', 'seated'])
+      .orderBy('id')
+      .execute()
+    for (const row of here) {
+      const branch = ctx.inBranch(row.branchId)
+      if (await runsThisBranch(branch)) await branch.emit('reservations.noted', toEvent(row))
     }
   }),
 
@@ -160,7 +177,7 @@ export const listeners: EventHandler[] = [
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
     await ctx.tx
       .updateTable('reservations.reservation')
-      .set({ guestId: null, name: '—', phone: null, notes: null, marketingConsent: false })
+      .set({ guestId: null, name: '—', phone: null, notes: null, allergies: [], marketingConsent: false })
       .where('guestId', '=', event.guestId)
       .execute()
   }),

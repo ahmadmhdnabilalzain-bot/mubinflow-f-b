@@ -58,6 +58,9 @@ const MEATLESS: readonly string[] = ['vegetarian', 'vegan'] satisfies Diet[]
 
 function claimsTooMuch(item: ItemFacts): boolean {
   if (item.containsPork && item.diets.some((d) => MEATLESS.includes(d))) return true
+  // A halal claim on a dish with pork or alcohol in it misleads somebody about their faith.
+  const notHalal = item.containsPork || item.containsAlcohol || item.type === 'alcohol'
+  if (notHalal && item.diets.includes('halal')) return true
   return item.diets.some((d) => RULED_OUT[d as Diet]?.some((a) => item.allergens.includes(a)))
 }
 
