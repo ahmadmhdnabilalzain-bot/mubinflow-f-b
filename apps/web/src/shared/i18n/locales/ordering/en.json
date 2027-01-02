@@ -1120,5 +1120,6 @@
   "notice.fee_refund_due": "Order {order}: pay the fee back by {day}.",
   "notice.fee_refund_late": "Order {order}: the fee was due back on {day}.",
   "audit.fee_refund_saved": "Recorded a fee asked back",
-  "errors.date_ahead": "This date has not come yet."
+  "errors.date_ahead": "This date has not come yet.",
+  "errors.no_discounts": "{about} takes no discounts."
 }
