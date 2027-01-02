@@ -17,6 +17,7 @@ import {
 import { cancelLine, changeLine, removeLine, repeatRound } from '../application/lines.ts'
 import {
   activeStaff,
+  attachFound,
   board,
   cancelOrder,
   handOver,
@@ -44,6 +45,10 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.order, (ctx, { params }) => orderView(ctx, params.id))
   implement(api.updateOrder, async (ctx, { params, body }) => {
     await updateOrder(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.attachGuest, async (ctx, { params, body }) => {
+    await attachFound(ctx, params.id, body.guestId)
     return orderView(ctx, params.id)
   })
   implement(api.addLines, async (ctx, { params, body }) => {

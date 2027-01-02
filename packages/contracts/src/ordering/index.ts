@@ -455,6 +455,15 @@ export const orderingApi = {
     body: OrderChanges,
     response: Order,
   }),
+  attachGuest: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/guest',
+    summary: 'Say which guest is here, so that their allergies and wishes apply',
+    ...take,
+    params: IdParams,
+    body: z.object({ guestId: Id }),
+    response: Order,
+  }),
   addLines: endpoint({
     method: 'POST',
     path: '/ordering/orders/:id/lines',

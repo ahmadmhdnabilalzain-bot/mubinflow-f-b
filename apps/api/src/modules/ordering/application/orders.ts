@@ -178,6 +178,16 @@ async function guestAllergens(ctx: Ctx, guestId: string | null | undefined): Pro
   return guest?.allergies.map((a) => a.allergen) ?? []
 }
 
+/** The waiter found the guest by name, phone or number. An order keeps the first guest it was given. */
+export async function attachFound(ctx: Ctx, orderId: string, guestId: string): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  if (order.guestId === guestId) return
+  if (order.guestId) throw conflict('has_guest', 'This order already has a guest')
+  if (!(await guestForOrder(ctx, guestId))) throw notFound('Guest')
+  await attachGuest(ctx, order, guestId)
+  await touched(ctx, orderId)
+}
+
 export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): Promise<void> {
   if (order.guestId) return
   const allergies = [...new Set([...order.allergies, ...(await guestAllergens(ctx, guestId))])]

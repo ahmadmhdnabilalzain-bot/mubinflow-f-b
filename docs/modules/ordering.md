@@ -39,4 +39,4 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 - No printing: tickets and bills are data and a browser print page.
 - No training mode, upsell prompts or voice.
 - A bill cannot be reopened after it is paid. Corrections belong to payments and tax.
-- There is no screen to attach a guest profile to an order. Allergies can be set on the order.
+- A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

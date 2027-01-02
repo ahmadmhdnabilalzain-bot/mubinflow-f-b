@@ -1,4 +1,4 @@
-import { Allergen, floorApi, type Order, type OrderLine, orderingApi } from '@mubinflow/contracts'
+import { Allergen, floorApi, guestsApi, type Order, type OrderLine, orderingApi } from '@mubinflow/contracts'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQtyText } from '@/entities/order'
@@ -266,8 +266,41 @@ export function MoreDialog({
   )
 }
 
+/** Finds a regular by name, phone or number and puts them on the order. */
+function FindGuest({ order, onDone }: { order: Order; onDone: () => void }) {
+  const t = useT('ordering')
+  const action = useOrderAction(onDone)
+  const attach = useAction(orderingApi.attachGuest, action)
+  const [q, setQ] = useState('')
+  const found = useApi(guestsApi.lookup, { query: { q }, enabled: q.trim().length > 1, keepPrevious: true })
+  return (
+    <div className="grid gap-2">
+      <TextField label={t('guest.find')} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+      {q.trim().length > 1 &&
+        found.data?.map((g) => (
+          <Button
+            key={g.id}
+            size="lg"
+            variant="secondary"
+            disabled={attach.isPending}
+            onClick={() =>
+              attach.mutate(
+                { params: { id: order.id }, body: { guestId: g.id } },
+                { onError: action.onError },
+              )
+            }
+          >
+            <bdi>{g.name}</bdi>
+            <bdi className="text-ink-soft num">{g.phoneEnd ? `…${g.phoneEnd}` : g.regularNumber}</bdi>
+          </Button>
+        ))}
+    </div>
+  )
+}
+
 function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const t = useT('ordering')
+  const { can } = useSession()
   const action = useOrderAction(onDone)
   const update = useAction(orderingApi.updateOrder, action)
   const [covers, setCovers] = useState(order.covers ?? 0)
@@ -276,6 +309,7 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const [allergies, setAllergies] = useState(order.allergies)
   return (
     <div className="grid gap-4">
+      {!order.guest && can('guests.find') && <FindGuest order={order} onDone={onDone} />}
       <p className="font-semibold">{t('details.covers')}</p>
       <Stepper
         value={covers}

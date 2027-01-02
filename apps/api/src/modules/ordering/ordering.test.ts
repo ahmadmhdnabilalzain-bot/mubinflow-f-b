@@ -767,6 +767,22 @@ describe('events from other modules', () => {
   })
 })
 
+describe('a guest found by the waiter', () => {
+  it('brings their allergies, and the order keeps the first guest it was given', async () => {
+    const guestId = crypto.randomUUID()
+    guests.set(guestId, nutGuest(guestId))
+    const order = await open([tables.T5])
+    const attach = (id: string) =>
+      waiter.call(orderingApi.attachGuest, { params: { id: order.id }, body: { guestId: id } })
+    await expect(attach(crypto.randomUUID())).rejects.toMatchObject({ status: 404 })
+    expect(await attach(guestId)).toMatchObject({ allergies: ['tree_nuts'], guest: { id: guestId } })
+    await attach(guestId)
+    const other = crypto.randomUUID()
+    guests.set(other, nutGuest(other))
+    await expect(attach(other)).rejects.toMatchObject({ code: 'has_guest' })
+  })
+})
+
 describe('countdowns', () => {
   it('takes a portion when ordered and gives it back only if it was never made', async () => {
     const left = async () =>
