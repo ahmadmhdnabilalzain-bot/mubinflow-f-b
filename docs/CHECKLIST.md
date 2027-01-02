@@ -6,6 +6,8 @@ Checked on 2 January 2027 against `claude/stage-2` (commit 7edd9f8). Later in th
 
 **`done` is not the project's "done".** `main` is at 89b3863, 123 commits behind the branch checked. Under `CLAUDE.md` nothing that is only on `claude/stage-2` counts as done until it is merged with every check green.
 
+The rows of 7.13 and its counts were updated later by the nightlife package, on `claude/nightlife`; "done" there means on that branch.
+
 In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `guest:` is `apps/web/src/pages/guest/order/`, `o.test` is `ordering/ordering.test.ts`, and `D:`, `del:` and `wt-delivery` or `wt-devices` mean a file on that branch. "Fault N" refers to the numbered faults of the same chapter group in the report.
 
 
@@ -25,7 +27,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.10 Own delivery and drivers | 5 | 0 | 0 | 1 | 4 |
 | 7.11 Reservations, waitlist and events | 9 | 3 | 3 | 3 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 6 | 7 | 1 | 0 |
-| 7.13 Bars, lounges and nightclubs | 18 | 3 | 2 | 2 | 11 |
+| 7.13 Bars, lounges and nightclubs | 18 | 15 | 3 | 0 | 0 |
 | 7.14 Inventory | 15 | 5 | 7 | 2 | 1 |
 | 7.15 Recipes, costing and menu engineering | 13 | 7 | 3 | 2 | 1 |
 | 7.16 Purchasing and suppliers | 13 | 3 | 6 | 3 | 1 |
@@ -38,13 +40,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 4 | 7 | 5 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 0 | 4 | 5 | 0 |
-| **Total** | 298 | 80 | 118 | 50 | 50 |
+| **Total** | 298 | 92 | 119 | 48 | 39 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 47 | 53 | 1 | 21 |
-| Should | 148 | 32 | 57 | 33 | 26 |
-| Differentiator | 28 | 1 | 8 | 16 | 3 |
+| Must | 122 | 49 | 54 | 1 | 18 |
+| Should | 148 | 40 | 57 | 31 | 20 |
+| Differentiator | 28 | 3 | 8 | 16 | 1 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -257,24 +259,24 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.13.1 | M | Tab by name, card or table; move bar to table | being built | web:features/ordering/order-dialogs.tsx (name, move items); api:ordering/ordering.test.ts:602-634; on branch claude/nightlife: web:pages/pos/bar; nightlife.test "opens by name or card, moves to a table..."; e2e/nightlife.spec.ts | Not yet joined |
-| 7.13.2 | M | Card pre-authorisation, top-up, walk-out | being built | Only deposits (/pos/deposits), which take money, not a hold; on branch claude/nightlife: application/tabs.ts holdCard, walkOut; nightlife.test "takes what the card holds from a walk-out..." | Not yet joined. Hold is a typed approval code; no connected card terminal |
+| 7.13.1 | M | Tab by name, card or table; move bar to table | done | web:pages/pos/bar; api:nightlife/application/tabs.ts; nightlife.test "opens by name or card, moves to a table..."; e2e/nightlife.spec.ts | Move is to a table only, not table back to bar |
+| 7.13.2 | M | Card pre-authorisation, top-up, walk-out | partly | api:nightlife/application/tabs.ts, infrastructure/card-hold.ts; nightlife.test "invoices a walk-out in full with its VAT..." | No terminal or payment company connected: staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code |
 | 7.13.3 | M | Happy hour, ladies' night, event pricing | done | /menu/prices; api:catalog/domain/pricing.ts; packages/core/test/schedule.test.ts:11-28; api:catalog/catalog.test.ts:244; e2e/catalog.spec.ts:160 | By day, time, date, branch, channel. Nothing depends on who the guest is |
 | 7.13.4 | M | Spirits by measure/bottle/glass/jug; cocktails as recipes | done | Sizes with recipe scale (`scaleBp`) and option recipes; api:stock/stock.test.ts:148 | Generic sizes; no bar preset |
-| 7.13.5 | M | Fast bar mode: two-tap, repeat round, low light | being built | /pos/counter; repeat: order-dialogs.tsx "more.repeat", ordering.test.ts:636; on branch claude/nightlife: web:pages/pos/bar (one-tap drinks, "Same again", dark theme); e2e/nightlife.spec.ts | Not yet joined |
-| 7.13.6 | S | Minimum spend with live meter and shortfall | being built | Only in GLOSSARY.md; on branch claude/nightlife: web:pages/pos/vip, features/nightlife/order-meter.tsx; nightlife.test "shows what is left of the minimum and charges the shortfall"; e2e/nightlife.spec.ts | Not yet joined |
-| 7.13.7 | S | Bottle service, leftover bottle storage | missing | none | All. On claude/nightlife: leftover bottles kept with level and expiry (web:pages/pos/cloakroom; e2e/nightlife.spec.ts); no bottle-service packages |
-| 7.13.8 | S | Cover charge, tickets, credit, wristbands, re-entry | being built | none; on branch claude/nightlife: application/door.ts; nightlife.test "charges the cover on a bill...", "sells entry tickets..."; web:pages/pos/door | Not yet joined. Tickets are sold by staff only, not online |
-| 7.13.9 | S | Guest list, door check-in, headcount | being built | Device kind "Door and entry" with nothing behind it; on branch claude/nightlife: web:pages/pos/door; nightlife.test "counts people, keeps to capacity...", "follows the guest list..."; e2e/nightlife.spec.ts | Not yet joined |
-| 7.13.10 | S | Promoter and host commission | being built | none; on branch claude/nightlife: web:pages/console/nights (promoters), night-detail Profit tab; domain/rules.test.ts | Not yet joined. Commission is worked out, not paid or booked |
-| 7.13.11 | S | VIP table map, price by night | missing | floor quick setup only has a "VIP" area | All. On claude/nightlife: VIP tables with a minimum spend per night and bookings (pos/vip, night-detail); a list of tables, not a map |
-| 7.13.12 | S | Drink tokens and comps with per-manager limits | being built | api:ordering/application/discounts.ts; ordering.test.ts:409; on branch claude/nightlife: application/comps.ts; nightlife.test "stops a manager at their nightly limit and takes a token once" | Not yet joined. One limit setting for all managers |
-| 7.13.13 | S | Age-check prompt and refusal log | partly | /pos/safety and /compliance/alcohol ID dialog; api:compliance/compliance.test.ts:595; e2e/compliance.spec.ts:183 | Staff are never prompted when adding alcohol or shisha (no screen in ordering reads `minAge`); only guest-phone orders wait for staff. Log not tied to the order. On claude/nightlife: door shows the minimum age and logs refusals and ID seen; starting shisha needs an age tick; still no prompt when alcohol is added to an order |
+| 7.13.5 | M | Fast bar mode: two-tap, repeat round, low light | done | web:pages/pos/bar (one tap on a drink, "Same again", dark theme); e2e/nightlife.spec.ts | Drinks that need a choice are ordered on the order screen |
+| 7.13.6 | S | Minimum spend with live meter and shortfall | done | web:pages/pos/vip, features/nightlife/order-meter.tsx; nightlife.test "shows what is left of the minimum and charges the shortfall"; e2e/nightlife.spec.ts | Measured against the bill total |
+| 7.13.7 | S | Bottle service, leftover bottle storage | partly | web:features/nightlife/packages.tsx; nightlife.test "sells a package in one go with its mixers..." (stock per bottle, minimum spend); leftovers in pos/cloakroom; e2e/nightlife.spec.ts | A package is a set menu the owner marks. No bottle presentation (sparklers, call to staff) |
+| 7.13.8 | S | Cover charge, tickets, credit, wristbands, re-entry | done | api:nightlife/application/door.ts; nightlife.test "charges the cover on a bill...", "sells entry tickets..."; web:pages/pos/door | Tickets are sold by staff only, not online |
+| 7.13.9 | S | Guest list, door check-in, headcount | done | web:pages/pos/door; nightlife.test "counts people, keeps to capacity...", "follows the guest list...", "refuses an admission without an ID..."; e2e/nightlife.spec.ts |  |
+| 7.13.10 | S | Promoter and host commission | done | web:pages/console/nights (promoters), night-detail Profit tab; nightlife.test "follows the guest list..." | Commission is worked out, not paid or booked |
+| 7.13.11 | S | VIP table map, price by night | done | web:features/nightlife/vip-plan.tsx, pos/vip; night-detail VIP tables tab; e2e/nightlife.spec.ts | Table arrangement is the floor plan; it cannot differ for one night |
+| 7.13.12 | S | Drink tokens and comps with per-manager limits | done | api:nightlife/application/comps.ts; nightlife.test "stops a manager at their nightly limit and takes a token once" | One limit setting for all managers; tokens are read out, not printed |
+| 7.13.13 | S | Age-check prompt and refusal log | partly | web:pages/pos/door (minimum age, ID seen, refusals), optional rule that refuses entry without an ID; shisha age tick; nightlife.test "records a refusal...", "refuses an admission without an ID..." | No prompt when alcohol is added to an order on the order screen |
 | 7.13.14 | S | Pour variance | done | /stock/usage; api:stock/application/reports.ts; stock.test.ts:306-345 | Per ingredient; not per bottle, shift or bartender |
-| 7.13.15 | S | Shisha: flavours, coals, session time, deposit | partly | Item type, flavours as options, permit and hours (api:compliance/application/serving.ts) | Coal rounds, session timer, seat limit, pipe deposit. On claude/nightlife: session timer, coal rounds, flavours and permit seat limit (pos/shisha; nightlife.test "keeps to the seats of the permit..."); no pipe deposit |
-| 7.13.16 | S | Cloakroom and lost property | being built | none; on branch claude/nightlife: web:pages/pos/cloakroom; nightlife.test "numbers tickets from one each night..." | Not yet joined |
-| 7.13.17 | D | DJ and event profit | being built | none; on branch claude/nightlife: application/report.ts; night-detail Profit tab; e2e/nightlife.spec.ts | Not yet joined. Profit is takings less fee, promotion and commissions; cost of drinks and staff left out |
-| 7.13.18 | D | Live floor view of spend against minimum | being built | none; on branch claude/nightlife: web:pages/pos/vip (live spend bars); e2e/nightlife.spec.ts | Not yet joined. A list of tables, not a floor map |
+| 7.13.15 | S | Shisha: flavours, coals, session time, deposit | done | web:pages/pos/shisha; nightlife.test "keeps to the seats of the permit...", "holds a deposit for the pipe..."; e2e/nightlife.spec.ts | Flavours are a list in Night settings |
+| 7.13.16 | S | Cloakroom and lost property | done | web:pages/pos/cloakroom; nightlife.test "numbers tickets from one each night..."; e2e/nightlife.spec.ts | No printed ticket |
+| 7.13.17 | D | DJ and event profit | done | api:nightlife/application/report.ts; night-detail Profit tab; e2e/nightlife.spec.ts | Cost of drinks and staff is not taken off |
+| 7.13.18 | D | Live floor view of spend against minimum | done | web:pages/pos/vip (room plan and list with live remaining); e2e/nightlife.spec.ts |  |
 
 ## 7.14 Inventory
 

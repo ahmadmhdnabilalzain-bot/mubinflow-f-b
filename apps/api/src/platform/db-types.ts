@@ -583,6 +583,89 @@ export interface ComplianceVisit {
   rowNode: string | null
 }
 
+export interface DevicesBridge {
+  id: string
+  companyId: string
+  branchId: string
+  label: string | null
+  version: string | null
+  host: string | null
+  platform: string | null
+  found: DefaultedJson
+  seenAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesDisplay {
+  id: string
+  companyId: string
+  branchId: string
+  snapshot: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesJob {
+  id: string
+  companyId: string
+  branchId: string
+  peripheralId: string | null
+  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh'
+  sourceKey: string | null
+  title: string
+  doc: NullableJson
+  refId: string | null
+  amountFils: number | null
+  copy: Generated<boolean>
+  state: Generated<'waiting' | 'sending' | 'done' | 'failed' | 'unsure' | 'cancelled'>
+  error: string | null
+  outcome: 'approved' | 'declined' | 'cancelled' | null
+  grams: number | null
+  attempt: Generated<number>
+  slip: string | null
+  tried: Generated<string[]>
+  queuedAt: string
+  claimedBy: string | null
+  claimedAt: string | null
+  finishedAt: string | null
+  dismissedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesPeripheral {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'printer' | 'terminal' | 'scale'
+  name: string
+  connection: 'network' | 'usb' | 'serial' | 'system' | 'test'
+  address: Generated<string>
+  bridgeId: string | null
+  widthDots: Generated<number>
+  cuts: Generated<boolean>
+  drawer: Generated<boolean>
+  spareId: string | null
+  tillId: string | null
+  provider: 'test' | 'ngenius' | null
+  routes: DefaultedJson
+  status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
+  statusAt: string | null
+  lastPrintedAt: string | null
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface FloorArea {
   id: string
   companyId: string
@@ -2229,6 +2312,8 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  payBy: string | null
+  unproven: Generated<boolean>
 }
 
 export interface OrderingGuestVisit {
@@ -2329,6 +2414,19 @@ export interface OrderingReason {
   rowNode: string | null
 }
 
+export interface OrderingReceiptSend {
+  id: string
+  companyId: string
+  branchId: string
+  invoiceId: string
+  phoneHash: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingShop {
   id: string
   companyId: string
@@ -2339,6 +2437,7 @@ export interface OrderingShop {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  busy: Generated<boolean>
 }
 
 export interface OrderingStation {
@@ -2394,6 +2493,18 @@ export interface OrderingTicketLine {
   options: DefaultedJson
   readyAt: string | null
   cancelledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingVisitRating {
+  id: string
+  companyId: string
+  branchId: string
+  about: string
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3125,6 +3236,7 @@ export interface PlatformFile {
   rowVersion: Generated<number>
   rowNode: string | null
   permission: string | null
+  uploadedBy: string | null
 }
 
 export interface PlatformIdempotency {
@@ -4129,6 +4241,10 @@ export interface DB {
   'compliance.sentLine': ComplianceSentLine
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
+  'devices.bridge': DevicesBridge
+  'devices.display': DevicesDisplay
+  'devices.job': DevicesJob
+  'devices.peripheral': DevicesPeripheral
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
@@ -4228,10 +4344,12 @@ export interface DB {
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.reason': OrderingReason
+  'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
+  'ordering.visitRating': OrderingVisitRating
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway

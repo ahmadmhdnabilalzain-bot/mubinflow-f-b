@@ -1,6 +1,7 @@
 import { type ReceiptDocument, taxApi } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { ReceiptPrinterButton } from '@/features/devices/receipt-button'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import ar from '@/shared/i18n/locales/tax/ar.json'
@@ -81,6 +82,7 @@ export function Receipt({
       <style>{narrow ? '@page { size: 80mm auto; margin: 3mm }' : '@page { size: A4; margin: 12mm }'}</style>
       <div className="mb-4 flex gap-2" data-no-print>
         <PrintButton />
+        <ReceiptPrinterButton id={doc.id} type={doc.type} />
         <Button variant="quiet" onClick={() => window.close()}>
           {t('common:close')}
         </Button>

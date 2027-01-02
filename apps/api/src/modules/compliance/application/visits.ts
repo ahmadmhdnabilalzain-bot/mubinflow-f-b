@@ -1,6 +1,7 @@
 import type { BodyOf, complianceApi, Visit, VisitInput } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { checkFiles, today } from './shared.ts'
 
 export async function listVisits(ctx: Ctx): Promise<Visit[]> {
@@ -51,7 +52,9 @@ export async function listVisits(ctx: Ctx): Promise<Visit[]> {
 
 export async function addVisit(ctx: Ctx, input: VisitInput) {
   const violations = input.violations ?? []
-  await checkFiles(ctx, [...(input.fileIds ?? []), ...violations.flatMap((v) => v.photoIds ?? [])])
+  const papers = [...(input.fileIds ?? []), ...violations.flatMap((v) => v.photoIds ?? [])]
+  await checkFiles(ctx, papers)
+  for (const fileId of papers) await protectFile(ctx, fileId, 'compliance.view')
   if (input.visitedOn > today(ctx)) throw invalid('date_in_future', 'The date cannot be in the future')
   const id = ctx.newId()
   await ctx.tx
@@ -114,6 +117,7 @@ export async function closeViolation(
   if (!row) throw notFound('Violation')
   if (row.status === 'closed') throw conflict('already_closed', 'This violation is already closed')
   await checkFiles(ctx, body.proofIds)
+  for (const fileId of body.proofIds) await protectFile(ctx, fileId, 'compliance.view')
   await ctx.tx
     .updateTable('compliance.violation')
     .set({

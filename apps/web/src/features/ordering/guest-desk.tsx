@@ -14,6 +14,7 @@ export function GuestDesk() {
   const desk = useApi(guestOrderingApi.desk, { live: ['ordering'], every: 30_000 })
   const done = useAction(guestOrderingApi.answerCall, { refreshes: [guestOrderingApi.desk] })
   const pause = useAction(guestOrderingApi.pauseShop, { refreshes: [guestOrderingApi.desk] })
+  const slow = useAction(guestOrderingApi.slowShop, { refreshes: [guestOrderingApi.desk] })
   const data = desk.data
   if (!data || (data.calls.length === 0 && !data.todayCode && data.shop === 'off')) return null
   return (
@@ -44,14 +45,25 @@ export function GuestDesk() {
             {t('guests.today_code')} <strong className="text-2xl num">{data.todayCode}</strong>
           </p>
         )}
+        {data.shop === 'busy' && <p className="font-semibold">{t('desk.online_busy')}</p>}
+        {(data.shop === 'open' || data.shop === 'busy') && (
+          <Button
+            size="lg"
+            variant="secondary"
+            busy={slow.isPending}
+            onClick={() => slow.mutate({ body: { busy: data.shop === 'open' } })}
+          >
+            {t(data.shop === 'open' ? 'desk.slow_online' : 'desk.normal_online')}
+          </Button>
+        )}
         {data.shop !== 'off' && (
           <Button
             size="lg"
             variant="secondary"
             busy={pause.isPending}
-            onClick={() => pause.mutate({ body: { paused: data.shop === 'open' } })}
+            onClick={() => pause.mutate({ body: { paused: data.shop !== 'paused' } })}
           >
-            {t(data.shop === 'open' ? 'desk.pause_online' : 'desk.resume_online')}
+            {t(data.shop === 'paused' ? 'desk.resume_online' : 'desk.pause_online')}
           </Button>
         )}
       </div>

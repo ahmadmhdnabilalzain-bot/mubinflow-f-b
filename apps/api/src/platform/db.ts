@@ -17,7 +17,8 @@ export type Database = Kysely<DB>
 export type Tx = Transaction<DB>
 
 export function createDatabase(url: string, max = 20): { db: Database; pool: pg.Pool } {
-  const pool = new pg.Pool({ connectionString: url, max })
+  // Waiting for ever would turn a shortage of connections into a server that never answers again.
+  const pool = new pg.Pool({ connectionString: url, max, connectionTimeoutMillis: 10_000 })
   const db = new Kysely<DB>({
     dialect: new PostgresDialect({ pool }),
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true }), new EmptyListsPlugin()],

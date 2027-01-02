@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 /** Building blocks used by every module's contracts. */
-export const Id = z.uuid()
+/** In one spelling. A counter or a lock named after an id must not be dodged by writing it in capitals. */
+export const Id = z.uuid().toLowerCase()
 export const IdParams = z.object({ id: Id })
 export const Fils = z.int()
 export const PositiveFils = z.int().min(0)
@@ -13,6 +14,10 @@ export const Name = z.string().trim().min(1).max(120)
 export const OptionalText = z.string().trim().max(500).nullish()
 export const Language = z.enum(['en', 'ar'])
 export const Ok = z.object({ ok: z.literal(true) })
+
+/** The restaurant's logo and colour, for the pages guests see. Pages keep the text readable whatever the colour. */
+export const GuestBrand = z.object({ logoFileId: Id.nullable(), color: z.string().nullable() })
+export type GuestBrand = z.infer<typeof GuestBrand>
 
 /** Uploads and lists. */
 /** Who did it when the system did it by itself. Screens show it in the reader's language. */

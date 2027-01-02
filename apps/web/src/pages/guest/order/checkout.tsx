@@ -2,7 +2,8 @@ import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mub
 import { newId } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
-import { type Chosen, cartTotal, lineTotal } from './cart.ts'
+import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
+import { payable, vatIsAdded } from './charges.ts'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
 
@@ -25,10 +26,10 @@ function describe(
   return { title: item ? name(item) : '', details: [...options(item, line.input.options), ...parts] }
 }
 
-const localNow = (minutes: number) => {
-  const at = new Date(Date.now() + minutes * 60_000)
-  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-}
+/** A moment as the phone's own date and time box writes it. */
+const localTime = (at: Date) =>
+  new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+const localNow = (minutes: number) => localTime(new Date(Date.now() + minutes * 60_000))
 
 /** Pick-up or delivery, when, and for whom. Only the online shop asks. */
 function useFulfilment(shop: GuestShopInfo | null) {
@@ -87,7 +88,7 @@ export function Cart({
   shop: GuestShopInfo | null
   kiosk: boolean
   onChange: (cart: Chosen[]) => void
-  onSent: (sent: { orderNumber: number; waiting: boolean }) => void
+  onSent: (sent: { orderNumber: number; waiting: boolean; payBy: string | null }) => void
   onClose: () => void
 }) {
   const x = useText()
@@ -98,13 +99,16 @@ export function Cart({
   const fulfilment = useFulfilment(shop)
   // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
   const key = useRef({ body: '', key: '' })
-  const total = cartTotal(menu, cart) + fulfilment.fee
+  // What the server compares with, so that a changed price is shown before it is sent.
+  const goods = cartTotal(menu, cart) + fulfilment.fee
+  const total = payable(cartLines(menu, cart), state.charges, fulfilment.fee)
+  const payFirst = shop?.payFirst[fulfilment.kind] ?? false
   const { serviceChargeBp, municipalityFeeBp, vatBp, priceBasis } = state.charges
   const charges = [
     serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
     municipalityFeeBp > 0 && x.t('charge.municipality', { percent: municipalityFeeBp / 100 }),
     vatBp > 0 &&
-      x.t(priceBasis === 'inclusive' ? 'charge.vat_included' : 'charge.vat_added', { percent: vatBp / 100 }),
+      x.t(vatIsAdded(priceBasis) ? 'charge.vat_added' : 'charge.vat_included', { percent: vatBp / 100 }),
   ].filter(Boolean)
 
   const send = async (confirmAllergy = false) => {
@@ -116,7 +120,7 @@ export function Cart({
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(name.trim() && !shop ? { name: name.trim() } : {}),
       ...(way ? { fulfilment: way } : {}),
-      expectedFils: total,
+      expectedFils: goods,
     }
     const text = JSON.stringify(body)
     if (key.current.body !== text) key.current = { body: text, key: newId() }
@@ -125,6 +129,10 @@ export function Cart({
     } catch (e) {
       setError(e)
       setBusy(false)
+      // The next time with room is put in the box, so that one more tap takes it.
+      const full = e as { code?: string; details?: { at?: string } }
+      if (full.code === 'slot_full' && full.details?.at)
+        fulfilment.setLater(localTime(new Date(full.details.at)))
     }
   }
   const allergy = (error as { code?: string } | null)?.code === 'allergy'
@@ -142,7 +150,9 @@ export function Cart({
             </Button>
           )}
           <Button wide disabled={busy || cart.length === 0 || !fulfilment.ready} onClick={() => send()}>
-            {x.t(shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', { amount: x.money(total) })}
+            {x.t(payFirst ? 'send.pay' : shop ? 'send.shop' : kiosk ? 'send.kiosk' : 'send.table', {
+              amount: x.money(total),
+            })}
           </Button>
         </div>
       }
@@ -282,6 +292,7 @@ export function Cart({
             maxLength={30}
           />
         )}
+        {payFirst && <p className="font-medium">{x.t('pay_first.note')}</p>}
         {charges.length > 0 && <p className="text-sm text-ink-soft">{charges.join(' · ')}</p>}
       </div>
     </Sheet>

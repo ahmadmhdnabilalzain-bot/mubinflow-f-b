@@ -245,6 +245,35 @@ export async function giveUp(ctx: Ctx, attempt: AttemptRow): Promise<void> {
   await applyNews(ctx, attempt.id, now.state === 'pending' ? { state: 'failed', amountFils: null } : now)
 }
 
+/**
+ * Before something unpaid is given up: closes the payment pages still open on a check, taking any money that
+ * already arrived. "busy": money may still be on its way, so ask again later.
+ */
+export async function closeOpenPayments(ctx: Ctx, checkId: string): Promise<'free' | 'busy'> {
+  await lockCheckMoney(ctx, checkId)
+  const waiting = await ctx.tx
+    .selectFrom('payments.attempt')
+    .selectAll()
+    .where('checkId', '=', checkId)
+    .where('kind', '=', 'charge')
+    .where('method', '=', 'online')
+    .where('state', '=', 'waiting')
+    .execute()
+  let busy = false
+  for (const attempt of waiting) {
+    try {
+      await giveUp(ctx, attempt)
+    } catch (error) {
+      if (!(error instanceof AppError && error.code === 'gateway_unreachable')) throw error
+      busy = true
+    }
+  }
+  return busy || (await reservedFils(ctx, checkId)) > 0 ? 'busy' : 'free'
+}
+
+/** Whether this company can take money online at all. */
+export const onlinePaymentsOn = async (ctx: Ctx): Promise<boolean> => (await activeAccount(ctx)) !== undefined
+
 /** The state of an online payment. Asks the gateway when we have heard nothing, as when a guest comes back. */
 export async function onlinePayment(ctx: Ctx, paymentId: string): Promise<OnlinePaymentStatus> {
   let attempt = await attemptRow(ctx, paymentId)

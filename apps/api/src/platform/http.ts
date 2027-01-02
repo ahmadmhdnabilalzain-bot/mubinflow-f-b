@@ -100,7 +100,7 @@ async function useApproval(
 
 async function branchFor(services: Services, companyId: string, actor: Actor, request: FastifyRequest) {
   const header = request.headers['x-branch-id']
-  const id = actor.homeBranchId ?? (typeof header === 'string' ? header : null)
+  const id = actor.homeBranchId ?? (typeof header === 'string' ? header.toLowerCase() : null)
   if (!id || !z.uuid().safeParse(id).success) throw invalid('branch_required', 'Choose a branch first')
   const branch = await withCompany(services.db, companyId, (tx) =>
     tx
@@ -114,12 +114,23 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   return branch
 }
 
+/** Held for all branches, or in each one there is: someone with every branch of a company has the whole of it. */
+async function heldEverywhere(tx: Tx, actor: Actor, permission: Permission): Promise<boolean> {
+  if (actor.kind === 'system' || actor.everywhere.has(permission)) return true
+  const branches = await tx
+    .selectFrom('identity.branch')
+    .select('id')
+    .where('deletedAt', 'is', null)
+    .execute()
+  return branches.every((b) => actor.byBranch.get(b.id)?.has(permission))
+}
+
 const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
   max,
   timeWindow: minutes * 60_000,
   allowList: [],
   keyGenerator: (request: FastifyRequest) =>
-    `${request.ip} ${(request.params as { branchId?: string }).branchId ?? ''}`,
+    `${request.ip} ${(request.params as { branchId?: string }).branchId?.toLowerCase() ?? ''}`,
 })
 
 /**
@@ -158,11 +169,30 @@ export function createImplement(
     const permission = ['session', 'guest', 'device', 'operator', 'public'].includes(endpoint.access)
       ? null
       : (endpoint.access as Permission)
+    // A guest is counted by session, and a made-up session is a new one. So the address has a ceiling too, high enough
+    // for a full restaurant on one Wi-Fi. Counted by hand: the plugin runs only one of its own limits on a request.
+    const ceiling =
+      endpoint.limit && kind === 'guest'
+        ? app.createRateLimit({
+            ...perAddress({ max: endpoint.limit.max * 30, minutes: endpoint.limit.minutes }),
+            keyGenerator: (request: FastifyRequest) => `ceiling ${endpoint.path} ${request.ip}`,
+          })
+        : null
     app.route({
       method: endpoint.method,
       url: endpoint.path,
       ...(endpoint.limit
         ? { config: { rateLimit: (kind === 'guest' ? perGuest : perAddress)(endpoint.limit) } }
+        : {}),
+      ...(ceiling
+        ? {
+            onRequest: async (request: FastifyRequest) => {
+              const counted = await ceiling(request)
+              if (!counted.isAllowed && counted.isExceeded) {
+                throw new AppError(429, 'too_many_requests', 'Too many requests. Wait a moment.')
+              }
+            },
+          }
         : {}),
       handler: async (request, reply) => {
         const now = services.clock.now()
@@ -175,6 +205,9 @@ export function createImplement(
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
         if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
+        // Before the input is looked at: somebody who may not do this learns nothing about what it takes.
+        if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
+          throw forbidden(permission)
         const input = parseInput(endpoint, request)
         const key = request.headers['idempotency-key']
         const repeatable =
@@ -186,6 +219,9 @@ export function createImplement(
             if (endpoint.approval)
               approvedBy = await useApproval(tx, request, permission, branch?.id ?? null, now)
             if (!approvedBy) throw forbidden(permission)
+          }
+          if (permission && endpoint.wholeCompany && !(await heldEverywhere(tx, actor, permission))) {
+            throw forbidden(permission)
           }
           if (repeatable) {
             // Claiming the key first makes a second copy of the same request wait, then get the first answer.
