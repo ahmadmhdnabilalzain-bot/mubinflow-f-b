@@ -16,6 +16,7 @@ import { type Fils, newId } from '@mubinflow/core'
 import { Eye, Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Controller } from 'react-hook-form'
+import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -109,7 +110,8 @@ function Details({ id, staff, onSaved }: { id: string; staff: StaffDetail | null
   const localName = useLocalName()
   const saved = useSaved()
   const { me, branch, can } = useSession()
-  const editable = can('people.manage_staff')
+  const atVenue = useVenueLink() !== null
+  const editable = can('people.manage_staff') && !atVenue
   const accounts = useApi(peopleApi.listAccounts, { enabled: editable })
   const save = useAction(peopleApi.saveStaff, {
     refreshes: [...REFRESH, peopleApi.listAccounts],
@@ -295,7 +297,8 @@ function Documents({ staff }: { staff: StaffDetail }) {
   const format = useFormat()
   const saved = useSaved()
   const { can } = useSession()
-  const editable = can('people.manage_staff')
+  const atVenue = useVenueLink() !== null
+  const editable = can('people.manage_staff') && !atVenue
   const [editing, setEditing] = useState<string | null>(null)
   const remove = useAction(peopleApi.removeDocument, { refreshes: REFRESH, onDone: saved })
   if (editing) {

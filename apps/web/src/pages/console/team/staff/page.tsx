@@ -3,8 +3,9 @@ import { newId } from '@mubinflow/core'
 import { Plus, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
-import { today } from '@/features/people/common'
+import { StaffFilesInCloud, today } from '@/features/people/common'
 import { StaffImport } from '@/features/people/staff-import'
 import { StaffPanel } from '@/features/people/staff-panel'
 import { useApi } from '@/shared/api'
@@ -35,7 +36,10 @@ export default function StaffPage() {
     const branch = me.branches.find((b) => b.id === id)
     return branch ? localName(branch) : t('staff.headOffice')
   }
-  const add = can('people.manage_staff') && (
+  // Staff files are kept in the cloud. A venue only reads them.
+  const atVenue = useVenueLink() !== null
+  const editable = can('people.manage_staff') && !atVenue
+  const add = editable && (
     <Button
       icon={<Plus className="size-4" aria-hidden />}
       onClick={() => setOpen({ id: newId(), isNew: true })}
@@ -73,7 +77,7 @@ export default function StaffPage() {
                 { header: t('staff.phone'), value: (s) => s.phone },
               ]}
             />
-            {can('people.manage_staff') && (
+            {editable && (
               <Button
                 variant="secondary"
                 icon={<Upload className="size-4" aria-hidden />}
@@ -86,6 +90,7 @@ export default function StaffPage() {
           </>
         }
       />
+      <StaffFilesInCloud path="team/staff" />
       {overview.data && overview.data.headcount > 0 && <Overview data={overview.data} />}
       <QueryView query={staff}>
         {(rows) =>

@@ -719,5 +719,11 @@
   "import.done_one": "تمت إضافة شخص واحد.",
   "import.done_two": "تمت إضافة شخصين.",
   "import.done_few": "تمت إضافة {count} أشخاص.",
-  "import.done_other": "تمت إضافة {count} شخصًا."
+  "import.done_other": "تمت إضافة {count} شخصًا.",
+  "rota.move": "نقل مناوبة {name} ليوم {day}، {time}",
+  "rota.moveHere": "ضعها هنا",
+  "rota.moveHereFor": "ضعها لدى {name}، {day}",
+  "rota.holding": "النقل إلى {name}، {day}. اضغط Enter للوضع أو Escape للإلغاء.",
+  "rota.moveHint": "اسحب المقبض أسفل المناوبة، أو المسه ثم اختر اليوم.",
+  "staff.inCloud": "تُعدَّل ملفات الموظفين في السحابة. يمكنك هنا الاطلاع عليها فقط."
 }

@@ -719,5 +719,11 @@
   "import.done_one": "{count} person added.",
   "import.done_two": "{count} people added.",
   "import.done_few": "{count} people added.",
-  "import.done_other": "{count} people added."
+  "import.done_other": "{count} people added.",
+  "rota.move": "Move {name}’s shift of {day}, {time}",
+  "rota.moveHere": "Put here",
+  "rota.moveHereFor": "Put it on {name}, {day}",
+  "rota.holding": "Moving to {name}, {day}. Enter to put down, Escape to cancel.",
+  "rota.moveHint": "Drag the handle under a shift, or tap it and then a day.",
+  "staff.inCloud": "Staff files are changed in the cloud. Here you can read them."
 }

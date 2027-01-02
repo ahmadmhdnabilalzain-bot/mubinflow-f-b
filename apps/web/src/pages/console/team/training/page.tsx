@@ -2,8 +2,9 @@ import { peopleApi, TRAINING_COURSES, type TrainingCourse, type TrainingOverview
 import { addDays } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
-import { today } from '@/features/people/common'
+import { StaffFilesInCloud, today } from '@/features/people/common'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -38,7 +39,9 @@ export default function TrainingPage() {
   const { can } = useSession()
   const training = useApi(peopleApi.trainingOverview, { live: ['people'] })
   const [recording, setRecording] = useState(false)
-  const record = can('people.manage_staff') && (
+  const atVenue = useVenueLink() !== null
+  const editable = can('people.manage_staff') && !atVenue
+  const record = editable && (
     <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setRecording(true)}>
       {t('training.record')}
     </Button>
@@ -97,6 +100,7 @@ export default function TrainingPage() {
           </>
         }
       />
+      <StaffFilesInCloud path="team/training" />
       <QueryView query={training}>
         {(data) =>
           data.staff.length === 0 ? (
