@@ -1762,9 +1762,9 @@ export interface OrderingOrderLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  clientKey: string | null
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
-  clientKey: string | null
 }
 
 export interface OrderingOrderTable {
