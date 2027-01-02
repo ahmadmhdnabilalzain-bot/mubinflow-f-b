@@ -8,7 +8,11 @@ export const guestsEvents = {
   /** Two profiles became one. Every module moves its records from fromId to intoId. */
   'guests.merged': z.object({ fromId: Id, intoId: Id }),
   /** The guest asked to be forgotten. Every module removes personal details it holds. */
-  'guests.erased': z.object({ guestId: Id }),
+  'guests.erased': z.object({
+    guestId: Id,
+    /** Keyed hashes of the numbers forgotten, for records that name a number and no profile. */
+    phoneHashes: z.array(z.string()).optional(),
+  }),
   /** Well past their own usual rhythm. */
   'guests.slipping': z.object({ guestId: Id, daysSince: z.int(), usualDays: z.int() }),
   /** A person approved the answer to a public review. */

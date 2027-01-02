@@ -190,6 +190,20 @@ export const listeners: EventHandler[] = [
   }),
 
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
+    // Bookings under one of their numbers that joined no profile.
+    const gone = new Set(event.phoneHashes ?? [])
+    const unlinked = gone.size
+      ? await ctx.tx
+          .selectFrom('reservations.reservation')
+          .select(['id', 'phone'])
+          .where('guestId', 'is', null)
+          .where('phone', 'is not', null)
+          .execute()
+      : []
+    const theirs: string[] = []
+    for (const row of unlinked) {
+      if (gone.has(await ctx.keyedHash(`guests.erased_phone:${row.phone}`))) theirs.push(row.id)
+    }
     await ctx.tx
       .updateTable('reservations.reservation')
       .set({
@@ -202,7 +216,9 @@ export const listeners: EventHandler[] = [
         allergies: [],
         marketingConsent: false,
       })
-      .where('guestId', '=', event.guestId)
+      .where((eb) =>
+        eb.or([eb('guestId', '=', event.guestId), ...(theirs.length ? [eb('id', 'in', theirs)] : [])]),
+      )
       .execute()
   }),
 ]
