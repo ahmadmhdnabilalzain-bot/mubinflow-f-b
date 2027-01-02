@@ -337,7 +337,10 @@ async function follow(ctx: Ctx, job: JobRow): Promise<void> {
   await ctx.live('channels')
 }
 
-/** Whether a driver of our own could take one now: active, with a licence that holds, and nothing on the way. */
+/**
+ * Whether a driver of our own could take one now: active, with a licence that holds, and nothing on the way. Where
+ * drivers say when they start and end work, they also have to be at it.
+ */
 async function driverFree(ctx: Ctx): Promise<boolean> {
   const drivers = await ctx.tx
     .selectFrom('channels.driver')
@@ -352,8 +355,16 @@ async function driverFree(ctx: Ctx): Promise<boolean> {
     .where('state', 'in', ['assigned', 'out'])
     .execute()
   const day = await today(ctx)
+  const duty = await ctx.tx
+    .selectFrom('channels.driverDuty')
+    .select(['driverId', 'endedAt'])
+    .where('branchId', '=', ctx.branch)
+    .where('startedAt', '>', new Date(ctx.now.getTime() - 86_400_000).toISOString())
+    .execute()
+  const atWork = new Set(duty.filter((d) => d.endedAt === null).map((d) => d.driverId))
   return drivers.some(
     (d) =>
+      (duty.length === 0 || atWork.has(d.id)) &&
       !busy.some((b) => b.driverId === d.id) &&
       !documentState(d.expires as Record<string, string>, day).expired.includes('licence'),
   )

@@ -22,3 +22,8 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 
 - Allergens of an item are typed in. `allergensOf` of the stock module can fill them from the recipe.
 - Promotions (buy one get one, coupons), price lists per group of guests, menu versions to go back to, reading a menu from a photo.
+
+## Suggestions (upsell prompts)
+
+The owner chooses up to six dishes to offer after a dish or a category (Menu, Suggestions); a dish's own rule wins over its category's. Nothing is offered until then. `SellableItem.upsellIds` carries them; the till and order screen show at most three that can be sold now, are not on the order, and hold nothing the guest or table is allergic to (`features/ordering/suggest.ts`).
+

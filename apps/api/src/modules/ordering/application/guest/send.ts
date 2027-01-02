@@ -15,6 +15,7 @@ import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { LIMITS, nextFreeTime, ordersByPhone, pace, timeProblem, within } from '../../domain/guest.ts'
 import { mapService } from '../../infrastructure/maps.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
+import { redeemOffer } from '../offers.ts'
 import { kitchenFull } from '../pace.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
@@ -302,6 +303,16 @@ export async function sendGuestOrder(
       throw conflict('above_maximum', 'Please call us for an order of this size')
     }
     if (shop.fee && shop.fee.fils > 0) await addFee(ctx, placed.orderId, shop.fee)
+  }
+  if (input.offerCode) {
+    if (!shop) throw invalid('offer_unknown', 'Codes are for online orders')
+    await redeemOffer(ctx, {
+      code: input.offerCode,
+      phone: shop.phone,
+      orderId: placed.orderId,
+      lineIds: placed.lineIds,
+      goodsFils: goods,
+    })
   }
 
   await ctx.tx

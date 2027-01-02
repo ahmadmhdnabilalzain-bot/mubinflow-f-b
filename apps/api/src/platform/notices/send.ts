@@ -252,6 +252,30 @@ export async function deliverNextNotice(services: Services): Promise<boolean> {
   return true
 }
 
+/** One push message to one subscribed browser, with this server's keys. Returns the push service's status. */
+export async function sendPush(
+  services: Services,
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+  message: { title: string; body: string; url: string },
+): Promise<number> {
+  const keys = await serverKeys(services)
+  return (transports.get(services) ?? overTheWire)(
+    subscription.endpoint,
+    {
+      authorization: vapidAuthorization(
+        subscription.endpoint,
+        keys,
+        services.config.publicUrl,
+        services.clock.now(),
+      ),
+      'content-encoding': 'aes128gcm',
+      'content-type': 'application/octet-stream',
+      ttl: '43200',
+    },
+    encryptPush(Buffer.from(JSON.stringify(message)), subscription.keys),
+  )
+}
+
 /** Sends what waits, on the one server that sends: the cloud, or a venue that has none. */
 export async function deliverNotices(services: Services): Promise<void> {
   if (await followsCloud(services)) return

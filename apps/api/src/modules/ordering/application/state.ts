@@ -241,21 +241,29 @@ export const knownAllergies = (order: OrderRow, guest: readonly Allergen[]) => [
 ]
 
 /** Nobody may change what money has already been taken for. */
+/** Money on a check fixes what is on it, except on one that was opened again to be corrected. */
+const fixesItsLines = (c: CheckState) =>
+  c.row.status === 'paid' || (c.paidFils > 0 && !c.row.reopenedInvoiceId)
+
 export function assertUnpaid(state: OrderState, lineIds: readonly string[]): void {
-  const locked = state.checks
-    .filter((c) => c.paidFils > 0 || c.row.status === 'paid')
-    .flatMap((c) => c.shares.map((s) => s.lineId))
+  const locked = state.checks.filter(fixesItsLines).flatMap((c) => c.shares.map((s) => s.lineId))
   if (lineIds.some((id) => locked.includes(id))) {
     throw conflict('already_paid', 'Money was already taken for this')
   }
 }
 
+/** Any money at all: an order with it cannot be thrown away or merged. */
 export const hasPayments = (state: OrderState) =>
-  state.checks.some((c) => c.paidFils > 0 || c.row.status === 'paid')
+  state.checks.some((c) => c.paidFils > 0 || c.row.status === 'paid' || c.row.reopenedInvoiceId !== null)
+
+/** Money that keeps the order's discounts and charges as they are. */
+export const hasFixedPayments = (state: OrderState) => state.checks.some(fixesItsLines)
 
 /** Splits that nobody has paid are undone when prices change, because their amounts would be wrong. */
 export async function resetSplit(ctx: Ctx, state: OrderState): Promise<void> {
-  const stale = state.checks.filter((c) => !c.row.rest && c.row.status === 'open' && c.paidFils === 0)
+  const stale = state.checks.filter(
+    (c) => !c.row.rest && c.row.status === 'open' && c.paidFils === 0 && !c.row.reopenedInvoiceId,
+  )
   if (stale.length === 0) return
   await ctx.tx
     .updateTable('ordering.guestCheck')

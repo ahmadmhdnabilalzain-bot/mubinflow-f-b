@@ -13,7 +13,10 @@ import { openBill, phoneAt } from '../../../test/guest-fixture.ts'
 import { Client, type TestApp } from '../../../test/harness.ts'
 import { useTestGateway } from '../../../test/payments-fixture.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
-import { applyPayment, placeGuestOrder } from './index.ts'
+import { saveMailAccount } from '../../platform/mail/account.ts'
+import { testMail } from '../../platform/mail/sender.ts'
+import { receiptToken } from './application/guest/receipt.ts'
+import { applyPayment, placeGuestOrder, sendQueuedReceipts } from './index.ts'
 
 let servers: Awaited<ReturnType<typeof createTwoServers>>
 /** The owner at a screen that talks to the server in the venue. */
@@ -230,4 +233,45 @@ describe('a guest’s phone when the branch has its own server', () => {
     servers.cable.plugIn()
     await servers.settled()
   }, 60_000)
+})
+
+describe('a receipt asked for by email on the venue server', () => {
+  it('is sent by the cloud, which holds the account, and the venue learns that it went', async () => {
+    const { cloud, venue, company } = servers
+    await cloud.as(company, (ctx) =>
+      saveMailAccount(ctx, {
+        provider: 'test',
+        url: '',
+        fromAddress: 'receipts@palm.example',
+        fromName: 'Palm',
+        token: '',
+      }),
+    )
+    const token = await venue.as(company, async (ctx) => {
+      const invoice = await ctx.tx.selectFrom('tax.invoice').select('id').limit(1).executeTakeFirstOrThrow()
+      return receiptToken(ctx.inBranch(company.branchId), invoice.id)
+    })
+    const page = () => venue.anonymous().call(guestOrderingApi.receipt, { params: { token } })
+    await until('the venue to hear that email is connected', async () => (await page()).canEmail)
+    testMail.length = 0
+    await venue.anonymous().call(guestOrderingApi.emailReceipt, {
+      params: { token },
+      body: { email: 'noor@example.com', language: 'en' },
+    })
+    // The venue has no account: its own run leaves the request waiting.
+    await venue.as(company, sendQueuedReceipts)
+    expect(testMail).toHaveLength(0)
+    await servers.settled()
+
+    // The cloud can read what the venue sealed.
+    const statusOn = async (t: TestApp) =>
+      (
+        await t.as(company, ({ tx }) => tx.selectFrom('ordering.receiptEmail').select('status').execute())
+      ).map((r) => r.status)
+    await until('the request to reach the cloud', async () => (await statusOn(cloud)).length === 1)
+    await cloud.as(company, sendQueuedReceipts)
+    expect(testMail.map((m) => m.to)).toEqual(['noor@example.com'])
+    expect(testMail[0]?.text).toContain(`/receipt/${token}`)
+    await until('the venue to hear that it went', async () => (await statusOn(venue))[0] === 'sent')
+  })
 })

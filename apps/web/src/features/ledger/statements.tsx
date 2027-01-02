@@ -1,4 +1,6 @@
 import { ledgerApi, type StatementRow, type Statements } from '@mubinflow/contracts'
+import { useState } from 'react'
+import { EntitySelect, useLegalEntities } from '@/entities/legal-entity'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -17,12 +19,29 @@ export function Statement({
   to: string
   branchId: string
 }) {
+  const t = useT('ledger')
+  const [entityId, setEntityId] = useState('')
+  // Only profit and loss can be told apart by company.
+  const apart = kind === 'pl' ? entityId : ''
   const query = useApi(ledgerApi.statements, {
-    query: { from, to, ...(branchId ? { branchId } : {}) },
+    query: { from, to, ...(branchId ? { branchId } : {}), ...(apart ? { entityId: apart } : {}) },
     live: ['ledger'],
     keepPrevious: true,
   })
-  return <QueryView query={query}>{(data) => <View kind={kind} data={data} />}</QueryView>
+  const { several } = useLegalEntities()
+  return (
+    <div className="grid gap-3">
+      {several &&
+        (kind === 'pl' ? (
+          <div className="sm:w-1/3" data-no-print>
+            <EntitySelect value={entityId} onChange={setEntityId} all={t('books.all_companies')} />
+          </div>
+        ) : (
+          <p className="text-sm text-ink-soft">{t('books.company_only_profit')}</p>
+        ))}
+      <QueryView query={query}>{(data) => <View kind={kind} data={data} />}</QueryView>
+    </div>
+  )
 }
 
 function View({ kind, data }: { kind: Kind; data: Statements }) {

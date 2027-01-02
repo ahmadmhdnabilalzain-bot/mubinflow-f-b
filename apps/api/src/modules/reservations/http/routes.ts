@@ -9,6 +9,7 @@ import {
   setStatus,
   walkIn,
 } from '../application/booking.ts'
+import { listChannels, practiceBooking, replaceChannelSecret, saveChannel } from '../application/channels.ts'
 import { hostDay, report } from '../application/host.ts'
 import {
   manageLink,
@@ -41,6 +42,10 @@ export function reservationsRoutes(implement: Implement): void {
   implement(api.addToWaitlist, (ctx, { body }) => addToWaitlist(ctx, body))
   implement(api.getRules, getRules)
   implement(api.saveRules, (ctx, { body }) => saveRules(ctx, body))
+  implement(api.channels, (ctx) => listChannels(ctx))
+  implement(api.saveChannel, (ctx, { params, body }) => saveChannel(ctx, params.id, body))
+  implement(api.newChannelSecret, (ctx, { params }) => replaceChannelSecret(ctx, params.id))
+  implement(api.practiceBooking, (ctx, { params }) => practiceBooking(ctx, params.id))
   implement(api.report, (ctx, { query }) => report(ctx, query))
 
   implement.public(api.venue, (ctx, { params }) => venue(ctx, params.branchId))

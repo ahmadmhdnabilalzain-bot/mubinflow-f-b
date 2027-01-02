@@ -87,6 +87,10 @@ export const SalePayment = z.object({
   /** Towards the bill, without the tip. */
   amountFils: z.int(),
   tipFils: z.int(),
+  /** On an invoice that replaces another: this money was not on the replaced one. */
+  fresh: z.boolean().optional(),
+  /** What was given back out of it before this invoice was made. amountFils is what is left. */
+  returnedFils: z.int().optional(),
 })
 export type SalePayment = z.infer<typeof SalePayment>
 
@@ -360,6 +364,8 @@ export const VatDocument = z.object({
     'supplier_credit',
     'expense',
     'asset_sale',
+    'intercompany_out',
+    'intercompany_in',
     'settlement',
   ]),
   sourceId: Id,
@@ -386,8 +392,54 @@ export const VatReturn = z.object({
   documents: z.array(VatDocument),
   /** Filed periods only: documents dated in them that arrived afterwards. The next return takes them. */
   arrivedAfterFiling: z.int().optional(),
+  /** Which of the companies it is for. Only where there is more than one. */
+  business: z
+    .object({ id: Id, name: z.string(), trn: z.string().nullable(), grouped: z.boolean() })
+    .optional(),
 })
 export type VatReturn = z.infer<typeof VatReturn>
+
+/** Whether some of the companies file as one tax group. Asked, never guessed. */
+export const TaxGroup = z.object({
+  answer: z.enum(['unasked', 'separate', 'group']),
+  trn: z
+    .string()
+    .regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+    .nullable(),
+  members: z.array(Id),
+})
+export type TaxGroup = z.infer<typeof TaxGroup>
+
+const Party = z.object({
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  trn: z.string().nullable(),
+  address: z.string().nullable(),
+  addressAr: z.string().nullable(),
+})
+
+/** Stock sent between two of the companies, as the invoice between them. */
+export const Intercompany = z.object({
+  id: Id,
+  number: z.string(),
+  date: IsoDate,
+  /** The goods came back: the amounts are negative. */
+  returned: z.boolean(),
+  fromEntityId: Id,
+  toEntityId: Id,
+  netFils: z.int(),
+  vatFils: z.int(),
+  /** Both are in one tax group: no VAT. */
+  disregarded: z.boolean(),
+  seller: Party,
+  buyer: Party,
+})
+export type Intercompany = z.infer<typeof Intercompany>
+export const IntercompanyState = z.object({
+  answer: z.enum(['unasked', 'charge', 'accountant']),
+  documents: z.array(Intercompany),
+})
+export type IntercompanyState = z.infer<typeof IntercompanyState>
 
 export const FeeStatement = z.object({
   month: z.string(),
@@ -581,13 +633,58 @@ export const taxApi = {
     body: FeeSettingsInput,
     response: FeeSettings,
   }),
+  taxGroup: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/group',
+    summary: 'Whether some of the companies file as one tax group',
+    access: 'tax.view',
+    response: TaxGroup,
+  }),
+  saveTaxGroup: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/group',
+    summary: 'Answer whether there is a tax group',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: TaxGroup,
+    response: TaxGroup,
+  }),
+  intercompany: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/intercompany',
+    summary: 'Stock sent between two of the companies',
+    access: 'tax.view',
+    response: IntercompanyState,
+  }),
+  saveIntercompany: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/intercompany',
+    summary: 'Answer whether VAT is charged on stock sent between the companies',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: z.object({ answer: z.enum(['charge', 'accountant']) }),
+    response: IntercompanyState,
+  }),
+  intercompanyDocument: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/intercompany/:id',
+    summary: 'One invoice between two of the companies, for printing',
+    access: 'tax.view',
+    params: IdParams,
+    response: Intercompany,
+  }),
   vatReturn: endpoint({
     only: 'cloud',
     method: 'GET',
     path: '/tax/vat-return',
     summary: 'The VAT return for a period',
     access: 'tax.view',
-    query: Period,
+    query: Period.extend({ entityId: Id.optional() }),
     response: VatReturn,
   }),
   listVatReturns: endpoint({
@@ -596,6 +693,7 @@ export const taxApi = {
     path: '/tax/vat-returns',
     summary: 'Returns already filed',
     access: 'tax.view',
+    query: z.object({ entityId: Id.optional() }),
     response: z.array(z.object({ from: IsoDate, to: IsoDate, filedAt: IsoDateTime, netFils: z.int() })),
   }),
   fileVatReturn: endpoint({
@@ -604,7 +702,7 @@ export const taxApi = {
     path: '/tax/vat-returns',
     summary: 'Mark a period as filed and lock it',
     access: 'tax.file_returns',
-    body: Period.extend({ reference: z.string().trim().max(100).nullish() }),
+    body: Period.extend({ reference: z.string().trim().max(100).nullish(), entityId: Id.nullish() }),
     response: VatReturn,
   }),
   feeStatement: endpoint({
@@ -676,7 +774,7 @@ export const taxApi = {
     path: '/tax/audit-file',
     summary: 'Records for a tax audit',
     access: 'tax.file_returns',
-    query: Period,
+    query: Period.extend({ entityId: Id.optional() }),
     response: z.object({ fileName: z.string(), content: z.string(), documents: z.int() }),
   }),
 }

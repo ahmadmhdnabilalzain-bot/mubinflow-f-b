@@ -11,6 +11,12 @@ import {
   pinLogin,
   revokeDevice,
 } from '../application/devices.ts'
+import {
+  listBranchEntities,
+  listLegalEntities,
+  moveBranch,
+  saveLegalEntity,
+} from '../application/legal-entities.ts'
 import { confirmTwoStep, getMe, saveSecurity, setLanguage, signOut, startTwoStep } from '../application/me.ts'
 import {
   newRecoveryCodes,
@@ -42,6 +48,15 @@ export function identityRoutes(implement: Implement): void {
   implement(identityApi.newRecoveryCodes, (ctx, { body }) => newRecoveryCodes(ctx, body.password))
   implement(identityApi.resetTwoStep, (ctx, { params }) => resetTwoStep(ctx, params.id))
 
+  implement(identityApi.legalEntities, async (ctx) => ({
+    entities: await listLegalEntities(ctx),
+    moves: await listBranchEntities(ctx),
+  }))
+  implement(identityApi.saveLegalEntity, (ctx, { params, body }) => saveLegalEntity(ctx, params.id, body))
+  implement(identityApi.moveBranch, async (ctx, { params, body }) => {
+    await moveBranch(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(identityApi.updateCompany, (ctx, { body }) => updateCompany(ctx, body))
   implement(identityApi.saveSecurity, (ctx, { body }) => saveSecurity(ctx, body))
   implement(identityApi.createBranch, (ctx, { body }) => createBranch(ctx, body))

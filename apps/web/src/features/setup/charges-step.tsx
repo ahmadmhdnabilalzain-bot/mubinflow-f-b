@@ -14,7 +14,11 @@ export function ChargesStep({ onConfirm, done }: { onConfirm: () => void; done: 
         <div className="grid gap-3">
           <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1">
             <dt>{t('charges.vat')}</dt>
-            <dd className="num">{data.vatRegistered ? percent(data.vatBp) : t('charges.not_registered')}</dd>
+            <dd className="num">
+              {data.vatRegistered
+                ? t('charges.inside', { rate: percent(data.vatBp) })
+                : t('charges.not_registered')}
+            </dd>
             <dt>{t('charges.service')}</dt>
             <dd className="num">{percent(data.current?.serviceChargeBp ?? 0)}</dd>
             <dt>{t('charges.municipality')}</dt>

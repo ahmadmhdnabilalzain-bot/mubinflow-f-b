@@ -13,19 +13,21 @@ import type {
 } from '@mubinflow/contracts'
 import { businessDay, localDate } from '@mubinflow/core'
 import type { Selectable } from 'kysely'
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { newToken } from '../../../platform/crypto.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { sendTrackingLink } from '../../inbox/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
-import { cashRounding, takePayment } from '../../payments/index.ts'
+import { cashRounding, takePayment, useDrawer } from '../../payments/index.ts'
 import { documentState } from '../domain/rules.ts'
 import { jobOf, jobViews } from './couriers.ts'
+import { addFloat, ownOrDispatched } from './driver-work.ts'
 import { stableId } from './shared.ts'
 
 type DriverRow = Selectable<DB['channels.driver']>
@@ -36,11 +38,34 @@ async function ownBranch(ctx: Ctx): Promise<void> {
     throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
 }
 
+const PROOF = 'channels.delivery_proof'
+const ProofSetting = z.object({ required: z.boolean() })
+const proofRequired = async (ctx: Ctx) =>
+  (await ctx.setting(PROOF, ProofSetting, { required: false })).required
+
+export async function saveDriverSettings(ctx: Ctx, input: { proofRequired: boolean }): Promise<void> {
+  await ctx.saveSetting(PROOF, { required: input.proofRequired })
+  await ctx.audit('channels.proof_set', { entity: 'branch', entityId: ctx.branch, details: input })
+  await ctx.live('channels')
+}
+
 const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx, ctx.branch)).closingHour)
 const expiresOf = (row: DriverRow) => row.expires as Partial<Record<DriverDocument, string | null>>
 
 async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[]): Promise<Driver[]> {
   const day = localDate(ctx.now)
+  const floats = await ctx.tx
+    .selectFrom('channels.driverFloat')
+    .select(['driverId', (eb) => eb.fn.sum<string>('amountFils').as('fils')])
+    .where('branchId', '=', ctx.branch)
+    .groupBy('driverId')
+    .execute()
+  const duty = await ctx.tx
+    .selectFrom('channels.driverDuty')
+    .select(['driverId', 'startedAt'])
+    .where('branchId', '=', ctx.branch)
+    .where('endedAt', 'is', null)
+    .execute()
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -56,6 +81,10 @@ async function driverViews(ctx: Ctx, rows: DriverRow[], deliveries: DeliveryRow[
     cashToHandInFils: deliveries
       .filter((d) => d.driverId === row.id && !d.cashHandedAt)
       .reduce((s, d) => s + d.cashFils, 0),
+    floatFils: Number(floats.find((f) => f.driverId === row.id)?.fils ?? 0),
+    payPerTripFils: row.payPerTripFils,
+    payPerHourFils: row.payPerHourFils,
+    onDutySince: duty.find((d) => d.driverId === row.id)?.startedAt ?? null,
   }))
 }
 
@@ -115,6 +144,8 @@ function toDelivery(
     deliveredAt: row?.deliveredAt ?? null,
     trackingUrl: row ? trackingUrl(site, row.trackingToken) : null,
     courier,
+    proofName: row?.proofName ?? null,
+    proofFileId: row?.proofFileId ?? null,
   }
 }
 
@@ -153,6 +184,7 @@ export async function board(ctx: Ctx) {
     .filter((d) => all || (me !== null && d.driverId === me.id))
   const views = await driverViews(ctx, drivers, rows)
   return {
+    proofRequired: await proofRequired(ctx),
     deliveries,
     drivers: all || ctx.can('channels.manage') ? views : views.filter((d) => d.id === me?.id),
     me: me?.id ?? null,
@@ -194,6 +226,12 @@ export async function assign(ctx: Ctx, orderId: string, driverId: string | null)
     const { expired } = documentState(expiresOf(driver), localDate(ctx.now))
     if (expired.includes('licence')) {
       throw invalid('driver_licence_expired', `The driving licence of ${driver.name} has run out`, {
+        name: driver.name,
+      })
+    }
+    // Without these the vehicle or the delivery itself is not allowed on the road.
+    if (expired.includes('registration') || expired.includes('permit')) {
+      throw invalid('driver_permit_expired', `The permit or registration of ${driver.name} has run out`, {
         name: driver.name,
       })
     }
@@ -251,6 +289,7 @@ export async function setState(
   orderId: string,
   state: 'out' | 'delivered' | 'failed',
   reason: string | null,
+  proof: { name?: string | null | undefined; fileId?: string | null | undefined } = {},
 ): Promise<void> {
   await ownBranch(ctx)
   await ctx.lock(`channels.delivery:${orderId}`)
@@ -268,6 +307,11 @@ export async function setState(
   if (!from[state]?.includes(row.state))
     throw conflict('delivery_state', 'This delivery is no longer at that step')
   if (state === 'failed' && !reason) throw invalid('delivery_reason', 'Say why it could not be delivered')
+  if (state === 'delivered' && !proof.name && !proof.fileId && (await proofRequired(ctx))) {
+    throw invalid('delivery_proof', 'Write who took it, or take a picture')
+  }
+  // Only whoever dispatches sees the picture: it shows a guest's door.
+  if (proof.fileId) await protectFile(ctx, proof.fileId, 'channels.dispatch')
   const now = ctx.now.toISOString()
   const order = await orderOf(ctx, orderId)
   await ctx.tx
@@ -277,6 +321,8 @@ export async function setState(
       reason,
       outAt: state === 'out' ? now : row.outAt,
       deliveredAt: state === 'delivered' ? now : null,
+      proofName: state === 'delivered' ? proof.name || null : null,
+      proofFileId: state === 'delivered' ? (proof.fileId ?? null) : null,
       // What is still open at the door is what the driver collects, to the coin like at the till.
       cashFils: state === 'delivered' ? (await cashRounding(ctx))(order.openFils) : 0,
     })
@@ -313,6 +359,17 @@ export async function setState(
   await ctx.live('channels')
 }
 
+/** Several orders at once: they leave in the same instant, and count as one trip. */
+export async function leave(ctx: Ctx, driverId: string, orderIds: string[]): Promise<void> {
+  await ownOrDispatched(ctx, driverId)
+  for (const orderId of [...new Set(orderIds)].sort()) {
+    const row = await deliveryOf(ctx, orderId)
+    if (row?.driverId !== driverId)
+      throw conflict('delivery_state', 'This delivery is no longer at that step')
+    await setState(ctx, orderId, 'out', null)
+  }
+}
+
 export async function handInCash(
   ctx: Ctx,
   driverId: string,
@@ -341,7 +398,16 @@ export async function handInCash(
   if (rows.length !== new Set(body.orderIds).size) {
     throw conflict('driver_cash_changed', 'The cash of this driver has changed. Look again')
   }
-  const expected = rows.reduce((s, r) => s + r.cashFils, 0)
+  const float = await ctx.tx
+    .selectFrom('channels.driverFloat')
+    .select((eb) => eb.fn.sum<string>('amountFils').as('fils'))
+    .where('driverId', '=', driverId)
+    .executeTakeFirst()
+  const carried = Number(float?.fils ?? 0)
+  if (rows.length === 0 && carried === 0) {
+    throw conflict('driver_cash_changed', 'The cash of this driver has changed. Look again')
+  }
+  const expected = rows.reduce((s, r) => s + r.cashFils, 0) + carried
   const day = await today(ctx)
   for (const row of rows) {
     const [order] = await deliveryOrders(ctx, { businessDay: day, ids: [row.orderId] })
@@ -355,15 +421,21 @@ export async function handInCash(
       tipFils: 0,
     })
   }
-  await ctx.tx
-    .updateTable('channels.delivery')
-    .set({ cashHandedAt: ctx.now.toISOString() })
-    .where(
-      'id',
-      'in',
-      rows.map((r) => r.id),
-    )
-    .execute()
+  // The change goes back into the same drawer.
+  if (carried > 0) {
+    await useDrawer(ctx, { kind: 'pay_in', amountFils: carried, reason: `Float back from ${driver.name}` })
+    await addFloat(ctx, driverId, -carried)
+  }
+  if (rows.length)
+    await ctx.tx
+      .updateTable('channels.delivery')
+      .set({ cashHandedAt: ctx.now.toISOString() })
+      .where(
+        'id',
+        'in',
+        rows.map((r) => r.id),
+      )
+      .execute()
   const difference = body.countedFils - expected
   await ctx.tx
     .insertInto('channels.cashHanded')
@@ -416,6 +488,8 @@ export async function saveDriver(ctx: Ctx, id: string, input: z.output<typeof Dr
     plate: input.plate || null,
     expires: json(input.expires),
     active: input.active,
+    payPerTripFils: input.payPerTripFils,
+    payPerHourFils: input.payPerHourFils,
   }
   if (existing) await ctx.tx.updateTable('channels.driver').set(values).where('id', '=', id).execute()
   else {

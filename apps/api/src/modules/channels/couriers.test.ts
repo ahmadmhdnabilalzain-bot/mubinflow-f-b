@@ -148,6 +148,23 @@ describe('a courier of another company', () => {
     expect((await delivery(second))?.courier?.state).toBe('booked')
   })
 
+  it('is called when our drivers have all ended their work', async () => {
+    await company.owner.call(channelsApi.saveCourier, {
+      params: { id: courier },
+      body: { name: 'Practice riders', provider: 'practice', auto: true, active: true },
+    })
+    const driver = newId()
+    await company.owner.call(channelsApi.saveDriver, {
+      params: { id: driver },
+      body: { name: 'Sami', expires: {} },
+    })
+    await company.owner.call(channelsApi.duty, { params: { id: driver }, body: { on: true } })
+    await company.owner.call(channelsApi.duty, { params: { id: driver }, body: { on: false } })
+    const orderId = await order()
+    await watch()
+    expect((await delivery(orderId))?.courier?.state).toBe('booked')
+  })
+
   it('is counted in the order’s profit and its invoice is checked', async () => {
     const orderId = await order()
     await book(orderId)

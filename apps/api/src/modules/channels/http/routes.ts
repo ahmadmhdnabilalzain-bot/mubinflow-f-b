@@ -5,6 +5,7 @@ import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { runAs } from '../../../platform/http.ts'
 import * as couriers from '../application/couriers.ts'
+import * as work from '../application/driver-work.ts'
 import * as drivers from '../application/drivers.ts'
 import { menuView, sendMenu, setMenuItem } from '../application/menu.ts'
 import * as orders from '../application/orders.ts'
@@ -93,7 +94,27 @@ export function channelsRoutes(implement: Implement): void {
   implement(api.courierCosts, (ctx, { query }) => couriers.courierCosts(ctx, query))
   implement(api.checkCourierInvoice, (ctx, { params, body }) => couriers.checkInvoice(ctx, params.id, body))
   implement(api.deliveryState, async (ctx, { params, body }) => {
-    await drivers.setState(ctx, params.id, body.state, body.reason || null)
+    await drivers.setState(ctx, params.id, body.state, body.reason || null, {
+      name: body.proofName,
+      fileId: body.proofFileId,
+    })
+    return done
+  })
+  implement(api.leave, async (ctx, { params, body }) => {
+    await drivers.leave(ctx, params.id, body.orderIds)
+    return done
+  })
+  implement(api.duty, async (ctx, { params, body }) => {
+    await work.setDuty(ctx, params.id, body.on)
+    return done
+  })
+  implement(api.giveFloat, async (ctx, { params, body }) => {
+    await work.giveFloat(ctx, params.id, body.amountFils)
+    return done
+  })
+  implement(api.driverPay, (ctx, { query }) => work.driverPay(ctx, query))
+  implement(api.saveDriverSettings, async (ctx, { body }) => {
+    await drivers.saveDriverSettings(ctx, body)
     return done
   })
   implement(api.handInCash, (ctx, { params, body }) => drivers.handInCash(ctx, params.id, body))

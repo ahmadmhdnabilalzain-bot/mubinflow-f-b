@@ -361,7 +361,14 @@ export type ProfitRow = z.infer<typeof ProfitRow>
 
 // Own drivers
 
-export const DRIVER_DOCUMENTS = ['licence', 'registration', 'insurance', 'visa', 'health_card'] as const
+export const DRIVER_DOCUMENTS = [
+  'licence',
+  'registration',
+  'insurance',
+  'visa',
+  'health_card',
+  'permit',
+] as const
 export const DriverDocument = z.enum(DRIVER_DOCUMENTS)
 export type DriverDocument = z.infer<typeof DriverDocument>
 
@@ -373,6 +380,9 @@ export const DriverInput = z.object({
   plate: z.string().trim().max(30).nullish(),
   expires: z.partialRecord(DriverDocument, IsoDate.nullable()).default({}),
   active: z.boolean().default(true),
+  /** What a driver earns on top of pay from payroll: for each time out, and for each hour on duty. */
+  payPerTripFils: z.int().min(0).max(100_000).default(0),
+  payPerHourFils: z.int().min(0).max(100_000).default(0),
 })
 export type DriverInput = z.input<typeof DriverInput>
 
@@ -390,6 +400,11 @@ export const Driver = z.object({
   openDeliveries: z.int(),
   /** Cash the driver collected and has not handed in. */
   cashToHandInFils: z.int(),
+  /** Change given to the driver from a drawer and not yet back. */
+  floatFils: z.int(),
+  payPerTripFils: z.int(),
+  payPerHourFils: z.int(),
+  onDutySince: IsoDateTime.nullable(),
 })
 export type Driver = z.infer<typeof Driver>
 
@@ -485,6 +500,18 @@ export const CourierInvoiceResult = z.object({
   ),
 })
 export type CourierInvoiceResult = z.infer<typeof CourierInvoiceResult>
+export const DriverPay = z.object({
+  driverId: Id,
+  name: z.string(),
+  /** Times out of the door. Orders taken together are one. */
+  trips: z.int(),
+  deliveries: z.int(),
+  minutes: z.int(),
+  tripFils: z.int(),
+  hourFils: z.int(),
+  totalFils: z.int(),
+})
+export type DriverPay = z.infer<typeof DriverPay>
 
 export const Delivery = z.object({
   orderId: Id,
@@ -508,10 +535,15 @@ export const Delivery = z.object({
   trackingUrl: z.string().nullable(),
   /** The other company's rider who has it, when not a driver of our own. */
   courier: CourierJob.nullable(),
+  /** Who took it at the door, and the picture of it left there. */
+  proofName: z.string().nullable(),
+  proofFileId: Id.nullable(),
 })
 export type Delivery = z.infer<typeof Delivery>
 
 export const DeliveryBoard = z.object({
+  /** A delivery is not done without a name or a picture. */
+  proofRequired: z.boolean(),
   deliveries: z.array(Delivery),
   drivers: z.array(Driver),
   /** The driver the person looking is, when they are one. */
@@ -788,7 +820,12 @@ export const channelsApi = {
     ...branch,
     access: 'channels.deliveries',
     params: IdParams,
-    body: z.object({ state: z.enum(['out', 'delivered', 'failed']), reason: OptionalText }),
+    body: z.object({
+      state: z.enum(['out', 'delivered', 'failed']),
+      reason: OptionalText,
+      proofName: OptionalText,
+      proofFileId: Id.nullish(),
+    }),
     response: Ok,
   }),
   couriers: endpoint({
@@ -864,8 +901,56 @@ export const channelsApi = {
     ...branch,
     access: 'channels.dispatch',
     params: IdParams,
-    body: z.object({ countedFils: z.int().min(0), orderIds: z.array(Id).min(1).max(200) }),
+    body: z.object({ countedFils: z.int().min(0), orderIds: z.array(Id).max(200) }),
     response: z.object({ expectedFils: z.int(), differenceFils: z.int() }),
+  }),
+  leave: endpoint({
+    method: 'POST',
+    path: '/channels/drivers/:id/leave',
+    summary: 'The driver leaves with these orders together',
+    ...branch,
+    access: 'channels.deliveries',
+    params: IdParams,
+    body: z.object({ orderIds: z.array(Id).min(1).max(30) }),
+    response: Ok,
+  }),
+  duty: endpoint({
+    method: 'POST',
+    path: '/channels/drivers/:id/duty',
+    summary: 'A driver starts or ends work',
+    ...branch,
+    access: 'channels.deliveries',
+    params: IdParams,
+    body: z.object({ on: z.boolean() }),
+    response: Ok,
+  }),
+  giveFloat: endpoint({
+    method: 'POST',
+    path: '/channels/drivers/:id/float',
+    summary: 'Give a driver change from your drawer',
+    ...branch,
+    access: 'channels.dispatch',
+    approval: true,
+    params: IdParams,
+    body: z.object({ amountFils: z.int().min(1).max(1_000_000) }),
+    response: Ok,
+  }),
+  driverPay: endpoint({
+    method: 'GET',
+    path: '/channels/driver-pay',
+    summary: 'What drivers earned for trips and hours',
+    ...branch,
+    access: 'channels.manage',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: z.array(DriverPay),
+  }),
+  saveDriverSettings: endpoint({
+    method: 'PUT',
+    path: '/channels/driver-settings',
+    summary: 'Whether a delivery needs proof',
+    ...manage,
+    body: z.object({ proofRequired: z.boolean() }),
+    response: Ok,
   }),
   saveDriver: endpoint({
     method: 'PUT',

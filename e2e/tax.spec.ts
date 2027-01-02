@@ -39,6 +39,9 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
   await expect(sheet.getByText('AED 240.00')).toBeVisible()
   // What was changed on a dish is on the invoice in Arabic too.
   await expect(sheet.getByText('خبز إضافي').first()).toBeVisible()
+  // The emirate by its name, in both languages, never its code.
+  await expect(sheet.locator('header')).toContainText('Dubai / دبي')
+  await expect(sheet.locator('header')).not.toContainText('DXB')
   await expectGoodPage(sheet)
   await sheet.close()
 

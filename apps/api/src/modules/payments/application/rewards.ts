@@ -2,7 +2,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { cancelRedemption, redeem } from '../../guests/index.ts'
 import { addDiscount, checkForPayment, removeDiscount } from '../../ordering/index.ts'
-import { lockCheckMoney } from './money.ts'
+import { lockCheckMoney, reservedFils } from './money.ts'
 
 const use = (ctx: Ctx, checkId: string) =>
   ctx.tx
@@ -30,6 +30,10 @@ export async function addReward(ctx: Ctx, checkId: string, rewardId: string): Pr
   if (check.practice) throw conflict('practice_no_rewards', 'A practice bill cannot use points')
   if (!check.guestId) throw invalid('no_guest', 'Find the guest first')
   if (!check.rest) throw conflict('reward_before_split', 'Use the reward before splitting the bill')
+  // A terminal or a guest's page is taking an amount: the bill must not shrink under it.
+  if ((await reservedFils(ctx, checkId)) > 0) {
+    throw conflict('payment_in_progress', 'Somebody else is paying this bill right now')
+  }
   if (await use(ctx, checkId)) throw conflict('reward_already', 'This bill already has a reward')
   const redemption = await redeem(ctx, { guestId: check.guestId, rewardId, checkId })
 

@@ -1,5 +1,6 @@
 import { orderingApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { recipeCard } from '../application/cards.ts'
 import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
 import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
@@ -26,6 +27,7 @@ import {
   setPrice,
   setSeat,
 } from '../application/lines.ts'
+import { offerReport, offerSettings, offerSlip, saveOffer } from '../application/offers.ts'
 import {
   activeStaff,
   attachFound,
@@ -40,6 +42,7 @@ import {
   setTables,
   updateOrder,
 } from '../application/orders.ts'
+import { finishPacking, packingOf, tickPacking } from '../application/packing.ts'
 import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
@@ -178,6 +181,14 @@ export function orderingRoutes(implement: Implement): void {
   })
 
   implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.offerSettings, (ctx) => offerSettings(ctx))
+  implement(api.saveOffer, (ctx, { body }) => saveOffer(ctx, body))
+  implement(api.offerReport, (ctx, { query }) => offerReport(ctx, query))
+  implement(api.offerSlip, (ctx, { params }) => offerSlip(ctx, params.id))
+  implement(api.packing, (ctx, { params }) => packingOf(ctx, params.id))
+  implement(api.tickPacking, (ctx, { params, body }) => tickPacking(ctx, params.id, body))
+  implement(api.finishPacking, (ctx, { params, body }) => finishPacking(ctx, params.id, body))
+  implement(api.recipeCard, (ctx, { params }) => recipeCard(ctx, params.id))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
     await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok

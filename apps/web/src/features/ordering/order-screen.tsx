@@ -14,11 +14,12 @@ import { useNavigate } from 'react-router'
 import { useDueText, useFoodWords } from '@/entities/order'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
+import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { ApiError, call, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
-import { Button, Dialog, useErrorText, useToast } from '@/shared/ui'
+import { Button, Dialog, LinkButton, useErrorText, useToast } from '@/shared/ui'
 import { OrderSpendMeter } from '../nightlife/order-meter.tsx'
 import { type AllergyHit, useAllergyQuestion } from './allergy-question.tsx'
 import {
@@ -41,6 +42,8 @@ import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
 import { useRefusalText } from './refusal.ts'
+import { suggestionsFor } from './suggest.ts'
+import { Suggestions } from './suggestions.tsx'
 import { TicketPane } from './ticket-pane.tsx'
 import { heldElsewhere, UnsentNote, useNoteUnsent } from './unsent.tsx'
 
@@ -115,6 +118,17 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         .map((option) => ({ group: g, option })),
     )
     .slice(0, 8)
+  const offers = lastLine
+    ? suggestionsFor(lastLine.menuItemId, items, {
+        allergies,
+        taken: [
+          ...basket.lines.map((l) => l.menuItemId),
+          ...order.lines
+            .filter((l) => l.state !== 'removed' && l.state !== 'cancelled')
+            .map((l) => l.menuItemId),
+        ],
+      })
+    : []
   const applyQuick = ({ group, option }: (typeof quick)[number]) => {
     if (!lastLine || !lastItem) return
     const inGroup = new Set(group.options.map((o) => o.id))
@@ -223,6 +237,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     onDone: () => toast('done', t('ticket.fired')),
   })
   const serve = useAction(orderingApi.serve, { refreshes })
+  const [packing, setPacking] = useState(false)
   const hurry = useAction(orderingApi.rush, { refreshes, onDone: () => toast('done', t('ticket.rushed')) })
 
   const counts = new Map<string, number>()
@@ -407,6 +422,18 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           </Button>
         </div>
       )}
+      {order.checks.some((c) => c.reopened) && (
+        <div role="status" className="flex flex-wrap items-center gap-2 bg-warn-soft px-4 py-2">
+          <p className="me-auto font-semibold">{t('reopened.banner')}</p>
+          {order.checks
+            .filter((c) => c.reopened)
+            .map((c) => (
+              <LinkButton key={c.id} to={`/pos/pay/${c.id}`} size="lg">
+                {t('payments:pay.now')}
+              </LinkButton>
+            ))}
+        </div>
+      )}
       {order.changedAfterBill && <p className="bg-warn-soft px-4 py-1 text-sm">{t('bill.changed')}</p>}
       {!open && <p className="bg-sunken px-4 py-2 font-medium">{t(`status.${order.status}`)}</p>}
       {order.payBy && (
@@ -460,6 +487,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
               </div>
             </>
           )}
+          {open && <Suggestions dishes={offers} onPick={pick} />}
           {quick.length > 0 && lastItem && (
             <fieldset className="flex min-w-0 gap-2 overflow-x-auto border-t border-line bg-surface p-2">
               <legend className="sr-only">{t('ticket.change_last', { name: localName(lastItem) })}</legend>
@@ -489,6 +517,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         </aside>
       </div>
 
+      {packing && <PackDialog orderId={order.id} onClose={() => setPacking(false)} />}
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
         {refusal?.lines === basket.lines && (
           <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
@@ -508,7 +537,13 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
                   onClick={() =>
                     serve.mutate(
                       { params: { id: order.id } },
-                      { onError: (e) => toast('error', errorText(e)) },
+                      // A bag that was not checked yet is checked now, then handed over.
+                      {
+                        onError: (e) =>
+                          e instanceof ApiError && e.code === 'pack_check'
+                            ? setPacking(true)
+                            : toast('error', errorText(e)),
+                      },
                     )
                   }
                 >
