@@ -5635,6 +5635,27 @@ export interface TaxIncomingEinvoice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
+}
+
+export interface TaxIntercompany {
+  id: string
+  companyId: string
+  branchId: string
+  transferId: string
+  returned: Generated<boolean>
+  number: string
+  date: string
+  fromEntityId: string
+  toEntityId: string
+  netFils: number
+  vatFils: number
+  seller: Json
+  buyer: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface TaxInvoice {
@@ -5709,6 +5730,7 @@ export interface TaxNumberSeries {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxOtherSale {
@@ -5726,6 +5748,7 @@ export interface TaxOtherSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxPrintLog {
@@ -5762,6 +5785,7 @@ export interface TaxPurchase {
   reverseCharge: 'goods_import' | 'services' | null
   rcVatFils: Generated<number>
   rcRecoverableFils: Generated<number>
+  legalEntityId: string | null
 }
 
 export interface TaxVatReturn {
@@ -5778,6 +5802,7 @@ export interface TaxVatReturn {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxVatReturnItem {
@@ -6140,6 +6165,7 @@ export interface DB {
   'tax.einvoice': TaxEinvoice
   'tax.feeProfile': TaxFeeProfile
   'tax.incomingEinvoice': TaxIncomingEinvoice
+  'tax.intercompany': TaxIntercompany
   'tax.invoice': TaxInvoice
   'tax.invoiceLine': TaxInvoiceLine
   'tax.numberSeries': TaxNumberSeries

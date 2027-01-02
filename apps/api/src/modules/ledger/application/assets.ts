@@ -6,7 +6,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { entityAt, getBranch } from '../../identity/index.ts'
 import { monthOf, monthRange } from '../domain/periods.ts'
 import { depreciationPlan } from '../domain/schedules.ts'
 import { accountIds, within } from './accounts.ts'
@@ -60,7 +60,7 @@ export async function addAsset(ctx: Ctx, input: AssetInput): Promise<void> {
   if (input.boughtOn > today) throw invalid('future_date', 'The date is in the future')
   const before = input.paidFrom === 'owned_before'
   // Nothing is claimed on something owned already: its VAT was dealt with when it was bought.
-  const vatFils = before ? 0 : await claimableVat(ctx, input.vatFils)
+  const vatFils = before ? 0 : await claimableVat(ctx, input.vatFils, input.branchId)
   const costFils = input.grossFils - vatFils
   if (input.residualFils >= costFils) {
     throw invalid('residual_too_big', 'It cannot be worth more at the end than it cost')
@@ -386,7 +386,7 @@ export async function disposeAsset(ctx: Ctx, id: string, input: DisposalInput): 
   const used = (await usedUp(ctx, [id])).get(id) ?? 0
   const sale = input.kind === 'sell' ? input : null
   const price = sale?.priceFils ?? 0
-  const company = await getCompany(ctx)
+  const company = await entityAt(ctx, asset.branchId, input.date)
   // Selling used equipment is a supply like any other for a business registered for VAT.
   const vatFils = company.trn && sale ? extractVat(price).vatFils : 0
   // Numbered over the whole company: equipment is sold in the cloud only, one sale at a time.
@@ -447,6 +447,7 @@ export async function disposeAsset(ctx: Ctx, id: string, input: DisposalInput): 
       netFils: price - vatFils,
       vatFils,
       emirate: (await getBranch(ctx, asset.branchId)).emirate,
+      branchId: asset.branchId,
     })
   }
   await ctx.audit(sale ? 'ledger.asset_sold' : 'ledger.asset_scrapped', {
@@ -460,7 +461,7 @@ export async function assetSale(ctx: Ctx, id: string): Promise<AssetSale> {
   within(ctx, 'ledger.view', null)
   const asset = await ctx.tx.selectFrom('ledger.asset').selectAll().where('id', '=', id).executeTakeFirst()
   if (asset?.status !== 'sold') throw notFound('Sale')
-  const company = await getCompany(ctx)
+  const company = await entityAt(ctx, asset.branchId, asset.disposedOn as string)
   const branch = await getBranch(ctx, asset.branchId)
   const total = asset.proceedsFils ?? 0
   const vat = asset.proceedsVatFils ?? 0
@@ -472,8 +473,8 @@ export async function assetSale(ctx: Ctx, id: string): Promise<AssetSale> {
     vatFils: vat,
     totalFils: total,
     seller: {
-      legalName: company.legalName,
-      legalNameAr: company.legalNameAr,
+      legalName: company.name,
+      legalNameAr: company.nameAr,
       trn: company.trn,
       address: branch.address,
     },

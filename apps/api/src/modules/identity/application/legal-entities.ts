@@ -152,5 +152,6 @@ export async function moveBranch(ctx: Ctx, branchId: string, input: BranchEntity
     entityId: branchId,
     details: { entityId: input.entityId, from: input.from },
   })
+  await ctx.emit('identity.branch_moved', { branchId, entityId: input.entityId })
   await ctx.live('identity', { branchId: null })
 }

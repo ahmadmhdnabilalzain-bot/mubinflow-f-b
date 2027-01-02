@@ -18,6 +18,8 @@ export interface Seller {
   legalNameAr: string | null
   trn: string | null
   tradeLicenceNo: string | null
+  /** Absent for the company itself, which is every document written before there were several. */
+  entityId?: string
   branchName: string
   branchNameAr: string | null
   address: string | null
