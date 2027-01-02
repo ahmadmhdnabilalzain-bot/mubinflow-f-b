@@ -4,10 +4,10 @@ import type { PermissionDefs } from '../shared/permission.ts'
 export const paymentsPermissions = {
   'payments.take': {
     en: 'Use the till and take payments',
-    ar: 'استخدام الصندوق واستلام المدفوعات',
+    ar: 'استخدام جهاز البيع واستلام المدفوعات',
     roles: ['manager', 'cashier', 'waiter'],
   },
-  'payments.refund': { en: 'Give money back', ar: 'إرجاع المبالغ', roles: ['manager'] },
+  'payments.refund': { en: 'Give money back', ar: 'استرداد المبالغ للضيوف', roles: ['manager'] },
   'payments.find_code': {
     en: 'Show a lost gift card or pass code again',
     ar: 'إظهار رمز بطاقة هدية أو باقة مفقود مرة أخرى',
@@ -15,12 +15,12 @@ export const paymentsPermissions = {
   },
   'payments.reopen': {
     en: 'Open a closed bill again to correct it',
-    ar: 'إعادة فتح فاتورة مغلقة لتصحيحها',
+    ar: 'إعادة فتح حساب مغلق لتصحيحه',
     roles: ['manager'],
   },
   'payments.refund_large': {
     en: 'Give back more than the refund limit',
-    ar: 'إرجاع مبالغ تتجاوز حد الإرجاع',
+    ar: 'استرداد مبالغ تتجاوز حد الاسترداد',
     roles: ['manager'],
   },
   'payments.drawer_large': {
@@ -30,7 +30,7 @@ export const paymentsPermissions = {
   },
   'payments.drawer': {
     en: 'Open the drawer without a sale, pay money in or out',
-    ar: 'فتح الدرج دون بيع وإدخال أو إخراج المال',
+    ar: 'فتح درج النقد دون بيع، وإيداع المال فيه أو سحبه',
     roles: ['manager'],
   },
   'payments.shifts': {
@@ -50,7 +50,7 @@ export const paymentsPermissions = {
   },
   'payments.on_account': {
     en: 'Put a bill on a room or house account, or a staff meal',
-    ar: 'تسجيل الفاتورة على غرفة أو حساب آجل أو وجبة موظف',
+    ar: 'تحميل الحساب على غرفة أو حساب آجل أو وجبة موظف',
     roles: ['manager'],
   },
   'payments.chargebacks': {

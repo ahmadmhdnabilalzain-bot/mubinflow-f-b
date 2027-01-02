@@ -222,6 +222,44 @@ Where **Write** carries a shadda (ّ), the word is written with it. Digits are 0
 | Phone                                     | الهاتف            | تليفون، موبايل، جوال | truck, mobile                                        |
 | Password                                  | كلمة المرور       | كلمة السر            |                                                      |
 | Email                                     | البريد الإلكتروني  | إيميل                |                                                      |
+| Supplier Bill                             | فاتورة المورّد     |                      |                                                      |
+| Receipt (the guest's copy)                | الإيصال            |                      |                                                      |
+| Till drawer                               | درج النقد         |                      |                                                      |
+| Cash                                      | النقد             |                      |                                                      |
+| Tip                                       | الإكرامية          |                      |                                                      |
+| PIN                                       | الرمز السري       |                      |                                                      |
+| Menu                                      | قائمة الطعام      |                      |                                                      |
+| Takeaway                                  | سفري              |                      |                                                      |
+| Driver                                    | السائق            |                      |                                                      |
+| Delivery app                              | تطبيق التوصيل     |                      |                                                      |
+| Card machine                              | جهاز البطاقات     |                      |                                                      |
+| Computer                                  | الكمبيوتر         |                      |                                                      |
+| Tablet                                    | الجهاز اللوحي     |                      |                                                      |
+| Floor plan                                | مخطط الصالة       |                      |                                                      |
+| Stock count                               | الجرد             |                      |                                                      |
+| Waste                                     | الهدر             |                      |                                                      |
+| Purchase order                            | أمر الشراء        |                      |                                                      |
+| Store room                                | المخزن            |                      |                                                      |
+| Gift card                                 | بطاقة هدية        |                      |                                                      |
+| Plan (subscription)                       | الباقة            |                      |                                                      |
+| Manager                                   | المدير            |                      |                                                      |
+| Sign in                                   | تسجيل الدخول      |                      |                                                      |
+
+## How both languages are written
+
+English:
+
+- Short, plain sentences in British spelling. A button names the action: "Save", "Send to kitchen".
+- One word for one thing, the word of this glossary. On screens a Check is a "bill" and a Menu Item is a "dish", "drink" or "item".
+- An error says what happened and what to do next.
+
+Arabic:
+
+- Natural Gulf business Arabic, written the way an owner in Dubai or a cashier would say it, not translated word for word.
+- A button is a verbal noun (حفظ، إضافة، إرسال). An instruction speaks to one person (اختر، اكتب، اضغط), never a group (اختاروا).
+- A guest is addressed politely: يرجى…
+- What a guest owes is الحساب. فاتورة is only a Tax Invoice (الفاتورة الضريبية) or a Supplier Bill (فاتورة المورّد).
+- A counted word has its forms: zero, one, two, 3-10 (few), 11-99 (many), other. Verbs and adjectives agree in gender and number.
 
 ## Relationships
 
