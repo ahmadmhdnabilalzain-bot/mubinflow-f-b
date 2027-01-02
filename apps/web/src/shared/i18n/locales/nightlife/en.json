@@ -335,6 +335,7 @@
   "errors.minimum_reached": "The minimum is already reached",
   "errors.no_shortfall_item": "Choose the menu item for a shortfall in Night settings first",
   "errors.tab_closed": "This tab is closed",
+  "errors.tab_unpaid": "The tab has not been paid: a manager gives the card back",
   "errors.approval_code_required": "Enter the approval code from the card terminal",
   "errors.card_declined": "The card was declined",
   "errors.tab_not_walked_out": "This tab is not a walk-out",

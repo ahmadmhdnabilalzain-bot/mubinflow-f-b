@@ -7,6 +7,7 @@ import { openOrder, orderView } from '../../ordering/index.ts'
 import { minimumSpend, remainingSpend, shortfallPrice } from '../domain/rules.ts'
 import { viewEvents } from './events.ts'
 import { addOpenPrice, eventRow, readSettings, tonight, tradingDay } from './shared.ts'
+import { guestPhone } from './privacy.ts'
 
 /** The night to look at: the one asked for, else tonight's, else the next one coming. */
 async function chosenEvent(ctx: Ctx, eventId: string | undefined) {
@@ -59,7 +60,7 @@ export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<V
         ? {
             id: booking.id,
             name: booking.name,
-            phone: booking.phone,
+            phone: guestPhone(ctx, booking.phone),
             covers: booking.covers,
             promoter: booking.promoterName,
             status: booking.status as 'booked' | 'seated' | 'closed',

@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { readSettings, tradingDay } from './shared.ts'
+import { guestPhone } from './privacy.ts'
 
 const ticket = (r: {
   id: string
@@ -125,6 +126,7 @@ export async function bottleList(ctx: Ctx) {
     .execute()
   return rows.map((r) => ({
     ...r,
+    phone: guestPhone(ctx, r.phone),
     state: r.state as 'stored' | 'returned' | 'discarded',
     expired: r.state === 'stored' && r.expiresOn < today,
   }))
