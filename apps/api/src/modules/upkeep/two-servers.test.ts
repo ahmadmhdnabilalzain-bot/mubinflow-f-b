@@ -1,10 +1,11 @@
 import { appendFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { identityApi, upkeepApi } from '@mubinflow/contracts'
+import { customersApi, devicesApi, identityApi, supportAccessApi, upkeepApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedApp } from '../../../test/channels-fixture.ts'
 import { Client } from '../../../test/harness.ts'
+import { operatorOwner, staffWith } from '../../../test/operator-fixture.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 import { watch } from './application/watch.ts'
 
@@ -73,5 +74,38 @@ describe('the backups of a venue, seen from the cloud', () => {
     const again = await owner.call(upkeepApi.health)
     expect(again.checks.find((c) => c.key === 'delivery')).toMatchObject({ code: 'cannot_reach' })
     servers.cable.plugIn()
+  })
+})
+
+describe('support asking a venue with its own server', () => {
+  it('asks in the cloud, and is answered and carried out on the venue’s server', async () => {
+    const { cloud, venue, company } = servers
+    // The line was pulled out above.
+    servers.cable.plugIn()
+    await servers.settled()
+    const seller = await operatorOwner(cloud)
+    const support = await staffWith(cloud, seller, 'support')
+    await company.owner.call(supportAccessApi.allowSupport, { body: { hours: 8 } })
+    const printer = await company.owner.call(devicesApi.addPeripheral, {
+      body: { kind: 'printer', name: 'Grill', connection: 'test' },
+    })
+    const session = await support.call(customersApi.enterAccount, { params: { id: company.companyId } })
+    const inside = new Client(cloud.app, { token: session.token, branchId: company.branchId })
+    await until('the cloud to know the printer', async () =>
+      (await inside.call(upkeepApi.helpTargets)).targets.some((x) => x.id === printer.id),
+    )
+    await inside.call(upkeepApi.askHelp, { body: { kind: 'test_print', targetId: printer.id } })
+
+    const login = await venue.anonymous().call(identityApi.login, {
+      body: { email: 'owner1@example.com', password: 'correct horse battery' },
+    })
+    if (login.next !== 'done') throw new Error('Sign-in did not finish')
+    const atVenue = new Client(venue.app, { token: login.token, branchId: company.branchId })
+    const pending = () => atVenue.call(upkeepApi.pendingHelp)
+    await until('the venue to be asked', async () => (await pending()).length === 1)
+    const [asked] = await pending()
+    await atVenue.call(upkeepApi.answerHelp, { params: { id: asked?.id ?? '' }, body: { allow: true } })
+    const pages = await atVenue.call(devicesApi.jobs, { query: { show: 'recent' } })
+    expect(pages.map((p) => p.title)).toContain('Grill')
   })
 })
