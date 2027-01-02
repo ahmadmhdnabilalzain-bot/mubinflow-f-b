@@ -634,5 +634,7 @@
   "audit.franchise_visited": "Franchise visit noted",
   "popup.cashless": "This branch takes cards only, no cash",
   "errors.cashless_here": "This branch takes no cash",
-  "audit.cashless_set": "Cards only setting changed"
+  "audit.cashless_set": "Cards only setting changed",
+  "kitchen.send_all": "Send all {count} as asked",
+  "kitchen.send_all_body": "Every waiting order leaves with the quantities the branch asked for. To change one, send it on its own first."
 }
