@@ -260,9 +260,5 @@
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
   "settings/connections.first": "Open the first one that needs attention.",
   "settings/ai.body": "A language model reads photographed menus and bills and drafts menu languages. Choose the provider, who pays and the most to spend in a month. A person checks everything before it is used.",
-  "settings/ai.first": "Choose a provider, press Save, and check that it says Ready.",
-  "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
-  "guide.first": "Press Start here",
-  "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
-  "pos/guide.first": "Press Start here"
+  "settings/ai.first": "Choose a provider, press Save, and check that it says Ready."
 }
