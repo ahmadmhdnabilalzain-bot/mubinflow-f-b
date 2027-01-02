@@ -12,6 +12,7 @@ url=http://127.0.0.1:$port
 clean() {
   docker compose down -v --remove-orphans >/dev/null 2>&1 || true
   docker run --rm -v "$work:/work" postgres:16-bookworm rm -rf /work/backups /work/usb >/dev/null 2>&1 || true
+  docker image rm "$image-broken-$$" "$image-dead-$$" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean EXIT
@@ -26,7 +27,8 @@ login='{"email":"owner@example.com","password":"correct horse battery"}'
 token() { post /identity/login "$login" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p'; }
 
 echo 'Install'
-./install.sh --address "$url" --port "$port" --image "$image" >/dev/null || fail 'install.sh'
+mkdir usb
+./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install.sh'
 [ "$(stat -c %a .env)" = 600 ] || fail '.env can be read by others'
 ok 'one command, and secrets only the owner can read'
 curl -sS "$url/" | has '<div id="root"' || fail 'the screens are not served'
@@ -48,8 +50,27 @@ ok 'installing again changes nothing'
 echo 'Backup and a lost computer'
 file=$(curl -sS --fail-with-body -H "authorization: Bearer $(token)" -F 'file=@compose.yaml;type=text/plain;filename=a.txt' "$url/api/files?origin=document" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 [ -n "$file" ] || fail 'upload'
-name=$(./backup.sh)
+name=$(./backup.sh | tail -n 1)
 ok "made $name"
+for kind in backup restore_test copy; do
+  grep -q "\"kind\":\"$kind\",\"ok\":true" backups/status/status.jsonl || fail "no good $kind in the status"
+done
+[ "$(head -c 8 "usb/mubinflow-copy/$name.enc")" = Salted__ ] || fail 'the copy is not encrypted'
+ok 'the backup was tried by putting it back, and copied away encrypted'
+for _ in $(seq 40); do
+  health=$(curl -sS -H "authorization: Bearer $(token)" "$url/api/upkeep/health")
+  [[ $health == *'"key":"restore_test","level":"ok"'* ]] && break
+  sleep 1
+done
+[[ $health == *'"key":"backup","level":"ok"'* ]] || fail "the health page does not show the backup: $health"
+[[ $health == *'"key":"copy","level":"ok"'* ]] || fail 'the health page does not show the copy'
+ok 'the health page shows the backup, its test and the copy'
+# An unplugged drive leaves an empty folder behind, without the mark that install.sh wrote on it.
+mv usb/.mubinflow-copy-here mark
+./backup.sh >/dev/null
+tail -n 1 backups/status/status.jsonl | has '"kind":"copy","ok":false' || fail 'copied into an empty mount point'
+mv mark usb/.mubinflow-copy-here
+ok 'says when the drive is not there'
 docker compose down -v >/dev/null 2>&1
 ./install.sh >/dev/null
 [ -z "$(token 2>/dev/null || true)" ] || fail 'the computer was not empty'
@@ -61,24 +82,50 @@ ok 'people, passwords and files are back'
 [ "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select count(*) from platform.audit where action = 'sync.backup_restored'")" = 1 ] || fail 'the step after restoring did not run'
 ok 'invoices go on with a new prefix'
 docker compose exec -T db psql -qU mubinflow mubinflow -c "insert into platform.sync_peer (id, company_id, kind, name, state) select gen_random_uuid(), id, 'cloud', 'Cloud', 'live' from identity.company" || fail 'playing a venue that follows a cloud'
-linked=$(./backup.sh)
+linked=$(./backup.sh | tail -n 1)
 ./restore.sh "$linked" --yes >/dev/null 2>&1 && fail 'put a backup back on a venue server that follows a cloud'
 [ -n "$(token)" ] || fail 'the server did not go on after refusing'
 docker compose exec -T db psql -qU mubinflow mubinflow -c "delete from platform.sync_peer"
 ok 'refuses on a server that works together with the cloud'
+# A new second, so that this backup has its own name: the newest copy must not be the one made while linked.
+sleep 1
+./backup.sh >/dev/null
 mv "backups/$name" "backups/mubinflow-2020-01-01-000000-ffffffffffff.dump" 2>/dev/null || docker compose exec -T backup cp "/backups/$name" /backups/mubinflow-2020-01-01-000000-ffffffffffff.dump
 ./restore.sh mubinflow-2020-01-01-000000-ffffffffffff.dump --yes >/dev/null 2>&1 && fail 'took a backup of another installation'
 ok 'refuses the backup of another installation'
 
+echo 'A new computer, from the copy and the recovery key'
+key=$(sed -n 's/^MF_SECRET_KEY=//p' .env)
+docker compose down -v >/dev/null 2>&1
+rm -f .env
+docker run --rm -v "$work:/work" postgres:16-bookworm rm -rf /work/backups
+./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install on the new computer'
+./recover.sh "$work/usb" "$(printf 'a%.0s' $(seq 64))" >/dev/null 2>&1 && fail 'took a wrong recovery key'
+./recover.sh "$work/usb" "$key" >/dev/null 2>recover.log || { cat recover.log >&2; fail 'recover'; }
+session=$(token)
+[ -n "$session" ] || fail 'sign in on the new computer'
+curl -sS --fail-with-body -H "authorization: Bearer $session" "$url/api/files/$file" | cmp -s - compose.yaml || fail 'the file is gone'
+ok 'people, passwords and files are on the new computer'
+
 echo 'Update'
 broken=$image-broken-$$
 printf 'FROM %s\nUSER root\nRUN echo "select broken;" > /app/apps/api/migrations/9999_broken.sql\nUSER node\n' "$image" | docker build -q -t "$broken" - >/dev/null
-./update.sh "$broken" >/dev/null 2>&1 && fail 'took a broken version'
-docker image rm "$broken" >/dev/null
+./update.sh "$broken" --yes >/dev/null 2>&1 && fail 'took a broken version'
 [ -n "$(token)" ] || fail 'the old version stopped'
-ok 'a version that cannot start leaves the old one running'
+ok 'a version that cannot prepare the database leaves the old one running'
+dead=$image-dead-$$
+printf 'FROM %s\nUSER root\nRUN echo "process.exit(1)" > /app/apps/api/src/main.ts && echo "create table public.half_done (id int);" > /app/apps/api/migrations/9999_half.sql\nUSER node\n' "$image" | docker build -q -t "$dead" - >/dev/null
+./update.sh "$dead" --yes >/dev/null 2>&1 && fail 'took a version that does not start'
+[ -n "$(token)" ] || fail 'the old version did not come back'
+[ -z "$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select to_regclass('public.half_done')")" ] || fail 'the database was not put back'
+ok 'a version that does not start is taken back, database and all'
+branch=$(curl -sS -H "authorization: Bearer $(token)" "$url/api/identity/me" | sed -n 's/.*"branches":\[{"id":"\([^"]*\)".*/\1/p')
+post /payments/shifts '{"drawer":"Front","floatFils":0}' -H "authorization: Bearer $(token)" -H "x-branch-id: $branch" >/dev/null || fail 'open a shift'
+./update.sh "$image" --yes >/dev/null 2>&1 && fail 'updated while a till had an open shift'
+docker compose exec -T db psql -qU mubinflow mubinflow -c "update payments.shift set status = 'closed', closed_at = now()" >/dev/null
+ok 'no update while a till has an open shift'
 docker tag "$image" "$image-next"
-./update.sh "$image-next" >/dev/null 2>update.log || { cat update.log >&2; fail 'update'; }
+./update.sh "$image-next" --yes >/dev/null 2>update.log || { cat update.log >&2; fail 'update'; }
 docker image rm "$image-next" >/dev/null 2>&1 || true
 [ -n "$(token)" ] || fail 'sign in after the update'
 ok 'updated, and the data is still there'

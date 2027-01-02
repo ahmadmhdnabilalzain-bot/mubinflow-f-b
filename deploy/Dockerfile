@@ -27,6 +27,8 @@ COPY --from=server /app ./
 COPY scripts ./scripts
 COPY packages ./packages
 COPY apps/api ./apps/api
+# The front door for https in a venue (compose service "https-venue").
+COPY deploy/box ./deploy/box
 COPY --from=screens /app/apps/web/dist ./apps/web/dist
 RUN install -d -o node -g node /data
 USER node

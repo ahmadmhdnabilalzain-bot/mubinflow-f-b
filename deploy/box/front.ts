@@ -17,6 +17,12 @@ const WAIT_PAGE = `<!doctype html><meta charset="utf-8"><meta http-equiv="refres
 <body style="font-family:sans-serif;text-align:center;padding:4rem 1rem"><p>Starting. This page opens by itself.</p>
 <p dir="rtl" lang="ar">جارٍ التشغيل. ستُفتح الصفحة من تلقاء نفسها.</p></body>`
 
+/** Where the app listens. */
+interface Target {
+  host: string
+  port: number
+}
+
 export interface Certificate {
   key: string
   cert: string
@@ -47,11 +53,11 @@ function headersFor(incoming: IncomingMessage, proto: 'http' | 'https') {
 }
 
 const pass =
-  (target: number, proto: 'http' | 'https') => (incoming: IncomingMessage, answer: ServerResponse) => {
+  (target: Target, proto: 'http' | 'https') => (incoming: IncomingMessage, answer: ServerResponse) => {
     const onward = request(
       {
-        host: '127.0.0.1',
-        port: target,
+        host: target.host,
+        port: target.port,
         method: incoming.method,
         path: incoming.url,
         headers: headersFor(incoming, proto),
@@ -70,8 +76,8 @@ const pass =
 
 /** Live updates travel over a connection that stays open. */
 const upgrade =
-  (target: number, proto: 'http' | 'https') => (incoming: IncomingMessage, socket: Duplex, head: Buffer) => {
-    const onward = connect(target, '127.0.0.1', () => {
+  (target: Target, proto: 'http' | 'https') => (incoming: IncomingMessage, socket: Duplex, head: Buffer) => {
+    const onward = connect(target.port, target.host, () => {
       const headers = Object.entries(headersFor(incoming, proto)).flatMap(([name, value]) =>
         (Array.isArray(value) ? value : [value ?? '']).map((v) => `${name}: ${v}`),
       )
@@ -101,11 +107,14 @@ const shut = (server: Server | null) =>
 
 export async function openFront(options: {
   target: number
+  /** The app's address, when it does not run on this computer itself. */
+  targetHost?: string
   httpPort: number
   httpsPort: number
   host?: string
 }): Promise<Front> {
-  const { target, httpPort, httpsPort, host = '0.0.0.0' } = options
+  const { httpPort, httpsPort, host = '0.0.0.0' } = options
+  const target = { host: options.targetHost ?? '127.0.0.1', port: options.target }
   const http = createHttp(pass(target, 'http'))
   http.on('upgrade', upgrade(target, 'http'))
   await listen(http, httpPort, host)
