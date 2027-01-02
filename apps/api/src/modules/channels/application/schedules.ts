@@ -20,6 +20,17 @@ export async function watchOrders(ctx: Ctx): Promise<void> {
     const age = ctx.now.getTime() - Date.parse(row.placedAt)
     if (row.state === 'waiting') {
       if (age < app.rules.alertAfterMinutes * 60_000) continue
+      // Twice as long without an answer: by message too, for whoever is not looking at a screen.
+      if (age >= 2 * app.rules.alertAfterMinutes * 60_000) {
+        await ctx.notify({
+          kind: 'channels.order_escalated',
+          severity: 'critical',
+          permission: 'channels.manage',
+          params: { app: app.name, code: row.code },
+          link: '/delivery-apps',
+          dedupeKey: `channels.escalated:${row.id}`,
+        })
+      }
       await ctx.notify({
         kind: 'channels.order_unanswered',
         severity: 'critical',
