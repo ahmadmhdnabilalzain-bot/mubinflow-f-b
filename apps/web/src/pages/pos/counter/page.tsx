@@ -10,6 +10,7 @@ import {
 import { Minus, Plus, TriangleAlert, UserRound, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import {
@@ -246,7 +247,8 @@ function GuestBar({
   const t = useT('payments')
   const words = useFoodWords()
   const { can } = useSession()
-  if (!can('guests.find')) return null
+  const has = useHasFeature()
+  if (!can('guests.find') || !has('guests')) return null
   if (!guest) {
     return (
       <div className="p-2">

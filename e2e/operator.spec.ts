@@ -24,6 +24,10 @@ test('a customer is signed up, takes a plan, is invoiced and pays', async ({ pag
   const company = await signUp(page)
   const { company: about } = await api(page.request, identityApi.me)
   // The owner's side: a trial first, then the smallest plan.
+  // The free days include guests, so the till offers to find one.
+  await page.goto('/pos/counter')
+  const findGuest = page.getByRole('button', { name: 'Find guest' })
+  await expect(findGuest).toBeVisible()
   await page.goto('/')
   await openFromMenu(page, 'Settings', 'Subscription')
   await expect(page.getByText(/Free until .* No card needed\./)).toBeVisible()
@@ -42,6 +46,11 @@ test('a customer is signed up, takes a plan, is invoiced and pays', async ({ pag
   await expect(page.getByText('Your plan does not include this.')).toBeVisible()
   await page.getByRole('link', { name: 'See plans' }).click()
   await expect(page).toHaveURL(/settings\/subscription/)
+  // Nor does the till look for guests.
+  await page.goto('/pos/counter')
+  await expect(page.getByRole('region', { name: 'This sale' })).toBeVisible()
+  await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {})
+  await expect(findGuest).toHaveCount(0)
 
   // The seller invoices and records the payment.
   await endFreeDays(company.companyId)

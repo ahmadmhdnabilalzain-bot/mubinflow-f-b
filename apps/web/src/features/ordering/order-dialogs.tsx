@@ -1,6 +1,7 @@
 import { Allergen, floorApi, guestsApi, type Order, type OrderLine, orderingApi } from '@mubinflow/contracts'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
@@ -301,6 +302,7 @@ function FindGuest({ order, onDone }: { order: Order; onDone: () => void }) {
 function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const t = useT('ordering')
   const { can } = useSession()
+  const has = useHasFeature()
   const action = useOrderAction(onDone)
   const update = useAction(orderingApi.updateOrder, action)
   const [covers, setCovers] = useState(order.covers ?? 0)
@@ -309,7 +311,7 @@ function DetailsForm({ order, onDone }: { order: Order; onDone: () => void }) {
   const [allergies, setAllergies] = useState(order.allergies)
   return (
     <div className="grid gap-4">
-      {!order.guest && can('guests.find') && <FindGuest order={order} onDone={onDone} />}
+      {!order.guest && can('guests.find') && has('guests') && <FindGuest order={order} onDone={onDone} />}
       <p className="font-semibold">{t('details.covers')}</p>
       <Stepper
         value={covers}
