@@ -1,5 +1,5 @@
 import { identityApi } from '@mubinflow/contracts'
-import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
 test('an owner signs up, adds a waiter and the waiter signs in on a connected till', async ({
   page,
@@ -21,7 +21,7 @@ test('an owner signs up, adds a waiter and the waiter signs in on a connected ti
   await page.getByRole('button', { name: 'Create company' }).click()
   await expect(page.getByRole('heading', { name: 'Hello Huda' })).toBeVisible()
 
-  await page.getByRole('link', { name: 'People' }).click()
+  await openFromMenu(page, 'Settings', 'People')
   await page.getByRole('button', { name: 'Add person' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Sara')
   await page.getByLabel('PIN for tills').fill('12')
@@ -31,7 +31,7 @@ test('an owner signs up, adds a waiter and the waiter signs in on a connected ti
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('row', { name: /Sara.*Waiter/ })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Tills and screens' }).click()
+  await openFromMenu(page, 'Settings', 'Tills and screens')
   await page.getByRole('button', { name: 'Add screen' }).click()
   await page.getByLabel('Name').fill('Front till')
   await page.getByRole('button', { name: 'Next' }).click()
@@ -48,9 +48,29 @@ test('an owner signs up, adds a waiter and the waiter signs in on a connected ti
   await till.keyboard.type('2468')
   await till.keyboard.press('Enter')
   await expect(till.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  // A waiter has few pages and sees them all at once, without the office ones.
+  await expect(till.getByRole('link', { name: 'Tables', exact: true })).toBeVisible()
   await expect(till.getByRole('link', { name: 'People' })).toHaveCount(0)
   await till.goto('/settings/people')
   await expect(till.getByText('You are not allowed to do this.')).toBeVisible()
+})
+
+test('the menu unfolds one group at a time and finds a page by its name', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/settings/company')
+  const menu = page.getByRole('navigation', { name: 'Menu' })
+  await expect(menu.getByRole('link', { name: 'People' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Payroll' })).toHaveCount(0)
+  await menu.getByRole('button', { name: 'Team' }).click()
+  await expect(menu.getByRole('link', { name: 'Payroll' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'People' })).toHaveCount(0)
+  await menu.getByLabel('Find a page').fill('zzz')
+  await expect(menu.getByText('No page with this name.')).toBeVisible()
+  await menu.getByLabel('Find a page').fill('vat ret')
+  await menu.getByRole('link', { name: 'VAT return' }).click()
+  await expect(page).toHaveURL(/\/vat$/)
+  await expect(menu.getByRole('button', { name: 'Money' })).toHaveAttribute('aria-expanded', 'true')
+  await expectGoodPage(page)
 })
 
 test('company details are checked and saved', async ({ page }) => {

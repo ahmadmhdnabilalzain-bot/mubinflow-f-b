@@ -258,6 +258,8 @@ export const DishCost = z.object({
   priceFils: z.int(),
   netPriceFils: z.int(),
   hasRecipe: z.boolean(),
+  /** In the recipe, but the menu does not warn guests about it. */
+  unmarkedAllergens: z.array(Allergen),
   costFils: z.int(),
   incomplete: z.boolean(),
   costBp: z.int().nullable(),

@@ -124,6 +124,15 @@ export default function RecipesPage() {
                         <span className="flex flex-wrap gap-1">
                           {!d.hasRecipe && <Badge>{t('recipes.none')}</Badge>}
                           {d.incomplete && <Badge tone="warn">{t('recipes.no_price')}</Badge>}
+                          {d.unmarkedAllergens.length > 0 && (
+                            <Badge tone="danger">
+                              {t('recipes.unmarked', {
+                                allergens: d.unmarkedAllergens
+                                  .map((a) => t(`catalog:allergen.${a}`))
+                                  .join(t('list.comma')),
+                              })}
+                            </Badge>
+                          )}
                         </span>
                       </span>
                     ),

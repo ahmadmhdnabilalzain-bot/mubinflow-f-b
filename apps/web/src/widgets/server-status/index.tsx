@@ -1,7 +1,7 @@
-import { syncApi } from '@mubinflow/contracts'
 import { CloudOff, History, MonitorX } from 'lucide-react'
 import { type ReactNode, useSyncExternalStore } from 'react'
-import { copyState, useApi } from '@/shared/api'
+import { useLink } from '@/entities/server'
+import { copyState } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 
 /**
@@ -11,7 +11,7 @@ import { useT } from '@/shared/i18n'
 export function ServerStatus() {
   const t = useT('sync')
   const copy = useSyncExternalStore(copyState.subscribe, copyState.get)
-  const { data: link } = useApi(syncApi.link, { live: ['sync'] })
+  const link = useLink()
   if (copy) return <Strip icon={<History className="size-4 shrink-0" aria-hidden />}>{t('strip.copy')}</Strip>
   if (link?.state === 'replaced') {
     return <Strip icon={<MonitorX className="size-4 shrink-0" aria-hidden />}>{t('strip.replaced')}</Strip>

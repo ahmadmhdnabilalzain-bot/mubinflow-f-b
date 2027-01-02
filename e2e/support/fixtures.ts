@@ -57,6 +57,13 @@ export async function signUp(page: Page, branch: Partial<SignUpInput['branch']> 
 /** Switches the whole interface to Arabic before the page loads. */
 export const useArabic = (page: Page) => page.addInitScript(() => localStorage.setItem('mf.lang', 'ar'))
 
+/** Opens a page from the side menu, as an owner does: unfold the group, then choose the page. */
+export async function openFromMenu(page: Page, group: string, name: string) {
+  const heading = page.getByRole('button', { name: group, exact: true })
+  if ((await heading.getAttribute('aria-expanded')) === 'false') await heading.click()
+  await page.getByRole('link', { name, exact: true }).click()
+}
+
 /** No accessibility violations, nothing wider than the screen. Run it on every new page in both languages. */
 export async function expectGoodPage(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()

@@ -169,6 +169,7 @@
   "recipes.suggested": "Price for target",
   "recipes.none": "No recipe",
   "recipes.no_price": "Some prices missing",
+  "recipes.unmarked": "Menu does not warn of: {allergens}",
   "recipes.note": "Cost % and margin use the menu price without VAT. They do not include rent, salaries or delivery app commission.",
   "recipes.portion": "One portion",
   "recipe.saved": "Recipe saved. Past sales keep their old cost.",
