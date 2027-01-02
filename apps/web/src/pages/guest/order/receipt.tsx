@@ -7,15 +7,24 @@ import { Brand, useBrand } from './brand.tsx'
 import { ChargeRows } from './charge-rows.tsx'
 import { tipFils } from './charges.ts'
 import { Rate } from './rate.tsx'
-import { problemText, tools, useText } from './text.ts'
+import { loadTexts, problemText, tools, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
 
-/** The paper the law asks for is in Arabic whatever language the page is in, and here also in English. */
-const english = tools('en')
-const arabic = tools('ar')
-type Key = Parameters<typeof english.t>[0]
+type Words = ReturnType<typeof tools>
+type Key = Parameters<Words['t']>[0]
+
+/**
+ * The paper the law asks for is in Arabic whatever language the page is in, and here also in English. Made once both
+ * are here: the page itself loads only the one it reads.
+ */
+let pair: [english: Words, arabic: Words] | null = null
+const both = () => {
+  pair ??= [tools('en'), tools('ar')]
+  return pair
+}
 
 function Both({ k, params }: { k: Key; params?: Record<string, string | number> }) {
+  const [english, arabic] = both()
   return (
     <>
       <bdi lang="en">{english.t(k, params)}</bdi> / <bdi lang="ar">{arabic.t(k, params)}</bdi>
@@ -61,6 +70,10 @@ export function Receipt({ token }: { token: string }) {
     api.receipt(token).then(setReceipt, setError)
   }, [token])
   useEffect(load, [load])
+  const [worded, setWorded] = useState(false)
+  useEffect(() => {
+    Promise.all([loadTexts('en'), loadTexts('ar')]).then(() => setWorded(true))
+  }, [])
   useBrand(receipt?.brand)
   if (error) {
     return (
@@ -72,7 +85,7 @@ export function Receipt({ token }: { token: string }) {
       </div>
     )
   }
-  if (!receipt) return <p className="py-8 text-center">{x.t('loading')}</p>
+  if (!receipt || !worded) return <p className="py-8 text-center">{x.t('loading')}</p>
   const { seller, totals, buyer } = receipt
   const emirate = `emirate.${seller.emirate}` as keyof typeof commonEn
   const registered = receipt.kind !== 'receipt'
