@@ -167,6 +167,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'menu/photos',
   'offers',
   'menu/prices',
+  'menu/branch',
   'menu/suggestions',
   'menu/translations',
   'money/e-invoicing',
