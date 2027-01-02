@@ -183,6 +183,7 @@ export const libraryApi = {
     path: '/library/photos/apply',
     summary: 'Give several items their photo at once',
     access: 'catalog.manage_menu',
+    wholeCompany: true,
     body: z.object({
       photos: z
         .array(z.object({ itemId: Id, fileId: Id }))
@@ -217,6 +218,7 @@ export const libraryApi = {
     path: '/library/add',
     summary: 'Copy the chosen dishes into the menu, with prices and recipes',
     access: 'catalog.manage_menu',
+    wholeCompany: true,
     body: LibraryAddition,
     response: LibraryAdded,
   }),

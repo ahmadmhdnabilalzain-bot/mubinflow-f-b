@@ -293,6 +293,20 @@ describe('who may, and whose it is', () => {
     })
   })
 
+  it('leaves the brand’s menu alone for a manager of one branch', async () => {
+    const { company, brandId, menuId } = await venue()
+    await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Mall', emirate: 'DXB', venueTypes: ['restaurant'] },
+    })
+    const local = await t.person(company, 'manager', { branchId: company.branchId })
+    await expect(
+      local.call(libraryApi.add, { body: addition(brandId, menuId, ['hummus']) }),
+    ).rejects.toMatchObject({ status: 403 })
+    await expect(
+      local.call(libraryApi.applyPhotos, { body: { photos: [{ itemId: newId(), fileId: newId() }] } }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+
   it('never reaches into another company', async () => {
     const mine = await venue()
     const theirs = await venue()

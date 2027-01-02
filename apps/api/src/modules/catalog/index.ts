@@ -7,7 +7,7 @@ import { catalogRoutes } from './http/routes.ts'
 export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
 export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
 export { listGroups, saveGroup } from './application/groups.ts'
-export { guardMenuChanges } from './application/guards.ts'
+export { assertMenuChangeAllowed, guardMenuChanges } from './application/guards.ts'
 export { importItems } from './application/import.ts'
 export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
 export {
