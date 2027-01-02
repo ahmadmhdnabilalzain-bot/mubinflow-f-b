@@ -279,5 +279,6 @@
   "account.codes_left_two": "متبقٍّ رمزان",
   "account.codes_left_few": "متبقٍّ {count} رموز",
   "account.codes_left_many": "متبقٍّ {count} رمزًا",
-  "account.codes_left_other": "متبقٍّ {count} رمز"
+  "account.codes_left_other": "متبقٍّ {count} رمز",
+  "demo.banner": "عرض تجريبي: كل الأسماء والأرقام هنا مختلقة."
 }

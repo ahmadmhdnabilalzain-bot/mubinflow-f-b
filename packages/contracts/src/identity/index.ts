@@ -133,6 +133,8 @@ export const Company = z.object({
   largeTaxpayer: z.boolean(),
   status: z.enum(['trial', 'active', 'suspended', 'closed']),
   setupCompletedAt: IsoDateTime.nullable(),
+  /** Made to show the product: every screen says so. */
+  demo: z.boolean(),
   /** Owners, managers and others with office rights must use two-step sign-in. */
   twoStepRequired: z.boolean(),
 })

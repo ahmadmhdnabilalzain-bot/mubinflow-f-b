@@ -8,6 +8,7 @@ import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
 import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
+import { DemoBanner } from '@/widgets/demo-banner'
 import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
@@ -34,6 +35,7 @@ function Screen() {
     <div className="flex h-dvh flex-col overflow-hidden">
       <ConnectionBanner />
       <ServerStatus />
+      <DemoBanner />
       <AccountBanner />
       <PausedBanner />
       <PracticeBanner />

@@ -1,6 +1,7 @@
 import { identityApi } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import { buildApp } from '../app.ts'
+import { allCompanyIds, markAsDemo } from '../modules/identity/index.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
 import { StaffDoor } from './attendance.ts'
@@ -105,7 +106,11 @@ export async function seedDemo(
     const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
     if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')
     const { company } = await new Client(app, { token: restaurant.token }).call(identityApi.me)
+    // The seller's own books and its other made-up customers are demos too.
+    const before = new Set(await allCompanyIds(app.services.db))
     await openConsole(app, clock, company.id)
+    const added = (await allCompanyIds(app.services.db)).filter((id) => !before.has(id))
+    await markAsDemo(app.services.db, [company.id, ...added])
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

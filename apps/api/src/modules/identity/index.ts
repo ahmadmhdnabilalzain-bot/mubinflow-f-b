@@ -20,6 +20,7 @@ export {
   updateCompany,
 } from './application/branches.ts'
 export { closeCompany } from './application/closing.ts'
+export { allCompanyIds, markAsDemo } from './application/demo.ts'
 export {
   createDevice,
   getDevice,

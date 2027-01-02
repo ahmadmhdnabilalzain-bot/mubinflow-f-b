@@ -11,6 +11,7 @@ import {
 } from '@mubinflow/contracts'
 import { addDays, localDate, newId } from '@mubinflow/core'
 import { type App, buildApp } from '../app.ts'
+import { markAsDemo } from '../modules/identity/index.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
 import { holdTonight } from './nightlife.ts'
@@ -283,6 +284,7 @@ async function make(
     },
   })
   const me = await new Client(app, { token }).call(identityApi.me)
+  await markAsDemo(app.services.db, [me.company.id])
   const [branch, brand] = [me.branches[0], me.brands[0]]
   if (!branch || !brand) throw new Error('The demo company has no branch')
   const owner = new Client(app, { token, branchId: branch.id, companyId: me.company.id })

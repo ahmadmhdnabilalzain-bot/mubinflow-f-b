@@ -19,6 +19,7 @@ export const toCompany = (r: Selectable<IdentityCompany>, twoStepRequired: boole
   largeTaxpayer: r.largeTaxpayer,
   status: r.status,
   setupCompletedAt: r.setupCompletedAt,
+  demo: r.demo,
 })
 
 export const toBranch = (r: Selectable<IdentityBranch>): Branch => ({

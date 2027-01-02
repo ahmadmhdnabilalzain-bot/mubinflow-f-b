@@ -266,5 +266,6 @@
   "errors.approval_gone": "This was already answered, or asked too long ago.",
   "people.report_days": "How far back they may look (days)",
   "people.report_days_hint": "Leave empty for no limit. Applies to dated lists and reports.",
-  "errors.history_limit": "You cannot look that far back."
+  "errors.history_limit": "You cannot look that far back.",
+  "demo.banner": "Demo: every name and figure here is made up."
 }
