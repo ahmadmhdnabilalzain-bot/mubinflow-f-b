@@ -631,5 +631,6 @@
   "month.late": "Arrived after the books were closed",
   "month.late_intro": "These belong to closed days. They are counted on the day shown as booked.",
   "month.belongs": "Belongs to",
-  "month.booked": "Booked on"
+  "month.booked": "Booked on",
+  "accounts.copy_failed": "The text could not be copied."
 }

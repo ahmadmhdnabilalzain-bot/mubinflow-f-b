@@ -356,10 +356,10 @@ function Remind({ account }: { account: HouseAccount }) {
         <Button
           variant="secondary"
           busy={record.isPending}
-          onClick={() => {
-            void navigator.clipboard?.writeText(message)
-            note()
-          }}
+          onClick={() =>
+            // Noted only when the text really is on the clipboard.
+            navigator.clipboard.writeText(message).then(note, () => toast('error', t('accounts.copy_failed')))
+          }
         >
           {t('accounts.remind_copy')}
         </Button>
