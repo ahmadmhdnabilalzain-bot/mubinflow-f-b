@@ -1,4 +1,5 @@
 import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
@@ -205,6 +206,9 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const errorText = useErrorText('payments')
   const [amount, setAmount] = useState<number | null>(null)
   const [reason, setReason] = useState('')
+  // One key for one movement: tapped again after a lost answer, it is not put in the drawer twice. Another amount or
+  // reason is another movement.
+  const [requestKey, setRequestKey] = useState(newId)
   const move = useAction(paymentsApi.drawer, {
     refreshes: REFRESH,
     onDone: () => {
@@ -225,7 +229,7 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
           disabled={!ready}
           onClick={() =>
             move.mutate(
-              { body: { kind, amountFils: amount ?? 0, reason: reason.trim() } },
+              { body: { kind, amountFils: amount ?? 0, reason: reason.trim() }, requestKey },
               { onError: (e) => toast('error', errorText(e)) },
             )
           }
@@ -236,9 +240,24 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
     >
       <div className="grid gap-3">
         {kind !== 'no_sale' && (
-          <MoneyField label={t('drawer.amount')} value={amount} onChange={setAmount} autoFocus />
+          <MoneyField
+            label={t('drawer.amount')}
+            value={amount}
+            onChange={(value) => {
+              setAmount(value)
+              setRequestKey(newId())
+            }}
+            autoFocus
+          />
         )}
-        <TextField label={t('drawer.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <TextField
+          label={t('drawer.reason')}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value)
+            setRequestKey(newId())
+          }}
+        />
       </div>
     </Dialog>
   )
