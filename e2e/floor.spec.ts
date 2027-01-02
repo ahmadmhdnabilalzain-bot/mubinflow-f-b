@@ -1,4 +1,4 @@
-import { floorApi, identityApi } from '@mubinflow/contracts'
+import { floorApi, guestOrderingApi, identityApi } from '@mubinflow/contracts'
 import { decodeQr } from './support/decode-qr.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
@@ -112,3 +112,30 @@ for (const lang of ['en', 'ar'] as const) {
     expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr')
   })
 }
+
+test('a card carries a second code for a guest on the Wi-Fi without internet', async ({ page }) => {
+  const company = await signUp(page)
+  const branchId = company.branchId
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 1, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, guestOrderingApi.saveSettings, {
+    body: {
+      tableCheck: 'none',
+      defaultMode: 'order',
+      areaModes: {},
+      callWaiter: true,
+      venueUrl: 'http://192.168.1.10',
+    },
+    branchId,
+  })
+  const [card] = await api(page.request, floorApi.qrCards, { branchId })
+  await page.goto('/print/table-cards')
+  const second = page.locator('[data-venue-code] svg')
+  const size = Number((await second.getAttribute('viewBox'))?.split(' ')[2])
+  const read = decodeQr((await second.locator('path').getAttribute('d')) ?? '', size)
+  expect(read).toBe(`http://192.168.1.10${new URL(card?.url ?? '').pathname}`)
+  await expect(page.locator('[data-card]')).toContainText('No internet?')
+  await expectGoodPage(page)
+})
