@@ -2938,6 +2938,21 @@ export interface InsightsBillPrint {
   rowNode: string | null
 }
 
+export interface InsightsChangeNote {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'menu' | 'hours' | 'staff' | 'other'
+  title: string
+  day: string
+  byName: string
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsContest {
   id: string
   companyId: string
@@ -3046,6 +3061,21 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsNeighbourPrice {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  place: string
+  priceFils: number
+  seenOn: string
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsOutage {
   id: string
   companyId: string
@@ -3053,6 +3083,25 @@ export interface InsightsOutage {
   menuItemId: string
   fromAt: string
   toAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsPriceTrial {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  oldFils: number
+  newFils: number
+  startsOn: string
+  endsOn: string
+  ruleId: string
+  stoppedOn: string | null
+  kept: Generated<boolean>
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3171,6 +3220,21 @@ export interface InsightsTender {
   method: string
   amountFils: number
   tipFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsTownEvent {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'match' | 'concert' | 'school_holiday' | 'long_weekend' | 'other'
+  title: string
+  fromDay: string
+  toDay: string
+  removed: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8908,6 +8972,7 @@ export interface DB {
   'inbox.visit': InboxVisit
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
+  'insights.changeNote': InsightsChangeNote
   'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary
@@ -8915,13 +8980,16 @@ export interface DB {
   'insights.drawerCount': InsightsDrawerCount
   'insights.drawerOpen': InsightsDrawerOpen
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.neighbourPrice': InsightsNeighbourPrice
   'insights.outage': InsightsOutage
+  'insights.priceTrial': InsightsPriceTrial
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
   'insights.screenSeen': InsightsScreenSeen
   'insights.side': InsightsSide
   'insights.tender': InsightsTender
+  'insights.townEvent': InsightsTownEvent
   'insights.void': InsightsVoid
   'integrations.apiKey': IntegrationsApiKey
   'integrations.apiOrder': IntegrationsApiOrder

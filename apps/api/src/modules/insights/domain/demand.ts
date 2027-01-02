@@ -116,6 +116,8 @@ export function expectDay(
   calendar: Calendar,
   bookedGuests = 0,
   seasonBp: number | null = null,
+  /** What is on in town, in basis points of an ordinary day. */
+  townBp = 0,
 ): Expected {
   const basedOn = comparableDays(date, history, calendar)
   const days = basedOn.map((d) => history.get(d) as DemandDay)
@@ -124,7 +126,7 @@ export function expectDay(
     usualGuests > 0 && bookedGuests > usualGuests
       ? Math.round(Math.min(3, bookedGuests / usualGuests) * 10_000)
       : 10_000
-  const factor = (bookingBp / 10_000) * ((seasonBp ?? 10_000) / 10_000)
+  const factor = (bookingBp / 10_000) * ((seasonBp ?? 10_000) / 10_000) * (1 + townBp / 10_000)
   const ids = new Set(days.flatMap((d) => [...d.dishes.keys()]))
   const dishes = new Map(
     [...ids].map((id) => [
