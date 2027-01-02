@@ -913,6 +913,7 @@ describe('the online shop', () => {
         nameAr: 'المارينا',
         feeFils: 1_000,
         minOrderFils: 5_000,
+        extraMinutes: 0,
         radiusKm: null,
         outline: null,
       },
@@ -1194,6 +1195,19 @@ describe('the online shop', () => {
     })
     await company.owner.call(api.slowShop, { body: { busy: false } })
     await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
+  })
+
+  it('takes longer to an area that is further away', async () => {
+    const zones = [{ ...(shop.zones[0] as ShopSettings['zones'][number]), minOrderFils: 0, extraMinutes: 60 }]
+    await save({ zones })
+    // 45 minutes ahead: fine to collect, too soon to bring that far.
+    const at = '2027-01-01T08:45:00Z'
+    await expect(send(await visitor(), [latte()], { fulfilment: { ...delivery, at } })).rejects.toMatchObject(
+      {
+        code: 'too_soon',
+      },
+    )
+    await send(await visitor(), [latte()], { fulfilment: { ...pickup, phone: '0503333321', at } })
   })
 
   it('reaches only those inside a circle or a drawn area, by the position their phone gives', async () => {

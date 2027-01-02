@@ -150,7 +150,9 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   if (!shop[kind]) throw conflict('shop_closed', 'This is not offered')
   const phone = normalisePhone(fulfilment.phone)
   if (!phone) throw invalid('phone_invalid', 'This is not a phone number')
-  const { leadMinutes, perQuarter } = pace(shop, shop.busy || (await kitchenFull(ctx)))
+  const { leadMinutes: usual, perQuarter } = pace(shop, shop.busy || (await kitchenFull(ctx)))
+  const further = kind === 'delivery' ? shop.zones.find((z) => z.name === fulfilment.zone)?.extraMinutes : 0
+  const leadMinutes = usual + (further ?? 0)
   const problem = timeProblem({ ...shop, leadMinutes }, at, ctx.now)
   if (problem) throw conflict(problem, 'Choose another time')
   if (perQuarter !== null) await checkRoom(ctx, at, leadMinutes, perQuarter)

@@ -47,6 +47,8 @@ export const ShopZone = z.object({
   nameAr: z.string().trim().max(60).nullable().default(null),
   feeFils: z.int().min(0).max(100_000),
   minOrderFils: z.int().min(0).max(1_000_000).default(0),
+  /** An area further away takes longer than the shop's usual time. */
+  extraMinutes: z.int().min(0).max(240).default(0),
 })
 export type ShopZone = z.infer<typeof ShopZone>
 

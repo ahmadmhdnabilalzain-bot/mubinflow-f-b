@@ -820,5 +820,6 @@
   "nav.sound_on": "Turn the sound on",
   "nav.sound_off": "Turn the sound off",
   "tables.guest_news": "New from the guest",
-  "sheet.substitute": "Made with a substitute today. It now also contains: {allergens}"
+  "sheet.substitute": "Made with a substitute today. It now also contains: {allergens}",
+  "guests.zone_extra": "Extra minutes"
 }
