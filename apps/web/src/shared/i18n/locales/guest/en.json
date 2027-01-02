@@ -385,5 +385,15 @@
   "kiosk.declined": "The card was declined. Try again or use another card.",
   "kiosk.ask_staff": "We could not confirm your payment. Please ask our staff before paying again.",
   "kiosk.scan": "Or scan to pay with your phone",
-  "error.no_terminal": "Please pay at the counter."
+  "error.no_terminal": "Please pay at the counter.",
+  "filter.note": "A dish is shown as without something only where everything in it has been checked. With a serious allergy, tell our staff as well.",
+  "filter.left_out": "dishes left out: {n}",
+  "filter.ask": "Ask us: not checked for what you avoid",
+  "filter.clear": "Clear",
+  "filter.show": "Show",
+  "filter.diet": "Diet",
+  "filter.without": "Without",
+  "filter.title": "Filter the menu",
+  "filter.on": "Filter ({n})",
+  "filter.open": "Filter"
 }

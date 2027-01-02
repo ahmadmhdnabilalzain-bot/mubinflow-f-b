@@ -3,6 +3,7 @@ import { DAILY_KCAL } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../../platform/context.ts'
 import { approvedTranslations, menuStyle, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
+import { allergensOf } from '../../../stock/index.ts'
 import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
 import { visitData } from './visit.ts'
 
@@ -30,6 +31,10 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
   // A sunbed or a day pass is sold by booking a place: ordered here it would be charged and no place kept.
   const booked = await offGuestMenus(ctx)
   const hidden = new Set(menu.items.filter((i) => booked.has(i.id) || notForGuests(i)).map((i) => i.id))
+  const inRecipe = await allergensOf(
+    ctx,
+    menu.items.map((i) => i.id),
+  )
   const items = menu.items
     .filter((i) => !hidden.has(i.id))
     .map((i): GuestItem => {
@@ -53,7 +58,9 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         imageFileId: i.imageFileId,
         pictureCredit: i.pictureCredit,
         ...(i.pictureMade ? { pictureMade: true } : {}),
-        allergens: i.allergens,
+        // What the recipe holds counts too, also where nobody marked the dish with it.
+        allergens: [...new Set([...i.allergens, ...(inRecipe.get(i.id) ?? [])])],
+        allergensKnown: known(i),
         substituteAllergens: i.substituteAllergens,
         diets: i.diets,
         containsAlcohol: i.containsAlcohol,
@@ -99,3 +106,12 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
 }
 
 export const guestMenu = (ctx: Ctx, brandId?: string) => menuFor(ctx, visitData(ctx).place, brandId)
+
+/** Sizes and things left out add nothing to a dish. Every other question, and what it asks in turn, has to be checked. */
+function known(item: SellableItem): boolean {
+  const groups = item.groups.flatMap((g) => [g, ...g.options.flatMap((o) => o.followUp ?? [])])
+  return (
+    item.allergensConfirmed &&
+    groups.every((g) => g.kind === 'size' || g.kind === 'remove' || g.allergensChecked)
+  )
+}

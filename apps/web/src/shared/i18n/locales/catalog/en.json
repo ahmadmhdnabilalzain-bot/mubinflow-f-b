@@ -262,6 +262,8 @@
   "check.empty_menu": "There is nothing on this menu yet",
   "check.pork_not_apart": "Keep pork dishes in a section of their own",
   "check.no_healthy_option": "Offer at least one healthy choice in this section",
+  "groups.checked_hint": "Without this, a guest’s menu says “ask us” for dishes with these choices.",
+  "groups.checked": "I have checked the allergens of these choices",
   "groups.then_ask_none": "Nothing more",
   "groups.then_ask": "Then ask",
   "groups.title": "Sizes and extras",

@@ -221,6 +221,11 @@ export const GuestItem = z.object({
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
   allergens: z.array(Allergen),
+  /**
+   * Everything that can be in the dish has been checked: the dish, and each choice that adds food to it. Only then
+   * may it be called free of an allergen.
+   */
+  allergensKnown: z.boolean().default(false),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen),
   diets: z.array(Diet),

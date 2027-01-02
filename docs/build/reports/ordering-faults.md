@@ -1,5 +1,81 @@
 # Ordering faults: report
 
+## Audits 4, 5 and 6, the urgent guest faults and the open-faults rows, on `claude/stage-5`
+
+### 1. Branch and last commit
+
+`claude/ordering-faults`, code at `650df16d` (this report is the commit after it).
+
+### 2. What a user can now do
+
+- A guest states an allergy before or after ordering. After ordering it reaches the running order, the cook has to
+  confirm it, waiters are told what was already served, and the phone says "the kitchen knows" only on the server's
+  answer.
+- A lost answer, also followed by a reload, orders, books, buys or cancels once: table, shop, kiosk, table booking,
+  gift card, beach place, dish cancellation, new table code.
+- A set meal says what it contains, and each of its dishes warns only of what is in it.
+- A new table code ends the visits of phones on the old card (asked, yes by default).
+- Phones offer paying only while it works. Table cards say only what a phone can do, and the pages with the switches
+  name the printed cards that are now wrong.
+- A saved, unsent line goes at the price of that moment, after the waiter saw both. Keeping the old price takes the
+  right to change prices.
+- An unconfirmed card payment is marked on the floor and the order.
+- A manager sees what is asked on any page, with dish and money, old and new where something changes, for every kind
+  of approval.
+- The guest's phone takes an extra twice; paid food that is ready still names its table; cashier, waiter and cook
+  land on their work screen after e-mail sign-in; a cook receives a delivery without seeing prices.
+
+### 3. Proof
+
+On `650df16d`, one run, output of the run script:
+
+```
+ Test Files  486 passed (486)
+      Tests  3698 passed | 1 skipped (3699)
+vitest exit 0
+lint exit 0
+tsc exit 0
+build exit 0
+  415 passed (24.6m)          (pnpm e2e --trace off)
+e2e exit 0
+All good                      (bash deploy/test.sh on a fresh image)
+deploy exit 0
+```
+
+Each fault has a test that was seen to fail before its correction.
+
+### 4. Not done
+
+- `claude/urgent-guest` was not pushed: this session may push only its own branch. The commit for `main` was
+  `a72f2da9`; the lead has since brought it there.
+- Gift card and beach place are kept by content: the same form sent again is the same order, a changed one is new.
+- A payment's number at the till was lost on reload; `claude/till-faults` has since kept it.
+- Cards printed before `650df16d` were never recorded, so they are not named as wrong until printed once more.
+- Not listened to: the kitchen's chime for an allergy told on a ticket already on screen.
+- Nothing was tried on real hardware or a real phone. The Arabic was not reviewed by a native speaker.
+- The queue from the competitor sweep is not started: allergy and diet filter, suggestions from what is bought
+  together, review after paying, and E6, E21, E7, E4 of `docs/EXTRAS.md`.
+
+### 5. Changes outside the module
+
+- floor: visits ended with a new code (`application/visits.ts`), `replaceCode` takes `endVisits`.
+- payments: `billsInDoubt`; purchasing: `/purchasing/receiving` and prices filled for those who may not see them.
+- identity: approval descriptions (`describeApproval`); each module with an approvable action has
+  `application/approval-subjects.ts` (catalog, channels, devices, nightlife, payments, purchasing, reservations,
+  segments, tax, ordering). guests and ledger gained lookups by id for it.
+- Guest pages (booking, gift card, beach, ordering); web `shared/lib/sending-key.ts`; `ConfirmDialog` takes children.
+- Help texts added for two pages that had none.
+- Migrations 1209 and 1210.
+- One expectation changed in `e2e/floor.spec.ts`: it asserted "order and pay" on a card of a venue with no online
+  payment, which was the fault.
+
+### 6. For the lead
+
+1. A new endpoint with `approval: true` needs a `describeApproval` entry, or `identity/approval-figures.test.ts`
+   fails.
+2. `addLines` and `send` are now approvable (to keep an old price).
+3. Open-faults rows corrected here and ready to be tried: 4, 33, 48, 105, 107, 113, 134, 253.
+
 ## Second package, on `claude/stage-4`: points 1 and 2
 
 - **Audit 2, day 2:** the ID question shows when a waiter accepts a guest's phone order (browser journey); a write-off

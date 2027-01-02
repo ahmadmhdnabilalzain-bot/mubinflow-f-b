@@ -74,6 +74,8 @@ const group = <T extends z.ZodType>(option: T) =>
     nameAr: z.string().nullable(),
     min: z.int(),
     max: z.int(),
+    /** Somebody has checked the allergens of these choices. */
+    allergensChecked: z.boolean().default(false),
     options: z.array(option),
   })
 
@@ -128,6 +130,8 @@ export const SellableItem = z.object({
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen).default([]),
+  /** Somebody has checked the dish's allergens, also when there are none. */
+  allergensConfirmed: z.boolean().default(false),
   diets: z.array(Diet),
   tags: z.array(FoodTag),
   containsAlcohol: z.boolean(),

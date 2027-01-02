@@ -175,6 +175,7 @@ async function loadItems(
       'g.nameAr',
       'g.minChoices',
       'g.maxChoices',
+      'g.allergensChecked',
     ])
     .where('l.itemId', 'in', all)
     .orderBy('l.position')
@@ -197,7 +198,7 @@ async function loadItems(
       ? []
       : await tx
           .selectFrom('catalog.optionGroup')
-          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices'])
+          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices', 'allergensChecked'])
           .where('id', 'in', followIds)
           .where('status', '=', 'active')
           .execute()
@@ -249,6 +250,7 @@ async function loadItems(
     nameAr: g.nameAr,
     min: g.minChoices,
     max: g.maxChoices,
+    allergensChecked: g.allergensChecked,
   })
   const followUpOf = new Map(
     followGroups.map((g) => [
@@ -316,6 +318,7 @@ async function loadItems(
       ...(row.imageFileId && made.has(row.imageFileId) ? { pictureMade: true } : {}),
       allergens: [...new Set([...(row.allergens as Allergen[]), ...(swapped.get(row.id) ?? [])])],
       substituteAllergens: (swapped.get(row.id) ?? []).filter((a) => !row.allergens.includes(a)),
+      allergensConfirmed: row.allergensConfirmed,
       diets: row.diets as Diet[],
       tags: row.tags,
       containsAlcohol: row.containsAlcohol || type === 'alcohol',
