@@ -43,7 +43,12 @@ describe('requiring two-step sign-in', () => {
     await enrol(company.owner)
     await require(company.owner)
 
-    expect((await manager.call(identityApi.me)).twoStep).toBe('required')
+    const restricted = await manager.call(identityApi.me)
+    expect(restricted.twoStep).toBe('required')
+    // The screens need a branch to show anything, the page for setting it up included.
+    expect(restricted.branches.length).toBeGreaterThan(0)
+    const alerts = await manager.call(identityApi.listNotifications, { query: {} })
+    expect(alerts.items).toEqual([])
     await expect(manager.call(identityApi.listUsers)).rejects.toMatchObject({ code: 'two_step_required' })
     await expect(manager.call(catalogApi.listMenus)).rejects.toMatchObject({ code: 'two_step_required' })
     expect((await waiter.call(identityApi.me)).twoStep).toBe(null)
