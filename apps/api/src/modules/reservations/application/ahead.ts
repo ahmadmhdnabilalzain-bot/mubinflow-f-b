@@ -288,7 +288,8 @@ export async function cannotServe(
   })
   await ctx.emit('reservations.changed', {
     ...toEvent(after),
-    message: input.message ?? 'Something you ordered cannot be served. Its money is being sent back to your card',
+    message:
+      input.message ?? 'Something you ordered cannot be served. Its money is being sent back to your card',
   })
   await ctx.live('reservations', { id })
   return { ok: true as const }

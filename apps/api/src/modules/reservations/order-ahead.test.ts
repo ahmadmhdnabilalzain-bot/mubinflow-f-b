@@ -376,6 +376,25 @@ describe('ordering ahead', () => {
     }
   })
 
+  it('marks food already started as cancelled on the kitchen screen, and takes away the rest', async () => {
+    const v = await venue()
+    await v.pay((await v.send()).payUrl)
+    t.clock.set(START)
+    await t.app.worker.runDueSchedules()
+    const id = (await v.company.owner.call(orderingApi.kitchen, { query: {} })).tickets[0]?.id as string
+    const bump = () =>
+      v.company.owner.call(orderingApi.bumpTicket, {
+        params: { id },
+        body: { from: 'new', sawAllergies: ['milk', 'gluten'] },
+      })
+    await bump()
+    await bump()
+    expect((await v.kitchen()).tickets[0]?.state).toBe('preparing')
+    await cancelled(v)
+    // What the kitchen's screen reads, now and after any reload.
+    expect((await v.kitchen()).tickets[0]?.lines.map((l) => l.cancelled)).toEqual([true])
+  })
+
   it('takes alcohol ahead only with the yes, a licensed table, the age, and makes it once the ID is seen', async () => {
     const drink = (v: Awaited<ReturnType<typeof venue>>) => ({
       lines: [{ menuItemId: v.menu.items.mojito, qty: 1_000, confirmAllergy: true }],

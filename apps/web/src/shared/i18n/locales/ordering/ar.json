@@ -378,6 +378,7 @@
   "audit.fired": "أرسل مرحلة مؤجلة للتحضير",
   "audit.recalled": "أرجع طلباً في المطبخ",
   "audit.line_cancelled": "ألغى صنفاً",
+  "audit.ahead_given_up": "ألغى طعامًا طُلب مسبقًا",
   "audit.discount_given": "أعطى خصماً",
   "audit.discount_removed": "أزال خصماً",
   "audit.tables_changed": "غيّر الطاولة",
