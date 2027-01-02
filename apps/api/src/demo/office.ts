@@ -238,7 +238,7 @@ export class Office {
     const { venue, crew } = this.#house
     const cook = await crew.signIn(crew.pick('kitchen'))
     const { tasks } = await cook.call(complianceApi.today)
-    for (const task of tasks.filter((t) => t.status === 'due')) {
+    for (const task of tasks.filter((t) => t.status === 'due' || (t.status === 'missed' && !t.dueAt))) {
       // Nobody is perfect: a few are forgotten.
       if (venue.dice.chance(0.03)) continue
       await cook.call(complianceApi.record, { body: this.#reading(task) })

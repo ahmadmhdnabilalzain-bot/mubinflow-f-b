@@ -544,6 +544,7 @@ function ShiftDialog({ draft, data, onClose }: { draft: Draft; data: RotaWeek; o
 
 function SetupDialog({ data, onClose }: { data: RotaWeek; onClose: () => void }) {
   const t = useT('people')
+  const localName = useLocalName()
   const { branch } = useSession()
   const fail = useFail()
   const [template, setTemplate] = useState({ name: '', from: '09:00', to: '18:00', breakMinutes: 60 })
@@ -562,7 +563,7 @@ function SetupDialog({ data, onClose }: { data: RotaWeek; onClose: () => void })
     />
   )
   return (
-    <Dialog open onClose={onClose} kind="panel" title={t('rota.templates')} description={branch.name}>
+    <Dialog open onClose={onClose} kind="panel" title={t('rota.templates')} description={localName(branch)}>
       <div className="grid gap-6">
         <section className="grid gap-3">
           <h3 className="font-semibold">{t('rota.template')}</h3>

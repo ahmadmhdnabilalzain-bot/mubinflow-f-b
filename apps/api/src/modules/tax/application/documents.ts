@@ -23,10 +23,27 @@ export async function listInvoices(
     search?: string | undefined
     show: 'all' | 'company' | 'refunded'
   },
-): Promise<{ items: InvoiceSummary[]; nextCursor: string | null }> {
+): Promise<{ items: InvoiceSummary[]; nextCursor: string | null; count: number; salesFils: number }> {
   const credited = sql<number>`coalesce((select sum(c.total_fils) from tax.credit_note c where c.invoice_id = i.id), 0)::bigint`
-  let select = ctx.tx
-    .selectFrom('tax.invoice as i')
+  let found = ctx.tx.selectFrom('tax.invoice as i').where('i.branchId', '=', ctx.branch)
+  if (query.from) found = found.where('i.businessDay', '>=', query.from)
+  if (query.to) found = found.where('i.businessDay', '<=', query.to)
+  if (query.show === 'company') found = found.where('i.buyer', 'is not', null)
+  if (query.show === 'refunded') found = found.where(sql<boolean>`${credited} > 0`)
+  if (query.search) {
+    const like = `%${query.search.replace(/[\\%_]/g, '\\$&')}%`
+    found = found.where(
+      sql<boolean>`(i.number ilike ${like} or i.buyer ->> 'name' ilike ${like} or i.table_name ilike ${like}
+        or i.order_number ilike ${like} or to_char(i.total_fils / 100.0, 'FM999999990.00') = ${query.search})`,
+    )
+  }
+  const figures = await found
+    .select([
+      sql<number>`count(*)::int`.as('count'),
+      sql<number>`coalesce(sum(i.total_fils - ${credited}), 0)::bigint`.as('salesFils'),
+    ])
+    .executeTakeFirstOrThrow()
+  let page = found
     .leftJoin('tax.einvoice as e', (join) =>
       join.onRef('e.documentId', '=', 'i.id').on('e.documentType', '=', 'invoice'),
     )
@@ -46,24 +63,16 @@ export async function listInvoices(
       credited.as('creditedFils'),
       'e.state as einvoice',
     ])
-    .where('i.branchId', '=', ctx.branch)
     .orderBy('i.number', 'desc')
     .limit(query.limit + 1)
-  if (query.from) select = select.where('i.businessDay', '>=', query.from)
-  if (query.to) select = select.where('i.businessDay', '<=', query.to)
-  if (query.cursor) select = select.where('i.number', '<', query.cursor)
-  if (query.show === 'company') select = select.where('i.buyer', 'is not', null)
-  if (query.show === 'refunded') select = select.where(sql<boolean>`${credited} > 0`)
-  if (query.search) {
-    const like = `%${query.search.replace(/[\\%_]/g, '\\$&')}%`
-    select = select.where(
-      sql<boolean>`(i.number ilike ${like} or i.buyer ->> 'name' ilike ${like} or i.table_name ilike ${like}
-        or i.order_number ilike ${like} or to_char(i.total_fils / 100.0, 'FM999999990.00') = ${query.search})`,
-    )
-  }
-  const rows = await select.execute()
+  if (query.cursor) page = page.where('i.number', '<', query.cursor)
+  const rows = await page.execute()
   const items = rows.slice(0, query.limit) as InvoiceSummary[]
-  return { items, nextCursor: rows.length > query.limit ? (items.at(-1)?.number ?? null) : null }
+  return {
+    items,
+    nextCursor: rows.length > query.limit ? (items.at(-1)?.number ?? null) : null,
+    ...figures,
+  }
 }
 
 async function ownInvoice(ctx: Ctx, id: string) {

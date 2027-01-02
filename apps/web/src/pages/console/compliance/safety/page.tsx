@@ -101,7 +101,10 @@ function RecordsTab() {
     equipmentName: string | null
     subject?: string | null
   }) =>
-    [text(e.title), e.equipmentName ?? e.subject].filter((v, i, all) => v && all.indexOf(v) === i).join(': ')
+    // A planned check is written down under its English name. Its title says the same in the reader's language.
+    [text(e.title), e.equipmentName ?? (e.subject === e.title.en ? null : e.subject)]
+      .filter(Boolean)
+      .join(': ')
   const reading = (e: CheckEntry) => (e.tempTenthC === null ? '' : degrees(e.tempTenthC))
 
   return (

@@ -129,6 +129,7 @@ export async function receive(
       receiptId: id,
       supplierId: input.supplierId,
       supplierName: supplier.name,
+      supplierNameAr: supplier.nameAr,
       receivedOn: day,
       valueFils,
       lines: accepted.map((l) => ({
@@ -141,6 +142,7 @@ export async function receive(
         temperatureTenthC: l.temperatureTenthC ?? null,
         valueFils: l.valueFils,
         ingredientName: l.ingredient.name,
+        ingredientNameAr: l.ingredient.nameAr,
         storage: l.ingredient.storage,
       })),
     })
@@ -159,6 +161,8 @@ export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {
       'r.number',
       'r.supplierId',
       's.name as supplierName',
+      's.nameAr as supplierNameAr',
+      's.nameAr as supplierNameAr',
       'r.orderId',
       'r.reference',
       'r.photoFileId',

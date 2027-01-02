@@ -20,6 +20,7 @@ export async function unpaidBills(ctx: Ctx): Promise<OpenBill[]> {
       'b.id',
       'b.supplierId',
       'b.supplierName',
+      'b.supplierNameAr',
       'b.number',
       'b.date',
       'b.dueDate',

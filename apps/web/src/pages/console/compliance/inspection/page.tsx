@@ -9,6 +9,7 @@ import {
   FilePicker,
   ReadinessLine,
   StateBadge,
+  useBatchNames,
   useDegrees,
   useText,
 } from '@/features/compliance/common'
@@ -451,6 +452,7 @@ function Rows({ head, rows }: { head: string[]; rows: { key: string; cells: Reac
 
 function Topics({ data }: { data: Inspection }) {
   const t = useT('compliance')
+  const names = useBatchNames()
   const text = useText()
   const format = useFormat()
   const degrees = useDegrees()
@@ -563,8 +565,8 @@ function Topics({ data }: { data: Inspection }) {
             key: b.id,
             cells: [
               format.date(b.receivedOn),
-              b.supplierName ?? '',
-              b.ingredientName ?? '',
+              names.supplier(b),
+              names.ingredient(b),
               b.batchCode ?? '',
               b.temperatureTenthC === null ? '' : degrees(b.temperatureTenthC),
             ],

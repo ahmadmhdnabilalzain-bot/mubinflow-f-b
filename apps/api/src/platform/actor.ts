@@ -1,4 +1,4 @@
-import type { Permission } from '@mubinflow/contracts'
+import { type Permission, SYSTEM_NAME } from '@mubinflow/contracts'
 
 /** Who is making a request. */
 export interface Actor {
@@ -21,7 +21,7 @@ const NONE: ReadonlySet<Permission> = new Set()
 export const SYSTEM_ACTOR: Actor = {
   kind: 'system',
   id: null,
-  name: 'System',
+  name: SYSTEM_NAME,
   sessionId: null,
   deviceId: null,
   homeBranchId: null,

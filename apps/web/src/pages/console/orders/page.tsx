@@ -1,7 +1,7 @@
 import { type HistoryRow, orderingApi } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { useApi } from '@/shared/api'
+import { callAll, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -24,14 +24,9 @@ export default function OrderHistoryPage() {
   const [to, setTo] = useState('')
   const [q, setQ] = useState('')
   const [cursor, setCursor] = useState<string | undefined>()
+  const wanted = { ...(from && { from }), ...(to && { to }), ...(q && { q }) }
   const history = useApi(orderingApi.history, {
-    query: {
-      limit: 50,
-      ...(from && { from }),
-      ...(to && { to }),
-      ...(q && { q }),
-      ...(cursor && { cursor }),
-    },
+    query: { ...wanted, limit: 50, ...(cursor && { cursor }) },
     keepPrevious: true,
     live: ['ordering'],
   })
@@ -51,6 +46,7 @@ export default function OrderHistoryPage() {
             <ExportButton
               fileName="orders"
               rows={rows}
+              all={() => callAll(orderingApi.history, wanted)}
               columns={[
                 { header: t('history.number'), value: (r) => r.number },
                 { header: t('history.day'), value: (r) => r.businessDay },

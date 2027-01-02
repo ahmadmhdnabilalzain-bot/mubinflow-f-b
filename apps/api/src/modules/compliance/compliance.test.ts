@@ -367,12 +367,14 @@ describe('traceability and recall', () => {
         receiptId,
         supplierId,
         supplierName: 'Fresh Farms',
+        supplierNameAr: 'المزارع الطازجة',
         receivedOn: '2027-01-01',
         valueFils: 10_000,
         lines: [
           {
             ingredientId,
             ingredientName: 'Chicken breast',
+            ingredientNameAr: 'صدر دجاج',
             qty: 5_000_000,
             batchId: null,
             batchCode: code,
@@ -409,6 +411,11 @@ describe('traceability and recall', () => {
     at('09:00', '2027-01-09')
     const batches = await c.owner.call(complianceApi.batches, { query: {} })
     expect(batches).toMatchObject([{ ingredientName: 'Chicken breast', tooWarm: true, expired: true }])
+    for (const search of ['صدر', 'الطازجة']) {
+      expect(await c.owner.call(complianceApi.batches, { query: { search } })).toMatchObject([
+        { ingredientNameAr: 'صدر دجاج', supplierNameAr: 'المزارع الطازجة' },
+      ])
+    }
     const detail = await c.owner.call(complianceApi.batch, { params: { id: batches[0]?.id ?? '' } })
     expect(detail).toMatchObject({ usedFrom: '2027-01-01', usedTo: '2027-01-05' })
     expect(detail.days).toMatchObject([{ businessDay: '2027-01-02', orders: 1, items: [{ qty: 1_000 }] }])

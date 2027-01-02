@@ -52,7 +52,9 @@ async function toBatches(ctx: Ctx, rows: Row[]): Promise<Batch[]> {
     id: r.id,
     branchId: r.branchId,
     supplierName: r.supplierName,
+    supplierNameAr: r.supplierNameAr,
     ingredientName: r.ingredientName,
+    ingredientNameAr: r.ingredientNameAr,
     batchCode: r.batchCode,
     qty: r.qty,
     receivedOn: r.receivedOn,
@@ -77,7 +79,9 @@ export async function listBatches(
       eb.or([
         eb('batchCode', 'ilike', like),
         eb('ingredientName', 'ilike', like),
+        eb('ingredientNameAr', 'ilike', like),
         eb('supplierName', 'ilike', like),
+        eb('supplierNameAr', 'ilike', like),
       ]),
     )
   }
@@ -452,8 +456,10 @@ export async function receiveGoods(ctx: Ctx, payload: EventPayload<'purchasing.g
         lineNo,
         supplierId: payload.supplierId,
         supplierName: payload.supplierName ?? null,
+        supplierNameAr: payload.supplierNameAr ?? null,
         ingredientId: line.ingredientId,
         ingredientName: line.ingredientName ?? null,
+        ingredientNameAr: line.ingredientNameAr ?? null,
         stockBatchId: line.batchId,
         batchCode: line.batchCode,
         qty: line.qty,
