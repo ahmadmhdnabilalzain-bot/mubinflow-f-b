@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useSupplierName } from '@/entities/supplier'
+import { BannedReason } from '@/features/purchasing/banned-reason'
 import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { useOrderMessage } from '@/features/purchasing/message'
@@ -355,6 +356,7 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const [expectedOn, setExpected] = useState('')
   const [note, setNote] = useState('')
   const [licenceReason, setLicenceReason] = useState('')
+  const [bannedReason, setBannedReason] = useState('')
   const sending = `order:${draft.supplierId || 'new'}`
   const [changed, setChanged] = useState(false)
   /** Saved the first time, and the form was changed since: say what is there. */
@@ -404,6 +406,7 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
               expectedOn: expectedOn || null,
               note: note || null,
               licenceOverride: licenceReason || null,
+              bannedOverride: bannedReason || null,
               lines: ready,
             }
             const form = formKey(sending, said)
@@ -440,6 +443,12 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           options={(suppliers.data ?? [])
             .filter((s) => s.status === 'active')
             .map((s) => ({ value: s.id, label: name(s) }))}
+        />
+        <BannedReason
+          ingredientIds={lines.map((l) => l.ingredientId)}
+          banned={buy.data?.banned ?? []}
+          reason={bannedReason}
+          onReason={setBannedReason}
         />
         <LicenceWarning
           supplierId={supplierId}

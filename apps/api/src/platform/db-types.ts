@@ -5997,6 +5997,7 @@ export interface PurchasingOrder {
   rowVersion: Generated<number>
   rowNode: string | null
   sendingKey: string | null
+  bannedApprovedBy: string | null
 }
 
 export interface PurchasingOrderLine {

@@ -1,4 +1,4 @@
-import type { EventPayload, PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
+import type { Emirate, EventPayload, PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
 import { formatAed, localDate, priceAtPack } from '@mubinflow/core'
 import { receivingRange, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
@@ -9,6 +9,7 @@ import { getBranch } from '../../identity/index.ts'
 import { assertStorable, ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
+import { bannedGoods } from './banned.ts'
 import { deliveryPrices } from './delivery-prices.ts'
 import { listOrders } from './orders.ts'
 import { getSupplier } from './suppliers.ts'
@@ -185,6 +186,8 @@ export async function receive(
       valueFils: priceOfPacks(priceFils, line.packs),
     }
   })
+  // After the lines are known to make sense, so that a wrong entry is said first.
+  if (options.checkTemperature) await checkBanned(ctx, input, ingredients, emirate, day)
   // A delivery note shows what the venue pays its suppliers.
   // Taken in the cloud for a branch with its own server, the picture may not have reached that server yet.
   if (input.photoFileId && (await hasFile(ctx, input.photoFileId))) {
@@ -366,5 +369,44 @@ export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {
         return { ...l, insteadOf: other ? orderedName : null, insteadOfAr: other ? orderedNameAr : null }
       }),
     }
+  })
+}
+
+/**
+ * Stops a banned single-use item at the door, unless its order was already allowed or somebody who may approve
+ * orders takes it now and says why. A bill typed later records what already happened and is not stopped.
+ */
+async function checkBanned(
+  ctx: Ctx,
+  input: z.output<typeof ReceiptInput>,
+  ingredients: ReadonlyMap<string, Awaited<ReturnType<typeof ingredientIndex>>[number]>,
+  emirate: Emirate,
+  day: string,
+): Promise<void> {
+  const arrived = input.lines.filter((l) => l.packs > 0 || l.freePacks > 0)
+  const banned = bannedGoods(
+    arrived.flatMap((l) => ingredients.get(l.ingredientId) ?? []),
+    emirate,
+    day,
+  )
+  if (banned.length === 0) return
+  const allowed = input.orderId
+    ? await ctx.tx
+        .selectFrom('purchasing.order as o')
+        .innerJoin('purchasing.orderLine as l', 'l.orderId', 'o.id')
+        .select('l.ingredientId')
+        .where('o.id', '=', input.orderId)
+        .where('o.bannedApprovedBy', 'is not', null)
+        .execute()
+    : []
+  const unasked = banned.find((b) => !allowed.some((a) => a.ingredientId === b.id))
+  if (!unasked) return
+  if (!input.bannedOverride || !ctx.can('purchasing.approve_order')) {
+    throw invalid('banned_single_use', `${unasked.name} is banned here`, { name: unasked.name })
+  }
+  await ctx.audit('purchasing.banned_goods_accepted', {
+    entity: 'supplier',
+    entityId: input.supplierId,
+    details: { item: unasked.name, reason: input.bannedOverride },
   })
 }

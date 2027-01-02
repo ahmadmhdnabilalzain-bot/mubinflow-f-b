@@ -608,5 +608,9 @@
   "receive.price_differs": "السعر غير السعر المطلوب",
   "receive.price_differs_body": "راجع إشعار التسليم. إذا كان هذا سعر المورّد فاحفظ التوريد وسيُبلَّغ المدير.",
   "receive.price_confirm": "احفظ بهذا السعر",
-  "notice.price_differs": "وصل الطلب {number} من {supplier} بسعر آخر: {prices}"
+  "notice.price_differs": "وصل الطلب {number} من {supplier} بسعر آخر: {prices}",
+  "errors.banned_single_use": "{name} من مستلزمات الاستعمال مرة واحدة المحظورة هنا. لا يتابع إلا من يملك صلاحية اعتماد الطلبات، وعليه أن يكتب السبب.",
+  "audit.banned_goods_accepted": "استلم مستلزماً محظوراً يُستعمل مرة واحدة",
+  "banned.override": "لماذا يُشترى صنف محظور رغم ذلك؟",
+  "banned.blocked": "في هذا الطلب أو التوريد مستلزم محظور يُستعمل مرة واحدة. يلزم أن يسمح به من يملك صلاحية اعتماد الطلبات."
 }
