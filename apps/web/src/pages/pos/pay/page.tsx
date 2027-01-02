@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { keepCash, noConnection, useKept } from '@/features/kept/till-outbox.ts'
 import { BillCar } from '@/features/nightlife/bill-car.tsx'
 import { PendingTerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
@@ -372,6 +373,20 @@ function Take({
       setAbroad(false)
       onDone(result)
     } catch (error) {
+      // Cash is in the drawer whether or not the server can hear of it.
+      if (noConnection(error) && input.method === 'cash') {
+        void keepCash({
+          key: number.id,
+          checkId: view.checkId,
+          orderNumber: view.orderNumber,
+          body: { ...input, paymentId: number.id, tipFils },
+          changeFils: Math.max(0, (input.tenderedFils ?? 0) - input.amountFils - tipFils),
+        })
+        number.done()
+        setTendered(null)
+        setAbroad(false)
+        return toast('done', t('ordering:kept.sent_later'))
+      }
       onError(error)
     }
   }
@@ -398,6 +413,8 @@ function Take({
   const quick = [...new Set([cashDue, ...NOTES.map((n) => Math.ceil(cashDue / n) * n)])].slice(0, 5)
   // The booking's or the guest's own: a deposit named at the till for somebody else stays behind its button.
   const held = view.deposits.find((d) => d.matches && d.leftFils > 0)
+  // Money already in the drawer for this bill and not yet told to the server is not asked for again.
+  const cashKept = useKept().waiting.some((e) => e.kind === 'cash' && e.checkId === view.checkId)
   // Given free in full, or by a reward: there is no money to take, only an invoice to issue.
   const nothingToPay = view.totalFils === 0
   const nothingFree = view.freeFils === 0
@@ -484,7 +501,11 @@ function Take({
         </LinkButton>
       </section>
 
-      {nothingToPay ? (
+      {cashKept ? (
+        <p className="rounded-card border-2 border-warn bg-warn-soft p-4 text-lg font-semibold">
+          {t('ordering:kept.sent_later')}
+        </p>
+      ) : nothingToPay ? (
         <div className="grid content-start gap-3">
           <Button
             size="lg"

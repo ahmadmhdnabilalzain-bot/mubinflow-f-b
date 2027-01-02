@@ -18,6 +18,7 @@ import { useDueText, useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
+import { keepOrder, noConnection } from '@/features/kept/till-outbox.ts'
 import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { ApiError, call, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -230,6 +231,19 @@ export function OrderScreen({
         })
       : basket.lines
     const onError = (e: unknown) => {
+      // No line to the server: kept on this device, said aloud, and sent when the line is back.
+      if (noConnection(e) && lines.length) {
+        void keepOrder({
+          key: requestKey,
+          orderId: order.id,
+          name: order.tableNames.join(' + ') || `#${order.number}`,
+          typed: lines,
+          body: { lines: lines.map(toRequest), send: true, holdCourses: hold, rush },
+        })
+        basket.clear()
+        nothingHeld()
+        return toast('done', t('kept.sent_later'))
+      }
       if (id.ask(e, () => submit(hits, answers))) return
       if (moved.ask(e, (next) => submit(hits, next))) return
       if (!sendQuestion.ask(e, (next) => submit(next, answers)))

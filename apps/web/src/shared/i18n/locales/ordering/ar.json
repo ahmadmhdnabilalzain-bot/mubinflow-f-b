@@ -999,5 +999,18 @@
   "waiting.title": "دفعة بالبطاقة قيد الانتظار",
   "waiting.at": "{amount} الساعة {time}، {till}.",
   "waiting.no_till": "من شاشة أخرى",
-  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية"
+  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية",
+  "kept.title": "محفوظ على هذا الجهاز. يُرسل عند عودة الاتصال",
+  "kept.sent_later": "محفوظ على هذا الجهاز. يُرسل عند عودة الاتصال",
+  "kept.cash": "{amount} نقداً للطلب {number}",
+  "kept.change": "الباقي {amount}",
+  "kept.order_zero": "طلب {name}: لا بنود، لم يصل المطبخ بعد",
+  "kept.order_one": "طلب {name}: بند واحد لم يصل المطبخ بعد",
+  "kept.order_two": "طلب {name}: بندان لم يصلا المطبخ بعد",
+  "kept.order_few": "طلب {name}: {count} بنود لم تصل المطبخ بعد",
+  "kept.order_many": "طلب {name}: {count} بنداً لم يصل المطبخ بعد",
+  "kept.order_other": "طلب {name}: {count} بند لم يصل المطبخ بعد",
+  "kept.refused": "لم يُقبل:",
+  "kept.put_back": "أعده إلى الطلب",
+  "kept.seen": "اطّلعت عليه"
 }

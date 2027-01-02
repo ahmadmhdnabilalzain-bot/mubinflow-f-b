@@ -106,6 +106,13 @@ export function keepTaken(taken: readonly TakenBasket[]): void {
   }
 }
 
+/** Lines that were on their way and came back, put beside what has been typed since. */
+export function putBack(orderId: string, lines: readonly BasketLine[]): void {
+  const mine = read(storageOf(orderId))
+  const added = lines.filter((l) => !mine.some((m) => m.key === l.key))
+  localStorage.setItem(storageOf(orderId), JSON.stringify([...mine, ...added]))
+}
+
 export function useBasket(orderId: string) {
   const storage = storageOf(orderId)
   const [lines, setState] = useState(() => read(storage))

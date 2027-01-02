@@ -975,5 +975,15 @@
   "waiting.title": "A card payment is waiting",
   "waiting.at": "{amount} at {time}, {till}.",
   "waiting.no_till": "another screen",
-  "waiting.settle": "Ask the machine or stop it"
+  "waiting.settle": "Ask the machine or stop it",
+  "kept.title": "Kept on this device. It will be sent when the connection is back",
+  "kept.sent_later": "Kept on this device. It will be sent when the connection is back",
+  "kept.cash": "{amount} cash for order {number}",
+  "kept.change": "{amount} change",
+  "kept.order_zero": "Order for {name}: {count} lines, not at the kitchen yet",
+  "kept.order_one": "Order for {name}: 1 line, not at the kitchen yet",
+  "kept.order_other": "Order for {name}: {count} lines, not at the kitchen yet",
+  "kept.refused": "Not accepted:",
+  "kept.put_back": "Put back in the order",
+  "kept.seen": "I have seen it"
 }
