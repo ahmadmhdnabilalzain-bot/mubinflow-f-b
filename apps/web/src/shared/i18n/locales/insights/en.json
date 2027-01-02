@@ -476,5 +476,20 @@
   "home.missing": "Not in: {name}, due {from}.",
   "home.attendance_link": "Open attendance",
   "home.actions": "Suggested changes: {count}, worth about {amount}",
-  "home.ask": "Ask about your business"
+  "home.ask": "Ask about your business",
+  "report.lost": "Lost sales",
+  "about.lost": "What was not sold because a dish was out, the kitchen was too slow or no table was free.",
+  "lost.empty": "Nothing was lost that the system saw",
+  "lost.empty_body": "Dishes marked sold out, food cancelled after a long wait and parties who left the waiting list show up here.",
+  "lost.basis": "An estimate before VAT. A dish counts what it usually sold in those hours over the four weeks before.",
+  "lost.total": "Estimated lost sales",
+  "lost.out": "Dishes sold out",
+  "lost.kitchen": "Kitchen too slow",
+  "lost.kitchen_note": "Items cancelled after waiting: {count}",
+  "lost.tables": "No table free",
+  "lost.tables_note": "Parties who left: {count}. Guests: {guests}",
+  "lost.dish": "Dish",
+  "lost.hours": "Hours sold out",
+  "lost.portions": "Portions not sold",
+  "lost.value": "Value"
 }

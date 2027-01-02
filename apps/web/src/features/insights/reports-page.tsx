@@ -10,6 +10,7 @@ import { BranchCausesView } from './branch-causes-view.tsx'
 import { CustomView } from './custom-view.tsx'
 import { DemandView } from './demand-view.tsx'
 import { ForecastView } from './forecast-view.tsx'
+import { LostView } from './lost-view.tsx'
 import { PrepView } from './prep-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
@@ -19,7 +20,7 @@ const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches', 'custom'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['ask', 'forecast', 'dishes', 'prep', 'what_if', 'actions', 'summaries'],
+  ahead: ['ask', 'forecast', 'dishes', 'prep', 'lost', 'what_if', 'actions', 'summaries'],
 } as const
 
 /** Pages of their own beside the table reports. */
@@ -64,6 +65,8 @@ export function ReportsPage() {
         <DemandView />
       ) : current === 'prep' ? (
         <PrepView />
+      ) : current === 'lost' ? (
+        <LostView />
       ) : current === 'what_if' ? (
         <WhatIfView />
       ) : current === 'why_branches' ? (

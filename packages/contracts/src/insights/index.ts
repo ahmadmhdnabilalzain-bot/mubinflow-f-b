@@ -291,6 +291,28 @@ export type ReportScheduleInput = z.infer<typeof ReportScheduleInput>
 export const ReportSchedule = ReportScheduleInput.extend({ id: Id })
 export type ReportSchedule = z.infer<typeof ReportSchedule>
 
+export const LostSales = z.object({
+  /** Dishes that were off sale, the costliest first. */
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      minutesOut: z.int(),
+      /** Milli portions it usually sells in that time. */
+      qty: z.int(),
+      /** Before VAT. Null when no earlier week can be compared. */
+      fils: z.int().nullable(),
+    }),
+  ),
+  /** Cancelled after the kitchen had kept them past their time. */
+  kitchen: z.object({ lines: z.int(), fils: z.int() }),
+  /** Parties that waited for a table and left. Null value when no guest spend is known. */
+  tables: z.object({ parties: z.int(), guests: z.int(), fils: z.int().nullable() }),
+  totalFils: z.int(),
+})
+export type LostSales = z.infer<typeof LostSales>
+
 export const DemandDish = z.object({
   menuItemId: Id,
   name: z.string(),
@@ -584,6 +606,14 @@ export const insightsApi = {
     access: 'stock.view_cost',
     query: MarginWhatIfQuery,
     response: WhatIfResult,
+  }),
+  lost: endpoint({
+    method: 'GET',
+    path: '/insights/lost',
+    summary: 'What was not sold because a dish was out, the kitchen too slow or no table was free',
+    access: 'insights.view',
+    query: BranchQuery.extend({ from: z.iso.date(), to: z.iso.date() }),
+    response: LostSales,
   }),
   branchCauses: endpoint({
     method: 'GET',

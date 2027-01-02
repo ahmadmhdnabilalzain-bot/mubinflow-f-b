@@ -26,7 +26,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | idea |
+| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | building (insights): tonight’s bookings and expected sales are on the owner’s home page; the team briefing is not built |
 | E12 | Win-back by itself: a slipping regular gets the offer that worked for similar guests, with consent and a limit, and the owner sees what came back in dirhams | Measured return | idea |
 | E13 | What a regular is worth in a year, and what losing them costs | Right decisions on comps | idea |
 | E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | idea |
@@ -47,10 +47,10 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | idea |
+| E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | building (insights): built, waits for merge |
 | E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | idea |
 | E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | idea |
-| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
+| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | building (insights): built, waits for merge |
 | E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | idea |
 | E27 | Bank file: a loan-ready report with sales, profit and cash, signed by the venue, for a bank or investor | Growth | idea |
 
