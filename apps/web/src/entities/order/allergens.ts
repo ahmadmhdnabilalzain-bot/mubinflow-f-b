@@ -14,6 +14,12 @@ export function allergensOf(item: SellableItem, chosen: readonly Choice[]): Alle
     .filter((o) => ids.has(o.id))
   const removed = new Set(picked.flatMap((o) => o.removesAllergens))
   return [
-    ...new Set([...item.allergens.filter((a) => !removed.has(a)), ...picked.flatMap((o) => o.addsAllergens)]),
+    ...new Set([
+      ...item.allergens.filter((a) => !removed.has(a)),
+      ...picked.flatMap((o) => o.addsAllergens),
+      // No option takes out what is there because the kitchen is using a substitute.
+      // A menu kept on a device from before has no such list.
+      ...(item.substituteAllergens ?? []),
+    ]),
   ]
 }

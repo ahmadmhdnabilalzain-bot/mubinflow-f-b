@@ -10,6 +10,7 @@ import {
   Badge,
   Button,
   Card,
+  CheckboxField,
   EmptyState,
   PageHeader,
   QueryView,
@@ -76,6 +77,7 @@ export default function PopupsPage() {
             </Button>
           </form>
         </Card>
+        <Cashless />
         <QueryView query={list}>
           {(rows) =>
             rows.length === 0 ? (
@@ -109,5 +111,23 @@ export default function PopupsPage() {
         </QueryView>
       </div>
     </>
+  )
+}
+
+function Cashless() {
+  const t = useT('segments')
+  const { branch, can } = useSession()
+  const toast = useToast()
+  const errorText = useErrorText('segments')
+  const stall = branch.venueTypes.some((v) => v === 'food_truck' || v === 'catering')
+  const setting = useApi(popupApi.cashless, { enabled: stall && can('payments.take'), live: ['segments'] })
+  const save = useAction(popupApi.saveCashless, { refreshes: [popupApi.cashless] })
+  if (!stall || !can('segments.setup') || !setting.data) return null
+  return (
+    <CheckboxField
+      label={t('popup.cashless')}
+      checked={setting.data.on}
+      onChange={(on) => save.mutate({ body: { on } }, { onError: (e) => toast('error', errorText(e)) })}
+    />
   )
 }

@@ -162,6 +162,12 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     true,
   )
   const waitingLineIds = lineIds.filter((_, i) => waits[i])
+  // Every till rings for it until somebody has looked.
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ guestNewsAt: ctx.now.toISOString() })
+    .where('id', '=', orderId)
+    .execute()
   const goNow = lineIds.filter((_, i) => !waits[i])
   if (goNow.length > 0 && !payFirst) await sendLines(ctx, order, await linesById(ctx, goNow))
   if (waitingLineIds.length > 0) {

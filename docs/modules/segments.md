@@ -43,6 +43,15 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - **Hotel:** what a package paid is billed to the hotel, also when given back: it never goes to the room. A charge the hotel refused and that was then refunded is marked "Given back, not sent".
 - **Beach:** once the whole bill of a sunbed or pass is given back, the booking can be cancelled.
 
+## Many branches
+
+`/head-office` (cloud only, permission `segments.groups`):
+
+- **Branch groups**, and "make area manager": the manager's role in every branch of the group, roles elsewhere kept.
+- **Price changes** from a date for chosen branches. On the day they become fixed price rules (`segments.rollouts`, every 15 minutes); taking one back archives them. Two running changes may not touch the same dish in the same branch.
+- **Franchise visits:** a list of questions the company can change (endpoint only; no screen to edit it yet), ticked per visit; the score is the share ticked.
+- **Stock of all branches:** value, count losses, waste and what each branch has of each ingredient.
+
 ## Open
 
 - No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.

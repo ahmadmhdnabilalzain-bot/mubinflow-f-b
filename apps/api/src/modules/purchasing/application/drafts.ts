@@ -9,6 +9,7 @@ import { protectFile } from '../../../platform/files.ts'
 import { runAs } from '../../../platform/http.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
+import { entityAt } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
 import { billKey } from '../domain/amounts.ts'
@@ -73,6 +74,10 @@ const READABLE = /^(image\/|application\/pdf|text\/)/
 /** What can be opened without a reading service: a PDF's own text, or a picture to type from. */
 const HERE = /^(image\/|application\/pdf)/
 
+/** Some files are read here; a photo needs the reader to be set up. */
+export const canRead = async (ctx: Ctx, mime: string): Promise<boolean> =>
+  HERE.test(mime) || (await readerReady(ctx))
+
 export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: string }> {
   const file = await ctx.tx
     .selectFrom('platform.file')
@@ -81,7 +86,7 @@ export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: stri
     .executeTakeFirst()
   if (!file) throw notFound('File')
   if (!READABLE.test(file.mime)) throw invalid('file_type', 'This kind of file cannot be read')
-  if (!HERE.test(file.mime) && !(await readerReady(ctx))) {
+  if (!(await canRead(ctx, file.mime))) {
     throw invalid('reader_off', 'Reading bills is not set up yet')
   }
   // A bill shows prices.
@@ -116,6 +121,13 @@ export async function draftFromEInvoice(
   await ctx.lock(`purchasing.einvoice:${einvoiceId}`)
   const invoice = (await incomingEInvoices(ctx, { status: 'new' })).find((i) => i.id === einvoiceId)
   if (!invoice) throw notFound('E-invoice')
+  // Booked at a branch of another company, that one would claim the VAT of an invoice that is not its own.
+  if ((await entityAt(ctx, ctx.branch, invoice.date)).id !== invoice.entityId) {
+    throw conflict(
+      'einvoice_other_company',
+      'This e-invoice is for another of your companies. Choose one of its branches',
+    )
+  }
   const open = await draftsOf(ctx)
     .where('einvoiceId', '=', einvoiceId)
     .where('status', '=', 'ready')

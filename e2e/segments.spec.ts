@@ -5,6 +5,7 @@ import {
   ledgerApi,
   orderingApi,
   paymentsApi,
+  stockApi,
   type VenueType,
 } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
@@ -450,4 +451,60 @@ test('a client reads a quotation from their phone and accepts it', async ({ page
   await expect(page.getByText('Accepted online by Maha Ali.')).toBeVisible()
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/quote-staff.png', fullPage: true })
+})
+
+test('head office groups branches, plans a price, scores a visit and sees all stock', async ({ page }) => {
+  const { menu } = await venue(page, ['restaurant'])
+  await api(page.request, identityApi.createBranch, {
+    body: { name: 'Sharjah', emirate: 'SHJ', venueTypes: ['restaurant'] },
+  })
+  await api(page.request, stockApi.importRows, {
+    body: { rows: [{ name: 'Coffee beans', unit: 'kg', openingQty: 5, openingPrice: 100 }] },
+    branchId: (await api(page.request, identityApi.me)).branches[0]?.id ?? '',
+  })
+  await page.goto('/head-office')
+  await button(page, 'Add a group').first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name of the group').fill('North')
+  await dialog.getByLabel('Sharjah').check()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'North' })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Price changes' }).click()
+  await button(page, 'Plan new prices').first().click()
+  await dialog.getByLabel('Name of this change').fill('Winter')
+  await dialog.getByRole('button', { name: 'North' }).click()
+  await dialog.getByLabel('Dish').selectOption(menu.items.latte)
+  await dialog.getByLabel('New price').fill('25')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Running')).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Franchise visits' }).click()
+  await button(page, 'Note a visit').first().click()
+  await dialog.getByLabel('Branch').selectOption({ label: 'Sharjah' })
+  await dialog.getByRole('checkbox').first().check()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /Sharjah/ })).toContainText('13%')
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Stock of all branches' }).click()
+  await expect(page.getByText(/On the shelves/)).toContainText('500.00')
+  await page.screenshot({ path: '.data/shots/head-office-stock.png', fullPage: true })
+  await goodEverywhere(page, '/head-office?tab=stock', { en: 'Head office', ar: 'الإدارة العامة' })
+  await page.screenshot({ path: '.data/shots/head-office-ar.png', fullPage: true })
+})
+
+test('a food truck set to cards only offers no cash at the till', async ({ page }) => {
+  const { company, menu } = await venue(page, ['food_truck'])
+  await page.goto('/settings/popups')
+  await page.getByLabel('This branch takes cards only, no cash').click()
+  await expect(page.getByLabel('This branch takes cards only, no cash')).toBeChecked()
+  const check = await bill(page, company.branchId, menu.items.latte)
+  await till(page, company.branchId)
+  await page.goto(`/pos/pay/${check}`)
+  await expect(page.getByText('Cards only here. No cash.')).toBeVisible()
+  await expect(button(page, 'Take cash')).toHaveCount(0)
+  await expectGoodPage(page)
 })

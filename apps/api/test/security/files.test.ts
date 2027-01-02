@@ -106,6 +106,7 @@ describe('the request log', () => {
     for (const address of [
       '/track/s3cretKey',
       '/bill/s3cretKey',
+      `/api/public/payments/gift-cards/${id}/orders/s3cretKey`,
       '/api/guest/bill/s3cretKey',
       '/api/guest/bill/s3cretKey/open',
       '/api/track/s3cretKey',

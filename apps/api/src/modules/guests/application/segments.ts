@@ -76,6 +76,8 @@ function byReady(query: GuestQuery, key: ReadySegment, today: string, bigSpender
       )
     case 'vip':
       return query.where('g.vip', '=', true)
+    case 'blocked':
+      return query.where('g.blockedReason', 'is not', null)
   }
 }
 

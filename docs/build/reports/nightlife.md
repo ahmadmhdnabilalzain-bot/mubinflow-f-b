@@ -2,19 +2,36 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. Code and proof are at `0d9e4ba7`, which includes `claude/stage-4` up to `1da2071b`. The commit after it changes only this report. `stage-4` has since moved to `980f6765` (three commits: a browser test, the security list, a handover), not merged.
+`claude/nightlife`. Code and proof are at `1e33bb60`, which includes `claude/stage-4` up to `73bc8a60`. The commit after it changes only this report.
 
-## Second audit, "Day 2"
+## Third audit (passed on by the audit session)
 
-Both money faults are fixed, each with a test that failed first (bill 2,000 where 1,600 was due; a cancelled top-up stayed "charged"; a comp on a credit-paid drink was refused).
+Code and proof for this part are at `a13f0ddd` (includes `claude/stage-4` up to `73bc8a60`).
 
-1. **Minimum spend:** the top-up follows the bill until money is taken for it. It shrinks when the table orders more, returns when a drink is cancelled, and can be charged again after a manager takes it off. Leaving short raises the notice. Charging asks first.
-2. **Comp after entry credit:** the full drink is recorded against the nightly limit and the credit it no longer needs goes back to the wristband. The same happens when a credit-paid drink is cancelled.
-3. **Unpaid covers** of people inside show on the shift screen and in the night report.
-4. **VIP deposit** is taken on the booking and offered first on that table's bill.
-5. **Shisha session** is tied to a bill, shows whether the pipe is on it, and tells the manager if it ends uncharged.
+1. A drink token is one drink priced up to a limit in Night settings (AED 100 to start), never a bottle, a package or a line of several.
+2. The door asks for the wristband number where the cover carries drink credit.
+3. The night's Excel has cover, free drinks, walk-outs and what each promoter earned.
 
-Also since the last report: nightlife asks the ID question on packages, VIP tables, shisha orders and tokens, and the door's answer travels with a wristband (single-person admissions only).
+```
+pnpm lint 1891 files, no fixes · typecheck 0 · db:types no diff
+npx vitest run   Test Files  264 passed (264)   Tests  2332 passed (2332)
+pnpm build       exit 0
+pnpm e2e         200 passed (11.9m)
+```
+
+`deploy/test.sh` was not run again for this part; it passed on `1e33bb60`. The first two faults had tests that failed first; the Excel change has no test of its own.
+
+`/purchasing/returnables` has no help text: help is only written for top-level pages, and nested ones show raw keys behind the "?" (the audit's finding, owned by help).
+
+## Third round (lead's list)
+
+- **A free drink and the minimum:** staff are told where the comp is given and in Night settings that it does not count towards a table's minimum spend.
+- **7.13:** 17 done, 1 partly. Done now: a bottle package calls the floor to bring it out; the age prompt row was already met by the order screen's ID question. Every card approval code is kept with its amount, and a walk-out takes from each. 7.13.2 stays partly: connecting a card terminal needs an outside account.
+- **7.14.13 Returnables:** `/purchasing/returnables`. Containers per supplier, held per branch. The deposit is a bill line "Container deposits" (an asset, not a cost). Giving back makes a claim on the supplier, taken off a bill or received into the bank or safe. A count writes off what is missing. A reminder comes for what stayed too long. Place agreed with supply-rest before building.
+
+## Second audit, "Day 2" (previous round)
+
+Both money faults fixed, each with a test that failed first: the minimum-spend top-up follows the bill until it is paid, and a comp after entry credit records the full drink and returns the credit. Also: unpaid covers on the shift screen and night report, VIP deposit on its booking, shisha session tied to its bill.
 
 ## 2. What a user can now do
 
@@ -35,21 +52,23 @@ Asked for after the first report, all done:
 7. **ID at the door** can be required (off by default).
 8. **`docs/CHECKLIST.md`:** 7.13 rows and counts updated (15 done, 3 partly).
 
-## 3. Proof (on `0d9e4ba7`)
+## 3. Proof (on `1e33bb60`)
 
 ```
-pnpm lint        Checked 1860 files in 1142ms. No fixes applied.
+pnpm lint        Checked 1891 files in 1353ms. No fixes applied.
 pnpm typecheck   exit 0
 pnpm db:types    no diff (git status clean)
-npx vitest run   Test Files  253 passed (253)   Tests  2278 passed (2278)
+npx vitest run   Test Files  264 passed (264)   Tests  2330 passed (2330)
 pnpm build       exit 0
-pnpm e2e         1 failed, 194 passed (12.3m)
+pnpm e2e         200 passed (11.8m)
+deploy/test.sh   All good (install, backup, lost computer, new computer, update, update by itself)
 ```
 
-**Not all green.** `e2e/ordering.spec.ts:184` ("a lost answer does not order twice") fails: `getByText(/^Wanted at /)` matches two elements while the page changes. It also failed 3 runs in 4 on a clean checkout of `stage-4` at `1bb8a1b2`, without my new commits. `ordering.spec.ts:439` failed once there too.
+The image was built here with `--network host` and the session proxy's certificate as the `ca` build secret.
 
 ## 4. Not done
 
+- **Returnables:** a supplier credit note entered on the bill screen against the deposit line would book the same money twice (use "Deposit paid back"). Containers are not scanned or numbered one by one. On a phone the table scrolls sideways to its buttons.
 - **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code.
 - **Bottle presentation** (sparklers, calling staff) is not built.
 - **Age prompt on the order screen** when alcohol is added: not built. The door and shisha prompts are.
@@ -58,6 +77,13 @@ pnpm e2e         1 failed, 194 passed (12.3m)
 - Tickets are sold by staff only; nothing prints tickets or tokens.
 
 ## 5. Changes outside the module
+
+Third round:
+
+- `purchasing` (agreed with supply-rest): new `application/returnables.ts`, `domain/returnables.ts`, `returnables.test.ts`, page `pages/console/purchasing/returnables`; added lines in routes, index (daily schedule), contracts (six endpoints, event `purchasing.returnable_moved`, expense account `returnables`), notice kind `purchasing.returnables_due`, locales, `docs/modules/purchasing.md`.
+- `ledger`: accounts 1610, 1620, 6906; handler `ledger.returnable`; bill account `returnables`.
+- `demo/storeroom.ts`: two kinds of container. `e2e/returnables.spec.ts`. `docs/CHECKLIST.md` rows and counts.
+- Migrations `1380` (purchasing), `2257` (card holds). The stock and ledger numbers given were not needed.
 
 New in this round:
 
@@ -79,6 +105,7 @@ Earlier rounds:
 
 ## 6. For the lead
 
+- **VAT on container deposits** is not decided by the system: it books what the supplier's bill says. A tax agent should say whether a refundable deposit carries VAT.
 - **A comp at a table under its minimum** does not lower what the table pays: the top-up covers it. Say if a comp should count towards the minimum instead.
 - A top-up that has shrunk to nothing stays on the bill as a line of AED 0.00, so it can grow back.
 - **VAT rule not verified:** the FTA and legislation sites were blocked here. The bad-debt relief conditions come from search summaries and are marked `reported`. A tax agent should confirm them.

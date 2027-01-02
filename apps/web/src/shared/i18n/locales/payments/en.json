@@ -1,4 +1,5 @@
 {
+  "errors.card_on_hold": "This card is on hold: a card company is taking its money back",
   "errors.not_that_much_here": "This branch did not take that much for this account. Give it back where it was paid in.",
   "errors.use_room_charge": "Use \"Charge to a room\", so that the hotel gets the charge.",
   "errors.online_payments_off": "Online payment is not set up yet.",
@@ -145,6 +146,7 @@
   "audit.chargeback_lost": "Chargeback lost",
   "errors.not_card_money": "Only card and online payments can be taken back by a card company.",
   "errors.too_much": "That is more than is left of this payment.",
+  "errors.walked_out_bill": "This guest left without paying. Settle the debt instead of opening the bill again.",
   "errors.already_closed": "This case is already closed.",
   "audit.refunded": "Money given back",
   "audit.report_seen": "Shift report opened",
@@ -195,6 +197,10 @@
   "till.bill_asked": "Asked for the bill",
   "till.bill_number": "Bill {number}",
   "till.which_bill": "Which bill?",
+  "counter.guest_add": "Add this guest",
+  "counter.guest_phone": "Mobile number",
+  "counter.guest_name": "Name",
+  "counter.guest_new": "New guest",
   "counter.held": "Held as order {number}",
   "counter.hold": "Hold for later",
   "counter.basket": "This sale",
@@ -527,5 +533,7 @@
   "receipt_value.uses": "Number of uses",
   "receipt_value.until": "Valid until",
   "receipt_value.not_invoice": "This is not a tax invoice",
-  "cards.print": "Print receipt"
+  "cards.print": "Print receipt",
+  "pay.no_cash": "Cards only here. No cash.",
+  "errors.cashless_here": "This branch takes no cash"
 }

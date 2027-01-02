@@ -12,6 +12,7 @@ import { useEffect } from 'react'
 import { useApprovalRequest } from './approval.ts'
 import { ApiError, type CallOptions, call, currentBranchId } from './client.ts'
 import { subscribeLive } from './live.ts'
+import { refreshLive } from './refresh.ts'
 
 /** Cache key of an operation. Pass it alone to refresh every variant. */
 export function keyOf<E extends Endpoint>(
@@ -90,7 +91,11 @@ export function useLive(topics: string[], refreshes: Endpoint[]): void {
       // "ready" comes after every reconnect, when changes may have been missed.
       if (message.topic !== 'ready' && !topics.includes(message.topic)) return
       if (message.branchId && currentBranchId() && message.branchId !== currentBranchId()) return
-      for (const e of refreshes) client.invalidateQueries({ queryKey: keyOf(e) })
+      for (const e of refreshes) {
+        // After a reconnect a read from before may never come back: start over.
+        if (message.topic === 'ready') client.invalidateQueries({ queryKey: keyOf(e) })
+        else refreshLive(client, keyOf(e))
+      }
     })
   }, [topicKey, paths, client])
 }

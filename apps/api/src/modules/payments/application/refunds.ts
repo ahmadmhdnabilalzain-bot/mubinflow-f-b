@@ -207,7 +207,8 @@ async function writeRefund(
 /** Puts gift card or credit money back: on the same card when all of it goes back, else on a new one. */
 async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | null> {
   const { source, amountFils, tipFils } = part
-  if (!source.valueAccountId) return null
+  // A deposit names itself there, not a card: what is left of it is counted from its payments and refunds.
+  if (!source.valueAccountId || source.method === 'deposit') return null
   const whole = amountFils + tipFils
   if (whole === source.amountFils + source.tipFils) {
     await giveBack(ctx, { accountId: source.valueAccountId, sourceId: source.id })
@@ -395,6 +396,8 @@ export async function refundDeposit(
   depositId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  // The same lock a chargeback takes, so the same money is not returned twice.
+  await lockCheckMoney(ctx, depositId)
   await lockDeposit(ctx, depositId)
   if (await done(ctx, input.refundId)) return
   const [deposit] = await openDeposits(ctx, depositId)
@@ -435,6 +438,7 @@ export async function refundValue(
   paymentId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  await lockCheckMoney(ctx, paymentId)
   await ctx.lock(`payments.value_sale:${paymentId}`)
   if (await done(ctx, input.refundId)) return
   const [source] = await sourcesWhere(ctx, { paymentId })

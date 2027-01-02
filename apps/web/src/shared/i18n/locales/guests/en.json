@@ -535,6 +535,7 @@
   "errors.reward_amount_needed": "Say how much comes off the bill.",
   "errors.reward_items_needed": "Choose the menu items.",
   "errors.code_unknown": "No gift card or pass has this code.",
+  "errors.card_on_hold": "This card is on hold: a card company is taking its money back",
   "errors.code_expired": "This has expired.",
   "errors.guest_needed": "Store credit belongs to a guest. Choose one.",
   "errors.expiry_past": "The expiry date has passed.",
@@ -550,5 +551,11 @@
   "notice.overspent_points": "{{name}} used more points than they had: they were spent in two places while offline",
   "notice.overspent_card": "Card ending {{code}} was spent twice while offline and is below zero",
   "errors.code_taken": "A card with this code is here already.",
-  "errors.sell_at_till": "Sell it on the till, where the money is taken"
+  "errors.sell_at_till": "Sell it on the till, where the money is taken",
+  "feedback.offer": "Credit for next time (optional)",
+  "feedback.offer_note": "It waits on the guest’s account for 90 days. The till offers it when they are on the bill.",
+  "feedback.offered": "Offered: {amount}",
+  "errors.offer_needs_guest": "No guest is on this feedback to give it to",
+  "errors.offer_made": "Something was already offered for this visit",
+  "segment.blocked": "Do not serve"
 }

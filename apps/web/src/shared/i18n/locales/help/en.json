@@ -171,8 +171,8 @@
   "menu/suggestions.first": "Press “Add a suggestion” and pick your best selling coffee.",
   "money/chargebacks.body": "Money a card company takes back from you is kept here with its evidence. The receipt and the order are collected for you. Answer the company in time, then record how it ended.",
   "money/chargebacks.first": "When the company writes to you, press “Record a chargeback”.",
-  "pos/my-deliveries.body": "The orders you are taking out, with the address and what to collect. Mark each one as it leaves and arrives.",
-  "pos/my-deliveries.first": "Open the first order and check the address",
+  "pos/my-deliveries.body": "Your deliveries, with the address, the map and what to collect. Mark that you have left, then that it arrived, with a name or a picture. The cash you carry is shown at the top.",
+  "pos/my-deliveries.first": "Press Start work.",
   "team/training.body": "Who holds which certificate, and until when. Typed once here, it also shows on the branch’s inspection list.",
   "team/training.first": "Record a course and tick everyone who took it",
   "team/tasks.body": "Opening and closing jobs, ticked on a phone or tablet. You see what was done and what was left.",
@@ -236,5 +236,9 @@
   "compliance/incidents.body": "What happened, what was done and what is still open. Report food poisoning, allergic reactions, injuries and foreign objects here.",
   "compliance/incidents.first": "Report an incident as soon as it happens",
   "compliance/alcohol.body": "Whether this branch may sell now, its licence hours and the record of ID checks. Dry days are added here.",
-  "compliance/alcohol.first": "Check the licence hours of this branch"
+  "compliance/alcohol.first": "Check the licence hours of this branch",
+  "menu/translations.body": "Names and descriptions of your menu in more languages for guest pages. A guest sees a translation only after somebody here approves it. Allergy words come from a fixed list.",
+  "menu/translations.first": "Choose which languages your guests can pick.",
+  "head-office.body": "Group your branches, change prices from a date, note franchise visits and see every branch’s stock side by side. Changes made here reach the branches you choose.",
+  "head-office.first": "Add a group of the branches one manager looks after."
 }
