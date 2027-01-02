@@ -122,3 +122,13 @@ Not done: brunch package tiers and child bands; shisha head change on the sessio
 31 dishes and drinks added from the study's venue lists (`dishes/uae-menus.ts`); starter menus now carry recipes and show food cost at once (migration 3172); library ingredients from pork are marked so recipe marks catch them.
 
 **Not proven:** the example purchase prices are estimates I wrote, not researched with any supplier; they are labelled so on screen and never reach accounts or sale cost. The new recipes are typical ones, not checked by a chef. Boxes and whole cakes are not in the library (it holds one portion).
+
+## 12. Follow-on: what the owner's thirteen menus need (docs/research/08)
+
+Built (migrations 3330 to 3332), in the words of the research table: one price grid per section with empty places; extras told once; a line under a section title; framed group and one dish shown big; country, kind and ABV line; serves how many; "New" until a date; "from 5 pm" and "from a day" in words, and not orderable before; dish numbers, found by the till's search; "discounts not applicable", obeyed by price rules, offers, codes, rewards, leftovers and manual discounts; the fee and VAT sentence from the branch's real charges; 850/kg; section picture with names; English and Arabic together on phones; square and tall pictures of a section; extras written on the dish ("Double +25"); protein; raw-food warning; highlighted sentence; name hints before publishing. Module notes: `docs/modules/catalog.md`.
+
+Proof: `e2e/owner-menus.spec.ts` builds each of the 13 structures with made-up data and reads it on the phone in English and Arabic and on paper, and covers the pictures and the hints; `apps/api/test/menu-facts.test.ts` covers the money and ordering rules. Guest page 85,082 bytes of 88,000 when measured before the last merge; the full run's weight test checks the final build.
+
+Decided without asking: a manager can still give away a "no discounts" dish that went wrong; prepaid passes and minimum-spend repricing are not treated as discounts; a branch's or area's standing price still applies to such a dish. To get the guest page under its limit (stage-5 had it at 94,354), the receipt, shared bill, payment link and kiosk payment now load when asked for.
+
+Not done: a third language shown beside the names (a translation still replaces the English); sub-groups inside one section; a raw or chilli icon (letters and words only); the till shows "sold out" rather than "from 17:00" for a dish not served yet; the demo restaurant does not show these yet. Looks are for the design phase. The new Arabic wording needs a native reader.
