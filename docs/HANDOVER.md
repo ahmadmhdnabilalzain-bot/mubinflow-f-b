@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 09:10 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 09:50 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -9,7 +9,7 @@
 | 0 Foundation | On `main` |
 | 1 Core | On `main` since pull request 4 |
 | 2 Front line | On `main` since pull request 6 (07:38 UTC): till, table QR ordering, phone and WhatsApp, printers, nightlife, owner reports, guest pages, security, allergies and ID |
-| 3 Ready to sell | Pull request 7 (`claude/stage-4`), head 00f45969. Everything green there except **the Windows installer**. Being corrected on `claude/windows-fix` (draft pull request 8, never to be merged by itself: its commits go into 7). Found and corrected so far: port 80 taken by another program, and the package left out the texts and the dish library. The next round is joined in `claude/stage-5` |
+| 3 Ready to sell | **On `main`** since 09:49 (pull request 7, every check green, the Windows installer included). The next round is joined in `claude/stage-5` and comes as the next pull request |
 | 4 Pilot | Needs a venue, a hosting place and the accounts listed below |
 
 What is there and what is missing, point by point: [CHECKLIST.md](CHECKLIST.md). Faults found by the audit: [build/reports/audit.md](build/reports/audit.md).
@@ -20,18 +20,17 @@ Nothing is hosted anywhere yet. No customer uses the system.
 
 | Branch | What it holds | State |
 | --- | --- | --- |
-| `main` | Always what may be deployed | Stages 0 to 2, at dfe15128. Every check green |
+| `main` | Always what may be deployed | Stages 0 to 3, at 9a324da0 |
 | `claude/stage-3`, `claude/stage-3-orders` | Merged with pull request 6 | Finished |
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Pull request 7. Push only to correct it, that starts its checks over |
-| `claude/stage-5` | Stage 4 plus the next round of everybody. **New work starts from it** | At 752784a6: 2,616 of 2,620 unit and database tests and 254 of 256 browser tests; the 6 failures are corrected. Full run on f326be52 going on |
-| `claude/windows-fix` | Stage 4 plus the corrections of the Windows installer | Draft pull request 8 |
+| `claude/stage-5` | `main` plus the next round of everybody. **New work starts from it** | At 26031875: all 2,756 unit and database tests pass, browser run going on. Joined since: supply-rest, segments, people-rest, ordering-faults, dishes, till-faults, guest-money, operator |
 | The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
 
 ## Joining the next round
 
-Each session merges `claude/stage-5` into its own branch, settles clashes there and runs everything. The lead joins only branches that fit. Only `people-rest` is still to come (19 files clash; the session is settling them).
+Each session merges `claude/stage-5` into its own branch, settles clashes there and runs everything. The lead joins only branches that fit. Nothing waits.
 
 Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside belongs to exactly one session:
 
