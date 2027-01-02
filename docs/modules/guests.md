@@ -18,6 +18,16 @@
 
 - A coffee or meal plan is sold a month at a time, each month a prepaid pass (`application/subscriptions.ts`), so money, books and VAT on each use are a pass's. Pausing holds the pass and keeps its days; the guest does it from `/meal-plan/<token>`.
 
+## The marketing assistant
+
+From one sentence ("quiet Mondays", "new iftar menu") it proposes who, what and when (`domain/assistant.ts`, from words
+and the venue's takings, no model needed). The owner sees every name and both texts, takes people out, and approving
+makes an ordinary campaign: consent, sending hours, the weekly limit, the do-not-call list and the stop link all hold.
+Only the approved can be written to. With a list of 20 or more, one in ten can be left unwritten at random
+(`held`), and the campaign then says what was spent per head by both groups over the same seven days; under 30 a group
+it says that this may be chance. A language model, where one is set up, only words the message: it is given the
+sentence and the offer, never a guest.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.
@@ -33,6 +43,9 @@
 - The guest is attached to an order, not to one seat. Their card code is read by a barcode reader, not by a camera.
 - A subscription renews when staff take the money: charging by itself needs a payment company that keeps the card. The guest cannot pay the next month online.
 - A card sale prints no receipt. VAT on what expires unused is not charged; ask a tax agent.
+- The assistant reads a sentence by its words: one it does not know becomes a message to everyone. It posts nothing
+  to social media. No campaign was sent through a real WhatsApp or SMS account.
+- WhatsApp sends offers only through a template Meta approved, so the exact words depend on that template.
 - Saved segments and campaigns cannot be edited or deleted. A favourite item cannot be chosen as a condition on screen.
 - The id of a guest made from a phone number is derived from that number. It stays on an erased profile, so someone with the database could test a number against it.
 - A merge does not move points earned at a venue for the old profile after the merge was made.

@@ -1470,6 +1470,9 @@ export interface GuestsCampaign {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  goal: string | null
+  guestIds: string[] | null
+  holdoutPercent: Generated<number>
 }
 
 export interface GuestsCampaignMessage {
@@ -1481,7 +1484,7 @@ export interface GuestsCampaignMessage {
   address: string
   language: string
   body: string
-  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled'
+  status: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'held'
   dueAt: string
   sentAt: string | null
   createdAt: Generated<string>

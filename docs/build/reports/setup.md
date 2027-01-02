@@ -170,3 +170,12 @@ no longer pulls the guide away from the one just opened. A new branch starts in 
 
 The minutes assume 6 s a tap, 20 s an answer and 45 s a new screen (`e2e/first-sale.spec.ts`). Nobody was timed. One
 menu serves all outlets. E-mail is proven only by its check: nothing records sent e-mail in one place.
+
+## Marketing assistant
+
+**Done.** On Segments and campaigns, "Ask the assistant": one sentence, then who, what and when from the venue's own
+figures; the owner approves each name and both texts; one in ten can be held back and the result is counted against
+them. Migration `3190`. Details and limits: `docs/modules/guests.md`.
+
+**Not done.** No social posts. Nothing was sent through a real account, and no real model worded a message. The weekly
+"propose toward a goal" schedule of the competitor (proposals arriving by themselves) is not built: the owner asks.

@@ -440,6 +440,45 @@ export const Audience = z.union([
 ])
 export type Audience = z.infer<typeof Audience>
 
+/** What one sentence of the owner asks for. */
+export const AssistantKind = z.enum([
+  'quiet_day',
+  'new_dish',
+  'bring_back',
+  'birthdays',
+  'lunch',
+  'thank_regulars',
+  'general',
+])
+export type AssistantKind = z.infer<typeof AssistantKind>
+
+export const AssistantProposal = z.object({
+  kind: AssistantKind,
+  /** 0 is Sunday. Null: no day is meant. */
+  weekday: z.int().nullable(),
+  /** Average takings of that weekday, and of the other days, over the last eight weeks. */
+  dayFils: z.int().nullable(),
+  otherDaysFils: z.int().nullable(),
+  audience: Audience,
+  channel: z.enum(['sms', 'whatsapp', 'email']),
+  sendAt: IsoDateTime,
+  messageEn: z.string(),
+  messageAr: z.string(),
+  /** Those of the audience who agreed and can be reached. The owner takes out whom they like. */
+  people: z.array(z.object({ id: Id, name: z.string(), language: Language })),
+  /** Whether a language model is ready to word it differently. */
+  canDraft: z.boolean(),
+  approvalConfirmed: z.boolean(),
+})
+export type AssistantProposal = z.infer<typeof AssistantProposal>
+
+export const AssistantDraft = z.object({
+  state: z.enum(['waiting', 'done', 'failed']),
+  messageEn: z.string().nullable(),
+  messageAr: z.string().nullable(),
+})
+export type AssistantDraft = z.infer<typeof AssistantDraft>
+
 export const CampaignInput = z.object({
   name: Name,
   audience: Audience,
@@ -447,6 +486,12 @@ export const CampaignInput = z.object({
   messageEn: short(600).min(1),
   messageAr: short(600).min(1),
   sendAt: IsoDateTime,
+  /** What the owner asked the assistant for. */
+  goal: short(300).nullish(),
+  /** Only these of the audience: the people the owner approved. Left out, the whole audience. */
+  guestIds: z.array(Id).min(1).max(2_000).nullish(),
+  /** This share is left unwritten, to count what the message brought against them. */
+  holdoutPercent: z.int().min(0).max(50).nullish(),
 })
 export type CampaignInput = z.infer<typeof CampaignInput>
 export const Campaign = CampaignInput.extend({
@@ -458,6 +503,19 @@ export const Campaign = CampaignInput.extend({
   /** Visits and spend by recipients in the seven days after. */
   visits: z.int(),
   spendFils: z.int(),
+  /** Those written to beside those held back, over the same seven days. Null when nobody was held back. */
+  comparison: z
+    .object({
+      written: z.int(),
+      writtenCame: z.int(),
+      writtenSpendFils: z.int(),
+      held: z.int(),
+      heldCame: z.int(),
+      heldSpendFils: z.int(),
+      /** False while the seven days are still running. */
+      complete: z.boolean(),
+    })
+    .nullable(),
 })
 export type Campaign = z.infer<typeof Campaign>
 
@@ -829,6 +887,39 @@ export const guestsApi = {
     access: 'guests.marketing',
     only: 'cloud',
     response: z.object({ items: z.array(Campaign), settings: MarketingSettings }),
+  }),
+  assistantPropose: endpoint({
+    method: 'POST',
+    path: '/guests/assistant',
+    summary: 'Propose whom to write to, what and when, from one sentence',
+    access: 'guests.marketing',
+    wholeCompany: true,
+    only: 'cloud',
+    body: z.object({
+      goal: short(300).min(2),
+      channel: z.enum(['sms', 'whatsapp', 'email']).optional(),
+    }),
+    response: AssistantProposal,
+  }),
+  assistantDraft: endpoint({
+    method: 'POST',
+    path: '/guests/assistant/drafts',
+    summary: 'Ask the language model to word the message',
+    access: 'guests.marketing',
+    wholeCompany: true,
+    only: 'cloud',
+    body: z.object({ goal: short(300).min(2), offer: short(200).optional() }),
+    response: z.object({ id: Id }),
+  }),
+  assistantDraftState: endpoint({
+    method: 'GET',
+    path: '/guests/assistant/drafts/:id',
+    summary: 'How the wording asked for is coming along',
+    access: 'guests.marketing',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    response: AssistantDraft,
   }),
   createCampaign: endpoint({
     method: 'POST',
