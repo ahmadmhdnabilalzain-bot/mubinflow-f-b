@@ -25,6 +25,7 @@ const payment = (paymentId: string): NewGatewayPayment => ({
   notifyUrl: 'https://venue.example/api/payments/webhooks/0192f0c1-0000-7000-8000-00000000000a',
   language: 'en',
   expiresAt: new Date(NOW.getTime() + 31 * 60_000),
+  phone: '+971501234567',
 })
 const ID = '0192f0c1-0000-7000-8000-000000000001'
 

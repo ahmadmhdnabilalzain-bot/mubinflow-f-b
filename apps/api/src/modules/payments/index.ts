@@ -7,6 +7,7 @@ import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
+export { otherWays } from './application/account.ts'
 /** The only file other modules may import from payments. */
 export { QR_REFERENCE } from './application/attempts.ts'
 export {

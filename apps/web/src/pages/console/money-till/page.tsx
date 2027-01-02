@@ -29,7 +29,14 @@ export default function TillSettingsPage() {
       <div className="grid max-w-2xl gap-5">
         <QueryView query={till}>{(data) => <Till settings={data.settings} />}</QueryView>
         {can('payments.manage') && (
-          <QueryView query={gateway}>{(data) => <Online settings={data} />}</QueryView>
+          <QueryView query={gateway}>
+            {(data) => (
+              <>
+                <Online settings={data} />
+                <Beside settings={data} />
+              </>
+            )}
+          </QueryView>
         )}
         {can('payments.manage') && <GiftPageCard />}
       </div>
@@ -200,7 +207,9 @@ function Online({ settings }: { settings: GatewaySettings }) {
             check.reset()
           }}
           placeholder={t('settings.off')}
-          options={settings.companies.map((entry) => ({ value: entry.id, label: words(entry.name) }))}
+          options={settings.companies
+            .filter((entry) => entry.kind === 'card')
+            .map((entry) => ({ value: entry.id, label: words(entry.name) }))}
         />
         {company && !company.confirmed && (
           <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
@@ -286,5 +295,100 @@ function Online({ settings }: { settings: GatewaySettings }) {
         )}
       </form>
     </Card>
+  )
+}
+
+/** Ways to pay that stand beside the card company, each switched on by itself. */
+function Beside({ settings }: { settings: GatewaySettings }) {
+  const t = useT('payments')
+  return (
+    <Card title={t('settings.beside')}>
+      <p className="text-ink-soft">{t('settings.beside_intro')}</p>
+      <div className="grid gap-3">
+        {settings.companies
+          .filter((company) => company.kind !== 'card')
+          .map((company) => (
+            <OneBeside
+              key={company.id}
+              company={company}
+              on={settings.beside.find((entry) => entry.provider === company.id)}
+            />
+          ))}
+      </div>
+    </Card>
+  )
+}
+
+function OneBeside({
+  company,
+  on,
+}: {
+  company: GatewaySettings['companies'][number]
+  on: GatewaySettings['beside'][number] | undefined
+}) {
+  const t = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const { lang } = useI18n()
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const [testMode, setTestMode] = useState(on?.testMode ?? false)
+  const save = useAction(paymentsApi.saveGateway, {
+    refreshes: [paymentsApi.gateway],
+    onDone: () => {
+      setTyped({})
+      toast('done', t('settings.saved'))
+    },
+  })
+  const onError = (e: unknown) => toast('error', errorText(e))
+  const value = (key: string) => typed[key] ?? on?.values[key] ?? ''
+  return (
+    <details className="rounded-control border border-line p-3" data-way={company.id}>
+      <summary className="min-h-10 cursor-pointer font-semibold">
+        {company.name[lang]}
+        {on && <span className="ms-2 text-good">{t('settings.on')}</span>}
+      </summary>
+      <form
+        className="mt-2 grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const fields = Object.fromEntries(company.fields.map((field) => [field.key, value(field.key)]))
+          save.mutate({ body: { provider: company.id, testMode, fields } }, { onError })
+        }}
+      >
+        {!company.confirmed && (
+          <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
+        )}
+        {company.fields.map((field) => (
+          <TextField
+            key={field.key}
+            label={field.label[lang]}
+            hint={
+              [field.hint?.[lang], on?.saved.includes(field.key) && t('settings.secret_saved')]
+                .filter(Boolean)
+                .join(' · ') || undefined
+            }
+            type={field.secret ? 'password' : 'text'}
+            dir="ltr"
+            autoComplete="off"
+            value={value(field.key)}
+            onChange={(e) => setTyped({ ...typed, [field.key]: e.target.value })}
+          />
+        ))}
+        <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" busy={save.isPending}>
+            {t('common:save')}
+          </Button>
+          {on && (
+            <Button
+              variant="secondary"
+              onClick={() => save.mutate({ body: { provider: company.id, off: true } }, { onError })}
+            >
+              {t('settings.switch_off')}
+            </Button>
+          )}
+        </div>
+      </form>
+    </details>
   )
 }

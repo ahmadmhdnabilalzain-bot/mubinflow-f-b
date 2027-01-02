@@ -89,12 +89,8 @@ function refundAddress(payment: Payment): { url: string; reversal: boolean } | n
   return url ? { url, reversal: false } : null
 }
 
-export function nGeniusGateway(
-  apiKey: string,
-  outlet: string,
-  base: string,
-  send: Fetch = fetch,
-): PaymentGateway {
+/** Signed-in requests to N-Genius, also for Aani, which starts on the same orders. */
+export function nGeniusClient(apiKey: string, base: string, send: Fetch) {
   let token: string | null = null
   const errorsAsRefusal = (answer: Record<string, unknown>) => {
     if (answer.errors) throw new GatewayRefused('N-Genius refused the request')
@@ -132,6 +128,16 @@ export function nGeniusGateway(
       }),
     )
   }
+  return call
+}
+
+export function nGeniusGateway(
+  apiKey: string,
+  outlet: string,
+  base: string,
+  send: Fetch = fetch,
+): PaymentGateway {
+  const call = nGeniusClient(apiKey, base, send)
   const orders = `${base}/transactions/outlets/${encodeURIComponent(outlet)}/orders`
   const order = async (ref: string) => (await call('GET', `${orders}/${encodeURIComponent(ref)}`)) as Order
 

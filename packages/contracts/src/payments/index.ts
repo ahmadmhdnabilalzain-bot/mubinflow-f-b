@@ -32,7 +32,9 @@ export type GatewayField = z.infer<typeof GatewayField>
 export const GatewayCompanyInfo = z.object({
   id: GatewayProvider,
   name: Words,
-  kind: z.enum(['card', 'pay_later']),
+  kind: z.enum(['card', 'pay_later', 'bank']),
+  /** The guest gives a mobile number first. */
+  asksPhone: z.boolean().optional(),
   fields: z.array(GatewayField),
   can: z.object({
     hostedPage: z.boolean(),
@@ -67,11 +69,25 @@ export const GatewaySettings = z.object({
   missing: z.array(z.string()),
   /** Every payment company that can be chosen. */
   companies: z.array(GatewayCompanyInfo),
+  /** Companies switched on beside the card one, such as Tabby or Aani. */
+  beside: z
+    .array(
+      z.object({
+        provider: GatewayProvider,
+        testMode: z.boolean(),
+        values: z.record(z.string(), z.string()),
+        saved: z.array(z.string()),
+        missing: z.array(z.string()),
+      }),
+    )
+    .default([]),
 })
 export type GatewaySettings = z.infer<typeof GatewaySettings>
 
 export const GatewayInput = z.object({
   provider: GatewayProvider.nullable(),
+  /** Switches this one company off and leaves the others on. */
+  off: z.boolean().default(false),
   testMode: z.boolean().default(false),
   /** By field key. An empty secret keeps the stored one. */
   fields: z.record(z.string().max(40), z.string().trim().max(5000)).default({}),

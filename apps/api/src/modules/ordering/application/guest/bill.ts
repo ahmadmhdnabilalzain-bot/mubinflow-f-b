@@ -4,7 +4,13 @@ import { AppError, conflict, notFound } from '../../../../platform/errors.ts'
 import type { PublicCtx } from '../../../../platform/http.ts'
 import { createSession, setSessionCookie } from '../../../../platform/session.ts'
 import { getBranch, getCompany } from '../../../identity/index.ts'
-import { onlinePayment, onlinePaymentsOn, QR_REFERENCE, startOnlinePayment } from '../../../payments/index.ts'
+import {
+  onlinePayment,
+  onlinePaymentsOn,
+  otherWays,
+  QR_REFERENCE,
+  startOnlinePayment,
+} from '../../../payments/index.ts'
 import { VISIT_HOURS } from '../../domain/guest.ts'
 import { assertInCharge, loadState, lockOpenOrder, sumTotals, visibleChecksOf } from '../state.ts'
 import { guestBrand, lookOf } from './brand.ts'
@@ -67,6 +73,9 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
     const company = await getCompany(inside)
     const invoice = checks.find((c) => c.row.invoiceId)?.row.invoiceId
     const expired = old && openFils > 0
+    const canPay = openFils > 0 && !expired && !order.practice && (await onlinePaymentsOn(inside))
+    // Instalments and bank pay take a whole amount for one bill, from the code on it.
+    const ways = canPay && checkId ? await otherWays(inside) : []
     return {
       name: brand?.name ?? company.name,
       nameAr: brand?.nameAr ?? branch.nameAr,
@@ -80,7 +89,10 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
       state: order.status === 'cancelled' ? 'cancelled' : openFils > 0 ? 'open' : 'paid',
       payBy: order.status === 'open' ? order.payBy : null,
       dueAt: order.dueAt,
-      canPay: openFils > 0 && !expired && !order.practice && (await onlinePaymentsOn(inside)),
+      canPay,
+      ...(ways.length
+        ? { otherWays: ways.map((w) => ({ id: w.id, name: w.name, asksPhone: w.asksPhone ?? false })) }
+        : {}),
       receiptToken: invoice ? await linkToken(inside, 'receipt', invoice) : null,
       ...(expired ? { expired } : {}),
       ...(checkId ? { oneBill: true } : {}),
@@ -157,6 +169,8 @@ export async function payOpenedBill(
     tipFils: Math.min(input.tipFils, Math.max(amountFils, 5_000)),
     returnPath: path,
     language: input.language,
+    ...(input.provider ? { provider: input.provider } : {}),
+    ...(input.phone ? { phone: input.phone } : {}),
   })
 }
 
