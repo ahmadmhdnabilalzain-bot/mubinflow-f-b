@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { sellableMenu } from '../../catalog/index.ts'
-import { cancelOrder, placeStaffOrder } from '../../ordering/index.ts'
+import { cancelOrder, checkForPayment, placeStaffOrder } from '../../ordering/index.ts'
 import { HOTEL, requireVenue, tradingDay } from './venue.ts'
 
 const BOOKING = [
@@ -148,6 +148,29 @@ export async function bookSpot(
   return (await findBooking(ctx, id)) as SpotBooking
 }
 
+async function moneyReturned(ctx: Ctx, bookingId: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('segments.spotBooking')
+    .select(['checkId', 'returnedFils'])
+    .where('id', '=', bookingId)
+    .executeTakeFirstOrThrow()
+  const check = row.checkId ? await checkForPayment(ctx, row.checkId) : null
+  // Cash is rounded to 25 fils, so a bill given back in full can differ by less than that.
+  return check !== null && row.returnedFils > 0 && row.returnedFils > check.totalFils - 25
+}
+
+export async function onBookingRefund(
+  ctx: Ctx,
+  refund: { purpose: string; referenceId: string; amountFils: number },
+): Promise<void> {
+  if (refund.purpose !== 'check') return
+  await ctx.tx
+    .updateTable('segments.spotBooking')
+    .set((eb) => ({ returnedFils: eb('returnedFils', '+', refund.amountFils) }))
+    .where('checkId', '=', refund.referenceId)
+    .execute()
+}
+
 export async function setBookingStatus(ctx: Ctx, id: string, input: { status: 'arrived' | 'cancelled' }) {
   await requireVenue(ctx, HOTEL)
   const booking = await findBooking(ctx, id)
@@ -158,8 +181,13 @@ export async function setBookingStatus(ctx: Ctx, id: string, input: { status: 'a
   if (now.status === 'cancelled') throw conflict('booking_cancelled', 'This booking was cancelled')
   if (input.status === 'cancelled') {
     // Money taken is given back first, with a credit note, on the till.
-    if (now.paid) throw conflict('refund_first', 'This is paid. Give the money back before cancelling')
-    await cancelOrder(ctx, now.orderId as string, { reason: 'Booking cancelled', made: false })
+    if (now.paid && !(await moneyReturned(ctx, id))) {
+      throw conflict('refund_first', 'This is paid. Give the money back before cancelling')
+    }
+    // A bill that was paid and then given back is already closed.
+    if (!now.paid) {
+      await cancelOrder(ctx, now.orderId as string, { reason: 'Booking cancelled', made: false })
+    }
   }
   await ctx.tx
     .updateTable('segments.spotBooking')

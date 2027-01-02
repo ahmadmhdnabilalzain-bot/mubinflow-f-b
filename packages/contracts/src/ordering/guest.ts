@@ -125,7 +125,7 @@ export const GuestShopInfo = z.object({
 })
 export type GuestShopInfo = z.infer<typeof GuestShopInfo>
 
-export const GuestOption = z.object({
+const PlainGuestOption = z.object({
   id: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
@@ -136,17 +136,22 @@ export const GuestOption = z.object({
   addsAllergens: z.array(Allergen),
   removesAllergens: z.array(Allergen),
 })
+
+const guestGroup = <T extends z.ZodType>(option: T) =>
+  z.object({
+    id: Id,
+    kind: z.enum(['size', 'choice', 'extra', 'remove']),
+    name: z.string(),
+    nameAr: z.string().nullable(),
+    min: z.int(),
+    max: z.int(),
+    options: z.array(option),
+  })
+
+export const GuestOption = PlainGuestOption.extend({ followUp: guestGroup(PlainGuestOption).optional() })
 export type GuestOption = z.infer<typeof GuestOption>
 
-export const GuestGroup = z.object({
-  id: Id,
-  kind: z.enum(['size', 'choice', 'extra', 'remove']),
-  name: z.string(),
-  nameAr: z.string().nullable(),
-  min: z.int(),
-  max: z.int(),
-  options: z.array(GuestOption),
-})
+export const GuestGroup = guestGroup(GuestOption)
 export type GuestGroup = z.infer<typeof GuestGroup>
 
 export const GuestItem = z.object({
