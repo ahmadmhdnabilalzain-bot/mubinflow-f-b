@@ -272,11 +272,10 @@ describe('every table', () => {
       'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
       'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
-      'nightlife.comp.token_code', // printed on a drink token, good for one night, redeemed only by staff who may comp
-      'nightlife.comp.token_code', // printed on a drink token, good for one night, redeemed only by staff who may comp
-      'nightlife.comp.token_code', // printed on a drink token, worth one drink, taken once by staff
+      'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
+      'segments.quote_send.link_key', // part of the link a quotation is sent with
     ])
   })
 })
