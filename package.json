@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @mubinflow/api --filter @mubinflow/web dev",
     "build": "pnpm --filter @mubinflow/web build",
-    "typecheck": "tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p apps/api && tsc -p apps/web && tsc -p .",
+    "typecheck": "tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p packages/dish-library && tsc -p apps/api && tsc -p apps/web && tsc -p .",
     "lint": "biome check .",
     "fix": "biome check --write .",
     "test": "vitest run",

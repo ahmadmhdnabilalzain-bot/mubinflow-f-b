@@ -10,6 +10,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/core/package.json packages/core/
+COPY packages/dish-library/package.json packages/dish-library/
 COPY packages/uae-rules/package.json packages/uae-rules/
 
 FROM base AS screens
