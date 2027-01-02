@@ -26,6 +26,7 @@ import {
   setPrice,
   setSeat,
 } from '../application/lines.ts'
+import { offerReport, offerSettings, offerSlip, saveOffer } from '../application/offers.ts'
 import {
   activeStaff,
   attachFound,
@@ -175,6 +176,10 @@ export function orderingRoutes(implement: Implement): void {
   })
 
   implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.offerSettings, (ctx) => offerSettings(ctx))
+  implement(api.saveOffer, (ctx, { body }) => saveOffer(ctx, body))
+  implement(api.offerReport, (ctx, { query }) => offerReport(ctx, query))
+  implement(api.offerSlip, (ctx, { params }) => offerSlip(ctx, params.id))
   implement(api.packing, (ctx, { params }) => packingOf(ctx, params.id))
   implement(api.tickPacking, (ctx, { params, body }) => tickPacking(ctx, params.id, body))
   implement(api.finishPacking, (ctx, { params, body }) => finishPacking(ctx, params.id, body))

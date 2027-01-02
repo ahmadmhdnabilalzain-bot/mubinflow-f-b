@@ -261,5 +261,14 @@
   "kiosk.counter": "You pay at the counter.",
   "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid.",
   "photos": "Photos",
-  "photo_by": "Photo: {credit}"
+  "photo_by": "Photo: {credit}",
+  "offer.code": "Code from your last order",
+  "offer.apply": "Check",
+  "offer.off": "{percent}% comes off the dishes on your bill.",
+  "offer.min": "On orders from {amount}.",
+  "error.offer_unknown": "We do not know this code.",
+  "error.offer_used": "This code has been used.",
+  "error.offer_expired": "This code has run out.",
+  "error.offer_once": "This offer was already used with your number.",
+  "error.offer_minimum": "This code is for orders from {fils}."
 }

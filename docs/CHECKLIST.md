@@ -24,7 +24,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 9 | 3 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
-| 7.8 Own online ordering, kiosk and phone | 8 | 0 | 6 | 2 | 0 |
+| 7.8 Own online ordering, kiosk and phone | 8 | 1 | 6 | 1 | 0 |
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 0 | 4 | 1 | 0 |
 | 7.11 Reservations, waitlist and events | 9 | 3 | 5 | 1 | 0 |
@@ -198,7 +198,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.8.5 | S | Self-order kiosk with accessible height and language | partly | `/kiosk` (guest/scan.ts); guest.test.ts; e2e/guest-ordering.spec.ts, guest-rest.spec.ts (Arabic) | No accessible-height layout (only larger font); no card payment at the kiosk |
 | 7.8.6 | S | Pause or slow orders per channel | partly | `pauseShop`, `slowShop`; guest.test.ts ("slows down when the kitchen is busy"); web:features/ordering/guest-desk.tsx | No pause for table QR or kiosk (only "look" mode) |
 | 7.8.7 | S | Branded app | missing | only the staff web manifest (apps/web/public) | No guest app |
-| 7.8.8 | D | Bag inserts and next-order offers | missing | web:pages/print/guest-cards has sign-up and rating cards only | No inserts or offers |
+| 7.8.8 | D | Bag inserts and next-order offers | done | Reports, Next-order offers (off until switched on, channel by channel; delivery apps off with the reason said): one slip with a code for each order that leaves, printed or from the browser; the code takes a share off the dishes in the own online shop, once for the code and once for the number; slips and returns counted; ordering/offers.test.ts; e2e/offers.spec.ts | Never tried on a real printer. One switch for all delivery apps, not one per app. The shop button shows the price before the code |
 
 ## 7.9 Delivery aggregators
 

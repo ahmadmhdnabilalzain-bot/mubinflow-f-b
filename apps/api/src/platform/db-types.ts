@@ -3100,6 +3100,28 @@ export interface OrderingGuestVisit {
   phoneSentTo: Generated<string[]>
 }
 
+export interface OrderingOfferCode {
+  id: string
+  companyId: string
+  branchId: string
+  code: string
+  orderId: string
+  percentBp: number
+  minOrderFils: number
+  issuedAt: string
+  expiresOn: string
+  offerKey: string
+  redeemedOrderId: string | null
+  redeemedAt: string | null
+  guestHash: string | null
+  discountFils: number | null
+  salesFils: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingOrderLine {
   id: string
   companyId: string
@@ -5972,6 +5994,7 @@ export interface DB {
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
   'ordering.guestVisit': OrderingGuestVisit
+  'ordering.offerCode': OrderingOfferCode
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.pack': OrderingPack

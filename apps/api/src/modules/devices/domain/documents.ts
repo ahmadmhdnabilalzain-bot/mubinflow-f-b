@@ -344,3 +344,31 @@ export function bagLabelRows(label: BagLabel, bag: number, words: Words): Row[] 
       : []),
   ]
 }
+
+export interface OfferPaper {
+  percentBp: number
+  code: string
+  expiresOn: string
+  textEn: string
+  textAr: string
+  shopUrl: string
+}
+
+/** The slip that goes into the bag: money off the next order from the venue's own shop. */
+export function offerRows(offer: OfferPaper, words: Words): Row[] {
+  const off = (language: 'en' | 'ar') =>
+    words('paper.offer_off')[language].replace('{percent}', String(offer.percentBp / 100))
+  const day = offer.expiresOn.split('-').reverse().join('/')
+  return [
+    center(off('en'), { size: 2, bold: true }),
+    center(off('ar'), { size: 2, bold: true }),
+    ...(offer.textEn ? [center(offer.textEn)] : []),
+    ...(offer.textAr ? [center(offer.textAr)] : []),
+    center(offer.code, { size: 2, bold: true }),
+    center(`${words('paper.offer_until').en} ${day}`),
+    center(`${words('paper.offer_until').ar} ${day}`),
+    { type: 'qr', data: offer.shopUrl },
+    center(words('paper.offer_how').en),
+    center(words('paper.offer_how').ar),
+  ]
+}

@@ -188,5 +188,8 @@
   "recent_look": "Look",
   "labels.empty_action": "Open the menu items",
   "paper.bag": "Bag",
-  "paper.of": "of"
+  "paper.of": "of",
+  "paper.offer_off": "{percent}% off your next order",
+  "paper.offer_until": "Use by",
+  "paper.offer_how": "Order online and type the code"
 }

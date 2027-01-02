@@ -16,10 +16,12 @@ import {
 } from '../shared/fields.ts'
 import { Allergen, ItemType, PrepArea } from '../shared/food.ts'
 import { Buyer, InvoiceLine, InvoiceTotals, PaymentMethod } from '../tax/index.ts'
+import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 
 /** Public contract of the ordering module: endpoints, schemas and types. */
 
 export * from './guest.ts'
+export * from './offers.ts'
 export * from './phone.ts'
 export * from './web-address.ts'
 
@@ -960,6 +962,41 @@ export const orderingApi = {
     access: 'ordering.run_kitchen',
     query: z.object({ stationId: Id.optional() }),
     response: KitchenBoard,
+  }),
+  offerSettings: endpoint({
+    method: 'GET',
+    path: '/ordering/offer',
+    summary: 'The offer on the slips that go out with orders',
+    ...branch,
+    access: 'ordering.view_history',
+    response: OfferSettings,
+  }),
+  saveOffer: endpoint({
+    method: 'PUT',
+    path: '/ordering/offer',
+    summary: 'Change the next-order offer of this branch',
+    ...branch,
+    access: 'ordering.setup',
+    body: OfferSettings,
+    response: OfferSettings,
+  }),
+  offerReport: endpoint({
+    method: 'GET',
+    path: '/ordering/offer/report',
+    summary: 'Slips handed out and how many came back',
+    ...branch,
+    access: 'ordering.view_history',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: OfferReport,
+  }),
+  offerSlip: endpoint({
+    method: 'GET',
+    path: '/ordering/orders/:id/offer',
+    summary: 'The slip of one order, to print from a browser',
+    ...branch,
+    access: 'session',
+    params: IdParams,
+    response: OfferSlip,
   }),
   packing: endpoint({
     method: 'GET',

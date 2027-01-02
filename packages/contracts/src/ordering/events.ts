@@ -42,6 +42,18 @@ export const orderingEvents = {
     allergens: z.array(Allergen),
     print: z.int(),
   }),
+  /** An order goes out with a slip for the next one. */
+  'ordering.offer_issued': z.object({
+    orderId: Id,
+    orderNumber: z.int(),
+    code: z.string(),
+    percentBp: z.int(),
+    minOrderFils: z.int(),
+    expiresOn: IsoDate,
+    textEn: z.string(),
+    textAr: z.string(),
+    shopUrl: z.string(),
+  }),
   'ordering.tickets_fired': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),
   /** An allergy is known now that may not have been when these tickets reached the kitchen. */
   'ordering.allergy_told': z.object({ orderId: Id, ticketIds: z.array(Id).min(1) }),

@@ -2,6 +2,7 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
+import { issueOffer, releaseOffer } from './application/offers.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { alertWaitingTables } from './application/waiting.ts'
@@ -69,6 +70,10 @@ export const orderingModule: AppModule = {
     guestOrderingRoutes(implement)
   },
   handlers: [
+    on('ordering.lines_sent', 'ordering.offer_slip', (ctx, event) => issueOffer(ctx, event)),
+    on('ordering.order_cancelled', 'ordering.offer_release', (ctx, event) =>
+      releaseOffer(ctx, event.orderId),
+    ),
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
     on('identity.company_created', 'ordering.starting_reasons', (ctx) => addStartingReasons(ctx)),

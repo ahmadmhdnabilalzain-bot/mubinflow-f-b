@@ -188,5 +188,8 @@
   "recent_look": "اعرض",
   "labels.empty_action": "افتح أصناف القائمة",
   "paper.bag": "كيس",
-  "paper.of": "من"
+  "paper.of": "من",
+  "paper.offer_off": "خصم {percent}٪ على طلبك القادم",
+  "paper.offer_until": "صالح حتى",
+  "paper.offer_how": "اطلب عبر الإنترنت واكتب الرمز"
 }

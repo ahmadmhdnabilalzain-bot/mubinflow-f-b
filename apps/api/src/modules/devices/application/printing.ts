@@ -16,6 +16,7 @@ import { creditNoteReceipt, receiptDocument } from '../../tax/index.ts'
 import {
   bagLabelRows,
   labelRows,
+  offerRows,
   receiptRows,
   reportRows,
   type TicketKind,
@@ -330,6 +331,21 @@ export async function printBagLabels(ctx: Ctx, payload: EventPayload<'ordering.b
       doc: { rows: bagLabelRows(payload, bag, words) },
     })
   }
+}
+
+export async function printOfferSlip(
+  ctx: Ctx,
+  payload: EventPayload<'ordering.offer_issued'>,
+): Promise<void> {
+  const found = printerForTill(await printers(ctx), 'receipt', null)
+  if (!found) return
+  await queue(ctx, {
+    peripheralId: found.printer.id,
+    kind: 'report',
+    title: `#${payload.orderNumber} ${payload.code}`,
+    sourceKey: `offer:${payload.orderId}`,
+    doc: { rows: offerRows(payload, words) },
+  })
 }
 
 export async function printLabel(ctx: Ctx, input: LabelInput): Promise<{ jobIds: string[] }> {

@@ -261,5 +261,14 @@
   "kiosk.counter": "الدفع عند الكاونتر.",
   "kiosk.counter_first": "الدفع عند الكاونتر. نبدأ التحضير بعد الدفع.",
   "photos": "الصور",
-  "photo_by": "الصورة: {credit}"
+  "photo_by": "الصورة: {credit}",
+  "offer.code": "الرمز من طلبك السابق",
+  "offer.apply": "تحقق",
+  "offer.off": "يُخصم {percent}٪ من أطباقك في الفاتورة.",
+  "offer.min": "للطلبات من {amount}.",
+  "error.offer_unknown": "هذا الرمز غير معروف.",
+  "error.offer_used": "استُخدم هذا الرمز من قبل.",
+  "error.offer_expired": "انتهت صلاحية هذا الرمز.",
+  "error.offer_once": "استُخدم هذا العرض برقمك من قبل.",
+  "error.offer_minimum": "هذا الرمز للطلبات من {fils}."
 }
