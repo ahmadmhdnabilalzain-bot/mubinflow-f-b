@@ -34,4 +34,4 @@ How to use the service and what the server is told: `docs/modules/ai.md`.
 | `pnpm typecheck`, lint | `aa0b6f43` (stage-5 with this work) | passed |
 | AI, catalog, purchasing, plan list and security tests | `aa0b6f43` | 51 files, 340 tests passed |
 | AI, every-page and payment-companies journeys | `aa0b6f43` | AI and every-page passed; the 2 payment-companies journeys still fail |
-| `deploy/test.sh` | `aa0b6f43` | not finished when this was written |
+| `deploy/test.sh` (image built from it) | `aa0b6f43` | "All good" |
