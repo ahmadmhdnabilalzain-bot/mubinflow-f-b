@@ -55,3 +55,9 @@ A million sale lines over two years (`MF_SCALE_LINES=1000000`, `scale.test.ts`):
 - A dish's section in the section report is the one it is in today.
 - A till is noticed as offline only if it has called since the screens were updated, and while orders are open.
 - Holiday dates for 2026 are estimates. A company corrects them under Team, Leave.
+
+## Tonight's profit
+
+- One figure on the owner's home: sales and ingredients from the books, wages of those clocked in (their day's pay by the hours worked, extra time on top), rent and the rest by the share of the day that has passed, fees by the entered rates. Without anybody clocked in, wages come from the last payroll.
+- Estimates are marked. Break even: the sales whose margin covers the whole day's wages and running costs.
+- The one hint: who could stop at the end of their normal day instead of running into extra time until the usual last hour of sales. Salaried time already paid is never called a saving. Nothing is done by itself.

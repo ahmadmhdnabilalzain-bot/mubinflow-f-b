@@ -1,3 +1,4 @@
+import { MENU_SIGNS, PRICE_STYLES } from '@mubinflow/core'
 import { z } from 'zod'
 import {
   Channel,
@@ -62,6 +63,10 @@ export const ComboStepInput = inEitherLanguage(
 )
 export type ComboStepInput = z.infer<typeof ComboStepInput>
 
+/** How a dish's calories were worked out. The list is CALORIE_METHODS in uae-rules. */
+export const CalorieMethod = z.enum(['sehhi', 'laboratory', 'food_database', 'software', 'other'])
+export type CalorieMethod = z.infer<typeof CalorieMethod>
+
 const itemShape = {
   brandId: Id,
   name: Name,
@@ -72,6 +77,13 @@ const itemShape = {
   soldBy: SoldBy,
   /** Per portion, or per kilogram when sold by weight. Includes VAT. */
   priceFils: Price,
+  /** How a price by weight is shown and typed. priceFils is per kilogram either way. */
+  priceUnit: z.enum(['kg', '100g']).optional(),
+  /** Portions that have to be taken together. */
+  minQty: z.int().min(1).max(50).optional(),
+  perPerson: z.boolean().optional(),
+  /** Set for the day; until then the till types it and guests are told to ask. */
+  marketPrice: z.boolean().optional(),
   vatCategory: VatCategory,
   prepArea: PrepArea,
   picture: Picture.nullable(),
@@ -84,6 +96,8 @@ const itemShape = {
   containsPork: z.boolean(),
   minAge: z.int().min(1).max(99).nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
+  /** How the figure was worked out. */
+  calorieMethod: CalorieMethod.nullish(),
   prepMinutes: z.int().min(0).max(600).nullable(),
   barcode: z.string().trim().max(60).nullable(),
   sku: z.string().trim().max(60).nullable(),
@@ -250,6 +264,8 @@ export const GroupInput = inEitherLanguage(
       nameAr: OptionalName,
       min: z.int().min(0).max(20),
       max: z.int().min(1).max(20),
+      /** The allergens of every choice were looked at. A guest's menu may then call a dish free of one. */
+      allergensChecked: z.boolean().optional(),
       options: z.array(GroupOption).min(1).max(40),
     })
     .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] }),
@@ -263,6 +279,7 @@ export const OptionGroup = z.object({
   nameAr: z.string().nullable(),
   min: z.int(),
   max: z.int(),
+  allergensChecked: z.boolean(),
   options: z.array(
     z.object(optionShape).extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() }),
   ),
@@ -278,6 +295,8 @@ const ruleShape = {
   nameAr: OptionalName,
   itemIds: z.array(Id),
   sectionIds: z.array(Id),
+  /** Left out, whatever else the rule covers. */
+  excludeItemIds: z.array(Id).max(500).optional(),
   itemTypes: z.array(ItemType),
   branchIds: z.array(Id).min(1).nullable(),
   channels: z.array(Channel),
@@ -408,6 +427,16 @@ export const ItemsEdit = z.object({
   expected: z.record(Id, Price).optional(),
 })
 export type ItemsEdit = z.infer<typeof ItemsEdit>
+
+/** A planned price that a newer one for the same dish and day has taken the place of. */
+export const ReplacedPrice = z.object({
+  itemName: z.string(),
+  itemNameAr: z.string().nullable(),
+  priceFils: Price,
+  byName: z.string(),
+  plannedAt: IsoDateTime,
+})
+export type ReplacedPrice = z.infer<typeof ReplacedPrice>
 
 export const PlannedChangeRow = z.object({
   id: Id,
@@ -617,7 +646,23 @@ export const ImportResult = z.object({
 })
 export type ImportResult = z.infer<typeof ImportResult>
 
+/** How this branch writes its menu. The signs the law wants show whether they are listed here or not. */
+export const MenuStyle = z.object({
+  price: z.enum(PRICE_STYLES),
+  signs: z
+    .array(z.object({ sign: z.enum(MENU_SIGNS), letter: z.string().trim().min(1).max(3) }))
+    .max(MENU_SIGNS.length),
+  noteEn: z.string().trim().max(300),
+  noteAr: z.string().trim().max(300),
+})
+export type MenuStyle = z.infer<typeof MenuStyle>
+
 export const PrintableMenu = z.object({
+  /** Charged on top at this branch when eating in: 0 when none. */
+  serviceChargeBp: z.int(),
+  /** Per guest. Null: there is none. */
+  minimumChargeFils: z.int().nullable(),
+  style: MenuStyle.optional(),
   name: z.string(),
   nameAr: z.string().nullable(),
   brandName: z.string(),
@@ -641,6 +686,10 @@ export const PrintableMenu = z.object({
           descriptionAr: z.string().nullable(),
           soldBy: SoldBy,
           priceFils: z.int(),
+          priceUnit: z.enum(['kg', '100g']).optional(),
+          marketPrice: z.boolean().optional(),
+          minQty: z.int().optional(),
+          perPerson: z.boolean().optional(),
           /** Sizes with their full price, when the item has sizes. */
           sizes: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() })),
           allergens: z.array(Allergen),

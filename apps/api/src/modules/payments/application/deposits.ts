@@ -114,6 +114,7 @@ export async function takeDeposit(
     method: input.method,
     amountFils: input.amountFils,
     tipFils: 0,
+    booking: !!input.reservationId && !input.orderId,
     referenceId: input.orderId ?? input.reservationId ?? input.guestId ?? null,
     guestId: input.guestId ?? null,
     staffId: ctx.actor.id,

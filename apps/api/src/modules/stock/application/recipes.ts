@@ -91,7 +91,8 @@ export async function allergensOf(
   ctx: Ctx,
   menuItemIds: readonly string[],
 ): Promise<Map<string, Allergen[]>> {
-  const book = await loadBook(ctx)
+  // No prices: only what is in them is wanted, and a guest's menu reads this often.
+  const book = await loadBook(ctx, undefined, { prices: false })
   const found = new Map<string, Allergen[]>()
   for (const id of menuItemIds) {
     const recipe = book.recipes.get(`item:${id}`)

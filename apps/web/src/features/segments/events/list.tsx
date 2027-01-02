@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { EventForm } from '@/features/segments/event-form.tsx'
 import { useEventKind } from '@/features/segments/events/kind.ts'
+import { PrivatePageSwitch } from '@/features/segments/events/private-page.tsx'
 import { STATUS_TONES } from '@/features/segments/status.ts'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -23,6 +24,7 @@ export default function EventList() {
         intro={t(atVenue ? 'private.intro' : 'catering.intro')}
         actions={<Button onClick={() => setAdding(true)}>{t('catering.new')}</Button>}
       />
+      {atVenue && <PrivatePageSwitch />}
       <div className="mb-4 flex gap-2">
         {(['open', 'past'] as const).map((w) => (
           <Button

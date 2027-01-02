@@ -6,7 +6,7 @@ import { addIdCheck } from '../../compliance/index.ts'
 import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
-import { creditReason, drinksFils } from './follow.ts'
+import { creditReason, drinksFils, notForCredit } from './follow.ts'
 import { guestPhone } from './privacy.ts'
 import {
   type EventRow,
@@ -494,7 +494,11 @@ export async function useCredit(ctx: Ctx, orderId: string, wristband: string) {
     throw conflict('discount_in_the_way', 'Remove the discount on the whole order first')
   }
   // The credit is for drinks: food and anything else on the bill is paid as usual.
-  const used = Math.min(leftFils, view.openFils, drinksFils(view) - (before?.value ?? 0))
+  const used = Math.min(
+    leftFils,
+    view.openFils,
+    drinksFils(view, await notForCredit(ctx, view)) - (before?.value ?? 0),
+  )
   if (used <= 0) throw conflict('credit_for_drinks', 'Entry credit is for drinks')
   await addDiscount(
     ctx,

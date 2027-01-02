@@ -12,13 +12,14 @@ import type {
 } from '@mubinflow/contracts'
 import { StaffInput } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
-import { emiratiRules } from '@mubinflow/uae-rules'
+import { emiratiRules, JUVENILE } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import { listBranches, listNames } from '../../identity/index.ts'
 import { readDate, readDirhams, readJob } from '../domain/import.ts'
+import { ageOn } from '../domain/time.ts'
 import { toStaff } from '../infrastructure/mappers.ts'
 import {
   allStaff,
@@ -31,6 +32,7 @@ import {
   staffFor,
   unsealEach,
 } from './common.ts'
+import { payrollSettings } from './settings.ts'
 
 const documents = (ctx: Ctx) =>
   ctx.tx.selectFrom('people.document').where('removedAt', 'is', null).orderBy('expiresOn')
@@ -116,6 +118,9 @@ export async function saveStaff(ctx: Ctx, id: string, input: StaffInput): Promis
       .where('id', '<>', id)
       .executeTakeFirst()
     if (taken) throw conflict('account_taken', 'This sign-in already belongs to another staff file')
+  }
+  if (input.birthDate && ageOn(input.birthDate, input.startDate) < JUVENILE.minAge) {
+    throw invalid('too_young', 'Nobody under 15 may be employed', { age: JUVENILE.minAge })
   }
   const values = {
     userId: input.userId ?? null,
@@ -337,12 +342,13 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
   const ids = new Set(staff.map((s) => s.id))
   const emiratis = staff.filter((s) => s.nationality === 'uae').length
   const rules = emiratiRules(today)
+  const { emiratiSector: sector } = await payrollSettings(ctx)
   // Nationality is not copied to venue servers, so the target is judged in the cloud only.
   const rule = (await followsCloud(ctx.services, ctx.tx))
     ? 'none'
     : staff.length >= rules.largeFrom
       ? 'large'
-      : staff.length >= rules.smallFrom
+      : staff.length >= rules.smallFrom && sector !== 'not_listed'
         ? 'small'
         : 'none'
   const needed =
@@ -370,6 +376,7 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
     emiratis,
     emiratisNeeded: needed,
     emiratisRule: rule,
+    emiratisAskSector: rule === 'small' && sector === 'ask',
     expiring: docs.flatMap((d) => {
       const person = staff.find((s) => s.id === d.staffId)
       return person

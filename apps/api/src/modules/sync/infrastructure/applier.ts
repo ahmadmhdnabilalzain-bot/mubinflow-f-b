@@ -131,8 +131,8 @@ export async function applyChanges(
 /** Lets modules work out their figures again for rows that arrived. */
 async function announce(ctx: Ctx, applied: SyncChange[]): Promise<void> {
   const name = 'sync.rows_arrived' satisfies keyof typeof EVENTS
-  if (ctx.services.handlersFor(name).length === 0) return
   for (const [table, changes] of Map.groupBy(applied, (c) => c.table)) {
+    if (ctx.services.handlersFor(name, table).length === 0) continue
     await ctx.emit(name, { table, ids: [...new Set(changes.map((c) => c.id))] })
   }
 }

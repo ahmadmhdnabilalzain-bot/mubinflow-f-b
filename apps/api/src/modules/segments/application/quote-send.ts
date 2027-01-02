@@ -11,6 +11,7 @@ import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { mailReady, openMail } from '../../../platform/mail/account.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { canSendQuotations, messageStates, sendQuotationLink } from '../../inbox/index.ts'
+import { startOnlinePayment, takesOnline } from '../../payments/index.ts'
 import { depositDue } from '../domain/catering.ts'
 import { tradingDay } from './venue.ts'
 
@@ -275,8 +276,42 @@ async function clientView(c: Ctx, sent: { eventId: string; version: number }): P
     validUntil: quote.validUntil,
     note: quote.note,
     state,
+    paidFils: await paidOn(c, sent.eventId),
+    canPay: state === 'accepted' && (await takesOnline(c)),
   }
 }
+
+/** What has been invoiced for the event and not credited back. */
+async function paidOn(c: Ctx, eventId: string): Promise<number> {
+  const rows = await c.tx
+    .selectFrom('segments.eventInvoice')
+    .select(['totalFils', 'creditedFils'])
+    .where('eventId', '=', eventId)
+    .execute()
+  return rows.reduce((sum, r) => sum + Number(r.totalFils) - Number(r.creditedFils), 0)
+}
+
+/** The client pays the deposit of the quotation they accepted, by the venue's own payment company. */
+export const clientPay = (
+  ctx: PublicCtx,
+  branchId: string,
+  token: string,
+  input: { language: 'en' | 'ar' },
+) =>
+  forClient(ctx, branchId, token, async (c, sent) => {
+    const view = await clientView(c, sent)
+    const due = view.depositFils - view.paidFils
+    if (!view.canPay || due <= 0) throw conflict('nothing_to_pay', 'There is nothing to pay now')
+    const { payUrl } = await startOnlinePayment(c, {
+      purpose: 'deposit',
+      reference: sent.eventId,
+      amountFils: due,
+      tipFils: 0,
+      returnPath: `/quote/${branchId}/${token}`,
+      language: input.language,
+    })
+    return { payUrl }
+  })
 
 export const clientQuote = (ctx: PublicCtx, branchId: string, token: string) =>
   forClient(ctx, branchId, token, clientView)

@@ -11,10 +11,13 @@ export async function receivingBoard(ctx: Ctx): Promise<ReceivingBoard> {
   const prices = ctx.can('purchasing.view')
   const money = (fils: number) => (prices ? fils : null)
   const orders = (await listOrders(ctx)).filter((o) => WAITING.includes(o.status))
+  const { ingredients, banned, lapsedSuppliers } = await buyables(ctx)
   return {
     prices,
+    banned,
+    lapsedSuppliers,
     suppliers: (await listSuppliers(ctx)).map(({ id, name, nameAr }) => ({ id, name, nameAr })),
-    ingredients: (await buyables(ctx)).ingredients,
+    ingredients,
     orders: orders.map((o) => ({
       id: o.id,
       number: o.number,

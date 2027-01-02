@@ -41,6 +41,7 @@ const TOPICS = [
   'equipment',
   'suppliers',
   'chemicals',
+  'oil',
   'incidents',
   'alcohol',
   'visits',
@@ -586,6 +587,20 @@ function Topics({ data }: { data: Inspection }) {
               c.usedFor ?? '',
               c.dilution ?? '',
               c.sdsFileId ? <FileLinks key="f" ids={[c.sdsFileId]} /> : t('chemicals.no_sheet'),
+            ],
+          }))}
+        />
+      </Topic>
+      <Topic id="oil" rows={data.oilCollections.length}>
+        <Rows
+          head={[t('oil.date'), t('oil.litres'), t('oil.manifest'), t('oil.collector')]}
+          rows={data.oilCollections.map((c) => ({
+            key: c.id,
+            cells: [
+              format.date(c.collectedOn),
+              t('oil.litres_value', { litres: c.litresMilli / 1000 }),
+              c.manifestNo,
+              c.collector,
             ],
           }))}
         />

@@ -189,6 +189,23 @@ export const OwnerHome = z.object({
       staffEstimated: z.boolean(),
       /** How much of a usual trading day has passed. 10000 is all of it. */
       dayShareBp: z.int(),
+      /** What netFils is made of: sales less the four costs. */
+      salesFils: z.int(),
+      foodFils: z.int(),
+      /** Some of what was sold has no recipe or no price, so the ingredients are more than shown. */
+      foodEstimated: z.boolean(),
+      wagesFils: z.int(),
+      /** From who is clocked in, or else from the books: the last payroll, spread over the days. */
+      wagesFrom: z.enum(['clock', 'books']),
+      /** Rent and other running costs of the day, as far as the day has gone. */
+      fixedFils: z.int(),
+      /** Card and delivery-app fees: by the rates entered, else what the books hold. */
+      feesFils: z.int(),
+      feesEstimated: z.boolean(),
+      /** The sales that cover the whole day's wages and running costs. Null before anything is sold at a margin. */
+      breakEven: z.object({ salesFils: z.int(), reachedAt: z.string().nullable() }).nullable(),
+      /** One thing worth doing tonight. Only said: nothing is done by itself. */
+      hint: z.object({ job: z.string(), at: z.string(), savesFils: z.int() }).nullable(),
     })
     .nullable(),
   /** The day before, whole. Null when nothing was sold then. */

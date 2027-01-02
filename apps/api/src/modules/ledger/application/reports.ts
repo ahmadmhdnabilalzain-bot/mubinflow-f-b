@@ -208,6 +208,35 @@ export async function profitNowFigures(ctx: Ctx, f: Filter): Promise<Figures> {
   return figuresOf(sums.of(f), await payrollMonths(ctx, f.branchId), f)
 }
 
+const FEES = new Set<string | null>(['card_fees', 'commission'])
+
+/** One day's money taken by card, online and on delivery apps, and the fees the books already hold for the day. */
+export async function dayTakings(ctx: Ctx, f: Filter) {
+  const sums = await periodSums(ctx, f)
+  const bookedFeesFils = sums
+    .of(f)
+    .filter((l) => FEES.has(l.key))
+    .reduce((s, l) => s + l.amountFils, 0)
+  let select = ctx.tx
+    .selectFrom('ledger.line as l')
+    .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
+    .select(['a.key', (eb) => sql<string>`sum(${eb.ref('l.debitFils')})`.as('fils')])
+    .where('l.companyId', '=', ctx.companyId)
+    .where('l.date', '>=', f.from)
+    .where('l.date', '<=', f.to)
+    .where('a.key', 'in', ['card_clearing', 'online_clearing', 'aggregator_receivable'])
+    .groupBy('a.key')
+  if (f.branchId) select = select.where('l.forBranchId', '=', f.branchId)
+  const taken = await select.execute()
+  const of = (...keys: string[]) =>
+    taken.filter((r) => keys.includes(r.key as string)).reduce((s, r) => s + Number(r.fils), 0)
+  return {
+    cardFils: of('card_clearing', 'online_clearing'),
+    appFils: of('aggregator_receivable'),
+    bookedFeesFils,
+  }
+}
+
 export async function profitNow(
   ctx: Ctx,
   query: { branchId?: string | undefined; brandId?: string | undefined },

@@ -141,6 +141,7 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
         </p>
       )}
       {d.foodReady && d.state !== 'delivered' && <Badge tone="good">{t('delivery.food_ready')}</Badge>}
+      {d.overTime && <Badge tone="warn">{t('drivers.over_time')}</Badge>}
       {d.courier && <CourierState orderId={d.orderId} job={d.courier} />}
       {can('channels.dispatch') && movable && !d.courier && !d.driverId && <CallCourier delivery={d} />}
       {can('channels.dispatch') && movable && !d.courier ? (
@@ -226,9 +227,21 @@ function PermitRule() {
       <Toggle
         label={t('drivers.permit_needed')}
         checked={rules.data.permitNeeded}
-        onChange={(permitNeeded) => save.mutate({ body: { permitNeeded } })}
+        onChange={(permitNeeded) => save.mutate({ body: { ...rules.data, permitNeeded } })}
       />
       <p className="text-sm text-ink-soft">{t('drivers.permit_hint')}</p>
+      <Toggle
+        label={t('drivers.controlled')}
+        checked={rules.data.temperatureControlled ?? false}
+        onChange={(temperatureControlled) => save.mutate({ body: { ...rules.data, temperatureControlled } })}
+      />
+      <p className="text-sm text-ink-soft">{t('drivers.controlled_hint')}</p>
+      <Toggle
+        label={t('drivers.midday_ban')}
+        checked={rules.data.middayBan}
+        onChange={(middayBan) => save.mutate({ body: { ...rules.data, middayBan } })}
+      />
+      <p className="text-sm text-ink-soft">{t('drivers.midday_ban_hint')}</p>
     </div>
   )
 }
@@ -481,6 +494,7 @@ function Pay({ proofRequired }: { proofRequired: boolean }) {
             { header: t('pay.deliveries'), value: (r) => r.deliveries },
             { header: t('pay.hours'), value: (r) => Math.round(r.minutes / 6) / 10 },
             { header: t('pay.total'), kind: 'money', value: (r) => r.totalFils },
+            { header: t('drivers.tips'), kind: 'money', value: (r) => r.tipsFils },
           ]}
         />
         <PrintButton />
@@ -504,6 +518,7 @@ function Pay({ proofRequired }: { proofRequired: boolean }) {
             },
             { key: 'hours', header: t('pay.hours'), align: 'end', cell: (r) => hours(r.minutes) },
             { key: 'total', header: t('pay.total'), align: 'end', cell: (r) => format.money(r.totalFils) },
+            { key: 'tips', header: t('drivers.tips'), align: 'end', cell: (r) => format.money(r.tipsFils) },
           ]}
         />
       )}
@@ -522,6 +537,7 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
   const [plate, setPlate] = useState(driver?.plate ?? '')
   const [userId, setUserId] = useState(driver?.userId ?? '')
   const [expires, setExpires] = useState<Driver['expires']>(driver?.expires ?? {})
+  const [consent, setConsent] = useState(driver?.middayConsentOn ?? '')
   const [active, setActive] = useState(driver?.active ?? true)
   const [perTrip, setPerTrip] = useState<number | null>(driver?.payPerTripFils ?? 0)
   const [perHour, setPerHour] = useState<number | null>(driver?.payPerHourFils ?? 0)
@@ -549,6 +565,7 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
                   active,
                   payPerTripFils: perTrip ?? 0,
                   payPerHourFils: perHour ?? 0,
+                  middayConsentOn: consent || null,
                 },
               },
               { onError: (e) => toast('error', errorText(e)) },
@@ -584,6 +601,13 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
             onChange={(e) => setExpires({ ...expires, [doc]: e.target.value || null })}
           />
         ))}
+        <TextField
+          label={t('drivers.midday_consent')}
+          hint={t('drivers.midday_consent_hint')}
+          type="date"
+          value={consent}
+          onChange={(e) => setConsent(e.target.value)}
+        />
         <MoneyField label={t('pay.per_trip')} value={perTrip} onChange={setPerTrip} />
         <MoneyField label={t('pay.per_hour')} value={perHour} onChange={setPerHour} />
         <CheckboxField label={t('drivers.active')} checked={active} onChange={setActive} />

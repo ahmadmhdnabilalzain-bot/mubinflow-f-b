@@ -12,6 +12,11 @@ export const compliancePermissions = {
     ar: 'تسجيل فحوص السلامة والتحقق من الهوية والحوادث',
     roles: ['manager', 'cashier', 'waiter', 'kitchen', 'store_keeper', 'host'],
   },
+  'compliance.alcohol_report': {
+    en: 'See the alcohol sales report',
+    ar: 'عرض تقرير مبيعات الكحول',
+    roles: ['manager', 'accountant'],
+  },
   'compliance.manage': {
     en: 'Manage licences, check schedules, recalls and inspections',
     ar: 'إدارة التراخيص وجداول الفحص وسحب المنتجات والتفتيش',

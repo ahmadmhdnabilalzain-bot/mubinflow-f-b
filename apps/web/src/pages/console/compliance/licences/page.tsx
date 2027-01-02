@@ -9,6 +9,7 @@ import {
 } from '@mubinflow/contracts'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import {
   dubaiToday,
@@ -350,6 +351,14 @@ function ItemBody({
           </Fact>
         )}
         {item.consequence && <Fact name={t('item.consequence')}>{text(item.consequence)}</Fact>}
+        {(item.ruleKey === 'pork_separation' || item.ruleKey === 'shisha_age') && (
+          <Link
+            to={`/print/sign/${item.ruleKey === 'pork_separation' ? 'pork' : 'shisha'}`}
+            className="font-medium underline"
+          >
+            {t('sign.print')}
+          </Link>
+        )}
         {item.ruleNote && <Fact name={t('item.note_rule')}>{text(item.ruleNote)}</Fact>}
         {item.source && (
           <Fact name={t('item.source')}>

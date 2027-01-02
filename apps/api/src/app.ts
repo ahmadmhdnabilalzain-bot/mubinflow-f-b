@@ -10,6 +10,7 @@ import type { Endpoint } from '@mubinflow/contracts'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { ownAddressPage } from './modules/ordering/index.ts'
+import { frontDoor } from './modules/publicpage/index.ts'
 import { modules } from './modules.ts'
 import { compressJson } from './platform/compress.ts'
 import type { Config } from './platform/config.ts'
@@ -78,7 +79,10 @@ export async function buildApp(
     log: http.log,
     files: new FileStore(config.dataDir),
     live: new LiveHub(config.databaseUrl),
-    handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
+    handlersFor: (event, table) =>
+      handlers
+        .filter((h) => h.event === event && (!h.tables || (table !== undefined && h.tables.includes(table))))
+        .map((h) => h.name),
     gate: null,
     entitlement: null,
     newOrder: null,
@@ -183,11 +187,15 @@ export async function buildApp(
     { prefix: '/api' },
   )
 
+  for (const module of modules) module.siteRoutes?.(http, services)
+
   // A restaurant's own web address opens its shop and booking page.
   http.addHook('onRequest', async (request, reply) => {
     if (request.method !== 'GET') return
     const [path = ''] = request.url.split('?')
-    const page = await ownAddressPage(services, request.hostname, path)
+    const page =
+      (await frontDoor(services, request.hostname, path)) ??
+      (await ownAddressPage(services, request.hostname, path))
     if (page) return reply.redirect(page, 302)
   })
 

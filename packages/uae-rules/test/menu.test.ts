@@ -23,3 +23,22 @@ describe('menu rules', () => {
     expect(alcoholMinAge('DXB')).toBe(21)
   })
 })
+
+describe('Abu Dhabi exemptions', () => {
+  const needs = (branch: Partial<Parameters<typeof menuRules>[0]>, day: string, requirement: string) =>
+    menuRules({ emirate: 'AUH', insideHotel: false, ...branch }, day).some(
+      (r) => r.requirement === requirement,
+    )
+
+  it('lets an outlet open less than six months off calories', () => {
+    expect(needs({ openedOn: '2027-03-15' }, '2027-09-14', 'calories')).toBe(false)
+    expect(needs({ openedOn: '2027-03-15' }, '2027-09-15', 'calories')).toBe(true)
+    expect(needs({}, '2027-09-14', 'calories')).toBe(true)
+  })
+
+  it('asks for a healthy option by the tourism licence, not by the hotel', () => {
+    expect(needs({ insideHotel: false, tourismLicensed: true }, '2027-01-01', 'healthy_option')).toBe(true)
+    expect(needs({ insideHotel: true, tourismLicensed: false }, '2027-01-01', 'healthy_option')).toBe(false)
+    expect(needs({ insideHotel: true }, '2027-01-01', 'healthy_option')).toBe(true)
+  })
+})

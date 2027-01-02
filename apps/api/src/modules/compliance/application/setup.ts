@@ -132,7 +132,15 @@ async function planRoutineChecks(ctx: Ctx, branch: Branch): Promise<void> {
     everyDays: null,
   }))
   const routine = (
-    ['staff_health', 'allergen', 'pest', 'water_tank', 'grease_trap', 'calibration'] as const
+    [
+      'staff_health',
+      'allergen',
+      'pest',
+      'water_tank',
+      'water_tank_inspection',
+      'grease_trap',
+      'calibration',
+    ] as const
   ).map((kind) => {
     const everyDays = CHECK_RULES[kind].everyDays ?? null
     return {

@@ -16,3 +16,9 @@ export function shareOfDay(
   const at = place(now.hour) + now.minute / 60
   return Math.min(1, Math.max(0, (at - first) / (last - first)))
 }
+
+/** The hour by which a usual day has sold its last, counted from the day's own midnight: 25 is one in the morning. */
+export function usualLastHour(hoursSold: readonly number[], closingHour: number): number | null {
+  if (hoursSold.length === 0) return null
+  return Math.max(...hoursSold.map((hour) => (hour < closingHour ? hour + 24 : hour))) + 1
+}

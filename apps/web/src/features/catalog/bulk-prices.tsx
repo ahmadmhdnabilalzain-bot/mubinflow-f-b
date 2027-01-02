@@ -17,7 +17,15 @@ import {
 } from '@/shared/ui'
 import { useMenuOptions } from './options.ts'
 import { PRICE_REFRESHES } from './price-refreshes.ts'
-import { NOW, onceOnly, plannedArrived, type When, WhenFields, whenBody } from './when-fields.tsx'
+import {
+  NOW,
+  onceOnly,
+  plannedArrived,
+  useSayReplaced,
+  type When,
+  WhenFields,
+  whenBody,
+} from './when-fields.tsx'
 
 const ROUNDING = [1, 25, 50, 100] as const
 
@@ -41,9 +49,11 @@ export function BulkPrices() {
   const menu = useApi(catalogApi.getMenu, { params: { id: menuId }, enabled: menuId !== '' })
   const preview = useAction(catalogApi.previewPrices)
   const [when, setWhen] = useState<When>(NOW)
+  const sayReplaced = useSayReplaced()
   const later = useAction(catalogApi.editItems, {
     refreshes: PRICE_REFRESHES,
-    onDone: ({ changed }) => {
+    onDone: ({ changed, replaced }) => {
+      sayReplaced(replaced)
       plannedArrived()
       toast('done', t('several.planned', { count: changed }))
       preview.reset()

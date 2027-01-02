@@ -25,6 +25,7 @@ import {
   legalLimits,
   limitsFor,
   RECHECK_MINUTES,
+  THAWING,
   timesProblem,
 } from '@mubinflow/uae-rules'
 import type { Selectable } from 'kysely'
@@ -35,8 +36,8 @@ import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { slotStatus, slotsOn } from '../domain/calendar.ts'
-import { judge, missingAnswer, type Problem, RECHECKED } from '../domain/judge.ts'
-import { checkFiles, currentBranch, own, type Text, today } from './shared.ts'
+import { judge, missingAnswer, type Problem, RECHECKED, timerMinutes } from '../domain/judge.ts'
+import { checkFiles, currentBranch, own, PENALTY_PARAMS, type Text, today } from './shared.ts'
 
 type PlanRow = Selectable<DB['compliance.checkPlan']>
 type LogRow = Selectable<DB['compliance.safetyLog']>
@@ -55,6 +56,39 @@ async function ownLimits(ctx: Ctx, branchId: string): Promise<z.output<typeof Ow
     .where('branchId', '=', branchId)
     .executeTakeFirst()
   return row ? OwnLimits.parse(row.value) : {}
+}
+
+const THAW_KEY = 'compliance.thawing'
+const ThawRule = z.object({ cookWithinHours: z.int().min(1).max(168) })
+/** A reheated food may not be cooled again. Cooked long enough ago, the same name is a new batch. */
+const REHEATED_MEMORY_HOURS = 12
+
+async function ownThawRule(ctx: Ctx, branchId: string) {
+  const row = await ctx.tx
+    .selectFrom('platform.setting')
+    .select('value')
+    .where('key', '=', THAW_KEY)
+    .where('branchId', '=', branchId)
+    .executeTakeFirst()
+  return row ? ThawRule.parse(row.value) : null
+}
+
+/** The venue's own figure for cooking thawed food, or the unsure one of the research until it confirms. */
+export async function thawRule(ctx: Ctx) {
+  const own = await ownThawRule(ctx, ctx.branch)
+  return {
+    cookWithinHours: own?.cookWithinHours ?? THAWING.cookWithinHours,
+    confirmed: own !== null,
+    source: THAWING.source,
+    confidence: THAWING.confidence,
+  }
+}
+
+export async function saveThawRule(ctx: Ctx, body: z.output<typeof ThawRule>) {
+  await ctx.saveSetting(THAW_KEY, body, ctx.branch)
+  await ctx.audit('compliance.thawing_changed', { entity: 'branch', entityId: ctx.branch, details: body })
+  await ctx.live('compliance.checks')
+  return { ok: true as const }
 }
 
 const planTitle = (plan: { kind: string; title: string | null; titleAr: string | null }): Text =>
@@ -94,6 +128,42 @@ interface DayState {
   tasks: Task[]
   rechecks: Today['rechecks']
   coolings: Today['coolings']
+  timers: Today['timers']
+}
+
+/** Food out of temperature or thawing that nobody has served, cooked or thrown away yet. */
+export async function openTimers(ctx: Ctx, branchId: string): Promise<Today['timers']> {
+  const logs = await logsOf(ctx, branchId)
+    .where('kind', 'in', ['holding', 'thawing'])
+    // Longer than any thawing time the setting allows.
+    .where('recordedAt', '>=', new Date(ctx.now.getTime() - 14 * 86_400_000).toISOString())
+    .orderBy('recordedAt')
+    .orderBy('id')
+    .execute()
+  const current = effective(logs)
+  const followed = new Set(logs.flatMap((l) => (l.followsId ? [l.followsId] : [])))
+  const thawHours = (await ownThawRule(ctx, branchId))?.cookWithinHours ?? THAWING.cookWithinHours
+  const open: Today['timers'] = [...current].flatMap(([id, log]) => {
+    const data = log.data as { stage?: string; startedAt?: string; storage?: 'hot' | 'chilled' }
+    if (data.stage !== 'start' || followed.has(id)) return []
+    const kind = log.kind as 'holding' | 'thawing'
+    const startedAt = data.startedAt ?? log.recordedAt
+    const storage = data.storage ?? null
+    return [
+      {
+        logId: id,
+        kind,
+        food: log.subject ?? '',
+        storage,
+        startedAt,
+        discardBy: new Date(
+          Date.parse(startedAt) + timerMinutes(kind, storage, thawHours) * 60_000,
+        ).toISOString(),
+      },
+    ]
+  })
+  // The most urgent first.
+  return open.sort((a, b) => a.discardBy.localeCompare(b.discardBy))
 }
 
 /** Everything about today's checks of a branch. */
@@ -210,7 +280,7 @@ async function dayState(ctx: Ctx, branch: Branch): Promise<DayState & { business
         roomTemperature: data.roomTemperature ?? false,
       }
     })
-  return { businessDay: day, tasks, rechecks, coolings }
+  return { businessDay: day, tasks, rechecks, coolings, timers: await openTimers(ctx, branch.id) }
 }
 
 /** For the readiness line: checks missed today, and failed ones nobody looked at again. */
@@ -332,7 +402,51 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
   let stage = input.stage ?? ((original?.data as { stage?: 'start' | 'mid' | 'end' })?.stage || null)
   let startedAt: string | undefined
   let roomTemperature = input.roomTemperature ?? false
-  if (kind === 'cooling') {
+  let storage = input.storage ?? (original?.data as { storage?: 'hot' | 'chilled' })?.storage ?? null
+  const method = input.method ?? (original?.data as { method?: string })?.method ?? null
+  const timed = kind === 'holding' || kind === 'thawing'
+  if (kind === 'cooling' && !original && !followsId && subject && !input.freshBatch) {
+    const reheated = await logsOf(ctx, branch.id)
+      .where('kind', '=', 'reheating')
+      .where(
+        'recordedAt',
+        '>=',
+        new Date(ctx.now.getTime() - REHEATED_MEMORY_HOURS * 3_600_000).toISOString(),
+      )
+      .execute()
+    const name = subject.trim().toLowerCase()
+    if (reheated.some((r) => r.subject?.trim().toLowerCase() === name)) {
+      throw invalid('never_recool', 'Reheated food is never cooled again. Throw it away.', { food: subject })
+    }
+  }
+  if (timed) {
+    stage ??= followsId ? 'end' : 'start'
+    if (stage === 'mid' || (stage === 'start') === !!followsId) {
+      throw invalid('wrong_stage', 'Continue one that was started')
+    }
+    if (followsId) {
+      const before = await oneLog(ctx, branch.id, followsId)
+      const data = before.data as { stage?: string; startedAt?: string; storage?: 'hot' | 'chilled' }
+      if (before.kind !== kind || data.stage !== 'start') {
+        throw invalid('wrong_stage', 'Continue one that was started')
+      }
+      startedAt = data.startedAt ?? before.recordedAt
+      storage = data.storage ?? null
+      subject = before.subject
+      if (!original) {
+        await ctx.lock(`compliance.log:${followsId}`)
+        const next = await logsOf(ctx, branch.id).where('followsId', '=', followsId).executeTakeFirst()
+        if (next) throw conflict('already_recorded', 'Someone already recorded this check')
+      }
+    } else {
+      if (!subject) throw invalid('food_needed', 'Write which food it is')
+      if (kind === 'holding' && storage !== 'hot' && storage !== 'chilled') {
+        throw invalid('storage_needed', 'Say if the food is kept hot or cold')
+      }
+      if (kind === 'thawing' && !method) throw invalid('method_needed', 'Say how it is thawing')
+      startedAt = original?.recordedAt ?? ctx.now.toISOString()
+    }
+  } else if (kind === 'cooling') {
     stage ??= followsId ? null : 'start'
     if (!stage || (stage === 'start') === !!followsId) {
       throw invalid('wrong_stage', 'Continue a cooling that was started')
@@ -362,7 +476,9 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
     tempTenthC: input.tempTenthC,
     passed: input.passed,
     minutes: input.minutes,
-    storage: input.storage,
+    storage,
+    emirate: branch.emirate,
+    thawHours: kind === 'thawing' ? (await thawRule(ctx)).cookWithinHours : undefined,
     stage,
     roomTemperature,
     sinceStart: startedAt
@@ -399,7 +515,9 @@ export async function recordCheck(ctx: Ctx, input: BodyOf<typeof complianceApi.r
       data: json({
         ...(stage ? { stage, startedAt, roomTemperature } : {}),
         ...(input.minutes === null || input.minutes === undefined ? {} : { minutes: input.minutes }),
-        ...(input.storage ? { storage: input.storage } : {}),
+        ...(storage ? { storage } : {}),
+        ...(method ? { method } : {}),
+        ...(input.freshBatch ? { freshBatch: true } : {}),
         ...(input.passed === null || input.passed === undefined ? {} : { passed: input.passed }),
         limits,
       }),
@@ -451,7 +569,7 @@ async function tellManager(
   await ctx.notify({
     kind: 'compliance.check_failed',
     severity: 'critical',
-    params: { check: check.en, checkAr: check.ar, subject: name ?? '' },
+    params: { check: check.en, checkAr: check.ar, subject: name ?? '', ...PENALTY_PARAMS },
     link: '/compliance/safety',
     permission: 'compliance.manage',
     branchId,

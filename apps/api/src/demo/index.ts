@@ -1,6 +1,7 @@
 import { identityApi } from '@mubinflow/contracts'
 import { addDays, daysBetween, localDate } from '@mubinflow/core'
 import { buildApp } from '../app.ts'
+import { allCompanyIds, markAsDemo } from '../modules/identity/index.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
 import { StaffDoor } from './attendance.ts'
@@ -17,6 +18,7 @@ import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { addPrinters } from './printers.ts'
+import { withoutWaiting } from './quick.ts'
 import { loseSomeSales, writeUpTheWeek } from './reports.ts'
 import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
@@ -105,19 +107,16 @@ export async function seedDemo(
     const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
     if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')
     const { company } = await new Client(app, { token: restaurant.token }).call(identityApi.me)
+    // The seller's own books and its other made-up customers are demos too.
+    const before = new Set(await allCompanyIds(app.services.db))
     await openConsole(app, clock, company.id)
+    const added = (await allCompanyIds(app.services.db)).filter((id) => !before.has(id))
+    await markAsDemo(app.services.db, [company.id, ...added])
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {
     await app.close()
   }
-}
-
-/** If the power fails half-way the demo is made again, so there is no need to wait for the disk at every step. */
-function withoutWaiting(databaseUrl: string): string {
-  const url = new URL(databaseUrl)
-  url.searchParams.set('options', '-c synchronous_commit=off')
-  return url.href
 }
 
 async function exists(app: Awaited<ReturnType<typeof buildApp>>): Promise<boolean> {

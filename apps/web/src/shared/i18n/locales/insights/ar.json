@@ -493,5 +493,16 @@
   "lost.portions": "حصص لم تُبَع",
   "lost.value": "القيمة",
   "report.brands": "حسب العلامة التجارية",
-  "about.brands": "مبيعات كل علامة تجارية."
+  "about.brands": "مبيعات كل علامة تجارية.",
+  "home.estimate": "تقديري",
+  "home.part_sales": "المبيعات",
+  "home.part_food": "المكوّنات",
+  "home.part_wages": "الأجور",
+  "home.part_wages_clock": "أجور من سجّلوا حضورهم",
+  "home.part_fixed": "الإيجار والتكاليف الجارية",
+  "home.part_fees": "الرسوم",
+  "home.even_unknown": "تظهر نقطة التعادل لليوم بعد أول بيع بهامش ربح.",
+  "home.even_reached": "بلغ اليوم نقطة التعادل الساعة {time}.",
+  "home.even_needs": "للوصول إلى التعادل اليوم: مبيعات بقيمة {amount}، أي {more} إضافية.",
+  "home.hint_send_home": "فكرة: إنهاء دوام أحد العاملين ({job}) الساعة {time} يوفّر {amount} من العمل الإضافي. القرار لك."
 }

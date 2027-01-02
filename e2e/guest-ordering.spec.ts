@@ -120,7 +120,7 @@ test('the owner sets up the online shop and somebody orders a delivery', async (
   await page.getByLabel('Area', { exact: true }).fill('Marina')
   await page.getByLabel('Area in Arabic').fill('المارينا')
   await page.getByLabel('Delivery fee').fill('10')
-  await page.getByRole('button', { name: 'Save' }).last().click()
+  await page.getByRole('button', { name: 'Save', exact: true }).last().click()
   await expect(page.getByRole('img', { name: 'QR code of your online shop' })).toBeVisible()
   await expectGoodPage(page)
 
@@ -562,4 +562,29 @@ test('a new code for a table stops a phone that scanned the old one', async ({ p
   })
   await expect(guest.getByText(/This table has a new code/)).toBeVisible({ timeout: 10_000 })
   await expect(dish(guest, 'Latte')).toHaveCount(0)
+})
+
+test('the menu filter calls a dish free of milk only where it was checked, and asks otherwise', async ({
+  page,
+  browser,
+}) => {
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  await guest.getByRole('button', { name: 'Filter' }).click()
+  // The venue states halal for nothing, so it is not offered.
+  await expect(dialog(guest).getByRole('button', { name: 'Halal' })).toHaveCount(0)
+  await dialog(guest).getByRole('button', { name: 'Milk', exact: true }).click()
+  await expectGoodPage(guest)
+  await dialog(guest).getByRole('button', { name: 'Show' }).click()
+  await expect(dish(guest, 'Margherita')).toHaveCount(0)
+  await expect(dish(guest, 'Latte')).toHaveCount(0)
+  await expect(guest.getByText(/dishes left out/)).toBeVisible()
+  await guest.getByRole('button', { name: 'Filter' }).click()
+  await dialog(guest).getByRole('button', { name: 'Milk', exact: true }).click()
+  await dialog(guest).getByRole('button', { name: 'Gluten', exact: true }).click()
+  await dialog(guest).getByRole('button', { name: 'Show' }).click()
+  // Nobody has checked the milk choices, so the latte is not called free of gluten.
+  await expect(dish(guest, 'Latte')).toContainText('Ask us')
+  await expect(dish(guest, 'Mojito')).not.toContainText('Ask us')
 })

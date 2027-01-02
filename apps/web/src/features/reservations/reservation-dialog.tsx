@@ -8,6 +8,7 @@ import {
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
+import { OccasionTasks } from '@/features/reservations/occasion-tasks'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -174,6 +175,7 @@ export function ReservationDialog({
           )}
         </dl>
         {r.ahead && open && <AheadForStaff reservation={r} />}
+        {r.occasion && open && <OccasionTasks id={r.id} />}
         {open && tables.data && (
           <div className="grid gap-2">
             <ChipGroup
