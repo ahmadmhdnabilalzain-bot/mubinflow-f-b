@@ -8,6 +8,7 @@ import { connectVenue, listConflicts, listServers, resolveConflict, takeBack } f
 import { nodeRoutes } from './http/node-routes.ts'
 import { trimChangeLog } from './infrastructure/change-log.ts'
 import { CloudLine } from './infrastructure/cloud-line.ts'
+import { forwardingGate } from './infrastructure/forward-gate.ts'
 import { VenueConnections } from './infrastructure/venue-connections.ts'
 
 /** The only file other modules may import from sync. */
@@ -63,7 +64,10 @@ export const syncModule: AppModule = {
     )
   },
   rawRoutes(app, services) {
-    if (services.config.nodeKind === 'cloud') {
+    const { nodeKind, primaryUrl } = services.config
+    if (nodeKind === 'cloud' && primaryUrl) {
+      services.gate = forwardingGate(primaryUrl)
+    } else if (nodeKind === 'cloud') {
       const open = connections(services)
       services.gate = open.gate
       nodeRoutes(app, services, open)

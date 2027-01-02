@@ -25,16 +25,18 @@ const databaseProcesses = () =>
     .filter((name) => /^\d+$/.test(name) && read(`/proc/${name}/comm`).trim() === 'postgres')
     .map(Number)
 
-export function watchMemory(serverPid: number, pool: Pool) {
+export function watchMemory(serverPids: number[], pool: Pool) {
+  const serverSeconds = () => serverPids.reduce((sum, pid) => sum + cpuSeconds(pid), 0)
   const peak = { serverMb: 0, databaseMb: 0, waiting: 0, oldestWaitingSeconds: 0 }
   const cpuFrom = {
-    server: cpuSeconds(serverPid),
+    server: serverSeconds(),
     database: new Map(databaseProcesses().map((p) => [p, cpuSeconds(p)])),
   }
   let databaseCpu = 0
   const last = new Map(cpuFrom.database)
   const sample = async () => {
-    peak.serverMb = Math.max(peak.serverMb, kb(`/proc/${serverPid}/status`, 'VmRSS') / 1024)
+    const serverKb = serverPids.reduce((sum, pid) => sum + kb(`/proc/${pid}/status`, 'VmRSS'), 0)
+    peak.serverMb = Math.max(peak.serverMb, serverKb / 1024)
     const all = databaseProcesses()
     // Shared pages are divided among the processes that share them, so that they are counted once.
     peak.databaseMb = Math.max(
@@ -60,7 +62,7 @@ export function watchMemory(serverPid: number, pool: Pool) {
       await sample()
       return {
         ...peak,
-        serverCpuSeconds: cpuSeconds(serverPid) - cpuFrom.server,
+        serverCpuSeconds: serverSeconds() - cpuFrom.server,
         databaseCpuSeconds: databaseCpu,
       }
     },
