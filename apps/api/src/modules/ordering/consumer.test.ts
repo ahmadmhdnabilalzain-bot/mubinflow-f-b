@@ -40,6 +40,9 @@ it('tells a guest the minimum charge, the service charge, the licence and the sh
     body: { minimumChargeFils: 5_000, termsEn: 'Our terms', returnsAr: 'سياسة الإرجاع' },
   })
 
+  const { rules } = await company.owner.call(reservationsApi.getRules)
+  await company.owner.call(reservationsApi.saveRules, { body: { ...rules, online: true } })
+
   const guest = t.anonymous()
   const shop = await guest.call(guestOrderingApi.shopInfo, { params: { branchId: company.branchId } })
   expect(shop).toMatchObject({

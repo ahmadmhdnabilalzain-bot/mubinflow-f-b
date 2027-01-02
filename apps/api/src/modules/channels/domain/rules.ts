@@ -77,7 +77,7 @@ export function dispatchBlock(
 export function middayBlocked(at: Date, consentOn: string | null, applies: boolean): boolean {
   if (!applies || !inMiddayBan(at)) return false
   const year = at.toISOString().slice(0, 4)
-  return !consentOn || !consentOn.startsWith(year)
+  return !consentOn?.startsWith(year)
 }
 
 /** Pay for trips and hours. Hours are paid to the minute. */
