@@ -28,8 +28,7 @@ export {
   startOnlinePayment,
 } from './application/online.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
-export { refundDeposit } from './application/refunds.ts'
-export { returnStoredMoney } from './application/refunds.ts'
+export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { cashRounding } from './application/settings.ts'
 
 async function checkOnPayments(ctx: Ctx) {

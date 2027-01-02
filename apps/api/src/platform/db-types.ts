@@ -2161,6 +2161,7 @@ export interface NightlifeAdmission {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  idAge: number | null
 }
 
 export interface NightlifeBottle {
@@ -2388,6 +2389,9 @@ export interface NightlifeShishaSession {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositPaymentId: string | null
+  depositFils: Generated<number>
+  depositState: Generated<'none' | 'held' | 'returned' | 'kept'>
 }
 
 export interface NightlifeTab {
@@ -2438,6 +2442,24 @@ export interface NightlifeVipBooking {
   orderId: string | null
   shortfall: Generated<'none' | 'charged' | 'waived'>
   createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeWalkOutDebt {
+  id: string
+  companyId: string
+  branchId: string
+  tabId: string
+  name: string
+  suppliedOn: string
+  amountFils: number
+  vatFils: number
+  state: Generated<'owed' | 'written_off' | 'collected'>
+  writtenOffOn: string | null
+  toldOn: string | null
+  createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -5552,6 +5574,7 @@ export interface DB {
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
   'nightlife.vipBooking': NightlifeVipBooking
+  'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport
   'operator.business': OperatorBusiness
   'operator.charge': OperatorCharge
