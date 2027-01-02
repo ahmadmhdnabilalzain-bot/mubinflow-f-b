@@ -62,6 +62,20 @@ export default function FeeStatementPage() {
                 {localName({ name: data.branchName, nameAr: data.branchNameAr })},{' '}
                 {t(`common:emirate.${data.emirate}`)}, {format.month(data.month)}
               </p>
+              {data.authority && (
+                <p className="mb-3">{t('fees.paid_to', { authority: localName(data.authority) })}</p>
+              )}
+              {data.freeFood && (
+                <p className="mb-3">
+                  {data.freeFood.excessFils === null
+                    ? t('fees.free_food_ask', { value: format.money(data.freeFood.valueFils) })
+                    : t('fees.free_food', {
+                        value: format.money(data.freeFood.valueFils),
+                        excess: format.money(data.freeFood.excessFils),
+                        fee: format.money(data.freeFood.feeFils ?? 0),
+                      })}
+                </p>
+              )}
               <div className="mb-4 grid gap-3 sm:grid-cols-3">
                 <Stat
                   label={t('fees.to_pay')}

@@ -10,24 +10,14 @@ import { Rate } from './rate.tsx'
 import { loadTexts, problemText, tools, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
 
-type Words = ReturnType<typeof tools>
-type Key = Parameters<Words['t']>[0]
-
-/**
- * The paper the law asks for is in Arabic whatever language the page is in, and here also in English. Made once both
- * are here: the page itself loads only the one it reads.
- */
-let pair: [english: Words, arabic: Words] | null = null
-const both = () => {
-  pair ??= [tools('en'), tools('ar')]
-  return pair
-}
+/** The paper the law asks for is in Arabic whatever language the page is in, and here also in English. */
+type Key = Parameters<ReturnType<typeof tools>['t']>[0]
 
 function Both({ k, params }: { k: Key; params?: Record<string, string | number> }) {
-  const [english, arabic] = both()
+  // Made while drawing: the texts of the two languages are not there when this file is first read.
   return (
     <>
-      <bdi lang="en">{english.t(k, params)}</bdi> / <bdi lang="ar">{arabic.t(k, params)}</bdi>
+      <bdi lang="en">{tools('en').t(k, params)}</bdi> / <bdi lang="ar">{tools('ar').t(k, params)}</bdi>
     </>
   )
 }
@@ -70,9 +60,10 @@ export function Receipt({ token }: { token: string }) {
     api.receipt(token).then(setReceipt, setError)
   }, [token])
   useEffect(load, [load])
-  const [worded, setWorded] = useState(false)
+  // A receipt is read in both languages, so it waits for both.
+  const [bilingual, setBilingual] = useState(false)
   useEffect(() => {
-    Promise.all([loadTexts('en'), loadTexts('ar')]).then(() => setWorded(true))
+    Promise.all([loadTexts('en'), loadTexts('ar')]).then(() => setBilingual(true))
   }, [])
   useBrand(receipt?.brand)
   if (error) {
@@ -85,7 +76,7 @@ export function Receipt({ token }: { token: string }) {
       </div>
     )
   }
-  if (!receipt || !worded) return <p className="py-8 text-center">{x.t('loading')}</p>
+  if (!receipt || !bilingual) return <p className="py-8 text-center">{x.t('loading')}</p>
   const { seller, totals, buyer } = receipt
   const emirate = `emirate.${seller.emirate}` as keyof typeof commonEn
   const registered = receipt.kind !== 'receipt'

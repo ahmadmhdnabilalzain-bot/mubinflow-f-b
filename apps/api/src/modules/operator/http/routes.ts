@@ -1,5 +1,6 @@
 import {
   customersApi,
+  demosApi,
   leavingApi,
   licenceApi,
   operatorAuthApi,
@@ -18,6 +19,7 @@ import { accountIn, asState } from '../application/account.ts'
 import { chargeInvoice } from '../application/billing.ts'
 import { ensureSeller, saveBooksLogin, saveSellerBusiness, sellerBusiness } from '../application/business.ts'
 import * as customers from '../application/customers.ts'
+import { demos, makeDemo } from '../application/demos.ts'
 import * as leaving from '../application/leaving.ts'
 import * as licence from '../application/licence.ts'
 import * as notices from '../application/notices.ts'
@@ -61,8 +63,12 @@ export function operatorRoutes(implement: Implement): void {
   console(resellerApi.createReseller, (ctx, { body }) => resellers.createReseller(ctx, body))
   console(resellerApi.endReseller, (ctx, { params }) => resellers.endReseller(ctx, params.id))
 
+  console(demosApi.demos, (ctx) => demos(ctx))
+  console(demosApi.makeDemo, (ctx, { body }) => makeDemo(ctx, body.kind))
+
   console(customersApi.listCustomers, (ctx) => customers.listCustomers(ctx))
   console(customersApi.customer, (ctx, { params }) => customers.customer(ctx, params.id))
+  console(customersApi.restoreDrills, (ctx) => customers.restoreDrills(ctx))
   console(customersApi.createCustomer, async (ctx, { body }) => {
     ctx.require('customers_create')
     const { id } = await customers.createCustomer(ctx.services, body, ctx.services.side)

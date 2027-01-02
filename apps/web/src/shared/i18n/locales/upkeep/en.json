@@ -95,7 +95,7 @@
   "advice.certificate.renewal_failed": "Check the internet. It is tried again by itself.",
   "notice.backup_old": "No good backup for more than a day. Open Health to see what to do.",
   "notice.backup_failed": "The backup failed. Open Health to see what to do.",
-  "notice.restore_failed": "A backup could not be put back in the nightly test.",
+  "notice.restore_failed": "A backup could not be put back as it was saved.",
   "notice.copy_failed": "The copy of the backup away from this computer failed.",
   "notice.update_failed": "A new version did not start. The version before it runs again.",
   "notice.venue_backup_old": "{name}: no good backup since {when}.",
@@ -184,5 +184,13 @@
   "audit.help_allowed": "Allowed what support asked",
   "audit.help_refused": "Refused what support asked",
   "errors.support_only": "Only support asks for this.",
-  "errors.help_gone": "This request is over."
+  "errors.help_gone": "This request is over.",
+  "check.drill": "Restore drill",
+  "health.drill.passed": "The backup was put back beside the database and every total matched, {when}.",
+  "health.drill.failed": "The restore drill of {when} found a difference.",
+  "health.drill.old": "The last restore drill was {when}.",
+  "health.drill.never": "No restore drill has run yet.",
+  "advice.drill.failed": "Do not rely on these backups. Ask for help today; the report is in the backup folder, under drills.",
+  "advice.drill.old": "It runs after the nightly backup, once a month. Leave the computer on overnight.",
+  "advice.drill.never": "The first one runs after the first nightly backup."
 }

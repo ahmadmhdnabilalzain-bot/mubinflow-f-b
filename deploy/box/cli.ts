@@ -22,7 +22,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { command, migrate } from './app.ts'
-import { backupsIn, fetchCopy, nightly, restore } from './backup.ts'
+import { backupsIn, drill, fetchCopy, nightly, restore } from './backup.ts'
 import { createCluster, isRunning, startCluster, stopCluster } from './database.ts'
 import { localAddress } from './dns.ts'
 import { choosePorts } from './ports.ts'
@@ -259,6 +259,10 @@ async function main(): Promise<void> {
   if (verb === 'backup') {
     await withDatabase(settings, () => nightly(settings))
     say(`Saved ${backupsIn(folders(settings.home).backups).at(-1)}`)
+  } else if (verb === 'drill') {
+    const { passed, report } = await withDatabase(settings, () => drill(settings, argument))
+    say(report)
+    if (!passed) process.exitCode = 1
   } else if (verb === 'restore') {
     if (!argument) throw new Error(`Name a backup: ${backupsIn(folders(settings.home).backups).join(', ')}`)
     await withDatabase(settings, () => putBack(settings, currentRelease(settings), argument))
@@ -286,7 +290,7 @@ async function main(): Promise<void> {
       say(`${line.at}  ${line.kind}  ${line.ok ? 'ok' : 'FAILED'}  ${line.detail}`)
     }
   } else {
-    throw new Error('Use: setup, run, backup, restore, unlock, move-out or status')
+    throw new Error('Use: setup, run, backup, drill, restore, unlock, move-out or status')
   }
 }
 

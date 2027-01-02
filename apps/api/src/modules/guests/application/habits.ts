@@ -10,6 +10,7 @@ import { stableId } from '../infrastructure/stable.ts'
 import { earnTerms, settleInvoice } from './loyalty.ts'
 import { isOwnStaff } from './own-staff.ts'
 import { lockGuest, resolveGuest } from './profiles.ts'
+import { settleReferral, settleReferralOfInvoice } from './referrals.ts'
 
 export const DEFAULT_RHYTHM: RhythmSettings = {
   minVisits: 4,
@@ -179,6 +180,7 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
     .onConflict((c) => c.doNothing())
     .execute()
   await settleInvoice(ctx, invoice.id)
+  await settleReferral(ctx, guest.id)
   await recalculate(ctx, guest.id)
 }
 
@@ -204,6 +206,7 @@ export async function recordCreditNote(ctx: Ctx, note: CreditNoteDocument): Prom
   if (!fact) return
   await lockGuest(ctx, fact.guestId)
   await settleInvoice(ctx, note.invoiceId)
+  await settleReferralOfInvoice(ctx, note.invoiceId)
   await recalculate(ctx, fact.guestId)
 }
 

@@ -18,6 +18,7 @@ import {
   sendSignInCode,
   sendStaffAlert,
 } from './application/outbox.ts'
+import { forgetOldMessages } from './application/retention.ts'
 import { isOnDoNotCall } from './application/texts.ts'
 import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
 
@@ -57,7 +58,10 @@ export const inboxModule: AppModule = {
     inboxWebhooks(app, services)
   },
   handlers: listeners,
-  schedules: [{ name: 'inbox.campaigns', every: { minutes: 5 }, each: 'company', run: sendCampaigns }],
+  schedules: [
+    { name: 'inbox.retention', every: { day: '04:00' }, each: 'branch', run: forgetOldMessages },
+    { name: 'inbox.campaigns', every: { minutes: 5 }, each: 'company', run: sendCampaigns },
+  ],
   start: async (services) => startDelivery(services),
 }
 // For the connections page: which text message companies can be chosen.

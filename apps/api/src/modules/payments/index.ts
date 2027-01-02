@@ -1,12 +1,13 @@
 import type { Ctx } from '../../platform/context.ts'
 import { conflict } from '../../platform/errors.ts'
 import { type AppModule, on, onArrival } from '../../platform/module.ts'
+import { runsThisBranch } from '../../platform/responsibility.ts'
 import { guardSplit } from '../ordering/index.ts'
 import { describePaymentsApprovals } from './application/approval-subjects.ts'
 import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { reservedFils } from './application/money.ts'
-import { checkBack } from './application/online.ts'
+import { checkBack, closeOpenPayments } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
@@ -99,6 +100,10 @@ export const paymentsModule: AppModule = {
     onArrival(['payments.gateway_event'], 'payments.gateway_news', (ctx, { table, ids }) =>
       newsArrived(ctx, table, ids),
     ),
+    // A bill that is paid takes no more: its other payment pages are closed at the companies.
+    on('ordering.check_closed', 'payments.close_open_pages', async (ctx, { checkId }) => {
+      if (await runsThisBranch(ctx)) await closeOpenPayments(ctx, checkId)
+    }),
   ],
   schedules: [
     { name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments },

@@ -663,5 +663,19 @@
   "audit.review_account_saved": "ربط موقع تقييمات",
   "audit.review_account_removed": "أزال موقع التقييمات",
   "audit.review_answered": "وافق على الرد على تقييم",
-  "notice.bad_review": "تقييم عام بمقدار {count} من 5"
+  "notice.bad_review": "تقييم عام بمقدار {count} من 5",
+  "loyalty.friends": "دعوة صديق",
+  "loyalty.friends_body": "خصم على فاتورة لاحقة للطرفين، بعد أن يثبت ضيف جديد رقمه ويدفع أول فاتورة. إذا كان المبلغان صفراً فالميزة متوقفة.",
+  "loyalty.friends_member": "للعضو",
+  "loyalty.friends_friend": "للصديق",
+  "loyalty.friends_min": "أقل قيمة لأول فاتورة تُحتسب",
+  "loyalty.friends_max": "عدد الأصدقاء المكافأ عليهم لكل عضو شهرياً",
+  "loyalty.friends_so_far": "عدد الأصدقاء المدعوين: {count}. قيمة الخصم الممنوح: {amount}.",
+  "join.invited": "دعاك صديق. سجّل، وبعد أول فاتورة لك بقيمة {min} أو أكثر تحصل على خصم {amount} على فاتورة لاحقة.",
+  "join.friend_title": "ادعُ صديقاً",
+  "join.friend_body": "أرسل له رابطك. تحصل على خصم {amount} بعد أول فاتورة له.",
+  "join.friend_copy": "نسخ رابطي",
+  "join.friend_copied": "نُسخ الرابط",
+  "join.confirm_body_plain": "أرسلنا رمزًا إلى رقمك. أدخله لتأكيد أن الرقم رقمك.",
+  "join.confirm_later_plain": "يمكنك إغلاق هذه الصفحة. تم تسجيلك، لكن مكافأة دعوة الصديق تحتاج إلى الرمز."
 }

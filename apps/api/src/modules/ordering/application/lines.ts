@@ -5,7 +5,7 @@ import {
   OrderLineInput,
   type OrderLineRequest,
 } from '@mubinflow/contracts'
-import { allocate } from '@mubinflow/core'
+import { allocate, mainSupplyCategory } from '@mubinflow/core'
 import { SERVING } from '@mubinflow/uae-rules'
 import type { Insertable } from 'kysely'
 import type { z } from 'zod'
@@ -25,6 +25,7 @@ import {
 } from '../../catalog/index.ts'
 import { mayServe, porkStatusHere } from '../../compliance/index.ts'
 import { assertSelling } from '../../identity/index.ts'
+import { taxChoices } from '../../tax/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { bringAllergensUpToDate } from './allergens.ts'
 import { soldItems } from './kitchen.ts'
@@ -119,6 +120,7 @@ export async function priceLines(
     guestTags: guest?.tags,
   }
   let resolved = await resolveLines(ctx, { ...who, lines: requests })
+  const { compositeSupply } = await taxChoices(ctx)
   if (avoids.length > 0) {
     requests = requests.map((r, i) => {
       const line = resolved[i]
@@ -205,7 +207,15 @@ export async function priceLines(
         })),
       ),
       grossFils: line.grossFils,
-      vatCategory: line.item.vatCategory,
+      vatCategory:
+        (compositeSupply === 'main_part' &&
+          mainSupplyCategory(
+            line.parts.map((p) => ({
+              vatCategory: p.item.vatCategory,
+              valueFils: p.item.priceFils + p.surchargeFils,
+            })),
+          )) ||
+        line.item.vatCategory,
       allergens: line.allergens,
       containsAlcohol: dishes.some((d) => d.item.containsAlcohol),
       minAge: ages.length ? Math.max(...ages) : null,

@@ -798,6 +798,13 @@ export const orderingApi = {
     body: z.object({ guestId: Id }),
     response: Order,
   }),
+  boughtTogether: endpoint({
+    method: 'GET',
+    path: '/ordering/bought-together',
+    summary: 'For each dish, what is most often bought with it in this branch',
+    ...take,
+    response: z.object({ items: z.record(Id, z.array(Id)) }),
+  }),
   addLines: endpoint({
     method: 'POST',
     path: '/ordering/orders/:id/lines',

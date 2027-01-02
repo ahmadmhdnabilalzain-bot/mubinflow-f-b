@@ -171,3 +171,18 @@ export async function guestsByDay(ctx: Ctx, from: string, to: string): Promise<M
     .execute()
   return new Map(rows.map((r) => [r.businessDay, Number(r.guests)]))
 }
+
+/** Parties that waited for a table and left without one, from one business day to another. */
+export async function turnedAway(ctx: Ctx, from: string, to: string) {
+  const row = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select((eb) => [eb.fn.countAll<string>().as('parties'), eb.fn.sum<string>('partySize').as('guests')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', from)
+    .where('businessDay', '<=', to)
+    .where('source', '=', 'walk_in')
+    .where('status', 'in', ['cancelled', 'no_show'])
+    .where('seatedAt', 'is', null)
+    .executeTakeFirstOrThrow()
+  return { parties: Number(row.parties), guests: Number(row.guests ?? 0) }
+}

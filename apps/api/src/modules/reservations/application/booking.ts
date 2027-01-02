@@ -9,12 +9,12 @@ import type {
   StatusAction,
   WaitlistInput,
 } from '@mubinflow/contracts'
-import { addDays, UAE_OFFSET_MINUTES } from '@mubinflow/core'
+import { addDays, normalisePhone, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import type { Updateable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { blockedGuests } from '../../guests/index.ts'
+import { blockedGuests, guestByPhone } from '../../guests/index.ts'
 import { nightOn } from '../../nightlife/index.ts'
 import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
 import { takesOnline } from '../../payments/index.ts'
@@ -35,7 +35,7 @@ import {
 } from '../domain/availability.ts'
 import { amountsOf } from '../domain/spend.ts'
 import { nextStatus } from '../domain/status.ts'
-import { linkGuest } from '../infrastructure/guests.ts'
+import { type GuestDetails, linkGuest } from '../infrastructure/guests.ts'
 import { lateHours, type Row, spendOf, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
 import { endAhead } from './ahead.ts'
 import { NOT_PAID } from './expiry.ts'
@@ -192,8 +192,37 @@ export interface BookOptions {
   holdKey?: string | undefined
   ageConfirmed?: number | undefined
   email?: string | undefined
+  /** Booked on the page: whether the number was shown to be the guest's, and the address it came from. */
+  phone?: PhoneProof | undefined
   /** Booked on the page: what has to be paid must be paid before this many minutes are over. */
   payWithinMinutes?: number | undefined
+}
+
+export interface PhoneProof {
+  proven: boolean
+  madeFrom: string
+}
+
+/**
+ * The profile a booking belongs to. A number nobody has shown to be theirs joins no profile: otherwise anybody could
+ * put bookings and no-shows on a guest by typing their number. It joins once the party is here.
+ */
+const profileFor = (ctx: Ctx, details: GuestDetails, proof: PhoneProof | undefined) =>
+  proof && !proof.proven ? null : linkGuest(ctx, details)
+
+/**
+ * The party is here. A number nobody has a profile for gets one. A number somebody else already holds stays off the
+ * booking: its passes, credit and points would be offered at this table. Staff add the guest once they know them.
+ */
+async function newProfileFor(ctx: Ctx, row: Row): Promise<string | null> {
+  const number = row.phone ? normalisePhone(row.phone) : null
+  if (!number || (await guestByPhone(ctx, number))) return null
+  return linkGuest(ctx, {
+    name: row.name,
+    phone: number,
+    language: row.language as 'en' | 'ar',
+    source: row.source,
+  })
 }
 
 export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}): Promise<Reservation> {
@@ -227,12 +256,11 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       ? new Date(ctx.now.getTime() + options.payWithinMinutes * MINUTE).toISOString()
       : null
   const guestId = input.phone
-    ? await linkGuest(ctx, {
-        name: input.name,
-        phone: input.phone,
-        language: input.language,
-        source: input.source,
-      })
+    ? await profileFor(
+        ctx,
+        { name: input.name, phone: input.phone, language: input.language, source: input.source },
+        options.phone,
+      )
     : null
   const row = await ctx.tx
     .insertInto('reservations.reservation')
@@ -251,13 +279,16 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       phone: input.phone ?? null,
       language: input.language,
       guestId,
+      madeFrom: options.phone?.madeFrom ?? null,
+      phoneProven: options.phone?.proven ?? true,
       notes: input.notes || null,
       allergies: [...new Set(input.allergies)],
       occasion: input.occasion ?? null,
       highChairs: input.highChairs,
       seating: input.seating,
       smoking: input.smoking,
-      marketingConsent: input.marketingConsent,
+      // Nobody gives consent for a number that may not be theirs.
+      marketingConsent: input.marketingConsent && (options.phone?.proven ?? true),
       overbooked: force,
       timeGivenAt: ctx.now.toISOString(),
       linkKey: newLinkKey(),
@@ -289,7 +320,10 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
 
 /** Tells the staff when somebody on the do-not-serve list is coming, however the booking was made. */
 async function flagBlocked(ctx: Ctx, row: Row): Promise<boolean> {
-  if (!row.guestId || !(await blockedGuests(ctx, [row.guestId])).has(row.guestId)) return false
+  // Also for a number nobody has proven: the warning goes to staff only, and nothing is written on the profile.
+  const number = row.guestId || !row.phone ? null : normalisePhone(row.phone)
+  const guestId = row.guestId ?? (number ? await guestByPhone(ctx, number) : null)
+  if (!guestId || !(await blockedGuests(ctx, [guestId])).has(guestId)) return false
   await ctx.notify({
     kind: 'reservations.blocked_guest',
     severity: 'warning',
@@ -591,6 +625,9 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
       })
     }
   }
+  if ((input.action === 'seat' || input.action === 'arrive') && !row.guestId && row.phone) {
+    values.guestId = await newProfileFor(ctx, row)
+  }
   const after = await update(ctx, id, values)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
   if (input.action === 'cancel' || input.action === 'no_show') {
@@ -671,12 +708,17 @@ async function insertNow(
     tableIds: string[]
     quotedMinutes: number | null
     duration: number
+    phone?: PhoneProof | undefined
   },
 ): Promise<Row> {
   const name = input.name?.trim() || (input.language === 'ar' ? 'بدون حجز' : 'Walk-in')
   const guestId =
     input.phone && input.name
-      ? await linkGuest(ctx, { name, phone: input.phone, language: input.language, source: 'walk_in' })
+      ? await profileFor(
+          ctx,
+          { name, phone: input.phone, language: input.language, source: 'walk_in' },
+          values.phone,
+        )
       : null
   const now = ctx.now.toISOString()
   const seated = values.status === 'seated'
@@ -697,6 +739,8 @@ async function insertNow(
       phone: input.phone ?? null,
       language: input.language,
       guestId,
+      madeFrom: values.phone?.madeFrom ?? null,
+      phoneProven: values.phone?.proven ?? true,
       notes: input.notes || null,
       allergies: [...new Set(input.allergies)],
       occasion: input.occasion ?? null,
@@ -742,12 +786,17 @@ export async function walkIn(ctx: Ctx, input: PartyInput): Promise<Reservation> 
   return toReservation(row, { blocked: await flagBlocked(ctx, row) })
 }
 
-export async function addToWaitlist(ctx: Ctx, input: WaitlistInput): Promise<Reservation> {
+export async function addToWaitlist(
+  ctx: Ctx,
+  input: WaitlistInput,
+  proof?: PhoneProof,
+): Promise<Reservation> {
   await lockBook(ctx)
   const rules = await loadRules(ctx)
   const quote = await quoteWait(ctx, input.partySize)
   const row = await insertNow(ctx, input, {
     status: 'waiting',
+    phone: proof,
     tableIds: [],
     quotedMinutes: quote.minutes,
     duration: stayMinutes(rules, input.partySize),

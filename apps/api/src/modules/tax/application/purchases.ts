@@ -1,6 +1,6 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import { applyRate, reverseCharged } from '@mubinflow/core'
-import { VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { vatRateOn } from '@mubinflow/uae-rules'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
@@ -45,7 +45,7 @@ const record = async (ctx: Ctx, { lines, ...purchase }: Purchase) => {
 }
 
 export async function purchaseFromBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
-  const rc = bill.reverseCharge ? reverseCharged(bill.lines, VAT_RATE_BP) : null
+  const rc = bill.reverseCharge ? reverseCharged(bill.lines, vatRateOn(bill.date)) : null
   await record(ctx, {
     sourceType: 'bill',
     sourceId: bill.billId,
@@ -72,6 +72,7 @@ export async function purchaseFromCredit(
         .selectFrom('tax.purchase')
         .select([
           'number',
+          'date',
           'party',
           'supplierTrn',
           'vatFils',
@@ -86,7 +87,7 @@ export async function purchaseFromCredit(
     : null
   // VAT that was never claimed is not given back.
   const claimable = bill && bill.recoverableVatFils === 0 ? 0 : (credit.recoverableVatFils ?? credit.vatFils)
-  const rcVat = bill?.reverseCharge ? applyRate(credit.netFils, VAT_RATE_BP) : 0
+  const rcVat = bill?.reverseCharge ? applyRate(credit.netFils, vatRateOn(bill.date)) : 0
   await record(ctx, {
     sourceType: 'supplier_credit',
     reverseCharge: bill?.reverseCharge ?? null,

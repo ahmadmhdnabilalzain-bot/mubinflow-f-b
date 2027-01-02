@@ -98,6 +98,25 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
             checked={rules.online}
             onChange={(online) => set({ online })}
           />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField
+              label={t('rules.confirm_phone')}
+              hint={t('rules.confirm_phone_hint')}
+              value={rules.confirmPhone}
+              onChange={(e) => set({ confirmPhone: e.target.value as BookingRules['confirmPhone'] })}
+              options={(['never', 'busy', 'always'] as const).map((v) => ({
+                value: v,
+                label: t(`rules.confirm_${v}`),
+              }))}
+            />
+            {rules.confirmPhone === 'busy' && (
+              <NumberField
+                label={t('rules.busy_per_hour')}
+                value={rules.busyPerHour}
+                onChange={(n) => set({ busyPerHour: n || 1 })}
+              />
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-3">
             <p dir="ltr" className="min-w-0 break-all text-ink-soft" data-testid="booking-url">
               {url}

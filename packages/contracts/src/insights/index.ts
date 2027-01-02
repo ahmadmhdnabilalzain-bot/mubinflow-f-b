@@ -309,6 +309,28 @@ export type ReportScheduleInput = z.infer<typeof ReportScheduleInput>
 export const ReportSchedule = ReportScheduleInput.extend({ id: Id })
 export type ReportSchedule = z.infer<typeof ReportSchedule>
 
+export const LostSales = z.object({
+  /** Dishes that were off sale, the costliest first. */
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      minutesOut: z.int(),
+      /** Milli portions it usually sells in that time. */
+      qty: z.int(),
+      /** Before VAT. Null when no earlier week can be compared. */
+      fils: z.int().nullable(),
+    }),
+  ),
+  /** Cancelled after the kitchen had kept them past their time. */
+  kitchen: z.object({ lines: z.int(), fils: z.int() }),
+  /** Parties that waited for a table and left. Null value when no guest spend is known. */
+  tables: z.object({ parties: z.int(), guests: z.int(), fils: z.int().nullable() }),
+  totalFils: z.int(),
+})
+export type LostSales = z.infer<typeof LostSales>
+
 export const DemandDish = z.object({
   menuItemId: Id,
   name: z.string(),
@@ -392,6 +414,56 @@ export const MarginWhatIfQuery = z.object({
   priceId: Id.optional(),
   priceBp: ChangeBp.optional(),
 })
+
+export const VenuePlanQuery = z.object({
+  /** The branch the plans are about. Left out: the first the person may see. */
+  branchId: Id.optional(),
+  /** The hour it would open, in the UAE. */
+  opensAt: z.coerce.number().int().min(0).max(23).optional(),
+  wageBp: z.coerce.number().int().min(-5_000).max(10_000).optional(),
+  /** A new branch as large as this share of the chosen one. */
+  sizeBp: z.coerce.number().int().min(1_000).max(30_000).optional(),
+  /** Its rent and other costs for four weeks. Left out: the same share of the chosen branch's. */
+  otherFils: z.coerce.number().int().min(0).max(1_000_000_000).optional(),
+  setUpFils: z.coerce.number().int().min(0).max(10_000_000_000).optional(),
+})
+export type VenuePlanQuery = z.infer<typeof VenuePlanQuery>
+
+const PlanWeeks = z.object({
+  salesFils: z.int(),
+  foodFils: z.int(),
+  staffFils: z.int(),
+  otherFils: z.int(),
+  leftFils: z.int(),
+})
+
+export const VenuePlan = z.object({
+  branchId: Id,
+  from: z.iso.date(),
+  to: z.iso.date(),
+  tradingDays: z.int(),
+  /** Four weeks from the books. */
+  weeks: PlanWeeks,
+  /** Null when nothing was sold: then no hour is known. */
+  opensAt: z.int().nullable(),
+  closesAt: z.int().nullable(),
+  hours: z
+    .object({
+      opensAt: z.int(),
+      changeFils: z.int().nullable(),
+      salesChangeFils: z.int().nullable(),
+      staffChangeFils: z.int(),
+      breakEvenPerDayFils: z.int().nullable(),
+      /** actual: what those hours sold. branch: from a branch already open then. unknown: nothing says. */
+      from: z.enum(['actual', 'branch', 'unknown']),
+    })
+    .nullable(),
+  wages: z
+    .object({ costFils: z.int(), moreSalesFils: z.int().nullable(), priceBp: z.int().nullable() })
+    .nullable(),
+  newBranch: PlanWeeks.extend({ paybackMonths: z.int().nullable() }).nullable(),
+})
+export type VenuePlan = z.infer<typeof VenuePlan>
 
 const Choice = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
 
@@ -519,7 +591,129 @@ export const Answer = z.object({
 })
 export type Answer = z.infer<typeof Answer>
 
+export const CameraSettings = z.object({
+  /** One line for each camera. The address holds [start], [end], [start_unix], [end_unix], [date] or [time]. */
+  cameras: z
+    .array(z.object({ name: z.string().trim().min(1).max(40), pattern: z.string().trim().min(8).max(500) }))
+    .max(12),
+  minutesBefore: z.int().min(0).max(30),
+  minutesAfter: z.int().min(0).max(30),
+})
+export type CameraSettings = z.infer<typeof CameraSettings>
+
+export const CameraEvent = z.object({
+  about: z.enum(['void', 'refund', 'drawer', 'difference']),
+  ref: Id,
+  /** For a drawer opening or a cash difference, which the till's screens name themselves. */
+  branchId: Id.optional(),
+  at: IsoDateTime.optional(),
+})
+export type CameraEvent = z.infer<typeof CameraEvent>
+
+export const ContestInput = z.object({
+  name: z.string().trim().min(2).max(80),
+  prize: z.string().trim().min(2).max(120),
+  /** sales: money sold without VAT. dishes: portions of the chosen dishes. Alcohol counts in neither. */
+  metric: z.enum(['sales', 'dishes']),
+  itemIds: z.array(Id).max(100).default([]),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+})
+export type ContestInput = z.input<typeof ContestInput>
+
+const Place = z.object({ place: z.int(), name: z.string(), nameAr: z.string().nullable() })
+const contestFields = {
+  id: Id,
+  name: z.string(),
+  prize: z.string(),
+  metric: z.enum(['sales', 'dishes']),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+  state: z.enum(['coming', 'running', 'over']),
+}
+export const Contest = z.object({
+  ...contestFields,
+  itemIds: z.array(Id),
+  standings: z.array(Place.extend({ userId: Id, score: z.number() })),
+})
+export type Contest = z.infer<typeof Contest>
+export const MyContest = z.object({
+  ...contestFields,
+  mine: z.object({ place: z.int(), score: z.number() }).nullable(),
+  /** Null: a colleague's money, which only the manager sees. */
+  places: z.array(Place.extend({ score: z.number().nullable() })),
+})
+export type MyContest = z.infer<typeof MyContest>
+
 export const insightsApi = {
+  contests: endpoint({
+    method: 'GET',
+    path: '/insights/contests',
+    summary: 'The staff contests of this branch and their standings',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    response: z.array(Contest),
+  }),
+  saveContest: endpoint({
+    method: 'PUT',
+    path: '/insights/contests/:id',
+    summary: 'Start or change a staff contest',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    params: IdParams,
+    body: ContestInput,
+    response: Ok,
+  }),
+  removeContest: endpoint({
+    method: 'DELETE',
+    path: '/insights/contests/:id',
+    summary: 'Remove a staff contest',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  myContests: endpoint({
+    method: 'GET',
+    path: '/insights/my-contests',
+    summary: 'The contests I am in, and my place',
+    access: 'session',
+    scope: 'branch',
+    response: z.array(MyContest),
+  }),
+  cameraSettings: endpoint({
+    method: 'GET',
+    path: '/insights/cameras',
+    summary: 'The camera addresses of this branch',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    response: CameraSettings,
+  }),
+  saveCameraSettings: endpoint({
+    method: 'PUT',
+    path: '/insights/cameras',
+    summary: 'Write the camera addresses of this branch',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    body: CameraSettings,
+    response: Ok,
+  }),
+  camerasHere: endpoint({
+    method: 'GET',
+    path: '/insights/cameras/count',
+    summary: 'Whether this branch has cameras to open',
+    access: 'insights.cameras',
+    scope: 'branch',
+    response: z.object({ count: z.int() }),
+  }),
+  openCameras: endpoint({
+    method: 'POST',
+    path: '/insights/cameras/open',
+    summary: 'Links into the cameras at the minute of an event, written in the log',
+    access: 'insights.cameras',
+    body: CameraEvent,
+    response: z.object({ links: z.array(z.object({ name: z.string(), url: z.string() })) }),
+  }),
   schedules: endpoint({
     method: 'GET',
     path: '/insights/schedules',
@@ -602,6 +796,22 @@ export const insightsApi = {
     access: 'stock.view_cost',
     query: MarginWhatIfQuery,
     response: WhatIfResult,
+  }),
+  lost: endpoint({
+    method: 'GET',
+    path: '/insights/lost',
+    summary: 'What was not sold because a dish was out, the kitchen too slow or no table was free',
+    access: 'insights.view',
+    query: BranchQuery.extend({ from: z.iso.date(), to: z.iso.date() }),
+    response: LostSales,
+  }),
+  plan: endpoint({
+    method: 'GET',
+    path: '/insights/plan',
+    summary: 'Other opening hours, other wages or one more branch, tried against the last four weeks',
+    access: 'ledger.view',
+    query: VenuePlanQuery,
+    response: VenuePlan,
   }),
   branchCauses: endpoint({
     method: 'GET',

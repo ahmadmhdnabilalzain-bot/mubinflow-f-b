@@ -10,6 +10,7 @@ import { supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { askIfSaved, mayRepeat, savedSince } from '../../../platform/sent-again.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
@@ -118,6 +119,43 @@ export async function getOrder(ctx: Ctx, id: string) {
   }
 }
 
+/** What an order asks for in one line, to tell whether another is equal. */
+const goodsOf = (lines: readonly { ingredientId: string; packName: string; packs: number }[]) =>
+  lines
+    .map((l) => [l.ingredientId, l.packName, l.packs].join(' '))
+    .sort()
+    .join()
+
+/** Asks when an equal order of the last minutes is news to the screen that sends. */
+async function askAboutEqual(ctx: Ctx, input: z.output<typeof OrderInput>) {
+  if (!mayRepeat(input)) return
+  const recent = await ctx.tx
+    .selectFrom('purchasing.order')
+    .select(['id', 'sendingKey', 'createdAt as at', 'sentByName as by'])
+    .where('branchId', '=', ctx.branch)
+    .where('supplierId', '=', input.supplierId)
+    .where('status', '!=', 'cancelled')
+    .where('createdAt', '>=', savedSince(ctx))
+    .orderBy('createdAt', 'desc')
+    .execute()
+  if (recent.length === 0) return
+  const lines = await ctx.tx
+    .selectFrom('purchasing.orderLine')
+    .select(['orderId', 'ingredientId', 'packName', 'packs'])
+    .where(
+      'orderId',
+      'in',
+      recent.map((r) => r.id),
+    )
+    .execute()
+  const linesOf = Map.groupBy(lines, (l) => l.orderId)
+  const goods = goodsOf(input.lines)
+  askIfSaved(
+    input,
+    recent.filter((r) => goodsOf(linesOf.get(r.id) ?? []) === goods),
+  )
+}
+
 export async function createOrder(
   ctx: Ctx,
   input: z.output<typeof OrderInput>,
@@ -132,6 +170,7 @@ export async function createOrder(
       .executeTakeFirst()
     const [first] = saved ? await listOrders(ctx, saved.id) : []
     if (first) return { ...first, again: true }
+    await askAboutEqual(ctx, input)
   }
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
@@ -172,6 +211,7 @@ export async function createOrder(
       note: input.note ?? null,
       totalFils,
       sendingKey: input.sendingKey ?? null,
+      sentByName: input.sendingKey ? ctx.actor.name : null,
     })
     .execute()
   await ctx.tx

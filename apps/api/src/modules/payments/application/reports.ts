@@ -149,7 +149,14 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
     ),
     cash: {
       floatFils: sum(shifts, (s) => s.openingFloatFils),
-      salesFils: sum(inDrawers, (p) => p.amountFils),
+      salesFils: sum(
+        inDrawers.filter((p) => p.purpose === 'check'),
+        (p) => p.amountFils,
+      ),
+      aheadFils: sum(
+        inDrawers.filter((p) => p.purpose !== 'check'),
+        (p) => p.amountFils,
+      ),
       tipsFils: sum(inDrawers, (p) => p.tipFils),
       refundsFils: sum(outOfDrawers, (p) => p.amountFils + p.tipFils),
       payInFils: moveOf('pay_in'),

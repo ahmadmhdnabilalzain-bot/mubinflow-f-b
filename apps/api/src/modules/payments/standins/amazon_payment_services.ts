@@ -17,6 +17,13 @@ interface Order {
   refunded: number
 }
 
+/** Message codes, the last three digits: 001 missing, 002 invalid format, 007 duplicate, 008 signature. */
+const REFERENCE = /^[\w.-]{1,40}$/
+const AMOUNT = /^[1-9]\d*$/
+const EMAIL = /^(?=.{1,254}$)[\w.+-]+@[\w-]+(\.[\w-]+)+$/
+/** Letters, digits, space and ' / . _ - # : $, at most 150. */
+const DESCRIPTION = /^[\p{L}\p{N} '/._#:$-]{0,150}$/u
+
 const standin: Standin = {
   values,
   open() {
@@ -41,6 +48,8 @@ const standin: Standin = {
       if (request.signature !== apsSignature(request, values.requestPhrase, values.shaType)) {
         return answer(request, '00008')
       }
+      if (request.language !== 'en' && request.language !== 'ar') return answer(request, '00002')
+      if (!REFERENCE.test(request.merchant_reference ?? '')) return answer(request, '00002')
       const order = orders.get(request.merchant_reference ?? '')
       if (request.query_command === 'CHECK_STATUS') {
         if (!order?.status) return answer(request, '11036')
@@ -55,8 +64,11 @@ const standin: Standin = {
       }
       if (request.command === 'REFUND') {
         if (order?.status !== '14') return answer(request, '07036')
+        if (!AMOUNT.test(String(request.amount))) return answer(request, '00002')
+        // assumed: a refund is in the currency of the purchase, and this stand-in only sells dirhams.
+        if (request.currency !== 'AED') return answer(request, '00002')
         const amount = Number(request.amount)
-        if (!Number.isInteger(amount) || request.currency !== 'AED') return answer(request, '00002')
+        // assumed: the message code of a refund above what is left.
         if (order.refunded + amount > order.amount) return answer(request, '07048')
         order.refunded += amount
         return answer(request, '06000')
@@ -77,11 +89,19 @@ const standin: Standin = {
         if (page.kind !== 'post' || !page.action.endsWith('/FortAPI/paymentPage')) return
         const { signature, ...fields } = page.fields
         const reference = fields.merchant_reference ?? ''
-        const amount = Number(fields.amount)
+        // A refused form only shows the guest an error page: no order comes of it.
         if (signature !== apsSignature(fields, values.requestPhrase, values.shaType)) return
-        if (fields.access_code !== values.accessCode || fields.currency !== 'AED') return
-        if (!/^[\w.-]{1,40}$/.test(reference) || !fields.customer_email || !Number.isInteger(amount)) return
-        orders.set(reference, { amount, status: null, refunded: 0 })
+        if (fields.access_code !== values.accessCode) return
+        if (fields.merchant_identifier !== values.merchantIdentifier) return
+        if (fields.command !== 'PURCHASE' || !['en', 'ar'].includes(fields.language ?? '')) return
+        // assumed: dirhams only. The amount is in fils, a whole number above zero.
+        if (fields.currency !== 'AED' || !AMOUNT.test(fields.amount ?? '')) return
+        if (!REFERENCE.test(reference) || !EMAIL.test(fields.customer_email ?? '')) return
+        if (!DESCRIPTION.test(fields.order_description ?? '')) return
+        // merchant_reference is unique: a second form does not replace the order.
+        if (!orders.has(reference)) {
+          orders.set(reference, { amount: Number(fields.amount), status: null, refunded: 0 })
+        }
       },
       askedFils: (ref) => orders.get(ref)?.amount ?? null,
       pay: (ref) => {
