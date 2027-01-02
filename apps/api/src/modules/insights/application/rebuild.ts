@@ -1,9 +1,13 @@
+import { daysBetween } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { billRefundsFor } from '../../payments/index.ts'
 import { saleCostsFor } from '../../stock/index.ts'
 import { documentsFor } from '../../tax/index.ts'
 import { recordCosts, recordCreditNote, recordInvoice, recordRefunds } from './facts.ts'
+
+/** One run is one transaction: longer periods are worked out a quarter at a time. */
+const MOST_DAYS = 92
 
 const TABLES = ['insights.saleLine', 'insights.sale', 'insights.tender', 'insights.cost'] as const
 
@@ -13,6 +17,9 @@ const TABLES = ['insights.saleLine', 'insights.sale', 'insights.tender', 'insigh
  */
 export async function rebuild(ctx: Ctx, range: { from: string; to: string }): Promise<{ documents: number }> {
   if (range.to < range.from) throw invalid('bad_period', 'The period ends before it starts')
+  if (daysBetween(range.from, range.to) >= MOST_DAYS) {
+    throw invalid('period_too_long', 'Choose at most three months at a time')
+  }
   await ctx.lock('insights.rebuild')
   for (const table of TABLES) {
     await ctx.tx

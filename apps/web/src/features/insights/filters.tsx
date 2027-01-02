@@ -1,5 +1,5 @@
 import { COMPARE_WITH, type CompareWith, type InsightQuery } from '@mubinflow/contracts'
-import { addDays, localDate } from '@mubinflow/core'
+import { addDays, businessDay } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -29,7 +29,8 @@ export function useReportFilter(permission = 'insights.view') {
   const localName = useLocalName()
   const { me, branch } = useSession()
   const everywhere = me.permissions.includes(permission)
-  const today = localDate(new Date())
+  // At one in the morning a venue that closes at five is still in yesterday's business.
+  const today = businessDay(new Date(), branch.closingHour)
   const [preset, setPreset] = useState<Preset>('week')
   const [custom, setCustom] = useState(rangeOf('week', today))
   const [branchId, setBranchId] = useState(everywhere ? '' : branch.id)

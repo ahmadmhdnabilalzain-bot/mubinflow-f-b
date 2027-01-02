@@ -282,5 +282,6 @@
   "rebuild.done_two": "Done: 2 documents",
   "rebuild.done_few": "Done: {count} documents",
   "rebuild.done_many": "Done: {count} documents",
-  "rebuild.done_other": "Done: {count} documents"
+  "rebuild.done_other": "Done: {count} documents",
+  "errors.period_too_long": "Choose at most three months at a time."
 }

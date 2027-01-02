@@ -15,6 +15,7 @@ export async function heartbeat(ctx: Ctx): Promise<void> {
   const deviceId = ctx.actor.deviceId
   if (!deviceId) return
   const seenAt = ctx.now.toISOString()
+  await ctx.lock(`insights.screen:${deviceId}`)
   await ctx.tx
     .insertInto('insights.screenSeen')
     .values({

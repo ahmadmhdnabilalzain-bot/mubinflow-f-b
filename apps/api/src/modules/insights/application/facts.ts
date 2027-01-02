@@ -30,6 +30,8 @@ async function insertLines(
   about: { branchId: string; businessDay: string; channel: string },
   lines: readonly InvoiceLine[],
   sign: 1 | -1,
+  /** True when no cost will ever come, so that it is not reported as missing. */
+  nothingCooked = false,
 ) {
   if (lines.length === 0) return
   await ctx.tx
@@ -54,6 +56,7 @@ async function insertLines(
         netFils: sign * line.netFils,
         vatFils: sign * line.vatFils,
         vatCategory: line.vatCategory,
+        costed: nothingCooked,
       })),
     )
     .onConflict((c) => c.doNothing())
@@ -85,7 +88,7 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
     .onConflict((c) => c.column('id').doNothing())
     .execute()
   // Lines and payments are added also when the invoice is known: a venue's first copy brings them in parts.
-  await insertLines(ctx, invoice.id, invoice, invoice.lines, 1)
+  await insertLines(ctx, invoice.id, invoice, invoice.lines, 1, Boolean(invoice.replacesInvoiceId))
   // A replacement moves no money: what was paid stays with the invoice it replaces.
   if (!invoice.replacesInvoiceId && invoice.payments.length > 0) {
     await ctx.tx

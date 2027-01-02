@@ -11,11 +11,14 @@ import { stableId } from './ids.ts'
 import { tradingDay } from './signals.ts'
 import { salesBetween, sellers } from './totals.ts'
 
+/** A server that was off at closing time still writes the day up when it comes back within these hours. */
+const LATE_HOURS = 6
+
 /** At closing time: the day that just ended, in a few figures that the screens put into sentences. */
 export async function summariseAtClosing(ctx: Ctx): Promise<void> {
   const branch = await getBranch(ctx, ctx.branch)
   const hour = new Date(ctx.now.getTime() + UAE_OFFSET_MINUTES * 60_000).getUTCHours()
-  if (hour !== branch.closingHour) return
+  if ((hour - branch.closingHour + 24) % 24 >= LATE_HOURS) return
   await summarise(ctx, addDays(await tradingDay(ctx, ctx.branch), -1))
 }
 

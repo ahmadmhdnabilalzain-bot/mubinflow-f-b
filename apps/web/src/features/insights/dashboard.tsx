@@ -49,7 +49,7 @@ function Today({ home }: { home: OwnerHome }) {
   const t = useT('insights')
   const format = useFormat()
   const change = changeBp(home.salesFils, home.lastWeek.salesFils)
-  const quiet = home.salesFils === 0 && home.lastWeekDayFils === 0 && home.openTables?.orders !== 0
+  const quiet = home.salesFils === 0 && home.lastWeekDayFils === 0 && !home.openTables?.orders
   return (
     <>
       <section className="rounded-card border border-line bg-surface p-5" data-testid="today">
@@ -113,7 +113,7 @@ function Today({ home }: { home: OwnerHome }) {
         )}
       </div>
 
-      {quiet && home.salesFils === 0 && (
+      {quiet && (
         <EmptyState
           title={t('home.empty')}
           body={t('home.empty_body')}

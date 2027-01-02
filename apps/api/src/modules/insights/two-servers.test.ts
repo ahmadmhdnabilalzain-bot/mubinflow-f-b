@@ -107,6 +107,19 @@ describe('figures with a server in the venue', () => {
     expect(waiting).toEqual([])
   })
 
+  it('brings an alert rule changed in the office down to the venue', async () => {
+    await office.call(insightsApi.saveAlertRule, {
+      params: { kind: 'cash_short' },
+      body: { enabled: true, threshold: 7_500, userId: null },
+    })
+    await servers.settled()
+    await until('the venue to have the rule', async () =>
+      (await venue.call(insightsApi.alertSettings)).rules.some(
+        (r) => r.kind === 'cash_short' && r.threshold === 7_500,
+      ),
+    )
+  })
+
   it('is told by the cloud when the venue server stops calling', async () => {
     await servers.unplug()
     servers.cloud.clock.advance({ minutes: 30 })

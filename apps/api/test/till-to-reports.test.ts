@@ -268,6 +268,29 @@ describe('every report ties to the books and the VAT return', () => {
     expect(await query('methods')).toEqual(methods)
   })
 
+  it('does not call a reissued invoice’s cost missing, nor count it twice', async () => {
+    const before = await query('profit_dishes')
+    const till = company.owner
+    const { items } = await till.call(taxApi.listInvoices, { query: {} })
+    const first = items.find((i) => i.number.endsWith('1'))
+    await till.call(taxApi.reissueInvoice, {
+      params: { id: first?.id as string },
+      body: { buyer: { name: 'Gulf Trading LLC', trn: '100000000000003', address: 'Deira', emirate: 'DXB' } },
+    })
+    await t.drainEvents()
+    const after = await query('profit_dishes')
+    expect(after.totals).toEqual(before.totals)
+    expect(after.costIncomplete).toBe(before.costIncomplete)
+    expect((await query('refunds')).rows).toHaveLength(1)
+    expect(total(await query('days'), 'bills')).toBe(4)
+  })
+
+  it('rebuilds at most three months at a time', async () => {
+    await expect(
+      company.owner.call(insightsApi.rebuild, { body: { from: '2026-01-01', to: DAY } }),
+    ).rejects.toMatchObject({ code: 'period_too_long' })
+  })
+
   it('takes nothing twice when an event is delivered again', async () => {
     const before = await query('days')
     await t.as(company, async (ctx) => {

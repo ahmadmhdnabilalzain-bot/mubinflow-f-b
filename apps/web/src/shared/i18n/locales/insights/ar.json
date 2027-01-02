@@ -282,5 +282,6 @@
   "rebuild.done_two": "تم: مستندان",
   "rebuild.done_few": "تم: {count} مستندات",
   "rebuild.done_many": "تم: {count} مستنداً",
-  "rebuild.done_other": "تم: {count} مستند"
+  "rebuild.done_other": "تم: {count} مستند",
+  "errors.period_too_long": "اختر ثلاثة أشهر على الأكثر في المرة الواحدة."
 }

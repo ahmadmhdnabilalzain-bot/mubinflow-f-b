@@ -44,6 +44,8 @@ export async function saveAlertRule(
       ALERT_DEFAULTS[kind].threshold === null ? null : (input.threshold ?? ALERT_DEFAULTS[kind].threshold),
     userId: input.userId,
   }
+  // The same rule saved for the first time twice at once would clash on its fixed id.
+  await ctx.lock(`insights.alert:${kind}`)
   await ctx.tx
     .insertInto('insights.alertRule')
     .values({ id: stableId(ctx.companyId, 'alert', kind), companyId: ctx.companyId, kind, ...values })
