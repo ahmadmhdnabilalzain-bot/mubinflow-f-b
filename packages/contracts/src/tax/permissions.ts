@@ -9,7 +9,7 @@ export const taxPermissions = {
   },
   'tax.issue_credit_notes': {
     en: 'Refund invoices and correct buyer details',
-    ar: 'استرجاع الفواتير وتصحيح بيانات المشتري',
+    ar: 'استرداد مبالغ الفواتير وتصحيح بيانات المشتري',
     roles: ['manager'],
   },
   'tax.manage_settings': {

@@ -23,7 +23,7 @@ test('the tour: a manager walks their ten steps and sees what a guest sees', asy
   await page.setViewportSize({ width: 390, height: 844 })
   await useArabic(page)
   await page.goto('/guide')
-  await expect(page.getByRole('heading', { name: 'ما يراه ضيوفكم' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'ما يراه ضيفك' })).toBeVisible()
   await expectGoodPage(page)
 })
 
