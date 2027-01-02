@@ -128,7 +128,7 @@ function Retention({ current }: { current: PrivacySettings }) {
         />
         <TextField
           label={t('region')}
-          hint={t('region_hint')}
+          hint={t('region_hint', { code: 'AE' })}
           dir="ltr"
           maxLength={2}
           value={form.dataRegion}

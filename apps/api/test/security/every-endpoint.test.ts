@@ -378,6 +378,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/leave',
     'POST /people/leave/:id/decide',
     'POST /people/leave/adjustments',
+    'POST /people/substitute-days',
     'PUT /people/holidays/:year',
     'POST /people/payrolls',
     'POST /people/payrolls/:id/approve',

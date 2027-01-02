@@ -64,11 +64,11 @@
   "where.elsewhere": "The server is in {server}, and you require {region}. Move it, or have a lawyer confirm the transfer.",
   "where.unsaid": "You require {region}, but whoever runs the server has not said where it is. Ask them to set it.",
   "region": "Country the data must be kept in",
-  "region_hint": "Two letters. AE is the United Arab Emirates.",
+  "region_hint": "Two letters. {code} is the United Arab Emirates.",
   "regime.difc": "in DIFC, which has its own data protection law. Have a lawyer check your notices and transfers.",
   "regime.adgm": "in ADGM, which has its own data protection rules. Tell its regulator of a breach within 72 hours.",
   "adgm_due": "ADGM: tell the regulator by {day}",
   "notice.breach_due": "Tell the ADGM regulator of a data breach by {day}.",
   "notice.breach_late": "The ADGM regulator had to be told of a data breach by {day}.",
-  "validation.two_letters": "Two letters, such as AE."
+  "validation.two_letters": "Two letters."
 }
