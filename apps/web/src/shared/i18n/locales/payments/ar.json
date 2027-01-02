@@ -781,7 +781,7 @@
   "pay.signer_left": "{name}، المتبقي هذا الشهر {amount}",
   "errors.person_required": "حدّد من يوقّع عن هذه الشركة.",
   "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر.",
-  "notice.treat_to_return": "انتهت صلاحية ضيافة {name} ({amountFils}) وتعذر ردها تلقائياً. ردّوها يدوياً.",
+  "notice.treat_to_return": "انتهت صلاحية ضيافة {name} ({amountFils}) وتعذر ردها تلقائياً. ردّها يدوياً.",
   "treat.title": "ضيّف صديقاً",
   "treat.intro": "ادفع ثمن قهوة أو طبق وأرسله برابط.",
   "treat.pick": "اختر",

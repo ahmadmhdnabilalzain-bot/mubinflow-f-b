@@ -19,7 +19,7 @@ export const venueFields = [
     ].map(([en = '', ar = '']) => ({ value: en, label: { en, ar } })),
   }),
   // They publish no price to ask for, so the figure is the one agreed with them.
-  field('fee', 'Price per delivery in your contract (AED)', 'سعر التوصيلة في عقدكم (درهم)'),
+  field('fee', 'Price per delivery in your contract (AED)', 'سعر التوصيلة في عقدك (درهم)'),
 ]
 
 export const agreedQuote = (values: Record<string, string>) => async () => ({

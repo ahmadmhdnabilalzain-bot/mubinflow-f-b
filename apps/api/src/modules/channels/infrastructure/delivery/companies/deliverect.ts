@@ -196,7 +196,7 @@ const company: DeliveryCompany = {
   confirmed: false,
   note: {
     en: 'Give Deliverect support the address shown below for this connection. The menu is kept in Deliverect, with the same item numbers (PLU) matched here.',
-    ar: 'أعطوا دعم Deliverect العنوان الظاهر أدناه لهذا الربط. تُحفظ القائمة في Deliverect، وتُطابَق أرقام الأصناف (PLU) هنا.',
+    ar: 'أعطِ دعم Deliverect العنوان الظاهر أدناه لهذا الربط. تُحفظ القائمة في Deliverect، وتُطابَق أرقام الأصناف (PLU) هنا.',
   },
   sources: [
     'github.com/Deliverect/n8n-nodes-deliverect 0.1.7 (d80d37c), read 2027-01-02: sign-in, snooze, store status, x-deliverect-signature, new order has _id and items',

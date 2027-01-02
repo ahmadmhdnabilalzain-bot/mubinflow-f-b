@@ -247,7 +247,7 @@ const company: GatewayCompany = {
       label: { en: 'Working key', ar: 'مفتاح التشفير (Working key)' },
       hint: {
         en: "Settings, API Keys. Ask CCAvenue to register this system's web address and its server's IP address",
-        ar: 'من Settings ثم API Keys. اطلبوا من CCAvenue تسجيل عنوان موقع هذا النظام وعنوان IP لخادمه',
+        ar: 'من Settings ثم API Keys. اطلب من CCAvenue تسجيل عنوان موقع هذا النظام وعنوان IP لخادمه',
       },
       secret: true,
       need: 'pay',
