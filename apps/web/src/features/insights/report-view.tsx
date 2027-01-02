@@ -22,10 +22,17 @@ import { FeesCard } from './fees.tsx'
 import { useReportFilter } from './filters.tsx'
 import { changeBp, useReportText } from './format.ts'
 
-/** A screen shows this many rows. Excel, CSV and print have them all. */
+/** A screen shows this many rows. Excel, CSV and paper have them all. */
+import { usePrinting } from './printing.ts'
+
 const SHOWN = 500
 /** Reports whose rows follow an order worth a picture, with the column drawn. */
-const CHARTED: Partial<Record<ReportKind, string>> = { days: 'net', hours: 'net', weekdays: 'net' }
+const CHARTED: Partial<Record<ReportKind, string>> = {
+  days: 'net',
+  hours: 'net',
+  weekdays: 'net',
+  prime: 'prime',
+}
 const GROUPED: readonly ReportKind[] = ['items', 'sections', 'profit_dishes', 'profit_channels']
 const PROFIT: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
 
@@ -84,6 +91,7 @@ function Report({ report, compare }: { report: InsightReport; compare: CompareWi
   const t = useT('insights')
   const format = useFormat()
   const text = useReportText()
+  const printing = usePrinting()
   const kind = report.report
   const charted = CHARTED[kind]
   const chartAt = report.columns.findIndex((c) => c.key === charted)
@@ -123,7 +131,7 @@ function Report({ report, compare }: { report: InsightReport; compare: CompareWi
       }),
     ),
   ]
-  const shown = report.rows.slice(0, SHOWN)
+  const shown = printing ? report.rows : report.rows.slice(0, SHOWN)
 
   return (
     <div className="grid gap-4">
@@ -249,7 +257,7 @@ function Report({ report, compare }: { report: InsightReport; compare: CompareWi
           </tfoot>
         </table>
       </section>
-      {report.rows.length > SHOWN && (
+      {report.rows.length > shown.length && (
         <p className="text-sm text-ink-soft">{t('report.more', { count: report.rows.length - SHOWN })}</p>
       )}
     </div>

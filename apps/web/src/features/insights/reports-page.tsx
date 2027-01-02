@@ -16,7 +16,7 @@ import { WhatIfView } from './what-if-view.tsx'
 const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
-  money: ['methods', 'tax', 'discounts', 'refunds', 'voids'],
+  money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
   ahead: ['forecast', 'dishes', 'prep', 'what_if', 'actions', 'summaries'],
 } as const
 
@@ -33,7 +33,8 @@ export function ReportsPage() {
   const navigate = useNavigate()
   const { can, me } = useSession()
   const hidden = (key: string) =>
-    ([...PROFIT, 'what_if', 'actions'].includes(key) && !can('stock.view_cost')) ||
+    ([...PROFIT, 'what_if', 'actions', 'prime'].includes(key) && !can('stock.view_cost')) ||
+    (key === 'prime' && !can('ledger.view')) ||
     (['branches', 'why_branches'].includes(key) && me.branches.length < 2)
   const known = (OWN_VIEWS as readonly string[]).includes(report) || isReport(report)
   const current = known && !hidden(report) ? report : 'days'

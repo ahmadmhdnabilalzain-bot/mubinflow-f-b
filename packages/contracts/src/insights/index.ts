@@ -20,6 +20,7 @@ export const REPORT_KINDS = [
   'refunds',
   'profit_dishes',
   'profit_channels',
+  'prime',
   'branches',
 ] as const
 export const ReportKind = z.enum(REPORT_KINDS)

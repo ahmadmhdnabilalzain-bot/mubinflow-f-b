@@ -8,6 +8,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { listNames } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
 import { holidaysOf } from '../../people/index.ts'
+import { shareOverhead } from '../domain/net-profit.ts'
 import { previousRange } from '../domain/periods.ts'
 import { basisPoints, besides, columns, type Draft, ratio, sumColumns } from '../domain/reports.ts'
 import { branchesFor } from './access.ts'
@@ -492,7 +493,75 @@ const profitDishes: Builder = async (ctx, options) => {
   const sums = await itemSums(ctx, options, true)
   const dishes = new Map<string, Draft>()
   for (const s of sums) addInto(dishes, s.key, { name: s.name, nameAr: s.nameAr }, profitRow(fees, share, s))
-  return { ...profit([...dishes.values()]), incomplete: sums.some((s) => s.incomplete) }
+  const built = { ...profit([...dishes.values()]), incomplete: sums.some((s) => s.incomplete) }
+  return withNetProfit(ctx, options, built)
+}
+
+/**
+ * Adds each dish's share of wages, rent and everything else in the books. Only for whoever may read the books, and only
+ * where all dishes are listed: a share of a part of the menu would not mean anything.
+ */
+async function withNetProfit(ctx: Ctx, { scope, group, hour }: Options, built: Built): Promise<Built> {
+  const seesBooks = scope.branchIds.every((id) => ctx.inBranch(id).can('ledger.view'))
+  if (group || hour !== undefined || !seesBooks || !(await runsCompanyWork(ctx))) return built
+  let profitFils = 0
+  for (const branchId of scope.branchIds) {
+    profitFils += (await profitNowFigures(ctx, { from: scope.from, to: scope.to, branchId })).leftFils
+  }
+  const shares = shareOverhead(
+    built.rows.map((r) => ({ netFils: r.values[1] as number, costFils: r.values[2] as number })),
+    profitFils,
+  )
+  const rows = built.rows.map((row, i) => {
+    const overhead = shares[i] as number
+    return {
+      ...row,
+      values: [...row.values, overhead, (row.values[1] as number) - (row.values[2] as number) - overhead],
+    }
+  })
+  const list = [
+    ...built.columns,
+    ...columns([
+      ['overhead', 'money'],
+      ['net_profit', 'money'],
+    ]),
+  ]
+  const totals = sumColumns(list, rows)
+  totals[6] = built.totals[6] ?? null
+  return { ...built, columns: list, rows, totals }
+}
+
+/** Ingredients and wages are the two costs a venue can steer day by day. Read from the books, one row a day. */
+const prime: Builder = async (ctx, { scope }) => {
+  for (const id of scope.branchIds) if (!ctx.inBranch(id).can('ledger.view')) throw forbidden('ledger.view')
+  const list = columns([
+    ['net', 'money'],
+    ['food', 'money'],
+    ['staff_cost', 'money'],
+    ['prime', 'money'],
+    ['prime_percent', 'percent'],
+  ])
+  const rows: Draft[] = []
+  for (let day = scope.from; day <= scope.to; day = addDays(day, 1)) {
+    let sales = 0
+    let food = 0
+    let staffCost = 0
+    for (const branchId of scope.branchIds) {
+      const figures = await profitNowFigures(ctx, { from: day, to: day, branchId })
+      sales += figures.salesFils
+      food += figures.foodFils
+      staffCost += figures.staffFils ?? 0
+    }
+    if (sales === 0 && food === 0) continue
+    rows.push({
+      key: day,
+      name: day,
+      values: [sales, food, staffCost, food + staffCost, basisPoints(food + staffCost, sales)],
+    })
+  }
+  const totals = sumColumns(list, rows)
+  totals[4] = basisPoints(totals[3] as number, totals[0] as number)
+  return { columns: list, rows, totals }
 }
 
 const profitChannels: Builder = async (ctx, options) => {
@@ -588,10 +657,11 @@ const BUILDERS: Record<ReportKind, Builder> = {
   refunds,
   profit_dishes: profitDishes,
   profit_channels: profitChannels,
+  prime,
   branches,
 }
 
-const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
+const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels', 'prime']
 /** Lists of single events, where there is no row to set beside another. */
 const LISTS: readonly ReportKind[] = ['voids', 'discounts', 'refunds']
 
@@ -624,7 +694,7 @@ export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): P
   const before = previous ? await build(previous) : null
   // A day is set beside the day that far back, not beside the same date.
   const offset = previous ? daysBetween(previous.from, range.from) : 0
-  const keyOf = kind === 'days' ? (key: string) => addDays(key, offset) : undefined
+  const keyOf = kind === 'days' || kind === 'prime' ? (key: string) => addDays(key, offset) : undefined
   return {
     report: kind,
     range,

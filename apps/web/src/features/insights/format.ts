@@ -16,7 +16,7 @@ export function useReportText() {
   const code = (value: string) => t(`code.${value}`)
   const rowName = (report: string, row: InsightRow): string => {
     if (row.code) return code(row.code)
-    if (report === 'days' && row.name) return format.date(row.name)
+    if ((report === 'days' || report === 'prime') && row.name) return format.date(row.name)
     return row.name ? localName({ name: row.name, nameAr: row.nameAr }) : t('code.unnamed')
   }
   const cell = (column: InsightColumn, value: number | string | null): string => {

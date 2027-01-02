@@ -275,6 +275,25 @@ describe('every report ties to the books and the VAT return', () => {
     }
   })
 
+  it('gives prime cost by day, and full net profit per dish that adds up to the books', async () => {
+    const prime = await query('prime')
+    const books = await company.owner.call(ledgerApi.profitNow, { query: {} })
+    const day = books.periods.find((p) => p.period === 'today')?.current
+    expect(total(prime, 'net')).toBe(day?.salesFils)
+    expect(total(prime, 'food')).toBe(day?.foodFils)
+    expect(total(prime, 'prime')).toBe((day?.foodFils ?? 0) + (day?.staffFils ?? 0))
+
+    const dishes = await query('profit_dishes')
+    expect(total(dishes, 'net_profit')).toBe(day?.leftFils)
+    expect(total(dishes, 'net_profit')).toBe(
+      total(dishes, 'net') - total(dishes, 'cost') - total(dishes, 'overhead'),
+    )
+    // A share of half the menu would mean nothing, so it is not offered there.
+    expect((await query('profit_dishes', { group: 'food' })).columns.map((c) => c.key)).not.toContain(
+      'net_profit',
+    )
+  })
+
   it('lists the void after the bill, the discount and the refund', async () => {
     const voids = await query('voids')
     expect(voids.rows).toHaveLength(1)
