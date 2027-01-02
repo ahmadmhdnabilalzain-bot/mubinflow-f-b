@@ -12,6 +12,9 @@ const BASE = 'https://api.stripe.com'
 interface Intent {
   id?: string
   status?: string
+  latest_charge?: {
+    payment_method_details?: { card_present?: { brand?: string | null; country?: string | null } }
+  } | null
 }
 interface Reader {
   action?: {
@@ -45,10 +48,27 @@ function connect({ values }: MachineSetup, deps: TerminalDeps): Terminal {
     return done?.status === 'canceled'
   }
 
+  /** The card is on the charge. Not getting it leaves an approved payment approved. */
+  const approved = async (id: string): Promise<Result> => {
+    const said: Result = { result: 'approved', slip: id }
+    try {
+      const path = `/v1/payment_intents/${encodeURIComponent(id)}?expand[]=latest_charge`
+      const used = (await call<Intent>('GET', path)).latest_charge?.payment_method_details?.card_present
+      const card = {
+        ...(used?.brand ? { brand: used.brand } : {}),
+        ...(used?.country ? { country: used.country } : {}),
+      }
+      return Object.keys(card).length > 0 ? { ...said, card } : said
+    } catch (error) {
+      if (!(error instanceof Refused || error instanceof NoAnswer)) throw error
+      return said
+    }
+  }
+
   /** Null: still going on, or not known yet. */
   const look = async (id: string): Promise<Result | null> => {
     const intent = await intentOf(id)
-    if (intent.status === 'succeeded') return { result: 'approved', slip: id }
+    if (intent.status === 'succeeded') return approved(id)
     if (intent.status === 'canceled') return { result: 'cancelled' }
     if (intent.status !== 'requires_payment_method') return null
     const { action } = await call<Reader>('GET', `/v1/terminal/readers/${reader}`)
@@ -166,6 +186,7 @@ const maker: TerminalMaker = {
   confirmed: false,
   sources: [
     'https://github.com/stripe/openapi latest/openapi.spec3.json (API 2026-12-16), read 2027-01-02',
+    'latest_charge.payment_method_details.card_present.brand and .country: stripe npm 23.4.0 types (Charges.d.ts), seen 2027-01-02',
     'https://docs.stripe.com/terminal/payments/regional?integration-country=AE, read 2027-01-02 as a search summary only: private preview in the UAE',
   ],
   connect,

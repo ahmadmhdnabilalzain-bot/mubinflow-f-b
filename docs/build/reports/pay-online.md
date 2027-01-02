@@ -14,7 +14,11 @@ Branch `claude/pay-online`, started from `claude/stage-5`.
 - A refund is never sent again by itself to a company that might pay twice.
 - One contract test every driver runs through (`payments/contract.test.ts`).
 - Migration `2133`.
-- Added at the lead's request (E24): "Money, Fees and missing money". Agreed fees per company and card, payouts that kept more, money past its day, and a claim letter for each, also for delivery app statements. Migration `2134_payments_fee_check.sql`. **The card's type is not recorded yet:** no driver passes it on, so a fee written for one card type covers nothing until that is done.
+- Added at the lead's request (E24): "Money, Fees and missing money". Agreed fees per company and card, payouts that kept more, money past its day, and a claim letter for each, also for delivery app statements. Migration `2134_payments_fee_check.sql`. 
+- The card's scheme, and whether it was issued in the UAE, are kept where a company or card machine tells them (none of it tried for real):
+  - from official code or specs: Stripe (online and Terminal), Adyen machines, Telr, Mamo (scheme and area); PayTabs, Network International, HyperPay (scheme only);
+  - from search extracts of documents only, check with a real account: noon, Geidea, PayBy (may never appear on its hosted page), MyFatoorah, Checkout.com, Nomod, Tap (scheme only), CCAvenue (scheme only);
+  - not told: Ziina, Paymennt, Amazon Payment Services, Tap card machines, and a stand-alone terminal the cashier types into. A fee written for one card covers nothing there.
 
 ## The companies
 

@@ -1,8 +1,8 @@
 import type { TillMinimum } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict } from '../../../platform/errors.ts'
-import { remainingSpend } from '../domain/rules.ts'
-import { readSettings } from './shared.ts'
+import { conflict, invalid } from '../../../platform/errors.ts'
+import { minimumSpend, remainingSpend } from '../domain/rules.ts'
+import { readSettings, tonight } from './shared.ts'
 import { shortfall, spentOn } from './vip.ts'
 
 /*
@@ -58,4 +58,59 @@ export async function tillShortfall(
 export async function chargeIfShort(ctx: Ctx, orderId: string): Promise<void> {
   const booking = await seatedOn(ctx, orderId)
   if (booking && (await tillMinimum(ctx, orderId))?.mustSettle) await shortfall(ctx, booking.id, 'charge')
+}
+
+/** A tab opened on a table with a minimum spend tonight is held to it like any other party at that table. */
+export async function holdTabToMinimum(
+  ctx: Ctx,
+  orderId: string,
+  tableId: string,
+  covers: number | undefined,
+  name: string,
+): Promise<void> {
+  const event = await tonight(ctx)
+  if (!event || (await seatedOn(ctx, orderId))) return
+  await ctx.lock(`nightlife.table:${event.id}:${tableId}`)
+  const price = await ctx.tx
+    .selectFrom('nightlife.tablePrice')
+    .select(['minSpendFils', 'perPerson'])
+    .where('eventId', '=', event.id)
+    .where('tableId', '=', tableId)
+    .executeTakeFirst()
+  if (!price) return
+  const held = await ctx.tx
+    .selectFrom('nightlife.vipBooking')
+    .select(['id', 'status'])
+    .where('eventId', '=', event.id)
+    .where('tableId', '=', tableId)
+    .where('status', 'in', ['booked', 'seated'])
+    .executeTakeFirst()
+  // The people who booked the table have sat down and this is their bill.
+  if (held) {
+    if (held.status === 'booked') {
+      await ctx.tx
+        .updateTable('nightlife.vipBooking')
+        .set({ status: 'seated', orderId })
+        .where('id', '=', held.id)
+        .execute()
+    }
+    return
+  }
+  if (price.perPerson && !covers) throw invalid('covers_needed', 'Say how many people are at the table')
+  await ctx.tx
+    .insertInto('nightlife.vipBooking')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      eventId: event.id,
+      tableId,
+      name,
+      covers: covers ?? 1,
+      minSpendFils: minimumSpend(price, covers ?? 1),
+      status: 'seated',
+      orderId,
+      createdAt: ctx.now.toISOString(),
+    })
+    .execute()
 }

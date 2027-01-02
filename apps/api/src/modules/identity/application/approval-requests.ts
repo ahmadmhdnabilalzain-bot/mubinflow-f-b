@@ -28,6 +28,29 @@ function operationOf(action: Action) {
   throw invalid('approval_action', 'This cannot be approved from a phone')
 }
 
+/** What a request is about, as the module that owns the thing reads it. Never in the words of the one who asks. */
+export interface Subject {
+  name: string
+  nameAr: string | null
+  amountFils?: number
+}
+type Describer = (ctx: Ctx, action: Action) => Promise<Subject | null>
+
+const describers: Describer[] = []
+
+export function describeApprovals(describer: Describer): void {
+  describers.push(describer)
+}
+
+async function subjectOf(ctx: Ctx, action: Action | null): Promise<Subject | null> {
+  if (!action) return null
+  for (const describe of describers) {
+    const subject = await describe(ctx, action)
+    if (subject) return subject
+  }
+  return null
+}
+
 /** What is at stake, read from the request. */
 function figuresOf(action: Action | null): ApprovalRequestRow['figures'] {
   const body = (action?.body ?? {}) as Record<string, unknown>
@@ -95,16 +118,27 @@ export async function waitingApprovals(ctx: Ctx): Promise<ApprovalRequestRow[]> 
     .orderBy('askedAt')
     .limit(100)
     .execute()
-  return rows
-    .filter((row) => mayDecide(ctx, row))
-    .map((row) => ({
-      id: row.id,
-      permission: row.permission,
-      what: row.what,
-      figures: figuresOf(row.action as Action | null),
-      requestedName: row.requestedName,
-      askedAt: row.askedAt,
-    }))
+  return Promise.all(
+    rows
+      .filter((row) => mayDecide(ctx, row))
+      .map(async (row) => {
+        const action = row.action as Action | null
+        const subject = await subjectOf(ctx, action)
+        return {
+          id: row.id,
+          permission: row.permission,
+          what: row.what,
+          subject: subject && {
+            name: subject.name,
+            nameAr: subject.nameAr,
+            amountFils: subject.amountFils ?? null,
+          },
+          figures: figuresOf(action),
+          requestedName: row.requestedName,
+          askedAt: row.askedAt,
+        }
+      }),
+  )
 }
 
 const locked = (ctx: Ctx, id: string) =>

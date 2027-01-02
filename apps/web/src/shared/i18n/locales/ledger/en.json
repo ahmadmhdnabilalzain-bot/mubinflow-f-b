@@ -708,5 +708,16 @@
   "year.do_close": "Close the year",
   "year.ends_in": "The financial year ends in",
   "year.period": "{from} to {to}",
-  "year.close_body": "Nothing new can be dated in this year, except a correction by someone allowed to make one."
+  "year.close_body": "Nothing new can be dated in this year, except a correction by someone allowed to make one.",
+  "expenses.cancel_matched": "This expense is matched to a line of the bank statement. Cancelling it opens the match, and the line waits to be explained again.",
+  "errors.expense_matched": "This expense is matched to the bank statement.",
+  "bank.only_books": "In the books, not on the bank statement",
+  "export.no_closing": "No closing entry is sent. The accounting program works out the profit kept from earlier years by itself.",
+  "year.now": "Today the books have {amount} for this year.",
+  "year.changes": "Changed after closing",
+  "year.change_by": "{who}, {when}",
+  "year.change_system": "The system or a venue’s server",
+  "bank.maybe_payout": "Is this a payout? Record it first, then match it here.",
+  "bank.payout_card": "Card payouts",
+  "bank.payout_app": "Delivery app payouts"
 }

@@ -2,12 +2,16 @@ import { useState } from 'react'
 import { useT } from '@/shared/i18n'
 import { Button, Dialog, TextField } from '@/shared/ui'
 
-/** Letting a minimum spend go is written down with its reason. */
-export function LetGo({
+/** Something that has to be written down with its reason before it is done. */
+export function ReasonDialog({
+  title,
+  confirm,
   busy,
   onConfirm,
   onClose,
 }: {
+  title: string
+  confirm: string
   busy: boolean
   onConfirm: (reason: string) => void
   onClose: () => void
@@ -20,14 +24,14 @@ export function LetGo({
       open
       onClose={onClose}
       size="sm"
-      title={t('minimum.let_go')}
+      title={title}
       footer={
         <>
           <Button size="lg" variant="secondary" onClick={onClose}>
             {t('common:cancel')}
           </Button>
           <Button size="lg" disabled={!ready} busy={busy} onClick={() => onConfirm(reason.trim())}>
-            {t('minimum.confirm')}
+            {confirm}
           </Button>
         </>
       }

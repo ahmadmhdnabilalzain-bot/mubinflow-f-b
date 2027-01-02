@@ -285,6 +285,10 @@ export const ApprovalRequestRow = z.object({
   permission: z.string(),
   what: z.string().nullable(),
   requestedName: z.string(),
+  /** The dish or order it is about, where there is one. */
+  subject: z
+    .object({ name: z.string(), nameAr: z.string().nullable(), amountFils: z.int().nullable() })
+    .nullable(),
   /** Taken from the request itself, not from words of the one who asks. */
   figures: z.object({
     amountFils: z.int().optional(),

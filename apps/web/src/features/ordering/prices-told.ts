@@ -7,6 +7,8 @@ export interface Price {
   unit: number
   /** Options and set choices. */
   extras: number
+  /** Which dish and extras this is the price of. A line that has become something else is priced afresh. */
+  of?: string
 }
 
 export const amountAt = (price: Price, qty: number, byWeight: boolean): number =>
@@ -27,7 +29,7 @@ export const priceChanges = <L extends { key: string; told?: Price | undefined }
   lines.flatMap((line) => {
     const now = priceNow(line)
     const was = line.told
-    return was && now && (was.unit !== now.unit || was.extras !== now.extras)
+    return was && now && was.of === now.of && (was.unit !== now.unit || was.extras !== now.extras)
       ? [{ key: line.key, was, now }]
       : []
   })

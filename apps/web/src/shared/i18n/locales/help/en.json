@@ -151,8 +151,6 @@
   "host.first": "Add a booking or a walk-in.",
   "pos/brands.body": "One column for each brand the kitchen cooks for, with what is still to be made and packed under its name. A dish leaves its column once it is checked into its bag.",
   "pos/brands.first": "Start with the oldest order in each column.",
-  "pos/weigh.body": "Sell food by weight, with the price worked out from the scale or typed grams. Items must be set to sold by weight in the menu.",
-  "pos/weigh.first": "Choose the item and put it on the scale.",
   "pos/labels.body": "Print labels with weight, price, use-by date and a barcode the till can read. A label printer must be set up.",
   "pos/labels.first": "Choose an item and enter its weight.",
   "pos/packing.body": "Bags for takeaway and delivery appear here once sent to the kitchen. Close a bag when it is packed and hand it to the rider or guest.",
@@ -249,6 +247,8 @@
   "purchasing/from-suppliers.first": "Open the oldest one and check it",
   "pos/take-over.body": "Carry on here when a till or tablet stops working. What was typed and not sent, and its printers and drawer, come to this one.",
   "pos/take-over.first": "Choose the device that stopped working",
+  "stock/cold.body": "A fridge or freezer that reads too warm shows here, with what is inside, what it is worth and what to move first. It goes away once a new reading is good again.",
+  "stock/cold.first": "Say which storage place each fridge is.",
   "menu/made-pictures.body": "Pictures made by a computer for dishes that have no photo. Nothing reaches guests until you approve it, and guests are told what it is. A photo of your own always wins.",
   "menu/made-pictures.first": "Switch it on, then make a picture for one dish.",
   "approvals.body": "Requests from staff who need a manager’s yes, such as a cancelled item or a large discount. Answer from your own phone.",
@@ -269,6 +269,8 @@
   "purchasing/watch.first": "Open the first supplier on the list.",
   "stock/today.body": "See what spoils soon and which dishes use it. A special price for today is one tap.",
   "stock/today.first": "Open this page before service.",
-  "stock/cold.body": "When a fridge or freezer reads too warm, this shows what is inside, what it is worth and what to move first. The readings are kept for the inspector.",
-  "stock/cold.first": "Say which storage place each unit is"
+  "stock/portions.body": "See which cooks and dishes use more than the recipe says. It comes from plates weighed in the kitchen.",
+  "stock/portions.first": "Ask the kitchen to weigh a few portions.",
+  "weigh.body": "Weigh what goes on a plate now and then. The manager sees where portions run large.",
+  "weigh.first": "Weigh one portion at the pass."
 }

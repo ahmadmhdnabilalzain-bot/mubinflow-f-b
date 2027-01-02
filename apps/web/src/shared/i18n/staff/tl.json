@@ -234,5 +234,15 @@
   "people:lesson.allergy.p2": "Ilagay ang allergy sa order, huwag lang tandaan.",
   "people:lesson.allergy.p3": "Huwag hulaan ang laman ng pagkain. Suriin o magtanong sa kusina.",
   "people:my.lessonRead": "Nabasa ko na",
-  "people:notice.lesson": "May maikling aralin para sa iyo."
+  "people:notice.lesson": "May maikling aralin para sa iyo.",
+  "people:notes.title": "Mga tala ng team",
+  "people:notes.write": "Sumulat ng tala",
+  "people:notes.noGuests": "Huwag isulat ang pangalan o numero ng bisita.",
+  "people:notes.to": "Para kay",
+  "people:notes.everyone": "Lahat",
+  "people:notes.send": "Ipadala ang tala",
+  "people:notes.translate": "Sa aking wika",
+  "people:notes.translating": "Isinasalin",
+  "people:notes.byMachine": "Salin ng makina. Ang orihinal:",
+  "people:notes.failed": "Hindi naisalin. Subukan muli"
 }

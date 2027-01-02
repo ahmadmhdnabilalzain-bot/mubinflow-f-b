@@ -1,3 +1,4 @@
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   type Fetch,
@@ -47,12 +48,18 @@ interface Order {
   totalCapturedAmount?: number | string
 }
 
+interface PaymentDetails {
+  brand?: string
+  cardCountry?: string
+}
+
 interface Answer {
   resultCode?: number
   result?: {
     order?: Order
     transaction?: Transaction
     transactions?: Transaction[]
+    paymentDetails?: PaymentDetails
     checkoutData?: { postUrl?: string }
   }
 }
@@ -119,9 +126,16 @@ function connect(account: GatewayAccount, { send }: GatewayDeps): PaymentGateway
     if (String(answer.result.order.id) !== ref) {
       throw new GatewayUnreachable('noon answered about another order')
     }
-    return { order: answer.result.order, transactions: answer.result.transactions ?? [] }
+    return {
+      order: answer.result.order,
+      transactions: answer.result.transactions ?? [],
+      details: answer.result.paymentDetails,
+    }
   }
-  const status = async (ref: string) => statusOf((await order(ref)).order)
+  const status = async (ref: string) => {
+    const { order: found, details } = await order(ref)
+    return paidWith(statusOf(found), details?.brand, details?.cardCountry)
+  }
 
   return {
     /** Reads an order that does not exist: any answer but one about the keys means they were taken. */
@@ -280,6 +294,7 @@ const company: GatewayCompany = {
     'https://docs.noonpayments.com (payment-api/reference/get-order, refund, webhook/v1, test/postman-collection), search excerpts only, read 2027-01-02',
     'https://github.com/codebuglab/noon-payment-laravel and https://github.com/falyoun/nestjs-noon-payment (community libraries): header and INITIATE, read 2027-01-02',
     'https://github.com/alhusseen/NoonPayments (community library): addresses and credential, read 2027-01-02',
+    'result.paymentDetails.brand and .cardCountry: docs.noonpayments.com get-order, search excerpts, and github.com/falyoun/nestjs-noon-payment NoonPaymentDetailsDto (community), seen 2027-01-02',
   ],
   connect,
 }

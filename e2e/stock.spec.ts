@@ -439,6 +439,29 @@ test('what spoils tomorrow is shown with a dish to offer, and the offer reaches 
   expect(menu.items.find((i) => i.id === dish)).toMatchObject({ priceFils: 3_200, usualPriceFils: 4_000 })
 })
 
+test('a portion is weighed at the pass and the difference shows by dish', async ({ page }) => {
+  const { companyId, branchId } = await signUp(page)
+  const dish = addDish(companyId, 'Chicken sandwich', 'ساندويتش دجاج', 4_000)
+  const chickenId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, {
+    branchId,
+    params: { id: chickenId },
+    body: { name: 'Chicken', category: 'poultry', baseUnit: 'g' },
+  })
+  await api(page.request, stockApi.saveRecipe, {
+    branchId,
+    params: { kind: 'item', id: dish },
+    body: { outputQty: 1_000, lines: [{ ingredientId: chickenId, qty: 200_000 }] },
+  })
+  await page.goto('/weigh')
+  await page.getByLabel('Weight (g)').fill('240')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('40 g more than the recipe')).toBeVisible()
+  await expectGoodPage(page)
+  await page.goto('/stock/portions')
+  await expect(page.getByRole('row', { name: /Chicken sandwich.*\+20%/ })).toBeVisible()
+})
+
 test('a fridge reads too warm: what is inside, what it is worth and what to move first', async ({ page }) => {
   const { branchId } = await signUp(page)
   await api(page.request, stockApi.importRows, {

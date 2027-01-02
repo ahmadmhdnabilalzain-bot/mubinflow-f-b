@@ -456,6 +456,47 @@ export const UseToday = z.array(
 )
 export type UseToday = z.infer<typeof UseToday>
 
+const Tally = { checks: z.int(), overBp: z.int(), extraQty: z.int() }
+export const PortionCheckChoices = z.object({
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      ingredients: z.array(
+        z.object({ ingredientId: Id, name: z.string(), nameAr: z.string().nullable(), qty: z.int() }),
+      ),
+    }),
+  ),
+  cooks: z.array(z.object({ id: Id, name: z.string() })),
+})
+export type PortionCheckChoices = z.infer<typeof PortionCheckChoices>
+export const PortionCheckInput = z.object({
+  id: Id,
+  menuItemId: Id,
+  ingredientId: Id,
+  /** What the plate holds, milli grams. */
+  weighedQty: z.int().min(0).max(100_000_000),
+  cookId: Id.nullish(),
+})
+export const PortionReport = z.object({
+  cooks: z.array(z.object({ cookId: Id, name: z.string(), ...Tally })),
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      ingredientId: Id,
+      dish: z.string(),
+      dishAr: z.string().nullable(),
+      ingredient: z.string(),
+      ingredientAr: z.string().nullable(),
+      ...Tally,
+      plates: z.int(),
+      costFils: z.int(),
+    }),
+  ),
+})
+export type PortionReport = z.infer<typeof PortionReport>
+
 export const CountKind = z.enum(['full', 'daily', 'place', 'tonight'])
 export const Count = z.object({
   id: Id,
@@ -949,6 +990,31 @@ export const stockApi = {
     access: 'stock.count',
     scope: 'branch',
     response: z.array(Count),
+  }),
+  portionChoices: endpoint({
+    method: 'GET',
+    path: '/stock/portion-checks/choices',
+    summary: 'What can be weighed, and who may have cooked it',
+    access: 'stock.count',
+    scope: 'branch',
+    response: PortionCheckChoices,
+  }),
+  recordPortionCheck: endpoint({
+    method: 'POST',
+    path: '/stock/portion-checks',
+    summary: 'A portion put on the scale',
+    access: 'stock.count',
+    scope: 'branch',
+    body: PortionCheckInput,
+    response: z.object({ overQty: z.int() }),
+  }),
+  portionReport: endpoint({
+    method: 'GET',
+    path: '/stock/portion-checks/report',
+    summary: 'Weighed portions against recipes over four weeks',
+    access: 'stock.view_cost',
+    scope: 'branch',
+    response: PortionReport,
   }),
   useToday: endpoint({
     method: 'GET',

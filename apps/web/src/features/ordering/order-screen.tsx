@@ -47,6 +47,7 @@ import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
 import { PriceNotice, usePriceWatch } from './price-watch.tsx'
 import { useRefusalText } from './refusal.ts'
+import { useRepeatRound } from './repeat-round.tsx'
 import { suggestionsFor } from './suggest.ts'
 import { Suggestions } from './suggestions.tsx'
 import { TicketPane } from './ticket-pane.tsx'
@@ -208,6 +209,9 @@ export function OrderScreen({
   const requestKey = useMemo(() => newId(), [basket.lines, hold, rush])
 
   const drafts = order.lines.filter((l) => l.state === 'draft')
+  // "The same again" is one tap while nothing else is being put together.
+  const round = useRepeatRound(order, { refreshes, onError: (e) => toast('error', errorText(e)) })
+  const again = basket.lines.length === 0 && drafts.length === 0 && order.lines.some((l) => l.sentAt)
   const waiting = basket.lines.length + drafts.length
   /** `hits` are the dishes the person just said yes to. */
   const submit = async (hits?: AllergyHit[]) => {
@@ -683,6 +687,11 @@ export function OrderScreen({
           </p>
           {open && (
             <>
+              {again && (
+                <Button size="lg" variant="secondary" busy={round.busy} onClick={round.run}>
+                  {t('more.repeat')}
+                </Button>
+              )}
               {waiting > 0 && (
                 <Chip on={rush} tone="danger" onClick={() => setRush(!rush)}>
                   {t('ticket.rush')}
@@ -722,6 +731,7 @@ export function OrderScreen({
         </div>
       </footer>
 
+      {round.dialog}
       {sheet && sheetItem && (
         <ItemSheet
           item={sheetItem}

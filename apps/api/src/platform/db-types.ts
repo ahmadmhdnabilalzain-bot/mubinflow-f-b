@@ -2996,6 +2996,16 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface LedgerYearLate {
+  id: string
+  companyId: string
+  entryId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerYearStep {
   id: string
   companyId: string
@@ -3009,6 +3019,7 @@ export interface LedgerYearStep {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  snapshot: NullableJson
 }
 
 export interface LibraryOptionGroup {
@@ -3303,6 +3314,8 @@ export interface NightlifeTab {
   rowVersion: Generated<number>
   rowNode: string | null
   holds: DefaultedJson
+  keptDay: string | null
+  keptReason: string | null
 }
 
 export interface NightlifeTablePrice {
@@ -3710,6 +3723,7 @@ export interface OrderingGuestCheck {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  replacedBill: Generated<boolean>
   reopenedInvoiceId: string | null
 }
 
@@ -4715,6 +4729,35 @@ export interface PeopleNeed {
   toHour: number
   job: string
   count: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleNote {
+  id: string
+  companyId: string
+  branchId: string
+  fromUserId: string | null
+  fromName: string
+  toJob: string | null
+  lang: string
+  body: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleNoteTranslation {
+  id: string
+  companyId: string
+  branchId: string
+  noteId: string
+  lang: string
+  body: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6686,6 +6729,25 @@ export interface StockPlace {
   keeps: Generated<'any' | 'pork' | 'alcohol'>
 }
 
+export interface StockPortionCheck {
+  id: string
+  companyId: string
+  branchId: string
+  at: string
+  businessDay: string
+  menuItemId: string
+  ingredientId: string
+  expectedQty: number
+  weighedQty: number
+  cookId: string | null
+  cookName: string | null
+  checkedByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockPrice {
   id: string
   companyId: string
@@ -7407,6 +7469,7 @@ export interface DB {
   'ledger.recurring': LedgerRecurring
   'ledger.reminder': LedgerReminder
   'ledger.settlement': LedgerSettlement
+  'ledger.yearLate': LedgerYearLate
   'ledger.yearStep': LedgerYearStep
   'library.optionGroup': LibraryOptionGroup
   'library.pictureFile': LibraryPictureFile
@@ -7508,6 +7571,8 @@ export interface DB {
   'people.leaveRequest': PeopleLeaveRequest
   'people.lesson': PeopleLesson
   'people.need': PeopleNeed
+  'people.note': PeopleNote
+  'people.noteTranslation': PeopleNoteTranslation
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine
@@ -7629,6 +7694,7 @@ export interface DB {
   'stock.movement': StockMovement
   'stock.pack': StockPack
   'stock.place': StockPlace
+  'stock.portionCheck': StockPortionCheck
   'stock.price': StockPrice
   'stock.priceCorrection': StockPriceCorrection
   'stock.priceNet': StockPriceNet

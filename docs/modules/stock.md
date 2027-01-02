@@ -65,6 +65,8 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 **Cook this today** (`/stock/today`). Batches that expire within two days and the dishes that use them, with a special price: a fifth off, never under twice the cost, never above the usual price. "Offer it today" makes a price rule for this branch that ends tonight.
 
+**Spot weighing** (`/pos/weigh`, `/stock/portions`). The kitchen weighs an ingredient on a plate and says who cooked; the recipe's figure is read on the server. The report is by cook and by dish over four weeks, and the cost is the average difference times every plate sold: an estimate from a sample, not a measurement. Nothing is weighed by itself, and shifts are not told apart.
+
 ## Recipe book
 
 `/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.

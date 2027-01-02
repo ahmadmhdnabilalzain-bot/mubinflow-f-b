@@ -1,4 +1,4 @@
-import { hotelApi, paymentsApi } from '@mubinflow/contracts'
+import { hotelApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
@@ -66,6 +66,23 @@ describe('what a package does not cover', () => {
     })
     await save({ fromTime: '06:00', toTime: '13:00' })
     expect((await use((await order(menu.items.latte)).checkId, '116')).usedFils).toBe(2_000)
+  })
+})
+
+describe('the hours of a package', () => {
+  it('hold for each dish by when it was ordered, not when the table opened', async () => {
+    await save({ fromTime: '11:00', toTime: '13:00' })
+    // Noon: one dish in the package's hours. Two in the afternoon: another, outside them.
+    const bill = await order(menu.items.latte)
+    t.clock.advance({ minutes: 120 })
+    await hotel.owner.call(orderingApi.addLines, {
+      params: { id: bill.order.id },
+      body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+    })
+    expect((await use(bill.checkId, '118')).usedFils).toBe(2_000)
+    const late = await order(menu.items.latte)
+    await expect(use(late.checkId, '118')).rejects.toMatchObject({ code: 'package_hours' })
+    t.clock.advance({ minutes: -120 })
   })
 })
 

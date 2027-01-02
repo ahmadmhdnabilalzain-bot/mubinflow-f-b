@@ -581,6 +581,7 @@ export function ExportBooks() {
   return (
     <form onSubmit={download} className="grid gap-4 lg:max-w-xl">
       <p className="text-ink-soft">{t('export.body')}</p>
+      <p className="text-ink-soft">{t('export.no_closing')}</p>
       <SelectField
         label={t('export.program')}
         value={format}

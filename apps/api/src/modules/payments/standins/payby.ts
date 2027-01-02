@@ -41,6 +41,9 @@ const standin: Standin = {
       status: o.status,
       totalAmount: money(o.fils),
       revoked: false,
+      ...(o.status === 'PAID_SUCCESS'
+        ? { paymentInfo: { cardInfo: { brand: 'VISA', issueCountry: 'AE' } } }
+        : {}),
     })
     const ok = (body: unknown): StandinAnswer => ({
       body: { head: { applyStatus: 'SUCCESS', code: '0' }, body },

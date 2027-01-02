@@ -388,8 +388,15 @@ test('a shift moves with the keyboard and with a finger', async ({ page, browser
   await send('touchEnd', end.x, end.y)
   await expect.poll(shiftDay).toEqual([[after(3), null]])
 
-  // And a tap on the handle, then a tap on the day.
-  await touch.getByRole('button', { name: /^Move Open shifts/ }).tap()
+  // And a tap on the handle, then a tap on the day. Picking up must move nothing: the tap's own click comes
+  // afterwards and would open whatever had slid under the finger.
+  const held = touch.getByRole('button', { name: /^Move Open shifts/ })
+  await expect(held).toBeVisible()
+  const before = await held.boundingBox()
+  await held.tap()
+  await expect(touch.getByRole('button', { name: /^Put it on/ }).first()).toBeVisible()
+  expect(await held.boundingBox()).toEqual(before)
+  await expect(touch.getByRole('dialog')).toHaveCount(0)
   await touch
     .getByRole('button', { name: /^Put it on Sara/ })
     .first()

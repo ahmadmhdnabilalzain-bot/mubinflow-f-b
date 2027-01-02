@@ -239,7 +239,13 @@ function Counter({
       {/* A phone is too low to share: there the screen scrolls, so that the whole sale can be read back. */}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] max-md:flex max-md:flex-col max-md:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-1">
         <div className="min-h-0 max-md:h-[50dvh] max-md:shrink-0">
-          <MenuPane menu={menu} items={items} counts={counts} onPick={pick} />
+          <MenuPane
+            menu={menu}
+            items={items}
+            counts={counts}
+            onPick={pick}
+            onDone={basket.lines.length > 0 && prices.changes.length === 0 ? () => void pay() : undefined}
+          />
         </div>
         <section
           aria-label={t('counter.basket')}
