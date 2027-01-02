@@ -388,6 +388,33 @@ export const CostingSettings = z.object({
 })
 export type CostingSettings = z.infer<typeof CostingSettings>
 
+export const UseToday = z.array(
+  z.object({
+    ingredientId: Id,
+    name: z.string(),
+    nameAr: z.string().nullable(),
+    baseUnit: z.enum(['g', 'ml', 'pc']),
+    qty: z.int(),
+    expiresOn: IsoDate,
+    valueFils: z.int(),
+    dishes: z.array(
+      z.object({
+        menuItemId: Id,
+        name: z.string(),
+        nameAr: z.string().nullable(),
+        /** How many could be made from what spoils. */
+        portions: z.int(),
+        priceFils: z.int(),
+        /** A price to offer it at today, and what one would then earn over its ingredients. */
+        specialFils: z.int(),
+        marginFils: z.int(),
+        incomplete: z.boolean(),
+      }),
+    ),
+  }),
+)
+export type UseToday = z.infer<typeof UseToday>
+
 export const CountKind = z.enum(['full', 'daily', 'place', 'tonight'])
 export const Count = z.object({
   id: Id,
@@ -863,6 +890,14 @@ export const stockApi = {
     access: 'stock.count',
     scope: 'branch',
     response: z.array(Count),
+  }),
+  useToday: endpoint({
+    method: 'GET',
+    path: '/stock/use-today',
+    summary: 'What spoils within two days, and what to cook with it',
+    access: 'stock.view_cost',
+    scope: 'branch',
+    response: UseToday,
   }),
   startCount: endpoint({
     method: 'POST',

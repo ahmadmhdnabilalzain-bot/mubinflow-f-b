@@ -1,4 +1,4 @@
-import { identityApi, stockApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi, purchasingApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { addDish } from './support/stock-dish.ts'
 
@@ -386,4 +386,54 @@ test('tonight’s count asks for what is used, and a number can be said aloud', 
   await expect(page.getByLabel('Lemons', { exact: true })).toHaveValue('3.5')
   await expect(page.getByText('1 of 1 counted')).toBeVisible()
   await expectGoodPage(page)
+})
+
+test('what spoils tomorrow is shown with a dish to offer, and the offer reaches the menu', async ({
+  page,
+}) => {
+  const { companyId, branchId } = await signUp(page)
+  const dish = addDish(companyId, 'Chicken sandwich', 'ساندويتش دجاج', 4_000)
+  const chickenId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, {
+    branchId,
+    params: { id: chickenId },
+    body: { name: 'Chicken', category: 'poultry', baseUnit: 'g' },
+  })
+  await api(page.request, stockApi.saveRecipe, {
+    branchId,
+    params: { kind: 'item', id: dish },
+    body: { outputQty: 1_000, lines: [{ ingredientId: chickenId, qty: 200_000 }] },
+  })
+  const supplierId = crypto.randomUUID()
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Poultry' },
+  })
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  await api(page.request, purchasingApi.receive, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [
+        {
+          ingredientId: chickenId,
+          packName: '1 kg',
+          packQty: 1_000_000,
+          packs: 1_000,
+          priceFils: 1_800,
+          temperatureTenthC: 30,
+          expiresOn: tomorrow,
+        },
+      ],
+    },
+  })
+  await page.goto('/stock/today')
+  const row = page.getByRole('listitem', { name: 'Chicken sandwich' })
+  await expect(row.getByText('Enough for 5 portions')).toBeVisible({ timeout: 15_000 })
+  await expectGoodPage(page)
+  await row.getByRole('button', { name: 'Offer it today' }).click()
+  await expect(row.getByText('On the menu at this price until tonight.')).toBeVisible()
+  const menu = await api(page.request, catalogApi.sellableMenu, { branchId, query: { channel: 'counter' } })
+  expect(menu.items.find((i) => i.id === dish)).toMatchObject({ priceFils: 3_200, usualPriceFils: 4_000 })
 })

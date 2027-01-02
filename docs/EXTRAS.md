@@ -35,7 +35,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E15 | Cook this, not that: what should be used today before it spoils, as a special with price and margin ready to publish | Less waste | idea |
+| E15 | Cook this, not that: what should be used today before it spoils, as a special with price and margin ready to publish | Less waste | building (supply-rest): built, not yet on main |
 | E16 | Weight against recipe: which cook, shift or dish uses more meat than the recipe says | The biggest hidden loss | idea |
 | E17 | Count by walking: shelf order, voice or scale, only the twenty items that matter tonight | A count in ten minutes | building (supply-rest): built, not yet on main; a real scale and real speech never tried |
 | E18 | Supplier watch: short deliveries, late vans, prices creeping up, a score for each, with a ready message to the supplier | Stronger buying | building (supply-rest): built, not yet on main |

@@ -516,5 +516,21 @@
   "errors.below_zero": "لا تتوفر هذه الكمية في المخزون: {names}. اجرده أولاً.",
   "errors.bottle_weights": "أدخل الوزنين، على أن يكون وزن الممتلئة أكبر من الفارغة.",
   "count.tonight": "ما يهم الليلة فقط",
-  "count.say": "انطق كمية {name}"
+  "count.say": "انطق كمية {name}",
+  "today.title": "اطبخ هذا اليوم",
+  "today.intro": "ما يفسد خلال يومين والأطباق التي تستخدمه. اعرض أحدها بسعر خاص لهذا اليوم.",
+  "today.empty": "لا شيء يفسد في اليومين القادمين",
+  "today.empty_body": "دوّن تاريخ الانتهاء عند استلام البضاعة ليظهر هنا ما أوشك على انتهاء صلاحيته.",
+  "today.spoils": "{qty} حتى {date}، بقيمة {value}",
+  "today.special": "اليوم بسعر {price} بدل {usual}، بربح {margin} للطبق",
+  "today.as_usual": "قدّمه بسعره {price}، فربحه لا يحتمل خصماً. {margin} للطبق",
+  "today.publish": "اعرضه اليوم",
+  "today.published": "أصبح على القائمة بهذا السعر حتى الليلة.",
+  "today.no_dishes": "لا طبق يستخدمه. سجّله هدراً أو وجبة موظفين إن لم يُستخدم.",
+  "today.rule": "عرض اليوم: {item}",
+  "today.portions_one": "تكفي لحصة واحدة",
+  "today.portions_two": "تكفي لحصتين",
+  "today.portions_few": "تكفي لـ {count} حصص",
+  "today.portions_many": "تكفي لـ {count} حصة",
+  "today.portions_other": "تكفي لـ {count} حصة"
 }
