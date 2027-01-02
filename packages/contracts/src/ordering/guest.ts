@@ -22,7 +22,7 @@ export type GuestMode = z.infer<typeof GuestMode>
 /** The extra check before a phone may order: none, staff open the table first, or today's code. */
 export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
 
-export const GuestTableCheck = z.enum(['none', 'staff_opens', 'daily_code'])
+export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
 export const GuestSettings = z.object({
@@ -44,6 +44,15 @@ export const GuestSettings = z.object({
    * the usual choice.
    */
   reviewFor: z.enum(['everyone', 'happy']).default('everyone'),
+  /**
+   * The venue's own computer on its Wi-Fi, such as http://192.168.1.10. Cards then carry a second code for a guest
+   * who has the Wi-Fi and no internet. Plain http is usual inside a venue.
+   */
+  venueUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(200)
+    .nullable()
+    .default(null),
 })
 export type GuestSettings = z.infer<typeof GuestSettings>
 

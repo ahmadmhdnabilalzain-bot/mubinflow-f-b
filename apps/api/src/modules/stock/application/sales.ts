@@ -11,6 +11,7 @@ import { noteConsigned } from './consigned.ts'
 import { type Move, post } from './movements.ts'
 import { alertDearBill } from './price-check.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
+import { recostSales } from './recost.ts'
 import { bookInUse } from './substitutes.ts'
 
 /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
@@ -301,6 +302,12 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
     lines.flatMap((l) =>
       l.consigned ? [{ ingredientId: l.ingredientId, qty: -l.billedQty, lineKey: String(l.i) }] : [],
     ),
+  )
+  await recostSales(
+    ctx,
+    event.billId,
+    event.date,
+    lines.filter((l) => !l.consigned).map((l) => l.ingredientId),
   )
   await alertPriceRises(ctx, before, event.billId)
   await alertDearBill(

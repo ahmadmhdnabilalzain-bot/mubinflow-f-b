@@ -387,6 +387,17 @@ function Receive({
   const [reference, setReference] = useState('')
   const [chequeDate, setChequeDate] = useState('')
   const [picked, setPicked] = useState<string[]>([])
+  // With several companies the money goes to one of them, and only its invoices are offered.
+  const [entityId, setEntityId] = useState('')
+  const theirs = useApi(ledgerApi.accountStatement, {
+    params: { id: account.id },
+    query: entityId ? { entityId } : {},
+    keepPrevious: true,
+  })
+  const companies = theirs.data?.companies ?? []
+  const split = companies.length > 0
+  const invoices = split ? (theirs.data?.open ?? []) : open
+  const owed = split ? (theirs.data?.account.owedFils ?? 0) : account.owedFils
   const save = useAction(ledgerApi.receiveFromAccount, {
     refreshes: REFRESH,
     onDone: () => {
@@ -394,13 +405,13 @@ function Receive({
       onClose()
     },
   })
-  const chosen = open.filter((o) => picked.includes(o.chargeId))
+  const chosen = invoices.filter((o) => picked.includes(o.chargeId))
   const chosenFils = chosen.reduce((s, o) => s + o.openFils, 0)
   const pick = (id: string, on: boolean) => {
     const next = on ? [...picked, id] : picked.filter((p) => p !== id)
     setPicked(next)
-    const sum = open.filter((o) => next.includes(o.chargeId)).reduce((s, o) => s + o.openFils, 0)
-    setAmount(next.length ? sum : account.owedFils)
+    const sum = invoices.filter((o) => next.includes(o.chargeId)).reduce((s, o) => s + o.openFils, 0)
+    setAmount((next.length ? sum : owed) as Fils)
   }
   const cheque = method === 'cheque'
   const ready = date && amount && amount > 0 && (!cheque || (reference.trim() && chequeDate))
@@ -421,6 +432,7 @@ function Receive({
         reference: reference.trim() || null,
         chequeDate: cheque ? chequeDate : null,
         ...(chosen.length ? { allocations } : {}),
+        ...(entityId ? { entityId } : {}),
       },
     })
   }
@@ -436,9 +448,21 @@ function Receive({
       }
     >
       <div className="grid gap-4">
+        {split && (
+          <SelectField
+            label={t('accounts.paid_to')}
+            value={entityId || (companies[0]?.id ?? '')}
+            onChange={(e) => {
+              setEntityId(e.target.value)
+              setPicked([])
+              setAmount(null)
+            }}
+            options={companies.map((c) => ({ value: c.id, label: c.name }))}
+          />
+        )}
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">{t('accounts.which')}</legend>
-          {open.map((o) => (
+          {invoices.map((o) => (
             <CheckboxField
               key={o.chargeId}
               label={`${o.invoiceNumber ?? `#${o.number}`} · ${format.date(o.date)} · ${format.money(o.openFils)}`}

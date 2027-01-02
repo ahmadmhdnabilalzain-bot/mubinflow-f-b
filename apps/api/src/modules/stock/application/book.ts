@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: CostingSettings = {
   targetCostBp: 3_000,
   alertRiseBp: 500,
   billRiseBp: 1_000,
+  belowZero: 'allow',
 }
 
 export const costingSettings = (ctx: Ctx) => ctx.setting(SETTINGS_KEY, CostingSettings, DEFAULT_SETTINGS)

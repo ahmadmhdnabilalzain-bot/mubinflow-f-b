@@ -15,6 +15,7 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
 - A price can belong to branches, channels, times, floor areas and guest groups (`price_rule`). The till asks for the prices of the order's table and guest.
 - Offers that depend on the order (buy some get some, a package per head, coupons) are `catalog.promotion`. `domain/promotions.ts` works out what comes off; ordering writes it as a line discount whenever an order changes, and never after money was taken. A discount a person gave on a dish keeps offers off it.
 - A guest has one code box: it takes a coupon of the menu or the code from a slip (`ordering/application/offers.ts`). A dish never carries both; the larger discount stays.
+- What changes during service: an allergen added to a dish reaches open lines (`catalog.allergens_changed`); an offer that is ended or changed still holds for what was ordered while it was on (`since`, `ended_at`, `replaced_by`).
 - Publishing keeps a version (`menu_version`). "What changed" and going back compare with it. Changes to a live menu show to guests at once: a version is the way back, not a draft.
 - Several items are changed together, now or on a day (`planned_change`, made by the cloud).
 - A menu can be pasted as text (`packages/core/src/menu-text.ts`) and is then checked like a spreadsheet.
