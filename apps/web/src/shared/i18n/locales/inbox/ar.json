@@ -320,6 +320,7 @@
   "errors.cannot_retry": "لا يمكن إعادة إرسال هذه الرسالة.",
   "errors.bad_signature": "التوقيع غير مطابق.",
   "errors.bad_token": "رمز التحقق غير مطابق.",
+  "errors.key_again": "اكتب المفتاح مرة أخرى للعنوان الجديد",
   "notice.missed_call": "مكالمة فائتة من {who}",
   "notice.needs_person": "{who} بانتظار رد من موظف",
   "audit.settings_changed": "غيّر طريقة التعامل مع المكالمات والرسائل",

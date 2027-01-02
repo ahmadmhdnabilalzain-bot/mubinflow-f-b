@@ -1,10 +1,10 @@
-import { z } from 'zod'
-import type { EventDefs } from '../shared/event.ts'
-import { Id, IsoDate } from '../shared/fields.ts'
+import { z } from "zod";
+import type { EventDefs } from "../shared/event.ts";
+import { Id, IsoDate } from "../shared/fields.ts";
 
 /** Events this module announces. Names start with "purchasing.". */
 export const purchasingEvents = {
-  'purchasing.goods_received': z.object({
+  "purchasing.goods_received": z.object({
     receiptId: Id,
     supplierId: Id,
     /** Shown on traceability and recall reports. */
@@ -25,13 +25,13 @@ export const purchasingEvents = {
         valueFils: z.int().optional(),
         ingredientName: z.string().optional(),
         ingredientNameAr: z.string().nullish(),
-        baseUnit: z.enum(['g', 'ml', 'pc']).optional(),
+        baseUnit: z.enum(["g", "ml", "pc"]).optional(),
         /** How it has to be kept, so that the arrival temperature can be judged. */
-        storage: z.enum(['chilled', 'frozen', 'hot', 'ambient']).optional(),
+        storage: z.enum(["chilled", "frozen", "hot", "ambient"]).optional(),
       }),
     ),
   }),
-  'purchasing.bill_posted': z.object({
+  "purchasing.bill_posted": z.object({
     billId: Id,
     supplierId: Id,
     supplierName: z.string(),
@@ -65,7 +65,7 @@ export const purchasingEvents = {
     /** VAT the company may claim back. */
     recoverableVatFils: z.int(),
   }),
-  'purchasing.supplier_credit_posted': z.object({
+  "purchasing.supplier_credit_posted": z.object({
     creditId: Id,
     billId: Id.nullable(),
     supplierId: Id,
@@ -89,4 +89,4 @@ export const purchasingEvents = {
     /** Goods that went back to the supplier, in milli base units. Leave the store room. */
     returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
   }),
-} satisfies EventDefs
+} satisfies EventDefs;

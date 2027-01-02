@@ -320,6 +320,7 @@
   "errors.cannot_retry": "This message cannot be sent again.",
   "errors.bad_signature": "The signature does not match.",
   "errors.bad_token": "The verify token does not match.",
+  "errors.key_again": "Type the key again for the new address",
   "notice.missed_call": "Missed call from {who}",
   "notice.needs_person": "{who} is waiting for a person to answer",
   "audit.settings_changed": "Changed how calls and messages are handled",

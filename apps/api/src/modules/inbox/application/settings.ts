@@ -124,6 +124,10 @@ export async function saveAccount(ctx: Ctx, branchId: string, input: MessagingAc
   }
   await ctx.lock(`inbox.account:${branchId}:${input.channel}`)
   const before = (await accountsOf(ctx, branchId)).find((a) => a.channel === input.channel)
+  // A saved key goes where it was typed for: a new address needs it typed again.
+  if (input.channel === 'sms' && !input.accessToken && before?.sealedAccessToken && input.url !== before.url) {
+    throw invalid('key_again', 'Type the key again for the new address')
+  }
   const sealed = async (given: string, kept: string | null | undefined) =>
     given ? ctx.seal(given) : (kept ?? null)
   const values = {
