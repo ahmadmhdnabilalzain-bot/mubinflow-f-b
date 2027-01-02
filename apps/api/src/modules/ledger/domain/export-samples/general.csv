@@ -1,0 +1,6 @@
+Entry,Date,Account code,Account,Description,Debit,Credit
+J1,2027-03-05,1100,Cash,sale - B1-000001,105.00,
+J1,2027-03-05,4000,Food sales,sale - B1-000001,,100.00
+J1,2027-03-05,2200,VAT on sales,sale - B1-000001,,5.00
+J2,2027-03-31,6400,Utilities,"expense - Gas, March",1250.50,
+J2,2027-03-31,1100,Cash,"expense - Gas, March",,1250.50
