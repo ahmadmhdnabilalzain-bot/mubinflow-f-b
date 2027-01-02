@@ -22,6 +22,20 @@ export interface FeeProfile {
 /** S standard, Z zero-rated, E exempt, O outside VAT (the PINT AE category codes). */
 export type VatCategory = 'S' | 'Z' | 'E' | 'O'
 
+/**
+ * The treatment of several things sold as one that cannot be taken apart, such as a set at one price: that of its main
+ * part, the category with the largest value among them.
+ */
+export function mainSupplyCategory(
+  parts: readonly { vatCategory: VatCategory; valueFils: Fils }[],
+): VatCategory | null {
+  const values = new Map<VatCategory, Fils>()
+  for (const part of parts) values.set(part.vatCategory, (values.get(part.vatCategory) ?? 0) + part.valueFils)
+  // Between equals the standard rate: the answer must not depend on the order the parts were chosen in.
+  const order: VatCategory[] = ['S', 'Z', 'E', 'O']
+  return [...values].sort(([a, x], [b, y]) => y - x || order.indexOf(a) - order.indexOf(b))[0]?.[0] ?? null
+}
+
 export interface TaxableLine {
   id: string
   /** Line amount in the profile's price basis, after every discount. */

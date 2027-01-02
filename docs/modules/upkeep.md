@@ -43,3 +43,7 @@ Not proven by either: a real venue PC (an ordinary Windows 10 or 11 with its ant
 
 - The lines of other modules are shown for the server that answers; the cloud's list of venues shows backups, updates, line and clock only.
 - A backup that ran but whose status file is missing counts as not made.
+
+## Restore drill
+
+`deploy/nightly.sh` and `deploy/box/backup.ts` write `<backup>.totals` (`deploy/box/totals.sql`, from the dump's own snapshot) and once a month put the newest backup back beside the running database and compare. The result is a status line of kind `drill`; the health check and the alert follow it. The operator's console asks through `platform/drills.ts`, because upkeep and operator must not import each other both ways.

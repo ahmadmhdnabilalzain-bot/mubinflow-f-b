@@ -11,6 +11,7 @@ import {
   remindOpenTasks,
   remindWages,
 } from './application/reminders.ts'
+import { forgetFormerStaff } from './application/retention.ts'
 import { peopleRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from people. */
@@ -37,6 +38,7 @@ export const peopleModule: AppModule = {
     on('ordering.line_voided', 'people.lesson_after_mistake', lessonForMistake),
   ],
   schedules: [
+    { name: 'people.retention', every: { day: '04:10' }, each: 'company', run: forgetFormerStaff },
     {
       name: 'people.document_expiry',
       every: { day: '07:00' },

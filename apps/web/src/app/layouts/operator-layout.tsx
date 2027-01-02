@@ -16,6 +16,7 @@ const LINKS: { to: string; label: string; needs: OperatorCapability; sellerOnly?
   { to: '/operator/team', label: 'nav.team', needs: 'customers_view' },
   { to: '/operator/resellers', label: 'nav.resellers', needs: 'staff', sellerOnly: true },
   { to: '/operator/business', label: 'nav.business', needs: 'business' },
+  { to: '/operator/demos', label: 'nav.demos', needs: 'business', sellerOnly: true },
 ]
 
 /** The seller's console: its own sign-in, its own screens, nothing of a company's menu. */

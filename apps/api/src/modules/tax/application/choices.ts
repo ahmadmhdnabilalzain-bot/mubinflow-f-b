@@ -8,7 +8,11 @@ const KEY = 'tax.choices'
  * how bills are taxed.
  */
 export const taxChoices = (ctx: Ctx): Promise<TaxChoices> =>
-  ctx.setting(KEY, TaxChoices, { staffMealVat: 'unasked', depositInvoice: 'unasked' })
+  ctx.setting(KEY, TaxChoices, {
+    staffMealVat: 'unasked',
+    depositInvoice: 'unasked',
+    compositeSupply: 'unasked',
+  })
 
 export async function saveTaxChoices(ctx: Ctx, input: TaxChoices): Promise<TaxChoices> {
   await ctx.saveSetting(KEY, input, null)

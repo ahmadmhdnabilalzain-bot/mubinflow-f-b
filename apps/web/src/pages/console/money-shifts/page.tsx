@@ -2,6 +2,7 @@ import { paymentsApi, type ShiftSummary } from '@mubinflow/contracts'
 import { businessDay, localDate } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { CameraButton } from '@/features/cameras/camera-button'
 import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { useApi } from '@/shared/api'
@@ -139,6 +140,7 @@ export default function ShiftsPage() {
 
 function ShiftDialog({ shift, onClose }: { shift: ShiftSummary; onClose: () => void }) {
   const t = useT('payments')
+  const { branch } = useSession()
   const report = useApi(paymentsApi.shiftReport, { params: { id: shift.id } })
   return (
     <Dialog
@@ -147,6 +149,13 @@ function ShiftDialog({ shift, onClose }: { shift: ShiftSummary; onClose: () => v
       title={`${shift.status === 'closed' ? t('shifts.z_report') : t('shift.x_report')} · ${shift.userName}`}
       footer={<PrintButton />}
     >
+      {shift.closedAt && branch && shift.countedCashFils !== shift.expectedCashFils && (
+        <div className="print:hidden">
+          <CameraButton
+            event={{ about: 'difference', ref: shift.id, at: shift.closedAt, branchId: branch.id }}
+          />
+        </div>
+      )}
       <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
       <PrintReportButton of={{ shiftId: shift.id }} />
     </Dialog>

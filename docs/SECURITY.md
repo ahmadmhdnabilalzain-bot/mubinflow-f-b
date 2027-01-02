@@ -175,6 +175,7 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 80 | Whoever asked for a remote approval could choose the sum the manager saw | High | `test/security/approvals` |
 | 81 | Food paid ahead could be refunded against the venue's refund rule | High | `reservations/order-ahead` |
 | 82 | With extra server processes, guest codes, links and gift cards failed on all but one, and restore or update left them selling | Medium | |
+| 83 | Made-up numbers could book out a night, and counted against whoever owns them; a code is now asked, and a number not proven never joins a profile somebody holds | Medium | `reservations/layout-booking` |
 
 ## Open
 
@@ -221,9 +222,7 @@ Decisions for the owner, and work for other packages.
   not be confirmed and need a real account: check them before relying on them.
 - With test keys a live system takes no guest's money, so a full trial payment can only be made outside production.
 
-- Made-up phone numbers can book out a night online, and a deposit asked by a deposit rule has no deadline to pay.
 - A table marked "by phone" can still be given to an online booking that did not choose a table.
-- A web booking counts against whoever owns the number given, which is not proven.
 
 - Extra server processes are off unless switched on. Rate limits count per process, so they are looser with several.
 - A venue's public page name is free for others the moment it is changed, and printed codes still point at it.
@@ -231,6 +230,9 @@ Decisions for the owner, and work for other packages.
   not refund its online tickets by itself.
 - A guest who orders food ahead again before the first payment is confirmed can pay twice; staff see the second as a
   doubt.
+
+- Where no messaging channel is connected no code can be asked: one address is held to a few bookings a day, and a
+  stranger with many addresses can still book out a night.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

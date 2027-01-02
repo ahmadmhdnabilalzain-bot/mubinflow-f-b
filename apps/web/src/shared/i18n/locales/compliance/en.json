@@ -587,7 +587,7 @@
   "sign.unknown": "There is no such sign",
   "sign.print": "Print the sign",
   "topic.oil": "Used cooking oil",
-  "alcohol.title": "Alcohol sales report",
+  "alcohol.title": "Your liquor licence",
   "alcohol.intro": "Alcohol sold, received and in stock in this branch, for the holder of the licence.",
   "alcohol.document": "Invoice",
   "alcohol.item": "Drink",
@@ -612,5 +612,11 @@
   "serving.reason.licence_missing": "No alcohol licence on file",
   "serving.reason.not_self_order": "Guests may not order it themselves",
   "serving.self_order": "May guests order alcohol by table QR code or kiosk?",
-  "serving.self_order_hint": "Until you answer yes, guests ask a member of staff."
+  "serving.self_order_hint": "Until you answer yes, guests ask a member of staff.",
+  "alcohol.why": "You can sell food now. Drinks with alcohol cannot be sold until the licence is recorded here.",
+  "alcohol.expired": "The recorded licence has run out, so drinks with alcohol cannot be sold. Record the renewed one.",
+  "alcohol.number": "Licence number",
+  "alcohol.until": "Valid until",
+  "alcohol.record": "Record the licence",
+  "alcohol.recorded": "Recorded. Drinks can be sold."
 }

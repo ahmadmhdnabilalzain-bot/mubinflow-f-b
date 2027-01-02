@@ -5,6 +5,7 @@ import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
 import { addDishes } from '../application/add.ts'
+import { askDescription, description } from '../application/describe.ts'
 import { plan, prefill, search } from '../application/dishes.ts'
 import { applyPhotos, matchPhotos, preparePhoto } from '../application/photos.ts'
 import { libraryImage } from '../application/pictures.ts'
@@ -14,6 +15,8 @@ export function libraryRoutes(implement: Implement): void {
   implement(api.matchPhotos, (ctx, { body }) => matchPhotos(ctx, body.brandId, body.names))
   implement(api.applyPhotos, (ctx, { body }) => applyPhotos(ctx, body.photos))
   implement(api.search, (ctx, { query }) => search(ctx, query))
+  implement(api.askDescription, (ctx, { body }) => askDescription(ctx, body.itemId, body.style))
+  implement(api.description, (ctx, { params }) => description(ctx, params.id))
   implement(api.plan, (ctx, { body }) => plan(ctx, body.brandId, body.keys))
   implement(api.add, (ctx, { body }) => addDishes(ctx, body))
   implement(api.prefill, (ctx, { body }) => prefill(ctx, body.brandId, body.key))

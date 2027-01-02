@@ -93,7 +93,11 @@ export function paymenntGateway(
         currency: 'AED',
         amount: Number(formatAed(input.amountFils)),
         language: input.language,
-        expiresIn: Math.max(1, Math.ceil((input.expiresAt.getTime() - now.getTime()) / 60_000)),
+        // Paymennt takes 15 minutes to a week.
+        expiresIn: Math.min(
+          10_080,
+          Math.max(15, Math.ceil((input.expiresAt.getTime() - now.getTime()) / 60_000)),
+        ),
         sendEmail: false,
         sendSms: false,
       })

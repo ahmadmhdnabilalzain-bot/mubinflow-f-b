@@ -9,15 +9,20 @@ const AT_MOST = 3
 const asItComes = (item: SellableItem) => allergensOf(item, settleChoices(item.groups, null, []))
 
 /**
- * What to offer after a dish: what the owner chose, that can be sold now, is not ordered already and holds nothing
- * the guest is allergic to.
+ * What to offer after a dish: what the owner chose and then what is often bought with it, that can be sold now, is
+ * not ordered already and holds nothing the guest is allergic to.
  */
 export function suggestionsFor(
   itemId: string,
   items: ReadonlyMap<string, SellableItem>,
-  given: { allergies: readonly Allergen[]; taken: readonly string[] },
+  given: {
+    allergies: readonly Allergen[]
+    taken: readonly string[]
+    /** Learned from this branch's orders. */
+    learned?: readonly string[] | undefined
+  },
 ): SellableItem[] {
-  return (items.get(itemId)?.upsellIds ?? [])
+  return [...new Set([...(items.get(itemId)?.upsellIds ?? []), ...(given.learned ?? [])])]
     .flatMap((id) => items.get(id) ?? [])
     .filter(
       (dish) =>

@@ -6,8 +6,10 @@ import type {
   OpenCharge,
   PaymentInput,
   PlanPrice,
+  RestoreDrills,
 } from '@mubinflow/contracts'
 import type { Database } from '../../../platform/db.ts'
+import { drills } from '../../../platform/drills.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import type { Services } from '../../../platform/services.ts'
 import { createCompany, getCompany, listBranches, ownerOf } from '../../identity/index.ts'
@@ -91,6 +93,30 @@ export async function listCustomers(staff: StaffCtx): Promise<CustomerSummary[]>
   // Those that need somebody come first, then by name.
   const weight = (c: CustomerSummary) => c.problems.length
   return found.sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name))
+}
+
+export async function restoreDrills(staff: StaffCtx): Promise<RestoreDrills> {
+  staff.require('customers_view')
+  const source = drills()
+  const venues: RestoreDrills['venues'] = []
+  for (const company of await companies(staff)) {
+    const of = await staff.inCompany(company.id, async (ctx) => {
+      const found = (await source?.venues(ctx)) ?? []
+      if (found.length === 0) return []
+      const { name } = await ctx.tx.selectFrom('identity.company').select('name').executeTakeFirstOrThrow()
+      return found.map((venue) => ({ companyName: name, ...venue }))
+    })
+    venues.push(...of)
+  }
+  return {
+    // A reseller sees its own customers, not the machine everybody is on.
+    cloud: staff.staff.resellerId ? null : ((await source?.own(staff.services)) ?? null),
+    // Those that need somebody come first: failing, then the longest without a good one.
+    venues: venues.sort(
+      (a, b) =>
+        Number(b.failing) - Number(a.failing) || (a.lastGoodAt ?? '').localeCompare(b.lastGoodAt ?? ''),
+    ),
+  }
 }
 
 export async function customer(staff: StaffCtx, id: string): Promise<CustomerDetail> {

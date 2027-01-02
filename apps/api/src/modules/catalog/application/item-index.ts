@@ -9,7 +9,18 @@ export async function itemIndex(ctx: Ctx): Promise<IndexedItem[]> {
   const swapped = await stockAllergens(ctx)
   const items = await tx
     .selectFrom('catalog.item')
-    .select(['id', 'brandId', 'name', 'nameAr', 'type', 'soldBy', 'priceFils', 'status', 'allergens'])
+    .select([
+      'id',
+      'brandId',
+      'name',
+      'nameAr',
+      'type',
+      'soldBy',
+      'priceFils',
+      'status',
+      'allergens',
+      'containsAlcohol',
+    ])
     .orderBy('name')
     .execute()
   const sections = await tx

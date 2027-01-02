@@ -10,6 +10,27 @@ interface Intent {
   refunds: Map<string, number>
 }
 
+/** Fils, written as a whole number. */
+const fils = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0
+
+/** Why a new payment intent is refused (docs.ziina.com/api-reference/payment-intent/create). */
+function wrong(input: Record<string, unknown>): string | null {
+  // At least AED 2.00, in fils.
+  if (!fils(input.amount) || input.amount < 200) return 'amount'
+  // assumed: Ziina takes other currencies too; this venue's money is dirhams only.
+  if (input.currency_code !== 'AED') return 'currency_code'
+  for (const key of ['success_url', 'cancel_url', 'failure_url']) {
+    if (key in input && !URL.canParse(String(input[key]))) return key
+  }
+  // Milliseconds, as a text. It must be in the future, which is not checked: the stand-in has no clock.
+  if ('expiry' in input && !(typeof input.expiry === 'string' && /^\d{13}$/.test(input.expiry)))
+    return 'expiry'
+  if ('test' in input && typeof input.test !== 'boolean') return 'test'
+  return null
+}
+
+const no = (message: string): StandinAnswer => ({ status: 400, body: { message } })
+
 const standin: Standin = {
   values,
   open() {
@@ -24,9 +45,13 @@ const standin: Standin = {
     const given = (i: Intent) => [...i.refunds.values()].reduce((a, b) => a + b, 0)
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {
       if (headers.authorization !== `Bearer ${values.secretKey}`) return { status: 401, body: {} }
+      if (method === 'POST' && headers['content-type'] !== 'application/json') return no('content_type')
       const path = url.pathname.replace('/api', '')
       if (method === 'POST' && path === '/payment_intent') {
-        const { amount } = JSON.parse(body) as { amount: number }
+        const input = JSON.parse(body) as Record<string, unknown>
+        const refused = wrong(input)
+        if (refused) return no(refused)
+        const amount = input.amount as number
         const intent: Intent = {
           id: `pi_${intents.size + 1}`,
           amount,
@@ -37,14 +62,22 @@ const standin: Standin = {
         return { body: shown(intent) }
       }
       if (method === 'POST' && path === '/refund') {
-        const input = JSON.parse(body) as { id: string; payment_intent_id: string; amount: number }
+        const input = JSON.parse(body) as Record<string, unknown> & { id: string; payment_intent_id: string }
         const intent = intents.get(input.payment_intent_id)
         if (!intent) return { status: 404, body: {} }
+        // Ziina documents a UUID here. Any text is taken, as the shared test sends short names.
+        if (!input.id) return no('id')
+        if (!fils(input.amount)) return no('amount')
+        // assumed: as for a payment.
+        if (input.currency_code !== 'AED') return no('currency_code')
+        // assumed: the same id pays nothing twice, and only a completed payment gives back, up to what it took.
         if (!intent.refunds.has(input.id)) {
-          if (given(intent) + input.amount > intent.amount) return { status: 400, body: {} }
+          if (intent.status !== 'completed') return no('status')
+          if (given(intent) + input.amount > intent.amount) return no('amount')
           intent.refunds.set(input.id, input.amount)
         }
-        return { body: { id: input.id, status: 'completed' } }
+        // A new refund is answered as not finished yet, as in the documented example.
+        return { body: { id: input.id, status: 'pending' } }
       }
       const intent = intents.get(path.split('/')[2] ?? '')
       return intent ? { body: shown(intent) } : { status: 404, body: {} }

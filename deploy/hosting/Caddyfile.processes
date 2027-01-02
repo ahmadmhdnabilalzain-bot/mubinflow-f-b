@@ -1,0 +1,48 @@
+# ../Caddyfile.processes and Caddyfile in one: the busy screens are shared between the processes (MF_EXTRA_APPS), and
+# each part can be replaced while the rest answers (update.sh).
+{
+	on_demand_tls {
+		ask http://primary:4000/api/guest/domain-allowed
+	}
+}
+
+(programs) {
+	# What a branch's screens and guests ask for all evening. The name "shared" is every process.
+	@busy path /api/ordering/* /api/payments/* /api/guest/* /api/reservations/* /api/live /api/identity/notifications
+	reverse_proxy @busy {
+		# Looked up again every second: a replaced process has a new address.
+		dynamic a {
+			name shared
+			port 4000
+			refresh 1s
+		}
+		lb_policy round_robin
+		lb_try_duration 20s
+		lb_try_interval 100ms
+		fail_duration 5s
+		transport http {
+			dial_timeout 1s
+		}
+	}
+	# Everything else stays with the first process, or its stand-in.
+	reverse_proxy app:4000 app2:4000 {
+		lb_policy first
+		lb_try_duration 20s
+		lb_try_interval 200ms
+		health_uri /api/ready
+		health_interval 1s
+		health_timeout 3s
+		fail_duration 5s
+	}
+}
+
+{$MF_DOMAIN:localhost} {
+	import programs
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	import programs
+}

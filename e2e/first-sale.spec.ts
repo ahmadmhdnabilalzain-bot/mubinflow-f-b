@@ -41,6 +41,8 @@ async function signUpByHand(page: Page, w: Walk, branch: string, venue: string, 
   await w.type(page.getByLabel('Email'), `walk-${crypto.randomUUID().slice(0, 8)}@example.com`)
   await w.type(page.getByLabel('Password'), 'correct horse battery')
   await w.tap(w.button('Create company'))
+  // Going to another page before the answer is back would leave the person signed out.
+  await expect(page).not.toHaveURL(/sign-up/)
 }
 
 /** The two things a sale needs: the charges looked at and a menu. */
@@ -53,15 +55,31 @@ async function getReady(w: Walk) {
   await w.tap(w.button('The warnings are right, publish'))
 }
 
+/** A licensed venue is asked for its licence on the guide, and then sells a drink with alcohol. */
+async function recordLicence(page: Page, w: Walk) {
+  await expect(page.getByText('Drinks with alcohol cannot be sold until')).toBeVisible()
+  await w.type(page.getByLabel('Valid until'), '2028-12-31')
+  await w.tap(w.button('Record the licence'))
+  await expect(page.getByText('Drinks with alcohol cannot be sold until')).toHaveCount(0)
+}
+
 /** One dish over the counter, paid in cash. */
 /** A dish on the order screen: its button ends with the price. */
 const A_DISH = /\d\.\d{2}$/
 
-async function sellOne(w: Walk) {
+async function sellOne(w: Walk, drink?: RegExp) {
   w.screen()
   await w.tap(w.link('Sell the first bill'))
-  await w.tap(w.button(A_DISH).first())
-  await w.tap(w.button('Take payment'))
+  if (drink) {
+    await w.tap(w.button('Bar'))
+    await w.tap(w.button(drink))
+    await w.tap(w.button('Take payment'))
+    // The law asks the age of whoever buys it.
+    await w.tap(w.button('Emirates ID'))
+  } else {
+    await w.tap(w.button(A_DISH).first())
+    await w.tap(w.button('Take payment'))
+  }
   await w.tap(w.link('Open shift'))
   await w.tap(w.button('Open shift'))
   await w.tap(w.button('Exact amount'))
@@ -80,8 +98,8 @@ const KINDS = [
   { name: 'cafeteria', venue: 'Restaurant', licensed: false },
   { name: 'café', venue: 'Café', licensed: false },
   { name: 'fine dining', venue: 'Restaurant', licensed: true },
-  { name: 'bar', venue: 'Bar', licensed: true },
-  { name: 'nightclub', venue: 'Nightclub', licensed: true },
+  { name: 'bar', venue: 'Bar', licensed: true, drinks: true },
+  { name: 'nightclub', venue: 'Nightclub', licensed: true, drinks: true },
   { name: 'bakery', venue: 'Bakery', licensed: false },
   { name: 'cloud kitchen', venue: 'Cloud kitchen', licensed: false },
 ]
@@ -91,7 +109,8 @@ for (const kind of KINDS) {
     const w = counter(page)
     await signUpByHand(page, w, 'Deira', kind.venue, kind.licensed)
     await getReady(w)
-    await sellOne(w)
+    if (kind.licensed) await recordLicence(page, w)
+    await sellOne(w, kind.drinks ? /^House lager/ : undefined)
     finish(kind.name, w)
   })
 }

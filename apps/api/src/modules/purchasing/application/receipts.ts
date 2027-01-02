@@ -5,6 +5,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
+import { askIfSaved, mayRepeat, savedSince } from '../../../platform/sent-again.ts'
 import { getBranch } from '../../identity/index.ts'
 import { assertStorable, ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
@@ -20,7 +21,7 @@ async function savedBefore(ctx: Ctx, sendingKey: string) {
   await ctx.lock(`purchasing.sending:${sendingKey}`)
   const found = await ctx.tx
     .selectFrom('purchasing.receipt')
-    .select(['id', 'number', 'valueFils'])
+    .select(['id', 'number', 'valueFils', 'createdAt'])
     .where('sendingKey', '=', sendingKey)
     .executeTakeFirst()
   if (!found) return null
@@ -35,10 +36,56 @@ async function savedBefore(ctx: Ctx, sendingKey: string) {
     valueFils: found.valueFils,
     lineIds: lines.map((l) => l.id),
     already: {
+      at: found.createdAt,
       number: found.number,
       lines: lines.map((l) => `${l.packs / 1_000} × ${l.packName}: ${l.ingredientName}`),
     },
   }
+}
+
+/** The goods of a delivery in one line, to tell whether another is equal. The price may have been corrected. */
+const goodsOf = (
+  lines: readonly {
+    ingredientId: string
+    packName: string
+    packs: number
+    freePacks: number
+    refusedPacks: number
+  }[],
+) =>
+  lines
+    .map((l) => [l.ingredientId, l.packName, l.packs, l.freePacks, l.refusedPacks].join(' '))
+    .sort()
+    .join()
+
+/** Asks when an equal delivery of the last minutes is news to the screen that sends. */
+async function askAboutEqual(ctx: Ctx, input: Input) {
+  if (!mayRepeat(input)) return
+  const recent = await ctx.tx
+    .selectFrom('purchasing.receipt')
+    .select(['id', 'sendingKey', 'createdAt as at', 'receivedByName as by'])
+    .where('branchId', '=', ctx.branch)
+    .where('supplierId', '=', input.supplierId)
+    .where('orderId', input.orderId ? '=' : 'is', input.orderId ?? null)
+    .where('createdAt', '>=', savedSince(ctx))
+    .orderBy('createdAt', 'desc')
+    .execute()
+  if (recent.length === 0) return
+  const lines = await ctx.tx
+    .selectFrom('purchasing.receiptLine')
+    .select(['receiptId', 'ingredientId', 'packName', 'packs', 'freePacks', 'refusedPacks'])
+    .where(
+      'receiptId',
+      'in',
+      recent.map((r) => r.id),
+    )
+    .execute()
+  const linesOf = Map.groupBy(lines, (l) => l.receiptId)
+  const goods = goodsOf(input.lines)
+  askIfSaved(
+    input,
+    recent.filter((r) => goodsOf(linesOf.get(r.id) ?? []) === goods),
+  )
 }
 
 /** Records what actually arrived and tells stock. Orders move to partly or fully received. */
@@ -54,6 +101,7 @@ export async function receive(
   // Before anything is judged: the order may have moved on because of this very delivery.
   const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
   if (before) return before
+  await askAboutEqual(ctx, input)
   const supplier = await getSupplier(ctx, input.supplierId)
   let orderLines = new Map<string, PurchaseOrder['lines'][number]>()
   let orderNumber = 0

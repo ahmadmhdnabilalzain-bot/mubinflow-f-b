@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
-export type Kind = 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate'
+export type Kind = 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate' | 'drill'
 export interface Line {
   id: string
   kind: Kind

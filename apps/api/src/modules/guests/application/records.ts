@@ -38,7 +38,7 @@ export async function privacyRecords(ctx: Ctx): Promise<PrivacyRecords> {
 export async function savePrivacySettings(ctx: Ctx, input: PrivacySettings): Promise<void> {
   await ctx.saveSetting(PRIVACY_SETTINGS, input, null)
   await ctx.audit('privacy.settings_saved', {
-    details: { guestMonths: input.guestMonths, bookingMonths: input.bookingMonths },
+    details: { ...input, breachContact: undefined },
   })
 }
 

@@ -1,0 +1,465 @@
+From 9e61a093fa2ac176ac57c473f4276a8f0b12458d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 15:56:27 +0000
+Subject: [PATCH] Fault 256: a dish holds one planned price for a day
+
+A second plan for the same dish and day takes the price out of the change that was waiting, under the menus' lock, and
+the screen says which price it replaces, who planned it and when. What else the earlier change does stays. Branch and
+channel prices are not planned ahead, so the dish and the day are the whole key.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmq1PyN1PhgToKXvJJWM
+---
+ .../modules/catalog/application/items-edit.ts | 79 ++++++++++++++++++-
+ .../src/modules/catalog/price-history.test.ts | 38 +++++++++
+ apps/web/src/features/catalog/bulk-prices.tsx | 14 +++-
+ apps/web/src/features/catalog/items-edit.tsx  | 14 +++-
+ apps/web/src/features/catalog/quick-price.tsx | 14 +++-
+ apps/web/src/features/catalog/when-fields.tsx | 25 +++++-
+ .../src/shared/i18n/locales/catalog/ar.json   |  2 +
+ .../src/shared/i18n/locales/catalog/en.json   |  2 +
+ docs/modules/catalog.md                       |  2 +-
+ e2e/price-change.spec.ts                      | 39 +++++++++
+ packages/contracts/src/catalog/index.ts       |  7 +-
+ packages/contracts/src/catalog/manage.ts      | 10 +++
+ 12 files changed, 232 insertions(+), 14 deletions(-)
+
+diff --git a/apps/api/src/modules/catalog/application/items-edit.ts b/apps/api/src/modules/catalog/application/items-edit.ts
+index 3be62da4..68c1bc85 100644
+--- a/apps/api/src/modules/catalog/application/items-edit.ts
++++ b/apps/api/src/modules/catalog/application/items-edit.ts
+@@ -1,4 +1,4 @@
+-import type { Diet, ItemChanges, ItemsEdit, PlannedChangeRow } from '@mubinflow/contracts'
++import type { Diet, ItemChanges, ItemsEdit, PlannedChangeRow, ReplacedPrice } from '@mubinflow/contracts'
+ import { localDate, localTime } from '@mubinflow/core'
+ import { sql } from 'kysely'
+ import type { z } from 'zod'
+@@ -82,7 +82,7 @@ export async function editItems(ctx: Ctx, input: z.output<typeof ItemsEdit>) {
+   const itemIds = [...new Set(input.itemIds)]
+   if (!input.onDate) {
+     if (input.expected) await assertAsSeen(ctx, input.expected)
+-    return { changed: await apply(ctx, itemIds, input.changes), planned: false }
++    return { changed: await apply(ctx, itemIds, input.changes), planned: false, replaced: [] }
+   }
+   const now = `${localDate(ctx.now)} ${localTime(ctx.now)}`
+   if (`${input.onDate} ${input.atTime ?? '00:00'}` <= now) {
+@@ -96,7 +96,12 @@ export async function editItems(ctx: Ctx, input: z.output<typeof ItemsEdit>) {
+         .where('id', '=', input.requestId)
+         .executeTakeFirst()
+     : undefined
+-  if (sent && sent.status !== 'cancelled') return { changed: sent.itemIds.length, planned: true }
++  if (sent && sent.status !== 'cancelled') {
++    return { changed: sent.itemIds.length, planned: true, replaced: [] }
++  }
++  const replaced = changesPrice(input.changes)
++    ? await takeOverPrices(ctx, input.onDate, itemIds, input.changes)
++    : []
+   await ctx.tx
+     .insertInto('catalog.plannedChange')
+     .values({
+@@ -107,11 +112,77 @@ export async function editItems(ctx: Ctx, input: z.output<typeof ItemsEdit>) {
+       itemIds,
+       changes: json(input.changes),
+       byName: ctx.actor.name,
++      createdAt: ctx.now.toISOString(),
+     })
+     .execute()
+   await ctx.audit('catalog.change_planned', { details: { count: itemIds.length, onDate: input.onDate } })
+   await menuChanged(ctx)
+-  return { changed: itemIds.length, planned: true }
++  return { changed: itemIds.length, planned: true, replaced }
++}
++
++const priceIn = (changes: ItemChanges, itemId: string) => changes.prices?.[itemId] ?? changes.priceFils
++
++/**
++ * A dish has one planned price for a day. Takes the dishes about to get a new one out of the changes already waiting
++ * for that day, and tells which prices those were. What else such a change does stays. The caller holds the menus' lock.
++ */
++async function takeOverPrices(
++  ctx: Ctx,
++  onDate: string,
++  itemIds: readonly string[],
++  next: ItemChanges,
++): Promise<ReplacedPrice[]> {
++  const priced = new Set(itemIds.filter((id) => priceIn(next, id) !== undefined))
++  const waiting = await ctx.tx
++    .selectFrom('catalog.plannedChange')
++    .selectAll()
++    .where('status', '=', 'waiting')
++    .where('onDate', '=', onDate)
++    .forUpdate()
++    .execute()
++  const replaced: ReplacedPrice[] = []
++  for (const row of waiting) {
++    const changes = row.changes as ItemChanges
++    const taken = row.itemIds.filter((id) => priced.has(id) && priceIn(changes, id) !== undefined)
++    if (taken.length === 0) continue
++    const names = await ctx.tx
++      .selectFrom('catalog.item')
++      .select(['id', 'name', 'nameAr'])
++      .where('id', 'in', taken)
++      .execute()
++    for (const item of names) {
++      replaced.push({
++        itemName: item.name,
++        itemNameAr: item.nameAr,
++        priceFils: priceIn(changes, item.id) as number,
++        byName: row.byName,
++        plannedAt: row.createdAt,
++      })
++    }
++    const { priceFils: _, prices: __, ...rest } = changes
++    const prices = Object.fromEntries(
++      row.itemIds.flatMap((id) => {
++        const fils = priceIn(changes, id)
++        return fils === undefined || taken.includes(id) ? [] : [[id, fils] as const]
++      }),
++    )
++    const kept = Object.keys(prices).length > 0 ? { ...rest, prices } : rest
++    const onlyPrices = Object.keys(rest).length === 0
++    const items = onlyPrices ? row.itemIds.filter((id) => id in prices) : row.itemIds
++    await ctx.tx
++      .updateTable('catalog.plannedChange')
++      .set(
++        onlyPrices && items.length === 0 ? { status: 'cancelled' } : { itemIds: items, changes: json(kept) },
++      )
++      .where('id', '=', row.id)
++      .execute()
++    await ctx.audit('catalog.planned_replaced', {
++      entity: 'plannedChange',
++      entityId: row.id,
++      details: { name: names.map((n) => n.name).join(', '), plannedBy: row.byName, onDate },
++    })
++  }
++  return replaced
+ }
+ 
+ export async function listPlanned(ctx: Ctx): Promise<PlannedChangeRow[]> {
+diff --git a/apps/api/src/modules/catalog/price-history.test.ts b/apps/api/src/modules/catalog/price-history.test.ts
+index 637decd4..e86cf978 100644
+--- a/apps/api/src/modules/catalog/price-history.test.ts
++++ b/apps/api/src/modules/catalog/price-history.test.ts
+@@ -80,6 +80,44 @@ describe('a planned price change', () => {
+     expect(await waiting()).toHaveLength(1)
+   })
+ 
++  it('holds one price for a dish and a day: a second one replaces it, and says which', async () => {
++    const first = await plan(newId(), 600)
++    expect(first.replaced).toEqual([])
++    const plannedAt = t.clock.now().toISOString()
++    t.clock.advance({ minutes: 3 })
++    const second = await plan(newId(), 650)
++    expect(second.replaced).toEqual([
++      { itemName: 'Latte', itemNameAr: expect.anything(), priceFils: 600, byName: 'Owner', plannedAt },
++    ])
++    expect((await waiting()).map((p) => p.changes.prices?.[latte()])).toEqual([650])
++    // Another day has its own.
++    const other = await company.owner.call(catalogApi.editItems, {
++      body: { itemIds: [latte()], changes: { priceFils: 700 }, onDate: '2027-01-09', atTime: '18:00' },
++    })
++    expect(other.replaced).toEqual([])
++    expect(await waiting()).toHaveLength(2)
++    t.clock.set('2027-01-08T08:00:00Z')
++    await t.as(company, applyDueChanges)
++    expect(await usual()).toBe(650)
++  })
++
++  it('takes only the replaced price out of a change that does more, and also when two are sent at once', async () => {
++    const pizza = menu.items.margherita
++    await company.owner.call(catalogApi.editItems, {
++      body: {
++        itemIds: [latte(), pizza],
++        changes: { priceFils: 900, addDiets: ['vegetarian'] },
++        onDate: '2027-01-08',
++      },
++    })
++    await Promise.all([plan(newId(), 600), plan(newId(), 650)])
++    const left = await waiting()
++    const priced = left.filter((p) => p.changes.prices?.[latte()] !== undefined || p.changes.priceFils)
++    expect(priced).toHaveLength(1)
++    const both = left.find((p) => p.items.length === 2)
++    expect(both?.changes).toEqual({ prices: { [pizza]: 900 }, addDiets: ['vegetarian'] })
++  })
++
+   it('is recorded as by the person who planned it, not by the system that applied it', async () => {
+     await plan(newId())
+     t.clock.set('2027-01-08T08:00:00Z')
+diff --git a/apps/web/src/features/catalog/bulk-prices.tsx b/apps/web/src/features/catalog/bulk-prices.tsx
+index 1593db96..a8fbb8e7 100644
+--- a/apps/web/src/features/catalog/bulk-prices.tsx
++++ b/apps/web/src/features/catalog/bulk-prices.tsx
+@@ -17,7 +17,15 @@ import {
+ } from '@/shared/ui'
+ import { useMenuOptions } from './options.ts'
+ import { PRICE_REFRESHES } from './price-refreshes.ts'
+-import { NOW, onceOnly, plannedArrived, type When, WhenFields, whenBody } from './when-fields.tsx'
++import {
++  NOW,
++  onceOnly,
++  plannedArrived,
++  useSayReplaced,
++  type When,
++  WhenFields,
++  whenBody,
++} from './when-fields.tsx'
+ 
+ const ROUNDING = [1, 25, 50, 100] as const
+ 
+@@ -41,9 +49,11 @@ export function BulkPrices() {
+   const menu = useApi(catalogApi.getMenu, { params: { id: menuId }, enabled: menuId !== '' })
+   const preview = useAction(catalogApi.previewPrices)
+   const [when, setWhen] = useState<When>(NOW)
++  const sayReplaced = useSayReplaced()
+   const later = useAction(catalogApi.editItems, {
+     refreshes: PRICE_REFRESHES,
+-    onDone: ({ changed }) => {
++    onDone: ({ changed, replaced }) => {
++      sayReplaced(replaced)
+       plannedArrived()
+       toast('done', t('several.planned', { count: changed }))
+       preview.reset()
+diff --git a/apps/web/src/features/catalog/items-edit.tsx b/apps/web/src/features/catalog/items-edit.tsx
+index 5378583e..44a6acf7 100644
+--- a/apps/web/src/features/catalog/items-edit.tsx
++++ b/apps/web/src/features/catalog/items-edit.tsx
+@@ -17,7 +17,15 @@ import {
+   useToast,
+ } from '@/shared/ui'
+ import { PRICE_REFRESHES } from './price-refreshes.ts'
+-import { NOW, onceOnly, plannedArrived, type When, WhenFields, whenBody } from './when-fields.tsx'
++import {
++  NOW,
++  onceOnly,
++  plannedArrived,
++  useSayReplaced,
++  type When,
++  WhenFields,
++  whenBody,
++} from './when-fields.tsx'
+ 
+ /** One change to several dishes, made now or on a day to come. */
+ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
+@@ -34,9 +42,11 @@ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
+   const [archive, setArchive] = useState(false)
+   const [diets, setDiets] = useState<string[]>([])
+   const [when, setWhen] = useState<When>(NOW)
++  const sayReplaced = useSayReplaced()
+   const edit = useAction(catalogApi.editItems, {
+     refreshes: PRICE_REFRESHES,
+-    onDone: ({ changed, planned }) => {
++    onDone: ({ changed, planned, replaced }) => {
++      sayReplaced(replaced)
+       if (planned) plannedArrived()
+       toast('done', t(planned ? 'several.planned' : 'several.done', { count: changed }))
+       onClose()
+diff --git a/apps/web/src/features/catalog/quick-price.tsx b/apps/web/src/features/catalog/quick-price.tsx
+index ff717504..475ce28f 100644
+--- a/apps/web/src/features/catalog/quick-price.tsx
++++ b/apps/web/src/features/catalog/quick-price.tsx
+@@ -5,7 +5,15 @@ import { useAction } from '@/shared/api'
+ import { useLocalName, useT } from '@/shared/i18n'
+ import { Button, Dialog, MoneyField, useErrorText, useToast } from '@/shared/ui'
+ import { PRICE_REFRESHES } from './price-refreshes.ts'
+-import { NOW, onceOnly, plannedArrived, type When, WhenFields, whenBody } from './when-fields.tsx'
++import {
++  NOW,
++  onceOnly,
++  plannedArrived,
++  useSayReplaced,
++  type When,
++  WhenFields,
++  whenBody,
++} from './when-fields.tsx'
+ 
+ /** A new price for one dish, from the list: tap the price, type, save. */
+ export function QuickPrice({ item, onClose }: { item: ItemRow; onClose: () => void }) {
+@@ -15,9 +23,11 @@ export function QuickPrice({ item, onClose }: { item: ItemRow; onClose: () => vo
+   const errorText = useErrorText('catalog')
+   const [price, setPrice] = useState<number | null>(item.priceFils)
+   const [when, setWhen] = useState<When>(NOW)
++  const sayReplaced = useSayReplaced()
+   const save = useAction(catalogApi.editItems, {
+     refreshes: PRICE_REFRESHES,
+-    onDone: ({ planned }) => {
++    onDone: ({ planned, replaced }) => {
++      sayReplaced(replaced)
+       if (planned) plannedArrived()
+       toast('done', t(planned ? 'several.planned' : 'several.done', { count: 1 }))
+       onClose()
+diff --git a/apps/web/src/features/catalog/when-fields.tsx b/apps/web/src/features/catalog/when-fields.tsx
+index f697f01d..0f0234fa 100644
+--- a/apps/web/src/features/catalog/when-fields.tsx
++++ b/apps/web/src/features/catalog/when-fields.tsx
+@@ -1,6 +1,8 @@
+-import { useT } from '@/shared/i18n'
++import type { ReplacedPrice } from '@mubinflow/contracts'
++import { useLocalName, useT } from '@/shared/i18n'
++import { useFormat } from '@/shared/i18n/format'
+ import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
+-import { TextField } from '@/shared/ui'
++import { TextField, useToast } from '@/shared/ui'
+ 
+ /** Empty date: now. With a date and no time: as that day starts. */
+ export interface When {
+@@ -22,6 +24,25 @@ export const onceOnly = <T extends { onDate: string | null }>(body: T) =>
+   body.onDate ? { ...body, requestId: sendingKey(SENDING, body) } : body
+ export const plannedArrived = () => sendingDone(SENDING)
+ 
++/** Says which planned prices the new ones have taken the place of. */
++export function useSayReplaced() {
++  const t = useT('catalog')
++  const name = useLocalName()
++  const format = useFormat()
++  const toast = useToast()
++  return (replaced: readonly ReplacedPrice[]) => {
++    for (const old of replaced) {
++      const words = {
++        item: name({ name: old.itemName, nameAr: old.itemNameAr }),
++        price: format.money(old.priceFils),
++        by: old.byName,
++        at: format.dateTime(old.plannedAt),
++      }
++      toast('done', t('several.replaces', words))
++    }
++  }
++}
++
+ export function WhenFields({ value, onChange }: { value: When; onChange: (when: When) => void }) {
+   const t = useT('catalog')
+   return (
+diff --git a/apps/web/src/shared/i18n/locales/catalog/ar.json b/apps/web/src/shared/i18n/locales/catalog/ar.json
+index 44bd36f9..cc627d71 100644
+--- a/apps/web/src/shared/i18n/locales/catalog/ar.json
++++ b/apps/web/src/shared/i18n/locales/catalog/ar.json
+@@ -542,6 +542,8 @@
+   "suggestions.after_item": "{name}",
+   "audit.upsell_saved": "حدّد ما يُقترح مع طبق",
+   "audit.items_changed": "عدّل عدة أصناف دفعة واحدة",
++  "several.replaces": "{item}: يحل محل السعر {price} الذي خطّط له {by} في {at}",
++  "audit.planned_replaced": "استبدل سعراً مخططاً له بسعر أحدث",
+   "audit.change_planned": "جدول تعديلًا ليوم لاحق",
+   "audit.menu_created": "أنشأ قائمة",
+   "audit.menu_changed": "عدّل قائمة",
+diff --git a/apps/web/src/shared/i18n/locales/catalog/en.json b/apps/web/src/shared/i18n/locales/catalog/en.json
+index 2c7a70ff..916c7e11 100644
+--- a/apps/web/src/shared/i18n/locales/catalog/en.json
++++ b/apps/web/src/shared/i18n/locales/catalog/en.json
+@@ -542,6 +542,8 @@
+   "suggestions.after_item": "{name}",
+   "audit.upsell_saved": "Set what is suggested with a dish",
+   "audit.items_changed": "Changed many dishes at once",
++  "several.replaces": "{item}: replaces {price} planned by {by} on {at}",
++  "audit.planned_replaced": "Replaced a planned price with a newer one",
+   "audit.change_planned": "Planned a change for a later day",
+   "audit.menu_created": "Created a menu",
+   "audit.menu_changed": "Changed a menu",
+diff --git a/docs/modules/catalog.md b/docs/modules/catalog.md
+index a5c46a66..88396268 100644
+--- a/docs/modules/catalog.md
++++ b/docs/modules/catalog.md
+@@ -19,7 +19,7 @@ Menus, sections, items, sizes and options, set menus, prices per channel and bra
+ - Publishing keeps a version (`menu_version`). "What changed" and going back compare with it. Changes to a live menu show to guests at once: a version is the way back, not a draft.
+ - Several items are changed together, now or on a day (`planned_change`, made by the cloud).
+ - A menu can be pasted as text (`packages/core/src/menu-text.ts`) and is then checked like a spreadsheet.
+-- Price history tells of every price a guest could have paid: the usual price, extras, surcharges in set menus, and offers and branch or channel prices with where they hold (`application/price-history.ts`). A change planned ahead carries the name of whoever planned it.
++- Price history tells of every price a guest could have paid: the usual price, extras, surcharges in set menus, and offers and branch or channel prices with where they hold (`application/price-history.ts`). A change planned ahead carries the name of whoever planned it. A dish has one planned price for a day: a newer one takes the older out of whatever change held it, and the screen says which.
+ - A timed offer is counted from the price that holds in that place without it. A guest group's discount is not part of that base, so two discounts never add up.
+ 
+ ## With a server in the venue
+diff --git a/e2e/price-change.spec.ts b/e2e/price-change.spec.ts
+index 0017ecc6..7b08fd13 100644
+--- a/e2e/price-change.spec.ts
++++ b/e2e/price-change.spec.ts
+@@ -134,3 +134,42 @@ for (const lang of ['en', 'ar'] as const) {
+     await page.screenshot({ path: `.data/shots/price-history-${lang}.png`, fullPage: true })
+   })
+ }
++
++for (const lang of ['en', 'ar'] as const) {
++  test(`a second planned price for the same day takes the place of the first and says so (${lang})`, async ({
++    page,
++  }) => {
++    await signUp(page)
++    await oneDish(page)
++    if (lang === 'ar') await useArabic(page)
++    const words =
++      lang === 'en'
++        ? {
++            open: /Change the price of Karak tea/,
++            price: 'New price (AED)',
++            day: 'On this day',
++            plan: 'Plan the price',
++            says: /Karak tea: replaces AED\s6\.00 planned by/,
++          }
++        : {
++            open: /غيّر سعر كرك/,
++            price: 'السعر الجديد (درهم)',
++            day: 'في هذا اليوم',
++            plan: 'خطّط السعر',
++            says: /كرك: يحل محل السعر[^0-9]*6\.00/,
++          }
++    await page.setViewportSize({ width: 390, height: 844 })
++    await page.goto('/menu/items')
++    for (const price of ['6', '6.5']) {
++      await page.getByRole('button', { name: words.open }).click()
++      const box = page.getByRole('dialog')
++      await box.getByLabel(words.price).fill(price)
++      await box.getByLabel(words.day).fill('2099-01-02')
++      await box.getByRole('button', { name: words.plan }).click()
++      await expect(box).toHaveCount(0)
++    }
++    await expect(page.getByText(words.says).first()).toBeVisible()
++    await page.screenshot({ path: `.data/shots/replaced-${lang}.png` })
++    await expectGoodPage(page)
++  })
++}
+diff --git a/packages/contracts/src/catalog/index.ts b/packages/contracts/src/catalog/index.ts
+index 23c07e6f..5f028966 100644
+--- a/packages/contracts/src/catalog/index.ts
++++ b/packages/contracts/src/catalog/index.ts
+@@ -31,6 +31,7 @@ import {
+   PrintableMenu,
+   PromotionInput,
+   PromotionRow,
++  ReplacedPrice,
+   SetAvailability,
+   SoldBy,
+   StockFollowRow,
+@@ -508,7 +509,11 @@ export const catalogApi = {
+     access: 'catalog.manage_menu',
+     wholeCompany: true,
+     body: ItemsEdit,
+-    response: z.object({ changed: z.int(), planned: z.boolean() }),
++    response: z.object({
++      changed: z.int(),
++      planned: z.boolean(),
++      replaced: z.array(ReplacedPrice).default([]),
++    }),
+   }),
+   plannedChanges: endpoint({
+     method: 'GET',
+diff --git a/packages/contracts/src/catalog/manage.ts b/packages/contracts/src/catalog/manage.ts
+index 7d75f72c..545633e8 100644
+--- a/packages/contracts/src/catalog/manage.ts
++++ b/packages/contracts/src/catalog/manage.ts
+@@ -409,6 +409,16 @@ export const ItemsEdit = z.object({
+ })
+ export type ItemsEdit = z.infer<typeof ItemsEdit>
+ 
++/** A planned price that a newer one for the same dish and day has taken the place of. */
++export const ReplacedPrice = z.object({
++  itemName: z.string(),
++  itemNameAr: z.string().nullable(),
++  priceFils: Price,
++  byName: z.string(),
++  plannedAt: IsoDateTime,
++})
++export type ReplacedPrice = z.infer<typeof ReplacedPrice>
++
+ export const PlannedChangeRow = z.object({
+   id: Id,
+   onDate: z.string(),
+-- 
+2.43.0
+

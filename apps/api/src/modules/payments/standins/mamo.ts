@@ -11,6 +11,15 @@ interface Link {
   refunded: number
 }
 
+/** Mamo's API description 1.6: what a link and a refund may say. */
+const CURRENCIES = ['AED', 'USD', 'EUR', 'GBP', 'SAR']
+const LEAST_LINK = 2
+const LEAST_REFUND = 1
+/** assumed: two decimals at most; the description only says "number". */
+const isAmount = (value: unknown, least: number): value is number =>
+  typeof value === 'number' && value >= least && /^\d+(\.\d{1,2})?$/.test(String(value))
+const isAddress = (value: unknown) => value === undefined || URL.canParse(String(value))
+
 const standin: Standin = {
   values,
   open() {
@@ -28,13 +37,22 @@ const standin: Standin = {
         ...(c.status === 'captured' ? { payment_method: { type: 'CREDIT VISA', origin: 'UAE card' } } : {}),
       })),
     })
+    const invalid = (message: string): StandinAnswer => ({
+      status: 422,
+      body: { messages: [message], error_code: 'VALIDATION_FAILED' },
+    })
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {
       if (headers.authorization !== `Bearer ${values.secretKey}`) return { status: 403, body: {} }
       const path = url.pathname.replace('/manage_api/v1', '')
       const sent = body ? (JSON.parse(body) as Record<string, unknown>) : {}
       if (path === '/me') return { body: { identifier: 'MB-STANDIN' } }
       if (method === 'POST' && path === '/links') {
-        if (typeof sent.title !== 'string' || sent.title.length > 50) return { status: 422, body: {} }
+        const { title, description = '', amount, amount_currency: currency = 'AED' } = sent
+        if (typeof title !== 'string' || title.length < 1 || title.length > 75) return invalid('title')
+        if (typeof description !== 'string' || description.length > 75) return invalid('description')
+        if (!isAmount(amount, LEAST_LINK)) return invalid('amount')
+        if (!CURRENCIES.includes(String(currency))) return invalid('amount_currency')
+        if (!isAddress(sent.return_url) || !isAddress(sent.failure_return_url)) return invalid('return_url')
         const link: Link = {
           id: `MB-LINK-${links.size + 1}`,
           fils: parseAed(String(sent.amount)),
@@ -58,8 +76,10 @@ const standin: Standin = {
       if (key && usedKeys.has(key)) {
         return { status: 409, body: { error_code: 'IDEMPOTENCY_KEY_NOT_UNIQUE' } }
       }
+      if (!isAmount(sent.amount, LEAST_REFUND)) return invalid('amount')
       const amount = parseAed(String(sent.amount))
-      if (link.refunded + amount > link.fils) return { status: 422, body: {} }
+      const captured = link.charges.some((c) => c.id === id && c.status === 'captured')
+      if (!captured || link.refunded + amount > link.fils) return invalid('Can not refund this payment')
       link.refunded += amount
       if (key) usedKeys.add(key)
       return { body: { refund_status: 'processing', refund_amount: sent.amount } }
@@ -77,13 +97,17 @@ const standin: Standin = {
         get(ref).charges.push({ id: `PAY-${ref}`, status: 'failed' })
         get(ref).active = false
       },
-      callback: (ref) =>
-        jsonCallback({
-          event_type: 'payment.succeeded',
-          status: 'captured',
-          id: `PAY-${ref}`,
+      // A message only once a card was tried: payment.succeeded or payment.failed.
+      callback(ref) {
+        const charge = links.get(ref)?.charges.at(-1)
+        if (!charge) return null
+        return jsonCallback({
+          event_type: charge.status === 'captured' ? 'payment.succeeded' : 'payment.failed',
+          status: charge.status,
+          id: charge.id,
           payment_link_id: ref,
-        }),
+        })
+      },
       refundedFils: (ref) => links.get(ref)?.refunded ?? 0,
     }
   },
