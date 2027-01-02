@@ -9,7 +9,7 @@ import { claimableVat } from './vat.ts'
 
 /** A venue server writes the books of its own branch only: the cloud would set anything else aside. */
 async function ownBranchOnly(ctx: Ctx, branchId: string | null): Promise<void> {
-  if (!branchId || !(await followsCloud(ctx.services))) return
+  if (!branchId || !(await followsCloud(ctx.services, ctx.tx))) return
   if (!(await runsThisBranch(ctx.inBranch(branchId)))) {
     throw invalid('expense_other_branch', 'Record costs of another branch in the cloud')
   }

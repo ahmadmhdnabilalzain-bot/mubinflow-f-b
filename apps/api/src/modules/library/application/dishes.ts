@@ -20,6 +20,8 @@ import { notFound } from '../../../platform/errors.ts'
 import { libraryItems } from '../../catalog/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { ingredientsOf } from '../domain/plan.ts'
+import { licencesOf, mayOffer, requireLicence } from './licences.ts'
+import { planGroups } from './options.ts'
 import { pictureFile } from './pictures.ts'
 
 export function dishOf(key: string): LibraryDish {
@@ -56,7 +58,10 @@ export async function search(
   ctx: Ctx,
   query: { brandId: string; q: string; course?: string | undefined; limit: number },
 ) {
-  const found = searchDishes(query.q, { course: query.course as Course | undefined })
+  const licences = await licencesOf(ctx)
+  const found = searchDishes(query.q, { course: query.course as Course | undefined }).filter((d) =>
+    mayOffer(licences, d),
+  )
   const onMenu = await libraryItems(ctx, query.brandId)
   return { total: found.length, dishes: found.slice(0, query.limit).map((d) => card(d, onMenu)) }
 }
@@ -71,11 +76,16 @@ const ASK_FIRST = { unsure: 0, new: 1, sure: 2 } as const
 
 export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): Promise<LibraryPlan> {
   const dishes = [...new Set(keys)].map(dishOf)
+  await requireLicence(ctx, dishes)
   const onMenu = await libraryItems(ctx, brandId)
   const canAddRecipes = ctx.can('stock.recipes') && ctx.can('stock.view')
   const own = canAddRecipes ? await ownIngredients(ctx) : []
+  const groups = await planGroups(
+    ctx,
+    dishes.filter((d) => !onMenu.has(d.key)),
+  )
   const ingredients = canAddRecipes
-    ? ingredientsOf(dishes).map((key) => {
+    ? ingredientsOf(dishes, groups.fresh).map((key) => {
         const of = ingredientOf(key)
         const found = matchIngredient(of, own)
         return {
@@ -90,6 +100,7 @@ export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): 
       })
     : []
   return {
+    groups: groups.plans,
     dishes: dishes.map((d) => detail(d, onMenu)),
     ingredients: ingredients.sort((a, b) => ASK_FIRST[a.match] - ASK_FIRST[b.match]),
     own,
@@ -100,6 +111,7 @@ export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): 
 
 export async function prefill(ctx: Ctx, brandId: string, key: string): Promise<LibraryPrefill> {
   const dish = dishOf(key)
+  await requireLicence(ctx, [dish])
   const picture = pictureOf(dish)
   return {
     ...detail(dish, await libraryItems(ctx, brandId)),

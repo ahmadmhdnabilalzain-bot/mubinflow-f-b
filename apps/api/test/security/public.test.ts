@@ -108,6 +108,7 @@ describe('ordering without staff', () => {
     maxOrderFils: 100_000,
     unprovenPerHour: 20,
     coverFileId: null,
+    location: null,
     payFirstPickup: false,
     payFirstDelivery: false,
     busyExtraMinutes: 20,

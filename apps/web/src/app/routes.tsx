@@ -1,17 +1,12 @@
 import { featureOfPage } from '@mubinflow/contracts'
 import { type ComponentType, lazy, type ReactNode, Suspense } from 'react'
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { createBrowserRouter, matchPath, Navigate, type RouteObject } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { fitsVenue, type PageRoute } from '@/shared/lib/route'
 import { EmptyState, LinkButton, Loading } from '@/shared/ui'
-import { ConsoleLayout } from './layouts/console-layout.tsx'
-import { OperatorLayout } from './layouts/operator-layout.tsx'
-import { PosLayout } from './layouts/pos-layout.tsx'
-import { PrintLayout } from './layouts/print-layout.tsx'
-import { PublicLayout } from './layouts/public-layout.tsx'
 
 const files = import.meta.glob<PageRoute>('../pages/**/route.ts', { eager: true, import: 'default' })
 export const pageRoutes: PageRoute[] = Object.values(files)
@@ -77,8 +72,6 @@ function InPlan({ path, children }: { path: string; children: ReactNode }) {
   )
 }
 
-const SIGNED_IN: readonly PageRoute['area'][] = ['console', 'pos', 'print']
-
 function toRoute(route: PageRoute): RouteObject {
   const Page: ComponentType = lazy(route.page)
   const loaded = (
@@ -87,15 +80,11 @@ function toRoute(route: PageRoute): RouteObject {
     </Suspense>
   )
   const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
-  // What fits the plan and the kind of branch is asked of somebody signed in. Guests' pages have nobody to ask.
-  const signedIn = SIGNED_IN.includes(route.area)
+  // Visitors have no account to ask about: what they may do is decided by the server alone.
+  const signedIn = route.area !== 'guest' && route.area !== 'public'
   const planned = signedIn && featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
   const page =
-    signedIn && (route.venues || route.group || route.needsTables) ? (
-      <ForVenue route={route}>{planned}</ForVenue>
-    ) : (
-      planned
-    )
+    route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned
   return {
     path: `/${route.path}`,
     element: route.permission ? <Allowed route={route}>{page}</Allowed> : page,
@@ -113,12 +102,24 @@ function NotFound() {
   )
 }
 
+/** The frame around the pages of one area, fetched when a page of that area is first opened. */
+function area(name: PageRoute['area'], layout: () => Promise<ComponentType>): RouteObject {
+  return { lazy: { Component: layout }, HydrateFallback: Loading, children: inArea(name) }
+}
+
+// The frame and the page of the address opened are fetched side by side, not one after the other.
+pageRoutes
+  .find((route) => matchPath(`/${route.path}`, location.pathname))
+  ?.page()
+  // A failure shows when the page is rendered, which asks again.
+  .catch(() => undefined)
+
 export const router = createBrowserRouter([
-  { element: <ConsoleLayout />, children: inArea('console') },
-  { element: <PosLayout />, children: inArea('pos') },
-  { element: <PrintLayout />, children: inArea('print') },
-  { element: <PublicLayout />, children: inArea('public') },
+  area('console', async () => (await import('./layouts/console-layout.tsx')).ConsoleLayout),
+  area('pos', async () => (await import('./layouts/pos-layout.tsx')).PosLayout),
+  area('print', async () => (await import('./layouts/print-layout.tsx')).PrintLayout),
+  area('public', async () => (await import('./layouts/public-layout.tsx')).PublicLayout),
   ...inArea('guest'),
-  { element: <OperatorLayout />, children: inArea('operator') },
+  area('operator', async () => (await import('./layouts/operator-layout.tsx')).OperatorLayout),
   { path: '*', element: <NotFound /> },
 ])

@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { clock } from '@/features/reservations/common'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
+import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -70,14 +71,35 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
           </p>
         )}
+        {booking.depositFils > 0 && (
+          <p className="font-medium" data-testid="deposit">
+            {booking.depositPaidFils >= booking.depositFils
+              ? t('guest.deposit_paid', { amount: format.money(booking.depositPaidFils) })
+              : booking.status === 'booked'
+                ? t('guest.deposit', { amount: format.money(booking.depositFils) })
+                : booking.depositPaidFils > 0
+                  ? t('guest.deposit_kept', { amount: format.money(booking.depositPaidFils) })
+                  : null}
+          </p>
+        )}
+        {booking.canPay && (
+          <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
+        )}
         {booking.noShowFeeFils > 0 && booking.status === 'booked' && (
-          <p className="text-ink-soft">{t('guest.fee', { amount: format.money(booking.noShowFeeFils) })}</p>
+          <p className="text-ink-soft">
+            {t('guest.terms_fee', {
+              amount: format.money(booking.noShowFeeFils),
+              hours: booking.lateCancelHours ?? 0,
+            })}
+          </p>
         )}
         {booking.canChange && !changing && (
           <div className="grid gap-2">
-            <Button size="lg" onClick={() => setChanging(true)}>
-              {t('guest.change')}
-            </Button>
+            {booking.canMove && (
+              <Button size="lg" onClick={() => setChanging(true)}>
+                {t('guest.change')}
+              </Button>
+            )}
             <Button size="lg" variant="secondary" onClick={() => setAsking(true)}>
               {t('guest.cancel')}
             </Button>

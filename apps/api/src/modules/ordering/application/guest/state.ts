@@ -2,13 +2,14 @@ import type { Allergen, GuestOrder, GuestState } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder } from '../../../guests/index.ts'
+import { getBranch } from '../../../identity/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
 import { orderView } from '../view.ts'
 import { CHANNEL_OF } from './menu.ts'
 import { guestTaste } from './past.ts'
-import { notRatedYet, visitOver } from './rating.ts'
+import { notRatedYet, visitNames, visitOver } from './rating.ts'
 import { receiptToken } from './receipt.ts'
 import { shopSettings } from './shop.ts'
 import {
@@ -129,7 +130,8 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   const settings = await guestSettings(ctx)
   const mode = await modeOf(ctx, data)
   const profile = await feeProfile(ctx, { channel: CHANNEL_OF[data.place] })
-  const known = visit?.guestId ? await guestForOrder(ctx, visit.guestId) : null
+  const guestId = visit ? visit.guestId : data.guestId
+  const known = guestId ? await guestForOrder(ctx, guestId) : null
   // A phone that has not passed the owner's check does not see what the table is having.
   const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
   const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)
@@ -146,7 +148,8 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   return {
     visit: at.over ? 'over' : 'open',
     mode,
-    blocked,
+    // Said before the guest chooses anything. What the table has already had can still be seen and paid.
+    blocked: (await getBranch(ctx)).status === 'active' ? blocked : 'branch_paused',
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
       data.place === 'table'
@@ -176,13 +179,14 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
         ? await orderFor(ctx, orderId, visit, payBy !== null && orderId === visit?.orderId)
         : null,
     payBy,
+    counterFirst: data.place === 'kiosk' && settings.kioskPayFirst,
     notPaid,
     // Asked once the bill is paid, which is when the visit is over.
     canRate:
       money?.status === 'closed' &&
       visit?.orderId != null &&
       (await visitOver(ctx, visit.orderId)) &&
-      (await notRatedYet(ctx, visit.id)),
+      (await notRatedYet(ctx, await visitNames(ctx, visit))),
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

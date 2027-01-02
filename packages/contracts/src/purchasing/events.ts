@@ -36,6 +36,9 @@ export const purchasingEvents = {
     supplierId: Id,
     supplierName: z.string(),
     supplierNameAr: z.string().nullish(),
+    supplierTrn: z.string().nullish(),
+    /** The supplier charged no VAT: whoever reads this declares it on the net amounts. */
+    reverseCharge: z.enum(['goods_import', 'services']).nullish(),
     number: z.string(),
     date: IsoDate,
     dueDate: IsoDate,

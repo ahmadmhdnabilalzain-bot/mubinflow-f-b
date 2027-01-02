@@ -50,5 +50,7 @@ export const paymentsEvents = {
     feeVatFils: z.int(),
     netFils: z.int(),
     paymentIds: z.array(Id),
+    /** What kind of money was paid out. Without it the reader has to find the payments, which it may not have yet. */
+    method: PaymentMethod.optional(),
   }),
 } satisfies EventDefs

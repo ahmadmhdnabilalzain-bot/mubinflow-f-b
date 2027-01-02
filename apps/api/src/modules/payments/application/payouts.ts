@@ -103,6 +103,7 @@ export async function recordPayout(ctx: Ctx, id: string, input: PayoutInput): Pr
   await ctx.emit('payments.settled', {
     settlementId: id,
     provider: input.provider,
+    method: input.method,
     date: input.date,
     grossFils,
     feeFils: input.feeFils,

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { isPortAddress, isPrinterName } from './address.ts'
 import type { Connection, Status } from './types.ts'
 
 const run = promisify(execFile)
@@ -148,6 +149,8 @@ async function toSystem(name: string, bytes: Uint8Array): Promise<void> {
 /** Sends a page. Returns what the printer said about itself. Throws NotPrinted when nothing reached it. */
 export async function print(connection: Connection, where: string, bytes: Uint8Array): Promise<Status> {
   if (connection === 'network') return overNetwork(where, bytes)
+  const fits = connection === 'system' ? isPrinterName(where) : isPortAddress(where)
+  if (!fits) throw new NotPrinted('This is not a port or a printer')
   if (connection === 'system') await toSystem(where, bytes)
   else await toPort(where, bytes)
   return 'unknown'

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { type Actor, CLOSED_TO_SUPPORT, can, isSupport, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
-import { json, type Tx, withCompany, withSystem } from './db.ts'
+import { type Database, json, type Tx, withCompany, withSystem } from './db.ts'
 import { AppError, allBranchesNeeded, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
 import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
@@ -85,11 +85,13 @@ const NOT_NOTED = ['/api/identity/me', '/api/identity/notifications', '/api/oper
 /** Support only reads, and every read is written down first. Signing out is theirs to do. */
 async function supportMay(services: Services, request: FastifyRequest, actor: Actor, companyId: string) {
   const path = request.url.split('?')[0] ?? ''
-  if (path === '/api/identity/logout') return
+  if (request.routeOptions.url === '/api/identity/logout') return
   if (request.method !== 'GET') {
     throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
   }
-  if (CLOSED_TO_SUPPORT.includes(path.slice('/api'.length))) throw forbidden('support')
+  // By the route that matched, not by what was typed: the server reads "%69ncidents" as "incidents".
+  if (CLOSED_TO_SUPPORT.includes((request.routeOptions.url ?? '').slice('/api'.length)))
+    throw forbidden('support')
   if (!NOT_NOTED.includes(path))
     await services.supportLog?.({ companyId, actor, path: path.slice('/api'.length) })
 }
@@ -339,8 +341,10 @@ export function runAs<T>(
   services: Services,
   who: { companyId: string; branchId?: string | null; actor: Actor },
   work: (ctx: Ctx) => Promise<T>,
+  /** services.side when the caller already holds a connection. */
+  pool: Database = services.db,
 ): Promise<T> {
-  return withCompany(services.db, who.companyId, (tx) =>
+  return withCompany(pool, who.companyId, (tx) =>
     work(
       new Ctx({
         tx,

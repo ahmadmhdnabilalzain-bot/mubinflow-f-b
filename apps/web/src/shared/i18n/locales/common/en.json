@@ -125,5 +125,6 @@
   "errors.unknown_alert": "There is no such alert.",
   "errors.sign_in_needed": "Sign in as yourself first.",
   "errors.address_refused": "This web address is not allowed.",
-  "errors.test_sender_off": "The practice sender is not available on a live system."
+  "errors.test_sender_off": "The practice sender is not available on a live system.",
+  "branch_paused": "This branch is paused: nothing new can be sold. Open bills can still be paid."
 }

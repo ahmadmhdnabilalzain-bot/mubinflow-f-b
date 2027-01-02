@@ -6,7 +6,7 @@ import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { storeCompanyKey } from '../../../platform/company-key.ts'
 import type { Ctx, LiveMessage } from '../../../platform/context.ts'
 import { seal, unseal } from '../../../platform/crypto.ts'
-import { withSystem } from '../../../platform/db.ts'
+import { type Tx, withSystem } from '../../../platform/db.ts'
 import { AppError } from '../../../platform/errors.ts'
 import { runAs } from '../../../platform/http.ts'
 import { readMigrations } from '../../../platform/migrate.ts'
@@ -269,9 +269,11 @@ export class CloudLine {
     })
   }
 
-  #as<T>(work: (ctx: Ctx) => Promise<T>): Promise<T> {
+  /** inside: the use case that asks, when there is one. It holds a connection and must not ask for a second. */
+  #as<T>(work: (ctx: Ctx) => Promise<T>, inside?: Ctx): Promise<T> {
     const link = this.#link
     if (!link) throw new Error('Not connected to a cloud')
+    if (inside) return work(inside)
     return runAs(
       this.#services,
       { companyId: link.companyId, branchId: link.branchId, actor: SYSTEM_ACTOR },
@@ -313,13 +315,15 @@ export class CloudLine {
     if (this.#link) await this.#update({ lastError: error.message }).catch(() => undefined)
   }
 
-  #row() {
-    return this.#as(({ tx }) =>
-      tx
-        .selectFrom('platform.syncPeer')
-        .selectAll()
-        .where('id', '=', this.#link?.id ?? '')
-        .executeTakeFirstOrThrow(),
+  #row(inside?: Ctx) {
+    return this.#as(
+      ({ tx }) =>
+        tx
+          .selectFrom('platform.syncPeer')
+          .selectAll()
+          .where('id', '=', this.#link?.id ?? '')
+          .executeTakeFirstOrThrow(),
+      inside,
     )
   }
 
@@ -614,30 +618,31 @@ export class CloudLine {
   }
 
   /** What is still to be sent, for the screens. */
-  async unsent(): Promise<number> {
+  async unsent(inside?: Ctx): Promise<number> {
     if (!this.#link) return 0
-    const { ackedPosition } = await this.#row()
-    const { count } = await this.#as(({ tx }) =>
-      tx
-        .selectFrom('platform.changeLog')
-        .select((eb) => eb.fn.countAll<number>().as('count'))
-        .where('originNode', '=', this.#services.nodeId)
-        .where('seq', '>', ackedPosition ?? 0)
-        .executeTakeFirstOrThrow(),
+    const { ackedPosition } = await this.#row(inside)
+    const { count } = await this.#as(
+      ({ tx }) =>
+        tx
+          .selectFrom('platform.changeLog')
+          .select((eb) => eb.fn.countAll<number>().as('count'))
+          .where('originNode', '=', this.#services.nodeId)
+          .where('seq', '>', ackedPosition ?? 0)
+          .executeTakeFirstOrThrow(),
+      inside,
     )
     return Number(count)
   }
 
-  async about(): Promise<CloudLink> {
+  async about(inside?: Ctx): Promise<CloudLink> {
     const { db, config } = this.#services
-    const row = this.#link ? await this.#row() : null
-    const company = await withSystem(db, (tx) =>
-      tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst(),
-    )
+    const row = this.#link ? await this.#row(inside) : null
+    const first = (tx: Tx) => tx.selectFrom('identity.company').select('id').limit(1).executeTakeFirst()
+    const company = inside ? await first(inside.tx) : await withSystem(db, first)
     return {
       state: this.state,
       online: this.online,
-      unsent: await this.unsent(),
+      unsent: await this.unsent(inside),
       lastSeenAt: row?.lastSeenAt ?? null,
       copied: this.state === 'copying' ? this.#copied : null,
       lastError: row?.lastError ?? null,

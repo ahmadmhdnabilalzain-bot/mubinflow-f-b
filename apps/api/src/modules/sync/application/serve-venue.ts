@@ -283,10 +283,13 @@ export async function recover(
     throw refused('not_asked', 'The cloud did not ask for these records', 409)
   }
   const files = await asPeer(services, peer, async (ctx) => {
-    // A lost backup gives a venue no rights it did not have before.
+    // The same limits as for every push: a computer in a back office gains nothing by being asked.
     const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: false }
     const { own, foreign, refused } = await splitWrites(ctx.tx, tables, request.changes, writer)
-    await setAside(ctx, peer, foreign, 'other_branch')
+    // The venue also sends its copies of what others wrote. Shown to the owner is what it wrote itself, and what the
+    // cloud lost with the backup and may not simply take back.
+    const itsOwn = (changes: readonly SyncChange[]) => changes.filter((c) => c.node === peer.nodeId)
+    await setAside(ctx, peer, itsOwn(foreign), 'other_branch')
     await setAside(ctx, peer, await newerThanHere(ctx, refused), 'not_allowed')
     const { applied } = await applyChanges(ctx, peer, own)
     return applied.filter((c) => c.table === 'platform.file' && c.op !== 'DELETE').map((c) => c.id)

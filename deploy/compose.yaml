@@ -137,9 +137,12 @@ services:
     image: caddy:2
     profiles: [https]
     restart: unless-stopped
-    command: [caddy, reverse-proxy, --from, "${MF_DOMAIN:-localhost}", --to, "app:4000"]
+    environment:
+      MF_DOMAIN: ${MF_DOMAIN:-localhost}
     ports: ["80:80", "443:443", "443:443/udp"]
-    volumes: [certificates:/data]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
     logging: *logging
     depends_on:
       app: { condition: service_healthy }

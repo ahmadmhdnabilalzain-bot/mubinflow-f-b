@@ -24,9 +24,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/sync/node/copy',
   'GET /api/sync/node/pull',
   'POST /api/sync/node/push',
-  'POST /api/sync/node/recover', // only after the cloud asked for it, and only what push may write
+  'POST /api/sync/node/recover', // the venue server's token, only when the cloud asked, see sync/certificate.test.ts
   'POST /api/sync/node/recovered',
-  'POST /api/sync/node/certificate', // the venue server's token, see sync/certificate.test.ts
+  'POST /api/sync/node/certificate',
   'POST /api/sync/node/live',
   'GET /api/sync/node/line',
   'POST /api/sync/node/files/missing',
@@ -273,7 +273,7 @@ describe('every table', () => {
       'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
       'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
-      'nightlife.comp.token_code', // printed on a drink token, worth one drink, taken once by staff
+      'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
     ])
