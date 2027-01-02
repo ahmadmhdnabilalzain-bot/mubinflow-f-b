@@ -22,9 +22,11 @@ if ! MF_IMAGE=$new docker compose run --rm --no-deps -T migrate; then
   stop "The new version could not prepare the database. $old goes on serving."
 fi
 
+# Every container of a service, of which the extra processes have several.
 healthy() {
   for _ in $(seq 90); do
-    [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$1")" 2>/dev/null)" = healthy ] && return 0
+    state=$(docker compose ps -q "$1" | xargs -r docker inspect -f '{{.State.Health.Status}}' 2>/dev/null | sort -u)
+    [ "$state" = healthy ] && return 0
     sleep 1
   done
   return 1
@@ -46,12 +48,16 @@ if ! healthy app; then
   healthy app && away
   stop "The new version did not come up a second time. $old is serving again."
 fi
+# The extra processes change while the stand-in still serves beside the first.
+extra=$(setting MF_EXTRA_APPS)
+if [[ $extra == [1-9]* ]]; then
+  docker compose up -d --no-deps more >/dev/null
+  healthy more || echo 'The extra processes did not come up. The first serves alone: docker compose logs more' >&2
+fi
 away
 # The others follow: they serve nobody's requests.
 others='bridge backup'
 [[ $(setting COMPOSE_PROFILES) != *ship* ]] || others="$others ship"
-# Extra processes must not go on working with the version before.
-[[ $(setting MF_EXTRA_APPS) != [1-9]* ]] || others="$others more"
 # shellcheck disable=SC2086
 docker compose up -d --no-deps $others >/dev/null
 echo "Now serving $new. To go back: ./hosting/update.sh $old"

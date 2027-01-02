@@ -656,5 +656,19 @@
   "audit.review_account_saved": "Connected a review site",
   "audit.review_account_removed": "Removed the review site",
   "audit.review_answered": "Approved the answer to a review",
-  "notice.bad_review": "A public review gave {count} out of 5"
+  "notice.bad_review": "A public review gave {count} out of 5",
+  "loyalty.friends": "Bringing a friend",
+  "loyalty.friends_body": "Money off a later bill for both, once a new guest has proven their number and paid their first bill. Both amounts at zero: off.",
+  "loyalty.friends_member": "To the member",
+  "loyalty.friends_friend": "To the friend",
+  "loyalty.friends_min": "Smallest first bill that counts",
+  "loyalty.friends_max": "Friends rewarded per member each month",
+  "loyalty.friends_so_far": "Friends brought: {count}. Money off given: {amount}.",
+  "join.invited": "A friend invited you. Sign up, and after your first bill of {min} or more you get {amount} off a later one.",
+  "join.friend_title": "Bring a friend",
+  "join.friend_body": "Send them your link. You get {amount} off after their first bill.",
+  "join.friend_copy": "Copy my link",
+  "join.friend_copied": "Link copied",
+  "join.confirm_body_plain": "We sent a code to your number. Enter it to show the number is yours.",
+  "join.confirm_later_plain": "You can close this page. You are signed up, but a friend’s reward needs the code."
 }

@@ -60,3 +60,17 @@ describe('what is suggested after a dish', () => {
     expect(suggestionsFor('cake', both, { allergies: [], taken: [] })).toHaveLength(1)
   })
 })
+
+describe('what the till has learned from the orders', () => {
+  const coffee = dish('coffee', { upsellIds: ['water'] })
+  const items = menu(coffee, dish('water'), dish('cake'), dish('nuts', { allergens: ['tree_nuts'] }))
+
+  it('follows what the owner chose, and is held to the same checks', () => {
+    const found = suggestionsFor('coffee', items, {
+      allergies: ['tree_nuts'],
+      taken: [],
+      learned: ['water', 'nuts', 'cake'],
+    })
+    expect(found.map((d) => d.id)).toEqual(['water', 'cake'])
+  })
+})

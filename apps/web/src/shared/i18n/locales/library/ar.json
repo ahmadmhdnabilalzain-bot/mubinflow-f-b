@@ -186,5 +186,21 @@
   "photos.more": "إضافة صور أخرى",
   "photos.see": "عرض أطباقك",
   "audit.photos_added": "أضاف صورًا للأطباق",
-  "review.new_menu": "قائمة جديدة: القائمة الرئيسية"
+  "review.new_menu": "قائمة جديدة: القائمة الرئيسية",
+  "describe.open": "اقتراح وصف من الوصفة",
+  "describe.style": "أسلوب الكتابة",
+  "describe.style.usual": "المعتاد لهذا المكان",
+  "describe.style.cafeteria": "كافتيريا: قصير جداً",
+  "describe.style.casual": "مطعم عائلي: سطر واحد",
+  "describe.style.cafe": "مقهى: المكوّنات",
+  "describe.style.emirati": "إماراتي: يُبقي الاسم العربي",
+  "describe.style.fine": "مطعم فاخر: المكوّنات بلا مديح",
+  "describe.style.bar": "بار: ما في الكأس",
+  "describe.style.bakery": "مخبز: النكهة والحشوة",
+  "describe.waiting": "جارٍ الكتابة…",
+  "describe.use": "استخدام هذا الوصف",
+  "describe.hint": "يُكتب من وصفة هذا الصنف فقط. اقرأه قبل استخدامه؛ ولا يتغير شيء حتى تحفظ.",
+  "describe.failed": "لم يصل أي وصف. حاول مرة أخرى.",
+  "errors.no_recipe": "اكتب الوصفة أولاً: يُكتب الوصف منها وحدها.",
+  "audit.description_asked": "طلب وصفاً مقترحاً"
 }

@@ -1,7 +1,7 @@
 import type { ReplacedPrice } from '@mubinflow/contracts'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
+import { useSending } from '@/shared/lib/sending-key.ts'
 import { TextField, useToast } from '@/shared/ui'
 
 /** Empty date: now. With a date and no time: as that day starts. */
@@ -17,12 +17,15 @@ export const whenBody = (when: When) => ({
   atTime: when.date && when.time ? when.time : null,
 })
 
-const SENDING = 'planned-change'
-
-/** A change that waits carries a number, so that sending it again after a lost answer plans it once. */
-export const onceOnly = <T extends { onDate: string | null }>(body: T) =>
-  body.onDate ? { ...body, requestId: sendingKey(SENDING, body) } : body
-export const plannedArrived = () => sendingDone(SENDING)
+/** A change that waits carries a number, so that sending it again from the same form plans it once. */
+export function useOnceOnly() {
+  const sending = useSending()
+  return {
+    onceOnly: <T extends { onDate: string | null }>(body: T) =>
+      body.onDate ? { ...body, requestId: sending.key(body) } : body,
+    plannedArrived: sending.done,
+  }
+}
 
 /** Says which planned prices the new ones have taken the place of. */
 export function useSayReplaced() {

@@ -4,14 +4,18 @@ import {
   downloadData,
   eraseData,
   readAccount,
+  readPrefill,
   saveAccount,
   saveAllergies,
   signOut,
 } from '../application/account.ts'
 import { sendCode, signIn } from '../application/sign-in.ts'
-import { atVenue } from '../application/venue.ts'
+import { atSignedInBranch, atVenue } from '../application/venue.ts'
 
 export function guestAccountRoutes(implement: Implement): void {
+  implement.public(api.prefill, (ctx, { params, body }) =>
+    atSignedInBranch(ctx, body.session, params.branchId, (c) => readPrefill(c, body.session)),
+  )
   implement.public(api.sendCode, (ctx, { params, body }) =>
     atVenue(ctx, params.slug, (c) => sendCode(c, body)),
   )

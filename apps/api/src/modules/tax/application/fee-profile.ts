@@ -1,7 +1,7 @@
 import type { Channel } from '@mubinflow/contracts'
 import type { FeeProfile } from '@mubinflow/core'
 import { businessDay } from '@mubinflow/core'
-import { VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { vatRateOn } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { entityAt, getBranch } from '../../identity/index.ts'
 
@@ -26,11 +26,16 @@ export async function feeProfile(ctx: Ctx, input: { channel: Channel }): Promise
   const channels = row?.serviceChargeChannels.length ? row.serviceChargeChannels : EATING_IN
   return {
     // Only a registered business may charge VAT.
-    vatBp: entity.trn ? VAT_RATE_BP : 0,
+    vatBp: entity.trn ? vatRateOn(today) : 0,
     serviceChargeBp: row && channels.includes(input.channel) ? row.serviceChargeBp : 0,
-    municipalityFeeBp: row?.municipalityFeeBp ?? 0,
+    municipalityFeeBp: row && !relieved(row, today) ? row.municipalityFeeBp : 0,
     feeOnServiceCharge: row?.feeOnServiceCharge ?? false,
     vatOnFee: row?.vatOnFee ?? false,
     priceBasis: (row?.priceBasis ?? 'all_inclusive') as FeeProfile['priceBasis'],
   }
+}
+
+/** Inside the days for which the authority granted relief from the fee. */
+function relieved(row: { reliefFrom: string | null; reliefTo: string | null }, day: string): boolean {
+  return !!row.reliefFrom && day >= row.reliefFrom && (!row.reliefTo || day <= row.reliefTo)
 }

@@ -1,8 +1,18 @@
 /** The nightly backup, the test that it can be put back, the copy away from the machine, and putting one back. */
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { decryptFile, encryptFile, isEncrypted } from './copy.ts'
-import { dropDatabase, dump, query, replaceDatabase, restoreInto } from './database.ts'
+import { dropDatabase, dumpWithTotals, query, replaceDatabase, restoreInto, totalsOf } from './database.ts'
 import { folders, keyMark, type Settings } from './settings.ts'
 import { writeStatus } from './status.ts'
 
@@ -85,18 +95,26 @@ export async function backupNow(s: Settings, at = new Date()): Promise<string> {
   try {
     mkdirSync(backups, { recursive: true })
     // Encrypted where it is made, so a backup folder on another disk gives nothing away.
-    await dump(s, `${file}.open`)
+    const totals = await dumpWithTotals(s, `${file}.open`)
     await encryptFile(`${file}.open`, `${file}.sealed`, s.secretKey)
+    writeFileSync(`${file}.totals.open`, totals)
+    await encryptFile(`${file}.totals.open`, `${file}.totals`, s.secretKey)
+    rmSync(`${file}.totals.open`, { force: true })
     await keepNew(path.join(data, 'files'), path.join(backups, 'files'), s.secretKey)
     renameSync(`${file}.sealed`, file)
     rmSync(`${file}.open`, { force: true })
   } catch (error) {
     rmSync(`${file}.open`, { force: true })
     rmSync(`${file}.sealed`, { force: true })
+    rmSync(`${file}.totals.open`, { force: true })
     writeStatus(status, 'backup', false, (error as Error).message)
     throw error
   }
   prune(backups, backupsIn(backups), s.keepDays)
+  const kept = new Set(backupsIn(backups).map((n) => `${n}.totals`))
+  for (const old of readdirSync(backups).filter((n) => n.endsWith('.totals') && !kept.has(n))) {
+    rmSync(path.join(backups, old), { force: true })
+  }
   writeStatus(status, 'backup', true, name, statSync(file).size)
   return name
 }
@@ -120,6 +138,90 @@ export async function testRestore(s: Settings, name: string): Promise<boolean> {
   } catch (error) {
     writeStatus(status, 'restore_test', false, (error as Error).message)
     return false
+  } finally {
+    await dropDatabase(s, other).catch(() => undefined)
+  }
+}
+
+const DRILL_EVERY_DAYS = 30
+const drillsIn = (backups: string) => path.join(backups, 'drills')
+
+/** Due when none has passed for a month. */
+export function drillDue(backups: string, now = Date.now()): boolean {
+  const folder = drillsIn(backups)
+  if (!existsSync(folder)) return true
+  return !readdirSync(folder).some((name) => {
+    const file = path.join(folder, name)
+    return (
+      now - statSync(file).mtimeMs < DRILL_EVERY_DAYS * DAY && /^PASSED$/m.test(readFileSync(file, 'utf8'))
+    )
+  })
+}
+
+const figures = (totals: string) =>
+  new Map(
+    totals
+      .split('\n')
+      .filter((line) => line.includes('|'))
+      .map((line) => line.trim().split('|') as [string, string]),
+  )
+
+/**
+ * Puts a backup (the newest unless named) into a second database beside the running one, compares every total with what
+ * was written down when it was made, and writes a dated report. Nothing running is touched.
+ */
+export async function drill(s: Settings, name?: string): Promise<{ passed: boolean; report: string }> {
+  const { backups, status } = folders(s.home)
+  const chosen = name ?? backupsIn(backups).at(-1) ?? ''
+  const other = `${s.databaseName}_drill`
+  const started = Date.now()
+  const at = new Date()
+  const report = path.join(drillsIn(backups), `drill-${stamp(at)}.txt`)
+  try {
+    const noted = path.join(backups, `${chosen}.totals`)
+    if (!existsSync(noted)) throw new Error(`No totals were written with ${chosen}: make a new backup first`)
+    const open = `${noted}.open`
+    await decryptFile(noted, open, s.secretKey)
+    const then = figures(readFileSync(open, 'utf8'))
+    rmSync(open, { force: true })
+    await restoreInto(s, path.join(backups, chosen), other)
+    const restored = figures(await totalsOf(s, other))
+    const running = figures(await totalsOf(s))
+    const linked = await followsCloud(s, other)
+    const files = (await query(s, 'select id from platform.file', other)).split(/\s+/).filter(Boolean)
+    const missing = files.filter(
+      (id) => !existsSync(path.join(backups, 'files', id.slice(-2), `${id}.enc`)),
+    ).length
+
+    let problems = 0
+    const row = (a: string, b: string, c: string, d: string) =>
+      `${a.padEnd(48)} ${b.padStart(18)} ${c.padStart(18)} ${d.padStart(18)}`
+    const lines = [`Restore drill ${at.toLocaleString('sv')}`, `Backup: ${chosen}`, '']
+    lines.push(row('total', 'at backup', 'restored', 'running now'))
+    for (const key of [...new Set([...then.keys(), ...restored.keys()])].sort()) {
+      const differs = then.get(key) !== restored.get(key)
+      if (differs) problems += 1
+      const figure = (of: Map<string, string>) => of.get(key) ?? '-'
+      lines.push(row(key, figure(then), figure(restored), figure(running)) + (differs ? '  DIFFERS' : ''))
+    }
+    lines.push('')
+    if (restored.get('ledger.debit_fils') !== restored.get('ledger.credit_fils')) {
+      lines.push('The restored ledger does not balance.')
+      problems += 1
+    }
+    lines.push(`Stored files named by records: ${files.length}, missing from the backup: ${missing}`)
+    // A venue that works with a cloud may leave some there.
+    if (missing && !linked) problems += 1
+    lines.push(`Took ${Math.round((Date.now() - started) / 1_000)} seconds.`)
+    lines.push(problems ? `FAILED: ${problems} differences` : 'PASSED')
+    mkdirSync(drillsIn(backups), { recursive: true })
+    const text = `${lines.join('\n')}\n`
+    writeFileSync(report, text)
+    writeStatus(status, 'drill', problems === 0, path.basename(report))
+    return { passed: problems === 0, report: text }
+  } catch (error) {
+    writeStatus(status, 'drill', false, (error as Error).message)
+    return { passed: false, report: (error as Error).message }
   } finally {
     await dropDatabase(s, other).catch(() => undefined)
   }
@@ -162,6 +264,7 @@ export async function copyAway(s: Settings, name: string): Promise<boolean> {
 export async function nightly(s: Settings, at = new Date()): Promise<void> {
   const name = await backupNow(s, at)
   await testRestore(s, name)
+  if (drillDue(folders(s.home).backups)) await drill(s, name)
   await copyAway(s, name)
 }
 

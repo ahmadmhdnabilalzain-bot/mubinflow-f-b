@@ -47,6 +47,7 @@ import {
   saveBreach,
   savePrivacySettings,
 } from '../application/records.ts'
+import { referralSummary } from '../application/referrals.ts'
 import { reviewSettings, saveReviewAccount } from '../application/review-accounts.ts'
 import { approveReply, askDraft, fetchReviews } from '../application/reviews.ts'
 import { listSlipping, recordSlipAction, regularsToday } from '../application/rhythm.ts'
@@ -113,6 +114,7 @@ export function guestsRoutes(implement: Implement): void {
     settings: await loyaltySettings(ctx),
     rewards: await listRewards(ctx),
     liability: await loyaltyLiability(ctx),
+    referrals: await referralSummary(ctx),
   }))
   implement(guestsApi.saveLoyaltySettings, async (ctx, { body }) => {
     await saveLoyaltySettings(ctx, body)

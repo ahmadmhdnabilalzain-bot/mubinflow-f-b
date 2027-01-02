@@ -531,6 +531,9 @@ function CorporateTaxAnswers({ year, profile }: { year: number; profile: Corpora
           options={ASKED.map((a) => ({ value: a, label: t(`tax.answer_${a}`) }))}
         />
       ))}
+      {profile.freeZonePerson === 'yes' && (
+        <QualifyingIncome key={year} year={year} profile={profile} disabled={!may} put={put} />
+      )}
       {filed && <p role="status">{t('tax.filed', { year })}</p>}
       {may && over && !filed && (
         <div>
@@ -669,5 +672,49 @@ export function ExportBooks() {
         </Button>
       </div>
     </form>
+  )
+}
+
+/** The part of a free zone person's profit that their adviser says qualifies for 0%. */
+function QualifyingIncome({
+  year,
+  profile,
+  disabled,
+  put,
+}: {
+  year: number
+  profile: CorporateTaxProfile
+  disabled: boolean
+  put: (change: Partial<CorporateTaxProfile>) => void
+}) {
+  const t = useT('ledger')
+  const saved = profile.qualifying?.find((q) => q.year === year)?.profitFils ?? null
+  const [value, setValue] = useState<Fils | null>(saved as Fils | null)
+  return (
+    <div className="grid gap-2">
+      <MoneyField
+        label={t('tax.qualifying', { year })}
+        hint={t('tax.qualifying_why')}
+        value={value}
+        onChange={setValue}
+        disabled={disabled}
+      />
+      <div>
+        <Button
+          variant="secondary"
+          disabled={disabled || (value ?? 0) === (saved ?? 0) || (value ?? 0) < 0}
+          onClick={() =>
+            put({
+              qualifying: [
+                ...(profile.qualifying ?? []).filter((q) => q.year !== year),
+                { year, profitFils: value ?? 0 },
+              ],
+            })
+          }
+        >
+          {t('tax.qualifying_save')}
+        </Button>
+      </div>
+    </div>
   )
 }

@@ -84,12 +84,17 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
   }
   const admit = useAction(nightlifeApi.admit, {
     refreshes: REFRESH,
+    once: { id: 'admissionId' },
     onDone: (r) => {
       toast('done', t('door.admitted', { inside: r.inside }))
       reset()
     },
   })
-  const leave = useAction(nightlifeApi.exit, { refreshes: REFRESH, onDone: reset })
+  const leave = useAction(nightlifeApi.exit, {
+    refreshes: REFRESH,
+    once: { id: 'exitId' },
+    onDone: reset,
+  })
 
   const send = (entryId: string | undefined, reentry: boolean, count = people) =>
     admit.mutate(
@@ -122,7 +127,7 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
       (code ? e.id === scanned.data?.entryId : e.name.toLowerCase().includes(needle)) ||
       (!code && (e.phone ?? '').includes(needle)),
   )
-  const full = night.inside >= night.capacity
+  const full = night.inside >= board.allowed
 
   return (
     <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2">
@@ -134,12 +139,15 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
             <span data-inside className="text-5xl font-semibold num">
               {night.inside}
             </span>
-            <span className="text-ink-soft">{t('door.of', { capacity: night.capacity })}</span>
+            <span className="text-ink-soft">{t('door.of', { capacity: board.allowed })}</span>
           </p>
           <p className={full ? 'font-medium text-danger' : 'text-ink-soft'}>
-            {t('door.free', { count: Math.max(0, night.capacity - night.inside) })}
+            {t('door.free', { count: Math.max(0, board.allowed - night.inside) })}
           </p>
           <p className="text-sm text-ink-soft">{t('door.refused', { count: board.refused })}</p>
+          {board.coversOnBills > night.inside && (
+            <p className="font-medium text-warn">{t('door.bills_show', { people: board.coversOnBills })}</p>
+          )}
         </div>
         {board.minAge !== null && (
           <p className="rounded-card border border-line bg-warn-soft p-3 font-medium text-warn">
@@ -307,7 +315,7 @@ function Refuse({
   const t = useT('nightlife')
   const errorText = useErrorText('nightlife')
   const toast = useToast()
-  const refuse = useAction(nightlifeApi.refuse, { refreshes: REFRESH, onDone: onClose })
+  const refuse = useAction(nightlifeApi.refuse, { refreshes: REFRESH, once: true, onDone: onClose })
   const send = (reason: DoorReason) =>
     refuse.mutate(
       { params: { id: night.id }, body: { entryId: entry?.id, name: entry?.name, people, reason } },

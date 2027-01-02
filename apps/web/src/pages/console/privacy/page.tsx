@@ -61,7 +61,10 @@ function Retention({ current }: { current: PrivacySettings }) {
     refreshes: REFRESH,
     onDone: () => toast('done', t('common:saved')),
   })
-  const months = (key: 'guestMonths' | 'bookingMonths', min: number) => (
+  const months = (
+    key: 'guestMonths' | 'bookingMonths' | 'orderMonths' | 'messageMonths' | 'staffMonths',
+    min: number,
+  ) => (
     <TextField
       label={t(key)}
       type="number"
@@ -85,6 +88,9 @@ function Retention({ current }: { current: PrivacySettings }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {months('guestMonths', 6)}
           {months('bookingMonths', 3)}
+          {months('orderMonths', 3)}
+          {months('messageMonths', 3)}
+          {months('staffMonths', 24)}
         </div>
         <TextField
           label={t('contact')}

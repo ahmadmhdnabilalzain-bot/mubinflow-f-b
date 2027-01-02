@@ -2,6 +2,16 @@ import { network, type Standin, type StandinAnswer, type StandinRequest } from '
 
 const values = { secretKey: 'sk_sbox_standin', prefix: 'abcd1234' }
 
+const LOCALES =
+  'ar da-DK de-DE el en-GB es-ES fi-FI fil-PH fr-FR hi-IN id-ID it-IT ja-JP ms-MY nb-NO nl-NL pt-PT sv-SE th-TH vi-VN zh-CN zh-HK zh-TW'.split(
+    ' ',
+  )
+
+/** Minor units, at least 1. */
+const isAmount = (value: unknown) => Number.isInteger(value) && (value as number) >= 1
+/** A field that may be left out, and is no longer than "most" when it is there. */
+const within = (value: string | undefined, most: number) => value === undefined || value.length <= most
+
 interface Link {
   id: string
   reference: string
@@ -43,9 +53,27 @@ const standin: Standin = {
           amount: number
           currency: string
           reference: string
+          description?: string
+          expires_in?: number
+          return_url?: string
+          locale?: string
+          processing_channel_id?: string
           billing?: { address?: { country?: string } }
         }
-        if (!Number.isInteger(input.amount) || !input.currency || !input.billing?.address?.country) {
+        // The limits the official SDK writes beside each field of PaymentLinkRequest.
+        const expires = input.expires_in ?? 86_400
+        if (
+          !isAmount(input.amount) ||
+          !input.billing?.address?.country ||
+          !within(input.reference, 50) ||
+          !within(input.description, 100) ||
+          !within(input.return_url, 255) ||
+          !(Number.isInteger(expires) && expires >= 1 && expires <= 5_184_000) ||
+          !LOCALES.includes(input.locale ?? 'en-GB') ||
+          !/^(pc_\w{26})?$/.test(input.processing_channel_id ?? '') ||
+          // assumed: an account that takes nothing but AED.
+          input.currency !== 'AED'
+        ) {
           return { status: 422, body: {} }
         }
         const link: Link = {
@@ -77,7 +105,9 @@ const standin: Standin = {
       }
       if (method === 'POST' && action === 'refunds') {
         const input = JSON.parse(body) as { amount: number; reference: string }
+        if (!isAmount(input.amount)) return { status: 422, body: {} }
         const captured = link.payment.status === 'Declined' ? 0 : link.amount
+        // assumed: the status and error code of a refund that is more than what is left.
         if (given(link) + input.amount > captured) {
           return { status: 422, body: { error_codes: ['refund_amount_exceeds_balance'] } }
         }

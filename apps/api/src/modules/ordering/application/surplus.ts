@@ -291,3 +291,6 @@ export function surplusStatus(ctx: PublicCtx, branchId: string, orderId: string)
     }
   })
 }
+
+/** Whether something left over can be taken from this branch now. */
+export const leftoversOffered = async (ctx: Ctx): Promise<boolean> => (await onOffer(ctx)).length > 0

@@ -12,6 +12,7 @@ import {
   QtyMilli,
 } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
+import { Sending } from '../shared/sending.ts'
 
 /** Public contract of the stock module: endpoints, schemas and types. */
 
@@ -563,8 +564,7 @@ export const WasteReason = z.enum(WASTE_REASONS)
 
 export const UsageInput = z
   .object({
-    /** Made by the screen once per form and kept until an answer comes. */
-    sendingKey: Id.nullish(),
+    ...Sending,
     kind: z.enum(['waste', 'staff_meal']),
     ingredientId: Id.nullish(),
     menuItemId: Id.nullish(),
@@ -580,7 +580,7 @@ export const UsageInput = z
 export type UsageInput = z.input<typeof UsageInput>
 
 export const ProductionInput = z.object({
-  sendingKey: Id.nullish(),
+  ...Sending,
   ingredientId: Id,
   /** What the ingredients were measured for. */
   plannedQty: PositiveQty,
@@ -599,6 +599,7 @@ export const Recorded = z.object({
       nameAr: z.string().nullable(),
       qty: z.int(),
       baseUnit: BaseUnitCode.nullable(),
+      at: IsoDateTime,
     })
     .optional(),
 })

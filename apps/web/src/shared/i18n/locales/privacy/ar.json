@@ -55,5 +55,8 @@
   "usual.marketing.name": "التسويق",
   "usual.marketing.purpose": "عروض للضيوف الذين وافقوا",
   "usual.marketing.data": "الهاتف والبريد والموافقة ونصها",
-  "usual.marketing.kept": "حتى سحب الموافقة"
+  "usual.marketing.kept": "حتى سحب الموافقة",
+  "orderMonths": "مدة حفظ بيانات أصحاب الطلبات (بالأشهر)",
+  "messageMonths": "مدة حفظ المحادثات والمكالمات (بالأشهر)",
+  "staffMonths": "مدة حفظ أرقام وأوراق الموظفين السابقين (بالأشهر)"
 }

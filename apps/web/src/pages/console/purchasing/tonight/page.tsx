@@ -5,7 +5,7 @@ import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
+import { markSeen, seenKeys, useSending } from '@/shared/lib/sending-key.ts'
 import {
   AlreadySaved,
   Button,
@@ -16,6 +16,7 @@ import {
   PageHeader,
   PrintButton,
   QueryView,
+  SavedLately,
   TextField,
   useErrorText,
 } from '@/shared/ui'
@@ -108,17 +109,35 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
   const errorText = useErrorText('purchasing')
   const { can } = useSession()
   const supplierId = order.supplier?.id
-  const sending = `order:${supplierId ?? 'new'}`
+  const sending = useSending()
   const [changed, setChanged] = useState(false)
   const [kept, setKept] = useState<PurchaseOrder | null>(null)
   const save = useAction(purchasingApi.createOrder, {
     refreshes: [purchasingApi.tonight, purchasingApi.orders, purchasingApi.suggestions],
     onDone: (made) => {
-      sendingDone(sending)
+      sending.answered()
       if (made.again && changed) setKept(made)
     },
   })
   const priced = order.lines.every((l) => l.priceFils > 0)
+  const send = (another = false) => {
+    if (!supplierId) return
+    const said = {
+      supplierId,
+      expectedOn: order.arrivesOn,
+      note: null,
+      lines: order.lines.map(({ ingredientId, packName, packQty, packs, priceFils }) => ({
+        ingredientId,
+        packName,
+        packQty,
+        packs,
+        priceFils,
+      })),
+    }
+    const form = sending.form(said)
+    setChanged(form.changed)
+    save.mutate({ body: { ...said, sendingKey: form.key, seenKeys: seenKeys(), another } })
+  }
   return (
     <Card title={title}>
       <p className="text-sm text-ink-soft">
@@ -150,7 +169,17 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
           {t('tonight.short_of_minimum', { amount: format.money(order.shortOfMinimumFils) })}
         </p>
       )}
-      {save.error && (
+      <SavedLately
+        error={save.error}
+        busy={save.isPending}
+        onAnother={() => send(true)}
+        onSame={(key) => {
+          markSeen(key)
+          save.reset()
+          sending.done()
+        }}
+      />
+      {save.error && save.error.code !== 'saved_lately' && (
         <p role="alert" className="text-danger">
           {errorText(save.error)}
         </p>
@@ -165,7 +194,9 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
         />
       ) : save.isSuccess ? (
         <p role="status" className="flex flex-wrap items-center gap-3">
-          {t(save.data.status === 'awaiting_approval' ? 'orders.waiting' : 'tonight.made')}
+          {save.data.again
+            ? t('common:saved_before', { time: format.dateTime(save.data.createdAt) })
+            : t(save.data.status === 'awaiting_approval' ? 'orders.waiting' : 'tonight.made')}
           <LinkButton size="sm" variant="secondary" to="/purchasing/orders">
             {t('orders.title')}
           </LinkButton>
@@ -174,26 +205,7 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
         can('purchasing.order') &&
         supplierId &&
         priced && (
-          <Button
-            busy={save.isPending}
-            onClick={() => {
-              const said = {
-                supplierId,
-                expectedOn: order.arrivesOn,
-                note: null,
-                lines: order.lines.map(({ ingredientId, packName, packQty, packs, priceFils }) => ({
-                  ingredientId,
-                  packName,
-                  packQty,
-                  packs,
-                  priceFils,
-                })),
-              }
-              const form = formKey(sending, said)
-              setChanged(form.changed)
-              save.mutate({ body: { ...said, sendingKey: form.key } })
-            }}
-          >
+          <Button busy={save.isPending} onClick={() => send()}>
             {t('orders.save', { amount: format.money(order.totalFils) })}
           </Button>
         )
