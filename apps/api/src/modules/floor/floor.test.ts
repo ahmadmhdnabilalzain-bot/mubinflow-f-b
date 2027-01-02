@@ -55,6 +55,20 @@ describe('setting up a floor', () => {
     expect(again.tables).toHaveLength(20)
   })
 
+  it('makes the tables once when the same press arrives twice', async () => {
+    const company = await t.company()
+    const body = { areas: [HALL, OUTSIDE], sendingKey: crypto.randomUUID() }
+    // Two taps before the first answer, then one more after it.
+    await Promise.all([1, 2].map(() => company.owner.call(floorApi.quickSetup, { body })))
+    const after = await company.owner.call(floorApi.quickSetup, { body })
+    expect(after.tables).toHaveLength(18)
+    // Asking anew, with a new key, adds tables.
+    const more = await company.owner.call(floorApi.quickSetup, {
+      body: { areas: [{ ...HALL, count: 2 }], sendingKey: crypto.randomUUID() },
+    })
+    expect(more.tables).toHaveLength(20)
+  })
+
   it('keeps joins two-way, forgets a removed table and refuses a used name', async () => {
     const company = await venue()
     const plan = await company.owner.call(floorApi.getPlan)
