@@ -262,5 +262,7 @@
   "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
   "guide.first": "Press Start here",
   "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
-  "pos/guide.first": "Press Start here"
+  "pos/guide.first": "Press Start here",
+  "settings/ai.first": "Choose a company and save its key.",
+  "settings/ai.body": "The language and image models the system may use, with your own keys, and how much they may cost each month. Nothing is sent to a model until a key is saved."
 }
