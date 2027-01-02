@@ -14,6 +14,7 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
+export { lateTickets, openOrders } from './application/export.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { removeLine } from './application/lines.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'

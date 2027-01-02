@@ -1,4 +1,4 @@
-import { complianceApi, floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
+import { catalogApi, complianceApi, floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { eventBody, givePermits, payByCard, seedNightMenu, setUpNights } from '../../../test/night-fixture.ts'
@@ -467,6 +467,41 @@ describe('bar tabs', () => {
       body: { lines: [{ menuItemId: c.menu.items.mojito, qty: 1_000 }] },
     })
     expect((await c.walkOut()).outstandingFils).toBe(80_000)
+  })
+})
+
+describe('drink prices for one night', () => {
+  it('hold from the evening past midnight, and not on the next night', async () => {
+    const c = await club()
+    await openNight(c)
+    await c.owner.call(catalogApi.savePriceRule, {
+      params: { id: crypto.randomUUID() },
+      body: {
+        name: 'New Year bar',
+        nameAr: null,
+        itemIds: [c.menu.items.mojito],
+        sectionIds: [],
+        itemTypes: [],
+        branchIds: null,
+        channels: [],
+        schedule: { days: [], from: '20:00', to: '04:00', startsOn: '2027-01-01', endsOn: '2027-01-01' },
+        kind: 'fixed',
+        value: 7_000,
+        priority: 10,
+      },
+    })
+    const priceAt = async (iso: string) => {
+      t.clock.set(iso)
+      const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: iso } })
+      await c.owner.call(nightlifeApi.addDrink, {
+        params: { id: tab.id },
+        body: { menuItemId: c.menu.items.mojito },
+      })
+      return (await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })).totals.totalFils
+    }
+    expect(await priceAt('2027-01-01T18:00:00Z')).toBe(7_000)
+    expect(await priceAt('2027-01-01T23:00:00Z')).toBe(7_000)
+    expect(await priceAt('2027-01-02T18:00:00Z')).toBe(5_500)
   })
 })
 
