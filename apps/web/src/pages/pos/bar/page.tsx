@@ -151,7 +151,11 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
   const [wristband, setWristband] = useState('')
   const [hold, setHold] = useState<number | null>(null)
   const [code, setCode] = useState('')
-  const open = useAction(nightlifeApi.openTab, { refreshes: REFRESH, onDone: (r) => onDone(r.id) })
+  const open = useAction(nightlifeApi.openTab, {
+    refreshes: REFRESH,
+    once: true,
+    onDone: (r) => onDone(r.id),
+  })
   return (
     <Dialog
       open
@@ -235,12 +239,13 @@ function OpenTab({ tab }: { tab: Tab }) {
   const [picked, setPicked] = useState<OrderLine | null>(null)
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const act = { refreshes: REFRESH }
-  const drink = useAction(nightlifeApi.addDrink, act)
-  const repeat = useAction(nightlifeApi.repeatRound, act)
+  const adds = { ...act, once: true as const }
+  const drink = useAction(nightlifeApi.addDrink, adds)
+  const repeat = useAction(nightlifeApi.repeatRound, adds)
   // What is then owed to the card terminal is read from the server, not from these answers.
   const terminal = { refreshes: [...REFRESH, nightlifeApi.terminalTasks] }
   const release = useAction(nightlifeApi.releaseHold, terminal)
-  const collect = useAction(nightlifeApi.collectDebt, act)
+  const collect = useAction(nightlifeApi.collectDebt, { ...act, once: { id: 'paymentId' } })
   const keep = useAction(nightlifeApi.keepTab, act)
   const giveUp = useAction(nightlifeApi.writeOffTab, terminal)
   const close = useAction(nightlifeApi.closeTab, terminal)
@@ -272,6 +277,9 @@ function OpenTab({ tab }: { tab: Tab }) {
         <p className="text-ink-soft">
           {t('bar.total')} <span className="font-semibold num">{format.money(tab.totalFils)}</span>
         </p>
+        {tab.depositFils > 0 && (
+          <p className="text-ink-soft">{t('bar.deposit', { amount: format.money(tab.depositFils) })}</p>
+        )}
         <Holds holds={tab.holds} />
         {tab.holdUnconfirmed && <p className="text-sm text-warn">{t('bar.unconfirmed_note')}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
@@ -453,6 +461,8 @@ function Move({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const errorText = useErrorText('nightlife')
   const toast = useToast()
   const tables = useTables()
+  // Asked only when the table chosen has a minimum for each guest.
+  const [covers, setCovers] = useState<string | null>(null)
   const move = useAction(nightlifeApi.moveTab, {
     refreshes: REFRESH,
     onDone: () => {
@@ -462,6 +472,21 @@ function Move({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   })
   return (
     <Dialog open onClose={onClose} title={t('bar.move')}>
+      {covers !== null && (
+        <div className="mb-3">
+          <p className="mb-2 font-medium text-warn" role="alert">
+            {t('bar.covers_then_table')}
+          </p>
+          <TextField
+            label={t('bar.covers')}
+            value={covers}
+            inputMode="numeric"
+            dir="ltr"
+            autoFocus
+            onChange={(e) => setCovers(e.target.value.replace(/\D/g, ''))}
+          />
+        </div>
+      )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">
         {(tables.data ?? []).map((x) => (
           <Button
@@ -470,8 +495,16 @@ function Move({ tab, onClose }: { tab: Tab; onClose: () => void }) {
             variant="secondary"
             onClick={() =>
               move.mutate(
-                { params: { id: tab.id }, body: { tableId: x.id } },
-                { onError: (e) => toast('error', errorText(e)) },
+                {
+                  params: { id: tab.id },
+                  body: { tableId: x.id, ...(Number(covers) > 0 ? { covers: Number(covers) } : {}) },
+                },
+                {
+                  onError: (e) => {
+                    if (e.code === 'covers_needed') setCovers(covers ?? '')
+                    else toast('error', errorText(e))
+                  },
+                },
               )
             }
           >
@@ -489,7 +522,7 @@ function Hold({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const toast = useToast()
   const [amount, setAmount] = useState<number | null>(null)
   const [code, setCode] = useState('')
-  const hold = useAction(nightlifeApi.topUpHold, { refreshes: REFRESH, onDone: onClose })
+  const hold = useAction(nightlifeApi.topUpHold, { refreshes: REFRESH, once: true, onDone: onClose })
   return (
     <Dialog
       open
@@ -642,7 +675,7 @@ function Tokens({ onClose }: { onClose: () => void }) {
   const toast = useToast()
   const [count, setCount] = useState('1')
   const [forName, setForName] = useState('')
-  const make = useAction(nightlifeApi.issueTokens, { refreshes: [nightlifeApi.compLeft] })
+  const make = useAction(nightlifeApi.issueTokens, { refreshes: [nightlifeApi.compLeft], once: true })
   return (
     <Dialog open onClose={onClose} title={t('bar.tokens')}>
       <div className="grid gap-3">
@@ -690,7 +723,7 @@ function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
     onDone: onClose,
   })
   // Before it is confirmed: what will have to be taken on the terminal, hold by hold.
-  let left = tab.openFils
+  let left = Math.max(0, tab.openFils - tab.depositFils)
   const toTake: TerminalTask[] = []
   for (const hold of tab.holdUnconfirmed ? tab.holds : []) {
     const amountFils = Math.min(hold.amountFils, left)

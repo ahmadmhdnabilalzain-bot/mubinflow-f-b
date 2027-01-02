@@ -313,7 +313,7 @@ function Book({ eventId, tableId, onClose }: { eventId: string; tableId: string;
   const [phone, setPhone] = useState('')
   const [covers, setCovers] = useState('4')
   const [promoterId, setPromoterId] = useState('')
-  const book = useAction(nightlifeApi.bookTable, { refreshes: REFRESH, onDone: onClose })
+  const book = useAction(nightlifeApi.bookTable, { refreshes: REFRESH, once: true, onDone: onClose })
   return (
     <Dialog
       open

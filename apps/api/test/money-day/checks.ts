@@ -107,7 +107,8 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
       c.floatFils + c.salesFils + c.tipsFils - c.refundsFils + c.payInFils - c.payOutFils - c.droppedFils,
       `drawer lines on ${day}`,
     ).toBe(c.expectedFils)
-    expect(c.countedFils, `count on ${day}`).toBe(c.expectedFils)
+    // A day with no shift has no count.
+    expect(c.countedFils ?? 0, `count on ${day}`).toBe(c.expectedFils)
   }
 
   // The VAT return against the papers.
@@ -137,7 +138,9 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
   const cashTips = tally.money
     .filter((m) => m.method === 'cash')
     .reduce((s, m) => s + (m.refund ? -m.tipFils : m.tipFils), 0)
-  expect(tally.payrollTipsFils, 'tips in the payroll').toBe(Math.max(0, tips - cashTips))
+  expect(tally.payrollTipsFils, 'tips in the payroll').toBe(
+    tally.noPayroll ? 0 : Math.max(0, tips - cashTips),
+  )
   expect(0 - book('Tips belonging to staff'), 'tips owed').toBe(tips - tally.payrollTipsFils)
   expect(book('Wages to pay'), 'wages').toBe(0)
 
