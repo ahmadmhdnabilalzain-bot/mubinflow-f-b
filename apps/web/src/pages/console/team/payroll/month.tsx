@@ -195,6 +195,13 @@ function View({ data, onBack }: { data: Payroll; onBack: () => void }) {
         {data.status !== 'draft' && (
           <p className="text-sm text-ink-soft print:hidden">{t('payroll.wageHint')}</p>
         )}
+        {data.wages && (
+          <Wages
+            data={data}
+            paidOn={paidOn}
+            editable={data.status === 'approved' && can('people.approve_payroll')}
+          />
+        )}
         {data.warnings.length > 0 && data.status === 'draft' && (
           <Card title={t('payroll.warnings')} className="print:hidden">
             <ul className="grid gap-2">
@@ -289,6 +296,88 @@ function View({ data, onBack }: { data: Payroll; onBack: () => void }) {
         <p>{t('payroll.approveBody', { amount: format.money(data.netFils), count: data.staffCount })}</p>
       </Dialog>
     </>
+  )
+}
+
+/** How much of the month's wages the bank has moved, against the share the law asks for. */
+function Wages({ data, paidOn, editable }: { data: Payroll; paidOn: string; editable: boolean }) {
+  const t = useT('people')
+  const format = useFormat()
+  const localName = useLocalName()
+  const toast = useToast()
+  const errorText = useErrorText('people')
+  const [amounts, setAmounts] = useState<Record<string, string>>({})
+  const record = useAction(peopleApi.recordTransfers, { refreshes: REFRESH, onDone: () => setAmounts({}) })
+  const wages = data.wages as NonNullable<Payroll['wages']>
+  const entered = Object.entries(amounts).flatMap(([staffId, value]) => {
+    const amountFils = Math.round(Number(value) * 100)
+    return amountFils > 0 ? [{ staffId, amountFils }] : []
+  })
+  return (
+    <Card title={t('wages.title')}>
+      <div className="grid gap-3">
+        <p className="flex flex-wrap items-center gap-2">
+          <Badge tone={wages.compliant ? 'ok' : 'warn'}>
+            {t('wages.share', {
+              percent: Math.floor(wages.shareBp / 100),
+              required: wages.requiredBp / 100,
+            })}
+          </Badge>
+          <span className="num">
+            {format.money(wages.transferredFils)} / {format.money(wages.totalFils)}
+          </span>
+        </p>
+        {!wages.compliant && wages.daysLate > 0 && (
+          <p role="alert" className="font-medium text-warn">
+            {wages.stage ? t(`wages.stage.${wages.stage.code}`) : t('wages.late')}
+            {wages.stage?.uncertain && <span className="block text-sm">{t('wages.uncertain')}</span>}
+          </p>
+        )}
+        {wages.short.length > 0 && (
+          <ul className="grid gap-2">
+            {wages.short.map((s) => {
+              const line = data.lines.find((l) => l.staffId === s.staffId)
+              const name = line ? localName(line) : ''
+              return (
+                <li key={s.staffId} className="flex flex-wrap items-end justify-between gap-3">
+                  <span>
+                    <strong>{name}</strong> · {t('wages.owed', { amount: format.money(s.shortFils) })}
+                  </span>
+                  {editable && (
+                    <TextField
+                      label={t('wages.moved', { name })}
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="0.01"
+                      value={amounts[s.staffId] ?? ''}
+                      onChange={(e) => setAmounts({ ...amounts, [s.staffId]: e.target.value })}
+                    />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {editable && wages.short.length > 0 && (
+          <div className="print:hidden">
+            <Button
+              variant="secondary"
+              disabled={entered.length === 0}
+              busy={record.isPending}
+              onClick={() =>
+                record.mutate(
+                  { params: { id: data.id }, body: { paidOn, lines: entered } },
+                  { onError: (e) => toast('error', errorText(e)) },
+                )
+              }
+            >
+              {t('wages.record')}
+            </Button>
+          </div>
+        )}
+      </div>
+    </Card>
   )
 }
 

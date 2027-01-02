@@ -15,6 +15,8 @@ import type {
   PayWarning,
   Settlement,
   WageFile,
+  WageStanding,
+  WageTransfersInput,
 } from '@mubinflow/contracts'
 import { addDays, applyRate, localDate, roundDiv } from '@mubinflow/core'
 import { deductionLimits, emiratiRules, labourRules, wageDueRules } from '@mubinflow/uae-rules'
@@ -39,6 +41,7 @@ import {
 } from '../domain/pay.ts'
 import { type Sharer, sharePool } from '../domain/share.ts'
 import { monthEnd, monthStart, nextMonth, previousMonth, weekStart } from '../domain/time.ts'
+import { wageStanding } from '../domain/wages.ts'
 import { wageFile } from '../domain/wps.ts'
 import type { StaffRow } from '../infrastructure/mappers.ts'
 import {
@@ -620,6 +623,32 @@ export function changesSince(before: PayLine[], now: PayLine[]): PayChange[] {
   return out
 }
 
+const transfersOf = (ctx: Ctx, payrollId: string) =>
+  ctx.tx
+    .selectFrom('people.wageTransfer')
+    .select(['staffId', 'amountFils', 'paidOn'])
+    .where('payrollId', '=', payrollId)
+    .execute()
+
+/** Where the wages of an approved month stand today. */
+export async function standingOf(
+  ctx: Ctx,
+  payroll: { id: string; dueOn: string },
+  lines: readonly { staffId: string; netFils: number }[],
+): Promise<WageStanding> {
+  const moved = await transfersOf(ctx, payroll.id)
+  return wageStanding(
+    payroll.dueOn,
+    localDate(ctx.now),
+    lines.map((l) => ({
+      staffId: l.staffId,
+      netFils: l.netFils,
+      transfers: moved.filter((m) => m.staffId === l.staffId),
+    })),
+    wageDueRules(payroll.dueOn),
+  )
+}
+
 export async function getPayroll(ctx: Ctx, id: string): Promise<Payroll> {
   requireEverywhere(ctx, 'people.run_payroll')
   const row = await payrollRow(ctx, id)
@@ -637,6 +666,7 @@ export async function getPayroll(ctx: Ctx, id: string): Promise<Payroll> {
     lines,
     changes: previous ? changesSince(await linesOf(ctx, previous.id), lines) : [],
     warnings: row.warnings as PayWarning[],
+    wages: row.status === 'draft' ? null : await standingOf(ctx, row, lines),
   }
 }
 
@@ -736,20 +766,90 @@ export async function approvePayroll(ctx: Ctx, id: string, seenNetFils: number) 
   return { ok: true as const }
 }
 
-export async function markPaid(ctx: Ctx, id: string, paidOn: string) {
+async function approvedPayroll(ctx: Ctx, id: string, paidOn: string) {
   requireEverywhere(ctx, 'people.approve_payroll')
   await lockPayroll(ctx)
   const row = await payrollRow(ctx, id, true)
   if (row.status !== 'approved')
     throw conflict('not_approved_yet', 'Only an approved payroll can be marked paid')
   if (paidOn > localDate(ctx.now)) throw invalid('date_ahead', 'This date has not come yet')
-  await ctx.tx.updateTable('people.payroll').set({ status: 'paid', paidOn }).where('id', '=', id).execute()
-  await ctx.emit('people.payroll_paid', { payrollId: id, paidOn, netFils: row.netFils })
+  return row
+}
+
+const addTransfers = (
+  ctx: Ctx,
+  payrollId: string,
+  paidOn: string,
+  lines: readonly { staffId: string; amountFils: number }[],
+) =>
+  ctx.tx
+    .insertInto('people.wageTransfer')
+    .values(
+      lines.map((l) => ({
+        id: ctx.newId(),
+        companyId: ctx.companyId,
+        payrollId,
+        staffId: l.staffId,
+        amountFils: l.amountFils,
+        paidOn,
+        recordedBy: ctx.actor.id,
+      })),
+    )
+    .execute()
+
+/** The whole month is out: the books and the reminders hear it once. */
+async function settle(ctx: Ctx, row: { id: string; month: string; netFils: number }, paidOn: string) {
+  await ctx.tx
+    .updateTable('people.payroll')
+    .set({ status: 'paid', paidOn })
+    .where('id', '=', row.id)
+    .execute()
+  await ctx.emit('people.payroll_paid', { payrollId: row.id, paidOn, netFils: row.netFils })
   await ctx.audit('people.payroll_paid', {
     entity: 'payroll',
-    entityId: id,
+    entityId: row.id,
     details: { month: row.month, paidOn },
   })
+}
+
+/** Everything still owed was moved on this day. */
+export async function markPaid(ctx: Ctx, id: string, paidOn: string) {
+  const row = await approvedPayroll(ctx, id, paidOn)
+  const { short } = await standingOf(ctx, row, await linesOf(ctx, id))
+  if (short.length) {
+    await addTransfers(
+      ctx,
+      id,
+      paidOn,
+      short.map((s) => ({ staffId: s.staffId, amountFils: s.shortFils })),
+    )
+  }
+  await settle(ctx, row, paidOn)
+  await ctx.live('people.payroll', { id, branchId: null })
+  return { ok: true as const }
+}
+
+/** What the bank moved to some people. The month counts as paid once nobody is short. */
+export async function recordTransfers(ctx: Ctx, id: string, input: WageTransfersInput) {
+  const row = await approvedPayroll(ctx, id, input.paidOn)
+  const lines = await linesOf(ctx, id)
+  const before = await standingOf(ctx, row, lines)
+  const seen = new Set<string>()
+  for (const line of input.lines) {
+    const owed = before.short.find((s) => s.staffId === line.staffId)?.shortFils ?? 0
+    // Also stops the same list from being entered twice.
+    if (seen.has(line.staffId) || line.amountFils > owed) {
+      throw invalid('transfer_too_much', 'This is more than the person is still owed')
+    }
+    seen.add(line.staffId)
+  }
+  await addTransfers(ctx, id, input.paidOn, input.lines)
+  await ctx.audit('people.wages_transferred', {
+    entity: 'payroll',
+    entityId: id,
+    details: { month: row.month, paidOn: input.paidOn, people: input.lines.length },
+  })
+  if ((await standingOf(ctx, row, lines)).short.length === 0) await settle(ctx, row, input.paidOn)
   await ctx.live('people.payroll', { id, branchId: null })
   return { ok: true as const }
 }

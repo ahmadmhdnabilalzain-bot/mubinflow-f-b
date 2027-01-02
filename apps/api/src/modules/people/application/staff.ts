@@ -32,6 +32,7 @@ import {
   staffFor,
   unsealEach,
 } from './common.ts'
+import { payrollSettings } from './settings.ts'
 
 const documents = (ctx: Ctx) =>
   ctx.tx.selectFrom('people.document').where('removedAt', 'is', null).orderBy('expiresOn')
@@ -341,12 +342,13 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
   const ids = new Set(staff.map((s) => s.id))
   const emiratis = staff.filter((s) => s.nationality === 'uae').length
   const rules = emiratiRules(today)
+  const { emiratiSector: sector } = await payrollSettings(ctx)
   // Nationality is not copied to venue servers, so the target is judged in the cloud only.
   const rule = (await followsCloud(ctx.services, ctx.tx))
     ? 'none'
     : staff.length >= rules.largeFrom
       ? 'large'
-      : staff.length >= rules.smallFrom
+      : staff.length >= rules.smallFrom && sector !== 'not_listed'
         ? 'small'
         : 'none'
   const needed =
@@ -374,6 +376,7 @@ export async function overview(ctx: Ctx): Promise<TeamOverview> {
     emiratis,
     emiratisNeeded: needed,
     emiratisRule: rule,
+    emiratisAskSector: rule === 'small' && sector === 'ask',
     expiring: docs.flatMap((d) => {
       const person = staff.find((s) => s.id === d.staffId)
       return person

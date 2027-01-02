@@ -4657,6 +4657,20 @@ export interface PeopleTick {
   rowNode: string | null
 }
 
+export interface PeopleWageTransfer {
+  id: string
+  companyId: string
+  payrollId: string
+  staffId: string
+  amountFils: number
+  paidOn: string
+  recordedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformAudit {
   id: string
   companyId: string
@@ -7103,6 +7117,7 @@ export interface DB {
   'people.staffTerms': PeopleStaffTerms
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
+  'people.wageTransfer': PeopleWageTransfer
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.cloudColumn': PlatformCloudColumn

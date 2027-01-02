@@ -134,6 +134,17 @@ export const OUTDOOR_MIDDAY_BAN = {
   confidence: 'reported',
 } as const
 
+/** What the ministry does when wages stay under the share, so many days after the due date. */
+export const WAGE_STAGES = [
+  { day: 2, code: 'alerts', uncertain: false },
+  { day: 5, code: 'permits', uncertain: false },
+  { day: 11, code: 'fine', uncertain: false },
+  { day: 16, code: 'dispute', uncertain: true },
+  // Secondary sources put attachment, travel ban and prosecution here, not at day 16: check Annex 1.
+  { day: 21, code: 'attachment', uncertain: true },
+] as const
+export type WageStage = (typeof WAGE_STAGES)[number]
+
 export interface WageDueRules extends Dated {
   /** Day of the following month by which wages are due. */
   dueDay: number
@@ -160,6 +171,8 @@ export interface EmiratiRules extends Dated {
   /** 20 to 49 staff in listed sectors. */
   smallFrom: number
   smallEmiratis: number
+  /** What a year that was missed costs, by the year missed (MR 455/2023). */
+  smallMissedFils: Readonly<Record<string, Fils>>
 }
 
 export const EMIRATI_RULES: readonly EmiratiRules[] = [
@@ -173,6 +186,7 @@ export const EMIRATI_RULES: readonly EmiratiRules[] = [
     largeShortfallFilsPerMonth: 1_000_000,
     smallFrom: 20,
     smallEmiratis: 2,
+    smallMissedFils: { '2024': 9_600_000, '2025': 10_800_000 },
   },
 ]
 

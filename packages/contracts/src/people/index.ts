@@ -486,6 +486,36 @@ export const PayWarning = z.object({
 })
 export type PayWarning = z.infer<typeof PayWarning>
 
+/** How far a month's wages are from the share that has to be moved, and what follows if they are not. */
+export const WageStanding = z.object({
+  totalFils: z.int(),
+  transferredFils: z.int(),
+  shareBp: z.int(),
+  onTimeShareBp: z.int(),
+  requiredBp: z.int(),
+  compliant: z.boolean(),
+  daysLate: z.int(),
+  stage: z
+    .object({
+      day: z.int(),
+      code: z.enum(['alerts', 'permits', 'fine', 'dispute', 'attachment']),
+      /** The published sources disagree about this day. */
+      uncertain: z.boolean(),
+    })
+    .nullable(),
+  short: z.array(z.object({ staffId: Id, shortFils: z.int() })),
+})
+export type WageStanding = z.infer<typeof WageStanding>
+
+export const WageTransfersInput = z.object({
+  paidOn: IsoDate,
+  lines: z
+    .array(z.object({ staffId: Id, amountFils: PositiveFils }))
+    .min(1)
+    .max(2000),
+})
+export type WageTransfersInput = z.infer<typeof WageTransfersInput>
+
 export const PayLine = z.object({
   staffId: Id,
   name: z.string(),
@@ -527,6 +557,8 @@ export const Payroll = PayrollSummary.extend({
   lines: z.array(PayLine),
   changes: z.array(PayChange),
   warnings: z.array(PayWarning),
+  /** Once approved: what the bank has moved. */
+  wages: WageStanding.nullable(),
 })
 export type Payroll = z.infer<typeof Payroll>
 
@@ -591,6 +623,11 @@ export const PayrollSettings = z.object({
   pensionUaeEmployerBp: z.int().min(0).max(3_000).nullable().default(null),
   pensionGccEmployeeBp: z.int().min(0).max(3_000).nullable().default(null),
   pensionGccEmployerBp: z.int().min(0).max(3_000).nullable().default(null),
+  /**
+   * Whether the venue's activity is among the sectors that owe Emiratis between 20 and 49 staff. The annex of
+   * Ministerial Resolution 455/2023 has not been checked for restaurants, so the company says.
+   */
+  emiratiSector: z.enum(['ask', 'listed', 'not_listed']).default('ask'),
   /** Wage file: 13 digit establishment number and the 9 digit routing code of the paying bank. */
   employerId: z
     .string()
@@ -676,6 +713,8 @@ export const TeamOverview = z.object({
   /** Emiratis the law asks for now, or null below the size that applies. */
   emiratisNeeded: z.int().nullable(),
   emiratisRule: z.enum(['none', 'small', 'large']),
+  /** 20 to 49 staff and the company has not said whether its sector is one of those listed. */
+  emiratisAskSector: z.boolean(),
   expiring: z.array(
     z.object({
       staffId: Id,
@@ -1168,6 +1207,16 @@ export const peopleApi = {
     params: IdParams,
     /** The total the person saw, so a draft worked out again in between is not approved unseen. */
     body: z.object({ netFils: z.int() }),
+    response: Ok,
+  }),
+  recordTransfers: endpoint({
+    method: 'POST',
+    path: '/people/payrolls/:id/transfers',
+    summary: 'Write down what the bank moved to each person',
+    access: 'people.approve_payroll',
+    only: 'cloud',
+    params: IdParams,
+    body: WageTransfersInput,
     response: Ok,
   }),
   markPaid: endpoint({

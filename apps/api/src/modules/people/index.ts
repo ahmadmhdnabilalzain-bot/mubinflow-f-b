@@ -3,6 +3,7 @@ import {
   noteAddedTip,
   noteCreditNote,
   noteSale,
+  remindEmiratisation,
   remindExpiringDocuments,
   remindOpenTasks,
   remindWages,
@@ -36,6 +37,7 @@ export const peopleModule: AppModule = {
       run: remindExpiringDocuments,
     },
     { name: 'people.wages_due', every: { day: '08:00' }, each: 'company', run: remindWages },
+    { name: 'people.emiratisation', every: { day: '08:30' }, each: 'company', run: remindEmiratisation },
     { name: 'people.open_tasks', every: { day: '13:00' }, each: 'branch', run: remindOpenTasks },
   ],
 }

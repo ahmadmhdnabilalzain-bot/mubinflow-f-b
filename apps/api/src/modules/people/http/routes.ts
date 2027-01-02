@@ -70,6 +70,9 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.approvePayroll, (ctx, { params, body }) =>
     payroll.approvePayroll(ctx, params.id, body.netFils),
   )
+  implement(peopleApi.recordTransfers, (ctx, { params, body }) =>
+    payroll.recordTransfers(ctx, params.id, body),
+  )
   implement(peopleApi.markPaid, (ctx, { params, body }) => payroll.markPaid(ctx, params.id, body.paidOn))
   implement(peopleApi.wageFile, (ctx, { params }) => payroll.makeWageFile(ctx, params.id))
   implement(peopleApi.listAdjustments, (ctx, { query }) => payroll.listAdjustments(ctx, query.month))
