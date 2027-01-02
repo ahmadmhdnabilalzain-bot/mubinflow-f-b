@@ -1,4 +1,4 @@
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { assetsAfterCredit, assetsFromBill } from './application/assets.ts'
 import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
@@ -53,10 +53,10 @@ export const ledgerModule: AppModule = {
     on('people.advance_paid', 'ledger.advance', h.onAdvance),
     on('guests.points_changed', 'ledger.points', h.onPoints),
     on('guests.credit_changed', 'ledger.stored_value', h.onCreditChange),
-    on('sync.rows_arrived', 'ledger.account_charges_arrived', (ctx, { table, ids }) =>
+    onArrival(['ledger.charge'], 'ledger.account_charges_arrived', (ctx, { table, ids }) =>
       chargesArrived(ctx, table, ids),
     ),
-    on('sync.rows_arrived', 'ledger.late_into_closed_year', (ctx, { table, ids }) =>
+    onArrival(['ledger.entry'], 'ledger.late_into_closed_year', (ctx, { table, ids }) =>
       noteLateArrivals(ctx, table, ids),
     ),
     on('nightlife.debt_written_off', 'ledger.bad_debt', h.onBadDebt),
