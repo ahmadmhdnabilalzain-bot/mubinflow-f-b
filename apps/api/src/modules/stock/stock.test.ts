@@ -889,3 +889,29 @@ describe("tonight's count", () => {
     expect(names).not.toContain('Pizza box')
   })
 })
+
+describe('plates on the scale', () => {
+  it('compares with the recipe, names the cook, and prices the difference over every plate sold', async () => {
+    const cook = await t.person(w.company, 'kitchen')
+    const choices = await cook.call(api.portionChoices)
+    expect(choices.cooks.map((c) => c.id)).toContain(cook.userId)
+    const weigh = (weighedQty: number) =>
+      cook.call(api.recordPortionCheck, {
+        body: {
+          id: crypto.randomUUID(),
+          menuItemId: w.menu.items.margherita,
+          ingredientId: w.beef,
+          weighedQty,
+          cookId: cook.userId,
+        },
+      })
+    // The recipe says 100 g of beef.
+    expect(await weigh(130_000)).toEqual({ overQty: 30_000 })
+    expect(await weigh(110_000)).toEqual({ overQty: 10_000 })
+    await send(w.company, sold(w.menu.items.margherita, 10_000))
+    const report = await w.company.owner.call(api.portionReport)
+    expect(report.cooks).toMatchObject([{ cookId: cook.userId, checks: 2, overBp: 2_000 }])
+    // 20 g over on ten plates at AED 40 a kilogram.
+    expect(report.dishes).toMatchObject([{ ingredient: 'Beef mince', plates: 10, costFils: 800 }])
+  })
+})

@@ -325,6 +325,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A table is below its minimum spend',
     ar: 'طاولة دون الحد الأدنى',
   },
+  'nightlife.release_by_hand': {
+    permission: 'nightlife.floor',
+    en: 'Release a card hold on the terminal',
+    ar: 'حرّر حجز البطاقة على الجهاز',
+  },
+  'nightlife.take_by_hand': {
+    permission: 'nightlife.floor',
+    en: 'Take held money on the card terminal',
+    ar: 'خذ المبلغ المحجوز على جهاز الدفع',
+  },
   'nightlife.walkout': {
     permission: 'nightlife.manage',
     en: 'A table left without paying',

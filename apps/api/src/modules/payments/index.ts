@@ -55,7 +55,7 @@ export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
 export { guardReopen } from './application/reopen.ts'
 export { cashRounding } from './application/settings.ts'
 /** Cash in or out of the caller's own drawer, with the same limits as at the till. */
-export { useDrawer } from './application/shift.ts'
+export { guardShiftClose, useDrawer } from './application/shift.ts'
 export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
 
 /** A bill somebody is paying stays as it is until the money has arrived or the payment is stopped. */

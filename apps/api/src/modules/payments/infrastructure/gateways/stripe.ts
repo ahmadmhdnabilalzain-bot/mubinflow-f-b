@@ -1,3 +1,4 @@
+import { paidWith } from '../card.ts'
 import {
   BadSignature,
   callGateway,
@@ -5,6 +6,7 @@ import {
   type GatewayCompany,
   GatewayRefused,
   type GatewayStatus,
+  GatewayUnreachable,
   type PaymentGateway,
 } from '../gateway.ts'
 import { hmacHex, sameSignature } from '../signature.ts'
@@ -31,6 +33,10 @@ const statusOf = (session: Session): GatewayStatus => ({
   ...(session.client_reference_id ? { reference: session.client_reference_id } : {}),
 })
 
+interface PaidIntent {
+  latest_charge?: { payment_method_details?: { card?: { brand?: string; country?: string } } } | string | null
+}
+
 /**
  * Stripe Checkout (docs.stripe.com/api/checkout/sessions). AED has two decimals there, so amounts are fils. Written
  * from the documentation and the types of Stripe's library, never run against the real service.
@@ -48,6 +54,23 @@ export function stripeGateway(key: string, send: Fetch = fetch, webhookSecret = 
     })
   const session = async (ref: string) =>
     (await call('GET', `/checkout/sessions/${encodeURIComponent(ref)}`)) as Session
+
+  /** The card is on the charge. Not getting it leaves a paid session paid. */
+  const withCard = async (found: Session): Promise<GatewayStatus> => {
+    const answer = statusOf(found)
+    if (answer.state !== 'paid' || !found.payment_intent) return answer
+    try {
+      const { latest_charge: charge } = (await call(
+        'GET',
+        `/payment_intents/${encodeURIComponent(found.payment_intent)}?expand[]=latest_charge`,
+      )) as PaidIntent
+      const card = typeof charge === 'object' ? charge?.payment_method_details?.card : undefined
+      return paidWith(answer, card?.brand, card?.country)
+    } catch (error) {
+      if (!(error instanceof GatewayRefused || error instanceof GatewayUnreachable)) throw error
+      return answer
+    }
+  }
 
   return {
     async check() {
@@ -80,7 +103,7 @@ export function stripeGateway(key: string, send: Fetch = fetch, webhookSecret = 
       return { ref: created.id, payUrl: created.url }
     },
     async status(ref) {
-      return statusOf(await session(ref))
+      return withCard(await session(ref))
     },
     async cancel(ref) {
       try {
@@ -90,7 +113,7 @@ export function stripeGateway(key: string, send: Fetch = fetch, webhookSecret = 
       } catch (error) {
         // Only an open session can be expired: ask what happened to it instead.
         if (!(error instanceof GatewayRefused)) throw error
-        return statusOf(await session(ref))
+        return withCard(await session(ref))
       }
     },
     async refund({ ref, refundId, amountFils }) {
@@ -169,8 +192,12 @@ const company: GatewayCompany = {
     webhookByHand: true,
     payLater: false,
   },
+  cardOnlyWhenAsked: true,
   confirmed: false,
-  sources: ['https://docs.stripe.com/api/checkout/sessions and the stripe npm package, read 2027-01-01'],
+  sources: [
+    'https://docs.stripe.com/api/checkout/sessions and the stripe npm package, read 2027-01-01',
+    'latest_charge.payment_method_details.card.brand and .country: stripe npm 23.4.0 types (Charges.d.ts, PaymentIntents), seen 2027-01-02',
+  ],
   connect: ({ values }, { send }) => stripeGateway(values.secretKey ?? '', send, values.webhookSecret),
 }
 export default company

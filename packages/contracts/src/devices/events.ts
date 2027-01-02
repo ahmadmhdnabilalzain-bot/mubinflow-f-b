@@ -16,5 +16,6 @@ export const devicesEvents = {
     slip: z.string().nullable(),
     /** The till that sent the amount, for what is printed after it. */
     tillId: z.string().nullable().optional(),
+    card: z.object({ brand: z.string().nullish(), country: z.string().nullish() }).optional(),
   }),
 } satisfies EventDefs

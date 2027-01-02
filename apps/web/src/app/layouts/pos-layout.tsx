@@ -7,6 +7,7 @@ import { Heartbeat } from '@/features/insights/heartbeat'
 import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
+import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
 import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
@@ -44,6 +45,7 @@ function Screen() {
         <Outlet />
       </div>
       {has('inbox') && <IncomingCall />}
+      <ApprovalsWaiting />
       <Heartbeat />
     </div>
   )

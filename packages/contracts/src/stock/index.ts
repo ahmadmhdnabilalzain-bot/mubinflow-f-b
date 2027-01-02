@@ -255,6 +255,47 @@ export type Place = z.infer<typeof Place>
 /** Left out, what the room is for stays as it was. */
 export const PlaceInput = z.object({ name: Name, nameAr: OptionalText, keeps: Keeps.optional() })
 
+export const ColdUnit = z.object({
+  equipmentId: Id,
+  name: z.string(),
+  kind: z.enum(['fridge', 'freezer']),
+  tempTenthC: z.int(),
+  limitTenthC: z.int().nullable(),
+  /** The first of the bad readings in a row. */
+  warmSince: IsoDateTime,
+  lastGoodAt: IsoDateTime.nullable(),
+  /** When chilled food is to be thrown away. Null where the law gives no time, as for a freezer. */
+  throwOutAt: IsoDateTime.nullable(),
+  /** The stock place this unit is, when somebody said so. Else the items are all that is stored this way. */
+  placeId: Id.nullable(),
+  /** Most worth saving first. Money only for those who see costs. */
+  items: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: z.enum(['g', 'ml', 'pc']),
+      qty: z.int(),
+      valueFils: z.int().nullable(),
+      expiresOn: IsoDate.nullable(),
+      expired: z.boolean(),
+    }),
+  ),
+  valueFils: z.int().nullable(),
+  readings: z.array(
+    z.object({
+      at: IsoDateTime,
+      tempTenthC: z.int(),
+      ok: z.boolean(),
+      byName: z.string(),
+      correctiveAction: z.string().nullable(),
+    }),
+  ),
+})
+export type ColdUnit = z.infer<typeof ColdUnit>
+export const ColdReport = z.object({ units: z.array(ColdUnit), places: z.array(Place) })
+export type ColdReport = z.infer<typeof ColdReport>
+
 export const LevelInput = z.object({
   reorderQty: Qty.nullable(),
   placeId: Id.nullish(),
@@ -414,6 +455,47 @@ export const UseToday = z.array(
   }),
 )
 export type UseToday = z.infer<typeof UseToday>
+
+const Tally = { checks: z.int(), overBp: z.int(), extraQty: z.int() }
+export const PortionCheckChoices = z.object({
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      ingredients: z.array(
+        z.object({ ingredientId: Id, name: z.string(), nameAr: z.string().nullable(), qty: z.int() }),
+      ),
+    }),
+  ),
+  cooks: z.array(z.object({ id: Id, name: z.string() })),
+})
+export type PortionCheckChoices = z.infer<typeof PortionCheckChoices>
+export const PortionCheckInput = z.object({
+  id: Id,
+  menuItemId: Id,
+  ingredientId: Id,
+  /** What the plate holds, milli grams. */
+  weighedQty: z.int().min(0).max(100_000_000),
+  cookId: Id.nullish(),
+})
+export const PortionReport = z.object({
+  cooks: z.array(z.object({ cookId: Id, name: z.string(), ...Tally })),
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      ingredientId: Id,
+      dish: z.string(),
+      dishAr: z.string().nullable(),
+      ingredient: z.string(),
+      ingredientAr: z.string().nullable(),
+      ...Tally,
+      plates: z.int(),
+      costFils: z.int(),
+    }),
+  ),
+})
+export type PortionReport = z.infer<typeof PortionReport>
 
 export const CountKind = z.enum(['full', 'daily', 'place', 'tonight'])
 export const Count = z.object({
@@ -765,6 +847,24 @@ export const stockApi = {
     scope: 'branch',
     response: z.array(Place),
   }),
+  cold: endpoint({
+    method: 'GET',
+    path: '/stock/cold',
+    summary: 'Fridges and freezers that are too warm: what is inside, what it is worth, what to move first',
+    access: view,
+    scope: 'branch',
+    response: ColdReport,
+  }),
+  setUnitPlace: endpoint({
+    method: 'PUT',
+    path: '/stock/cold/:id',
+    summary: 'Say which storage place a fridge or freezer is',
+    access: 'stock.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ placeId: Id.nullable() }),
+    response: Ok,
+  }),
   savePlace: endpoint({
     method: 'PUT',
     path: '/stock/places/:id',
@@ -890,6 +990,31 @@ export const stockApi = {
     access: 'stock.count',
     scope: 'branch',
     response: z.array(Count),
+  }),
+  portionChoices: endpoint({
+    method: 'GET',
+    path: '/stock/portion-checks/choices',
+    summary: 'What can be weighed, and who may have cooked it',
+    access: 'stock.count',
+    scope: 'branch',
+    response: PortionCheckChoices,
+  }),
+  recordPortionCheck: endpoint({
+    method: 'POST',
+    path: '/stock/portion-checks',
+    summary: 'A portion put on the scale',
+    access: 'stock.count',
+    scope: 'branch',
+    body: PortionCheckInput,
+    response: z.object({ overQty: z.int() }),
+  }),
+  portionReport: endpoint({
+    method: 'GET',
+    path: '/stock/portion-checks/report',
+    summary: 'Weighed portions against recipes over four weeks',
+    access: 'stock.view_cost',
+    scope: 'branch',
+    response: PortionReport,
   }),
   useToday: endpoint({
     method: 'GET',

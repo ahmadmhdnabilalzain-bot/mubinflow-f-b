@@ -813,5 +813,16 @@
   "lesson.given": "Lesson given",
   "lesson.afterMistake": "after a mistake",
   "lesson.read": "Read",
-  "lesson.unread": "Not read yet"
+  "lesson.unread": "Not read yet",
+  "notes.title": "Team notes",
+  "notes.write": "Write a note",
+  "notes.noGuests": "Do not write a guest’s name or number.",
+  "notes.to": "For",
+  "notes.everyone": "Everyone",
+  "notes.send": "Send note",
+  "notes.translate": "In my language",
+  "notes.translating": "Translating",
+  "notes.byMachine": "Translated by a machine. As written:",
+  "notes.failed": "This could not be translated. Try again",
+  "errors.note_personal": "This note holds a telephone number or an email address, so it is not sent to be translated"
 }

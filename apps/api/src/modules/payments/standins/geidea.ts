@@ -40,6 +40,7 @@ const standin: Standin = {
       totalCapturedAmount: p.detail === 'Paid' ? p.amount : 0,
       totalRefundedAmount: p.refunded / 100,
       currency: 'AED',
+      ...(p.detail === 'Paid' ? { paymentMethod: { brand: 'visa', issuingCountry: 'ARE' } } : {}),
     })
 
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {

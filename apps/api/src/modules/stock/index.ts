@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { alertColdRisk } from './application/cold.ts'
 import { askOwner, moveJoinedStock } from './application/decisions.ts'
 import { alertLow } from './application/ingredients.ts'
 import { levelsChanged, linkSoldAsBought, reportPortions } from './application/portions.ts'
@@ -78,6 +79,7 @@ export const stockModule: AppModule = {
     on('purchasing.supplier_credit_posted', 'stock.return_to_supplier', (ctx, event) =>
       onSupplierCredit(ctx, event),
     ),
+    on('compliance.unit_too_warm', 'stock.cold_risk', (ctx, e) => alertColdRisk(ctx, e.equipmentId)),
     on('compliance.batch_blocked', 'stock.stop_using', (ctx, event) => onBatchBlocked(ctx, event, 'blocked')),
     on('compliance.batch_released', 'stock.use_again', (ctx, event) =>
       onBatchBlocked(ctx, event, 'released'),

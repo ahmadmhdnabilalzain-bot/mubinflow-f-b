@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
-import { nGeniusGateway } from '../infrastructure/gateways/network_international.ts'
-import { network, type StandinAnswer } from './kit.ts'
+import company, { nGeniusGateway } from '../infrastructure/gateways/network_international.ts'
+import { cardThatPaid, network, type StandinAnswer } from './kit.ts'
+import standin from './network_international.ts'
 
 const BASE = 'https://api-gateway.sandbox.ngenius-payments.com'
 
@@ -67,5 +68,11 @@ describe('N-Genius', () => {
     const { gateway, requests } = answering(elsewhere)
     await expect(gateway.refund({ ref: 'o1', refundId: 'r', amountFils: 500 })).rejects.toThrow()
     expect(requests.every((request) => request.url.origin === BASE)).toBe(true)
+  })
+})
+
+describe('network_international card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: null })
   })
 })

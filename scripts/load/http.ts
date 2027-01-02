@@ -64,12 +64,17 @@ interface Options<E> {
   key?: string
 }
 
+/** One server process, or a way to pick between several by the address that is asked for. */
+export type Address = string | ((path: string) => string)
+
+export const addressOf = (base: Address, path: string) => (typeof base === 'string' ? base : base(path))
+
 export class Caller {
   readonly who: Identity
-  readonly #base: string
+  readonly #base: Address
   readonly #watch: Stopwatch
 
-  constructor(base: string, watch: Stopwatch, who: Identity) {
+  constructor(base: Address, watch: Stopwatch, who: Identity) {
     this.#base = base
     this.#watch = watch
     this.who = who
@@ -89,7 +94,8 @@ export class Caller {
     if (options.body !== undefined) headers['content-type'] = 'application/json'
     if (endpoint.method !== 'GET') headers['idempotency-key'] = options.key ?? crypto.randomUUID()
     const from = performance.now()
-    const response = await fetch(`${this.#base}/api${path}${query.size ? `?${query}` : ''}`, {
+    const url = `${addressOf(this.#base, `/api${path}`)}/api${path}`
+    const response = await fetch(`${url}${query.size ? `?${query}` : ''}`, {
       method: endpoint.method,
       headers,
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),

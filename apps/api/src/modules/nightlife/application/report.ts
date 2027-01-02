@@ -51,6 +51,24 @@ export async function nightReport(ctx: Ctx, eventId: string): Promise<NightRepor
     .where('walkoutFils', '>', 0)
     .execute()
 
+  const stillOpen = await ctx.tx
+    .selectFrom('nightlife.tab')
+    .select(['orderId', 'name', 'openedAt', 'holdState', 'holdFils', 'keptReason'])
+    .where('branchId', '=', ctx.branch)
+    .where('status', '=', 'open')
+    .orderBy('openedAt')
+    .execute()
+  const openTabs: NightReport['openTabs'] = []
+  for (const tab of stillOpen) {
+    if (businessDay(new Date(tab.openedAt), closingHour) !== day) continue
+    openTabs.push({
+      name: tab.name,
+      openFils: (await orderView(ctx, tab.orderId)).openFils,
+      holdFils: tab.holdState === 'held' ? tab.holdFils : 0,
+      keptReason: tab.keptReason,
+    })
+  }
+
   const promoters = await ctx.tx
     .selectFrom('nightlife.promoter')
     .selectAll()
@@ -110,6 +128,7 @@ export async function nightReport(ctx: Ctx, eventId: string): Promise<NightRepor
         .filter((w) => businessDay(new Date(w.openedAt), closingHour) === day)
         .map((w) => w.walkoutFils),
     ),
+    openTabs,
     profitFils: takings - row.feeFils - row.promoFils - commissionFils,
     promoters: earned,
   }

@@ -1,4 +1,5 @@
 import { purchasingApi, type TonightOrder } from '@mubinflow/contracts'
+import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -12,6 +13,7 @@ import {
   PageHeader,
   PrintButton,
   QueryView,
+  TextField,
   useErrorText,
 } from '@/shared/ui'
 
@@ -58,7 +60,41 @@ export default function TonightPage() {
           )
         }
       </QueryView>
+      <Seasons />
     </>
+  )
+}
+
+/** What the buyer knows about holidays and Ramadan here, which no history of a new venue can tell. */
+function Seasons() {
+  const t = useT('purchasing')
+  const { can } = useSession()
+  const settings = useApi(purchasingApi.settings)
+  const save = useAction(purchasingApi.saveSettings, {
+    refreshes: [purchasingApi.settings, purchasingApi.tonight],
+  })
+  const [typed, setTyped] = useState<Partial<Record<'holidayPercent' | 'ramadanPercent', string>>>({})
+  const now = settings.data
+  if (!now || !can('purchasing.approve_order')) return null
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-2 print:hidden">
+      {(['holidayPercent', 'ramadanPercent'] as const).map((key) => (
+        <TextField
+          key={key}
+          label={t(`tonight.${key}`)}
+          hint={t('tonight.percent_hint')}
+          dir="ltr"
+          inputMode="numeric"
+          value={typed[key] ?? String(now[key])}
+          onChange={(e) => setTyped({ ...typed, [key]: e.target.value.replace(/[^\d-]/g, '') })}
+          onBlur={() => {
+            const next = Math.min(300, Math.max(-90, Number(typed[key] ?? now[key]) || 0))
+            setTyped({ ...typed, [key]: undefined })
+            if (next !== now[key]) save.mutate({ body: { [key]: next } })
+          }}
+        />
+      ))}
+    </div>
   )
 }
 
@@ -78,6 +114,14 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
       <p className="text-sm text-ink-soft">
         {t('tonight.window', { arrives: format.date(order.arrivesOn), until: format.date(order.until) })}
       </p>
+      {(order.ramadan || order.holidays.length > 0) && (
+        <p role="status" className="font-medium">
+          {[
+            ...new Set(order.holidays.map((h) => name(h))),
+            ...(order.ramadan ? [t('tonight.ramadan')] : []),
+          ].join(' · ')}
+        </p>
+      )}
       <ul className="my-3 grid gap-3">
         {order.lines.map((l) => (
           <li key={l.ingredientId} className="grid gap-0.5">
@@ -154,6 +198,9 @@ function Why({ line }: { line: Line }) {
           ? t('tonight.usual_new', { qty: qty(why.usualQty) })
           : t('tonight.no_history')}{' '}
       {why.extraQty > 0 && `${t('tonight.extra', { qty: qty(why.extraQty), guests: why.extraGuests })} `}
+      {why.eventQty > 0 && `${t('tonight.events', { qty: qty(why.eventQty) })} `}
+      {why.seasonQty !== 0 &&
+        `${t(why.seasonQty > 0 ? 'tonight.season_more' : 'tonight.season_less', { qty: qty(Math.abs(why.seasonQty)) })} `}
       {t('tonight.have', { have: qty(why.haveQty) })}
       {why.onOrderQty > 0 && ` ${t('tonight.on_order', { qty: qty(why.onOrderQty) })}`}
       {why.keepQty > 0 && ` ${t('tonight.keep', { qty: qty(why.keepQty) })}`}

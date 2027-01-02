@@ -52,8 +52,10 @@ async function announce(
   sale: JobRow,
   result: Exclude<TerminalPayment['state'], 'waiting'>,
   slip: string | null,
+  card?: BridgeResult['card'],
 ) {
   await ctx.emit('devices.terminal_answered', {
+    ...(card ? { card } : {}),
     attemptId: sale.refId as string,
     amountFils: sale.amountFils ?? 0,
     result,
@@ -210,7 +212,7 @@ export async function answered(ctx: Ctx, job: JobRow, result: BridgeResult): Pro
       .where('id', '=', sale.id)
       .returningAll()
       .executeTakeFirstOrThrow()
-    await announce(ctx, updated, said, updated.slip)
+    await announce(ctx, updated, said, updated.slip, result.card)
   } else if (job.kind === 'terminal_sale' && job.state === 'sending') {
     await announce(ctx, sale, 'unsure', null)
     await askOnce(ctx, sale)

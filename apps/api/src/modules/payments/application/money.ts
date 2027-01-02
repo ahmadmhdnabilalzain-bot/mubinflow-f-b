@@ -1,9 +1,10 @@
 import type { PaymentMethod } from '@mubinflow/contracts'
-import { businessDay } from '@mubinflow/core'
+import { addDays, businessDay } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { applyPayment, checkForPayment, type PaymentOptions } from '../../ordering/index.ts'
+import type { CardSeen } from '../infrastructure/card.ts'
 import { saveReceipt } from './receipts.ts'
 
 export type Purpose = 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
@@ -22,6 +23,8 @@ export interface Money {
   tipsPaymentId?: string
   /** The payment link it was paid through. */
   linkId?: string
+  /** The card as the company or the machine told it. */
+  card?: CardSeen | undefined
   checkId?: string | null
   /** For money that is not for a bill: the reservation, card or account it belongs to. */
   referenceId?: string | null
@@ -38,6 +41,23 @@ export interface Money {
 }
 
 export const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx, ctx.branch)).closingHour)
+
+const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
+
+/**
+ * The trading day money belongs to. Where nights run late, money taken after the closing hour into a shift still open
+ * from last night belongs to that night.
+ */
+async function nightOf(ctx: Ctx, shiftId: string | null): Promise<string> {
+  const day = await today(ctx)
+  if (!shiftId || !(await getBranch(ctx, ctx.branch)).venueTypes.some((v) => NIGHT_VENUES.has(v))) return day
+  const shift = await ctx.tx
+    .selectFrom('payments.shift')
+    .select('businessDay')
+    .where('id', '=', shiftId)
+    .executeTakeFirst()
+  return shift?.businessDay === addDays(day, -1) ? shift.businessDay : day
+}
 
 export const takenBy = (ctx: Ctx) =>
   ctx.actor.kind === 'user'
@@ -85,7 +105,7 @@ export async function bookMoney(
   about: { orderId?: string | null; invoiceId?: string | null } = {},
 ): Promise<void> {
   const referenceId = money.checkId ?? money.referenceId ?? money.paymentId
-  const day = await today(ctx)
+  const day = await nightOf(ctx, money.shiftId)
   await ctx.tx
     .insertInto('payments.payment')
     .values({
@@ -117,6 +137,8 @@ export async function bookMoney(
       invoiceId: about.invoiceId ?? null,
       tipsPaymentId: money.tipsPaymentId ?? null,
       linkId: money.linkId ?? null,
+      cardScheme: money.card?.scheme ?? null,
+      cardArea: money.card?.area ?? null,
     })
     .execute()
   await ctx.emit('payments.captured', {

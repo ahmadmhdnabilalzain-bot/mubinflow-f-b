@@ -1,6 +1,7 @@
 import { type Account, type Bank, type BankLine, ledgerApi } from '@mubinflow/contracts'
 import { Upload } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { bankRows, guessColumns, type Mapping } from '@/features/ledger/bank-file'
 import { useMemoText } from '@/features/ledger/common'
@@ -161,6 +162,21 @@ function Statement({ bank }: { bank: Bank }) {
           <Line key={line.id} line={line} memo={memo} />
         ))}
       </ul>
+      {bank.notOnStatement.length > 0 && (
+        <section className="grid gap-2">
+          <h2 className="font-medium text-lg">{t('bank.only_books')}</h2>
+          <ul className="divide-y divide-line rounded-card border border-line bg-surface">
+            {bank.notOnStatement.map((m) => (
+              <li key={m.id} className="flex justify-between gap-3 p-3">
+                <span>
+                  {format.date(m.date)} {memo(m)}
+                </span>
+                <bdi className="num">{format.money(m.amountFils)}</bdi>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
@@ -215,6 +231,18 @@ function Line({ line, memo }: { line: BankLine; memo: ReturnType<typeof useMemoT
           </>
         )}
       </div>
+      {line.maybePayout && (
+        <p className="text-sm text-ink-soft" data-no-print>
+          {t('bank.maybe_payout')}{' '}
+          <Link className="underline" to="/money/payouts">
+            {t('bank.payout_card')}
+          </Link>
+          {' · '}
+          <Link className="underline" to="/delivery-apps">
+            {t('bank.payout_app')}
+          </Link>
+        </p>
+      )}
       {recording && <Record line={line} onClose={() => setRecording(false)} />}
     </li>
   )

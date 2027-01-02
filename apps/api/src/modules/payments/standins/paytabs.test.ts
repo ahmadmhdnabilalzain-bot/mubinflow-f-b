@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { BadSignature, GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
-import { paytabsBrowserSignature, paytabsGateway } from '../infrastructure/gateways/paytabs.ts'
+import company, { paytabsBrowserSignature, paytabsGateway } from '../infrastructure/gateways/paytabs.ts'
 import { hmacHex } from '../infrastructure/signature.ts'
-import { jsonCallback, network, type StandinAnswer } from './kit.ts'
+import { cardThatPaid, jsonCallback, network, type StandinAnswer } from './kit.ts'
+import standin from './paytabs.ts'
 
 const answering = (answer: StandinAnswer) =>
   paytabsGateway('key', '7', 'https://secure.paytabs.com', network(() => answer).send)
@@ -85,5 +86,11 @@ describe('PayTabs', () => {
         answering(answer).refund({ ref: 'T', refundId: 'r', amountFils: 100 }),
       ).rejects.toBeInstanceOf(GatewayUnreachable)
     }
+  })
+})
+
+describe('paytabs card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: null })
   })
 })
