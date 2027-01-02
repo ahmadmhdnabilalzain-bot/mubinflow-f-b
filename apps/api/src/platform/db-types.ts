@@ -1525,8 +1525,10 @@ export interface OrderingGuestVisit {
   phoneSealed: string | null
   phoneCodeHash: string | null
   phoneCodeAt: string | null
+  phoneSentAt: Generated<string[]>
   phoneTries: Generated<number>
   guestId: string | null
+  paymentIds: Generated<string[]>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>

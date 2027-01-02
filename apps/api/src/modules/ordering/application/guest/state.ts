@@ -1,0 +1,156 @@
+import type { Allergen, GuestOrder, GuestState } from '@mubinflow/contracts'
+import type { Ctx } from '../../../../platform/context.ts'
+import { runsThisBranch } from '../../../../platform/responsibility.ts'
+import { guestForOrder } from '../../../guests/index.ts'
+import { feeProfile } from '../../../tax/index.ts'
+import { lineStatus } from '../../domain/guest.ts'
+import { guestCodeSender } from '../../infrastructure/codes.ts'
+import { orderView } from '../view.ts'
+import { CHANNEL_OF } from './menu.ts'
+import { receiptToken } from './receipt.ts'
+import { shopSettings } from './shop.ts'
+import {
+  blockedBy,
+  guestSettings,
+  lockVisit,
+  modeOf,
+  peekVisit,
+  standing,
+  type Visit,
+  visitData,
+} from './visit.ts'
+
+/** The bill a guest sees: their table's, or their own. No staff names, no phone numbers, no reasons. */
+async function orderFor(ctx: Ctx, orderId: string, visit: Visit | undefined): Promise<GuestOrder> {
+  const order = await orderView(ctx, orderId)
+  const rows = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select(['id', 'fromGuest', 'addedBy', 'state', 'name', 'nameAr', 'qty'])
+    .where('orderId', '=', orderId)
+    .execute()
+  const row = new Map(rows.map((r) => [r.id, r]))
+  const mine = new Set(visit?.lineIds ?? [])
+  const byGuest = (id: string) => {
+    const found = row.get(id)
+    return found?.fromGuest && found.addedBy !== 'Guest' ? found.addedBy : null
+  }
+  const lines: GuestOrder['lines'] = order.lines.map((l) => ({
+    id: l.id,
+    name: l.name,
+    nameAr: l.nameAr,
+    qty: l.qty,
+    soldBy: l.soldBy,
+    options: [
+      ...l.options.map(({ name, nameAr, qty }) => ({ name, nameAr, qty })),
+      ...l.parts.map((p) => ({ name: p.name, nameAr: p.nameAr, qty: 1 })),
+    ],
+    // What staff wrote on a line is for the kitchen.
+    note: mine.has(l.id) ? l.note : null,
+    by: byGuest(l.id),
+    mine: mine.has(l.id),
+    status: lineStatus(l.state, l.kitchen),
+    amountFils: l.amountFils,
+  }))
+  // What staff refused is taken off the bill. Whoever asked for it is told.
+  for (const refused of rows.filter((r) => r.state === 'removed' && mine.has(r.id))) {
+    lines.push({
+      id: refused.id,
+      name: refused.name,
+      nameAr: refused.nameAr,
+      qty: refused.qty,
+      soldBy: 'portion',
+      options: [],
+      note: null,
+      by: null,
+      mine: true,
+      status: 'refused',
+      amountFils: 0,
+    })
+  }
+  return {
+    orderNumber: order.number,
+    lines,
+    totals: order.totals,
+    paidFils: order.paidFils,
+    openFils: order.openFils,
+    billAsked: order.billAskedAt !== null,
+    dueAt: order.dueAt,
+  }
+}
+
+/** Invoices of this visit's order. One made out to a company stays with whoever asked for it. */
+async function receiptsOf(ctx: Ctx, orderId: string): Promise<GuestState['receipts']> {
+  const checks = await ctx.tx
+    .selectFrom('ordering.guestCheck')
+    .select(['invoiceId', 'invoiceNumber', 'totalFils'])
+    .where('orderId', '=', orderId)
+    .where('status', '=', 'paid')
+    .where('buyer', 'is', null)
+    .orderBy('number')
+    .execute()
+  return Promise.all(
+    checks.flatMap((c) =>
+      c.invoiceId && c.invoiceNumber
+        ? [
+            receiptToken(ctx, c.invoiceId).then((token) => ({
+              number: c.invoiceNumber as string,
+              token,
+              totalFils: c.totalFils ?? 0,
+            })),
+          ]
+        : [],
+    ),
+  )
+}
+
+export async function guestState(ctx: Ctx): Promise<GuestState> {
+  const data = visitData(ctx)
+  let visit = await peekVisit(ctx)
+  const at = await standing(ctx, visit)
+  const blocked = at.over ? null : await blockedBy(ctx, visit, at)
+  // Remember the table's order while it is open, so that the receipt can be found after it is paid. A page that only
+  // shows the cloud's copy writes nothing.
+  if (!at.over && !blocked && at.orderId && visit?.orderId !== at.orderId && (await runsThisBranch(ctx))) {
+    visit = await lockVisit(ctx)
+    await ctx.tx
+      .updateTable('ordering.guestVisit')
+      .set({ orderId: at.orderId })
+      .where('id', '=', visit.id)
+      .execute()
+    visit = { ...visit, orderId: at.orderId }
+  }
+  const settings = await guestSettings(ctx)
+  const mode = await modeOf(ctx, data)
+  const profile = await feeProfile(ctx, { channel: CHANNEL_OF[data.place] })
+  const known = visit?.guestId ? await guestForOrder(ctx, visit.guestId) : null
+  // A phone that has not passed the owner's check does not see what the table is having.
+  const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
+  const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)
+  return {
+    visit: at.over ? 'over' : 'open',
+    mode,
+    blocked,
+    callWaiter: data.place === 'table' && settings.callWaiter,
+    canPayOnline:
+      data.place === 'table'
+        ? mode === 'pay'
+        : data.place === 'shop' && (await shopSettings(ctx)).onlinePayment,
+    name: visit?.name ?? null,
+    known: known
+      ? {
+          name: known.name,
+          allergies: known.allergies.map((a) => a.allergen as Allergen),
+          avoids: known.avoids,
+        }
+      : null,
+    canKnow: guestCodeSender(ctx.services) !== null,
+    charges: {
+      serviceChargeBp: profile.serviceChargeBp,
+      municipalityFeeBp: profile.municipalityFeeBp,
+      vatBp: profile.vatBp,
+      priceBasis: profile.priceBasis,
+    },
+    order: mayShow ? await orderFor(ctx, orderId, visit) : null,
+    receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
+  }
+}

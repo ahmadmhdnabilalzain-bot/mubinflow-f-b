@@ -1,0 +1,72 @@
+import type { GuestLineStatus, GuestPayRequest, KitchenState, ShopSettings } from '@mubinflow/contracts'
+import { isOn } from '@mubinflow/core'
+
+/** Rules of ordering by guests that need no database. */
+
+/** Hours a visit lasts at most. The bill being paid ends a table's visit earlier. */
+export const VISIT_HOURS = { table: 4, shop: 3, kiosk: 0.25 } as const
+
+export const LIMITS = {
+  /** Orders one phone can send in ten minutes, and dishes in one visit. */
+  ordersPerPhone: 6,
+  dishesPerPhone: 60,
+  /** Orders all phones of one table can send in ten minutes. */
+  ordersPerTable: 20,
+  /** Online orders one phone number can have open. */
+  openPerNumber: 3,
+  /** Wrong codes: per visit, and per table per day. */
+  codeTries: 5,
+  codeTriesPerTable: 40,
+  /** Messages with a code to one number in an hour. */
+  codesPerHour: 3,
+  codeMinutes: 10,
+  /** How far ahead a "later" order can be. */
+  daysAhead: 7,
+} as const
+
+export const within = (times: readonly string[], now: Date, minutes: number) =>
+  times.filter((t) => Date.parse(t) > now.getTime() - minutes * 60_000)
+
+export function lineStatus(state: string, kitchen: KitchenState | null): GuestLineStatus {
+  if (state === 'removed') return 'refused'
+  if (state === 'cancelled') return 'cancelled'
+  if (state === 'pending' || state === 'draft') return 'waiting'
+  if (kitchen === 'preparing') return 'making'
+  if (kitchen === 'ready') return 'ready'
+  return kitchen === 'served' ? 'served' : 'received'
+}
+
+/**
+ * What a guest pays now, never more than is open. "My dishes" carry their share of the charges: the lines' amounts
+ * are scaled to the total of the check.
+ */
+export function amountToPay(
+  wanted: GuestPayRequest,
+  check: { openFils: number; totalFils: number; lines: readonly { lineId: string; amountFils: number }[] },
+): number {
+  const { openFils, totalFils, lines } = check
+  if (wanted.what === 'all') return openFils
+  if (wanted.what === 'share') return Math.min(openFils, Math.ceil(openFils / wanted.ways))
+  if (wanted.what === 'amount') return Math.min(openFils, wanted.amountFils)
+  const all = lines.reduce((s, l) => s + l.amountFils, 0)
+  const mine = lines.filter((l) => wanted.lineIds.includes(l.lineId)).reduce((s, l) => s + l.amountFils, 0)
+  return all === 0 ? 0 : Math.min(openFils, Math.round((mine * totalFils) / all))
+}
+
+/** Whether the shop is open at a moment. Empty hours mean always, and hours may run past midnight. */
+export const openAt = (shop: Pick<ShopSettings, 'openFrom' | 'openTo'>, at: Date): boolean =>
+  isOn({ from: shop.openFrom, to: shop.openTo }, at)
+
+/** What is wrong with the wanted time of a pick-up or delivery, or null. No time means as soon as possible. */
+export function timeProblem(
+  shop: Pick<ShopSettings, 'openFrom' | 'openTo' | 'leadMinutes'>,
+  wanted: string | null,
+  now: Date,
+): 'shop_closed' | 'too_soon' | 'too_far' | null {
+  if (!wanted) return openAt(shop, now) ? null : 'shop_closed'
+  const at = new Date(wanted)
+  // Some grace for the minutes the guest spent filling in the page.
+  if (at.getTime() < now.getTime() + (shop.leadMinutes - 5) * 60_000) return 'too_soon'
+  if (at.getTime() > now.getTime() + LIMITS.daysAhead * 86_400_000) return 'too_far'
+  return openAt(shop, at) ? null : 'shop_closed'
+}

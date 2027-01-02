@@ -129,7 +129,10 @@ const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
 const perGuest = (limit: { max: number; minutes: number }) => ({
   ...perAddress(limit),
   keyGenerator: (request: FastifyRequest) =>
-    relayedSession(request, 'guest')?.id ?? request.cookies[cookieFor('guest')] ?? request.ip,
+    relayedSession(request, 'guest')?.id ??
+    request.cookies[cookieFor('guest')] ??
+    request.headers.authorization ??
+    request.ip,
 })
 
 export function createImplement(

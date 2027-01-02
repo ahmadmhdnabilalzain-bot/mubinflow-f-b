@@ -219,9 +219,7 @@ export const GuestState = z.object({
   canPayOnline: z.boolean(),
   name: z.string().nullable(),
   /** Set once the phone number was confirmed by code. */
-  known: z
-    .object({ name: z.string(), allergies: z.array(Allergen), avoids: z.array(z.string()) })
-    .nullable(),
+  known: z.object({ name: z.string(), allergies: z.array(Allergen), avoids: z.array(z.string()) }).nullable(),
   canKnow: z.boolean(),
   charges: GuestCharges,
   order: GuestOrder.nullable(),
@@ -403,7 +401,11 @@ export const guestOrderingApi = {
     ...guest,
     limit: { max: 20, minutes: 10 },
     secret: true,
-    body: z.object({ pay: GuestPayRequest, tipFils: z.int().min(0).max(100_000).default(0), language: Language }),
+    body: z.object({
+      pay: GuestPayRequest,
+      tipFils: z.int().min(0).max(100_000).default(0),
+      language: Language,
+    }),
     response: z.object({ paymentId: Id, payUrl: z.string() }),
   }),
   payment: endpoint({
@@ -450,7 +452,10 @@ export const guestOrderingApi = {
     ...guest,
     limit: { max: 12, minutes: 10 },
     body: z.object({
-      code: z.string().trim().regex(/^\d{6}$/),
+      code: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/),
       name: z.string().trim().min(2).max(60),
       language: Language,
     }),
