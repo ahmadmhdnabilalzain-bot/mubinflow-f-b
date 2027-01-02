@@ -20,7 +20,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1 POS and order taking | 17 | 14 | 2 | 1 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 11 | 4 | 1 | 0 |
-| 7.4 Menu, pricing and images | 14 | 0 | 14 | 0 | 0 |
+| 7.4 Menu, pricing and images | 14 | 2 | 12 | 0 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 10 | 1 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
@@ -31,12 +31,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 12 | 2 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 11 | 4 | 0 | 0 |
-| 7.15 Recipes, costing and menu engineering | 13 | 11 | 2 | 0 | 0 |
+| 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
-| 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
+| 7.20 Compliance and food safety hooks | 11 | 7 | 2 | 1 | 1 |
 | 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
@@ -127,7 +127,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.4.4 | M | Happy hour with cut-off for open orders | partly | catalog domain/pricing.ts; selling.test.ts 92; line stores its price | No test of the cut-off. Nothing tells staff; "Repeat round" reprices at today's price |
 | 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | partly | contracts shared/food.ts; domain/rules.test.ts 37-90; catalog.test.ts 143 | No halal flag (only "pork = non-halal") |
 | 7.4.6 | M | Scheduled menu changes, bulk edits | partly | menu and offer start/end dates; catalog.test.ts 215; e2e catalog 160 | Bulk edit is prices only; item changes cannot be scheduled |
-| 7.4.7 | M | Photo upload with auto-crop per channel | partly | features/catalog/picture-field.tsx, features/library/photo.ts; api:library/application/photos.ts; library/pictures.test.ts "crops a photo square and lifts a dim one", "gives several items their photos at once"; e2e/library.spec.ts "an owner adds their own photos" | One square crop, not one per channel. Screens crop the square further to fit. The phone camera is only emulated in the test |
+| 7.4.7 | M | Photo upload with auto-crop per channel | done | one photo, cut when asked for around what draws the eye: square in lists, wide on the dish sheet, 4:3 in the menu given to delivery apps (`/api/files/:id?crop=`); apps/api/test/picture-crops.test.ts; e2e/library.spec.ts "an owner adds their own photos" | The 4:3 shape for delivery apps is an assumption: check each app's rules when its account is opened. No preview of the shapes in the editor |
 | 7.4.8 | S | Seasonal menus, brunch, buffet, child price | partly | menu schedules; set menus; console/buffet adult and child price and time (segments/counter.test.ts:46; e2e/segments.spec.ts:206) | No brunch package (per head with drinks); buffet only where the pack is on |
 | 7.4.9 | S | Draft, preview, approve, publish, history, rollback | partly | menu draft/publish; phone-preview.tsx; catalog.test.ts 93 | No approval or versions/rollback; edits to a live menu are instant |
 | 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | partly | price rules with priority; set menus | No buy-X-get-Y, coupons, caps or stacking |
