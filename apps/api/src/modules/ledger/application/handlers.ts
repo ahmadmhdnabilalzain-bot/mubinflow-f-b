@@ -1,10 +1,12 @@
 import type { EventPayload } from '@mubinflow/contracts'
-import { applyRate, localDate, reverseCharged } from '@mubinflow/core'
+import { allocate, applyRate, localDate, reverseCharged } from '@mubinflow/core'
 import { VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import type { AccountKey } from '../domain/chart.ts'
 import * as rules from '../domain/posting.ts'
+import { byCompany } from './entity-lines.ts'
 import { noteInvoice, refundCharge } from './house-accounts.ts'
 import { postDraft } from './journal.ts'
 import { claimableVat } from './vat.ts'
@@ -47,6 +49,41 @@ export async function onSaleCost(ctx: Ctx, cost: EventPayload<'stock.sale_costed
 
 const WAITING: readonly AccountKey[] = ['card_clearing', 'online_clearing', 'aggregator_receivable']
 
+/**
+ * One payout can hold the takings of two companies. Each line of it is shared between them as their payments are; the
+ * payments not booked yet count as the business's own.
+ */
+async function sharedByCompanies(
+  ctx: Ctx,
+  lines: rules.Draft['lines'],
+  paymentIds: readonly string[],
+): Promise<rules.Draft['lines']> {
+  if (paymentIds.length === 0) return lines
+  const taken = await ctx.tx
+    .selectFrom('ledger.entry as e')
+    .innerJoin('ledger.line as l', 'l.entryId', 'e.id')
+    .select(['l.forBranchId', 'e.date', 'l.debitFils'])
+    .where('e.sourceType', '=', 'payment')
+    .where('e.sourceKey', 'in', [...paymentIds])
+    .where('l.debitFils', '>', 0)
+    .execute()
+  const shares = await byCompany(
+    ctx,
+    taken.map((p) => ({ branchId: p.forBranchId, date: p.date, fils: p.debitFils })),
+  )
+  if (shares.length < 2) return lines.map((l) => ({ ...l, entityId: shares[0]?.entityId }))
+  const weights = shares.map((s) => s.fils)
+  // The last line takes what rounding left, so that each company's part balances too.
+  const parts = lines.map((l) => allocate(Math.abs(l.fils), weights).map((f) => (l.fils < 0 ? -f : f)))
+  return shares.flatMap((share, i) => {
+    const own = lines.map((l, n) => ({ ...l, fils: parts[n]?.[i] ?? 0, entityId: share.entityId }))
+    const off = own.reduce((s, l) => s + l.fils, 0)
+    const bank = own.find((l) => l.account === 'bank')
+    if (bank) bank.fils -= off
+    return own
+  })
+}
+
 /** A payout clears the account its payments are waiting in. */
 export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.settled'>) {
   // The event says what kind of money it is: the payments themselves may not be booked yet.
@@ -68,7 +105,8 @@ export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.
   }
   const feeVatFils = await claimableVat(ctx, settlement.feeVatFils)
   const feeFils = settlement.feeFils + settlement.feeVatFils - feeVatFils
-  await postDraft(ctx, rules.settlementDraft({ ...settlement, feeFils, feeVatFils }, from))
+  const draft = rules.settlementDraft({ ...settlement, feeFils, feeVatFils }, from)
+  await postDraft(ctx, { ...draft, lines: await sharedByCompanies(ctx, draft.lines, settlement.paymentIds) })
 }
 
 export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
@@ -170,10 +208,47 @@ export async function onReturnable(ctx: Ctx, p: EventPayload<'purchasing.returna
 }
 export const onGoods = (ctx: Ctx, p: EventPayload<'purchasing.goods_received'>) =>
   post(ctx, rules.goodsReceivedDraft(p))
-export const onPayroll = (ctx: Ctx, p: EventPayload<'people.payroll_approved'>) =>
-  post(ctx, rules.payrollDraft(p))
-export const onPayrollPaid = (ctx: Ctx, p: EventPayload<'people.payroll_paid'>) =>
-  post(ctx, rules.payrollPaidDraft(p))
+export async function onPayroll(ctx: Ctx, p: EventPayload<'people.payroll_approved'>) {
+  const advances = await ctx.tx
+    .selectFrom('ledger.line as l')
+    .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
+    .select(['l.forBranchId', (eb) => eb.fn.sum<string>(sql`l.debit_fils - l.credit_fils`).as('fils')])
+    .where('a.key', '=', 'staff_advances')
+    .groupBy('l.forBranchId')
+    .execute()
+  const lent = p.byBranch.map((b) => Number(advances.find((a) => a.forBranchId === b.branchId)?.fils ?? 0))
+  await post(ctx, rules.payrollDraft(p, lent))
+}
+/** The wages leave the bank for the branches the payroll booked them to, so each company pays its own. */
+export async function onPayrollPaid(ctx: Ctx, p: EventPayload<'people.payroll_paid'>) {
+  const draft = rules.payrollPaidDraft(p)
+  const owed = await ctx.tx
+    .selectFrom('ledger.entry as e')
+    .innerJoin('ledger.line as l', 'l.entryId', 'e.id')
+    .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
+    .select(['l.forBranchId', (eb) => eb.fn.sum<string>('l.creditFils').as('fils')])
+    .where('e.sourceType', '=', 'payroll')
+    .where('e.sourceKey', '=', p.payrollId)
+    .where('a.key', '=', 'wages_payable')
+    .groupBy('l.forBranchId')
+    .orderBy('l.forBranchId')
+    .execute()
+  if (owed.length === 0) return post(ctx, draft)
+  const parts = allocate(
+    p.netFils,
+    owed.map((o) => Number(o.fils)),
+  )
+  await post(ctx, {
+    ...draft,
+    lines: draft.lines.flatMap((line) =>
+      owed.map((o, i) => ({
+        ...line,
+        fils: (line.fils < 0 ? -1 : 1) * (parts[i] ?? 0),
+        branchId: o.forBranchId,
+      })),
+    ),
+  })
+}
 export const onAdvance = (ctx: Ctx, p: EventPayload<'people.advance_paid'>) =>
   post(ctx, rules.advanceDraft(p))
 export const onOpeningCredit = async (

@@ -6,6 +6,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { accountIds, within } from './accounts.ts'
+import { byCompany } from './entity-lines.ts'
 import { returnReceipt } from './house-accounts.ts'
 import { writeEntry } from './journal.ts'
 import { claimableVat } from './vat.ts'
@@ -100,10 +101,11 @@ export async function pay(ctx: Ctx, input: SupplierPayInput): Promise<SupplierPa
       memoKey: 'supplier_paid',
       memo: { supplier: first.supplierName },
       branchId: null,
-      lines: [
-        { accountId: ids.payables, fils: total, partyId: first.supplierId },
-        { accountId: from, fils: -total },
-      ],
+      // Each company's bills are cleared in its own books, whichever of them the one payment covers.
+      lines: (await byCompany(ctx, await whereBilled(ctx, chosen))).flatMap((s) => [
+        { accountId: ids.payables, fils: s.fils, partyId: first.supplierId, entityId: s.entityId },
+        { accountId: from, fils: -s.fils, entityId: s.entityId },
+      ]),
     },
     true,
   )
@@ -165,6 +167,26 @@ export async function getPayment(ctx: Ctx, id: string): Promise<SupplierPayment>
     totalFils: payment.totalFils,
     bills,
   }
+}
+
+/** The branch and date of each bill paid, which say whose bill it is. */
+async function whereBilled(
+  ctx: Ctx,
+  paid: readonly { id: string; amountFils: number }[],
+): Promise<{ branchId: string | null; date: string; fils: number }[]> {
+  const bills = await ctx.tx
+    .selectFrom('ledger.bill')
+    .select(['id', 'branchId', 'date'])
+    .where(
+      'id',
+      'in',
+      paid.map((p) => p.id),
+    )
+    .execute()
+  return paid.map((p) => {
+    const bill = bills.find((b) => b.id === p.id)
+    return { branchId: bill?.branchId ?? null, date: bill?.date ?? '', fils: p.amountFils }
+  })
 }
 
 /** A customer hands over a cheque dated in the future for what they owe. */
@@ -233,17 +255,39 @@ export async function settleCheque(
   const amount = cheque.amountFils
   const vatFils = await claimableVat(ctx, cheque.vatFils)
   const cleared = action === 'clear'
-  const lines: { accountId: string; fils: number }[] = []
+  const lines: { accountId: string; fils: number; entityId?: string | null }[] = []
   if (cheque.direction === 'received') {
     lines.push(
       { accountId: cleared ? ids.bank : ids.house_receivable, fils: amount },
       { accountId: ids.cheques_received, fils: -amount },
     )
+    // The cheque stays with the company it was made out to.
+    if (cheque.houseAccountId && cheque.paymentId) {
+      const receipt = await ctx.tx
+        .selectFrom('ledger.receipt')
+        .select('entityId')
+        .where('id', '=', cheque.paymentId)
+        .executeTakeFirst()
+      for (const line of lines) line.entityId = receipt?.entityId
+    }
   } else if (cheque.purpose === 'supplier') {
-    lines.push(
-      { accountId: ids.cheques_issued, fils: amount },
-      { accountId: cleared ? ids.bank : ids.payables, fils: -amount },
-    )
+    const paid = cheque.paymentId
+      ? await ctx.tx
+          .selectFrom('ledger.settlement')
+          .select(['billId as id', 'amountFils'])
+          .where('sourceId', '=', cheque.paymentId)
+          .where('kind', '=', 'payment')
+          .execute()
+      : []
+    const shares = paid.length
+      ? await byCompany(ctx, await whereBilled(ctx, paid))
+      : [{ entityId: undefined, fils: amount }]
+    for (const s of shares) {
+      lines.push(
+        { accountId: ids.cheques_issued, fils: s.fils, entityId: s.entityId },
+        { accountId: cleared ? ids.bank : ids.payables, fils: -s.fils, entityId: s.entityId },
+      )
+    }
   } else if (cleared) {
     lines.push(
       { accountId: ids.prepaid, fils: amount - vatFils },

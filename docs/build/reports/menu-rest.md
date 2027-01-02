@@ -80,3 +80,14 @@ The rows named for this round (7.4.1, 3, 4, 5, 6, 8, 9, 10 and 7.20.5) were alre
 Allergens are only ever added to a line: taking one off the menu does not remove a warning already given.
 
 Still open, for a person to decide: a dish already marked ready gets no new warning, and a recall reads the extras a dish offers now, not those it offered then.
+
+### Proof of the audit (`3275ff3c`)
+
+| Check | Result |
+| --- | --- |
+| lint, typecheck, build, `db:types` on a fresh database | pass |
+| `npx vitest run` | 364 files, 2773 tests passed |
+| `pnpm e2e --trace off` | 291 passed |
+| `bash deploy/test.sh` | all good |
+
+One run of `vitest` before the last fix had one failure, `channels/two-servers` "never cooks them later" (a 15 s wait on real time under load). It passed three times alone and in the next full run.
