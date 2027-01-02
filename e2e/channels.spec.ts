@@ -1,4 +1,4 @@
-import { channelsApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, channelsApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -201,10 +201,61 @@ test('the delivery pages in Arabic on a phone', async ({ page }) => {
     '/delivery-apps?tab=setup',
     '/drivers',
     '/drivers?tab=people',
+    '/drivers?tab=couriers',
   ]) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     await page.waitForLoadState('networkidle').catch(() => {})
     await expectGoodPage(page)
   }
+})
+
+test('a courier company is added, priced and booked for a paid order', async ({ page }) => {
+  const owner = await kitchen(page)
+  const branchId = owner.branchId
+  const menu = await api(page.request, catalogApi.sellableMenu, { query: { channel: 'waiter' }, branchId })
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: {
+      channel: 'own_delivery',
+      customerName: 'Mona',
+      phone: '050 111 2222',
+      address: 'Villa 3, Jumeirah',
+    },
+    branchId,
+  })
+  const order = await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: {
+      lines: [{ menuItemId: menu.items.find((i) => i.name === 'Latte')?.id ?? '', qty: 1_000 }],
+      send: true,
+    },
+    branchId,
+  })
+  await api(page.request, paymentsApi.pay, {
+    params: { id: order.checks[0]?.id ?? '' },
+    body: {
+      paymentId: crypto.randomUUID(),
+      method: 'bank_transfer',
+      amountFils: order.checks[0]?.openFils ?? 0,
+      detail: 'Paid online',
+    },
+    branchId,
+  })
+
+  await page.goto('/drivers?tab=couriers')
+  await page.getByRole('button', { name: 'Add a courier' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name').fill('Practice riders')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Practice riders' })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Deliveries' }).click()
+  const card = page.getByRole('article').filter({ hasText: 'Jumeirah' })
+  await card.getByRole('button', { name: 'Ask Practice riders for a price' }).click()
+  await card.getByRole('button', { name: /^Book for/ }).click()
+  await expect(card).toContainText('Practice riders · Booked')
+  await expectGoodPage(page)
+  await page.getByRole('tab', { name: 'Courier companies' }).click()
+  await expect(page.getByRole('row', { name: /Practice riders/ })).toContainText('Not invoiced yet')
 })

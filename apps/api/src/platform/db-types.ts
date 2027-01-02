@@ -330,6 +330,61 @@ export interface ChannelsCashHanded {
   rowNode: string | null
 }
 
+export interface ChannelsCourier {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  provider: string
+  auto: Generated<boolean>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCourierInvoice {
+  id: string
+  companyId: string
+  branchId: string
+  courierId: string
+  number: string
+  lines: Json
+  checkedBy: string | null
+  checkedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCourierJob {
+  id: string
+  companyId: string
+  branchId: string
+  courierId: string
+  orderId: string
+  orderNumber: number
+  reference: string
+  state: 'booked' | 'rider_assigned' | 'picked_up' | 'delivered' | 'cancelled' | 'failed'
+  quotedFils: number
+  costFils: number
+  trackingUrl: string | null
+  rider: NullableJson
+  proof: NullableJson
+  salesFils: number
+  foodFils: number
+  costIncomplete: boolean
+  businessDay: string
+  bookedAt: string
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsDelivery {
   id: string
   companyId: string
@@ -5794,6 +5849,9 @@ export interface DB {
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
   'channels.cashHanded': ChannelsCashHanded
+  'channels.courier': ChannelsCourier
+  'channels.courierInvoice': ChannelsCourierInvoice
+  'channels.courierJob': ChannelsCourierJob
   'channels.delivery': ChannelsDelivery
   'channels.difference': ChannelsDifference
   'channels.driver': ChannelsDriver

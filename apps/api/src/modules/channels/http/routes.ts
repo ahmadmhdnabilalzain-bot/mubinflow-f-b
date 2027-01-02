@@ -4,6 +4,7 @@ import { withSystem } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { runAs } from '../../../platform/http.ts'
+import * as couriers from '../application/couriers.ts'
 import * as drivers from '../application/drivers.ts'
 import { menuView, sendMenu, setMenuItem } from '../application/menu.ts'
 import * as orders from '../application/orders.ts'
@@ -73,6 +74,24 @@ export function channelsRoutes(implement: Implement): void {
     await drivers.assign(ctx, params.id, body.driverId)
     return done
   })
+  implement(api.couriers, (ctx) => couriers.courierAccounts(ctx))
+  implement(api.saveCourier, async (ctx, { params, body }) => {
+    await couriers.saveCourier(ctx, params.id, body)
+    return done
+  })
+  implement(api.courierQuote, (ctx, { params, body }) =>
+    couriers.quoteCourier(ctx, params.id, body.courierId),
+  )
+  implement(api.bookCourier, async (ctx, { params, body }) => {
+    await couriers.bookCourier(ctx, params.id, body.courierId, body.feeFils)
+    return done
+  })
+  implement(api.cancelCourier, async (ctx, { params }) => {
+    await couriers.cancelCourier(ctx, params.id)
+    return done
+  })
+  implement(api.courierCosts, (ctx, { query }) => couriers.courierCosts(ctx, query))
+  implement(api.checkCourierInvoice, (ctx, { params, body }) => couriers.checkInvoice(ctx, params.id, body))
   implement(api.deliveryState, async (ctx, { params, body }) => {
     await drivers.setState(ctx, params.id, body.state, body.reason || null)
     return done

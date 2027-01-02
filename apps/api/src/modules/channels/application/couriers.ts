@@ -1,0 +1,503 @@
+/**
+ * Riders of other companies for an order with an address, beside our own drivers. The delivery row is the same one,
+ * so the board and the guest's tracking page follow either. The cost is kept on the booking, where the profit of
+ * the order is worked out, and the courier's invoice is compared with it.
+ */
+import type {
+  CourierAccount,
+  CourierAccountInput,
+  CourierCost,
+  CourierInvoiceInput,
+  CourierInvoiceResult,
+  CourierJob,
+  CourierJobState,
+  CourierProvider,
+} from '@mubinflow/contracts'
+import { businessDay, parseAed } from '@mubinflow/core'
+import type { Selectable } from 'kysely'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { newToken } from '../../../platform/crypto.ts'
+import { json } from '../../../platform/db.ts'
+import type { DB } from '../../../platform/db-types.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { getBranch } from '../../identity/index.ts'
+import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
+import { expectedCost } from '../../stock/index.ts'
+import { documentState } from '../domain/rules.ts'
+import { type Courier, type CourierStatus, type CourierTrip, courierOf } from '../infrastructure/couriers.ts'
+import { stableId } from './shared.ts'
+
+type JobRow = Selectable<DB['channels.courierJob']>
+
+/** A booking in one of these is over: another may be made. */
+const OVER: CourierJobState[] = ['cancelled', 'failed']
+
+const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx, ctx.branch)).closingHour)
+
+export async function courierAccounts(ctx: Ctx): Promise<CourierAccount[]> {
+  const rows = await ctx.tx
+    .selectFrom('channels.courier')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .orderBy('name')
+    .orderBy('id')
+    .execute()
+  return rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    provider: r.provider as CourierProvider,
+    auto: r.auto,
+    active: r.active,
+    usable: courierOf(ctx.services.config, r.provider as CourierProvider) !== null,
+  }))
+}
+
+export async function saveCourier(
+  ctx: Ctx,
+  id: string,
+  input: z.output<typeof CourierAccountInput>,
+): Promise<void> {
+  if (!courierOf(ctx.services.config, input.provider)) {
+    throw invalid('courier_not_here', 'The practice courier is not offered on a live system')
+  }
+  const values = { name: input.name, provider: input.provider, auto: input.auto, active: input.active }
+  await ctx.tx
+    .insertInto('channels.courier')
+    .values({ id, companyId: ctx.companyId, branchId: ctx.branch, ...values })
+    .onConflict((c) => c.column('id').doUpdateSet(values).where('channels.courier.branchId', '=', ctx.branch))
+    .execute()
+  await ctx.audit('channels.courier_saved', {
+    entity: 'courier',
+    entityId: id,
+    details: { name: input.name },
+  })
+  await ctx.live('channels')
+}
+
+async function accountOf(ctx: Ctx, id: string): Promise<{ name: string; courier: Courier }> {
+  const row = await ctx.tx
+    .selectFrom('channels.courier')
+    .selectAll()
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!row?.active) throw notFound('Courier')
+  const courier = courierOf(ctx.services.config, row.provider as CourierProvider)
+  if (!courier) throw invalid('courier_not_here', 'The practice courier is not offered on a live system')
+  return { name: row.name, courier }
+}
+
+/** The booking that still counts for an order, if any. */
+export const jobOf = (ctx: Ctx, orderId: string) =>
+  ctx.tx
+    .selectFrom('channels.courierJob')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', orderId)
+    .where('state', 'not in', OVER)
+    .executeTakeFirst()
+
+export async function jobViews(ctx: Ctx, orderIds: readonly string[]): Promise<Map<string, CourierJob>> {
+  if (orderIds.length === 0) return new Map()
+  const rows = await ctx.tx
+    .selectFrom('channels.courierJob as j')
+    .innerJoin('channels.courier as c', 'c.id', 'j.courierId')
+    .selectAll('j')
+    .select('c.name as courierName')
+    .where('j.orderId', 'in', [...orderIds])
+    .where('j.state', 'not in', OVER)
+    .execute()
+  return new Map(
+    rows.map((row) => {
+      const rider = row.rider as CourierStatus['rider']
+      const proof = row.proof as CourierStatus['proof']
+      return [
+        row.orderId,
+        {
+          courierId: row.courierId,
+          courierName: row.courierName,
+          reference: row.reference,
+          state: row.state as CourierJobState,
+          quotedFils: row.quotedFils,
+          costFils: row.costFils,
+          riderName: rider?.name ?? null,
+          riderPhone: rider?.phone ?? null,
+          lat: rider?.lat ?? null,
+          lng: rider?.lng ?? null,
+          trackingUrl: row.trackingUrl,
+          proofReceivedBy: proof?.receivedBy ?? null,
+          proofAt: proof?.at ?? null,
+        },
+      ]
+    }),
+  )
+}
+
+/** The order, when a courier may take it: paid, with an address, and not already on its way with somebody. */
+async function takeable(ctx: Ctx, orderId: string): Promise<DeliveryOrder> {
+  const [order] = await deliveryOrders(ctx, { businessDay: await today(ctx), ids: [orderId] })
+  if (!order) throw notFound('Order')
+  if (order.openFils > 0) {
+    throw conflict('courier_no_cash', 'Take payment first: a courier brings no cash back')
+  }
+  const delivery = await ctx.tx
+    .selectFrom('channels.delivery')
+    .select(['state', 'driverId'])
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', orderId)
+    .executeTakeFirst()
+  if (delivery?.state === 'out' || delivery?.state === 'delivered') {
+    throw conflict('delivery_under_way', 'This order has already left')
+  }
+  if (delivery?.state === 'assigned') {
+    throw conflict('has_driver', 'Take the order off its driver first')
+  }
+  return order
+}
+
+const tripOf = async (ctx: Ctx, order: DeliveryOrder): Promise<CourierTrip> => ({
+  pickup: (await getBranch(ctx, ctx.branch)).address ?? '',
+  dropOff: order.address,
+  customerName: order.customerName,
+  phone: order.phone,
+})
+
+export async function quoteCourier(ctx: Ctx, orderId: string, courierId: string) {
+  const order = await takeable(ctx, orderId)
+  const { courier } = await accountOf(ctx, courierId)
+  return courier.quote(await tripOf(ctx, order))
+}
+
+async function ownBranch(ctx: Ctx): Promise<void> {
+  if (!(await runsThisBranch(ctx)))
+    throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
+}
+
+export async function bookCourier(
+  ctx: Ctx,
+  orderId: string,
+  courierId: string,
+  /** The price the person saw. */
+  feeFils: number,
+): Promise<void> {
+  await ownBranch(ctx)
+  await ctx.lock(`channels.delivery:${orderId}`)
+  if (await jobOf(ctx, orderId)) return
+  const order = await takeable(ctx, orderId)
+  const { name, courier } = await accountOf(ctx, courierId)
+  const trip = await tripOf(ctx, order)
+  const quote = await courier.quote(trip)
+  if (quote.feeFils !== feeFils) {
+    throw conflict('courier_price_changed', 'The price has changed. Ask again', { feeFils: quote.feeFils })
+  }
+  const id = ctx.newId()
+  const booked = await courier.order(trip, id, ctx.now)
+  const cost = await expectedCost(ctx, order.sold)
+  await ctx.tx
+    .insertInto('channels.courierJob')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      courierId,
+      orderId,
+      orderNumber: order.number,
+      reference: booked.reference,
+      state: 'booked',
+      quotedFils: quote.feeFils,
+      costFils: quote.feeFils,
+      trackingUrl: booked.trackingUrl,
+      salesFils: order.netFils,
+      foodFils: cost.costFils,
+      costIncomplete: cost.lines.some((l) => l.incomplete),
+      businessDay: await today(ctx),
+      bookedAt: ctx.now.toISOString(),
+    })
+    .execute()
+  await setDelivery(ctx, order, 'assigned')
+  await ctx.audit('channels.courier_booked', {
+    entity: 'order',
+    entityId: orderId,
+    details: { number: order.number, courier: name, feeFils: quote.feeFils },
+  })
+  await ctx.live('channels')
+}
+
+export async function cancelCourier(ctx: Ctx, orderId: string): Promise<void> {
+  await ownBranch(ctx)
+  await ctx.lock(`channels.delivery:${orderId}`)
+  const job = await jobOf(ctx, orderId)
+  if (!job) return
+  if (job.state === 'picked_up' || job.state === 'delivered') {
+    throw conflict('courier_has_food', 'The rider has the food already')
+  }
+  const { courier } = await accountOf(ctx, job.courierId)
+  await courier.cancel(job.reference)
+  await ctx.tx
+    .updateTable('channels.courierJob')
+    .set({ state: 'cancelled', costFils: 0, closedAt: ctx.now.toISOString() })
+    .where('id', '=', job.id)
+    .execute()
+  await ctx.tx
+    .updateTable('channels.delivery')
+    .set({ state: 'waiting', assignedAt: null })
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', orderId)
+    .execute()
+  await ctx.audit('channels.courier_cancelled', {
+    entity: 'order',
+    entityId: orderId,
+    details: { number: job.orderNumber },
+  })
+  await ctx.live('channels')
+}
+
+/** The delivery as the board and the guest's tracking page know it. */
+async function setDelivery(ctx: Ctx, order: DeliveryOrder, state: 'assigned') {
+  const values = {
+    driverId: null,
+    state,
+    assignedAt: ctx.now.toISOString(),
+    address: order.address,
+    customerName: order.customerName,
+    phone: order.phone,
+    reason: null,
+  }
+  await ctx.tx
+    .insertInto('channels.delivery')
+    .values({
+      ...values,
+      id: await stableId(ctx, 'delivery', order.id),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      orderId: order.id,
+      orderNumber: order.number,
+      trackingToken: newToken(),
+    })
+    .onConflict((c) => c.column('id').doUpdateSet(values))
+    .execute()
+}
+
+const DELIVERY_OF: Record<CourierJobState, 'waiting' | 'assigned' | 'out' | 'delivered' | 'failed'> = {
+  booked: 'assigned',
+  rider_assigned: 'assigned',
+  picked_up: 'out',
+  delivered: 'delivered',
+  cancelled: 'waiting',
+  failed: 'failed',
+}
+
+/** Asks each courier where its rider is, and writes down what changed. */
+async function follow(ctx: Ctx, job: JobRow): Promise<void> {
+  const row = await ctx.tx
+    .selectFrom('channels.courier')
+    .select('provider')
+    .where('id', '=', job.courierId)
+    .executeTakeFirst()
+  const courier = row && courierOf(ctx.services.config, row.provider as CourierProvider)
+  if (!courier) return
+  const status = await courier.status(job.reference, ctx.now)
+  if (status.state === job.state) return
+  const now = ctx.now.toISOString()
+  const over = status.state === 'delivered' || OVER.includes(status.state)
+  await ctx.tx
+    .updateTable('channels.courierJob')
+    .set({
+      state: status.state,
+      rider: status.rider && json(status.rider),
+      proof: status.proof && json(status.proof),
+      closedAt: over ? now : null,
+    })
+    .where('id', '=', job.id)
+    .execute()
+  const state = DELIVERY_OF[status.state]
+  await ctx.tx
+    .updateTable('channels.delivery')
+    .set({
+      state,
+      ...(state === 'out' ? { outAt: now } : {}),
+      ...(state === 'delivered' ? { deliveredAt: status.proof?.at ?? now } : {}),
+    })
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', job.orderId)
+    .execute()
+  if (state === 'out') await handOverFood(ctx, job.orderId)
+  if (state === 'failed') {
+    await ctx.notify({
+      kind: 'channels.delivery_failed',
+      severity: 'warning',
+      permission: 'channels.dispatch',
+      params: { number: job.orderNumber },
+      link: '/drivers',
+      dedupeKey: `channels.courier_failed:${job.id}`,
+    })
+  }
+  await ctx.live('channels')
+}
+
+/** Whether a driver of our own could take one now: active, with a licence that holds, and nothing on the way. */
+async function driverFree(ctx: Ctx): Promise<boolean> {
+  const drivers = await ctx.tx
+    .selectFrom('channels.driver')
+    .select(['id', 'expires'])
+    .where('branchId', '=', ctx.branch)
+    .where('active', '=', true)
+    .execute()
+  const busy = await ctx.tx
+    .selectFrom('channels.delivery')
+    .select('driverId')
+    .where('branchId', '=', ctx.branch)
+    .where('state', 'in', ['assigned', 'out'])
+    .execute()
+  const day = await today(ctx)
+  return drivers.some(
+    (d) =>
+      !busy.some((b) => b.driverId === d.id) &&
+      !documentState(d.expires as Record<string, string>, day).expired.includes('licence'),
+  )
+}
+
+/** How long before a wanted time a rider is called. */
+const AHEAD_MS = 40 * 60_000
+
+/** The venue's rule: call a courier for what is paid and waits, while no driver of our own is free. */
+async function callByRule(ctx: Ctx): Promise<void> {
+  const rule = await ctx.tx
+    .selectFrom('channels.courier')
+    .select(['id', 'provider'])
+    .where('branchId', '=', ctx.branch)
+    .where('active', '=', true)
+    .where('auto', '=', true)
+    .orderBy('name')
+    .executeTakeFirst()
+  const courier = rule && courierOf(ctx.services.config, rule.provider as CourierProvider)
+  if (!rule || !courier || (await driverFree(ctx))) return
+  const waiting = await deliveryOrders(ctx, { businessDay: await today(ctx) })
+  const taken = await ctx.tx
+    .selectFrom('channels.delivery')
+    .select('orderId')
+    .where('branchId', '=', ctx.branch)
+    .where('state', '<>', 'waiting')
+    .execute()
+  for (const order of waiting) {
+    const later = order.dueAt !== null && Date.parse(order.dueAt) - AHEAD_MS > ctx.now.getTime()
+    if (order.openFils > 0 || order.gone || later || taken.some((d) => d.orderId === order.id)) continue
+    const quote = await courier.quote(await tripOf(ctx, order))
+    await bookCourier(ctx, order.id, rule.id, quote.feeFils)
+  }
+}
+
+/** Runs every minute on the server in charge of the branch. */
+export async function watchCouriers(ctx: Ctx): Promise<void> {
+  const jobs = await ctx.tx
+    .selectFrom('channels.courierJob')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where('state', 'in', ['booked', 'rider_assigned', 'picked_up'])
+    .forUpdate()
+    .execute()
+  for (const job of jobs) await follow(ctx, job)
+  await callByRule(ctx)
+}
+
+const invoicedLines = async (ctx: Ctx) => {
+  const invoices = await ctx.tx
+    .selectFrom('channels.courierInvoice')
+    .select(['courierId', 'number', 'lines'])
+    .where('branchId', '=', ctx.branch)
+    .orderBy('checkedAt')
+    .execute()
+  const seen = new Map<string, { number: string; billedFils: number }>()
+  for (const invoice of invoices) {
+    for (const line of invoice.lines as { reference: string; billedFils: number }[]) {
+      const key = `${invoice.courierId}:${line.reference}`
+      if (!seen.has(key)) seen.set(key, { number: invoice.number, billedFils: line.billedFils })
+    }
+  }
+  return seen
+}
+
+/** What each delivery by a courier earned once the food and the rider are paid. */
+export async function courierCosts(ctx: Ctx, query: { from: string; to: string }): Promise<CourierCost[]> {
+  const jobs = await ctx.tx
+    .selectFrom('channels.courierJob as j')
+    .innerJoin('channels.courier as c', 'c.id', 'j.courierId')
+    .selectAll('j')
+    .select('c.name as courierName')
+    .where('j.branchId', '=', ctx.branch)
+    .where('j.businessDay', '>=', query.from)
+    .where('j.businessDay', '<=', query.to)
+    .where('j.state', 'not in', OVER)
+    .orderBy('j.bookedAt', 'desc')
+    .execute()
+  const billed = await invoicedLines(ctx)
+  return jobs.map((j) => {
+    const invoice = billed.get(`${j.courierId}:${j.reference}`)
+    return {
+      orderId: j.orderId,
+      orderNumber: j.orderNumber,
+      businessDay: j.businessDay,
+      courierName: j.courierName,
+      reference: j.reference,
+      salesFils: j.salesFils,
+      foodFils: j.foodFils,
+      courierFils: j.costFils,
+      profitFils: j.salesFils - j.foodFils - j.costFils,
+      costIncomplete: j.costIncomplete,
+      invoiceNumber: invoice?.number ?? null,
+      invoicedFils: invoice?.billedFils ?? null,
+    }
+  })
+}
+
+/** Compares a courier's invoice with what was booked, and keeps it, so that nothing is paid for twice. */
+export async function checkInvoice(
+  ctx: Ctx,
+  courierId: string,
+  input: z.output<typeof CourierInvoiceInput>,
+): Promise<CourierInvoiceResult> {
+  await ctx.lock(`channels.courier_invoice:${courierId}`)
+  const lines = input.lines.map((l) => ({ reference: l.reference, billedFils: parseAed(l.amount) }))
+  const jobs = await ctx.tx
+    .selectFrom('channels.courierJob')
+    .select(['reference', 'costFils'])
+    .where('courierId', '=', courierId)
+    .where('branchId', '=', ctx.branch)
+    .execute()
+  const expected = new Map(jobs.map((j) => [j.reference, j.costFils]))
+  const billed = await invoicedLines(ctx)
+  const named = new Set<string>()
+  const differences: CourierInvoiceResult['differences'] = []
+  for (const { reference, billedFils } of lines) {
+    const due = expected.get(reference) ?? null
+    const twice = billed.has(`${courierId}:${reference}`) || named.has(reference)
+    named.add(reference)
+    const problem = due === null ? 'unknown' : twice ? 'billed_before' : due !== billedFils ? 'amount' : null
+    if (problem) differences.push({ reference, problem, billedFils, expectedFils: due })
+  }
+  const saved = await ctx.tx
+    .insertInto('channels.courierInvoice')
+    .values({
+      id: input.invoiceId,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      courierId,
+      number: input.number,
+      lines: json(lines),
+      checkedBy: ctx.actor.kind === 'user' ? ctx.actor.id : null,
+      checkedAt: ctx.now.toISOString(),
+    })
+    .onConflict((c) => c.doNothing())
+    .returning('id')
+    .executeTakeFirst()
+  if (!saved) throw conflict('invoice_checked', `Invoice ${input.number} was checked already`)
+  await ctx.audit('channels.courier_invoice_checked', {
+    entity: 'courier',
+    entityId: courierId,
+    details: { number: input.number, differences: differences.length },
+  })
+  await ctx.live('channels')
+  return { matched: lines.length - differences.length, differences }
+}

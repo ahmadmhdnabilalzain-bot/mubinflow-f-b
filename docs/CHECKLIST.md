@@ -221,7 +221,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.10.1 | S | Driver app, assignment, batching, status, proof of delivery | partly | console/drivers; drivers.test.ts:53,155; e2e/channels.spec.ts:127 | No batching; no proof of delivery; the "app" is a console web page |
 | 7.10.2 | S | Cash float and settlement per driver | partly | handInCash into the counter's till shift; drivers.test.ts:117; e2e/channels.spec.ts:127 | No float issued to a driver |
 | 7.10.3 | S | Tracking link; zones; pay per trip or hour | partly | guest/track; link sent by WhatsApp or SMS; drivers.test.ts:117; e2e:127; shop zones | No driver pay per trip or hour |
-| 7.10.4 | S | Third-party courier dispatch | missing | nothing in either tree | All of it |
+| 7.10.4 | S | Third-party courier dispatch | partly | console/drivers "Courier companies"; api:channels/couriers.test.ts; e2e/channels "a courier company is added, priced and booked" | Practice courier only, refused on a live system. A real one waits for an account with that company and its official documents |
 | 7.10.5 | S | Vehicle, licence, permit expiry | partly | licence, registration, insurance, visa, health card on console/drivers; drivers.test.ts:182 | No delivery permit type; plate only for the vehicle; only an expired licence blocks |
 
 ## 7.11 Reservations, waitlist and events

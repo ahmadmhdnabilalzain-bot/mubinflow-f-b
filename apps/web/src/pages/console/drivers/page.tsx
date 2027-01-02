@@ -25,6 +25,8 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { CallCourier, CourierState } from './courier-booking.tsx'
+import { Couriers } from './couriers.tsx'
 
 const REFRESH = [channelsApi.deliveries]
 
@@ -33,7 +35,8 @@ export default function DriversPage() {
   const { can } = useSession()
   const [search, setSearch] = useSearchParams()
   const board = useApi(channelsApi.deliveries, { live: ['channels', 'ordering'] })
-  const tab = search.get('tab') === 'people' ? 'people' : 'deliveries'
+  const asked = search.get('tab')
+  const tab = asked === 'people' || asked === 'couriers' ? asked : 'deliveries'
   return (
     <>
       <PageHeader title={t('drivers.title')} intro={t('drivers.intro')} />
@@ -49,6 +52,7 @@ export default function DriversPage() {
               tabs={[
                 { key: 'deliveries', label: t('drivers.deliveries'), content: list },
                 { key: 'people', label: t('drivers.people'), content: <People drivers={drivers} /> },
+                { key: 'couriers', label: t('courier.tab'), content: <Couriers /> },
               ]}
             />
           )
@@ -123,7 +127,9 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
             : t('delivery.paid')}
       </p>
       {d.foodReady && d.state !== 'delivered' && <Badge tone="good">{t('delivery.food_ready')}</Badge>}
-      {can('channels.dispatch') && movable ? (
+      {d.courier && <CourierState orderId={d.orderId} job={d.courier} />}
+      {can('channels.dispatch') && movable && !d.courier && !d.driverId && <CallCourier delivery={d} />}
+      {can('channels.dispatch') && movable && !d.courier ? (
         <SelectField
           label={t('delivery.driver')}
           placeholder={t('delivery.nobody')}
@@ -146,7 +152,7 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
             {t('delivery.out')}
           </Button>
         )}
-        {(d.state === 'out' || d.state === 'assigned') && (
+        {!d.courier && (d.state === 'out' || d.state === 'assigned') && (
           <>
             <Button
               size="lg"
