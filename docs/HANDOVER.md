@@ -60,6 +60,15 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | speed | Venue offline p95: pay 451 ms, guest order 446, add lines 351 (target 400). Now shared kitchen reads, then 30 branches |
 | audit | Waits for the freeze: last gate on 39, 255-260, 263, 267-271 |
 | security | Unproved numbers never join a profile: being joined. Then the last gate |
+| x-guest | E41, E50, E48, E44, E42, E47, E52, E54, E43 (3370-3379) |
+| x-regulars | E57, E56, E59, E58, E55 (3380-3389) |
+| x-kitchen | E49, E63, E61, E46, E62, E64 (3390-3399) |
+| x-stock | E65, E66, E69, E68, E67 (3400-3409) |
+| x-team | E73, E70, E72, E71, E75, E94 (3410-3419) |
+| x-decisions | E77, E88, E78, E80, E79, E81, E84, E83 (3420-3429) |
+| x-business | E90, E93, E86, E87, E85 (3430-3439) |
+| x-play | Builds nothing: plays whole days of seven kinds of venue on stage 5 and reports faults |
+| x-texts | Reads and improves every English and Arabic text, module by module |
 
 ### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above
 
@@ -81,7 +90,7 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | pay-online | Card schemes and payout check, E24 |
 | pay-venue | Card by tap on the waiter's phone |
 
-The list of own extras is one hundred since 17:05 (E41 to E100 are ideas, given out by worth, not yet assigned except E60, E76, E89, E91).
+The list of own extras is one hundred since 17:05 (E41 to E100 are given out: nine more sessions since 17:48, brief in `docs/build/extras-brief.md`; E95 to E97 nightlife, E51, E53, E82 pay-online, E45, E98, E99 pay-venue, E74, E92, E100 operator).
 
 Gaps against competitors (`docs/research/06-second-sweep.md`) stand before the extras.
 
