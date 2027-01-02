@@ -1,4 +1,5 @@
 import {
+  BookingRules,
   bakeryApi,
   catalogApi,
   floorApi,
@@ -7,6 +8,7 @@ import {
   identityApi,
   orderingApi,
   paymentsApi,
+  reservationsApi,
   type VenueType,
 } from '@mubinflow/contracts'
 import { addDays, localDate, newId } from '@mubinflow/core'
@@ -330,7 +332,11 @@ async function make(
   if (signedIn.next !== 'done') throw new Error('Sign-in did not finish')
   owner.token = signedIn.token
   await owner.call(paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 30_000 } })
-  if (spec.tables) await bookTables(owner, today)
+  if (spec.tables) {
+    await bookTables(owner, today)
+    // The guest's booking page is part of the tour.
+    await owner.call(reservationsApi.saveRules, { body: BookingRules.parse({ online: true }) })
+  }
   await extras[kind]?.(owner, ids, { today, now, clock, settle })
   await settle()
 }

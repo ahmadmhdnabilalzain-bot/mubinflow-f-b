@@ -14,6 +14,12 @@ For showing the product: one made-up business of each kind, with weeks of trade.
 - Names are first names or "Demo …"; phone numbers start 050000. Nothing is about a real person.
 - A small venue takes about four minutes to make, so all nine take over half an hour.
 
+## The tour
+
+The demo banner leads to `/guide`: ten steps for an owner, manager, cashier, waiter, cook or accountant, each opening its
+page beside a short explanation, and links to what a guest sees (booking a table, buying a gift card). Ten minutes is the
+aim; nobody was timed.
+
 ## Open
 
 - No button in the operator's console: making a demo moves a clock through past weeks and runs the timed jobs, which

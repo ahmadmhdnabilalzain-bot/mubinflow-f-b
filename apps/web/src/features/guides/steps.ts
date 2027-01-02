@@ -2,7 +2,7 @@ import type { Permission } from '@mubinflow/contracts'
 
 /** The first ten things each role does, each with the page to do it on. The words are in the guides locale. */
 
-export const GUIDE_ROLES = ['owner', 'cashier', 'waiter', 'kitchen', 'accountant'] as const
+export const GUIDE_ROLES = ['owner', 'manager', 'cashier', 'waiter', 'kitchen', 'accountant'] as const
 export type GuideRole = (typeof GUIDE_ROLES)[number]
 
 export interface GuideStep {
@@ -25,6 +25,18 @@ export const GUIDES: Record<GuideRole, readonly GuideStep[]> = {
     { key: 'profit', path: 'money/profit', permission: 'ledger.view' },
     { key: 'actions', path: 'reports/actions', permission: 'insights.view' },
     { key: 'alerts', path: 'settings/alerts', permission: 'insights.manage_alerts' },
+  ],
+  manager: [
+    { key: 'today', path: '' },
+    { key: 'approvals', path: 'approvals' },
+    { key: 'rota', path: 'team/rota', permission: 'people.plan_rota' },
+    { key: 'attendance', path: 'team/attendance', permission: 'people.manage_attendance' },
+    { key: 'sales', path: 'pos/sales', permission: 'payments.take' },
+    { key: 'soldout', path: 'sold-out', permission: 'catalog.mark_sold_out' },
+    { key: 'count', path: 'stock/count', permission: 'stock.count' },
+    { key: 'shifts', path: 'money/shifts', permission: 'payments.view' },
+    { key: 'feedback', path: 'guests/feedback', permission: 'guests.view' },
+    { key: 'checks', path: 'safety', permission: 'compliance.record' },
   ],
   cashier: [
     { key: 'practice', path: 'pos/practice', permission: 'ordering.take_orders' },
