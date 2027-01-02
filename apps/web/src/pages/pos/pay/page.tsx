@@ -588,7 +588,7 @@ function Take({
                 {t('method.deposit')}
               </Button>
             )}
-            {(['room_charge', 'house_account', 'staff_meal', 'bank_transfer'] as const)
+            {(['room_charge', 'house_account', 'staff_meal', 'owner', 'bank_transfer'] as const)
               // A room to charge is only where there are rooms; with the hotel's system the till has its own way.
               .filter((method) => method !== 'room_charge' || (hasRooms && !hotelConnected))
               .map((method) => (
@@ -709,6 +709,7 @@ function OtherMethod({
   const format = useFormat()
   const errorText = useErrorText('payments')
   const toast = useToast()
+  const { can } = useSession()
   const [text, setText] = useState('')
   const check = useAction(paymentsApi.giftCard)
   const localName = useLocalName()
@@ -716,7 +717,6 @@ function OtherMethod({
     enabled: method === 'house_account',
     live: ['ledger'],
   })
-  // Without accounts set up, a bill on account is written to a name, as before.
   const choose = method === 'house_account' && (accounts.data?.length ?? 0) > 0
   if (method === 'card') return null
 
@@ -789,6 +789,16 @@ function OtherMethod({
             ))}
           </>
         )}
+        {method === 'house_account' && !choose && !accounts.isLoading && (
+          <div className="grid gap-2">
+            <p>{t('pay.no_accounts')}</p>
+            {can('ledger.receivables') && (
+              <LinkButton to="/money/customer-accounts" size="lg">
+                {t('pay.add_account')}
+              </LinkButton>
+            )}
+          </div>
+        )}
         {choose &&
           accounts.data?.map((account) => {
             const over = account.availableFils !== null && account.availableFils < part + tipFils
@@ -814,8 +824,8 @@ function OtherMethod({
             )
           })}
         {(method === 'room_charge' ||
-          (method === 'house_account' && !choose && !accounts.isLoading) ||
           method === 'staff_meal' ||
+          method === 'owner' ||
           method === 'bank_transfer') && (
           <>
             <TextField

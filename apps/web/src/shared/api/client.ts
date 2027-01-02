@@ -49,16 +49,21 @@ export interface CallOptions<E> {
   signal?: AbortSignal | undefined
 }
 
+/** The address of one call, as the server sees it. */
+export function pathOf(endpoint: Endpoint, params: Record<string, string> | undefined): string {
+  return endpoint.path.replace(/:(\w+)/g, (_, name: string) => {
+    const value = params?.[name]
+    if (!value) throw new Error(`Missing "${name}" for ${endpoint.path}`)
+    return encodeURIComponent(value)
+  })
+}
+
 /** Calls one API operation. Types come from the shared contract. */
 export async function call<E extends Endpoint>(
   endpoint: E,
   options: CallOptions<E> = {},
 ): Promise<ResponseOf<E>> {
-  const path = endpoint.path.replace(/:(\w+)/g, (_, name: string) => {
-    const value = options.params?.[name]
-    if (!value) throw new Error(`Missing "${name}" for ${endpoint.path}`)
-    return encodeURIComponent(value)
-  })
+  const path = pathOf(endpoint, options.params)
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries((options.query ?? {}) as Record<string, unknown>)) {
     if (value !== undefined && value !== null && value !== '') query.set(key, String(value))

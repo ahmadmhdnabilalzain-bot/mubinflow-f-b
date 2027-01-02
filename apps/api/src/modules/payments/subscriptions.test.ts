@@ -117,4 +117,52 @@ describe('a subscription', () => {
       phone.call(guestsApi.mySubscription, { params: { token: 'nothing-here' } }),
     ).rejects.toMatchObject({ status: 404 })
   })
+
+  it('does not show another card’s code to whoever renews with its payment number', async () => {
+    const c = await cafe()
+    const card = await c.manager.call(paymentsApi.sellValue, {
+      body: { paymentId: id(), kind: 'gift_card', amountFils: 50_000, method: 'cash' },
+    })
+    await expect(
+      c.cashier.call(paymentsApi.renewSubscription, {
+        params: { id: id() },
+        body: { paymentId: card.paymentId, method: 'cash' },
+      }),
+    ).rejects.toMatchObject({ code: 'payment_reused' })
+    const sold = await c.manager.call(paymentsApi.subscribe, {
+      body: { paymentId: id(), planId: c.planId, guestId: c.guest.id, method: 'cash' },
+    })
+    t.clock.set('2027-01-29T08:00:00Z')
+    const paymentId = id()
+    const renew = (who: typeof c.manager) =>
+      who.call(paymentsApi.renewSubscription, {
+        params: { id: sold.subscriptionId },
+        body: { paymentId, method: 'cash' },
+      })
+    const first = await renew(c.manager)
+    // The till that lost the answer gets it again; nobody else does.
+    expect(await renew(c.manager)).toEqual(first)
+    await expect(renew(c.cashier)).rejects.toMatchObject({ code: 'payment_reused' })
+  })
+
+  it('keeps a pass held by a card company, whatever is paused and resumed', async () => {
+    const c = await cafe()
+    const sold = await c.manager.call(paymentsApi.subscribe, {
+      body: { paymentId: id(), planId: c.planId, guestId: c.guest.id, method: 'card' },
+    })
+    await t.as(c.company, (ctx) => ctx.tx.updateTable('guests.valueAccount').set({ held: true }).execute())
+    for (const action of ['pause', 'resume'] as const) {
+      await c.manager.call(guestsApi.setSubscription, {
+        params: { id: sold.subscriptionId },
+        body: { action },
+      })
+    }
+    const bill = await counterOrder(c.cashier, [{ menuItemId: c.menu.items.latte, qty: 1_000 }])
+    await expect(
+      c.cashier.call(paymentsApi.usePass, {
+        params: { id: bill.checkId },
+        body: { paymentId: id(), code: sold.code },
+      }),
+    ).rejects.toMatchObject({ code: expect.stringMatching(/balance_too_low|card_on_hold/) })
+  })
 })
