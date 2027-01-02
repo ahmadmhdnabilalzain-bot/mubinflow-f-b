@@ -88,7 +88,8 @@ describe('card terminals', () => {
   })
 
   it('sends nothing to N-Genius until it is connected', async () => {
-    await expect(terminalFor('ngenius', testTerminal()).sale('a', 100)).rejects.toThrow(
+    const setup = { address: '', values: {}, testMode: false }
+    await expect(terminalFor('ngenius', setup, testTerminal()).sale('a', 100)).rejects.toThrow(
       /Network International/,
     )
   })

@@ -72,8 +72,6 @@
   "field.till": "Which till",
   "field.any_till": "Any till",
   "field.provider": "Card terminal",
-  "provider.test": "Test terminal (no money moves)",
-  "provider.ngenius": "N-Genius (not connected yet)",
   "field.prints": "What it prints",
   "use.kitchen": "Kitchen tickets",
   "use.receipt": "Receipts",
@@ -201,5 +199,12 @@
   "labels.prefixes": "Labels with a price start with",
   "labels.wrong": "Two digits from 20 to 29, but not 21",
   "audit.scale_labels_saved": "Changed how scale labels are read",
-  "display.scan": "Scan with your phone camera to pay"
+  "display.scan": "Scan with your phone camera to pay",
+  "terminal.by_hand": "With a machine that stands on its own, you need none of this: type the amount on it. That always works.",
+  "terminal.untried": "Not yet tried with a real account or machine. Try a small payment first, and check it on your bank statement.",
+  "terminal.kept": "Saved. Leave it empty to keep it.",
+  "terminal.test_mode": "This is a practice account: no money moves",
+  "field.choose": "Choose",
+  "errors.terminal_field_needed": "Fill in what the card machine needs",
+  "errors.bad_choice": "Choose one of the choices offered"
 }
