@@ -157,6 +157,20 @@ describe('a booking site', () => {
     expect((await send('cancel', { ref: 'TF-1' }, asOther)).status).toBe(404)
   })
 
+  it('has each signed change counted once: a copy sent later moves nothing', async () => {
+    const ref = 'TF-ONCE'
+    expect((await send('book', booking(ref, { phone: '050 999 8888' }))).status).toBe(200)
+    const at = t.clock.now()
+    const toEight = { ref, date: DATE, time: '20:00', partySize: 2 }
+    expect((await send('change', toEight, { at })).body.time).toBe('20:00')
+    t.clock.advance({ seconds: 30 })
+    await send('change', { ref, date: DATE, time: '21:00', partySize: 2 })
+    // The first message again, still inside its five minutes: the partner is told how things stand.
+    const copy = await send('change', toEight, { at })
+    expect(copy).toMatchObject({ status: 200, body: { ref, time: '21:00' } })
+    await send('cancel', { ref })
+  })
+
   it('stops at once when switched off or given a new secret', async () => {
     const replaced = await company.owner.call(api.newChannelSecret, { params: { id: channelId } })
     expect((await send('status', { ref: 'TF-1' })).status).toBe(401)

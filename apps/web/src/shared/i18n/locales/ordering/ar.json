@@ -204,6 +204,7 @@
   "unsent.by_few": "{name}: {count} أصناف لم تُرسل، {time}",
   "unsent.by_many": "{name}: {count} صنفاً لم يُرسل، {time}",
   "unsent.by_other": "{name}: {count} صنفاً لم يُرسل، {time}",
+  "audit.guest_attached": "أُضيف ضيف إلى طلب",
   "bill.title": "الحساب",
   "bill.one_check": "الفاتورة",
   "bill.check": "الفاتورة {number}",

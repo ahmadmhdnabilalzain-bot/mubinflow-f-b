@@ -134,6 +134,7 @@ const API_PATHS: [string, PlanFeature][] = [
 export const EVERY_PLAN_PAGES: readonly string[] = [
   '',
   'account',
+  'approvals',
   'clock',
   'connect',
   'device',
@@ -238,6 +239,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['stock', 'stock'],
   ['purchasing', 'stock'],
   ['kitchen-orders', 'stock'],
+  ['supplier', 'stock'],
   ['supplier-order', 'stock'],
   ['supplier', 'stock'],
   ['supplier', 'stock'],

@@ -508,3 +508,55 @@ test('a food truck set to cards only offers no cash at the till', async ({ page 
   await expect(button(page, 'Take cash')).toHaveCount(0)
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a first-time guest is added at the counter and the cup name stays (${lang})`, async ({ page }) => {
+    const { company } = await venue(page, ['cafe'])
+    await till(page, company.branchId)
+    const words =
+      lang === 'en'
+        ? {
+            latte: /^Latte/,
+            cup: 'Name for the cup',
+            find: 'Find guest',
+            search: 'Phone, name or regular number',
+            name: 'Name',
+            phone: 'Phone',
+            save: 'Add this guest',
+            remove: 'Remove guest',
+            tables: 'Tables',
+          }
+        : {
+            latte: /^لاتيه/,
+            cup: 'الاسم على الكوب',
+            find: 'البحث عن ضيف',
+            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            name: 'الاسم',
+            phone: 'الهاتف',
+            save: 'إضافة هذا الضيف',
+            remove: 'إزالة الضيف',
+            tables: 'الطاولات',
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/counter')
+    await button(page, words.latte).click()
+    await page.getByLabel(words.cup).fill('Noor')
+
+    // A look at another screen and back: what was typed for this sale is still there.
+    await page.getByRole('link', { name: words.tables }).click()
+    await page.goto('/pos/counter')
+    await expect(page.getByLabel(words.cup)).toHaveValue('Noor')
+
+    await button(page, words.find).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(words.search).fill('0507654321')
+    await expect(dialog.getByLabel(words.phone)).toHaveValue('0507654321')
+    await dialog.getByLabel(words.name, { exact: true }).fill('Maha')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.save }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText('Maha')).toBeVisible()
+    await expect(page.getByLabel(words.cup)).toHaveValue('Noor')
+    await expectGoodPage(page)
+  })
+}

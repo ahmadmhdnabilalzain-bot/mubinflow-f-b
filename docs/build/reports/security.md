@@ -2,12 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, started from `claude/stage-2`, later based on `claude/stage-4` and merged with it again up to
-980f6765. The code was last changed in 4f1f3ee2; the commits after it change only this report.
+`claude/security`. It now includes `claude/stage-5` up to the merge in ca0481d9. The code was last changed in 6a2b82f1;
+the commit after it changes only this report.
 
 ## 2. What a user gets
 
-The threats, what stops them, 36 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 40 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A manager could give themselves more rights, or take over a colleague's account.
@@ -41,27 +41,23 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-The last runs, each on the commit named. `stage-4` kept moving, so not every run is on the final commit.
+On 6a2b82f1:
 
 ```
-on 3d625006 (with stage-4 up to 980f6765)
-  pnpm lint, typecheck   no errors
-  pnpm db:types          no change to db-types.ts
-  npx vitest run         Tests  2322 passed, 1 failed (2323)
-                         the one: the reviewed list in every-endpoint.test.ts had lost entries in a merge
-on 4f1f3ee2 (that list put right)
-  npx vitest run apps/api/test/security   Tests  66 passed (66)
-  pnpm build             built
-on b9b70c06 (before the last merge of stage-4)
-  pnpm e2e               195 passed (12.3m)
-  bash deploy/test.sh mubinflow:sec       21 ok lines, "All good"
-  pnpm audit             2 vulnerabilities found. Severity: 1 low | 1 moderate
+pnpm lint       Checked 2088 files. No fixes applied.
+pnpm typecheck  no errors
+pnpm db:types   no change to db-types.ts
+npx vitest run  Test Files  307 passed (307), Tests  2546 passed (2546)
+pnpm build      built
+pnpm e2e        243 passed (14.5m)
 ```
 
-Not run on the final commit: the browser tests and the install test. CI does not run on this branch.
+`bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
+(1 low, 1 moderate). CI does not run on this branch.
 
-Fixed on the way, from the joined branches: guest pages showed an error instead (the lead fixed it the same way), and the
-screen labels two browser tests looked for.
+Since the review of stage 4, on the lead's order: the public API with scoped keys, webhooks and a sandbox
+(7.24.11, `docs/modules/integrations.md`), and a review of what stage 5 brought (rows 37 to 40 of the table). Failures
+that stage 5 carried in (help of two pages, a page's plan, two texts, one test dish) are put right here.
 
 ## 4. Not done
 

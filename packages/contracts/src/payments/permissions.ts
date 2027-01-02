@@ -8,6 +8,11 @@ export const paymentsPermissions = {
     roles: ['manager', 'cashier', 'waiter'],
   },
   'payments.refund': { en: 'Give money back', ar: 'إرجاع المبالغ', roles: ['manager'] },
+  'payments.find_code': {
+    en: 'Show a lost gift card or pass code again',
+    ar: 'إظهار رمز بطاقة هدية أو باقة مفقود مرة أخرى',
+    roles: ['manager'],
+  },
   'payments.reopen': {
     en: 'Open a closed bill again to correct it',
     ar: 'إعادة فتح فاتورة مغلقة لتصحيحها',
