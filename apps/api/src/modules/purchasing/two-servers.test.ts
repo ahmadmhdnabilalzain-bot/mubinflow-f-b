@@ -94,3 +94,16 @@ it('reads in the cloud a bill photographed at the venue', async () => {
   const draft = await venue.call(api.billDraft, { params: { id } })
   expect(draft).toMatchObject({ number: 'V-1', lines: [{ ingredientId: rice, qty: 5_000_000 }] })
 }, 60_000)
+
+it('brings to the cloud what a cook ticked on the plan while the venue was cut off', async () => {
+  const tomorrow = (await venue.call(api.prepPlan, { query: {} })).day
+  await servers.unplug()
+  await venue.call(api.tickPrep, { params: { ingredientId: rice }, body: { day: tomorrow, done: true } })
+  servers.cable.plugIn()
+  await until('the tick to reach the cloud', async () => {
+    const ticks = await servers.cloud.as(servers.company, (ctx) =>
+      ctx.tx.selectFrom('purchasing.prepTick').select('byName').execute(),
+    )
+    return ticks.length === 1
+  })
+}, 30_000)

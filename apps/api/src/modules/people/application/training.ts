@@ -120,6 +120,8 @@ export async function record(ctx: Ctx, input: TrainingInput) {
 export interface StaffCertificate {
   staffId: string
   name: string
+  /** What they work as. Some rules count managers. */
+  job: string
   kind: 'health_card' | 'training'
   course: TrainingCourse | null
   completedOn: string | null
@@ -131,6 +133,41 @@ export interface BranchCertificates {
   current: StaffCertificate[]
   /** The names of everyone who works in the branch now, as used in `current`. */
   working: string[]
+}
+
+/**
+ * People of a branch whose health insurance, as the staff file has it, ends before their work permit: the policy
+ * has to cover the whole permit. Somebody with no insurance paper on file is listed too.
+ */
+export async function permitsWithoutCover(
+  ctx: Ctx,
+  branchId: string,
+): Promise<{ name: string; permitUntil: string; insuredUntil: string | null }[]> {
+  const today = localDate(ctx.now)
+  const staff = (await allStaff(ctx)).filter(
+    (s) => s.branchIds.includes(branchId) && (!s.endDate || s.endDate >= today),
+  )
+  if (staff.length === 0) return []
+  const papers = await ctx.tx
+    .selectFrom('people.document')
+    .select(['staffId', 'kind', 'expiresOn'])
+    .where('kind', 'in', ['labour_card', 'health_insurance'])
+    .where('removedAt', 'is', null)
+    .where(
+      'staffId',
+      'in',
+      staff.map((s) => s.id),
+    )
+    .execute()
+  return staff.flatMap((s) => {
+    const until = (kind: string) =>
+      longestLasting(papers.filter((p) => p.staffId === s.id && p.kind === kind))
+    const permit = until('labour_card')
+    if (!permit?.expiresOn || permit.expiresOn < today) return []
+    const cover = until('health_insurance')
+    if (cover && (cover.expiresOn === null || cover.expiresOn >= permit.expiresOn)) return []
+    return [{ name: s.name, permitUntil: permit.expiresOn, insuredUntil: cover?.expiresOn ?? null }]
+  })
 }
 
 /** The health cards and training of a branch's people: the longest lasting of each kind per person. */
@@ -154,6 +191,7 @@ export async function certificatesOfBranch(ctx: Ctx, branchId: string): Promise<
         {
           staffId: s.id,
           name: named(s),
+          job: s.job,
           kind: best.kind === 'health_card' ? 'health_card' : 'training',
           course:
             best.kind === 'health_card' ? null : ((best.course ?? 'basic_food_safety') as TrainingCourse),

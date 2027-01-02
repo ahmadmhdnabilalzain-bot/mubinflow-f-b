@@ -11,7 +11,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { today } from '@/features/people/common'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
@@ -42,6 +42,7 @@ export default function PrivacyPage() {
       <QueryView query={records}>
         {(data) => (
           <div className="grid gap-5">
+            <Where data={data} />
             <Retention current={data.settings} />
             <Record entries={data.activities} />
             <Breaches entries={data.breaches} />
@@ -49,6 +50,33 @@ export default function PrivacyPage() {
         )}
       </QueryView>
     </>
+  )
+}
+
+/** Where the data is kept, and which venues have a privacy law of their own. */
+function Where({ data }: { data: PrivacyRecords }) {
+  const t = useT('privacy')
+  const localName = useLocalName()
+  const wanted = data.settings.dataRegion
+  return (
+    <Card title={t('where')}>
+      <div className="grid gap-2">
+        {data.serverRegion === wanted ? (
+          <p>{t('where.ok', { region: wanted })}</p>
+        ) : (
+          <p role="alert" className="font-medium text-warn">
+            {data.serverRegion
+              ? t('where.elsewhere', { server: data.serverRegion, region: wanted })
+              : t('where.unsaid', { region: wanted })}
+          </p>
+        )}
+        {data.regimes.map((r) => (
+          <p key={r.branchId}>
+            <strong>{localName(r)}</strong>: {t(`regime.${r.regime}`)}
+          </p>
+        ))}
+      </div>
+    </Card>
   )
 }
 
@@ -97,6 +125,14 @@ function Retention({ current }: { current: PrivacySettings }) {
           hint={t('contact_hint')}
           value={form.breachContact}
           onChange={(e) => setForm({ ...form, breachContact: e.target.value })}
+        />
+        <TextField
+          label={t('region')}
+          hint={t('region_hint', { code: 'AE' })}
+          dir="ltr"
+          maxLength={2}
+          value={form.dataRegion}
+          onChange={(e) => setForm({ ...form, dataRegion: e.target.value.toUpperCase() })}
         />
         <div className="print:hidden">
           <Button type="submit" busy={save.isPending}>
@@ -238,7 +274,7 @@ function EntryDialog({ entry, onClose }: { entry: ProcessingActivity | null; onC
   )
 }
 
-function Breaches({ entries }: { entries: Breach[] }) {
+function Breaches({ entries }: { entries: PrivacyRecords['breaches'] }) {
   const t = useT('privacy')
   const format = useFormat()
   const [editing, setEditing] = useState<Breach | 'new' | null>(null)
@@ -270,6 +306,11 @@ function Breaches({ entries }: { entries: Breach[] }) {
                   {t('authority_on')}: {told(breach.authorityToldOn)} · {t('people_on')}:{' '}
                   {told(breach.peopleToldOn)}
                 </span>
+                {breach.authorityDueOn && !breach.authorityToldOn && (
+                  <span className="block text-sm font-medium text-danger">
+                    {t('adgm_due', { day: format.date(breach.authorityDueOn) })}
+                  </span>
+                )}
               </button>
             </li>
           ))}

@@ -134,7 +134,12 @@ function Sessions({ board }: { board: ShishaBoard }) {
         </ul>
       )}
       {starting && (
-        <Start flavours={board.flavours} suggested={board.depositFils} onClose={() => setStarting(false)} />
+        <Start
+          flavours={board.flavours}
+          zones={board.zones}
+          suggested={board.depositFils}
+          onClose={() => setStarting(false)}
+        />
       )}
     </div>
   )
@@ -188,10 +193,12 @@ function Billing({ session }: { session: ShishaSession }) {
 
 function Start({
   flavours,
+  zones,
   suggested,
   onClose,
 }: {
   flavours: string[]
+  zones: ShishaBoard['zones']
   suggested: number
   onClose: () => void
 }) {
@@ -203,6 +210,7 @@ function Start({
   const [seats, setSeats] = useState('1')
   const [aged, setAged] = useState(false)
   const [orderId, setOrderId] = useState('')
+  const [zone, setZone] = useState(zones[0]?.name ?? '')
   const bills = useBills()
   const [deposit, setDeposit] = useState<number | null>(suggested || null)
   const [method, setMethod] = useState<'cash' | 'card'>('cash')
@@ -226,6 +234,7 @@ function Start({
                   label,
                   flavour,
                   seats: Number(seats),
+                  zone: zone || null,
                   ageChecked: aged,
                   orderId: orderId || null,
                   deposit: deposit ? { paymentId, amountFils: deposit, method } : null,
@@ -258,6 +267,14 @@ function Start({
             label={t('shisha.flavour')}
             value={flavour}
             onChange={(e) => setFlavour(e.target.value)}
+          />
+        )}
+        {zones.length > 0 && (
+          <SelectField
+            label={t('shisha.zone')}
+            value={zone}
+            onChange={(e) => setZone(e.target.value)}
+            options={zones.map((z) => ({ value: z.name, label: t('shisha.zone_used', z) }))}
           />
         )}
         <TextField

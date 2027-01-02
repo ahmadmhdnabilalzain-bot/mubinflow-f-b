@@ -28,6 +28,8 @@ export interface RotaPerson {
   outdoor: boolean
   job: string
   healthCardExpiresOn: string | null
+  /** Until when their training in serving alcohol holds. Null: none on file. */
+  alcoholTrainedUntil?: string | null
   restDay?: number
 }
 
@@ -98,6 +100,16 @@ export function rotaWarnings(
           age < ALCOHOL_SERVICE_AGE.age
         ) {
           add(day, 'alcohol_age')
+        }
+        // Abu Dhabi: alcohol is served by trained staff.
+        if (
+          context.alcoholBranch &&
+          context.abuDhabi &&
+          (shift.job === 'bartender' || shift.job === 'waiter') &&
+          person.alcoholTrainedUntil !== undefined &&
+          (person.alcoholTrainedUntil === null || person.alcoholTrainedUntil < day)
+        ) {
+          add(day, 'alcohol_training')
         }
         const date = day.slice(5)
         if (

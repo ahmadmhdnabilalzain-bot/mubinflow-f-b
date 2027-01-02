@@ -123,7 +123,8 @@ export function TicketCard({
           {t('kds.again')}
         </p>
       )}
-      {ticket.rush && !ticket.again && (
+      {ticket.forChildren && <p className="bg-warn-soft px-3 py-1 text-xl font-bold">{t('kds.children')}</p>}
+      {ticket.rush && !ticket.again && !ticket.forChildren && (
         <p className="flex items-center gap-2 bg-warn-soft px-3 py-1 font-semibold">
           <Zap className="size-5" aria-hidden />
           {t('kds.rush')}

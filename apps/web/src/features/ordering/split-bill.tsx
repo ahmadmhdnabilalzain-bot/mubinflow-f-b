@@ -1,4 +1,5 @@
 import { type Order, orderingApi } from '@mubinflow/contracts'
+import { plainDecimal } from '@mubinflow/core'
 import { useState } from 'react'
 import { useQtyText } from '@/entities/order'
 import { useAction } from '@/shared/api'
@@ -116,30 +117,54 @@ function ByAmount({ totalFils, onSplit }: { totalFils: number; onSplit: (amounts
   )
 }
 
+/** A share as typed, such as "12.5", "12,5" or "١٢٫٥", in hundredths of a percent. Null: not a share. */
+function shareOf(typed: string): number | null {
+  const plain = plainDecimal(typed.replace('%', ''))
+  if (plain === null || !/^\d+(\.\d{1,2})?$/.test(plain)) return null
+  const hundredths = Math.round(Number(plain) * 100)
+  return hundredths > 0 ? hundredths : null
+}
+
 function ByPercent({ onSplit }: { onSplit: (percents: number[]) => void }) {
   const t = useT('ordering')
-  const shares = useShares(100)
+  // What was typed is kept as it is: a dot that vanishes turns 12.5 into 125.
+  const [typed, setTyped] = useState([''])
+  const shares = typed.map(shareOf)
+  const rest = 10_000 - shares.reduce<number>((sum, v) => sum + (v ?? 0), 0)
+  const unread = typed.some((text, i) => text.trim() !== '' && shares[i] === null)
+  const why = unread ? 'split.percent_unread' : rest <= 0 ? 'split.percent_over' : null
+  const ready = !why && shares.every((v) => v !== null)
+  const percent = (hundredths: number) => hundredths / 100
   return (
     <div className="grid justify-items-start gap-3">
-      {shares.typed.map((value, i) => (
+      {typed.map((text, i) => (
         <TextField
           // biome-ignore lint/suspicious/noArrayIndexKey: people are only added, never taken out or moved
           key={i}
           label={t('split.share_percent', { number: i + 1 })}
-          inputMode="numeric"
+          inputMode="decimal"
           dir="ltr"
-          value={value ?? ''}
-          onChange={(e) => shares.set(i, Number(e.target.value.replace(/\D/g, '')) || null)}
+          value={text}
+          onChange={(e) => setTyped(typed.map((v, at) => (at === i ? e.target.value : v)))}
         />
       ))}
       <p className="font-semibold num" aria-live="polite">
-        {t('split.remainder_percent', { number: shares.typed.length + 1, value: Math.max(0, shares.rest) })}
+        {t('split.remainder_percent', { number: typed.length + 1, value: percent(Math.max(0, rest)) })}
       </p>
+      {why && (
+        <p className="text-warn" role="alert">
+          {t(why)}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button size="lg" variant="secondary" onClick={shares.add}>
+        <Button size="lg" variant="secondary" onClick={() => setTyped([...typed, ''])}>
           {t('split.add_person')}
         </Button>
-        <Button size="lg" disabled={!shares.all} onClick={() => shares.all && onSplit(shares.all)}>
+        <Button
+          size="lg"
+          disabled={!ready}
+          onClick={() => onSplit([...(shares as number[]), rest].map(percent))}
+        >
           {t('split.do')}
         </Button>
       </div>

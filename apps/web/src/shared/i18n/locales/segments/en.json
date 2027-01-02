@@ -730,5 +730,16 @@
   "audit.container_saved": "Changed a tray or pot",
   "audit.container_lent": "Lent trays or pots",
   "audit.container_returned": "Took back trays or pots",
-  "notice.container_overdue": "{holder} still has {count} × {name}"
+  "notice.container_overdue": "{holder} still has {count} × {name}",
+  "errors.deposit_over_price": "The deposit is more than the order costs.",
+  "errors.too_few_options": "Choose a size or option for every item.",
+  "errors.too_many_options": "Too many options are chosen for an item.",
+  "errors.sold_out": "One of these is sold out.",
+  "errors.not_sold_here": "One of these is not sold here.",
+  "bakery.call_off_title": "Call off order {number}?",
+  "bakery.call_off_body": "The order of {name} will not be made.",
+  "bakery.call_off_owed": "{amount} was paid as deposit and is owed to {name}. Give it back under Deposits.",
+  "bakery.online": "Ordered by phone and online",
+  "bakery.online_short": "Online {number}",
+  "notice.deposit_owed": "Order {number} was called off: {amount} is owed to {name}."
 }

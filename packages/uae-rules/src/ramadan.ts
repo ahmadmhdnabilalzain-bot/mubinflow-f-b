@@ -7,7 +7,7 @@ import { RAMADAN_AND_EID } from './seasons.ts'
  * venue has typed the dates and hours from that year's circular.
  */
 export interface RamadanRule extends Dated {
-  ask: 'no_live_music' | 'no_daytime_dine_in'
+  ask: 'no_live_music' | 'no_daytime_dine_in' | 'nightclubs_closed'
   emirate: Emirate
 }
 
@@ -17,6 +17,13 @@ export const RAMADAN_RULES: readonly RamadanRule[] = [
     emirate: 'DXB',
     validFrom: '2019-01-01',
     source: 'Past practice: nightclubs close and only background music plays (research 02, §9 A8)',
+    confidence: 'unclear',
+  },
+  {
+    ask: 'nightclubs_closed',
+    emirate: 'DXB',
+    validFrom: '2019-01-01',
+    source: 'Past practice only: nightclubs close in Ramadan (research 02, §9 A8)',
     confidence: 'unclear',
   },
   {

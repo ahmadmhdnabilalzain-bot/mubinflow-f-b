@@ -83,6 +83,36 @@ describe('ordering', () => {
     const { banned } = await company.owner.call(api.ingredients)
     expect(banned).toMatchObject([{ ingredientId: cups, since: '2026-01-01' }])
   })
+
+  const pack = { packName: 'Sleeve', packQty: 50_000, priceFils: 500 }
+  const ofCups = () => [{ ingredientId: cups, ...pack, packs: 1_000 }]
+
+  it('stops a banned item unless somebody who may approve orders says why', async () => {
+    const order = { supplierId: supplier, lines: ofCups() }
+    await expect(company.owner.call(api.createOrder, { body: order })).rejects.toMatchObject({
+      code: 'banned_single_use',
+    })
+    const keeper = await t.person(company, 'store_keeper')
+    const held = await keeper.call(api.createOrder, { body: order })
+    expect(held.status).toBe('awaiting_approval')
+    await expect(keeper.call(api.receive, { body: order })).rejects.toMatchObject({
+      code: 'banned_single_use',
+    })
+    await company.owner.call(api.moveOrder, { params: { id: held.id }, body: { action: 'approve' } })
+    // Its order was allowed, so the delivery is not stopped again.
+    await keeper.call(api.receive, {
+      body: {
+        ...order,
+        orderId: held.id,
+        lines: ofCups().map((l) => ({ ...l, orderLineId: held.lines[0]?.id })),
+      },
+    })
+    const allowed = await company.owner.call(api.createOrder, {
+      body: { ...order, bannedOverride: 'Last stock for export' },
+    })
+    expect(allowed.status).toBe('approved')
+    await company.owner.call(api.receive, { body: { ...order, bannedOverride: 'Sample' } })
+  })
 })
 
 describe('a bill above the ordered price', () => {
@@ -338,6 +368,7 @@ describe('receiving', () => {
     await company.owner.call(api.receive, {
       body: {
         supplierId: supplier,
+        bannedOverride: 'Old stock',
         lines: [
           line({ temperatureTenthC: 30 }),
           {

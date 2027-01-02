@@ -26,6 +26,7 @@ export { branchWagesTonight } from './application/tonight.ts'
 export {
   type BranchCertificates,
   certificatesOfBranch,
+  permitsWithoutCover,
   type StaffCertificate,
 } from './application/training.ts'
 export const peopleModule: AppModule = {

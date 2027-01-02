@@ -12,6 +12,7 @@ import { ChevronLeft } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { WaitingDishes } from '@/features/catalog/waiting-dishes.tsx'
 import { guessMatches } from '@/features/setup/columns.ts'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
@@ -69,6 +70,7 @@ export default function ImportsPage() {
           />
         </Card>
         <FileSteps key={kind} kind={kind} />
+        {kind === 'menu' && <WaitingDishes />}
         <History />
       </div>
     </>

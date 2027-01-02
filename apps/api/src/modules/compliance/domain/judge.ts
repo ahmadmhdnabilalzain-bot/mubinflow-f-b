@@ -72,7 +72,10 @@ export function judge(r: Reading, limits: Limits): Problem | null {
     if (outside(temp, target)) return 'too_warm'
     return (r.sinceStart ?? 0) > target.withinMinutes ? 'too_slow' : null
   }
-  if (r.kind === 'delivery') return outside(temp, deliveryLimits(r.storage ?? 'ambient', r.emirate))
+  // Food arriving and food leaving are both judged by how it has to travel.
+  if (r.kind === 'delivery' || r.kind === 'dispatch') {
+    return outside(temp, deliveryLimits(r.storage ?? 'ambient', r.emirate))
+  }
   const wrong = outside(temp, limits)
   if (wrong) return wrong
   if (r.kind === 'reheating' && (r.minutes ?? 0) > REHEAT_WITHIN_MINUTES) return 'too_slow'

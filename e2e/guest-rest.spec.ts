@@ -241,7 +241,8 @@ test('pay only: the waiter takes the order, the guest pays it, in Arabic', async
   await expectGoodPage(guest)
   await dialog(guest).getByRole('button', { name: /^ادفع/ }).click()
   await payThere(guest)
-  await expect(guest.getByText(/تم دفع/)).toBeVisible()
+  // The receipt of the payment, with its amount: not the line that says the visit is over.
+  await expect(guest.getByText(/تم دفع .*د\.إ/)).toBeVisible()
   await guest.getByRole('button', { name: '5 نجوم' }).click()
   await guest.getByRole('button', { name: 'إرسال' }).click()
   await expect(guest.getByText('شكراً لكم.', { exact: false })).toBeVisible()
@@ -335,7 +336,7 @@ test('a kiosk paid at the counter, in Arabic', async ({ page, browser }) => {
   await expect(tablet.getByRole('heading', { name: 'Palm Kitchen' })).toBeVisible()
   await look(tablet, 'ar-kiosk-menu')
   await expectGoodPage(tablet)
-  await tablet.getByRole('button', { name: /لاتيه/ }).click()
+  await tablet.getByRole('button', { name: /^لاتيه/ }).click()
   await look(tablet, 'ar-kiosk-dish')
   await expectGoodPage(tablet)
   await dialog(tablet).getByRole('button', { name: /^أضف/ }).click()

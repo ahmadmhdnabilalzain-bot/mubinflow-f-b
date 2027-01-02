@@ -889,6 +889,9 @@ export async function recordTransfers(ctx: Ctx, id: string, input: WageTransfers
   return { ok: true as const }
 }
 
+const sumOfKinds = (items: unknown, kinds: readonly ItemKind[]): number =>
+  (items as PayItem[]).filter((i) => kinds.includes(i.kind)).reduce((sum, i) => sum + i.amountFils, 0)
+
 export async function makeWageFile(ctx: Ctx, id: string): Promise<WageFile> {
   requireEverywhere(ctx, 'people.run_payroll')
   const row = await payrollRow(ctx, id)
@@ -937,11 +940,19 @@ export async function makeWageFile(ctx: Ctx, id: string): Promise<WageFile> {
         days: days.length,
         fixedFils,
         variableFils: line.netFils - fixedFils,
+        overtimeFils: sumOfKinds(line.earnings, ['overtime', 'night_overtime', 'rest_day', 'holiday']),
+        leaveFils: sumOfKinds(line.earnings, ['leave_payout']),
         unpaidDays: line.earnings.find((i) => i.kind === 'unpaid_days')?.days ?? 0,
       }
     }),
     row.month,
     ctx.now,
+    {
+      variableRecords: settings.wpsVariableRecords,
+      separator: settings.wpsSeparator,
+      controlFirst: settings.wpsControlFirst,
+      amounts: settings.wpsAmounts,
+    },
   )
   if (file.content) {
     await ctx.audit('people.wage_file_made', {

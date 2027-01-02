@@ -28,6 +28,7 @@ export const CHECK_KINDS = [
   'holding',
   'thawing',
   'water_tank_inspection',
+  'dispatch',
 ] as const
 export type CheckKind = (typeof CHECK_KINDS)[number]
 
@@ -225,6 +226,14 @@ export const CHECK_RULES: Record<CheckKind, CheckRule> = {
     source: `${R} §3 FS6; DM GU17: tanks are inspected monthly`,
     confidence: 'official',
   },
+  dispatch: {
+    kind: 'dispatch',
+    validFrom: '2022-01-01',
+    name: t('Food sent out for delivery', 'طعام مُرسل للتوصيل'),
+    reads: 'temperature',
+    source: `${R} §1.1: delivery transit hot 60°C or more, cold 5°C or less; DM GU63`,
+    confidence: 'official',
+  },
   allergen: {
     kind: 'allergen',
     validFrom: '2013-01-01',
@@ -374,18 +383,41 @@ const hhmm = (minutes: number) =>
   `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 
+/** Readings a day of each fridge and freezer: "about 4 to 5 temperature records a day" (FoodWatch). */
+export const COLD_READINGS_A_DAY = {
+  count: 4,
+  validFrom: '2019-01-01',
+  source: `${R} §3 FS3; DM FoodWatch`,
+  confidence: 'official' as Confidence,
+}
+
+/** Receiving checks a food business in these emirates is expected to record each day. */
+export const RECEIVING_CHECKS_A_DAY = {
+  count: 4,
+  emirates: ['DXB'] as readonly Emirate[],
+  validFrom: '2019-01-01',
+  source: `${R} §3 FS3; DM FoodWatch`,
+  confidence: 'official' as Confidence,
+}
+
 /** Times of day for a timed check, UAE time. */
 export function defaultTimes(kind: CheckKind, venues: readonly VenueType[]): string[] {
   const { open, close } = serviceHours(venues)
   const start = minutesOf(open)
   const end = minutesOf(close) + (minutesOf(close) <= start ? 1440 : 0)
-  if (kind === 'fridge' || kind === 'freezer')
-    return [open, hhmm(Math.round((start + end) / 120) * 60), close]
+  if (kind === 'fridge' || kind === 'freezer') {
+    const between = COLD_READINGS_A_DAY.count - 1
+    return [
+      open,
+      ...Array.from({ length: between - 1 }, (_, i) =>
+        hhmm(Math.round((start + ((end - start) * (i + 1)) / between) / 60) * 60),
+      ),
+      close,
+    ]
+  }
+  // Hot food is checked every hour for as long as the venue serves.
   if (kind === 'hot_holding') {
-    const from = Math.max(start, 12 * 60)
-    return Array.from({ length: Math.floor((Math.min(end, from + 600) - from) / 60) + 1 }, (_, i) =>
-      hhmm(from + i * 60),
-    )
+    return Array.from({ length: Math.floor((end - start) / 60) + 1 }, (_, i) => hhmm(start + i * 60))
   }
   if (kind === 'staff_health' || kind === 'allergen') return [open]
   return [close]
@@ -465,6 +497,11 @@ export const CORRECTIVE_ACTIONS: Partial<Record<CheckKind, readonly Text[]>> = (
     cooking: [again, discard],
     cooling: [t('Moved to blast chiller or ice bath', 'نقلناه إلى التبريد السريع أو حمام ثلج'), discard],
     reheating: [again, discard],
+    dispatch: [
+      t('Reheated before it left', 'أعدنا تسخينه قبل خروجه'),
+      t('Packed in a hot or cool box', 'عبأناه في صندوق حافظ للحرارة أو البرودة'),
+      discard,
+    ],
     delivery: [reject, t('Accepted after checking each item', 'قبلناه بعد فحص كل صنف')],
     frying_oil: [t('Changed the oil', 'غيرنا الزيت'), t('Filtered the oil', 'صفينا الزيت')],
     cleaning: [redo],
