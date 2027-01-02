@@ -114,6 +114,13 @@ export const CHART = {
     'Consignment used, bill not yet in',
     'أمانة مستخدمة لم تصل فاتورتها',
   ),
+  accruals: a(
+    '2030',
+    'liability',
+    'balance',
+    'Costs owed, bill not yet in',
+    'مصروفات مستحقة لم تصل فاتورتها',
+  ),
   cheques_issued: a('2020', 'liability', 'balance', 'Cheques given, not yet cashed', 'شيكات صادرة لم تُصرف'),
   wages_payable: a('2100', 'liability', 'balance', 'Wages to pay', 'رواتب مستحقة'),
   gratuity: a('2110', 'liability', 'balance', 'End-of-service benefits', 'مكافأة نهاية الخدمة'),

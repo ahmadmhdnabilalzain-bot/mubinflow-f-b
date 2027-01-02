@@ -1,6 +1,7 @@
 import type { AppModule } from '../../platform/module.ts'
 import { identityRoutes } from './http/routes.ts'
 
+export { describeApprovals, type Subject } from './application/approval-requests.ts'
 /** The only file other modules may import from identity. */
 export {
   assertSelling,
@@ -28,6 +29,7 @@ export { recoverFromServer } from './application/recovery.ts'
 export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
 export {
+  anotherMay,
   createUser,
   listNames,
   listUsers,

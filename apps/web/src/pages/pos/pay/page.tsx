@@ -211,7 +211,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
       </p>
       <div className="grid w-full gap-2">
         <NextBill orderId={view.orderId} checkId={view.checkId} />
-        <LinkButton to="/pos/counter" size="lg">
+        <LinkButton to="/pos/counter" size="lg" focus>
           {t('pay.next')}
         </LinkButton>
         {invoiceId && choice === 'ask' && !answered && (
@@ -553,6 +553,8 @@ function Take({
                     {quick.map((received) => (
                       <Button
                         key={received}
+                        // Enter takes the exact amount: a sale by keyboard ends without the mouse.
+                        autoFocus={received === cashDue}
                         size="lg"
                         variant={received === cashDue ? 'primary' : 'secondary'}
                         disabled={busy || part <= 0}

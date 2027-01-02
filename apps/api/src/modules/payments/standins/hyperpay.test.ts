@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BadSignature, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import company from '../infrastructure/gateways/hyperpay.ts'
 import standin, { notification } from './hyperpay.ts'
+import { cardThatPaid } from './kit.ts'
 
 const NOW = new Date('2027-01-01T09:00:00Z')
 const connect = (send: typeof fetch, testMode = true) =>
@@ -124,5 +125,11 @@ describe('hyperpay', () => {
       expect(request?.url.host).toBe(host)
       expect(created).toMatchObject({ ref: 'p-1', page: { kind: 'widget', brands: 'VISA MASTER' } })
     }
+  })
+})
+
+describe('hyperpay card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: null })
   })
 })

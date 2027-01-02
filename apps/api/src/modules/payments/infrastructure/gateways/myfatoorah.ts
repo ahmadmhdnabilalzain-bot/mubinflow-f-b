@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   BadSignature,
@@ -35,6 +36,7 @@ import { sameSignature } from '../signature.ts'
 
 interface Transaction {
   TransactionStatus?: string
+  PaymentId?: number | string
 }
 
 interface Data {
@@ -99,8 +101,29 @@ export function myFatoorahGateway(account: GatewayAccount, send: Fetch, now: Dat
     if (answer?.IsSuccess !== true) throw new GatewayUnreachable('MyFatoorah answered something unexpected')
     return (answer.Data ?? {}) as Data
   }
-  const status = async (ref: string) =>
-    statusOf(await call('GetPaymentStatus', { Key: ref, KeyType: 'InvoiceId' }), account.testMode, now)
+  /** Only the v3 answer names the card. Not getting it leaves a paid invoice paid. */
+  const withCard = async (answer: GatewayStatus, data: Data): Promise<GatewayStatus> => {
+    const id = (data.InvoiceTransactions ?? []).find((t) =>
+      ['succss', 'success'].includes((t.TransactionStatus ?? '').toLowerCase()),
+    )?.PaymentId
+    if (answer.state !== 'paid' || !id) return answer
+    try {
+      const details = (await callGateway(
+        send,
+        `${addressOf(company, account)}/v3/payments/${encodeURIComponent(id)}`,
+        { method: 'GET', headers: { authorization: `Bearer ${secretKey}` } },
+      )) as { Data?: { Transaction?: { Card?: { Brand?: string; IssuerCountry?: string } } } } | null
+      const card = details?.Data?.Transaction?.Card
+      return paidWith(answer, card?.Brand, card?.IssuerCountry)
+    } catch (error) {
+      if (!(error instanceof GatewayRefused || error instanceof GatewayUnreachable)) throw error
+      return answer
+    }
+  }
+  const status = async (ref: string) => {
+    const data = await call('GetPaymentStatus', { Key: ref, KeyType: 'InvoiceId' })
+    return withCard(statusOf(data, account.testMode, now), data)
+  }
 
   return {
     async check() {
@@ -212,6 +235,8 @@ const company: GatewayCompany = {
   sources: [
     'Packagist myfatoorah/library 2.2, https://dev.azure.com/myfatoorahsc/Public-Repo/_git/Library at fb62eae (addresses, SendPayment, GetPaymentStatus, MakeRefund, webhook signature), read 2027-01-02',
     'https://dev.azure.com/myfatoorahsc/Public-Repo/_git/Magento2-Gateway (request and refund fields), read 2027-01-02',
+    'GET /v3/payments/{paymentId}: Library src/V3/MyFatoorahPayments.php at dev.azure.com/myfatoorahsc, seen 2027-01-02',
+    'its Data.Transaction.Card.Brand and .IssuerCountry: docs.myfatoorah.com/docs/get-payment-details, search excerpts, seen 2027-01-02',
   ],
   connect: (account, { send, now }) => myFatoorahGateway(account, send, now),
 }

@@ -21,6 +21,7 @@ One place for keys, models, limits and cost: `apps/api/src/platform/ai`. The set
 | `menu.read` (`catalog/application/menu-reading.ts`) | The photo or PDF of a menu | Ticks each dish on the import page. Allergens are left unsaid, so the dish cannot be published until somebody says them |
 | `bill.read` (`purchasing/application/drafts.ts`) | A supplier's bill the server found no lines in | Checks the draft, as every bill draft |
 | `menu.translate` (`catalog/application/translations.ts`) | Names and descriptions of the menu | Approves each draft. Texts with a link, markup or a number of their own are left out |
+| `note.translate` (`people/application/notes.ts`) | One note between staff, without telephone numbers or addresses | Reads it beside the original |
 
 A file is sent only after `protectFile` has taken it: somebody else's private upload cannot be sent.
 

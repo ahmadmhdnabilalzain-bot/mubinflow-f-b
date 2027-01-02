@@ -234,5 +234,15 @@
   "people:lesson.allergy.p2": "एलर्जी अर्डरमा लेख्नुहोस्, सम्झनामा मात्र नराख्नुहोस्।",
   "people:lesson.allergy.p3": "परिकारमा के छ अनुमान नगर्नुहोस्। जाँच्नुहोस् वा भान्सामा सोध्नुहोस्।",
   "people:my.lessonRead": "मैले पढें",
-  "people:notice.lesson": "तपाईंका लागि एउटा छोटो पाठ छ।"
+  "people:notice.lesson": "तपाईंका लागि एउटा छोटो पाठ छ।",
+  "people:notes.title": "टोलीका टिपोट",
+  "people:notes.write": "टिपोट लेख्नुहोस्",
+  "people:notes.noGuests": "पाहुनाको नाम वा नम्बर नलेख्नुहोस्।",
+  "people:notes.to": "कसका लागि",
+  "people:notes.everyone": "सबै",
+  "people:notes.send": "टिपोट पठाउनुहोस्",
+  "people:notes.translate": "मेरो भाषामा",
+  "people:notes.translating": "अनुवाद हुँदै",
+  "people:notes.byMachine": "मेसिनको अनुवाद। जस्तो लेखिएको थियो:",
+  "people:notes.failed": "अनुवाद हुन सकेन। फेरि प्रयास गर्नुहोस्"
 }

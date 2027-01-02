@@ -10,6 +10,7 @@ import { LeaveForm } from '@/features/people/leave-form'
 import { MyLessons } from '@/features/people/lessons'
 import { MyPapers } from '@/features/people/my-papers'
 import { MyTips } from '@/features/people/my-tips'
+import { StaffNotes } from '@/features/people/notes'
 import { StaffLanguagePicker } from '@/features/people/staff-language'
 import { TakeShiftNote } from '@/features/people/swap-check'
 import { TaskLists } from '@/features/people/task-lists'
@@ -110,6 +111,7 @@ function Today() {
       </Card>
       <MyLessons />
       <MyAnnouncements />
+      <StaffNotes />
       <MyPapers />
       <section>
         <h2 className="mb-3 text-lg font-semibold">{t('my.tasks')}</h2>

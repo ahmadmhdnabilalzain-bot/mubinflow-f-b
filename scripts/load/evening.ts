@@ -12,7 +12,7 @@ import {
   reservationsApi,
 } from '@mubinflow/contracts'
 import { coalesce } from '../../apps/web/src/shared/api/coalesce.ts'
-import { Caller, Refused, type Stopwatch } from './http.ts'
+import { type Address, addressOf, Caller, Refused, type Stopwatch } from './http.ts'
 import type { Branch, Company, Dish, Screen } from './setup.ts'
 
 export interface Pace {
@@ -59,7 +59,7 @@ interface Seat {
 }
 
 class BranchEvening {
-  readonly #base: string
+  readonly #base: Address
   readonly #watch: Stopwatch
   readonly #company: Company
   readonly #branch: Branch
@@ -78,7 +78,7 @@ class BranchEvening {
   ]
 
   constructor(
-    base: string,
+    base: Address,
     watch: Stopwatch,
     company: Company,
     branch: Branch,
@@ -148,7 +148,8 @@ class BranchEvening {
       this.#seats.map(async (seat) => {
         // One read at a time for each thing shown, as the web app does.
         const reads = this.#reads(seat).map(({ topics, read }) => ({ topics, read: coalesce(read) }))
-        const socket = new WebSocket(`${this.#base.replace('http', 'ws')}/api/live`, {
+        const live = addressOf(this.#base, '/api/live').replace('http', 'ws')
+        const socket = new WebSocket(`${live}/api/live`, {
           headers: {
             authorization: `Bearer ${seat.screen.token}`,
             'x-device-token': seat.screen.deviceToken,
@@ -353,7 +354,7 @@ class BranchEvening {
 }
 
 export async function playEvening(
-  base: string,
+  base: Address,
   watch: Stopwatch,
   company: Company,
   pace: Pace,

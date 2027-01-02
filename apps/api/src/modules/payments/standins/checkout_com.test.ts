@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import company from '../infrastructure/gateways/checkout_com.ts'
 import standin from './checkout_com.ts'
-import { network, type StandinAnswer } from './kit.ts'
+import { cardThatPaid, network, type StandinAnswer } from './kit.ts'
 
 const NOW = new Date('2027-01-01T09:00:00Z')
 const connect = (answers: Record<string, StandinAnswer>, values: Record<string, string> = standin.values) => {
@@ -43,5 +43,11 @@ describe('checkout_com', () => {
     const hostile = connect({}, { ...standin.values, prefix: 'evil.example/' })
     await expect(hostile.gateway.status('pl_1')).rejects.toThrow('letters and digits')
     expect(hostile.requests).toHaveLength(0)
+  })
+})
+
+describe('checkout_com card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: 'domestic' })
   })
 })

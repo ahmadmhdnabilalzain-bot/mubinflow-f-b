@@ -22,7 +22,10 @@ export default function adyen(): StandIn {
             ? {
                 Response: { Result: 'Success' },
                 POIData: { POITransactionID: { TransactionID: `t.${serviceId}`, TimeStamp: 'now' } },
-                PaymentResult: { AmountsResp: { AuthorizedAmount: amount } },
+                PaymentResult: {
+                  AmountsResp: { AuthorizedAmount: amount },
+                  PaymentInstrumentData: { CardData: { PaymentBrand: 'visa', CardCountryCode: '784' } },
+                },
               }
             : stand.card === 'decline'
               ? { Response: { Result: 'Failure', ErrorCondition: 'Refusal' } }

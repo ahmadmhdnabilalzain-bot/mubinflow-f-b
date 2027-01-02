@@ -11,7 +11,8 @@ import {
   terminalPayment,
 } from '../../devices/index.ts'
 import { applyPayment, checkForPayment } from '../../ordering/index.ts'
-import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
+import { cardSeen } from '../infrastructure/card.ts'
+import { type AttemptRow, attemptRow, finish, noteCard, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
 import { assertInvoiceable, requireTipPerson, takable } from './pay.ts'
 import { give, sourcesWhere } from './refunds.ts'
@@ -244,6 +245,8 @@ export async function terminalAnswered(
 ): Promise<void> {
   const attempt = await attemptRow(ctx, answer.attemptId)
   if (!attempt?.checkId || attempt.method !== 'card') return
+  // Noted before the money is booked, so that fees can be checked by card.
+  await noteCard(ctx, attempt, cardSeen(answer.card?.brand, answer.card?.country))
   await cardResult(ctx, attempt.id, meaning(answer.result), answer.slip, answer.tillId, true)
 }
 

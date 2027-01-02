@@ -17,7 +17,7 @@ export function usePriceWatch(basket: ReturnType<typeof useBasket>, items: Items
   const changes = priceChanges(lines, (line) => priceOf(line, items))
   const amountOf = useCallback(
     (line: BasketLine) =>
-      line.told
+      line.told && line.told.of === priceOf(line, items)?.of
         ? amountAt(line.told, line.qty, items.get(line.menuItemId)?.soldBy === 'weight')
         : estimate(line, items),
     [items],

@@ -7,6 +7,7 @@ import type {
   OrderSummary,
 } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
+import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
@@ -766,18 +767,40 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
 
 /** The items sold most in the last two weeks, best first. */
 export async function popularItems(ctx: Ctx): Promise<string[]> {
-  const rows = await ctx.tx
+  const { popularThisHour } = await readSettings(ctx)
+  if (!popularThisHour) return mostSold(ctx, { days: 14, limit: 12 })
+  // An hour either side: one quiet hour does not make a list.
+  const now = await mostSold(ctx, { days: 28, limit: 20, nearThisHour: true })
+  if (now.length === 20) return now
+  const rest = await mostSold(ctx, { days: 14, limit: 20 })
+  return [...new Set([...now, ...rest])].slice(0, 20)
+}
+
+/** What this branch sent to be made, the most first. */
+async function mostSold(
+  ctx: Ctx,
+  of: { days: number; limit: number; nearThisHour?: boolean },
+): Promise<string[]> {
+  let query = ctx.tx
     .selectFrom('ordering.orderLine')
     .select('menuItemId')
     .where('branchId', '=', ctx.branch)
-    .where('sentAt', '>', new Date(ctx.now.getTime() - 14 * 86_400_000).toISOString())
+    .where('sentAt', '>', new Date(ctx.now.getTime() - of.days * 86_400_000).toISOString())
     .where('orderId', 'not in', (eb) =>
       eb.selectFrom('ordering.guestOrder').select('id').where('practice', '=', true),
     )
     .where('state', '=', 'sent')
+  if (of.nearThisHour) {
+    // Hours apart around the clock, so that midnight is next to eleven at night.
+    const hour = sql<number>`extract(hour from sent_at at time zone 'Asia/Dubai')::int`
+    const now = sql<number>`extract(hour from ${ctx.now.toISOString()}::timestamptz at time zone 'Asia/Dubai')::int`
+    query = query.where(sql<boolean>`((${hour} - ${now} + 24) % 24) in (23, 0, 1)`)
+  }
+  const rows = await query
     .groupBy('menuItemId')
     .orderBy((eb) => eb.fn.sum('qty'), 'desc')
-    .limit(12)
+    .orderBy('menuItemId')
+    .limit(of.limit)
     .execute()
   return rows.map((r) => r.menuItemId)
 }
