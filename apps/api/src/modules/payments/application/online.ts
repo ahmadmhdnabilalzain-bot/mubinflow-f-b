@@ -112,6 +112,17 @@ async function samePage(
   return (await findPayment(ctx, before.id)) ? page : null
 }
 
+/** Whether money was already asked for or taken under this reference. */
+export async function referenceTaken(ctx: Ctx, referenceId: string): Promise<boolean> {
+  const asked = await ctx.tx
+    .selectFrom('payments.attempt')
+    .select('id')
+    .where('referenceId', '=', referenceId)
+    .union(ctx.tx.selectFrom('payments.payment').select('id').where('referenceId', '=', referenceId))
+    .executeTakeFirst()
+  return asked !== undefined
+}
+
 /**
  * Starts a payment on the restaurant's own gateway account and gives the page the guest pays on. Money only counts
  * once the gateway tells the server: ask onlinePayment() or wait for the "payments.captured" event.

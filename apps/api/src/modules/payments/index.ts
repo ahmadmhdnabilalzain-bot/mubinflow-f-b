@@ -67,6 +67,7 @@ export {
   type OnlinePaymentStatus,
   onlinePayment,
   onlinePaymentsOn,
+  referenceTaken,
   startOnlinePayment,
 } from './application/online.ts'
 export { tipsOfOrders } from './application/order-tips.ts'
