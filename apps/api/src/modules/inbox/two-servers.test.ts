@@ -33,7 +33,7 @@ beforeAll(async () => {
   })
   if (login.next !== 'done') throw new Error('Sign-in did not finish')
   host = new Client(servers.venue.app, { token: login.token, branchId: company.branchId })
-}, 40_000)
+})
 afterAll(() => servers.close())
 
 let n = 0
