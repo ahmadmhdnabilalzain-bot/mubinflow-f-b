@@ -738,6 +738,8 @@ export const PayLinkPage = z.object({
   state: PayLinkState,
   /** The guest paid and the payment company has not confirmed it yet. */
   confirming: z.boolean(),
+  /** Ways of paying beside the card company, such as paying later: for a bill or a deposit. */
+  otherWays: z.array(z.object({ id: z.string(), name: Words, asksPhone: z.boolean().optional() })).optional(),
   /** What the guest has just paid found no room on the bill and is on its way back. */
   returned: z.boolean().optional(),
 })
@@ -1622,7 +1624,13 @@ export const paymentsApi = {
     access: 'public',
     limit: { max: 30, minutes: 10 },
     params: PayLinkToken,
-    body: z.object({ language: Language }),
+    body: z.object({
+      language: Language,
+      /** One of the other ways the page offers. Without it, the card. */
+      provider: z.string().max(30).optional(),
+      /** For a way that needs the guest's mobile number. */
+      phone: z.string().max(30).optional(),
+    }),
     response: z.object({ payUrl: z.string() }),
   }),
   cardTips: endpoint({

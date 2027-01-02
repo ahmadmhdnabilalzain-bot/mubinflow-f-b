@@ -23,6 +23,8 @@
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
 - Money given back onto a gift card or pass that has run out opens it for `refundedCardMonths` (12, at least 6) from that day; only what comes back is spendable, and the refund screen says until when. A card held by a chargeback takes nothing back: the refund is refused with the reason.
 
+- A payment link for a bill or a deposit also offers the venue's ways of paying later (Tabby, Tamara, Aani) where they are connected.
+
 ## Treat a friend
 
 - A guest picks dishes on `/treat/<branch>`, is told the last day it can be used, pays, and sends the link. The friend sees a four-character code; staff take the money off the bill as a deposit (its line reads "Treat CODE · name · dishes").
