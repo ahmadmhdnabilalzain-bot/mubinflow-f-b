@@ -180,6 +180,6 @@ describe('profit read as sums', () => {
 
   it('answers the same through the screen', async () => {
     const { periods } = await company.owner.call(ledgerApi.profitNow, { query: {} })
-    expect(periods.map((p) => p.period)).toEqual(['today', 'week', 'month'])
+    expect(periods.map((p) => p.period)).toEqual(['today', 'week', 'month', 'last_month'])
   })
 })

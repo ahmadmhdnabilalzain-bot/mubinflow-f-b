@@ -57,7 +57,7 @@ export default function IncidentsPage() {
               columns={[
                 { header: t('incident.number'), value: (i) => i.number },
                 { header: t('incident.what'), value: kind },
-                { header: t('incident.when'), value: (i) => format.dateTime(i.happenedAt) },
+                { header: t('incident.when'), kind: 'datetime', value: (i) => i.happenedAt },
                 { header: t('incident.summary'), value: (i) => i.summary },
                 { header: t('licences.state'), value: (i) => t(`incident.status.${i.status}`) },
               ]}

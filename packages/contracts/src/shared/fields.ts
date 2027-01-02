@@ -13,6 +13,22 @@ export const IsoDate = z.iso.date().refine((d) => d >= '1900' && d < '2200', 'da
 export const IsoDateTime = z.iso.datetime({ offset: true })
 export const Name = z.string().trim().min(1).max(120)
 export const OptionalText = z.string().trim().max(500).nullish()
+
+/**
+ * A thing is named in at least one language, and the other is never forced. `name` is never stored empty: with an
+ * Arabic name only it holds the Arabic, so every screen, paper and export has something to show.
+ */
+export const NameInEitherLanguage = z.string().trim().max(120).default('')
+export function inEitherLanguage<S extends z.ZodType<{ name: string; nameAr?: string | null | undefined }>>(
+  schema: S,
+): S {
+  return schema
+    .overwrite((v) => (v.name ? v : { ...v, name: v.nameAr?.trim().slice(0, 120) ?? '' }))
+    .refine((v) => v.name !== '', { path: ['name'], message: 'name_needed' })
+}
+/** What the English box of a form shows: empty while only the Arabic name is known, so it is asked again. */
+export const englishName = (named: { name: string; nameAr?: string | null | undefined }): string =>
+  named.name === named.nameAr ? '' : named.name
 export const Language = z.enum(['en', 'ar'])
 export const Ok = z.object({ ok: z.literal(true) })
 
