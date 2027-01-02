@@ -27,8 +27,33 @@ function consume(
   return { moves, micro }
 }
 
+/** What was already recorded under this key, as it was recorded. */
+async function savedBefore(ctx: Ctx, sendingKey: string) {
+  await ctx.lock(`stock.sending:${sendingKey}`)
+  const found = await ctx.tx
+    .selectFrom('stock.log')
+    .select(['ingredientId', 'menuItemId', 'qty'])
+    .where('sendingKey', '=', sendingKey)
+    .executeTakeFirst()
+  if (!found) return null
+  const ingredient = found.ingredientId ? (await ingredientIndex(ctx, [found.ingredientId]))[0] : undefined
+  const named = ingredient ?? (await itemIndex(ctx)).find((i) => i.id === found.menuItemId)
+  return {
+    ok: true as const,
+    already: {
+      name: named?.name ?? '',
+      nameAr: named?.nameAr ?? null,
+      qty: found.qty,
+      baseUnit: ingredient?.baseUnit ?? null,
+    },
+  }
+}
+
 /** Food thrown away, or eaten by the team. Takes the ingredients out of stock and records the value. */
 export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) {
+  // Before anything is judged: the stock may be short because of this very sending.
+  const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
+  if (before) return before
   if (input.placeId) await requirePlace(ctx, input.placeId)
   const book = await bookInUse(ctx)
   let parts: Map<string, number>
@@ -62,7 +87,7 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
   })
   await post(ctx, moves, day)
   await noteUsage(ctx, { ...input, id, day, valueMicro: micro, byName: ctx.actor.name })
-  return { ok: true as const }
+  return { ok: true as const, already: undefined }
 }
 
 /** The page of the waste book: what it was, why, who, and the loss for the accounts. */
@@ -92,6 +117,7 @@ export async function noteUsage(
       photoFileId: entry.photoFileId ?? null,
       byName: entry.byName,
       valueMicro: entry.valueMicro,
+      sendingKey: entry.sendingKey ?? null,
     })
     .execute()
   const valueFils = microToFils(entry.valueMicro)
@@ -112,6 +138,8 @@ export async function noteUsage(
 
 /** A batch of a prepared item: its ingredients leave stock, the batch comes in with its expiry date. */
 export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>) {
+  const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
+  if (before) return before
   if (input.placeId) await requirePlace(ctx, input.placeId)
   const [item] = await ingredientIndex(ctx, [input.ingredientId])
   if (!item) throw notFound('Ingredient')
@@ -177,6 +205,7 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
       qty: actual,
       byName: ctx.actor.name,
       valueMicro: value,
+      sendingKey: input.sendingKey ?? null,
     })
     .execute()
   // A batch that came out short is worth less than what went into it.
@@ -194,7 +223,7 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
     entityId: id,
     details: { name: item.name, qty: actual },
   })
-  return { ok: true as const }
+  return { ok: true as const, already: undefined }
 }
 
 export async function recentLog(ctx: Ctx): Promise<LogEntry[]> {

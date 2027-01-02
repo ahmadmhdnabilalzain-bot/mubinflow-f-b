@@ -1,6 +1,7 @@
 import { reservationsApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { bookingShortfall, bookingSpend } from '../../nightlife/index.ts'
+import { aheadOfBooking, cannotServe, idSeen } from '../application/ahead.ts'
 import {
   addToWaitlist,
   availability,
@@ -51,6 +52,9 @@ export function reservationsRoutes(implement: Implement): void {
   implement(api.guestLink, async (ctx, { params }) => ({ url: await manageLink(ctx, params.id) }))
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
   implement(api.addToWaitlist, (ctx, { body }) => addToWaitlist(ctx, body))
+  implement(api.aheadOfBooking, (ctx, { params }) => aheadOfBooking(ctx, params.id))
+  implement(api.aheadIdSeen, (ctx, { params, body }) => idSeen(ctx, params.id, body.document))
+  implement(api.aheadCannotServe, (ctx, { params, body }) => cannotServe(ctx, params.id, body))
   implement(api.orderSpend, async (ctx, { params }) => ({ spend: await bookingSpend(ctx, params.id) }))
   implement(api.shortfall, (ctx, { params, body }) =>
     bookingShortfall(ctx, params.id, body.action, body.reason),

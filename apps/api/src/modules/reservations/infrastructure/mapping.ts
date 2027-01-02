@@ -47,6 +47,7 @@ export const toReservation = (
   overbooked: r.overbooked,
   minSpendFils: Number(r.minSpendFils),
   aheadFils: Number(r.aheadFils),
+  ahead: r.aheadOrderId !== null,
   chosenByGuest: r.chosenByGuest,
   payBy: r.payBy,
   lateMinutes: r.lateMinutes,

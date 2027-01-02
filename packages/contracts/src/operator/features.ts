@@ -75,6 +75,9 @@ export function featuresOf(plan: PlanCode, addons: readonly AddonCode[]): PlanFe
  * when a new endpoint or page is in neither, so that nobody forgets to decide.
  */
 export const EVERY_PLAN_API: readonly string[] = [
+  // The venue's own address for guests is part of every plan. What it offers follows the booking and shop features.
+  '/public-page',
+  '/public-page-settings',
   '/identity',
   '/catalog',
   '/floor',
@@ -84,9 +87,6 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
-  // The venue's own front door for guests. What a plan leaves out is not offered on it.
-  '/public-page',
-  '/public-page-settings',
   '/tax',
   '/sync',
   '/operator',
@@ -125,6 +125,7 @@ const API_PATHS: [string, PlanFeature][] = [
   ['/channels', 'delivery'],
   ['/track', 'delivery'],
   ['/nightlife', 'nightlife'],
+  ['/public/nightlife', 'nightlife'],
   ['/segments/bakery', 'bakery'],
   ['/segments/beach', 'hotel'],
   ['/segments/beach-page', 'hotel'],
@@ -245,6 +246,8 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'settings/order-rules',
   'settings/people',
   'settings/printers',
+  'settings/public-page',
+  'v/:slug',
   'settings/servers',
   'settings/subscription',
   'setup',
@@ -330,6 +333,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['pos/weigh', 'bakery'],
   ['beach', 'hotel'],
   ['beach-book', 'hotel'],
+  ['tickets', 'nightlife'],
   ['hotel', 'hotel'],
   ['pos/room', 'hotel'],
   ['buffet', 'buffet'],

@@ -1,5 +1,7 @@
+import type { PriceChangeRow, PriceWhere } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { listBranches } from '../../identity/index.ts'
 import type { BranchFacts } from '../domain/checks.ts'
@@ -34,12 +36,16 @@ export interface PriceChange {
   optionName?: string | undefined
   oldFils: number | null
   newFils: number
+  /** For a price that is not the usual one: where it holds. */
+  where?: PriceWhere | undefined
 }
 
 export async function recordPrices(
   ctx: Ctx,
-  source: 'edit' | 'bulk' | 'import',
+  source: PriceChangeRow['source'],
   changes: readonly PriceChange[],
+  /** Who decided it, when that is not whoever is acting now: the planner of a change made on its day. */
+  byName: string = ctx.actor.name,
 ): Promise<void> {
   if (changes.length === 0) return
   await ctx.tx
@@ -55,8 +61,9 @@ export async function recordPrices(
         oldFils: c.oldFils,
         newFils: c.newFils,
         at: ctx.now.toISOString(),
-        byName: ctx.actor.name,
+        byName,
         source,
+        place: c.where ? json(c.where) : null,
       })),
     )
     .execute()

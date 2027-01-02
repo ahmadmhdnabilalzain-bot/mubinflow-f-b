@@ -9,7 +9,12 @@ import { keepingLiveMenusLawful } from './checks.ts'
 import { lockMenus, menuChanged, type PriceChange, recordPrices } from './shared.ts'
 
 /** Makes one change to many items. Returns how many it touched. */
-async function apply(ctx: Ctx, itemIds: readonly string[], changes: ItemChanges): Promise<number> {
+async function apply(
+  ctx: Ctx,
+  itemIds: readonly string[],
+  changes: ItemChanges,
+  plannedBy?: string,
+): Promise<number> {
   const items = await ctx.tx
     .selectFrom('catalog.item')
     .select(['id', 'name', 'priceFils', 'diets', 'soldBy'])
@@ -45,8 +50,11 @@ async function apply(ctx: Ctx, itemIds: readonly string[], changes: ItemChanges)
     // Taking a dish away can empty a set menu that is not among the items named here, so look at everything.
     changes.status ? undefined : () => itemIds,
   )
-  await recordPrices(ctx, 'bulk', prices)
-  await ctx.audit('catalog.items_changed', { details: { count: items.length, changes } })
+  await recordPrices(ctx, plannedBy ? 'planned' : 'bulk', prices, plannedBy)
+  await ctx.audit(plannedBy ? 'catalog.planned_applied' : 'catalog.items_changed', {
+    // The name is what the activity log shows under the entry.
+    details: { count: items.length, changes, ...(plannedBy ? { name: plannedBy } : {}) },
+  })
   await menuChanged(ctx)
   return items.length
 }
@@ -80,10 +88,19 @@ export async function editItems(ctx: Ctx, input: z.output<typeof ItemsEdit>) {
   if (`${input.onDate} ${input.atTime ?? '00:00'}` <= now) {
     throw invalid('date_passed', 'Choose a time to come, or change them now')
   }
+  // Sent again because the answer was lost: it is already waiting.
+  const sent = input.requestId
+    ? await ctx.tx
+        .selectFrom('catalog.plannedChange')
+        .select(['status', 'itemIds'])
+        .where('id', '=', input.requestId)
+        .executeTakeFirst()
+    : undefined
+  if (sent && sent.status !== 'cancelled') return { changed: sent.itemIds.length, planned: true }
   await ctx.tx
     .insertInto('catalog.plannedChange')
     .values({
-      id: ctx.newId(),
+      id: (!sent && input.requestId) || ctx.newId(),
       companyId: ctx.companyId,
       onDate: input.onDate,
       atTime: input.atTime,
@@ -175,7 +192,7 @@ export async function applyDueChanges(ctx: Ctx): Promise<void> {
     await sql`savepoint planned_change`.execute(ctx.tx)
     let failure: string | null = null
     try {
-      await apply(ctx, change.itemIds, change.changes as ItemChanges)
+      await apply(ctx, change.itemIds, change.changes as ItemChanges, change.byName)
       await sql`release savepoint planned_change`.execute(ctx.tx)
     } catch (error) {
       // Only what the rules refuse is set aside. Anything else is tried again next time.

@@ -5,6 +5,16 @@ import { LIMITS } from '../domain/guest.ts'
 import { cancelOrder } from './orders.ts'
 import { hasPayments, loadState, lockOrder } from './state.ts'
 
+/** Holds an order another module opened to be paid by a moment, after which it is given up like any unpaid one. */
+export async function payOrderBy(ctx: Ctx, orderId: string, payBy: string): Promise<void> {
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ payBy })
+    .where('id', '=', orderId)
+    .where('branchId', '=', ctx.branch)
+    .execute()
+}
+
 /**
  * Gives up orders that were to be paid first and were not. The payment pages are closed before anything is cancelled,
  * so a guest who paid in the last moment gets their food, and money that arrives after that is written down for a

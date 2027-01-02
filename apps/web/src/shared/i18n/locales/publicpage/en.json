@@ -47,5 +47,7 @@
   "guest.nothing": "Nothing can be ordered or booked here at the moment.",
   "guest.gone": "This page is not available",
   "errors.page_name_taken": "This name is already in use. Choose another.",
-  "audit.saved": "Public page saved"
+  "audit.saved": "Public page saved",
+  "guest.yours": "Your bookings",
+  "guest.booking": "{date} at {time} · {people} guests"
 }
