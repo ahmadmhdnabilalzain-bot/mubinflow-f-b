@@ -40,14 +40,15 @@ const dish = (over: Partial<Record<keyof GuestItem, unknown>> = {}) =>
   }) as unknown as GuestItem
 
 describe('the plus beside a dish', () => {
-  it('puts in at once what needs no choice, with the usual answers and the fewest', () => {
+  it('puts in at once what has nothing to choose, with the fewest it is ordered in', () => {
     expect(quickLine(dish(), [])).toEqual({ menuItemId: 'karak', qty: 1000, options: [] })
-    const usual = dish({ minQty: 2, groups: [group('milk', 1, [option('full', true), option('oat')])] })
-    expect(quickLine(usual, [])).toMatchObject({ qty: 2000, options: [{ optionId: 'full', qty: 1 }] })
+    const extras = dish({ minQty: 2, groups: [group('extra', 0, [option('shot'), option('syrup')])] })
+    expect(quickLine(extras, [])).toEqual({ menuItemId: 'karak', qty: 2000, options: [] })
   })
 
-  it('opens the dish first when something must be chosen, or there is a warning to read', () => {
-    expect(quickLine(dish({ groups: [group('size', 1, [option('small'), option('large')])] }), [])).toBeNull()
+  it('opens the dish first when there is a choice, even with a usual answer, or a warning to read', () => {
+    const size = group('size', 1, [option('small', true), option('large')])
+    expect(quickLine(dish({ groups: [size] }), [])).toBeNull()
     expect(quickLine(dish(), ['milk'])).toBeNull()
     expect(quickLine(dish({ substituteAllergens: ['soy'] }), [])).toBeNull()
     expect(quickLine(dish({ needsId: true }), [])).toBeNull()

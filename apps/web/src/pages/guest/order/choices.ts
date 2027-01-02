@@ -54,16 +54,18 @@ export const least = (item: GuestItem) => (item.soldBy === 'portion' ? (item.min
 export const orderable = (item: GuestItem) => !item.soldOut && !item.askStaff && item.priced !== false
 
 /**
- * What goes into the basket at a tap of the plus. Null when the dish's own sheet has to open first: something must be
- * chosen that has no usual answer, or the guest has to read a warning before it goes in.
+ * What goes into the basket at a tap of the plus. Null when the dish's own sheet has to open first: there is something
+ * to choose, such as a size, even one with a usual answer, or the guest has to read a warning before it goes in.
+ * Extras and things left off are not a choice that has to be made.
  */
 export function quickLine(item: GuestItem, allergies: readonly Allergen[]): GuestLineInput | null {
   const picked = defaults(item)
+  const toChoose = asked(item, picked).some((g) => g.min > 0)
   const warned =
     item.needsId ||
     (item.substituteAllergens?.length ?? 0) > 0 ||
     allergies.some((a) => item.allergens.includes(a))
   // A set menu is put together by the guest.
-  if (warned || item.comboSteps.length > 0 || !complete(item, picked)) return null
+  if (warned || toChoose || item.comboSteps.length > 0) return null
   return { menuItemId: item.id, qty: least(item) * 1000, options: optionsOf(item, picked) }
 }

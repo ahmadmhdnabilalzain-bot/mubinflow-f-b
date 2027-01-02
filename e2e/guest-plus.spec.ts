@@ -1,6 +1,6 @@
 import { catalogApi, floorApi, orderingApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test } from './support/fixtures.ts'
-import { stockVenue } from './support/venue.ts'
+import { addSimpleDish, stockVenue } from './support/venue.ts'
 
 /** Set MF_LOOK to a folder to keep pictures of these journeys and look at them. */
 const PHONE = { width: 390, height: 844 }
@@ -9,11 +9,14 @@ for (const arabic of [false, true]) {
   const w = arabic
     ? {
         latte: 'لاتيه',
+        coffee: 'إسبريسو',
         pizza: 'مارغريتا',
         set: 'وجبة الغداء',
         steak: 'ستيك بالوزن',
         add: (n: string) => `أضف ${n}`,
-        more: /لاتيه/,
+        more: (n: string) => `أكثر بواحد من ${n}`,
+        less: (n: string) => `أقل بواحد من ${n}`,
+        add_line: /^أضف ·/,
         edit: (n: string) => `عدّل ${n}`,
         note: 'ملاحظة على هذا الطبق',
         save: /^حفظ/,
@@ -24,11 +27,14 @@ for (const arabic of [false, true]) {
       }
     : {
         latte: 'Latte',
+        coffee: 'Espresso',
         pizza: 'Margherita',
         set: 'Lunch set',
         steak: 'Steak by weight',
         add: (n: string) => `Add ${n}`,
-        more: /Latte/,
+        more: (n: string) => `One more ${n}`,
+        less: (n: string) => `One less ${n}`,
+        add_line: /^Add ·/,
         edit: (n: string) => `Edit ${n}`,
         note: 'A note about this dish',
         save: /^Save/,
@@ -43,34 +49,40 @@ for (const arabic of [false, true]) {
   }) => {
     const company = await signUp(page)
     const { tables, menu } = await stockVenue(company)
+    await addSimpleDish(company, menu, { name: 'Espresso', nameAr: 'إسبريسو', priceFils: 1_200 })
     const cards = await api(page.request, floorApi.qrCards, { branchId: company.branchId })
     const address = new URL(cards.find((c) => c.tableId === tables.T1)?.url ?? '').pathname
     const context = await browser.newContext({ viewport: PHONE, locale: arabic ? 'ar-AE' : 'en-AE' })
     const guest = await context.newPage()
     await guest.goto(address)
     const plus = (name: string) => guest.getByRole('button', { name: w.add(name), exact: true })
-    await expect(plus(w.latte)).toBeVisible()
-    const box = await plus(w.latte).boundingBox()
+    await expect(plus(w.coffee)).toBeVisible()
+    const box = await plus(w.coffee).boundingBox()
     expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(48)
+    // Beside the name, not at the foot of the row.
+    const name = await guest.getByRole('button', { name: new RegExp(`^${w.coffee}`) }).boundingBox()
+    expect((box?.y ?? 0) - (name?.y ?? 0)).toBeLessThan(20)
     // Weighed by a person: no plus.
     await expect(plus(w.steak)).toHaveCount(0)
     await expectGoodPage(guest)
 
-    // Nothing has to be chosen: in at once, and the plus becomes minus, number, plus.
-    await plus(w.latte).click()
+    // Nothing has to be chosen: in at once, with the number and a minus under the plus.
+    await plus(w.coffee).click()
     const dialog = guest.getByRole('dialog')
     await expect(dialog).toHaveCount(0)
     const row = guest
       .getByRole('listitem')
-      .filter({ has: guest.getByRole('button', { name: w.edit(w.latte) }) })
+      .filter({ has: guest.getByRole('button', { name: w.edit(w.coffee) }) })
     const qty = row.getByRole('status', { name: w.quantity })
     await expect(qty).toHaveText('1')
-    const buttons = row.getByRole('button', { name: w.more })
-    await buttons.last().click()
+    await row.getByRole('button', { name: w.more(w.coffee) }).click()
     await expect(qty).toHaveText('2')
-    // Row, edit, minus, plus: minus is the second from the end.
-    await buttons.nth((await buttons.count()) - 2).click()
+    await row.getByRole('button', { name: w.less(w.coffee) }).click()
     await expect(qty).toHaveText('1')
+
+    // A milk to choose, even with a usual one: the dish opens first.
+    await plus(w.latte).click()
+    await dialog.getByRole('button', { name: w.add_line }).click()
 
     // A set meal is put together first.
     await plus(w.set).click()
@@ -79,6 +91,7 @@ for (const arabic of [false, true]) {
 
     // "Edit" opens the dish with what was chosen, for a note.
     await plus(w.pizza).click()
+    await dialog.getByRole('button', { name: w.add_line }).click()
     await guest.getByRole('button', { name: w.edit(w.pizza) }).click()
     await dialog.getByLabel(w.note).fill('no basil')
     await dialog.getByRole('button', { name: w.save }).click()

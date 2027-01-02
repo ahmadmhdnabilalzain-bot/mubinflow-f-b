@@ -75,6 +75,7 @@ export function Menu({
                     signs={signsOf(item, chosen)}
                     onPick={() => onPick(item)}
                     add={basket && orderable(item) ? <Add item={item} basket={basket} /> : null}
+                    edit={basket && orderable(item) ? <Edit item={item} basket={basket} /> : null}
                   />
                 </li>
               ) : null
@@ -121,8 +122,10 @@ function Dish({
   signs,
   onPick,
   add,
+  edit,
 }: {
   add: ReactNode
+  edit: ReactNode
   item: GuestItem
   items: ReadonlyMap<string, GuestItem>
   price: (fils: number) => string
@@ -135,7 +138,7 @@ function Dish({
   const description = (x.lang === 'ar' && item.descriptionAr) || item.description
   const contains = containsText(x, contained(item, items))
   return (
-    <div className="flex h-full flex-wrap items-end">
+    <div className="flex h-full flex-wrap content-between items-start">
       <button
         type="button"
         onClick={onPick}
@@ -199,6 +202,7 @@ function Dish({
         )}
       </button>
       {add}
+      {edit}
     </div>
   )
 }
@@ -213,57 +217,55 @@ export interface Basket {
 
 const ROUND = 'grid size-12 shrink-0 place-items-center rounded-control text-2xl font-semibold'
 
-/** A plus at the end of the row. Once the dish is in, minus, number and plus on a line of their own. */
+/** The plus stands beside the name and stays there. Once the dish is in, the number and a minus stand under it. */
 function Add({ item, basket }: { item: GuestItem; basket: Basket }) {
   const x = useText()
   const qty = basket.qty(item)
   const name = x.name(item)
-  if (qty === 0) {
-    return (
-      <div className="pe-3 pb-3">
-        <button
-          type="button"
-          aria-label={x.t('add_dish', { name })}
-          onClick={() => basket.add(item)}
-          className={cx(ROUND, 'bg-brand text-on-brand')}
-        >
-          +
-        </button>
-      </div>
-    )
-  }
   return (
-    <div className="flex w-full items-center justify-between gap-2 px-3 pb-3">
+    <div className="flex shrink-0 flex-col items-center gap-1 pe-3 pt-3 pb-1">
       <button
         type="button"
-        aria-label={x.t('edit_dish', { name })}
+        aria-label={x.t(qty === 0 ? 'add_dish' : 'more_of', { name })}
+        disabled={qty >= 20}
+        onClick={() => (qty === 0 ? basket.add(item) : basket.more(item))}
+        className={cx(ROUND, 'bg-brand text-on-brand disabled:opacity-50')}
+      >
+        +
+      </button>
+      {qty > 0 && (
+        <>
+          <output aria-label={x.t('quantity')} className="text-lg font-semibold num">
+            {qty}
+          </output>
+          <button
+            type="button"
+            aria-label={x.t('less_of', { name })}
+            onClick={() => basket.less(item)}
+            className={cx(ROUND, 'border border-line')}
+          >
+            −
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** For options and a note, once the dish is in the basket. */
+function Edit({ item, basket }: { item: GuestItem; basket: Basket }) {
+  const x = useText()
+  if (basket.qty(item) === 0) return null
+  return (
+    <div className="w-full px-3 pb-2">
+      <button
+        type="button"
+        aria-label={x.t('edit_dish', { name: x.name(item) })}
         onClick={() => basket.edit(item)}
-        className="min-h-12 px-2 font-semibold text-brand underline underline-offset-2"
+        className="min-h-12 pe-4 font-semibold text-brand underline underline-offset-2"
       >
         {x.t('edit')}
       </button>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-label={x.t('less_of', { name })}
-          onClick={() => basket.less(item)}
-          className={cx(ROUND, 'border border-line')}
-        >
-          −
-        </button>
-        <output aria-label={x.t('quantity')} className="min-w-8 text-center text-lg font-semibold num">
-          {qty}
-        </output>
-        <button
-          type="button"
-          aria-label={x.t('more_of', { name })}
-          disabled={qty >= 20}
-          onClick={() => basket.more(item)}
-          className={cx(ROUND, 'bg-brand text-on-brand disabled:opacity-50')}
-        >
-          +
-        </button>
-      </div>
     </div>
   )
 }
