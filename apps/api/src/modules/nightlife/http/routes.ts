@@ -13,6 +13,7 @@ import { nightReport } from '../application/report.ts'
 import { saveSettings, settingsView } from '../application/settings.ts'
 import * as shisha from '../application/shisha.ts'
 import * as tabs from '../application/tabs.ts'
+import * as terminal from '../application/terminal-tasks.ts'
 import { findTicket } from '../application/ticket-code.ts'
 import * as sale from '../application/ticket-sale.ts'
 import * as online from '../application/tickets-online.ts'
@@ -89,7 +90,8 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.keepTab, (ctx, { params, body }) => done(closing.keepTab(ctx, params.id, body.reason)))
   implement(api.closeTab, (ctx, { params }) => closing.closeTab(ctx, params.id))
   implement(api.tillOpenTabs, (ctx) => closing.tillOpenTabs(ctx))
-  implement(api.terminalTasks, (ctx, { params }) => tabs.terminalTasks(ctx, params.id))
+  implement(api.terminalTasks, (ctx) => terminal.terminalTasks(ctx))
+  implement(api.terminalTaskDone, (ctx, { params }) => done(terminal.terminalTaskDone(ctx, params.id)))
   implement(api.writeOffTab, (ctx, { params, body }) => closing.writeOffTab(ctx, params.id, body.reason))
   implement(api.walkOut, (ctx, { params, body }) => tabs.walkOut(ctx, params.id, body.approvalCode || null))
   implement(api.collectDebt, (ctx, { params, body }) => done(tabs.collectDebt(ctx, params.id, body)))

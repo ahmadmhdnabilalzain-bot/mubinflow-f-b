@@ -13,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import {
   type LineRequest,
   lineAmount,
@@ -22,6 +23,7 @@ import {
   returnPortions,
   takePortions,
 } from '../../catalog/index.ts'
+import { mayServe, porkStatusHere } from '../../compliance/index.ts'
 import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { bringAllergensUpToDate } from './allergens.ts'
@@ -124,6 +126,23 @@ export async function priceLines(
     })
     resolved = await resolveLines(ctx, { ...who, lines: requests })
   }
+  // An extra made with pork or alcohol, by its recipe, makes the dish one that holds it.
+  const extras = (await recipeMarks(ctx)).options
+  for (const line of resolved) {
+    for (const dish of [line, ...line.parts]) {
+      const added = dish.options.flatMap((o) => extras.get(o.optionId ?? '') ?? [])
+      if (added.length === 0) continue
+      dish.item = {
+        ...dish.item,
+        containsPork: dish.item.containsPork || added.some((a) => a.pork),
+        containsAlcohol: dish.item.containsAlcohol || added.some((a) => a.alcohol),
+      }
+    }
+  }
+  if (resolved.some((l) => [l, ...l.parts].some((d) => d.item.containsPork))) {
+    const pork = await porkStatusHere(ctx)
+    if (pork !== 'allowed') throw invalid(`pork_${pork}`, 'Pork may not be sold here')
+  }
   const known = knownAllergies(order, [
     ...(guest?.allergies.map((a) => a.allergen) ?? []),
     ...(options.alsoAllergic ?? []),
@@ -147,13 +166,20 @@ export async function priceLines(
     throw conflict('allergy', 'This contains something the guest is allergic to', { lines: unconfirmed })
   }
 
+  // The age alcohol is served from in this branch.
+  const drinks = resolved.some((line) => [line, ...line.parts].some((d) => d.item.containsAlcohol))
+  const drinkingAge = drinks ? (await mayServe(ctx, { kind: 'alcohol' })).minAge : SERVING.alcohol.minAge
+
   const lines = resolved.map((line, i): Priced => {
     const input = inputs[i] as LineInput
     const dishes = [line, ...line.parts]
-    // An item saved with a lower age than the law's is still served from the law's.
-    const ages = dishes.flatMap((d) =>
-      d.item.containsAlcohol ? Math.max(d.item.minAge ?? 0, SERVING.alcohol.minAge) : (d.item.minAge ?? []),
-    )
+    // An item saved with a lower age than the law's is still served from the law's. Only an age above the federal one
+    // is the item's own wish, and is kept where the branch may serve younger.
+    const ages = dishes.flatMap((d) => {
+      if (!d.item.containsAlcohol) return d.item.minAge ?? []
+      const own = d.item.minAge ?? 0
+      return own > SERVING.alcohol.minAge ? own : drinkingAge
+    })
     const found = conflicts[i] ?? []
     return {
       ...(input.key ? { clientKey: input.key } : {}),
@@ -647,7 +673,8 @@ export function asInput(
       menuItemId: p.menuItemId,
       options: chosen(p.options),
     })),
-    openPriceFils: line.soldBy === 'open' ? line.unitPriceFils : undefined,
+    // Taken only where a person typed it: an open amount, or a market price not set today.
+    openPriceFils: line.unitPriceFils,
     seat: line.seat,
     course: line.course,
     note: line.note,

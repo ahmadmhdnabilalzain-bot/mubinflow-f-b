@@ -1,23 +1,37 @@
 import { nightlifeApi, type TerminalTask } from '@mubinflow/contracts'
-import { useApi } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog } from '@/shared/ui'
+import { Button, useErrorText, useToast } from '@/shared/ui'
 
 /** What to do by hand on a card terminal that is not connected, with the amount and the code to type. */
-export function TerminalTasks({ tasks }: { tasks: readonly TerminalTask[] }) {
+export function TerminalTasks({
+  tasks,
+  onDone,
+}: {
+  tasks: readonly (TerminalTask & { id?: string })[]
+  onDone?: (id: string) => void
+}) {
   const t = useT('nightlife')
   const format = useFormat()
   if (tasks.length === 0) return null
   return (
     <div className="rounded-card border-2 border-brand bg-surface p-3 text-start" role="alert">
+      <h2 className="font-semibold text-ink-soft">{t('terminal.title')}</h2>
       <ul className="grid gap-2">
         {tasks.map((task) => (
-          <li key={`${task.action}-${task.code}`} className="text-lg font-semibold">
-            {t(`terminal.${task.action}`, { amount: format.money(task.amountFils), code: task.code })}
-            <span className="block text-sm font-normal text-ink-soft">
-              <bdi>{task.name}</bdi>
+          <li key={task.id ?? task.code} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-lg font-semibold">
+              {t(`terminal.${task.action}`, { amount: format.money(task.amountFils), code: task.code })}
+              <span className="block text-sm font-normal text-ink-soft">
+                <bdi>{task.name}</bdi>
+              </span>
             </span>
+            {onDone && task.id && (
+              <Button size="lg" variant="secondary" onClick={() => onDone(task.id as string)}>
+                {t('terminal.done')}
+              </Button>
+            )}
           </li>
         ))}
       </ul>
@@ -25,34 +39,22 @@ export function TerminalTasks({ tasks }: { tasks: readonly TerminalTask[] }) {
   )
 }
 
-/** Stays until somebody says they have seen to it. */
-export function TerminalTasksDialog({
-  tasks,
-  onClose,
-}: {
-  tasks: readonly TerminalTask[]
-  onClose: () => void
-}) {
-  const t = useT('nightlife')
+/**
+ * On the bar and the till: everything still owed to the terminal. Read from the server, so it is there after a lost
+ * answer or a reload, and it stays until somebody says it is done.
+ */
+export function PendingTerminalTasks() {
+  const toast = useToast()
+  const errorText = useErrorText('nightlife')
+  const tasks = useApi(nightlifeApi.terminalTasks, { live: ['nightlife'] })
+  const done = useAction(nightlifeApi.terminalTaskDone, { refreshes: [nightlifeApi.terminalTasks] })
+  if (!tasks.data?.length) return null
   return (
-    <Dialog
-      open={tasks.length > 0}
-      onClose={onClose}
-      size="sm"
-      title={t('terminal.title')}
-      footer={
-        <Button size="lg" onClick={onClose}>
-          {t('terminal.done')}
-        </Button>
-      }
-    >
-      <TerminalTasks tasks={tasks} />
-    </Dialog>
+    <div className="mb-3">
+      <TerminalTasks
+        tasks={tasks.data}
+        onDone={(id) => done.mutate({ params: { id } }, { onError: (e) => toast('error', errorText(e)) })}
+      />
+    </div>
   )
-}
-
-/** On the pay screen once a bill is paid: the holds of its tab. */
-export function OrderTerminalTasks({ orderId }: { orderId: string }) {
-  const tasks = useApi(nightlifeApi.terminalTasks, { params: { id: orderId } })
-  return <TerminalTasks tasks={tasks.data ?? []} />
 }

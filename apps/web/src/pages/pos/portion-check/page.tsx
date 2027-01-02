@@ -6,7 +6,7 @@ import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, EmptyState, QueryView, SelectField, TextField, useErrorText } from '@/shared/ui'
+import { Button, EmptyState, QueryView, ScreenBody, SelectField, TextField, useErrorText } from '@/shared/ui'
 
 /** A plate on the scale at the pass: which dish, what is weighed, who cooked, and the figure. */
 export default function WeighPage() {
@@ -15,7 +15,7 @@ export default function WeighPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('weigh.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <ScreenBody>
         <div className="mx-auto grid max-w-xl gap-4 p-4">
           <p className="text-ink-soft">{t('weigh.intro')}</p>
           <QueryView query={choices}>
@@ -28,7 +28,7 @@ export default function WeighPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

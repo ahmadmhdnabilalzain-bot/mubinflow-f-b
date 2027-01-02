@@ -207,3 +207,24 @@ export async function check(venue: Venue, tally: Tally): Promise<void> {
   const stillOwed = owed.reduce((s, o) => s + o.owedFils, 0)
   expect(Number(methods.totals[amountAt]) - stillOwed, 'report by way of paying').toBe(net('total'))
 }
+
+/** The year is closed as the accountant would: January's figures stay, and February starts from nothing. */
+export async function checkYearEnd(venue: Venue, who: Client = venue.company.owner) {
+  const january = { from: FROM, to: CLOSED }
+  const before = await who.call(ledgerApi.statements, { query: january })
+  const settings = await who.call(ledgerApi.settings)
+  await who.call(ledgerApi.saveSettings, { body: { ...settings, yearEndMonth: 1 } })
+  venue.clock.set('2027-02-02T08:00:00Z')
+  const accountant = await venue.accountant()
+  await accountant.call(ledgerApi.closeYear, { body: { yearEnd: CLOSED } })
+  await venue.settle()
+  const after = await accountant.call(ledgerApi.statements, { query: january })
+  expect(after.profitFils, 'profit of the closed year').toBe(before.profitFils)
+  expect(after.profitAndLoss, 'its profit and loss').toEqual(before.profitAndLoss)
+  const february = await accountant.call(ledgerApi.statements, {
+    query: { from: '2027-02-01', to: '2027-02-02' },
+  })
+  expect(february.profitFils, 'profit of the new year so far').toBe(0)
+  const total = february.trialBalance.reduce((sum, a) => sum + a.debitFils - a.creditFils, 0)
+  expect(total, 'books balance after the close').toBe(0)
+}

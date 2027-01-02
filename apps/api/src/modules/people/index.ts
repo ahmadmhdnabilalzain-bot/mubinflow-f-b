@@ -6,14 +6,16 @@ import {
   noteCreditNote,
   noteReturnedTip,
   noteSale,
+  remindEmiratisation,
   remindExpiringDocuments,
   remindOpenTasks,
   remindWages,
 } from './application/reminders.ts'
 import { peopleRoutes } from './http/routes.ts'
 
-export { type StaffToday, staffToday } from './application/attendance.ts'
 /** The only file other modules may import from people. */
+export { underAlcoholAge } from './application/age.ts'
+export { type StaffToday, staffToday } from './application/attendance.ts'
 export { holidaysOf } from './application/common.ts'
 export { takeBackImportedStaff } from './application/import.ts'
 export { addPay, listStaff, saveStaff } from './application/staff.ts'
@@ -42,6 +44,7 @@ export const peopleModule: AppModule = {
       run: remindExpiringDocuments,
     },
     { name: 'people.wages_due', every: { day: '08:00' }, each: 'company', run: remindWages },
+    { name: 'people.emiratisation', every: { day: '08:30' }, each: 'company', run: remindEmiratisation },
     {
       name: 'people.applicants_forgotten',
       every: { day: '03:00' },

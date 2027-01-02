@@ -1,4 +1,6 @@
-import type { CorporateTax, ExportFormat } from '@mubinflow/contracts'
+import { type CorporateTax, CorporateTaxProfile, type ExportFormat } from '@mubinflow/contracts'
+import { addDays, localDate } from '@mubinflow/core'
+import { CORPORATE_TAX } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { corporateTax } from '../domain/corporate-tax.ts'
@@ -21,13 +23,65 @@ export async function corporateTaxPaper(ctx: Ctx, year: number, addBackFils: num
   const current = await income(year)
   let earlier = 0
   for (let y = 2023; y < year; y++) earlier = Math.max(earlier, revenue(await income(y)))
-  return corporateTax({
+  const profile = await corporateTaxProfile(ctx)
+  const paper = corporateTax({
     year,
     revenueFils: revenue(current),
     earlierRevenueFils: earlier,
     // Profit before corporate tax itself.
     profitFils: current.filter((b) => b.code !== '7100').reduce((s, b) => s + b.credit - b.debit, 0),
     addBackFils,
+    freeZonePerson: profile.freeZonePerson === 'yes',
+    taxGroup: profile.taxGroup === 'yes',
+  })
+  return { ...paper, profile }
+}
+
+const PROFILE_KEY = 'ledger.corporate_tax'
+
+export const corporateTaxProfile = (ctx: Ctx): Promise<CorporateTaxProfile> =>
+  ctx.setting(PROFILE_KEY, CorporateTaxProfile, {
+    freeZonePerson: 'unasked',
+    taxGroup: 'unasked',
+    filedYears: [],
+  })
+
+export async function saveCorporateTaxProfile(
+  ctx: Ctx,
+  input: CorporateTaxProfile,
+): Promise<CorporateTaxProfile> {
+  within(ctx, 'ledger.manage', null)
+  const saved = { ...input, filedYears: [...new Set(input.filedYears)].sort() }
+  await ctx.saveSetting(PROFILE_KEY, saved, null)
+  await ctx.audit('ledger.corporate_tax_profile_saved', { details: saved })
+  await ctx.live('ledger', { branchId: null })
+  return saved
+}
+
+/**
+ * Runs daily: the corporate tax return and payment are due nine months after the year. Said two months ahead, and
+ * every month once late. The year is the calendar year, as on the working paper.
+ */
+export async function watchCorporateTax(ctx: Ctx): Promise<void> {
+  const today = localDate(ctx.now)
+  const year = Number(today.slice(0, 4)) - 1
+  // The tax started with periods from June 2023: 2024 is the first calendar year.
+  if (year < 2024 || (await corporateTaxProfile(ctx)).filedYears.includes(year)) return
+  const end = new Date(Date.UTC(year, 12 + CORPORATE_TAX.filingMonths, 0)).toISOString().slice(0, 10)
+  if (today < addDays(end, -60)) return
+  const traded = (await balances(ctx, { from: `${year}-01-01`, to: `${year}-12-31` })).some(
+    (b) => b.type === 'income' && b.credit !== b.debit,
+  )
+  if (!traded) return
+  const late = today > end
+  await ctx.notify({
+    kind: 'ledger.corporate_tax_due',
+    severity: late ? 'critical' : 'warning',
+    params: { year, date: end },
+    link: '/money/accounts',
+    permission: 'ledger.manage',
+    branchId: null,
+    dedupeKey: `corporate-tax:${year}:${late ? today.slice(0, 7) : 'due'}`,
   })
 }
 

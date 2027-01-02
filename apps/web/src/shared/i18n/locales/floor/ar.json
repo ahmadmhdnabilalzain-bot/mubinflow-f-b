@@ -209,5 +209,13 @@
   "errors.already_approved": "يرى الضيوف هذه الصورة بالفعل.",
   "audit.picture_added": "إضافة صورة",
   "audit.picture_removed": "حذف صورة",
-  "audit.picture_approved": "عرض صورة مُنشأة للضيوف"
+  "audit.picture_approved": "عرض صورة مُنشأة للضيوف",
+  "area.sun": "الشمس على الطاولات",
+  "area.sun_from": "من",
+  "area.sun_to": "إلى",
+  "area.noise": "مستوى الصوت",
+  "area.noise_unsaid": "غير محدد",
+  "area.noise.quiet": "هادئ",
+  "area.noise.lively": "حيوي",
+  "area.noise.loud": "صاخب"
 }

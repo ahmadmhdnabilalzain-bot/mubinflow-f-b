@@ -721,8 +721,21 @@ export const CorporateTax = z.object({
   rateBp: z.int(),
   taxFils: z.int(),
   needsAudit: z.boolean(),
+  /** What the business answered about itself. Asked, never guessed. */
+  profile: z.lazy(() => CorporateTaxProfile).optional(),
 })
 export type CorporateTax = z.infer<typeof CorporateTax>
+
+const Asked = z.enum(['unasked', 'yes', 'no'])
+export const CorporateTaxProfile = z.object({
+  /** A Qualifying Free Zone Person gets no small business relief and needs audited accounts. */
+  freeZonePerson: Asked,
+  /** The companies file corporate tax as one tax group, which needs audited accounts. */
+  taxGroup: Asked,
+  /** Years whose return was marked as filed. */
+  filedYears: z.array(z.int()),
+})
+export type CorporateTaxProfile = z.infer<typeof CorporateTaxProfile>
 
 export const BudgetRow = z.object({
   group: z.enum(['sales', 'food', 'staff', 'other']),
@@ -1157,6 +1170,16 @@ export const ledgerApi = {
     access: 'ledger.manage',
     body: LedgerSettings,
     response: LedgerSettings,
+  }),
+  saveCorporateTaxProfile: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/ledger/corporate-tax/profile',
+    summary: 'Free zone and tax group answers, and the years already filed',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: CorporateTaxProfile,
+    response: CorporateTaxProfile,
   }),
   corporateTax: endpoint({
     only: 'cloud',

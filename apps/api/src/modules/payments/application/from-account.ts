@@ -1,7 +1,8 @@
 import type { PaymentMethod } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict } from '../../../platform/errors.ts'
+import { conflict, invalid } from '../../../platform/errors.ts'
 import { checkForPayment } from '../../ordering/index.ts'
+import { lockDeposit, openDeposits } from './deposits.ts'
 import { bookMoney, findPayment, lockCheckMoney, payCheck } from './money.ts'
 import { takable } from './pay.ts'
 import { saveReceipt } from './receipts.ts'
@@ -83,7 +84,9 @@ export async function receiveForAccount(
 
 export interface ReceivedMoney {
   paymentId: string
-  method: Extract<PaymentMethod, 'cash' | 'card' | 'bank_transfer'>
+  method: Extract<PaymentMethod, 'cash' | 'card' | 'bank_transfer' | 'deposit'>
+  /** With method deposit: the money already held that pays this. */
+  depositId?: string
   amountFils: number
   detail: string
   /** What the money belongs to. Refunds of the invoice look for the money here. */
@@ -100,7 +103,15 @@ export interface ReceivedMoney {
 export async function receivePayment(ctx: Ctx, input: ReceivedMoney): Promise<void> {
   if (await findPayment(ctx, input.paymentId)) return
   const shift = input.method === 'cash' ? await requireShift(ctx) : await myShift(ctx)
-  const { invoiceId, referenceId, ...money } = input
+  const { invoiceId, referenceId, depositId, ...money } = input
+  if (money.method === 'deposit') {
+    if (!depositId) throw invalid('deposit_required', 'Choose the deposit')
+    await lockDeposit(ctx, depositId)
+    const [deposit] = await openDeposits(ctx, depositId)
+    if (!deposit || deposit.leftFils < money.amountFils) {
+      throw invalid('deposit_too_small', 'There is not enough left of this deposit')
+    }
+  }
   await bookMoney(
     ctx,
     {
@@ -110,6 +121,7 @@ export async function receivePayment(ctx: Ctx, input: ReceivedMoney): Promise<vo
       checkId: referenceId,
       staffId: ctx.actor.id,
       shiftId: shift?.id ?? null,
+      ...(depositId ? { valueAccountId: depositId } : {}),
     },
     { invoiceId },
   )

@@ -22,7 +22,13 @@ import { addLoan, listLoans, payInstalment, settleLoan } from '../application/lo
 import { moneyBalances, transfer } from '../application/money.ts'
 import { monthEnd } from '../application/month-end.ts'
 import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../application/payables.ts'
-import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
+import {
+  budget,
+  corporateTaxPaper,
+  exportJournal,
+  saveBudget,
+  saveCorporateTaxProfile,
+} from '../application/planning.ts'
 import { answerQuestion, askAboutEntry, entryQuestions } from '../application/questions.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
@@ -132,6 +138,7 @@ export function ledgerRoutes(implement: Implement): void {
   implement(ledgerApi.corporateTax, (ctx, { query }) =>
     corporateTaxPaper(ctx, query.year, query.addBackFils ?? 0),
   )
+  implement(ledgerApi.saveCorporateTaxProfile, (ctx, { body }) => saveCorporateTaxProfile(ctx, body))
   implement(ledgerApi.budget, (ctx, { query }) => budget(ctx, query.month, query.branchId))
   implement(ledgerApi.saveBudget, async (ctx, { body }) => {
     await saveBudget(ctx, body)

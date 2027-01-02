@@ -1,3 +1,4 @@
+import { setDoNotCallCheck } from '../../platform/do-not-call.ts'
 import { addHealthCheck } from '../../platform/health-checks.ts'
 import type { AppModule } from '../../platform/module.ts'
 import { setNoticeMessenger } from '../../platform/notices/messenger.ts'
@@ -17,7 +18,10 @@ import {
   sendSignInCode,
   sendStaffAlert,
 } from './application/outbox.ts'
+import { isOnDoNotCall } from './application/texts.ts'
 import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
+
+setDoNotCallCheck(isOnDoNotCall)
 
 /** The only file other modules may import from inbox. */
 export { checkWhatsApp, type WhatsAppCheck } from './application/check.ts'

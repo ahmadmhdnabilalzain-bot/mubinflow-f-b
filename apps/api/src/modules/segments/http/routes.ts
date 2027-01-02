@@ -13,6 +13,7 @@ import {
   packingApi,
   popupApi,
   privateEventsApi,
+  privateRequestApi,
 } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import type { Implement } from '../../../platform/http.ts'
@@ -30,6 +31,7 @@ import * as hotel from '../application/hotel.ts'
 import * as many from '../application/many.ts'
 import * as packing from '../application/packing.ts'
 import * as popup from '../application/popup.ts'
+import { askPrivate, privatePage, readPrivatePage, savePrivatePage } from '../application/private-requests.ts'
 import * as sending from '../application/quote-send.ts'
 
 export function segmentsRoutes(register: Implement): void {
@@ -155,6 +157,13 @@ export function segmentsRoutes(register: Implement): void {
   })
   implement(manyBranchesApi.stock, (ctx, { query }) => many.stockAcross(ctx, query))
   mountEvents(implement, cateringApi, false)
+  implement(privateRequestApi.settings, (ctx) => readPrivatePage(ctx))
+  implement(privateRequestApi.saveSettings, (ctx, { body }) => savePrivatePage(ctx, body))
+  implement.public(privateRequestApi.page, (ctx, { params }) => privatePage(ctx, params.branchId))
+  implement.public(privateRequestApi.ask, (ctx, { params, body }) => askPrivate(ctx, params.branchId, body))
+  implement.public(cateringPublicApi.pay, (ctx, { params, body }) =>
+    sending.clientPay(ctx, params.branchId, params.token, body),
+  )
   mountEvents(implement, privateEventsApi, true)
 }
 

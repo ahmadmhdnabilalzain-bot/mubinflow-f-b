@@ -127,6 +127,15 @@ function Form({ data }: { data: PayrollSettings }) {
             {text('employerId', t('payroll.employerId'))}
             {text('employerRoutingCode', t('payroll.employerRouting'))}
             {text('employerReference', t('payroll.reference'))}
+            <SelectField
+              label={t('payroll.emiratiSector')}
+              value={form.emiratiSector}
+              onChange={(e) => set({ emiratiSector: e.target.value as PayrollSettings['emiratiSector'] })}
+              options={(['ask', 'listed', 'not_listed'] as const).map((v) => ({
+                value: v,
+                label: t(`payroll.emiratiSector.${v}`),
+              }))}
+            />
           </>,
         )}
         {section(

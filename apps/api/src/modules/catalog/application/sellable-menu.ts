@@ -9,14 +9,16 @@ import type {
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { creditToShow } from '@mubinflow/contracts'
-import { endsAt, localDate } from '@mubinflow/core'
+import { businessDay, endsAt, localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
 import { branchChanges } from './branch-menu.ts'
 import { loadRules } from './price-history.ts'
+import { marked } from './recipe-marks.ts'
 import { stockAllergens } from './stock-allergens.ts'
 import { followsStock, stockFacts } from './stock-follow.ts'
 
@@ -141,6 +143,7 @@ async function loadItems(
   const branch = await getBranch(ctx)
   const own = await branchChanges(ctx)
   const noAlcohol = menuRules(branch, localDate(ctx.now)).some((r) => r.requirement === 'no_alcohol')
+  const marks = await recipeMarks(ctx)
   const rows = (
     await tx
       .selectFrom('catalog.item')
@@ -150,6 +153,7 @@ async function loadItems(
       .orderBy('name')
       .execute()
   )
+    .map((r) => marked(r, marks))
     .filter(
       (r) =>
         !r.notInBranches.includes(branch.id) &&
@@ -171,6 +175,7 @@ async function loadItems(
       'g.nameAr',
       'g.minChoices',
       'g.maxChoices',
+      'g.allergensChecked',
     ])
     .where('l.itemId', 'in', all)
     .orderBy('l.position')
@@ -193,26 +198,22 @@ async function loadItems(
       ? []
       : await tx
           .selectFrom('catalog.optionGroup')
-          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices'])
+          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices', 'allergensChecked'])
           .where('id', 'in', followIds)
           .where('status', '=', 'active')
           .execute()
   const followOptions = await optionRows(followGroups.map((g) => g.id))
   const rules = await loadRules(ctx)
+  // One read for both kinds that change what is shown: whom to credit, and what a machine made.
+  const noted = await tx
+    .selectFrom('catalog.picture')
+    .select(['fileId', 'origin', 'credit'])
+    .where('origin', 'in', ['licensed', 'ai'])
+    .execute()
   const pictures = new Map(
-    (
-      await tx
-        .selectFrom('catalog.picture')
-        .select(['fileId', 'origin', 'credit'])
-        .where('origin', '=', 'licensed')
-        .execute()
-    ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
+    noted.filter((p) => p.origin === 'licensed').map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
   )
-  const made = new Set(
-    (await tx.selectFrom('catalog.picture').select('fileId').where('origin', '=', 'ai').execute()).map(
-      (p) => p.fileId,
-    ),
-  )
+  const made = new Set(noted.filter((p) => p.origin === 'ai').map((p) => p.fileId))
   const stateOf = await availabilityNow(ctx)
   const upsellRules = new Map(
     (await tx.selectFrom('catalog.upsell').select(['targetId', 'itemIds']).execute()).map((r) => [
@@ -249,6 +250,7 @@ async function loadItems(
     nameAr: g.nameAr,
     min: g.minChoices,
     max: g.maxChoices,
+    allergensChecked: g.allergensChecked,
   })
   const followUpOf = new Map(
     followGroups.map((g) => [
@@ -260,18 +262,38 @@ async function loadItems(
   const choicesOf = groupBy(choices, 'stepId')
 
   const swapped = await stockAllergens(ctx)
+  const marketIds = rows.filter((r) => r.marketPrice).map((r) => r.id)
+  const today = new Map(
+    marketIds.length === 0
+      ? []
+      : (
+          await tx
+            .selectFrom('catalog.dayPrice')
+            .select(['itemId', 'priceFils'])
+            .where('branchId', '=', branch.id)
+            .where('businessDay', '=', businessDay(ctx.now, branch.closingHour))
+            .where('itemId', 'in', marketIds)
+            .execute()
+        ).map((p) => [p.itemId, p.priceFils]),
+  )
   const built = rows.map((row) => {
     const type = row.type as ItemType
-    const now = priceNow(
-      {
-        id: row.id,
-        type,
-        priceFils: row.priceFils,
-        sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
-      },
-      rules,
-      where,
-    )
+    // A market price is the price of the day: a happy hour or a percentage comes off it like off any other. A rule
+    // that names a figure of its own does not replace it, and a price nobody has set has nothing to take off.
+    const usual = row.marketPrice ? today.get(row.id) : row.priceFils
+    const now =
+      usual === undefined
+        ? { priceFils: 0, rule: null }
+        : priceNow(
+            {
+              id: row.id,
+              type,
+              priceFils: usual,
+              sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+            },
+            row.marketPrice ? rules.filter((r) => r.kind !== 'fixed') : rules,
+            where,
+          )
     return {
       id: row.id,
       brandId: row.brandId,
@@ -282,7 +304,12 @@ async function loadItems(
       type,
       soldBy: row.soldBy as SellableItem['soldBy'],
       priceFils: now.priceFils,
-      usualPriceFils: now.priceFils < row.priceFils ? row.priceFils : null,
+      usualPriceFils: usual !== undefined && now.priceFils < usual ? usual : null,
+      priceUnit: row.priceUnit as 'kg' | '100g',
+      minQty: row.minQty,
+      perPerson: row.perPerson,
+      marketPrice: row.marketPrice,
+      priced: !row.marketPrice || today.has(row.id),
       offer: offerOf(now.rule, where.at),
       vatCategory: row.vatCategory as SellableItem['vatCategory'],
       prepArea: row.prepArea as PrepArea,
@@ -291,6 +318,7 @@ async function loadItems(
       ...(row.imageFileId && made.has(row.imageFileId) ? { pictureMade: true } : {}),
       allergens: [...new Set([...(row.allergens as Allergen[]), ...(swapped.get(row.id) ?? [])])],
       substituteAllergens: (swapped.get(row.id) ?? []).filter((a) => !row.allergens.includes(a)),
+      allergensConfirmed: row.allergensConfirmed,
       diets: row.diets as Diet[],
       tags: row.tags,
       containsAlcohol: row.containsAlcohol || type === 'alcohol',

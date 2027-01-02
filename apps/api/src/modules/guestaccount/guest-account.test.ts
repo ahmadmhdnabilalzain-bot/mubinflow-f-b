@@ -1,4 +1,10 @@
-import { guestAccountApi as api, floorApi, publicPageApi, reservationsApi } from '@mubinflow/contracts'
+import {
+  guestAccountApi as api,
+  floorApi,
+  guestsApi,
+  publicPageApi,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -119,5 +125,45 @@ describe('a guest’s own account', () => {
     const third = await signedIn()
     await guest().call(api.signOut, { params: { slug }, body: { session: third, everywhere: true } })
     await expect(read(there)).rejects.toMatchObject({ code: 'guest_signed_out' })
+  })
+
+  it('hands the guest their data, and forgets them when nothing is left open', async () => {
+    t.clock.advance({ hours: 2 })
+    const session = await signedIn('0509998877')
+    const booked = await book('0509998877')
+    await t.drainEvents()
+    const data = await guest().call(api.download, { params: { slug }, body: { session } })
+    expect(data).toMatchObject({ profile: { name: 'Mona' }, bookings: [{ partySize: 2 }] })
+    expect(JSON.stringify(data)).not.toContain(booked.token)
+    const erase = () => guest().call(api.erase, { params: { slug }, body: { session } })
+    await expect(erase()).rejects.toMatchObject({ code: 'booking_coming' })
+    await guest().call(reservationsApi.myCancel, { params: { token: booked.token } })
+    await t.drainEvents()
+    await erase()
+    await t.drainEvents()
+    await expect(read(session)).rejects.toMatchObject({ code: 'guest_signed_out' })
+    const left = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('reservations.reservation')
+        .select(['name', 'phone', 'guestId'])
+        .where('id', '=', booked.token.split('.')[0] ?? '')
+        .executeTakeFirstOrThrow(),
+    )
+    expect(left).toEqual({ name: '—', phone: null, guestId: null })
+  })
+
+  it('keeps allergies only with the guest’s yes, and shows them to the venue', async () => {
+    t.clock.advance({ hours: 2 })
+    const session = await signedIn('0503332211')
+    const say = (allergies: ('peanuts' | 'milk')[], consent: boolean) =>
+      guest().call(api.allergies, { params: { slug }, body: { session, allergies, consent } })
+    await expect(say(['peanuts'], false)).rejects.toMatchObject({ code: 'allergy_consent_needed' })
+    expect((await read(session)).allergies).toEqual([])
+    await say(['peanuts', 'milk'], true)
+    expect((await read(session)).allergies.sort()).toEqual(['milk', 'peanuts'])
+    const found = await company.owner.call(guestsApi.lookup, { query: { q: '0503332211' } })
+    expect(found[0]?.allergies.map((a) => a.allergen).sort()).toEqual(['milk', 'peanuts'])
+    await say([], false)
+    expect((await read(session)).allergies).toEqual([])
   })
 })

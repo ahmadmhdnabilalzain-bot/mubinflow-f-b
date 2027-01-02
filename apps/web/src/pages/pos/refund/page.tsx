@@ -17,6 +17,7 @@ import {
   IconButton,
   LinkButton,
   QueryView,
+  ScreenBody,
   TextField,
   useErrorText,
   useToast,
@@ -29,11 +30,11 @@ export default function RefundPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('refund.title', { number: view.data?.invoice.number ?? '' })} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-3">
           <QueryView query={view}>{(data) => <GiveBack id={id} view={data} />}</QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }
