@@ -4,8 +4,11 @@ import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, EmptyState, QueryView, TextField, useErrorText, useToast } from '@/shared/ui'
+import { Button, EmptyState, QueryView, ShownOf, TextField, useErrorText, useToast } from '@/shared/ui'
 import { useMemoText } from './common.tsx'
+
+/** As many as the endpoint gives at once. */
+const ALL = 100_000
 
 /** A question about one entry, asked from the journal. */
 export function AskAboutEntry({ entryId }: { entryId: string }) {
@@ -46,18 +49,26 @@ export function AskAboutEntry({ entryId }: { entryId: string }) {
 
 export function Questions() {
   const t = useT('ledger')
-  const query = useApi(ledgerApi.entryQuestions, { live: ['ledger'] })
+  const [limit, setLimit] = useState<number>()
+  const query = useApi(ledgerApi.entryQuestions, {
+    query: limit ? { limit } : {},
+    live: ['ledger'],
+    keepPrevious: true,
+  })
   return (
     <QueryView query={query}>
-      {(questions) =>
+      {({ items: questions, total }) =>
         questions.length === 0 ? (
           <EmptyState title={t('questions.empty')} body={t('questions.empty_body')} />
         ) : (
-          <ul className="grid gap-3">
-            {questions.map((q) => (
-              <Question key={q.id} question={q} />
-            ))}
-          </ul>
+          <div className="grid gap-3">
+            <ul className="grid gap-3">
+              {questions.map((q) => (
+                <Question key={q.id} question={q} />
+              ))}
+            </ul>
+            <ShownOf shown={questions.length} total={total} onAll={() => setLimit(ALL)} />
+          </div>
         )
       }
     </QueryView>

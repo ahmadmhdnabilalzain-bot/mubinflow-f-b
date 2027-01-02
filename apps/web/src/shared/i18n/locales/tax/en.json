@@ -418,5 +418,6 @@
   "fees.free_food_ask": "Free food this year: {value}. Enter the limit on Charges to work out the fee on what is above it.",
   "einvoice.no_supplier_why": "Ask these suppliers for the e-invoice: without it the VAT may be refused.",
   "einvoice.no_supplier_must": "Had to be sent",
-  "einvoice.no_supplier_may": "Large suppliers only, so far"
+  "einvoice.no_supplier_may": "Large suppliers only, so far",
+  "einvoice.newest_only": "The newest 200 are shown. The export holds all of them."
 }

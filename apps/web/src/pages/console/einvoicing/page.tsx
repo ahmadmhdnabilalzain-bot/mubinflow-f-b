@@ -1,7 +1,7 @@
 import { type EInvoiceRecord, type EInvoiceSettings, type Readiness, taxApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
-import { useAction, useApi } from '@/shared/api'
+import { callAll, useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -15,6 +15,7 @@ import {
   PrintButton,
   QueryView,
   SelectField,
+  ShownOf,
   Table,
   Tabs,
   TextField,
@@ -173,7 +174,7 @@ function Sent() {
   const toast = useToast()
   const errorText = useErrorText('tax')
   const { lookup } = useI18n()
-  const query = useApi(taxApi.listEInvoices, { query: { limit: 100 }, live: ['tax'] })
+  const query = useApi(taxApi.listEInvoices, { query: { limit: 200 }, live: ['tax'] })
   const retry = useAction(taxApi.retryEInvoice, {
     refreshes: [taxApi.listEInvoices],
     onDone: (r) => toast('done', t(`einvoice.state_${r.state}`)),
@@ -182,7 +183,7 @@ function Sent() {
     r.problems.map((p) => lookup('tax', `einvoice.problem_${p.code}`) ?? p.detail ?? p.code).join(' ')
   return (
     <QueryView query={query}>
-      {({ items }) =>
+      {({ items, nextCursor }) =>
         items.length === 0 ? (
           <EmptyState title={t('einvoice.empty')} body={t('einvoice.empty_body')} />
         ) : (
@@ -191,6 +192,7 @@ function Sent() {
               <ExportButton
                 fileName={t('einvoice.title')}
                 rows={items}
+                all={() => callAll(taxApi.listEInvoices, {})}
                 columns={[
                   { header: t('invoices.number'), value: (r) => r.number },
                   { header: t('invoices.buyer'), value: (r) => r.buyerName },
@@ -200,6 +202,7 @@ function Sent() {
                 ]}
               />
             </div>
+            {nextCursor && <p className="text-sm text-ink-soft">{t('einvoice.newest_only')}</p>}
             {retry.error && (
               <p role="alert" className="text-danger">
                 {errorText(retry.error)}
@@ -343,15 +346,20 @@ function Incoming() {
 function Missing() {
   const t = useT('tax')
   const format = useFormat()
-  const missing = useApi(taxApi.missingEInvoices, { live: ['tax'] })
-  if (!missing.data?.length) return null
+  const [limit, setLimit] = useState<number>()
+  const missing = useApi(taxApi.missingEInvoices, {
+    query: limit ? { limit } : {},
+    live: ['tax'],
+    keepPrevious: true,
+  })
+  if (!missing.data?.items.length) return null
   return (
     <section className="grid min-w-0 gap-2 rounded-card border border-line bg-surface p-4">
       <h2 className="font-semibold">{t('einvoice.no_supplier')}</h2>
       <p className="text-sm text-ink-soft">{t('einvoice.no_supplier_why')}</p>
       <Table
         caption={t('einvoice.no_supplier')}
-        rows={missing.data}
+        rows={missing.data.items}
         rowKey={(m) => `${m.supplier}:${m.number}:${m.date}`}
         columns={[
           { key: 'supplier', header: t('einvoice.supplier'), cell: (m) => m.supplier },
@@ -373,6 +381,7 @@ function Missing() {
           { key: 'vat', header: t('invoices.vat'), align: 'end', cell: (m) => format.money(m.vatFils) },
         ]}
       />
+      <ShownOf shown={missing.data.items.length} total={missing.data.total} onAll={() => setLimit(100_000)} />
     </section>
   )
 }

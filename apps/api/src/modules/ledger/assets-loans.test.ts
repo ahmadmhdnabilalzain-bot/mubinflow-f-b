@@ -313,7 +313,7 @@ describe('entries that arrive after the month was closed', () => {
         ],
       })
     })
-    expect(await company.owner.call(ledgerApi.lateEntries)).toMatchObject([
+    expect((await company.owner.call(ledgerApi.lateEntries)).items).toMatchObject([
       { originalDate: '2027-01-30', bookedOn: '2027-02-01', totalFils: 500, memoKey: 'invoice' },
     ])
   })

@@ -408,10 +408,11 @@ export async function saveEInvoiceSettings(ctx: Ctx, input: EInvoiceSettings): P
  * Input VAT is safe only where the purchase came as the law says. From the day large suppliers must send e-invoices
  * until the day all must, nobody can tell which applies to a supplier, so those are shown as open to doubt.
  */
-export async function missingEInvoices(ctx: Ctx) {
+export async function missingEInvoices(ctx: Ctx, limit: number) {
   const rows = await ctx.tx
     .selectFrom('tax.purchase as p')
     .select(['p.date', 'p.party', 'p.number', 'p.vatFils'])
+    .select((eb) => eb.fn.countAll<number>().over().as('total'))
     .where('p.sourceType', 'in', ['bill', 'expense'])
     .where('p.supplierTrn', 'is not', null)
     .where('p.recoverableVatFils', '>', 0)
@@ -437,13 +438,14 @@ export async function missingEInvoices(ctx: Ctx) {
     )
     .orderBy('p.date', 'desc')
     .orderBy('p.id', 'desc')
-    .limit(500)
+    .limit(limit)
     .execute()
-  return rows.map((r) => ({
+  const items = rows.map((r) => ({
     date: r.date,
     supplier: r.party,
     number: r.number,
     vatFils: r.vatFils,
     certain: r.date >= EINVOICING.others.liveBy,
   }))
+  return { items, total: Number(rows[0]?.total ?? 0) }
 }

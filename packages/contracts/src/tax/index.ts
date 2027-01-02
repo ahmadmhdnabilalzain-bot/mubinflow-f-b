@@ -1,6 +1,17 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Channel, Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
+import {
+  Channel,
+  counted,
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  Ok,
+  Page,
+  paged,
+  Shown,
+} from '../shared/fields.ts'
 import { ItemType, VatCategory } from '../shared/food.ts'
 
 /** Public contract of the tax module: endpoints, schemas and types. */
@@ -990,7 +1001,8 @@ export const taxApi = {
     summary: 'Purchases with VAT claimed and no e-invoice from the supplier',
     access: 'tax.view',
     wholeCompany: true,
-    response: z.array(
+    query: Shown,
+    response: counted(
       z.object({
         date: IsoDate,
         supplier: z.string().nullable(),

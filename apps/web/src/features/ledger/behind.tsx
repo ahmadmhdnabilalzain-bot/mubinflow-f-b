@@ -1,9 +1,13 @@
 import { type LedgerLine, ledgerApi } from '@mubinflow/contracts'
-import { useApi } from '@/shared/api'
+import { useState } from 'react'
+import { call, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Dialog, ExportButton, QueryView } from '@/shared/ui'
+import { Dialog, ExportButton, QueryView, ShownOf } from '@/shared/ui'
 import { useMemoText } from './common.tsx'
+
+/** As many as the endpoint gives at once. */
+const ALL = 100_000
 
 /** The entries of the books behind one figure. What does not fit in the list is still added up. */
 export function Behind({
@@ -25,29 +29,58 @@ export function Behind({
   figureFils: number
   onClose: () => void
 }) {
-  const lines = useApi(ledgerApi.lines, { query })
+  const [limit, setLimit] = useState<number>()
+  const lines = useApi(ledgerApi.lines, {
+    query: { ...query, ...(limit ? { limit } : {}) },
+    keepPrevious: true,
+  })
   return (
     <Dialog open onClose={onClose} kind="panel" title={title}>
       <QueryView query={lines}>
-        {(found) => <Lines title={title} lines={found} figureFils={figureFils} />}
+        {(found) => (
+          <>
+            <Lines
+              title={title}
+              lines={found.items}
+              more={found.total > found.items.length}
+              figureFils={figureFils}
+              all={async () => (await call(ledgerApi.lines, { query: { ...query, limit: ALL } })).items}
+            />
+            <ShownOf shown={found.items.length} total={found.total} onAll={() => setLimit(ALL)} />
+          </>
+        )}
       </QueryView>
     </Dialog>
   )
 }
 
-function Lines({ title, lines, figureFils }: { title: string; lines: LedgerLine[]; figureFils: number }) {
+function Lines({
+  title,
+  lines,
+  more,
+  figureFils,
+  all,
+}: {
+  title: string
+  lines: LedgerLine[]
+  /** There are lines beyond these: no rest can be worked out from them. */
+  more: boolean
+  figureFils: number
+  all: () => Promise<LedgerLine[]>
+}) {
   const t = useT('ledger')
   const format = useFormat()
   const name = useLocalName()
   const memo = useMemoText()
   if (lines.length === 0) return <p className="text-ink-soft">{t('profit.no_lines')}</p>
-  const rest = figureFils - lines.reduce((sum, l) => sum + l.amountFils, 0)
+  const rest = more ? 0 : figureFils - lines.reduce((sum, l) => sum + l.amountFils, 0)
   return (
     <div className="grid gap-3">
       <div>
         <ExportButton
           fileName={title}
           rows={lines}
+          all={all}
           columns={[
             { header: t('date'), value: (l) => l.date, kind: 'date' },
             { header: t('account'), value: (l) => name({ name: l.accountName, nameAr: l.accountNameAr }) },

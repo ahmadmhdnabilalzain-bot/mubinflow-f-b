@@ -53,7 +53,7 @@ async function bankMovements(ctx: Ctx) {
   )
 }
 
-export async function bank(ctx: Ctx): Promise<Bank> {
+export async function bank(ctx: Ctx, limit: number): Promise<Bank> {
   within(ctx, 'ledger.manage', null)
   const movements = await bankMovements(ctx)
   const lines = await ctx.tx
@@ -61,7 +61,7 @@ export async function bank(ctx: Ctx): Promise<Bank> {
     .selectAll()
     .orderBy('date', 'desc')
     .orderBy('id', 'desc')
-    .limit(1_000)
+    .limit(limit)
     .execute()
   const cheques = await ctx.tx
     .selectFrom('ledger.cheque')
@@ -92,7 +92,16 @@ export async function bank(ctx: Ctx): Promise<Bank> {
     })),
   ]
   const booksFils = movements.reduce((s, m) => s + m.debitFils - m.creditFils, 0)
-  const since = lines.at(-1)?.date
+  // Of the whole statement, not only the lines shown.
+  const whole = await ctx.tx
+    .selectFrom('ledger.bankLine')
+    .select((eb) => [
+      eb.fn.countAll().as('n'),
+      eb.fn.min('date').as('since'),
+      sql<string>`coalesce(sum(amount_fils) filter (where matched_line_id is null), 0)`.as('unmatched'),
+    ])
+    .executeTakeFirstOrThrow()
+  const since = whole.since
   const onTheWay = (await onTheWayFils(ctx)) > 0
   const alone = movements.filter((m) => !m.bankLineId && !m.undone && since && m.date >= since)
   return {
@@ -120,7 +129,8 @@ export async function bank(ctx: Ctx): Promise<Bank> {
         memo: m.memo as Suggestion['memo'],
         amountFils: m.debitFils - m.creditFils,
       })),
-    notInBooksFils: lines.filter((l) => !l.matchedLineId).reduce((s, l) => s + l.amountFils, 0),
+    notInBooksFils: Number(whole.unmatched),
+    totalLines: Number(whole.n),
   }
 }
 

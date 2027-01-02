@@ -267,10 +267,16 @@ export async function profitNow(
   }
 }
 
-export async function ledgerLines(ctx: Ctx, f: Filter): Promise<LedgerLine[]> {
+export async function ledgerLines(
+  ctx: Ctx,
+  f: Filter & { limit: number },
+): Promise<{ items: LedgerLine[]; total: number }> {
   within(ctx, 'ledger.view', f.branchId)
-  const lines = await periodLines(ctx, f, 500)
-  return lines.map((l) => ({
+  const lines = await periodLines(ctx, f, f.limit)
+  const count = async (select: ReturnType<typeof onDays>) =>
+    Number((await select.select((eb) => eb.fn.countAll().as('n')).executeTakeFirstOrThrow()).n)
+  const total = (await count(onDays(ctx, f))) + (await count(overMonths(ctx, f)))
+  const items = lines.map((l) => ({
     entryId: l.entryId,
     date: l.date,
     memoKey: l.memoKey,
@@ -280,6 +286,7 @@ export async function ledgerLines(ctx: Ctx, f: Filter): Promise<LedgerLine[]> {
     accountNameAr: l.nameAr,
     amountFils: l.amountFils,
   }))
+  return { items, total }
 }
 
 interface Balance {

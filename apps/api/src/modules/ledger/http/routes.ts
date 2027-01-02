@@ -74,7 +74,7 @@ export function ledgerRoutes(implement: Implement): void {
     await postManual(ctx, body)
     return ok
   })
-  implement(ledgerApi.entryQuestions, (ctx) => entryQuestions(ctx))
+  implement(ledgerApi.entryQuestions, (ctx, { query }) => entryQuestions(ctx, query.limit))
   implement(ledgerApi.askAboutEntry, async (ctx, { params, body }) => {
     await askAboutEntry(ctx, params.id, body.question)
     return ok
@@ -142,7 +142,7 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
 
-  implement(ledgerApi.bank, (ctx) => bank(ctx))
+  implement(ledgerApi.bank, (ctx, { query }) => bank(ctx, query.limit))
   implement(ledgerApi.importBank, (ctx, { body }) => importBank(ctx, body.rows))
   implement(ledgerApi.matchBankLine, async (ctx, { params, body }) => {
     await matchBankLine(ctx, params.id, body)
@@ -191,9 +191,9 @@ export function ledgerRoutes(implement: Implement): void {
     await settleLoan(ctx, params.id, body)
     return ok
   })
-  implement(ledgerApi.lateEntries, (ctx) => {
+  implement(ledgerApi.lateEntries, (ctx, { query }) => {
     within(ctx, 'ledger.view', null)
-    return lateEntries(ctx)
+    return lateEntries(ctx, query.limit)
   })
 
   implement(ledgerApi.houseAccounts, (ctx) => listHouseAccounts(ctx))
