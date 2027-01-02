@@ -136,6 +136,12 @@ export async function redeemToken(ctx: Ctx, input: { orderId: string; lineId: st
   if (line.type !== 'drink' && line.type !== 'alcohol') {
     throw conflict('token_for_drinks', 'Drink tokens are for drinks')
   }
+  // One token, one drink: not a bottle, a package or a round, which a manager's money limit may not cover.
+  if (line.qty !== 1000) throw conflict('token_one_drink', 'A drink token covers one drink')
+  const { tokenMaxFils, packageItemIds } = await readSettings(ctx)
+  if (line.valueFils > tokenMaxFils || (line.menuItemId && packageItemIds.includes(line.menuItemId))) {
+    throw conflict('token_too_dear', 'This costs more than a drink token covers')
+  }
   await free(ctx, input.orderId, input.lineId, `Drink token ${token.tokenCode}`)
   await ctx.tx
     .updateTable('nightlife.comp')

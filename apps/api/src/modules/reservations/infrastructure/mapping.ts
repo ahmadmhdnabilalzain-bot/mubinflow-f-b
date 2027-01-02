@@ -58,4 +58,5 @@ export const toEvent = (r: Row) => ({
   source: r.source as Reservation['source'],
   allergies: r.allergies as Reservation['allergies'],
   notes: r.notes,
+  occasion: r.occasion as Reservation['occasion'],
 })

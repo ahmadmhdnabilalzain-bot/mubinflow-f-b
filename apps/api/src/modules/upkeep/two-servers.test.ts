@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { identityApi, upkeepApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedApp } from '../../../test/channels-fixture.ts'
 import { Client } from '../../../test/harness.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 import { watch } from './application/watch.ts'
@@ -58,10 +59,19 @@ describe('the backups of a venue, seen from the cloud', () => {
       body: { email: 'owner1@example.com', password: 'correct horse battery' },
     })
     if (login.next !== 'done') throw new Error('Sign-in did not finish')
-    const owner = new Client(servers.venue.app, { token: login.token, companyId: servers.company.companyId })
+    const owner = new Client(servers.venue.app, {
+      token: login.token,
+      companyId: servers.company.companyId,
+      branchId: servers.company.branchId,
+    })
     const health = await owner.call(upkeepApi.health)
     expect(health.isVenueServer).toBe(true)
     expect(health.checks.find((c) => c.key === 'cloud')).toMatchObject({ code: 'away' })
+
+    // A delivery app that calls from outside cannot reach a venue without its line.
+    await seedApp({ ...servers.company, owner }, { mode: 'test' })
+    const again = await owner.call(upkeepApi.health)
+    expect(again.checks.find((c) => c.key === 'delivery')).toMatchObject({ code: 'cannot_reach' })
     servers.cable.plugIn()
   })
 })

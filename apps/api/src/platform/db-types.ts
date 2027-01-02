@@ -257,6 +257,18 @@ export interface CatalogSectionItem {
   rowNode: string | null
 }
 
+export interface CatalogStockAllergen {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  allergens: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogStockBlock {
   id: string
   companyId: string
@@ -367,6 +379,61 @@ export interface ChannelsCashHanded {
   orderIds: string[]
   takenBy: string | null
   takenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCourier {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  provider: string
+  auto: Generated<boolean>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCourierInvoice {
+  id: string
+  companyId: string
+  branchId: string
+  courierId: string
+  number: string
+  lines: Json
+  checkedBy: string | null
+  checkedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCourierJob {
+  id: string
+  companyId: string
+  branchId: string
+  courierId: string
+  orderId: string
+  orderNumber: number
+  reference: string
+  state: 'booked' | 'rider_assigned' | 'picked_up' | 'delivered' | 'cancelled' | 'failed'
+  quotedFils: number
+  costFils: number
+  trackingUrl: string | null
+  rider: NullableJson
+  proof: NullableJson
+  salesFils: number
+  foodFils: number
+  costIncomplete: boolean
+  businessDay: string
+  bookedAt: string
+  closedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3259,6 +3326,8 @@ export interface OrderingGuestOrder {
   car: string | null
   carHereAt: string | null
   leaveBy: string | null
+  guestNewsAt: string | null
+  guestSeenAt: string | null
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
@@ -5146,6 +5215,17 @@ export interface SegmentsBeachPage {
   rowNode: string | null
 }
 
+export interface SegmentsBranchGroup {
+  id: string
+  companyId: string
+  name: string
+  branchIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsBuffetSitting {
   id: string
   companyId: string
@@ -5309,6 +5389,22 @@ export interface SegmentsFranchise {
   rowNode: string | null
 }
 
+export interface SegmentsFranchiseAudit {
+  id: string
+  companyId: string
+  forBranchId: string
+  visitedOn: string
+  byName: string
+  answers: Json
+  scoreBp: number
+  note: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsFranchiseSale {
   id: string
   companyId: string
@@ -5439,6 +5535,21 @@ export interface SegmentsQuoteSend {
   messageId: string | null
   at: string
   sentBy: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface SegmentsRollout {
+  id: string
+  companyId: string
+  name: string
+  branchIds: string[]
+  prices: Json
+  startsOn: string
+  status: Generated<'planned' | 'applied' | 'ended' | 'cancelled'>
+  appliedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5877,6 +5988,35 @@ export interface StockSaleVoid {
   rowNode: string | null
 }
 
+export interface StockSubstitute {
+  id: string
+  companyId: string
+  ingredientId: string
+  substituteId: string
+  ratioBp: number
+  targets: Generated<string[]>
+  note: string | null
+  archived: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockSubstitution {
+  id: string
+  companyId: string
+  branchId: string
+  substituteRuleId: string
+  startedAt: string
+  startedByName: string | null
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockTransfer {
   id: string
   companyId: string
@@ -6249,12 +6389,16 @@ export interface DB {
   'catalog.priceRule': CatalogPriceRule
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
+  'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
   'catalog.upsell': CatalogUpsell
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
   'channels.cashHanded': ChannelsCashHanded
+  'channels.courier': ChannelsCourier
+  'channels.courierInvoice': ChannelsCourierInvoice
+  'channels.courierJob': ChannelsCourierJob
   'channels.delivery': ChannelsDelivery
   'channels.difference': ChannelsDifference
   'channels.driver': ChannelsDriver
@@ -6538,6 +6682,7 @@ export interface DB {
   'reservations.rules': ReservationsRules
   'segments.bag': SegmentsBag
   'segments.beachPage': SegmentsBeachPage
+  'segments.branchGroup': SegmentsBranchGroup
   'segments.buffetSitting': SegmentsBuffetSitting
   'segments.cakeOrder': SegmentsCakeOrder
   'segments.calibration': SegmentsCalibration
@@ -6546,6 +6691,7 @@ export interface DB {
   'segments.eventInvoice': SegmentsEventInvoice
   'segments.eventItem': SegmentsEventItem
   'segments.franchise': SegmentsFranchise
+  'segments.franchiseAudit': SegmentsFranchiseAudit
   'segments.franchiseSale': SegmentsFranchiseSale
   'segments.internalOrder': SegmentsInternalOrder
   'segments.mealAccount': SegmentsMealAccount
@@ -6554,6 +6700,7 @@ export interface DB {
   'segments.popup': SegmentsPopup
   'segments.quote': SegmentsQuote
   'segments.quoteSend': SegmentsQuoteSend
+  'segments.rollout': SegmentsRollout
   'segments.roomPosting': SegmentsRoomPosting
   'segments.spot': SegmentsSpot
   'segments.spotBooking': SegmentsSpotBooking
@@ -6581,6 +6728,8 @@ export interface DB {
   'stock.recipeVersion': StockRecipeVersion
   'stock.saleLine': StockSaleLine
   'stock.saleVoid': StockSaleVoid
+  'stock.substitute': StockSubstitute
+  'stock.substitution': StockSubstitution
   'stock.transfer': StockTransfer
   'stock.transferLine': StockTransferLine
   'stock.transferRefusal': StockTransferRefusal

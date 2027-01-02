@@ -34,6 +34,13 @@ import {
   useToast,
 } from '@/shared/ui'
 
+interface ReportRow {
+  label: string
+  guests?: number
+  spendFils?: number
+  fils: number
+}
+
 export default function NightPage() {
   const { id = '' } = useParams()
   const t = useT('nightlife')
@@ -377,19 +384,35 @@ function Figures({ report }: { report: NightReport }) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
-        <ExportButton<[string, number]>
+        <ExportButton<ReportRow>
           fileName={`night-${report.event.date}`}
           rows={[
-            [t('report.takings'), report.takingsFils / 100],
-            [t('report.unpaid_cover'), report.unpaidCoverFils / 100],
-            [t('report.fee'), report.feeFils / 100],
-            [t('report.promo'), report.promoFils / 100],
-            [t('report.commission'), report.commissionFils / 100],
-            [t('report.profit'), report.profitFils / 100],
+            // The figures of the night, then what each promoter and host is paid from.
+            ...(
+              [
+                [t('report.takings'), report.takingsFils],
+                [t('report.cover'), report.coverFils],
+                [t('report.unpaid_cover'), report.unpaidCoverFils],
+                [t('report.fee'), report.feeFils],
+                [t('report.promo'), report.promoFils],
+                [t('report.commission'), report.commissionFils],
+                [t('report.comps'), report.compFils],
+                [t('report.walkouts'), report.walkoutFils],
+                [t('report.profit'), report.profitFils],
+              ] as const
+            ).map(([label, fils]) => ({ label, fils })),
+            ...report.promoters.map((p) => ({
+              label: p.name,
+              guests: p.guests,
+              spendFils: p.spendFils,
+              fils: p.commissionFils,
+            })),
           ]}
           columns={[
-            { header: t('report.who'), value: (r) => r[0] },
-            { header: t('report.earned'), value: (r) => r[1] },
+            { header: t('report.who'), value: (r) => r.label },
+            { header: t('report.guests'), kind: 'number', value: (r) => r.guests },
+            { header: t('report.spend'), value: (r) => (r.spendFils === undefined ? '' : r.spendFils / 100) },
+            { header: t('report.earned'), value: (r) => r.fils / 100 },
           ]}
         />
         <PrintButton />
