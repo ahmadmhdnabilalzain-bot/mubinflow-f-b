@@ -24,7 +24,7 @@ Every card machine maker, Tabby, Tamara and Aani. No live call was made. Each dr
 
 ## Tap to Pay
 
-Asked by the lead. No public, checkable way from a web app (`docs/research/07-tap-to-pay.md`). To ask Network International, Magnati and NEOPAY: the questions are at the end of that file.
+Asked by the lead. No public, checkable way from a web app (`docs/research/11-tap-to-pay.md`). To ask Network International, Magnati and NEOPAY: the questions are at the end of that file.
 
 ## Open
 

@@ -16,7 +16,7 @@ import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { blockedGuests } from '../../guests/index.ts'
 import { nightOn } from '../../nightlife/index.ts'
-import { practiceShift } from '../../ordering/index.ts'
+import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
 import { takesOnline } from '../../payments/index.ts'
 import {
   amountsDue,
@@ -37,6 +37,7 @@ import { amountsOf } from '../domain/spend.ts'
 import { nextStatus } from '../domain/status.ts'
 import { linkGuest } from '../infrastructure/guests.ts'
 import { lateHours, type Row, spendOf, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
+import { endAhead } from './ahead.ts'
 import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
 import { loadRules } from './rules.ts'
 import { dueAfter, dueColumns, keepMinimum, price } from './terms.ts'
@@ -392,6 +393,13 @@ export async function change(
   }
   const after = await update(ctx, id, values)
   await keepMinimum(ctx, after)
+  // Food ordered ahead follows the booking to its new time, and hears of a new allergy.
+  if (after.aheadOrderId) {
+    if (timeChanged) await moveAheadOrder(ctx, after.aheadOrderId, after.startsAt)
+    if (after.allergies.join() !== row.allergies.join()) {
+      await tellAheadAllergies(ctx, after.aheadOrderId, after.allergies)
+    }
+  }
   const tablesChanged = [...after.tableIds].sort().join() !== [...row.tableIds].sort().join()
   if (
     (timeChanged || partyChanged || tablesChanged || input.message) &&
@@ -575,6 +583,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   }
   const after = await update(ctx, id, values)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
+  if (input.action === 'cancel' || input.action === 'no_show') await endAhead(ctx, row, input.action)
 
   // Seated from the waiting list, or given a table only now, is the first time an order can be opened.
   const firstTable = !after.orderId && (row.status === 'waiting' || row.tableIds.length === 0)

@@ -10,6 +10,7 @@ import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
+import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
 import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
@@ -72,6 +73,7 @@ function Shell() {
           <Outlet />
         </main>
       </div>
+      <ApprovalsWaiting />
       {has('inbox') && <IncomingCall />}
     </div>
   )

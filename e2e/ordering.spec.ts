@@ -977,3 +977,42 @@ test('cancelling again after the answer got lost takes off one dish, not two', a
   await expect(dialog).toBeHidden()
   expect(await cancelled()).toBe(1)
 })
+
+test('a manager on another page sees what is asked, with dish and amount, and says yes there', async ({
+  page,
+  browser,
+}) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const waiter = await staffScreen(page, browser, branchId)
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true, holdCourses: [] },
+    branchId,
+  })
+  // The manager is looking at something else altogether.
+  await page.goto('/team/staff')
+  await waiter.goto(`/pos/order/${opened.id}`)
+  await waiter.getByRole('button', { name: /^Order \(/ }).click()
+  await waiter
+    .getByRole('complementary')
+    .getByRole('button', { name: /Margherita/ })
+    .click()
+  const dialog = waiter.getByRole('dialog', { name: /Margherita/ })
+  await dialog.getByRole('button', { name: 'Guest changed their mind' }).click()
+  await dialog.getByRole('button', { name: 'No, not started' }).click()
+  await dialog.getByRole('button', { name: 'Cancel item' }).last().click()
+  await waiter.getByRole('button', { name: /Ask a manager/ }).click()
+
+  const asked = page.getByRole('region', { name: 'Waiting for your answer' })
+  await expect(asked).toContainText('Margherita')
+  await expect(asked).toContainText('AED 45.00')
+  await expectGoodPage(page)
+  await asked.getByRole('button', { name: 'Approve' }).click()
+  await expect(asked).toHaveCount(0)
+  await expect(dialog).toBeHidden({ timeout: 10_000 })
+})

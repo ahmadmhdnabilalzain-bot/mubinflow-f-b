@@ -50,6 +50,9 @@ const standin: Standin = {
         return checkout ? { body: shown(checkout) } : { status: 404, body: {} }
       }
       const checkout = checkouts.get(id.replace('ch_', ''))
+      if (kind === 'charges' && method === 'GET' && checkout?.status === 'paid') {
+        return { body: { id, status: 'paid', source: { scheme: 'visa', issuer_country: 'AE' } } }
+      }
       if (action !== 'refund' || checkout?.status !== 'paid') return { status: 404, body: {} }
       const amount = parseAed(String(sent.amount))
       if (checkout.refunded + amount > checkout.fils) return { status: 400, body: {} }

@@ -22,7 +22,11 @@ const standin: Standin = {
       active: link.active,
       amount: Number(formatAed(link.fils)),
       amount_currency: 'AED',
-      charges: link.charges.map((c) => ({ ...c, amount: Number(formatAed(link.fils)) })),
+      charges: link.charges.map((c) => ({
+        ...c,
+        amount: Number(formatAed(link.fils)),
+        ...(c.status === 'captured' ? { payment_method: { type: 'CREDIT VISA', origin: 'UAE card' } } : {}),
+      })),
     })
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {
       if (headers.authorization !== `Bearer ${values.secretKey}`) return { status: 403, body: {} }

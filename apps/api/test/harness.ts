@@ -123,7 +123,8 @@ export class TestApp {
     )
   }
 
-  async #eventsUnderWay(): Promise<boolean> {
+  /** Whether an event still waits for its handler, or is with one now. Retries planned for later do not count. */
+  async hasEventsDue(): Promise<boolean> {
     const now = this.app.services.clock.now().toISOString()
     const row = await withSystem(this.app.services.db, (tx) =>
       tx
@@ -142,7 +143,7 @@ export class TestApp {
     for (let i = 0; i < 10_000; i++) {
       const result = await this.app.worker.deliverNext()
       if (result === 'idle') {
-        if (!(await this.#eventsUnderWay())) return
+        if (!(await this.hasEventsDue())) return
         // The server's own worker holds the last one. Idle only means there is none left to take.
         await new Promise((resolve) => setTimeout(resolve, 10))
       }

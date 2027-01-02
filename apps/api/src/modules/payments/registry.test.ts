@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
-import { linkKey } from './application/link-key.ts'
+import { linkKey } from './application/address-key.ts'
 import { onlinePayment, startOnlinePayment } from './index.ts'
 import { hmacHex } from './infrastructure/signature.ts'
 import standin from './standins/stripe.ts'
@@ -106,6 +106,49 @@ async function paying() {
 }
 
 describe('what every company goes through', () => {
+  it('keeps the card also when Stripe’s message arrives before anybody asked', async () => {
+    const world = standin.open()
+    vi.stubGlobal('fetch', world.send)
+    const { webhookUrl } = await connect()
+    await paying()
+    world.pay('cs_1')
+    const message = world.callback('cs_1')
+    // Stripe signs with the time it sends.
+    const time = Math.floor(Date.parse(await t.as(company, async (ctx) => ctx.now.toISOString())) / 1000)
+    const body = message?.rawBody ?? ''
+    const answer = await t.app.http.inject({
+      method: 'POST',
+      url: new URL(webhookUrl as string).pathname,
+      headers: {
+        'content-type': 'application/json',
+        'stripe-signature': `t=${time},v1=${hmacHex(standin.values.webhookSecret as string, `${time}.${body}`)}`,
+      },
+      payload: body,
+    })
+    expect(answer.statusCode).toBe(200)
+    const paid = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('payments.payment').select(['cardScheme', 'cardArea']).execute(),
+    )
+    expect(paid).toEqual([{ cardScheme: 'visa', cardArea: 'domestic' }])
+  })
+
+  it('books nothing when the company answers about another payment', async () => {
+    const world = standin.open()
+    vi.stubGlobal('fetch', world.send)
+    await connect()
+    const { paymentId } = await paying()
+    world.pay('cs_1')
+    // The same session, now carrying somebody else's number.
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      const answer = await world.send(url, init)
+      const body = (await answer.json()) as Record<string, unknown>
+      return Response.json({ ...body, client_reference_id: crypto.randomUUID() })
+    })
+    await expect(t.as(company, (ctx) => onlinePayment(ctx, paymentId))).resolves.toMatchObject({
+      state: 'in_doubt',
+    })
+  })
+
   it('books nothing when the money came in another currency, and asks a person', async () => {
     const world = standin.open()
     vi.stubGlobal('fetch', world.send)

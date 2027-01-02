@@ -163,3 +163,26 @@ only) and keeps showing it. When the menu says another, the till names the item 
 no money and sends nothing until the cashier accepts. The menu is live; before paying, holding or sending the till
 also reads it again, for a till that missed the news. Offers and discounts are worked out by the server and are not
 part of this.
+
+## Speed for a cashier
+
+- **This hour first.** With "Offer first what sells most at this hour" on (Ordering rules), the first tab holds the
+  twenty dishes most sent within an hour either side of now over 28 days, filled up from the fortnight's best.
+- **Search** takes the first letters of words ("fl wh"), initials ("fw"), any part of a name, in English or Arabic,
+  or the number in the dish's barcode field (a short number of the venue's own, or what a scanner reads).
+- **Keyboard and scanner.** Whatever is typed on the counter goes to the search. Enter adds the first dish found;
+  Enter with nothing typed takes payment; on the pay screen Enter takes the exact cash; Enter again starts the next
+  sale.
+- **Repeat the last round** is one tap on a table's screen while nothing else is being put together.
+
+Measured by `e2e/till-speed.spec.ts` on the production build. The seconds are the browser's own, with no time to
+think or move a hand: they show what the system costs, not how fast a person is.
+
+| Sale | Taps | Seconds |
+| --- | --- | --- |
+| One coffee, paid in cash (counter) | 3 | 0.6 |
+| The same by keyboard | 3 letters and 4 Enter | not timed |
+| Four people split a table by what each had, each pays cash (seats were taken with the order) | 11 | 2.9 |
+| Bar tab of twelve drinks (one round of four, repeated twice), paid in cash | 16 | 11.9 |
+
+Without seats, splitting by dish is done with "By item": one tap a dish and one "Another bill" a person.

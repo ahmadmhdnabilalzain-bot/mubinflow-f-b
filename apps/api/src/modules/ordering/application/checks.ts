@@ -19,6 +19,7 @@ import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } fr
 import { tellFloor } from './guest-news.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
+import { assertMaySettle } from './money-rules.ts'
 import { release } from './orders.ts'
 import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -261,7 +262,11 @@ export async function printBill(ctx: Ctx, checkId: string): Promise<void> {
   const now = ctx.now.toISOString()
   await ctx.tx
     .updateTable('ordering.guestCheck')
-    .set({ billPrints: check.row.billPrints + 1, billPrintedAt: now })
+    .set({
+      billPrints: check.row.billPrints + 1,
+      billPrintedAt: now,
+      replacedBill: order.changedAfterBill || check.row.replacedBill,
+    })
     .where('id', '=', checkId)
     .execute()
   await ctx.tx
@@ -307,6 +312,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     waiterName: order.waiterName,
     printedAt: check.row.billPrintedAt,
     copy: check.row.billPrints > 1,
+    replaces: check.row.replacedBill,
     practice: order.practice,
     seller: {
       name: company.name,
@@ -595,6 +601,7 @@ export async function closeFree(ctx: Ctx, checkId: string): Promise<string> {
   openCheck(check)
   if (check.shares.length === 0) throw conflict('empty_check', 'There is nothing on this check yet')
   if (check.totals.totalFils !== 0) throw conflict('not_free', 'There is something to pay on this check')
+  await assertMaySettle(ctx, order.id)
   await closeCheck(ctx, order, state, check, { roundingFils: 0 })
   await touched(ctx, order.id)
   return order.id

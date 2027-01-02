@@ -1,5 +1,4 @@
 import { beachPublicApi, type OnlineBeach } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
 import { type FormEvent, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { GuestShell } from '@/features/reservations/guest-shell'
@@ -8,6 +7,7 @@ import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
+import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
 import { BrandArea, Button, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
 
 export default function BeachBookPage() {
@@ -95,7 +95,6 @@ function Choose({
   const format = useFormat()
   const errorText = useErrorText('segments')
   const { lang } = useI18n()
-  const [requestId, setRequestId] = useState(newId)
   const [choice, setChoice] = useState<{ spotId: string | null; menuItemId: string | null } | null>(null)
   const [who, setWho] = useState('')
   const [phone, setPhone] = useState('')
@@ -103,8 +102,6 @@ function Choose({
   const [problem, setProblem] = useState('')
   const book = useAction(beachPublicApi.book, { refreshes: [beachPublicApi.page] })
   const choose = (next: { spotId: string | null; menuItemId: string | null }) => {
-    // Another choice is another booking.
-    setRequestId(newId())
     setChoice(next)
     setProblem('')
   }
@@ -119,21 +116,23 @@ function Choose({
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!choice || stale) return
+    const booking = {
+      day: page.day,
+      ...choice,
+      name: who,
+      phone,
+      persons: persons ?? 1,
+      language: lang,
+    }
+    // Sent again after the answer got lost, it is the same booking and not a second one.
+    const sending = `beach:${branchId}`
     book.mutate(
+      { params: { branchId }, body: { requestId: sendingKey(sending, booking), ...booking } },
       {
-        params: { branchId },
-        body: {
-          requestId,
-          day: page.day,
-          ...choice,
-          name: who,
-          phone,
-          persons: persons ?? 1,
-          language: lang,
+        onSuccess: (r) => {
+          sendingDone(sending)
+          window.location.assign(r.payUrl)
         },
-      },
-      {
-        onSuccess: (r) => window.location.assign(r.payUrl),
         onError: (err) => setProblem(errorText(err)),
       },
     )

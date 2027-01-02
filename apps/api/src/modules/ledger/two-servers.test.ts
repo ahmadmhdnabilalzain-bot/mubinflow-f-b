@@ -219,6 +219,12 @@ describe('the books with a server in the venue', () => {
     servers.cable.plugIn()
     await servers.settled()
     await until('the late cost to be carried', async () => (await carried()) === before + 7_000)
+    // It changed a closed year, and the year says so: the figure it was closed with stays beside what it is now.
+    const closedYear = async () => (await owner.call(ledgerApi.years)).find((y) => y.to === '2026-12-31')
+    await until('the year to list it', async () => ((await closedYear())?.changes.length ?? 0) > 0)
+    const year = await closedYear()
+    expect(year?.changes).toMatchObject([{ date: '2026-12-30', totalFils: 7_000 }])
+    expect((year?.resultFils ?? 0) - (year?.nowResultFils ?? 0)).toBe(7_000)
     await clean()
   }, 60_000)
 

@@ -292,6 +292,8 @@ export const Order = z.object({
   openFils: z.int(),
   /** Baskets not yet sent, on any device. */
   unsent: z.array(Unsent),
+  /** As on the floor: some payment on it is in doubt. */
+  paymentUnsure: z.boolean(),
 })
 export type Order = z.infer<typeof Order>
 
@@ -328,6 +330,8 @@ export const OrderSummary = z.object({
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
   payBy: IsoDateTime.nullable(),
+  /** A card or a page may or may not have taken money for it: nobody takes it again before that is settled. */
+  paymentUnsure: z.boolean(),
   unsent: z.array(Unsent),
 })
 export type OrderSummary = z.infer<typeof OrderSummary>
@@ -356,6 +360,8 @@ export const Bill = z.object({
   printedAt: IsoDateTime,
   /** This bill was printed before. */
   copy: z.boolean(),
+  /** It takes the place of a printed bill that no longer counts. */
+  replaces: z.boolean(),
   seller: z.object({
     name: z.string(),
     legalName: z.string(),
@@ -446,6 +452,8 @@ export const OrderingSettings = z.object({
   lockAfterMinutes: z.int().min(0).max(240).default(0),
   /** Dishes the venue puts first on the order screen. */
   favouriteItemIds: z.array(Id).max(24).default([]),
+  /** Offer first what sells most at this time of day, not over the whole fortnight. */
+  popularThisHour: z.boolean().default(false),
   /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
   billWaitMinutes: z.int().min(0).max(240).default(10),
   /** The kitchen screen opens a recipe card for each dish. */

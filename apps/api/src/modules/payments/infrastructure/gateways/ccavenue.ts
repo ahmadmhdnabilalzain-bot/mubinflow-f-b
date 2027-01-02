@@ -1,8 +1,8 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { formatAed, parseAed } from '@mubinflow/core'
+import { cardSeen, paidWith } from '../card.ts'
 import {
   addressOf,
-  BadSignature,
   type GatewayAccount,
   type GatewayCompany,
   type GatewayDeps,
@@ -94,12 +94,16 @@ function statusOf(order: Fields): GatewayStatus {
   }
   const currency = text(order.order_currncy ?? order.order_currency).toUpperCase()
   const state = STATE[text(order.order_status)] ?? 'pending'
-  return {
+  const status: GatewayStatus = {
     // Paid without a readable amount cannot be compared with what was asked for, so it is not believed.
     state: state === 'paid' && amountFils === null ? 'pending' : state,
     amountFils,
     ...(currency ? { currency } : {}),
   }
+  // The name can also be a bank's, for a payment without a card: only a scheme we know is believed.
+  const name = text(order.order_card_name)
+  const known = cardSeen(name)?.scheme
+  return paidWith(status, known && known !== 'other' ? name : undefined)
 }
 
 function connect({ values, testMode }: GatewayAccount, { send }: GatewayDeps): PaymentGateway {
@@ -204,17 +208,10 @@ function connect({ values, testMode }: GatewayAccount, { send }: GatewayDeps): P
       if (outcome === '1') return { state: 'failed', ref: refundId }
       throw new GatewayUnreachable('CCAvenue did not say what became of the refund')
     },
-    readCallback({ rawBody }) {
-      // The encryption has no separate signature, so what comes with the guest is only a reason to ask.
-      const encrypted = new URLSearchParams(rawBody).get('encResp')
-      if (!encrypted) throw new BadSignature()
-      let ref: string | null
-      try {
-        ref = new URLSearchParams(ccavenueDecrypt(encrypted, workingKey)).get('order_id')
-      } catch {
-        throw new BadSignature()
-      }
-      return ref && /^[a-z0-9]{1,30}$/i.test(ref) ? { ref, askAgain: true } : null
+    // What comes with the guest is encrypted and not signed. Reading it would answer differently on a broken
+    // message than on a whole one, so it is not read: the company is asked about every payment anyway.
+    readCallback() {
+      return null
     },
   }
 }
@@ -273,6 +270,7 @@ const company: GatewayCompany = {
     'https://github.com/ccavenue/CCAvenueMCPG (commit 7d4d688, 2014): encryption, form fields, path; read 2027-01-02',
     "CCAvenue Merchant's API Implementation Guide 1.2 (22 May 2018), copy at jcrcab.com/wp-content/uploads/2020/08/CCAvenues_API_Vers-1_2_22052018-1.pdf, read only as web search extracts 2027-01-02: status and refund API",
     'UAE hosts: not from a source of CCAvenue; seen only in integrations by others, 2027-01-02',
+    'order_card_name of the status answer: the API guide 1.2 above, search extracts, seen 2027-01-02',
   ],
   connect,
 }

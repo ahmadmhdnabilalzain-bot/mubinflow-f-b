@@ -1,5 +1,6 @@
 import { createDecipheriv } from 'node:crypto'
 import { formatAed, parseAed } from '@mubinflow/core'
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   BadSignature,
@@ -57,6 +58,7 @@ interface Transaction {
   amount?: string
   currency?: string
   merchantTransactionId?: string
+  paymentBrand?: string
   timestamp?: string
   result?: { code?: string }
 }
@@ -74,18 +76,26 @@ const filsOf = (amount: unknown): number | null => {
   }
 }
 
-const paidOne = (transactions: Transaction[]) => transactions.find((t) => SUCCESS.test(t.result?.code ?? ''))
+/** 000.100.1xx: accepted by a system in test mode. On a live account it is not money. */
+const TEST_ONLY = /^000\.100\.1/
+const succeeded = (code: string, testMode: boolean) =>
+  SUCCESS.test(code) && (testMode || !TEST_ONLY.test(code))
 
-function statusOf(transactions: Transaction[]): GatewayStatus {
+const paidOne = (transactions: Transaction[], testMode: boolean) =>
+  transactions.find((t) => succeeded(t.result?.code ?? '', testMode))
+
+function statusOf(transactions: Transaction[], testMode: boolean): GatewayStatus {
   // Only the charges themselves: refunds and reversals say nothing about whether it was paid.
   const debits = transactions.filter((t) => t.paymentType === 'DB')
-  const paid = paidOne(debits)
+  const paid = paidOne(debits, testMode)
   if (paid) {
-    return {
+    const status: GatewayStatus = {
       state: 'paid',
       amountFils: filsOf(paid.amount),
       ...(paid.currency ? { currency: paid.currency } : {}),
     }
+    // No field for the country that issued the card could be confirmed.
+    return paidWith(status, paid.paymentBrand)
   }
   const failed = debits.length > 0 && debits.every((t) => rejected(t.result?.code ?? ''))
   return { state: failed ? 'failed' : 'pending', amountFils: null }
@@ -135,7 +145,7 @@ export function hyperpayGateway(
     if (rejected(code)) throw new GatewayRefused(`HyperPay refused the question (${code})`)
     throw new GatewayUnreachable(`HyperPay answered without a result (${code || 'no code'})`)
   }
-  const status = async (ref: string) => statusOf(await report(ref))
+  const status = async (ref: string) => statusOf(await report(ref), account.testMode)
 
   return {
     async check() {
@@ -169,7 +179,10 @@ export function hyperpayGateway(
     // There is no call that closes a checkout; it runs out by itself after about half an hour.
     cancel: status,
     async refund({ ref, refundId, amountFils }) {
-      const paid = paidOne((await report(ref)).filter((t) => t.paymentType === 'DB'))
+      const paid = paidOne(
+        (await report(ref)).filter((t) => t.paymentType === 'DB'),
+        account.testMode,
+      )
       if (!paid?.id) throw new GatewayRefused('HyperPay has no paid transaction for this payment')
       const answer = await call(`/v1/payments/${encodeURIComponent(paid.id)}`, {
         entityId,
@@ -196,8 +209,8 @@ export function hyperpayGateway(
       const ref = payment.merchantTransactionId
       const code = payment.result?.code ?? ''
       // A decline may not be the last word on this checkout: the report says what is.
-      if (!SUCCESS.test(code)) return { ref, askAgain: true }
-      return { eventId: `${payment.id}:${code}`, ref, ...statusOf([payment]) }
+      if (!succeeded(code, account.testMode)) return { ref, askAgain: true }
+      return { eventId: `${payment.id}:${code}`, ref, ...statusOf([payment], account.testMode) }
     },
   }
 }
@@ -307,6 +320,7 @@ const company: GatewayCompany = {
     'HyperPay\'s WooCommerce plugin "hyperpay-gateways" 5.0.0 (mirror github.com/common-repository/hyperpay-gateways), read 2027-01-02',
     "HyperPay's Magento 2 plugin (github.com/HyperpayOpenSource/Magento-2-Plugin), read 2027-01-02",
     "ACI's WooCommerce plugin (github.com/ACI-plugin/aci-woo-commerce): result codes, refund, webhook decryption, read 2027-01-02",
+    "paymentBrand of a transaction: ACI's WooCommerce plugin above (commit 80cea75), seen 2027-01-02",
   ],
   connect: (account, { send }) => hyperpayGateway(account, send),
 }

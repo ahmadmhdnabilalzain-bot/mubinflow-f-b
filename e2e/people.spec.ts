@@ -388,8 +388,15 @@ test('a shift moves with the keyboard and with a finger', async ({ page, browser
   await send('touchEnd', end.x, end.y)
   await expect.poll(shiftDay).toEqual([[after(3), null]])
 
-  // And a tap on the handle, then a tap on the day.
-  await touch.getByRole('button', { name: /^Move Open shifts/ }).tap()
+  // And a tap on the handle, then a tap on the day. Picking up must move nothing: the tap's own click comes
+  // afterwards and would open whatever had slid under the finger.
+  const held = touch.getByRole('button', { name: /^Move Open shifts/ })
+  await expect(held).toBeVisible()
+  const before = await held.boundingBox()
+  await held.tap()
+  await expect(touch.getByRole('button', { name: /^Put it on/ }).first()).toBeVisible()
+  expect(await held.boundingBox()).toEqual(before)
+  await expect(touch.getByRole('dialog')).toHaveCount(0)
   await touch
     .getByRole('button', { name: /^Put it on Sara/ })
     .first()
@@ -669,4 +676,25 @@ test('a waiter sees how this month’s tips are shared and their own part', asyn
   await expect(page.getByTestId('my-tips')).toContainText('إكرامياتك حتى الآن')
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/my-tips-ar.png', fullPage: true })
+})
+
+test('a manager gives a short lesson, and the waiter reads it in their own language', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await page.goto('/team/training')
+  await page.getByLabel('Who').selectOption(sara.staffId)
+  await page.getByRole('button', { name: 'Give lesson' }).click()
+  await expect(page.getByTestId('team-lesson')).toContainText('Not read yet')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/team-lessons.png', fullPage: true })
+
+  await signIn(page, sara.email)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('combobox').selectOption('hi')
+  await expect(page.getByText('एक चीज़ और सुझाएँ')).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/my-lesson.png', fullPage: true })
+  await page.getByRole('button', { name: 'मैंने पढ़ लिया' }).click()
+  await expect(page.getByText('एक चीज़ और सुझाएँ')).toHaveCount(0)
 })

@@ -313,6 +313,8 @@ export const BridgeResult = z.object({
   error: z.string().max(300).nullish(),
   status: PeripheralStatus.nullish(),
   slip: z.string().max(80).nullish(),
+  /** The card as the terminal named it: its brand, and the country that issued it. */
+  card: z.object({ brand: z.string().max(40).nullish(), country: z.string().max(40).nullish() }).nullish(),
   grams: z.int().min(0).max(1_000_000).nullish(),
 })
 export type BridgeResult = z.infer<typeof BridgeResult>

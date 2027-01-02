@@ -73,7 +73,7 @@
   "alert.more_two": "{count} more orders waiting",
   "alert.more_few": "{count} more orders waiting",
   "alert.more_other": "{count} more orders waiting",
-  "alert.open": "Open orders",
+  "alert.look": "See the order",
   "alert.later": "Later",
   "menu.our_dish": "Our dish",
   "menu.their_code": "The app’s code",

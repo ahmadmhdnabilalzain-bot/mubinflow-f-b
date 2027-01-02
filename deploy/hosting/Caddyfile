@@ -1,0 +1,32 @@
+# The front door of a hosted cloud: https for the system's own address and for restaurants' own addresses, in front of
+# one program, or two while a new version goes in.
+{
+	on_demand_tls {
+		# A certificate is fetched only for a name this says yes to, so that nobody can make us fetch any number of them.
+		ask http://app:4000/api/guest/domain-allowed
+	}
+}
+
+(programs) {
+	reverse_proxy app:4000 app2:4000 {
+		lb_policy first
+		# A request that finds nobody waits and tries again, rather than failing.
+		lb_try_duration 20s
+		lb_try_interval 200ms
+		health_uri /api/ready
+		health_interval 1s
+		health_timeout 3s
+		fail_duration 5s
+	}
+}
+
+{$MF_DOMAIN:localhost} {
+	import programs
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	import programs
+}

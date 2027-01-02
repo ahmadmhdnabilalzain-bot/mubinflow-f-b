@@ -28,6 +28,15 @@
 
 `compliance.blockedStock` says which batches must not be used, from rows that sync, so it also holds at a venue without internet. Blocked goods stay on the shelf (`blockedQty`) but are never cooked, eaten or sent to a branch, count as not there for the level, the order list and sold out dishes, and go back to the supplier first. "Thrown away" on the recall page takes them out as waste (`recalls.ts`). A delivery of perishable food (cold, frozen, meat, poultry, seafood, dairy) without batch code or date is kept apart under a number of its own, `D<delivery>-<line>`, so it can be held back too. Dry goods without one are not kept apart.
 
+## Fridge alarm with money (E20)
+
+A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells those who see costs what is at risk, and `/stock/cold` lists what is inside, its worth, what to move first, and the readings for the inspector.
+
+- "Inside" is the stock place the unit is said to be, chosen on that page. Not said: everything stored chilled (or frozen) in the branch.
+- The throw-away time is `COLD_DISCARD` (4 hours above 5 °C, from the research) counted from the first bad reading. Readings are typed, so the page also shows the last good one. The research gives no time for a freezer, and none is shown.
+- A unit leaves the page with the next reading within its limit.
+- Open: temperature sensors; the demo restaurant has no warm fridge on purpose.
+
 ## Open
 
 - A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.

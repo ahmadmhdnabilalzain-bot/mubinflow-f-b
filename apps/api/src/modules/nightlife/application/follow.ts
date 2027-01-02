@@ -2,6 +2,8 @@ import type { Order } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { addDiscount, orderView, removeDiscount, setPrice } from '../../ordering/index.ts'
 import { topUpPrice } from '../domain/rules.ts'
+import { ownDiscountFils } from './follow-sums.ts'
+import { followGiven } from './given.ts'
 import { readSettings } from './shared.ts'
 
 /*
@@ -23,16 +25,6 @@ export const drinksFils = (view: Order): number =>
   live(view)
     .filter((l) => l.type === 'drink' || l.type === 'alcohol')
     .reduce((sum, l) => sum + l.grossFils - ownDiscountFils(view, l.id), 0)
-
-/** What a discount on this one line takes off it, without any share of a discount on the whole order. */
-export function ownDiscountFils(view: Order, lineId: string): number {
-  const line = view.lines.find((l) => l.id === lineId)
-  const rule = view.discounts.find((d) => d.lineId === lineId)
-  if (!line || !rule) return 0
-  if (rule.kind === 'free') return line.grossFils
-  if (rule.kind === 'percent') return Math.round((line.grossFils * Math.min(rule.value, 10_000)) / 10_000)
-  return Math.min(rule.value, line.grossFils)
-}
 
 /** Entry credit used on an order and not given back, by wristband, the latest used first. */
 export async function creditOnOrder(ctx: Ctx, orderId: string) {
@@ -156,6 +148,7 @@ async function followMinimum(ctx: Ctx, orderId: string): Promise<void> {
 
 /** Runs after anything on an order changed. Credit first: the minimum counts it. */
 export async function followOrder(ctx: Ctx, orderId: string): Promise<void> {
+  await followGiven(ctx, orderId, () => orderView(ctx, orderId))
   // Every change to every order comes here, most of them in venues with no night at all: ask little of those.
   const { ours } = await ctx.tx
     .selectNoFrom((eb) =>

@@ -40,7 +40,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E17 | Count by walking: shelf order, voice or scale, only the twenty items that matter tonight | A count in ten minutes | building (supply-rest): built, not yet on main; a real scale and real speech never tried |
 | E18 | Supplier watch: short deliveries, late vans, prices creeping up, a score for each, with a ready message to the supplier | Stronger buying | building (supply-rest): built, not yet on main |
 | E19 | Order proposal that knows weather, Ramadan, holidays, bookings and events | Neither too much nor too little | building (supply-rest): bookings, events, holidays and Ramadan; no weather |
-| E20 | Fridge alarm with money: what is inside, what it is worth, how long it holds, what to move first | Saves stock, proof for the inspector | idea |
+| E20 | Fridge alarm with money: what is inside, what it is worth, how long it holds, what to move first | Saves stock, proof for the inspector | building (installer): from typed readings, no sensors |
 | E21 | Kitchen load balance: when grill is full, the guest's menu shows other dishes first and waits are longer there only | Calm service | idea |
 
 ## The owner's money
@@ -58,10 +58,10 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E28 | Training that follows mistakes: a wrong void or missed upsell brings a one-minute lesson in the person's language | Staff change often here | idea |
+| E28 | Training that follows mistakes: a wrong void or missed upsell brings a one-minute lesson in the person's language | Staff change often here | building (people-rest) |
 | E29 | Fair tips seen by everyone: how the pool is shared, each person's part at once | Fewer fights, people stay | building (people-rest) |
 | E30 | Shift swap with law check: rest hours, midday break, overtime, cost | No fines | building (people-rest) |
-| E31 | Translate between staff: kitchen notes and messages in each person's language | Mixed teams | idea |
+| E31 | Translate between staff: kitchen notes and messages in each person's language | Mixed teams | building (people-rest) |
 
 ## The law of the UAE
 
