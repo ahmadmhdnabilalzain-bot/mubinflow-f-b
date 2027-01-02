@@ -1,6 +1,6 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
-import { sellableMenu } from '../../../catalog/index.ts'
+import { approvedTranslations, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
 import { visitData } from './visit.ts'
 
@@ -69,12 +69,18 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
       }
     })
   const shown = new Set(items.map((i) => i.id))
+  const sections = menu.menus
+    .flatMap((m) => m.sections)
+    .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => shown.has(id)) }))
+    .filter((s) => s.itemIds.length > 0)
+  const translations = await approvedTranslations(ctx, [
+    ...sections.map((s) => s.id),
+    ...items.flatMap((i) => [i.id, ...i.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])]),
+  ])
   return {
-    sections: menu.menus
-      .flatMap((m) => m.sections)
-      .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => shown.has(id)) }))
-      .filter((s) => s.itemIds.length > 0),
+    sections,
     items,
+    ...(Object.keys(translations).length > 0 ? { translations } : {}),
   }
 }
 

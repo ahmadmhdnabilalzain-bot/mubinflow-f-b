@@ -274,7 +274,7 @@ export async function receiveEInvoices(ctx: Ctx): Promise<number> {
 export async function incomingEInvoices(
   ctx: Ctx,
   options: { status?: 'new' | 'used' } = {},
-): Promise<(IncomingEInvoice & { data: unknown })[]> {
+): Promise<(IncomingEInvoice & { data: unknown; entityId: string })[]> {
   let select = ctx.tx.selectFrom('tax.incomingEinvoice').selectAll().orderBy('receivedAt', 'desc')
   if (options.status) select = select.where('status', '=', options.status)
   const rows = await select.execute()
@@ -290,6 +290,7 @@ export async function incomingEInvoices(
     status: r.status,
     receivedAt: r.receivedAt,
     data: r.data,
+    entityId: r.legalEntityId ?? ctx.companyId,
   }))
 }
 
