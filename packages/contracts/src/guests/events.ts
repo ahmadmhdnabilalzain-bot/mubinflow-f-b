@@ -11,6 +11,8 @@ export const guestsEvents = {
   'guests.erased': z.object({ guestId: Id }),
   /** Well past their own usual rhythm. */
   'guests.slipping': z.object({ guestId: Id, daysSince: z.int(), usualDays: z.int() }),
+  /** A person approved the answer to a public review. */
+  'guests.review_reply_approved': z.object({ feedbackId: Id }),
   'guests.points_changed': z.object({ guestId: Id, points: z.int(), valueFils: z.int() }),
   /** Money owed on a gift card, store credit or pass changed. Positive: the business owes more. */
   'guests.credit_changed': z.object({

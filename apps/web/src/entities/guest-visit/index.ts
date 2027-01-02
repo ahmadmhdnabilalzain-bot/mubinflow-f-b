@@ -47,3 +47,9 @@ export function rememberBooking(branchId: string, manageToken: string, details: 
   const others = rememberedBookings().filter((b) => b.manageToken !== manageToken)
   write(BOOKINGS, [{ branchId, manageToken }, ...others].slice(0, KEPT))
 }
+
+const sessionKey = (slug: string) => `mf.guest.session:${slug}`
+/** The sign-in with one venue company, kept on this phone until the guest signs out. */
+export const accountSession = (slug: string): string | null => read<string>(sessionKey(slug))
+export const keepAccountSession = (slug: string, session: string | null): void =>
+  write(sessionKey(slug), session)

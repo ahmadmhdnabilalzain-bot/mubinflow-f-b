@@ -4,6 +4,7 @@ import * as announcements from '../application/announcements.ts'
 import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
 import * as help from '../application/help.ts'
+import * as hiring from '../application/hiring.ts'
 import * as leave from '../application/leave.ts'
 import * as lessons from '../application/lessons.ts'
 import * as staffNotes from '../application/notes.ts'
@@ -100,6 +101,16 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.printerCheck, (ctx) => help.printerCheck(ctx))
   implement(peopleApi.askHelp, (ctx, { body }) => help.askHelp(ctx, body))
   implement(peopleApi.helpAnswer, (ctx, { params }) => help.helpAnswer(ctx, params.id))
+  implement(peopleApi.hiring, (ctx) => hiring.hiring(ctx))
+  implement(peopleApi.saveOpening, (ctx, { params, body }) => hiring.saveOpening(ctx, params.id, body))
+  implement(peopleApi.saveHiringRules, (ctx, { body }) => hiring.saveHiringRules(ctx, body))
+  implement(peopleApi.declineApplicant, (ctx, { params }) => hiring.declineApplicant(ctx, params.id))
+  implement(peopleApi.forgetApplicant, (ctx, { params }) => hiring.forgetApplicant(ctx, params.id))
+  implement(peopleApi.hireApplicant, (ctx, { params, body }) =>
+    hiring.hireApplicant(ctx, params.id, body.startDate),
+  )
+  implement.public(peopleApi.jobPage, (ctx, { params }) => hiring.jobPage(ctx, params.id))
+  implement.public(peopleApi.apply, (ctx, { params, body }) => hiring.apply(ctx, params.id, body))
   implement(peopleApi.myTips, (ctx) => myTips(ctx))
   implement(peopleApi.myPayslips, (ctx) => payroll.myPayslips(ctx))
   implement(peopleApi.payslip, (ctx, { params }) => payroll.payslip(ctx, params.payrollId, params.staffId))

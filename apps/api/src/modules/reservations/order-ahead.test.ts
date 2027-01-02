@@ -313,3 +313,22 @@ describe('ordering ahead', () => {
     await expect(v.send()).rejects.toMatchObject({ code: 'ahead_off' })
   })
 })
+
+describe('something extra while booking', () => {
+  it('offers the items the venue chose, only while ordering ahead is open', async () => {
+    const v = await venue()
+    const look = () => t.anonymous().call(api.venue, { params: { branchId: v.company.branchId } })
+    expect((await look()).extras).toEqual([])
+    const { rules } = await v.company.owner.call(api.getRules)
+    const choose = (more: Record<string, unknown> = {}) =>
+      v.company.owner.call(api.saveRules, {
+        body: { ...rules, aheadExtras: [v.menu.items.margherita, crypto.randomUUID()], ...more },
+      })
+    await choose()
+    expect((await look()).extras).toEqual([
+      expect.objectContaining({ id: v.menu.items.margherita, needsId: false }),
+    ])
+    await choose({ orderAhead: false })
+    expect((await look()).extras).toEqual([])
+  })
+})

@@ -1,0 +1,56 @@
+export const OWNER = {
+  en: {
+    help: 'Ask about your figures, for example "sales yesterday" or "best sellers this week". To change a price: "set latte to 18" or "raise latte by 1". Write "unlink" to end this.',
+    linked: 'This number is linked to {name}. Write "help" to see what you can ask.',
+    unlinked: 'This number is not linked any more.',
+    unknown_dish: 'I know no dish called "{dish}". Write the name as it is on the menu.',
+    many_dishes: 'More than one dish is called "{dish}". Change it on the menu screen.',
+    confirm:
+      'Change {dish} from {old} to {new}, in every branch that uses the usual price? Answer yes or no within 10 minutes.',
+    same: '{dish} already costs {old}.',
+    nothing: 'Nothing is waiting for your yes.',
+    dropped: 'Nothing was changed.',
+    changed: '{dish} now costs {new}.',
+    moved: 'The price changed in the meantime. Ask again.',
+    not_allowed: 'Your account does not allow this.',
+    failed: 'This could not be done: {why}',
+    unclear: 'I did not understand. Write "help" to see what you can ask.',
+    period: '{from} to {to}',
+    none: 'Nothing in this period.',
+  },
+  ar: {
+    help: 'اسألوا عن أرقامكم، مثل «مبيعات أمس» أو «الأكثر مبيعاً هذا الأسبوع». لتغيير سعر: «خلي اللاتيه 18» أو «ارفع اللاتيه درهم». اكتبوا «إلغاء الربط» لإنهاء ذلك.',
+    linked: 'تم ربط هذا الرقم بحساب {name}. اكتبوا «مساعدة» لمعرفة ما يمكنكم سؤاله.',
+    unlinked: 'لم يعد هذا الرقم مربوطاً.',
+    unknown_dish: 'لا أعرف صنفاً اسمه «{dish}». اكتبوا الاسم كما هو في القائمة.',
+    many_dishes: 'أكثر من صنف اسمه «{dish}». غيّروه من شاشة القائمة.',
+    confirm:
+      'تغيير سعر {dish} من {old} إلى {new} في كل فرع يستخدم السعر المعتاد؟ أجيبوا بنعم أو لا خلال 10 دقائق.',
+    same: 'سعر {dish} هو {old} أصلاً.',
+    nothing: 'لا يوجد ما ينتظر موافقتكم.',
+    dropped: 'لم يتغير شيء.',
+    changed: 'سعر {dish} الآن {new}.',
+    moved: 'تغيّر السعر في الأثناء. اطلبوا من جديد.',
+    not_allowed: 'حسابكم لا يسمح بهذا.',
+    failed: 'تعذّر ذلك: {why}',
+    unclear: 'لم أفهم. اكتبوا «مساعدة» لمعرفة ما يمكنكم سؤاله.',
+    period: 'من {from} إلى {to}',
+    none: 'لا شيء في هذه الفترة.',
+  },
+} as const
+
+/** Names of the figures an answer can hold. A figure without a name here is left out. */
+export const FIGURES: Record<string, { en: string; ar: string }> = {
+  total: { en: 'Sales', ar: 'المبيعات' },
+  net: { en: 'Net sales', ar: 'صافي المبيعات' },
+  vat: { en: 'VAT', ar: 'ضريبة القيمة المضافة' },
+  bills: { en: 'Bills', ar: 'الفواتير' },
+  guests: { en: 'Guests', ar: 'الضيوف' },
+  average: { en: 'Average bill', ar: 'متوسط الفاتورة' },
+  qty: { en: 'Sold', ar: 'المباع' },
+  amount: { en: 'Taken', ar: 'المحصّل' },
+  discount: { en: 'Discounts', ar: 'الخصومات' },
+  value: { en: 'Value', ar: 'القيمة' },
+  profit: { en: 'Profit', ar: 'الربح' },
+  prime: { en: 'Prime cost', ar: 'التكلفة الأولية' },
+}
