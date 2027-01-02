@@ -7,6 +7,7 @@
 - Suggestions: what is under its reorder level, minus what is already ordered, rounded up to whole packs of the supplier who was cheapest.
 - An order above the approval amount waits for someone with the approval right.
 - Receiving checks temperature and expiry, and can refuse packs. Stock takes the goods in from `purchasing.goods_received`.
+- The scan of a bill opens only for people who may see purchasing. Delivery photos are open to colleagues, because the venue needs them offline.
 - A bill is matched to what was received. `receiveNow` takes goods in with the bill. The same bill number cannot be entered twice.
 - The ledger says what was paid (`ledger.supplier_paid`). A negative amount, such as a bounced cheque, reopens the bill.
 - Supplier licences that run out within a month are announced.

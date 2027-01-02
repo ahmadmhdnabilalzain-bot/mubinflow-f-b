@@ -3,6 +3,7 @@ import { addDays, localDate } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { billKey, billStatus, billTotals, compare, qtyOf } from '../domain/amounts.ts'
 import { receive } from './receipts.ts'
@@ -63,6 +64,10 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     if (!from || from.ingredientId !== line.ingredientId) throw notFound('Delivery line')
     if (from.billed) throw conflict('already_billed', 'These goods are already on a bill')
   }
+
+  // A scan of a bill shows prices: only people who may see bills can open it. It stays off venue servers once it is in
+  // the cloud. Delivery and waste photos are left open, the venue needs those offline.
+  if (input.fileId) await protectFile(ctx, input.fileId, 'purchasing.view')
 
   const totals = billTotals(input.lines, Boolean(supplier.trn))
   const id = ctx.newId()

@@ -1,6 +1,7 @@
 import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { saveFile } from '../../platform/files.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -276,5 +277,36 @@ describe('suppliers from a sheet', () => {
     await expect(
       keeper.call(api.importSuppliers, { body: { rows: [{ name: 'Another' }] } }),
     ).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('the scan of a bill', () => {
+  it('opens only for people who may see bills', async () => {
+    const { id: fileId } = await t.as(company, (ctx) =>
+      saveFile(ctx, {
+        data: Buffer.from('scan'),
+        mime: 'application/pdf',
+        origin: 'document',
+        isPublic: false,
+      }),
+    )
+    await company.owner.call(api.postBill, {
+      body: {
+        supplierId: supplier,
+        number: 'SCAN-1',
+        date: '2027-01-01',
+        fileId,
+        lines: [{ account: 'cleaning', description: 'Soap', netFils: 1_000, vatFils: 50 }],
+      },
+    })
+    const open = async (client: { token: string | undefined }) =>
+      (
+        await t.app.http.inject({
+          url: `/api/files/${fileId}`,
+          headers: { authorization: `Bearer ${client.token}` },
+        })
+      ).statusCode
+    expect(await open(await t.person(company, 'accountant'))).toBe(200)
+    expect(await open(await t.person(company, 'waiter'))).toBe(404)
   })
 })
