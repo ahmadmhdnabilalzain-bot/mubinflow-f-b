@@ -61,7 +61,7 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   await phone.getByRole('button', { name: 'Guests, allergies and notes' }).click()
   await phone.getByRole('dialog').getByRole('button', { name: 'nuts', exact: true }).click()
   await phone.getByRole('button', { name: 'Save' }).click()
-  await expect(phone.getByText('Allergy at this table: nuts')).toBeVisible()
+  await expect(phone.getByText('Allergy at this table: tree nuts')).toBeVisible()
   await menuItem(phone, 'Margherita').click()
   await phone.getByRole('button', { name: 'Cashew pesto', exact: true }).click()
   const warning = phone.getByRole('dialog', { name: 'Allergy check' })
@@ -85,7 +85,7 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   // The kitchen sees the allergy first and loudest.
   await page.goto('/pos/kitchen')
   const ticket = page.getByRole('article', { name: /T2/ })
-  await expect(ticket.getByText('ALLERGY: nuts')).toBeVisible()
+  await expect(ticket.getByText('ALLERGY: tree nuts')).toBeVisible()
   await expect(ticket.getByText('350 g')).toBeVisible()
   await ticket.getByRole('button', { name: 'I saw the allergy, start' }).click()
   await ticket.getByRole('button', { name: 'Ready', exact: true }).click()
