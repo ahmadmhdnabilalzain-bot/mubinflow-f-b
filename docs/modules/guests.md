@@ -45,6 +45,14 @@ managers). Whoever serves the guest sees it in guest search, on the order, on to
 every branch, and taps "Given". A promise with a last day stops being owed after it. It is not money: what is given away
 is rung up as usual. Kept on both sides while the line is down, it can be given twice.
 
+## The first three weeks
+
+`domain/journey.ts`: three visit days within 21 days of the first makes somebody stay. `/guests/first-visits` shows who is
+on the way and, of those whose weeks ended in the last twelve weeks, how many came a second and a third time. Switched on
+(off by default, both messages written by the owner), the cloud writes once after the first and once after the second
+visit to those who have not come, as an ordinary campaign, so consent, hours, limits and results are the campaigns'.
+Imported guests are left out. A guest only known by bills from now on counts as new, even if they came before.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.

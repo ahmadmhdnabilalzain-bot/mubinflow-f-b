@@ -4,16 +4,51 @@
  */
 import { buildApp } from '../../apps/api/src/app.ts'
 import { followUpComplaints } from '../../apps/api/src/modules/guests/application/complaint-cases.ts'
+import { feeProfile, issueInvoice } from '../../apps/api/src/modules/tax/index.ts'
 import { SYSTEM_ACTOR } from '../../apps/api/src/platform/actor.ts'
 import { loadConfig } from '../../apps/api/src/platform/config.ts'
 import { runAs } from '../../apps/api/src/platform/http.ts'
 
-const [what = '', companyId = '', branchId = '', databaseUrl = ''] = process.argv.slice(2)
+const [what = '', companyId = '', branchId = '', databaseUrl = '', guestId = ''] = process.argv.slice(2)
 const app = await buildApp(
   loadConfig({ NODE_ENV: 'test', MF_DATABASE_URL: databaseUrl, MF_LOG_LEVEL: 'silent' }),
 )
 
 await runAs(app.services, { companyId, branchId, actor: SYSTEM_ACTOR }, async (ctx) => {
+  // One bill with the guest's number on it: the visit their habits are made from.
+  if (what === 'visit') {
+    await issueInvoice(ctx, {
+      checkId: ctx.newId(),
+      orderId: null,
+      orderNumber: null,
+      channel: 'waiter',
+      guestId,
+      staffId: null,
+      tableName: null,
+      covers: null,
+      buyer: null,
+      feeProfile: await feeProfile(ctx, { channel: 'waiter' }),
+      lines: [
+        {
+          lineId: ctx.newId(),
+          menuItemId: null,
+          name: 'Lentil soup',
+          nameAr: 'شوربة عدس',
+          type: 'food',
+          qty: 1_000,
+          soldBy: 'portion',
+          unitPriceFils: 2_500,
+          options: [],
+          grossFils: 2_500,
+          discountFils: 0,
+          amountFils: 2_500,
+          vatCategory: 'S',
+          chargeable: true,
+        },
+      ],
+      payments: [{ paymentId: ctx.newId(), method: 'cash', amountFils: 2_500, tipFils: 0 }],
+    })
+  }
   if (what === 'complaint') {
     await ctx.tx
       .updateTable('guests.feedback')

@@ -4,11 +4,12 @@ import { api, expect, expectGoodPage, type SignedUp, signUp, test, useArabic } f
 
 const PHONE = { width: 390, height: 844 }
 
-function daysPass(what: string, { companyId, branchId }: SignedUp): string {
+function daysPass(what: string, { companyId, branchId }: SignedUp, guestId = ''): string {
   const db = process.env.MF_E2E_DB ?? 'mubinflow_e2e'
   const host = process.env.MF_TEST_PG_HOST ?? 'localhost:5432'
   const url = `postgres://mubinflow_app:mubinflow_app@${host}/${db}`
-  return execFileSync('node', ['e2e/support/regulars.ts', what, companyId, branchId, url]).toString().trim()
+  const args = ['e2e/support/regulars.ts', what, companyId, branchId, url, guestId]
+  return execFileSync('node', args).toString().trim()
 }
 
 test('a complaint gets a person and a deadline, is dealt with, and the guest says it was not put right', async ({
@@ -108,5 +109,42 @@ test('the promise book reads well in Arabic on a phone', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'تسجيل الوعد' }).click()
   await page.goto('/guests/promises')
   await expect(page.getByText('الحلوى القادمة على حسابنا')).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('new guests are followed to their third visit, and the owner writes what is sent', async ({ page }) => {
+  const company = await signUp(page)
+  await api(page.request, guestsApi.saveMarketingSettings, {
+    body: { from: '07:00', to: '21:00', maxPerWeek: 2, approvalConfirmed: true },
+  })
+  const guest = await api(page.request, guestsApi.create, { body: { name: 'Noor', phones: ['0503334455'] } })
+  await page.goto('/guests/first-visits')
+  await expect(page.getByText('Nobody is in their first three weeks')).toBeVisible()
+  daysPass('visit', company, guest.id)
+  await expect(page.getByRole('link', { name: 'Noor' })).toBeVisible()
+  await expect(page.getByText('21 days left').or(page.getByText('22 days left'))).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('button', { name: 'Messages that follow' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Send these messages by themselves').click()
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByText('Write both messages in English and Arabic first')).toBeVisible()
+  for (const [n, box] of (await panel.getByLabel('Message in English').all()).entries()) {
+    await box.fill(`We hope to see you again ${n}`)
+  }
+  for (const box of await panel.getByLabel('Message in Arabic').all()) await box.fill('نتمنى رؤيتكم مجددًا')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel).toHaveCount(0)
+})
+
+test('the first weeks read well in Arabic on a phone', async ({ page }) => {
+  await useArabic(page)
+  await page.setViewportSize(PHONE)
+  const company = await signUp(page)
+  const guest = await api(page.request, guestsApi.create, { body: { name: 'نور', phones: ['0503334455'] } })
+  daysPass('visit', company, guest.id)
+  await page.goto('/guests/first-visits')
+  await expect(page.getByRole('link', { name: 'نور' })).toBeVisible()
   await expectGoodPage(page)
 })

@@ -294,5 +294,7 @@
   "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
   "contests.first": "Add a contest and name its prize.",
   "guests/promises.body": "Write down what a manager promised a guest. It shows to whoever serves them at the next visit, in every branch, until somebody taps that it was given.",
-  "guests/promises.first": "Open a guest and press Promise something."
+  "guests/promises.first": "Open a guest and press Promise something.",
+  "guests/first-visits.body": "New guests and how many of their three weeks are left to come a third time. The figures above show how many of the earlier ones came back.",
+  "guests/first-visits.first": "Press Messages that follow to write what is sent when somebody has not come back."
 }

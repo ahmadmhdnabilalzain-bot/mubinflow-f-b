@@ -5,6 +5,7 @@ import { prepareCampaigns } from './application/campaigns.ts'
 import { followUpComplaints } from './application/complaint-cases.ts'
 import { startCampaignEmails } from './application/email-campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
+import { followNewGuests } from './application/journey.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
 import { forgetStaleGuests } from './application/records.ts'
@@ -147,6 +148,15 @@ export const guestsModule: AppModule = {
     { name: 'guests.reviews', every: { minutes: 15 }, each: 'company', run: fetchAllReviews },
     // Retries what did not go the first time.
     { name: 'guests.review_replies', every: { minutes: 1 }, each: 'company', run: sendReplies },
+    {
+      // Late morning, inside any sensible sending hours.
+      name: 'guests.journey',
+      every: { day: '11:00' },
+      each: 'company',
+      run: async (ctx) => {
+        await followNewGuests(ctx)
+      },
+    },
     // Deadlines and the question afterwards: on the server of the branch, so they work without the cloud.
     { name: 'guests.complaints', every: { minutes: 30 }, each: 'branch', run: followUpComplaints },
     { name: 'guests.campaigns', every: { minutes: 10 }, each: 'company', run: prepareCampaigns },

@@ -1,4 +1,4 @@
-import { complaintsApi, guestsApi, privacyApi, promisesApi } from '@mubinflow/contracts'
+import { complaintsApi, guestsApi, journeyApi, privacyApi, promisesApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
@@ -22,6 +22,7 @@ import {
 } from '../application/complaint-cases.ts'
 import { addFeedback, handleFeedback, listFeedback } from '../application/feedback.ts'
 import { rhythmSettings, saveRhythmSettings } from '../application/habits.ts'
+import { journeyOverview, journeySettings, saveJourneySettings } from '../application/journey.ts'
 import {
   adjustLoyalty,
   listRewards,
@@ -177,6 +178,12 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement(guestsApi.feedback, (ctx, { query }) => listFeedback(ctx, query.show))
+  implement(journeyApi.overview, (ctx) => journeyOverview(ctx))
+  implement(journeyApi.settings, (ctx) => journeySettings(ctx))
+  implement(journeyApi.saveSettings, async (ctx, { body }) => {
+    await saveJourneySettings(ctx, body)
+    return ok
+  })
   implement(promisesApi.list, (ctx, { query }) => listPromises(ctx, query))
   implement(promisesApi.make, (ctx, { body }) => makePromise(ctx, body))
   implement(promisesApi.keep, async (ctx, { params }) => {
