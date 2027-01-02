@@ -297,12 +297,16 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     const card = /^G-(\d{4,10})$/.exec(code)?.[1]
     if (card) return attachCard(card)
     void call(devicesApi.scanned, { params: { code } })
-      .then(({ menuItemId, grams }) => {
+      .then(({ menuItemId, grams, priceFils }) => {
         const item = items.get(menuItemId)
         if (!item) return toast('error', devices('scan.unknown', { code }))
         const fresh = newLine({ menuItemId, options: defaultOptions(item), seat, course })
-        if (grams !== null) addChecked(item, { ...fresh, qty: grams * 1_000 })
-        else pick(item)
+        if (grams !== null) return addChecked(item, { ...fresh, qty: grams * 1_000 })
+        // A label with a price: the weight that comes to it at the price per kilo, to the thousandth of a gram.
+        if (priceFils !== null && item.priceFils > 0) {
+          return addChecked(item, { ...fresh, qty: Math.round((priceFils * 1_000_000) / item.priceFils) })
+        }
+        pick(item)
       })
       .catch((e) =>
         toast(

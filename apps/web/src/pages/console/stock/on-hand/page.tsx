@@ -622,6 +622,8 @@ const CATEGORIES = [
   'alcohol',
   'shisha',
   'packaging',
+  'smallware',
+  'uniform',
   'cleaning',
   'other',
 ]

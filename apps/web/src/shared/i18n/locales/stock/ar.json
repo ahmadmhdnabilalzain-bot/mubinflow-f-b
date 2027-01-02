@@ -473,5 +473,8 @@
   "audit.substitute_stopped": "أوقف استخدام بديل",
   "errors.substitute_same": "اختر مكوّنين مختلفين.",
   "errors.substitute_measure": "يجب أن يُقاس الاثنان بالطريقة نفسها.",
-  "errors.substitute_in_use": "يوجد بديل له قيد الاستخدام هنا."
+  "errors.substitute_in_use": "يوجد بديل له قيد الاستخدام هنا.",
+  "category.smallware": "أدوات صغيرة (أطباق وأكواب ومعدات)",
+  "category.uniform": "الزي الرسمي",
+  "reason.broken": "مكسور أو تالف"
 }

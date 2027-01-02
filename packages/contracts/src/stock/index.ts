@@ -30,6 +30,8 @@ export const INGREDIENT_CATEGORIES = [
   'shisha',
   'packaging',
   'cleaning',
+  'smallware',
+  'uniform',
   'other',
 ] as const
 export const IngredientCategory = z.enum(INGREDIENT_CATEGORIES)
@@ -419,6 +421,7 @@ export const WASTE_REASONS = [
   'expired',
   'spoiled',
   'dropped',
+  'broken',
   'kitchen_mistake',
   'returned_by_guest',
   'recalled',

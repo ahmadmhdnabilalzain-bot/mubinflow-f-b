@@ -469,5 +469,8 @@
   "audit.substitute_stopped": "Stopped using a substitute",
   "errors.substitute_same": "Choose two different ingredients.",
   "errors.substitute_measure": "Both have to be measured the same way.",
-  "errors.substitute_in_use": "Something already stands in for it here."
+  "errors.substitute_in_use": "Something already stands in for it here.",
+  "category.smallware": "Smallware (plates, glasses, tools)",
+  "category.uniform": "Uniforms",
+  "reason.broken": "Broken or damaged"
 }
