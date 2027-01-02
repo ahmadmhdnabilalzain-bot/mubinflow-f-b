@@ -62,6 +62,7 @@ export function updateCheck(runs: Runs = NONE): HealthCheck {
   const { last } = runs
   if (!last) return check('update', 'ok', 'none')
   const [code, version = ''] = last.detail.split(':')
+  if (code === 'not_fetched') return check('update', 'warn', 'not_fetched', { when: last.at })
   if (!last.ok) return check('update', 'bad', 'taken_back', { version, when: last.at })
   if (code === 'waiting') return check('update', 'warn', 'waiting', { version })
   return check('update', 'ok', 'installed', { version, when: last.at })

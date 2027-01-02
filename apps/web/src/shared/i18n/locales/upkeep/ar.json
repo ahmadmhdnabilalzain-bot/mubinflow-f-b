@@ -184,5 +184,7 @@
   "health.messages.failed_few": "{count} رسائل لم تصل اليوم.",
   "health.messages.failed_many": "{count} رسالة لم تصل اليوم.",
   "health.messages.failed_other": "{count} رسالة لم تصل اليوم.",
-  "advice.messages.failed": "افتحوا صندوق الرسائل لمعرفة أيها، واتصلوا بالضيف إن كان الأمر مهمًا."
+  "advice.messages.failed": "افتحوا صندوق الرسائل لمعرفة أيها، واتصلوا بالضيف إن كان الأمر مهمًا.",
+  "health.update.not_fetched": "تعذر تنزيل إصدار جديد {when}.",
+  "advice.update.not_fetched": "تأكدوا من الإنترنت. ستُعاد المحاولة في الليلة التالية."
 }

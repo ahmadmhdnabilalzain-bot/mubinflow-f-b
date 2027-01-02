@@ -136,5 +136,7 @@
   "advice.messages.waiting": "Check the internet. In Settings, Calls and messages, check that sending is connected.",
   "health.messages.failed_one": "{count} message did not get through today.",
   "health.messages.failed_other": "{count} messages did not get through today.",
-  "advice.messages.failed": "Open the inbox to see which, and call the guest if it matters."
+  "advice.messages.failed": "Open the inbox to see which, and call the guest if it matters.",
+  "health.update.not_fetched": "A new version could not be fetched {when}.",
+  "advice.update.not_fetched": "Check the internet. It is asked for again the next night."
 }

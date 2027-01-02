@@ -12,7 +12,7 @@ url=http://127.0.0.1:$port
 clean() {
   docker compose down -v --remove-orphans >/dev/null 2>&1 || true
   docker run --rm -v "$work:/work" postgres:16-bookworm rm -rf /work/backups /work/usb >/dev/null 2>&1 || true
-  docker image rm "$image-broken-$$" "$image-dead-$$" >/dev/null 2>&1 || true
+  docker image rm "$image-broken-$$" "$image-dead-$$" "$image-auto-$$" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap clean EXIT
@@ -40,6 +40,13 @@ sorts || fail 'the database does not sort with ICU'
 post /identity/sign-up '{"companyName":"Palm","ownerName":"Noura","email":"owner@example.com","password":"correct horse battery","language":"en","branch":{"name":"Marina","emirate":"DXB","venueTypes":["restaurant"]}}' >/dev/null || fail 'sign up'
 [ -n "$(token)" ] || fail 'sign in'
 ok 'a company can sign up and sign in'
+for _ in $(seq 60); do
+  paired=$(docker compose exec -T db psql -qtAU mubinflow mubinflow -c "select count(*) from identity.device where kind = 'bridge' and name = 'This computer' and paired_at is not null")
+  [ "$paired" = 1 ] && break
+  sleep 2
+done
+[ "$paired" = 1 ] || { docker compose logs --tail 20 bridge >&2; fail 'the server did not connect its own bridge'; }
+ok 'the server is also the printing computer, without anybody typing a code'
 docker compose exec -T app sh -c 'env; tr "\0" "\n" < /proc/1/environ' > app.env
 has MF_DATABASE_URL < app.env || fail 'could not look at the settings of the app'
 has "$(sed -n 's/^MF_ADMIN_PASSWORD=//p' .env)" < app.env && fail 'the app knows the password of the database owner'
@@ -143,6 +150,24 @@ docker save "$image-next" postgres:16-bookworm -o next.tar
 docker image rm "$image-next" >/dev/null 2>&1 || true
 [ -n "$(token)" ] || fail 'sign in after the update'
 ok 'updated, and the data is still there'
+echo 'A new version at night by itself'
+[ -z "$(sed -n 's/^MF_UPDATE_IMAGE=//p' .env)" ] || fail 'updating by itself is on without being asked for'
+./auto-update.sh || fail 'auto-update.sh when off'
+newer=$image-auto-$$
+printf 'FROM %s\nLABEL release=newer\n' "$image" | docker build -q -t "$newer" - >/dev/null
+sed -i "s|^MF_UPDATE_IMAGE=.*|MF_UPDATE_IMAGE=$newer|" .env
+running=$(sed -n 's/^MF_IMAGE=//p' .env)
+branch=$(curl -sS -H "authorization: Bearer $(token)" "$url/api/identity/me" | sed -n 's/.*"branches":\[{"id":"\([^"]*\)".*/\1/p')
+post /payments/shifts '{"drawer":"Back","floatFils":0}' -H "authorization: Bearer $(token)" -H "x-branch-id: $branch" >/dev/null || fail 'open a shift'
+./auto-update.sh >/dev/null 2>&1 && fail 'updated by itself while a till had an open shift'
+[ "$(sed -n 's/^MF_IMAGE=//p' .env)" = "$running" ] || fail 'changed the version with a shift open'
+docker compose exec -T db psql -qU mubinflow mubinflow -c "update payments.shift set status = 'closed', closed_at = now()" >/dev/null
+./auto-update.sh >/dev/null 2>auto.log || { cat auto.log >&2; fail 'auto update'; }
+[ "$(sed -n 's/^MF_IMAGE=//p' .env)" = "$newer" ] || fail 'did not take the new version'
+[ -n "$(token)" ] || fail 'sign in after updating by itself'
+./auto-update.sh || fail 'nothing newer is not a failure'
+ok 'takes a new version by itself, never with a shift open'
+
 echo 'https in a venue that works with a cloud'
 docker compose down -v >/dev/null 2>&1
 rm -f .env

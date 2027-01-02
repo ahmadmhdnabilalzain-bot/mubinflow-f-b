@@ -72,6 +72,20 @@ services:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
 
+  # In a venue the server is also the printing computer, for printers on the network. It connects itself once the
+  # restaurant is set up.
+  bridge:
+    <<: *app
+    restart: unless-stopped
+    command: [node, deploy/box/bridge-service.ts]
+    environment:
+      <<: *settings
+    volumes: [bridge:/bridge]
+    healthcheck:
+      disable: true
+    depends_on:
+      app: { condition: service_healthy }
+
   # Every night, and whenever backup.sh is run.
   backup:
     image: postgres:16-bookworm
@@ -153,4 +167,5 @@ volumes:
   certificates:
   certificates-venue:
   certificates-cloud:
+  bridge:
   copy-unused:

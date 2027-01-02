@@ -7,13 +7,14 @@
 #
 # Other choices: --address http://192.168.1.10 (what devices type), --port 8080, --image name, --backups /mnt/usb
 # A copy away from this computer: --copy /mnt/usb
+# New versions at night by itself, off unless asked for: --auto-update registry.example.com/mubinflow:stable
 # https for phones in a venue: --https-name palm-marina.duckdns.org --https-token <token>
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 say() { printf '%s\n' "$*"; }
 stop() { say "$*" >&2; exit 1; }
 
-profiles='' provider='' ip='' address='' port='' domain='' cloud='' image='' backups='' copy='' https_name='' https_token=''
+profiles='' provider='' ip='' address='' port='' domain='' cloud='' image='' backups='' copy='' https_name='' https_token='' auto_update=''
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || stop "$1 needs a value"
   case $1 in
@@ -26,6 +27,7 @@ while [ $# -gt 0 ]; do
     --copy) copy=$2 ;;
     --https-name) https_name=$2 ;;
     --https-token) https_token=$2 ;;
+    --auto-update) auto_update=$2 ;;
     *) stop "Unknown choice: $1" ;;
   esac
   shift 2
@@ -76,6 +78,7 @@ MF_LAN_ADDRESS=${ip:-}
 MF_HTTP_PORT=${port:-80}
 MF_PROXIES=${profiles:+1}
 MF_COPY_DIR=$copy
+MF_UPDATE_IMAGE=$auto_update
 MF_IMAGE=${image:-mubinflow}
 MF_BACKUP_DIR=${backups:-./backups}
 MF_SECRET_KEY=$key
@@ -85,7 +88,7 @@ MF_ADMIN_PASSWORD=$(random 24)
 SETTINGS
   )
   mv .env.new .env
-elif [ -n "$address$port$domain$cloud$image$backups$copy$https_name$https_token" ]; then
+elif [ -n "$address$port$domain$cloud$image$backups$copy$https_name$https_token$auto_update" ]; then
   stop 'Already installed. Change .env in this folder, then run ./install.sh without choices.'
 fi
 
@@ -118,6 +121,16 @@ if [ -z "${ready:-}" ]; then
   docker compose logs --tail 20 app >&2
   stop 'It started but does not answer. The lines above say why.'
 fi
+# Only when asked for: cron then looks for a new version each night.
+if [ -n "$auto_update" ]; then
+  if command -v crontab >/dev/null; then
+    (crontab -l 2>/dev/null | grep -v 'auto-update.sh' || true
+      echo "10 5 * * * $PWD/auto-update.sh >>$PWD/auto-update.log 2>&1") | crontab -
+  else
+    say "This computer has no cron. Run $PWD/auto-update.sh each night to take new versions."
+  fi
+fi
+
 say ''
 say "Ready. Open $(sed -n 's/^MF_PUBLIC_URL=//p' .env) on any device."
 say "Backups are made every night in $(sed -n 's/^MF_BACKUP_DIR=//p' .env). Keep a copy of them, and of the file .env, on another device."

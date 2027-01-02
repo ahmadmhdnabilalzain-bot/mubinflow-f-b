@@ -2,6 +2,7 @@
 # Brings this installation to a new version: ./update.sh image.tar, or ./update.sh registry.example.com/mubinflow:2
 # Never while a till has an open shift. A backup is made first. If the new version does not start, the database and the
 # version before come back. --yes: the venue is closed, do not ask.
+# --unattended: nobody is there (auto-update.sh): go on only when it is certain that no shift is open.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 stop() { printf '%s\n' "$*" >&2; exit 1; }
@@ -14,10 +15,13 @@ if [ "$(setting MF_NODE_KIND)" = venue ]; then
   case $busy in
     *'"openShifts":0'*) ;;
     *openShifts*) stop 'A till has an open shift. Close all shifts first. Nothing was changed.' ;;
-    *) echo 'Could not ask whether a till has an open shift. Make sure that all shifts are closed.' >&2 ;;
+    *)
+      [ "${2:-}" != --unattended ] || stop 'Could not ask whether a till has an open shift. Nothing was changed.'
+      echo 'Could not ask whether a till has an open shift. Make sure that all shifts are closed.' >&2
+      ;;
   esac
   hour=$(date +%H)
-  if [ "${2:-}" != --yes ] && { [ "$((10#$hour))" -lt 3 ] || [ "$((10#$hour))" -ge 9 ]; }; then
+  if [ "${2:-}" != --yes ] && [ "${2:-}" != --unattended ] && { [ "$((10#$hour))" -lt 3 ] || [ "$((10#$hour))" -ge 9 ]; }; then
     read -rp "This stops the server for a minute. Is the venue closed? Type yes to go on: " answer
     [ "$answer" = yes ] || stop 'Nothing was changed.'
   fi
