@@ -583,6 +583,89 @@ export interface ComplianceVisit {
   rowNode: string | null
 }
 
+export interface DevicesBridge {
+  id: string
+  companyId: string
+  branchId: string
+  label: string | null
+  version: string | null
+  host: string | null
+  platform: string | null
+  found: DefaultedJson
+  seenAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesDisplay {
+  id: string
+  companyId: string
+  branchId: string
+  snapshot: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesJob {
+  id: string
+  companyId: string
+  branchId: string
+  peripheralId: string | null
+  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh'
+  sourceKey: string | null
+  title: string
+  doc: NullableJson
+  refId: string | null
+  amountFils: number | null
+  copy: Generated<boolean>
+  state: Generated<'waiting' | 'sending' | 'done' | 'failed' | 'unsure' | 'cancelled'>
+  error: string | null
+  outcome: 'approved' | 'declined' | 'cancelled' | null
+  grams: number | null
+  attempt: Generated<number>
+  slip: string | null
+  tried: Generated<string[]>
+  queuedAt: string
+  claimedBy: string | null
+  claimedAt: string | null
+  finishedAt: string | null
+  dismissedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DevicesPeripheral {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'printer' | 'terminal' | 'scale'
+  name: string
+  connection: 'network' | 'usb' | 'serial' | 'system' | 'test'
+  address: Generated<string>
+  bridgeId: string | null
+  widthDots: Generated<number>
+  cuts: Generated<boolean>
+  drawer: Generated<boolean>
+  spareId: string | null
+  tillId: string | null
+  provider: 'test' | 'ngenius' | null
+  routes: DefaultedJson
+  status: Generated<'unknown' | 'ok' | 'paper_low' | 'no_paper' | 'cover_open' | 'offline'>
+  statusAt: string | null
+  lastPrintedAt: string | null
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface FloorArea {
   id: string
   companyId: string
@@ -1785,6 +1868,306 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface NightlifeAdmission {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  entryId: string | null
+  direction: 'in' | 'out'
+  people: number
+  reentry: Generated<boolean>
+  wristband: string | null
+  creditFils: Generated<number>
+  doorBillId: string | null
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeBottle {
+  id: string
+  companyId: string
+  branchId: string
+  guestName: string
+  phone: string | null
+  itemName: string
+  levelPct: number
+  place: string | null
+  storedAt: string
+  expiresOn: string
+  state: Generated<'stored' | 'returned' | 'discarded'>
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeCloak {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  number: number
+  items: number
+  note: string | null
+  wristband: string | null
+  outAt: string
+  returnedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeCoalRound {
+  id: string
+  companyId: string
+  branchId: string
+  sessionId: string
+  at: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeComp {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  kind: 'comp' | 'token'
+  orderId: string | null
+  lineId: string | null
+  valueFils: Generated<number>
+  userId: string | null
+  userName: string
+  tokenCode: string | null
+  redeemedAt: string | null
+  note: string | null
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeCreditUse {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  wristband: string
+  orderId: string
+  amountFils: number
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeDoorBill {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  entryId: string | null
+  kind: 'cover' | 'ticket'
+  orderId: string
+  checkId: string
+  name: string
+  people: number
+  amountFils: number
+  paidAt: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeEvent {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  name: string
+  nameAr: string | null
+  doorsAt: string
+  capacity: number
+  entertainment: boolean
+  special: boolean
+  ticketed: boolean
+  coverFils: number
+  creditFils: number
+  feeFils: Generated<number>
+  promoFils: Generated<number>
+  status: Generated<'draft' | 'published' | 'cancelled'>
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeListEntry {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  kind: 'guest' | 'ticket'
+  name: string
+  phone: string | null
+  plusOnes: Generated<number>
+  promoterId: string | null
+  cutoffAt: string | null
+  note: string | null
+  paysCover: Generated<boolean>
+  status: Generated<'listed' | 'cancelled'>
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeLostItem {
+  id: string
+  companyId: string
+  branchId: string
+  description: string
+  place: string | null
+  foundAt: string
+  state: Generated<'held' | 'returned' | 'discarded'>
+  claimedBy: string | null
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeNightSale {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  documentId: string
+  netFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifePromoter {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  kind: 'promoter' | 'host'
+  perGuestFils: Generated<number>
+  spendBp: Generated<number>
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeRefusal {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  entryId: string | null
+  name: string | null
+  people: number
+  reason: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeShishaSession {
+  id: string
+  companyId: string
+  branchId: string
+  label: string
+  orderId: string | null
+  flavour: string
+  seats: number
+  startedAt: string
+  endsBy: string
+  coalEveryMinutes: number
+  nextCoalAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeTab {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  name: string
+  status: Generated<'open' | 'closed' | 'walked_out'>
+  holdFils: Generated<number>
+  holdRef: string | null
+  holdProvider: string | null
+  holdState: Generated<'none' | 'held' | 'captured' | 'released'>
+  walkoutFils: Generated<number>
+  openedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeTablePrice {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  tableId: string
+  minSpendFils: number
+  perPerson: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeVipBooking {
+  id: string
+  companyId: string
+  branchId: string
+  eventId: string
+  tableId: string
+  name: string
+  phone: string | null
+  covers: number
+  promoterId: string | null
+  minSpendFils: number
+  status: Generated<'booked' | 'seated' | 'closed' | 'cancelled'>
+  orderId: string | null
+  shortfall: Generated<'none' | 'charged' | 'waived'>
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingCheckItem {
   id: string
   companyId: string
@@ -1908,6 +2291,7 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  payBy: string | null
 }
 
 export interface OrderingGuestVisit {
@@ -2008,6 +2392,19 @@ export interface OrderingReason {
   rowNode: string | null
 }
 
+export interface OrderingReceiptSend {
+  id: string
+  companyId: string
+  branchId: string
+  invoiceId: string
+  phoneHash: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingShop {
   id: string
   companyId: string
@@ -2018,6 +2415,7 @@ export interface OrderingShop {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  busy: Generated<boolean>
 }
 
 export interface OrderingStation {
@@ -2073,6 +2471,18 @@ export interface OrderingTicketLine {
   options: DefaultedJson
   readyAt: string | null
   cancelledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingVisitRating {
+  id: string
+  companyId: string
+  branchId: string
+  about: string
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3808,6 +4218,10 @@ export interface DB {
   'compliance.sentLine': ComplianceSentLine
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
+  'devices.bridge': DevicesBridge
+  'devices.display': DevicesDisplay
+  'devices.job': DevicesJob
+  'devices.peripheral': DevicesPeripheral
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
@@ -3879,6 +4293,23 @@ export interface DB {
   'ledger.periodLock': LedgerPeriodLock
   'ledger.recurring': LedgerRecurring
   'ledger.settlement': LedgerSettlement
+  'nightlife.admission': NightlifeAdmission
+  'nightlife.bottle': NightlifeBottle
+  'nightlife.cloak': NightlifeCloak
+  'nightlife.coalRound': NightlifeCoalRound
+  'nightlife.comp': NightlifeComp
+  'nightlife.creditUse': NightlifeCreditUse
+  'nightlife.doorBill': NightlifeDoorBill
+  'nightlife.event': NightlifeEvent
+  'nightlife.listEntry': NightlifeListEntry
+  'nightlife.lostItem': NightlifeLostItem
+  'nightlife.nightSale': NightlifeNightSale
+  'nightlife.promoter': NightlifePromoter
+  'nightlife.refusal': NightlifeRefusal
+  'nightlife.shishaSession': NightlifeShishaSession
+  'nightlife.tab': NightlifeTab
+  'nightlife.tablePrice': NightlifeTablePrice
+  'nightlife.vipBooking': NightlifeVipBooking
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount
@@ -3889,10 +4320,12 @@ export interface DB {
   'ordering.orderLine': OrderingOrderLine
   'ordering.orderTable': OrderingOrderTable
   'ordering.reason': OrderingReason
+  'ordering.receiptSend': OrderingReceiptSend
   'ordering.shop': OrderingShop
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
+  'ordering.visitRating': OrderingVisitRating
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway

@@ -29,6 +29,8 @@ export interface GuestOrderInput {
   avoids?: readonly string[]
   /** Staff accept it first, whatever the branch does for tables. The online shop has its own switch. */
   hold?: boolean | undefined
+  /** The kitchen gets it only once it is paid, which has to happen by this moment. */
+  payBy?: string | undefined
 }
 
 export interface GuestOrderResult {
@@ -39,6 +41,8 @@ export interface GuestOrderResult {
   waitingLineIds: string[]
   /** Some or all of it must be accepted by staff first. */
   awaitingStaff: boolean
+  /** Set when it waits for payment. */
+  payBy: string | null
 }
 
 /**
@@ -117,7 +121,21 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   const note = input.note?.trim().slice(0, 300)
   order = await signOrder(ctx, orderId, by, note)
   const { acceptGuestOrders } = await readSettings(ctx)
-  const waits = priced.lines.map((l) => (input.hold ?? acceptGuestOrders) || l.needsIdCheck)
+  // Paying first takes the place of staff accepting it. Nothing free has to be paid for.
+  const payFirst = input.payBy && priced.lines.some((l) => l.grossFils > 0) ? input.payBy : undefined
+  const forId = payFirst ? priced.lines.find((l) => l.needsIdCheck) : undefined
+  if (forId) {
+    throw conflict('needs_id_ask', `Please order ${forId.name} with our staff`, { about: forId.name })
+  }
+  const waits = priced.lines.map((l) => !payFirst && ((input.hold ?? acceptGuestOrders) || l.needsIdCheck))
+  if (payFirst) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ payBy: payFirst })
+      .where('id', '=', orderId)
+      .execute()
+    order = await lockOpenOrder(ctx, orderId)
+  }
   const lineIds = await insertLines(
     ctx,
     order,
@@ -129,7 +147,7 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   )
   const waitingLineIds = lineIds.filter((_, i) => waits[i])
   const goNow = lineIds.filter((_, i) => !waits[i])
-  if (goNow.length > 0) await sendLines(ctx, order, await linesById(ctx, goNow))
+  if (goNow.length > 0 && !payFirst) await sendLines(ctx, order, await linesById(ctx, goNow))
   if (waitingLineIds.length > 0) {
     await ctx.notify({
       kind: 'ordering.guest_order',
@@ -146,6 +164,7 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     lineIds,
     waitingLineIds,
     awaitingStaff: waitingLineIds.length > 0,
+    payBy: payFirst ?? null,
   }
 }
 

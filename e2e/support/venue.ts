@@ -9,10 +9,27 @@ import { seedMenu } from '../../apps/api/test/menu-fixture.ts'
  * Gives a signed-up company a menu and tables, straight into the database: the screens that build them belong to
  * other modules.
  */
-export async function stockVenue(
+const DATABASE = `postgres://mubinflow_app:mubinflow_app@${process.env.MF_TEST_PG_HOST ?? 'localhost:5432'}/${process.env.MF_E2E_DB ?? 'mubinflow_e2e'}`
+
+/** The number a scale or a scanner knows a menu item by. */
+export async function giveBarcode(
   company: { companyId: string; branchId: string },
-  url = `postgres://mubinflow_app:mubinflow_app@${process.env.MF_TEST_PG_HOST ?? 'localhost:5432'}/${process.env.MF_E2E_DB ?? 'mubinflow_e2e'}`,
+  itemId: string,
+  barcode: string,
 ) {
+  const app = await buildApp(
+    loadConfig({ ...process.env, MF_DATABASE_URL: DATABASE, MF_LOG_LEVEL: 'silent' }),
+  )
+  try {
+    await runAs(app.services, { ...company, actor: SYSTEM_ACTOR }, (ctx) =>
+      ctx.tx.updateTable('catalog.item').set({ barcode }).where('id', '=', itemId).execute(),
+    )
+  } finally {
+    await app.close()
+  }
+}
+
+export async function stockVenue(company: { companyId: string; branchId: string }, url = DATABASE) {
   const app = await buildApp(loadConfig({ ...process.env, MF_DATABASE_URL: url, MF_LOG_LEVEL: 'silent' }))
   const direct = {
     as: <T>(_: unknown, work: Parameters<typeof runAs<T>>[2]) =>
