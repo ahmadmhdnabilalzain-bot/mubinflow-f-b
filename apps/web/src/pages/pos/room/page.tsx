@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { CountField } from '@/features/segments/common.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -56,6 +57,7 @@ function Charge({ checkId, openFils }: { checkId: string; openFils: number }) {
   const [room, setRoom] = useState('')
   const [name, setName] = useState('')
   const [tip, setTip] = useState<number | null>(null)
+  const [children, setChildren] = useState<number | null>(0)
   // One number per payment, so that trying again never charges twice.
   const [chargeId, setChargeId] = useState(newId)
   const [packageId, setPackageId] = useState(newId)
@@ -139,6 +141,9 @@ function Charge({ checkId, openFils }: { checkId: string; openFils: number }) {
                   })}
                 </p>
               )}
+              {data.childRate && (
+                <CountField label={t('hotel.children')} value={children} onChange={setChildren} />
+              )}
               {(data.packageLeftFils ?? 0) > 0 && (
                 <Button
                   size="lg"
@@ -146,7 +151,10 @@ function Charge({ checkId, openFils }: { checkId: string; openFils: number }) {
                   busy={usePackage.isPending}
                   onClick={() =>
                     usePackage.mutate(
-                      { params: { id: checkId }, body: { paymentId: packageId, room } },
+                      {
+                        params: { id: checkId },
+                        body: { paymentId: packageId, room, children: children ?? 0 },
+                      },
                       { onError },
                     )
                   }

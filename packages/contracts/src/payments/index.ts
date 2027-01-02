@@ -161,7 +161,13 @@ export type MoneyReport = z.infer<typeof MoneyReport>
 export const ShiftReport = MoneyReport.extend({ shift: ShiftSummary })
 export type ShiftReport = z.infer<typeof ShiftReport>
 
-export const DayReport = MoneyReport.extend({ shifts: z.array(ShiftSummary) })
+export const DayReport = MoneyReport.extend({
+  shifts: z.array(ShiftSummary),
+  /** Drawers of this day or an earlier one that nobody has closed yet. */
+  openDrawers: z.array(z.object({ drawer: z.string(), userName: z.string(), businessDay: IsoDate })),
+  /** Cash of this day that went through a drawer opened another day, and is counted there. */
+  cashInOtherDaysFils: z.int(),
+})
 export type DayReport = z.infer<typeof DayReport>
 
 export const Till = z.object({
@@ -364,6 +370,8 @@ export const SellValueInput = z.object({
   expiresOn: IsoDate.nullish(),
   /** Card slip number or transfer reference. */
   detail: Note.nullish(),
+  /** To find the code again if it is lost. Only a fingerprint of it is kept. */
+  buyerPhone: z.string().trim().min(6).max(30).nullish(),
 })
 export type SellValueInput = z.input<typeof SellValueInput>
 
@@ -527,6 +535,8 @@ export const RefundView = z.object({
   /** Thousandths not yet given back, by line. */
   left: z.record(z.string(), z.int()),
   givenBackFils: z.int(),
+  /** Credited in the back office and not yet handed over. */
+  owedFils: z.int(),
 })
 export type RefundView = z.infer<typeof RefundView>
 
@@ -552,6 +562,22 @@ export const RefundResult = z.object({
   inDoubt: z.boolean(),
 })
 export type RefundResult = z.infer<typeof RefundResult>
+
+/** Money a credit note says goes back, that nobody has handed over yet. */
+export const OwedRefund = z.object({
+  id: Id,
+  at: IsoDateTime,
+  invoiceId: Id,
+  invoiceNumber: z.string(),
+  creditNoteId: Id,
+  creditNoteNumber: z.string(),
+  customer: z.string().nullable(),
+  reason: z.string(),
+  owedFils: z.int(),
+  /** How it was paid, and so how it goes back. */
+  methods: z.array(PaymentMethod),
+})
+export type OwedRefund = z.infer<typeof OwedRefund>
 
 export const PaymentRow = z.object({
   id: Id,
@@ -642,6 +668,24 @@ export const PayoutInput = z.object({
 export type PayoutInput = z.infer<typeof PayoutInput>
 
 const Range = z.object({ from: IsoDate, to: IsoDate })
+
+export const BankDeposit = z.object({
+  id: Id,
+  businessDay: IsoDate,
+  at: IsoDateTime,
+  amountFils: z.int(),
+  note: z.string(),
+  takenBy: z.string(),
+  slip: z
+    .object({
+      reference: z.string(),
+      fileId: Id.nullable(),
+      confirmedBy: z.string(),
+      confirmedAt: IsoDateTime,
+    })
+    .nullable(),
+})
+export type BankDeposit = z.infer<typeof BankDeposit>
 
 export const paymentsApi = {
   gateway: endpoint({
@@ -884,6 +928,27 @@ export const paymentsApi = {
     body: z.object({ tillId: Id.nullish() }),
     response: z.object({ jobIds: z.array(Id) }),
   }),
+  findValueSales: endpoint({
+    method: 'POST',
+    path: '/payments/value-sales/find',
+    summary: 'What was sold to the buyer with this phone number, without the codes',
+    access: 'payments.take',
+    scope: 'branch',
+    body: z.object({ phone: z.string().trim().min(6).max(30) }),
+    response: z.array(ValueSale),
+  }),
+  showCode: endpoint({
+    method: 'POST',
+    path: '/payments/value-sales/:id/code',
+    summary: 'Show a lost code again to its buyer. Takes a manager',
+    access: 'payments.take',
+    approval: true,
+    secret: true,
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ phone: z.string().trim().min(6).max(30) }),
+    response: z.object({ code: z.string() }),
+  }),
   valueSales: endpoint({
     method: 'GET',
     path: '/payments/value-sales',
@@ -961,6 +1026,25 @@ export const paymentsApi = {
     query: Range,
     response: z.array(ShiftSummary),
   }),
+  bankDeposits: endpoint({
+    method: 'GET',
+    path: '/payments/bank-deposits',
+    summary: 'Cash taken to the bank, and whether its slip has come back',
+    access: 'payments.view',
+    scope: 'branch',
+    query: Range,
+    response: z.array(BankDeposit),
+  }),
+  confirmDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/bank-deposits/:id/confirm',
+    summary: 'The bank has the money: its slip number and picture',
+    access: 'payments.settle',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ reference: z.string().trim().min(1).max(60), slipFileId: Id.nullish() }),
+    response: Ok,
+  }),
   shiftReport: endpoint({
     method: 'GET',
     path: '/payments/shifts/:id/report',
@@ -1034,6 +1118,35 @@ export const paymentsApi = {
     scope: 'branch',
     params: IdParams,
     response: RefundView,
+  }),
+  creditInvoice: endpoint({
+    method: 'POST',
+    path: '/payments/invoices/:id/credit',
+    summary: 'A credit note away from the till: the money is owed until it is handed over',
+    access: 'tax.issue_credit_notes',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ refundId: Id, lines: RefundLines, reason: Reason }),
+    response: z.object({ creditNoteId: Id, number: z.string(), owedFils: z.int() }),
+  }),
+  owedRefunds: endpoint({
+    method: 'GET',
+    path: '/payments/owed-refunds',
+    summary: 'Money still to be given back to customers',
+    access: 'payments.view',
+    scope: 'branch',
+    response: z.array(OwedRefund),
+  }),
+  giveOwed: endpoint({
+    method: 'POST',
+    path: '/payments/owed-refunds/:id/give',
+    summary: 'Hand over money that is owed',
+    access: 'payments.refund',
+    scope: 'branch',
+    secret: true,
+    params: IdParams,
+    body: z.object({ cardDone: z.boolean().default(false) }),
+    response: RefundResult,
   }),
   refundPreview: endpoint({
     method: 'POST',

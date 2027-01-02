@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { UnpaidCovers } from '@/features/nightlife/unpaid-covers.tsx'
 import { DecimalField } from '@/features/payments/foreign.tsx'
+import { freeDrawer } from '@/features/payments/free-drawer.ts'
 import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -77,8 +78,8 @@ function Start({ till, onStarted }: { till: Till; onStarted: () => void }) {
   const format = useFormat()
   const toast = useToast()
   const errorText = useErrorText('payments')
-  const [drawer, setDrawer] = useState(
-    () => localStorage.getItem(DRAWER_KEY) ?? till.drawers[0]?.drawer ?? t('shift.first_drawer'),
+  const [drawer, setDrawer] = useState(() =>
+    freeDrawer(till.drawers, localStorage.getItem(DRAWER_KEY), t('shift.first_drawer')),
   )
   const known = till.drawers.find((d) => d.drawer === drawer.trim())
   const [typed, setTyped] = useState<number | null>(null)

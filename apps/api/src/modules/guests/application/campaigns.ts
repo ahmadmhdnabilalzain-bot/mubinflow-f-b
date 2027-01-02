@@ -190,7 +190,8 @@ export interface DueMessage {
 export async function dueMessages(
   ctx: Ctx,
   limit = 200,
-  way: 'messages' | 'app' = 'messages',
+  /** messages: to a phone, for the package that sends them. App offers and email are sent by this module. */
+  way: 'messages' | 'app' | 'email' = 'messages',
 ): Promise<DueMessage[]> {
   if (!inSendingHours(ctx.now, await marketingSettings(ctx))) return []
   const rows = await ctx.tx
@@ -199,7 +200,7 @@ export async function dueMessages(
     .select(['m.id', 'm.campaignId', 'm.guestId', 'm.channel', 'm.address', 'm.language', 'm.body'])
     .where('m.companyId', '=', ctx.companyId)
     .where('m.status', '=', 'pending')
-    .where('m.channel', way === 'app' ? '=' : '!=', 'app')
+    .where('m.channel', 'in', way === 'messages' ? ['sms', 'whatsapp'] : [way])
     .where('m.dueAt', '<=', ctx.now.toISOString())
     .where('g.erasedAt', 'is', null)
     .where('g.blockedReason', 'is', null)

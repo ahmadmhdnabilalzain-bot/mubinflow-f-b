@@ -1,8 +1,8 @@
 import { identityApi } from '@mubinflow/contracts'
-import { type ReactNode, useCallback, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, ApprovalContext, call, currentBranchId } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { Dialog, PinPad, useErrorText } from '@/shared/ui'
+import { Button, Dialog, PinPad, useErrorText } from '@/shared/ui'
 
 /** Shows the manager PIN window whenever an action asks for approval. */
 export function ApprovalProvider({ children }: { children: ReactNode }) {
@@ -20,11 +20,44 @@ export function ApprovalProvider({ children }: { children: ReactNode }) {
       answer.current = resolve
     })
   }, [])
-  const finish = (token: string | null) => {
+  // The question sent to a manager's phone, while it waits for an answer.
+  const [asked, setAsked] = useState<string | null>(null)
+  const answerWith = useCallback((token: string | null) => {
     answer.current?.(token)
     answer.current = null
     setPermission(null)
+  }, [])
+  const finish = (token: string | null) => {
+    setAsked(null)
+    answerWith(token)
   }
+  const askElsewhere = async () => {
+    if (!permission) return
+    setError(undefined)
+    try {
+      const what = document.querySelector('h1')?.textContent?.slice(0, 120) ?? null
+      const { id } = await call(identityApi.askApproval, {
+        body: { permission, branchId: currentBranchId(), what },
+      })
+      setAsked(id)
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+  useEffect(() => {
+    if (!asked) return
+    const timer = setInterval(async () => {
+      const answer = await call(identityApi.collectApproval, { params: { id: asked } }).catch(() => null)
+      if (answer?.state === 'approved') {
+        setAsked(null)
+        answerWith(answer.approvalToken)
+      } else if (answer && answer.state !== 'waiting') {
+        setAsked(null)
+        setError(t(answer.state === 'refused' ? 'approval.refused' : 'approval.gone'))
+      }
+    }, 2_000)
+    return () => clearInterval(timer)
+  }, [asked, t, answerWith])
   const submit = async (pin: string) => {
     if (!permission) return
     setBusy(true)
@@ -49,7 +82,18 @@ export function ApprovalProvider({ children }: { children: ReactNode }) {
         description={t('approval.body')}
         size="sm"
       >
-        <PinPad label={t('approval.pin')} busy={busy} error={error} onSubmit={submit} />
+        <div className="grid gap-4">
+          <PinPad label={t('approval.pin')} busy={busy} error={error} onSubmit={submit} />
+          {asked ? (
+            <p role="status" className="text-center font-semibold">
+              {t('approval.waiting')}
+            </p>
+          ) : (
+            <Button variant="secondary" size="lg" onClick={askElsewhere}>
+              {t('approval.ask')}
+            </Button>
+          )}
+        </div>
       </Dialog>
     </ApprovalContext.Provider>
   )

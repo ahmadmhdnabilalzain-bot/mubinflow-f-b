@@ -39,6 +39,9 @@
 - While open it can be changed like any unpaid bill. More to pay is paid as usual. Paid too much: `give-back` returns it the way it came, newest payment first, and writes a row of less than nothing on the check. Nothing owed either way: `settle`.
 - Closing issues an invoice with `replacesInvoiceId`. It moves no money: the ledger books none from it, reports and tips count only payments marked `fresh`.
 - Refused for delivery app bills, after a refund, and while another part of the table's bill is unpaid.
+- "Refund" in Money, Invoices makes the credit note and moves no money. Cash, card, online, bank and card-code money is listed as owed on Money, Payments until "Give back" hands it over the way it was paid; what was charged to a room or an account comes off at once. The till does not offer owed money a second time. `taxApi.createCreditNote` alone records nothing as owed: screens use `paymentsApi.creditInvoice`.
+- A code can be copied, shared or printed. A lost one is found by the buyer's phone (given at the sale, the guest it was sold to, or the number that paid online) and shown again with a manager's approval (`payments.find_code`); lists and logs hold only its end, and of the phone only a fingerprint.
+- The day report tells sales by the day they were made and the drawer by the shifts opened that day, whenever in them the money moved. It names drawers still open and cash that went into another day's drawer, and shows a count only once every drawer of the day is counted.
 
 ## For other modules
 

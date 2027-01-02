@@ -642,5 +642,13 @@
   "kitchen.send_all_body": "يخرج كل طلب منتظر بالكميات التي طلبها الفرع. لتغيير أحدها أرسله وحده أولاً.",
   "hotel.earlier_book": "أضفه إلى الحساب",
   "errors.account_required": "اختر الحساب.",
-  "hotel.earlier": "قُيّد مبلغ {amount} قبل اختيار الحساب، وهو غير ظاهر في كشفه."
+  "hotel.earlier": "قُيّد مبلغ {amount} قبل اختيار الحساب، وهو غير ظاهر في كشفه.",
+  "hotel.child_rate": "لكل طفل في اليوم (فارغ: كالبالغ)",
+  "hotel.bill_limit": "الحد الأقصى للفاتورة الواحدة (فارغ: بلا حد)",
+  "hotel.from_time": "صالحة من",
+  "hotel.to_time": "حتى",
+  "hotel.excluded": "أطباق لا تغطيها الباقة: {count}",
+  "hotel.children": "عدد الأطفال منهم",
+  "errors.package_covers_nothing": "الباقة لا تغطي شيئاً في هذه الفاتورة",
+  "errors.package_hours": "الباقة غير صالحة في هذا الوقت"
 }
