@@ -85,7 +85,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | idea |
-| E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | partly there (setup) |
+| E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | built (setup); no real till’s file tried |
 
 ## Not without a clear yes
 

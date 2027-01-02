@@ -41,7 +41,7 @@ export async function hostDay(ctx: Ctx, date?: string): Promise<HostDay> {
     const seated = new Set(rows.filter((r) => r.status === 'seated').map((r) => r.id))
     for (const h of await holdings(ctx, now, now)) {
       // Booked parties that are not here yet do not occupy a table.
-      if (h.reservationId && !seated.has(h.reservationId)) continue
+      if (h.hold || (h.reservationId && !seated.has(h.reservationId))) continue
       for (const tableId of h.tableIds) {
         occupied.push({ tableId, freeAt: new Date(h.end).toISOString(), reservationId: h.reservationId })
       }

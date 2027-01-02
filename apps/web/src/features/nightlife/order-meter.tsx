@@ -1,21 +1,54 @@
-import { nightlifeApi } from '@mubinflow/contracts'
+import { nightlifeApi, reservationsApi } from '@mubinflow/contracts'
 import { useHasFeature } from '@/entities/account'
-import { useApi } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { Button, useErrorText, useToast } from '@/shared/ui'
 import { SpendBar } from './spend-bar.tsx'
 
-/** On a waiter's order screen: what a VIP table still has to spend. Nothing for other tables. */
+const LIVE = ['ordering', 'nightlife']
+
+/**
+ * On a waiter's order screen: what a table with a minimum spend still has to spend, whether it is a VIP table of a
+ * night or a booking that agreed to one. Nothing for other tables.
+ */
 export function OrderSpendMeter({ orderId }: { orderId: string }) {
   const has = useHasFeature()
+  const t = useT('reservations')
+  const errorText = useErrorText('reservations')
+  const toast = useToast()
   const meter = useApi(nightlifeApi.spendMeter, {
     params: { id: orderId },
-    live: ['ordering', 'nightlife'],
+    live: LIVE,
     // Nightlife is an add-on: without it the order screen asks nothing.
     enabled: has('nightlife'),
   })
-  if (!meter.data) return null
+  const booked = useApi(reservationsApi.orderSpend, {
+    params: { id: orderId },
+    live: LIVE,
+    enabled: has('reservations'),
+  })
+  const settle = useAction(reservationsApi.shortfall, { refreshes: [reservationsApi.orderSpend] })
+  const spend = booked.data?.spend
+  const shown = spend ?? meter.data
+  if (!shown) return null
+  const act = (action: 'charge' | 'waive') =>
+    settle.mutate(
+      { params: { id: orderId }, body: { action } },
+      { onError: (error) => toast('error', errorText(error)) },
+    )
   return (
-    <div className="border-b border-line bg-surface px-3 py-2">
-      <SpendBar spent={meter.data.spentFils} minimum={meter.data.minSpendFils} />
+    <div className="grid gap-2 border-b border-line bg-surface px-3 py-2">
+      <SpendBar spent={shown.spentFils} minimum={shown.minSpendFils} />
+      {spend && spend.remainingFils > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <Button size="lg" variant="secondary" busy={settle.isPending} onClick={() => act('charge')}>
+            {t('spend.charge')}
+          </Button>
+          <Button size="lg" variant="quiet" disabled={settle.isPending} onClick={() => act('waive')}>
+            {t('spend.waive')}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

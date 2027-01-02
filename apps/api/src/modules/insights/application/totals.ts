@@ -62,7 +62,13 @@ export const GROUP_TYPES = { food: ['food'], drinks: ['drink', 'alcohol'] } as c
 export async function sellers(
   ctx: Ctx,
   scope: Scope,
-  options: { worst: boolean; limit: number; group?: keyof typeof GROUP_TYPES },
+  options: {
+    worst: boolean
+    limit: number
+    group?: keyof typeof GROUP_TYPES
+    /** Only these dishes count as unsold: one that is not offered now was not turned down by anybody. */
+    onSale?: ReadonlySet<string>
+  },
 ): Promise<BestSeller[]> {
   const types: string[] = options.group
     ? [...GROUP_TYPES[options.group]]
@@ -90,6 +96,7 @@ export async function sellers(
   if (options.worst && sold.size > 0) {
     for (const item of await itemIndex(ctx)) {
       if (item.status !== 'active' || !types.includes(item.type) || sold.has(item.id)) continue
+      if (options.onSale && !options.onSale.has(item.id)) continue
       sold.set(item.id, { key: item.id, name: item.name, nameAr: item.nameAr, qty: 0, netFils: 0 })
     }
   }
