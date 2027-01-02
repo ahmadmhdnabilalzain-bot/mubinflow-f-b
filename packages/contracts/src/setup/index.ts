@@ -230,6 +230,40 @@ export const OldTillDay = z.object({
 })
 export type OldTillDay = z.infer<typeof OldTillDay>
 
+/** One line of the old till's report of what it sold. */
+export const OldTillItem = z.object({
+  name: z.string().trim().min(1).max(200),
+  /** Thousandths, as on an invoice. Below zero for what was taken back. */
+  qtyMilli: z.int().min(-1_000_000_000).max(1_000_000_000),
+  amountFils: z.int().min(-1_000_000_000).max(1_000_000_000).nullable(),
+})
+export type OldTillItem = z.infer<typeof OldTillItem>
+
+export const OldTillComparison = z.object({
+  day: OldTillDay,
+  /** Whether the old till's list of what it sold was brought in. */
+  hasItems: z.boolean(),
+  /** Every dish of either side, those that differ first. Empty without the list. */
+  items: z.array(
+    z.object({
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      oldNames: z.array(z.string()),
+      oldQtyMilli: z.int(),
+      newQtyMilli: z.int(),
+      oldFils: z.int().nullable(),
+      newFils: z.int(),
+      differs: z.boolean(),
+    }),
+  ),
+  /** Money taken with invoices here, beside what the old till says. */
+  payments: z.array(
+    z.object({ method: z.enum(['cash', 'card', 'other']), oldFils: z.int().nullable(), newFils: z.int() }),
+  ),
+  invoices: z.int(),
+})
+export type OldTillComparison = z.infer<typeof OldTillComparison>
+
 export const CONNECTION_KEYS = [
   'payments',
   'card_terminal',
@@ -417,8 +451,34 @@ export const setupApi = {
     scope: 'branch',
     params: z.object({ day: IsoDate }),
     body: z.object({
+      /** Null takes the whole day out. */
       amountFils: z.int().min(0).max(1_000_000_000).nullable(),
       note: z.string().max(500).nullish(),
+      /** Left out, what was entered before stays. */
+      items: z.array(OldTillItem).max(3000).optional(),
+      cashFils: z.int().min(0).max(1_000_000_000).nullish(),
+      cardFils: z.int().min(0).max(1_000_000_000).nullish(),
+    }),
+    response: Ok,
+  }),
+  compareOldTill: endpoint({
+    method: 'GET',
+    path: '/setup/old-till/:day',
+    summary: 'Every difference between the old till and this system on one day',
+    access: 'setup.manage',
+    scope: 'branch',
+    params: z.object({ day: IsoDate }),
+    response: OldTillComparison,
+  }),
+  pairOldTillName: endpoint({
+    method: 'PUT',
+    path: '/setup/old-till-names',
+    summary: 'Say which dish a name of the old till stands for',
+    access: 'setup.manage',
+    scope: 'branch',
+    body: z.object({
+      oldName: z.string().trim().min(1).max(200),
+      name: z.string().trim().min(1).max(200).nullable(),
     }),
     response: Ok,
   }),
