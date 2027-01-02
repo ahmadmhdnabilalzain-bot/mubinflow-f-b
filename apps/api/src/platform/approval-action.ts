@@ -9,4 +9,14 @@ const sorted = (value: unknown): unknown => {
 
 /** One request, as the same text however its fields were ordered: what an approval from elsewhere is good for. */
 export const actionHash = (method: string, path: string, body: unknown): string =>
-  hashToken(`${method} ${path} ${JSON.stringify(sorted(body ?? null))}`)
+  hashToken(`${method} ${path} ${JSON.stringify(sorted(approved(body)))}`)
+
+/**
+ * What a yes is given to. "I have given it back on the card terminal" is the same refund said a second time, with
+ * nothing about who gets how much.
+ */
+function approved(body: unknown): unknown {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return body ?? null
+  const { cardDone: _, ...rest } = body as Record<string, unknown>
+  return rest
+}
