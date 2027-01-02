@@ -560,7 +560,7 @@ function TablesForm({ order, onDone }: { order: Order; onDone: () => void }) {
           move.mutate({ params: { id: order.id }, body: { tableIds: chosen } }, { onError: action.onError })
         }
       >
-        {t('tables.move')}
+        {t(chosen.length > 1 ? 'tables.join' : 'tables.move')}
       </Button>
     </div>
   )

@@ -2,6 +2,8 @@ import { type HouseAccount, ledgerApi, type OpenItem } from '@mubinflow/contract
 import { type Fils, newId } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { useSession } from '@/entities/session'
+import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -246,6 +248,7 @@ function Account({
   onClose: () => void
   onEdit: () => void
 }) {
+  const { can } = useSession()
   const t = useT('ledger')
   const format = useFormat()
   const localName = useLocalName()
@@ -264,6 +267,11 @@ function Account({
           <Button disabled={account.owedFils <= 0} onClick={() => setStep('receive')}>
             {t('accounts.receive')}
           </Button>
+          {account.owedFils > 0 && can('payments.take') && (
+            <PayLinkButton
+              target={{ purpose: 'house_account', referenceId: account.id, amountFils: account.owedFils }}
+            />
+          )}
           <LinkButton variant="secondary" to={`/print/statement/${account.id}`}>
             {t('accounts.statement')}
           </LinkButton>

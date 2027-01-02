@@ -3,6 +3,7 @@ import type { Ctx } from '../../platform/context.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import { startWebhookDelivery } from './application/deliver.ts'
 import { announce } from './application/webhooks.ts'
+import { mcpRoutes } from './http/mcp.ts'
 import { integrationsRoutes } from './http/routes.ts'
 import { publicApiRoutes } from './http/v1.ts'
 
@@ -22,7 +23,10 @@ const tell = (
 export const integrationsModule: AppModule = {
   name: 'integrations',
   routes: integrationsRoutes,
-  rawRoutes: publicApiRoutes,
+  rawRoutes: (app, services) => {
+    publicApiRoutes(app, services)
+    mcpRoutes(app, services)
+  },
   handlers: [
     on('ordering.lines_sent', 'integrations.order_sent', (ctx, e, source) =>
       tell(ctx, 'order.sent', source, {

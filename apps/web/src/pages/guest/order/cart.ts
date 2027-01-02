@@ -1,10 +1,28 @@
 import type { GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
-import { allGroups } from '@mubinflow/core'
+import { allGroups, newId } from '@mubinflow/core'
 
 /** What the guest has chosen and not sent yet. Kept over a reload, gone when the tab closes. */
 export interface Chosen {
   key: string
   input: GuestLineInput
+}
+
+/**
+ * The basket without what the venue says it has already: sent, with the answer lost on the way. What is left of
+ * a line is a new line, so that reading the same news again changes nothing. Null when nothing had arrived.
+ */
+export function notArrived(
+  cart: readonly Chosen[],
+  taken: readonly { key: string; qty: number }[],
+): Chosen[] | null {
+  const have = new Map(taken.map((t) => [t.key, t.qty]))
+  if (!cart.some((l) => have.has(l.key))) return null
+  return cart.flatMap((line) => {
+    const got = have.get(line.key)
+    if (got === undefined) return [line]
+    const left = line.input.qty - got
+    return left > 0 ? [{ key: newId(), input: { ...line.input, qty: left } }] : []
+  })
 }
 
 /** The price of one, as the menu adds it up. The server works it out again and says so if it differs. */

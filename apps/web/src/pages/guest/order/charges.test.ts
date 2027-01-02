@@ -1,6 +1,7 @@
 import type { GuestCharges } from '@mubinflow/contracts'
 import { describe, expect, it } from 'vitest'
-import { payable, vatIsAdded } from './charges.ts'
+import words from '../../../shared/i18n/locales/guest/en.json' with { type: 'json' }
+import { notices, payable, tipFils, vatIsAdded } from './charges.ts'
 
 const charges = (change: Partial<GuestCharges> = {}): GuestCharges => ({
   serviceChargeBp: 1_000,
@@ -27,5 +28,18 @@ describe('the charges on the basket', () => {
     expect(payable([dish], charges({ priceBasis: 'all_inclusive' }), 0)).toBe(10_000)
     // Bringing it carries VAT where prices are without it, but no service charge or fee.
     expect(payable([dish], charges(), 1_000)).toBe(13_300)
+  })
+})
+
+describe('what a guest is told before ordering and after paying', () => {
+  it('names the rate of every charge, not only the charge', () => {
+    const said = notices(charges()).map(([key, { percent }]) =>
+      words[key].replace('{percent}', String(percent)),
+    )
+    expect(said).toEqual(['10% service charge is added', '7% municipality fee is added', '5% VAT is added'])
+  })
+
+  it('names the tip, which is paid on top of the bill', () => {
+    expect(tipFils([{ tipFils: 500 }, { tipFils: 0 }])).toBe(500)
   })
 })

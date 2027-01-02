@@ -111,6 +111,21 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Something was asked to be bought',
     ar: 'طلب شراء جديد',
   },
+  'catalog.stock_out': {
+    permission: 'catalog.mark_sold_out',
+    en: 'Off the menu, out of stock',
+    ar: 'أصناف خرجت من القائمة لنفادها',
+  },
+  'catalog.stock_ask': {
+    permission: 'catalog.mark_sold_out',
+    en: 'Take these off the menu?',
+    ar: 'هل تُزال هذه الأصناف من القائمة؟',
+  },
+  'catalog.stock_count': {
+    permission: 'catalog.mark_sold_out',
+    en: 'A stock figure needs counting',
+    ar: 'رصيد مخزون يحتاج إلى جرد',
+  },
   'purchasing.supplier_sent': {
     permission: 'purchasing.order',
     en: 'A supplier sent something',

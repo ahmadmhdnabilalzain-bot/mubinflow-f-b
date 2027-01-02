@@ -17,6 +17,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { allIngredients, type Book, price, unitCosts, usableQuantities } from '../domain/recipes.ts'
 import { priceForTarget, withoutVat } from '../domain/stock.ts'
 import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY, standing } from './book.ts'
+import { recipesChanged } from './portions.ts'
 import { assertUnlocked } from './recipe-book.ts'
 import { bookInUse, refreshAllSubstituteAllergens } from './substitutes.ts'
 
@@ -200,6 +201,7 @@ export async function withdrawRecipe(
       withdrawn: true,
     })
     .execute()
+  await recipesChanged(ctx)
   await ctx.audit('stock.recipe_withdrawn', {
     entity: 'recipe',
     entityId: id,
@@ -299,6 +301,7 @@ export async function saveRecipe(
     })
     .execute()
   await refreshAllSubstituteAllergens(ctx)
+  await recipesChanged(ctx)
   await ctx.audit('stock.recipe_saved', {
     entity: 'recipe',
     entityId: id,

@@ -474,7 +474,7 @@ for (const lang of ['en', 'ar'] as const) {
             left: 'متبقٍ 3',
             one: 'متبقٍ 1',
             pay: 'استلام الدفع',
-            refused: 'لاتيه: المتبقي 1 فقط',
+            refused: 'لاتيه: لم يبقَ منه إلا 1',
           }
     await page.goto('/pos/counter')
     const tile = menuItem(page, words.dish).first()

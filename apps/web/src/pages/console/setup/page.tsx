@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { BusinessStep } from '@/features/setup/business-step.tsx'
 import { ChargesStep } from '@/features/setup/charges-step.tsx'
+import { FollowStockOffer } from '@/features/setup/follow-stock.tsx'
 import { HoursStep } from '@/features/setup/hours-step.tsx'
 import { MenuStep } from '@/features/setup/menu-step.tsx'
 import { StepCard } from '@/features/setup/step-card.tsx'
@@ -139,6 +140,7 @@ export default function SetupPage() {
                     )}
                     {step.key === 'menu' && <MenuStep sample={data.sample} refresh={refresh} />}
                     {step.key === 'team' && <TeamStep refresh={refresh} />}
+                    {step.key === 'stock' && <FollowStockOffer />}
                     {LINKS[step.key] && (
                       <div className="flex flex-wrap gap-2">
                         {LINKS[step.key]?.map((link) => (

@@ -44,7 +44,7 @@ async function afterSync(ctx: Ctx, { table, ids }: { table: string; ids: string[
       .where('id', 'in', ids)
       .execute()
     for (const row of rows) await send(ctx.inBranch(row.branchId), row.appId)
-  } else if (table === 'catalog.availability' || table === 'catalog.stock_block') {
+  } else if (table === 'catalog.availability' || table === 'catalog.stock_never') {
     if (await runsCompanyWork(ctx)) await tellAvailability(ctx.inBranch(ctx.branch))
   }
 }

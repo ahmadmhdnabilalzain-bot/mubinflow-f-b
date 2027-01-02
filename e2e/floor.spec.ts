@@ -66,6 +66,9 @@ test('a new venue sets up its tables, arranges them and prints a code for each',
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByRole('button', { name: /Print 18 cards/ })).toBeHidden()
   await expect(page.locator('[data-card]').first()).toBeVisible()
+  // Eighteen small cards are two sheets of ten: no blank one comes out after them.
+  const paper = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1')
+  expect(paper.match(/\/Type \/Page\b/g)).toHaveLength(2)
   await page.emulateMedia({ media: 'screen' })
 
   const old = cards[0]

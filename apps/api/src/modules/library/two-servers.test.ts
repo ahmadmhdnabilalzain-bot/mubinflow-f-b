@@ -1,6 +1,7 @@
 import { catalogApi, identityApi, type LibraryAddition, libraryApi, stockApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
+import { approveLibraryPictures } from '../../../test/library-photos.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 
 let servers: Awaited<ReturnType<typeof createTwoServers>>
@@ -37,6 +38,7 @@ const items = async (who: Client) => (await who.call(catalogApi.listItems)).map(
 
 describe('the dish library with a server in the venue', () => {
   it('adds dishes at a venue with no line, and the cloud gets them with recipe and picture', async () => {
+    await approveLibraryPictures(servers.venue.app.services.config.dataDir, ['hummus'])
     await servers.unplug()
     const added = await venue.call(libraryApi.add, { body: addition(['hummus']) })
     expect(added.recipes).toBe(1)
