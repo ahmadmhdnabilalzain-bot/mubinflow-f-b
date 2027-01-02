@@ -116,6 +116,8 @@ Failing, and not from this package: `stock/notice-kinds` (`stock.cold_risk` is n
 ## Search data for the public page
 
 - Built: schema.org data (menu with prices, hours, booking and order links), sitemap, robots, `?lang=ar`. Unit and database tests in `apps/api/src/modules/publicpage`.
-- Not done until guest-rest serves `/v/<name>` with its head: the data is not yet on the page, and the browser journey in both languages comes with it.
+- guest-rest serves `/v/<name>` with the data in its head; `e2e/search.spec.ts` checks it in English and Arabic.
+- A venue with its own proved web address is named and listed under that address only.
+- Full run on 8b8d6761: typecheck and build pass; vitest 3773 passed, 1 skipped; browser tests 438 passed, 1 failed (`first-sale.spec.ts:94`, timed out waiting for "Add branch"; 3 of 3 passes when run again). `deploy/test.sh` was not run again.
 - Never tried with a real search engine.
 - The four browser tests that failed in the earlier run (ordering, devices, segments) all pass on a clean stage-5 4dd07bb2: 61 of 61 in those three files.
