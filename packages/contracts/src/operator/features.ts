@@ -270,6 +270,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['pos/apps', 'delivery'],
   ['pos/riders', 'delivery'],
   ['pos/packing', 'delivery'],
+  ['pos/my-deliveries', 'delivery'],
   ['pos/brands', 'delivery'],
   ['nights', 'nightlife'],
   ['pos/bar', 'nightlife'],

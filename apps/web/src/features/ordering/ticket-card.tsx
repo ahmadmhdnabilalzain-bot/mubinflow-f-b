@@ -62,6 +62,11 @@ export function TicketCard({
         )}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-2xl font-semibold">{where}</h2>
+          {ticket.brand && (
+            <p className="truncate font-semibold">
+              <bdi>{ticket.brand}</bdi>
+            </p>
+          )}
           <p className="text-sm text-ink-soft">
             #{ticket.orderNumber}
             {ticket.course > 0 && ` · ${t(`course.${ticket.course}`)}`}
