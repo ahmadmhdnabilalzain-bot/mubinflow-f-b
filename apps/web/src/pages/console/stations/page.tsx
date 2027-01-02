@@ -13,6 +13,7 @@ import {
   QueryView,
   Table,
   TextField,
+  Toggle,
   useErrorText,
 } from '@/shared/ui'
 
@@ -44,7 +45,11 @@ export default function StationsPage() {
                 {
                   key: 'areas',
                   header: t('stations.makes'),
-                  cell: (s) => s.areas.map((a) => t(`area.${a}`)).join(t('list_comma')) || '—',
+                  cell: (s) =>
+                    [
+                      ...s.areas.map((a) => t(`area.${a}`)),
+                      ...(s.takesPork ? [t('line.holds_pork')] : []),
+                    ].join(t('list_comma')) || '—',
                 },
                 {
                   key: 'printer',
@@ -73,6 +78,7 @@ function StationDialog({ station, onClose }: { station: Station | null; onClose:
   const [areas, setAreas] = useState<string[]>(station?.areas ?? [])
   const [printer, setPrinter] = useState(station?.printer ?? '')
   const [backup, setBackup] = useState(station?.backupPrinter ?? '')
+  const [takesPork, setTakesPork] = useState(station?.takesPork ?? false)
   const save = useAction(orderingApi.saveStation, { refreshes: [orderingApi.stations], onDone: onClose })
   const submit = (archived: boolean) =>
     save.mutate({
@@ -83,6 +89,7 @@ function StationDialog({ station, onClose }: { station: Station | null; onClose:
         areas: areas.map((a) => PrepArea.parse(a)),
         printer: printer || null,
         backupPrinter: backup || null,
+        takesPork,
         archived,
       },
     })
@@ -126,6 +133,7 @@ function StationDialog({ station, onClose }: { station: Station | null; onClose:
           value={areas}
           onChange={setAreas}
         />
+        <Toggle label={t('stations.pork')} checked={takesPork} onChange={setTakesPork} />
         <TextField
           label={t('stations.printer')}
           hint={t('stations.printer_hint')}

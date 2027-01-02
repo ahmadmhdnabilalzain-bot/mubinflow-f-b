@@ -1,5 +1,8 @@
 /** What the assistant says. It always says first that it is a machine, and how to reach a person. */
 export const VOICE = {
+  /** Said after the greeting where the venue keeps recordings (Cabinet Resolution 56/2024). */
+  recordingAr: 'هذه المكالمة مسجلة.',
+  recordingEn: 'This call is recorded.',
   /** Said in both languages before one is chosen. */
   greetingAr:
     'مرحباً بكم في {venue}. معكم مساعد آلي ولست شخصاً. للعربية اضغط واحد. وللتحدث مع موظف اضغط صفر في أي وقت.',

@@ -224,6 +224,8 @@ export const Reservation = z.object({
   notes: z.string().nullable(),
   /** What somebody in the party must not eat. It goes onto the order when they sit down. */
   allergies: z.array(Allergen).default([]),
+  /** Whether the guest agreed that they are kept. */
+  allergyConsent: z.boolean().default(false),
   occasion: Occasion.nullable(),
   highChairs: z.int(),
   seating: SeatingWish,
@@ -263,6 +265,11 @@ export type Reservation = z.infer<typeof Reservation>
 const Details = {
   notes: z.string().trim().max(500).nullish(),
   allergies: z.array(Allergen).default([]),
+  /**
+   * The guest said yes to keeping their allergies, which say something about health. Without it they are there for
+   * the visit, so that the kitchen is warned, and removed after it.
+   */
+  allergyConsent: z.boolean().optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).default(0),
   seating: SeatingWish.default('any'),
@@ -296,6 +303,7 @@ export const ChangeInput = z.object({
   durationMinutes: Minutes.optional(),
   notes: z.string().trim().max(500).nullish(),
   allergies: z.array(Allergen).optional(),
+  allergyConsent: z.boolean().optional(),
   occasion: Occasion.nullish(),
   highChairs: z.int().min(0).max(20).optional(),
 })
@@ -406,6 +414,8 @@ export const ChannelBook = z.object({
   notes: z.string().trim().max(500).nullish(),
   /** What somebody in the party cannot eat, where the partner asks for it. */
   allergies: z.array(Allergen).max(20).default([]),
+  /** The guest's own yes to keeping them past the visit. */
+  allergyConsent: z.boolean().optional(),
 })
 export type ChannelBook = z.infer<typeof ChannelBook>
 export const ChannelChange = z.object({
@@ -415,6 +425,7 @@ export const ChannelChange = z.object({
   partySize: Party,
   /** Left out, what the booking says stays. */
   allergies: z.array(Allergen).max(20).optional(),
+  allergyConsent: z.boolean().optional(),
 })
 export type ChannelChange = z.infer<typeof ChannelChange>
 export const ChannelRef = z.object({ ref: PartnerRef })

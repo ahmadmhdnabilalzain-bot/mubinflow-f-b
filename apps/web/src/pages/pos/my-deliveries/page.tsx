@@ -33,7 +33,20 @@ export default function MyDeliveriesPage() {
               const me = data.drivers.find((d) => d.id === data.me)
               if (!me) return <EmptyState title={t('mine.not_a_driver')} />
               const own = data.deliveries.filter((d) => d.driverId === me.id)
-              return <Day me={me} deliveries={own} proofRequired={data.proofRequired} />
+              return (
+                <>
+                  {data.roadNotices.map((notice) => (
+                    <p
+                      key={notice}
+                      role="note"
+                      className="rounded-control bg-warn-soft p-3 font-medium text-warn"
+                    >
+                      {t(`road.${notice}`)}
+                    </p>
+                  ))}
+                  <Day me={me} deliveries={own} proofRequired={data.proofRequired} />
+                </>
+              )
             }}
           </QueryView>
         </div>

@@ -74,6 +74,7 @@ export async function shishaBoard(ctx: Ctx): Promise<ShishaBoard> {
     label: r.label,
     flavour: r.flavour,
     seats: r.seats,
+    zone: r.zone,
     startedAt: r.startedAt,
     endsBy: r.endsBy,
     nextCoalAt: r.nextCoalAt,
@@ -86,6 +87,10 @@ export async function shishaBoard(ctx: Ctx): Promise<ShishaBoard> {
     sessions,
     seatsUsed: rows.reduce((s, r) => s + r.seats, 0),
     seatLimit: settings.shishaSeats,
+    zones: settings.shishaZones.map((z) => ({
+      ...z,
+      used: rows.filter((r) => r.zone === z.name).reduce((s, r) => s + r.seats, 0),
+    })),
     flavours: settings.flavours,
     depositFils: settings.shishaDepositFils,
     allowed: serving.allowed,
@@ -107,7 +112,18 @@ export async function startShisha(ctx: Ctx, input: z.output<typeof ShishaStart>)
   }
   // Two people starting sessions cannot go past the permit together.
   await ctx.lock(`nightlife.shisha:${ctx.branch}`)
-  const used = (await running(ctx)).reduce((s, r) => s + r.seats, 0)
+  const open = await running(ctx)
+  const used = open.reduce((s, r) => s + r.seats, 0)
+  const zone = settings.shishaZones.find((z) => z.name === input.zone)
+  if (settings.shishaZones.length > 0) {
+    if (!zone) throw invalid('zone_needed', 'Choose the zone of the smoking area')
+    const inZone = open.filter((r) => r.zone === zone.name).reduce((s, r) => s + r.seats, 0)
+    if (inZone + input.seats > zone.seats) {
+      throw conflict('no_seats_in_zone', 'This zone of the smoking area is full', {
+        free: Math.max(0, zone.seats - inZone),
+      })
+    }
+  }
   if (used + input.seats > settings.shishaSeats) {
     throw conflict('no_seats_left', 'Your permit allows no more shisha seats', {
       free: Math.max(0, settings.shishaSeats - used),
@@ -123,6 +139,7 @@ export async function startShisha(ctx: Ctx, input: z.output<typeof ShishaStart>)
       label: input.label,
       flavour: input.flavour,
       seats: input.seats,
+      zone: zone?.name ?? null,
       orderId: input.orderId ?? null,
       startedAt: ctx.now.toISOString(),
       endsBy: addMinutes(ctx.now, settings.sessionMinutes),

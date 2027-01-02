@@ -126,7 +126,7 @@ export async function approvedLeave(
 ): Promise<(LeaveSpan & { staffId: string })[]> {
   let query = ctx.tx
     .selectFrom('people.leaveRequest')
-    .select(['staffId', 'kind', 'fromDate as from', 'toDate as to'])
+    .select(['staffId', 'kind', 'fromDate as from', 'toDate as to', 'typePaid as paid'])
     .where('status', '=', 'approved')
     .orderBy('fromDate')
   if (staffId) query = query.where('staffId', '=', staffId)

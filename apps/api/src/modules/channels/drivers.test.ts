@@ -386,3 +386,39 @@ it('keeps riders off the road at midday in summer unless they agreed', async () 
     'driver_midday_ban',
   )
 })
+
+it('sends no vehicle without a food transport permit, where the branch moves food in its own vehicles', async () => {
+  // Earlier tests moved the clock past the sign-in.
+  t.clock.set('2027-01-01T16:00:00Z')
+  const van = newId()
+  await company.owner.call(channelsApi.saveDriver, {
+    params: { id: van },
+    body: {
+      name: 'Van driver',
+      plate: 'D 12345',
+      expires: { licence: '2028-01-01', rider_permit: '2028-01-01' },
+    },
+  })
+  const taken = await order()
+  const give = () =>
+    company.owner.call(channelsApi.assign, {
+      params: { id: taken.orderId as string },
+      body: { driverId: van },
+    })
+  const listed = async () => (await board()).drivers.find((d) => d.id === van)
+  expect((await listed())?.blocked).toBeNull()
+
+  await company.owner.call(complianceApi.saveAnswers, { body: { answers: { food_vehicle: true } } })
+  await failsWith(give(), 'driver_vehicle_permit')
+  expect((await listed())?.blocked).toBe('vehicle_permit')
+
+  const permit = await company.owner.call(complianceApi.addItem, {
+    body: { ruleKey: 'vehicle_permit_dxb', holderName: 'd12345' },
+  })
+  await company.owner.call(complianceApi.addRecord, {
+    params: { id: permit.id },
+    body: { expiresOn: '2028-01-01' },
+  })
+  expect((await listed())?.blocked).toBeNull()
+  await give()
+})

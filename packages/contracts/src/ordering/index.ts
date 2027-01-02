@@ -405,6 +405,8 @@ export const Bill = z.object({
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
   paidFils: z.int(),
+  /** The branch's minimum charge per guest, which the bill has to say too. Null: there is none. */
+  minimumChargeFils: z.int().nullable().default(null),
   /** What the code on this bill opens for paying it from the guest's phone. Null: no code. */
   payUrl: z.string().nullable().default(null),
 })
@@ -428,6 +430,8 @@ export const Station = z.object({
   areas: z.array(PrepArea),
   printer: z.string().nullable(),
   backupPrinter: z.string().nullable(),
+  /** Every dish with pork is made here, apart from the rest. */
+  takesPork: z.boolean().optional(),
 })
 export type Station = z.infer<typeof Station>
 export const StationInput = z.object({
@@ -436,6 +440,7 @@ export const StationInput = z.object({
   areas: z.array(PrepArea).max(10).default([]),
   printer: OptionalText,
   backupPrinter: OptionalText,
+  takesPork: z.boolean().optional(),
   archived: z.boolean().default(false),
 })
 export type StationInput = z.infer<typeof StationInput>

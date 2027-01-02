@@ -52,6 +52,7 @@ export const toReservation = (
   blind: r.blind,
   chosenByGuest: r.chosenByGuest,
   payBy: r.payBy,
+  allergyConsent: r.source === 'web' ? r.allergies.length > 0 : r.allergyConsentAt !== null,
   lateMinutes: r.lateMinutes,
   quotedMinutes: r.quotedMinutes,
   cancelReason: r.cancelReason,

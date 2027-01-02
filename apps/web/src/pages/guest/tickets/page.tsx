@@ -138,6 +138,7 @@ function Choose({ branchId, events }: { branchId: string; events: TicketPage['ev
           <p className="text-ink-soft">
             {format.date(night.date)} · <span dir="ltr">{night.doorsAt}</span>
             {night.minAge ? ` · ${t('tickets.age', { age: night.minAge })}` : ''}
+            {night.permitNumber ? ` · ${t('tickets.permit', { number: night.permitNumber })}` : ''}
           </p>
           <ul className="grid gap-2">
             {night.tiers.map((kind) => (
