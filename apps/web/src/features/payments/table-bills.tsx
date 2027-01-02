@@ -64,13 +64,21 @@ export function TableBills({ orderId, checkId }: { orderId: string; checkId: str
 }
 
 /** After one bill is paid: straight on to the next one of the table. */
-export function NextBill({ orderId, checkId }: { orderId: string; checkId: string }) {
+export function NextBill({
+  orderId,
+  checkId,
+  onNext,
+}: {
+  orderId: string
+  checkId: string
+  onNext?: () => void
+}) {
   const t = useT('payments')
   const format = useFormat()
   const next = useBills(orderId).find((c) => c.id !== checkId && c.status !== 'paid' && c.openFils > 0)
   if (!next) return null
   return (
-    <LinkButton to={`/pos/pay/${next.id}`} size="lg">
+    <LinkButton to={`/pos/pay/${next.id}`} size="lg" onClick={onNext}>
       {t('split.next', { number: next.number, amount: format.money(next.openFils) })}
     </LinkButton>
   )

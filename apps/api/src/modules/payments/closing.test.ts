@@ -149,3 +149,34 @@ describe('the day report while a drawer is still open', () => {
     expect(closed.cash.stillOpenFils).toBe(0)
   })
 })
+
+describe('a card refund at the till', () => {
+  it('stands on the shift report, so that it agrees with the card machine', async () => {
+    await openShift()
+    const bill = await counterOrder(manager, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    const total = (await manager.call(paymentsApi.check, { params: { id: bill.checkId } })).openFils
+    const paymentId = id()
+    await manager.call(paymentsApi.startCard, {
+      params: { id: bill.checkId },
+      body: { paymentId, amountFils: total },
+    })
+    const paid = await manager.call(paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+    })
+    const invoiceId = paid.invoiceId ?? ''
+    const view = await manager.call(paymentsApi.refundView, { params: { id: invoiceId } })
+    await manager.call(paymentsApi.refund, {
+      params: { id: invoiceId },
+      body: {
+        refundId: id(),
+        lines: view.invoice.lines.map((l) => ({ lineId: l.lineId })),
+        reason: 'Wrong dish',
+        cardDone: true,
+      },
+    })
+    const shift = (await manager.call(paymentsApi.till)).shift
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shift?.id ?? '' } })
+    expect(report.givenBack).toMatchObject([{ method: 'card', amountFils: total }])
+  })
+})

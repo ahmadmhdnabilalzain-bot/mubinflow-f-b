@@ -7,7 +7,7 @@ import { QtyField, useUnits } from '@/features/stock/units'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
+import { markSeen, seenKeys, useSending } from '@/shared/lib/sending-key.ts'
 import {
   AlreadySaved,
   Button,
@@ -16,6 +16,7 @@ import {
   ExportButton,
   PageHeader,
   QueryView,
+  SavedLately,
   SelectField,
   Table,
   TextField,
@@ -145,14 +146,17 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const [photo, setPhoto] = useState<File | null>(null)
   const [tried, setTried] = useState(false)
   const format = useFormat()
-  const sending = `usage:${kind}`
+  const sending = useSending()
   const [changed, setChanged] = useState(false)
   /** Saved the first time, and the form was changed since: say what is there. */
   const [kept, setKept] = useState<z.output<typeof Recorded>['already']>()
   const done = ({ already }: z.output<typeof Recorded>) => {
-    sendingDone(sending)
+    sending.answered()
     if (already && changed) return setKept(already)
-    toast('done', t('common:saved'))
+    toast(
+      'done',
+      already ? t('common:saved_before', { time: format.dateTime(already.at) }) : t('common:saved'),
+    )
     onClose()
   }
   const refreshes = [stockApi.log, stockApi.list, stockApi.detail]
@@ -163,14 +167,14 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const amount = type === 'd' ? Math.round(Number(portions) * 1_000) || null : qty
   const error = record.error ?? produce.error
 
-  const submit = async () => {
+  const submit = async (another = false) => {
     setTried(true)
     if (!what || !amount || (kind === 'waste' && !reason)) return
     if (kind === 'production') {
       const said = { ingredientId: id, plannedQty: amount, actualQty: actual }
-      const form = formKey(sending, said)
+      const form = sending.form(said)
       setChanged(form.changed)
-      produce.mutate({ body: { ...said, sendingKey: form.key } })
+      produce.mutate({ body: { ...said, sendingKey: form.key, seenKeys: seenKeys(), another } })
       return
     }
     let photoFileId: string | null = null
@@ -182,9 +186,9 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
       reason: kind === 'waste' ? (reason as (typeof WASTE_REASONS)[number]) : null,
       note: note || null,
     }
-    const form = formKey(sending, said)
+    const form = sending.form(said)
     setChanged(form.changed)
-    record.mutate({ body: { ...said, photoFileId, sendingKey: form.key } })
+    record.mutate({ body: { ...said, photoFileId, sendingKey: form.key, seenKeys: seenKeys(), another } })
   }
 
   return (
@@ -197,14 +201,23 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
           size="lg"
           busy={record.isPending || produce.isPending}
           disabled={kept !== undefined}
-          onClick={submit}
+          onClick={() => submit()}
         >
           {t('common:save')}
         </Button>
       }
     >
       <div className="grid gap-4">
-        {error && (
+        <SavedLately
+          error={error}
+          busy={record.isPending || produce.isPending}
+          onAnother={() => submit(true)}
+          onSame={(key) => {
+            markSeen(key)
+            onClose()
+          }}
+        />
+        {error && error.code !== 'saved_lately' && (
           <p role="alert" className="text-danger">
             {errorText(error)}
           </p>

@@ -344,6 +344,8 @@ export const PayView = z.object({
   waiterId: Id.nullable(),
   payments: z.array(CheckPayment),
   pending: z.array(Attempt),
+  /** Change of the last cash taken on this bill, still this cashier's to hand over. */
+  change: z.object({ paymentId: Id, fils: z.int() }).nullable(),
   deposits: z.array(Deposit),
   /** Passes of the guest on the bill that cover something on it. */
   passes: z.array(z.object({ accountId: Id, usesLeft: z.int(), label: z.string().nullable() })),
@@ -633,6 +635,8 @@ export const RefundView = z.object({
   givenBackFils: z.int(),
   /** Credited in the back office and not yet handed over. */
   owedFils: z.int(),
+  /** Cash of the last refund of this sale, still this cashier's to hand over. */
+  handOver: z.object({ requestId: Id, cashFils: z.int() }).nullable(),
 })
 export type RefundView = z.infer<typeof RefundView>
 
