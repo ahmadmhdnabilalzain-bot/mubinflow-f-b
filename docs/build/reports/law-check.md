@@ -106,7 +106,7 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | FTA, all | Corporate tax 0% to 375,000, 9% above, shown as an estimate | 2023-06-01 | [law][LAW] | `A/ledger/domain/corporate-tax.ts`; `A/ledger/reports.test.ts` | Kept |
 | MoF, all | Small Business Relief up to AED 3m, to 2029, not for free zone persons | 2023 | [DLA Piper][SBR] | Same file; free zone question on the paper (`A/tax/deadlines.test.ts`) | Kept |
 | FTA, all | Return and payment within 9 months | 2023 | [law][LAW] | Daily alert until marked filed (`A/ledger/application/planning.ts`; `deadlines.test.ts`). Calendar year assumed | Partly |
-| FTA, all | Free zone: 0% only on qualifying income | 2023 | [law][LAW] | A free zone person pays 9% from the first dirham. Income is not split | Partly |
+| FTA, all | Free zone: 0% only on qualifying income | 2023 | [law][LAW] | The business enters the qualifying part of each year’s profit (0%); the rest bears 9% from the first dirham (`ledger/reports.test.ts`). What qualifies and the conditions for keeping the status are not checked | Done |
 | MoF, all | Audited accounts above 50m, free zone person or tax group | 2025 | [MD 84][MD84] | Marked on the paper from revenue and the two answers; `deadlines.test.ts`, `e2e/tax-law.spec.ts` | Kept |
 | MoF, all | Alerts at AED 3m and 50m revenue | 2023 | [MD 84][MD84] | No alert | Missing |
 | MoF, all | Accrual books; records 7 years | 2023 | [law][LAW] | Double entry ledger, only added to | Kept |

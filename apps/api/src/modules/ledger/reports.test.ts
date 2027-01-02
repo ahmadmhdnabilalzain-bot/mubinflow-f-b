@@ -71,6 +71,18 @@ describe('corporate tax', () => {
       taxableFils: 137_500_000,
       taxFils: 9_000_000,
     })
+    // A free zone person pays nothing on qualifying income, and 9% from the first dirham on the rest.
+    const zone = { ...base, profitFils: 100_000_000, freeZonePerson: true }
+    expect(corporateTax(zone)).toMatchObject({ qualifyingFils: 0, taxFils: 9_000_000 })
+    expect(corporateTax({ ...zone, qualifyingFils: 60_000_000 })).toMatchObject({
+      qualifyingFils: 60_000_000,
+      taxFils: 3_600_000,
+    })
+    // Never more than there is to tax, and nothing for a company outside a free zone.
+    expect(corporateTax({ ...zone, qualifyingFils: 200_000_000 }).taxFils).toBe(0)
+    expect(corporateTax({ ...zone, freeZonePerson: false, qualifyingFils: 60_000_000 }).qualifyingFils).toBe(
+      0,
+    )
     expect(corporateTax({ ...base, profitFils: 37_500_000 }).taxFils).toBe(0)
     expect(corporateTax({ ...base, profitFils: -10_000, addBackFils: 5_000 })).toMatchObject({
       taxableFils: 0,

@@ -716,6 +716,8 @@ export const CorporateTax = z.object({
   profitFils: z.int(),
   addBackFils: z.int(),
   taxableFils: z.int(),
+  /** Of it, what a free zone person states as qualifying income: taxed at 0%. */
+  qualifyingFils: z.int(),
   smallBusinessRelief: z.boolean(),
   thresholdFils: z.int(),
   rateBp: z.int(),
@@ -734,6 +736,8 @@ export const CorporateTaxProfile = z.object({
   taxGroup: Asked,
   /** Years whose return was marked as filed. */
   filedYears: z.array(z.int()),
+  /** A free zone person's profit from qualifying activities, year by year. What qualifies is for their adviser. */
+  qualifying: z.array(z.object({ year: z.int(), profitFils: z.int().min(0) })).default([]),
 })
 export type CorporateTaxProfile = z.infer<typeof CorporateTaxProfile>
 

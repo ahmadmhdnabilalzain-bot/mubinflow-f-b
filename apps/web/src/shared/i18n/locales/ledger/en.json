@@ -759,5 +759,8 @@
   "questions.empty": "No questions yet",
   "questions.empty_body": "An accountant asks here about an entry. Open an entry in the journal to ask one.",
   "notice.question_asked": "{name} has a question about the books",
-  "notice.question_answered": "{name} answered a question about the books"
+  "notice.question_answered": "{name} answered a question about the books",
+  "tax.qualifying": "Qualifying income in {year}",
+  "tax.qualifying_why": "The part of the profit your adviser says qualifies for 0%. Sales to guests usually do not. The conditions for keeping free zone status are not checked here.",
+  "tax.qualifying_save": "Use this amount"
 }

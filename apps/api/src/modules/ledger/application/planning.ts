@@ -33,6 +33,7 @@ export async function corporateTaxPaper(ctx: Ctx, year: number, addBackFils: num
     addBackFils,
     freeZonePerson: profile.freeZonePerson === 'yes',
     taxGroup: profile.taxGroup === 'yes',
+    qualifyingFils: profile.qualifying.find((q) => q.year === year)?.profitFils ?? 0,
   })
   return { ...paper, profile }
 }
@@ -44,6 +45,7 @@ export const corporateTaxProfile = (ctx: Ctx): Promise<CorporateTaxProfile> =>
     freeZonePerson: 'unasked',
     taxGroup: 'unasked',
     filedYears: [],
+    qualifying: [],
   })
 
 export async function saveCorporateTaxProfile(

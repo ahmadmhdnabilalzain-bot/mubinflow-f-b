@@ -778,5 +778,8 @@
   "questions.empty": "لا توجد أسئلة بعد",
   "questions.empty_body": "يسأل المحاسب هنا عن قيد. افتح قيداً في دفتر اليومية لطرح سؤال.",
   "notice.question_asked": "لدى {name} سؤال عن الدفاتر",
-  "notice.question_answered": "أجاب {name} عن سؤال في الدفاتر"
+  "notice.question_answered": "أجاب {name} عن سؤال في الدفاتر",
+  "tax.qualifying": "الدخل المؤهل في {year}",
+  "tax.qualifying_why": "الجزء من الربح الذي يقول مستشارك إنه مؤهل لنسبة 0٪. مبيعات الضيوف لا تكون مؤهلة عادةً. لا تُفحص هنا شروط الاحتفاظ بصفة المنطقة الحرة.",
+  "tax.qualifying_save": "اعتمد هذا المبلغ"
 }
