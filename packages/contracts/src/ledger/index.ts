@@ -697,6 +697,16 @@ export type ExportFormat = z.infer<typeof ExportFormat>
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const Range = z.object({ from: IsoDate, to: IsoDate, branchId: Id.optional() })
 
+export const BankReport = z.object({
+  /** The first and last day of the twelve full months. */
+  from: IsoDate,
+  to: IsoDate,
+  months: z.array(z.object({ month: Month, incomeFils: z.int(), costFils: z.int(), moneyFils: z.int() })),
+  /** Still to repay on loans today, without interest. */
+  loansFils: z.int(),
+})
+export type BankReport = z.infer<typeof BankReport>
+
 export const ledgerApi = {
   profitNow: endpoint({
     only: 'cloud',
@@ -1223,6 +1233,14 @@ export const ledgerApi = {
     response: Ok,
   }),
 
+  bankReport: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/bank-report',
+    summary: 'Twelve months of income, costs and money, for a bank or an investor',
+    access: 'ledger.view',
+    response: BankReport,
+  }),
   monthEnd: endpoint({
     only: 'cloud',
     method: 'GET',

@@ -685,5 +685,16 @@
   "errors.vat_paid_already": "سبق تسجيل دفعة هذا الإقرار.",
   "accounts.paid_to": "دُفع إلى",
   "audit.cost_paid": "دفع مصروفاً من البنك",
-  "memo.consignment_used": "بضاعة أمانة مستخدمة لم تُفوتر بعد"
+  "memo.consignment_used": "بضاعة أمانة مستخدمة لم تُفوتر بعد",
+  "bank_report.open": "تقرير للبنك",
+  "bank_report.title": "تقرير لبنك أو مستثمر",
+  "bank_report.income": "الإيرادات",
+  "bank_report.costs": "التكاليف",
+  "bank_report.loans": "المتبقي من القروض اليوم",
+  "bank_report.by_month": "شهراً بشهر",
+  "month.report_month": "الشهر",
+  "bank_report.declaration": "أقر بأن هذه الأرقام مأخوذة من دفاتر هذه المنشأة ولم تُغيَّر. وهي غير مدققة.",
+  "bank_report.name": "الاسم والمنصب",
+  "bank_report.signature": "التوقيع",
+  "bank_report.date": "التاريخ"
 }
