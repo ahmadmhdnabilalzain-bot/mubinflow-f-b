@@ -254,7 +254,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.12.10 | S | Merge duplicates; profiles shared across branches | done | features/guests/merge-dialog.tsx; privacy.test.ts:70; two-servers.test.ts:125,177 | |
 | 7.12.11 | S | Do-not-serve list with reason and access control | done | guest-profile/dialogs.tsx; permission `guests.block`; Guests > Do not serve; reservations/blocked.test; guests/recovery.test "lists the blocked guests" |  |
 | 7.12.12 | S | Review and complaint inbox with recovery offers | partly | guests-feedback: answer with credit for next time; guests/recovery.test; privacy.test.ts; e2e/guests.spec.ts | Reviews on outside sites are not read (needs those accounts) |
-| 7.12.13 | S | Prepaid passes and subscriptions | partly | pos/gift-cards (sold at the till), pos/pay "Prepaid pass"; payments/passes.test; e2e/payments "a pass is sold and used" | No subscriptions |
+| 7.12.13 | S | Prepaid passes and subscriptions | partly | Passes: pos/gift-cards, pos/pay "Prepaid pass". Coffee and meal plans: pos/subscriptions, the guest’s own link to pause and end; payments/subscriptions.test; e2e/subscriptions.spec.ts | A month renews when staff take the money at the till: charging by itself needs a payment company that keeps the card |
 | 7.12.14 | D | "Make it my usual" one-tap order | done | guest order usual.tsx "Add this to my order"; guest.test.ts:713; e2e/guest-rest.spec.ts:246 | On the guest's own phone only, not on the staff screen |
 
 ## 7.13 Bars, lounges and nightclubs
