@@ -4038,10 +4038,10 @@ export interface PurchasingOrderSend {
   channel: 'email' | 'whatsapp'
   recipient: string
   subject: Generated<string>
-  body: string
+  sealedBody: string | null
   status: 'queued' | 'sending' | 'sent' | 'failed'
   problem: string | null
-  linkKey: string
+  linkHash: string
   messageId: string | null
   claimedAt: string | null
   sentBy: string | null

@@ -70,6 +70,8 @@ test('an owner orders what is low, receives it and enters the bill', async ({ pa
 })
 
 test('an owner sends an order by email and the supplier confirms it', async ({ page, browser }) => {
+  // Its own address, so that the mail of this test is told apart from any other's.
+  const address = `orders-${crypto.randomUUID()}@poultry.example.com`
   const { branchId } = await signUp(page)
   const ingredientId = crypto.randomUUID()
   const supplierId = crypto.randomUUID()
@@ -77,9 +79,9 @@ test('an owner sends an order by email and the supplier confirms it', async ({ p
   await api(page.request, purchasingApi.saveSupplier, {
     branchId,
     params: { id: supplierId },
-    body: { name: 'Emirates Poultry', email: 'orders@poultry.example.com', phone: '0501234567' },
+    body: { name: 'Emirates Poultry', email: address, phone: '0501234567' },
   })
-  const order = await api(page.request, purchasingApi.createOrder, {
+  await api(page.request, purchasingApi.createOrder, {
     branchId,
     body: {
       supplierId,
@@ -110,7 +112,7 @@ test('an owner sends an order by email and the supplier confirms it', async ({ p
 
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const supplier = await context.newPage()
-  await supplier.goto(new URL(sentOrderLink(order.id), page.url()).href)
+  await supplier.goto(new URL(sentOrderLink(address), page.url()).href)
   await expect(supplier.getByRole('heading', { name: 'Order 1' })).toBeVisible()
   await expect(supplier.getByText('2 x Box 10 kg')).toBeVisible()
   await expectGoodPage(supplier)

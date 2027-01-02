@@ -1,10 +1,13 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { appendFile, mkdir } from 'node:fs/promises'
+import path from 'node:path'
 import type { OrderSend, SendingSettings, SendingState, SupplierOrderView } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
 import { sql } from 'kysely'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
+import { hashToken } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
@@ -149,6 +152,7 @@ export async function queueSend(ctx: Ctx, orderId: string, channel: 'email' | 'w
       name: supplier.name,
       text: text.body,
       dedupeKey: `order:${id}`,
+      secret: `${id}.${key}`,
       template: template
         ? {
             name: template,
@@ -169,9 +173,9 @@ export async function queueSend(ctx: Ctx, orderId: string, channel: 'email' | 'w
       channel,
       recipient,
       subject: text.subject,
-      body: text.body,
+      sealedBody: channel === 'email' ? await ctx.seal(text.body) : null,
       status: 'queued',
-      linkKey: key,
+      linkHash: hashToken(key),
       messageId,
       sentBy: ctx.actor.name,
     })
@@ -251,7 +255,7 @@ async function deliverNextEmail(services: Services): Promise<boolean> {
     runAs(services, who, async (ctx) => {
       await ctx.tx
         .updateTable('purchasing.orderSend')
-        .set({ status, problem })
+        .set({ status, problem, sealedBody: null })
         .where('id', '=', claimed.id)
         .where('status', '=', 'sending')
         .execute()
@@ -261,20 +265,22 @@ async function deliverNextEmail(services: Services): Promise<boolean> {
     const plan = await runAs(services, who, async (ctx) => {
       const send = await ctx.tx
         .selectFrom('purchasing.orderSend')
-        .select(['recipient', 'subject', 'body'])
+        .select(['recipient', 'subject', 'sealedBody'])
         .where('id', '=', claimed.id)
         .executeTakeFirstOrThrow()
       const account = await accountOf(ctx)
       if (!account || (account.provider === 'test' && !testAvailable(ctx))) return null
       const [token = ''] = await ctx.unseal(account.sealedToken ? [account.sealedToken] : [])
+      const [body = ''] = await ctx.unseal(send.sealedBody ? [send.sealedBody] : [])
       return {
+        practice: account.provider === 'test',
         sender: account.provider === 'test' ? testEmail : httpEmail({ url: account.url, token }),
         email: {
           to: send.recipient,
           from: account.fromAddress,
           fromName: account.fromName,
           subject: send.subject,
-          text: send.body,
+          text: body,
         },
       }
     })
@@ -283,6 +289,12 @@ async function deliverNextEmail(services: Services): Promise<boolean> {
       return true
     }
     await plan.sender.send(plan.email)
+    // The practice sender delivers nothing, so what it was given is put where a person trying it out can read it.
+    if (plan.practice) {
+      const file = path.join(services.config.dataDir, 'practice-mail.log')
+      await mkdir(services.config.dataDir, { recursive: true })
+      await appendFile(file, `${JSON.stringify(plan.email)}\n`)
+    }
     await finish('sent', null)
   } catch (error) {
     services.log.warn({ err: error, send: claimed.id }, 'An order could not be emailed')
@@ -304,7 +316,7 @@ export async function deliverOrderEmails(services: Services): Promise<void> {
   await withSystem(services.db, (tx) =>
     tx
       .updateTable('purchasing.orderSend')
-      .set({ status: 'failed', problem: 'unknown_outcome' })
+      .set({ status: 'failed', problem: 'unknown_outcome', sealedBody: null })
       .where('status', '=', 'sending')
       .where('claimedAt', '<', new Date(services.clock.now().getTime() - STALE_MS).toISOString())
       .execute(),
@@ -352,12 +364,12 @@ async function byLink<T>(
     ? await withSystem(ctx.services.db, (tx) =>
         tx
           .selectFrom('purchasing.orderSend')
-          .select(['companyId', 'branchId', 'linkKey'])
+          .select(['companyId', 'branchId', 'linkHash'])
           .where('id', '=', id)
           .executeTakeFirst(),
       )
     : undefined
-  const [expected, actual] = [Buffer.from(row?.linkKey ?? ''), Buffer.from(key)]
+  const [expected, actual] = [Buffer.from(row?.linkHash ?? ''), Buffer.from(hashToken(key))]
   if (!row || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
     throw notFound('Order')
   }
