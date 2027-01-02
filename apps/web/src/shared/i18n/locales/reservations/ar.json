@@ -438,5 +438,16 @@
   "rules.per_person": "المبالغ لكل ضيف",
   "rules.part.spend": "قواعد الأسعار",
   "rules.part.holdMinutes": "مدة حجز الطاولة",
-  "rules.part.pickTable": "اختيار الطاولة"
+  "rules.part.pickTable": "اختيار الطاولة",
+  "guest.cancel_back": "يُعاد إليك المبلغ الذي دفعته: {back}.",
+  "guest.cancel_kept": "يُحتفظ بمبلغ {kept} مما دفعته، ويُعاد إليك {back}.",
+  "guest.allergies_save": "احفظ الحساسية",
+  "guest.allergies_saved": "وصل التغيير إلى المكان",
+  "fee_money": "المدفوع: {paid}. إذا طُبِّق الرسم يُحتفظ بمبلغ {kept} ويُرد {back}، وإلا يُرد المبلغ كله.",
+  "notice.allergy_changed": "غيّر {name} الحساسية في حجز {at}. افتح الحجز وتحقق.",
+  "guest.whatsapp": "اسألنا على واتساب",
+  "plan.min_short": "أدنى {amount}",
+  "rules.whatsapp": "رقم واتساب للاستفسارات",
+  "rules.whatsapp_hint": "تظهر في صفحة الحجز زرّ يفتح محادثة. ولا يلزم أحدًا استخدامه للحجز.",
+  "rules.part.whatsapp": "رقم واتساب"
 }

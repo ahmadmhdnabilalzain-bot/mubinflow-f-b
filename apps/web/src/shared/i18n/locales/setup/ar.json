@@ -334,5 +334,8 @@
   "oldtill.lines_read_zero": "لم يُقرأ أي سطر",
   "oldtill.lines_read_two": "تمت قراءة سطرين",
   "oldtill.lines_read_few": "تمت قراءة {count} أسطر",
-  "oldtill.lines_read_many": "تمت قراءة {count} سطراً"
+  "oldtill.lines_read_many": "تمت قراءة {count} سطراً",
+  "do.charges": "راجعوا الضريبة والرسوم",
+  "do.menu": "أضيفوا قائمة الطعام",
+  "sell_first": "بيعوا أول فاتورة"
 }

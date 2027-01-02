@@ -2,6 +2,7 @@ import type { Allergen, OrderLineRequest, SellableItem, TakenBasket } from '@mub
 import { activeGroups, allGroups, newId, settleChoices } from '@mubinflow/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { allergensOf } from '@/entities/order'
+import { amountAt, type Price } from './prices-told.ts'
 
 export type ChosenOption = { optionId: string; qty: number; onSide?: boolean | undefined }
 
@@ -22,10 +23,12 @@ export interface BasketLine {
   confirmAllergy: boolean
   /** What the person was shown when saying yes. */
   sawAllergens?: Allergen[] | undefined
+  /** The price on the screen when it was added. Kept on this device only. */
+  told?: Price | undefined
 }
 
 /** The key goes along, so that a basket sent again after a lost answer is not taken twice. */
-export const toRequest = (line: BasketLine): OrderLineRequest => ({
+export const toRequest = ({ told: _, ...line }: BasketLine): OrderLineRequest => ({
   ...line,
   course: line.course,
   note: line.note || null,
@@ -134,7 +137,8 @@ export function useBasket(orderId: string) {
     (key: string, next: BasketLine): string => {
       const old = current.current.find((l) => l.key === key)
       const same = old && JSON.stringify({ ...old, qty: 0 }) === JSON.stringify({ ...next, qty: 0 })
-      const stored = same ? next : { ...next, key: newId() }
+      // Another dish or other extras are priced afresh.
+      const stored = same ? next : { ...next, key: newId(), told: undefined }
       setLines((all) => all.map((l) => (l.key === key ? stored : l)))
       return stored.key
     },
@@ -142,28 +146,42 @@ export function useBasket(orderId: string) {
   )
   const remove = useCallback((key: string) => setLines((all) => all.filter((l) => l.key !== key)), [setLines])
   const clear = useCallback(() => setLines(() => []), [setLines])
-  return { lines, setLines, add, replace, remove, clear }
+  /** Notes the price of lines that have none yet; with `all`, of every line. The line stays the same one. */
+  const tell = useCallback(
+    (priceNow: (line: BasketLine) => Price | null, all = false) => {
+      const next = current.current.map((line) => {
+        const now = all || !line.told ? priceNow(line) : null
+        return now ? { ...line, told: now } : line
+      })
+      if (next.some((line, i) => line !== current.current[i])) setLines(() => next)
+    },
+    [setLines],
+  )
+  return { lines, setLines, add, replace, remove, clear, tell }
 }
 
-/** An estimate for the screen. The server prices the lines when they are sent. */
-export function estimate(line: BasketLine, items: ReadonlyMap<string, SellableItem>): number {
-  const priceOf = (menuItemId: string, chosen: readonly { optionId: string; qty: number }[]) => {
+/** What one of this line costs on this menu, or null for a dish the menu no longer has. */
+export function priceOf(line: BasketLine, items: ReadonlyMap<string, SellableItem>): Price | null {
+  const optionsOf = (menuItemId: string, chosen: readonly { optionId: string; qty: number }[]) => {
     const options = allGroups(items.get(menuItemId)?.groups ?? []).flatMap((g) => g.options)
     return chosen.reduce((s, c) => s + (options.find((o) => o.id === c.optionId)?.priceFils ?? 0) * c.qty, 0)
   }
   const item = items.get(line.menuItemId)
-  if (!item) return 0
+  if (!item) return null
   const extras =
-    priceOf(line.menuItemId, line.options) +
+    optionsOf(line.menuItemId, line.options) +
     (line.choices ?? []).reduce((s, c) => {
       const step = item.comboSteps.find((x) => x.id === c.stepId)
       const surcharge = step?.choices.find((x) => x.itemId === c.menuItemId)?.surchargeFils ?? 0
-      return s + surcharge + priceOf(c.menuItemId, c.options)
+      return s + surcharge + optionsOf(c.menuItemId, c.options)
     }, 0)
-  const unit = item.soldBy === 'open' ? (line.openPriceFils ?? 0) : item.priceFils
-  return item.soldBy === 'weight'
-    ? Math.round((unit * line.qty) / 1_000_000) + extras
-    : Math.round(((unit + extras) * line.qty) / 1_000)
+  return { unit: item.soldBy === 'open' ? (line.openPriceFils ?? 0) : item.priceFils, extras }
+}
+
+/** An estimate for the screen. The server prices the lines when they are sent. */
+export function estimate(line: BasketLine, items: ReadonlyMap<string, SellableItem>): number {
+  const price = priceOf(line, items)
+  return price ? amountAt(price, line.qty, items.get(line.menuItemId)?.soldBy === 'weight') : 0
 }
 
 /** Which of the allergies at this table a line would bring. */

@@ -1,3 +1,4 @@
+import type { Allergen } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { allergensNow, type OrderedDish } from '../../catalog/index.ts'
 import { type LineRow, optionsOf, partsOf } from './state.ts'
@@ -32,4 +33,35 @@ export async function bringAllergensUpToDate(ctx: Ctx, lines: readonly LineRow[]
     result.push({ ...line, allergens })
   }
   return result
+}
+
+/**
+ * For each dish of each set among these lines, what is in it (with the set's own) and what is in the others, by
+ * what the menu knows now.
+ */
+export async function setDishAllergens(
+  ctx: Ctx,
+  lines: readonly LineRow[],
+): Promise<Map<string, { name: string; own: Allergen[]; others: Allergen[] }[]>> {
+  const sets = new Map(lines.filter((l) => partsOf(l).length > 0).map((l) => [l.id, l]))
+  const dishes = [...sets.values()].map((line) => [
+    dishOf(line.menuItemId, optionsOf(line)),
+    ...partsOf(line).map((p) => dishOf(p.menuItemId, p.options)),
+  ])
+  const now = dishes.length ? await allergensNow(ctx, dishes.flat()) : []
+  let at = 0
+  return new Map(
+    [...sets.values()].map((line, i) => {
+      const [set = [], ...parts] = now.slice(at, at + (dishes[i]?.length ?? 0))
+      at += dishes[i]?.length ?? 0
+      return [
+        line.id,
+        partsOf(line).map((p, n) => ({
+          name: p.name,
+          own: [...new Set([...set, ...(parts[n] ?? [])])],
+          others: [...new Set(parts.filter((_, m) => m !== n).flat())],
+        })),
+      ]
+    }),
+  )
 }

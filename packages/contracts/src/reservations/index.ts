@@ -125,6 +125,8 @@ export const BookingRules = z.object({
   /** How long a table is kept for a guest who is deciding or paying. */
   holdMinutes: z.int().min(3).max(60).default(10),
   spend: z.array(SpendRule).max(100).default([]),
+  /** A number guests may write to. The booking page then has a button that opens WhatsApp; booking never needs it. */
+  whatsapp: z.union([z.literal(''), Phone]).default(''),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
   periods: z
@@ -403,6 +405,8 @@ export const BookingVenue = z.object({
   pickTable: z.boolean().default(true),
   /** What is asked depends on the table and time, and is said once they are chosen. */
   pricedByTable: z.boolean().default(false),
+  /** Digits only, with the country code. */
+  whatsapp: z.string().nullable().default(null),
 })
 export type BookingVenue = z.infer<typeof BookingVenue>
 
@@ -434,6 +438,11 @@ export const GuestBooking = z.object({
   /** The deposit can be paid from this page now. */
   canPay: z.boolean(),
   noShowFeeFils: z.int(),
+  /** Of what was paid, what cancelling now would keep and what would come back. */
+  cancelKeptFils: z.int().default(0),
+  cancelBackFils: z.int().default(0),
+  /** What somebody in the party must not eat, as the venue has it. */
+  allergies: z.array(Allergen).default([]),
   /** Cancelling this long before costs nothing. Null when no fee was agreed. */
   lateCancelHours: z.int().nullable(),
   durationMinutes: z.int().default(120),
@@ -846,6 +855,16 @@ export const reservationsApi = {
       tableId: Id.optional(),
       confirmedAge: z.int().min(0).max(99).optional(),
     }),
+    response: GuestBooking,
+  }),
+  myAllergies: endpoint({
+    method: 'PUT',
+    path: '/reservations/manage/:token/allergies',
+    summary: 'A guest corrects the allergies of their booking',
+    access: 'public',
+    limit: WRITE,
+    params: TokenParams,
+    body: z.object({ allergies: z.array(Allergen).max(20) }),
     response: GuestBooking,
   }),
   myCancel: endpoint({

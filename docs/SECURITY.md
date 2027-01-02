@@ -153,6 +153,15 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 58 | A restore that failed half way could leave unpacked private files in the backup folder | Low | |
 | 59 | Renewing a subscription with another sale's payment number showed that card's code, also to a cashier | Critical | `payments/subscriptions` |
 | 60 | Pausing and resuming a pass lifted a card company's hold on it | High | `payments/subscriptions` |
+| 61 | A payment page the company cannot close was forgotten, and money paid on it later was never recorded | High | `payments/outsider` |
+| 62 | A venue server could put its own content on a payment page that the cloud shows | High | `payments/outsider` |
+| 63 | Knowing a payment's number was enough to be sent to the guest's private page | High | `payments/outsider` |
+| 64 | Anybody could make the server call a payment company, holding a database connection each time | High | `payments/outsider` |
+| 65 | With a card machine connected, a cashier could mark a card as paid that the machine had not approved | High | `payments/outsider` |
+| 66 | "Paid" without an amount was booked in full | Medium | `payments/outsider` |
+| 67 | Test keys on a live system let test cards close real bills | Medium | `payments/outsider` |
+| 68 | One company that did not answer could stop the check on all other payments of a branch | Medium | |
+| 69 | A key typed with a line break could reach the log, and a redirect was followed with keys | Low | `payments/outsider` |
 
 ## Open
 
@@ -193,6 +202,17 @@ Decisions for the owner, and work for other packages.
 
 - Pausing a pass late one day and resuming it the next gives that day back, so nightly pauses stretch the month. The
   number of uses stays the same.
+
+**Paying online and at the table** (found in review, not yet corrected)
+- A bill can be paid on a guest's phone and at the till at nearly the same time. The second payment is shown to staff
+  as a doubt and has to be given back by hand.
+- Saying "declined" at the till frees the bill before the card machine has confirmed the cancel.
+- One card machine driver can say "declined" after a lost answer, when it does not know.
+- A bill's code from an earlier visit still shows that bill, without letting it be paid.
+- Holding a bill by opening payment pages is limited but possible; staff close the pages.
+- Most drivers do not compare our own reference in the company's answer. Two companies' test and message formats could
+  not be confirmed and need a real account: check them before relying on them.
+- With test keys a live system takes no guest's money, so a full trial payment can only be made outside production.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

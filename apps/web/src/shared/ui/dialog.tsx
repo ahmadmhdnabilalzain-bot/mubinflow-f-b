@@ -76,6 +76,7 @@ export function ConfirmDialog({
   body,
   action,
   busy = false,
+  children,
 }: {
   open: boolean
   onClose: () => void
@@ -84,6 +85,8 @@ export function ConfirmDialog({
   body: string
   action: string
   busy?: boolean
+  /** A choice to make along with saying yes. */
+  children?: ReactNode
 }) {
   const t = useT('common')
   return (
@@ -104,6 +107,7 @@ export function ConfirmDialog({
       }
     >
       <p>{body}</p>
+      {children}
     </Dialog>
   )
 }

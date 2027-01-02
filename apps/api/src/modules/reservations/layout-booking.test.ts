@@ -399,3 +399,55 @@ describe('moving to another table', () => {
     expect(await codeOf(v.plan('20:00'))).toBe('online_closed')
   })
 })
+
+describe('what a guest paid and said stays in sight', () => {
+  async function paidBooking() {
+    const v = await venue()
+    await useTestGateway(v.company)
+    await v.save({
+      spend: [{ id: crypto.randomUUID(), tableIds: [v.table('1').id], depositFils: 20_000, feeFils: 5_000 }],
+    })
+    const made = await v.book('20:00', { tableId: v.table('1').id })
+    const { payUrl } = await v.guest.call(api.myDeposit, { params: { token: made.token } })
+    await payOnline(t, payUrl)
+    await t.drainEvents()
+    const mine = () => v.guest.call(api.myBooking, { params: { token: made.token } })
+    return { ...v, token: made.token, mine }
+  }
+
+  it('shows the money to guest and staff after a move to a table that asks for none', async () => {
+    const v = await paidBooking()
+    await v.guest.call(api.myChange, {
+      params: { token: v.token },
+      body: { ...at('20:00'), tableId: v.table('2').id },
+    })
+    expect(await v.mine()).toMatchObject({ depositFils: 0, depositPaidFils: 20_000 })
+    expect((await v.day())[0]).toMatchObject({ depositFils: 0, depositPaidFils: 20_000 })
+  })
+
+  it('says before a cancellation what is kept and what comes back', async () => {
+    const v = await paidBooking()
+    expect(await v.mine()).toMatchObject({ cancelKeptFils: 0, cancelBackFils: 20_000 })
+    t.clock.set('2027-01-03T12:00:00Z')
+    expect(await v.mine()).toMatchObject({ cancelKeptFils: 5_000, cancelBackFils: 15_000 })
+    await v.guest.call(api.myCancel, { params: { token: v.token } })
+    await t.drainEvents()
+    expect(await v.mine()).toMatchObject({ depositPaidFils: 5_000 })
+  })
+
+  it('lets the guest see and correct the allergy, and tells the staff at once', async () => {
+    const v = await venue()
+    const made = await v.book('20:00', { allergies: ['milk'] })
+    expect(made.booking.allergies).toEqual(['milk'])
+    // Also close to the time, when the booking itself can no longer be changed.
+    t.clock.set('2027-01-03T15:45:00Z')
+    const saved = await v.guest.call(api.myAllergies, {
+      params: { token: made.token },
+      body: { allergies: ['peanuts', 'milk'] },
+    })
+    expect(saved.allergies.sort()).toEqual(['milk', 'peanuts'])
+    expect((await v.day())[0]?.allergies.sort()).toEqual(['milk', 'peanuts'])
+    const { items } = await v.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items.filter((n) => n.kind === 'reservations.allergy_changed')).toHaveLength(1)
+  })
+})

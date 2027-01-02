@@ -6,6 +6,7 @@ import { testPay, testPayPage } from '../application/test-pay.ts'
 import { receiveWebhook } from '../application/webhooks.ts'
 
 const Params = z.object({ id: z.uuid() })
+const Private = z.object({ id: z.uuid(), key: z.string().max(64) })
 /** A gateway sends many in a busy hour. This only stops somebody hammering with unsigned ones. */
 const LIMIT = { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }
 
@@ -42,9 +43,9 @@ export function paymentWebhooks(app: FastifyInstance, services: Services): void 
     },
   })
 
-  app.get('/payments/pay-page/:id', LIMIT, async (request, reply) => {
-    const { id } = Params.parse(request.params)
-    const page = await payPage(services, id)
+  app.get('/payments/pay-page/:id/:key', LIMIT, async (request, reply) => {
+    const { id, key } = Private.parse(request.params)
+    const page = await payPage(services, id, key)
     return reply
       .header('content-security-policy', page.securityPolicy)
       .header('cache-control', 'no-store')
@@ -55,12 +56,12 @@ export function paymentWebhooks(app: FastifyInstance, services: Services): void 
   // Where a company sends the guest's browser back to, some of them by posting a form.
   app.route({
     method: ['GET', 'POST'],
-    url: '/payments/return/:id',
+    url: '/payments/return/:id/:key',
     ...LIMIT,
     bodyLimit: 256 * 1024,
     handler: async (request, reply) => {
-      const { id } = Params.parse(request.params)
-      const to = await returnedGuest(services, id, callbackOf(request))
+      const { id, key } = Private.parse(request.params)
+      const to = await returnedGuest(services, id, key, callbackOf(request))
       return reply.code(303).header('location', to).send()
     },
   })

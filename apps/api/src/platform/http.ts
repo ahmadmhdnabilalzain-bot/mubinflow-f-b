@@ -85,11 +85,13 @@ export async function identify(
 /** What screens ask all the time and shows nothing of the business, so the list of what support saw stays readable. */
 const NOT_NOTED = ['/api/identity/me', '/api/identity/notifications', '/api/operator/account', '/api/live']
 
-/** Support only reads, and every read is written down first. Signing out is theirs to do. */
+/** Support only reads, apart from one question, and every request is written down first. Signing out is theirs to do. */
 async function supportMay(services: Services, request: FastifyRequest, actor: Actor, companyId: string) {
   const path = request.url.split('?')[0] ?? ''
   if (request.routeOptions.url === '/api/identity/logout') return
-  if (request.method !== 'GET') {
+  // One thing support may send: a question to the venue, which does nothing until somebody there says yes.
+  const asks = request.method === 'POST' && request.routeOptions.url === '/api/upkeep/help'
+  if (request.method !== 'GET' && !asks) {
     throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
   }
   // By the route that matched, not by what was typed: the server reads "%69ncidents" as "incidents".

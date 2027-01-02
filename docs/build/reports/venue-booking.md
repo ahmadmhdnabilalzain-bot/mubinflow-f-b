@@ -12,6 +12,27 @@ Branch `claude/venue-booking`, migrations 3100 to 3104.
 | 4 Money | Rules by table, area, day, time, party, event night: minimum, deposit, all ahead, nothing. Comes off the bill; what is missing is charged by the nightlife code |
 | 5 Afterwards | Table, pictures, map, calendar file, move by the rules; staff move with a message; host day and booking sites respect it |
 
+## Proof (2 January 2027, code at bdd7ec54 unless said)
+
+| Check | Result |
+| --- | --- |
+| `pnpm fix`, `typecheck`, `db:types`, `build` | Clean |
+| `pnpm test` | Last full run, before the last two merges of stage-5: 3,388 passed, 8 failed, all Arabic wording of other branches that stage-5 corrected afterwards |
+| `pnpm build && pnpm e2e` | Last full run, same code: 335 of 339. The 4 failures passed after merging stage-5, or were stage-5's and passed after the next merge |
+| On bdd7ec54 | identity and venue-booking journeys, 19 of 19. The whole suite was not run again |
+| `bash deploy/test.sh` | All good |
+| Races | 6 holds and 6 bookings of one table at once: one wins. A venue server offline: two guests end at two tables |
+
+## Audit of the guest's page (lead, 2 January)
+
+Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. **Open: booking and order-ahead as one thing** (order-ahead is not built).
+
+## Owner's wishes added while building
+
+Done: name and mobile only; each table says seats, inside or outside, smoking, free and minimum spend; WhatsApp is only a button. Asked guest-rest to agree one booking path: no answer yet.
+
+**Not built:** order ahead with the booking, waiting list from the guest's phone, set menu, cake or bottle while booking, E1, E2, E9, E8.
+
 ## Decisions the lead should know
 
 - A booking made on the page that has to be paid under a price rule is cancelled by the cloud when unpaid. The old party-size deposit rules never run out, as before.
