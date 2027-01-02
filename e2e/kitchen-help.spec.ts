@@ -107,7 +107,7 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(
       page.getByText(ar ? 'يبدأ بعد الأول بـ 6 دقائق' : 'Start 6 minutes after the first'),
     ).toBeVisible()
-    await page.getByRole('button', { name: ar ? 'ابدأ' : 'Start', exact: true }).click()
+    await page.getByRole('button', { name: ar ? 'بدء' : 'Start', exact: true }).click()
     await expect(page.getByText(ar ? 'ابدأ الآن' : 'Start now')).toBeVisible()
     await expect(page.getByText(ar ? 'ابدأ بعد 6 دقائق' : 'Start in 6 minutes')).toBeVisible()
     await expectGoodPage(page)
@@ -148,7 +148,7 @@ for (const lang of ['en', 'ar'] as const) {
     const ar = lang === 'ar'
     if (ar) await useArabic(page)
     await page.goto('/pos/kitchen')
-    await page.getByRole('button', { name: ar ? /راجع الكيس/ : /Check the bag/ }).click()
+    await page.getByRole('button', { name: ar ? /مراجعة الكيس/ : /Check the bag/ }).click()
     const bag = page.getByRole('dialog')
     await expect(bag.getByRole('alert')).toContainText(ar ? 'الفول السوداني' : /peanuts/i)
     const close = bag.getByRole('button', {
@@ -195,6 +195,6 @@ test('the kitchen ticket and the bill a guest sees carry both languages', async 
   const checkId = order.checks[0]?.id ?? ''
   await api(page.request, orderingApi.printBill, { params: { id: checkId }, branchId: branch })
   await page.goto(`/print/bill/${checkId}`)
-  await expect(page.getByText(/فاتورة مبدئية/)).toBeVisible()
+  await expect(page.getByText(/حساب مبدئي/)).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Latte' })).toContainText('لاتيه')
 })

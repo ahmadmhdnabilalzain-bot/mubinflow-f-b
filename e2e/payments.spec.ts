@@ -211,12 +211,12 @@ for (const lang of ['en', 'ar'] as const) {
             wallet: 'Add to Apple Wallet',
           }
         : {
-            title: 'أرسل بطاقة هدية',
+            title: 'إرسال بطاقة هدية',
             friend: 'اسمه',
             friendPhone: 'رقم هاتفه المتحرك',
             you: 'اسمك',
             yourPhone: 'رقم هاتفك المتحرك',
-            pay: 'ادفع وأرسل',
+            pay: 'الدفع والإرسال',
             sent: 'بطاقة هديتك في الطريق',
             wallet: 'أضف إلى Apple Wallet',
           }
@@ -1134,7 +1134,7 @@ for (const lang of ['en', 'ar'] as const) {
           }
         : {
             section: 'إكراميات قسائم البطاقة',
-            add: 'أضف الإكرامية',
+            add: 'إضافة الإكرامية',
             amount: 'الإكرامية المكتوبة على القسيمة',
             done: 'أُضيفت الإكرامية',
             soFar: /الإكرامية .*5\.00/,
@@ -1312,11 +1312,11 @@ for (const language of ['en', 'ar'] as const) {
     const ar = language === 'ar'
     await page.goto(`/pos/pay/${split.checks[0]?.id}`)
     const bills = page.getByRole('navigation', {
-      name: ar ? 'فواتير هذه الطاولة' : 'The bills of this table',
+      name: ar ? 'حسابات هذه الطاولة' : 'The bills of this table',
     })
     await expect(bills.getByRole('link')).toHaveCount(2)
 
-    await page.getByRole('button', { name: ar ? 'اسأل الضيف' : 'Ask the guest' }).click()
+    await page.getByRole('button', { name: ar ? 'سؤال الضيف' : 'Ask the guest' }).click()
     await expect(page.getByRole('dialog')).toContainText('Would you like to leave a tip')
     await expect(page.getByRole('dialog')).toContainText('إكرامية')
     await expectGoodPage(page)
@@ -1351,7 +1351,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: /^لاتيه/,
             changed: 'تغيّر سعر أثناء هذا البيع.',
-            use: 'اعتمد السعر الجديد',
+            use: 'اعتماد السعر الجديد',
             all: 'All',
             pay: 'استلام الدفع',
             send: 'إرسال',

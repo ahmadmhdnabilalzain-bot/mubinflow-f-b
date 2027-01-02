@@ -34,7 +34,7 @@ export const segmentsPermissions = {
   },
   'segments.packing': {
     en: 'Check and hand over bags to riders',
-    ar: 'مراجعة الأكياس وتسليمها للمندوبين',
+    ar: 'مراجعة الأكياس وتسليمها للسائقين',
     roles: ['manager', 'cashier', 'kitchen'],
   },
   'segments.canteen': {

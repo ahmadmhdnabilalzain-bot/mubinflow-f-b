@@ -149,7 +149,7 @@
   "errors.not_card_money": "Only card and online payments can be taken back by a card company.",
   "errors.too_much": "That is more than is left of this payment.",
   "errors.walk_out_closed": "This walk-out’s debt is already paid or written off. The bill stays as it is.",
-  "errors.walk_out_at_venue": "Correct this bill at the venue’s own computer.",
+  "errors.walk_out_at_venue": "Correct this bill on the branch’s own computer.",
   "errors.walked_out_bill": "This guest left without paying, so the bill is not opened again. To correct it, make a credit note from the invoice.",
   "errors.already_closed": "This case is already closed.",
   "audit.refunded": "Money given back",

@@ -118,7 +118,7 @@ export async function billReseller(staff: StaffCtx, id: string) {
           lineId: ctx.newId(),
           menuItemId: null,
           name: `Reseller share up to ${today}`,
-          nameAr: `حصة الموزع حتى ${today}`,
+          nameAr: `حصة الموزّع حتى ${today}`,
           type: 'service' as const,
           qty: 1_000,
           soldBy: 'portion' as const,
