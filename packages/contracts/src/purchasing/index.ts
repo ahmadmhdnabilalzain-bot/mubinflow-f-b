@@ -198,6 +198,98 @@ export const RebateReceivedInput = z.object({
 })
 export type RebateReceivedInput = z.input<typeof RebateReceivedInput>
 
+export const SupplierLink = z.object({
+  /** The link itself is not kept, so it cannot be shown again. */
+  active: z
+    .object({
+      createdAt: IsoDateTime,
+      createdByName: z.string().nullable(),
+      openedAt: IsoDateTime.nullable(),
+    })
+    .nullable(),
+})
+export type SupplierLink = z.infer<typeof SupplierLink>
+
+const SubmissionKind = z.enum(['confirm', 'change', 'delivery_note', 'bill', 'prices'])
+const SubmissionStatus = z.enum(['new', 'accepted', 'declined'])
+
+/** What a supplier sees on their own page. Nothing of any other supplier, and no prices of ours. */
+export const SupplierPortal = z.object({
+  companyName: z.string(),
+  supplierName: z.string(),
+  orders: z.array(
+    z.object({
+      id: Id,
+      number: z.int(),
+      branchName: z.string(),
+      status: z.enum(['approved', 'sent', 'partly_received', 'received', 'cancelled']),
+      expectedOn: IsoDate.nullable(),
+      note: z.string().nullable(),
+      confirmed: z.boolean(),
+      lines: z.array(z.object({ id: Id, name: z.string(), packName: z.string(), packs: z.int() })),
+    }),
+  ),
+  /** Their own price list. */
+  prices: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      packName: z.string(),
+      packQty: z.int(),
+      priceFils: z.int(),
+    }),
+  ),
+  sent: z.array(
+    z.object({
+      id: Id,
+      at: IsoDateTime,
+      kind: SubmissionKind,
+      status: SubmissionStatus,
+      reference: z.string().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
+})
+export type SupplierPortal = z.infer<typeof SupplierPortal>
+
+export const PortalChangeInput = z.object({
+  orderId: Id,
+  lines: z
+    .array(z.object({ orderLineId: Id, packs: Qty }))
+    .max(100)
+    .default([]),
+  expectedOn: IsoDate.nullish(),
+  note: OptionalText,
+})
+export type PortalChangeInput = z.input<typeof PortalChangeInput>
+export const PortalPricesInput = z.object({
+  lines: z
+    .array(z.object({ ingredientId: Id, packName: Name, packQty: Qty.min(1), priceFils: Money }))
+    .min(1)
+    .max(200),
+  note: OptionalText,
+})
+export type PortalPricesInput = z.input<typeof PortalPricesInput>
+
+export const SupplierSubmission = z.object({
+  id: Id,
+  at: IsoDateTime,
+  kind: SubmissionKind,
+  status: SubmissionStatus,
+  supplierId: Id,
+  supplierName: z.string(),
+  supplierNameAr: z.string().nullable(),
+  orderNumber: z.int().nullable(),
+  fileId: Id.nullable(),
+  reference: z.string().nullable(),
+  note: z.string().nullable(),
+  reason: z.string().nullable(),
+  expectedOn: IsoDate.nullable(),
+  changes: z.array(z.object({ name: z.string(), packName: z.string(), was: z.int(), now: z.int() })),
+  prices: z.array(z.object({ name: z.string(), packName: z.string(), priceFils: z.int() })),
+})
+export type SupplierSubmission = z.infer<typeof SupplierSubmission>
+
 export const OrderStatus = z.enum([
   'awaiting_approval',
   'approved',
@@ -939,6 +1031,93 @@ export const purchasingApi = {
     params: IdParams,
     body: RebateReceivedInput,
     response: Ok,
+  }),
+  supplierLink: endpoint({
+    method: 'GET',
+    path: '/purchasing/suppliers/:id/link',
+    summary: 'Whether a supplier has a page of their own',
+    access: 'purchasing.suppliers',
+    only: 'cloud',
+    params: IdParams,
+    response: SupplierLink,
+  }),
+  makeSupplierLink: endpoint({
+    method: 'POST',
+    path: '/purchasing/suppliers/:id/link',
+    summary: 'Make a new link for a supplier. The old one stops working',
+    access: 'purchasing.suppliers',
+    only: 'cloud',
+    wholeCompany: true,
+    params: IdParams,
+    response: z.object({ url: z.string() }),
+  }),
+  revokeSupplierLink: endpoint({
+    method: 'DELETE',
+    path: '/purchasing/suppliers/:id/link',
+    summary: 'Withdraw a supplier link',
+    access: 'purchasing.suppliers',
+    only: 'cloud',
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
+  submissions: endpoint({
+    method: 'GET',
+    path: '/purchasing/submissions',
+    summary: 'What suppliers sent from their pages',
+    access: 'purchasing.view',
+    only: 'cloud',
+    response: z.array(SupplierSubmission),
+  }),
+  answerSubmission: endpoint({
+    method: 'POST',
+    path: '/purchasing/submissions/:id',
+    summary: 'Accept or decline what a supplier sent',
+    access: 'purchasing.order',
+    scope: 'branch',
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ accept: z.boolean(), reason: OptionalText }),
+    response: z.object({ draftId: Id.nullable() }),
+  }),
+  portal: endpoint({
+    method: 'GET',
+    path: '/purchasing/public/portal/:token',
+    summary: "A supplier's own page",
+    access: 'public',
+    limit: { max: 120, minutes: 1 },
+    params: z.object({ token: z.string().max(200) }),
+    response: SupplierPortal,
+  }),
+  portalConfirm: endpoint({
+    method: 'POST',
+    path: '/purchasing/public/portal/:token/confirm',
+    summary: 'The supplier confirms an order',
+    access: 'public',
+    limit: { max: 30, minutes: 1 },
+    params: z.object({ token: z.string().max(200) }),
+    body: z.object({ orderId: Id }),
+    response: SupplierPortal,
+  }),
+  portalChange: endpoint({
+    method: 'POST',
+    path: '/purchasing/public/portal/:token/change',
+    summary: 'The supplier proposes a change to an order',
+    access: 'public',
+    limit: { max: 30, minutes: 1 },
+    params: z.object({ token: z.string().max(200) }),
+    body: PortalChangeInput,
+    response: SupplierPortal,
+  }),
+  portalPrices: endpoint({
+    method: 'POST',
+    path: '/purchasing/public/portal/:token/prices',
+    summary: 'The supplier proposes new prices',
+    access: 'public',
+    limit: { max: 30, minutes: 1 },
+    params: z.object({ token: z.string().max(200) }),
+    body: PortalPricesInput,
+    response: SupplierPortal,
   }),
   orders: endpoint({
     method: 'GET',

@@ -124,7 +124,7 @@ class BranchEvening {
       case 'waiter':
         return [
           { topics: ['ordering'], read: board },
-          { topics: ['ordering'], read: () => c.call(guestOrderingApi.desk) },
+          { topics: ['ordering.calls'], read: () => c.call(guestOrderingApi.desk) },
         ]
       case 'kitchen':
         return [{ topics: ['ordering'], read: () => this.#kitchen(seat) }]

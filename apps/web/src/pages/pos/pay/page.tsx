@@ -1,4 +1,5 @@
 import {
+  CASHBACK_REWARD,
   devicesApi,
   ledgerApi,
   orderingApi,
@@ -10,9 +11,10 @@ import {
 } from '@mubinflow/contracts'
 import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
@@ -44,12 +46,24 @@ interface Done {
   invoiceId: string | null
 }
 
+/**
+ * What the last payment on this screen came to. It stays with this place in the history, so the change is still
+ * there after a look at the receipt, and a bill opened anew does not ask for it to be handed over twice.
+ */
+function useLastPayment(): [Done | null, (done: Done) => void] {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const done = (location.state as { done?: Done } | null)?.done ?? null
+  const setDone = (next: Done) => navigate(location, { replace: true, state: { done: next } })
+  return [done, setDone]
+}
+
 export default function PayPage() {
   const { id = '' } = useParams()
   const t = useT('payments')
   const view = useApi(paymentsApi.check, { params: { id }, live: ['payments', 'ordering'] })
   const till = useApi(paymentsApi.till, { live: ['payments'] })
-  const [done, setDone] = useState<Done | null>(null)
+  const [done, setDone] = useLastPayment()
   const number = view.data?.orderNumber
   return (
     <div className="flex h-full flex-col">
@@ -368,6 +382,7 @@ function Take({
           </p>
         )}
         <Items lines={view.lines} />
+        <ChargeRows linesFils={view.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={view.totals} />
         {view.pending.map((attempt) => (
           <AttemptCard key={attempt.id} attempt={attempt} connected={connected} />
         ))}
@@ -560,6 +575,7 @@ function Take({
                       }
                     >
                       {localName(reward)}
+                      {reward.rewardId === CASHBACK_REWARD && ` · ${format.money(reward.amountFils ?? 0)}`}
                     </Button>
                   ))
                 )}

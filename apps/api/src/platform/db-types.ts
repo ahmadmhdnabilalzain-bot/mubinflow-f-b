@@ -283,6 +283,25 @@ export interface CatalogStockBlock {
   rowNode: string | null
 }
 
+export interface CatalogTranslation {
+  id: string
+  companyId: string
+  lang: string
+  kind: 'item' | 'section' | 'group' | 'option'
+  targetId: string
+  name: string
+  description: string | null
+  sourceName: string
+  sourceDescription: string | null
+  origin: 'typed' | 'imported' | 'machine'
+  approvedAt: string | null
+  approvedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogUpsell {
   id: string
   companyId: string
@@ -1004,6 +1023,18 @@ export interface DevicesBridge {
   rowNode: string | null
 }
 
+export interface DevicesBuzzer {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  number: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesDisplay {
   id: string
   companyId: string
@@ -1020,7 +1051,7 @@ export interface DevicesJob {
   companyId: string
   branchId: string
   peripheralId: string | null
-  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh'
+  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh' | 'page'
   sourceKey: string | null
   title: string
   doc: NullableJson
@@ -1049,7 +1080,7 @@ export interface DevicesPeripheral {
   id: string
   companyId: string
   branchId: string
-  kind: 'printer' | 'terminal' | 'scale'
+  kind: 'printer' | 'terminal' | 'scale' | 'pager'
   name: string
   connection: 'network' | 'usb' | 'serial' | 'system' | 'test'
   address: Generated<string>
@@ -1251,6 +1282,8 @@ export interface GuestsFeedback {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  offerFils: number | null
+  offerAccountId: string | null
 }
 
 export interface GuestsForgotten {
@@ -1740,6 +1773,19 @@ export interface IdentityRole {
   rowNode: string | null
 }
 
+export interface IdentitySignInCard {
+  id: string
+  companyId: string
+  userId: string
+  codeHash: string
+  label: string
+  deletedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityUserRole {
   id: string
   companyId: string
@@ -1785,6 +1831,7 @@ export interface InboxBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  allergies: Generated<string[]>
 }
 
 export interface InboxChat {
@@ -1879,7 +1926,7 @@ export interface InboxPhoneLine {
   companyId: string
   branchId: string
   name: string
-  system: 'generic' | '3cx' | 'yeastar'
+  system: 'generic' | '3cx' | 'yeastar' | 'box'
   sealedSecret: string
   lastHeardAt: string | null
   createdAt: Generated<string>
@@ -3601,7 +3648,7 @@ export interface OrderingUnsentBasket {
   id: string
   companyId: string
   branchId: string
-  orderId: string
+  orderId: string | null
   holder: string
   holderName: string
   items: number
@@ -3610,6 +3657,8 @@ export interface OrderingUnsentBasket {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  deviceId: string | null
+  lines: NullableJson
 }
 
 export interface OrderingVisitRating {
@@ -5087,6 +5136,41 @@ export interface PurchasingSupplier {
   orderLanguage: Generated<'en' | 'ar'>
 }
 
+export interface PurchasingSupplierLink {
+  id: string
+  companyId: string
+  supplierId: string
+  linkHash: string
+  createdAt: string
+  createdByName: string | null
+  openedAt: string | null
+  revokedAt: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingSupplierSubmission {
+  id: string
+  companyId: string
+  supplierId: string
+  linkId: string
+  createdAt: string
+  kind: 'confirm' | 'change' | 'delivery_note' | 'bill' | 'prices'
+  orderId: string | null
+  fileId: string | null
+  reference: string | null
+  note: string | null
+  lines: DefaultedJson
+  expectedOn: string | null
+  status: Generated<'new' | 'accepted' | 'declined'>
+  answeredByName: string | null
+  reason: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsChannel {
   id: string
   companyId: string
@@ -6359,6 +6443,10 @@ export interface TaxVatReturnItem {
   rowNode: string | null
 }
 
+export interface UpkeepBeat {
+  minute: string
+}
+
 export interface UpkeepRun {
   id: string
   companyId: string
@@ -6392,6 +6480,7 @@ export interface DB {
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
@@ -6431,6 +6520,7 @@ export interface DB {
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
   'devices.bridge': DevicesBridge
+  'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
   'devices.job': DevicesJob
   'devices.peripheral': DevicesPeripheral
@@ -6474,6 +6564,7 @@ export interface DB {
   'identity.passwordReset': IdentityPasswordReset
   'identity.recoveryCode': IdentityRecoveryCode
   'identity.role': IdentityRole
+  'identity.signInCard': IdentitySignInCard
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
   'inbox.booking': InboxBooking
@@ -6676,6 +6767,8 @@ export interface DB {
   'purchasing.returnableMove': PurchasingReturnableMove
   'purchasing.standingOrder': PurchasingStandingOrder
   'purchasing.supplier': PurchasingSupplier
+  'purchasing.supplierLink': PurchasingSupplierLink
+  'purchasing.supplierSubmission': PurchasingSupplierSubmission
   'reservations.channel': ReservationsChannel
   'reservations.occupancy': ReservationsOccupancy
   'reservations.reminder': ReservationsReminder
@@ -6749,5 +6842,6 @@ export interface DB {
   'tax.purchase': TaxPurchase
   'tax.vatReturn': TaxVatReturn
   'tax.vatReturnItem': TaxVatReturnItem
+  'upkeep.beat': UpkeepBeat
   'upkeep.run': UpkeepRun
 }

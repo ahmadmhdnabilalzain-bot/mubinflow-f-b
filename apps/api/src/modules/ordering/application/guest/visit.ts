@@ -2,6 +2,7 @@ import { type GuestPlace, GuestSettings, type GuestVisit } from '@mubinflow/cont
 import { businessDay } from '@mubinflow/core'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import type { Selectable } from 'kysely'
+import { z } from 'zod'
 import type { Ctx } from '../../../../platform/context.ts'
 import type { DB } from '../../../../platform/db-types.ts'
 import { AppError, conflict } from '../../../../platform/errors.ts'
@@ -38,6 +39,31 @@ export function visitData(ctx: Ctx): VisitData {
 export const GUEST_SETTINGS = 'ordering.guests'
 
 export const guestSettings = (ctx: Ctx) => ctx.setting(GUEST_SETTINGS, GuestSettings, GuestSettings.parse({}))
+
+const GUEST_PAUSE = 'ordering.guest_pause'
+const GuestPause = z.object({ table: z.boolean(), kiosk: z.boolean() })
+
+/** Table codes and the kiosk can be stopped for a while. The online shop has its own switch. */
+export const guestPause = (ctx: Ctx) => ctx.setting(GUEST_PAUSE, GuestPause, { table: false, kiosk: false })
+
+export async function pauseGuests(
+  ctx: Ctx,
+  place: 'table' | 'kiosk',
+  paused: boolean,
+): Promise<{ ok: true }> {
+  await ctx.lock(`ordering.guest_pause:${ctx.branch}`)
+  await ctx.saveSetting(GUEST_PAUSE, { ...(await guestPause(ctx)), [place]: paused }, ctx.branch)
+  await ctx.audit(paused ? 'ordering.guests_paused' : 'ordering.guests_resumed', {
+    entity: 'branch',
+    entityId: ctx.branch,
+    details: { place },
+  })
+  await ctx.live('ordering')
+  return { ok: true }
+}
+
+export const isPaused = async (ctx: Ctx, place: GuestPlace): Promise<boolean> =>
+  place !== 'shop' && (await guestPause(ctx))[place]
 
 /** What the guests of an area, the shop or a kiosk may do. */
 export async function modeOf(ctx: Ctx, data: VisitData) {

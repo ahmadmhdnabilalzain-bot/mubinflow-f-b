@@ -414,9 +414,14 @@ export async function openDrawer(
 export async function testPeripheral(ctx: Ctx, id: string): Promise<{ jobIds: string[] }> {
   const found = (await rowsOfBranch(ctx)).find((p) => p.id === id)
   if (!found) throw notFound('Printer')
-  const kind = found.kind === 'printer' ? 'test' : found.kind === 'scale' ? 'weigh' : 'terminal_inquiry'
+  const kinds = { printer: 'test', scale: 'weigh', terminal: 'terminal_inquiry', pager: 'page' } as const
+  const kind = kinds[found.kind as keyof typeof kinds]
   const doc: Doc | undefined =
-    kind === 'test' ? { rows: testRows(found.name, found.address, ctx.now.toISOString(), words) } : undefined
+    kind === 'test'
+      ? { rows: testRows(found.name, found.address, ctx.now.toISOString(), words) }
+      : kind === 'page'
+        ? { buzzer: 1 }
+        : undefined
   return {
     jobIds: [await queue(ctx, { peripheralId: id, kind, title: found.name, ...(doc ? { doc } : {}) })],
   }

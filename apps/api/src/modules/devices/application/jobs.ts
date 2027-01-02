@@ -18,6 +18,8 @@ export interface Doc {
   /** On a kitchen ticket: the cancellations it already left out, so no slip follows for them. */
   cancelledSeen?: string[]
   openDrawer?: boolean
+  /** On a page job: the buzzer to ring. */
+  buzzer?: number
   /** Of a kitchen ticket: its dishes and the allergies it warned of, to print it again as things stand. */
   lineIds?: string[]
   allergies?: string[]
@@ -46,7 +48,7 @@ export async function queue(ctx: Ctx, job: NewJob): Promise<string> {
     .where('id', '=', job.peripheralId)
     .executeTakeFirst()
   // A practice printer has no hardware: the page counts as out at once and can be looked at on screen.
-  const practice = to?.kind === 'printer' && to.connection === 'test'
+  const practice = (to?.kind === 'printer' || to?.kind === 'pager') && to.connection === 'test'
   const inserted = await ctx.tx
     .insertInto('devices.job')
     .values({
@@ -111,7 +113,7 @@ async function views(ctx: Ctx, rows: JobRow[]): Promise<PrintJob[]> {
   }))
 }
 
-const PAPER: JobKind[] = ['ticket', 'receipt', 'report', 'label', 'test', 'drawer']
+const PAPER: JobKind[] = ['ticket', 'receipt', 'report', 'label', 'test', 'drawer', 'page']
 
 // Receipts and shift reports carry the money: someone who only prints, such as a cook, does not see them.
 const MONEY: JobKind[] = ['receipt', 'report']

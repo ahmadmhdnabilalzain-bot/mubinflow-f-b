@@ -112,6 +112,8 @@
   "problem.failed": "لم تُطبع: {title}",
   "problem.unsure": "تحقّق من الورق: {title}",
   "problem.waiting": "لم تُطبع بعد: {title}",
+  "problem.page": "لم يُنبَّه الجهاز: {title}",
+  "problem.ring_again": "تنبيه من جديد",
   "problem.on": "الطابعة: {name}",
   "problem.more": "{count} أخرى",
   "problem.again": "أعد الطباعة",
@@ -191,5 +193,9 @@
   "paper.of": "من",
   "paper.offer_off": "خصم {percent}٪ على طلبك القادم",
   "paper.offer_until": "صالح حتى",
-  "paper.offer_how": "اطلب عبر الإنترنت واكتب الرمز"
+  "paper.offer_how": "اطلب عبر الإنترنت واكتب الرمز",
+  "audit.till_taken_over": "نقل معدات جهاز البيع إلى جهاز احتياطي",
+  "errors.take_over_on_a_till": "نفّذ ذلك على جهاز البيع الذي سيستلم العمل.",
+  "kind.pager": "مرسل أجهزة التنبيه",
+  "errors.no_transmitter": "لا يوجد مرسل لأجهزة التنبيه هنا."
 }

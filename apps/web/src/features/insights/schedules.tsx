@@ -83,7 +83,10 @@ function List({ schedules, people }: Data) {
               onChange={(e) =>
                 setDraft({ ...draft, report: e.target.value as ReportScheduleInput['report'] })
               }
-              options={REPORT_KINDS.map((k) => ({ value: k, label: t(`report.${k}`) }))}
+              options={REPORT_KINDS.filter((k) => k !== 'custom').map((k) => ({
+                value: k,
+                label: t(`report.${k}`),
+              }))}
             />
           </div>
           <div className="w-52">

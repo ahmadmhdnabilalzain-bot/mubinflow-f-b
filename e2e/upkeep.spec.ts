@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
+import { identityApi } from '@mubinflow/contracts'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
 /** What the backup tool of a server would write. */
 function backupWentThrough(baseURL: string) {
@@ -59,3 +60,40 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('the owner saves a file for support and restarts a screen that froze', async ({ page, browser }) => {
+  const { branchId } = await signUp(page)
+  await page.goto('/settings/health')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'File for support' }).click()
+  expect((await download).suggestedFilename()).toMatch(/^mubinflow-support-\d{4}-\d{2}-\d{2}\.json$/)
+
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Pass screen', kind: 'kitchen' },
+    branchId,
+  })
+  const screen = await (await browser.newContext()).newPage()
+  await screen.goto('/device')
+  await screen.getByLabel('Pairing code').fill(pairingCode)
+  await screen.getByRole('button', { name: 'Connect' }).click()
+  await expect(screen.getByLabel('Pairing code')).toHaveCount(0)
+  // A mark that only a reload takes away.
+  const listening = new Promise<void>((resolve) =>
+    screen.on('websocket', (socket) => socket.on('framereceived', () => resolve())),
+  )
+  await screen.reload()
+  await listening
+  await screen.evaluate(() => Object.assign(window, { stuck: true }))
+
+  await page.goto('/settings/devices')
+  await expectGoodPage(page)
+  const loaded = screen.waitForEvent('load')
+  await page
+    .getByRole('row', { name: /Pass screen/ })
+    .getByRole('button', { name: 'Restart screen' })
+    .click()
+  await expect(page.getByText('The screen was told to load again.').first()).toBeVisible()
+  await loaded
+  expect(await screen.evaluate(() => 'stuck' in window)).toBe(false)
+  await screen.context().close()
+})

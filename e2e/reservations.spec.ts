@@ -166,6 +166,32 @@ test('an owner connects the practice booking site and the host sees its booking,
   await expectGoodPage(page)
 })
 
+test('a restaurant puts its booking page into its own website', async ({ page, browser }) => {
+  const { branchId } = await venue(page)
+  await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
+  await page.goto('/settings/bookings')
+  const code = (await page.getByTestId('widget').innerText()).trim()
+  expect(code).toContain(`/book/${branchId}`)
+
+  // A website of its own, on another address, with the code pasted in.
+  // The page faked here counts as on the internet while the server is on this computer, which a browser guards
+  // against. A real website and a real server are both on the internet.
+  const site = await (await browser.newContext({ permissions: ['local-network-access'] })).newPage()
+  await site.route('http://127.0.0.1:9/', (route) =>
+    route.fulfill({ contentType: 'text/html', body: `<!doctype html><title>Palm</title>${code}` }),
+  )
+  await site.goto('http://127.0.0.1:9/')
+  const widget = site.frameLocator('iframe')
+  await widget.getByLabel('Date').fill(tomorrow())
+  await widget.getByRole('button', { name: '20:00', exact: true }).click()
+  await widget.getByLabel('Name').fill('Framed')
+  await widget.getByLabel('Phone').fill('0501230000')
+  await widget.getByRole('button', { name: 'Book my table' }).click()
+  await expect
+    .poll(async () => (await day(page, branchId, tomorrow())).reservations.map((r) => r.name))
+    .toContain('Framed')
+})
+
 test('a guest on the do-not-serve list is flagged at the host stand', async ({ page }) => {
   const { branchId } = await venue(page)
   const guest = await api(page.request, guestsApi.create, { body: { name: 'Omar', phones: ['0501234567'] } })

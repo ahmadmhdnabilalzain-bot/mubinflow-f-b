@@ -57,6 +57,7 @@ const WITHOUT_CONTRACT = [
   'POST /api/reservations/channel/:channelId/:operation', // signed by the booking site
   'GET /api/library/pictures/:key', // drawings that are the same for everybody
   'GET /api/operator/export', // signed in with its permission, never for support
+  'POST /api/purchasing/public/portal/:token/file', // the secret in the supplier's link
 ]
 
 const endpoints = Object.entries(contracts)
@@ -265,6 +266,8 @@ describe('every table', () => {
       'platform.cloud_column',
       'platform.node',
       'platform.table_registry',
+      // Which minutes the server was running: a fact about the machine.
+      'upkeep.beat',
     ])
   })
 
@@ -316,6 +319,8 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   ],
   'the use case checks the branch of the person or record': [
     'POST /identity/users',
+    'POST /identity/users/:id/cards',
+    'DELETE /identity/cards/:id',
     'PUT /identity/users/:id',
     'PUT /identity/roles/:id',
     'PUT /inbox/accounts/:branchId',

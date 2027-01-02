@@ -10,4 +10,4 @@ export {
   uploadFile,
 } from './client.ts'
 export { keyOf, useAction, useApi, useLive } from './hooks.ts'
-export { connectionState } from './live.ts'
+export { connectionState, subscribeLive } from './live.ts'

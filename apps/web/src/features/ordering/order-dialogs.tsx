@@ -1,4 +1,4 @@
-import { Allergen, floorApi, guestsApi, type Order, type OrderLine, orderingApi } from '@mubinflow/contracts'
+import { Allergen, floorApi, type Order, type OrderLine, orderingApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -20,20 +20,11 @@ import {
 } from '@/shared/ui'
 import { useAllergyQuestion } from './allergy-question.tsx'
 import { Chip, Stepper } from './choice-chip.tsx'
+import { FindGuest } from './find-guest.tsx'
+import { useOrderAction } from './order-action.ts'
 import { ReasonField } from './reason-field.tsx'
 
 const REFRESH = [orderingApi.order, orderingApi.board]
-
-/** One action of the order, with its result told the same way everywhere. */
-function useOrderAction(onDone: () => void) {
-  const toast = useToast()
-  const errorText = useErrorText('ordering')
-  return {
-    refreshes: REFRESH,
-    onDone,
-    onError: (e: unknown) => toast('error', errorText(e)),
-  }
-}
 
 /** Whether the food was already made: it decides whether stock counts it as waste. */
 function MadeField({ value, onChange }: { value: boolean | null; onChange: (made: boolean) => void }) {
@@ -399,38 +390,6 @@ export function MoreDialog({
       )}
       {question.dialog}
     </Dialog>
-  )
-}
-
-/** Finds a regular by name, phone or number and puts them on the order. */
-function FindGuest({ order, onDone }: { order: Order; onDone: () => void }) {
-  const t = useT('ordering')
-  const action = useOrderAction(onDone)
-  const attach = useAction(orderingApi.attachGuest, action)
-  const [q, setQ] = useState('')
-  const found = useApi(guestsApi.lookup, { query: { q }, enabled: q.trim().length > 1, keepPrevious: true })
-  return (
-    <div className="grid gap-2">
-      <TextField label={t('guest.find')} type="search" value={q} onChange={(e) => setQ(e.target.value)} />
-      {q.trim().length > 1 &&
-        found.data?.map((g) => (
-          <Button
-            key={g.id}
-            size="lg"
-            variant="secondary"
-            disabled={attach.isPending}
-            onClick={() =>
-              attach.mutate(
-                { params: { id: order.id }, body: { guestId: g.id } },
-                { onError: action.onError },
-              )
-            }
-          >
-            <bdi>{g.name}</bdi>
-            <bdi className="text-ink-soft num">{g.phoneEnd ? `…${g.phoneEnd}` : g.regularNumber}</bdi>
-          </Button>
-        ))}
-    </div>
   )
 }
 

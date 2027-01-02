@@ -18,7 +18,8 @@ export function allergensOf(item: SellableItem, chosen: readonly Choice[]): Alle
       ...item.allergens.filter((a) => !removed.has(a)),
       ...picked.flatMap((o) => o.addsAllergens),
       // No option takes out what is there because the kitchen is using a substitute.
-      ...item.substituteAllergens,
+      // A menu kept on a device from before has no such list.
+      ...(item.substituteAllergens ?? []),
     ]),
   ]
 }

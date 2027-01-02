@@ -22,11 +22,12 @@ A booking site or search partner books over `modules/reservations/application/ch
 | Operation | Body | Answer |
 | --- | --- | --- |
 | `availability` | `date`, `partySize` | `times`: `time` and `at` of each free time |
-| `book` | `ref` (the partner's own), `date`, `time`, `partySize`, `name`, `phone`, `language?`, `notes?` | `ref`, `status`, `date`, `time`, `at`, `partySize`, `manageUrl` |
-| `change` | `ref`, `date`, `time`, `partySize` | the booking |
+| `book` | `ref` (the partner's own), `date`, `time`, `partySize`, `name`, `phone`, `language?`, `notes?`, `allergies?` | `ref`, `status`, `date`, `time`, `at`, `partySize`, `manageUrl` |
+| `change` | `ref`, `date`, `time`, `partySize`, `allergies?` | the booking |
 | `cancel` | `ref` | the booking |
 | `status` | `ref` | the booking |
 
+- `allergies` is a list of the system's allergen names. Words about an allergy in `notes` are not read by the system: the staff are told to ask and add it.
 - The same `ref` sent to `book` again answers with the booking it made before, and never books a second table.
 - A channel gets only what the booking page would offer: online booking switched on, party sizes, notice, days ahead, free tables, a few bookings per phone number.
 - A change follows the guest's own rules. A cancellation is always taken while the booking stands; a late one costs a fee where the deposit rule says so.
