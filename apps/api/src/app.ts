@@ -208,7 +208,9 @@ export async function buildApp(
     )
   }
 
-  const worker = new Worker(services, handlers, schedules)
+  // An extra process answers requests and delivers events. Scheduled and recurring work stays in the first one.
+  const first = !config.primaryUrl
+  const worker = new Worker(services, handlers, first ? schedules : [])
   const stops: (() => Promise<void>)[] = []
   return {
     http,
@@ -218,7 +220,9 @@ export async function buildApp(
     async startBackground() {
       await services.live.start()
       worker.start()
-      for (const module of modules) if (module.start) stops.push(await module.start(services))
+      for (const module of first ? modules : []) {
+        if (module.start) stops.push(await module.start(services))
+      }
     },
     async close() {
       for (const stop of stops.reverse()) await stop()
