@@ -338,6 +338,36 @@ export const WhatIfResult = z.object({
 })
 export type WhatIfResult = z.infer<typeof WhatIfResult>
 
+export const BranchCauses = z.object({
+  /** The past days compared. */
+  days: z.int(),
+  /** A branch that traded fewer days than this is not judged. */
+  needed: z.int(),
+  /** The branch that sells most a day. Null when fewer than two can be judged. */
+  leaderId: Id.nullable(),
+  branches: z.array(
+    z.object({
+      branchId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      tradingDays: z.int(),
+      salesPerDayFils: z.int(),
+      billsPerDay: z.number(),
+      averageBillFils: z.int(),
+      foodCostBp: z.int().nullable(),
+      /** Behind the leader in sales a day. */
+      gapFils: z.int(),
+      causes: z.array(
+        z.object({
+          cause: z.enum(['orders', 'bill', 'food_cost', 'discounts', 'voids']),
+          filsPerDay: z.int(),
+        }),
+      ),
+    }),
+  ),
+})
+export type BranchCauses = z.infer<typeof BranchCauses>
+
 export const insightsApi = {
   schedules: endpoint({
     method: 'GET',
@@ -418,6 +448,13 @@ export const insightsApi = {
     access: 'stock.view_cost',
     query: MarginWhatIfQuery,
     response: WhatIfResult,
+  }),
+  branchCauses: endpoint({
+    method: 'GET',
+    path: '/insights/branch-causes',
+    summary: 'Branches side by side, and why one does worse than the best',
+    access: 'insights.view',
+    response: BranchCauses,
   }),
   summaries: endpoint({
     method: 'GET',

@@ -189,6 +189,12 @@ describe('dishes to expect', () => {
     expect((await whatIf({})).dishes[0]).toMatchObject({ costFils: 100, costIfFils: 100 })
   })
 
+  it('compares nobody while there is only one branch to judge', async () => {
+    const found = await co.owner.call(insightsApi.branchCauses, {})
+    expect(found).toMatchObject({ leaderId: null, needed: 7 })
+    expect(found.branches).toEqual([expect.objectContaining({ tradingDays: 4, causes: [] })])
+  })
+
   it('is not shown to a waiter', async () => {
     const waiter = await t.person(co, 'waiter', { branchId: co.branchId })
     await expect(waiter.call(insightsApi.demand, { query: {} })).rejects.toMatchObject({ code: 'forbidden' })

@@ -365,5 +365,20 @@
   "what_if.costs": "المكوّنات",
   "what_if.margin": "الهامش",
   "what_if.from_to": "{from} ← {to}",
-  "what_if.difference": "الفرق"
+  "what_if.difference": "الفرق",
+  "report.why_branches": "لماذا تختلف الفروع",
+  "about.why_branches": "كل فرع مقارنةً بالأعلى مبيعًا في اليوم.",
+  "branches.basis": "آخر {days} يومًا. تُستبعد الأيام التي لم يعمل فيها الفرع.",
+  "branches.needs": "يلزم فرعان لكل منهما {count} أيام بيع على الأقل قبل المقارنة.",
+  "branches.leads": "الأعلى مبيعًا في اليوم",
+  "branches.figures": "{sales} يوميًا من {orders} فاتورة بمتوسط {average}، خلال {count} أيام بيع.",
+  "branches.food_cost": "المكوّنات تأخذ {percent}.",
+  "branches.too_new": "جديد على الحكم: يلزم {count} أيام بيع.",
+  "branches.gap": "أقل بمقدار {amount} يوميًا.",
+  "branches.no_cause": "لا يوجد سبب بارز.",
+  "branches.cause_orders": "فواتير أقل: {amount} يوميًا.",
+  "branches.cause_bill": "متوسط فاتورة أقل: {amount} يوميًا.",
+  "branches.cause_food_cost": "مكوّنات أغلى لنفس المبيعات: {amount} يوميًا.",
+  "branches.cause_discounts": "خصومات أكثر: {amount} يوميًا.",
+  "branches.cause_voids": "أصناف ملغاة أكثر: {amount} يوميًا."
 }

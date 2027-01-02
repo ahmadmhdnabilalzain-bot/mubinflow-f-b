@@ -25,6 +25,7 @@
 - Dishes to expect (`domain/demand.ts`, `/reports/dishes`): per dish and part of the day. Eid learns only from Eid and a holiday from the same holiday. Under three comparable days it says so and shows nothing. Bookings above the usual guests raise every dish; accepted catering events are added dish by dish (`eventDishes` of segments).
 - Prep and staff (`/reports/prep`): expected dishes go through `jobNeeds` and `stockList` of stock into what to make, what to fetch and what is short; the shifts the rota lacks come from `suggestedShifts` of people, which already reads bookings. Nothing is written: the person plans in the rota.
 - What if (`/reports/what_if`): `costsIf` of stock works out recipe costs with a changed buying price or portion, and insights sets them against what sold in 28 days. Same number sold is assumed and said. Under seven trading days it is called a rough guess.
+- Why branches differ (`/reports/why_branches`): each branch against the one selling most a day. Fewer bills and smaller bills add up to the gap exactly; the other causes are rates worse than the leader's, priced on the branch's own sales. Under seven trading days a branch is not judged.
 - Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
 
 ## Alerts outside the app (`apps/api/src/platform/notices`)

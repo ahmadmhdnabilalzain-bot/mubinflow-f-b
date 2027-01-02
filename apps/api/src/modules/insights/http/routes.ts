@@ -2,6 +2,7 @@ import { insightsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
+import { branchCauses } from '../application/branches.ts'
 import { demand } from '../application/demand.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
@@ -23,6 +24,7 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))
   implement(insightsApi.whatIf, (ctx, { query }) => whatIf(ctx, query))
+  implement(insightsApi.branchCauses, (ctx) => branchCauses(ctx))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)
     return summaries(

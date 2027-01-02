@@ -365,5 +365,20 @@
   "what_if.costs": "Ingredients",
   "what_if.margin": "Margin",
   "what_if.from_to": "{from} → {to}",
-  "what_if.difference": "Difference"
+  "what_if.difference": "Difference",
+  "report.why_branches": "Why branches differ",
+  "about.why_branches": "Each branch beside the one that sells most a day.",
+  "branches.basis": "The last {days} days. Days a branch did not trade are left out.",
+  "branches.needs": "Two branches need at least {count} trading days each before they are compared.",
+  "branches.leads": "Sells most a day",
+  "branches.figures": "{sales} a day from {orders} bills of {average}, over {count} trading days.",
+  "branches.food_cost": "Ingredients take {percent}.",
+  "branches.too_new": "Too new to judge: {count} trading days are needed.",
+  "branches.gap": "{amount} a day behind.",
+  "branches.no_cause": "Nothing stands out.",
+  "branches.cause_orders": "Fewer bills: {amount} a day.",
+  "branches.cause_bill": "Smaller bills: {amount} a day.",
+  "branches.cause_food_cost": "Dearer ingredients for the same sales: {amount} a day.",
+  "branches.cause_discounts": "More given away in discounts: {amount} a day.",
+  "branches.cause_voids": "More items cancelled: {amount} a day."
 }

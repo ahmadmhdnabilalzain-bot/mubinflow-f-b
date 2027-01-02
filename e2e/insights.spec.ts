@@ -204,3 +204,17 @@ test('the kitchen is told there is not enough yet, in both languages', async ({ 
   await expect(page.getByText('البيانات لا تكفي بعد')).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('two branches are not compared before each has traded a week', async ({ page }) => {
+  await tradingVenue(page)
+  await api(page.request, identityApi.createBranch, {
+    body: { name: 'Mall', emirate: 'DXB', venueTypes: ['restaurant'] },
+  })
+  await page.goto('/reports/why_branches')
+  await expect(page.getByText('Not enough yet')).toBeVisible()
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByText('البيانات لا تكفي بعد')).toBeVisible()
+  await expectGoodPage(page)
+})
