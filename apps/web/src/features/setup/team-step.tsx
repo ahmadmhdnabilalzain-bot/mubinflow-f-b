@@ -1,4 +1,4 @@
-import { identityApi, Pin } from '@mubinflow/contracts'
+import { Pin, setupApi } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
@@ -17,7 +17,7 @@ export function TeamStep({ refresh }: { refresh: () => void }) {
   const [name, setName] = useState('')
   const [role, setRole] = useState<(typeof ROLES)[number]>('waiter')
   const [pin, setPin] = useState('')
-  const add = useAction(identityApi.createUser, { onDone: refresh })
+  const add = useAction(setupApi.addPerson, { onDone: refresh })
   const pinWrong = pin !== '' && !Pin.safeParse(pin).success
   if (!can('identity.manage_users')) return <p>{t('ask_owner')}</p>
   return (

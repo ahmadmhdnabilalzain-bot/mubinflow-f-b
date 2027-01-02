@@ -8,7 +8,7 @@ import {
 } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { hashSecret } from '../../../platform/crypto.ts'
+import { hashSecret, verifySecret } from '../../../platform/crypto.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { clearFailures } from './guard.ts'
 import { endSessions } from './recovery.ts'
@@ -151,6 +151,28 @@ const columns = (input: UserInput) => ({
   language: input.language,
   status: input.status,
 })
+
+/**
+ * For whoever adds a person and wants them told apart from the others. Two people called the same cannot be told apart on the sign-in list, and a PIN shared by two puts one's name on what
+ * the other approves. Checked against everybody who can still sign in.
+ */
+export async function assertTellApart(ctx: Ctx, input: UserInput): Promise<void> {
+  await ctx.lock('identity.tell_apart')
+  const others = await ctx.tx
+    .selectFrom('identity.appUser')
+    .select(['name', 'pinHash'])
+    .where('status', '=', 'active')
+    .where('deletedAt', 'is', null)
+    .execute()
+  const plain = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+  if (others.some((u) => plain(u.name) === plain(input.name))) {
+    throw conflict('name_taken', 'Somebody here already has this name. Add a family name or an initial')
+  }
+  const pin = input.pin
+  if (!pin) return
+  const same = await Promise.all(others.map((u) => (u.pinHash ? verifySecret(pin, u.pinHash) : false)))
+  if (same.includes(true)) throw conflict('pin_taken', 'Choose another PIN')
+}
 
 export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
   await check(ctx, input)

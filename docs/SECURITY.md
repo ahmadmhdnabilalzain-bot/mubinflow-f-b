@@ -114,8 +114,9 @@ Decisions for the owner, and work for other packages.
 
 **Accounts**
 - Two-step sign-in can be required for everybody with office rights (Settings, Company), and is off until somebody switches it
-  on. A lost phone then needs the same help as a lost password.
-- There is no password reset. An owner who forgets the password needs somebody with database access.
+  on. A lost phone then needs a recovery code, or a manager who takes the second step off.
+- A password is reset by a link sent by email, or with a recovery code. Where no email is connected and no code was kept,
+  whoever runs the server has to do it.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
   PIN set in the cloud does not lift the day's lock on a venue server.

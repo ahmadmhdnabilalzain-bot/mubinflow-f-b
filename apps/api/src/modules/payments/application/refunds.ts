@@ -9,8 +9,10 @@ import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts
 import { accountOf, gatewayFor } from './account.ts'
 import { type AttemptRow, finish } from './attempts.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
+import { allowAmount } from './limits.ts'
 import { lockCheckMoney, today } from './money.ts'
 import { checkOfInvoice } from './receipts.ts'
+import { tillSettings } from './settings.ts'
 import { requireShift } from './shift.ts'
 
 /** A payment with what of it can still go back. */
@@ -357,6 +359,13 @@ export async function refund(
   const before = await done(ctx, input.refundId)
   if (before) return before
   const { note, parts } = await credit(ctx, invoiceId, input.lines, input.reason, input.tips)
+  // Counted over the whole bill, so that a large refund cannot be cut into small ones.
+  const already = (await sourcesWhere(ctx, { checkId })).reduce(
+    (s, p) => s + p.amountFils + p.tipFils - p.leftFils - p.leftTipFils,
+    0,
+  )
+  const now = parts.reduce((s, p) => s + p.amountFils + p.tipFils, 0)
+  await allowAmount(ctx, already + now, (await tillSettings(ctx)).refundLimitFils, 'payments.refund_large')
   const result = await give(ctx, parts, {
     requestId: input.refundId,
     reason: input.reason,
@@ -382,6 +391,7 @@ export async function refundDeposit(
   if (!deposit || !source || source.purpose !== 'deposit') throw notFound('Deposit')
   const amountFils = Math.min(deposit.leftFils, source.leftFils)
   if (amountFils <= 0) throw conflict('nothing_left', 'Nothing is left to give back')
+  await allowAmount(ctx, amountFils, (await tillSettings(ctx)).refundLimitFils, 'payments.refund_large')
   await give(ctx, [{ source, amountFils, tipFils: 0 }], {
     requestId: input.refundId,
     reason: input.reason,

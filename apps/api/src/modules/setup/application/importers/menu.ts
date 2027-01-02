@@ -13,7 +13,8 @@ import {
   updateItem,
 } from '../../../catalog/index.ts'
 import { listBrands } from '../../../identity/index.ts'
-import { type CellGroup, readGroups, signature } from '../../domain/options.ts'
+import { type CellGroup, knownAnswer, readGroups, signature } from '../../domain/options.ts'
+import { same } from '../../domain/parse.ts'
 import type { Importer, Written } from './types.ts'
 
 const isField = (key: string): key is ImportField => (IMPORT_FIELDS as readonly string[]).includes(key)
@@ -41,16 +42,19 @@ async function questionsOf(ctx: Ctx, written: Written[]) {
       GroupInput.parse({
         kind: group.kind,
         name: group.name,
-        nameAr: group.nameAr,
+        nameAr: knownAnswer(group.name)?.nameAr ?? group.nameAr,
         min: group.kind === 'extra' ? 0 : 1,
         max: group.kind === 'extra' ? group.options.length : 1,
         options: group.options.map((o, i) => ({
           id: ctx.newId(),
           name: o.name,
+          nameAr: knownAnswer(o.name)?.nameAr ?? null,
           priceFils: o.fils,
-          isDefault: size && o.fils === 0 && group.options.findIndex((x) => x.fils === 0) === i,
+          // The usual answer is chosen already, so that the cashier taps once for most guests.
+          isDefault:
+            (size || same(group.name) === 'milk') && group.options.findIndex((x) => x.fils === 0) === i,
           maxQty: 1,
-          addsAllergens: [],
+          addsAllergens: knownAnswer(o.name)?.adds ?? [],
           removesAllergens: [],
           removesTag: null,
           calories: null,

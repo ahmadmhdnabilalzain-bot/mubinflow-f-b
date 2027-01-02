@@ -404,7 +404,7 @@ export async function takeEventPayment(ctx: Ctx, eventId: string, input: z.outpu
     guestId: null,
     staffId: ctx.actor.id,
     tableName: null,
-    // The guests come once, however many parts the money comes in.
+    // The guests of an event count once, on its first invoice, however many parts it is paid in.
     covers: invoices.length === 0 ? quote.guests : null,
     buyer,
     feeProfile: { ...profile, serviceChargeBp: 0, municipalityFeeBp: 0, priceBasis: 'all_inclusive' },

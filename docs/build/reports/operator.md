@@ -2,92 +2,83 @@
 
 ## 1. Branch
 
-`claude/operator`, with `claude/stage-2` merged in (up to 01e52dd). The checks below ran on commit 6717a45; only this report was added after it.
+`claude/operator`, with `claude/stage-4` merged in (up to f1cf67a1). The checks below ran on commit a08ffd08; only this report was added after it.
+
+**Take the start-up fix first: `claude/stage-4` at f1cf67a1 does not start.** `lookOnlyWhilePractising` drops `implement.public`, which the segments routes use. It is fixed on this branch.
 
 ## 2. What a user can now do
 
-- **The seller** signs in at `/operator/login` with its own account and a required second step (owner, sales, support). It sees every customer with branches, venue servers, backups and what needs attention, adds customers, sets prices and plans, gives trials, announces a stop, writes invoices with VAT from its own books, marks them paid or takes them back by credit note, and writes messages to everybody.
-- **A customer's owner** sees the plan, price, invoices and support contact under Settings, Subscription; changes the plan, pauses for the season, lets support look (read only, listed afterwards, ended at once), downloads everything and closes the account on a chosen day.
-- **A venue's own server** keeps selling by a signed licence and reports its nightly backup.
+- **The seller** signs in at `/operator/login` with its own account and a required second step (owner, sales, support). It sees every customer, sets prices and plans, gives trials, announces a stop, invoices with VAT from its own books, records payment, and writes messages to everybody.
+- **Resellers** get a console under their own name, with their own customers, people, prices, support contact and books.
+- **A customer's owner** sees plan, price, invoices and support contact under Settings, Subscription; changes the plan, pauses for the season, lets support look, downloads everything (ZIP64 for large groups) and closes the account.
+- **Reminders** about a trial ending, an invoice due or orders about to stop reach the owner by email and WhatsApp, a week ahead and the day before.
+- **A venue's own server** keeps selling by a signed licence. One with no cloud and no licence says so on a banner and never stops selling.
+- **A plan without guests** has no guest search on the till.
 - **Anybody** can see `/status`.
 
-How an account is limited, and the decisions behind it: `docs/modules/operator.md`. The first seller account: `node apps/api/src/cli.ts operator-owner <email> <name>`.
+Details and decisions: `docs/modules/operator.md`.
 
 ## 3. Proof
 
 ```
 $ pnpm lint
-Checked 1060 files in 1074ms. No fixes applied.
+Checked 1656 files in 1027ms. No fixes applied.
 
 $ pnpm typecheck   (exit 0)
-> tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p apps/api && tsc -p apps/web && tsc -p .
-
 $ pnpm db:types    (no diff)
 
 $ npx vitest run
- Test Files  94 passed (94)
-      Tests  861 passed (861)
+ Test Files  3 failed | 195 passed (198)
+      Tests  3 failed | 1949 passed (1952)
 
 $ pnpm build
-✓ built in 1.03s
+✓ built in 1.00s
 
 $ pnpm e2e --trace off
-  83 passed (5.5m)
-
-$ bash deploy/test.sh mubinflow-operator
-  ok: a version that cannot start leaves the old one running
-  ok: updated, and the data is still there
-All good
+  157 passed (9.2m)
 ```
+
+**Not green: 3 unit tests.** All three fail the same way on `claude/stage-4` f1cf67a1 with only the start-up fix added:
+
+| Test | What fails |
+| --- | --- |
+| `test/security/every-endpoint.test.ts`, secrets | `segments.quote_send.link_key` is stored readable and is not on the list. Hash or seal it, or add it with its reason |
+| `demo/demo.test.ts`, "leaves no job or event undone" | 6 events still pending; those looked at were `notices.plan`, due a minute after the demo's clock |
+| `test/practice-evening.test.ts` | Stops at `id_check: Check the ID first` |
+
+`sync/recovery.test.ts` also failed now and then on stage-4 at cf3a7218. It passed in the final run.
+
+Not run this round: `deploy/test.sh`, `pnpm shots`.
 
 ## 4. Not done
 
 | Item | Why |
 | --- | --- |
-| White-label and reseller tiers (7.24) | The console is for one seller. Resellers with their own customers and brand would be a second layer of accounts |
-| Uptime target and history on the status page (7.24) | It shows the state now and the messages. History needs monitoring outside the product |
-| Update windows outside service hours (7.24) | Belongs to updating, not to the console |
-| Published response times, WhatsApp support button (7.25) | Phone, email and hours are shown. Response times are a promise the business has to make first |
-| Paying the subscription online, reminders by email or WhatsApp | Payment is recorded by hand; warnings show in the product. No card details anywhere |
-| Deleting what was kept after the legal years | Needs the lawyer's list of what and when |
-| Erasing all personal data on leaving | Guests and logins are erased. Staff files, supplier contacts, messages from unknown numbers and connection secrets stay in the database |
-| Export of a very large group | Built in memory, no ZIP64 |
-| Limiting a server that never connects and has no licence loaded | Without a licence it is not limited |
-| Hiding the till's guest search on a plan without guests | It answers "not in your plan" instead |
-
-`deploy/test.sh` passed with the changed `nightly.sh` and `compose.yaml`. No outside company is involved, so there is no real connection left to try. Not tried: a real cloud with https, a real venue computer.
+| What a reseller pays the seller | Not modelled. A reseller also sets any price and trial length for its own customers |
+| WhatsApp reminders in their own words | They use the inbox's `staff_alert` text. A text of their own belongs in inbox and needs Meta's approval |
+| Real email and WhatsApp | Tried with the practice providers only |
+| Reminders without a connected sender | Skipped; the banner remains |
+| Uptime target and history (7.24) | Needs monitoring outside the product |
+| Published response times (7.25) | A promise the business has to make first |
+| Paying the subscription online | Payment is recorded by hand |
+| Deleting what was kept after the legal years; erasing staff files on leaving | Needs the lawyer's list |
+| Export memory | Files are streamed; the spreadsheets are still built in memory |
 
 ## 5. Changes outside my module
 
-**Platform** (all additive; without a seller account nothing changes):
-- `services.entitlement({ endpoint, companyId, closingHour, branchId })`: asked for every request of a company and public pages of a branch; set by operator.
-- `services.supportLog({ companyId, actor, path })`, `isSupport(actor)`, `HIDDEN_FROM_SUPPORT`, `CLOSED_TO_SUPPORT`: support sessions are read only in `http.ts` and `routes.ts`, and are loaded in `session.ts`.
-- Config `MF_LICENCE_PUBLIC_KEY`; CLI command `operator-owner`.
-- `identity.operator_user` moved to `operator.staff` (new migration).
-
-**Other modules**, through their `index.ts`:
-- identity: `closeCompany(ctx)`, `ownerOf(ctx): Promise<{ name, email } | null>`, `setOwnerSignIn(ctx, { email, password })`; now also exports `updateBranch`, `updateCompany`, `refuseIfGuessing`, `noteFailure`, `clearFailures`. `getMe` answers for a support session.
-- tax: `lastSales(ctx): Promise<{ branchId, at }[]>`.
-- ledger: `receiveFromCustomer(ctx, { sourceKey, date, amountFils, into: 'bank' | 'cash' | 'credit_note', party, branchId })`.
-- guests: `eraseAllGuests(ctx): Promise<number>`.
-- ordering: seating a booking asks `services.entitlement` before it opens an order.
-
-**Screens shared by all:** the side menu and routes hide what the plan does not include; console and till layouts show the account banner; the incoming-call pop-up follows the plan.
-
-**Contracts** exported by operator: `PLAN_FEATURES`, `featureOfApi`, `featureOfPage`, the operator endpoints. Common texts: `errors.not_in_plan`, `account_limited`, `selling_stopped`, `support_read_only`.
-
-**Deploy:** `nightly.sh` reports each backup; `compose.yaml` passes `MF_LICENCE_PUBLIC_KEY`.
-
-**Demo:** `pnpm seed` adds a seller (`seller@example.com`, `demo seller password`, sets up the second step at first sign-in), two other customers and a message.
-
-Migrations 2500 to 2505.
+- `ordering/http/practice-guard.ts`: public routes pass through the practise guard.
+- `identity` `ownerOf(ctx)` now also gives `phone` and `language`.
+- Uses `platform/mail` `openMail`, and inbox `canAlertStaff` and `sendStaffAlert`.
+- Ordering `openOrder` asks `services.newOrder` before a new order, so every way of ordering is covered.
+- `web/app/routes.tsx`: the plan check no longer wraps guest and public pages. They have no session, and joining, booking, tracking and the supplier's page broke.
+- Counter and order dialogs hide guest search without the `guests` feature.
+- `docs/CHECKLIST.md`: the operator's rows and the counts.
+- Migrations 2506 to 2508. Event `operator.reminder_due`.
 
 ## 6. For the lead to decide
 
-1. **Prices:** Start 199, Restaurant 449, Complete 899, Nightlife 499, Delivery 149 a month per branch; a year costs ten months. Editable in the console.
-2. **The ladder:** trial 30 days, 7 days' grace, 30 days limited, then no new orders. Late payment: limited after 14 days, never stopped by itself.
-3. **Pause:** 25% of the price, at most 120 days a year, given back on the next invoice for days really paused.
-4. **What each plan includes:** `contracts/src/operator/features.ts`.
-5. **Licence:** set `MF_LICENCE_PUBLIC_KEY` in the product given to venues (the console shows the key). Without it a server trusts the first key the cloud sends. Should the installer require a licence for a server with no cloud?
-6. **New modules** (delivery, nightlife, insights, devices) must keep their API paths under the prefixes in `features.ts` to be covered by the plan check, and new pages that open an order must be added to `OPENS_ORDER` in `operator/domain/account.ts`.
-7. **Legal:** the closing and retention wording needs the lawyer; the 7 years come from `RECORD_RETENTION`.
+1. **Plans** (`contracts/src/operator/features.ts`): insights reports other than home and heartbeat are in Restaurant and up, so Start has no reports page. Buffet is in Restaurant and up and in the hotel pack. Notices are in every plan.
+2. A catering invoice raised without an order is not stopped on a stopped account.
+3. **Sign-in:** I looked over your move to `attempt()`/`forgive()`. A wrong password or code stays counted; I changed nothing.
+4. **Licence:** set `MF_LICENCE_PUBLIC_KEY` in the product given to venues. Without it a server trusts the first key the cloud sends.
+5. **Legal:** the closing and retention wording needs the lawyer.

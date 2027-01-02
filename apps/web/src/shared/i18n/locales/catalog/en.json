@@ -260,6 +260,8 @@
   "check.empty_menu": "There is nothing on this menu yet",
   "check.pork_not_apart": "Keep pork dishes in a section of their own",
   "check.no_healthy_option": "Offer at least one healthy choice in this section",
+  "groups.then_ask_none": "Nothing more",
+  "groups.then_ask": "Then ask",
   "groups.title": "Sizes and extras",
   "groups.intro": "Questions asked when ordering: size, milk, side dish, extra cheese, no onion.",
   "groups.new": "New group",
@@ -445,7 +447,7 @@
   "import.action.skip": "Left out",
   "import.problem.needed": "this is needed",
   "import.problem.too_long": "too long",
-  "import.problem.not_a_price": "not a price",
+  "import.problem.not_a_price": "not a price. Write it like 12.50",
   "import.problem.unknown_value": "unknown value",
   "import.problem.yes_or_no": "write yes or no",
   "import.problem.not_a_number": "not a valid number",
@@ -483,6 +485,7 @@
   "validation.max_below_min": "At most cannot be lower than at least.",
   "validation.rule_covers_nothing": "Choose at least one type or item.",
   "validation.percent_too_high": "At most 100 percent.",
+  "errors.nested_too_deep": "Options can be inside options only one level deep.",
   "errors.menu_not_ready": "Fix what is listed before publishing.",
   "errors.publish_missing_arabic_name": "A published menu needs the Arabic name.",
   "errors.publish_missing_arabic_option": "A published menu needs Arabic names for options.",
@@ -525,5 +528,7 @@
   "audit.marked_sold_out": "Marked sold out",
   "audit.countdown_set": "Started a portion countdown",
   "audit.marked_available": "Marked available again",
-  "audit.settings_saved": "Changed menu settings"
+  "audit.settings_saved": "Changed menu settings",
+  "import.price": "Price",
+  "check.warnings_live": "Worth a look:"
 }
