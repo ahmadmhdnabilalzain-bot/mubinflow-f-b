@@ -46,6 +46,19 @@ export async function touched(ctx: Ctx, orderId: string): Promise<void> {
   await ctx.live('ordering', { id: orderId })
 }
 
+/**
+ * The first person who takes something for a table is its waiter. Tables seated by the host, or opened by a guest's
+ * phone, have none until then.
+ */
+export async function takeOn(ctx: Ctx, order: OrderRow): Promise<void> {
+  if (order.waiterId || ctx.actor.kind !== 'user') return
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ waiterId: ctx.actor.id, waiterName: ctx.actor.name })
+    .where('id', '=', order.id)
+    .execute()
+}
+
 /** Something changed after the guest saw a bill. Shown in the history and on the activity log. */
 export async function markChanged(ctx: Ctx, order: OrderRow): Promise<{ afterBill: boolean }> {
   if (!order.billPrintedAt) return { afterBill: false }

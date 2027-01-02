@@ -729,6 +729,31 @@ describe('events from other modules', () => {
     ])
   })
 
+  it('makes the first to take their order the waiter of a party the host seated', async () => {
+    await t.as(company, (ctx) =>
+      ctx.emit('reservations.arrived', {
+        reservationId: crypto.randomUUID(),
+        guestId: null,
+        name: 'Noura',
+        phone: null,
+        language: 'ar' as const,
+        at: t.clock.now().toISOString(),
+        partySize: 2,
+        tableIds: [tables.T5],
+        source: 'phone' as const,
+        orderId: null,
+      }),
+    )
+    await t.drainEvents()
+    const seated = await open([tables.T5])
+    expect(seated.waiterName).toBeNull()
+    expect((await add(seated.id, [item(menu.items.latte)])).waiterName).toBe('Sara')
+    const order = await add(seated.id, [item(menu.items.latte)], manager)
+    expect(order.waiterName).toBe('Sara')
+    await pay(order.checks[0]?.id ?? '', order.openFils)
+    expect(await invoices(order.id)).toMatchObject([{ staffId: waiter.userId }])
+  })
+
   it('closes the empty order of a party that left, and keeps one with food on it', async () => {
     const party = (tableId: string) => ({
       reservationId: crypto.randomUUID(),

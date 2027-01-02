@@ -140,15 +140,22 @@ const TEAM: {
   },
 ]
 
+/** Somebody who signs in on the shared screens with a PIN. */
+export interface DemoPerson {
+  userId: string
+  name: string
+  role: Role
+  pin: string
+}
+
 export interface DemoTeam {
-  /** The sign-in of each waiter, as it stands on the bills they close. */
-  waiters: string[]
+  people: DemoPerson[]
   staffIds: string[]
 }
 
 export async function hireTeam(venue: DemoVenue, today: string): Promise<DemoTeam> {
   const { owner, branchId } = venue
-  const waiters: string[] = []
+  const people: DemoPerson[] = []
   const staffIds: string[] = []
   for (const [i, person] of TEAM.entries()) {
     const id = newId()
@@ -164,7 +171,7 @@ export async function hireTeam(venue: DemoVenue, today: string): Promise<DemoTea
         },
       })
       userId = user.id
-      if (person.role === 'waiter') waiters.push(user.id)
+      if (person.pin) people.push({ userId, name: person.name, role: person.role, pin: person.pin })
     }
     await owner.call(peopleApi.saveStaff, {
       params: { id },
@@ -217,7 +224,7 @@ export async function hireTeam(venue: DemoVenue, today: string): Promise<DemoTea
       ],
     },
   })
-  return { waiters, staffIds }
+  return { people, staffIds }
 }
 
 /** This week and the next, as the manager has planned them. */
@@ -253,9 +260,7 @@ export async function planRota(venue: DemoVenue, team: DemoTeam, today: string):
   })
 }
 
-export async function setUpFloor({
-  owner,
-}: DemoVenue): Promise<{ id: string; name: string; seats: number }[]> {
+export async function setUpFloor({ owner }: DemoVenue): Promise<void> {
   await owner.call(floorApi.quickSetup, {
     body: {
       areas: [
@@ -275,5 +280,4 @@ export async function setUpFloor({
       body: { name, tableIds: part.map((t) => t.id) },
     })
   }
-  return tables.map(({ id, name, seats }) => ({ id, name, seats }))
 }

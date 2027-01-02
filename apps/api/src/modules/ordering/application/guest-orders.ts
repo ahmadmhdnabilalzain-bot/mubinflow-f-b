@@ -5,7 +5,7 @@ import { sendLines } from './kitchen.ts'
 import { giveBack, insertLines, linesById, logAllergyConfirmations, priceLines } from './lines.ts'
 import { attachGuest, openOrder } from './orders.ts'
 import { readSettings } from './settings.ts'
-import { touched } from './shared.ts'
+import { takeOn, touched } from './shared.ts'
 import { lockOpenOrder, type OrderRow } from './state.ts'
 
 export interface GuestOrderInput {
@@ -148,6 +148,7 @@ export async function answerGuestLines(
       lines.map((l) => ({ name: l.name, conflicts: l.allergyConflicts })),
       ctx.actor.name,
     )
+    await takeOn(ctx, order)
     await sendLines(ctx, order, lines)
   }
   await touched(ctx, orderId)

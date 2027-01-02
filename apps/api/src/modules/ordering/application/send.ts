@@ -3,7 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { sendLines } from './kitchen.ts'
 import { insertLines, linesById, logAllergyConfirmations, priceLines } from './lines.ts'
-import { guestOf, markChanged, touched } from './shared.ts'
+import { guestOf, markChanged, takeOn, touched } from './shared.ts'
 import { knownAllergies, lockOpenOrder, type OrderRow } from './state.ts'
 
 const unsentLines = (ctx: Ctx, order: OrderRow) =>
@@ -83,6 +83,7 @@ export async function addLines(
   const { lines } = await priceLines(ctx, order, input.lines)
   const added = await insertLines(ctx, order, lines, 'draft')
   await markChanged(ctx, order)
+  await takeOn(ctx, order)
   // A table that ordered more is not waiting to pay.
   await ctx.tx
     .updateTable('ordering.guestOrder')

@@ -3,6 +3,7 @@ import { addDays, localDate } from '@mubinflow/core'
 import { buildApp } from '../app.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
+import { Crew } from './crew.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { writeMenu } from './menu.ts'
@@ -16,11 +17,15 @@ import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
 export async function seedDemo(
   config: Config,
   say: (text: string) => void,
-  options: { days?: number; now?: Date } = {},
+  options: { days?: number; now?: Date; crowd?: number } = {},
 ): Promise<void> {
   const clock = new StoryClock()
   const app = await buildApp(
-    { ...config, logLevel: config.logLevel === 'silent' ? 'silent' : 'error' },
+    {
+      ...config,
+      databaseUrl: withoutWaiting(config.databaseUrl),
+      logLevel: config.logLevel === 'silent' ? 'silent' : 'error',
+    },
     { clock },
   )
   try {
@@ -35,12 +40,14 @@ export async function seedDemo(
     clock.moveTo(at(first, '08:00'))
     const venue = await DemoVenue.open(app, clock)
     const dishes = await writeMenu(venue)
-    const tables = await setUpFloor(venue)
+    await setUpFloor(venue)
     const team = await hireTeam(venue, today)
     await startLoyalty(venue, dishes)
     const guests = await welcomeGuests(venue)
     say(`Palm Kitchen opens on ${first}`)
-    await playDays(venue, { dishes, guests, team, tables }, { first, today, now }, say)
+    const crew = await Crew.open(venue, team)
+    const calendar = { first, today, now, crowd: options.crowd ?? 1 }
+    await playDays({ venue, crew, dishes }, guests, calendar, say)
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await venue.settle()
@@ -48,6 +55,13 @@ export async function seedDemo(
   } finally {
     await app.close()
   }
+}
+
+/** If the power fails half-way the demo is made again, so there is no need to wait for the disk at every step. */
+function withoutWaiting(databaseUrl: string): string {
+  const url = new URL(databaseUrl)
+  url.searchParams.set('options', '-c synchronous_commit=off')
+  return url.href
 }
 
 async function exists(app: Awaited<ReturnType<typeof buildApp>>): Promise<boolean> {

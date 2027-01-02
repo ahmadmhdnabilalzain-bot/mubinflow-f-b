@@ -11,7 +11,11 @@ let t: TestApp
 const dataDir = mkdtempSync(path.join(tmpdir(), 'mf-demo-'))
 const said: string[] = []
 const seed = () =>
-  seedDemo({ ...t.app.services.config, dataDir }, (text) => said.push(text), { days: 40, now: t.clock.now() })
+  seedDemo({ ...t.app.services.config, dataDir }, (text) => said.push(text), {
+    days: 40,
+    now: t.clock.now(),
+    crowd: 0.2,
+  })
 
 beforeAll(async () => {
   t = await createTestApp()
