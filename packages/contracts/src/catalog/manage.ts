@@ -428,6 +428,16 @@ export const ItemsEdit = z.object({
 })
 export type ItemsEdit = z.infer<typeof ItemsEdit>
 
+/** A planned price that a newer one for the same dish and day has taken the place of. */
+export const ReplacedPrice = z.object({
+  itemName: z.string(),
+  itemNameAr: z.string().nullable(),
+  priceFils: Price,
+  byName: z.string(),
+  plannedAt: IsoDateTime,
+})
+export type ReplacedPrice = z.infer<typeof ReplacedPrice>
+
 export const PlannedChangeRow = z.object({
   id: Id,
   onDate: z.string(),

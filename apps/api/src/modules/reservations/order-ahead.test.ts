@@ -213,6 +213,50 @@ describe('ordering ahead', () => {
     expect(await refunds(soft)).toBe(mine.aheadFils)
   })
 
+  it('measures the refund rule from the time that was paid for, however the booking is moved', async () => {
+    const v = await venue({ aheadFreeHours: 24 })
+    await v.pay((await v.send()).payUrl)
+    // Eight hours before: past the free time. Moving to next week does not buy it back.
+    await v.guest.call(api.myChange, {
+      params: { token: v.token },
+      body: { date: '2027-01-08', time: '20:00', partySize: 2 },
+    })
+    const moved = await v.guest.call(api.myBooking, { params: { token: v.token } })
+    expect(moved.aheadBackFils ?? 0).toBe(0)
+    await v.guest.call(api.myCancel, { params: { token: v.token } })
+    expect(await refunds(v)).toBe(0)
+  })
+
+  it('puts the booking back when a raise is not paid, and touches nothing of what was paid', async () => {
+    const perHead = { minSpendFils: 10_000, depositFils: 5_000, perPerson: true, prepay: true }
+    const v = await venue({ spend: [{ id: crypto.randomUUID(), ...perHead }] })
+    await payOnline(t, (await v.guest.call(api.myDeposit, { params: { token: v.token } })).payUrl)
+    await t.drainEvents()
+    await v.pay((await v.send()).payUrl)
+    await v.guest.call(api.myChange, {
+      params: { token: v.token },
+      body: { date: DAY, time: '20:00', partySize: 4 },
+    })
+    expect(await v.booking()).toMatchObject({ partySize: 4, depositFils: 40_000 })
+    t.clock.advance({ minutes: 30 })
+    await t.app.worker.runDueSchedules()
+    await t.drainEvents()
+    expect(await v.booking()).toMatchObject({ status: 'booked', partySize: 2, depositFils: 20_000 })
+    expect(await refunds(v)).toBe(0)
+  })
+
+  it('gives the new time its own free time when the venue moves a booking', async () => {
+    const v = await venue({ aheadFreeHours: 24 })
+    await v.pay((await v.send()).payUrl)
+    const total = (await v.view()).order?.totalFils ?? 0
+    await v.owner.call(api.change, {
+      params: { id: (await v.booking())?.id as string },
+      body: { date: '2027-01-08', time: '20:00' },
+    })
+    await v.guest.call(api.myCancel, { params: { token: v.token } })
+    expect(await refunds(v)).toBe(total)
+  })
+
   it('keeps it when staff cancel for the guest and the rule says so', async () => {
     const v = await venue()
     await v.pay((await v.send()).payUrl)

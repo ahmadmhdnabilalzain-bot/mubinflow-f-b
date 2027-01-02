@@ -563,7 +563,7 @@
   "orders.banned_unknown": "Check its thickness: bags under {microns} microns are banned since {date} ({source}). Write the thickness on the item.",
   "orders.cancel_ask": "The order is closed for good. Tell the supplier if it has already been sent to them.",
   "suppliers.empty_ask": "A manager adds who you buy from.",
-  "errors.price_needed": "Enter the price of each thing that arrived.",
+  "errors.price_needed": "Enter the price of each thing that arrived. Given free? Count it as free packs.",
   "returnables.quantity": "How many",
   "watch.title": "Supplier watch",
   "watch.intro": "The last three months: what arrived of what you ordered, what came late, what you refused and how prices moved. The weakest comes first.",

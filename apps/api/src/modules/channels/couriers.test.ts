@@ -250,3 +250,30 @@ describe('a courier company of the restaurant’s own', () => {
     expect(companies.map((c) => c.id)).toContain('carriyo')
   })
 })
+
+describe('choosing among several couriers', () => {
+  const add = (name: string, over: Record<string, unknown>) =>
+    company.owner.call(channelsApi.saveCourier, {
+      params: { id: newId() },
+      body: { name, provider: 'practice', auto: false, active: true, ...over },
+    })
+
+  it('compares them by the rule, leaves out one that does not go there, and books the first', async () => {
+    await add('Slow and preferred', { etaMinutes: 60, priority: 1 })
+    await add('Quick', { etaMinutes: 10, priority: 5 })
+    await add('Elsewhere', { areas: ['Marina'] })
+    const orderId = await order()
+    await company.owner.call(channelsApi.saveCourierRule, { body: { rule: 'fastest' } })
+    const compared = await company.owner.call(channelsApi.courierOffers, { params: { id: orderId } })
+    expect(compared.offers[0]).toMatchObject({ name: 'Quick', etaMinutes: 10, feeFils: 1_500 })
+    expect(compared.offers.at(-1)).toMatchObject({ name: 'Elsewhere', feeFils: null, reason: 'area' })
+    // A price nobody saw is not booked.
+    await expect(
+      company.owner.call(channelsApi.bookBestCourier, { params: { id: orderId }, body: { upToFils: 100 } }),
+    ).rejects.toMatchObject({ code: 'courier_nobody' })
+    await expect(
+      company.owner.call(channelsApi.bookBestCourier, { params: { id: orderId }, body: { upToFils: 1_500 } }),
+    ).resolves.toEqual({ courierName: 'Quick', feeFils: 1_500 })
+    expect((await delivery(orderId))?.courier).toMatchObject({ courierName: 'Quick', costFils: 1_500 })
+  })
+})
