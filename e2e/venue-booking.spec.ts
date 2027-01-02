@@ -1,7 +1,15 @@
-import { BookingRules, floorApi, orderingApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
+import {
+  BookingRules,
+  floorApi,
+  identityApi,
+  orderingApi,
+  paymentsApi,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { pickDay } from './support/booking.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
 
 const dayFrom = (days: number) =>
   new Date(Date.now() + (days * 24 - 1) * 3_600_000).toISOString().slice(0, 10)
@@ -249,4 +257,54 @@ test('booking needs only a name and a mobile, each table says its facts, and Wha
   await page.getByLabel('Phone').fill('0501230002')
   await page.getByRole('button', { name: 'Book my table' }).click()
   await expect(page.getByText('Your table is booked')).toBeVisible()
+})
+
+test('a booked guest orders ahead, pays, and the kitchen holds it for the time', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const { branchId } = company
+  await stockVenue(company)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true, orderAhead: true }),
+    branchId,
+  })
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}`)
+  await pickDay(guest, tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByLabel('Name').fill('Hana')
+  await guest.getByLabel('Phone').fill('0501230003')
+  await guest.getByRole('button', { name: 'Book my table' }).click()
+  await guest.getByRole('link', { name: 'Change or cancel' }).click()
+
+  await guest.getByRole('button', { name: 'Order food and drinks' }).click()
+  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.getByRole('button', { name: 'Regular' }).click()
+  await expect(guest.getByTestId('refund-rule')).toContainText('not refunded')
+  const pay = guest.getByRole('button', { name: /^Pay AED/ })
+  await expect(pay).toBeDisabled()
+  await guest.getByText('I have read this and agree').click()
+  await expectGoodPage(guest)
+  await look(guest, 'en-phone-order-ahead')
+  await pay.click()
+  // The practice payment page of the built-in gateway.
+  await guest.getByRole('button', { name: /^Pay/ }).click()
+  await expect(guest.getByTestId('ahead-paid')).toContainText(/Paid AED/)
+  await expect(guest.getByTestId('ahead-paid')).toContainText('Margherita')
+  await guest.getByRole('button', { name: 'I am late by 15 minutes' }).click()
+  await expect(guest.getByText('The kitchen has your new time').first()).toBeVisible()
+  await guest.close()
+
+  // Tomorrow's food is not on the kitchen's screen yet. The host sees what was paid.
+  const { tickets } = await api(page.request, orderingApi.kitchen, { query: {}, branchId })
+  expect(tickets).toEqual([])
+  await page.goto(`/host?date=${tomorrow()}`)
+  await page.locator('[data-reservation="Hana"]').getByText('Hana').click()
+  await expect(page.getByRole('dialog')).toContainText(/Paid ahead\s*AED/)
 })

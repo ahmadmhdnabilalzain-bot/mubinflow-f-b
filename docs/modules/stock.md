@@ -61,6 +61,10 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 **Open bottles.** With a full and an empty weight on the ingredient, the count sheet takes what an open bottle weighs and adds its share of a bottle.
 
+**Tonight's count** (kind `tonight`): up to twenty things in use, first those with less on the books than a usual day takes or below zero, then by what a day's use is worth. A count line can be said aloud where the browser can hear (`SpeechRecognition`, which sends the audio to the browser maker's service), typed, scanned to by barcode, or for an open bottle weighed.
+
+**Cook this today** (`/stock/today`). Batches that expire within two days and the dishes that use them, with a special price: a fifth off, never under twice the cost, never above the usual price. "Offer it today" makes a price rule for this branch that ends tonight.
+
 ## Recipe book
 
 `/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.

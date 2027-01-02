@@ -1,6 +1,6 @@
 # Report: booking on the venue's own layout
 
-Branch `claude/venue-booking`, migrations 3100 to 3104.
+Branch `claude/venue-booking`, migrations 3100 to 3105.
 
 ## What is done
 
@@ -25,13 +25,21 @@ Branch `claude/venue-booking`, migrations 3100 to 3104.
 
 ## Audit of the guest's page (lead, 2 January)
 
-Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. **Open: booking and order-ahead as one thing** (order-ahead is not built).
+Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. Booking and order-ahead are one thing: see below.
 
 ## Owner's wishes added while building
 
 Done: name and mobile only; each table says seats, inside or outside, smoking, free and minimum spend; WhatsApp is only a button. Asked guest-rest to agree one booking path: no answer yet.
 
-**Not built:** order ahead with the booking, waiting list from the guest's phone, set menu, cake or bottle while booking, E1, E2, E9, E8.
+## Order ahead (migration 3105)
+
+A first version. The guest orders from the booking page, accepts the refund rule, pays online and says when; the kitchen holds it until then; the paid amount counts towards the minimum spend; the allergy is on every dish.
+
+Missing from what was asked: alcohol and shisha (ordered at the table), set menus, automatic refunds (staff are told what to give back), kitchen load in the timing, telling the guest when something runs out, asking for a review after the visit, and the order standing open on the table.
+
+For a tax agent: the tax invoice is issued when the guest pays ahead; whether that is right for food served later, and how a refund is documented, should be confirmed.
+
+**Not built:** waiting list from the guest's phone, set menu, cake or bottle while booking, E1, E2, E9, E8.
 
 ## Decisions the lead should know
 

@@ -12,6 +12,7 @@ import { menuEngineering, variance } from '../application/reports.ts'
 import * as substitutes from '../application/substitutes.ts'
 import * as transfers from '../application/transfers.ts'
 import * as usage from '../application/usage.ts'
+import { useToday } from '../application/use-today.ts'
 
 export function stockRoutes(implement: Implement): void {
   implement(api.list, (ctx) => ingredients.stockList(ctx))
@@ -50,6 +51,7 @@ export function stockRoutes(implement: Implement): void {
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))
 
   implement(api.counts, (ctx) => counts.listCounts(ctx))
+  implement(api.useToday, (ctx) => useToday(ctx))
   implement(api.startCount, (ctx, { body }) => counts.startCount(ctx, body))
   implement(api.countSheet, (ctx, { params }) => counts.countSheet(ctx, params.id))
   implement(api.countLine, (ctx, { params, body }) => counts.enterLine(ctx, params.id, body))

@@ -264,5 +264,9 @@
   "money/fee-check.body": "Write down the fee each company agreed to. Payouts that kept more and money that has not arrived are listed, with a letter ready to send.",
   "money/fee-check.first": "Add the fee from your agreement.",
   "settings/menu-boards.body": "Screens in the venue show your menu with today's prices and what has run out. Several screens can show one board.",
-  "settings/menu-boards.first": "Add a screen under Devices."
+  "settings/menu-boards.first": "Add a screen under Devices.",
+  "purchasing/watch.body": "See how each supplier served in the last three months and send them what went wrong. The weakest comes first.",
+  "purchasing/watch.first": "Open the first supplier on the list.",
+  "stock/today.body": "See what spoils soon and which dishes use it. A special price for today is one tap.",
+  "stock/today.first": "Open this page before service."
 }

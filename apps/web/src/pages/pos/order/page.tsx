@@ -9,7 +9,7 @@ import { ErrorState, Loading } from '@/shared/ui'
 export default function OrderPage() {
   const { id = '' } = useParams()
   const t = useT('ordering')
-  const order = useApi(orderingApi.order, { params: { id }, live: ['ordering'] })
+  const order = useApi(orderingApi.order, { params: { id }, live: ['ordering', 'payments'] })
   const { channel, areaId, guest } = (order.data ?? {}) as Partial<Order>
   const guestTags = guest?.tags?.join(',')
   const menu = useApi(catalogApi.sellableMenu, {

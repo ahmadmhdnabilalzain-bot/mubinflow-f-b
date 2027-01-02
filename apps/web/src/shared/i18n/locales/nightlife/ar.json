@@ -440,5 +440,10 @@
   "notice.bottle": "قدّم {item} إلى {name} مع مراسم التقديم",
   "settings.token_max": "رمز المشروب يغطي مشروباً واحداً بسعر لا يتجاوز",
   "errors.token_one_drink": "رمز المشروب يغطي مشروباً واحداً",
-  "errors.token_too_dear": "سعر هذا أعلى مما يغطيه رمز المشروب"
+  "errors.token_too_dear": "سعر هذا أعلى مما يغطيه رمز المشروب",
+  "minimum.short": "ينقص {amount} عن الحد الأدنى {minimum}",
+  "minimum.charge": "أضفه إلى الحساب",
+  "minimum.let_go": "إعفاء",
+  "minimum.confirm": "أعفِ من الحد الأدنى",
+  "minimum.reason": "ما السبب؟"
 }

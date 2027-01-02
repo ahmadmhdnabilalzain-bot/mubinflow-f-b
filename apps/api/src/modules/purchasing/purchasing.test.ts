@@ -937,3 +937,49 @@ describe('a cook receives a delivery', () => {
     ).rejects.toMatchObject({ code: 'price_needed' })
   })
 })
+
+describe('watching suppliers', () => {
+  it('counts what came short, late, refused and dearer, and puts the weakest first', async () => {
+    const good = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, { params: { id: good }, body: { name: 'Steady Foods' } })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    t.clock.advance({ minutes: 1 })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box, priceFils: 19_800 },
+    })
+    const make = async (expectedOn: string) =>
+      company.owner.call(api.createOrder, {
+        body: { supplierId: supplier, expectedOn, lines: [line({ packs: 4_000 })] },
+      })
+    // Wanted yesterday: half came, today, and one box was too warm to take.
+    const first = await make('2027-01-01')
+    await company.owner.call(api.moveOrder, { params: { id: first.id }, body: { action: 'sent' } })
+    const [sent] = (await company.owner.call(api.order, { params: { id: first.id } })).lines
+    t.clock.advance({ days: 1 })
+    const owner = await t.person(company, 'owner')
+    await owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: first.id,
+        lines: [received({ packs: 2_000, refusedPacks: 1_000, refuseReason: 'Warm', orderLineId: sent?.id })],
+      },
+    })
+    const rows = await owner.call(api.supplierWatch)
+    expect(rows[0]).toMatchObject({
+      supplierId: supplier,
+      deliveries: 1,
+      fillBp: 5_000,
+      late: 1,
+      dated: 1,
+      refused: 1,
+      priceRiseBp: 1_000,
+    })
+    // 20 for half, nothing for time or what was fit, 10 for a price up by a tenth.
+    expect(rows[0]?.score).toBe(30)
+    expect(rows.find((r) => r.supplierId === good)).toMatchObject({ score: null, deliveries: 0 })
+  })
+})

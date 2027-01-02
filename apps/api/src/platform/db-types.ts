@@ -3108,7 +3108,7 @@ export interface NightlifeComp {
   companyId: string
   branchId: string
   businessDate: string
-  kind: 'comp' | 'token'
+  kind: 'comp' | 'token' | 'discount'
   orderId: string | null
   lineId: string | null
   valueFils: Generated<number>
@@ -3122,6 +3122,7 @@ export interface NightlifeComp {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sourceId: string | null
 }
 
 export interface NightlifeCreditUse {
@@ -4689,6 +4690,22 @@ export interface PeopleLeaveRequest {
   rowNode: string | null
 }
 
+export interface PeopleLesson {
+  id: string
+  companyId: string
+  branchId: string
+  staffId: string
+  topic: 'entry' | 'offer' | 'allergy'
+  sourceId: string
+  givenBy: string | null
+  givenAt: string
+  readAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleNeed {
   id: string
   companyId: string
@@ -5868,6 +5885,9 @@ export interface ReservationsReservation {
   ageConfirmed: number | null
   venueNote: string | null
   email: string | null
+  aheadOrderId: string | null
+  aheadFils: Generated<number>
+  aheadRule: NullableJson
 }
 
 export interface ReservationsRules {
@@ -6519,7 +6539,7 @@ export interface StockCount {
   id: string
   companyId: string
   branchId: string
-  kind: 'full' | 'daily' | 'place'
+  kind: 'full' | 'daily' | 'place' | 'tonight'
   status: Generated<'open' | 'submitted' | 'approved' | 'cancelled'>
   startedBy: string | null
   startedByName: string | null
@@ -7486,6 +7506,7 @@ export interface DB {
   'people.holidayYear': PeopleHolidayYear
   'people.leaveAdjustment': PeopleLeaveAdjustment
   'people.leaveRequest': PeopleLeaveRequest
+  'people.lesson': PeopleLesson
   'people.need': PeopleNeed
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll

@@ -873,3 +873,19 @@ describe('an open bottle', () => {
     })
   })
 })
+
+describe("tonight's count", () => {
+  it('asks only for what is used, what may not last the night first', async () => {
+    // A pizza takes 100 g of beef; onions sit in plenty.
+    await send(w.company, sold(w.menu.items.margherita))
+    await w.company.owner.call(api.recordUsage, {
+      body: { kind: 'waste', ingredientId: w.beef, qty: 9_800_000, reason: 'spoiled' },
+    })
+    const { id } = await w.company.owner.call(api.startCount, { body: { kind: 'tonight' } })
+    const { lines } = await w.company.owner.call(api.countSheet, { params: { id } })
+    const names = lines.map((l) => l.name)
+    expect(names).toContain('Beef mince')
+    // Nothing uses the box for a pizza eaten here.
+    expect(names).not.toContain('Pizza box')
+  })
+})
