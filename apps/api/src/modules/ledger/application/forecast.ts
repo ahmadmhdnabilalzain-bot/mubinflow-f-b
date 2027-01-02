@@ -8,6 +8,7 @@ import { addMonths, monthOf, monthRange } from '../domain/periods.ts'
 import { within } from './accounts.ts'
 import { moneyBalances } from './money.ts'
 import { unpaidBills } from './payables.ts'
+import { renewalRows } from './renewals.ts'
 import { balances } from './reports.ts'
 
 export const DEFAULT_SETTINGS: LedgerSettings = {
@@ -201,6 +202,11 @@ export async function cashForecast(
     .execute()
   for (const i of instalments) {
     items.push({ date: i.dueDate, amountFils: -(i.principalFils + i.interestFils), kind: 'loans' })
+  }
+
+  // Licences, visas, permits and flights with a price. Without one they are listed on the page, not counted.
+  for (const r of await renewalRows(ctx, today)) {
+    if (r.costFils) items.push({ date: r.date, amountFils: -r.costFils, kind: 'renewals' })
   }
 
   const since = addDays(today, -HISTORY_DAYS)

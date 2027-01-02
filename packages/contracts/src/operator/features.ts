@@ -89,7 +89,9 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  // A treat for a friend and a group's order, on the venue's own pages.
   '/public/treats',
+  '/public/rounds',
   // The venue's own front door for guests. What a plan leaves out is not offered on it.
   '/public-page',
   '/public-page-settings',
@@ -185,6 +187,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'forgot-password',
   'gift-card/:branchId',
   'treat/:branchId',
+  'round/:branchId',
   'meal-plan/:token',
   'login',
   'print/intercompany/:id',
@@ -257,6 +260,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/credit-note/:id',
   'print/invoice/:id',
   'print/job/:id',
+  'print/menu-picture/:id',
   'print/menu/:id',
   'print/offer/:orderId',
   'print/receipt/:id',
@@ -375,6 +379,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['beach-book', 'hotel'],
   ['tickets', 'nightlife'],
   ['car', 'nightlife'],
+  ['coat', 'nightlife'],
   ['pos/valet', 'nightlife'],
   ['hotel', 'hotel'],
   ['pos/room', 'hotel'],

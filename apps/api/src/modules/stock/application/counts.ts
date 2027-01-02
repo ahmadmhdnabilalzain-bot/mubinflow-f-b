@@ -8,6 +8,7 @@ import { ingredientIndex, listPlaces, recentUse, requirePlace } from './ingredie
 import { mergedInto } from './merged.ts'
 import { defaultPlace, lockStock, type Move, onHand, post, today } from './movements.ts'
 import { levelsChanged } from './portions.ts'
+import { refuseUnderAge } from './under-age.ts'
 
 const DAILY_ITEMS = 8
 
@@ -301,6 +302,7 @@ export async function enterLine(
   await requirePlace(ctx, input.placeId)
   const [ingredient] = await ingredientIndex(ctx, [input.ingredientId])
   if (!ingredient) throw notFound('Ingredient')
+  await refuseUnderAge(ctx, [input.ingredientId])
   await lockStock(ctx, [input.ingredientId])
   const values = {
     countedQty: input.qty,

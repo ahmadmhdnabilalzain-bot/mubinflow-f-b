@@ -110,6 +110,19 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {booking.payBy && (
           <p className="font-medium text-warn">{t('guest.pay_by', { time: format.time(booking.payBy) })}</p>
         )}
+        {(booking.needs.length > 0 || booking.highChairs > 0) && (
+          <p data-testid="my-needs">
+            {t('guest.noted', {
+              list: [
+                ...booking.needs.map((n) => t(`needs.${n}`)),
+                ...(booking.highChairs > 0 ? [`${t('high_chairs')}: ${booking.highChairs}`] : []),
+              ].join(t('list_comma')),
+            })}
+          </p>
+        )}
+        {booking.needs.includes('prayer_room') && v?.prayerRoom && (
+          <p>{t('guest.prayer_room', { where: v.prayerRoom })}</p>
+        )}
         {STILL_COMING.includes(booking.status) && (
           <Allergies key={booking.allergies.join()} token={token} saved={booking.allergies} />
         )}

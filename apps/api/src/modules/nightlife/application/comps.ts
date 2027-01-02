@@ -38,6 +38,12 @@ export async function giveComp(ctx: Ctx, input: z.output<typeof CompInput>): Pro
   const day = await tradingDay(ctx)
   await lockLimit(ctx, day)
   const line = await lineOn(ctx, input.orderId, input.lineId)
+  // Abu Dhabi has no free drinks, given by a manager or not.
+  if (line.menuItemId && (await singleDrinksHere(ctx))) {
+    if ((await alcoholicItems(ctx, [line.menuItemId])).size > 0) {
+      throw invalid('alcohol_offer', 'Free drinks and several drinks for one price are not allowed here')
+    }
+  }
   const left = await compLeft(ctx)
   if (left.usedFils + line.valueFils > left.limitFils) {
     throw conflict('comp_limit', 'This is more than what you may give away tonight', {

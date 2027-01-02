@@ -1,8 +1,9 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { leaveOffGuestMenus } from '../ordering/index.ts'
-import { guardTillMethod } from '../payments/index.ts'
+import { guardTillMethod, referToDeposits } from '../payments/index.ts'
 import { setBookedDishes } from '../purchasing/index.ts'
 import { describeSegmentsApprovals } from './application/approval-subjects.ts'
+import { cakesOfOrder } from './application/bakery.ts'
 import { onBookingRefund, spotItemIds } from './application/beach.ts'
 import { endSitting, warnSittings } from './application/buffet.ts'
 import { onMealRefund } from './application/canteen.ts'
@@ -27,6 +28,8 @@ guardTillMethod(assertTillRoomCharge)
 setBookedDishes(eventDishes)
 leaveOffGuestMenus(spotItemIds)
 guardTillMethod(assertTakesCash)
+// A cake's deposit is offered on the cake's own bill.
+referToDeposits('segments.cakes', cakesOfOrder)
 
 /** The only file other modules may import from segments. */
 export { spotItemIds } from './application/beach.ts'

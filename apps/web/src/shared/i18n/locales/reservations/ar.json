@@ -53,6 +53,17 @@
   "occasion.business": "عمل",
   "occasion.other": "احتفال آخر",
   "high_chairs": "كراسي أطفال",
+  "needs.title": "هل تحتاج إلى شيء؟",
+  "needs.step_free": "مدخل بلا درجات ومتسع لكرسي متحرك",
+  "needs.quiet": "ركن هادئ",
+  "needs.prayer_room": "مصلى",
+  "guest.needs_hint": "أخبرنا مرة واحدة: نحفظه مع حجزك ونعبئه لك في المرة القادمة.",
+  "guest.prayer_room": "المصلى: {where}",
+  "guest.noted": "سجّلنا: {list}",
+  "rules.prayer_room": "أين المصلى؟",
+  "rules.prayer_room_hint": "مثال: الطابق الأول بجانب المصاعد. اتركه فارغاً إن لم يوجد.",
+  "rules.part.prayerRoom": "المصلى",
+  "notice.needs_table": "{name} يحتاج إلى طاولة بلا درجات في {at} ولا توجد طاولة متاحة. يرجى نقل أحد الحجوزات.",
   "seating": "مكان الجلوس",
   "seating.any": "لا تفضيل",
   "seating.indoor": "في الداخل",
@@ -633,5 +644,6 @@
   "notice.request": "{name} يطلب طاولة. أكّدوا الطلب أو ارفضوه.",
   "ahead.add": "أضف {name}",
   "ahead.note": "ملاحظة على {name}",
-  "ahead.at_the_table": "اطلبه على الطاولة"
+  "ahead.at_the_table": "اطلبه على الطاولة",
+  "allergy_keep": "اسأل الضيف: هل نحتفظ بهذه المعلومة لزياراته القادمة؟ وقد وافق."
 }

@@ -14,6 +14,14 @@ export const Holder = z.enum(['branch', 'staff', 'vehicle', 'event'])
 
 const RenewalStepKey = z.enum(['documents', 'apply', 'pay', 'upload'])
 
+/**
+ * Something to look at on a line that is otherwise in order. refresher_due: a year since the food safety course.
+ * insurance_short: the health insurance ends before the work permit. firm_missing: the contract names no approved firm.
+ * in_charge_grace: the certified person in charge left, and the days to replace them are running.
+ */
+export const ItemWarning = z.enum(['refresher_due', 'insurance_short', 'firm_missing', 'in_charge_grace'])
+export type ItemWarning = z.infer<typeof ItemWarning>
+
 export const ComplianceItem = z.object({
   id: Id,
   branchId: Id,
@@ -35,6 +43,9 @@ export const ComplianceItem = z.object({
   responsibleUserId: Id.nullable(),
   responsibleName: z.string().nullable(),
   fileIds: z.array(Id),
+  /** The approved company, on a contract. */
+  firm: z.string().nullable(),
+  warnings: z.array(ItemWarning),
 })
 export type ComplianceItem = z.infer<typeof ComplianceItem>
 
@@ -46,6 +57,12 @@ export const ComplianceItemDetail = ComplianceItem.extend({
   source: z.string().nullable(),
   confidence: z.enum(['official', 'reported', 'unclear']).nullable(),
   renewMonths: z.number().nullable(),
+  /** The date asked is the day it was fitted: the end date is worked out from it. */
+  countsFromIssue: z.boolean(),
+  /** For the music licence: the reported fee by seats, and the most a venue with a DJ pays. */
+  musicFee: z
+    .object({ bySeats: z.array(z.object({ upTo: z.int(), fils: z.int() })), djCapFils: z.int() })
+    .nullable(),
   leadDays: z.number(),
   note: z.string().nullable(),
   records: z.array(
@@ -54,6 +71,7 @@ export const ComplianceItemDetail = ComplianceItem.extend({
       number: z.string().nullable(),
       issuedOn: IsoDate.nullable(),
       expiresOn: IsoDate.nullable(),
+      firm: z.string().nullable(),
       note: z.string().nullable(),
       fileIds: z.array(Id),
       recordedByName: z.string(),
@@ -91,6 +109,10 @@ export const Overview = z.object({
   readiness: BranchReadiness,
   items: z.array(ComplianceItem),
   people: z.array(z.object({ id: Id, name: z.string() })),
+  /** The grade of the last visit, when it is too low for municipality permits. */
+  lowGrade: z.string().nullable(),
+  /** People whose health insurance in the staff file ends before their work permit does. */
+  uncovered: z.array(z.object({ name: z.string(), permitUntil: IsoDate, insuredUntil: IsoDate.nullable() })),
 })
 export type Overview = z.infer<typeof Overview>
 
@@ -118,6 +140,7 @@ export const RecordInput = z
     number: OptionalText,
     issuedOn: IsoDate.nullish(),
     expiresOn: IsoDate.nullish(),
+    firm: OptionalText,
     note: OptionalText,
     fileIds: Files,
   })
@@ -156,6 +179,7 @@ export const CheckKindKey = z.enum([
   'holding',
   'thawing',
   'water_tank_inspection',
+  'dispatch',
 ])
 export type CheckKindKey = z.infer<typeof CheckKindKey>
 export const EquipmentKindKey = z.enum([
@@ -196,6 +220,14 @@ export const LogInput = z.object({
   correctiveAction: OptionalText,
   note: OptionalText,
   fileIds: Files,
+  /** Where the tablet was, kept only when the branch asks for it (GU63: "location where required"). */
+  position: z
+    .object({
+      lat: z.number().min(-90).max(90),
+      lng: z.number().min(-180).max(180),
+      accuracyM: z.number().min(0).max(100_000),
+    })
+    .nullish(),
   /** An uploaded drawing of the person's signature. Only those who may see records can open it. */
   signatureId: Id.nullish(),
   followsId: Id.nullish(),
@@ -235,6 +267,7 @@ export const CheckEntry = z.object({
   correctionReason: z.string().nullable(),
   recheckOf: Id.nullable(),
   followsId: Id.nullable(),
+  position: z.object({ lat: z.number(), lng: z.number(), accuracyM: z.number() }).nullable().optional(),
 })
 export type CheckEntry = z.infer<typeof CheckEntry>
 
@@ -296,6 +329,10 @@ export const Today = z.object({
     }),
   ),
   equipment: z.array(z.object({ id: Id, kind: EquipmentKindKey, name: z.string() })),
+  /** The tablet says where it is with each record. Off until the branch switches it on. */
+  recordPosition: z.boolean().default(false),
+  /** Where the authority expects a number of delivery checks a day. Null elsewhere. */
+  receiving: z.object({ done: z.int(), expected: z.int() }).nullable().default(null),
   limits: z.record(z.string(), Limits),
   /** Name of every check, and whether it reads a temperature or a yes or no. */
   kinds: z.record(
@@ -316,6 +353,11 @@ const Period = z.object({
 export const Records = z.object({ entries: z.array(CheckEntry), missed: z.array(MissedCheck) })
 export type Records = z.infer<typeof Records>
 
+export const EquipmentAdvice = z.enum(['keep', 'watch', 'replace'])
+export type EquipmentAdvice = z.infer<typeof EquipmentAdvice>
+export const EquipmentReason = z.enum(['cost', 'often', 'days_out', 'old'])
+export type EquipmentReason = z.infer<typeof EquipmentReason>
+
 export const Equipment = z.object({
   id: Id,
   kind: EquipmentKindKey,
@@ -328,6 +370,16 @@ export const Equipment = z.object({
   serviceDueOn: IsoDate.nullable(),
   lastTempTenthC: z.number().nullable(),
   lastCheckedAt: IsoDateTime.nullable(),
+  boughtOn: IsoDate.nullable(),
+  /** What a new one would cost today. */
+  newPriceFils: z.int().nullable(),
+  lifeYears: z.int().nullable(),
+  /** Of the last twelve months. */
+  repairs: z.int(),
+  repairCostFils: z.int(),
+  daysOut: z.int(),
+  advice: EquipmentAdvice,
+  reasons: z.array(EquipmentReason),
 })
 export type Equipment = z.infer<typeof Equipment>
 
@@ -338,8 +390,33 @@ export const EquipmentInput = z.object({
   serial: OptionalText,
   serviceEveryMonths: z.int().min(1).max(120).nullish(),
   active: z.boolean().default(true),
+  boughtOn: IsoDate.nullish(),
+  newPriceFils: z.int().min(1).max(1_000_000_000).nullish(),
+  lifeYears: z.int().min(1).max(50).nullish(),
 })
 export type EquipmentInput = z.input<typeof EquipmentInput>
+
+export const Fryer = z.object({
+  equipmentId: Id,
+  name: z.string(),
+  /** Baskets this oil may fry. Null: the venue has not said. */
+  changeAfterBaskets: z.int().nullable(),
+  portionsPerBasket: z.int(),
+  /** Worked out from the dishes sold since the last change. Null until a change is written down. */
+  baskets: z.int().nullable(),
+  changedAt: IsoDateTime.nullable(),
+  changedBy: z.string().nullable(),
+  due: z.boolean(),
+  checkedAt: IsoDateTime.nullable(),
+  checkPassed: z.boolean().nullable(),
+})
+export type Fryer = z.infer<typeof Fryer>
+
+export const FryerRuleInput = z.object({
+  changeAfterBaskets: z.int().min(1).max(100_000),
+  portionsPerBasket: z.int().min(1).max(100),
+})
+export type FryerRuleInput = z.infer<typeof FryerRuleInput>
 
 export const EquipmentDetail = Equipment.extend({
   limits: Limits,
@@ -352,6 +429,8 @@ export const EquipmentDetail = Equipment.extend({
       note: z.string().nullable(),
       fileIds: z.array(Id),
       recordedByName: z.string(),
+      costFils: z.int().nullable(),
+      daysOut: z.int().nullable(),
     }),
   ),
 })
@@ -361,6 +440,9 @@ export const EquipmentEventInput = z.object({
   onDate: IsoDate,
   note: OptionalText,
   fileIds: Files,
+  costFils: z.int().min(0).max(1_000_000_000).nullish(),
+  /** Days it could not be used. */
+  daysOut: z.int().min(0).max(366).nullish(),
 })
 
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -443,6 +525,8 @@ export const RecallActionInput = z.object({
 })
 
 export const BatchDetail = Batch.extend({
+  /** Who is told when the food is unsafe, in the branch’s emirate. */
+  authority: Text.optional(),
   /** The days it was probably used on, and what was sent to the kitchen then. */
   usedFrom: IsoDate,
   usedTo: IsoDate,
@@ -620,6 +704,148 @@ export const CloseViolationInput = z.object({
   proofIds: Files,
 })
 
+// ----- HACCP plan -----
+
+export const HazardKindKey = z.enum(['biological', 'chemical', 'physical', 'allergen'])
+const Rating1to3 = z.int().min(1).max(3)
+const Long = z.string().trim().max(500).default('')
+
+export const HaccpStepInput = z.object({
+  position: z.int().min(0).max(1000).default(0),
+  step: z.string().trim().min(1).max(120),
+  hazardKind: HazardKindKey,
+  hazard: z.string().trim().min(1).max(500),
+  likelihood: Rating1to3.nullable().default(null),
+  severity: Rating1to3.nullable().default(null),
+  control: Long,
+  isCcp: z.boolean().default(false),
+  criticalLimit: Long,
+  monitoring: Long,
+  correctiveAction: Long,
+  verification: Long,
+  removed: z.boolean().default(false),
+})
+export type HaccpStepInput = z.input<typeof HaccpStepInput>
+
+export const HaccpStep = z.object({
+  id: Id,
+  position: z.int(),
+  step: z.string(),
+  hazardKind: HazardKindKey,
+  hazard: z.string(),
+  likelihood: z.int().nullable(),
+  severity: z.int().nullable(),
+  control: z.string(),
+  isCcp: z.boolean(),
+  criticalLimit: z.string(),
+  monitoring: z.string(),
+  correctiveAction: z.string(),
+  verification: z.string(),
+})
+export type HaccpStep = z.infer<typeof HaccpStep>
+
+export const HaccpPlan = z.object({
+  steps: z.array(HaccpStep),
+  /** Steps whose analysis is not finished. The plan cannot be signed off with any. */
+  unfinished: z.array(Id),
+  reviews: z.array(
+    z.object({ id: Id, reviewedByName: z.string(), reviewedAt: IsoDateTime, note: z.string().nullable() }),
+  ),
+  /** Changed since it was last signed off. */
+  changed: z.boolean(),
+})
+export type HaccpPlan = z.infer<typeof HaccpPlan>
+
+// ----- Contractors, illness, cameras and the rating -----
+
+export const ContractorKind = z.enum([
+  'pest',
+  'grease_trap',
+  'water_tank',
+  'used_oil',
+  'hood',
+  'fire',
+  'other',
+])
+export const ContractorVisitInput = z.object({
+  kind: ContractorKind,
+  contractor: Name,
+  technician: OptionalText,
+  visitedOn: IsoDate,
+  findings: OptionalText,
+  nextDueOn: IsoDate.nullish(),
+  fileIds: Files,
+})
+export const ContractorVisit = z.object({
+  id: Id,
+  kind: ContractorKind,
+  contractor: z.string(),
+  technician: z.string().nullable(),
+  visitedOn: IsoDate,
+  findings: z.string().nullable(),
+  nextDueOn: IsoDate.nullable(),
+  fileIds: z.array(Id),
+  recordedByName: z.string(),
+})
+export type ContractorVisit = z.infer<typeof ContractorVisit>
+
+export const IllnessAction = z.enum(['excluded', 'restricted', 'no_restriction'])
+export const IllnessInput = z.object({
+  person: Name,
+  symptoms: z.string().trim().min(1).max(500),
+  reportedOn: IsoDate,
+  action: IllnessAction,
+})
+export const IllnessReturnInput = z.object({ returnedOn: IsoDate, note: OptionalText, fileIds: Files })
+export const Illness = z.object({
+  id: Id,
+  person: z.string(),
+  symptoms: z.string(),
+  reportedOn: IsoDate,
+  action: IllnessAction,
+  recordedByName: z.string(),
+  returned: z
+    .object({ returnedOn: IsoDate, note: z.string().nullable(), fileIds: z.array(Id), byName: z.string() })
+    .nullable(),
+})
+export type Illness = z.infer<typeof Illness>
+
+export const CameraFlagInput = z.object({
+  flaggedAt: IsoDateTime,
+  what: z.string().trim().min(1).max(500),
+  correctiveAction: z.string().trim().min(1).max(500),
+})
+export const CameraFlags = z.object({
+  /** This many in one day is warned about. */
+  warnAt: z.int(),
+  today: z.int(),
+  flags: z.array(
+    z.object({
+      id: Id,
+      flaggedAt: IsoDateTime,
+      what: z.string(),
+      correctiveAction: z.string(),
+      recordedByName: z.string(),
+    }),
+  ),
+})
+export type CameraFlags = z.infer<typeof CameraFlags>
+
+export const RatingInput = z.object({
+  level: z.int().min(1).max(4),
+  link: z
+    .url({ protocol: /^https?$/ })
+    .max(500)
+    .nullish(),
+  awardedOn: IsoDate,
+})
+export const Rating = z.object({
+  level: z.int(),
+  link: z.string().nullable(),
+  awardedOn: IsoDate,
+})
+export type Rating = z.infer<typeof Rating>
+
 // ----- Alcohol and shisha -----
 
 export const ServeKind = z.enum(['alcohol', 'shisha'])
@@ -633,6 +859,7 @@ export const ServeReason = z.enum([
   'dry_day',
   'not_in_delivery',
   'not_self_order',
+  'no_food',
 ])
 export type ServeReason = z.infer<typeof ServeReason>
 
@@ -647,6 +874,19 @@ export const ServingSettings = z.object({
   /** As written in the licence. Empty: no limit set. */
   alcoholFrom: Hhmm.nullable().default(null),
   alcoholTo: Hhmm.nullable().default(null),
+  /** Days of the week with hours of their own, as the licence gives them. 0 is Sunday. */
+  alcoholWeek: z
+    .array(z.object({ day: z.int().min(0).max(6), from: Hhmm, to: Hhmm }))
+    .max(7)
+    .default([]),
+  /** A later end the authority granted for one day. */
+  alcoholExtensions: z
+    .array(z.object({ date: IsoDate, until: Hhmm }))
+    .max(50)
+    .default([]),
+  /** Abu Dhabi: when food is served. Alcohol is sold only with food available. Empty: not said. */
+  foodFrom: Hhmm.nullable().default(null),
+  foodTo: Hhmm.nullable().default(null),
   /** Days the authority has announced without alcohol. */
   dryDays: z.array(IsoDate).max(100).default([]),
   /** Where it may be served, as the licence says. */
@@ -672,6 +912,10 @@ export const ServingSettings = z.object({
       /** Sharjah: no dine-in between these hours (the fast), and takeaway only with the permit. */
       dineInClosedFrom: Hhmm.nullable().default(null),
       dineInClosedTo: Hhmm.nullable().default(null),
+      /** Dubai: the circular closes nightclubs. */
+      nightclubsClosed: z.boolean().default(false),
+      /** Sharjah: sunset, from which the time food may be displayed is worked out. */
+      iftarAt: Hhmm.nullable().default(null),
     })
     .nullable()
     .default(null),
@@ -709,6 +953,10 @@ export const Serving = z.object({
   alcohol: MayServe,
   shisha: MayServe,
   settings: ServingSettings,
+  /** Sharjah in Ramadan: food may be displayed from this time, by the iftar typed in the settings. */
+  displayFrom: Hhmm.nullable(),
+  /** The closed glass cases it goes in are at least this high. */
+  displayCaseCm: z.int(),
   checks: z.array(IdCheck),
 })
 
@@ -735,6 +983,40 @@ export const OilCollection = z.object({
   recordedByName: z.string(),
 })
 export type OilCollection = z.infer<typeof OilCollection>
+
+export const WASTE_FRACTIONS = ['food', 'paper_cardboard', 'plastic', 'glass', 'metal', 'general'] as const
+export const WasteFraction = z.enum(WASTE_FRACTIONS)
+export type WasteFraction = z.infer<typeof WasteFraction>
+
+export const SortedWasteInput = z
+  .object({
+    weighedOn: IsoDate,
+    fraction: WasteFraction,
+    /** In thousandths of a gram. Minus takes a wrong weight back. */
+    qtyMilli: z.int().min(-10_000_000_000).max(10_000_000_000),
+    collector: OptionalText,
+    note: OptionalText,
+  })
+  .refine((w) => w.qtyMilli !== 0, { path: ['qtyMilli'], message: 'required' })
+  .refine((w) => w.qtyMilli > 0 || !!w.note, { path: ['note'], message: 'required' })
+export type SortedWasteInput = z.input<typeof SortedWasteInput>
+
+export const SortedWaste = z.object({
+  entries: z.array(
+    z.object({
+      id: Id,
+      weighedOn: IsoDate,
+      fraction: WasteFraction,
+      qtyMilli: z.int(),
+      collector: z.string().nullable(),
+      note: z.string().nullable(),
+      recordedByName: z.string(),
+    }),
+  ),
+  /** The weight of each fraction in the period. */
+  totals: z.array(z.object({ fraction: WasteFraction, qtyMilli: z.int() })),
+})
+export type SortedWaste = z.infer<typeof SortedWaste>
 
 export const AlcoholReport = z.object({
   /** One row a line sold. Credit notes are their own rows with minus figures. Quantities in thousandths. */
@@ -860,6 +1142,16 @@ export const complianceApi = {
     body: ComplianceItemInput,
     response: Ok,
   }),
+  saveRenewalCost: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/compliance/items/:id/renewal-cost',
+    summary: 'What renewing this licence or permit costs',
+    access: Manage,
+    params: IdParams,
+    body: z.object({ costFils: z.int().min(0).max(100_000_000).nullable() }),
+    response: Ok,
+  }),
   addRecord: endpoint({
     method: 'POST',
     path: '/compliance/items/:id/records',
@@ -934,6 +1226,33 @@ export const complianceApi = {
     params: IdParams,
     body: EquipmentInput,
     response: Ok,
+  }),
+  fryers: endpoint({
+    method: 'GET',
+    path: '/compliance/fryers',
+    summary: 'The oil of each fryer: what it has fried and whether a change is due',
+    access: 'compliance.record',
+    scope: 'branch',
+    response: z.array(Fryer),
+  }),
+  saveFryerRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/fryers/:id',
+    summary: 'Say when the oil of a fryer is to be changed',
+    access: 'compliance.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: FryerRuleInput,
+    response: z.array(Fryer),
+  }),
+  oilChanged: endpoint({
+    method: 'POST',
+    path: '/compliance/fryers/:id/changed',
+    summary: 'Write down that the oil was changed now',
+    access: 'compliance.record',
+    scope: 'branch',
+    params: IdParams,
+    response: z.array(Fryer),
   }),
   addEquipmentEvent: endpoint({
     method: 'POST',
@@ -1018,6 +1337,146 @@ export const complianceApi = {
     access: Manage,
     ...branch,
     body: z.object({ cookWithinHours: z.int().min(1).max(168) }),
+    response: Ok,
+  }),
+  positionRule: endpoint({
+    method: 'GET',
+    path: '/compliance/record-position',
+    summary: 'Whether checks save where the tablet was',
+    access: View,
+    ...branch,
+    response: z.object({ record: z.boolean() }),
+  }),
+  savePositionRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/record-position',
+    summary: 'Switch saving the position with each check on or off',
+    access: Manage,
+    ...branch,
+    body: z.object({ record: z.boolean() }),
+    response: Ok,
+  }),
+  haccp: endpoint({
+    method: 'GET',
+    path: '/compliance/haccp',
+    summary: 'Hazard analysis and HACCP plan of the branch',
+    access: View,
+    ...branch,
+    response: HaccpPlan,
+  }),
+  startHaccp: endpoint({
+    method: 'POST',
+    path: '/compliance/haccp/start',
+    summary: 'Start an empty plan with the common steps of a kitchen',
+    access: Manage,
+    ...branch,
+    body: z.object({ language: z.enum(['en', 'ar']) }),
+    response: Ok,
+  }),
+  saveHaccpStep: endpoint({
+    method: 'PUT',
+    path: '/compliance/haccp/steps/:id',
+    summary: 'Add, change or remove a step of the plan',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: HaccpStepInput,
+    response: Ok,
+  }),
+  reviewHaccp: endpoint({
+    method: 'POST',
+    path: '/compliance/haccp/reviews',
+    summary: 'Sign off the plan as it stands',
+    access: Manage,
+    ...branch,
+    body: z.object({ note: OptionalText }),
+    response: Ok,
+  }),
+  contractorVisits: endpoint({
+    method: 'GET',
+    path: '/compliance/contractor-visits',
+    summary: 'Visits of pest control, grease trap and other contractors',
+    access: View,
+    ...branch,
+    response: z.array(ContractorVisit),
+  }),
+  addContractorVisit: endpoint({
+    method: 'POST',
+    path: '/compliance/contractor-visits',
+    summary: 'Record a contractor’s visit',
+    access: Record_,
+    ...branch,
+    body: ContractorVisitInput,
+    response: Ok,
+  }),
+  illnesses: endpoint({
+    method: 'GET',
+    path: '/compliance/illnesses',
+    summary: 'Food handlers who reported being ill',
+    access: Manage,
+    ...branch,
+    response: z.array(Illness),
+  }),
+  addIllness: endpoint({
+    method: 'POST',
+    path: '/compliance/illnesses',
+    summary: 'Record a food handler who reported being ill',
+    access: Manage,
+    ...branch,
+    body: IllnessInput,
+    response: Ok,
+  }),
+  returnFromIllness: endpoint({
+    method: 'POST',
+    path: '/compliance/illnesses/:id/return',
+    summary: 'Record that somebody came back to handling food',
+    access: Manage,
+    ...branch,
+    params: IdParams,
+    body: IllnessReturnInput,
+    response: Ok,
+  }),
+  cameraFlags: endpoint({
+    method: 'GET',
+    path: '/compliance/camera-flags',
+    summary: 'What the kitchen cameras flagged and what was done',
+    access: View,
+    ...branch,
+    response: CameraFlags,
+  }),
+  addCameraFlag: endpoint({
+    method: 'POST',
+    path: '/compliance/camera-flags',
+    summary: 'Record a camera flag and what was done',
+    access: Record_,
+    ...branch,
+    body: CameraFlagInput,
+    response: Ok,
+  }),
+  saveCameraWarnAt: endpoint({
+    method: 'PUT',
+    path: '/compliance/camera-flags/warn-at',
+    summary: 'Warn at this many flags in a day',
+    access: Manage,
+    ...branch,
+    body: z.object({ warnAt: z.int().min(1).max(10) }),
+    response: Ok,
+  }),
+  rating: endpoint({
+    method: 'GET',
+    path: '/compliance/rating',
+    summary: 'The inspection rating on display',
+    access: View,
+    ...branch,
+    response: z.object({ rating: Rating.nullable() }),
+  }),
+  saveRating: endpoint({
+    method: 'POST',
+    path: '/compliance/rating',
+    summary: 'Record a new rating',
+    access: Manage,
+    ...branch,
+    body: RatingInput,
     response: Ok,
   }),
   chemicals: endpoint({
@@ -1147,6 +1606,24 @@ export const complianceApi = {
     access: Record_,
     ...branch,
     body: OilCollectionInput,
+    response: z.object({ id: Id }),
+  }),
+  sortedWaste: endpoint({
+    method: 'GET',
+    path: '/compliance/sorted-waste',
+    summary: 'Waste weighed by fraction, with the totals',
+    access: View,
+    ...branch,
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: SortedWaste,
+  }),
+  addSortedWaste: endpoint({
+    method: 'POST',
+    path: '/compliance/sorted-waste',
+    summary: 'Record a weighed bin of sorted waste',
+    access: Record_,
+    ...branch,
+    body: SortedWasteInput,
     response: z.object({ id: Id }),
   }),
   alcoholReport: endpoint({

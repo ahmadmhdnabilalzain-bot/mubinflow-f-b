@@ -107,8 +107,8 @@ export const api = {
     get<PayLinkPage>(
       `/public/pay-links/${encodeURIComponent(token)}${payment ? `?payment=${encodeURIComponent(payment)}` : ''}`,
     ),
-  payLinkPay: (token: string, language: 'en' | 'ar') =>
-    post<{ payUrl: string }>(`/public/pay-links/${encodeURIComponent(token)}/pay`, { language }),
+  payLinkPay: (token: string, body: { language: 'en' | 'ar'; provider?: string; phone?: string }) =>
+    post<{ payUrl: string }>(`/public/pay-links/${encodeURIComponent(token)}/pay`, body),
   bill: (token: string) => get<ResponseOf<typeof Phone.bill>>(`/guest/bill/${encodeURIComponent(token)}`),
   openBill: (token: string) =>
     post<ResponseOf<typeof Phone.openBill>>(`/guest/bill/${encodeURIComponent(token)}/open`),

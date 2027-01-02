@@ -4,7 +4,7 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 
 ## How it works
 
-- **A night** is an event with date, doors, capacity, cover, drink credit and costs. It is published only when compliance says the permits for its show (`entertainment`), its one-off event (`special`) and its tickets are held. A change of date, name or show takes it back to draft.
+- **A night** is an event with date, doors, capacity, cover, drink credit and costs. It is published only when compliance says the permits for its show (`entertainment`), its one-off event (`special`) and its tickets are held. A change of date, name or show takes it back to draft. An Abu Dhabi show and a Dubai one-off event with a show also wait for the performers (passport sealed). No ticket is sold on a draft night. Shisha seats can be capped by zone.
 - **The door** admits, takes back in, lets out and refuses. Headcount is the sum of an append-only log, and one lock per night keeps capacity and wristbands right with several doors. The trading day decides which night is "tonight", so 2 a.m. belongs to the night before.
 - **Every charge is a normal bill.** Cover, tickets and a minimum spend shortfall are open-price menu items named in Night settings (no kitchen station), so tax, invoices, till and books treat them like any sale.
 - **Drink credit** of a paid cover or ticket is an amount discount on a bill, capped to its drink lines.
@@ -41,6 +41,12 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **Promoters:** listed, came and spent (VIP tables, cover charges, bills on or paid with their guests' wristbands). Bills opened without a wristband cannot be traced.
 
 - **Bottles on the way:** each bottle package sold is taken from the bar (scanning its barcode where the menu has one) and confirmed on the table, with names. The night report lists what did not arrive, also bottles taken off the bill after leaving the bar. A run starts for every package sent on a bill, also by "Same again" or from the order screen. The table itself is not scanned, and bottles added as single dishes are not followed.
+
+- **Last orders** (E95): the till already refuses alcohol after the licence's last hour (compliance). Night settings say how long before that the floor is told; the bar screen then lists the open bills still to tell, and remembers who told each. Guests' own phones are not told.
+
+- **Safe way home** (E96): Night settings take the number of the venue's taxi or driver service. The pay screen offers it on a bill with alcohol, and the guest's car page shows it. Guest or cashier can leave the car overnight: it stays on the valet's list, and is asked for again the next day. No taxi company is connected, so nothing is booked by itself, and the guest's bill page does not show it.
+
+- **Cloakroom by code** (E97): a ticket has a code the guest photographs (`/coat/<branch>/<token>`, their number and whether it was handed back) and the hook or shelf it is on. One box finds it by number, wristband, hook, or the code read by a scanner.
 
 ## Decisions
 

@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { RiderChecks } from '@/features/channels/rider-checks'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -301,6 +302,11 @@ function People({ drivers }: { drivers: Driver[] }) {
               cell: (d) => d.openDeliveries,
             },
             {
+              key: 'rider',
+              header: t('rider.column'),
+              cell: (d) => <RiderChecks rider={d} mayCheck={can('channels.dispatch')} />,
+            },
+            {
               key: 'papers',
               header: t('drivers.papers'),
               cell: (d) =>
@@ -538,6 +544,9 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
   const [userId, setUserId] = useState(driver?.userId ?? '')
   const [expires, setExpires] = useState<Driver['expires']>(driver?.expires ?? {})
   const [consent, setConsent] = useState(driver?.middayConsentOn ?? '')
+  const [vehicle, setVehicle] = useState<Driver['vehicle']>(driver?.vehicle ?? 'motorcycle')
+  const [vehicleYear, setVehicleYear] = useState(driver?.vehicleYear ? String(driver.vehicleYear) : '')
+  const [birthDate, setBirthDate] = useState(driver?.birthDate ?? '')
   const [active, setActive] = useState(driver?.active ?? true)
   const [perTrip, setPerTrip] = useState<number | null>(driver?.payPerTripFils ?? 0)
   const [perHour, setPerHour] = useState<number | null>(driver?.payPerHourFils ?? 0)
@@ -566,6 +575,9 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
                   payPerTripFils: perTrip ?? 0,
                   payPerHourFils: perHour ?? 0,
                   middayConsentOn: consent || null,
+                  vehicle,
+                  vehicleYear: vehicleYear ? Number(vehicleYear) : null,
+                  birthDate: birthDate || null,
                 },
               },
               { onError: (e) => toast('error', errorText(e)) },
@@ -585,6 +597,28 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
           onChange={(e) => setPhone(e.target.value)}
         />
         <TextField label={t('drivers.plate')} value={plate} onChange={(e) => setPlate(e.target.value)} />
+        <SelectField
+          label={t('rider.vehicle')}
+          value={vehicle}
+          onChange={(e) => setVehicle(e.target.value as Driver['vehicle'])}
+          options={(['motorcycle', 'car', 'bicycle'] as const).map((v) => ({
+            value: v,
+            label: t(`rider.vehicle.${v}`),
+          }))}
+        />
+        <TextField
+          label={t('rider.vehicle_year')}
+          type="number"
+          inputMode="numeric"
+          value={vehicleYear}
+          onChange={(e) => setVehicleYear(e.target.value)}
+        />
+        <TextField
+          label={t('rider.birth_date')}
+          type="date"
+          value={birthDate}
+          onChange={(e) => setBirthDate(e.target.value)}
+        />
         <SelectField
           label={t('drivers.user')}
           placeholder={t('drivers.nobody')}

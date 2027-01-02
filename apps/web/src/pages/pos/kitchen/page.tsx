@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useHasFeature } from '@/entities/account'
 import { useNow, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { OilDueBar } from '@/features/compliance/fryer-oil'
 import { Arrivals } from '@/features/ordering/arrivals.tsx'
 import { chime } from '@/features/ordering/chime.ts'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
@@ -158,6 +159,7 @@ export default function KitchenPage() {
         </Button>
       </PosHeader>
       <KitchenIftarBar />
+      <OilDueBar />
       <SubstituteBanner />
       {stations.length > 1 && (
         <fieldset className="flex min-w-0 gap-2 overflow-x-auto p-2">

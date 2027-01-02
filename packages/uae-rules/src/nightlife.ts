@@ -46,3 +46,14 @@ export function doorAge(emirate: NightEmirate, day: string, confirmedLower = fal
     )?.minAge ?? SERVING.alcohol.minAge
   )
 }
+
+/** Abu Dhabi: people in UAE or GCC national dress are not admitted to bars or nightclubs serving alcohol. */
+export const NATIONAL_DRESS = {
+  emirates: ['AUH'] as readonly NightEmirate[],
+  validFrom: '2024-01-01',
+  source: `${R} §4 T3: DCT manual 2024`,
+  confidence: 'official' as const,
+}
+
+export const noNationalDress = (emirate: NightEmirate, day: string): boolean =>
+  NATIONAL_DRESS.emirates.includes(emirate) && day >= NATIONAL_DRESS.validFrom

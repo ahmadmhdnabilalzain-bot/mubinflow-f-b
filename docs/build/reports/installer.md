@@ -16,28 +16,29 @@ arrived on open connections. My earlier drill only read pages and could not see 
 14 s, copied 6 s for a new company and 100 s for the demo restaurant (1,632 invoices), 118 s in all from the computer
 gone to a sale on the new one. No mini-PC, no person, no Windows installer.
 
-**Proof**, on `d8f6194b`: `claude/installer` with `claude/stage-5` at `83d7dd12` merged. This report is the only change after it.
+**Proof**, on `cb6d5cac`: `claude/installer` with `claude/stage-5` at `3e304101` merged. This report is the only change
+after it.
 
 ```
 pnpm lint                     No fixes applied
 pnpm typecheck                no errors
 pnpm db:types                 no diff
-pnpm test                     1 failed | 4016 passed | 1 skipped
+pnpm test                     4 failed | 4180 passed | 1 skipped
 pnpm build                    built
-pnpm e2e                      4 failed | 523 passed (29.7m)
+pnpm e2e                      5 failed | 538 passed (29.5m)
 MF_E2E_HANDHELD=1 handheld    4 passed
 deploy/test.sh                All good (with the restore drill, and a forged figure caught)
-deploy/hosting/test.sh        431 sold, 0 refused, 431 invoices and payments (one process)
-deploy/hosting/test.sh .. 2   459 sold, 0 refused, 459 invoices and payments (two extra)
+deploy/hosting/test.sh        479 sold, 0 refused, 479 invoices and payments (one process)
+deploy/hosting/test.sh .. 2   474 sold, 0 refused, 474 invoices and payments (two extra)
 ```
 
-**Not green, so not done by the project's rule. All five fail the same on an untouched checkout of `83d7dd12`:**
+**Not green, so not done by the project's rule. All nine fail on an untouched checkout of `3e304101` too:**
 
-- `plan-lists.test`: `print/company-month/:id` is in no plan list.
-- `guest-rest`: the receipt shows `receipt.trn_label` instead of words.
-- `guest-weight`: the guest page weighs 94,300 bytes, over the 88,000 allowed.
-- `tax.spec`: a tax screen scrolls 36 px sideways on a phone.
-- `venue-booking`: "Save allergies" stays disabled.
+- `guest-account.test` (2), `plan-lists.test` (five new endpoints in no plan list), `texts.test` (two `ordering` errors
+  without words).
+- `food-law` pork sign, `guest-weight`, `publicpage` (English and Arabic).
+- `channels` "payout statement": unsteady, two rows match "Talabat" before the tab changes. Failed 2 of 5 here and 3 of
+  8 on the base.
 
 **Not done, or not proven:** nothing on a cloud, a mini-PC or Windows (the drill's Windows code ran on Linux against a
 real PostgreSQL). The status page is served by what it reports on, so a monitor outside is still needed. The Arabic

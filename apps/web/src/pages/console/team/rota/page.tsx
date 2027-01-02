@@ -297,6 +297,14 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                 {d.noPersonInCharge && (
                   <span className="block text-xs font-normal text-warn">{t('rota.noPersonInCharge')}</span>
                 )}
+                {d.inChargeGrace && (
+                  <span className="block text-xs font-normal text-warn">
+                    {t('rota.inChargeGrace', {
+                      replace: format.date(d.inChargeGrace.replaceBy),
+                      certify: format.date(d.inChargeGrace.certifyBy),
+                    })}
+                  </span>
+                )}
                 {d.short.slice(0, 2).map((s) => (
                   <span key={`${s.hour}${s.job}`} className="block text-xs font-normal text-warn">
                     {t('rota.short', {

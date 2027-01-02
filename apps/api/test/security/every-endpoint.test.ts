@@ -259,7 +259,8 @@ describe('every address', () => {
         return null
       }),
     ).toEqual([])
-  })
+    // Every address with an id of every table: the work grows with both.
+  }, 120_000)
 })
 
 describe('every table', () => {
@@ -378,6 +379,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /people/announcements/:id',
     'POST /people/announcements/:id/withdraw',
     'POST /people/training',
+    'PUT /compliance/items/:id/renewal-cost',
     'PUT /people/staff/:id',
     'POST /people/staff/:id/sensitive',
     'POST /people/staff/:id/pay',
@@ -388,6 +390,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/leave',
     'POST /people/leave/:id/decide',
     'POST /people/leave/adjustments',
+    'POST /people/substitute-days',
     'PUT /people/holidays/:year',
     'POST /people/payrolls',
     'POST /people/payrolls/:id/approve',
