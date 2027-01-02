@@ -143,6 +143,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'gift-card/:branchId',
   'login',
   'print/intercompany/:id',
+  'print/equipment',
   'menu/items',
   'menu/items/:itemId',
   'menu/items/import',
@@ -303,6 +304,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['print/quote', 'catering'],
   ['settings/popups', 'catering'],
   ['money/franchise', 'groups'],
+  ['head-office', 'groups'],
 ]
 
 const startsWithPath = (path: string, start: string) => path === start || path.startsWith(`${start}/`)

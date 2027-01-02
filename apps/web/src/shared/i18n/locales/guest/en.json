@@ -288,5 +288,6 @@
   "offline.now": "No connection. What you see may be out of date, and nothing can be sent until you are connected.",
   "error.guest_unknown": "Confirm your mobile number first.",
   "error.offers_off": "Offers are not available here.",
-  "diet.halal": "Halal"
+  "diet.halal": "Halal",
+  "substitute_contains": "Made with a substitute today. It also contains: {list}"
 }

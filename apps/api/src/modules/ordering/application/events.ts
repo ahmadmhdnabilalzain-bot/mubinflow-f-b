@@ -71,7 +71,11 @@ export async function openForReservation(
 async function addBookingNotes(
   ctx: Ctx,
   orderId: string,
-  booking: { allergies?: readonly string[] | undefined; notes?: string | null | undefined },
+  booking: {
+    allergies?: readonly string[] | undefined
+    notes?: string | null | undefined
+    occasion?: string | null | undefined
+  },
 ): Promise<void> {
   const order = await ctx.tx
     .selectFrom('ordering.guestOrder')

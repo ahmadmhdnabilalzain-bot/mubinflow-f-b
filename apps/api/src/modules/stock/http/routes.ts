@@ -7,6 +7,7 @@ import * as ingredients from '../application/ingredients.ts'
 import { checkPrice } from '../application/price-check.ts'
 import * as recipes from '../application/recipes.ts'
 import { menuEngineering, variance } from '../application/reports.ts'
+import * as substitutes from '../application/substitutes.ts'
 import * as transfers from '../application/transfers.ts'
 import * as usage from '../application/usage.ts'
 
@@ -28,6 +29,10 @@ export function stockRoutes(implement: Implement): void {
   implement(api.withdrawRecipe, (ctx, { params, body }) =>
     recipes.withdrawRecipe(ctx, params.kind, params.id, body.effectiveFrom),
   )
+  implement(api.substitutes, (ctx) => substitutes.listSubstitutes(ctx))
+  implement(api.saveSubstitute, (ctx, { params, body }) => substitutes.saveSubstitute(ctx, params.id, body))
+  implement(api.startSubstitute, (ctx, { params }) => substitutes.startSubstitute(ctx, params.id))
+  implement(api.stopSubstitute, (ctx, { params }) => substitutes.stopSubstitute(ctx, params.id))
   implement(api.costing, (ctx) => costingSettings(ctx))
   implement(api.previewCosting, (ctx, { body }) => recipes.previewCosting(ctx, body.method))
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))

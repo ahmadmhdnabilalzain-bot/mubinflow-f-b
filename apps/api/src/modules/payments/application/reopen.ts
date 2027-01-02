@@ -10,6 +10,14 @@ import { checkOfInvoice, saveReceipt } from './receipts.ts'
 import { done, give, plan, sourcesWhere } from './refunds.ts'
 import { tillSettings } from './settings.ts'
 
+type ReopenGuard = (ctx: Ctx, orderId: string) => Promise<void>
+const reopenGuards = new Map<string, ReopenGuard>()
+
+/** A module that keeps something tied to a closed bill, such as a debt, refuses to have it opened again. */
+export function guardReopen(name: string, guard: ReopenGuard): void {
+  reopenGuards.set(name, guard)
+}
+
 /**
  * Opens the bill of an invoice again. The invoice stays as it was: a credit note takes all of it back now, and
  * closing the bill issues a new one. The money taken stays on the bill.
@@ -30,6 +38,9 @@ export async function reopen(
   if (invoice.payments.some((p) => p.method === 'aggregator')) {
     throw conflict('not_for_delivery_app', 'A delivery app bill cannot be opened again')
   }
+  const check = await checkForPayment(ctx, checkId)
+  if (!check) throw notFound('Check')
+  for (const guard of reopenGuards.values()) await guard(ctx, check.orderId)
   const orderId = await reopenCheck(ctx, checkId, invoiceId)
   await issueCreditNote(ctx, { invoiceId, reason })
   await ctx.tx

@@ -12,6 +12,7 @@ import { releaseDueTickets } from './application/kitchen.ts'
 import { issueOffer, releaseOffer } from './application/offers.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
+import { onSubstitutesChanged } from './application/substitutes.ts'
 import { alertWaitingTables } from './application/waiting.ts'
 import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
@@ -95,6 +96,9 @@ export const orderingModule: AppModule = {
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
     on('reservations.noted', 'ordering.note_booking', noteBooking),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
+    on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
+      onSubstitutesChanged(ctx, e),
+    ),
     on('identity.company_created', 'ordering.starting_reasons', (ctx) => addStartingReasons(ctx)),
     on('guests.merged', 'ordering.move_guest', (ctx, e) => moveGuest(ctx, e.fromId, e.intoId)),
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
