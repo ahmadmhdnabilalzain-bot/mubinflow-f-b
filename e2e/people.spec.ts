@@ -1,4 +1,4 @@
-import { complianceApi, identityApi, peopleApi } from '@mubinflow/contracts'
+import { complianceApi, floorApi, identityApi, peopleApi, reservationsApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { createCable } from '../apps/api/test/cable.ts'
 import { api, expect, expectGoodPage, type SignedUp, signUp, test, useArabic } from './support/fixtures.ts'
@@ -697,4 +697,120 @@ test('a manager gives a short lesson, and the waiter reads it in their own langu
   await page.screenshot({ path: '.data/shots/my-lesson.png', fullPage: true })
   await page.getByRole('button', { name: 'मैंने पढ़ लिया' }).click()
   await expect(page.getByText('एक चीज़ और सुझाएँ')).toHaveCount(0)
+})
+
+test('a team message to a day’s shift is written on a phone, in English and in Arabic', async ({ page }) => {
+  const company = await signUp(page)
+  await waiter(page, company)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('button', { name: 'Write a message' }).click()
+  await page.getByLabel('Write a message').fill('Bring your aprons')
+  await page.getByLabel('For', { exact: true }).selectOption('day')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByTestId('staff-note')).toContainText('Shift of')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/my')
+  await expect(page.getByTestId('staff-note')).toContainText('ورديات')
+  await expect(page.getByRole('button', { name: 'اكتب رسالة' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/team-messages-ar.png', fullPage: true })
+})
+
+test('a procedure written in the office is found on a phone, beside the printer check', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/team/procedures')
+  await page.getByRole('button', { name: 'Write a procedure' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('What it is about').fill('Closing the till')
+  await dialog.getByLabel('What to do').fill('Count the drawer and write the total.')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Count the drawer and write the total.')).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('button', { name: 'Help', exact: true }).click()
+  await page.getByLabel('What do you need help with?').fill('close the till')
+  await page.getByText('Closing the till').click()
+  await expect(page.getByText('Count the drawer and write the total.')).toBeVisible()
+  await page.getByRole('button', { name: 'Printer does not print' }).click()
+  await expect(page.getByTestId('help-check')).toContainText('No venue computer is set up here.')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/staff-help.png', fullPage: true })
+
+  await useArabic(page)
+  await page.goto('/my')
+  await page.getByRole('button', { name: 'المساعدة', exact: true }).click()
+  await page.getByRole('button', { name: 'الطابعة لا تطبع' }).click()
+  await expect(page.getByTestId('help-check')).toContainText('حاسوب الموقع')
+  await expectGoodPage(page)
+})
+
+test('somebody applies from the public link and is hired, in English and Arabic', async ({
+  page,
+  browser,
+}) => {
+  await signUp(page)
+  await page.goto('/team/hiring')
+  await page.getByRole('button', { name: 'Post an opening' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('What you are looking for').fill('Waiter for evenings')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  const link = await page.getByTestId('opening').getByRole('link').getAttribute('href')
+
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(new URL(link ?? '').pathname)
+  await guest.getByLabel('Your name').fill('Ravi Kumar')
+  await guest.getByLabel('Telephone').fill('050 123 4567')
+  await expect(guest.getByRole('button', { name: 'Send' })).toBeDisabled()
+  await guest.getByLabel(/I agree that my details/).check()
+  await expectGoodPage(guest)
+  await guest.screenshot({ path: '.data/shots/apply.png', fullPage: true })
+  await guest.getByRole('button', { name: 'Send' }).click()
+  await expect(guest.getByText('Thank you. We have your details.')).toBeVisible()
+
+  await expect(page.getByTestId('applicant')).toContainText('Ravi Kumar')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/team/hiring')
+  await expect(page.getByRole('heading', { name: 'التوظيف' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'وظِّف' }).click()
+  await expect(page.getByTestId('applicant')).toHaveCount(0)
+  await page.goto('/team/staff')
+  await expect(page.getByRole('row', { name: /Ravi Kumar/ })).toBeVisible()
+  await guest.close()
+})
+
+test('the team reads who is coming today, in English and Arabic', async ({ page }) => {
+  const company = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 3, seats: 6 }] },
+    branchId: company.branchId,
+  })
+  await api(page.request, reservationsApi.book, {
+    body: {
+      date: day(),
+      time: '21:00',
+      partySize: 4,
+      name: 'Huda',
+      phone: '050 123 4567',
+      occasion: 'birthday',
+      allergies: ['tree_nuts'],
+    },
+    branchId: company.branchId,
+  })
+  await page.goto('/host/tonight')
+  const party = page.getByTestId('briefing-party')
+  await expect(party).toContainText('Allergy:')
+  await expect(party).toContainText('Birthday')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/tonight.png', fullPage: true })
+  await useArabic(page)
+  await page.goto('/host/tonight')
+  await expect(page.getByRole('heading', { name: 'من يأتي اليوم' })).toBeVisible()
+  await expect(page.getByTestId('briefing-party')).toContainText('حساسية')
+  await expectGoodPage(page)
 })

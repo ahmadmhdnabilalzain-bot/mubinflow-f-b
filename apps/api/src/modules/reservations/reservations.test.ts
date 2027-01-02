@@ -1,6 +1,7 @@
 import { reservationsApi as api, BookingRules, type EventName, floorApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { unzip } from '../../../test/wallet-zip.ts'
 import { sendDueReminders } from './application/reminders.ts'
 import { availability, book, cancel, change, manageLink } from './index.ts'
 
@@ -345,6 +346,29 @@ describe('the booking page', () => {
     expect(link).toBe(`${t.app.services.config.publicUrl}/book/manage/${first.token}`)
   })
 
+  it('gives the guest their booking as a wallet card, in their language, while it stands', async () => {
+    const v = await venue(2)
+    await rules(v, { online: true })
+    const params = { branchId: v.branchId }
+    const guest = visitor()
+    const { token } = await guest.call(api.onlineBook, { params, body: online({ language: 'ar' }) })
+    const card = await guest.call(api.myWallet, { params: { token } })
+    // No seller keys here: a practice card, which says so.
+    expect(card.practice).toBe(true)
+    expect(card.google).toContain('https://pay.google.com/gp/v/save/')
+    const pass = JSON.parse(unzip(card.apple ?? '')['pass.json']?.toString() ?? '{}')
+    const text = JSON.stringify(pass)
+    expect(text).toContain('حجز طاولة')
+    expect(text).toContain('Noor')
+    await expect(
+      guest.call(api.myWallet, { params: { token: `${token.slice(0, -2)}xx` } }),
+    ).rejects.toMatchObject({ status: 404 })
+    await guest.call(api.myCancel, { params: { token } })
+    await expect(guest.call(api.myWallet, { params: { token } })).rejects.toMatchObject({
+      code: 'reservation_over',
+    })
+  })
+
   it('stops somebody who hammers it', async () => {
     const v = await venue(20)
     await rules(v, { online: true })
@@ -407,5 +431,49 @@ describe('for the inbox, and between companies', () => {
     ).rejects.toMatchObject({ code: 'unknown_table' })
     const mine = await v.owner.call(api.day, { query: { date: TOMORROW } })
     expect(mine.reservations).toEqual([])
+  })
+})
+
+describe('who is coming today', () => {
+  it('lists today’s parties in order with their table, allergies and a complaint they made', async () => {
+    const v = await venue(3)
+    const book = (extra: object) => v.owner.call(api.book, { body: party({ date: TODAY, ...extra }) })
+    await book({ time: '21:00', name: 'Later', phone: '050 111 1111' })
+    await book({ time: '20:00', name: 'Huda', occasion: 'birthday', allergies: ['tree_nuts'] })
+    await book({ date: TOMORROW, name: 'Not today', phone: '050 222 2222' })
+    await t.drainEvents()
+    await t.as(v, async (ctx) => {
+      const { guestId } = await ctx.tx
+        .selectFrom('reservations.reservation')
+        .select('guestId')
+        .where('name', '=', 'Huda')
+        .executeTakeFirstOrThrow()
+      await ctx.tx
+        .insertInto('guests.feedback')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: v.branchId,
+          guestId,
+          rating: 2,
+          comment: 'Waited long',
+          source: 'staff',
+          at: ctx.now.toISOString(),
+        })
+        .execute()
+    })
+    const got = await v.owner.call(api.briefing)
+    expect(got.day).toBe(TODAY)
+    expect(got.parties.map((p) => p.name)).toEqual(['Huda', 'Later'])
+    expect(got.parties[0]).toMatchObject({
+      time: '20:00',
+      occasion: 'birthday',
+      allergies: ['tree_nuts'],
+      complaint: { rating: 2, comment: 'Waited long' },
+    })
+    expect(got.parties[0]?.tables).toHaveLength(1)
+    expect(got.parties[1]?.complaint).toBeNull()
+    const cook = await t.person(v, 'kitchen')
+    await expect(cook.call(api.briefing)).rejects.toMatchObject({ status: 403 })
   })
 })

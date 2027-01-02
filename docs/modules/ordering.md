@@ -142,6 +142,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.
 - Weighed and open-priced dishes are ordered with staff.
 - A kiosk order waiting to be paid at the counter expires after 20 minutes like an online one.
+- After ordering, the kiosk shows the code of the bill (pay on your phone) and, where a card machine is assigned to that tablet (Settings, Printers and hardware), "Pay by card here". A kiosk never uses any other machine. A lost answer sends the guest to the staff.
 - No courses, seats or split by guest on the phone.
 
 - No printing: tickets and bills are data and a browser print page.
@@ -186,3 +187,9 @@ think or move a hand: they show what the system costs, not how fast a person is.
 | Bar tab of twelve drinks (one round of four, repeated twice), paid in cash | 16 | 11.9 |
 
 Without seats, splitting by dish is done with "By item": one tap a dish and one "Another bill" a person.
+
+## The waiter's menu
+
+With more than 12 pages the side menu folds into groups. A route marked `nav.pinned` stays at the top, outside its group: Tables, Calls and Till (where the bills wait for money). Calls (`pos/calls`) lists the tables that called and the orders sent from guests' phones, with their number beside the menu entry; `useWaiting` counts for both that number and the till screens' bell.
+
+The dish search takes whatever is typed on the screen, so it is marked `data-scans`: a scale label or a guest's card scanned on the order screen still reaches the scanner's handler, which clears what it typed there.

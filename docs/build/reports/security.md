@@ -2,12 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, with `claude/round-5` (the frozen release) joined in. The code was last changed in 97e17756; the commit
-after it changes only documents.
+`claude/security`, with `claude/stage-5` joined up to b14c737b. The code was last changed in fe72f3f7; the commit after it
+changes only documents.
 
 ## 2. What a user gets
 
-The threats, what stops them, 74 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 78 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
@@ -42,26 +42,32 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-The release gate, on 71d51106:
+**The release gate** (71d51106, on `claude/round-5`): lint and types clean, `vitest` 3478 of 3478, `pnpm e2e` 353 of
+355. The two were journeys that still typed a date into the booking page; changed, their files then ran 14 of 14.
+
+**After the lead's four rulings, on fe72f3f7:**
 
 ```
-pnpm lint       Checked 2579 files. No fixes applied.
+pnpm lint       Checked 2706 files. No fixes applied.
 pnpm typecheck  no errors
-pnpm db:types   no change to db-types.ts
-npx vitest run  Test Files  442 passed (442), Tests  3478 passed (3478)
+npx vitest run  Test Files  1 failed | 469 passed (470), Tests  1 failed | 3622 passed | 1 skipped
 pnpm build      built
-pnpm e2e        353 passed, 2 failed (21.5m)
+pnpm e2e        390 passed, 4 failed (25.5m)
 ```
 
-The two failures were journeys that still typed a date into the booking page, which now has a calendar. Changed in 97e17756
-(browser tests only), after which `e2e/pay-links.spec.ts` and `e2e/reservations.spec.ts` ran 14 of 14. The whole
-browser run was not repeated after that.
+**Not green, and not from this branch:**
+
+- `stock/notice-kinds.test.ts`: a new fridge alert was not yet on the list of alerts. Later `claude/stage-5` has it.
+- `e2e/devices.spec.ts` (two label journeys) and the bakery journey in `e2e/segments.spec.ts` fail the same way on an
+  untouched copy of `claude/stage-5` at b14c737b.
+- The bill split journey timed out once and then passed 4 of 4.
+
+Before that join, on the rulings alone: `vitest` 3558 of 3558, `pnpm e2e` 384 of 385. The one was a price warning
+that `claude/stage-5` showed when an option was chosen, corrected there.
 
 Attacked for the gate: payment callbacks and return addresses, payment links, card machines, booking holds and minimums,
-the AI settings. Rows 61 to 74 of the table came out of it. No real payment company, card machine or model was tried.
-
-`bash deploy/test.sh` and `pnpm audit` were last run before stage 5. `deploy/restore.sh` was changed since and only
-syntax-checked. CI does not run on this branch.
+the AI settings. No real payment company, card machine or model was tried. `bash deploy/test.sh` and `pnpm audit` were
+last run before stage 5. `deploy/restore.sh` was changed since and only syntax-checked. CI does not run on this branch.
 
 ## 4. Not done
 

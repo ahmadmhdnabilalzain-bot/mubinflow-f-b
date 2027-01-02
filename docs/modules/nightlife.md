@@ -10,6 +10,7 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **Drink credit** of a paid cover or ticket is an amount discount on a bill, capped to its drink lines.
 - **Bar tabs** are orders. A card hold is its own small interface (`CardHold`): staff pre-authorise on their terminal and type the code, or a practice one in development.
 - **A walk-out** is invoiced in full with its full VAT, because it was served. The hold is taken as a card payment; the rest goes on account as a debt. It is then collected (cash or card) or written off by a manager to "Bills never paid (bad debts)". The invoice never changes.
+- **A wrong walk-out bill** is corrected like any other, by a credit note (from the invoice, or a refund at the till). The debt comes down by what the note takes off the account, in the same step; what the card already paid is owed back. A debt already collected or written off is closed and its bill stays as it is. It is corrected on the server of the venue.
 - **VAT relief** on a written-off debt is off by default. When the owner chooses it, write-offs are listed with the first day (six months after the supply) and whether the guest was told. Nothing changes a VAT return: the accountant enters the claim. Source and confidence are in `uae-rules/bad-debt.ts` (secondary summaries only; the FTA pages could not be opened).
 - **Bottle packages** are set menus the owner marks. Stock is taken per bottle and mixer by their recipes, and the price counts towards a minimum spend. The rest of a bottle is kept from the tab or table.
 - **The dishes charges are sold as** (entry, top-up, deposit kept) make themselves, on a staff-only menu, the first time somebody who plans nights opens Night settings.
@@ -28,6 +29,11 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **A drink token** is one drink: a line of one, priced up to the Night settings limit (AED 100 to start), never a package. Bottles go through a manager's comp and its money limit.
 - **A cover with drink credit needs a wristband number** at the door: the credit is found by it.
 
+- **Online tickets** (`/tickets/<branch>`): a published ticketed night can have kinds of ticket with a price and places. A buyer's places are held for 35 minutes on an ordinary bill with a pay-by time, and come back if unpaid. The door code is worked out from the ticket (nothing that opens the door is stored) and typed or scanned into the door's search box. Giving the whole price back on the invoice voids the ticket. A branch with its own server cannot sell online, as with other online payments.
+- **Minimum spend at the till:** no money is taken for a table short of its minimum until the difference is charged or a manager lets it go with a reason. Bookings with a minimum are held to the same.
+- **Given away:** comps, tokens, staff discounts and prices brought down count against one nightly limit per person who allowed them.
+- **Closing:** card holds typed by hand show as unconfirmed, with notices saying what to take or release. Tabs from last night are settled, carried over or written off before a drawer closes. At night venues, money taken after closing into last night's open shift belongs to that night.
+
 ## Decisions
 
 - Entry age comes from `doorAge` in uae-rules: 21 everywhere. Ras Al Khaimah's reported 18 only when the owner ticks it.
@@ -43,5 +49,6 @@ All tables are `'up'` with a branch. The door, bar, tables, cloakroom and shisha
 
 - No card hold through a payment company. `setCardHold` is the place for a connected terminal.
 - A debt collected after it was written off has no screen; the accountant books it.
-- No bottle presentation, no printed tickets or tokens, no online ticket sales.
+- No bottle presentation, no printed tickets or tokens.
+- Online tickets: a guest cannot cancel by themselves, and nothing is sent to their phone (the page with the code is what they keep). A called-off night's tickets are refunded one by one from their invoices.
 - No age prompt when alcohol is added on the order screen.

@@ -168,13 +168,21 @@ export async function cancelOnline(ctx: Ctx, id: string): Promise<Attempt['state
  * Bills of this branch on which a card or a page may or may not have taken money, so that nobody takes it a
  * second time before somebody has looked.
  */
-export async function billsInDoubt(ctx: Ctx): Promise<Set<string>> {
+export async function billsInDoubt(ctx: Ctx): Promise<Map<string, { amountFils: number; at: string }[]>> {
   const rows = await ctx.tx
     .selectFrom('payments.attempt')
-    .select('checkId')
+    .select(['checkId', 'amountFils', 'tipFils', 'startedAt'])
     .where('branchId', '=', ctx.branch)
     .where('state', '=', 'in_doubt')
     .where('checkId', 'is not', null)
+    .orderBy('startedAt')
     .execute()
-  return new Set(rows.map((r) => r.checkId as string))
+  const bills = new Map<string, { amountFils: number; at: string }[]>()
+  for (const row of rows) {
+    const id = row.checkId as string
+    // What the machine was asked for, the tip with it.
+    const attempt = { amountFils: row.amountFils + row.tipFils, at: row.startedAt }
+    bills.set(id, [...(bills.get(id) ?? []), attempt])
+  }
+  return bills
 }

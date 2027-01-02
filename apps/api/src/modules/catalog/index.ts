@@ -1,5 +1,6 @@
 import type { AppModule } from '../../platform/module.ts'
 import { on } from '../../platform/module.ts'
+import { describeCatalogApprovals } from './application/approval-subjects.ts'
 import { endExpired } from './application/availability.ts'
 import { applyDueChanges } from './application/items-edit.ts'
 import { noteStock } from './application/stock-follow.ts'
@@ -22,7 +23,7 @@ export { bareLibraryItems, getItem, setItemPicture, setItemStatus, updateItem } 
 export { pictureService } from './application/made-pictures.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
-export { archivePriceRule, savePriceRule } from './application/prices.ts'
+export { applyPrices, archivePriceRule, previewPrices, savePriceRule } from './application/prices.ts'
 export {
   addOrderCode,
   couponByCode,
@@ -30,6 +31,7 @@ export {
   type OfferLine,
   offerDiscountIds,
   offersFor,
+  offersMayMatter,
   recordUses,
 } from './application/promotions.ts'
 export {
@@ -46,6 +48,8 @@ export { type HouseStyle, picturePrompt, STYLE_VERSION } from './domain/house-st
 export { type LineRequest, lineAmount } from './domain/selection.ts'
 export { makePictures, type PictureProvider, setImageFetch } from './infrastructure/image-maker.ts'
 export { setTranslator, type Translator } from './infrastructure/translator.ts'
+
+describeCatalogApprovals()
 
 export const catalogModule: AppModule = {
   name: 'catalog',

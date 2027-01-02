@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import {
   Channel,
@@ -14,6 +15,7 @@ import {
   paged,
 } from '../shared/fields.ts'
 import { Allergen, FoodTag } from '../shared/food.ts'
+import { WalletLinks } from '../shared/wallet.ts'
 
 /** Public contract of the guests module: endpoints, schemas and types. */
 
@@ -440,6 +442,45 @@ export const Audience = z.union([
 ])
 export type Audience = z.infer<typeof Audience>
 
+/** What one sentence of the owner asks for. */
+export const AssistantKind = z.enum([
+  'quiet_day',
+  'new_dish',
+  'bring_back',
+  'birthdays',
+  'lunch',
+  'thank_regulars',
+  'general',
+])
+export type AssistantKind = z.infer<typeof AssistantKind>
+
+export const AssistantProposal = z.object({
+  kind: AssistantKind,
+  /** 0 is Sunday. Null: no day is meant. */
+  weekday: z.int().nullable(),
+  /** Average takings of that weekday, and of the other days, over the last eight weeks. */
+  dayFils: z.int().nullable(),
+  otherDaysFils: z.int().nullable(),
+  audience: Audience,
+  channel: z.enum(['sms', 'whatsapp', 'email']),
+  sendAt: IsoDateTime,
+  messageEn: z.string(),
+  messageAr: z.string(),
+  /** Those of the audience who agreed and can be reached. The owner takes out whom they like. */
+  people: z.array(z.object({ id: Id, name: z.string(), language: Language })),
+  /** Whether a language model is ready to word it differently. */
+  canDraft: z.boolean(),
+  approvalConfirmed: z.boolean(),
+})
+export type AssistantProposal = z.infer<typeof AssistantProposal>
+
+export const AssistantDraft = z.object({
+  state: z.enum(['waiting', 'done', 'failed']),
+  messageEn: z.string().nullable(),
+  messageAr: z.string().nullable(),
+})
+export type AssistantDraft = z.infer<typeof AssistantDraft>
+
 export const CampaignInput = z.object({
   name: Name,
   audience: Audience,
@@ -447,6 +488,12 @@ export const CampaignInput = z.object({
   messageEn: short(600).min(1),
   messageAr: short(600).min(1),
   sendAt: IsoDateTime,
+  /** What the owner asked the assistant for. */
+  goal: short(300).nullish(),
+  /** Only these of the audience: the people the owner approved. Left out, the whole audience. */
+  guestIds: z.array(Id).min(1).max(2_000).nullish(),
+  /** This share is left unwritten, to count what the message brought against them. */
+  holdoutPercent: z.int().min(0).max(50).nullish(),
 })
 export type CampaignInput = z.infer<typeof CampaignInput>
 export const Campaign = CampaignInput.extend({
@@ -458,6 +505,19 @@ export const Campaign = CampaignInput.extend({
   /** Visits and spend by recipients in the seven days after. */
   visits: z.int(),
   spendFils: z.int(),
+  /** Those written to beside those held back, over the same seven days. Null when nobody was held back. */
+  comparison: z
+    .object({
+      written: z.int(),
+      writtenCame: z.int(),
+      writtenSpendFils: z.int(),
+      held: z.int(),
+      heldCame: z.int(),
+      heldSpendFils: z.int(),
+      /** False while the seven days are still running. */
+      complete: z.boolean(),
+    })
+    .nullable(),
 })
 export type Campaign = z.infer<typeof Campaign>
 
@@ -485,8 +545,31 @@ export const Feedback = z.object({
   handledAt: IsoDateTime.nullable(),
   /** Credit put on the guest's account to make up for the visit. */
   offerFils: z.int().nullable(),
+  /** A review on a public site, which can be answered there. */
+  public: z.boolean(),
+  authorName: z.string().nullable(),
+  /** The answer that stands ready for a person to read, change and approve. */
+  suggestion: z.string().nullable(),
+  replyText: z.string().nullable(),
+  replyBy: z.string().nullable(),
+  replyApprovedAt: IsoDateTime.nullable(),
+  /** Null while it is on its way. */
+  replySentAt: IsoDateTime.nullable(),
+  replyProblem: z.string().nullable(),
 })
 export type Feedback = z.infer<typeof Feedback>
+
+export const ReviewSettings = z.object({
+  provider: z.string().nullable(),
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
+  companies: z.array(ConnectorInfo),
+  fetchedAt: IsoDateTime.nullable(),
+  /** The site could not be read last time. */
+  problem: z.string().nullable(),
+})
+export type ReviewSettings = z.infer<typeof ReviewSettings>
 
 export const ImportRow = z.object({
   name: short(200),
@@ -588,6 +671,14 @@ export const MySubscription = z.object({
   usesLeft: z.int(),
 })
 export type MySubscription = z.infer<typeof MySubscription>
+
+export const PauseRules = z.object({
+  /** A pause lasts at least this many days before it can be taken up again. */
+  minDays: z.int().min(0).max(90),
+  /** Pauses of one subscription in twelve months. */
+  perYear: z.int().min(0).max(52),
+})
+export type PauseRules = z.infer<typeof PauseRules>
 
 export const guestsApi = {
   list: endpoint({
@@ -830,6 +921,39 @@ export const guestsApi = {
     only: 'cloud',
     response: z.object({ items: z.array(Campaign), settings: MarketingSettings }),
   }),
+  assistantPropose: endpoint({
+    method: 'POST',
+    path: '/guests/assistant',
+    summary: 'Propose whom to write to, what and when, from one sentence',
+    access: 'guests.marketing',
+    wholeCompany: true,
+    only: 'cloud',
+    body: z.object({
+      goal: short(300).min(2),
+      channel: z.enum(['sms', 'whatsapp', 'email']).optional(),
+    }),
+    response: AssistantProposal,
+  }),
+  assistantDraft: endpoint({
+    method: 'POST',
+    path: '/guests/assistant/drafts',
+    summary: 'Ask the language model to word the message',
+    access: 'guests.marketing',
+    wholeCompany: true,
+    only: 'cloud',
+    body: z.object({ goal: short(300).min(2), offer: short(200).optional() }),
+    response: z.object({ id: Id }),
+  }),
+  assistantDraftState: endpoint({
+    method: 'GET',
+    path: '/guests/assistant/drafts/:id',
+    summary: 'How the wording asked for is coming along',
+    access: 'guests.marketing',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    response: AssistantDraft,
+  }),
   createCampaign: endpoint({
     method: 'POST',
     path: '/guests/campaigns',
@@ -894,6 +1018,52 @@ export const guestsApi = {
       rating: z.int().min(1).max(5),
       comment: optional(1000),
     }),
+    response: Ok,
+  }),
+  reviewSettings: endpoint({
+    method: 'GET',
+    path: '/guests/reviews/account',
+    summary: 'The review site this branch is connected to',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    only: 'cloud',
+    response: ReviewSettings,
+  }),
+  saveReviewAccount: endpoint({
+    method: 'PUT',
+    path: '/guests/reviews/account',
+    summary: 'Connect or remove a review site',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    only: 'cloud',
+    secret: true,
+    body: z.object({ provider: z.string().max(40).nullable(), fields: ConnectorValues.default({}) }),
+    response: Ok,
+  }),
+  fetchReviews: endpoint({
+    method: 'POST',
+    path: '/guests/reviews/fetch',
+    summary: 'Read the newest public reviews now',
+    access: 'guests.edit',
+    scope: 'branch',
+    only: 'cloud',
+    response: Ok,
+  }),
+  draftReviewReply: endpoint({
+    method: 'POST',
+    path: '/guests/feedback/:id/draft',
+    summary: 'Ask the assistant for an answer to a review',
+    access: 'guests.edit',
+    params: IdParams,
+    response: Ok,
+  }),
+  replyToReview: endpoint({
+    method: 'POST',
+    path: '/guests/feedback/:id/reply',
+    summary: 'Approve the answer to a public review',
+    access: 'guests.edit',
+    params: IdParams,
+    body: z.object({ text: short(1500).min(2) }),
     response: Ok,
   }),
   handleFeedback: endpoint({
@@ -1046,7 +1216,8 @@ export const guestsApi = {
         .trim()
         .regex(/^\d{6}$/),
     }),
-    response: z.object({ confirmed: z.boolean() }),
+    /** The member card for the phone's wallet, once the number is proven. */
+    response: z.object({ confirmed: z.boolean(), wallet: WalletLinks.optional() }),
   }),
   guestFeedback: endpoint({
     method: 'POST',
@@ -1091,6 +1262,22 @@ export const guestsApi = {
     body: MealPlanInput,
     response: Ok,
   }),
+  pauseRules: endpoint({
+    method: 'GET',
+    path: '/guests/pause-rules',
+    summary: 'How short and how often a subscription may pause',
+    access: 'payments.take',
+    response: PauseRules,
+  }),
+  savePauseRules: endpoint({
+    method: 'PUT',
+    path: '/guests/pause-rules',
+    summary: 'Change how short and how often a subscription may pause',
+    access: 'guests.credit',
+    wholeCompany: true,
+    body: PauseRules,
+    response: Ok,
+  }),
   subscriptions: endpoint({
     method: 'GET',
     path: '/guests/subscriptions',
@@ -1116,6 +1303,16 @@ export const guestsApi = {
     limit: { max: 60, minutes: 60 },
     params: z.object({ token: short(60) }),
     response: MySubscription,
+  }),
+  myPlanWallet: endpoint({
+    method: 'GET',
+    path: '/guest/meal-plan/:token/wallet',
+    summary: 'A subscription as a card for the guest’s wallet',
+    access: 'public',
+    limit: { max: 60, minutes: 60 },
+    secret: true,
+    params: z.object({ token: short(60) }),
+    response: WalletLinks,
   }),
   changeSubscription: endpoint({
     method: 'POST',

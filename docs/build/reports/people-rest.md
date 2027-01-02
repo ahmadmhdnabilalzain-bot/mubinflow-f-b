@@ -100,3 +100,34 @@ Still not met: `demo.test.ts` is not under 45 s. Translations are machine-made.
 One merge earlier (`baca026d`), `e2e/ordering.spec.ts` "a lost answer does not order twice" failed about one run in three: the wanted time stood both above the order and in the phone panel. Stage-4 has since removed the second one.
 
 A local database that ran `2551_upkeep_recover.sql` before it was edited refuses to start. The file is not on `main`, so only working copies are affected: make a new database.
+
+## Extras E28 to E31 and the rota drag fault (2 January 2027)
+
+| What | Proof |
+| --- | --- |
+| E30: an open swap shows what it would break, overtime, rest and the wage change; anything forbidden needs the manager's accept | `domain/swap.test.ts`, `people.test.ts`, `e2e/people.spec.ts` |
+| E29: each person sees how this month's tips and service charge are split and their own part | `people.test.ts`, `e2e/people.spec.ts` |
+| E28: a one-minute lesson after an order entered by mistake, or from the manager | `people.test.ts`, `e2e/people.spec.ts` |
+| E31: notes between staff, put into the reader's language by the company's model, the original beside it | `notes.test.ts`, `e2e/ai.spec.ts` |
+| Rota: a tap on a shift's handle could open the shift, because rows grew before the tap's click arrived | 20 repeats under load: 3 and 1 failures before, none after; `e2e/people.spec.ts` checks that nothing moves |
+
+Not done: a missed upsell brings no lesson by itself (nothing records what was offered); order line notes are not translated (they can hold a guest's name and allergy); the staff-language texts are machine-made and unread by a speaker; no call has reached a real provider.
+
+| Run | Code | Result |
+| --- | --- | --- |
+| `pnpm test` | `12124f57` | 460 files, 3560 tests passed |
+| `pnpm build` | `12124f57`, `066fa21d` | passed |
+| `pnpm e2e` (all) | `12124f57` | 382 passed, 2 failed, both in `ordering.spec.ts` |
+| ordering, people and AI journeys | `066fa21d` (newest stage-5) | 47 passed, 1 failed: `ordering.spec.ts:946`, whose `/Latte/` now matches the till's "One more Latte" and "One less Latte" too |
+| `deploy/test.sh` | `df507a90` | "All good" |
+
+## Second sweep rows 31, 32, 41 and extra E11
+
+| Gap | There already | To build, and built | Proof |
+| --- | --- | --- | --- |
+| 31: two-way team chat with shift messages | Announcements with read marks; translated notes (E31) | Messages to a day's shift, answers to one person, alerts only for those at work now, each readable in the reader's language | `notes.test.ts`, `domain/on-shift.test.ts`, `e2e/people.spec.ts`, `ai.spec.ts` |
+| 32: help from the venue's own procedures, printer and sign-in faults | Help texts per page; device health | Procedures written by managers, searched without a model; guided printer and sign-in checks with the live venue computer state; answers only from the procedures when a model is on | `help.test.ts`, `domain/help.test.ts`, `e2e/people.spec.ts` |
+| 41: job posting and applicants | Nothing (staff import only) | Opening with a public link, short form with agreement, list, hire into a staff file, details sealed and deleted after a chosen time | `hiring.test.ts`, `e2e/people.spec.ts` |
+| E11: briefing before service (insights did not have it) | Bookings, guest profiles, feedback | "Who is coming today": table, occasion, allergies, regulars, VIP, do-not-serve, last unhappy visit; printable | `reservations.test.ts` "who is coming today", `e2e/people.spec.ts` |
+
+Not done: no post is placed on job sites; the procedure search works in the language the procedures are written in; the printer check reports the venue computer, not each printer's own state; staff-language texts are machine-made; no call has reached a real provider.

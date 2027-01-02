@@ -1,10 +1,13 @@
+import type { PurchaseOrder } from '@mubinflow/contracts'
 import { purchasingApi, type TonightOrder } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
 import {
+  AlreadySaved,
   Button,
   Card,
   EmptyState,
@@ -104,10 +107,17 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
   const format = useFormat()
   const errorText = useErrorText('purchasing')
   const { can } = useSession()
+  const supplierId = order.supplier?.id
+  const sending = `order:${supplierId ?? 'new'}`
+  const [changed, setChanged] = useState(false)
+  const [kept, setKept] = useState<PurchaseOrder | null>(null)
   const save = useAction(purchasingApi.createOrder, {
     refreshes: [purchasingApi.tonight, purchasingApi.orders, purchasingApi.suggestions],
+    onDone: (made) => {
+      sendingDone(sending)
+      if (made.again && changed) setKept(made)
+    },
   })
-  const supplierId = order.supplier?.id
   const priced = order.lines.every((l) => l.priceFils > 0)
   return (
     <Card title={title}>
@@ -145,7 +155,15 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
           {errorText(save.error)}
         </p>
       )}
-      {save.isSuccess ? (
+      {kept ? (
+        <AlreadySaved
+          title={t('orders.already', { number: kept.number })}
+          lines={kept.lines.map(
+            (l) =>
+              `${t('orders.packs', { count: l.packs / 1_000, pack: l.packName })}: ${name({ name: l.ingredientName, nameAr: l.ingredientNameAr })}`,
+          )}
+        />
+      ) : save.isSuccess ? (
         <p role="status" className="flex flex-wrap items-center gap-3">
           {t(save.data.status === 'awaiting_approval' ? 'orders.waiting' : 'tonight.made')}
           <LinkButton size="sm" variant="secondary" to="/purchasing/orders">
@@ -158,22 +176,23 @@ function Order({ order, title }: { order: TonightOrder; title: string }) {
         priced && (
           <Button
             busy={save.isPending}
-            onClick={() =>
-              save.mutate({
-                body: {
-                  supplierId,
-                  expectedOn: order.arrivesOn,
-                  note: null,
-                  lines: order.lines.map(({ ingredientId, packName, packQty, packs, priceFils }) => ({
-                    ingredientId,
-                    packName,
-                    packQty,
-                    packs,
-                    priceFils,
-                  })),
-                },
-              })
-            }
+            onClick={() => {
+              const said = {
+                supplierId,
+                expectedOn: order.arrivesOn,
+                note: null,
+                lines: order.lines.map(({ ingredientId, packName, packQty, packs, priceFils }) => ({
+                  ingredientId,
+                  packName,
+                  packQty,
+                  packs,
+                  priceFils,
+                })),
+              }
+              const form = formKey(sending, said)
+              setChanged(form.changed)
+              save.mutate({ body: { ...said, sendingKey: form.key } })
+            }}
           >
             {t('orders.save', { amount: format.money(order.totalFils) })}
           </Button>

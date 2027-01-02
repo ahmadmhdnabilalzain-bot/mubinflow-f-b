@@ -1,7 +1,7 @@
 import type { Order } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { addDiscount, orderView, removeDiscount, setPrice } from '../../ordering/index.ts'
-import { topUpPrice } from '../domain/rules.ts'
+import { minimumSpend, topUpPrice } from '../domain/rules.ts'
 import { ownDiscountFils } from './follow-sums.ts'
 import { followGiven } from './given.ts'
 import { readSettings } from './shared.ts'
@@ -148,7 +148,6 @@ async function followMinimum(ctx: Ctx, orderId: string): Promise<void> {
 
 /** Runs after anything on an order changed. Credit first: the minimum counts it. */
 export async function followOrder(ctx: Ctx, orderId: string): Promise<void> {
-  await followGiven(ctx, orderId, () => orderView(ctx, orderId))
   // Every change to every order comes here, most of them in venues with no night at all: ask little of those.
   const { ours } = await ctx.tx
     .selectNoFrom((eb) =>
@@ -160,13 +159,75 @@ export async function followOrder(ctx: Ctx, orderId: string): Promise<void> {
               .selectFrom('nightlife.vipBooking')
               .select('id')
               .where('orderId', '=', orderId)
-              .where('shortfall', '=', 'charged'),
+              // A top-up follows its bill; a seated party's minimum also follows it to another table.
+              .where((b) => b.or([b('shortfall', '=', 'charged'), b('status', '=', 'seated')])),
+          ),
+          // A discount on the whole bill is worth more as more is ordered.
+          eb.exists(
+            eb
+              .selectFrom('nightlife.comp')
+              .select('id')
+              .where('orderId', '=', orderId)
+              .where('kind', '=', 'discount'),
           ),
         ])
         .as('ours'),
     )
     .executeTakeFirstOrThrow()
   if (!ours) return
+  await followTable(ctx, orderId)
+  await followGiven(ctx, orderId, () => orderView(ctx, orderId))
   await giveBackCredit(ctx, orderId, await orderView(ctx, orderId))
   await followMinimum(ctx, orderId)
+}
+
+/** The party changed tables: their minimum goes with them, never lowered, and the table they left is free again. */
+async function followTable(ctx: Ctx, orderId: string): Promise<void> {
+  const booking = await ctx.tx
+    .selectFrom('nightlife.vipBooking')
+    .select(['id', 'eventId', 'tableId', 'covers', 'minSpendFils'])
+    .where('orderId', '=', orderId)
+    .where('status', '=', 'seated')
+    .executeTakeFirst()
+  if (!booking) return
+  const { tableIds } = await orderView(ctx, orderId)
+  const [first] = tableIds
+  if (!first || (booking.tableId !== null && tableIds.includes(booking.tableId))) return
+  const { eventId } = booking
+  // A booking with a minimum on an evening without a night has no table prices: it only changes tables.
+  if (!eventId) {
+    await ctx.tx
+      .updateTable('nightlife.vipBooking')
+      .set({ tableId: first })
+      .where('id', '=', booking.id)
+      .execute()
+    return
+  }
+  const prices = await ctx.tx
+    .selectFrom('nightlife.tablePrice')
+    .select(['tableId', 'minSpendFils', 'perPerson'])
+    .where('eventId', '=', eventId)
+    .where('tableId', 'in', tableIds)
+    .execute()
+  const target = prices[0]?.tableId ?? first
+  await ctx.lock(`nightlife.table:${eventId}:${target}`)
+  // Another party holds that table: this one keeps its own record rather than taking theirs over.
+  const held = await ctx.tx
+    .selectFrom('nightlife.vipBooking')
+    .select('id')
+    .where('eventId', '=', eventId)
+    .where('tableId', '=', target)
+    .where('status', 'in', ['booked', 'seated'])
+    .executeTakeFirst()
+  if (held) return
+  const price = prices.find((p) => p.tableId === target)
+  await ctx.tx
+    .updateTable('nightlife.vipBooking')
+    .set({
+      tableId: target,
+      minSpendFils: Math.max(booking.minSpendFils, price ? minimumSpend(price, booking.covers) : 0),
+    })
+    .where('id', '=', booking.id)
+    .execute()
+  await ctx.live('nightlife', { id: eventId })
 }

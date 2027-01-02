@@ -2,6 +2,7 @@ import { inboxApi, paymentsApi, giftPublicApi as shop } from '@mubinflow/contrac
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { books, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import { unzip } from '../../../test/wallet-zip.ts'
 import { deliverOutbox } from '../inbox/index.ts'
 import { testOutbox } from '../inbox/infrastructure/providers.ts'
 
@@ -89,12 +90,19 @@ describe('buying for a friend', () => {
     const { payUrl } = await buy(body)
     await settle()
     expect(await status(body.requestId)).toMatchObject({ state: 'waiting', code: null })
+    await expect(
+      t.anonymous().call(shop.wallet, { params: { ...branch(), id: body.requestId } }),
+    ).rejects.toMatchObject({ status: 404 })
     expect(toFriend()).toHaveLength(0)
 
     await payOnline(t, payUrl)
     await settle()
     const done = await status(body.requestId)
     expect(done).toMatchObject({ state: 'paid', friendName: 'Omar', amountFils: 10_000 })
+    const wallet = await t.anonymous().call(shop.wallet, { params: { ...branch(), id: body.requestId } })
+    const pass = unzip(wallet.apple ?? '')['pass.json']?.toString() ?? ''
+    expect(pass).toContain(done.code ?? 'no code')
+    expect(pass).toContain('AED 100.00')
     expect(done.code).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)
     const cashier = await t.person(company, 'cashier')
     expect(await cashier.call(paymentsApi.giftCard, { body: { code: done.code ?? '' } })).toEqual({
@@ -123,6 +131,9 @@ describe('buying for a friend', () => {
     // The buyer's page shows it for a day.
     t.clock.set('2027-01-02T09:00:00Z')
     expect((await status(body.requestId)).code).toBeNull()
+    await expect(
+      t.anonymous().call(shop.wallet, { params: { ...branch(), id: body.requestId } }),
+    ).rejects.toMatchObject({ status: 404 })
     await expect(buy(body)).rejects.toMatchObject({ code: 'check_paid' })
   })
 

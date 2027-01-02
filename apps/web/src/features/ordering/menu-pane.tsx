@@ -74,6 +74,8 @@ export function MenuPane({
           value={search}
           onKeyDown={(e) => {
             if (e.key !== 'Enter') return
+            // The scanner took this one, as a scale label or a guest's card: what it typed here is not a search.
+            if (e.defaultPrevented) return setSearch('')
             e.preventDefault()
             const first = found.find((i) => !i.soldOut)
             // A scanner ends what it read with Enter: its number is the first found.
@@ -81,8 +83,11 @@ export function MenuPane({
               onPick(first)
               setSearch('')
             } else if (!needle) onDone?.()
+            // Nothing matches: what is typed or scanned next takes its place instead of joining it.
+            else e.currentTarget.select()
           }}
           onChange={(e) => setSearch(e.target.value)}
+          data-scans
           placeholder={t('menu.search')}
           className="min-h-14 w-full rounded-control border border-line bg-surface ps-12 pe-4 text-lg"
         />

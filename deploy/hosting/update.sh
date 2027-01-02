@@ -50,6 +50,8 @@ away
 # The others follow: they serve nobody's requests.
 others='bridge backup'
 [[ $(setting COMPOSE_PROFILES) != *ship* ]] || others="$others ship"
+# Extra processes must not go on working with the version before.
+[[ $(setting MF_EXTRA_APPS) != [1-9]* ]] || others="$others more"
 # shellcheck disable=SC2086
 docker compose up -d --no-deps $others >/dev/null
 echo "Now serving $new. To go back: ./hosting/update.sh $old"

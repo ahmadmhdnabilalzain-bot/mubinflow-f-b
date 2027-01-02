@@ -51,7 +51,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 33 | 21 | 12 | 0 | 0 |
+| Customer requests (PLAN section 2) | 35 | 23 | 12 | 0 | 0 |
 | Authority rules (PLAN section 3) | 73 | 62 | 11 | 0 | 0 |
 | Venue type features (PLAN section 4) | 54 | 46 | 8 | 0 | 0 |
 
@@ -267,7 +267,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13.5 | M | Fast bar mode: two-tap, repeat round, low light | done | web:pages/pos/bar (one tap on a drink, "Same again", dark theme); e2e/nightlife.spec.ts | Drinks that need a choice are ordered on the order screen |
 | 7.13.6 | S | Minimum spend with live meter and shortfall | done | web:pages/pos/vip, features/nightlife/order-meter.tsx; nightlife.test "shows what is left of the minimum and charges the shortfall"; e2e/nightlife.spec.ts | Measured against the bill total |
 | 7.13.7 | S | Bottle service, leftover bottle storage | done | web:features/nightlife/packages.tsx; nightlife.test "sells a package in one go with its mixers..." (stock per bottle, minimum spend); leftovers in pos/cloakroom; the floor is told to bring each bottle out; e2e/nightlife.spec.ts | A package is a set menu the owner marks. The presentation itself (sparklers) is what staff do when told |
-| 7.13.8 | S | Cover charge, tickets, credit, wristbands, re-entry | done | api:nightlife/application/door.ts; nightlife.test "charges the cover on a bill...", "sells entry tickets..."; web:pages/pos/door | Tickets are sold by staff only, not online. A guest let in on a cover or ticket without a wristband number gets no drink credit (door.ts) |
+| 7.13.8 | S | Cover charge, tickets, credit, wristbands, re-entry | done | api:nightlife/application/door.ts; nightlife.test "charges the cover on a bill...", "sells entry tickets..."; web:pages/pos/door | Sold at the door and on the venue's own page (nightlife/tickets.test.ts; e2e/tickets.spec.ts). A guest let in on a cover or ticket without a wristband number gets no drink credit (door.ts) |
 | 7.13.9 | S | Guest list, door check-in, headcount | done | web:pages/pos/door; nightlife.test "counts people, keeps to capacity...", "follows the guest list...", "refuses an admission without an ID..."; e2e/nightlife.spec.ts | |
 | 7.13.10 | S | Promoter and host commission | done | web:pages/console/nights (promoters), night-detail Profit tab; nightlife.test "follows the guest list..." | Commission is worked out, not paid or booked |
 | 7.13.11 | S | VIP table map, price by night | done | web:features/nightlife/vip-plan.tsx, pos/vip; night-detail VIP tables tab; e2e/nightlife.spec.ts | Table arrangement is the floor plan; it cannot differ for one night |
@@ -516,7 +516,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 30 | Guest books on the layout, free or not, filters, held while deciding | done | guest/book, reservations/application/plan.ts | Yes: e2e/venue-booking; layout-booking.test "lets only one of many who tap the same table at once have it"; two-servers.test "picking a table" | Never used by a real guest |
 | 31 | Minimum spend, deposit or full prepayment by table, time, party, event night | done | reservations/domain/spend.ts, booking settings | Yes: layout-booking.test "a minimum spend, a deposit or everything ahead"; spend.test | Online payment only tried with the practice gateway. Age questions and VAT on a kept fee want a lawyer's and tax agent's look |
 | 32 | Guest's page after booking: table, pictures, map, calendar, move; staff move with a message | done | guest/booking, reservation dialog | Yes: e2e/venue-booking | The message reaches the guest as the usual "booking changed" message, with the words on their page |
-| 33 | Order and pay ahead with the booking | partly | ordering/application/ahead.ts, reservations/application/ahead.ts, features/reservations/order-ahead.tsx | Partly: order-ahead.test (kitchen only once paid, held to the time, allergy, minimum spend, refund rule); e2e/venue-booking "a booked guest orders ahead" | No alcohol, shisha or set menus; money is given back by hand; kitchen load not counted; nobody is told when a dish runs out; the tax moment wants a tax agent |
+| 33 | Order and pay ahead with the booking | partly | ordering/application/ahead.ts, reservations/application/ahead.ts, features/reservations/order-ahead.tsx, ahead-staff.tsx | Yes for the journey: order-ahead.test (paid first, held to the time, allergy, minimum spend, refunds by itself, cannot serve, alcohol held for ID, busy kitchen); e2e/venue-booking | A dish running out is not noticed by itself: staff say it on the booking. No review is asked after the visit. Refunds only tried with the practice gateway. Alcohol ahead and the tax moment want a lawyer and a tax agent |
+| 34 | Join the waiting list from one's own phone by a code at the door | done | reservations onlineWait, guest/wait, booking settings code | Yes: queue.test; e2e/venue-booking | The page shows the turn by asking again every 15 seconds; no message is sent unless the host presses the usual one |
+| 35 | Set menu, cake or bottle added while booking | done | booking rules aheadExtras, features/reservations/extras.tsx, order-ahead card | Yes: order-ahead.test; e2e/venue-booking | Paid on the screen after booking (after the deposit, where one is asked). Set menus that ask for several dishes in one step are left to the table |
 
 ## Authorities (PLAN section 3)
 

@@ -646,7 +646,7 @@ describe('bar tabs', () => {
     await expect(
       waiter.call(nightlifeApi.walkOut, { params: { id: c.tab.id }, body: {} }),
     ).rejects.toMatchObject({ status: 403 })
-    expect(await c.walkOut()).toEqual({ capturedFils: 30_000, outstandingFils: 50_000 })
+    expect(await c.walkOut()).toMatchObject({ capturedFils: 30_000, outstandingFils: 50_000 })
     const order = await c.order()
     expect(order).toMatchObject({ status: 'closed', openFils: 0, discounts: [] })
     expect(order.totals).toMatchObject({ totalFils: 80_000, vatFils: VAT })
@@ -703,17 +703,89 @@ describe('bar tabs', () => {
     expect((await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })).walkoutFils).toBe(0)
   })
 
-  it('does not credit a walked-out bill from the back office, which would take the money off twice', async () => {
+  /** Two bottles served, AED 300 held on the card, and the guest gone. */
+  const twoBottles = async () => {
     const c = await walkedOut(30_000)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: c.tab.id },
+      body: { menuItemId: c.menu.items.bottle },
+    })
     await c.walkOut()
     await t.drainEvents()
     const { items } = await c.owner.call(taxApi.listInvoices, { query: {} })
-    await expect(
+    const invoiceId = items[0]?.id ?? ''
+    const { invoice } = await c.owner.call(taxApi.getInvoice, { params: { id: invoiceId } })
+    const credit = (lineIds: string[] | null, refundId: string = crypto.randomUUID()) =>
       c.owner.call(paymentsApi.creditInvoice, {
-        params: { id: items[0]?.id ?? '' },
-        body: { refundId: crypto.randomUUID(), reason: 'Disputed' },
-      }),
-    ).rejects.toMatchObject({ code: 'walked_out_bill' })
+        params: { id: invoiceId },
+        body: {
+          refundId,
+          reason: 'Never served',
+          lines: lineIds?.map((lineId) => ({ lineId })) ?? null,
+        },
+      })
+    const walkouts = async () =>
+      (await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })).walkoutFils
+    return { ...c, lines: invoice.lines.map((l) => l.lineId), credit, walkouts }
+  }
+
+  it('takes a wrong bottle off a walk-out: the credit note and the debt move together', async () => {
+    const c = await twoBottles()
+    const refundId = crypto.randomUUID()
+    expect(await c.credit([c.lines[0] as string], refundId)).toMatchObject({ owedFils: 0 })
+    // Sent again: the debt comes down once.
+    await c.credit([c.lines[0] as string], refundId)
+    expect(await c.walkouts()).toBe(50_000)
+    let acc = await account(c.company)
+    expect(acc('Owed by account customers')).toBe(50_000)
+    // AED 76.19 was inside two bottles and the credit note takes 38.10 of it back.
+    expect(acc('VAT collected on sales')).toBe(-3_809)
+    expect(await c.owner.call(nightlifeApi.tabs)).toMatchObject([
+      { status: 'walked_out', walkoutFils: 50_000 },
+    ])
+    // What is left is collected as before.
+    await c.owner.call(nightlifeApi.collectDebt, {
+      params: { id: c.tab.id },
+      body: { paymentId: crypto.randomUUID(), method: 'card' },
+    })
+    acc = await account(c.company)
+    expect(acc('Owed by account customers')).toBe(0)
+    expect(acc('Card payments on the way to the bank')).toBe(80_000)
+  })
+
+  it('cancels the debt when the whole walk-out bill was wrong, and owes back what the card paid', async () => {
+    const c = await twoBottles()
+    expect(await c.credit(null)).toMatchObject({ owedFils: 30_000 })
+    const acc = await account(c.company)
+    expect(acc('Owed by account customers')).toBe(0)
+    expect(acc('VAT collected on sales')).toBe(0)
+    expect(await c.walkouts()).toBe(0)
+    expect(await c.owner.call(nightlifeApi.tabs)).toEqual([])
+    await expect(c.owner.call(nightlifeApi.writeOff, { params: { id: c.tab.id } })).rejects.toMatchObject({
+      code: 'tab_not_walked_out',
+    })
+  })
+
+  it('moves the debt too when the money is given back at the till', async () => {
+    const c = await twoBottles()
+    await c.owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 0 } })
+    const { items } = await c.owner.call(taxApi.listInvoices, { query: {} })
+    await c.owner.call(paymentsApi.refund, {
+      params: { id: items[0]?.id ?? '' },
+      body: {
+        refundId: crypto.randomUUID(),
+        reason: 'Never served',
+        lines: [{ lineId: c.lines[0] as string }],
+      },
+    })
+    expect(await c.walkouts()).toBe(50_000)
+    expect((await account(c.company))('Owed by account customers')).toBe(50_000)
+  })
+
+  it('does not credit a walk-out whose debt is already paid or written off', async () => {
+    const c = await twoBottles()
+    await c.owner.call(nightlifeApi.writeOff, { params: { id: c.tab.id } })
+    await expect(c.credit(null)).rejects.toMatchObject({ code: 'walk_out_closed' })
   })
 
   it('does not open a walked-out bill again: the debt follows its invoice', async () => {

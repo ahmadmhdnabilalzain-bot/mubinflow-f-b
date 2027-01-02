@@ -1,4 +1,10 @@
-import type { GiftOrderInput, GiftOrderStatus, GiftPage, GiftPageSettings } from '@mubinflow/contracts'
+import type {
+  GiftOrderInput,
+  GiftOrderStatus,
+  GiftPage,
+  GiftPageSettings,
+  WalletLinks,
+} from '@mubinflow/contracts'
 import { GIFT_ONLINE } from '@mubinflow/contracts'
 import { formatAed, normalisePhone } from '@mubinflow/core'
 import type { z } from 'zod'
@@ -7,6 +13,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import { walletLinks } from '../../../platform/wallet/index.ts'
 import { codeForSale, issue } from '../../guests/index.ts'
 import { assertSelling, getBranch, listBrands } from '../../identity/index.ts'
 import { giftCardSender } from '../infrastructure/gift-sender.ts'
@@ -223,4 +230,47 @@ export async function makeGiftCard(ctx: Ctx, attempt: AttemptRow): Promise<strin
     .where('id', '=', order.id)
     .execute()
   return accountId
+}
+
+/** The card just bought, for the buyer's wallet: only while their own page still shows its code. */
+export async function giftWallet(ctx: PublicCtx, branchId: string, id: string): Promise<WalletLinks> {
+  const order = await giftOrderStatus(ctx, branchId, id)
+  if (!order.code) throw notFound('Gift card')
+  const page = await forGuest(ctx, branchId, async (c) => {
+    const branch = await getBranch(c, c.branch)
+    const [brand] = await listBrands(c)
+    const row = await c.tx
+      .selectFrom('payments.giftOrder')
+      .select('language')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()
+    return {
+      name: brand?.name ?? branch.name,
+      nameAr: brand?.nameAr ?? null,
+      color: brand?.color ?? null,
+      language: row.language as 'en' | 'ar',
+    }
+  })
+  const ar = page.language === 'ar'
+  return walletLinks(
+    ctx.services,
+    {
+      kind: 'gift_card',
+      serial: id,
+      venue: ar ? (page.nameAr ?? page.name) : page.name,
+      title: ar ? 'بطاقة هدية' : 'Gift card',
+      language: page.language,
+      color: page.color,
+      barcode: order.code,
+      fields: [
+        {
+          key: 'amount',
+          label: ar ? 'القيمة' : 'Value',
+          value: ar ? `${formatAed(order.amountFils)} د.إ` : `AED ${formatAed(order.amountFils)}`,
+        },
+        { key: 'for', label: ar ? 'إلى' : 'For', value: order.friendName },
+      ],
+    },
+    ctx.now,
+  )
 }

@@ -111,3 +111,51 @@ describe('notes between staff', () => {
     })
   })
 })
+
+describe('team messages', () => {
+  it('ring only those at work now, reach a day’s shift, and can be answered to one person', async () => {
+    // 12:00 in the UAE.
+    t.clock.set('2027-01-05T08:00:00Z')
+    const { company, waiter, cook } = await team()
+    const staff = await company.owner.call(peopleApi.listStaff)
+    const idOf = (name: string) => staff.find((s) => s.name === name)?.id ?? ''
+    const plan = (name: string, day: string) =>
+      company.owner.call(peopleApi.saveShift, {
+        params: { id: newId() },
+        body: {
+          staffId: idOf(name),
+          day,
+          from: '10:00',
+          to: '18:00',
+          job: name === 'waiter' ? 'waiter' : 'cook',
+        },
+      })
+    await plan('waiter', '2027-01-05')
+    await plan('kitchen', '2027-01-06')
+    await company.owner.call(peopleApi.publishWeek, { body: { week: '2027-01-04' } })
+    const write = (body: Record<string, unknown>) =>
+      company.owner.call(peopleApi.writeNote, {
+        body: { id: newId(), lang: 'en', toJob: null, body: 'x', ...body } as never,
+      })
+    const rings = async (client: typeof waiter) =>
+      (await client.call(identityApi.listNotifications, { query: {} })).items.filter(
+        (n) => n.kind === 'people.message',
+      ).length
+    await write({ body: 'Menu changed' })
+    expect([await rings(waiter), await rings(cook)]).toEqual([1, 0])
+    await write({ body: 'Bring your aprons', toDay: '2027-01-06' })
+    const read = async (client: typeof waiter) =>
+      (await client.call(peopleApi.notes, { query: { lang: 'en' } })).map((n) => n.body).sort()
+    expect(await read(cook)).toEqual(['Bring your aprons', 'Menu changed'])
+    expect(await read(waiter)).toEqual(['Menu changed'])
+    expect(await rings(cook)).toBe(0)
+
+    const [asked] = await waiter.call(peopleApi.notes, { query: { lang: 'en' } })
+    const me = await waiter.call(identityApi.me)
+    await cook.call(peopleApi.writeNote, {
+      body: { id: newId(), lang: 'en', toJob: null, body: 'For you only', toUserId: me.user.id },
+    })
+    expect(asked?.fromUserId).toBeTruthy()
+    expect(await read(waiter)).toEqual(['For you only', 'Menu changed'])
+  })
+})

@@ -3,6 +3,14 @@
 **Floor** (`modules/floor`): areas, tables, waiter sections and the QR card of each table.
 **Reservations** (`modules/reservations`): bookings by phone, online and by walk-in, the waiting list, the host's day, booking rules and the report.
 
+## Something extra while booking
+
+A venue that takes food ordered ahead picks up to 12 menu items (a set menu, a cake, a bottle) to offer on the booking page. The choice is kept on the guest's phone and opens, already filled, as the order-ahead card of the booking: size, time, the refund rule and payment happen there, so there is one way to pay and one set of checks (allergies, age, minimum spend, refunds). A booking with a deposit pays the table first; the choice waits in the same browser tab. Nothing chosen this way is reserved until it is paid. An item the chosen table or hour does not serve is left out and said so.
+
+## Joining the queue from a phone
+
+Off until the venue switches it on (settings, bookings). The settings page then shows a code for the door (`/book/<branch>/wait`); the public page links to it while the queue is open: from half an hour before the first arrival to the last, on the venue's own hours. A guest gives name, mobile, party size and allergies, and watches how many parties are before them on the booking page until the host presses "ready". Leaving is free. One place per number and day; somebody else's place is never handed to whoever types their number. Over 60 waiting, the phone is told to ask the host. Nothing is sent by message: the guest's page asks again every 15 seconds, and the host's existing "table ready" message still works.
+
 ## How it works
 
 - One change to the bookings of a branch at a time: every use case takes `lockBook` first. So two people cannot both take the last table.
@@ -36,11 +44,12 @@
 
 - Off until the venue switches it on (booking rules) and online payment is connected. A booked guest orders from their own page once the table itself is paid.
 - It is a paid-first guest order (`ordering/application/ahead.ts`) with the moment it is wanted: the kitchen hears of it once paid, and holds it until the usual notice, or longer for a dish that takes longer. The booking's allergy is on it; a later correction is written on it and the kitchen is warned.
+- Timing knows the kitchen: while it is full or the venue has said it is busy, the notice is longer and only `busyPerQuarter` orders fit a quarter of an hour (the online shop's settings).
 - The ticket says the guest's name and table. The order does not stand open on the table: it is paid, and so closed.
-- What was paid counts towards the minimum spend (`ahead_fils`).
-- The guest may move the time within an hour ("late", "sooner"); a moved booking moves its food.
-- Refunds: none once paid, unless the venue set "free until N hours before". The guest ticks the rule and it is kept on the booking. When the venue cancels, or within the rule, staff are told what to give back; **the money is given back by a person** in Money, Invoices. Food not yet started is taken off the kitchen.
-- Not offered: alcohol, shisha, age-limited things (an ID is seen at the table) and set menus.
+- What was paid counts towards the minimum spend (`ahead_fils`). The guest may move the time within an hour; a moved booking moves its food.
+- Set menus with one choice per step can be chosen. Others are ordered at the table.
+- Alcohol and shisha: only with the venue's yes (`aheadAlcohol`, `aheadShisha`, both off), a licence in date for the hour, a licensed or smoking table, and the age confirmed. They are paid, but their tickets wait until the host records the ID on the booking; that goes into the compliance log. Other age-limited things are ordered at the table.
+- Refunds: none once paid, unless the venue set "free until N hours before". The guest ticks the rule and it is kept on the booking. When the venue cancels ("our doing or excused"), or within the rule, the invoice is credited and online money goes back by itself (`reservations.refund_ahead`). "We cannot serve these" on the booking credits those dishes at once. Food not yet started is taken off the kitchen.
 
 ## Booking channels
 
@@ -91,7 +100,7 @@ Settings, Booking rules gives an `<iframe>` of `/book/<branch>`. Only that addre
 
 ## Open
 
-- No account port from guest-rest yet: the booking takes name, mobile and e-mail itself.
+- The guest's account is guest-rest's: `/book` uses `entities/guest-visit` to fill in and remember.
 - Booking partners and WhatsApp cannot pick a table; they get the best free one and no age question.
 - A party seated from the VIP screen instead of the host screen keeps its booking as "booked".
 

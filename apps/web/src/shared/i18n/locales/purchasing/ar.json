@@ -594,5 +594,12 @@
   "tonight.ramadan": "رمضان",
   "tonight.holidayPercent": "في العطل الرسمية يتغير الاستهلاك بنسبة (%)",
   "tonight.ramadanPercent": "في رمضان يتغير الاستهلاك بنسبة (%)",
-  "tonight.percent_hint": "بالسالب إن كان أقل. 0 يبقيه كالمعتاد."
+  "tonight.percent_hint": "بالسالب إن كان أقل. 0 يبقيه كالمعتاد.",
+  "receive.already": "سبق حفظ التوريد {number} كما أرسلته أول مرة:",
+  "orders.already": "سبق حفظ الطلب {number} كما أرسلته أول مرة:",
+  "receive.price_compare": "المطلوب {ordered} · المستلم {received} · الفرق {difference} للعبوة",
+  "receive.price_differs": "السعر غير السعر المطلوب",
+  "receive.price_differs_body": "راجع إشعار التسليم. إذا كان هذا سعر المورّد فاحفظ التوريد وسيُبلَّغ المدير.",
+  "receive.price_confirm": "احفظ بهذا السعر",
+  "notice.price_differs": "وصل الطلب {number} من {supplier} بسعر آخر: {prices}"
 }

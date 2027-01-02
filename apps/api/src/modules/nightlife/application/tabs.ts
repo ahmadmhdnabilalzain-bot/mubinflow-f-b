@@ -1,10 +1,18 @@
-import type { HoldChange, Tab, TabInput } from '@mubinflow/contracts'
+import type { HoldChange, Tab, TabInput, TerminalTask } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { addLines, openOrder, orderView, removeLine, repeatAndSend, setTables } from '../../ordering/index.ts'
-import { cardResult, chargeToAccount, receiveOnAccount, startCard } from '../../payments/index.ts'
+import {
+  type Credited,
+  cardResult,
+  chargeToAccount,
+  noteUnconfirmed,
+  receiveOnAccount,
+  startCard,
+} from '../../payments/index.ts'
 import { cardHold } from '../infrastructure/card-hold.ts'
 import { chargeIfShort, holdTabToMinimum } from './minimum.ts'
 import { readSettings, tradingDay } from './shared.ts'
@@ -64,24 +72,27 @@ interface Hold {
 }
 
 /** With no connected terminal nothing happens by itself: staff are told what to do on the machine. */
-const tellByHand = (
+async function tellByHand(
   ctx: Ctx,
-  what: 'release_by_hand' | 'take_by_hand',
+  action: 'take' | 'release',
   tabId: string,
   name: string,
   hold: Hold,
-) =>
-  ctx.notify({
-    kind: `nightlife.${what}`,
+): Promise<TerminalTask> {
+  const kind = `nightlife.${action}_by_hand` as const
+  await ctx.notify({
+    kind,
     severity: 'warning',
     permission: 'nightlife.floor',
     params: { name, amountFils: hold.amountFils, code: hold.ref },
     link: '/pos/bar',
-    dedupeKey: `nightlife.${what}:${tabId}:${hold.ref}`,
+    dedupeKey: `${kind}:${tabId}:${hold.ref}`,
   })
+  return { action, name, amountFils: hold.amountFils, code: hold.ref }
+}
 
 /** The card's holds. A tab from before they were kept one by one has only the latest code. */
-function holdsOf(tab: { holds: unknown; holdRef: string | null; holdFils: number }): Hold[] {
+export function holdsOf(tab: { holds: unknown; holdRef: string | null; holdFils: number }): Hold[] {
   const holds = tab.holds as Hold[]
   if (holds.length > 0) return holds
   return tab.holdRef ? [{ ref: tab.holdRef, amountFils: tab.holdFils }] : []
@@ -163,25 +174,49 @@ export async function holdCard(ctx: Ctx, id: string, input: z.output<typeof Hold
 }
 
 /** Given back by hand. With something still to pay, the held card is what stops a walk-out: a manager decides. */
-export async function releaseByHand(ctx: Ctx, id: string): Promise<void> {
+export async function releaseByHand(ctx: Ctx, id: string): Promise<{ byHand: TerminalTask[] }> {
   const tab = await lockTab(ctx, id)
   if (!ctx.can('nightlife.manage') && (await orderView(ctx, tab.orderId)).openFils > 0) {
     throw conflict('tab_unpaid', 'The tab has not been paid: a manager gives the card back')
   }
-  await releaseTabHold(ctx, id)
+  return { byHand: await releaseTabHold(ctx, id) }
 }
 
-export async function releaseTabHold(ctx: Ctx, id: string): Promise<void> {
+/** Lets the card go. Returns what staff have to do on a terminal that is not connected. */
+export async function releaseTabHold(ctx: Ctx, id: string): Promise<TerminalTask[]> {
   const tab = await lockTab(ctx, id)
-  if (tab.holdState !== 'held' || !tab.holdRef) return
+  if (tab.holdState !== 'held' || !tab.holdRef) return []
   const { holdProvider } = await readSettings(ctx)
+  const byHand: TerminalTask[] = []
   for (const one of holdsOf(tab)) {
     await cardHold(ctx.services, holdProvider).release(one.ref)
-    if (tab.holdProvider === 'manual') await tellByHand(ctx, 'release_by_hand', id, tab.name, one)
+    if (tab.holdProvider === 'manual') {
+      byHand.push(await tellByHand(ctx, 'release', id, tab.name, one))
+    }
   }
   await ctx.tx.updateTable('nightlife.tab').set({ holdState: 'released' }).where('id', '=', id).execute()
   await ctx.audit('nightlife.card_released', { entity: 'tab', entityId: id, details: { name: tab.name } })
   await ctx.live('nightlife')
+  return byHand
+}
+
+/** The same for a bill at the till, once it is paid: the holds of its tab, to be released on the terminal. */
+export async function terminalTasks(ctx: Ctx, orderId: string): Promise<TerminalTask[]> {
+  const tab = await ctx.tx
+    .selectFrom('nightlife.tab')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', orderId)
+    .where('holdProvider', '=', 'manual')
+    .where('holdState', 'in', ['held', 'released'])
+    .executeTakeFirst()
+  if (!tab) return []
+  return holdsOf(tab).map((h) => ({
+    action: 'release' as const,
+    name: tab.name,
+    amountFils: h.amountFils,
+    code: h.ref,
+  }))
 }
 
 export async function moveTab(ctx: Ctx, id: string, tableId: string): Promise<void> {
@@ -242,21 +277,24 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
 
   // Money is taken from each hold in the order they were made, up to what is owed.
   const taken: { fils: number; slip: string }[] = []
+  const byHand: TerminalTask[] = []
   if (tab.holdState === 'held') {
     const { holdProvider } = await readSettings(ctx)
     const hold = cardHold(ctx.services, holdProvider)
     let left = view.openFils
     for (const one of holdsOf(tab)) {
       const fils = Math.min(one.amountFils, left)
-      const byHand = tab.holdProvider === 'manual'
+      const typed = tab.holdProvider === 'manual'
       if (fils === 0) {
         await hold.release(one.ref)
-        if (byHand) await tellByHand(ctx, 'release_by_hand', id, tab.name, one)
+        if (typed) byHand.push(await tellByHand(ctx, 'release', id, tab.name, one))
       } else {
         left -= fils
         const { slip } = await hold.capture({ ref: approvalCode || one.ref, amountFils: fils })
         taken.push({ fils, slip })
-        if (byHand) await tellByHand(ctx, 'take_by_hand', id, tab.name, { ref: slip, amountFils: fils })
+        if (typed) {
+          byHand.push(await tellByHand(ctx, 'take', id, tab.name, { ref: slip, amountFils: fils }))
+        }
       }
     }
   }
@@ -270,6 +308,9 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
       if (fils === 0) continue
       const paymentId = ctx.newId()
       await startCard(ctx, check.id, { paymentId, amountFils: fils, tipFils: 0 })
+      if (tab.holdProvider === 'manual' && !approvalCode) {
+        await noteUnconfirmed(ctx, paymentId, 'walk-out, no code from the card machine')
+      }
       await cardResult(ctx, paymentId, 'approved', part.slip)
       part.fils -= fils
       byCard += fils
@@ -320,7 +361,7 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
     details: { name: tab.name, capturedFils: captured, outstandingFils: outstanding },
   })
   await ctx.live('nightlife')
-  return { capturedFils: captured, outstandingFils: outstanding }
+  return { capturedFils: captured, outstandingFils: outstanding, byHand }
 }
 
 /** The debt of a walk-out that is still owed, with its tab locked. */
@@ -390,6 +431,60 @@ export async function writeOff(ctx: Ctx, id: string): Promise<void> {
     details: { name: tab.name, amountFils: debt.amountFils },
   })
   await ctx.live('nightlife')
+}
+
+/**
+ * A credit note on a walk-out's bill: the debt comes down by what the note took off the guest's account, in the same
+ * step. A debt already paid or written off is closed, and its bill stays as it is.
+ */
+export async function followWalkOutCredit(ctx: Ctx, orderId: string) {
+  const found = await ctx.tx
+    .selectFrom('nightlife.walkOutDebt as d')
+    .innerJoin('nightlife.tab as t', 't.id', 'd.tabId')
+    .select(['d.id', 'd.tabId'])
+    .where('t.orderId', '=', orderId)
+    .where('t.branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!found) return null
+  await lockTab(ctx, found.tabId)
+  const debt = await ctx.tx
+    .selectFrom('nightlife.walkOutDebt')
+    .selectAll()
+    .where('id', '=', found.id)
+    .forUpdate()
+    .executeTakeFirstOrThrow()
+  // Nothing is owed any more, so what is credited now is an ordinary return of money.
+  if (debt.state === 'corrected') return null
+  if (debt.state !== 'owed') {
+    throw conflict('walk_out_closed', 'The debt of this walk-out is already paid or written off')
+  }
+  // The debt is the venue's to keep: another server's copy would be written over.
+  if (!(await runsThisBranch(ctx))) {
+    throw conflict('walk_out_at_venue', 'Correct this bill at the venue')
+  }
+  return async (credited: Credited) => {
+    const off = Math.min(credited.onAccountFils, debt.amountFils)
+    if (off <= 0) return
+    const left = debt.amountFils - off
+    const vatFils =
+      left === 0 ? 0 : Math.max(0, debt.vatFils - Math.round((credited.vatFils * off) / credited.totalFils))
+    await ctx.tx
+      .updateTable('nightlife.walkOutDebt')
+      .set({ amountFils: left, vatFils, state: left === 0 ? 'corrected' : 'owed' })
+      .where('id', '=', debt.id)
+      .execute()
+    await ctx.tx
+      .updateTable('nightlife.tab')
+      .set({ walkoutFils: left, ...(left === 0 ? { status: 'closed' as const } : {}) })
+      .where('id', '=', debt.tabId)
+      .execute()
+    await ctx.audit('nightlife.debt_corrected', {
+      entity: 'tab',
+      entityId: debt.tabId,
+      details: { name: debt.name, fromFils: debt.amountFils, amountFils: left },
+    })
+    await ctx.live('nightlife')
+  }
 }
 
 export async function assertNotWalkedOut(ctx: Ctx, orderId: string): Promise<void> {

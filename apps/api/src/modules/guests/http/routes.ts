@@ -2,6 +2,7 @@ import { guestsApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
+import { draftState, propose, startDraft } from '../application/assistant.ts'
 import {
   campaignAudience,
   cancelCampaign,
@@ -38,6 +39,8 @@ import {
 } from '../application/profiles.ts'
 import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
+import { reviewSettings, saveReviewAccount } from '../application/review-accounts.ts'
+import { approveReply, askDraft, fetchReviews } from '../application/reviews.ts'
 import { listSlipping, recordSlipAction, regularsToday } from '../application/rhythm.ts'
 import { countAudience, listSegments, narrowTo, saveSegment } from '../application/segments.ts'
 import * as subscriptions from '../application/subscriptions.ts'
@@ -116,6 +119,9 @@ export function guestsRoutes(implement: Implement): void {
     return ok
   })
   implement(guestsApi.campaigns, (ctx) => listCampaigns(ctx))
+  implement(guestsApi.assistantPropose, (ctx, { body }) => propose(ctx, body))
+  implement(guestsApi.assistantDraft, (ctx, { body }) => startDraft(ctx, body))
+  implement(guestsApi.assistantDraftState, (ctx, { params }) => draftState(ctx, params.id))
   implement(guestsApi.createCampaign, (ctx, { body }) => createCampaign(ctx, body))
   implement(guestsApi.cancelCampaign, async (ctx, { params }) => {
     await cancelCampaign(ctx, params.id)
@@ -128,6 +134,24 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement(guestsApi.feedback, (ctx, { query }) => listFeedback(ctx, query.show))
+  implement(guestsApi.reviewSettings, (ctx) => reviewSettings(ctx))
+  implement(guestsApi.saveReviewAccount, async (ctx, { body }) => {
+    await saveReviewAccount(ctx, body.provider, body.fields)
+    return ok
+  })
+  implement(guestsApi.fetchReviews, async (ctx) => {
+    await fetchReviews(ctx)
+    return ok
+  })
+  implement(guestsApi.draftReviewReply, async (ctx, { params }) => {
+    await askDraft(ctx, params.id)
+    return ok
+  })
+  // Published for all the world to read: not while somebody practises.
+  lookOnlyWhilePractising(implement)(guestsApi.replyToReview, async (ctx, { params, body }) => {
+    await approveReply(ctx, params.id, body.text)
+    return ok
+  })
   implement(guestsApi.addFeedback, async (ctx, { body }) => {
     await addFeedback(ctx, { ...body, source: 'staff' })
     return ok
@@ -181,6 +205,11 @@ export function guestsRoutes(implement: Implement): void {
     return ok
   })
   implement(guestsApi.subscriptions, (ctx) => subscriptions.listSubscriptions(ctx))
+  implement(guestsApi.pauseRules, (ctx) => subscriptions.pauseRules(ctx))
+  implement(guestsApi.savePauseRules, async (ctx, { body }) => {
+    await subscriptions.savePauseRules(ctx, body)
+    return ok
+  })
   lookOnlyWhilePractising(implement)(guestsApi.setSubscription, async (ctx, { params, body }) => {
     await subscriptions.changeSubscription(ctx, params.id, body.action)
     return ok
@@ -188,6 +217,7 @@ export function guestsRoutes(implement: Implement): void {
   implement.public(guestsApi.mySubscription, (ctx, { params }) =>
     subscriptions.mySubscription(ctx, params.token),
   )
+  implement.public(guestsApi.myPlanWallet, (ctx, { params }) => subscriptions.myPlanWallet(ctx, params.token))
   implement.public(guestsApi.changeSubscription, (ctx, { params, body }) =>
     subscriptions.changeMySubscription(ctx, params.token, body.action),
   )

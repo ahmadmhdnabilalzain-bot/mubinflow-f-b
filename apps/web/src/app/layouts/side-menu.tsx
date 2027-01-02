@@ -71,11 +71,14 @@ function Pages() {
     // What the plan does not include is not offered.
     .filter((r) => has(featureOfPage(r.path)))
   const isAt = (r: MenuPage) => pathname === `/${r.path}` || pathname.startsWith(`/${r.path}/`)
-  const here = visible.filter(isAt).sort((a, b) => b.path.length - a.path.length)[0]?.nav.group ?? null
+  const few = visible.length <= FEW_PAGES
+  // When the menu folds, what is used all shift is lifted out of its group.
+  const pinned = (r: MenuPage) => !few && r.nav.pinned === true
+  const current = visible.filter(isAt).sort((a, b) => b.path.length - a.path.length)[0]
+  const here = current && !pinned(current) ? current.nav.group : null
   // What somebody unfolded stays so until they are on a page of another group.
   const [choice, setChoice] = useState<{ open: NavGroup | null; at: NavGroup | null }>()
   const open = choice && choice.at === here ? choice.open : here
-  const few = visible.length <= FEW_PAGES
 
   const wanted = search.trim().toLocaleLowerCase()
   const found = wanted ? visible.filter((r) => t(r.nav.label).toLocaleLowerCase().includes(wanted)) : []
@@ -107,6 +110,11 @@ function Pages() {
     </li>
   )
 
+  const fixed = visible
+    .filter(pinned)
+    .sort((a, b) => a.nav.order - b.nav.order)
+    .map((r) => link(r, true))
+
   return (
     <>
       {!few && (
@@ -125,6 +133,8 @@ function Pages() {
           />
         </label>
       )}
+      {/* Outside the part that scrolls, so that they are always in sight. */}
+      {!wanted && fixed.length > 0 && <ul className="border-b border-white/10 px-3 pb-2">{fixed}</ul>}
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {wanted ? (
           <>
@@ -136,7 +146,7 @@ function Pages() {
         ) : (
           NAV_GROUPS.map((group) => {
             const pages = visible
-              .filter((r) => r.nav.group === group)
+              .filter((r) => r.nav.group === group && !pinned(r))
               .sort((a, b) => a.nav.order - b.nav.order)
             if (pages.length === 0) return null
             if (group === 'top') return <ul key={group}>{pages.map((r) => link(r, true))}</ul>

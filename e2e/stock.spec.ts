@@ -453,7 +453,7 @@ test('a portion is weighed at the pass and the difference shows by dish', async 
     params: { kind: 'item', id: dish },
     body: { outputQty: 1_000, lines: [{ ingredientId: chickenId, qty: 200_000 }] },
   })
-  await page.goto('/weigh')
+  await page.goto('/portion-check')
   await page.getByLabel('Weight (g)').fill('240')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('40 g more than the recipe')).toBeVisible()
@@ -507,4 +507,34 @@ test('a fridge reads too warm: what is inside, what it is worth and what to move
   await expect(page.getByRole('heading', { name: 'حرارة مرتفعة' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Walk-in fridge' })).toBeVisible()
   await expectGoodPage(page)
+})
+
+test('waste saved again after a lost answer is booked once, and a changed one says what is there', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: { rows: [{ name: 'Chicken', unit: 'kg', openingQty: 6 }] },
+  })
+  await page.goto('/stock/log')
+  await page.getByRole('button', { name: 'Record waste' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('What', { exact: true }).selectOption({ label: 'Chicken' })
+  await panel.getByLabel('How much', { exact: true }).fill('1')
+  await panel.getByLabel('Reason').selectOption('spoiled')
+  // The server records it, the answer never arrives.
+  await page.route('**/api/stock/usage', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/stock/usage')
+
+  await panel.getByLabel('How much', { exact: true }).fill('2')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(panel.getByText('This was already recorded')).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Save' })).toBeDisabled()
+  expect(await api(page.request, stockApi.log, { branchId })).toHaveLength(1)
 })

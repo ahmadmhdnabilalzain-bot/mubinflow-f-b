@@ -43,6 +43,8 @@ export interface GuestOrderInput {
   forThisVisit?: readonly Allergen[] | undefined
   /** The kitchen gets it only once it is paid, which has to happen by this moment. */
   payBy?: string | undefined
+  /** Ordered ahead: alcohol and shisha are paid now and made only once staff have seen the ID at the table. */
+  idAtTable?: boolean | undefined
 }
 
 export interface GuestOrderResult {
@@ -146,7 +148,7 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   const { acceptGuestOrders } = await readSettings(ctx)
   // Paying first takes the place of staff accepting it. Nothing free has to be paid for.
   const payFirst = input.payBy && priced.lines.some((l) => l.grossFils > 0) ? input.payBy : undefined
-  const forId = payFirst ? priced.lines.find((l) => l.needsIdCheck) : undefined
+  const forId = payFirst && !input.idAtTable ? priced.lines.find((l) => l.needsIdCheck) : undefined
   if (forId) {
     throw conflict('needs_id_ask', `Please order ${forId.name} with our staff`, { about: forId.name })
   }

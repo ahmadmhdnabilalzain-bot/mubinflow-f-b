@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { describeTaxApprovals } from './application/approval-subjects.ts'
 import {
   queueCreditNote,
   queueInvoice,
@@ -32,9 +33,13 @@ import { reserveSeries } from './application/number-series.ts'
 import { warnVatHealth } from './application/vat-health.ts'
 
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
+export { invoicesOfGuests } from './application/of-guest.ts'
 export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
 
+describeTaxApprovals()
+
+export { creditNoteStake, invoiceStake } from './application/approval-subjects.ts'
 export const taxModule: AppModule = {
   name: 'tax',
   routes: taxRoutes,

@@ -1001,3 +1001,81 @@ describe('watching suppliers', () => {
     expect(rows.find((r) => r.supplierId === good)).toMatchObject({ score: null, deliveries: 0 })
   })
 })
+
+describe('a delivery sent again after its answer was lost', () => {
+  const key = () => crypto.randomUUID()
+  const boxes = async () => (await company.owner.call(api.receipts)).length
+
+  it('is booked once, also in part and without an order', async () => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 2_000 })] },
+    })
+    const [sent] = order.lines
+    const part = {
+      sendingKey: key(),
+      supplierId: supplier,
+      orderId: order.id,
+      lines: [received({ packs: 1_000, orderLineId: sent?.id })],
+    }
+    const first = await company.owner.call(api.receive, { body: part })
+    const again = await company.owner.call(api.receive, { body: part })
+    expect(again.id).toBe(first.id)
+    expect(again.already).toMatchObject({ number: 1, lines: ['1 × Box 10 kg: Chicken'] })
+    expect(first.already).toBeUndefined()
+
+    const loose = { sendingKey: key(), supplierId: supplier, lines: [received({ packs: 1_000 })] }
+    await company.owner.call(api.receive, { body: loose })
+    await company.owner.call(api.receive, { body: loose })
+    expect(await boxes()).toBe(2)
+    await t.drainEvents()
+    expect((await stockRow(chicken))?.onHandQty).toBe(20_000_000)
+  })
+})
+
+describe('a purchase order sent again after its answer was lost', () => {
+  it('is made once, and the same order comes back', async () => {
+    const body = { sendingKey: crypto.randomUUID(), supplierId: supplier, lines: [line({ packs: 2_000 })] }
+    const first = await company.owner.call(api.createOrder, { body })
+    const again = await company.owner.call(api.createOrder, { body })
+    expect(again).toMatchObject({ id: first.id, number: first.number, again: true })
+    expect(first.again).toBeUndefined()
+    expect(await company.owner.call(api.orders)).toHaveLength(1)
+  })
+})
+
+describe('a delivery at a price unlike the order', () => {
+  const told = () =>
+    t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select('params')
+        .where('kind', '=', 'purchasing.price_differs')
+        .execute(),
+    )
+  const arrive = async (priceFils: number, packs = 1_000) => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 1_000, priceFils: 9_250 })] },
+    })
+    const [sent] = order.lines
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        lines: [received({ packs, priceFils, orderLineId: sent?.id })],
+      },
+    })
+  }
+
+  it('is saved, and the manager is told both prices', async () => {
+    await arrive(9_750)
+    expect(await told()).toEqual([
+      { params: { number: 1, supplier: 'Emirates Poultry', prices: 'Chicken AED 92.50 → AED 97.50' } },
+    ])
+  })
+
+  it('says nothing when the price is the ordered one, or nothing came', async () => {
+    await arrive(9_250)
+    await company.owner.call(api.receive, { body: { supplierId: supplier, lines: [received()] } })
+    expect(await told()).toEqual([])
+  })
+})

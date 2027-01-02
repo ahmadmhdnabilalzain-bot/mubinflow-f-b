@@ -5,6 +5,7 @@ import { AppError, conflict, invalid, notFound } from '../../../platform/errors.
 import {
   askTerminalPayment,
   cancelTerminalPayment,
+  hasOwnTerminal,
   receiptAfterPayment,
   startTerminalPayment,
   type TerminalPayment,
@@ -13,7 +14,7 @@ import {
 import { applyPayment, checkForPayment } from '../../ordering/index.ts'
 import { cardSeen } from '../infrastructure/card.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, received } from './attempts.ts'
-import { findPayment, lockCheckMoney } from './money.ts'
+import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable, requireTipPerson, takable } from './pay.ts'
 import { give, sourcesWhere } from './refunds.ts'
 import { reopen } from './reopen.ts'
@@ -100,6 +101,18 @@ async function cardAttempt(ctx: Ctx, id: string): Promise<AttemptRow> {
 }
 
 /** Writes down what the terminal said. A person decides about anything said twice differently. */
+/**
+ * A person books card money that no machine has confirmed and that they cannot show a code for. The payment says so
+ * beside it for ever.
+ */
+export async function noteUnconfirmed(ctx: Ctx, id: string, reason: string): Promise<void> {
+  await ctx.tx
+    .updateTable('payments.attempt')
+    .set({ handReason: reason, handByName: ctx.actor.name })
+    .where('id', '=', id)
+    .execute()
+}
+
 export async function cardResult(
   ctx: Ctx,
   id: string,
@@ -207,6 +220,62 @@ async function notCharged(ctx: Ctx, attempt: AttemptRow): Promise<void> {
   }))
   await give(ctx, parts, { requestId: ctx.newId(), reason, creditNoteId: null, cardDone: true })
   await finish(ctx, attempt, 'in_doubt', 'machine_declined')
+}
+
+/** What the latest card on a bill's own machine came to, for a screen that waits. */
+export async function machinePayment(
+  ctx: Ctx,
+  checkId: string,
+): Promise<'waiting' | 'in_doubt' | 'failed' | null> {
+  const last = await ctx.tx
+    .selectFrom('payments.attempt')
+    .select('state')
+    .where('checkId', '=', checkId)
+    .where('method', '=', 'card')
+    .where('provider', '=', 'terminal')
+    .where('kind', '=', 'charge')
+    .orderBy('startedAt', 'desc')
+    .orderBy('id', 'desc')
+    .executeTakeFirst()
+  return last && last.state !== 'paid' ? (last.state as 'waiting' | 'in_doubt' | 'failed') : null
+}
+
+/**
+ * A guest presses "pay by card" on a kiosk with its own card machine: all that is open on the bill is sent there.
+ * Pressed again while the machine works, nothing more happens.
+ */
+export async function chargeOwnMachine(ctx: Ctx, checkId: string, deviceId: string): Promise<void> {
+  await lockCheckMoney(ctx, checkId)
+  if (!(await hasOwnTerminal(ctx, deviceId))) throw invalid('no_terminal', 'No card terminal is connected')
+  const before = await machinePayment(ctx, checkId)
+  if (before === 'waiting') return
+  // The card may have been charged: only a person can say, and nothing is sent again.
+  if (before === 'in_doubt') throw conflict('ask_staff', 'Please ask our staff')
+  const check = await checkForPayment(ctx, checkId)
+  const amountFils = (check?.openFils ?? 0) - (await reservedFils(ctx, checkId))
+  if (!check || amountFils <= 0) throw conflict('nothing_to_pay', 'There is nothing to pay')
+  await takable(ctx, checkId, amountFils)
+  const id = ctx.newId()
+  await ctx.tx
+    .insertInto('payments.attempt')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      kind: 'charge',
+      method: 'card',
+      purpose: 'check',
+      checkId,
+      amountFils,
+      tipFils: 0,
+      provider: 'terminal',
+      guestId: check.guestId,
+      staffId: check.waiterId,
+      startedAt: ctx.now.toISOString(),
+    })
+    .execute()
+  await startTerminalPayment(ctx, { attemptId: id, amountFils, tillId: deviceId })
+  await ctx.live('payments', { id })
 }
 
 /** What a terminal's word means for the payment. Cancelled on the terminal: nothing was charged. */

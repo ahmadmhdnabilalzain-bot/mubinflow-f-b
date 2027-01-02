@@ -1,5 +1,11 @@
 import { randomBytes } from 'node:crypto'
-import type { GuestSubscription, MealPlan, MealPlanInput, MySubscription } from '@mubinflow/contracts'
+import {
+  type GuestSubscription,
+  type MealPlan,
+  type MealPlanInput,
+  type MySubscription,
+  PauseRules,
+} from '@mubinflow/contracts'
 import { addDays, localDate } from '@mubinflow/core'
 import type { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
@@ -12,6 +18,7 @@ import { expiryDay } from '../domain/loyalty.ts'
 import { daysBetween, laterDay, periodOf, renewable } from '../domain/subscriptions.ts'
 import { requireGuest, resolveGuest } from './profiles.ts'
 import { listValue, setValueTerms } from './value.ts'
+import { planCard } from './wallet.ts'
 
 /*
  * A coffee or meal plan is paid a month at a time, and each month is a prepaid pass: used, taxed and refunded as
@@ -47,6 +54,19 @@ export async function mealPlan(ctx: Ctx, id: string): Promise<MealPlan> {
   const plan = (await listMealPlans(ctx)).find((p) => p.id === id && p.active)
   if (!plan) throw notFound('Plan')
   return plan
+}
+
+/** A plan and its price, for whoever is asked to approve it. Never refuses: a plan gone shows nothing. */
+export const planStake = async (ctx: Ctx, id: string): Promise<MealPlan | null> =>
+  (await listMealPlans(ctx)).find((p) => p.id === id) ?? null
+
+export async function subscriptionStake(ctx: Ctx, id: string): Promise<MealPlan | null> {
+  const row = await ctx.tx
+    .selectFrom('guests.subscription')
+    .select('planId')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  return row ? planStake(ctx, row.planId) : null
 }
 
 async function lockSubscription(ctx: Ctx, id: string) {
@@ -118,6 +138,56 @@ export async function renewed(
   await ctx.live('guests', { branchId: null })
 }
 
+const RULES_KEY = 'guests.subscription_pause'
+const USUAL_RULES: PauseRules = { minDays: 7, perYear: 2 }
+
+export const pauseRules = (ctx: Ctx) => ctx.setting(RULES_KEY, PauseRules, USUAL_RULES)
+
+export async function savePauseRules(ctx: Ctx, input: PauseRules) {
+  await ctx.saveSetting(RULES_KEY, input, null)
+  await ctx.audit('guests.pause_rules_saved', { details: { ...input } })
+}
+
+const pausesOf = (ctx: Ctx, id: string) =>
+  ctx.tx
+    .selectFrom('guests.subscriptionPause')
+    .select(['id', 'pausedOn', 'resumedOn'])
+    .where('subscriptionId', '=', id)
+    .execute()
+
+/** Refuses a pause that would undo today's resume, or one too many for the year. */
+async function notePause(ctx: Ctx, id: string, today: string) {
+  const [rules, before] = [await pauseRules(ctx), await pausesOf(ctx, id)]
+  if (before.some((p) => p.resumedOn === today)) {
+    throw conflict('pause_same_day', 'It went on today: it can pause again tomorrow')
+  }
+  if (before.filter((p) => p.pausedOn > addDays(today, -365)).length >= rules.perYear) {
+    throw conflict('pause_limit', `It can pause ${rules.perYear} times in twelve months`, {
+      count: rules.perYear,
+    })
+  }
+  await ctx.tx
+    .insertInto('guests.subscriptionPause')
+    .values({ id: ctx.newId(), companyId: ctx.companyId, subscriptionId: id, pausedOn: today })
+    .execute()
+}
+
+async function noteResume(ctx: Ctx, id: string, today: string) {
+  const open = (await pausesOf(ctx, id)).find((p) => p.resumedOn === null)
+  // Paused before pauses were written down.
+  if (!open) return
+  const { minDays } = await pauseRules(ctx)
+  const earliest = addDays(open.pausedOn, minDays)
+  if (today < earliest) {
+    throw conflict('pause_too_short', `A pause lasts at least ${minDays} days`, { days: minDays })
+  }
+  await ctx.tx
+    .updateTable('guests.subscriptionPause')
+    .set({ resumedOn: today })
+    .where('id', '=', open.id)
+    .execute()
+}
+
 export async function changeSubscription(
   ctx: Ctx,
   id: string,
@@ -133,12 +203,15 @@ export async function changeSubscription(
     ctx.tx.updateTable('guests.subscription').set(change).where('id', '=', id).execute()
   // Resumed first, so that what was paid for can still be used after it ends.
   if (row.status === 'paused' && action !== 'pause') {
+    // Ending is for good, so it needs no wait: the days left can still be used.
+    if (action === 'resume') await noteResume(ctx, id, today)
     const end = addDays(today, row.daysLeft ?? 0)
     await set({ status: 'active', periodStart: today, periodEnd: end, daysLeft: null })
     await setValueTerms(ctx, row.accountId, { paused: false, expiresOn: end })
   }
   if (action === 'pause' && row.status === 'active') {
     if (row.periodEnd < today) throw conflict('subscription_lapsed', 'This month is over: renew it first')
+    await notePause(ctx, id, today)
     // A month paid ahead keeps all its days.
     const from = laterDay(row.periodStart, today)
     await set({ status: 'paused', daysLeft: daysBetween(from, row.periodEnd) })
@@ -218,6 +291,25 @@ export async function mySubscription(ctx: PublicCtx, token: string): Promise<MyS
       periodEnd: row.periodEnd,
       usesLeft: (await usesOn(c, row.guestId)).get(row.accountId) ?? 0,
     }
+  })
+}
+
+/** The subscription as a card for the guest's wallet, while it runs. */
+export async function myPlanWallet(ctx: PublicCtx, token: string) {
+  const found = await byToken(ctx, token)
+  return inside(ctx, found.companyId, async (c) => {
+    const row = await lockSubscription(c, found.id)
+    const plan = (await listMealPlans(c)).find((p) => p.id === row.planId) as MealPlan
+    const guest = await resolveGuest(c, row.guestId)
+    if (!guest || row.status === 'ended') throw notFound('Subscription')
+    const about = {
+      id: row.id,
+      name: plan.name,
+      nameAr: plan.nameAr ?? null,
+      periodEnd: row.periodEnd,
+      guest,
+    }
+    return planCard(c, about, guest.language as 'en' | 'ar')
   })
 }
 

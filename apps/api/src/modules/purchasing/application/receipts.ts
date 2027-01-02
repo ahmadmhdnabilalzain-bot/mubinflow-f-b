@@ -1,5 +1,5 @@
 import type { PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { formatAed, localDate, priceAtPack } from '@mubinflow/core'
 import { receivingLimit } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -14,6 +14,32 @@ import { getSupplier } from './suppliers.ts'
 
 type Input = z.output<typeof ReceiptInput>
 
+/** The delivery already saved under this key, as it was saved. */
+async function savedBefore(ctx: Ctx, sendingKey: string) {
+  await ctx.lock(`purchasing.sending:${sendingKey}`)
+  const found = await ctx.tx
+    .selectFrom('purchasing.receipt')
+    .select(['id', 'number', 'valueFils'])
+    .where('sendingKey', '=', sendingKey)
+    .executeTakeFirst()
+  if (!found) return null
+  const lines = await ctx.tx
+    .selectFrom('purchasing.receiptLine')
+    .select(['id', 'ingredientName', 'packName', 'packs'])
+    .where('receiptId', '=', found.id)
+    .orderBy('position')
+    .execute()
+  return {
+    id: found.id,
+    valueFils: found.valueFils,
+    lineIds: lines.map((l) => l.id),
+    already: {
+      number: found.number,
+      lines: lines.map((l) => `${l.packs / 1_000} × ${l.packName}: ${l.ingredientName}`),
+    },
+  }
+}
+
 /** Records what actually arrived and tells stock. Orders move to partly or fully received. */
 export async function receive(
   ctx: Ctx,
@@ -21,8 +47,12 @@ export async function receive(
   /** came: the day the goods arrived, when that is not today. */
   options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
 ) {
+  // Before anything is judged: the order may have moved on because of this very delivery.
+  const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
+  if (before) return before
   const supplier = await getSupplier(ctx, input.supplierId)
   let orderLines = new Map<string, PurchaseOrder['lines'][number]>()
+  let orderNumber = 0
   if (input.orderId) {
     const order = await ctx.tx
       .selectFrom('purchasing.order')
@@ -37,6 +67,7 @@ export async function receive(
     }
     const [found] = await listOrders(ctx, input.orderId)
     orderLines = new Map(found?.lines.map((l) => [l.id, l]))
+    orderNumber = found?.number ?? 0
   }
   const asked = [...input.lines, ...orderLines.values()].map((l) => l.ingredientId)
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(asked)])).map((i) => [i.id, i]))
@@ -124,6 +155,7 @@ export async function receive(
       receivedOn: options.came ?? day,
       valueFils,
       receivedByName: ctx.actor.name,
+      sendingKey: input.sendingKey ?? null,
     })
     .execute()
   const lineIds = lines.map(() => ctx.newId())
@@ -190,9 +222,27 @@ export async function receive(
       })),
     })
   }
+  const unlikeOrder = lines.flatMap((l) => {
+    const ordered = l.orderLineId ? orderLines.get(l.orderLineId) : undefined
+    if (!ordered || l.packs === 0) return []
+    const was = priceAtPack(ordered, l.packQty)
+    return was === l.priceFils
+      ? []
+      : [`${l.ingredient.name} AED ${formatAed(was)} → AED ${formatAed(l.priceFils)}`]
+  })
+  if (unlikeOrder.length > 0) {
+    await ctx.notify({
+      kind: 'purchasing.price_differs',
+      params: { number: orderNumber, supplier: supplier.name, prices: unlikeOrder.join(', ') },
+      link: '/purchasing/receive',
+      permission: 'purchasing.approve_order',
+      branchId: ctx.branch,
+      dedupeKey: `purchasing.price_differs:${id}`,
+    })
+  }
   await ctx.audit('purchasing.goods_received', { entity: 'receipt', entityId: id, details: { valueFils } })
   await ctx.live('purchasing')
-  return { id, valueFils, lineIds }
+  return { id, valueFils, lineIds, already: undefined }
 }
 
 export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {

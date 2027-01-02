@@ -109,6 +109,8 @@ export const PurchaseOrderLineInput = z.object({
   priceFils: Money,
 })
 export const OrderInput = z.object({
+  /** Made by the screen once per form and kept until an answer comes. */
+  sendingKey: Id.nullish(),
   supplierId: Id,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
@@ -622,6 +624,8 @@ export const ReceiptLineInput = z.object({
   refuseReason: OptionalText,
 })
 export const ReceiptInput = z.object({
+  /** Made by the screen once per form and kept until an answer comes. */
+  sendingKey: Id.nullish(),
   supplierId: Id,
   orderId: Id.nullish(),
   /** The delivery note number. */
@@ -1242,7 +1246,8 @@ export const purchasingApi = {
     access: 'purchasing.order',
     scope: 'branch',
     body: OrderInput,
-    response: PurchaseOrder,
+    /** `again`: this form had already been saved, and this is that order. */
+    response: PurchaseOrder.extend({ again: z.boolean().optional() }),
   }),
   moveOrder: endpoint({
     method: 'POST',
@@ -1463,7 +1468,12 @@ export const purchasingApi = {
     access: 'purchasing.receive',
     scope: 'branch',
     body: ReceiptInput,
-    response: z.object({ id: Id, valueFils: z.int().nullable() }),
+    response: z.object({
+      id: Id,
+      valueFils: z.int().nullable(),
+      /** Set when this form had already been saved: what is there. */
+      already: z.object({ number: z.int(), lines: z.array(z.string()) }).optional(),
+    }),
   }),
 
   returnables: endpoint({
