@@ -115,6 +115,8 @@ export interface CheckForPayment {
   orderNumber: number
   checkNumber: number
   status: 'open' | 'paid'
+  /** The check that holds everything nobody split off. */
+  rest: boolean
   totalFils: number
   openFils: number
   guestId: string | null
@@ -124,6 +126,8 @@ export interface CheckForPayment {
   channel: string
   tableNames: string[]
   invoiceId: string | null
+  invoiceNumber: string | null
+  lines: { lineId: string; menuItemId: string | null; qty: number; grossFils: number }[]
 }
 
 /** One check of this branch, or nothing when it does not exist or was split again. */
@@ -146,6 +150,7 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     orderNumber: found.number,
     checkNumber: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
+    rest: check.row.rest,
     totalFils: check.totals.totalFils,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
     guestId: found.guestId,
@@ -155,6 +160,13 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     channel: found.channel,
     tableNames: names(state.tableIds),
     invoiceId: check.row.invoiceId,
+    invoiceNumber: check.row.invoiceNumber,
+    lines: check.lines.map((l) => ({
+      lineId: l.lineId,
+      menuItemId: l.menuItemId,
+      qty: l.qty,
+      grossFils: l.grossFils,
+    })),
   }
 }
 

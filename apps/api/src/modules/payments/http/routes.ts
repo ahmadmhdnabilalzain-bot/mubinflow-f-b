@@ -1,10 +1,120 @@
 import { paymentsApi } from '@mubinflow/contracts'
+import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
-import { gatewaySettings, saveGateway } from '../application/account.ts'
+import { balance } from '../../guests/index.ts'
+import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
+import { cardResult, sendToTerminal, startCard } from '../application/card.ts'
+import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
+import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import { payView, takePayment } from '../application/pay.ts'
+import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
+import { printed, receipt, sales } from '../application/receipts.ts'
+import { refund, refundDeposit, refundPreview, refundView } from '../application/refunds.ts'
+import { dayReport, listShifts, shiftReport } from '../application/reports.ts'
+import { addReward, removeReward } from '../application/rewards.ts'
+import { saveTillSettings, tillSettings } from '../application/settings.ts'
+import {
+  closeShift,
+  countShift,
+  drawers,
+  myShift,
+  openShift,
+  summaryOf,
+  useDrawer,
+} from '../application/shift.ts'
 
 export function paymentsRoutes(implement: Implement): void {
   const api = paymentsApi
+  const ok = { ok: true } as const
 
   implement(api.gateway, (ctx) => gatewaySettings(ctx))
   implement(api.saveGateway, (ctx, { body }) => saveGateway(ctx, body))
+
+  implement(api.till, async (ctx) => {
+    const shift = await myShift(ctx)
+    return {
+      shift: shift ? summaryOf(shift) : null,
+      doubts: Number(await countDoubts(ctx)),
+      settings: await tillSettings(ctx),
+      onlineEnabled: !!(await activeAccount(ctx)),
+      drawers: await drawers(ctx),
+    }
+  })
+  implement(api.saveTillSettings, (ctx, { body }) => saveTillSettings(ctx, body))
+
+  implement(api.check, (ctx, { params }) => payView(ctx, params.id))
+  implement(api.pay, (ctx, { params, body }) => takePayment(ctx, params.id, body))
+  implement(api.startCard, (ctx, { params, body }) => startCard(ctx, params.id, body))
+  implement(api.sendToTerminal, (ctx, { params }) => sendToTerminal(ctx, params.id))
+  implement(api.cardResult, (ctx, { params, body }) => cardResult(ctx, params.id, body.result, body.detail))
+  implement(api.cancelOnline, async (ctx, { params }) => ({
+    id: params.id,
+    state: await cancelOnline(ctx, params.id),
+    openFils: 0,
+    invoiceId: null,
+  }))
+  implement(api.doubts, (ctx) => attemptViews(ctx, 'doubts'))
+  implement(api.resolve, async (ctx, { params, body }) => ({
+    id: params.id,
+    state: await resolve(ctx, params.id, body.decision),
+    openFils: 0,
+    invoiceId: null,
+  }))
+
+  implement(api.giftCard, async (ctx, { body }) => {
+    const account = await balance(ctx, { code: body.code })
+    if (account.kind === 'pass') throw invalid('wrong_kind', 'This code is for something else')
+    return { kind: account.kind, balanceFils: account.balance }
+  })
+  implement(api.addReward, async (ctx, { params, body }) => {
+    await addReward(ctx, params.id, body.rewardId)
+    return ok
+  })
+  implement(api.removeReward, async (ctx, { params }) => {
+    await removeReward(ctx, params.id)
+    return ok
+  })
+
+  implement(api.takeDeposit, async (ctx, { body }) => {
+    await takeDeposit(ctx, body)
+    return ok
+  })
+  implement(api.deposits, async (ctx) => (await openDeposits(ctx)).map((d) => depositView(d)))
+  implement(api.refundDeposit, async (ctx, { params, body }) => {
+    await refundDeposit(ctx, params.id, body)
+    return ok
+  })
+
+  implement(api.openShift, (ctx, { body }) => openShift(ctx, body))
+  implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes))
+  implement(api.closeShift, (ctx, { params, body }) => closeShift(ctx, params.id, body))
+  implement(api.drawer, async (ctx, { body }) => {
+    await useDrawer(ctx, body)
+    return ok
+  })
+  implement(api.shifts, (ctx, { query }) => listShifts(ctx, query.from, query.to))
+  implement(api.shiftReport, (ctx, { params }) => shiftReport(ctx, params.id))
+  implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
+
+  implement(api.list, (ctx, { query }) => moneyRows(ctx, { ...query, branchId: ctx.branch }))
+  implement(api.sales, (ctx, { query }) => sales(ctx, query))
+  implement(api.receipt, (ctx, { params }) => receipt(ctx, params.id))
+  implement(api.printed, async (ctx, { params }) => {
+    await printed(ctx, params.id)
+    return ok
+  })
+  implement(api.refundView, (ctx, { params }) => refundView(ctx, params.id))
+  implement(api.refundPreview, (ctx, { params, body }) =>
+    refundPreview(ctx, params.id, body.lines, body.tips),
+  )
+  implement(api.refund, (ctx, { params, body }) => refund(ctx, params.id, body))
+
+  implement(api.settlements, (ctx) => payouts(ctx))
+  implement(api.unsettled, (ctx, { query }) =>
+    moneyRows(ctx, { method: query.method, to: query.until, unsettled: true }),
+  )
+  implement(api.recordSettlement, async (ctx, { params, body }) => {
+    await recordPayout(ctx, params.id, body)
+    return ok
+  })
 }

@@ -1,0 +1,225 @@
+import { guestsApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { books, counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import { applyPayment } from '../ordering/index.ts'
+import { startOnlinePayment } from './index.ts'
+
+// Gift cards, rewards, money that ends up on no bill, refunds nobody confirmed, and payouts.
+
+let t: TestApp
+let company: TestCompany
+let menu: SeededMenu
+const TODAY = '2027-01-01'
+
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+beforeEach(async () => {
+  company = await t.company()
+  menu = await seedMenu(t, company)
+  await giveTrn(company)
+  await useTestGateway(company)
+})
+
+const id = () => crypto.randomUUID()
+const owner = () => company.owner
+const order = (items: ('margherita' | 'latte')[] = ['margherita']) =>
+  counterOrder(
+    owner(),
+    items.map((item) => ({ menuItemId: menu.items[item], qty: 1_000 })),
+  )
+const view = (checkId: string) => owner().call(paymentsApi.check, { params: { id: checkId } })
+const closeBooks = async () => {
+  await t.drainEvents()
+  return books(company, TODAY)
+}
+const balanced = (b: Record<string, number>) => Object.values(b).reduce((a, x) => a + x, 0)
+
+async function onlinePaid(checkId: string, amountFils: number) {
+  const started = await t.as(company, (ctx) =>
+    startOnlinePayment(ctx, {
+      purpose: 'check',
+      checkId,
+      amountFils,
+      tipFils: 0,
+      returnPath: '/t/back',
+      language: 'en',
+    }),
+  )
+  return started
+}
+
+describe('gift cards', () => {
+  it('pay a bill, and get the money back on the same card', async () => {
+    const card = await owner().call(guestsApi.issueValue, { body: { kind: 'gift_card', amount: 20_000 } })
+    const bill = await order()
+    const left = () => owner().call(paymentsApi.giftCard, { body: { code: card.code } })
+    const result = await owner().call(paymentsApi.pay, {
+      params: { id: bill.checkId },
+      body: { paymentId: id(), method: 'gift_card', amountFils: bill.totalFils, code: card.code },
+    })
+    expect((await left()).balanceFils).toBe(20_000 - bill.totalFils)
+    await owner().call(paymentsApi.refund, {
+      params: { id: result.invoiceId as string },
+      body: { refundId: id(), reason: 'Wrong dish' },
+    })
+    expect((await left()).balanceFils).toBe(20_000)
+    expect(balanced(await closeBooks())).toBe(0)
+  })
+
+  it('are refused for more than is on them', async () => {
+    const card = await owner().call(guestsApi.issueValue, { body: { kind: 'gift_card', amount: 100 } })
+    const bill = await order()
+    await expect(
+      owner().call(paymentsApi.pay, {
+        params: { id: bill.checkId },
+        body: { paymentId: id(), method: 'gift_card', amountFils: bill.totalFils, code: card.code },
+      }),
+    ).rejects.toMatchObject({ code: 'balance_too_low' })
+    expect((await view(bill.checkId)).openFils).toBe(bill.totalFils)
+  })
+})
+
+describe('rewards', () => {
+  it('take points off the bill and give them back when removed', async () => {
+    await owner().call(guestsApi.saveLoyaltySettings, {
+      body: { pointsPerAed: 1, pointValueFils: 5, expiryMonths: 0, birthdayPoints: 0, tiers: [] },
+    })
+    const rewardId = id()
+    await owner().call(guestsApi.saveReward, {
+      params: { id: rewardId },
+      body: { name: 'AED 10 off', paysWith: 'points', cost: 100, gives: 'amount', amountFils: 1_000 },
+    })
+    const guest = await owner().call(guestsApi.create, { body: { name: 'Layla', phones: ['0501234567'] } })
+    await owner().call(guestsApi.adjustLoyalty, {
+      params: { id: guest.id },
+      body: { amount: 150, reason: 'Moved from paper card' },
+    })
+    const bill = await order()
+    await owner().call(orderingApi.attachGuest, {
+      params: { id: bill.order.id },
+      body: { guestId: guest.id },
+    })
+    expect((await view(bill.checkId)).loyalty).toMatchObject({ points: 150, applied: null })
+
+    const path = { params: { id: bill.checkId } }
+    await owner().call(paymentsApi.addReward, { ...path, body: { rewardId } })
+    expect(await view(bill.checkId)).toMatchObject({
+      openFils: bill.totalFils - 1_000,
+      loyalty: { points: 50, applied: { rewardId } },
+    })
+    await owner().call(paymentsApi.removeReward, path)
+    expect(await view(bill.checkId)).toMatchObject({
+      openFils: bill.totalFils,
+      loyalty: { points: 150, applied: null },
+    })
+  })
+})
+
+describe('online money that is on no bill', () => {
+  /** The bill is paid at the counter while the guest is still on the payment page. */
+  async function surplus(paidAtTillFils?: number) {
+    const bill = await order(['margherita', 'latte'])
+    const started = await onlinePaid(bill.checkId, bill.totalFils)
+    await t.as(company, (ctx) =>
+      applyPayment(ctx, bill.checkId, {
+        paymentId: id(),
+        method: 'card',
+        amountFils: paidAtTillFils ?? bill.totalFils,
+        tipFils: 0,
+      }),
+    )
+    await payOnline(t, started.payUrl)
+    const [doubt] = await owner().call(paymentsApi.doubts)
+    return { doubt: doubt as NonNullable<typeof doubt> }
+  }
+  const decide = (attemptId: string, decision: 'apply' | 'refund' | 'not_taken') =>
+    owner().call(paymentsApi.resolve, { params: { id: attemptId }, body: { decision } })
+
+  it('is given back, once', async () => {
+    const { doubt } = await surplus()
+    expect(doubt).toMatchObject({ received: true, openFils: 0 })
+    await expect(decide(doubt.id, 'apply')).rejects.toMatchObject({ code: 'does_not_fit' })
+    await expect(decide(doubt.id, 'not_taken')).rejects.toMatchObject({ code: 'decision_not_possible' })
+    await decide(doubt.id, 'refund')
+    await expect(decide(doubt.id, 'refund')).rejects.toMatchObject({ code: 'already_decided' })
+    expect(await owner().call(paymentsApi.doubts)).toEqual([])
+    const b = await closeBooks()
+    expect(b['Online payments on the way to the bank']).toBeUndefined()
+    expect(b['Bills not yet matched to a payment']).toBeUndefined()
+  })
+})
+
+describe('a refund the payment company does not answer', () => {
+  it('waits for a person, and is sent once when asked again', async () => {
+    const bill = await order()
+    const started = await onlinePaid(bill.checkId, bill.totalFils)
+    await payOnline(t, started.payUrl)
+    const invoiceId = (await view(bill.checkId)).invoiceId as string
+    const session = (state: 'paid' | 'unreachable') =>
+      t.as(company, (ctx) =>
+        ctx.tx
+          .updateTable('payments.testSession')
+          .set({ state })
+          .where('id', '=', started.paymentId)
+          .execute(),
+      )
+    await session('unreachable')
+    const result = await owner().call(paymentsApi.refund, {
+      params: { id: invoiceId },
+      body: { refundId: id(), reason: 'Cold food' },
+    })
+    expect(result).toMatchObject({ inDoubt: true, totalFils: bill.totalFils })
+    const [doubt] = await owner().call(paymentsApi.doubts)
+    expect(doubt).toMatchObject({ kind: 'refund', problem: 'gateway_unreachable' })
+    // The money is spoken for: a second refund cannot send it again.
+    expect((await owner().call(paymentsApi.refundView, { params: { id: invoiceId } })).givenBackFils).toBe(
+      bill.totalFils,
+    )
+
+    await session('paid')
+    const again = await owner().call(paymentsApi.resolve, {
+      params: { id: doubt?.id as string },
+      body: { decision: 'refund' },
+    })
+    expect(again.state).toBe('paid')
+    const b = await closeBooks()
+    expect(b['Online payments on the way to the bank']).toBeUndefined()
+    expect(b['Bills not yet matched to a payment']).toBeUndefined()
+  })
+})
+
+describe('payouts', () => {
+  it('books what reached the bank and the fee, and takes each payment once', async () => {
+    const bill = await order()
+    const started = await onlinePaid(bill.checkId, bill.totalFils)
+    await payOnline(t, started.payUrl)
+    const [waiting] = await owner().call(paymentsApi.unsettled, { query: { method: 'online', until: TODAY } })
+    const record = (netFils: number, settlement = id()) =>
+      owner().call(paymentsApi.recordSettlement, {
+        params: { id: settlement },
+        body: {
+          method: 'online',
+          provider: 'Ziina',
+          date: TODAY,
+          feeFils: 100,
+          feeVatFils: 5,
+          netFils,
+          paymentIds: [waiting?.id as string],
+        },
+      })
+    await expect(record(bill.totalFils)).rejects.toMatchObject({ code: 'payout_mismatch' })
+    await record(bill.totalFils - 105)
+    await expect(record(bill.totalFils - 105)).rejects.toMatchObject({ code: 'already_paid_out' })
+    expect(await owner().call(paymentsApi.settlements)).toMatchObject([
+      { grossFils: bill.totalFils, payments: 1 },
+    ])
+    const b = await closeBooks()
+    expect(b['Online payments on the way to the bank']).toBeUndefined()
+    expect(b.Bank).toBe(bill.totalFils - 105)
+  })
+})

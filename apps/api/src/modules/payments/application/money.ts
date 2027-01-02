@@ -4,6 +4,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { applyPayment, checkForPayment, type PaymentOptions } from '../../ordering/index.ts'
+import { saveReceipt } from './receipts.ts'
 
 export type Purpose = 'check' | 'deposit' | 'gift_card' | 'store_credit' | 'house_account'
 
@@ -141,5 +142,6 @@ export async function payCheck(
     { ...money, roundingFils: options.roundingFils ?? 0 },
     { orderId: check?.orderId ?? null, invoiceId: result.invoiceId },
   )
+  if (result.invoiceId) await saveReceipt(ctx, money.checkId, result.invoiceId)
   return { openFils: result.openFils, invoiceId: result.invoiceId, orderClosed: result.orderClosed }
 }

@@ -1,4 +1,6 @@
+import type { Ctx } from '../../platform/context.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { checkSilentCards } from './application/card.ts'
 import { checkBack } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
@@ -12,6 +14,13 @@ export {
   startOnlinePayment,
 } from './application/online.ts'
 
+export { type CardTerminal, setCardTerminal, type TerminalAnswer } from './infrastructure/terminal.ts'
+
+async function checkOnPayments(ctx: Ctx) {
+  await checkSilentCards(ctx)
+  await checkBack(ctx)
+}
+
 export const paymentsModule: AppModule = {
   name: 'payments',
   routes: paymentsRoutes,
@@ -19,5 +28,5 @@ export const paymentsModule: AppModule = {
   handlers: [
     on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
   ],
-  schedules: [{ name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkBack }],
+  schedules: [{ name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments }],
 }

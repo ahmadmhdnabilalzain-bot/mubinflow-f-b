@@ -1655,6 +1655,26 @@ export interface PaymentsAttempt {
   rowNode: string | null
 }
 
+export interface PaymentsCashMovement {
+  id: string
+  companyId: string
+  branchId: string
+  shiftId: string
+  kind: 'float' | 'pay_in' | 'pay_out' | 'safe_drop' | 'bank_deposit' | 'no_sale'
+  amountFils: number
+  reason: string
+  staffId: string | null
+  staffName: string
+  approvedBy: string | null
+  approvedByName: string | null
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -1711,6 +1731,118 @@ export interface PaymentsPayment {
   detail: string | null
   valueAccountId: string | null
   invoiceId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsReceipt {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  number: string
+  totalFils: number
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsRefund {
+  id: string
+  companyId: string
+  branchId: string
+  requestId: string
+  paymentId: string
+  purpose: string
+  referenceId: string
+  method: string
+  amountFils: number
+  tipFils: Generated<number>
+  reason: string
+  creditNoteId: string | null
+  providerRef: string | null
+  shiftId: string | null
+  staffId: string | null
+  staffName: string | null
+  approvedBy: string | null
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsRewardUse {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  rewardId: string
+  redemptionId: string
+  discountId: string
+  name: string
+  nameAr: string | null
+  removedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsSettlement {
+  id: string
+  companyId: string
+  method: 'card' | 'online'
+  provider: string
+  date: string
+  grossFils: number
+  feeFils: number
+  feeVatFils: number
+  netFils: number
+  recordedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsSettlementItem {
+  id: string
+  companyId: string
+  settlementId: string
+  itemId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsShift {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  drawer: string
+  userId: string
+  userName: string
+  businessDay: string
+  openedAt: string
+  openingFloatFils: number
+  status: Generated<'open' | 'closed'>
+  notes: NullableJson
+  countedFils: number | null
+  expectedFils: number | null
+  differenceReason: string | null
+  leftFils: number | null
+  closedAt: string | null
+  closedBy: string | null
+  closedByName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3274,9 +3406,16 @@ export interface DB {
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
   'payments.attempt': PaymentsAttempt
+  'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.payment': PaymentsPayment
+  'payments.receipt': PaymentsReceipt
+  'payments.refund': PaymentsRefund
+  'payments.rewardUse': PaymentsRewardUse
+  'payments.settlement': PaymentsSettlement
+  'payments.settlementItem': PaymentsSettlementItem
+  'payments.shift': PaymentsShift
   'payments.testSession': PaymentsTestSession
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance

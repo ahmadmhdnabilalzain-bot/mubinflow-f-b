@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
+import { PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
 
@@ -36,6 +38,359 @@ export const GatewayInput = z.object({
 })
 export type GatewayInput = z.input<typeof GatewayInput>
 
+const Fils = z.int().min(0).max(100_000_000)
+const Note = z.string().trim().max(200)
+const Reason = z.string().trim().min(2).max(300)
+
+/** What a cashier can take at the till. Online money comes from the guest's own phone. */
+export const TILL_METHODS = [
+  'cash',
+  'gift_card',
+  'store_credit',
+  'deposit',
+  'room_charge',
+  'house_account',
+  'staff_meal',
+  'bank_transfer',
+] as const
+export const TillMethod = z.enum(TILL_METHODS)
+export type TillMethod = z.infer<typeof TillMethod>
+
+export const TillSettings = z.object({
+  /** Cash is rounded to this. 25 fils is the smallest coin in everyday use; 1 turns rounding off. */
+  coinFils: z.int().min(1).max(100),
+  /** A drawer that differs by more than this needs an explanation. */
+  explainAboveFils: Fils,
+  /** manual: the cashier keys the amount into a stand-alone terminal. connected: the till sends it. */
+  terminal: z.enum(['manual', 'connected']),
+})
+export type TillSettings = z.infer<typeof TillSettings>
+
+export const ShiftSummary = z.object({
+  id: Id,
+  number: z.int(),
+  drawer: z.string(),
+  userId: Id,
+  userName: z.string(),
+  businessDay: IsoDate,
+  openedAt: IsoDateTime,
+  openingFloatFils: z.int(),
+  status: z.enum(['open', 'closed']),
+  /** The cash was counted and the shift is not yet closed. */
+  counted: z.boolean(),
+  closedAt: IsoDateTime.nullable(),
+  closedByName: z.string().nullable(),
+  /** Only known once closed, so that counting stays blind. */
+  expectedCashFils: z.int().nullable(),
+  countedCashFils: z.int().nullable(),
+  differenceReason: z.string().nullable(),
+})
+export type ShiftSummary = z.infer<typeof ShiftSummary>
+
+export const MoneyLine = z.object({
+  method: PaymentMethod,
+  count: z.int(),
+  amountFils: z.int(),
+  tipFils: z.int(),
+})
+export type MoneyLine = z.infer<typeof MoneyLine>
+
+export const CashMovementKind = z.enum(['float', 'pay_in', 'pay_out', 'safe_drop', 'bank_deposit', 'no_sale'])
+export type CashMovementKind = z.infer<typeof CashMovementKind>
+
+export const CashMovement = z.object({
+  id: Id,
+  at: IsoDateTime,
+  kind: CashMovementKind,
+  amountFils: z.int(),
+  reason: z.string(),
+  by: z.string(),
+  approvedBy: z.string().nullable(),
+})
+
+export const TipLine = z.object({ staffId: Id.nullable(), name: z.string().nullable(), tipFils: z.int() })
+
+/** X report while the shift is open, Z report once it is closed; for a whole trading day, all shifts together. */
+export const MoneyReport = z.object({
+  businessDay: IsoDate,
+  taken: z.array(MoneyLine),
+  givenBack: z.array(MoneyLine),
+  tips: z.array(TipLine),
+  /** Money received before a sale, such as deposits. */
+  advancesFils: z.int(),
+  cash: z.object({
+    floatFils: z.int(),
+    salesFils: z.int(),
+    tipsFils: z.int(),
+    refundsFils: z.int(),
+    payInFils: z.int(),
+    payOutFils: z.int(),
+    droppedFils: z.int(),
+    expectedFils: z.int(),
+    countedFils: z.int().nullable(),
+  }),
+  noSales: z.int(),
+  movements: z.array(CashMovement),
+})
+export type MoneyReport = z.infer<typeof MoneyReport>
+
+export const ShiftReport = MoneyReport.extend({ shift: ShiftSummary })
+export type ShiftReport = z.infer<typeof ShiftReport>
+
+export const DayReport = MoneyReport.extend({ shifts: z.array(ShiftSummary) })
+export type DayReport = z.infer<typeof DayReport>
+
+export const Till = z.object({
+  shift: ShiftSummary.nullable(),
+  /** Payments somebody has to decide about. */
+  doubts: z.int(),
+  settings: TillSettings,
+  onlineEnabled: z.boolean(),
+  /** What the last person left in each drawer, by its name. */
+  drawers: z.array(z.object({ drawer: z.string(), leftFils: z.int(), openBy: z.string().nullable() })),
+})
+export type Till = z.infer<typeof Till>
+
+export const CheckPayment = z.object({
+  id: Id,
+  method: PaymentMethod,
+  amountFils: z.int(),
+  tipFils: z.int(),
+  takenAt: IsoDateTime,
+  by: z.string().nullable(),
+  detail: z.string().nullable(),
+})
+
+export const Attempt = z.object({
+  id: Id,
+  kind: z.enum(['charge', 'refund']),
+  method: z.enum(['card', 'online']),
+  state: z.enum(['waiting', 'paid', 'failed', 'in_doubt']),
+  /** Why it is in doubt. */
+  problem: z.string().nullable(),
+  /** The money is known to have arrived, but is on no bill. */
+  received: z.boolean(),
+  amountFils: z.int(),
+  tipFils: z.int(),
+  startedAt: IsoDateTime,
+  by: z.string().nullable(),
+  provider: z.string(),
+  /** Which bill, as people know it. */
+  about: z.string().nullable(),
+  checkId: Id.nullable(),
+  /** How much of the received money the bill could still take. */
+  openFils: z.int().nullable(),
+})
+export type Attempt = z.infer<typeof Attempt>
+
+export const Deposit = z.object({
+  id: Id,
+  leftFils: z.int(),
+  takenAt: IsoDateTime,
+  method: PaymentMethod,
+  /** The name given when it was taken at the till. */
+  detail: z.string().nullable(),
+  /** It belongs to the reservation or guest of this bill. */
+  matches: z.boolean(),
+})
+export type Deposit = z.infer<typeof Deposit>
+
+export const PayView = z.object({
+  checkId: Id,
+  orderId: Id,
+  orderNumber: z.int(),
+  checkNumber: z.int(),
+  tableNames: z.array(z.string()),
+  status: z.enum(['open', 'paid']),
+  totalFils: z.int(),
+  openFils: z.int(),
+  /** Being paid right now by a card or a guest's phone. */
+  reservedFils: z.int(),
+  /** What can be taken now. */
+  freeFils: z.int(),
+  /** What to ask for in cash: freeFils rounded to the coin. */
+  cashDueFils: z.int(),
+  waiterId: Id.nullable(),
+  payments: z.array(CheckPayment),
+  pending: z.array(Attempt),
+  deposits: z.array(Deposit),
+  /** Store credit of the guest on the bill. */
+  credit: z.array(z.object({ accountId: Id, balanceFils: z.int(), label: z.string().nullable() })),
+  loyalty: z
+    .object({
+      points: z.int(),
+      rewards: z.array(z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() })),
+      applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
+    })
+    .nullable(),
+  invoiceId: Id.nullable(),
+  invoiceNumber: z.string().nullable(),
+})
+export type PayView = z.infer<typeof PayView>
+
+export const TakePayment = z.object({
+  /** Made by the till, once for each payment: sent again, the money is not taken again. */
+  paymentId: Id,
+  method: TillMethod,
+  /** Towards the bill, without the tip. */
+  amountFils: Fils,
+  tipFils: Fils.default(0),
+  /** Whose tip it is. The waiter of the order when left out. */
+  tipFor: Id.nullish(),
+  /** Cash handed over, for the change. */
+  tenderedFils: Fils.nullish(),
+  /** A gift card or store credit code. */
+  code: z.string().trim().max(40).nullish(),
+  accountId: Id.nullish(),
+  depositId: Id.nullish(),
+  /** Room number, account or staff name, card slip number. */
+  detail: Note.nullish(),
+})
+export type TakePayment = z.input<typeof TakePayment>
+
+export const PayResult = z.object({
+  changeFils: z.int(),
+  openFils: z.int(),
+  invoiceId: Id.nullable(),
+})
+export type PayResult = z.infer<typeof PayResult>
+
+export const StartCardInput = z.object({
+  paymentId: Id,
+  amountFils: Fils,
+  tipFils: Fils.default(0),
+  tipFor: Id.nullish(),
+})
+
+export const AttemptResult = z.object({
+  id: Id,
+  state: z.enum(['waiting', 'paid', 'failed', 'in_doubt']),
+  openFils: z.int(),
+  invoiceId: Id.nullable(),
+})
+
+export const Denomination = z.object({
+  fils: z.int().min(1).max(100_000),
+  count: z.int().min(0).max(100_000),
+})
+
+export const OpenShiftInput = z.object({
+  drawer: z.string().trim().min(1).max(40),
+  floatFils: Fils,
+})
+
+export const CloseShiftInput = z.object({
+  /** Taken out to the safe. The rest stays in the drawer for the next person. */
+  toSafeFils: Fils,
+  reason: z.string().trim().max(300).nullish(),
+  /** Opens a shift for this person at once, with what stays in the drawer. */
+  handOverTo: Id.nullish(),
+})
+
+export const DrawerInput = z.object({
+  kind: CashMovementKind.exclude(['float']),
+  amountFils: Fils.default(0),
+  reason: Reason,
+})
+
+export const PaidBill = z.object({
+  invoiceId: Id,
+  checkId: Id,
+  number: z.string(),
+  takenAt: IsoDateTime,
+  totalFils: z.int(),
+  methods: z.array(PaymentMethod),
+  givenBackFils: z.int(),
+})
+export type PaidBill = z.infer<typeof PaidBill>
+
+export const RefundLines = z
+  .array(z.object({ lineId: Id, qty: z.int().positive().nullish() }))
+  .min(1)
+  .nullish()
+
+export const RefundPreview = z.object({
+  totalFils: z.int(),
+  parts: z.array(z.object({ paymentId: Id, method: PaymentMethod, amountFils: z.int(), tipFils: z.int() })),
+})
+export type RefundPreview = z.infer<typeof RefundPreview>
+
+export const RefundView = z.object({
+  invoice: ReceiptDocument,
+  checkId: Id,
+  /** Thousandths not yet given back, by line. */
+  left: z.record(z.string(), z.int()),
+  givenBackFils: z.int(),
+})
+export type RefundView = z.infer<typeof RefundView>
+
+export const RefundInput = z.object({
+  /** Made by the till, once for each refund: sent again, nothing is given back again. */
+  refundId: Id,
+  lines: RefundLines,
+  reason: Reason,
+  /** Also give the tip back. */
+  tips: z.boolean().default(false),
+  /** The cashier has given the money back on the stand-alone terminal. */
+  cardDone: z.boolean().default(false),
+})
+export type RefundInput = z.input<typeof RefundInput>
+
+export const RefundResult = z.object({
+  creditNoteId: Id.nullable(),
+  totalFils: z.int(),
+  cashFils: z.int(),
+  /** A new card or credit code, shown once, when a gift card could not be topped up. */
+  code: z.string().nullable(),
+  /** The payment company did not answer: somebody has to check. */
+  inDoubt: z.boolean(),
+})
+export type RefundResult = z.infer<typeof RefundResult>
+
+export const PaymentRow = z.object({
+  id: Id,
+  kind: z.enum(['payment', 'refund']),
+  takenAt: IsoDateTime,
+  businessDay: IsoDate,
+  purpose: z.string(),
+  method: PaymentMethod,
+  amountFils: z.int(),
+  tipFils: z.int(),
+  invoiceNumber: z.string().nullable(),
+  by: z.string().nullable(),
+  detail: z.string().nullable(),
+  settled: z.boolean(),
+})
+export type PaymentRow = z.infer<typeof PaymentRow>
+
+export const Payout = z.object({
+  id: Id,
+  provider: z.string(),
+  method: z.enum(['card', 'online']),
+  date: IsoDate,
+  grossFils: z.int(),
+  feeFils: z.int(),
+  feeVatFils: z.int(),
+  netFils: z.int(),
+  payments: z.int(),
+  recordedBy: z.string().nullable(),
+})
+export type Payout = z.infer<typeof Payout>
+
+export const PayoutInput = z.object({
+  method: z.enum(['card', 'online']),
+  /** The company that paid out, as on the statement. */
+  provider: z.string().trim().min(1).max(80),
+  date: IsoDate,
+  feeFils: Fils,
+  feeVatFils: Fils,
+  netFils: z.int().min(-100_000_000).max(100_000_000),
+  paymentIds: z.array(Id).min(1).max(5000),
+})
+export type PayoutInput = z.infer<typeof PayoutInput>
+
+const Range = z.object({ from: IsoDate, to: IsoDate })
+
 export const paymentsApi = {
   gateway: endpoint({
     method: 'GET',
@@ -53,5 +408,325 @@ export const paymentsApi = {
     secret: true,
     body: GatewayInput,
     response: GatewaySettings,
+  }),
+  till: endpoint({
+    method: 'GET',
+    path: '/payments/till',
+    summary: 'My shift, doubts and how the till works',
+    access: 'payments.take',
+    scope: 'branch',
+    response: Till,
+  }),
+  saveTillSettings: endpoint({
+    method: 'PUT',
+    path: '/payments/till-settings',
+    summary: 'Change how the till works',
+    access: 'payments.shifts',
+    scope: 'branch',
+    body: TillSettings,
+    response: TillSettings,
+  }),
+  check: endpoint({
+    method: 'GET',
+    path: '/payments/checks/:id',
+    summary: 'A bill as the cashier sees it',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: PayView,
+  }),
+  pay: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/pay',
+    summary: 'Take money for a bill',
+    access: 'payments.take',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: TakePayment,
+    response: PayResult,
+  }),
+  startCard: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/card',
+    summary: 'Hold a part of a bill while the card terminal takes it',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: StartCardInput,
+    response: AttemptResult,
+  }),
+  sendToTerminal: endpoint({
+    method: 'POST',
+    path: '/payments/attempts/:id/send',
+    summary: 'Send the amount to the connected card terminal',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: AttemptResult,
+  }),
+  cardResult: endpoint({
+    method: 'POST',
+    path: '/payments/attempts/:id/result',
+    summary: 'Say what the card terminal showed',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ result: z.enum(['approved', 'declined', 'unsure']), detail: Note.nullish() }),
+    response: AttemptResult,
+  }),
+  cancelOnline: endpoint({
+    method: 'POST',
+    path: '/payments/attempts/:id/cancel',
+    summary: "Close a guest's payment page, to take the money another way",
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: AttemptResult,
+  }),
+  doubts: endpoint({
+    method: 'GET',
+    path: '/payments/doubts',
+    summary: 'Payments somebody has to decide about',
+    access: 'payments.take',
+    scope: 'branch',
+    response: z.array(Attempt),
+  }),
+  resolve: endpoint({
+    method: 'POST',
+    path: '/payments/attempts/:id/resolve',
+    summary: 'Decide about a payment in doubt',
+    access: 'payments.resolve',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: z.object({
+      /** taken, not_taken: did the money move? apply, refund: what to do with money that is on no bill. */
+      decision: z.enum(['taken', 'not_taken', 'apply', 'refund']),
+    }),
+    response: AttemptResult,
+  }),
+  giftCard: endpoint({
+    method: 'POST',
+    path: '/payments/gift-card',
+    summary: 'What is left on a gift card or store credit code',
+    access: 'payments.take',
+    scope: 'branch',
+    body: z.object({ code: z.string().trim().min(4).max(40) }),
+    response: z.object({ kind: z.enum(['gift_card', 'store_credit']), balanceFils: z.int() }),
+  }),
+  addReward: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/reward',
+    summary: 'Use points or stamps on a bill',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ rewardId: Id }),
+    response: Ok,
+  }),
+  removeReward: endpoint({
+    method: 'DELETE',
+    path: '/payments/checks/:id/reward',
+    summary: 'Take a reward off a bill again',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  takeDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/deposits',
+    summary: 'Take a deposit before a visit',
+    access: 'payments.take',
+    scope: 'branch',
+    body: z.object({
+      paymentId: Id,
+      method: z.enum(['cash', 'card', 'bank_transfer']),
+      amountFils: Fils.min(1),
+      /** Who it is from and for what, as it should be found again. */
+      detail: z.string().trim().min(2).max(120),
+      reservationId: Id.nullish(),
+      guestId: Id.nullish(),
+    }),
+    response: Ok,
+  }),
+  deposits: endpoint({
+    method: 'GET',
+    path: '/payments/deposits',
+    summary: 'Deposits not yet used',
+    access: 'payments.take',
+    scope: 'branch',
+    response: z.array(Deposit),
+  }),
+  refundDeposit: endpoint({
+    method: 'POST',
+    path: '/payments/deposits/:id/refund',
+    summary: 'Give a deposit back',
+    access: 'payments.refund',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: z.object({ refundId: Id, reason: Reason, cardDone: z.boolean().default(false) }),
+    response: Ok,
+  }),
+  openShift: endpoint({
+    method: 'POST',
+    path: '/payments/shifts',
+    summary: 'Open my shift',
+    access: 'payments.take',
+    scope: 'branch',
+    body: OpenShiftInput,
+    response: ShiftSummary,
+  }),
+  countShift: endpoint({
+    method: 'POST',
+    path: '/payments/shifts/:id/count',
+    summary: 'Count the drawer, without seeing what should be in it',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ notes: z.array(Denomination).min(1).max(20) }),
+    response: z.object({ countedFils: z.int(), differenceFils: z.int(), needsReason: z.boolean() }),
+  }),
+  closeShift: endpoint({
+    method: 'POST',
+    path: '/payments/shifts/:id/close',
+    summary: 'Close a counted shift',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: CloseShiftInput,
+    response: ShiftSummary,
+  }),
+  drawer: endpoint({
+    method: 'POST',
+    path: '/payments/drawer',
+    summary: 'Open the drawer without a sale, or pay money in or out',
+    access: 'payments.drawer',
+    scope: 'branch',
+    approval: true,
+    body: DrawerInput,
+    response: Ok,
+  }),
+  shifts: endpoint({
+    method: 'GET',
+    path: '/payments/shifts',
+    summary: 'Shifts and their cash differences',
+    access: 'payments.view',
+    scope: 'branch',
+    query: Range,
+    response: z.array(ShiftSummary),
+  }),
+  shiftReport: endpoint({
+    method: 'GET',
+    path: '/payments/shifts/:id/report',
+    summary: 'X report of an open shift, Z report of a closed one',
+    access: 'payments.view',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    response: ShiftReport,
+  }),
+  dayReport: endpoint({
+    method: 'GET',
+    path: '/payments/days/:day',
+    summary: 'The money of one trading day',
+    access: 'payments.view',
+    scope: 'branch',
+    params: z.object({ day: IsoDate }),
+    response: DayReport,
+  }),
+  list: endpoint({
+    method: 'GET',
+    path: '/payments/list',
+    summary: 'Every payment and refund',
+    access: 'payments.view',
+    scope: 'branch',
+    query: Range.extend({ method: PaymentMethod.optional(), unsettled: z.coerce.boolean().optional() }),
+    response: z.array(PaymentRow),
+  }),
+  sales: endpoint({
+    method: 'GET',
+    path: '/payments/sales',
+    summary: 'Paid bills, to print again or give money back',
+    access: 'payments.take',
+    scope: 'branch',
+    query: Page.extend({ search: z.string().trim().max(40).optional() }),
+    response: paged(PaidBill),
+  }),
+  receipt: endpoint({
+    method: 'GET',
+    path: '/payments/receipts/:id',
+    summary: 'A tax invoice as it is printed',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: ReceiptDocument,
+  }),
+  printed: endpoint({
+    method: 'POST',
+    path: '/payments/receipts/:id/printed',
+    summary: 'Note that a receipt was printed',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  refundView: endpoint({
+    method: 'GET',
+    path: '/payments/invoices/:id',
+    summary: 'A paid bill, and what can still be given back',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    response: RefundView,
+  }),
+  refundPreview: endpoint({
+    method: 'POST',
+    path: '/payments/invoices/:id/refund-preview',
+    summary: 'What a refund would give back, and how',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ lines: RefundLines, tips: z.boolean().default(false) }),
+    response: RefundPreview,
+  }),
+  refund: endpoint({
+    method: 'POST',
+    path: '/payments/invoices/:id/refund',
+    summary: 'Give money back, with a credit note',
+    access: 'payments.refund',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    params: IdParams,
+    body: RefundInput,
+    response: RefundResult,
+  }),
+  settlements: endpoint({
+    method: 'GET',
+    path: '/payments/settlements',
+    summary: 'Payouts from card and online companies',
+    access: 'payments.settle',
+    response: z.array(Payout),
+  }),
+  unsettled: endpoint({
+    method: 'GET',
+    path: '/payments/unsettled',
+    summary: 'Card and online money not yet paid out',
+    access: 'payments.settle',
+    query: z.object({ method: z.enum(['card', 'online']), until: IsoDate }),
+    response: z.array(PaymentRow),
+  }),
+  recordSettlement: endpoint({
+    method: 'POST',
+    path: '/payments/settlements/:id',
+    summary: 'Record a payout that reached the bank',
+    access: 'payments.settle',
+    only: 'cloud',
+    params: IdParams,
+    body: PayoutInput,
+    response: Ok,
   }),
 }

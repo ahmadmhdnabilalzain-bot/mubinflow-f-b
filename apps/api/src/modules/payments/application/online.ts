@@ -1,5 +1,4 @@
 import type { OnlinePaymentState } from '@mubinflow/contracts'
-import { sql } from 'kysely'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError, conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -7,15 +6,8 @@ import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { checkForPayment } from '../../ordering/index.ts'
 import { GatewayRefused, type GatewayStatus, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import { accountOf, activeAccount, gatewayFor } from './account.ts'
-import {
-  bookMoney,
-  findPayment,
-  lockCheckMoney,
-  type Money,
-  type Purpose,
-  payCheck,
-  reservedFils,
-} from './money.ts'
+import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
+import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 
 /** The smallest card payment gateways take. */
 const MINIMUM_ONLINE_FILS = 200
@@ -50,11 +42,6 @@ export interface OnlinePaymentStatus {
   /** Once the check is paid in full. */
   invoiceId?: string
 }
-
-const attemptRow = (ctx: Ctx, id: string) =>
-  ctx.tx.selectFrom('payments.attempt').selectAll().where('id', '=', id).executeTakeFirst()
-
-export type AttemptRow = NonNullable<Awaited<ReturnType<typeof attemptRow>>>
 
 const withParam = (path: string, param: string) => `${path}${path.includes('?') ? '&' : '?'}${param}`
 
@@ -185,77 +172,6 @@ export async function startOnlinePayment(
   })
   await ctx.live('payments', { id })
   return { paymentId: id, payUrl: created.payUrl }
-}
-
-async function finish(
-  ctx: Ctx,
-  attempt: AttemptRow,
-  state: 'paid' | 'failed' | 'in_doubt',
-  problem?: string,
-) {
-  await ctx.tx
-    .updateTable('payments.attempt')
-    .set({
-      state,
-      problem: problem ?? null,
-      checkedAt: ctx.now.toISOString(),
-      finishedAt: state === 'in_doubt' ? null : ctx.now.toISOString(),
-    })
-    .where('id', '=', attempt.id)
-    .execute()
-  if (state === 'in_doubt') {
-    await ctx.notify({
-      kind: 'payments.in_doubt',
-      severity: 'warning',
-      permission: 'payments.resolve',
-      params: { amountFils: attempt.amountFils + attempt.tipFils },
-      link: '/pos/doubts',
-      dedupeKey: `payments.doubt:${attempt.id}`,
-    })
-  }
-  await ctx.audit(`payments.online_${state}`, {
-    entity: 'payment',
-    entityId: attempt.id,
-    details: { amountFils: attempt.amountFils, tipFils: attempt.tipFils, problem: problem ?? null },
-  })
-  await ctx.live('payments', { id: attempt.id })
-}
-
-const moneyOf = (attempt: AttemptRow): Money => ({
-  paymentId: attempt.id,
-  purpose: attempt.purpose as Purpose,
-  method: 'online',
-  amountFils: attempt.amountFils,
-  tipFils: attempt.tipFils,
-  checkId: attempt.checkId,
-  referenceId: attempt.referenceId,
-  guestId: attempt.guestId,
-  staffId: attempt.staffId,
-  shiftId: null,
-  provider: attempt.provider,
-  providerRef: attempt.providerRef,
-})
-
-/** Books what the gateway confirmed. The money is real, even when the bill no longer wants it. */
-async function received(ctx: Ctx, attempt: AttemptRow): Promise<void> {
-  const money = moneyOf(attempt)
-  if (money.purpose !== 'check' || !money.checkId) {
-    await bookMoney(ctx, money)
-    return finish(ctx, attempt, 'paid')
-  }
-  await sql`savepoint pay`.execute(ctx.tx)
-  try {
-    const { invoiceId } = await payCheck(ctx, { ...money, checkId: money.checkId })
-    await sql`release savepoint pay`.execute(ctx.tx)
-    await ctx.tx.updateTable('payments.attempt').set({ invoiceId }).where('id', '=', attempt.id).execute()
-    return finish(ctx, attempt, 'paid')
-  } catch (error) {
-    if (!(error instanceof AppError)) throw error
-    await sql`rollback to savepoint pay`.execute(ctx.tx)
-    // Paid meanwhile, split again or made smaller. The money is written down and a person decides.
-    await bookMoney(ctx, money)
-    return finish(ctx, attempt, 'in_doubt', error.code)
-  }
 }
 
 /**
