@@ -1,4 +1,4 @@
-import { identityApi } from '@mubinflow/contracts'
+import { featureOfPage, identityApi } from '@mubinflow/contracts'
 import {
   BookOpen,
   ChartColumn,
@@ -15,17 +15,27 @@ import {
   ShoppingBag,
   Users,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { type ComponentType, Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
-import { NAV_GROUPS, type NavGroup, type PageRoute } from '@/shared/lib/route'
+import { fitsVenue, NAV_GROUPS, type NavGroup, type PageRoute } from '@/shared/lib/route'
 import { IconButton } from '@/shared/ui'
 import { NotificationBell } from '@/widgets/notifications'
 import { pageRoutes } from '../routes.tsx'
+
+/** A badge may still be on its way. Nothing waits for it. */
+function Badge({ of: Shown }: { of: ComponentType }) {
+  return (
+    <Suspense fallback={null}>
+      <Shown />
+    </Suspense>
+  )
+}
 
 /** With this few pages, as waiters and cooks have, everything is simply shown. */
 const FEW_PAGES = 12
@@ -48,13 +58,18 @@ const inMenu = (route: PageRoute): route is MenuPage => route.nav !== undefined
 /** The pages a person may open. One group is unfolded at a time, so the list stays short. */
 function Pages() {
   const t = useT('common')
-  const { can } = useSession()
+  const { can, canForAll, branch, me } = useSession()
   const { pathname } = useLocation()
   const [search, setSearch] = useState('')
   const atVenue = useVenueLink() !== null
+  const has = useHasFeature()
   const visible = pageRoutes
     .filter(inMenu)
-    .filter((r) => (!r.permission || can(r.permission)) && !(atVenue && r.only === 'cloud'))
+    .filter((r) => !r.permission || (r.wholeCompany ? canForAll : can)(r.permission))
+    .filter((r) => !(atVenue && r.only === 'cloud'))
+    .filter((r) => fitsVenue(r, branch, me.branches.length))
+    // What the plan does not include is not offered.
+    .filter((r) => has(featureOfPage(r.path)))
   const isAt = (r: MenuPage) => pathname === `/${r.path}` || pathname.startsWith(`/${r.path}/`)
   const here = visible.filter(isAt).sort((a, b) => b.path.length - a.path.length)[0]?.nav.group ?? null
   // What somebody unfolded stays so until they are on a page of another group.
@@ -87,7 +102,7 @@ function Pages() {
       >
         {icon && <r.nav.icon className="size-5 shrink-0" aria-hidden />}
         {t(r.nav.label)}
-        {r.nav.badge && <r.nav.badge />}
+        {r.nav.badge && <Badge of={r.nav.badge} />}
       </NavLink>
     </li>
   )
@@ -147,7 +162,7 @@ function Pages() {
                       <Icon className="size-5 shrink-0" aria-hidden />
                       <span className="flex-1">{t(`nav.${group}`)}</span>
                       {/* What is unread must not hide inside a folded group. */}
-                      {!unfolded && pages.map((r) => r.nav.badge && <r.nav.badge key={r.path} />)}
+                      {!unfolded && pages.map((r) => r.nav.badge && <Badge key={r.path} of={r.nav.badge} />)}
                       <ChevronDown
                         className={cx('size-4 shrink-0 transition-transform', unfolded && 'rotate-180')}
                         aria-hidden

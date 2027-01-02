@@ -6,7 +6,15 @@ import { useFormat } from '@/shared/i18n/format'
 import { Card } from '@/shared/ui'
 
 /** What is missing before guests should see the menu, each line with a way to fix it. */
-export function CheckList({ problems, onMenu }: { problems: CheckProblem[]; onMenu: () => void }) {
+export function CheckList({
+  problems,
+  onMenu,
+  live = false,
+}: {
+  problems: CheckProblem[]
+  onMenu: () => void
+  live?: boolean
+}) {
   const t = useT('catalog')
   const localName = useLocalName()
   const format = useFormat()
@@ -22,7 +30,13 @@ export function CheckList({ problems, onMenu }: { problems: CheckProblem[]; onMe
   }
   const link = 'font-medium text-brand underline underline-offset-4'
   return (
-    <Card title={errors ? t('check.title', { count: errors }) : t('check.warnings_title')}>
+    <Card
+      title={
+        errors
+          ? t('check.title', { count: errors })
+          : t(live ? 'check.warnings_live' : 'check.warnings_title')
+      }
+    >
       <ul className="grid max-h-80 gap-2.5 overflow-y-auto" data-testid="check-list">
         {problems.map((p) => (
           <li key={`${p.code}-${p.id}`} className="flex flex-wrap items-baseline gap-x-2">

@@ -58,8 +58,10 @@ export const CloudLink = z.object({
   copied: z.object({ tables: z.int(), of: z.int() }).nullable(),
   lastError: z.string().nullable(),
   isVenueServer: z.boolean(),
-  /** A venue server that holds no company yet, so it may be connected. */
+  /** A venue server that holds no company yet, or one the cloud no longer knows, so it may be connected. */
   canLink: z.boolean(),
+  /** The cloud does not know this server any more, for example after it was put back from an older backup. */
+  forgotten: z.boolean().optional(),
   /** The cloud it is connected to, or the one to suggest. */
   cloudUrl: z.string().nullable(),
 })
@@ -162,8 +164,14 @@ export const ServerHello = z.object({
   /** Every database change this server has. The cloud must know them all. */
   migrations: z.array(z.string()).max(2_000),
   clock: IsoDateTime,
+  /** This server can send back everything it holds when the cloud asks. Older servers do not say. */
+  recovers: z.boolean().optional(),
 })
-export const PairRequest = ServerHello.extend({ code: z.string().length(10) })
+export const PairRequest = ServerHello.extend({
+  code: z.string().length(10),
+  /** Set by a server that was connected before and still holds the records of this branch. */
+  holds: z.object({ companyId: Id, branchId: Id }).optional(),
+})
 export const PairResponse = z.object({
   token: z.string(),
   /** Opens what the company keeps encrypted. Only ever sent here, over the same protected line as the token. */
@@ -189,7 +197,24 @@ export const PullPage = z.object({
   more: z.boolean(),
   /** replaced: the cloud took the branch over. Send what is left and stop working. */
   state: z.enum(['copying', 'live', 'releasing', 'replaced']),
+  /** The cloud lost records, after a backup was put back. Send everything, then say that this one is done. */
+  recover: Id.optional(),
 })
+/** Records a venue server holds, sent again to a cloud that lost them. */
+export const RecoverRequest = z.object({ recover: Id, changes: z.array(SyncChange).max(5_000) })
+export const RecoveredRequest = z.object({ recover: Id })
+/**
+ * A venue asks the cloud for a certificate for its own name under the product's domain, so that phones open it over
+ * https with nothing to set up. Without "csr" the cloud only says the name and points it at "address". With one, it
+ * proves the name by DNS and returns the certificate. The private key never leaves the venue.
+ */
+export const CertificateRequest = z.object({
+  /** The venue computer's address in its own network. Only such addresses are accepted. */
+  address: z.string().regex(/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/),
+  csr: z.string().max(4_000).optional(),
+})
+/** name null: this cloud has no domain for venues. */
+export const CertificateAnswer = z.object({ name: z.string().nullable(), certificate: z.string().nullable() })
 export const PushRequest = z.object({
   /** Where these changes start and end in the sender's log. */
   from: Position,

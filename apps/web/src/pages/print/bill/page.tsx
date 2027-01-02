@@ -7,7 +7,10 @@ import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, PrintButton, QueryView } from '@/shared/ui'
 
-/** The bill a guest sees before paying. It is not a tax invoice: that is issued when they pay. */
+/**
+ * The pro-forma bill a guest sees before paying. It must not pass for a tax invoice, which is issued when they pay: no
+ * tax number, and it says what it is in both languages.
+ */
 export default function BillPage() {
   const { checkId = '' } = useParams()
   const t = useT('ordering')
@@ -45,14 +48,29 @@ function Sheet({ bill }: { bill: Bill }) {
     </div>
   )
   return (
-    <article className="grid gap-3 text-sm">
+    <article className="relative grid gap-3 text-sm">
+      {bill.practice && (
+        // Across the whole bill, so that no part of it can be torn off and handed over as real.
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 grid content-around justify-items-center overflow-hidden"
+        >
+          {[1, 2, 3].map((n) => (
+            <span key={n} className="-rotate-45 text-5xl font-black whitespace-nowrap opacity-30">
+              {t('practice.across')}
+            </span>
+          ))}
+        </div>
+      )}
       <header className="text-center">
         <p className="text-lg font-bold">{seller.name}</p>
         <p>{localName({ name: seller.branchName, nameAr: seller.branchNameAr })}</p>
         {seller.address && <p>{localName({ name: seller.address, nameAr: seller.addressAr })}</p>}
         {seller.phone && <p dir="ltr">{seller.phone}</p>}
-        {seller.trn && <p>{t('bill.trn', { trn: seller.trn })}</p>}
       </header>
+      {bill.practice && (
+        <p className="border-4 border-black py-2 text-center text-xl font-bold">{t('practice.bill')}</p>
+      )}
       <h1 className="border-y border-black py-1 text-center text-base font-bold">
         {t('bill.not_invoice')}
         {bill.copy && ` · ${t('bill.copy')}`}

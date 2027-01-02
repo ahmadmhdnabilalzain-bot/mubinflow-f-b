@@ -8,6 +8,7 @@ import type {
   SellableMenu,
   WeeklySchedule,
 } from '@mubinflow/contracts'
+import { creditToShow } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
@@ -141,16 +142,29 @@ async function loadItems(
     .where('l.itemId', 'in', all)
     .orderBy('l.position')
     .execute()
-  const options =
-    links.length === 0
-      ? []
-      : await tx
+  const optionRows = (groupIds: string[]) =>
+    groupIds.length === 0
+      ? Promise.resolve([])
+      : tx
           .selectFrom('catalog.option')
           .selectAll()
-          .where('groupId', 'in', [...new Set(links.map((l) => l.id))])
+          .where('groupId', 'in', [...new Set(groupIds)])
           .where('status', '=', 'active')
           .orderBy('position')
           .execute()
+  const options = await optionRows(links.map((l) => l.id))
+  // What the options ask in turn, one level deep.
+  const followIds = [...new Set(options.flatMap((o) => o.followGroupId ?? []))]
+  const followGroups =
+    followIds.length === 0
+      ? []
+      : await tx
+          .selectFrom('catalog.optionGroup')
+          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices'])
+          .where('id', 'in', followIds)
+          .where('status', '=', 'active')
+          .execute()
+  const followOptions = await optionRows(followGroups.map((g) => g.id))
   const rules = (
     await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
   ).map(
@@ -160,11 +174,47 @@ async function loadItems(
       schedule: r.schedule as WeeklySchedule | null,
     }),
   )
+  const pictures = new Map(
+    (
+      await tx
+        .selectFrom('catalog.picture')
+        .select(['fileId', 'origin', 'credit'])
+        .where('origin', '=', 'licensed')
+        .execute()
+    ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
+  )
   const stateOf = await availabilityNow(ctx)
   const isOut = (id: string) => stateOf(id).status === 'sold_out'
   const sectionIdsOf = groupBy(placed, 'itemId')
   const linksOf = groupBy(links, 'itemId')
   const optionsOf = groupBy(options, 'groupId')
+  const followOptionsOf = groupBy(followOptions, 'groupId')
+  const sellableOption = (o: (typeof options)[number]) => ({
+    id: o.id,
+    name: o.name,
+    nameAr: o.nameAr,
+    priceFils: o.priceFils,
+    isDefault: o.isDefault,
+    maxQty: o.maxQty,
+    soldOut: isOut(o.id),
+    addsAllergens: o.addsAllergens as Allergen[],
+    removesAllergens: o.removesAllergens as Allergen[],
+    removesTag: o.removesTag,
+  })
+  const groupShape = (g: (typeof followGroups)[number]) => ({
+    id: g.id,
+    kind: g.kind as SellableItem['groups'][number]['kind'],
+    name: g.name,
+    nameAr: g.nameAr,
+    min: g.minChoices,
+    max: g.maxChoices,
+  })
+  const followUpOf = new Map(
+    followGroups.map((g) => [
+      g.id,
+      { ...groupShape(g), options: (followOptionsOf.get(g.id) ?? []).map(sellableOption) },
+    ]),
+  )
   const stepsOf = groupBy(steps, 'itemId')
   const choicesOf = groupBy(choices, 'stepId')
 
@@ -194,6 +244,7 @@ async function loadItems(
       vatCategory: row.vatCategory as SellableItem['vatCategory'],
       prepArea: row.prepArea as PrepArea,
       imageFileId: row.imageFileId,
+      pictureCredit: pictures.get(row.imageFileId ?? '') ?? null,
       allergens: row.allergens as Allergen[],
       diets: row.diets as Diet[],
       tags: row.tags,
@@ -212,24 +263,11 @@ async function loadItems(
       soldOut: isOut(row.id),
       remaining: stateOf(row.id).remaining,
       groups: (linksOf.get(row.id) ?? []).map((g) => ({
-        id: g.id,
-        kind: g.kind as SellableItem['groups'][number]['kind'],
-        name: g.name,
-        nameAr: g.nameAr,
-        min: g.minChoices,
-        max: g.maxChoices,
-        options: (optionsOf.get(g.id) ?? []).map((o) => ({
-          id: o.id,
-          name: o.name,
-          nameAr: o.nameAr,
-          priceFils: o.priceFils,
-          isDefault: o.isDefault,
-          maxQty: o.maxQty,
-          soldOut: isOut(o.id),
-          addsAllergens: o.addsAllergens as Allergen[],
-          removesAllergens: o.removesAllergens as Allergen[],
-          removesTag: o.removesTag,
-        })),
+        ...groupShape(g),
+        options: (optionsOf.get(g.id) ?? []).map((o) => {
+          const followUp = o.followGroupId ? followUpOf.get(o.followGroupId) : undefined
+          return { ...sellableOption(o), ...(followUp ? { followUp } : {}) }
+        }),
       })),
       comboSteps: (stepsOf.get(row.id) ?? []).map((s) => ({
         id: s.id,

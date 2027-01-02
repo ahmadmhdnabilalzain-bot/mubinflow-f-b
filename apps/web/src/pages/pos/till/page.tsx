@@ -82,8 +82,14 @@ export default function TillPage() {
             <LinkButton to="/pos/sales" size="lg" variant="secondary">
               {t('till.past_sales')}
             </LinkButton>
+            <LinkButton to="/pos/accounts" size="lg" variant="secondary">
+              {t('accounts.open')}
+            </LinkButton>
             <LinkButton to="/pos/deposits" size="lg" variant="secondary">
               {t('till.deposits')}
+            </LinkButton>
+            <LinkButton to="/pos/gift-cards" size="lg" variant="secondary">
+              {t('till.gift_cards')}
             </LinkButton>
           </div>
           {can('ordering.take_orders') && (

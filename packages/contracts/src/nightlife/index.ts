@@ -23,10 +23,21 @@ export const NightSettings = z.object({
   shishaSeats: z.int().min(0).max(2000).default(0),
   coalEveryMinutes: z.int().min(5).max(120).default(20),
   sessionMinutes: z.int().min(15).max(600).default(90),
+  /** Asked for the pipe when a session starts, and given back or kept when it ends. Zero: none is suggested. */
+  shishaDepositFils: Money.default(0),
   bottleDays: z.int().min(1).max(365).default(30),
+  /** Set menus sold as bottle service: a bottle with its mixers, in one tap at the bar and at VIP tables. */
+  packageItemIds: z.array(Id).max(60).default([]),
   flavours: z.array(Name).max(100).default([]),
   /** Ras Al Khaimah only: the owner says the lower age of 18 applies. Uncertain in law. */
   rakAge18: z.boolean().default(false),
+  /** The door must log which ID it saw before anyone new comes in. */
+  requireId: z.boolean().default(false),
+  /**
+   * Whether the accountant claims VAT back on written-off walk-outs. The conditions are only known from secondary
+   * sources, so off unless chosen.
+   */
+  walkOutVatRelief: z.boolean().default(false),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })
@@ -179,7 +190,14 @@ export const DoorBoard = z.object({
   entries: z.array(ListEntry),
   refused: z.int(),
   /** Cover and ticket bills still to be paid. */
-  unpaid: z.array(z.object({ checkId: Id, name: z.string(), amountFils: Money })),
+  unpaid: z.array(
+    z.object({
+      /** A cover of people already inside, not a ticket bought ahead. */ letIn: z.boolean(),
+      checkId: Id,
+      name: z.string(),
+      amountFils: Money,
+    }),
+  ),
   minAge: z.int().nullable(),
 })
 export type DoorBoard = z.infer<typeof DoorBoard>
@@ -225,6 +243,9 @@ export const VipTable = z.object({
       promoter: z.string().nullable(),
       status: z.enum(['booked', 'seated', 'closed']),
       orderId: Id.nullable(),
+      /** Taken for this booking, and what of it has not yet paid a bill or gone back. */
+      depositFils: Money,
+      depositLeftFils: Money,
       minSpendFils: Money,
       spentFils: Money,
       remainingFils: Money,
@@ -247,10 +268,12 @@ export const TabInput = z
   .object({
     name: OptionalText,
     tableId: Id.nullish(),
+    /** The guest's wristband: an ID seen at the door is then not asked again. */
+    wristband: Wristband.nullish(),
     /** A card held for the tab. */
     card: z.object({ amountFils: Money.min(100), approvalCode: OptionalText }).nullish(),
   })
-  .refine((v) => v.name || v.tableId, { path: ['name'], message: 'tab_needs_name' })
+  .refine((v) => v.name || v.tableId || v.wristband, { path: ['name'], message: 'tab_needs_name' })
 export type TabInput = z.input<typeof TabInput>
 
 export const Tab = z.object({
@@ -276,13 +299,48 @@ export const WalkOutInput = z.object({
   approvalCode: OptionalText,
 })
 
+export const CollectInput = z.object({ paymentId: Id, method: z.enum(['cash', 'card']) })
+
+/** A written-off walk-out whose VAT may be claimed back once the conditions hold. */
+export const ReliefItem = z.object({
+  id: Id,
+  name: z.string(),
+  suppliedOn: IsoDate,
+  amountFils: Money,
+  vatFils: Money,
+  /** The first day it may be claimed. */
+  from: IsoDate,
+  toldOn: IsoDate.nullable(),
+  /** The date has come and the guest was told. */
+  ready: z.boolean(),
+})
+export type ReliefItem = z.infer<typeof ReliefItem>
+
+export const PackageInput = z.object({
+  menuItemId: Id,
+  /** The mixers and anything else the package lets the guest choose. */
+  choices: z.array(z.object({ stepId: Id, menuItemId: Id })).max(40),
+})
+export type PackageInput = z.infer<typeof PackageInput>
+
 export const ShishaStart = z.object({
   label: Name,
   flavour: Name,
   seats: z.int().min(1).max(30),
   /** Everyone smoking was seen to be 18 or older. */
   ageChecked: z.boolean(),
+  /** A deposit for the pipe, taken now. */
+  deposit: z
+    .object({ paymentId: Id, amountFils: Money.min(100), method: z.enum(['cash', 'card']) })
+    .nullish(),
+  /** The bill the pipe goes on. */
+  orderId: Id.nullish(),
 })
+export const ShishaEnd = z.object({
+  /** What happens to a held deposit. */
+  deposit: z.enum(['return', 'keep']).optional(),
+})
+export type ShishaEnd = z.infer<typeof ShishaEnd>
 export type ShishaStart = z.infer<typeof ShishaStart>
 
 export const ShishaSession = z.object({
@@ -294,6 +352,12 @@ export const ShishaSession = z.object({
   endsBy: IsoDateTime,
   nextCoalAt: IsoDateTime,
   coalRounds: z.int(),
+  /** Still held for this session. Zero when none. */
+  depositFils: Money,
+  orderId: Id.nullable(),
+  orderNumber: z.int().nullable(),
+  /** Whether the pipe is on that bill: a session with no bill or no shisha on it has not been charged. */
+  billing: z.enum(['no_order', 'not_billed', 'billed', 'paid']),
   coalDue: z.boolean(),
   overTime: z.boolean(),
 })
@@ -303,6 +367,7 @@ export const ShishaBoard = z.object({
   seatsUsed: z.int(),
   seatLimit: z.int(),
   flavours: z.array(z.string()),
+  depositFils: Money,
   allowed: z.boolean(),
   reason: z.string().nullable(),
 })
@@ -373,6 +438,9 @@ export const CompLeft = z.object({
 export type CompLeft = z.infer<typeof CompLeft>
 
 export const NightReport = z.object({
+  /** Cover not yet paid for people who were let in. */
+  unpaidCoverFils: Money,
+  unpaidCoverPeople: z.int(),
   event: NightEvent,
   admitted: z.int(),
   refused: z.int(),
@@ -556,6 +624,15 @@ export const nightlifeApi = {
     body: RefuseInput,
     response: Ok,
   }),
+  linkWristband: endpoint({
+    method: 'POST',
+    path: '/nightlife/orders/:id/wristband',
+    summary: "Carry the door's ID check of a wristband onto a tab or table",
+    ...bar,
+    params: IdParams,
+    body: z.object({ wristband: Wristband }),
+    response: z.object({ checkedBy: z.string().nullable() }),
+  }),
   credit: endpoint({
     method: 'GET',
     path: '/nightlife/credit',
@@ -613,6 +690,19 @@ export const nightlifeApi = {
     summary: 'The party is not coming',
     ...floor,
     params: IdParams,
+    response: Ok,
+  }),
+  bookingDeposit: endpoint({
+    method: 'POST',
+    path: '/nightlife/bookings/:id/deposit',
+    summary: 'Take a deposit for a VIP table',
+    ...floor,
+    params: IdParams,
+    body: z.object({
+      paymentId: Id,
+      method: z.enum(['cash', 'card', 'bank_transfer']),
+      amountFils: Money.min(100),
+    }),
     response: Ok,
   }),
   shortfall: endpoint({
@@ -695,7 +785,7 @@ export const nightlifeApi = {
   walkOut: endpoint({
     method: 'POST',
     path: '/nightlife/tabs/:id/walkout',
-    summary: 'The guest left without paying: take what the card holds and record the rest',
+    summary: 'The guest left without paying: invoice in full, take what the card holds, the rest is owed',
     ...manage,
     access: 'nightlife.floor',
     approval: true,
@@ -703,10 +793,36 @@ export const nightlifeApi = {
     body: WalkOutInput,
     response: z.object({ capturedFils: Money, outstandingFils: Money }),
   }),
+  collectDebt: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/collect',
+    summary: 'The guest paid what a walk-out left owing',
+    access: 'payments.take',
+    ...branch,
+    params: IdParams,
+    body: CollectInput,
+    response: Ok,
+  }),
+  vatRelief: endpoint({
+    method: 'GET',
+    path: '/nightlife/vat-relief',
+    summary: 'Written-off walk-outs whose VAT may be claimed back',
+    access: 'nightlife.reports',
+    ...branch,
+    response: z.array(ReliefItem),
+  }),
+  debtorTold: endpoint({
+    method: 'POST',
+    path: '/nightlife/vat-relief/:id/told',
+    summary: 'The guest was told what was written off',
+    ...manage,
+    params: IdParams,
+    response: Ok,
+  }),
   writeOff: endpoint({
     method: 'POST',
     path: '/nightlife/tabs/:id/write-off',
-    summary: 'Give up on a walk-out and close the bill',
+    summary: 'Give up on what a walk-out owes and book the loss',
     ...manage,
     params: IdParams,
     response: Ok,
@@ -727,6 +843,15 @@ export const nightlifeApi = {
     body: ShishaStart,
     response: z.object({ id: Id }),
   }),
+  shishaOrder: endpoint({
+    method: 'POST',
+    path: '/nightlife/shisha/:id/order',
+    summary: 'Say which bill a session goes on',
+    ...floor,
+    params: IdParams,
+    body: z.object({ orderId: Id }),
+    response: Ok,
+  }),
   coalDone: endpoint({
     method: 'POST',
     path: '/nightlife/shisha/:id/coal',
@@ -738,9 +863,11 @@ export const nightlifeApi = {
   endShisha: endpoint({
     method: 'POST',
     path: '/nightlife/shisha/:id/end',
-    summary: 'The session is over',
+    summary: 'The session is over. A held deposit is given back or kept',
     ...floor,
+    approval: true,
     params: IdParams,
+    body: ShishaEnd,
     response: Ok,
   }),
 
@@ -813,6 +940,16 @@ export const nightlifeApi = {
     ...floor,
     params: IdParams,
     body: BottleClose,
+    response: Ok,
+  }),
+
+  sellPackage: endpoint({
+    method: 'POST',
+    path: '/nightlife/orders/:id/package',
+    summary: 'Add a bottle package with its mixers to a tab or table and send it',
+    ...bar,
+    params: IdParams,
+    body: PackageInput,
     response: Ok,
   }),
 

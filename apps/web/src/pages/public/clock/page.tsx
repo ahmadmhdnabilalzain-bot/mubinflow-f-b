@@ -2,7 +2,9 @@ import { identityApi } from '@mubinflow/contracts'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
+import { StaffLanguagePicker } from '@/features/people/staff-language'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -53,6 +55,11 @@ export default function ClockPage() {
           {done}
         </p>
       )}
+      {chosen && (
+        <div className="flex justify-center">
+          <StaffLanguagePicker person={chosen.id} signedIn={signedIn} />
+        </div>
+      )}
       {!chosen ? (
         <ul className="grid grid-cols-2 gap-3">
           {staff.data.map((person) => (
@@ -94,6 +101,7 @@ export default function ClockPage() {
               onSubmit={(pin) => login.mutate({ body: { userId: chosen.id, pin } })}
             />
           )}
+          {signedIn && <MyAnnouncements unreadOnly />}
           <Button variant="quiet" size="lg" onClick={back}>
             {t('clock.back')}
           </Button>

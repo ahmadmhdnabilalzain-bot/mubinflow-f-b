@@ -1,5 +1,6 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { AppError } from '../../../platform/errors.ts'
 import { branchesRunHere, runsThisBranch } from '../../../platform/responsibility.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { attachGuest, cancelOrder, openOrder } from './orders.ts'
@@ -17,14 +18,20 @@ export async function openForReservation(
     .where('reservationId', '=', booking.reservationId)
     .executeTakeFirst()
   if (done) return
-  const { order, opened } = await openOrder(ctx, {
+  const seated = await openOrder(ctx, {
     channel: 'waiter',
     tableIds: booking.tableIds,
     covers: booking.partySize || null,
     customerName: booking.name,
     guestId: booking.guestId,
     reservationId: booking.reservationId,
+  }).catch((error: unknown) => {
+    // On a stopped account the party is seated all the same; there is just no order to open for it.
+    if (error instanceof AppError && error.code === 'selling_stopped') return null
+    throw error
   })
+  if (!seated) return
+  const { order, opened } = seated
   // Somebody seated them first: the booking is added to that order.
   if (!opened) {
     if (booking.guestId) await attachGuest(ctx, order, booking.guestId)
@@ -136,6 +143,7 @@ export async function forgetGuest(ctx: Ctx, guestId: string): Promise<void> {
         customerName: null,
         phone: null,
         address: null,
+        car: null,
         allergies,
         note: open ? unsigned(order.note, names) : null,
         signedBy: [],

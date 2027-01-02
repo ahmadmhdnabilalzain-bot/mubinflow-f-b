@@ -12,7 +12,7 @@ const TONE = { info: 'info', warning: 'warn', critical: 'danger' } as const
 
 const MOMENT = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/
 
-/** Alert "stock.low" is written in the stock texts as "notice.low", with its params filled in. Moments read as dates. */
+/** Alert "stock.low_list" is written in the stock texts as "notice.low_list", with its params filled in. Moments read as dates. */
 function useNoticeText() {
   const { translate } = useI18n()
   const format = useFormat()
@@ -20,7 +20,12 @@ function useNoticeText() {
     const [module = '', name = ''] = n.kind.split('.')
     const params = Object.entries(n.params as Record<string, string | number>).map(([key, value]) => [
       key,
-      typeof value === 'string' && MOMENT.test(value) ? format.dateTime(value) : value,
+      typeof value === 'string' && MOMENT.test(value)
+        ? format.dateTime(value)
+        : // Money travels as whole fils.
+          typeof value === 'number' && key.endsWith('Fils')
+          ? format.money(value)
+          : value,
     ])
     return translate(module, `notice.${name}`, Object.fromEntries(params))
   }

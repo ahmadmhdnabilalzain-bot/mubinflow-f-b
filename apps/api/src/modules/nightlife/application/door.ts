@@ -6,7 +6,19 @@ import { addIdCheck } from '../../compliance/index.ts'
 import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
-import { type EventRow, eventRow, openBill, openCheckOf, tonight, tradingDay } from './shared.ts'
+import { creditReason, drinksFils } from './follow.ts'
+import { guestPhone } from './privacy.ts'
+import {
+  type EventRow,
+  eventRow,
+  minimumAge,
+  openBill,
+  openCheckOf,
+  readSettings,
+  tonight,
+  tradingDay,
+} from './shared.ts'
+import { carryDoorId } from './wristband.ts'
 
 type Admit = z.output<typeof AdmitInput>
 
@@ -47,7 +59,7 @@ export async function listEntries(ctx: Ctx, eventId: string): Promise<ListEntry[
     id: r.id,
     kind: r.kind as ListEntry['kind'],
     name: r.name,
-    phone: r.phone,
+    phone: guestPhone(ctx, r.phone),
     plusOnes: r.plusOnes,
     promoter: r.promoterName,
     cutoffAt: r.cutoffAt,
@@ -61,6 +73,17 @@ export async function listEntries(ctx: Ctx, eventId: string): Promise<ListEntry[
   }))
 }
 
+export async function knownPromoter(ctx: Ctx, id: string | null | undefined): Promise<void> {
+  if (!id) return
+  const known = await ctx.tx
+    .selectFrom('nightlife.promoter')
+    .select('id')
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!known) throw notFound('Promoter')
+}
+
 export async function addEntry(
   ctx: Ctx,
   eventId: string,
@@ -68,15 +91,7 @@ export async function addEntry(
 ): Promise<{ id: string; checkId: string | null }> {
   const event = await eventRow(ctx, eventId)
   if (event.status === 'cancelled') throw conflict('event_cancelled', 'This night was called off')
-  if (input.promoterId) {
-    const known = await ctx.tx
-      .selectFrom('nightlife.promoter')
-      .select('id')
-      .where('id', '=', input.promoterId)
-      .where('branchId', '=', ctx.branch)
-      .executeTakeFirst()
-    if (!known) throw notFound('Promoter')
-  }
+  await knownPromoter(ctx, input.promoterId)
   const id = ctx.newId()
   await ctx.tx
     .insertInto('nightlife.listEntry')
@@ -213,6 +228,7 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
     .leftJoin('nightlife.doorBill as b', 'b.id', 'a.doorBillId')
     .select(['a.creditFils', 'b.checkId'])
     .where('a.id', '=', input.admissionId)
+    .where('a.eventId', '=', eventId)
     .executeTakeFirst()
   // The same tap sent twice.
   if (done) return { inside, capacity: event.capacity, checkId: done.checkId, creditFils: done.creditFils }
@@ -230,6 +246,12 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
     throw conflict('wristband_used', 'This wristband number is already in use tonight')
   }
 
+  // Somebody who comes back was checked when they first came in.
+  if (!input.reentry && !input.idDocument && (await minimumAge(ctx, event.businessDate)) !== null) {
+    if ((await readSettings(ctx)).requireId) {
+      throw invalid('id_required', 'Choose the ID you saw before letting them in')
+    }
+  }
   const entry = await entryFor(ctx, eventId, input)
   if (!fits(inside, input.people, event.capacity)) {
     throw conflict('at_capacity', 'The venue is full', { inside, capacity: event.capacity })
@@ -278,6 +300,8 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
       wristband,
       creditFils: credit,
       doorBillId: bill?.id ?? null,
+      // Only an ID that was seen, and only where the night asks for an age.
+      idAge: input.idDocument ? await minimumAge(ctx, event.businessDate) : null,
       byName: ctx.actor.name,
       at: ctx.now.toISOString(),
     })
@@ -315,6 +339,7 @@ export async function exit(
     .selectFrom('nightlife.admission')
     .select('id')
     .where('id', '=', input.exitId)
+    .where('eventId', '=', eventId)
     .executeTakeFirst()
   if (done) return { inside }
   const wristband = input.wristband || null
@@ -406,7 +431,7 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     .execute()
   const unpaid = await ctx.tx
     .selectFrom('nightlife.doorBill')
-    .select(['checkId', 'name', 'amountFils'])
+    .select(['checkId', 'name', 'amountFils', 'kind'])
     .where('eventId', '=', row.id)
     .where('paidAt', 'is', null)
     .orderBy('createdAt')
@@ -416,7 +441,7 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     businessDay,
     entries: (await listEntries(ctx, row.id)).filter((e) => e.status === 'listed'),
     refused: refused.reduce((s, r) => s + r.people, 0),
-    unpaid,
+    unpaid: unpaid.map(({ kind, ...u }) => ({ ...u, letIn: kind === 'cover' })),
     minAge: event?.minAge ?? null,
   }
 }
@@ -463,17 +488,12 @@ export async function useCredit(ctx: Ctx, orderId: string, wristband: string) {
     throw conflict('discount_in_the_way', 'Remove the discount on the whole order first')
   }
   // The credit is for drinks: food and anything else on the bill is paid as usual.
-  const drinks = view.lines
-    .filter(
-      (l) => (l.state === 'sent' || l.state === 'draft') && (l.type === 'drink' || l.type === 'alcohol'),
-    )
-    .reduce((sum, l) => sum + l.amountFils, 0)
-  const used = Math.min(leftFils, view.openFils, drinks - (before?.value ?? 0))
+  const used = Math.min(leftFils, view.openFils, drinksFils(view) - (before?.value ?? 0))
   if (used <= 0) throw conflict('credit_for_drinks', 'Entry credit is for drinks')
   await addDiscount(
     ctx,
     orderId,
-    { lineId: null, kind: 'amount', value: (before?.value ?? 0) + used, reason: `Entry credit ${wristband}` },
+    { lineId: null, kind: 'amount', value: (before?.value ?? 0) + used, reason: creditReason(wristband) },
     // The guest paid for it at the door, so it is not the staff member's discount to be limited.
     { paidFor: true },
   )
@@ -490,6 +510,7 @@ export async function useCredit(ctx: Ctx, orderId: string, wristband: string) {
       at: ctx.now.toISOString(),
     })
     .execute()
+  await carryDoorId(ctx, orderId, wristband)
   await ctx.audit('nightlife.credit_used', {
     entity: 'order',
     entityId: orderId,

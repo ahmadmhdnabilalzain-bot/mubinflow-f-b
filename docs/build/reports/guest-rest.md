@@ -63,3 +63,72 @@ Pictures of the kiosk, pay sheet, receipt, calls banner, shop and table cards we
 - An unpaid order can no longer be split, merged or have lines moved.
 - `docs/CHECKLIST.md` (7.7.1, 7.7.3, 7.7.6) is out of date after this merge.
 - Audit A1 (a pre-order more than 18 hours ahead vanishes from the kitchen screen) also affects the online shop. I left it, as kitchen faults are with `claude/ordering-faults`.
+
+# Second round, on claude/stage-3
+
+Asked for by the lead: seven items. Six are done; **receipt by email is not**.
+
+## What a user can now do
+
+- Take a phone order beside the menu: pick-up or delivery, the area and its fee, past addresses, the promised time, the usual, and a pay link by message. With "cook only once paid" nothing is made before the money. The caller pays at `/bill/<link>`, also where the branch has its own server.
+- A guest who writes "order" on WhatsApp gets a shop link that knows them; "the same again" reads the last order back and places it on a yes. Anything about allergies goes to staff.
+- Delivery areas by distance from the branch or drawn around it, checked against the position the guest's phone gives. Named areas stay.
+- A restaurant's own web address for shop and booking page, working once it is proved theirs and points here. The bundled web server then fetches the certificate.
+- One rating per visit; the kiosk says before ordering that payment is at the counter.
+- The rows of 7.7 and 7.8 in `docs/CHECKLIST.md` are current (two more are done).
+
+## Proof
+
+Checks on commit `5540317`:
+
+```
+pnpm lint        Checked 1181 files in 600ms. No fixes applied.
+pnpm typecheck   passed
+pnpm db:types    no diff
+vitest run       Test Files  116 passed (116)
+                      Tests  1039 passed (1039)
+pnpm build       ✓ built in 756ms
+pnpm e2e         99 passed (6.3m)
+deploy/test.sh   All good   (on an image built after the .dockerignore fix below)
+```
+
+GitHub CI has not run on this branch.
+
+## Not done
+
+- **Receipt by email.** The shared sender (`platform/mail`) is on `claude/insights` only. I merged that branch, and one test failed: the security test that lists columns holding secrets does not list `purchasing.order_send.link_key`. Saying whether that column may stay as it is belongs to purchasing and security, so I undid the merge. `claude/stage-4` at `cf3a721` fails the same test. Once the column is settled and the sender is on an integration branch, this is a small job.
+- Never tried against a real service: Meta (WhatsApp ordering), SMS, payment companies, a real domain and certificate. No map company: the owner draws on a plain grid and no address is looked up.
+- Links the system sends (receipts, bills) use the system's address, not the restaurant's own.
+- A branch with its own server answers "the same again" with the shop link only.
+- The WhatsApp template `payment_link` needs Meta's approval, as `receipt` does.
+
+## Changes outside ordering
+
+- `core`: `geo.ts` (`distanceKm`, `toKm`, `fromKm`, `covers`, `areaAt`, `hasShape`).
+- `inbox`: `sendGuestLink` replaces `sendReceiptLink`, `canMessageGuests(ctx, kind)`, text `payment_link`, setting `chatOrdering`, `application/order-chat.ts`.
+- `payments`: `onlinePayment` also answers `checkId`.
+- `app.ts`: a restaurant's own address sends `/`, `/menu` and `/book` to its pages.
+- `deploy`: `Caddyfile` (certificates on demand), `compose.yaml` mounts it, `test.sh` copies it.
+- `.dockerignore`: lets in `apps/bridge/package.json`. **Without it the product image does not build on `claude/stage-3`, and `claude/stage-4` has the same line missing.**
+- Ordering exports for inbox: `shopLink`, `lastOrder`, `previewOrder`, `orderAgain`, `setGuestLinkSender`; also `setMapService`, `setDomainProbe`, `ownAddressPage`.
+- Migration 2156. No new dependencies. No event shape changed.
+
+## After joining stage-4 (2 January 2027)
+
+**Fault of the second audit, fixed.** An item whose price staff type in (entry, minimum spend top-up) is no longer on any guest menu, and an order that names one is refused. Items sold by weight keep "ask our staff". Test: `ordering/guest.test.ts`, "is never offered an item whose price staff type in".
+
+**Two faults met while joining, fixed.** The practise guard dropped `implement.public`, so the API did not start on stage-4. A pre-order showed its wanted time twice on the order screen (the phone panel repeated the header).
+
+**Not green.** Lint, types and the build pass. 5 of 1974 unit and database tests and 8 of 159 browser tests fail; the same ones fail on `claude/stage-4` at f1cf67a with only the practise guard fixed.
+
+| Failing | What it says |
+| --- | --- |
+| `test/security/every-endpoint.test.ts` | `segments.quote_send.link_key` is a secret kept unsealed and not listed |
+| `operator/plan-lists.test.ts` (2) | new segments and notices endpoints, and pages `pos/brands`, `quote`, `beach-book`, are in no list of `features.ts` |
+| `demo/demo.test.ts` | 6 events left undone |
+| `test/practice-evening.test.ts` | `id_check: Check the ID first` |
+| `e2e/guests.spec.ts` (3) | the join page does not show its form; a guest screen scrolls sideways |
+| `e2e/reservations.spec.ts` (3) | the guest booking page has no heading |
+| `e2e/channels.spec.ts`, `e2e/purchasing.spec.ts` | the guest's tracking page and the supplier's page do not show their content |
+
+The install test in containers was not run again.

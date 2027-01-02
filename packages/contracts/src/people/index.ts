@@ -2,28 +2,20 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFils } from '../shared/fields.ts'
 
-/** Public contract of the people module: staff, rota, attendance, leave, payroll and checklists. */
+import { announcementsApi } from './announcements.ts'
+import { importApi } from './import.ts'
+import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
+import { suggestApi } from './suggest.ts'
+import { trainingApi } from './training.ts'
 
-export const JOBS = [
-  'manager',
-  'supervisor',
-  'chef',
-  'cook',
-  'kitchen_helper',
-  'barista',
-  'bartender',
-  'waiter',
-  'host',
-  'cashier',
-  'cleaner',
-  'driver',
-  'store_keeper',
-  'shisha',
-  'security',
-  'other',
-] as const
-export const Job = z.enum(JOBS)
-export type Job = z.infer<typeof Job>
+export * from './announcements.ts'
+export * from './import.ts'
+export * from './jobs.ts'
+export * from './suggest.ts'
+export * from './training.ts'
+
+/** Public contract of the people module: staff, rota, attendance, leave, payroll, checklists and announcements. */
+
 export const CONTRACT_TYPES = ['full_time', 'part_time', 'temporary', 'flexible'] as const
 export const ContractType = z.enum(CONTRACT_TYPES)
 /** Only what the wage file, pension and Emiratisation need. */
@@ -45,7 +37,6 @@ export const LeaveKind = z.enum(LEAVE_KINDS)
 export type LeaveKind = z.infer<typeof LeaveKind>
 
 export const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
-export const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time')
 
 /* ---------- Staff file ---------- */
 
@@ -89,6 +80,9 @@ export const StaffDocument = z.object({
   expiresOn: IsoDate.nullable(),
   fileId: Id.nullable(),
   hasNumber: z.boolean(),
+  /** For training records. */
+  course: TrainingCourse.nullable(),
+  provider: z.string().nullable(),
 })
 export type StaffDocument = z.infer<typeof StaffDocument>
 
@@ -168,6 +162,8 @@ export const DocumentInput = z.object({
   issuedOn: IsoDate.nullish(),
   expiresOn: IsoDate.nullish(),
   fileId: Id.nullish(),
+  course: TrainingCourse.nullish(),
+  provider: z.string().trim().max(80).nullish(),
 })
 export type DocumentInput = z.infer<typeof DocumentInput>
 
@@ -235,9 +231,6 @@ export const Need = z.object({
 })
 export type Need = z.infer<typeof Need>
 
-export const Person = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), job: Job })
-export type Person = z.infer<typeof Person>
-
 export const Swap = z.object({
   id: Id,
   shiftId: Id,
@@ -261,6 +254,8 @@ export const RotaWeek = z.object({
       /** Only for people who may see labour cost. */
       plannedCostFils: z.int().nullable(),
       expectedSalesFils: z.int().nullable(),
+      /** Someone is certified to be in charge, but none of them is planned this day. */
+      noPersonInCharge: z.boolean(),
       /** Hours where fewer are planned than needed. */
       short: z.array(z.object({ hour: z.int(), job: Job, missing: z.int() })),
     }),
@@ -721,6 +716,10 @@ const Week = z.object({ week: IsoDate })
 const StaffId = z.object({ staffId: Id })
 
 export const peopleApi = {
+  ...announcementsApi,
+  ...trainingApi,
+  ...importApi,
+  ...suggestApi,
   overview: endpoint({
     method: 'GET',
     path: '/people/overview',
@@ -917,6 +916,13 @@ export const peopleApi = {
     response: Ok,
   }),
 
+  myPapers: endpoint({
+    method: 'GET',
+    path: '/people/me/papers',
+    summary: 'My documents that run out within two months, or already have',
+    access: 'people.self',
+    response: z.array(z.object({ id: Id, kind: DocumentKind, expiresOn: IsoDate, daysLeft: z.int() })),
+  }),
   myRota: endpoint({
     method: 'GET',
     path: '/people/me/rota',

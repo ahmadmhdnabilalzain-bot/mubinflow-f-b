@@ -5,8 +5,15 @@ import { catalogRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from catalog. */
 export { type PortionLine, returnPortions, takePortions } from './application/availability.ts'
+export { addLibraryItem, libraryItems, lockMenus } from './application/from-library.ts'
+export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
+export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
+export { importItems } from './application/import.ts'
 export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
+export { drawnItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
+export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
+export { archivePriceRule, savePriceRule } from './application/prices.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,

@@ -35,7 +35,8 @@ export async function answerIdCheck(
   input: BodyOf<typeof orderingApi.idCheck>,
 ): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
-  await recordIdCheck(ctx, { ...input, orderRef: `#${order.number}` })
+  // Nobody is served while practising, so the log for inspectors stays as it is.
+  if (!order.practice) await recordIdCheck(ctx, { ...input, orderRef: `#${order.number}` })
   if (input.outcome === 'passed') {
     await ctx.tx
       .updateTable('ordering.guestOrder')
@@ -51,5 +52,24 @@ export async function answerIdCheck(
     entityId: orderId,
     details: { number: order.number, by: ctx.actor.name },
   })
+  await touched(ctx, orderId)
+}
+
+/**
+ * An ID somebody else already looked at for the people of this order, such as at the door. The compliance log has
+ * that one check; this only keeps the till from asking again, under the name of who looked.
+ */
+export async function carryIdCheck(
+  ctx: Ctx,
+  orderId: string,
+  seen: { age: number; by: string },
+): Promise<void> {
+  const order = await lockOpenOrder(ctx, orderId)
+  if ((order.idCheckedAge ?? 0) >= seen.age) return
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ idCheckedAge: seen.age, idCheckedBy: seen.by })
+    .where('id', '=', orderId)
+    .execute()
   await touched(ctx, orderId)
 }

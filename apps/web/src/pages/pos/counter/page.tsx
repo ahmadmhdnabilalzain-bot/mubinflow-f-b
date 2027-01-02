@@ -10,35 +10,31 @@ import {
 import { Minus, Plus, TriangleAlert, UserRound, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useFoodWords } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { type AllergyHit, useAllergyQuestion } from '@/features/ordering/allergy-question.tsx'
 import {
   type BasketLine,
   conflictsOf,
+  defaultOptions,
   estimate,
   needsChoice,
   newLine,
   toRequest,
   useBasket,
 } from '@/features/ordering/basket.ts'
+import { BasketDetails } from '@/features/ordering/basket-details.tsx'
 import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
+import { useRefusalText } from '@/features/ordering/refusal.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import {
-  Button,
-  Dialog,
-  ErrorState,
-  IconButton,
-  Loading,
-  TextField,
-  useErrorText,
-  useToast,
-} from '@/shared/ui'
+import { Button, Dialog, ErrorState, IconButton, Loading, TextField, useToast } from '@/shared/ui'
 
 /** Tap, pay, next: the coffee bar. The order is made when the cashier asks for the money. */
 export default function CounterPage() {
@@ -57,14 +53,6 @@ const COUNTER_ORDER = 'mf.counter.order'
 
 type Sheet = BasketLine & { isNew: boolean }
 
-const defaultsOf = (item: SellableItem) =>
-  item.groups.flatMap((g) =>
-    g.options
-      .filter((o) => o.isDefault && !o.soldOut)
-      .slice(0, g.max)
-      .map((o) => ({ optionId: o.id, qty: 1 })),
-  )
-
 function Counter({ menu }: { menu: SellableMenu }) {
   const t = useT('payments')
   const ordering = useT('ordering')
@@ -73,7 +61,9 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const words = useFoodWords()
   const { can } = useSession()
   const toast = useToast()
-  const errorText = useErrorText('ordering')
+  const errorText = useRefusalText()
+  // Said in the basket, above the buttons, where it stays until the sale changes.
+  const [refusal, setRefusal] = useState<{ text: string; lines: BasketLine[] } | null>(null)
   const navigate = useNavigate()
   const basket = useBasket('counter')
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
@@ -91,6 +81,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   }
   const id = useIdQuestion(null)
   const question = useAllergyQuestion()
+  const [cupName, setCupName] = useState('')
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
   const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
@@ -104,7 +95,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
     } else basket.add(next)
   }
   const pick = (item: SellableItem) => {
-    const fresh = newLine({ menuItemId: item.id, options: defaultsOf(item) })
+    const fresh = newLine({ menuItemId: item.id, options: defaultOptions(item) })
     if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
     else addChecked(fresh)
   }
@@ -120,6 +111,9 @@ function Counter({ menu }: { menu: SellableMenu }) {
       if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
       const path = { params: { id: opened.current as string } }
       if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      // Before it is sent, so that the cup labels are made with it.
+      if (cupName.trim())
+        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines: basket.lines.map(toRequest), send: false },
@@ -128,12 +122,13 @@ function Counter({ menu }: { menu: SellableMenu }) {
         basket.clear()
         remember(null)
         setGuest(null)
+        setCupName('')
         toast('done', t('counter.held', { number: order.number }))
       }
       // A held sale may be paid without being sent again, so the ID is asked for now.
       id.ensure(ageAsked(basket.lines, items), done, order.id)
     } catch (error) {
-      toast('error', errorText(error))
+      setRefusal({ text: errorText(error), lines: basket.lines })
     } finally {
       setBusy(false)
     }
@@ -155,17 +150,22 @@ function Counter({ menu }: { menu: SellableMenu }) {
       if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
       const path = { params: { id: opened.current as string } }
       if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      // Before it is sent, so that the cup labels are made with it.
+      if (cupName.trim())
+        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
       })
       basket.clear()
       remember(null)
+      setCupName('')
       const check = order.checks.find((c) => c.status === 'open')
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
       if (id.ask(error, () => void pay(hits), opened.current ?? undefined)) return
-      if (!question.ask(error, (yes) => void pay(yes))) toast('error', errorText(error))
+      if (!question.ask(error, (yes) => void pay(yes)))
+        setRefusal({ text: errorText(error), lines: basket.lines })
     } finally {
       setBusy(false)
     }
@@ -195,7 +195,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
                     className="min-h-14 min-w-0 flex-1 text-start"
                     onClick={() => setSheet({ ...line, isNew: false })}
                   >
-                    <span className="block truncate font-medium">{localName(item)}</span>
+                    <span className="block font-medium">{localName(item)}</span>
+                    <BasketDetails line={line} items={items} allergies={allergies} showStandard />
                     <span className="text-sm text-ink-soft num">{format.amount(estimate(line, items))}</span>
                   </button>
                   <IconButton size="lg" label={ordering('sheet.less')} onClick={() => step(line, -1_000)}>
@@ -212,10 +213,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
             })}
           </ul>
           <div className="grid gap-2 border-t border-line p-2">
+            {refusal?.lines === basket.lines && (
+              <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
+                {refusal.text}
+              </p>
+            )}
             <p className="flex justify-between px-1 text-xl font-semibold">
               <span>{t('counter.total')}</span>
               <span className="num">{format.money(total)}</span>
             </p>
+            <CupName value={cupName} onChange={setCupName} />
             <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
               {t('counter.pay')}
             </Button>
@@ -308,7 +315,8 @@ function GuestBar({
   const t = useT('payments')
   const words = useFoodWords()
   const { can } = useSession()
-  if (!can('guests.find')) return null
+  const has = useHasFeature()
+  if (!can('guests.find') || !has('guests')) return null
   if (!guest) {
     return (
       <div className="p-2">

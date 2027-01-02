@@ -1,5 +1,6 @@
-import { identityApi, peopleApi } from '@mubinflow/contracts'
-import type { Page } from '@playwright/test'
+import { complianceApi, identityApi, peopleApi } from '@mubinflow/contracts'
+import type { Browser, Page } from '@playwright/test'
+import { createCable } from '../apps/api/test/cable.ts'
 import { api, expect, expectGoodPage, type SignedUp, signUp, test, useArabic } from './support/fixtures.ts'
 
 const day = (offset = 0) =>
@@ -203,6 +204,347 @@ test('a manager writes an opening checklist and it is ticked off', async ({ page
   await expect(page.getByRole('button', { name: 'Undo: Lights on' })).toBeVisible()
 })
 
+/** Monday of this week, so that a shift and the day after it are both on screen. */
+const monday = () => {
+  const today = new Date(`${day()}T12:00:00Z`)
+  return day(-((today.getUTCDay() + 6) % 7))
+}
+
+const clockScreen = async (page: Page, browser: Browser, branchId: string, baseURL?: string) => {
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Staff door', kind: 'till' },
+    branchId,
+  })
+  const door = await (await browser.newContext(baseURL ? { baseURL } : {})).newPage()
+  await door.goto('/device')
+  await door.getByLabel('Pairing code').fill(pairingCode)
+  await door.getByRole('button', { name: 'Connect' }).click()
+  // Leaving the page earlier would break off the connecting.
+  await expect(door.getByRole('button', { name: 'Sara' })).toBeVisible()
+  await door.goto('/clock')
+  return door
+}
+
+async function press(door: Page, name: string, action: string) {
+  await door.getByRole('button', { name }).click()
+  await door.keyboard.type('2468')
+  await door.keyboard.press('Enter')
+  await door.getByRole('button', { name: action, exact: true }).click()
+  await expect(door.getByRole('status').filter({ hasText: `${name}: ${action}` })).toBeVisible()
+}
+
+test('a break is taken and the day ends at the shared screen', async ({ page, browser }) => {
+  const company = await signUp(page)
+  await waiter(page, company)
+  const door = await clockScreen(page, browser, company.branchId)
+  await press(door, 'Sara', 'Clock in')
+  await press(door, 'Sara', 'Start break')
+  await door.getByRole('button', { name: 'Sara' }).click()
+  await door.keyboard.type('2468')
+  await door.keyboard.press('Enter')
+  await expect(door.getByText(/^On break since/)).toBeVisible()
+  await door.getByRole('button', { name: 'Someone else' }).click()
+  await press(door, 'Sara', 'End break')
+  await press(door, 'Sara', 'Clock out')
+  await page.goto('/team/attendance')
+  await expect(page.getByRole('row', { name: /Sara.*Complete/ })).toBeVisible()
+})
+
+test('a manager writes to the team in two languages and sees who has read it', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await page.goto('/team/announcements')
+  await page.getByRole('button', { name: 'Write an announcement' }).first().click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Subject (English)').fill('Friday starts early')
+  await panel.getByLabel('Message (English)').fill('Please come at nine.')
+  await panel.getByLabel('Subject (العربية)').fill('الجمعة نبدأ مبكرًا')
+  await panel.getByLabel('Message (العربية)').fill('يرجى الحضور الساعة التاسعة.')
+  await panel.getByRole('button', { name: 'Send to the team' }).click()
+  await expect(page.getByRole('row', { name: /Friday starts early.*0 of 1 read/ })).toBeVisible()
+
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await expect(phone.getByText('Please come at nine.')).toBeVisible()
+  await phone.getByRole('region', { name: 'Announcements' }).getByRole('button', { name: 'العربية' }).click()
+  await expect(phone.getByText('يرجى الحضور الساعة التاسعة.')).toBeVisible()
+  await phone.getByRole('button', { name: 'I have read this' }).click()
+  await expect(phone.getByText(/^Read on/)).toBeVisible()
+
+  await expect(page.getByRole('row', { name: /Friday starts early.*1 of 1 read/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Friday starts early' }).click()
+  await expect(page.getByRole('dialog').getByText('1 person has read it')).toBeVisible()
+})
+
+test('training typed for the team shows on the inspection list without typing it again', async ({ page }) => {
+  const company = await signUp(page)
+  await waiter(page, company)
+  await page.goto('/team/training')
+  await expect(page.getByText('Nobody here is certified.')).toBeVisible()
+  await page.getByRole('button', { name: 'Record a course' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Course', { exact: true }).selectOption('person_in_charge')
+  await panel.getByLabel('Completed on').fill(day())
+  await expect(panel.getByText('Usually valid 60 months')).toBeVisible()
+  await panel.getByRole('button', { name: 'Sara' }).click()
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(/Sara, until/)).toBeVisible()
+
+  await expect(async () => {
+    await page.goto('/compliance/licences')
+    await expect(page.getByText('Person in charge of food safety').first()).toBeVisible()
+    const list = await api(page.request, complianceApi.overview, { branchId: company.branchId })
+    expect(list.items.find((i) => i.ruleKey === 'pic_dxb')?.state).toBe('valid')
+  }).toPass()
+})
+
+test('a team is imported from a spreadsheet, and a bad row adds nobody', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/team/staff')
+  await page.getByRole('button', { name: 'Import' }).click()
+  const dialog = page.getByRole('dialog')
+  const file = (rows: string) => ({
+    name: 'team.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(`Name,Job,Phone,Start date,Basic salary\n${rows}`),
+  })
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles(file('Nadia,Waiter,0501112222,05/01/2026,2500\nOmar,Pilot,,,'))
+  await dialog.getByRole('button', { name: 'Import 2 rows' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Row 3: this job is not in the list')
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles(file('Nadia,Waiter,0501112222,05/01/2026,2500\nOmar,Cook,,,'))
+  await dialog.getByRole('button', { name: 'Import 2 rows' }).click()
+  await expect(page.getByRole('row', { name: /Nadia.*Waiter/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Omar.*Cook/ })).toBeVisible()
+})
+
+test('a shift moves with the keyboard and with a finger', async ({ page, browser }) => {
+  test.setTimeout(60_000)
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await api(page.request, peopleApi.saveShift, {
+    params: { id: crypto.randomUUID() },
+    body: { staffId: sara.staffId, day: monday(), from: '10:00', to: '19:00', job: 'waiter' },
+    branchId: company.branchId,
+  })
+  const shiftDay = async () => {
+    const week = await api(page.request, peopleApi.rotaWeek, {
+      query: { week: monday() },
+      branchId: company.branchId,
+    })
+    return week.shifts.map((s) => [s.day, s.staffId])
+  }
+  const after = (days: number) =>
+    new Date(Date.parse(`${monday()}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+
+  await page.goto('/team/rota')
+  const handle = page.getByRole('button', { name: /^Move Sara/ })
+  await handle.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByRole('status').filter({ hasText: 'Moving to Sara' })).toBeAttached()
+  await page.keyboard.press('Enter')
+  await expect.poll(shiftDay).toEqual([[after(1), sara.staffId]])
+
+  // Escape puts it back where it was.
+  await handle.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: /^Put it on/ })).toHaveCount(0)
+  expect(await shiftDay()).toEqual([[after(1), sara.staffId]])
+
+  // A finger drags the handle to the open shifts, two days on.
+  const tablet = await browser.newContext({
+    viewport: { width: 1194, height: 834 },
+    hasTouch: true,
+    storageState: await page.context().storageState(),
+  })
+  const touch = await tablet.newPage()
+  await touch.goto('/team/rota')
+  const from = await touch.getByRole('button', { name: /^Move Sara/ }).boundingBox()
+  const target = await touch
+    .getByRole('button', { name: /^Add shift for Open shifts/ })
+    .nth(3)
+    .boundingBox()
+  if (!from || !target) throw new Error('The rota is not on screen')
+  const cdp = await tablet.newCDPSession(touch)
+  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+  const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+  const end = { x: target.x + target.width / 2, y: target.y + target.height / 2 }
+  await send('touchStart', start.x, start.y)
+  for (let step = 1; step <= 8; step++) {
+    await send(
+      'touchMove',
+      start.x + ((end.x - start.x) * step) / 8,
+      start.y + ((end.y - start.y) * step) / 8,
+    )
+  }
+  await send('touchEnd', end.x, end.y)
+  await expect.poll(shiftDay).toEqual([[after(3), null]])
+
+  // And a tap on the handle, then a tap on the day.
+  await touch.getByRole('button', { name: /^Move Open shifts/ }).tap()
+  await touch
+    .getByRole('button', { name: /^Put it on Sara/ })
+    .first()
+    .tap()
+  await expect.poll(shiftDay).toEqual([[after(0), sara.staffId]])
+  await tablet.close()
+})
+
+test('a venue without internet clocks its people and says what waits for the cloud', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(90_000)
+  const cloudPort = Number(new URL(baseURL ?? '').port)
+  const cable = await createCable(cloudPort)
+  const company = await signUp(page)
+  await waiter(page, company)
+  await page.goto('/settings/servers')
+  await page.getByRole('button', { name: 'Connect a server' }).click()
+  await page.getByLabel('Name of the computer').fill('Office PC')
+  await page.getByRole('button', { name: 'Get the code' }).click()
+  const code = (await page.getByTestId('server-code').innerText()).trim()
+
+  const venueUrl = `http://localhost:${cloudPort + 2}`
+  const context = await browser.newContext({ baseURL: venueUrl })
+  const venue = await context.newPage()
+  await venue.goto('/')
+  await venue.getByLabel('Cloud address').fill(cable.url)
+  await venue.getByLabel('Code').fill(code)
+  await venue.getByRole('button', { name: 'Connect' }).click()
+  await expect(venue.getByRole('heading', { name: 'This server is ready' })).toBeVisible({ timeout: 20_000 })
+  await api(venue.request, identityApi.login, {
+    body: { email: company.email, password: company.password },
+  })
+
+  cable.unplug()
+  await venue.goto('/team/staff')
+  await expect(venue.getByText('No internet. Keep working')).toBeVisible()
+  await expect(venue.getByText('Staff files are changed in the cloud.')).toBeVisible()
+  await expect(venue.getByRole('button', { name: 'Add staff member' })).toHaveCount(0)
+  await expect(venue.getByRole('button', { name: 'Sara' })).toBeVisible()
+  await venue.goto('/team/training')
+  await expect(venue.getByRole('button', { name: 'Record a course' })).toHaveCount(0)
+  await venue.goto('/team/payroll')
+  await expect(venue.getByText('This is done in the cloud')).toBeVisible()
+
+  const door = await clockScreen(venue, browser, company.branchId, venueUrl)
+  await press(door, 'Sara', 'Clock in')
+  await press(door, 'Sara', 'Start break')
+  await press(door, 'Sara', 'End break')
+  await press(door, 'Sara', 'Clock out')
+  await venue.goto('/team/attendance')
+  await expect(venue.getByRole('row', { name: /Sara.*Complete/ })).toBeVisible()
+
+  // The line comes back and the cloud has the day.
+  cable.plugIn()
+  await page.goto('/team/attendance')
+  await expect(page.getByRole('row', { name: /Sara.*Complete/ })).toBeVisible({ timeout: 20_000 })
+
+  await page.goto('/settings/servers')
+  await page.getByRole('button', { name: 'Move to the cloud' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Move to the cloud' }).click()
+  await expect(page.getByRole('row', { name: /Marina.*In the cloud/ })).toBeVisible({ timeout: 20_000 })
+  await context.close()
+  await cable.close()
+})
+
+test('the manager accepts suggested shifts, and nothing is planned before that', async ({ page }) => {
+  const company = await signUp(page)
+  await waiter(page, company)
+  await api(page.request, peopleApi.saveNeeds, {
+    body: {
+      needs: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        from: 18,
+        to: 23,
+        job: 'waiter' as const,
+        count: 1,
+      })),
+    },
+    branchId: company.branchId,
+  })
+  await page.goto('/team/rota')
+  await expect(page.getByRole('button', { name: 'Suggest shifts' })).toBeEnabled()
+  // On a slow line the week on the screen is still the old one for a moment. Nothing may be planned into it.
+  await page.route('**/people/rota?**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'Next week' }).click()
+  await page.getByRole('button', { name: 'Suggest shifts' }).click()
+  const panel = page.getByRole('dialog')
+  await expect(panel.getByRole('checkbox').first()).toBeVisible()
+  await expectGoodPage(page)
+  await expect(page.getByText(/shifts? not published/)).toHaveCount(0)
+  await panel.getByRole('button', { name: /^Plan \d+ shifts?$/ }).click()
+  await expect(page.getByText(/shifts not published$/)).toBeVisible()
+})
+
+test('a cook reads the own page in Hindi, and the choice is kept for them only', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await api(page.request, peopleApi.saveDocument, {
+    params: { id: crypto.randomUUID() },
+    body: { staffId: sara.staffId, kind: 'health_card', expiresOn: day(20) },
+  })
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await expect(phone.getByRole('heading', { name: 'Papers running out' })).toBeVisible()
+  await expect(phone.locator('link[rel="manifest"]')).toHaveAttribute('href', '/my.webmanifest')
+  await phone.getByLabel('Language').selectOption('hi')
+  await expect(phone.getByRole('heading', { name: 'मेरा काम' })).toBeVisible()
+  await expect(phone.getByText('ब्रांच के टिल या टैबलेट पर हाज़िरी लगाएँ।')).toBeVisible()
+  await expect(phone.getByText('हेल्थ कार्ड')).toBeVisible()
+  await phone.reload()
+  await expect(phone.getByRole('heading', { name: 'मेरा काम' })).toBeVisible()
+  await expectGoodPage(phone)
+
+  // Urdu runs from right to left.
+  await phone.getByRole('combobox').selectOption('ur')
+  await expect(phone.locator('html')).toHaveAttribute('dir', 'rtl')
+  await expect(phone.getByRole('heading', { name: 'میرا کام' })).toBeVisible()
+  await expectGoodPage(phone)
+  // Leaving the page gives the screen back its own language.
+  await phone.getByRole('link', { name: 'مینو پر واپس' }).click()
+  await expect(phone.locator('html')).toHaveAttribute('lang', 'en')
+})
+
+test('clocking by phone works at the branch and is refused away from it', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await api(page.request, peopleApi.saveAttendanceSettings, {
+    body: { phoneAllowed: true, latitude: 25.08, longitude: 55.14, radiusMetres: 150 },
+    branchId: company.branchId,
+  })
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    permissions: ['geolocation'],
+    geolocation: { latitude: 25.2, longitude: 55.27 },
+  })
+  const phone = await context.newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await phone.getByRole('button', { name: 'Clock in' }).click()
+  await expect(phone.getByRole('alert')).toContainText('too far')
+  await context.setGeolocation({ latitude: 25.0801, longitude: 55.1401 })
+  await phone.getByRole('button', { name: 'Clock in' }).click()
+  await expect(phone.getByText(/^Clocked in since/)).toBeVisible()
+})
+
 const PAGES = [
   '/team/staff',
   '/team/rota',
@@ -211,6 +553,8 @@ const PAGES = [
   '/team/payroll',
   '/team/performance',
   '/team/tasks',
+  '/team/announcements',
+  '/team/training',
   '/my',
 ]
 for (const lang of ['en', 'ar'] as const) {

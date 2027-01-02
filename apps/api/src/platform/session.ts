@@ -1,6 +1,6 @@
 import { type BuiltinRole, PERMISSION_KEYS, type Permission, permissionsOf } from '@mubinflow/contracts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { type Actor, PASSWORD_ONLY } from './actor.ts'
+import { type Actor, HIDDEN_FROM_SUPPORT, PASSWORD_ONLY, runsTheOffice, TWO_STEP_SETTING } from './actor.ts'
 import { hashToken, newToken } from './crypto.ts'
 import { type Database, json, type Tx, withSystem } from './db.ts'
 import { relayedSession } from './relay.ts'
@@ -22,6 +22,15 @@ export interface NewSession {
 
 export async function createSession(tx: Tx, input: NewSession): Promise<string> {
   const token = newToken()
+  // A person's sessions can all be ended at once by moving their number on.
+  const epoch =
+    input.kind === 'user'
+      ? await tx
+          .selectFrom('identity.appUser')
+          .select('sessionEpoch')
+          .where('id', '=', input.subjectId)
+          .executeTakeFirst()
+      : undefined
   await tx
     .insertInto('platform.session')
     .values({
@@ -31,7 +40,7 @@ export async function createSession(tx: Tx, input: NewSession): Promise<string> 
       subjectId: input.subjectId,
       deviceId: input.deviceId ?? null,
       tokenHash: hashToken(token),
-      data: json(input.data ?? {}),
+      data: json({ ...input.data, ...(epoch ? { epoch: epoch.sessionEpoch } : {}) }),
       expiresAt: input.expiresAt.toISOString(),
     })
     .execute()
@@ -80,7 +89,7 @@ export async function readSession(
 ): Promise<SessionInfo | null> {
   const relayed = relayedSession(request, kind)
   if (relayed) {
-    const actor = await withSystem(db, (tx) => loadActor(tx, relayed))
+    const actor = await withSystem(db, (tx) => loadActor(tx, relayed, now))
     return actor && { companyId: relayed.companyId, actor, expiresAt: now.toISOString() }
   }
   const token = tokenFrom(request, kind)
@@ -95,7 +104,7 @@ export async function readSession(
       .where('expiresAt', '>', now.toISOString())
       .executeTakeFirst()
     if (!session) return null
-    const actor = await loadActor(tx, { ...session, data: session.data as Record<string, unknown> })
+    const actor = await loadActor(tx, { ...session, data: session.data as Record<string, unknown> }, now)
     return actor && { companyId: session.companyId, actor, expiresAt: session.expiresAt }
   })
 }
@@ -109,7 +118,28 @@ interface StoredSession {
   data: Record<string, unknown>
 }
 
-async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> {
+/** A support session holds only as long as the company's grant does, so ending it there ends it here. */
+async function loadSupport(tx: Tx, session: StoredSession, base: Omit<Actor, 'kind' | 'name'>, now: Date) {
+  const grant = await tx
+    .selectFrom('operator.supportGrant')
+    .select('id')
+    .where('id', '=', session.data.support as string)
+    .where('companyId', '=', session.companyId)
+    .where('endedAt', 'is', null)
+    .where('expiresAt', '>', now.toISOString())
+    .executeTakeFirst()
+  const staff = await tx
+    .selectFrom('operator.staff')
+    .select('name')
+    .where('id', '=', session.subjectId)
+    .where('disabledAt', 'is', null)
+    .executeTakeFirst()
+  if (!grant || !staff) return null
+  const everywhere = new Set(PERMISSION_KEYS.filter((p) => !HIDDEN_FROM_SUPPORT.includes(p)))
+  return { ...base, kind: 'operator' as const, name: `MubinFlow support: ${staff.name}`, everywhere }
+}
+
+async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Actor | null> {
   const base = {
     id: session.subjectId,
     sessionId: session.id,
@@ -122,14 +152,24 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
   if (session.kind === 'guest') {
     return { ...base, kind: 'guest', name: 'Guest', homeBranchId: (session.data.branchId as string) ?? null }
   }
+  if (session.kind === 'user' && typeof session.data.support === 'string') {
+    return loadSupport(tx, session, base, now)
+  }
   if (session.kind === 'operator') {
     const operator = await tx
-      .selectFrom('identity.operatorUser')
-      .select('name')
+      .selectFrom('operator.staff')
+      .select(['name', 'role', 'resellerId'])
       .where('id', '=', session.subjectId)
       .where('disabledAt', 'is', null)
       .executeTakeFirst()
-    return operator ? { ...base, kind: 'operator', name: operator.name } : null
+    return operator
+      ? {
+          ...base,
+          kind: 'operator',
+          name: operator.name,
+          data: { ...session.data, staffRole: operator.role, resellerId: operator.resellerId },
+        }
+      : null
   }
 
   const deviceId = session.kind === 'device' ? session.subjectId : session.deviceId
@@ -155,12 +195,13 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
   const user = await tx
     .selectFrom('identity.appUser as u')
     .innerJoin('identity.company as c', 'c.id', 'u.companyId')
-    .select(['u.name', 'c.status'])
+    .select(['u.name', 'u.sessionEpoch', 'u.totpSecret', 'u.companyId', 'c.status'])
     .where('u.id', '=', session.subjectId)
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
     .executeTakeFirst()
   if (!user || user.status === 'closed') return null
+  if (Number(session.data.epoch ?? 0) < user.sessionEpoch) return null
   let granted = await permissionsOfUser(tx, session.subjectId)
   // A session with a device was opened with a PIN.
   if (deviceId) {
@@ -170,7 +211,31 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
       byBranch: new Map([...granted.byBranch].map(([id, set]) => [id, floor(set)])),
     }
   }
-  return { ...base, ...granted, kind: 'user', name: user.name, homeBranchId: device?.branchId ?? null }
+  const person = { ...base, kind: 'user' as const, name: user.name, homeBranchId: device?.branchId ?? null }
+  // Until it is set up, the session can do what any signed-in person can: enough to set it up.
+  if (
+    !deviceId &&
+    !user.totpSecret &&
+    runsTheOffice(granted) &&
+    (await twoStepRequired(tx, user.companyId))
+  ) {
+    // Which branches are theirs stays, or the screens would have none to show, the one to set it up on included.
+    const data = { ...person.data, twoStepDue: true, reachesAll: granted.everywhere.size > 0 }
+    const byBranch = new Map([...granted.byBranch.keys()].map((id) => [id, new Set<Permission>()]))
+    return { ...person, data, everywhere: new Set<Permission>(), byBranch }
+  }
+  return { ...person, ...granted }
+}
+
+async function twoStepRequired(tx: Tx, companyId: string): Promise<boolean> {
+  const row = await tx
+    .selectFrom('platform.setting')
+    .select('value')
+    .where('companyId', '=', companyId)
+    .where('branchId', 'is', null)
+    .where('key', '=', TWO_STEP_SETTING)
+    .executeTakeFirst()
+  return row?.value === true
 }
 
 /** What a person may do: in every branch, and in single branches. */

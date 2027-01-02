@@ -1,17 +1,24 @@
 import {
+  CertificateAnswer,
+  type CertificateRequest,
   CopyPage,
   type PairRequest,
   PairResponse,
   PullPage,
   type PushRequest,
   PushResponse,
+  type RecoverRequest,
   type ServerHello,
 } from '@mubinflow/contracts'
 import { z } from 'zod'
 import { AppError } from '../../../platform/errors.ts'
 
 const TIMEOUT_MS = 30_000
-const State = z.object({ state: z.enum(['copying', 'live', 'releasing', 'replaced']) })
+const State = z.object({
+  state: z.enum(['copying', 'live', 'releasing', 'replaced']),
+  /** The cloud's time. An older cloud does not say. */
+  clock: z.string().optional(),
+})
 
 /** Requests from a venue server to the cloud. */
 export class CloudClient {
@@ -37,7 +44,7 @@ export class CloudClient {
       response = await fetch(`${this.#url}${path}`, {
         ...init,
         headers: { ...this.headers, ...(init.headers as Record<string, string>) },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: init.signal ?? AbortSignal.timeout(TIMEOUT_MS),
       })
     } catch (error) {
       throw new AppError(503, 'cloud_unreachable', `The cloud cannot be reached: ${(error as Error).message}`)
@@ -53,11 +60,17 @@ export class CloudClient {
     )
   }
 
-  async #post<S extends z.ZodType>(path: string, body: unknown, answer: S): Promise<z.output<S>> {
+  async #post<S extends z.ZodType>(
+    path: string,
+    body: unknown,
+    answer: S,
+    timeout = TIMEOUT_MS,
+  ): Promise<z.output<S>> {
     const response = await this.#fetch(path, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
     })
     return answer.parse(await response.json())
   }
@@ -66,6 +79,12 @@ export class CloudClient {
   hello = (about: z.input<typeof ServerHello>) => this.#post('/hello', about, State)
   push = (request: z.input<typeof PushRequest>) => this.#post('/push', request, PushResponse)
   goLive = () => this.#post('/live', {}, z.object({ reach: z.int() }))
+  recover = (request: z.input<typeof RecoverRequest>) =>
+    this.#post('/recover', request, z.object({ missingFiles: z.array(z.uuid()) }))
+  recovered = (recover: string) => this.#post('/recovered', { recover }, z.object({ ok: z.literal(true) }))
+  /** An authority may take a few minutes to check a name. */
+  certificate = (request: z.input<typeof CertificateRequest>) =>
+    this.#post('/certificate', request, CertificateAnswer, 5 * 60_000)
   missingFiles = (ids: string[]) => this.#post('/files/missing', { ids }, z.array(z.uuid()))
 
   async copy(cursor: string | null) {
@@ -73,8 +92,10 @@ export class CloudClient {
     return CopyPage.parse(await (await this.#fetch(`/copy${query}`)).json())
   }
 
-  async pull(after: number) {
-    return PullPage.parse(await (await this.#fetch(`/pull?after=${after}`)).json())
+  /** confirmed: how far the cloud has said it holds our changes. An older cloud ignores it. */
+  async pull(after: number, confirmed: number | null) {
+    const query = `after=${after}${confirmed === null ? '' : `&confirmed=${confirmed}`}`
+    return PullPage.parse(await (await this.#fetch(`/pull?${query}`)).json())
   }
 
   async download(id: string): Promise<Buffer | null> {

@@ -36,6 +36,9 @@ export const purchasingEvents = {
     supplierId: Id,
     supplierName: z.string(),
     supplierNameAr: z.string().nullish(),
+    supplierTrn: z.string().nullish(),
+    /** The supplier charged no VAT: whoever reads this declares it on the net amounts. */
+    reverseCharge: z.enum(['goods_import', 'services']).nullish(),
     number: z.string(),
     date: IsoDate,
     dueDate: IsoDate,
@@ -55,6 +58,8 @@ export const purchasingEvents = {
         receiptId: Id.optional(),
         /** What the delivery was worth when it arrived. The bill can ask for more or less. */
         receivedFils: z.int().optional(),
+        /** Equipment: an asset, written off in equal parts over this many months from the bill date. */
+        writeOffMonths: z.int().optional(),
       }),
     ),
     netFils: z.int(),
@@ -74,7 +79,16 @@ export const purchasingEvents = {
     /** The part of the VAT that was claimed with the bill and is now given back. */
     recoverableVatFils: z.int().optional(),
     /** What the credit is for. The cost includes VAT that was never claimed. */
-    lines: z.array(z.object({ account: z.string(), costFils: z.int() })).optional(),
+    lines: z
+      .array(
+        z.object({
+          account: z.string(),
+          costFils: z.int(),
+          /** Which line of the bill, counted from 0. Lets the ledger find the asset it made from it. */
+          billLine: z.int().optional(),
+        }),
+      )
+      .optional(),
     /** Goods that went back to the supplier, in milli base units. Leave the store room. */
     returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
   }),

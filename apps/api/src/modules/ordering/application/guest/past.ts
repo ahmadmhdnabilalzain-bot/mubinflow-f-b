@@ -2,6 +2,9 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { type PastLine, type PastVisit, usualOf } from '../../domain/usual.ts'
 import { optionsOf, partsOf } from '../state.ts'
 
+/** Channels where one person orders for themselves. */
+const ALONE = new Set(['web', 'takeaway', 'phone', 'own_delivery'])
+
 /** How far back "usual" looks. */
 const VISITS = 10
 
@@ -13,15 +16,24 @@ const wanted = (list: { optionId: string | null; qty: number }[]) =>
  * a pick-up, or a table of one. The food of a table of friends is not one person's habit.
  */
 export async function guestTaste(ctx: Ctx, guestId: string) {
+  return usualOf((await pastVisits(ctx, guestId)).map((v) => v.lines))
+}
+
+/** Their visits with what was theirs on each, newest first. */
+export async function pastVisits(
+  ctx: Ctx,
+  guestId: string,
+): Promise<{ orderId: string; lines: PastVisit }[]> {
   const orders = await ctx.tx
     .selectFrom('ordering.guestOrder')
     .select(['id', 'covers', 'channel'])
     .where('guestId', '=', guestId)
     .where('status', '=', 'closed')
+    .where('practice', '=', false)
     .orderBy('openedAt', 'desc')
     .limit(VISITS)
     .execute()
-  if (orders.length === 0) return usualOf([])
+  if (orders.length === 0) return []
   const ids = orders.map((o) => o.id)
   const lines = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -39,9 +51,9 @@ export async function guestTaste(ctx: Ctx, guestId: string) {
     .where('orderId', 'in', ids)
     .execute()
 
-  const visits: PastVisit[] = orders.flatMap((order) => {
+  return orders.flatMap((order) => {
     const own = new Set(phones.filter((p) => p.orderId === order.id).flatMap((p) => p.lineIds))
-    const alone = order.channel === 'web' || order.channel === 'takeaway' || order.covers === 1
+    const alone = ALONE.has(order.channel) || order.covers === 1
     const visit: PastLine[] = lines
       .filter((l) => l.orderId === order.id && (own.size > 0 ? own.has(l.id) : alone))
       .map((l) => ({
@@ -54,7 +66,6 @@ export async function guestTaste(ctx: Ctx, guestId: string) {
           options: wanted(p.options),
         })),
       }))
-    return visit.length ? [visit] : []
+    return visit.length ? [{ orderId: order.id, lines: visit }] : []
   })
-  return usualOf(visits)
 }

@@ -1,4 +1,11 @@
-import { type Channel, type FloorTable, floorApi, type OrderSummary, orderingApi } from '@mubinflow/contracts'
+import {
+  type Channel,
+  type FloorTable,
+  floorApi,
+  type Handover,
+  type OrderSummary,
+  orderingApi,
+} from '@mubinflow/contracts'
 import { Bell, Clock, Flame, Hourglass, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -7,6 +14,8 @@ import { minutesSince, useDueText, useNow } from '@/entities/order'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { usePractising } from '@/features/ordering/practice-banner.tsx'
+import { UnsentNote } from '@/features/ordering/unsent.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -38,7 +47,9 @@ export default function TablesPage() {
   const errorText = useErrorText('ordering')
   const tables = useApi(floorApi.listTables)
   const board = useApi(orderingApi.board, { live: ['ordering'] })
-  const [details, setDetails] = useState<Channel | null>(null)
+  const practising = usePractising()
+  const [details, setDetails] = useState<{ channel: Channel; handover?: Handover } | null>(null)
+  const rules = useApi(orderingApi.settings)
   const open = useAction(orderingApi.openOrder, {
     refreshes: [orderingApi.board],
     onDone: (order) => navigate(`/pos/order/${order.id}`),
@@ -68,12 +79,24 @@ export default function TablesPage() {
           <Button size="lg" variant="secondary" onClick={() => start('counter')}>
             {t('new.counter')}
           </Button>
-          <Button size="lg" variant="secondary" onClick={() => setDetails('own_delivery')}>
+          <Button size="lg" variant="secondary" onClick={() => setDetails({ channel: 'own_delivery' })}>
             {t('new.delivery')}
           </Button>
-          <Button size="lg" variant="secondary" onClick={() => setDetails('phone')}>
+          <Button size="lg" variant="secondary" onClick={() => setDetails({ channel: 'phone' })}>
             {t('new.phone')}
           </Button>
+          {(['curbside', 'drive_thru'] as const)
+            .filter((h) => (h === 'curbside' ? rules.data?.curbside : rules.data?.driveThru))
+            .map((handover) => (
+              <Button
+                key={handover}
+                size="lg"
+                variant="secondary"
+                onClick={() => setDetails({ channel: 'takeaway', handover })}
+              >
+                {t(`new.${handover}`)}
+              </Button>
+            ))}
         </div>
 
         {rest.length > 0 && (
@@ -86,7 +109,11 @@ export default function TablesPage() {
                 <li key={order.id}>
                   <Tile
                     name={`#${order.number}`}
-                    hint={order.customerName ?? t(`channel.${order.channel}`)}
+                    hint={
+                      order.handover
+                        ? `${t(`handover.${order.handover}`)}${order.car ? ` · ${order.car}` : ''}`
+                        : (order.customerName ?? t(`channel.${order.channel}`))
+                    }
                     order={order}
                     onClick={() => navigate(`/pos/order/${order.id}`)}
                   />
@@ -127,8 +154,11 @@ export default function TablesPage() {
                               name={table.name}
                               hint={t('tables.seats', { count: table.seats })}
                               order={order}
+                              // Opening the table again settles a practice order left on it, or says why not.
                               onClick={() =>
-                                order ? navigate(`/pos/order/${order.id}`) : start('waiter', [table.id])
+                                order && order.practice === practising
+                                  ? navigate(`/pos/order/${order.id}`)
+                                  : start('waiter', [table.id])
                               }
                               toClear={!order && toClear.has(table.id)}
                             />
@@ -153,7 +183,7 @@ export default function TablesPage() {
           }
         </QueryView>
       </div>
-      {details && <CustomerDialog channel={details} onClose={() => setDetails(null)} />}
+      {details && <CustomerDialog {...details} onClose={() => setDetails(null)} />}
     </div>
   )
 }
@@ -197,6 +227,7 @@ function Tile({
       </span>
       {order ? (
         <>
+          {order.practice && <span className="font-bold text-warn">{t('practice.tag')}</span>}
           <span className="font-medium">{t(`state.${order.state}`)}</span>
           <span className="flex w-full items-center justify-between gap-2 text-sm">
             <span className="flex items-center gap-1">
@@ -212,10 +243,18 @@ function Tile({
             </span>
           )}
           {order.dueAt && <span className="text-sm font-semibold">{dueText(order.dueAt)}</span>}
+          <UnsentNote unsent={order.unsent} className="flex items-center gap-1 text-sm font-semibold" />
+          {order.carHereAt && <span className="text-sm font-bold">{t('handover.here_badge')}</span>}
           {order.pending > 0 && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Bell className="size-4" aria-hidden />
               {t('tables.guest_ordered')}
+            </span>
+          )}
+          {order.waiting && (
+            <span className="flex items-center gap-1 text-sm font-semibold">
+              <Hourglass className="size-4" aria-hidden />
+              {t(`tables.waiting_${order.waiting}`)}
             </span>
           )}
           {(order.late || order.overTime) && (
@@ -238,12 +277,20 @@ function Tile({
   )
 }
 
-/** A delivery or phone order needs to know who it is for. */
-function CustomerDialog({ channel, onClose }: { channel: Channel; onClose: () => void }) {
+/** An order for somebody who is not at a table needs to know who it is for, or which car. */
+function CustomerDialog({
+  channel,
+  handover,
+  onClose,
+}: {
+  channel: Channel
+  handover?: Handover | undefined
+  onClose: () => void
+}) {
   const t = useT('ordering')
   const navigate = useNavigate()
   const errorText = useErrorText('ordering')
-  const [form, setForm] = useState({ customerName: '', phone: '', address: '', time: '' })
+  const [form, setForm] = useState({ customerName: '', phone: '', address: '', time: '', car: '' })
   const open = useAction(orderingApi.openOrder, {
     refreshes: [orderingApi.board],
     onDone: (order) => navigate(`/pos/order/${order.id}`),
@@ -259,6 +306,7 @@ function CustomerDialog({ channel, onClose }: { channel: Channel; onClose: () =>
         phone: form.phone || null,
         address: form.address || null,
         dueAt: due ? due.toISOString() : null,
+        ...(handover ? { handover, car: form.car || null } : {}),
       },
     })
   }
@@ -266,9 +314,14 @@ function CustomerDialog({ channel, onClose }: { channel: Channel; onClose: () =>
     <Dialog
       open
       onClose={onClose}
-      title={t(`new.${channel === 'own_delivery' ? 'delivery' : 'phone'}`)}
+      title={t(`new.${handover ?? (channel === 'own_delivery' ? 'delivery' : 'phone')}`)}
       footer={
-        <Button size="lg" busy={open.isPending} disabled={!form.customerName && !form.phone} onClick={submit}>
+        <Button
+          size="lg"
+          busy={open.isPending}
+          disabled={!form.customerName && !form.phone && !form.car}
+          onClick={submit}
+        >
           {t('new.start')}
         </Button>
       }
@@ -279,6 +332,7 @@ function CustomerDialog({ channel, onClose }: { channel: Channel; onClose: () =>
             {errorText(open.error)}
           </p>
         )}
+        {handover && <TextField label={t('customer.car')} value={form.car} onChange={set('car')} />}
         <TextField label={t('customer.name')} value={form.customerName} onChange={set('customerName')} />
         <TextField
           label={t('customer.phone')}

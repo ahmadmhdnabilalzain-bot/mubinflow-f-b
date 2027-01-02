@@ -39,17 +39,26 @@ import {
   setTables,
   updateOrder,
 } from '../application/orders.ts'
+import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
+import { noteUnsent } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
 export function orderingRoutes(implement: Implement): void {
   const api = orderingApi
   const ok = { ok: true as const }
 
+  implement(api.practice, (ctx) => practiceStatus(ctx))
+  implement(api.startPractice, (ctx) => startPractice(ctx))
+  implement(api.stopPractice, (ctx, { body }) => {
+    // Anybody may end their own; ending another person's takes the right to start one.
+    if (body.userId && body.userId !== ctx.actor.id) ctx.require('ordering.practice')
+    return stopPractice(ctx, body.userId)
+  })
   implement(api.board, (ctx) => board(ctx))
   implement(api.popularItems, (ctx) => popularItems(ctx))
   implement(api.openOrder, async (ctx, { body }) => orderView(ctx, await openFromScreen(ctx, body)))
@@ -145,6 +154,10 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.setBuyer, async (ctx, { params, body }) =>
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
+  implement(api.noteUnsent, async (ctx, { params, body }) => {
+    await noteUnsent(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
   implement(api.idCheck, async (ctx, { params, body }) => {
     await answerIdCheck(ctx, params.id, body)

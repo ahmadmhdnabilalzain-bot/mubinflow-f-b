@@ -1,5 +1,11 @@
 // Types only: the shared contract checks these calls without shipping its schemas to the guest's phone.
-import type { guestOrderingApi as Api, BodyInput, Endpoint, ResponseOf } from '@mubinflow/contracts'
+import type {
+  guestOrderingApi as Api,
+  BodyInput,
+  Endpoint,
+  phoneOrderApi as Phone,
+  ResponseOf,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 
 export class Refused extends Error {
@@ -51,7 +57,10 @@ const post = async <T>(path: string, body?: unknown, key?: string) =>
 export const api = {
   scan: (code: string) => post<Out<'scan'>>('/guest/scan', { code }),
   shopInfo: (branch: string) => get<Out<'shopInfo'>>(`/guest/shop/${encodeURIComponent(branch)}`),
-  shopStart: (branch: string) => post<Out<'shopStart'>>(`/guest/shop/${encodeURIComponent(branch)}/start`),
+  shopStart: (branch: string, key: string | null) =>
+    post<Out<'shopStart'>>(
+      `/guest/shop/${encodeURIComponent(branch)}/start${key ? `?key=${encodeURIComponent(key)}` : ''}`,
+    ),
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
   menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
@@ -61,6 +70,13 @@ export const api = {
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  bill: (token: string) => get<ResponseOf<typeof Phone.bill>>(`/guest/bill/${encodeURIComponent(token)}`),
+  openBill: (token: string) =>
+    post<ResponseOf<typeof Phone.openBill>>(`/guest/bill/${encodeURIComponent(token)}/open`),
+  payOpenedBill: (body: BodyInput<typeof Phone.payBill>) =>
+    post<ResponseOf<typeof Phone.payBill>>('/guest/bill-pay', body),
+  checkBillPayment: (paymentId: string) =>
+    post<ResponseOf<typeof Phone.checkPayment>>('/guest/bill-check', { paymentId }),
   rate: (body: In<'rate'>) => post<Out<'rate'>>('/guest/rating', body),
   rateReceipt: (token: string, body: In<'rateReceipt'>) =>
     post<Out<'rateReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/rating`, body),

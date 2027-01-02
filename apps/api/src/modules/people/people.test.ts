@@ -545,6 +545,90 @@ describe('payroll', () => {
   })
 })
 
+describe('tips and service charge shared by hours', () => {
+  const sale = (company: TestCompany, day: string, serviceChargeFils: number) =>
+    t.as(company, (ctx) =>
+      noteSale(ctx, {
+        id: newId(),
+        branchId: company.branchId,
+        staffId: null,
+        businessDay: day,
+        totals: { netFils: serviceChargeFils * 10, serviceChargeFils },
+        payments: [],
+      } as unknown as Parameters<typeof noteSale>[1]),
+    )
+  const worked = (company: TestCompany, staffId: string, day: string, from = '09:00', to = '17:00') =>
+    company.owner.call(peopleApi.correctAttendance, {
+      body: { staffId, day, from, to, reason: 'Paper sheet' },
+    })
+  const service = (draft: {
+    lines: { staffId: string; earnings: { kind: string; amountFils: number }[] }[]
+  }) =>
+    Object.fromEntries(
+      draft.lines.map((l) => [
+        l.staffId,
+        l.earnings.find((i) => i.kind === 'service_charge')?.amountFils ?? 0,
+      ]),
+    )
+  const prepare = (company: TestCompany, month: string) =>
+    company.owner.call(peopleApi.preparePayroll, { body: { month } })
+  const approve = (company: TestCompany, draft: { id: string; netFils: number }) =>
+    company.owner.call(peopleApi.approvePayroll, {
+      params: { id: draft.id },
+      body: { netFils: draft.netFils },
+    })
+
+  it('follows hours until the month is locked, then counts late ones in the next', async () => {
+    t.clock.set('2027-06-01T05:00:00Z')
+    const company = await t.company()
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { serviceChargeShareBp: 10_000, shareBy: 'hours' },
+    })
+    const { user } = await company.owner.call(identityApi.me)
+    /** Months pass in this test, and a sign-in does not last that long. */
+    const signInAgain = async () => {
+      const login = await t.anonymous().call(identityApi.login, {
+        body: { email: user.email ?? '', password: 'correct horse battery' },
+      })
+      if (login.next !== 'done') throw new Error('Sign-in did not finish')
+      company.owner = new Client(t.app, { token: login.token, branchId: company.branchId })
+    }
+    const amal = await hire(company, { name: 'Amal', job: 'waiter' })
+    const bea = await hire(company, { name: 'Bea', job: 'waiter' })
+    t.clock.set('2027-06-30T20:00:00Z')
+    await worked(company, amal, '2027-06-07')
+    await worked(company, bea, '2027-06-07')
+    await sale(company, '2027-06-07', 10_000)
+    const first = await prepare(company, '2027-06')
+    expect(service(first)).toEqual({ [amal]: 5_000, [bea]: 5_000 })
+
+    // Another day of Bea reaches us while June is still a draft: the split moves, the total does not.
+    await worked(company, bea, '2027-06-08')
+    await expect(approve(company, first)).rejects.toMatchObject({ code: 'payroll_changed' })
+    const again = await prepare(company, '2027-06')
+    expect(service(again)).toEqual({ [amal]: 3_333, [bea]: 6_667 })
+    await approve(company, again)
+
+    // One more June day arrives after the lock: it weighs in July's sharing, nothing is taken back.
+    t.clock.set('2027-07-30T20:00:00Z')
+    await signInAgain()
+    await worked(company, amal, '2027-06-09')
+    await worked(company, amal, '2027-07-05')
+    await worked(company, bea, '2027-07-05')
+    await sale(company, '2027-07-05', 9_000)
+    const july = await prepare(company, '2027-07')
+    expect(service(july)).toEqual({ [amal]: 6_000, [bea]: 3_000 })
+    await approve(company, july)
+
+    t.clock.set('2027-08-30T20:00:00Z')
+    await signInAgain()
+    await worked(company, amal, '2027-08-02')
+    await worked(company, bea, '2027-08-02')
+    await sale(company, '2027-08-02', 8_000)
+    expect(service(await prepare(company, '2027-08'))).toEqual({ [amal]: 4_000, [bea]: 4_000 })
+  })
+})
+
 describe('sales per person and checklists', () => {
   it('counts a sale once and takes a credit note off', async () => {
     t.clock.set('2027-06-07T08:00:00Z')
@@ -625,5 +709,140 @@ describe('sales per person and checklists', () => {
         status: 404,
       },
     )
+  })
+})
+
+describe('importing a team', () => {
+  const row = (more: Record<string, string> = {}) => ({
+    name: 'Nadia',
+    nameAr: 'نادية',
+    job: 'Waiter',
+    phone: '0501112222',
+    startDate: '05/01/2027',
+    basic: '2,500',
+    housing: '800',
+    transport: '',
+    ...more,
+  })
+
+  it('adds everyone or nobody, and says which rows are wrong', async () => {
+    t.clock.set('2027-01-04T08:00:00Z')
+    const company = await t.company()
+    const send = (rows: ReturnType<typeof row>[], as = company.owner) =>
+      as.call(peopleApi.importStaff, { body: { rows } })
+    const bad = await send([
+      row(),
+      row(),
+      row({ name: 'Omar', job: 'astronaut', startDate: 'soon' }),
+      row({ name: 'Sam', basic: '', housing: '500' }),
+    ])
+    expect(bad).toEqual({
+      added: 0,
+      problems: [
+        { row: 2, code: 'twice' },
+        { row: 3, code: 'job' },
+        { row: 3, code: 'start' },
+        { row: 4, code: 'amount' },
+      ],
+    })
+    expect(await company.owner.call(peopleApi.listStaff)).toEqual([])
+
+    expect(await send([row(), row({ name: 'Omar', job: 'طباخ', basic: '', housing: '' })])).toEqual({
+      added: 2,
+      problems: [],
+    })
+    const team = await company.owner.call(peopleApi.listStaff)
+    expect(team.map((s) => [s.name, s.job, s.startDate, s.homeBranchId])).toEqual([
+      ['Nadia', 'waiter', '2027-01-05', company.branchId],
+      ['Omar', 'cook', '2027-01-05', company.branchId],
+    ])
+    const pay = await company.owner.call(peopleApi.openSensitive, { params: { id: team[0]?.id ?? '' } })
+    expect(pay.pay).toMatchObject([{ basicFils: 250_000, housingFils: 80_000, fromDate: '2027-01-05' }])
+    // The same file again adds nobody twice.
+    expect((await send([row()])).problems).toEqual([{ row: 1, code: 'exists' }])
+
+    // A manager may add people and not their pay.
+    const manager = await t.person(company, 'manager')
+    expect((await send([row({ name: 'Rami' })], manager)).problems).toEqual([
+      { row: 1, code: 'pay_not_allowed' },
+    ])
+    const waiter = await t.person(company, 'waiter')
+    await expect(send([row({ name: 'Zed' })], waiter)).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('late, absent and commission', () => {
+  it('marks who came late and who did not come, and pays commission on what each sold', async () => {
+    t.clock.set('2027-03-01T05:00:00Z')
+    const company = await t.company()
+    const late = await member(company, 'Lara', { commissionBp: 250 })
+    const gone = await member(company, 'Noor')
+    for (const staffId of [late.staffId, gone.staffId]) {
+      await company.owner.call(peopleApi.saveShift, {
+        params: { id: newId() },
+        body: { staffId, day: '2027-03-01', from: '09:00', to: '17:00', job: 'waiter' },
+      })
+    }
+    await company.owner.call(peopleApi.publishWeek, { body: { week: '2027-03-01' } })
+    // 09:25 in Dubai, fifteen minutes past what is let go.
+    t.clock.set('2027-03-01T05:25:00Z')
+    const till = await onTill(company, late.client.userId)
+    await till.call(peopleApi.clock, { body: { kind: 'in', location: null } })
+    t.clock.set('2027-03-01T13:00:00Z')
+    const again = await onTill(company, late.client.userId)
+    await again.call(peopleApi.clock, { body: { kind: 'out', location: null } })
+    const { rows } = await company.owner.call(peopleApi.attendance, {
+      query: { from: '2027-03-01', to: '2027-03-01' },
+    })
+    expect(rows.map((r) => [r.name, r.status, r.lateMinutes])).toEqual([
+      ['Lara', 'late', 25],
+      ['Noor', 'absent', 0],
+    ])
+
+    await t.as(company, (ctx) =>
+      noteSale(ctx, {
+        id: newId(),
+        branchId: company.branchId,
+        staffId: late.client.userId,
+        businessDay: '2027-03-01',
+        totals: { netFils: 200_000, serviceChargeFils: 0 },
+        payments: [],
+      } as unknown as Parameters<typeof noteSale>[1]),
+    )
+    // A missed day is counted once it has passed.
+    t.clock.set('2027-03-02T08:00:00Z')
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-03' } })
+    const commission = (staffId: string) =>
+      draft.lines.find((l) => l.staffId === staffId)?.earnings.find((i) => i.kind === 'commission')
+        ?.amountFils
+    // Two and a half percent of AED 2,000.
+    expect([commission(late.staffId), commission(gone.staffId)]).toEqual([5_000, undefined])
+    expect(draft.warnings).toContainEqual({ staffId: gone.staffId, code: 'absent_days', days: 1 })
+  })
+})
+
+describe('my own papers', () => {
+  it('names only my papers that run out within two months, and forgets one that was renewed', async () => {
+    t.clock.set('2027-03-01T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const other = await member(company, 'Omar')
+    const save = (staffId: string, kind: 'visa' | 'health_card' | 'passport', expiresOn: string) =>
+      company.owner.call(peopleApi.saveDocument, {
+        params: { id: newId() },
+        body: { staffId, kind, expiresOn },
+      })
+    await save(sara.staffId, 'visa', '2027-03-21')
+    await save(sara.staffId, 'health_card', '2027-02-27')
+    await save(sara.staffId, 'passport', '2029-01-01')
+    await save(other.staffId, 'visa', '2027-03-02')
+    const mine = () => sara.client.call(peopleApi.myPapers)
+    expect((await mine()).map((p) => [p.kind, p.daysLeft])).toEqual([
+      ['health_card', -2],
+      ['visa', 20],
+    ])
+    await save(sara.staffId, 'health_card', '2028-02-27')
+    expect((await mine()).map((p) => p.kind)).toEqual(['visa'])
+    expect(await company.owner.call(peopleApi.myPapers)).toEqual([])
   })
 })

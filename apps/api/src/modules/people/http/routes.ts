@@ -1,5 +1,6 @@
 import { peopleApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import * as announcements from '../application/announcements.ts'
 import * as attendance from '../application/attendance.ts'
 import { holidaysOf } from '../application/common.ts'
 import * as leave from '../application/leave.ts'
@@ -8,7 +9,9 @@ import { performance } from '../application/reports.ts'
 import * as rota from '../application/rota.ts'
 import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
+import * as suggestion from '../application/suggest.ts'
 import * as tasks from '../application/tasks.ts'
+import * as training from '../application/training.ts'
 
 export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.overview, (ctx) => staff.overview(ctx))
@@ -85,4 +88,19 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.tasks, (ctx) => tasks.tasks(ctx))
   implement(peopleApi.tick, (ctx, { params, body }) => tasks.tick(ctx, params.id, body.photoFileId ?? null))
   implement(peopleApi.untick, (ctx, { params }) => tasks.untick(ctx, params.id))
+
+  implement(peopleApi.listAnnouncements, (ctx) => announcements.list(ctx))
+  implement(peopleApi.announcementReaders, (ctx, { params }) => announcements.readers(ctx, params.id))
+  implement(peopleApi.publishAnnouncement, (ctx, { params, body }) =>
+    announcements.publish(ctx, params.id, body),
+  )
+  implement(peopleApi.withdrawAnnouncement, (ctx, { params }) => announcements.withdraw(ctx, params.id))
+  implement(peopleApi.myAnnouncements, (ctx) => announcements.mine(ctx))
+  implement(peopleApi.readAnnouncement, (ctx, { params }) => announcements.markRead(ctx, params.id))
+  implement(peopleApi.trainingOverview, (ctx) => training.overview(ctx))
+  implement(peopleApi.recordTraining, (ctx, { body }) => training.record(ctx, body))
+  implement(peopleApi.importStaff, (ctx, { body }) => staff.importStaff(ctx, body.rows))
+  implement(peopleApi.suggestRota, (ctx, { body }) => suggestion.suggest(ctx, body))
+  implement(peopleApi.acceptSuggestion, (ctx, { body }) => suggestion.accept(ctx, body))
+  implement(peopleApi.myPapers, (ctx) => staff.myPapers(ctx))
 }

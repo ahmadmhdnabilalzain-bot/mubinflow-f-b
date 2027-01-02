@@ -10,16 +10,21 @@ import {
   purchaseFromBill,
   purchaseFromCredit,
   purchaseFromExpense,
+  purchaseFromPayout,
+  saleFromAsset,
 } from './application/purchases.ts'
 import { taxRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from tax. */
 export { issueCreditNote } from './application/credit-note.ts'
+export { salesByDay } from './application/daily-sales.ts'
 export { creditNoteReceipt, getInvoice, markPrinted, receiptDocument } from './application/documents.ts'
 export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts'
 export { type DocumentFilter, documentsFor, type TaxDocuments } from './application/export.ts'
 export { feeProfile } from './application/fee-profile.ts'
+export { feeSettings } from './application/fee-settings.ts'
 export { issueInvoice } from './application/issue-invoice.ts'
+export { lastSales } from './application/last-sales.ts'
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
 export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
@@ -34,6 +39,8 @@ export const taxModule: AppModule = {
     on('purchasing.supplier_credit_posted', 'tax.purchase_from_credit', purchaseFromCredit),
     on('ledger.expense_recorded', 'tax.purchase_from_expense', purchaseFromExpense),
     on('ledger.supplier_paid', 'tax.cash_paid_to_supplier', noteCashPayment),
+    on('payments.settled', 'tax.purchase_from_payout', purchaseFromPayout),
+    on('ledger.asset_sold', 'tax.sale_from_asset', saleFromAsset),
   ],
   schedules: [
     {

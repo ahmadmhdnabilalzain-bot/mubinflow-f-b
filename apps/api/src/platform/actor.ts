@@ -1,4 +1,5 @@
 import { type Permission, SYSTEM_NAME } from '@mubinflow/contracts'
+import type { Tx } from './db.ts'
 
 /** Who is making a request. */
 export interface Actor {
@@ -35,7 +36,17 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'tax.manage_settings',
   'tax.file_returns',
   'tax.manage_einvoicing',
+  'insights.manage_alerts',
+  'nightlife.reports',
+  'setup.import',
 ])
+
+/** Company setting: whoever holds an office right must sign in with two steps. */
+export const TWO_STEP_SETTING = 'identity.two_step_required'
+
+/** Whether somebody holds any right that a PIN would not give: these are the people who run the company. */
+export const runsTheOffice = (held: Pick<Actor, 'everywhere' | 'byBranch'>): boolean =>
+  [held.everywhere, ...held.byBranch.values()].some((set) => [...set].some((p) => PASSWORD_ONLY.has(p)))
 
 const NONE: ReadonlySet<Permission> = new Set()
 
@@ -51,6 +62,44 @@ export const SYSTEM_ACTOR: Actor = {
   data: {},
 }
 
+/**
+ * Somebody of the seller's support looking into a company's account, with its permission. They only ever read, and what
+ * they read is written down for the company.
+ */
+export const isSupport = (actor: Actor): boolean =>
+  actor.kind === 'operator' && typeof actor.data.support === 'string'
+
+/** What support is never shown: health notes, pay, identity documents, and taking the data away. */
+export const HIDDEN_FROM_SUPPORT: readonly Permission[] = [
+  'guests.health',
+  'guests.export',
+  'people.view_pay',
+  'people.manage_pay',
+  'people.run_payroll',
+  'people.approve_payroll',
+  'people.manage_staff',
+  'operator.manage_subscription',
+  // The export of one guest carries their health notes, and the activity log names amounts of pay.
+  'guests.privacy',
+  'identity.view_audit',
+]
+
+/** Reads that hand out the codes guests order with, which would still work after support has left. */
+export const CLOSED_TO_SUPPORT: readonly string[] = [
+  '/floor/qr-cards',
+  '/ordering/guest-desk',
+  '/ordering/guest-settings',
+  // A guest's private link to their booking.
+  '/reservations/:id/link',
+  // Incident reports tell who was ill and how.
+  '/compliance/incidents',
+  '/compliance/inspection',
+  // Whole books in one file are taking the data away.
+  '/ledger/export',
+  '/tax/audit-file',
+  '/devices/jobs/:id/picture',
+]
+
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */
 export function can(actor: Actor, permission: Permission, branchId?: string | null): boolean {
   if (actor.kind === 'system') return true
@@ -61,6 +110,17 @@ export function can(actor: Actor, permission: Permission, branchId?: string | nu
 
 /** Whether the person may see this branch at all. */
 export function reachesBranch(actor: Actor, branchId: string): boolean {
-  if (actor.kind === 'system' || actor.everywhere.size > 0) return true
+  if (actor.kind === 'system' || actor.everywhere.size > 0 || actor.data.reachesAll === true) return true
   return actor.homeBranchId === branchId || actor.byBranch.has(branchId)
+}
+
+/** Held for all branches, or in each one there is: someone with every branch of a company has the whole of it. */
+export async function heldEverywhere(tx: Tx, actor: Actor, permission: Permission): Promise<boolean> {
+  if (actor.kind === 'system' || actor.everywhere.has(permission)) return true
+  const branches = await tx
+    .selectFrom('identity.branch')
+    .select('id')
+    .where('deletedAt', 'is', null)
+    .execute()
+  return branches.every((b) => actor.byBranch.get(b.id)?.has(permission))
 }

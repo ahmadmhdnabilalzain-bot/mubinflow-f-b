@@ -24,6 +24,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/sync/node/copy',
   'GET /api/sync/node/pull',
   'POST /api/sync/node/push',
+  'POST /api/sync/node/recover', // the venue server's token, only when the cloud asked, see sync/certificate.test.ts
+  'POST /api/sync/node/recovered',
+  'POST /api/sync/node/certificate',
   'POST /api/sync/node/live',
   'GET /api/sync/node/line',
   'POST /api/sync/node/files/missing',
@@ -35,6 +38,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
   'POST /api/inbox/whatsapp/:id', // signed by Meta
   'POST /api/inbox/phone/:id', // signed by the phone system
+  'POST /api/channels/webhook/:appId', // signed by the delivery app
+  'GET /api/library/pictures/:key', // drawings that are the same for everybody
+  'GET /api/operator/export', // signed in with its permission, never for support
 ]
 
 const endpoints = Object.entries(contracts)
@@ -175,6 +181,14 @@ describe('every address', () => {
     ).toEqual([])
   })
 
+  it('tells the screens which rights reach what all branches share', async () => {
+    const other = await someone(['catalog.manage_menu'], secondBranch)
+    const me = await other.call(identityApi.me)
+    expect([me.wholeCompany, me.branchPermissions[secondBranch]]).toEqual([[], ['catalog.manage_menu']])
+    const both = await mine.owner.call(identityApi.me)
+    expect(both.wholeCompany).toContain('catalog.manage_menu')
+  })
+
   it('that is about the whole company is closed to somebody with rights in one branch', async () => {
     const other = await someone([...new Set(permitted.map((e) => e.access))], secondBranch)
     const whole = permitted.filter((e) => e.wholeCompany)
@@ -229,10 +243,9 @@ describe('every table', () => {
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema', 'public')
         and not c.relrowsecurity`)
-    // These hold no company's records: guessing counters, the operator's own staff, and facts about the server itself.
+    // These hold no company's records: guessing counters and facts about the server itself.
     expect(rows.map((r) => r.name).sort()).toEqual([
       'identity.login_attempt',
-      'identity.operator_user',
       'platform.cloud_column',
       'platform.node',
       'platform.table_registry',
@@ -255,13 +268,122 @@ describe('every table', () => {
         and column_name !~ '(_hash|_sealed|^sealed_)' and data_type = 'text'
       order by 1`)
     expect(rows.map((r) => r.name)).toEqual([
+      'channels.delivery.tracking_token', // the guest's link, sent again and shown to the driver, only shows the way
       'floor.dining_table.qr_token', // printed on the table, and replaced there
       'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
       'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
-      'identity.operator_user.totp_secret', // no operator sign-in exists yet
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
-      'nightlife.comp.token_code', // printed on a drink token, worth one drink, taken once by staff
+      'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
+      'operator.staff.totp_secret', // encrypted with the server's key before it is stored
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
     ])
+  })
+})
+
+/**
+ * Changes that are not tied to one branch and do not ask for the right in all of them, each group with what keeps
+ * somebody with one branch out of the others. A new one fails this test until somebody has looked at it: give it
+ * wholeCompany in its contract, or list it here with its reason.
+ */
+const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
+  'the guest book is one for the company, and serving a guest is work of every branch': [
+    'POST /guests',
+    'PUT /guests/:id',
+    'PUT /guests/:id/allergies',
+    'PUT /guests/:id/marketing',
+    'PUT /guests/:id/status',
+    'POST /guests/slipping/:id',
+    'POST /guests/credit',
+    'POST /guests/credit/check',
+    'POST /guests/segments/count',
+    'POST /guests/feedback/:id',
+  ],
+  'the use case checks the branch of the person or record': [
+    'POST /identity/users',
+    'PUT /identity/users/:id',
+    'POST /identity/users/:id/reset-two-step',
+    'PUT /identity/roles/:id',
+    'PUT /inbox/accounts/:branchId',
+    'DELETE /inbox/accounts/:branchId/:channel',
+    'POST /ledger/accounts',
+    'POST /ledger/journal',
+    'POST /ledger/journal/:id/reverse',
+    'PUT /ledger/lock',
+    'POST /ledger/expenses',
+    'POST /ledger/expenses/:id/cancel',
+    'POST /ledger/recurring',
+    'POST /ledger/recurring/:id/stop',
+    'POST /ledger/transfers',
+    'POST /ledger/payments',
+    'POST /ledger/cheques',
+    'POST /ledger/cheques/:id/:action',
+    'POST /ledger/bank/import',
+    'POST /ledger/bank/:id/match',
+    'DELETE /ledger/bank/:id/match',
+    'PUT /ledger/settings',
+    'PUT /ledger/budget',
+    'POST /ledger/assets',
+    'POST /ledger/assets/:id/dispose',
+    'POST /ledger/loans',
+    'POST /ledger/loans/:id/settle',
+    'POST /ledger/instalments/:id/pay',
+    'PUT /ledger/house-accounts/:id',
+    'POST /ledger/house-accounts/:id/charges',
+    'POST /ledger/house-accounts/:id/receipts',
+    'POST /ledger/house-accounts/:id/reminders',
+    'PUT /people/announcements/:id',
+    'POST /people/announcements/:id/withdraw',
+    'POST /people/training',
+    'PUT /people/staff/:id',
+    'POST /people/staff/:id/sensitive',
+    'POST /people/staff/:id/pay',
+    'PUT /people/staff/:id/bank',
+    'PUT /people/documents/:id',
+    'DELETE /people/documents/:id',
+    'POST /people/staff/:id/leave-company',
+    'POST /people/leave',
+    'POST /people/leave/:id/decide',
+    'POST /people/leave/adjustments',
+    'PUT /people/holidays/:year',
+    'POST /people/payrolls',
+    'POST /people/payrolls/:id/approve',
+    'POST /people/payrolls/:id/paid',
+    'POST /people/payrolls/:id/wage-file',
+    'POST /people/adjustments',
+    'DELETE /people/adjustments/:id',
+    'POST /people/advances',
+    'PUT /people/payroll-settings',
+    'POST /tax/vat-returns',
+  ],
+  'one’s own records': [
+    'POST /people/me/announcements/:id/read',
+    'POST /people/me/swaps',
+    'POST /people/me/swaps/:id',
+    'POST /people/me/corrections',
+    'POST /people/me/leave',
+    'POST /people/me/leave/:id/cancel',
+  ],
+  'works something out and saves nothing': [
+    'POST /library/photos/match',
+    'POST /library/plan',
+    'POST /library/prefill',
+    'POST /library/photos/prepare', // makes a new picture beside the old one
+    'POST /stock/costing/preview',
+  ],
+  'a printed code stands for the same product everywhere, and is learned while counting': [
+    'PUT /stock/barcodes/:code',
+  ],
+  'a supplier book shared by all, kept day to day by branch managers': [
+    'PUT /purchasing/suppliers/:id',
+    'POST /purchasing/suppliers/:id/prices',
+  ],
+}
+
+describe('a change that is not tied to a branch', () => {
+  it('asks for the right in all of them, or is known to be safe without', () => {
+    const open = permitted
+      .filter((e) => e.method !== 'GET' && e.scope !== 'branch' && !e.wholeCompany)
+      .map(named)
+    expect([...new Set(open)].sort()).toEqual(Object.values(ONE_BRANCH_MAY_CALL).flat().sort())
   })
 })

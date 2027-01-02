@@ -48,12 +48,60 @@ const commands: Record<string, () => Promise<void>> = {
     const venues = await afterRestore(config)
     say('Invoices go on with a new prefix, because sales after this backup may have used the next numbers.')
     if (venues.length)
-      say(`These venue servers went on working after the backup. Connect them again: ${venues.join(', ')}`)
+      say(
+        `These venue servers send back what they hold when they next connect. Leave them on: ${venues.join(', ')}`,
+      )
   },
+  // Asked by the update tools: a new version is never put in while a till has an open shift.
+  busy: async () => {
+    const { howBusy } = await import('./busy.ts')
+    say(JSON.stringify(await howBusy(config)))
+  },
+  // The server of a venue is also its printing computer. Asked by the tools in deploy/box.
+  'own-bridge': async () => {
+    const { ownBridgeCode } = await import('./own-bridge.ts')
+    say(JSON.stringify(await ownBridgeCode(config)))
+  },
+  'operator-owner': async () => {
+    const [email, ...name] = process.argv.slice(3)
+    if (!email?.includes('@') || name.length === 0)
+      throw new Error('Give an email and a name: operator-owner a@b.ae Sara')
+    const { createOperatorOwner } = await import('./operator-account.ts')
+    say(
+      `Sign in at /operator/login with ${email} and this password: ${await createOperatorOwner(config, email, name.join(' '))}`,
+    )
+    say('Change it after signing in. Two-step sign-in is set up at the first sign-in.')
+  },
+  // For whoever has the server itself when nobody can get in: node src/cli.ts recover owner@example.com
+  recover: async () => {
+    const email = process.argv[3]
+    if (!email) throw new Error('Give the email address: node src/cli.ts recover <email>')
+    const { buildApp } = await import('./app.ts')
+    const { recoverFromServer } = await import('./modules/identity/index.ts')
+    const app = await buildApp(config)
+    try {
+      const accounts = await recoverFromServer(app.services, email)
+      if (accounts.length === 0) say('No account has this email address')
+      for (const a of accounts) {
+        say(`${a.companyName}: ${a.name} can sign in with the temporary password ${a.password}`)
+        say('Two-step sign-in is off. Change the password and turn it on again under My account.')
+      }
+    } finally {
+      await app.close()
+    }
+  },
+  // pnpm seed [restaurant|cafe|hotel|bakery|nightclub]
   seed: async () => {
     await runMigrate()
-    const { seedDemo } = await import('./demo/index.ts')
-    await seedDemo(config, say)
+    const { DEMO_KINDS, seedVenue } = await import('./demo/venues.ts')
+    const kind = process.argv.slice(3).find((a) => a !== '--') ?? 'restaurant'
+    if (!(DEMO_KINDS as readonly string[]).includes(kind)) {
+      say(`Choose one of: ${DEMO_KINDS.join(', ')}`)
+      process.exitCode = 1
+      return
+    }
+    if (kind === 'restaurant') await (await import('./demo/index.ts')).seedDemo(config, say)
+    else await seedVenue(config, kind as 'cafe', say)
   },
 }
 

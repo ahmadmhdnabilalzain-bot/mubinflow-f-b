@@ -1,14 +1,17 @@
 import { identityApi, type LeaveRequest, peopleApi, type Shift } from '@mubinflow/contracts'
-import { Home, Languages, LogOut } from 'lucide-react'
-import { useState } from 'react'
+import { Home, LogOut } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
+import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { thisMonth, today, useDuration, useMonthName } from '@/features/people/common'
 import { LeaveForm } from '@/features/people/leave-form'
+import { MyPapers } from '@/features/people/my-papers'
+import { StaffLanguagePicker } from '@/features/people/staff-language'
 import { TaskLists } from '@/features/people/task-lists'
-import { call, useAction, useApi } from '@/shared/api'
-import { useI18n, useLocalName, useT } from '@/shared/i18n'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
@@ -31,11 +34,23 @@ function useFail() {
   return (error: unknown) => toast('error', errorText(error))
 }
 
+/** Added to a phone's home screen from here, the app opens on the person's own page. */
+function usePhoneApp() {
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+    const before = link?.getAttribute('href')
+    link?.setAttribute('href', '/my.webmanifest')
+    return () => {
+      if (before) link?.setAttribute('href', before)
+    }
+  }, [])
+}
+
 /** A staff member's own corner, made for a phone: today, my shifts, my hours, my leave, my pay. */
 export default function MyPage() {
+  usePhoneApp()
   const t = useT('people')
   const { me } = useSession()
-  const { lang, setLang } = useI18n()
   const navigate = useNavigate()
   const [tab, setTab] = useState('today')
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
@@ -51,17 +66,7 @@ export default function MyPage() {
           <Home className="size-6" aria-hidden />
         </Link>
         <h1 className="flex-1 text-lg font-semibold">{t('my.title')}</h1>
-        <IconButton
-          label={t('common:language')}
-          size="lg"
-          onClick={() => {
-            const next = lang === 'ar' ? 'en' : 'ar'
-            setLang(next)
-            void call(identityApi.setLanguage, { body: { language: next } }).catch(() => undefined)
-          }}
-        >
-          <Languages className="size-6" aria-hidden />
-        </IconButton>
+        <StaffLanguagePicker person={me.user.id} signedIn />
         <IconButton label={t('identity:signOut')} size="lg" onClick={() => logout.mutate({})}>
           <LogOut className="size-6 rtl:-scale-x-100" aria-hidden />
         </IconButton>
@@ -91,6 +96,8 @@ function Today() {
       <Card>
         <ClockPanel />
       </Card>
+      <MyAnnouncements />
+      <MyPapers />
       <section>
         <h2 className="mb-3 text-lg font-semibold">{t('my.tasks')}</h2>
         <TaskLists />

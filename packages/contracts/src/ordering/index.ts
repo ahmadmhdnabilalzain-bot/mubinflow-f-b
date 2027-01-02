@@ -20,12 +20,19 @@ import { Buyer, InvoiceLine, InvoiceTotals, PaymentMethod } from '../tax/index.t
 /** Public contract of the ordering module: endpoints, schemas and types. */
 
 export * from './guest.ts'
+export * from './phone.ts'
+export * from './web-address.ts'
 
 /** 0 goes out as soon as it is sent; 1 starters, 2 mains, 3 desserts can be held and fired. */
 export const Course = z.int().min(0).max(3)
 export const Seat = z.int().min(1).max(99).nullable()
 
-export const ChosenOptionInput = z.object({ optionId: Id, qty: z.int().min(1).max(50).default(1) })
+export const ChosenOptionInput = z.object({
+  optionId: Id,
+  qty: z.int().min(1).max(50).default(1),
+  /** Brought beside the dish, not on it. It is still at the table, so its allergens still count. */
+  onSide: z.boolean().optional(),
+})
 
 /** What a screen or phone may ask for. Prices are never accepted, except for open-price items. */
 export const OrderLineInput = z.object({
@@ -72,6 +79,10 @@ export const SendInput = SendOptions.extend({
   confirmAllergy: z.boolean().default(false),
 })
 
+/** Handed to a car: at the kerb, or through the window of a lane. */
+export const Handover = z.enum(['curbside', 'drive_thru'])
+export type Handover = z.infer<typeof Handover>
+
 export const OpenOrderInput = z.object({
   channel: Channel,
   tableIds: z.array(Id).max(20).default([]),
@@ -82,6 +93,9 @@ export const OpenOrderInput = z.object({
   /** When a pre-order is wanted. The kitchen gets it in time for this. */
   dueAt: IsoDateTime.nullish(),
   note: OptionalText,
+  handover: Handover.optional(),
+  /** What to look for: plate, colour, make. */
+  car: OptionalText,
 })
 
 export const OrderChanges = z.object({
@@ -100,6 +114,9 @@ export const OrderChanges = z.object({
   phone: OptionalText,
   address: OptionalText,
   dueAt: IsoDateTime.nullable().optional(),
+  car: OptionalText,
+  /** The car has arrived. */
+  carHere: z.boolean().optional(),
 })
 
 export const LineState = z.enum(['draft', 'pending', 'sent', 'removed', 'cancelled'])
@@ -125,6 +142,7 @@ export const LineOption = z.object({
   nameAr: z.string().nullable(),
   qty: z.int(),
   priceFils: z.int(),
+  onSide: z.boolean().optional(),
 })
 
 export const OrderLine = z.object({
@@ -200,15 +218,31 @@ export const Check = z.object({
 })
 export type Check = z.infer<typeof Check>
 
+/** Items a device holds for an order and has not sent. Only whose and how many: they stay on that device. */
+export const Unsent = z.object({ holder: Id, by: z.string(), items: z.int(), at: IsoDateTime })
+export type Unsent = z.infer<typeof Unsent>
+
+export const UnsentInput = z.object({
+  /** Made once by each browser, to tell its own note from others'. */
+  holder: Id,
+  items: z.int().min(0).max(999),
+})
+export type UnsentInput = z.infer<typeof UnsentInput>
+
 export const Order = z.object({
   id: Id,
   number: z.int(),
   businessDay: IsoDate,
   channel: Channel,
+  /** Opened by somebody practising: nothing is sold, cooked or booked. */
+  practice: z.boolean(),
   status: z.enum(['open', 'closed', 'cancelled']),
   tableIds: z.array(Id),
   tableNames: z.array(z.string()),
   covers: z.int().nullable(),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
+  carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   phone: z.string().nullable(),
   address: z.string().nullable(),
@@ -233,6 +267,8 @@ export const Order = z.object({
   totals: InvoiceTotals,
   paidFils: z.int(),
   openFils: z.int(),
+  /** Baskets not yet sent, on any device. */
+  unsent: z.array(Unsent),
 })
 export type Order = z.infer<typeof Order>
 
@@ -242,13 +278,19 @@ export const OrderSummary = z.object({
   id: Id,
   number: z.int(),
   channel: Channel,
+  practice: z.boolean(),
   tableIds: z.array(Id),
   covers: z.int().nullable(),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
+  carHereAt: IsoDateTime.nullable(),
   customerName: z.string().nullable(),
   waiterName: z.string().nullable(),
   state: TableState,
   /** Guest orders that wait for staff to accept them. */
   pending: z.int(),
+  /** What the table has waited too long for. */
+  waiting: z.enum(['food', 'bill']).nullable(),
   /** Food is waiting longer than it should. */
   late: z.boolean(),
   overTime: z.boolean(),
@@ -257,6 +299,7 @@ export const OrderSummary = z.object({
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
   payBy: IsoDateTime.nullable(),
+  unsent: z.array(Unsent),
 })
 export type OrderSummary = z.infer<typeof OrderSummary>
 
@@ -274,6 +317,7 @@ export type SplitInput = z.infer<typeof SplitInput>
 /** What a bill that is not an invoice shows. */
 export const Bill = z.object({
   checkId: Id,
+  practice: z.boolean(),
   orderNumber: z.int(),
   tableNames: z.array(z.string()),
   covers: z.int().nullable(),
@@ -345,6 +389,13 @@ export const OrderingSettings = z.object({
   acceptGuestOrders: z.boolean(),
   /** How long before it is due the kitchen gets a pre-order. */
   releaseLeadMinutes: z.int().min(0).max(1_440),
+  /** Alert when a table's food has not reached it this long after sending. 0 switches it off. */
+  serveWaitMinutes: z.int().min(0).max(240).default(30),
+  /** Offer takeaway handed to a car at the kerb, or through a drive-thru window. */
+  curbside: z.boolean().default(false),
+  driveThru: z.boolean().default(false),
+  /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
+  billWaitMinutes: z.int().min(0).max(240).default(10),
 })
 export type OrderingSettings = z.infer<typeof OrderingSettings>
 
@@ -354,7 +405,14 @@ export const TicketLine = z.object({
   nameAr: z.string().nullable(),
   qty: z.int(),
   soldBy: z.enum(['portion', 'weight', 'open']),
-  options: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+  options: z.array(
+    z.object({
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      onSide: z.boolean().optional(),
+    }),
+  ),
   /** The set menu this dish belongs to. */
   setName: z.string().nullable(),
   seat: Seat,
@@ -372,7 +430,10 @@ export const Ticket = z.object({
   orderId: Id,
   orderNumber: z.int(),
   channel: Channel,
+  practice: z.boolean(),
   tableNames: z.array(z.string()),
+  handover: Handover.nullable(),
+  car: z.string().nullable(),
   customerName: z.string().nullable(),
   covers: z.int().nullable(),
   waiterName: z.string().nullable(),
@@ -445,7 +506,45 @@ const LineParams = IdParams
 const branch = { scope: 'branch' } as const
 const take = { ...branch, access: 'ordering.take_orders' } as const
 
+export const PracticeStatus = z.object({
+  /** Whether the person asking is practising in this branch. */
+  on: z.boolean(),
+  endsAt: IsoDateTime.nullable(),
+  people: z.array(
+    z.object({ userId: Id, userName: z.string(), startedAt: IsoDateTime, endsAt: IsoDateTime }),
+  ),
+})
+export type PracticeStatus = z.infer<typeof PracticeStatus>
+
 export const orderingApi = {
+  practice: endpoint({
+    method: 'GET',
+    path: '/ordering/practice',
+    summary: 'Who is practising in this branch',
+    access: 'session',
+    scope: 'branch',
+    response: PracticeStatus,
+  }),
+  startPractice: endpoint({
+    method: 'POST',
+    path: '/ordering/practice',
+    summary: 'Start a training shift on this screen',
+    access: 'ordering.practice',
+    // A waiter starts on the shared till and a manager puts in their PIN.
+    approval: true,
+    scope: 'branch',
+    body: z.object({}),
+    response: PracticeStatus,
+  }),
+  stopPractice: endpoint({
+    method: 'POST',
+    path: '/ordering/practice/stop',
+    summary: 'End a training shift',
+    access: 'session',
+    scope: 'branch',
+    body: z.object({ userId: Id.optional() }),
+    response: PracticeStatus,
+  }),
   board: endpoint({
     method: 'GET',
     path: '/ordering/board',
@@ -456,6 +555,15 @@ export const orderingApi = {
       /** Tables whose party paid and left, and that nobody has cleared yet. */
       toClear: z.array(Id),
     }),
+  }),
+  noteUnsent: endpoint({
+    method: 'PUT',
+    path: '/ordering/orders/:id/unsent',
+    summary: 'Say how many items this device holds and has not sent',
+    ...take,
+    params: IdParams,
+    body: UnsentInput,
+    response: Ok,
   }),
   popularItems: endpoint({
     method: 'GET',

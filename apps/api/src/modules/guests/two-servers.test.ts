@@ -158,9 +158,12 @@ describe('guests with a server in the venue', () => {
     await reconnect()
     const renumbered = (await profile(cloud, younger.id)).regularNumber
     expect(renumbered).not.toBe(older.regularNumber)
+    // Typed digits also find phone numbers that contain them, so only who has the number itself is compared.
+    const holders = async (who: typeof cloud, number: string) =>
+      (await search(who, number)).filter((g) => g.regularNumber === number).map((g) => g.id)
     for (const who of [cloud, till]) {
-      expect((await search(who, older.regularNumber)).map((g) => g.id)).toEqual([older.id])
-      expect((await search(who, renumbered)).map((g) => g.id)).toEqual([younger.id])
+      expect(await holders(who, older.regularNumber)).toEqual([older.id])
+      expect(await holders(who, renumbered)).toEqual([younger.id])
     }
     // Until the cloud has done that, a search by the number shows both.
     await servers.venue.as(servers.company, (ctx) =>
@@ -170,7 +173,9 @@ describe('guests with a server in the venue', () => {
         .where('id', '=', younger.id)
         .execute(),
     )
-    expect(await search(till, older.regularNumber)).toHaveLength(2)
+    expect(
+      (await search(till, older.regularNumber)).filter((g) => g.regularNumber === older.regularNumber),
+    ).toHaveLength(2)
     await inStep()
   }, 40_000)
 

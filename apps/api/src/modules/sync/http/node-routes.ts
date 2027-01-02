@@ -1,4 +1,11 @@
-import { PairRequest, PushRequest, ServerHello } from '@mubinflow/contracts'
+import {
+  CertificateRequest,
+  PairRequest,
+  PushRequest,
+  RecoveredRequest,
+  RecoverRequest,
+  ServerHello,
+} from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { notFound } from '../../../platform/errors.ts'
@@ -15,9 +22,12 @@ import {
   pair,
   pull,
   push,
+  recover,
+  recovered,
   tablesOf,
   venuePeer,
 } from '../application/serve-venue.ts'
+import { venueCertificate } from '../application/venue-certificates.ts'
 import type { SyncTables } from '../infrastructure/tables.ts'
 import type { VenueConnections } from '../infrastructure/venue-connections.ts'
 
@@ -44,11 +54,24 @@ export function nodeRoutes(app: FastifyInstance, services: Services, connections
     return copy(services, await syncTables(), await peerOf(request), cursor ?? null)
   })
   app.get('/sync/node/pull', async (request) => {
-    const { after } = z.object({ after: z.coerce.number().int().min(0) }).parse(request.query)
-    return pull(services, await syncTables(), await peerOf(request), after)
+    const Position = z.coerce.number().int().min(0)
+    const query = z.object({ after: Position, confirmed: Position.optional() }).parse(request.query)
+    return pull(services, await syncTables(), await peerOf(request), query.after, query.confirmed ?? null)
   })
   app.post('/sync/node/push', { bodyLimit: PUSH_LIMIT }, async (request) =>
     push(services, await syncTables(), await peerOf(request), PushRequest.parse(request.body)),
+  )
+  app.post('/sync/node/recover', { bodyLimit: PUSH_LIMIT }, async (request) =>
+    recover(services, await syncTables(), await peerOf(request), RecoverRequest.parse(request.body)),
+  )
+  app.post('/sync/node/recovered', async (request) =>
+    recovered(services, await peerOf(request), RecoveredRequest.parse(request.body).recover),
+  )
+  app.post(
+    '/sync/node/certificate',
+    { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } },
+    async (request) =>
+      venueCertificate(services, await peerOf(request), CertificateRequest.parse(request.body)),
   )
   app.post('/sync/node/live', async (request) => goLive(services, await peerOf(request)))
 

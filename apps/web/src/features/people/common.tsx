@@ -1,6 +1,7 @@
 import { addDays, localDate } from '@mubinflow/core'
 import { Paperclip } from 'lucide-react'
 import { useId, useState } from 'react'
+import { useVenueLink } from '@/entities/server'
 import { fileUrl, uploadFile } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { Button, useErrorText, useToast } from '@/shared/ui'
@@ -18,9 +19,9 @@ export function useDuration() {
 
 /** "January 2027" in the person's language. */
 export function useMonthName() {
-  const { lang } = useI18n()
+  const { locale } = useI18n()
   return (month: string) =>
-    new Intl.DateTimeFormat(lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-AE', {
+    new Intl.DateTimeFormat(locale, {
       month: 'long',
       year: 'numeric',
       timeZone: 'UTC',
@@ -89,5 +90,22 @@ export function FilePick({
         </p>
       )}
     </div>
+  )
+}
+
+/** On a venue's own server: staff files are kept in the cloud, so here they are only read. */
+export function StaffFilesInCloud({ path }: { path: string }) {
+  const t = useT('people')
+  const venue = useVenueLink()
+  if (!venue) return null
+  return (
+    <p className="mb-4 rounded-control bg-sunken p-3 print:hidden">
+      {t('staff.inCloud')}{' '}
+      {venue.cloudUrl && (
+        <a className="font-medium text-brand underline" href={`${venue.cloudUrl}/${path}`}>
+          {t('common:cloud.open')}
+        </a>
+      )}
+    </p>
   )
 }

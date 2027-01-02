@@ -3,6 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { auditFile } from '../application/audit-file.ts'
+import { knownBuyers } from '../application/buyers.ts'
 import { issueCreditNote } from '../application/credit-note.ts'
 import {
   creditNoteReceipt,
@@ -30,6 +31,7 @@ function wholeCompany(ctx: Ctx, permission: Permission): void {
 }
 
 export function taxRoutes(implement: Implement): void {
+  implement(taxApi.knownBuyers, (ctx, { query }) => knownBuyers(ctx, query.search))
   implement(taxApi.listInvoices, (ctx, { query }) => listInvoices(ctx, query))
   implement(taxApi.getInvoice, (ctx, { params }) => getInvoice(ctx, params.id))
   implement(taxApi.createCreditNote, (ctx, { body }) => issueCreditNote(ctx, body))

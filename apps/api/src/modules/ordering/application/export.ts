@@ -10,12 +10,14 @@ export async function openOrders(ctx: Ctx): Promise<{ tables: number; orders: nu
     .selectAll()
     .where('branchId', '=', ctx.branch)
     .where('status', '=', 'open')
+    .where('practice', '=', false)
     .execute()
   const tables = await ctx.tx
     .selectFrom('ordering.orderTable')
     .select((eb) => eb.fn.count<string>('tableId').distinct().as('n'))
     .where('branchId', '=', ctx.branch)
     .where('releasedAt', 'is', null)
+    .where('orderId', 'in', orders.map((o) => o.id).concat(ctx.newId()))
     .executeTakeFirstOrThrow()
   let openFils = 0
   for (const order of orders) {
@@ -32,6 +34,9 @@ export async function lateTickets(ctx: Ctx, graceMinutes: number): Promise<{ id:
     .selectFrom('ordering.ticket')
     .select(['id', 'firedAt', 'prepMinutes'])
     .where('branchId', '=', ctx.branch)
+    .where('orderId', 'not in', (eb) =>
+      eb.selectFrom('ordering.guestOrder').select('id').where('practice', '=', true),
+    )
     .where('state', 'in', ['new', 'preparing'])
     .where('firedAt', 'is not', null)
     .execute()
@@ -40,4 +45,18 @@ export async function lateTickets(ctx: Ctx, graceMinutes: number): Promise<{ id:
     const due = dueBy(t.firedAt as string, t.prepMinutes, lateAfterMinutes)
     return Date.parse(due) < limit ? [{ id: t.id, dueBy: due }] : []
   })
+}
+
+/** Guests served at tables in this branch, by business day. Counter sales carry no number of guests. */
+export async function coversByDay(ctx: Ctx, since: string): Promise<Map<string, number>> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select((eb) => ['businessDay', eb.fn.sum<string>('covers').as('covers')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', since)
+    .where('status', '!=', 'cancelled')
+    .where('practice', '=', false)
+    .groupBy('businessDay')
+    .execute()
+  return new Map(rows.map((r) => [r.businessDay, Number(r.covers ?? 0)]))
 }

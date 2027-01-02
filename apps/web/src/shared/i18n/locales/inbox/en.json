@@ -318,6 +318,7 @@
   "errors.cannot_retry": "This message cannot be sent again.",
   "errors.bad_signature": "The signature does not match.",
   "errors.bad_token": "The verify token does not match.",
+  "errors.key_again": "Type the key again for the new address",
   "notice.missed_call": "Missed call from {who}",
   "notice.needs_person": "{who} is waiting for a person to answer",
   "audit.settings_changed": "Changed how calls and messages are handled",
@@ -329,5 +330,12 @@
   "audit.do_not_call_added": "Added numbers to the do-not-call list",
   "audit.do_not_call_removed": "Took a number off the do-not-call list",
   "audit.message_retried": "Sent a failed message again",
-  "kind.receipt": "Receipt"
+  "kind.receipt": "Receipt",
+  "kind.payment_link": "Payment link",
+  "behaviour.chat_ordering": "Take orders by WhatsApp",
+  "behaviour.chat_ordering_hint": "“Order” gets the link to your online shop. “The same again” reads back their last order to confirm. Anything about allergies goes to your team.",
+  "kind.supplier_order": "Purchase order",
+  "kind.driver_on_way": "Order is on its way",
+  "kind.staff_alert": "Alert to a colleague",
+  "kind.quotation": "Quotation"
 }

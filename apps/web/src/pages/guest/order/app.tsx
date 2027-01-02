@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, Refused } from './api.ts'
 import { Bill, Pay } from './bill.tsx'
+import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines } from './cart.ts'
 import { payable } from './charges.ts'
@@ -21,12 +22,14 @@ type Route =
   | { place: 'shop'; branch: string }
   | { place: 'kiosk' }
   | { place: 'receipt'; token: string }
+  | { place: 'bill'; token: string }
 
 function routeOf(path: string): Route {
   const [, area = '', rest = ''] = path.split('/')
   if (area === 'order') return { place: 'shop', branch: rest }
   if (area === 'kiosk') return { place: 'kiosk' }
   if (area === 'receipt') return { place: 'receipt', token: rest }
+  if (area === 'bill') return { place: 'bill', token: rest }
   return { place: 'table', code: rest }
 }
 
@@ -53,21 +56,27 @@ export function App() {
           </Button>
         </div>
         <main>
-          {route.place === 'receipt' ? <Receipt token={route.token} /> : <Ordering route={route} />}
+          {route.place === 'receipt' ? (
+            <Receipt token={route.token} />
+          ) : route.place === 'bill' ? (
+            <BillPage token={route.token} />
+          ) : (
+            <Ordering route={route} />
+          )}
         </main>
       </div>
     </TextContext.Provider>
   )
 }
 
-type Place = Exclude<Route, { place: 'receipt' }>
+type Place = Exclude<Route, { place: 'receipt' | 'bill' }>
 const VISIT_KEY = 'mf.guest.visit'
 
 const startVisit = (route: Place) =>
   route.place === 'table'
     ? api.scan(route.code)
     : route.place === 'shop'
-      ? api.shopStart(route.branch)
+      ? api.shopStart(route.branch, new URLSearchParams(location.search).get('k'))
       : api.kioskStart()
 
 interface Loaded {
@@ -92,11 +101,15 @@ function useVisit(route: Place) {
           path: string
           visit: GuestVisit
         } | null
-        let visit = !fresh && saved?.path === path ? saved.visit : null
+        // A link that says who they are starts afresh, whatever was open on this phone before.
+        const key = new URLSearchParams(location.search).has('k')
+        let visit = !fresh && !key && saved?.path === path ? saved.visit : null
         const again = visit !== null
         if (!visit) {
           visit = await startVisit(route)
           localStorage.setItem(VISIT_KEY, JSON.stringify({ path, visit }))
+          // Out of the address, so that it is not passed on with a screenshot or a share.
+          if (key) history.replaceState(null, '', path)
         }
         try {
           const [menu, state] = await Promise.all([api.menu(), api.state()])
@@ -266,10 +279,12 @@ function Visit({
       {closed && (
         <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
       )}
+      {kiosk && <Note>{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</Note>}
       {shop?.busy && !closed && <Note>{x.t('shop.busy', { count: shop.leadMinutes })}</Note>}
       {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
       {state.mode === 'pay_only' && state.visit === 'open' && <Note>{x.t('pay_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
+      {state.blocked === 'branch_paused' && <Note>{x.t('blocked.branch_paused')}</Note>}
       {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
       {state.payBy && state.order && (
         <div role="status" className="grid gap-2 rounded-control bg-warn-soft p-3">

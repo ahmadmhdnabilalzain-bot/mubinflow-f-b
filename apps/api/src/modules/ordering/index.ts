@@ -2,22 +2,44 @@ import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
+import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
+import { alertWaitingTables } from './application/waiting.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ordering. */
+export {
+  type AppOrderInput,
+  type AppOrderPlaced,
+  type DeliveryOrder,
+  deliveryOrders,
+  handOverFood,
+  type OrderProgress,
+  orderProgress,
+  placeAppOrder,
+} from './application/app-orders.ts'
+export { countAwaitingPayment } from './application/awaiting.ts'
 export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
   type PaymentOptions,
   type PaymentResult,
-  settleShort,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
-export { lateTickets, openOrders } from './application/export.ts'
+export { coversByDay, lateTickets, openOrders } from './application/export.ts'
+export {
+  type LastOrder,
+  lastOrder,
+  orderAgain,
+  type Placed,
+  previewOrder,
+  shopLink,
+} from './application/guest/chat-order.ts'
+export { receiptToken } from './application/guest/receipt.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export { carryIdCheck } from './application/id-check.ts'
 export {
   listStations,
   type PrintedLine,
@@ -25,11 +47,20 @@ export {
   ticketIdsOfLines,
   ticketsForPrint,
 } from './application/kitchen.ts'
+export { removeLine, setPrice } from './application/lines.ts'
+
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
+export { hasPractisedSale, isPractising, practiceStatus } from './application/practice.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
+export { onOrderChanged } from './application/shared.ts'
+export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { orderView } from './application/view.ts'
+export { branchOfHost, ownAddressPage } from './application/web-address.ts'
+export { lookOnlyWhilePractising } from './http/practice-guard.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
-export { type GuestReceiptSender, setGuestReceiptSender } from './infrastructure/receipts.ts'
+export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'
+export { type MapService, setMapService } from './infrastructure/maps.ts'
+export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from './infrastructure/receipts.ts'
 
 export const orderingModule: AppModule = {
   name: 'ordering',
@@ -46,6 +77,9 @@ export const orderingModule: AppModule = {
   ],
   schedules: [
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
+    { name: 'ordering.waiting_tables', every: { minutes: 1 }, each: 'branch', run: alertWaitingTables },
+    // Training shifts that ran out leave their orders behind.
+    { name: 'ordering.clear_practice', every: { minutes: 15 }, each: 'branch', run: endExpiredPractice },
     { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
   ],
 }

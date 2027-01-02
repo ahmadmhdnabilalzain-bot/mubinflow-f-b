@@ -188,6 +188,8 @@ export type DisplayLine = z.infer<typeof DisplayLine>
 /** What the customer screen beside a till shows. */
 export const DisplaySnapshot = z.object({
   mode: z.enum(['idle', 'order', 'pay', 'thanks']),
+  /** Set by the server while the cashier is practising: nothing on the screen is to be paid. */
+  practice: z.boolean().optional(),
   lines: z.array(DisplayLine).max(200).default([]),
   totalFils: Fils.default(0),
 })
@@ -235,7 +237,38 @@ export type BridgeResult = z.infer<typeof BridgeResult>
 
 const JobIds = z.object({ jobIds: z.array(Id) })
 
+/** Whether a receipt comes out by itself when a bill is paid at a till. */
+export const ReceiptChoice = z.enum(['always', 'ask', 'never'])
+export type ReceiptChoice = z.infer<typeof ReceiptChoice>
+
+export const ReceiptChoices = z.object({
+  /** For the till asking. */
+  mine: ReceiptChoice,
+  /** For screens that are not a paired till. */
+  others: ReceiptChoice,
+  tills: z.array(z.object({ id: Id, name: z.string(), choice: ReceiptChoice })),
+})
+export type ReceiptChoices = z.infer<typeof ReceiptChoices>
+
 export const devicesApi = {
+  receiptChoices: endpoint({
+    method: 'GET',
+    path: '/devices/receipt-choices',
+    summary: 'Whether each till prints the receipt by itself',
+    access: 'devices.print',
+    scope: 'branch',
+    response: ReceiptChoices,
+  }),
+  saveReceiptChoice: endpoint({
+    method: 'PUT',
+    path: '/devices/receipt-choices',
+    summary: 'Set whether a till prints the receipt by itself',
+    access: 'devices.manage',
+    scope: 'branch',
+    body: z.object({ tillId: Id.nullable(), choice: ReceiptChoice }),
+    response: Ok,
+  }),
+
   hardware: endpoint({
     method: 'GET',
     path: '/devices/hardware',
@@ -308,6 +341,8 @@ export const devicesApi = {
     summary: 'Print an invoice or credit note on the receipt printer',
     access: 'devices.print',
     scope: 'branch',
+    // A receipt of an earlier day needs tax.view: a manager may approve it.
+    approval: true,
     body: z.object({ invoiceId: Id.nullish(), creditNoteId: Id.nullish() }),
     response: PrintResult,
   }),

@@ -1,9 +1,15 @@
 import { purchasingApi as api } from '@mubinflow/contracts'
+import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
-import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
+import { creditBill, billDraft as einvoiceDraft, getBill, listBills, postBill } from '../application/bills.ts'
+import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
+import * as requests from '../application/requests.ts'
+import * as sending from '../application/sending.ts'
+import * as standing from '../application/standing.ts'
 import * as suppliers from '../application/suppliers.ts'
+import { tonight } from '../application/tonight.ts'
 
 export function purchasingRoutes(implement: Implement): void {
   implement(api.suppliers, (ctx) => suppliers.listSuppliers(ctx))
@@ -11,13 +17,41 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.importSuppliers, (ctx, { body }) => suppliers.importSuppliers(ctx, body.rows))
   implement(api.prices, (ctx, { params }) => suppliers.priceHistory(ctx, params.id))
   implement(api.savePrice, (ctx, { params, body }) => suppliers.addPrice(ctx, params.id, body))
+  implement(api.priceComparison, (ctx) => suppliers.priceComparison(ctx))
   implement(api.ingredients, (ctx) => suppliers.buyables(ctx))
 
+  implement(api.tonight, (ctx) => tonight(ctx))
+  implement(api.requests, (ctx) => requests.listRequests(ctx))
+  implement(api.createRequest, (ctx, { body }) => requests.createRequest(ctx, body))
+  implement(api.orderRequest, (ctx, { params }) => requests.orderRequest(ctx, params.id))
+  implement(api.declineRequest, (ctx, { params, body }) =>
+    requests.declineRequest(ctx, params.id, body.reason),
+  )
   implement(api.suggestions, (ctx) => orders.suggestions(ctx))
   implement(api.orders, (ctx) => orders.listOrders(ctx))
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))
   implement(api.createOrder, (ctx, { body }) => orders.createOrder(ctx, body))
   implement(api.moveOrder, (ctx, { params, body }) => orders.moveOrder(ctx, params.id, body.action))
+  implement(api.standingOrders, (ctx) => standing.standingOrders(ctx))
+  implement(api.repeatOrder, (ctx, { params, body }) => standing.repeatOrder(ctx, params.id, body.weekdays))
+  implement(api.stopStandingOrder, (ctx, { params }) => standing.stopStandingOrder(ctx, params.id))
+  implement(api.sendOrder, async (ctx, { params, body }) => {
+    await sending.queueSend(ctx, params.id, body.channel)
+    const [order] = await orders.listOrders(ctx, params.id)
+    if (!order) throw notFound('Order')
+    return order
+  })
+  implement(api.channels, (ctx) => sending.channels(ctx))
+  implement(api.sending, (ctx) => sending.sendingState(ctx))
+  implement(api.saveSending, (ctx, { body }) => sending.saveSending(ctx, body))
+  implement.public(api.supplierOrder, (ctx, { params }) => sending.openSupplierOrder(ctx, params.token))
+  implement.public(api.confirmOrder, (ctx, { params }) => sending.confirmSupplierOrder(ctx, params.token))
+  implement(api.reader, (ctx) => drafts.readerState(ctx))
+  implement(api.saveReader, (ctx, { body }) => drafts.saveReader(ctx, body))
+  implement(api.billDrafts, (ctx) => drafts.listDrafts(ctx))
+  implement(api.readBill, (ctx, { body }) => drafts.startReading(ctx, body.fileId))
+  implement(api.billDraft, (ctx, { params, query }) => drafts.getDraft(ctx, params.id, query.supplierId))
+  implement(api.moveDraft, (ctx, { params, body }) => drafts.moveDraft(ctx, params.id, body.action))
   implement(api.settings, (ctx) => orders.buyingSettings(ctx))
   implement(api.saveSettings, (ctx, { body }) => orders.saveBuyingSettings(ctx, body))
 
@@ -26,6 +60,11 @@ export function purchasingRoutes(implement: Implement): void {
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))
-  implement(api.postBill, (ctx, { body }) => postBill(ctx, body))
+  implement(api.einvoiceDraft, (ctx, { params }) => einvoiceDraft(ctx, params.id))
+  implement(api.postBill, (ctx, { body }) => {
+    // A manager's PIN stands in for the price, not for the right to enter bills.
+    ctx.require('purchasing.bills')
+    return postBill(ctx, body)
+  })
   implement(api.creditBill, (ctx, { params, body }) => creditBill(ctx, params.id, body))
 }

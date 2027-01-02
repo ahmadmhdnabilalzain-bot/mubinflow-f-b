@@ -4,14 +4,14 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import {
   askTerminalPayment,
   cancelTerminalPayment,
-  printReceipt,
+  receiptAfterPayment,
   startTerminalPayment,
   type TerminalPayment,
 } from '../../devices/index.ts'
-import { checkForPayment } from '../../ordering/index.ts'
+import { applyPayment, checkForPayment } from '../../ordering/index.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
-import { takable } from './pay.ts'
+import { assertInvoiceable, requireTipPerson, takable } from './pay.ts'
 import { tillSettings } from './settings.ts'
 import { myShift } from './shift.ts'
 
@@ -43,6 +43,12 @@ export async function startCard(
   input: { paymentId: string; amountFils: number; tipFils: number; tipFor?: string | null | undefined },
 ): Promise<CardResult> {
   await lockCheckMoney(ctx, checkId)
+  // A practice bill never reaches the terminal, and nothing is written down about it here.
+  const practised = await checkForPayment(ctx, checkId)
+  if (practised?.practice) {
+    const done = await applyPayment(ctx, checkId, { ...input, method: 'card' })
+    return { id: input.paymentId, state: 'paid', openFils: done.openFils, invoiceId: null }
+  }
   const before = await attemptRow(ctx, input.paymentId)
   if (before) {
     if (before.checkId !== checkId || before.amountFils !== input.amountFils) {
@@ -51,6 +57,7 @@ export async function startCard(
     return resultOf(ctx, before.id)
   }
   const check = await takable(ctx, checkId, input.amountFils)
+  await requireTipPerson(ctx, input.tipFor)
   const { terminal } = await tillSettings(ctx)
   const shift = await myShift(ctx)
   await ctx.tx
@@ -107,7 +114,7 @@ export async function cardResult(
     const taken = await resultOf(ctx, id)
     // The card paid the last of the bill: its receipt comes out without anybody asking.
     if (attempt.purpose === 'check' && taken.invoiceId) {
-      await printReceipt(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
+      await receiptAfterPayment(ctx, { invoiceId: taken.invoiceId, tillId: tillId ?? null })
     }
     return taken
   } else if (attempt.state === 'waiting') {
@@ -142,6 +149,9 @@ export async function sendToTerminal(ctx: Ctx, id: string): Promise<CardResult> 
   const attempt = await cardAttempt(ctx, id)
   if (attempt.provider !== 'terminal') throw invalid('no_terminal', 'No card terminal is connected')
   if (attempt.state !== 'waiting') return resultOf(ctx, id)
+  // The bill may have grown since the card was started.
+  const check = await checkForPayment(ctx, attempt.checkId as string)
+  if (check) assertInvoiceable(check)
   const sent = await startTerminalPayment(ctx, {
     attemptId: id,
     amountFils: attempt.amountFils + attempt.tipFils,

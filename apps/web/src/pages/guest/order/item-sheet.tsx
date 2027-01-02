@@ -1,4 +1,5 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
+import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
@@ -8,16 +9,18 @@ import { Button, cx, Field, Sheet } from './ui.tsx'
 type Picked = Record<string, string[]>
 
 /** The usual choice is made already, so most dishes are one tap. */
-const defaults = (item: GuestItem): Picked =>
-  Object.fromEntries(
-    item.groups.map((g) => [
+const defaults = (item: GuestItem): Picked => {
+  const chosen = new Set(settleChoices(item.groups, null, []).map((c) => c.optionId))
+  return Object.fromEntries(
+    activeGroups(item.groups, chosen).map((g) => [
       g.id,
-      g.options
-        .filter((o) => o.isDefault && !o.soldOut)
-        .slice(0, g.max)
-        .map((o) => o.id),
+      g.options.filter((o) => chosen.has(o.id)).map((o) => o.id),
     ]),
   )
+}
+
+const asked = (item: GuestItem, picked: Picked) =>
+  activeGroups(item.groups, new Set(Object.values(picked).flat()))
 
 function Choices({
   item,
@@ -29,7 +32,7 @@ function Choices({
   onChange: (next: Picked) => void
 }) {
   const x = useText()
-  return item.groups.map((group) => {
+  return asked(item, picked).map((group) => {
     const chosen = picked[group.id] ?? []
     const one = group.max === 1 && group.min === 1
     const toggle = (id: string) => {
@@ -38,7 +41,17 @@ function Choices({
         : chosen.includes(id)
           ? chosen.filter((c) => c !== id)
           : [...chosen, id].slice(-group.max)
-      onChange({ ...picked, [group.id]: next })
+      const after: Picked = { ...picked, [group.id]: next }
+      // An option that asks a further question starts it with its usual answer.
+      for (const inner of group.options.flatMap((o) =>
+        next.includes(o.id) && o.followUp ? o.followUp : [],
+      )) {
+        after[inner.id] ??= inner.options
+          .filter((o) => o.isDefault && !o.soldOut)
+          .slice(0, inner.max)
+          .map((o) => o.id)
+      }
+      onChange(after)
     }
     return (
       <fieldset key={group.id}>
@@ -70,11 +83,12 @@ function Choices({
 }
 
 const complete = (item: GuestItem, picked: Picked) =>
-  item.groups.every((g) => (picked[g.id]?.length ?? 0) >= g.min)
-const optionsOf = (picked: Picked) =>
-  Object.values(picked)
-    .flat()
-    .map((optionId) => ({ optionId, qty: 1 }))
+  asked(item, picked).every((g) => (picked[g.id]?.length ?? 0) >= g.min)
+/** Only what is still asked: an answer to a question that went away is not sent. */
+const optionsOf = (item: GuestItem | undefined, picked: Picked) =>
+  (item ? asked(item, picked) : []).flatMap((g) =>
+    (picked[g.id] ?? []).map((optionId) => ({ optionId, qty: 1 })),
+  )
 
 export function ItemSheet({
   menu,
@@ -108,12 +122,20 @@ export function ItemSheet({
   )
   const choices = item.comboSteps.flatMap((s) => {
     const chosen = steps[s.id]
-    return chosen ? [{ stepId: s.id, menuItemId: chosen.itemId, options: optionsOf(chosen.picked) }] : []
+    return chosen
+      ? [
+          {
+            stepId: s.id,
+            menuItemId: chosen.itemId,
+            options: optionsOf(items.get(chosen.itemId), chosen.picked),
+          },
+        ]
+      : []
   })
   const input: GuestLineInput = {
     menuItemId: item.id,
     qty: qty * 1000,
-    options: optionsOf(picked),
+    options: optionsOf(item, picked),
     ...(item.comboSteps.length ? { choices } : {}),
     ...(note.trim() ? { note: note.trim() } : {}),
   }
@@ -152,11 +174,18 @@ export function ItemSheet({
     >
       <div className="grid gap-4">
         {item.imageFileId && (
-          <img
-            src={picture(item.imageFileId, 640)}
-            alt=""
-            className="aspect-video w-full rounded-control object-cover"
-          />
+          <figure className="grid gap-1">
+            <img
+              src={picture(item.imageFileId, 640)}
+              alt=""
+              className="aspect-video w-full rounded-control object-cover"
+            />
+            {item.pictureCredit && (
+              <figcaption className="text-xs text-ink-soft">
+                {x.t('photo_by', { credit: item.pictureCredit })}
+              </figcaption>
+            )}
+          </figure>
         )}
         {description && <p>{description}</p>}
         <p className="text-sm text-ink-soft">

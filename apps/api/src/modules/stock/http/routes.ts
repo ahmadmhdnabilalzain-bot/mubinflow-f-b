@@ -2,7 +2,9 @@ import { stockApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { costingSettings } from '../application/book.ts'
 import * as counts from '../application/counts.ts'
+import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
+import { checkPrice } from '../application/price-check.ts'
 import * as recipes from '../application/recipes.ts'
 import { menuEngineering, variance } from '../application/reports.ts'
 import * as transfers from '../application/transfers.ts'
@@ -20,6 +22,12 @@ export function stockRoutes(implement: Implement): void {
   implement(api.dishes, (ctx) => recipes.dishCosts(ctx))
   implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
   implement(api.saveRecipe, (ctx, { params, body }) => recipes.saveRecipe(ctx, params.kind, params.id, body))
+  implement(api.priceCheck, (ctx, { params, query }) =>
+    checkPrice(ctx, { ingredientId: params.id, ...query }),
+  )
+  implement(api.withdrawRecipe, (ctx, { params, body }) =>
+    recipes.withdrawRecipe(ctx, params.kind, params.id, body.effectiveFrom),
+  )
   implement(api.costing, (ctx) => costingSettings(ctx))
   implement(api.previewCosting, (ctx, { body }) => recipes.previewCosting(ctx, body.method))
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))
@@ -28,6 +36,10 @@ export function stockRoutes(implement: Implement): void {
   implement(api.startCount, (ctx, { body }) => counts.startCount(ctx, body))
   implement(api.countSheet, (ctx, { params }) => counts.countSheet(ctx, params.id))
   implement(api.countLine, (ctx, { params, body }) => counts.enterLine(ctx, params.id, body))
+  implement(api.arrangeShelf, (ctx, { body }) => counts.arrangeShelf(ctx, body.ingredientIds))
+  implement(api.linkBarcode, (ctx, { params, body }) =>
+    counts.linkBarcode(ctx, params.code, body.ingredientId),
+  )
   implement(api.submitCount, (ctx, { params }) => counts.submitCount(ctx, params.id))
   implement(api.reviewCount, (ctx, { params }) => counts.reviewCount(ctx, params.id))
   implement(api.closeCount, (ctx, { params, body }) => counts.closeCount(ctx, params.id, body.action))
@@ -40,9 +52,17 @@ export function stockRoutes(implement: Implement): void {
   implement(api.transfers, (ctx) => transfers.listTransfers(ctx))
   implement(api.createTransfer, (ctx, { body }) => transfers.createTransfer(ctx, body))
   implement(api.moveTransfer, (ctx, { params, body }) =>
-    transfers.moveTransfer(ctx, params.id, body.action, body.lines),
+    transfers.moveTransfer(ctx, params.id, body.action, body.lines, {
+      reason: body.reason,
+      photoFileIds: body.photoFileIds,
+    }),
   )
 
+  implement(api.decisions, (ctx) => decisions.decisions(ctx))
+  implement(api.decideRecipe, (ctx, { body }) => decisions.decideRecipe(ctx, body))
+  implement(api.decideIngredient, (ctx, { body }) => decisions.decideIngredient(ctx, body))
+  implement(api.joinIngredients, (ctx, { body }) => decisions.join(ctx, body))
+  implement(api.movePlace, (ctx, { body }) => usage.movePlace(ctx, body))
   implement(api.variance, (ctx, { query }) => variance(ctx, query))
   implement(api.menuEngineering, (ctx, { query }) => menuEngineering(ctx, query))
 }

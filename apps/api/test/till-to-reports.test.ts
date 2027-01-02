@@ -142,7 +142,9 @@ async function evening() {
 
   // Counter, card, with a ten percent discount.
   const second = await counterOrder(till, [{ menuItemId: menu.items.latte, qty: 3_000 }])
-  await till.call(orderingApi.addDiscount, {
+  // Somebody else gives the discount: the report must name them, not whoever took the order.
+  const manager = await t.person(company, 'manager', { name: 'Mansour', branchId: company.branchId })
+  await manager.call(orderingApi.addDiscount, {
     params: { id: second.order.id },
     body: { kind: 'percent', value: 1_000, reason: 'Regular guest' },
   })
@@ -235,6 +237,11 @@ describe('every report ties to the books and the VAT return', () => {
     expect((await query('items', { hour: '3' })).rows).toHaveLength(0)
   })
 
+  it('sets New Year beside the New Year before', async () => {
+    const days = await query('days', { compare: 'holiday' })
+    expect(days.previousRange).toEqual({ from: '2026-01-01', to: '2026-01-01' })
+  })
+
   it('ranks food and drinks apart', async () => {
     const food = await query('items', { group: 'food' })
     const drinks = await query('items', { group: 'drinks' })
@@ -250,6 +257,8 @@ describe('every report ties to the books and the VAT return', () => {
     expect(voids.rows[0]?.values.at(-1)).toBe('yes')
     const discounts = await query('discounts')
     expect(discounts.rows[0]?.values).toContain('Regular guest')
+    const given = discounts.columns.findIndex((c) => c.key === 'given_by')
+    expect(discounts.rows[0]?.values[given]).toBe('Mansour')
     const days = await query('days')
     expect(total(discounts, 'discount')).toBe(3 * 200)
     const refunds = await query('refunds')

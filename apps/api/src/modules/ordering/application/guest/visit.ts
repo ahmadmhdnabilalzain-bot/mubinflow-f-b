@@ -23,6 +23,8 @@ interface VisitData {
   /** The way back to the page, for returning from a payment. */
   path: string
   startedAt: string
+  /** Who this is, when they came from a link sent to their own number. */
+  guestId?: string | undefined
 }
 
 export function visitData(ctx: Ctx): VisitData {
@@ -73,6 +75,7 @@ export async function lockVisit(ctx: Ctx): Promise<Visit> {
       branchId: ctx.branch,
       place: data.place,
       tableId: data.tableId,
+      guestId: data.guestId ?? null,
       startedAt: data.startedAt,
     })
     .onConflict((c) => c.doNothing())
@@ -112,6 +115,8 @@ export async function standing(ctx: Ctx, visit: Visit | undefined): Promise<Stan
     .select(['o.id', 'o.status', 't.releasedAt'])
     .where('t.branchId', '=', ctx.branch)
     .where('t.tableId', '=', data.tableId)
+    // A waiter practising on this table is none of the guest's business.
+    .where('o.practice', '=', false)
     .where((eb) => eb.or([eb('t.releasedAt', 'is', null), eb('t.releasedAt', '>=', data.startedAt)]))
     .execute()
   // A party paid and left after this phone scanned: it was their phone, or it is a stale page.

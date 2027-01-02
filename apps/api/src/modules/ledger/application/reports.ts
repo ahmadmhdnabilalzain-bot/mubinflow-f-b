@@ -11,7 +11,15 @@ import { addDays, businessDay } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch, listBranches } from '../../identity/index.ts'
-import { addMonths, monthOf, monthRange, profitPeriods, type Range, shareOf } from '../domain/periods.ts'
+import {
+  addMonths,
+  monthOf,
+  monthRange,
+  profitPeriods,
+  type Range,
+  shareOf,
+  splitByMonth,
+} from '../domain/periods.ts'
 import { ensureChart, within } from './accounts.ts'
 
 export async function today(ctx: Ctx, branchId?: string): Promise<string> {
@@ -26,53 +34,108 @@ interface Filter extends Range {
   accountId?: string | undefined
 }
 
-/** Income and expense lines of a period. Costs that cover a month count for the asked days only. */
-async function periodLines(ctx: Ctx, f: Filter) {
+/** Income and expense lines with their entry and account, narrowed as the person asked. */
+function resultLines(ctx: Ctx, f: Filter) {
   let select = ctx.tx
     .selectFrom('ledger.line as l')
     .innerJoin('ledger.entry as e', 'e.id', 'l.entryId')
     .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
-    .select([
-      'e.id as entryId',
-      'l.date',
-      'e.memoKey',
-      'e.memo',
-      'e.note',
-      'e.spreadFrom',
-      'e.spreadTo',
-      'a.name',
-      'a.nameAr',
-      'a.grp',
-      'a.type',
-      'a.key',
-      'l.debitFils',
-      'l.creditFils',
-    ])
     .where('a.type', 'in', ['income', 'expense'])
-    .where((eb) =>
-      eb.or([
-        eb.and([eb('e.spreadFrom', 'is', null), eb('l.date', '>=', f.from), eb('l.date', '<=', f.to)]),
-        eb.and([eb('e.spreadFrom', '<=', f.to), eb('e.spreadTo', '>=', f.from)]),
-      ]),
-    )
   if (f.branchId) select = select.where('l.forBranchId', '=', f.branchId)
   if (f.brandId) select = select.where('l.brandId', '=', f.brandId)
   if (f.group) select = select.where('a.grp', '=', f.group)
   if (f.accountId) select = select.where('a.id', '=', f.accountId)
-  const rows = await select.orderBy('l.date', 'desc').orderBy('e.id', 'desc').execute()
-  return rows.map((r) => {
-    // Income is shown as credit, cost as debit, so both read as positive numbers.
-    const full = r.type === 'income' ? r.creditFils - r.debitFils : r.debitFils - r.creditFils
-    const amountFils =
-      r.spreadFrom && r.spreadTo ? shareOf(full, { from: r.spreadFrom, to: r.spreadTo }, f) : full
-    return { ...r, amountFils }
-  })
+  return select
 }
 
-/**
- * Wages are booked once a month. Until a month's payroll is approved its days are estimated from the last one.
- */
-async function staffEstimate(ctx: Ctx, f: Filter): Promise<number> {
+// Lines booked on a day and costs that cover a month are read apart, so that each finds its rows through an index. The
+// company is named because the indexes start with it, and the row policies alone do not let the database use them.
+const onDays = (ctx: Ctx, f: Filter) =>
+  resultLines(ctx, f)
+    .where('l.companyId', '=', ctx.companyId)
+    .where('l.date', '>=', f.from)
+    .where('l.date', '<=', f.to)
+    .where('e.spreadFrom', 'is', null)
+
+const overMonths = (ctx: Ctx, f: Filter) =>
+  resultLines(ctx, f)
+    .where('e.companyId', '=', ctx.companyId)
+    .where('e.spreadFrom', '<=', f.to)
+    .where('e.spreadTo', '>=', f.from)
+
+/** Income is shown as credit, cost as debit, so both read as positive numbers. */
+const signed = (type: string, debit: number, credit: number) =>
+  type === 'income' ? credit - debit : debit - credit
+
+const columns = [
+  'e.id as entryId',
+  'l.date',
+  'e.memoKey',
+  'e.memo',
+  'e.note',
+  'e.spreadFrom',
+  'e.spreadTo',
+  'a.name',
+  'a.nameAr',
+  'a.type',
+  'l.debitFils',
+  'l.creditFils',
+] as const
+
+/** The newest income and expense lines of a period. Costs that cover a month count for the asked days only. */
+export async function periodLines(ctx: Ctx, f: Filter, limit: number) {
+  const newestFirst = (select: ReturnType<typeof onDays>) =>
+    select.select(columns).orderBy('l.date', 'desc').orderBy('e.id', 'desc').limit(limit).execute()
+  const rows = [...(await newestFirst(onDays(ctx, f))), ...(await newestFirst(overMonths(ctx, f)))]
+  return rows
+    .sort((a, b) => b.date.localeCompare(a.date) || b.entryId.localeCompare(a.entryId))
+    .slice(0, limit)
+    .map((r) => {
+      const full = signed(r.type, r.debitFils, r.creditFils)
+      const amountFils =
+        r.spreadFrom && r.spreadTo ? shareOf(full, { from: r.spreadFrom, to: r.spreadTo }, f) : full
+      return { ...r, amountFils }
+    })
+}
+
+/** What the profit figures are added up from: one sum per day and kind, and every cost that covers a month by itself. */
+async function periodSums(ctx: Ctx, f: Filter) {
+  const booked = await onDays(ctx, f)
+    .select(['l.date', 'a.type', 'a.grp', 'a.key'])
+    .select((eb) => [
+      sql<number>`sum(${eb.ref('l.debitFils')})::bigint`.as('debit'),
+      sql<number>`sum(${eb.ref('l.creditFils')})::bigint`.as('credit'),
+    ])
+    .groupBy(['l.date', 'a.type', 'a.grp', 'a.key'])
+    .execute()
+  const spread = await overMonths(ctx, f)
+    .select(['a.type', 'a.grp', 'a.key', 'e.spreadFrom', 'e.spreadTo', 'l.debitFils', 'l.creditFils'])
+    .execute()
+  return {
+    /** The lines of a stretch inside what was read. */
+    of(range: Range) {
+      return [
+        ...booked
+          .filter((r) => r.date >= range.from && r.date <= range.to)
+          .map((r) => ({ grp: r.grp, key: r.key, amountFils: signed(r.type, r.debit, r.credit) })),
+        ...spread.flatMap((r) => {
+          const term = { from: r.spreadFrom as string, to: r.spreadTo as string }
+          if (term.from > range.to || term.to < range.from) return []
+          return [
+            {
+              grp: r.grp,
+              key: r.key,
+              amountFils: shareOf(signed(r.type, r.debitFils, r.creditFils), term, range),
+            },
+          ]
+        }),
+      ]
+    },
+  }
+}
+
+/** What each month's approved payroll came to, newest first. */
+async function payrollMonths(ctx: Ctx, branchId: string | undefined) {
   let select = ctx.tx
     .selectFrom('ledger.entry as e')
     .innerJoin('ledger.line as l', 'l.entryId', 'e.id')
@@ -81,12 +144,19 @@ async function staffEstimate(ctx: Ctx, f: Filter): Promise<number> {
       'e.spreadFrom',
       (eb) => sql<string>`sum(${eb.ref('l.debitFils')} - ${eb.ref('l.creditFils')})`.as('fils'),
     ])
+    .where('e.companyId', '=', ctx.companyId)
     .where('e.sourceType', '=', 'payroll')
     .where('a.grp', '=', 'staff')
     .groupBy('e.spreadFrom')
     .orderBy('e.spreadFrom', 'desc')
-  if (f.branchId) select = select.where('l.forBranchId', '=', f.branchId)
-  const payrolls = await select.execute()
+  if (branchId) select = select.where('l.forBranchId', '=', branchId)
+  return select.execute()
+}
+
+/**
+ * Wages are booked once a month. Until a month's payroll is approved its days are estimated from the last one.
+ */
+function staffEstimate(payrolls: Awaited<ReturnType<typeof payrollMonths>>, f: Range): number {
   let estimate = 0
   for (let month = monthOf(f.from); month <= monthOf(f.to); month = addMonths(month, 1)) {
     const range = monthRange(month)
@@ -97,8 +167,11 @@ async function staffEstimate(ctx: Ctx, f: Filter): Promise<number> {
   return estimate
 }
 
-export async function profitNowFigures(ctx: Ctx, f: Filter): Promise<Figures> {
-  const lines = await periodLines(ctx, f)
+function figuresOf(
+  lines: { grp: string; key: string | null; amountFils: number }[],
+  payrolls: Awaited<ReturnType<typeof payrollMonths>>,
+  f: Filter,
+): Figures {
   const sum = (group: AccountGroup) =>
     lines.filter((l) => l.grp === group && l.key !== 'corporate_tax').reduce((s, l) => s + l.amountFils, 0)
   const salesFils = sum('sales')
@@ -113,7 +186,7 @@ export async function profitNowFigures(ctx: Ctx, f: Filter): Promise<Figures> {
       staffEstimated: false,
     }
   }
-  const estimate = await staffEstimate(ctx, f)
+  const estimate = staffEstimate(payrolls, f)
   const staffFils = sum('staff') + estimate
   const otherFils = sum('other')
   return {
@@ -126,27 +199,36 @@ export async function profitNowFigures(ctx: Ctx, f: Filter): Promise<Figures> {
   }
 }
 
+export async function profitNowFigures(ctx: Ctx, f: Filter): Promise<Figures> {
+  const sums = await periodSums(ctx, f)
+  return figuresOf(sums.of(f), await payrollMonths(ctx, f.branchId), f)
+}
+
 export async function profitNow(
   ctx: Ctx,
   query: { branchId?: string | undefined; brandId?: string | undefined },
 ): Promise<ProfitNow> {
   within(ctx, 'ledger.view', query.branchId)
   await ensureChart(ctx)
-  const periods = []
-  for (const p of profitPeriods(await today(ctx, query.branchId))) {
-    periods.push({
+  const asked = profitPeriods(await today(ctx, query.branchId))
+  const days = asked.flatMap((p) => [p.from, p.to, p.previousFrom, p.previousTo]).sort()
+  // Read once: the six stretches overlap.
+  const sums = await periodSums(ctx, { ...query, from: days[0] as string, to: days.at(-1) as string })
+  const payrolls = await payrollMonths(ctx, query.branchId)
+  const figures = (range: Range) => figuresOf(sums.of(range), payrolls, { ...query, ...range })
+  return {
+    periods: asked.map((p) => ({
       ...p,
-      current: await profitNowFigures(ctx, { ...query, from: p.from, to: p.to }),
-      previous: await profitNowFigures(ctx, { ...query, from: p.previousFrom, to: p.previousTo }),
-    })
+      current: figures({ from: p.from, to: p.to }),
+      previous: figures({ from: p.previousFrom, to: p.previousTo }),
+    })),
   }
-  return { periods }
 }
 
 export async function ledgerLines(ctx: Ctx, f: Filter): Promise<LedgerLine[]> {
   within(ctx, 'ledger.view', f.branchId)
-  const lines = await periodLines(ctx, f)
-  return lines.slice(0, 500).map((l) => ({
+  const lines = await periodLines(ctx, f, 500)
+  return lines.map((l) => ({
     entryId: l.entryId,
     date: l.date,
     memoKey: l.memoKey,
@@ -176,14 +258,34 @@ export async function balances(
   range: { from?: string; to?: string; branchId?: string | undefined },
 ): Promise<Balance[]> {
   await ensureChart(ctx)
+  // Lines written earlier in this transaction are added to the totals now, not when it commits.
+  await sql`set constraints ledger.add_to_month immediate`.execute(ctx.tx)
+  await sql`set constraints ledger.add_to_month deferred`.execute(ctx.tx)
+  const { months, edges } = splitByMonth(range)
+  const branch = range.branchId ?? null
+  const company = ctx.companyId
+  const parts = [
+    ...(months
+      ? [
+          sql`select account_id, debit_fils, credit_fils from ledger.month_total
+               where company_id = ${company}
+                 and (${months.from}::date is null or month >= ${months.from}::date)
+                 and (${months.to}::date is null or month <= ${months.to}::date)
+                 and (${branch}::uuid is null or for_branch_id = ${branch}::uuid)`,
+        ]
+      : []),
+    ...edges.map(
+      (e) => sql`select account_id, debit_fils, credit_fils from ledger.line
+                  where company_id = ${company} and date >= ${e.from}::date and date <= ${e.to}::date
+                    and (${branch}::uuid is null or for_branch_id = ${branch}::uuid)`,
+    ),
+  ]
+  if (parts.length === 0) return []
   const { rows } = await sql<Balance>`
     select a.id as "account_id", a.code, a.name, a.name_ar, a.type, a.grp as "group", a.money,
            coalesce(sum(l.debit_fils), 0)::bigint as debit, coalesce(sum(l.credit_fils), 0)::bigint as credit
       from ledger.account a
-      join ledger.line l on l.account_id = a.id
-     where (${range.from ?? null}::date is null or l.date >= ${range.from ?? null}::date)
-       and (${range.to ?? null}::date is null or l.date <= ${range.to ?? null}::date)
-       and (${range.branchId ?? null}::uuid is null or l.for_branch_id = ${range.branchId ?? null}::uuid)
+      join (${sql.join(parts, sql` union all `)}) l on l.account_id = a.id
      group by a.id
      order by a.code`.execute(ctx.tx)
   return rows

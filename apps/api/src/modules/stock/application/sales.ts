@@ -1,5 +1,5 @@
 import type { EventPayload } from '@mubinflow/contracts'
-import { costOf, microToFils, movingAverage, unitCostFrom } from '@mubinflow/core'
+import { addDays, costOf, localDate, microToFils, movingAverage, unitCostFrom } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
@@ -8,6 +8,7 @@ import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { returnShare } from '../domain/stock.ts'
 import { loadBook } from './book.ts'
 import { type Move, post } from './movements.ts'
+import { alertDearBill } from './price-check.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
 
 /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
@@ -124,7 +125,9 @@ export async function onLineVoided(
   event: EventPayload<'ordering.line_voided'>,
   eventId: string,
 ): Promise<void> {
-  const { lineId, qty } = event.line
+  const { qty } = event.line
+  // A part cancelled off a line has its own id, but its ingredients left stock under the line that was sent.
+  const lineId = event.sentAsLineId ?? event.line.lineId
   const part = partOf(event.line)
   await ctx.lock(`stock.line:${lineId}`)
   const seen = await ctx.tx
@@ -280,6 +283,11 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
     })
   }
   await alertPriceRises(ctx, before, event.billId)
+  await alertDearBill(
+    ctx,
+    event.billId,
+    lines.map((l) => ({ ingredientId: l.ingredientId, qty: l.qty, netFils: l.costFils })),
+  )
   await ctx.live('stock', { branchId: null })
 }
 
@@ -307,38 +315,90 @@ export async function recordPrice(
 }
 
 /**
+ * How much stock the average already speaks for, just before the `fresh` prices are added to it. Every branch counts, as
+ * far as its movements have arrived. The exact rule:
+ *
+ *   what is on the shelves
+ * - the part of the fresh bills' deliveries that has already arrived (the bills themselves bring it in)
+ * + what an earlier bill put into the average whose delivery has not arrived yet (it is coming, at a known price)
+ *
+ * The second line uses the quantity that arrived, never more than was billed, so a short or a free delivery does not
+ * skew it. A delivery that never arrives counts for 45 days, then no longer.
+ */
+async function coveredByAverage(
+  ctx: Ctx,
+  ingredientId: string,
+  fresh: readonly { id: string; qty: number; receiptId: string | null }[],
+): Promise<number> {
+  const since = addDays(localDate(ctx.now), -45)
+  const { rows } = await sql<{ receiptId: string; billed: string; arrived: string }>`
+    select p.receipt_id, sum(p.qty) as billed,
+           coalesce((select sum(m.qty) from stock.movement m
+             where m.source_id = p.receipt_id and m.kind = 'receipt' and m.ingredient_id = ${ingredientId}), 0) as arrived
+    from stock.price p
+    where p.ingredient_id = ${ingredientId} and p.receipt_id is not null and p.date >= ${since}
+      and exists (select 1 from stock.averaged a where a.price_id = p.id)
+    group by p.receipt_id`.execute(ctx.tx)
+  const averaged = new Map(rows.map((r) => [r.receiptId, Number(r.billed)]))
+  const onTheWay = rows.reduce((s, r) => s + (Number(r.arrived) === 0 ? Number(r.billed) : 0), 0)
+
+  const freshOf = Map.groupBy(
+    fresh.filter((p) => p.receiptId !== null),
+    (p) => p.receiptId as string,
+  )
+  let arriving = 0
+  for (const [receiptId, prices] of freshOf) {
+    const row = await ctx.tx
+      .selectFrom('stock.movement')
+      .select((eb) => eb.fn.sum<string>('qty').as('qty'))
+      .where('sourceId', '=', receiptId)
+      .where('kind', '=', 'receipt')
+      .where('ingredientId', '=', ingredientId)
+      .executeTakeFirst()
+    const left = Math.max(0, Number(row?.qty ?? 0) - (averaged.get(receiptId) ?? 0))
+    arriving += Math.min(
+      left,
+      prices.reduce((s, p) => s + p.qty, 0),
+    )
+  }
+  // Opening stock, and a bill tied to no delivery, are for goods that are on the shelf already.
+  const without = fresh.filter((p) => p.receiptId === null).reduce((s, p) => s + p.qty, 0)
+
+  const level = await ctx.tx
+    .selectFrom('stock.level')
+    .select((eb) => eb.fn.sum<string>('qty').as('qty'))
+    .where('ingredientId', '=', ingredientId)
+    .executeTakeFirst()
+  return Number(level?.qty ?? 0) - arriving - without + onTheWay
+}
+
+/**
  * Moves the weighted average by every price that is not in it yet. Only one server does this, so the two sides of a
  * venue never keep different running figures. A venue reads the last value the cloud sent.
  */
 async function foldAverages(ctx: Ctx, ingredientIds: readonly string[]): Promise<void> {
   await ctx.lock('stock.prices')
   for (const ingredientId of [...new Set(ingredientIds)].sort()) {
-    // One statement, so that the stock held and what is still on its way into it are of the same moment.
-    const { rows: fresh } = await sql<{
-      id: string
-      netFils: number
-      qty: number
-      held: string
-      awaited: boolean
-    }>`
-      select p.id, p.net_fils, p.qty,
-             (select coalesce(sum(l.qty), 0) from stock.level l where l.ingredient_id = p.ingredient_id) as held,
-             p.receipt_id is not null and not exists (
-               select 1 from stock.movement m
-               where m.source_id = p.receipt_id and m.kind = 'receipt' and m.ingredient_id = p.ingredient_id
-             ) as awaited
-      from stock.price p
-      where p.ingredient_id = ${ingredientId}
-        and not exists (select 1 from stock.averaged a where a.price_id = p.id)
-      order by p.date, p.created_at, p.line_key`.execute(ctx.tx)
+    const fresh = await ctx.tx
+      .selectFrom('stock.price as p')
+      .select(['p.id', 'p.netFils', 'p.qty', 'p.receiptId'])
+      .where('p.ingredientId', '=', ingredientId)
+      .where((eb) =>
+        eb.not(
+          eb.exists(eb.selectFrom('stock.averaged as a').select('a.id').whereRef('a.priceId', '=', 'p.id')),
+        ),
+      )
+      .orderBy('p.date')
+      .orderBy('p.createdAt')
+      .orderBy('p.lineKey')
+      .execute()
     if (fresh.length === 0) continue
     const old = await ctx.tx
       .selectFrom('stock.average')
       .select('unitCostMicro')
       .where('ingredientId', '=', ingredientId)
       .executeTakeFirst()
-    // What was there before these goods. Every branch counts, as far as its movements have arrived.
-    let qty = Number(fresh[0]?.held ?? 0) - fresh.reduce((s, p) => s + (p.awaited ? 0 : p.qty), 0)
+    let qty = await coveredByAverage(ctx, ingredientId, fresh)
     let average = old?.unitCostMicro
     for (const price of fresh) {
       const unit = unitCostFrom(price.netFils, price.qty)

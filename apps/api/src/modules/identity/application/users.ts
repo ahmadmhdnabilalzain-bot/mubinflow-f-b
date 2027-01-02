@@ -8,9 +8,10 @@ import {
 } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { hashSecret } from '../../../platform/crypto.ts'
+import { hashSecret, verifySecret } from '../../../platform/crypto.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { clearFailures } from './guard.ts'
+import { endSessions } from './recovery.ts'
 
 export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
   let query = ctx.tx.selectFrom('identity.appUser').selectAll().where('deletedAt', 'is', null).orderBy('name')
@@ -36,6 +37,7 @@ export async function listUsers(ctx: Ctx, onlyId?: string): Promise<User[]> {
     status: u.status,
     hasPassword: u.passwordHash !== null,
     hasPin: u.pinHash !== null,
+    hasTwoStep: u.totpSecret !== null,
     roles: roles
       .filter((r) => r.userId === u.id)
       .map((r) => ({
@@ -61,6 +63,20 @@ export async function listNames(
   }))
 }
 
+/** Whether this is a colleague who can be named for work in the branch, such as for a tip. */
+export async function mayWorkAt(ctx: Ctx, userId: string, branchId: string): Promise<boolean> {
+  const row = await ctx.tx
+    .selectFrom('identity.appUser as u')
+    .innerJoin('identity.userRole as r', 'r.userId', 'u.id')
+    .select('u.id')
+    .where('u.id', '=', userId)
+    .where('u.status', '=', 'active')
+    .where('u.deletedAt', 'is', null)
+    .where((eb) => eb.or([eb('r.branchId', 'is', null), eb('r.branchId', '=', branchId)]))
+    .executeTakeFirst()
+  return row !== undefined
+}
+
 async function getUser(ctx: Ctx, id: string): Promise<User> {
   const [user] = await listUsers(ctx, id)
   if (!user) throw notFound('Person')
@@ -80,7 +96,7 @@ const holds = (ctx: Ctx, permission: Permission, branchId: string | null) =>
  * accountant, a manager of one branch could become the manager of all, or either could set the password of somebody with
  * more rights and sign in as them.
  */
-async function requireWithin(ctx: Ctx, roles: Grant[]): Promise<void> {
+export async function requireWithin(ctx: Ctx, roles: Grant[]): Promise<void> {
   const own = roles.flatMap((r) => (r.roleId ? [r.roleId] : []))
   const defined = own.length
     ? await ctx.tx.selectFrom('identity.role').select(['id', 'permissions']).where('id', 'in', own).execute()
@@ -136,6 +152,28 @@ const columns = (input: UserInput) => ({
   status: input.status,
 })
 
+/**
+ * For whoever adds a person and wants them told apart from the others. Two people called the same cannot be told apart on the sign-in list, and a PIN shared by two puts one's name on what
+ * the other approves. Checked against everybody who can still sign in.
+ */
+export async function assertTellApart(ctx: Ctx, input: UserInput): Promise<void> {
+  await ctx.lock('identity.tell_apart')
+  const others = await ctx.tx
+    .selectFrom('identity.appUser')
+    .select(['name', 'pinHash'])
+    .where('status', '=', 'active')
+    .where('deletedAt', 'is', null)
+    .execute()
+  const plain = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+  if (others.some((u) => plain(u.name) === plain(input.name))) {
+    throw conflict('name_taken', 'Somebody here already has this name. Add a family name or an initial')
+  }
+  const pin = input.pin
+  if (!pin) return
+  const same = await Promise.all(others.map((u) => (u.pinHash ? verifySecret(pin, u.pinHash) : false)))
+  if (same.includes(true)) throw conflict('pin_taken', 'Choose another PIN')
+}
+
 export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
   await check(ctx, input)
   const id = ctx.newId()
@@ -180,6 +218,7 @@ export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promis
     .where('id', '=', id)
     .execute()
   await saveRoles(ctx, id, input)
+  if (input.password && id !== ctx.actor.id) await endSessions(ctx, id)
   // A new PIN starts afresh: the wrong tries were at the old one.
   if (input.pin) await clearFailures(ctx.services.side, `pin:${id}`)
   if (input.status === 'disabled' || input.password || input.pin) {
@@ -234,4 +273,40 @@ export async function saveRole(ctx: Ctx, id: string, input: z.output<typeof Role
     .executeTakeFirstOrThrow()
   await ctx.audit('identity.role_saved', { entity: 'role', entityId: id, details: { ...input } })
   return row
+}
+
+/** The first owner of the company: the person to write to about the account. */
+export async function ownerOf(
+  ctx: Ctx,
+): Promise<{ name: string; email: string | null; phone: string | null; language: string } | null> {
+  const owner = await ctx.tx
+    .selectFrom('identity.appUser as u')
+    .innerJoin('identity.userRole as r', 'r.userId', 'u.id')
+    .select(['u.name', 'u.email', 'u.phone', 'u.language'])
+    .where('r.builtinRole', '=', 'owner')
+    .where('u.deletedAt', 'is', null)
+    .orderBy('u.createdAt')
+    .limit(1)
+    .executeTakeFirst()
+  return owner ?? null
+}
+
+/** Sets how the first owner signs in, for a company made on somebody's behalf. */
+export async function setOwnerSignIn(ctx: Ctx, input: { email: string; password: string }): Promise<void> {
+  const owner = await ctx.tx
+    .selectFrom('identity.userRole')
+    .select('userId')
+    .where('builtinRole', '=', 'owner')
+    .orderBy('createdAt')
+    .limit(1)
+    .executeTakeFirstOrThrow()
+  await ctx.tx
+    .updateTable('identity.appUser')
+    .set({
+      email: input.email,
+      passwordHash: await hashSecret(input.password, ctx.services.config.scryptCost),
+    })
+    .where('id', '=', owner.userId)
+    .execute()
+  await ctx.audit('identity.user_updated', { entity: 'user', entityId: owner.userId })
 }

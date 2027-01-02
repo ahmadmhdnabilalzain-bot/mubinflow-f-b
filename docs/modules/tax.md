@@ -16,8 +16,38 @@
 - Charge settings belong to the branch and are changed on its server. The cloud passes the request on, and refuses while the venue is offline.
 
 **Open**
-- E-invoicing has a test provider only. A real accredited provider implements `EInvoiceProvider`.
-- The audit file follows the description in the research, not a verified official FTA layout.
-- Imports and reverse charge (boxes 3, 6, 7, 10) are not recorded.
+- E-invoicing has a test provider only. A real accredited provider implements `EInvoiceProvider`. Never tried against a real one.
+- The audit file (FAF) layout and the VAT return boxes were checked against second-hand copies only, see below.
+- Imports and reverse charge: said on the supplier bill. Box 6 (goods), 3 (services and reverse charge), 7 (credits on imports), 10 (claimed). Box 6 must still be compared with what customs reports. A business without a TRN declares nothing.
+- VAT inside fees taken out of card and delivery payouts is claimed from the payout (box 9). Do not enter the same fee invoice again.
 - Working-day deadlines skip weekends, not public holidays.
-- No pro-forma bill: it is not a tax document and belongs to ordering.
+- The pro-forma bill belongs to ordering (`print/bill`). It carries no tax number and says it is not a tax invoice.
+
+## Audit file and VAT return
+
+`domain/audit-file.ts` writes the FAF: company, purchases by line, sales by line, general ledger, each with a totals row. The column names and order come from an open-source ERP app that cites Appendix 5 of the FTA document of October 2017. **No official page could be opened.** A tax agent must confirm it, and whether a newer layout replaced it.
+Not filled: tax agency and agent (TAN, TAAN), permit numbers, foreign currency, customer country other than AE, purchase tax code IA. Expenses entered by hand have no supplier TRN.
+VAT 201: boxes 1a-1g, 3-14 are filled. Boxes 2 and 15 are not (tourist refunds, refund request).
+
+## E-invoices against PINT AE
+
+Checked on 2 January 2027. Ten documents (plain, service charge with fee, fee outside VAT, cash rounding, transfer, credit note, goods, buyer without TRN, unregistered seller, zero rated) were written with `domain/ubl.ts` and run through the OpenPeppol schematron 1.0.5 rules (release 2026.11, both rule files, taken from Maven Central): no failures. A broken copy did fail, so the rules were running. The UBL XSD was **not** run, and the official example files could not be reached (docs.peppol.eu is blocked): no comparison with them.
+The field list used for paths and cardinality is an unofficial transcription (PINT AE 1.0.4, Ministry field list 1.0). Version 1.1 of the Ministry's list is unchecked.
+
+Gaps, term by term:
+
+| Term | Gap |
+|---|---|
+| IBT-007 VAT point date | Not sent when the supply day differs from the issue day (reissued invoices) |
+| IBT-186 exemption reason | Not known to the system: a document with exempt lines is held as "incomplete" |
+| BTAE-02 transaction type | Always 00000000: free zone, deemed supply, margin, summary, continuous, agent, e-commerce, export are not supported |
+| BTAE-03 credit reason | Only A (cancelled) or C (amount changed). Not asked from the person |
+| IBT-008, 073, 074 periods | No summary or periodic invoices |
+| IBT-005 currency, BTAE-04 | AED only |
+| BTAE-15/18 registration type | Trade licence only, no passport or Emirates ID for a buyer |
+| BTAE-09 reverse charge | Not supported |
+| IBT-158 HS and service code | One code for everything sold, not per dish |
+| IBT-147 price discount | Always 0: discounts are already inside the price |
+| IBT-130 unit | C62 and GRM only |
+| Used equipment | Its sale has a printed tax invoice but is not sent as an e-invoice |
+| Self-billing | Not supported |

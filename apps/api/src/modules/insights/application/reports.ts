@@ -7,6 +7,7 @@ import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { listNames } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
+import { holidaysOf } from '../../people/index.ts'
 import { previousRange } from '../domain/periods.ts'
 import { basisPoints, besides, columns, type Draft, ratio, sumColumns } from '../domain/reports.ts'
 import { branchesFor } from './access.ts'
@@ -352,30 +353,34 @@ const voids: Builder = async (ctx, { scope }) => {
   return { columns: list, rows, totals }
 }
 
+/**
+ * Who gave money away is whoever gave the discount or wrote the bill off, not whoever served the table. A
+ * reduction with no such record, such as a free coffee from a stamp card, names nobody.
+ */
 const discounts: Builder = async (ctx, { scope }) => {
-  const names = await namesOfPeople(ctx)
   const found = await query(
     ctx,
     sql<{
       id: string
       at: string
       number: string
-      staffId: string | null
+      givenBy: string | null
       amount: string
       reason: string | null
       approvedBy: string | null
     }>`
-    select s.id, s.issued_at as at, s.number, s.staff_id as "staffId", s.discount_fils as amount, d.reason,
+    select s.id, s.issued_at as at, s.number, d.given as "givenBy", s.discount_fils as amount, d.reason,
       d.approved as "approvedBy"
     from insights.sale s
     left join lateral (
-      select string_agg(distinct d.reason, ', ') as reason, string_agg(distinct d.approved_by_name, ', ') as approved
+      select string_agg(distinct d.by_name, ', ') as given, string_agg(distinct d.reason, ', ') as reason,
+        string_agg(distinct d.approved_by_name, ', ') as approved
       from insights.discount d where d.order_id = s.order_id and not d.removed) d on true
     where ${within(scope, 's')} and s.discount_fils <> 0 order by s.issued_at desc`,
   )
   const list = columns([
     ['at', 'time'],
-    ['staff', 'text'],
+    ['given_by', 'text'],
     ['discount', 'money'],
     ['reason', 'text'],
     ['approved_by', 'text'],
@@ -383,13 +388,7 @@ const discounts: Builder = async (ctx, { scope }) => {
   const rows = found.map((r) => ({
     key: r.id,
     name: r.number,
-    values: [
-      new Date(r.at).toISOString(),
-      (r.staffId ? names.get(r.staffId)?.name : null) ?? null,
-      Number(r.amount),
-      r.reason,
-      r.approvedBy,
-    ],
+    values: [new Date(r.at).toISOString(), r.givenBy, Number(r.amount), r.reason, r.approvedBy],
   }))
   return { columns: list, rows, totals: sumColumns(list, rows) }
 }
@@ -591,14 +590,35 @@ const NEEDS_COST: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
 /** Lists of single events, where there is no row to set beside another. */
 const LISTS: readonly ReportKind[] = ['voids', 'discounts', 'refunds']
 
+const MOST_DAYS = 1_100
+
+/** The company's own holiday calendar for the years of the period and the year before each. */
+async function holidayDates(ctx: Ctx, range: { from: string; to: string }) {
+  const first = Number(range.from.slice(0, 4)) - 1
+  const days: { date: string; name: string }[] = []
+  for (let year = first; year <= Number(range.to.slice(0, 4)); year++) {
+    days.push(...(await holidaysOf(ctx, year)).days)
+  }
+  return days
+}
+
 export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): Promise<InsightReport> {
   if (input.to < input.from) throw invalid('bad_period', 'The period ends before it starts')
+  // Some reports are worked out day by day: a period of centuries would hold the database for hours.
+  if (daysBetween(input.from, input.to) >= MOST_DAYS) {
+    throw invalid('report_too_long', 'Ask for at most three years at a time')
+  }
   const allowed = await branchesFor(ctx, 'insights.view', input.branchId)
   const seeCost = allowed.every((b) => ctx.inBranch(b.id).can('stock.view_cost'))
   if (NEEDS_COST.includes(kind) && !seeCost) throw forbidden('stock.view_cost')
   const branchIds = allowed.map((b) => b.id)
   const range = { from: input.from, to: input.to }
-  const previous = previousRange(range, input.compare)
+  const previous = previousRange(
+    range,
+    input.compare,
+    undefined,
+    input.compare === 'holiday' ? await holidayDates(ctx, range) : [],
+  )
   const build = (r: { from: string; to: string }) =>
     BUILDERS[kind](ctx, { scope: { ...r, branchIds }, group: input.group, hour: input.hour, seeCost })
   const now = await build(range)

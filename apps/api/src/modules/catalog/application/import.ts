@@ -1,4 +1,4 @@
-import { type ImportRequest, type ImportResult, ItemInput } from '@mubinflow/contracts'
+import { type ImportRequest, type ImportResult, type ItemDetail, ItemInput } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -27,7 +27,7 @@ async function findItem(ctx: Ctx, brandId: string, values: ImportValues) {
 }
 
 /** The section of the menu with this name, made when there is none. */
-async function sectionFor(ctx: Ctx, menuId: string, name: string, nameAr?: string): Promise<string> {
+export async function sectionFor(ctx: Ctx, menuId: string, name: string, nameAr?: string): Promise<string> {
   const sections = await ctx.tx
     .selectFrom('catalog.section')
     .select(['id', 'name', 'nameAr', 'position'])
@@ -100,6 +100,8 @@ async function merged(ctx: Ctx, brandId: string, id: string | undefined, values:
 export async function importItems(
   ctx: Ctx,
   request: z.output<typeof ImportRequest>,
+  /** Told of every item written, with what it was before, for the caller that wants to take the import back. */
+  written?: (item: { row: number; id: string; before: ItemDetail | null }) => Promise<void>,
 ): Promise<z.input<typeof ImportResult>> {
   await lockMenus(ctx)
   const { brandId, menuId, apply } = request
@@ -120,7 +122,14 @@ export async function importItems(
     const found = await findItem(ctx, brandId, values)
     const key = found?.id ?? values.barcode ?? same(values.name ?? '')
     const report = (action: 'create' | 'update' | 'skip', more: ImportProblem[] = problems) =>
-      rows.push({ row: index + 1, action, name: values.name ?? found?.name ?? '', problems: more })
+      rows.push({
+        row: index + 1,
+        action,
+        name: values.name ?? found?.name ?? '',
+        // Shown beside the row, so a price read wrongly is seen before it is on a menu.
+        ...(values.priceFils === undefined ? {} : { priceFils: values.priceFils }),
+        problems: more,
+      })
     if (!values.name && !found) problems.push({ field: 'name', code: 'needed' })
     const unread = problems.some((p) => p.field === 'price')
     if (!found && !unread && values.priceFils === undefined && values.soldBy !== 'open') {
@@ -142,6 +151,7 @@ export async function importItems(
         continue
       }
       const input: ItemValues = parsed.data
+      const before = written && found ? await getItem(ctx, found.id) : null
       const id = await writeItem(ctx, found?.id ?? null, input, 'import')
       if (menuId && values.section) {
         const sectionId = await sectionFor(ctx, menuId, values.section, values.sectionAr)
@@ -151,6 +161,7 @@ export async function importItems(
           () => [id],
         )
       }
+      await written?.({ row: index + 1, id, before })
       await sql`release savepoint import_row`.execute(ctx.tx)
       report(found ? 'update' : 'create')
     } catch (error) {

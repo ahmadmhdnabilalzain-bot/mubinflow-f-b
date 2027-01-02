@@ -1,10 +1,10 @@
 import { type BuyIngredient, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
-import { uploadFile, useAction, useApi } from '@/shared/api'
+import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -25,6 +25,10 @@ interface Line {
   key: string
   ingredientId: string
   orderLineId: string | null
+  /** What the order line asked for. */
+  orderedId: string
+  /** Something else came in its place. */
+  substitute: boolean
   packName: string
   packQty: number
   packs: string
@@ -39,6 +43,8 @@ const blank = (): Line => ({
   key: newId(),
   ingredientId: '',
   orderLineId: null,
+  orderedId: '',
+  substitute: false,
   packName: '',
   packQty: 0,
   packs: '',
@@ -58,6 +64,7 @@ const fromOrder = (order: PurchaseOrder): Line[] =>
             ...blank(),
             ingredientId: l.ingredientId,
             orderLineId: l.id,
+            orderedId: l.ingredientId,
             packName: l.packName,
             packQty: l.packQty,
             packs: packsText(left),
@@ -66,6 +73,8 @@ const fromOrder = (order: PurchaseOrder): Line[] =>
         ]
       : []
   })
+
+const inDays = (days: number) => localDate(new Date(Date.now() + days * 86_400_000))
 
 export default function ReceivePage() {
   const t = useT('purchasing')
@@ -104,7 +113,17 @@ export default function ReceivePage() {
                           {supplierName(r)}
                           <span className="block text-sm text-ink-soft">{format.date(r.receivedOn)}</span>
                         </span>
-                        <span className="flex items-center gap-2">
+                        <span className="flex flex-wrap items-center gap-2">
+                          {r.photoFileId && (
+                            <a
+                              className="font-medium text-brand underline"
+                              href={fileUrl(r.photoFileId)}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {t('receive.see_photo')}
+                            </a>
+                          )}
                           {r.lines.some((l) => l.refusedPacks > 0) && (
                             <Badge tone="warn">{t('receive.refused_some')}</Badge>
                           )}
@@ -255,7 +274,9 @@ function DeliveryLine({
 }) {
   const t = useT('purchasing')
   const name = useLocalName()
+  const format = useFormat()
   const item = ingredients.find((x) => x.id === line.ingredientId)
+  const asked = ingredients.find((x) => x.id === line.orderedId)
   const cold = item && item.storage !== 'ambient'
   const standard = item
     ? [
@@ -278,7 +299,7 @@ function DeliveryLine({
           className="flex-1"
           label={t('ingredient')}
           value={line.ingredientId}
-          disabled={ordered}
+          disabled={ordered && !line.substitute}
           onChange={(e) => {
             const next = ingredients.find((x) => x.id === e.target.value)
             const first = next?.packs[0]
@@ -291,12 +312,23 @@ function DeliveryLine({
             })
           }}
           placeholder={t('choose')}
-          options={ingredients.map((x) => ({ value: x.id, label: name(x) }))}
+          options={ingredients
+            .filter((x) => !asked || x.baseUnit === asked.baseUnit)
+            .map((x) => ({ value: x.id, label: name(x) }))}
         />
         <IconButton label={t('common:delete')} onClick={onRemove}>
           <Trash2 className="size-4.5" aria-hidden />
         </IconButton>
       </div>
+      {ordered &&
+        asked &&
+        (line.substitute ? (
+          <p className="text-sm text-warn">{t('receive.instead_of', { name: name(asked) })}</p>
+        ) : (
+          <Button variant="quiet" size="lg" onClick={() => onChange({ substitute: true })}>
+            {t('receive.something_else')}
+          </Button>
+        ))}
       {item && (
         <>
           <div className="grid grid-cols-2 gap-3">
@@ -310,7 +342,7 @@ function DeliveryLine({
             <SelectField
               label={t('pack')}
               value={line.packName}
-              disabled={ordered}
+              disabled={ordered && !line.substitute}
               onChange={(e) =>
                 onChange({
                   packName: e.target.value,
@@ -355,6 +387,20 @@ function DeliveryLine({
               onChange={(e) => onChange({ refused: e.target.value })}
             />
           </div>
+          {item.traceable && !line.expiresOn && !line.batchCode && (
+            <div className="grid gap-2 text-sm text-ink-soft">
+              <p>{t('receive.no_batch')}</p>
+              {item.shelfLifeDays !== null && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => onChange({ expiresOn: inDays(item.shelfLifeDays ?? 0) })}
+                >
+                  {t('receive.use_by_guess', { date: format.date(inDays(item.shelfLifeDays)) })}
+                </Button>
+              )}
+            </div>
+          )}
           {refused && (
             <TextField
               label={t('receive.reason')}

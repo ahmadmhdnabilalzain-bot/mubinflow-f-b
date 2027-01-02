@@ -6,9 +6,26 @@ import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
+export {
+  bookingMoney,
+  checkBookingPayments,
+  payBookingDeposit,
+  settleBookingMoney,
+  takesOnline,
+} from './application/booking-money.ts'
 /** The only file other modules may import from payments. */
+export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
+export { openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
 export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
+export {
+  type AccountPayment,
+  payFromAccount,
+  type ReceivedMoney,
+  receiveForAccount,
+  receivePayment,
+} from './application/from-account.ts'
+export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
   closeOpenPayments,
   type OnlinePaymentRequest,
@@ -17,6 +34,9 @@ export {
   onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
+export { guardTillMethod, takePayment } from './application/pay.ts'
+export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
+export { cashRounding } from './application/settings.ts'
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)

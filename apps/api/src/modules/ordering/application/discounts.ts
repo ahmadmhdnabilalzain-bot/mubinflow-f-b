@@ -2,6 +2,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { listNames } from '../../identity/index.ts'
 import { type DiscountRule, openShares } from '../domain/money.ts'
+import { announce } from './practice.ts'
 import { readSettings } from './settings.ts'
 import { about, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
@@ -91,9 +92,9 @@ export async function addDiscount(
     .execute()
   const tables = await tableIdsOf(ctx, orderId)
   for (const old of replaced) {
-    await ctx.emit('ordering.discount_removed', { ...about(order, tables), discountId: old.id })
+    await announce(ctx, order, 'ordering.discount_removed', { ...about(order, tables), discountId: old.id })
   }
-  await ctx.emit('ordering.discount_given', {
+  await announce(ctx, order, 'ordering.discount_given', {
     ...about(order, tables),
     discountId: id,
     kind: input.kind,
@@ -138,7 +139,7 @@ export async function removeDiscount(ctx: Ctx, discountId: string): Promise<stri
     .set({ removedAt: ctx.now.toISOString(), removedBy: ctx.actor.name })
     .where('id', '=', discountId)
     .execute()
-  await ctx.emit('ordering.discount_removed', {
+  await announce(ctx, order, 'ordering.discount_removed', {
     ...about(order, await tableIdsOf(ctx, order.id)),
     discountId,
   })

@@ -1,4 +1,11 @@
-import type { Allergen, Channel, OpenOrderInput, OrderChanges, OrderSummary } from '@mubinflow/contracts'
+import type {
+  Allergen,
+  Channel,
+  Handover,
+  OpenOrderInput,
+  OrderChanges,
+  OrderSummary,
+} from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -6,10 +13,13 @@ import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
-import { getBranch, listNames } from '../../identity/index.ts'
+import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
+import { overdue } from '../domain/waiting.ts'
+import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
+import { announce, discardPractice, trainingFor } from './practice.ts'
 import { readSettings } from './settings.ts'
 import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
@@ -27,6 +37,8 @@ import {
   resetSplit,
   sumTotals,
 } from './state.ts'
+import { unsentOf } from './unsent.ts'
+import { screenInUse } from './waiting.ts'
 
 async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return
@@ -67,6 +79,8 @@ async function seat(ctx: Ctx, orderId: string, tableIds: readonly string[]): Pro
     .execute()
 }
 
+const TAKEN_AWAY: readonly Channel[] = ['takeaway', 'phone', 'web', 'counter']
+
 export async function release(ctx: Ctx, orderId: string, tableIds?: readonly string[]): Promise<void> {
   let query = ctx.tx
     .updateTable('ordering.orderTable')
@@ -85,6 +99,8 @@ export interface NewOrder {
   phone?: string | null | undefined
   address?: string | null | undefined
   dueAt?: string | null | undefined
+  handover?: Handover | undefined
+  car?: string | null | undefined
   note?: string | null | undefined
   guestId?: string | null | undefined
   reservationId?: string | null | undefined
@@ -94,13 +110,30 @@ export interface NewOrder {
  * Opens an order, or returns the one already open on the table: two waiters tapping the same table at the same
  * moment get one order.
  */
-export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: OrderRow; opened: boolean }> {
+export async function openOrder(
+  ctx: Ctx,
+  input: NewOrder,
+  /** continuing: for items that are already being served and move to another table. Never refused. */
+  options: { continuing?: boolean } = {},
+): Promise<{ order: OrderRow; opened: boolean }> {
   await assertInCharge(ctx)
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
   await lockTables(ctx, tableIds)
+  const trainingId = await trainingFor(ctx, input.channel)
+  const practice = trainingId !== null
   if (tableIds.length > 0) {
-    const existing = await openOn(ctx, tableIds)
+    let existing = await openOn(ctx, tableIds)
+    // A real guest's table always wins over somebody's practice on it.
+    if (!practice) {
+      await discardPractice(
+        ctx,
+        existing.filter((e) => e.practice).map((e) => e.id),
+      )
+      existing = existing.filter((e) => !e.practice)
+    } else if (existing.some((e) => !e.practice)) {
+      throw conflict('practice_table_real', 'Guests are at this table. Practise on a free one')
+    }
     const [first] = existing
     if (first) {
       if (existing.some((e) => e.id !== first.id)) {
@@ -111,6 +144,14 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
     }
   }
   const branch = await getBranch(ctx, ctx.branch)
+  // The one place where a new order begins, whoever asks: a waiter, a guest, a night's tab, a delivery app.
+  if (!practice && !options.continuing) {
+    await ctx.services.newOrder?.({
+      tx: ctx.tx,
+      branchId: ctx.branch,
+      closingHour: branch.closingHour,
+    })
+  }
   const day = businessDay(ctx.now, branch.closingHour)
   const id = ctx.newId()
   const now = ctx.now.toISOString()
@@ -121,7 +162,10 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
       id,
       companyId: ctx.companyId,
       branchId: ctx.branch,
-      number: await ctx.nextNumber(`ordering.order.${day}`),
+      // Practice has its own numbers, so that the numbers called out to real guests have no holes.
+      number: await ctx.nextNumber(`ordering.${practice ? 'practice' : 'order'}.${day}`),
+      practice,
+      trainingId,
       businessDay: day,
       channel: input.channel,
       status: 'open',
@@ -130,6 +174,8 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
       phone: input.phone || null,
       address: input.address || null,
       dueAt: input.dueAt ?? null,
+      handover: checkHandover(input.handover, input.channel, tableIds),
+      car: input.car || null,
       note: input.note || null,
       guestId: input.guestId ?? null,
       allergies: await guestAllergens(ctx, input.guestId),
@@ -144,26 +190,44 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
     .executeTakeFirstOrThrow()
   await seat(ctx, id, tableIds)
   await ensureRestCheck(ctx, id)
-  await ctx.emit('ordering.order_opened', { ...about(order, tableIds), covers: order.covers })
+  await announce(ctx, order, 'ordering.order_opened', { ...about(order, tableIds), covers: order.covers })
   await ctx.audit('ordering.opened', {
     entity: 'order',
     entityId: id,
-    details: { number: order.number, channel: input.channel },
+    details: { number: order.number, channel: input.channel, ...(practice ? { practice } : {}) },
   })
   await ctx.live('ordering', { id })
   return { order, opened: true }
 }
 
 export async function openFromScreen(ctx: Ctx, input: z.output<typeof OpenOrderInput>): Promise<string> {
+  await assertSelling(ctx)
   const { order, opened } = await openOrder(ctx, input)
   if (!opened) await touched(ctx, order.id)
   return order.id
 }
 
+/** A car is waited for only by an order that is taken away. */
+function checkHandover(handover: Handover | undefined, channel: Channel, tableIds: readonly string[]) {
+  if (!handover) return null
+  if (tableIds.length > 0 || !TAKEN_AWAY.includes(channel)) {
+    throw invalid('handover_at_table', 'Only a takeaway can be handed to a car')
+  }
+  return handover
+}
+
 export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typeof OrderChanges>) {
   const order = await lockOpenOrder(ctx, orderId)
-  const { allergies: told, removeAllergies, noteWas, ...fields } = input
-  const changes = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+  const { allergies: told, removeAllergies, noteWas, carHere, ...fields } = input
+  if ((carHere !== undefined || fields.car !== undefined) && !order.handover) {
+    throw conflict('no_car_expected', 'This order is not handed to a car')
+  }
+  const changes = Object.fromEntries(
+    Object.entries({
+      ...fields,
+      carHereAt: carHere === undefined ? undefined : carHere ? ctx.now.toISOString() : null,
+    }).filter(([, v]) => v !== undefined),
+  )
   if (noteWas !== undefined && fields.note !== undefined && (order.note ?? '') !== (noteWas ?? '')) {
     throw conflict('note_changed', 'Somebody else changed the note. Look at it again')
   }
@@ -185,6 +249,7 @@ export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typ
         entityId: orderId,
         details: { number: order.number, allergens: allergies },
       })
+      await warnKitchen(ctx, orderId)
     }
   }
   await touched(ctx, orderId)
@@ -215,6 +280,7 @@ export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): P
       .set({ allergies: [...new Set([...order.allergies, ...more])] })
       .where('id', '=', order.id)
       .execute()
+    await warnKitchen(ctx, order.id)
     return
   }
   const allergies = [...new Set([...order.allergies, ...(await guestAllergens(ctx, guestId))])]
@@ -223,7 +289,9 @@ export async function attachGuest(ctx: Ctx, order: OrderRow, guestId: string): P
     .set({ guestId, allergies })
     .where('id', '=', order.id)
     .execute()
-  await ctx.emit('ordering.guest_attached', about({ ...order, guestId }, await tableIdsOf(ctx, order.id)))
+  await warnKitchen(ctx, order.id)
+  const tables = await tableIdsOf(ctx, order.id)
+  await announce(ctx, order, 'ordering.guest_attached', about({ ...order, guestId }, tables))
 }
 
 /** Moves the order to other tables, joins tables to it, or lets one go. */
@@ -235,7 +303,15 @@ export async function setTables(ctx: Ctx, orderId: string, wanted: readonly stri
   const order = await lockOpenOrder(ctx, orderId)
   const added = tableIds.filter((id) => !before.includes(id))
   const removed = before.filter((id) => !tableIds.includes(id))
-  if (added.length > 0 && (await openOn(ctx, added)).length > 0) {
+  let sitting = added.length > 0 ? await openOn(ctx, added) : []
+  if (!order.practice) {
+    await discardPractice(
+      ctx,
+      sitting.filter((s) => s.practice).map((s) => s.id),
+    )
+    sitting = sitting.filter((s) => !s.practice)
+  }
+  if (sitting.length > 0) {
     throw conflict('table_taken', 'Somebody is already sitting there')
   }
   if (removed.length > 0) await release(ctx, orderId, removed)
@@ -258,7 +334,7 @@ async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<vo
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
-  await ctx.emit('ordering.order_cancelled', { ...about(order, tables), reason })
+  await announce(ctx, order, 'ordering.order_cancelled', { ...about(order, tables), reason })
 }
 
 /**
@@ -318,7 +394,11 @@ export async function moveLines(
       .where('id', '=', orderId)
       .executeTakeFirst()
     if (!source) throw notFound('Order')
-    const target = await openOrder(ctx, { channel: source.channel as Channel, tableIds: [input.toTableId] })
+    const target = await openOrder(
+      ctx,
+      { channel: source.channel as Channel, tableIds: [input.toTableId] },
+      { continuing: true },
+    )
     toId = target.order.id
   }
   if (!toId) throw invalid('target_needed', 'Say where the items go')
@@ -392,6 +472,7 @@ export async function moveLines(
       .execute()
   }
   await ensureRestCheck(ctx, to.id)
+  await warnKitchen(ctx, to.id)
   await markChanged(ctx, from)
   await markChanged(ctx, to)
 
@@ -418,7 +499,9 @@ export async function moveLines(
         .set({ guestId: from.guestId })
         .where('id', '=', to.id)
         .execute()
-      await ctx.emit(
+      await announce(
+        ctx,
+        to,
         'ordering.guest_attached',
         about({ ...to, guestId: from.guestId }, await tableIdsOf(ctx, to.id)),
       )
@@ -477,7 +560,7 @@ export async function cancelOrder(
       )
       .execute()
   }
-  await giveBack(ctx, unsent)
+  if (!order.practice) await giveBack(ctx, unsent)
   await ctx.audit('ordering.cancelled', {
     entity: 'order',
     entityId: orderId,
@@ -507,6 +590,7 @@ async function tablesToClear(ctx: Ctx): Promise<string[]> {
     .distinct()
     .where('t.branchId', '=', ctx.branch)
     .where('o.status', '=', 'closed')
+    .where('o.practice', '=', false)
     .where('t.clearedAt', 'is', null)
     .where('t.releasedAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString())
     .execute()
@@ -560,23 +644,32 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
   const tickets = ids.length
     ? await ctx.tx
         .selectFrom('ordering.ticket')
-        .select(['orderId', 'state', 'firedAt', 'prepMinutes'])
+        .select(['id', 'orderId', 'state', 'firedAt', 'prepMinutes'])
         .where('orderId', 'in', ids)
         .execute()
     : []
-  const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
+  const unsent = await unsentOf(ctx, ids)
+  const settings = await readSettings(ctx)
+  const { lateAfterMinutes, tableMinutes } = settings
+  const limits = { ...settings, screenInUse: await screenInUse(ctx) }
   const now = ctx.now.toISOString()
+  const ticketsOf = Map.groupBy(tickets, (t) => t.orderId)
   return {
     toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
-      const own = tickets.filter((t) => t.orderId === order.id)
+      const own = ticketsOf.get(order.id) ?? []
       const onBill = lines.filter(billable)
       return {
         id: order.id,
         number: order.number,
+        unsent: order.status === 'open' ? (unsent.get(order.id) ?? []) : [],
         channel: order.channel as Channel,
+        practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],
         covers: order.covers,
+        handover: order.handover as Handover | null,
+        car: order.car,
+        carHereAt: order.carHereAt,
         customerName: order.customerName,
         waiterName: order.waiterName,
         state: own.some((t) => t.state === 'ready')
@@ -589,6 +682,10 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
                 ? 'ordered'
                 : 'seated',
         pending: lines.filter((l) => l.state === 'pending').length,
+        waiting:
+          order.status === 'open' && tableIds.length > 0 && !order.practice
+            ? (overdue(order, own, ctx.now, limits)?.waiting ?? null)
+            : null,
         late: own.some(
           (t) =>
             (t.state === 'new' || t.state === 'preparing') &&
@@ -616,6 +713,9 @@ export async function popularItems(ctx: Ctx): Promise<string[]> {
     .select('menuItemId')
     .where('branchId', '=', ctx.branch)
     .where('sentAt', '>', new Date(ctx.now.getTime() - 14 * 86_400_000).toISOString())
+    .where('orderId', 'not in', (eb) =>
+      eb.selectFrom('ordering.guestOrder').select('id').where('practice', '=', true),
+    )
     .where('state', '=', 'sent')
     .groupBy('menuItemId')
     .orderBy((eb) => eb.fn.sum('qty'), 'desc')
