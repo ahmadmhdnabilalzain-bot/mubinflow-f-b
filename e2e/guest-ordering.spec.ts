@@ -1,4 +1,5 @@
 import {
+  complianceApi,
   floorApi,
   guestOrderingApi,
   identityApi,
@@ -17,6 +18,10 @@ const PHONE = { width: 390, height: 844 }
 async function venue(page: Page) {
   const company = await signUp(page, { alcoholLicensed: true })
   const { tables } = await stockVenue(company)
+  await api(page.request, complianceApi.saveServing, {
+    body: { alcoholSelfOrder: 'allow' },
+    branchId: company.branchId,
+  })
   const cards = await api(page.request, floorApi.qrCards, { branchId: company.branchId })
   const address = (table: string) => {
     const url = cards.find((c) => c.tableId === table)?.url ?? ''
@@ -587,4 +592,24 @@ test('the menu filter calls a dish free of milk only where it was checked, and a
   // Nobody has checked the milk choices, so the latte is not called free of gluten.
   await expect(dish(guest, 'Latte')).toContainText('Ask us')
   await expect(dish(guest, 'Mojito')).not.toContainText('Ask us')
+})
+
+test('a table menu leaves drink out until the owner lets guests order it themselves', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page, { alcoholLicensed: true })
+  const { tables } = await stockVenue(company)
+  const cards = await api(page.request, floorApi.qrCards, { branchId: company.branchId })
+  const guest = await phone(browser, [])
+  await guest.goto(new URL(cards.find((c) => c.tableId === tables.T1)?.url ?? '').pathname)
+  await expect(dish(guest, 'Latte')).toBeVisible()
+  await expect(dish(guest, 'Mojito')).toHaveCount(0)
+  await api(page.request, complianceApi.saveServing, {
+    body: { alcoholSelfOrder: 'allow' },
+    branchId: company.branchId,
+  })
+  await guest.reload()
+  // Shown from now on, whether or not it is an hour it may be served.
+  await expect(dish(guest, 'Mojito')).toBeVisible()
 })

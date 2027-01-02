@@ -156,6 +156,10 @@ for (const spec of OWNER_MENUS) {
       for (const words of [...names(lang), ...spec.says[lang]]) {
         await expect.soft(shown, `phone (${lang}) says ${words}`).toContainText(words)
       }
+      // Each sentence about money is said once, and no second one beside it says the same.
+      const said = (await shown.textContent()) ?? ''
+      expect(said.split(lang === 'en' ? 'municipality fee' : 'رسوم البلدية').length - 1).toBe(1)
+      expect(said.split(lang === 'en' ? 'All prices are in AED' : 'جميع الأسعار').length - 1).toBe(1)
       await expectGoodPage(guest)
       await context.close()
     }
@@ -168,6 +172,9 @@ for (const spec of OWNER_MENUS) {
       if (words === '(N)' || words === '(S)') continue
       await expect.soft(sheet, `paper says ${words}`).toContainText(words)
     }
+    const printed = (await sheet.textContent()) ?? ''
+    expect(printed.split('municipality fee').length - 1).toBe(1)
+    expect(printed.split('All prices are in AED').length - 1).toBe(1)
     await expectGoodPage(page)
   })
 }
