@@ -19,6 +19,7 @@ export const toReservation = (
   tableIds: r.tableIds,
   status: r.status as Reservation['status'],
   source: r.source as Reservation['source'],
+  channelName: r.channelName,
   name: r.name,
   phone: r.phone,
   language: r.language as Reservation['language'],

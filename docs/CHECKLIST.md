@@ -24,10 +24,10 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 9 | 3 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
-| 7.8 Own online ordering, kiosk and phone | 8 | 1 | 6 | 1 | 0 |
+| 7.8 Own online ordering, kiosk and phone | 8 | 1 | 7 | 0 | 0 |
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 0 | 4 | 1 | 0 |
-| 7.11 Reservations, waitlist and events | 9 | 3 | 5 | 1 | 0 |
+| 7.11 Reservations, waitlist and events | 9 | 3 | 6 | 0 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 7 | 7 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 15 | 3 | 0 | 0 |
 | 7.14 Inventory | 15 | 9 | 5 | 1 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 145 | 124 | 27 | 2 |
+| **Total** | 298 | 145 | 126 | 25 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 66 | 16 | 1 |
+| Should | 148 | 65 | 68 | 14 | 1 |
 | Differentiator | 28 | 7 | 11 | 10 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -178,7 +178,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.7.3 | M | View, order, pay only or order-and-pay per area | done | GuestMode `look/order/pay/pay_only`; web:pages/console/guest-ordering; guest.test.ts ("an area where guests only pay"); e2e/guest-rest.spec.ts (pay only, Arabic) | |
 | 7.7.4 | M | No app; old phones; Arabic RTL | partly | guest: (own small entry); e2e/guest-ordering.spec.ts (320 px, Arabic); e2e/guest-rest.spec.ts (Arabic journeys) | Tailwind 4 and `target: es2022` need about iOS 16.4 / Chrome 111; no fallback. "Old phone" test only shrinks the window |
 | 7.7.5 | M | Orders join the waiter's table bill | done | api:ordering/application/guest/send.ts; guest.test.ts:79,199; e2e/guest-ordering.spec.ts:34 | |
-| 7.7.6 | M | Split, tip, pay from phone; receipt by email or WhatsApp | partly | guest:bill.tsx; guest/pay.ts; guest/receipt.ts; apps/api/test/receipt-by-message.test.ts; e2e/guest-rest.spec.ts | Receipt goes by WhatsApp or text message, not by email. WhatsApp, SMS and payment companies never tried for real |
+| 7.7.6 | M | Split, tip, pay from phone; receipt by email or WhatsApp | partly | guest:bill.tsx; guest/pay.ts; guest/receipt.ts; guest/receipt-email.ts; apps/api/test/receipt-by-message.test.ts, receipt-by-email.test.ts; e2e/guest-rest.spec.ts | WhatsApp, SMS and payment companies never tried for real |
 | 7.7.7 | M | Waiter confirmation for first orders or alcohol | done | ordering/application/guest-orders.ts:119; web:pages/console/order-rules:86; `acceptGuestLines` in web:features/ordering/order-screen.tsx:181; guest.test.ts:214,228 | Alcohol always waits; the other switch holds all guest orders (no "first order only") |
 | 7.7.8 | M | No hidden diner fee; charges shown before payment | done | guest:checkout.tsx, charges.ts (the sum with charges); charges.test.ts; guest.test.ts (delivery fee) | |
 | 7.7.9 | S | Group names; call waiter; feedback before public review | partly | guest.test.ts ("the question on the phone"); guest:rate.tsx; e2e/guest-rest.spec.ts | Feedback is asked after the food; no link to a public review site anywhere |
@@ -197,7 +197,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.8.4 | S | Call-centre screen: caller ID, address history, branch routing | partly | web:features/ordering/phone-panel.tsx; application/phone.ts; ordering/phone.test.ts; e2e/phone-orders.spec.ts; e2e/inbox.spec.ts | No routing to another branch; phone systems never tried for real |
 | 7.8.5 | S | Self-order kiosk with accessible height and language | partly | `/kiosk` (guest/scan.ts); guest.test.ts; e2e/guest-ordering.spec.ts, guest-rest.spec.ts (Arabic) | No accessible-height layout (only larger font); no card payment at the kiosk |
 | 7.8.6 | S | Pause or slow orders per channel | partly | `pauseShop`, `slowShop`; guest.test.ts ("slows down when the kitchen is busy"); web:features/ordering/guest-desk.tsx | No pause for table QR or kiosk (only "look" mode) |
-| 7.8.7 | S | Branded app | missing | only the staff web manifest (apps/web/public) | No guest app |
+| 7.8.7 | S | Branded app | partly | api:ordering/application/guest/app.ts, guests/application/app-offers.ts; apps/api/test/guest-app.test.ts; e2e/guest-app.spec.ts | An app installed from the browser: not tried on a real phone or push service; not in the app stores; no page showing a guest their points |
 | 7.8.8 | D | Bag inserts and next-order offers | done | Reports, Next-order offers (off until switched on, channel by channel; delivery apps off with the reason said): one slip with a code for each order that leaves, printed or from the browser; the code takes a share off the dishes in the own online shop, once for the code and once for the number; slips and returns counted; ordering/offers.test.ts; e2e/offers.spec.ts | Never tried on a real printer. One switch for all delivery apps, not one per app. The shop button shows the price before the code |
 
 ## 7.9 Delivery aggregators
@@ -233,7 +233,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11.3 | M | Waitlist with quoted time | done | pos/host; reservations.test.ts:168; availability.test.ts:110; e2e:23 | |
 | 7.11.4 | S | Deposits, card hold, no-show and late-cancel fees | partly | booking-rules; amounts stored (booking.ts:229,461); manual deposit on pos/deposits; till.test.ts:376; online.test.ts:246 | Guest cannot pay a deposit online, no card hold, no fee is ever charged; till deposit is not linked to a reservation |
 | 7.11.5 | S | Table combinations, turn-time, pacing per 15 min | done | reservations/domain/availability.ts; availability.test.ts:66,75,83; reservations.test.ts:81 | |
-| 7.11.6 | S | Reserve with Google and other channels | missing | docs/modules/reservations.md "Open" | All of it (own page and chat booking only) |
+| 7.11.6 | S | Reserve with Google and other channels | partly | api:reservations/application/channels.ts, channels.test.ts, two-servers.test.ts; e2e/reservations.spec.ts | Own signed interface and a practice channel only. No real service connected or tried; Google needs its own adapter and a partner account; partners are not told of changes staff make |
 | 7.11.7 | S | Private events: enquiry to final invoice | partly | On claude/segments: console/catering, catering-event, guest/quote, print/quote; catering.test; quote-send.test; e2e/segments.spec.ts | Catering venues only: no private room or area booking for a restaurant |
 | 7.11.8 | S | Occasion notes passed to service team | partly | occasion in booking form; cake and note icons on pos/host:299; reservation-dialog | `openForReservation` (ordering/application/events.ts) passes neither occasion nor notes to the waiter's order or kitchen; no test |
 | 7.11.9 | D | Booking value forecast for prep and rota | partly | bookings raise the expected load of the rota suggestion (people/application/suggest.ts); people/suggest.test.ts:55; e2e/people.spec.ts:459 | Head count only, no money value; nothing for prep |

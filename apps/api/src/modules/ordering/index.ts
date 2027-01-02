@@ -1,11 +1,13 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'
+import { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { issueOffer, releaseOffer } from './application/offers.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { alertWaitingTables } from './application/waiting.ts'
+import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
@@ -39,6 +41,7 @@ export {
   shopLink,
 } from './application/guest/chat-order.ts'
 export { receiptToken } from './application/guest/receipt.ts'
+export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { carryIdCheck } from './application/id-check.ts'
 export {
@@ -65,6 +68,7 @@ export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from 
 
 export const orderingModule: AppModule = {
   name: 'ordering',
+  rawRoutes: guestAppRoutes,
   routes: (implement) => {
     orderingRoutes(implement)
     guestOrderingRoutes(implement)
@@ -86,5 +90,7 @@ export const orderingModule: AppModule = {
     // Training shifts that ran out leave their orders behind.
     { name: 'ordering.clear_practice', every: { minutes: 15 }, each: 'branch', run: endExpiredPractice },
     { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
+    // Only the server that holds the company's email account sends.
+    { name: 'ordering.email_receipts', every: { minutes: 1 }, each: 'company', run: sendQueuedReceipts },
   ],
 }

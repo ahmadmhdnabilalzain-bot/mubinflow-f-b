@@ -53,7 +53,7 @@ The number is not proven, so somebody could use a friend's. A code works at the 
 | Shop | Pick-up or delivery, now or later, areas with fee and smallest order, opening hours, pause. No alcohol or shisha. |
 | Busy kitchen | One tap on the tables screen: longer times and fewer orders per quarter of an hour. A full time is answered with the next free one. |
 | Pay first | Pick-up, delivery and kiosk, each on its own switch. The order has `pay_by`: it is on the bill, and `sendLines` refuses it. After 20 minutes the payment pages are closed, money already taken releases it, otherwise it is cancelled and its portions returned. While it waits it cannot be split, merged or have lines moved, and once the time is up no new payment page opens. Money that arrives later is a payment in doubt for a person. Dishes that need an ID check are ordered with staff. |
-| Receipt | A link, which the guest can send to their mobile through the inbox (3 times per receipt). |
+| Receipt | A link, which the guest can send to their mobile through the inbox, or have emailed from the company's email account (3 sendings per receipt, both ways together). An email waits sealed until the server that holds the account sends it, within a minute or, from a venue, once it has reached the cloud; the address is cleared once tried. |
 | Rating | Stars and a word once the bill is paid and the food was had (online and kiosk orders: handed out, or an hour in the kitchen), once for each visit: a phone and the receipt of what it paid are one. It goes to the guests' feedback; 2 stars or less tell the manager. |
 | Look | The logo and colour of the brand whose menu is on sale (on a receipt, of what was bought), on every guest page and on table cards; `brandColours` in core darkens a colour until text reads (4.5 to 1). The shop has a picture across the top. |
 | Made-up online orders | Only orders from numbers nobody vouches for are counted (no code, never served, not paid, not accepted). Past the shop's number an hour (20) new ones wait for staff, who are told once; with 60 waiting unanswered, nobody unproven can order. Table orders are not part of this, and neither are orders that are paid first. |
@@ -74,6 +74,17 @@ An area is a name, a circle around the branch, or an outline the owner draws on 
 ### A restaurant's own web address
 
 Settings, Guest ordering, in the cloud. The owner enters a name, adds a CNAME to our host and a TXT record that shows the name is theirs, and presses "Check now". It works while both are true: `/` and `/menu` open the shop, `/book` the booking page. **Certificate:** with `install.sh --domain`, the bundled Caddy (`deploy/Caddyfile`) fetches one on the first visit, only for names `/api/guest/domain-allowed` says yes to. Behind any other web server a certificate for the name has to be installed there. Links the system sends (receipts, bills) still use the system's own address. Not tried with a real domain.
+
+### The venue's own app
+
+A guest can install the online shop from the browser (`/order/<branch>`): "Add to your home screen" on Android, Share then "Add to Home Screen" on an iPhone.
+
+- Name, colour and icons come from the brand on sale online: `/api/guest/app/<branch>/manifest.webmanifest` and `icon-180|192|512.png`, made from the logo (a plain plate where there is none). It opens on the shop; the booking page and the loyalty sign-up open inside it.
+- `public/guest-sw.js` keeps pages, code and public pictures, never an answer of the system. Without a connection the page shows the menu that phone saw last, with its date, and offers nothing that orders or sends. The kiosk and the staff app are not part of this.
+- Offers as notifications: only where the company confirmed its telemarketing approval, only to a guest who proved their number, after reading the marketing consent and then allowing the browser. It is the marketing channel `app`: a campaign sent that way follows the same consent, sending hours, weekly most and alcohol check as the others. A phone can stop from the same button; a removed app is forgotten. The phone's push address is sealed (`guests.app_subscription`) and the cloud sends, also for a guest who signed up through a venue server.
+- **Not tried on a real phone or a real push service.** There is no page where a guest sees their points: the "loyalty card" link is the sign-up page.
+
+**Being in the app stores** is a different product step and none of it is built. It needs: a developer account for each venue, or one for MubinFlow publishing under the venues' names if the stores accept that (Apple is strict about many near-identical apps from one publisher); a wrapper (a Trusted Web Activity for Google Play, which also needs `/.well-known/assetlinks.json` on the address; a native shell for Apple, which usually refuses a bare website); push through Apple's and Google's services for the wrapper; store listings, screenshots, a privacy policy and data declarations; and a release for every store review.
 
 ### A photographed table code
 

@@ -180,6 +180,8 @@ export interface BookOptions {
   /** Book although tables, pace or a closed day say no. The caller has checked the permission. */
   force?: boolean
   requestKey?: string
+  /** The booking site it came through, and its reference there. */
+  channel?: { id: string; name: string; ref: string }
 }
 
 export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}): Promise<Reservation> {
@@ -238,6 +240,9 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       timeGivenAt: ctx.now.toISOString(),
       linkKey: newLinkKey(),
       requestKey: options.requestKey ?? null,
+      channelId: options.channel?.id ?? null,
+      channelName: options.channel?.name ?? null,
+      channelRef: options.channel?.ref ?? null,
       createdAt: ctx.now.toISOString(),
       ...dueValues(rules.deposits, input.partySize),
     })

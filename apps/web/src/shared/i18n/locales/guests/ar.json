@@ -160,6 +160,7 @@
   "consent.sms": "رسالة نصية",
   "consent.email": "البريد الإلكتروني",
   "consent.call": "مكالمة هاتفية",
+  "consent.app": "عروض في التطبيق",
   "consent.save": "حفظ الاختيارات",
   "consent.history": "سجل الموافقات",
   "consent.none": "لا يوجد تسجيل بعد.",

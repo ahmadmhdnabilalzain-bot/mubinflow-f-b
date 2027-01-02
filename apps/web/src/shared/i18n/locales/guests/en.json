@@ -160,6 +160,7 @@
   "consent.sms": "SMS",
   "consent.email": "Email",
   "consent.call": "Phone call",
+  "consent.app": "Offers in the app",
   "consent.save": "Save choices",
   "consent.history": "Consent history",
   "consent.none": "Nothing recorded yet.",

@@ -78,9 +78,13 @@ export const api = {
     post<ResponseOf<typeof Phone.payBill>>('/guest/bill-pay', body),
   checkBillPayment: (paymentId: string) =>
     post<ResponseOf<typeof Phone.checkPayment>>('/guest/bill-check', { paymentId }),
+  appOffers: (body: In<'appOffers'>) => post<Out<'appOffers'>>('/guest/app/offers', body),
+  stopAppOffers: (body: In<'stopAppOffers'>) => post<Out<'stopAppOffers'>>('/guest/app/offers/stop', body),
   rate: (body: In<'rate'>) => post<Out<'rate'>>('/guest/rating', body),
   rateReceipt: (token: string, body: In<'rateReceipt'>) =>
     post<Out<'rateReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/rating`, body),
+  emailReceipt: (token: string, body: In<'emailReceipt'>) =>
+    post<Out<'emailReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/email`, body),
   sendReceipt: (token: string, body: In<'sendReceipt'>) =>
     post<Out<'sendReceipt'>>(`/guest/receipt/${encodeURIComponent(token)}/send`, body),
   phoneCode: (body: In<'phoneCode'>) => post<Out<'phoneCode'>>('/guest/phone-code', body),
