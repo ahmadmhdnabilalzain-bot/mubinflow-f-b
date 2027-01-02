@@ -187,6 +187,23 @@ test('the guest sees the order on the customer screen as it is rung up, in both 
   await till.context().close()
 })
 
+test('a screen paired as the customer screen goes straight to it', async ({ page, browser }) => {
+  const { company } = await venue(page)
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Facing screen', kind: 'customer_display' },
+    branchId: company.branchId,
+  })
+  const context = await browser.newContext({ viewport: PHONE })
+  const screen = await context.newPage()
+  await screen.goto('/display')
+  await screen.getByRole('link', { name: 'Connect this screen' }).click()
+  await screen.getByLabel('Pairing code').fill(pairingCode)
+  await screen.getByRole('button', { name: 'Connect' }).click()
+  await expect(screen.getByText('No till is connected yet')).toBeVisible()
+  await expectGoodPage(screen)
+  await context.close()
+})
+
 test('a till keeps its open order through a reload without a connection', async ({ page, browser }) => {
   const { company } = await venue(page)
   const till = await tillScreen(page, browser, company.branchId)
