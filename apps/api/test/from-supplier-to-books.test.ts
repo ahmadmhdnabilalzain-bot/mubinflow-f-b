@@ -60,7 +60,7 @@ const onHand = async () => {
 const today = () => t.clock.now().toISOString().slice(0, 10)
 const books = async () => {
   const { trialBalance } = await company.owner.call(ledgerApi.statements, {
-    query: { from: today(), to: today() },
+    query: { from: '2027-01-01', to: today() },
   })
   return Object.fromEntries(trialBalance.map((a) => [a.name, (a.debitFils - a.creditFils) / 100]))
 }
@@ -253,6 +253,45 @@ it('takes goods that go back to the supplier out of stock and off what is owed',
   expect(moved('Owed to suppliers')).toBe(44.1)
   expect(moved('Food and drink in stock')).toBe(-42)
   expect(moved('VAT to claim back')).toBe(-2.1)
+})
+
+it('sets the books each morning to what the shelves are worth at the prices of now', async () => {
+  const shelves = async () =>
+    (await company.owner.call(stockApi.list)).reduce((sum, s) => sum + (s.valueFils ?? 0), 0) / 100
+  // With this choice the last bill prices everything on the shelf, also what was bought before it got dearer.
+  await company.owner.call(stockApi.saveCosting, {
+    body: { method: { kind: 'last_bill' }, targetCostBp: 3_000, alertRiseBp: 500 },
+  })
+  await company.owner.call(purchasingApi.postBill, {
+    body: {
+      supplierId,
+      number: 'GF-78',
+      date: today(),
+      receiveNow: true,
+      lines: [
+        {
+          account: 'stock',
+          description: 'Pizza dough',
+          ingredientId: dough,
+          qty: KILO,
+          netFils: 2_600,
+          vatFils: 130,
+        },
+      ],
+    },
+  })
+  await t.drainEvents()
+  const before = await books()
+  const gap = Math.round(((await shelves()) - (before['Food and drink in stock'] ?? 0)) * 100) / 100
+  expect(gap).toBeGreaterThan(30)
+
+  t.clock.advance({ hours: 20 })
+  await t.app.worker.runDueSchedules()
+  await t.app.worker.runDueSchedules()
+  await t.drainEvents()
+  const after = await books()
+  expect(after['Food and drink in stock']).toBe(await shelves())
+  expect(after['Changes in what stock is worth']).toBe(-gap)
 })
 
 it('counts VAT as part of what food costs when the company is not registered for VAT', async () => {

@@ -19,9 +19,9 @@ export async function until(what: string, check: () => Promise<boolean>, ms = 15
 export const linkOf = (t: TestApp) => t.anonymous().call(syncApi.link)
 
 /** A cloud with one company and its menu, and a fresh venue server with a cable between them. */
-export async function createTwoServers() {
+export async function createTwoServers(branch: Parameters<TestApp['company']>[0] = {}) {
   const [cloud, venue] = await Promise.all([createTestApp(), createTestApp({ nodeKind: 'venue' })])
-  const company = await cloud.company()
+  const company = await cloud.company(branch)
   const menu = await seedMenu(cloud, company)
   await cloud.app.http.listen({ port: 0, host: '127.0.0.1' })
   const cable = await createCable((cloud.app.http.server.address() as AddressInfo).port)

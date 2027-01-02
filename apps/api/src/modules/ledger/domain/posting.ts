@@ -279,6 +279,21 @@ export function stockValueDraft(change: EventPayload<'stock.value_changed'>): Dr
   }
 }
 
+/**
+ * Goods come in at what was paid and leave at the price the owner costs dishes with. This sets the books to what the
+ * shelves are worth, so that the gap between the two shows up in the food cost of the day and not years later.
+ */
+export function stockWorthDraft(gap: { branchId: string; day: string; fils: number }): Draft {
+  return {
+    sourceType: 'stock_worth',
+    sourceKey: `${gap.branchId}:${gap.day}`,
+    date: gap.day,
+    memoKey: 'stock_worth',
+    memo: {},
+    lines: [debit('inventory', gap.fils), credit('stock_revaluation', gap.fils)],
+  }
+}
+
 export function goodsReceivedDraft(receipt: EventPayload<'purchasing.goods_received'>): Draft {
   const about = { partyId: receipt.supplierId }
   return {

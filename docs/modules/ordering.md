@@ -14,6 +14,7 @@ Orders, kitchen tickets, checks and split bills. Screens: tables and order takin
 | Checks | By seat, item, equal parts or amount. Every fils is accounted for. |
 | Payment | `applyPayment` locks the check, refuses more than is open, and issues the invoice with the last payment. The same `paymentId` counts once; sent again it returns the invoice's id. |
 | Guest orders | `placeGuestOrder` sends food to the kitchen at once. Only lines that need an ID check (alcohol, shisha) wait for staff, or everything when the branch asks for it. Notes are kept with their writer. |
+| Alcohol and shisha | `application/serving.ts` asks compliance when a line is added and again when it is sent: licence, hours, dry days, never outside the premises. The error `serve_<reason>` names the items. Nobody can wave it through, so there is no approval for it. |
 | Kitchen | Stations, tickets per station and course, bump, recall, expeditor view, late marks. One station makes everything until more are set up. |
 
 ## Decisions

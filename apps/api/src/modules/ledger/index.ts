@@ -3,6 +3,7 @@ import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
 import { recognise } from './application/recurring.ts'
 import { today } from './application/reports.ts'
+import { matchStock } from './application/stock-worth.ts'
 import { ledgerRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ledger. */
@@ -35,6 +36,7 @@ export const ledgerModule: AppModule = {
       each: 'company',
       run: async (ctx) => recognise(ctx, await today(ctx)),
     },
+    { name: 'ledger.stock_worth', every: { day: '05:30' }, each: 'company', run: matchStock },
     { name: 'ledger.cash_warning', every: { day: '07:00' }, each: 'company', run: warnLowCash },
   ],
 }

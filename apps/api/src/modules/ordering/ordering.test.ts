@@ -1,5 +1,6 @@
 import {
   catalogApi,
+  complianceApi,
   identityApi,
   type OrderGuest,
   type OrderLineRequest,
@@ -27,7 +28,7 @@ let kitchen: Client & { userId: string }
 
 beforeAll(async () => {
   t = await createTestApp()
-  company = await t.company()
+  company = await t.company({ alcoholLicensed: true })
   menu = await seedMenu(t, company)
   tables = await seedTables(t, company)
   waiter = await t.person(company, 'waiter', { name: 'Sara' })
@@ -679,6 +680,61 @@ describe('orders from a guest’s phone', () => {
     await company.owner.call(orderingApi.saveSettings, { body: { ...settings, acceptGuestOrders: true } })
     expect((await guestOrder([item(menu.items.latte)], tables.T6)).awaitingStaff).toBe(true)
     await company.owner.call(orderingApi.saveSettings, { body: settings })
+  })
+})
+
+describe('alcohol by the law', () => {
+  const rules = (body: object) => company.owner.call(complianceApi.saveServing, { body })
+  const mojito = () => [item(menu.items.mojito)]
+
+  it('is not sold where the branch has no licence, by staff or by phone, also inside a set', async () => {
+    const dry = await t.company()
+    const theirMenu = await seedMenu(t, dry)
+    const theirTables = await seedTables(t, dry)
+    const order = await dry.owner.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [theirTables.T1] },
+    })
+    const refused = { code: 'serve_not_licensed' }
+    const set = item(theirMenu.items.lunch, 1, {
+      choices: [
+        {
+          stepId: theirMenu.steps.main,
+          menuItemId: theirMenu.items.margherita,
+          options: [{ optionId: theirMenu.options.Regular ?? '' }],
+        },
+        { stepId: theirMenu.steps.drink, menuItemId: theirMenu.items.mojito, options: [] },
+      ],
+    })
+    for (const line of [item(theirMenu.items.mojito), set]) {
+      await expect(
+        dry.owner.call(orderingApi.addLines, { params: { id: order.id }, body: { lines: [line] } }),
+      ).rejects.toMatchObject(refused)
+      await expect(
+        t.as(dry, (ctx) => placeGuestOrder(ctx, { tableId: theirTables.T2, lines: [line] })),
+      ).rejects.toMatchObject(refused)
+    }
+  })
+
+  it('stays at the table', async () => {
+    const away = await waiter.call(orderingApi.openOrder, { body: { channel: 'takeaway' } })
+    await expect(add(away.id, mojito())).rejects.toMatchObject({ code: 'serve_not_in_delivery' })
+  })
+
+  it('is asked again when it is sent, because an hour may have passed', async () => {
+    const before = t.clock.now().toISOString()
+    await rules({ alcoholFrom: '12:00', alcoholTo: '01:00', dryDays: ['2027-01-07'] })
+    t.clock.set('2027-01-06T00:50:00+04:00')
+    const order = await open([tables.T1])
+    await add(order.id, mojito(), waiter, false)
+    t.clock.set('2027-01-06T01:05:00+04:00')
+    await expect(waiter.call(orderingApi.send, { params: { id: order.id }, body: {} })).rejects.toMatchObject(
+      { code: 'serve_outside_hours' },
+    )
+    expect(await ticketsOf(order.id)).toHaveLength(0)
+    t.clock.set('2027-01-07T20:00:00+04:00')
+    await expect(add(order.id, mojito())).rejects.toMatchObject({ code: 'serve_dry_day' })
+    await rules({})
+    t.clock.set(before)
   })
 })
 
