@@ -400,7 +400,7 @@ describe('receipts and the drawer', () => {
     await bridge.work()
     expect(counter.pages).toHaveLength(1)
     const job = await jobs().then((all) => all.find((j) => j.id === jobIds[0]))
-    const { rows } = job?.doc as { rows: { type: string; digits?: string }[] }
+    const { rows } = (job as { doc: unknown }).doc as { rows: { type: string; digits?: string }[] }
     const bars = rows.find((r) => r.type === 'barcode')
     expect(await waiter.call(devicesApi.scanned, { params: { code: bars?.digits ?? '' } })).toEqual({
       menuItemId: menu.items.steak,
