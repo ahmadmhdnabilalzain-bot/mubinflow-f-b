@@ -3,6 +3,7 @@ import {
   ACCOUNT_TYPES,
   type AccountGroup,
   type AccountType,
+  type CorporateTaxProfile,
   EXPORT_FORMATS,
   type ExportFormat,
   type JournalEntry,
@@ -439,9 +440,52 @@ export function CorporateTaxPaper() {
               ))}
             </dl>
             {data.needsAudit && <p className="text-warn">{t('tax.audit')}</p>}
+            {data.profile && <CorporateTaxAnswers year={year} profile={data.profile} />}
           </>
         )}
       </QueryView>
+    </div>
+  )
+}
+
+const ASKED = ['unasked', 'yes', 'no'] as const
+
+/** What only the business knows about itself, and whether this year's return has been filed. */
+function CorporateTaxAnswers({ year, profile }: { year: number; profile: CorporateTaxProfile }) {
+  const t = useT('ledger')
+  const toast = useToast()
+  const errorText = useErrorText('ledger')
+  const { can } = useSession()
+  const save = useAction(ledgerApi.saveCorporateTaxProfile, {
+    refreshes: [ledgerApi.corporateTax],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const put = (change: Partial<CorporateTaxProfile>) =>
+    save.mutate({ body: { ...profile, ...change } }, { onError: (err) => toast('error', errorText(err)) })
+  const may = can('ledger.manage')
+  const filed = profile.filedYears.includes(year)
+  const over = year < Number(todayDate().slice(0, 4))
+  return (
+    <div className="grid gap-3">
+      {(['freeZonePerson', 'taxGroup'] as const).map((key) => (
+        <SelectField
+          key={key}
+          label={t(`tax.ask_${key}`)}
+          hint={t(`tax.ask_${key}_why`)}
+          value={profile[key]}
+          disabled={!may}
+          onChange={(e) => put({ [key]: e.target.value as (typeof ASKED)[number] })}
+          options={ASKED.map((a) => ({ value: a, label: t(`tax.answer_${a}`) }))}
+        />
+      ))}
+      {filed && <p role="status">{t('tax.filed', { year })}</p>}
+      {may && over && !filed && (
+        <div>
+          <Button variant="secondary" onClick={() => put({ filedYears: [...profile.filedYears, year] })}>
+            {t('tax.mark_filed', { year })}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

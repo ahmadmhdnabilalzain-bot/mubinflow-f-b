@@ -33,6 +33,17 @@ export const VAT_RETURN: Dated & { dueDays: number; invoiceWithinDays: number } 
   confidence: 'unclear',
 }
 
+/** When a business must, or may, register for VAT: taxable supplies and imports of the last 12 months. */
+export const VAT_REGISTRATION: Dated & { mandatoryFils: Fils; voluntaryFils: Fils; applyWithinDays: number } =
+  {
+    mandatoryFils: 37_500_000,
+    voluntaryFils: 18_750_000,
+    applyWithinDays: 30,
+    validFrom: '2018-01-01',
+    source: 'Federal Tax Authority, https://tax.gov.ae/en/taxes/Vat/vat.topics/registration.for.vat.aspx',
+    confidence: 'reported',
+  }
+
 /** Ministerial Decision 256 of 2026: no input VAT on large cash purchases. */
 export const CASH_PURCHASE_LIMIT: Dated & { perSupplyFils: Fils; perYearFils: Fils } = {
   perSupplyFils: 10_000_000,
@@ -61,7 +72,8 @@ export const EINVOICING: Dated & {
   others: { appointBy: '2027-03-31', liveBy: '2027-07-01' },
   issueWithinBusinessDays: 14,
   validFrom: '2026-07-01',
-  source: 'Ministerial Decisions 244 of 2025, 66 and 197 of 2026',
+  source:
+    'Ministerial Decisions 244 of 2025, 66 and 197 of 2026, https://mof.gov.ae/wp-content/uploads/2026/10/Ministerial-Decision-No.-197-of-2026-%E2%80%93-Amending-Certain-Provisions-of-Ministerial-Decision-No.-243-of-2025-on-the-Electronic-Invoicing-System_En.pdf',
   confidence: 'official',
 }
 
@@ -71,14 +83,18 @@ export const CORPORATE_TAX: Dated & {
   smallBusinessRevenueFils: Fils
   smallBusinessLastPeriodEnd: string
   auditRevenueFils: Fils
+  /** The return and the payment are due this long after the tax period ends. */
+  filingMonths: number
 } = {
   thresholdFils: 37_500_000,
   rateBp: 900,
   smallBusinessRevenueFils: 300_000_000,
   smallBusinessLastPeriodEnd: '2029-12-31',
   auditRevenueFils: 5_000_000_000,
+  filingMonths: 9,
   validFrom: '2023-06-01',
-  source: 'Decree-Law 47 of 2022; Ministerial Decision 131 of 2026',
+  source:
+    'Decree-Law 47 of 2022; Ministerial Decision 131 of 2026; audits: https://mof.gov.ae/wp-content/uploads/2025/04/Ministerial-Decision-No.-84-of-2025-on-Audited-Financial-Statements.pdf',
   confidence: 'official',
 }
 

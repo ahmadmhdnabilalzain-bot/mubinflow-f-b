@@ -4,6 +4,7 @@ import {
   queueInvoice,
   receiveEInvoices,
   sendDueEInvoices,
+  warnDueEInvoices,
 } from './application/einvoicing.ts'
 import { noteTransfer } from './application/intercompany.ts'
 import {
@@ -15,6 +16,7 @@ import {
   purchaseFromRebate,
   saleFromAsset,
 } from './application/purchases.ts'
+import { watchRegistration, watchVatReturns } from './application/reminders.ts'
 import { taxRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from tax. */
@@ -69,6 +71,17 @@ export const taxModule: AppModule = {
       each: 'company',
       run: async (ctx) => {
         await receiveEInvoices(ctx)
+      },
+    },
+    {
+      name: 'tax.deadlines',
+      every: { day: '07:30' },
+      // One company, one set of returns: the cloud's work.
+      each: 'company',
+      run: async (ctx) => {
+        await watchRegistration(ctx)
+        await watchVatReturns(ctx)
+        await warnDueEInvoices(ctx)
       },
     },
   ],
