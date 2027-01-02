@@ -1232,6 +1232,8 @@ export const purchasingApi = {
     wholeCompany: true,
     only: 'cloud',
     body: SendingSettings,
+    /** The list of companies names which fields are secret: kept from the replay store to be safe. */
+    secret: true,
     response: SendingState,
   }),
   reader: endpoint({
