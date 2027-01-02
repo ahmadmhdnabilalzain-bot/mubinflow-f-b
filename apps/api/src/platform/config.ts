@@ -61,6 +61,8 @@ const Env = z.object({
   MF_AI_FAL_KEY: z.string().optional(),
   /** The model each provider is asked for unless a company names another, as {"gemini":"model-name"}. */
   MF_AI_MODELS: z.string().optional(),
+  /** The same for pictures, as {"gemini":"image-model-name"}. */
+  MF_AI_IMAGE_MODELS: z.string().optional(),
   /** What each model costs in US dollars, as {"model-name":{"input":1,"output":5,"image":0.04}} per million tokens. */
   MF_AI_PRICES: z.string().optional(),
   /** The most one company may spend in a month on the seller's keys. */
@@ -96,6 +98,7 @@ export interface Config {
   ai: {
     keys: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
     models: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
+    imageModels: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
     prices: Record<string, { input: number; output: number; image?: number | undefined }>
     sellerLimitFils: number | null
     practice: boolean
@@ -161,6 +164,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
         ).filter(([, key]) => key),
       ),
       models: AiModels.parse(JSON.parse(env.MF_AI_MODELS ?? '{}')),
+      imageModels: AiModels.parse(JSON.parse(env.MF_AI_IMAGE_MODELS ?? '{}')),
       prices: AiPrices.parse(JSON.parse(env.MF_AI_PRICES ?? '{}')),
       sellerLimitFils: env.MF_AI_SELLER_LIMIT_FILS ?? null,
       practice: env.MF_AI_PRACTICE === '1' && env.NODE_ENV !== 'production',

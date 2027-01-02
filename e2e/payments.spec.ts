@@ -1212,3 +1212,61 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
   })
 }
+
+for (const language of ['en', 'ar'] as const) {
+  const words =
+    language === 'ar'
+      ? {
+          save: 'حفظ',
+          off: 'إيقاف',
+          add: 'إضافة جهاز',
+          untried: /لم (تُجرَّب|يُجرَّب) بعد/,
+          merchant: /حساب التاجر/,
+          key: /مفتاح الربط/,
+          terminal: /رقم الجهاز/,
+        }
+      : {
+          save: 'Save',
+          off: 'Switch off',
+          add: 'Add a device',
+          untried: /Not yet tried/,
+          merchant: /Merchant account/,
+          key: /API key/,
+          terminal: /Terminal ID/,
+        }
+
+  test(`an owner switches pay later on and sets up a card machine (${language})`, async ({ page }) => {
+    await venue(page)
+    if (language === 'ar') await useArabic(page)
+
+    await page.goto('/money/till')
+    const tabby = page.locator('[data-way="tabby"]')
+    await tabby.locator('summary').click()
+    await expect(tabby.getByText(words.untried)).toBeVisible()
+    const inputs = tabby.locator('input:not([type="checkbox"])')
+    await inputs.nth(0).fill('sk_test_0000')
+    await inputs.nth(1).fill('AE')
+    await tabby.getByRole('button', { name: words.save, exact: true }).click()
+    await expect(tabby.getByRole('button', { name: words.off, exact: true })).toBeVisible()
+    await expectGoodPage(page)
+
+    await page.goto('/settings/printers')
+    await page
+      .getByRole('button', { name: new RegExp(words.add) })
+      .first()
+      .click()
+    const panel = page.getByRole('dialog')
+    await panel.locator('select').first().selectOption('terminal')
+    await panel.locator('input:not([type="checkbox"])').first().fill('Front card machine')
+    await panel.locator('select').nth(1).selectOption('adyen')
+    await expect(panel.getByText(words.untried)).toBeVisible()
+    await panel.getByLabel(words.merchant).fill('PalmKitchen')
+    await panel.getByLabel(words.key).fill('key-1234')
+    await panel.getByLabel(words.terminal).fill('V400m-123456789')
+    await panel.locator('select').nth(2).selectOption('eu')
+    await expectGoodPage(page)
+    await panel.getByRole('button', { name: words.save, exact: true }).click()
+    await expect(panel).toBeHidden()
+    await expect(page.getByText('Front card machine')).toBeVisible()
+  })
+}

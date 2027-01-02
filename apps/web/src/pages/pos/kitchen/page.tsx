@@ -53,11 +53,14 @@ export default function KitchenPage() {
   const tickets = board.data?.tickets ?? []
   const done = board.data?.done ?? []
 
-  // A sound for every ticket that was not there before.
+  // A sound for every ticket that was not there before, and for an allergy told on one that was.
   const seen = useRef<Set<string> | null>(null)
   useEffect(() => {
     if (!board.data || board.isPlaceholderData) return
-    const fresh = board.data.tickets.filter((ticket) => ticket.state === 'new').map((ticket) => ticket.id)
+    const fresh = board.data.tickets.flatMap((ticket) => [
+      ...(ticket.state === 'new' ? [ticket.id] : []),
+      ...ticket.unseenAllergies.map((allergen) => `${ticket.id}:${allergen}`),
+    ])
     if (sound && seen.current && fresh.some((id) => !seen.current?.has(id))) chime()
     seen.current = new Set(fresh)
   }, [board.data, board.isPlaceholderData, sound])

@@ -3,7 +3,7 @@ import { Copy, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import {
   Button,
   Card,
@@ -24,6 +24,7 @@ export function Channels() {
 
 function List() {
   const t = useT('reservations')
+  const { lang } = useI18n()
   const channels = useApi(reservationsApi.channels, { live: ['reservations'] })
   /** A new secret, shown until the page is left. */
   const [secret, setSecret] = useState<string | null>(null)
@@ -32,13 +33,18 @@ function List() {
       <p className="mb-3 text-ink-soft">{t('channels.intro')}</p>
       {secret && <Copyable label={t('channels.secret')} value={secret} note={t('channels.secret_once')} />}
       <QueryView query={channels}>
-        {({ channels: list, practiceAvailable }) => (
+        {({ channels: list, practiceAvailable, sites }) => (
           <div className="grid gap-4">
             {list.length === 0 && <p>{t('channels.none')}</p>}
             {list.map((channel) => (
               <Row key={channel.id} channel={channel} onSecret={setSecret} />
             ))}
             <Add practice={practiceAvailable} onSecret={setSecret} />
+            {sites.map((site) => (
+              <p key={site.id} className="text-sm text-ink-soft">
+                <bdi className="font-semibold">{site.name[lang]}</bdi> · {site.note?.[lang]}
+              </p>
+            ))}
           </div>
         )}
       </QueryView>

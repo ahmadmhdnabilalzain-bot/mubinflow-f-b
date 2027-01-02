@@ -273,7 +273,14 @@ describe('the books themselves', () => {
     const manager = await t.person(a, 'manager', { branchId: a.branchId })
     await expect(manager.call(ledgerApi.journal)).rejects.toMatchObject({ code: 'forbidden' })
     const profit = await manager.call(ledgerApi.profitNow, { query: { branchId: a.branchId } })
-    expect(profit.periods).toHaveLength(3)
+    expect(profit.periods.map((p) => p.period)).toEqual(['today', 'week', 'month', 'last_month'])
+    // The whole of the month that ended, beside the whole of the one before.
+    expect(profit.periods.at(-1)).toMatchObject({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      previousFrom: '2026-11-01',
+      previousTo: '2026-11-30',
+    })
     await expect(manager.call(ledgerApi.profitNow)).rejects.toMatchObject({ code: 'forbidden' })
   })
 })
