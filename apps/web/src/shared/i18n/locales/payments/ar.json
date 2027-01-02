@@ -411,5 +411,7 @@
   "accounts.take": "{method}: {amount}",
   "accounts.taken": "سُجّلت الدفعة",
   "accounts.nothing_owed": "لا مستحقات",
-  "errors.tip_person": "اختر للإكرامية شخصًا يعمل في هذا الفرع."
+  "errors.tip_person": "اختر للإكرامية شخصًا يعمل في هذا الفرع.",
+  "pay.no_cash": "البطاقات فقط هنا. لا نقبل النقد.",
+  "errors.cashless_here": "هذا الفرع لا يقبل النقد"
 }

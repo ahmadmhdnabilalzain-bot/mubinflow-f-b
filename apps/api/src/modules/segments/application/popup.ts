@@ -1,8 +1,9 @@
 import type { Popup } from '@mubinflow/contracts'
+import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { invalid, notFound } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { createBranch, getBranch, updateBranch } from '../../identity/index.ts'
-import { POPUP } from './venue.ts'
+import { POPUP, requireVenue } from './venue.ts'
 
 const COLUMNS = ['id', 'branchRef', 'name', 'day', 'place', 'open'] as const
 
@@ -63,4 +64,23 @@ export async function closePopup(ctx: Ctx, id: string) {
   await ctx.audit('segments.popup_closed', { entity: 'branch', entityId: popup.branchRef })
   await ctx.live('segments', { branchId: null })
   return { ok: true as const }
+}
+
+const CASHLESS = 'segments.cashless'
+const Cashless = z.object({ on: z.boolean() })
+
+export const cashless = (ctx: Ctx) => ctx.setting(CASHLESS, Cashless, { on: false })
+
+export async function saveCashless(ctx: Ctx, on: boolean): Promise<void> {
+  await requireVenue(ctx, POPUP)
+  await ctx.saveSetting(CASHLESS, { on })
+  await ctx.audit('segments.cashless_set', { entity: 'branch', entityId: ctx.branch, details: { on } })
+  await ctx.live('segments')
+}
+
+/** A stall with no float and nowhere safe to keep notes takes none. */
+export async function assertTakesCash(ctx: Ctx, method: string): Promise<void> {
+  if (method === 'cash' && (await cashless(ctx)).on) {
+    throw conflict('cashless_here', 'This branch takes no cash')
+  }
 }

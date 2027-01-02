@@ -16,7 +16,7 @@ import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
-import { PackPayActions, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
+import { PackPayActions, useCashless, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -253,6 +253,7 @@ function Take({
   const errorText = useErrorText('payments')
   const { can } = useSession()
   const hotelConnected = useHotelSystemConnected()
+  const cashless = useCashless()
   const onError = (e: unknown) => toast('error', errorText(e))
 
   const [ways, setWays] = useState(1)
@@ -429,52 +430,56 @@ function Take({
             </div>
           </fieldset>
 
-          <section
-            aria-labelledby="cash"
-            className="grid gap-2 rounded-card border border-line bg-surface p-3"
-          >
-            <h2 id="cash" className="flex justify-between text-xl font-semibold">
-              <span>{t('method.cash')}</span>
-              <span className="num">{format.money(cashDue)}</span>
-            </h2>
-            {hasShift ? (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  {quick.map((received) => (
-                    <Button
-                      key={received}
-                      size="lg"
-                      variant={received === cashDue ? 'primary' : 'secondary'}
-                      disabled={busy || part <= 0}
-                      onClick={() => cash(received)}
-                    >
-                      {received === cashDue ? t('pay.exact') : format.amount(received)}
-                    </Button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div className="w-40">
-                    <MoneyField label={t('pay.received')} value={tendered} onChange={setTendered} />
+          {cashless ? (
+            <p className="text-lg font-semibold">{t('pay.no_cash')}</p>
+          ) : (
+            <section
+              aria-labelledby="cash"
+              className="grid gap-2 rounded-card border border-line bg-surface p-3"
+            >
+              <h2 id="cash" className="flex justify-between text-xl font-semibold">
+                <span>{t('method.cash')}</span>
+                <span className="num">{format.money(cashDue)}</span>
+              </h2>
+              {hasShift ? (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {quick.map((received) => (
+                      <Button
+                        key={received}
+                        size="lg"
+                        variant={received === cashDue ? 'primary' : 'secondary'}
+                        disabled={busy || part <= 0}
+                        onClick={() => cash(received)}
+                      >
+                        {received === cashDue ? t('pay.exact') : format.amount(received)}
+                      </Button>
+                    ))}
                   </div>
-                  <Button
-                    size="lg"
-                    variant="secondary"
-                    disabled={busy || tendered === null || tendered < cashDue}
-                    onClick={() => tendered !== null && cash(tendered)}
-                  >
-                    {t('pay.take_cash')}
-                  </Button>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="w-40">
+                      <MoneyField label={t('pay.received')} value={tendered} onChange={setTendered} />
+                    </div>
+                    <Button
+                      size="lg"
+                      variant="secondary"
+                      disabled={busy || tendered === null || tendered < cashDue}
+                      onClick={() => tendered !== null && cash(tendered)}
+                    >
+                      {t('pay.take_cash')}
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p>{t('pay.cash_needs_shift')}</p>
+                  <LinkButton to="/pos/shift" size="lg">
+                    {t('till.open_shift')}
+                  </LinkButton>
                 </div>
-              </>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <p>{t('pay.cash_needs_shift')}</p>
-                <LinkButton to="/pos/shift" size="lg">
-                  {t('till.open_shift')}
-                </LinkButton>
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          )}
 
           <div className="flex flex-wrap gap-2">
             <Button size="lg" disabled={busy || part <= 0} onClick={startCard}>

@@ -109,6 +109,11 @@ export function segmentsRoutes(register: Implement): void {
   implement(canteenApi.payMeal, (ctx, { params, body }) => canteen.payMeal(ctx, params.id, body))
   implement(canteenApi.statements, (ctx, { query }) => canteen.statements(ctx, query.month))
   implement(canteenApi.billPaid, (ctx, { body }) => canteen.billPaid(ctx, body))
+  implement(popupApi.cashless, (ctx) => popup.cashless(ctx))
+  implement(popupApi.saveCashless, async (ctx, { body }) => {
+    await popup.saveCashless(ctx, body.on)
+    return { ok: true as const }
+  })
   implement(popupApi.list, (ctx) => popup.listPopups(ctx))
   implement(popupApi.open, (ctx, { params, body }) => popup.openPopup(ctx, params.id, body))
   implement(popupApi.close, (ctx, { params }) => popup.closePopup(ctx, params.id))

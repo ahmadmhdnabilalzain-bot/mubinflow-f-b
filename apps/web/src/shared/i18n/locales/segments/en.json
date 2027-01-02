@@ -631,5 +631,8 @@
   "audit.rollout_applied": "Price change started",
   "audit.rollout_ended": "Price change ended",
   "audit.audit_questions_set": "Visit questions changed",
-  "audit.franchise_visited": "Franchise visit noted"
+  "audit.franchise_visited": "Franchise visit noted",
+  "popup.cashless": "This branch takes cards only, no cash",
+  "errors.cashless_here": "This branch takes no cash",
+  "audit.cashless_set": "Cards only setting changed"
 }

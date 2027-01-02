@@ -411,5 +411,7 @@
   "accounts.take": "{method}: {amount}",
   "accounts.taken": "Payment recorded",
   "accounts.nothing_owed": "Owes nothing",
-  "errors.tip_person": "Choose somebody who works in this branch for the tip."
+  "errors.tip_person": "Choose somebody who works in this branch for the tip.",
+  "pay.no_cash": "Cards only here. No cash.",
+  "errors.cashless_here": "This branch takes no cash"
 }

@@ -481,3 +481,16 @@ test('head office groups branches, plans a price, scores a visit and sees all st
   await goodEverywhere(page, '/head-office?tab=stock', { en: 'Head office', ar: 'الإدارة العامة' })
   await page.screenshot({ path: '.data/shots/head-office-ar.png', fullPage: true })
 })
+
+test('a food truck set to cards only offers no cash at the till', async ({ page }) => {
+  const { company, menu } = await venue(page, ['food_truck'])
+  await page.goto('/settings/popups')
+  await page.getByLabel('This branch takes cards only, no cash').click()
+  await expect(page.getByLabel('This branch takes cards only, no cash')).toBeChecked()
+  const check = await bill(page, company.branchId, menu.items.latte)
+  await till(page, company.branchId)
+  await page.goto(`/pos/pay/${check}`)
+  await expect(page.getByText('Cards only here. No cash.')).toBeVisible()
+  await expect(button(page, 'Take cash')).toHaveCount(0)
+  await expectGoodPage(page)
+})

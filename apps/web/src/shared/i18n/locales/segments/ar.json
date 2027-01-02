@@ -631,5 +631,8 @@
   "audit.rollout_applied": "بدأ تغيير الأسعار",
   "audit.rollout_ended": "أُنهي تغيير الأسعار",
   "audit.audit_questions_set": "غُيّرت بنود الزيارة",
-  "audit.franchise_visited": "سُجّلت زيارة امتياز"
+  "audit.franchise_visited": "سُجّلت زيارة امتياز",
+  "popup.cashless": "هذا الفرع يقبل البطاقات فقط، دون نقد",
+  "errors.cashless_here": "هذا الفرع لا يقبل النقد",
+  "audit.cashless_set": "غُيّر إعداد البطاقات فقط"
 }

@@ -8,11 +8,13 @@ import { recordSale } from './application/groups.ts'
 import { assertTillRoomCharge, onRefund, sendPosting } from './application/hotel.ts'
 import { onOrderCancelled, onOrderPaid } from './application/listeners.ts'
 import { applyDueRollouts } from './application/many.ts'
+import { assertTakesCash } from './application/popup.ts'
 import { sendQueuedQuotes } from './application/quote-send.ts'
 import { onOrderChanged } from './application/tickets.ts'
 import { segmentsRoutes } from './http/routes.ts'
 
 guardTillMethod(assertTillRoomCharge)
+guardTillMethod(assertTakesCash)
 
 /** The only file other modules may import from segments. */
 export { type HotelSystem, setHotelSystem } from './infrastructure/hotel-system.ts'
