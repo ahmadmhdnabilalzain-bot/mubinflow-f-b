@@ -3,7 +3,9 @@ import {
   guestsApi,
   type ImportInput,
   identityApi,
+  nightlifeApi,
   orderingApi,
+  paymentsApi,
   purchasingApi,
   setupApi,
   stockApi,
@@ -79,6 +81,47 @@ describe('the guide', () => {
     const run = await bring(company, 'suppliers', [{ name: 'Gulf Foods' }])
     await expect(undo(other, run.runId)).rejects.toMatchObject({ code: 'not_found' })
     expect(await other.owner.call(setupApi.listImports)).toEqual([])
+  })
+})
+
+describe('the new parts in the guide', () => {
+  it('asks a night venue for its door items and makes them once', async () => {
+    const company = await t.company({ venueTypes: ['nightclub'] })
+    const owner = company.owner
+    expect(step(await owner.call(setupApi.status), 'extras')?.state).toBe('not_needed')
+    await expect(owner.call(setupApi.makeDoorItems)).rejects.toMatchObject({ code: 'menu_first' })
+    await owner.call(setupApi.takeSample)
+    const done = await owner.call(setupApi.makeDoorItems)
+    expect(step(done, 'night')?.state).toBe('done')
+    await owner.call(setupApi.makeDoorItems)
+    const items = await owner.call(catalogApi.listItems)
+    expect(items.filter((i) => i.name === 'Entry')).toHaveLength(1)
+    const settings = (await owner.call(nightlifeApi.settings)).settings
+    expect(settings.entryItemId).toBe(items.find((i) => i.name === 'Entry')?.id)
+    expect(settings.shortfallItemId).not.toBeNull()
+  })
+
+  it('counts practising as done only when an order went to the kitchen and was paid', async () => {
+    const company = await t.company({ venueTypes: ['cafe'] })
+    const owner = company.owner
+    await owner.call(setupApi.takeSample)
+    await owner.call(setupApi.publishSample)
+    expect(step(await owner.call(setupApi.status), 'night')?.state).toBe('not_needed')
+    await owner.call(orderingApi.startPractice, { body: {} })
+    const dish = (await owner.call(catalogApi.listItems)).find((i) => i.name === 'Espresso')
+    const order = await owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+    const full = await owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: dish?.id ?? '', qty: 1_000 }], send: true },
+    })
+    expect(step(await owner.call(setupApi.status), 'practice')?.state).toBe('todo')
+    const checkId = full.checks[0]?.id ?? ''
+    const due = (await owner.call(paymentsApi.check, { params: { id: checkId } })).cashDueFils
+    await owner.call(paymentsApi.pay, {
+      params: { id: checkId },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: due },
+    })
+    expect(step(await owner.call(setupApi.status), 'practice')?.state).toBe('done')
   })
 })
 

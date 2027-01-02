@@ -6,10 +6,13 @@ import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
 
 export const STEP_KEYS = [
   'business',
+  'hours',
   'charges',
   'tables',
   'kitchen',
   'menu',
+  'extras',
+  'night',
   'team',
   'tills',
   'licences',
@@ -215,6 +218,14 @@ export const OldTillDay = z.object({
 export type OldTillDay = z.infer<typeof OldTillDay>
 
 export const setupApi = {
+  makeDoorItems: endpoint({
+    method: 'POST',
+    path: '/setup/door-items',
+    summary: 'Make what entry and a minimum spend shortfall are charged as',
+    access: 'setup.manage',
+    scope: 'branch',
+    response: SetupStatus,
+  }),
   status: endpoint({
     method: 'GET',
     path: '/setup',

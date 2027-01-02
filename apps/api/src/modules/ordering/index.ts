@@ -37,7 +37,7 @@ export {
   ticketsForPrint,
 } from './application/kitchen.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
-export { hasPractised, isPractising, practiceStatus } from './application/practice.ts'
+export { hasPractisedSale, isPractising, practiceStatus } from './application/practice.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { orderView } from './application/view.ts'

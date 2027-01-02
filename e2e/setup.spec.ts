@@ -13,6 +13,9 @@ test('a new café answers the guide, takes the sample menu and goes live', async
   await page.getByLabel('Trade licence number').fill('CN-1234567')
   await page.getByLabel('Address').fill('Marina Walk, Dubai')
   await page.getByRole('button', { name: 'Save' }).click()
+  // Opening hours, with the usual times already filled in.
+  await expect(page.getByLabel('Open from')).toHaveValue('12:00')
+  await page.getByRole('button', { name: 'Save' }).click()
   await page.getByRole('button', { name: 'These are right' }).click()
   await page.getByRole('button', { name: 'Make the tables' }).click()
   await page.getByRole('button', { name: 'One screen for everything' }).click()
@@ -20,6 +23,8 @@ test('a new café answers the guide, takes the sample menu and goes live', async
   await page.getByRole('button', { name: 'Take the sample menu' }).click()
   await expect(page.getByText(/The sample menu is saved as a draft/)).toBeVisible()
   await page.getByRole('button', { name: 'The warnings are right, publish' }).click()
+  await expect(page.getByRole('link', { name: 'Coffee and cups' })).toBeVisible()
+  await page.getByRole('button', { name: 'I have looked' }).click()
 
   await page.getByLabel('Name', { exact: true }).fill('Sara')
   await page.getByLabel('PIN', { exact: true }).fill('2468')

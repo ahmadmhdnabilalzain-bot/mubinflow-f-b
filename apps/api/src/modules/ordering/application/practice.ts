@@ -49,15 +49,19 @@ export async function trainingFor(ctx: Ctx, channel: Channel): Promise<string | 
   return (await myTraining(ctx))?.id ?? null
 }
 
-/** Whether anybody in this branch has ever practised. For the setup guide. */
-export async function hasPractised(ctx: Ctx): Promise<boolean> {
-  const any = await ctx.tx
-    .selectFrom('ordering.training')
-    .select('id')
-    .where('branchId', '=', ctx.branch)
+/** Whether one practice order has gone the whole way here: to the kitchen and paid. For the setup guide. */
+export async function hasPractisedSale(ctx: Ctx): Promise<boolean> {
+  const done = await ctx.tx
+    .selectFrom('ordering.guestOrder as o')
+    .innerJoin('ordering.ticket as t', 't.orderId', 'o.id')
+    .innerJoin('ordering.guestCheck as c', 'c.orderId', 'o.id')
+    .select('o.id')
+    .where('o.branchId', '=', ctx.branch)
+    .where('o.practice', '=', true)
+    .where('c.status', '=', 'paid')
     .limit(1)
     .executeTakeFirst()
-  return any !== undefined
+  return done !== undefined
 }
 
 /** The only way ordering announces something about an order. */
