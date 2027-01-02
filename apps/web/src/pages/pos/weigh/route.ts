@@ -3,9 +3,8 @@ import { defineRoute } from '@/shared/lib/route'
 
 export default defineRoute({
   area: 'pos',
-  path: 'pos/weigh',
-  permission: 'segments.bakery',
-  venues: ['bakery'],
-  nav: { group: 'sell', label: 'segments:weigh.title', icon: Scale, order: 14 },
+  path: 'weigh',
+  permission: 'stock.count',
+  nav: { group: 'stock', label: 'stock:weigh.title', icon: Scale, order: 46 },
   page: () => import('./page.tsx'),
 })

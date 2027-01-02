@@ -304,6 +304,25 @@ export const SupplierSubmission = z.object({
 })
 export type SupplierSubmission = z.infer<typeof SupplierSubmission>
 
+export const SupplierWatch = z.object({
+  supplierId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  phone: z.string().nullable(),
+  deliveries: z.int(),
+  /** Of the value due, how much arrived. */
+  fillBp: z.int().nullable(),
+  late: z.int(),
+  dated: z.int(),
+  refused: z.int(),
+  priceRiseBp: z.int().nullable(),
+  /** Numbers of orders past their day with nothing delivered. */
+  overdueOrders: z.array(z.int()),
+  /** 0 to 100. Null until there is something to judge. */
+  score: z.int().nullable(),
+})
+export type SupplierWatch = z.infer<typeof SupplierWatch>
+
 export const OrderStatus = z.enum([
   'awaiting_approval',
   'approved',
@@ -551,6 +570,9 @@ export const TonightOrder = z.object({
   totalFils: z.int(),
   /** Above zero: nothing more could be added without waste, and the supplier's minimum is not met. */
   shortOfMinimumFils: z.int(),
+  /** Public holidays in the days the goods must last, and whether any of them falls in Ramadan. */
+  holidays: z.array(z.object({ date: IsoDate, name: z.string(), nameAr: z.string() })),
+  ramadan: z.boolean(),
   lines: z.array(
     z.object({
       ingredientId: Id,
@@ -571,6 +593,8 @@ export const TonightOrder = z.object({
         /** Same weekdays the usual use rests on; 0 means it is too new to know. */
         weeks: z.int(),
         toppedUpPacks: z.int(),
+        eventQty: z.int(),
+        seasonQty: z.int(),
       }),
     }),
   ),
@@ -822,11 +846,16 @@ export const BuyingSettings = z.object({
    * the difference is only shown.
    */
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().default(null),
+  /** How much more (or, below zero, less) is used on public holidays and in Ramadan than on an ordinary day. */
+  holidayPercent: z.int().min(-90).max(300).default(0),
+  ramadanPercent: z.int().min(-90).max(300).default(0),
 })
 /** Only what is given changes. */
 export const BuyingSettingsChange = z.object({
   approvalAboveFils: Money.nullable().optional(),
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().optional(),
+  holidayPercent: z.int().min(-90).max(300).optional(),
+  ramadanPercent: z.int().min(-90).max(300).optional(),
 })
 
 export const SupplierImportRow = z
@@ -1310,6 +1339,13 @@ export const purchasingApi = {
     only: 'cloud',
     body: ReaderSettings,
     response: ReaderState,
+  }),
+  supplierWatch: endpoint({
+    method: 'GET',
+    path: '/purchasing/supplier-watch',
+    summary: 'How each supplier has served in the last three months',
+    access: 'purchasing.view',
+    response: z.array(SupplierWatch),
   }),
   savePreference: endpoint({
     method: 'PUT',

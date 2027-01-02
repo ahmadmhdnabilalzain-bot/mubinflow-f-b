@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { BadSignature } from '../infrastructure/gateway.ts'
 import company, { geideaAmount, geideaSignature, geideaTime } from '../infrastructure/gateways/geidea.ts'
 import standin from './geidea.ts'
-import { jsonCallback, network } from './kit.ts'
+import { cardThatPaid, jsonCallback, network } from './kit.ts'
 
 const NOW = new Date('2027-01-02T09:00:00Z')
 const connect = (send: typeof fetch) =>
@@ -50,5 +50,11 @@ describe('Geidea', () => {
     const order = { orderId: 'o', merchantReferenceId: 'p1', amount: 5, currency: 'AED', status: 'Success' }
     const signature = geideaSignature('wrong', standin.values.publicKey ?? '', '5.00AEDoSuccessp1')
     expect(() => ordered().readCallback(jsonCallback({ order, signature }), NOW)).toThrow(BadSignature)
+  })
+})
+
+describe('geidea card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: 'domestic' })
   })
 })

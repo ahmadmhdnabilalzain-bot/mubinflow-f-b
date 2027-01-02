@@ -31,6 +31,8 @@ const Env = z.object({
   MF_PROXIES: z.coerce.number().int().min(0).max(10).optional(),
   /** Venue servers: address of the cloud they sync with. */
   MF_CLOUD_URL: z.url().optional(),
+  /** Set on an extra server process only: the address of the first one. See docs/PERFORMANCE.md. */
+  MF_PRIMARY_URL: z.url().optional(),
   /** Whether the disk that holds the database is encrypted, as the installer found it or the host says. */
   MF_DISK_ENCRYPTED: z.enum(['yes', 'no']).optional(),
   MF_WEB_DIR: z.string().optional(),
@@ -100,6 +102,8 @@ export interface Config {
   publicUrl: string
   proxies: number
   cloudUrl: string | null
+  /** null: this process is the only one, or the first of several. */
+  primaryUrl: string | null
   webDir: string | null
   statusDir: string | null
   /** null: nobody knows. */
@@ -194,6 +198,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     publicUrl: env.MF_PUBLIC_URL.replace(/\/$/, ''),
     proxies: env.MF_PROXIES ?? (env.MF_PUBLIC_URL.startsWith('https:') ? 1 : 0),
     cloudUrl: env.MF_CLOUD_URL?.replace(/\/$/, '') ?? null,
+    primaryUrl: env.MF_PRIMARY_URL?.replace(/\/$/, '') ?? null,
     webDir: env.MF_WEB_DIR ?? null,
     statusDir: env.MF_STATUS_DIR ?? null,
     diskEncrypted: env.MF_DISK_ENCRYPTED ? env.MF_DISK_ENCRYPTED === 'yes' : null,

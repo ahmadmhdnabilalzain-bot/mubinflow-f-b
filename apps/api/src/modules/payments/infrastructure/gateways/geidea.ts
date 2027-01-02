@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { paidWith } from '../card.ts'
 import {
   addressOf,
   BadSignature,
@@ -37,6 +38,7 @@ interface Order {
   totalAmount?: number
   totalCapturedAmount?: number
   currency?: string
+  paymentMethod?: { brand?: string | null; issuingCountry?: string | null } | null
 }
 
 interface Answer {
@@ -86,7 +88,8 @@ function statusOf(order: Order): GatewayStatus {
   if (PAID.has(detail)) {
     const taken = order.totalCapturedAmount || (order.totalAmount ?? order.amount)
     const amountFils = filsOf(taken)
-    return { state: amountFils === null ? 'pending' : 'paid', amountFils, ...currency }
+    const status: GatewayStatus = { state: amountFils === null ? 'pending' : 'paid', amountFils, ...currency }
+    return paidWith(status, order.paymentMethod?.brand, order.paymentMethod?.issuingCountry)
   }
   const failed = FAILED.has(detail) || order.status === 'Failed'
   return { state: failed ? 'failed' : 'pending', amountFils: null, ...currency }
@@ -260,6 +263,8 @@ const company: GatewayCompany = {
     'https://github.com/GeideaSolutions/WooCommerce-Geidea-Payment (3.5.2): UAE addresses, signatures, refund, read 2027-01-02',
     'https://github.com/GeideaSolutions/Android-SDK: hosted page address, order fields and statuses, cancel, read 2027-01-02',
     'https://docs.geidea.net/docs/fetch-transaction-or-order-details-by-merchant-reference, search excerpts only, read 2027-01-02',
+    'orders[].paymentMethod.brand: github.com/GeideaSolutions/WooCommerce-Geidea-Payment ReturnHandler.php, seen 2027-01-02',
+    'orders[].paymentMethod.issuingCountry: docs.geidea.net/docs/fetch-1, search excerpts only (its samples show it empty), seen 2027-01-02',
   ],
   connect,
 }

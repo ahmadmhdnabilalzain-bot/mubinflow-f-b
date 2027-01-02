@@ -30,7 +30,7 @@
 - `confirmed: false` is shown to the owner as "not yet tried with a real account". It becomes true only after a real test.
 - Secret fields are sealed one by one and never sent to a screen. `secretKey` and `webhookSecret` keep their old columns, so accounts saved before work unchanged.
 - A callback is believed only when its proof is right, or when `readCallback` answers `askAgain` and the company confirms it. Every open payment is also asked about each minute.
-- A payment in another currency or of another amount is never booked: a person looks.
+- A payment in another currency or of another amount is never booked: a person looks. So is an answer that carries another payment's number.
 - A company reached by a posted form or its own script gives `page` instead of `payUrl`; the guest sees `/api/payments/pay-page/<id>`. Companies send the browser back to `/api/payments/return/<id>`.
 - A company that might pay twice when a refund is sent twice (`repeatableRefunds: false`) is never sent it again: a person looks in the company's dashboard and records it.
 - One account of each `kind` can be on: one `card` and one `pay_later`. `startOnlinePayment` takes `provider` to use the other one.
@@ -71,7 +71,7 @@ The pay screen shows all the bills of the table in a row, each with what is left
 
 ## Tap to Pay on a waiter's phone
 
-No acquirer has a public way for a web app to start a tap on its phone app and check the result by our reference (`docs/research/07-tap-to-pay.md`, read 2027-01-02; most documentation hosts were blocked, so much of it is from search summaries). Network International, Magnati and NEOPAY publish no link or interface for their phone apps. Nomod has a link with the amount, but documents nothing that ties the charge back to our number. Adyen has an app-to-app interface that needs a contract and is not documented for web apps.
+No acquirer has a public way for a web app to start a tap on its phone app and check the result by our reference (`docs/research/11-tap-to-pay.md`, read 2027-01-02; most documentation hosts were blocked, so much of it is from search summaries). Network International, Magnati and NEOPAY publish no link or interface for their phone apps. Nomod has a link with the amount, but documents nothing that ties the charge back to our number. Adyen has an app-to-app interface that needs a contract and is not documented for web apps.
 
 So nothing is built that pretends. The waiter types the amount into the bank's own app on the phone and says what it showed, as with a stand-alone machine.
 
@@ -137,6 +137,13 @@ withdrawn link takes nothing. The guest's page is `/pay/<token>`; it needs no si
 money is for and the sum. Staff make, send (WhatsApp or text message through the inbox), show as a code and withdraw
 links from the till's pay screen, a booking on the host screen and a house account. A deposit link does not check
 that the booking still stands: money for a cancelled booking is settled by reservations as any late deposit.
+
+## Fees and missing money
+
+- Money, Fees and missing money (`payments.settle`): agreed fees per way of paying, company, card and where the card is from. The most precise rule counts; VAT on the fee is 5%.
+- A payout that kept more than agreed (beyond a fils per payment) is listed with a claim letter and what became of it. A payout holding a payment no rule covers is never claimed.
+- Money past its agreed day and in no payout is listed with a letter. Delivery app statements with open differences get their letter there too.
+- The card comes from the company's answer or the machine (`infrastructure/card.ts`). Nothing said is nothing recorded.
 
 **A payment's number survives a reload.** The till keeps it on the device from the moment a payment is sent until
 the server answers or the bill shows the money, so a reload and a second press take nothing twice.

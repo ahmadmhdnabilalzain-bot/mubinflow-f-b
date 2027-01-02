@@ -53,6 +53,12 @@ describe.each(makers.filter((m) => !m.practice).map((m) => [m.id, m] as const))(
     expect(maker.can.refund).toBe(Boolean(fresh().terminal.refund))
   })
 
+  // Tap's answer for a machine has no confirmed field for the card.
+  it.runIf(id !== 'tap')('names the card that paid', async () => {
+    const said = await fresh().terminal.sale(REFERENCE, 11_900)
+    expect(said.card).toEqual({ brand: 'visa', country: id === 'adyen' ? '784' : 'AE' })
+  })
+
   it('charges once and says approved, with what is needed to find the payment again', async () => {
     const { stand, terminal } = fresh()
     const said = await terminal.sale(REFERENCE, 11_900)

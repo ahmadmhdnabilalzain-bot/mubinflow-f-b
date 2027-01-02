@@ -19,6 +19,9 @@ import {
   myCancel,
   myChange,
   myDeposit,
+  myOrderAhead,
+  myOrderSend,
+  myOrderTime,
   myWallet,
   onlineBook,
   onlineCalendar,
@@ -47,7 +50,9 @@ export function reservationsRoutes(implement: Implement): void {
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
   implement(api.addToWaitlist, (ctx, { body }) => addToWaitlist(ctx, body))
   implement(api.orderSpend, async (ctx, { params }) => ({ spend: await bookingSpend(ctx, params.id) }))
-  implement(api.shortfall, (ctx, { params, body }) => bookingShortfall(ctx, params.id, body.action))
+  implement(api.shortfall, (ctx, { params, body }) =>
+    bookingShortfall(ctx, params.id, body.action, body.reason),
+  )
   implement(api.getRules, getRules)
   implement(api.saveRules, (ctx, { body }) => saveRules(ctx, body))
   implement(api.channels, (ctx) => listChannels(ctx))
@@ -65,6 +70,9 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.myBooking, (ctx, { params }) => myBooking(ctx, params.token))
   implement.public(api.myChange, (ctx, { params, body }) => myChange(ctx, params.token, body))
   implement.public(api.myAllergies, (ctx, { params, body }) => myAllergies(ctx, params.token, body))
+  implement.public(api.myOrderAhead, (ctx, { params }) => myOrderAhead(ctx, params.token))
+  implement.public(api.myOrderSend, (ctx, { params, body }) => myOrderSend(ctx, params.token, body))
+  implement.public(api.myOrderTime, (ctx, { params, body }) => myOrderTime(ctx, params.token, body))
   implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
   implement.public(api.myWallet, (ctx, { params }) => myWallet(ctx, params.token))

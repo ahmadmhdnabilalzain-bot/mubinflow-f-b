@@ -25,6 +25,7 @@ const LIVE = 'https://api.paymennt.com/mer/v2.0'
 const TEST = 'https://api.test.paymennt.com/mer/v2.0'
 
 interface Checkout {
+  requestId?: string
   id?: string
   redirectUrl?: string
   status?: string
@@ -53,6 +54,7 @@ const statusOf = (checkout: Checkout): GatewayStatus => ({
   state: STATE[(checkout.status ?? '').toUpperCase().replaceAll(' ', '_')] ?? 'pending',
   amountFils: filsOf(checkout.amount),
   ...(checkout.currency ? { currency: checkout.currency } : {}),
+  ...(checkout.requestId ? { reference: checkout.requestId } : {}),
 })
 
 export function paymenntGateway(

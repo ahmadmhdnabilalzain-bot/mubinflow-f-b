@@ -23,7 +23,7 @@ const standin: Standin = {
       currency: 'AED',
       status: { code: o.code },
       ...(o.code === 3
-        ? { transaction: { ref: `tr-${o.ref}`, status: 'A' } }
+        ? { transaction: { ref: `tr-${o.ref}`, status: 'A' }, card: { type: 'Visa Credit', country: 'AE' } }
         : o.code === -3
           ? { transaction: { ref: `tr-${o.ref}`, status: 'D' } }
           : {}),

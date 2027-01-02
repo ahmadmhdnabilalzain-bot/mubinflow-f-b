@@ -237,10 +237,15 @@ export async function releaseHold(ctx: Ctx, key: string | undefined): Promise<vo
 export async function holdTable(ctx: Ctx, input: BodyOf<typeof reservationsApi.onlineHold>) {
   await releaseHold(ctx, input.holdKey)
   const { rules, slot, tableIds, floor } = await pickTables(ctx, input)
-  const { count } = await holdRows(ctx)
-    .select((eb) => eb.fn.countAll<string>().as('count'))
-    .executeTakeFirstOrThrow()
-  if (Number(count) >= Math.max(HOLDS_ANYWAY, Math.ceil(floor.tables.length / 3))) {
+  // Only what is held for the same hours counts: holds for another day must not stop anybody tonight.
+  const minutes = stayMinutes(rules, input.partySize, slot.period)
+  const end = slot.at + minutes * MINUTE
+  const beside = (await holdRows(ctx).select(['tableIds', 'startsAt', 'durationMinutes']).execute()).filter(
+    (h) => Date.parse(h.startsAt) < end && Date.parse(h.startsAt) + h.durationMinutes * MINUTE > slot.at,
+  )
+  // Counted in tables, so that a few large parties cannot hold several times as much.
+  const held = beside.reduce((sum, h) => sum + h.tableIds.length, 0)
+  if (held + tableIds.length > Math.max(HOLDS_ANYWAY, Math.ceil(floor.tables.length / 3))) {
     throw conflict('too_many_holds', 'Many guests are booking right now. You can still book')
   }
   const holdKey = randomBytes(18).toString('base64url')
@@ -253,7 +258,7 @@ export async function holdTable(ctx: Ctx, input: BodyOf<typeof reservationsApi.o
       branchId: ctx.branch,
       tableIds,
       startsAt: new Date(slot.at).toISOString(),
-      durationMinutes: stayMinutes(rules, input.partySize, slot.period),
+      durationMinutes: minutes,
       partySize: input.partySize,
       expiresAt,
       key: holdKey,

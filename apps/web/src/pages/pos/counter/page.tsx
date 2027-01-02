@@ -80,7 +80,7 @@ function Counter({
   const localName = useLocalName()
   const format = useFormat()
   const words = useFoodWords()
-  const { can } = useSession()
+  const { can, branch } = useSession()
   const toast = useToast()
   const errorText = useRefusalText()
   // Said in the basket, above the buttons, where it stays until the sale changes.
@@ -236,14 +236,24 @@ function Counter({
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('nav.counter')} />
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-1">
-        <MenuPane menu={menu} items={items} counts={counts} onPick={pick} />
+      {/* A phone is too low to share: there the screen scrolls, so that the whole sale can be read back. */}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[1fr_auto] max-md:flex max-md:flex-col max-md:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-1">
+        <div className="min-h-0 max-md:h-[50dvh] max-md:shrink-0">
+          <MenuPane
+            menu={menu}
+            items={items}
+            counts={counts}
+            onPick={pick}
+            onDone={basket.lines.length > 0 && prices.changes.length === 0 ? () => void pay() : undefined}
+          />
+        </div>
         <section
           aria-label={t('counter.basket')}
-          className="flex max-h-[50dvh] min-h-0 flex-col border-t border-line bg-surface lg:max-h-none lg:border-s lg:border-t-0"
+          className="flex max-h-[50dvh] min-h-0 flex-col border-t border-line bg-surface max-md:max-h-none max-md:shrink-0 lg:max-h-none lg:border-s lg:border-t-0"
         >
           <GuestBar guest={guest} onFind={() => setFinding(true)} onRemove={() => setGuest(null)} />
-          <div className="border-b border-line p-2">
+          {/* On a phone the sale comes first, right under the menu. */}
+          <div className="border-b border-line p-2 max-md:order-1">
             <Button size="lg" variant="secondary" className="w-full" onClick={() => setSaying(true)}>
               {ordering('words.title')}
             </Button>
@@ -280,30 +290,38 @@ function Counter({
             })}
           </ul>
           <Suggestions dishes={offers} onPick={pick} />
-          <div className="grid gap-2 border-t border-line p-2">
-            <PriceNotice watch={prices} lines={basket.lines} items={items} />
+          {(pagers.data?.available || branch.venueTypes.includes('cafe')) && (
+            <div className="grid gap-2 border-t border-line p-2 max-md:order-2">
+              <CupName value={cupName} onChange={setCupName} />
+              {pagers.data?.available && (
+                <TextField
+                  label={t('counter.buzzer')}
+                  inputMode="numeric"
+                  dir="ltr"
+                  maxLength={3}
+                  value={buzzer}
+                  onChange={(e) => setBuzzer(e.target.value.replace(/\D/g, ''))}
+                />
+              )}
+            </div>
+          )}
+          {/* On a phone this stays in view while the sale above it scrolls. */}
+          <div className="grid gap-2 border-t border-line bg-surface p-2 max-md:sticky max-md:bottom-0 max-md:order-3 max-md:grid-cols-2">
+            <div className="col-span-full empty:hidden">
+              <PriceNotice watch={prices} lines={basket.lines} items={items} />
+            </div>
             {refusal?.lines === basket.lines && (
-              <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
+              <p role="alert" className="col-span-full rounded-card bg-warn-soft p-3 font-semibold">
                 {refusal.text}
               </p>
             )}
-            <p className="flex justify-between px-1 text-xl font-semibold">
+            <p className="col-span-full flex justify-between px-1 text-xl font-semibold">
               <span>{t('counter.total')}</span>
               <span className="num">{format.money(total)}</span>
             </p>
-            <CupName value={cupName} onChange={setCupName} />
-            {pagers.data?.available && (
-              <TextField
-                label={t('counter.buzzer')}
-                inputMode="numeric"
-                dir="ltr"
-                maxLength={3}
-                value={buzzer}
-                onChange={(e) => setBuzzer(e.target.value.replace(/\D/g, ''))}
-              />
-            )}
             <Button
               size="lg"
+              className="only-of-type:col-span-full"
               busy={busy}
               disabled={basket.lines.length === 0 || prices.changes.length > 0}
               onClick={() => void pay()}
@@ -414,7 +432,7 @@ function GuestBar({
   if (!can('guests.find') || !has('guests')) return null
   if (!guest) {
     return (
-      <div className="p-2">
+      <div className="p-2 max-md:order-1">
         <Button
           size="lg"
           variant="secondary"

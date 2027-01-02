@@ -5,12 +5,16 @@ import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText, PositiveFil
 import { announcementsApi } from './announcements.ts'
 import { importApi } from './import.ts'
 import { Hhmm, Job, Person, TrainingCourse } from './jobs.ts'
+import { lessonsApi } from './lessons.ts'
+import { notesApi } from './notes.ts'
 import { suggestApi } from './suggest.ts'
 import { trainingApi } from './training.ts'
 
 export * from './announcements.ts'
 export * from './import.ts'
 export * from './jobs.ts'
+export * from './lessons.ts'
+export * from './notes.ts'
 export * from './suggest.ts'
 export * from './training.ts'
 
@@ -759,6 +763,8 @@ export type MyTips = z.infer<typeof MyTips>
 
 export const peopleApi = {
   ...announcementsApi,
+  ...lessonsApi,
+  ...notesApi,
   ...trainingApi,
   ...importApi,
   ...suggestApi,

@@ -138,6 +138,7 @@ export function ReservationDialog({
           <Fact label={t('tables')} value={names || t('no_table')} />
           {r.chosenByGuest && <Fact label={t('chosen_by_guest')} value={t('common:yes')} />}
           {r.minSpendFils > 0 && <Fact label={t('min_spend')} value={format.money(r.minSpendFils)} />}
+          {r.aheadFils > 0 && <Fact label={t('ahead.paid_label')} value={format.money(r.aheadFils)} />}
           {r.payBy && <Fact label={t('pay_by')} value={format.time(r.payBy)} />}
           {r.email && <Fact label={t('guest.email')} value={r.email} />}
           {r.phone && (

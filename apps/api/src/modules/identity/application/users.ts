@@ -10,6 +10,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { hashSecret, verifySecret } from '../../../platform/crypto.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { permissionsOfUser } from '../../../platform/session.ts'
 import { clearFailures } from './guard.ts'
 import { endSessions } from './recovery.ts'
 
@@ -349,4 +350,20 @@ export async function setOwnerSignIn(ctx: Ctx, input: { email: string; password:
     .where('id', '=', owner.userId)
     .execute()
   await ctx.audit('identity.user_updated', { entity: 'user', entityId: owner.userId })
+}
+
+/** Whether somebody else who still works here may do this in the branch. For work that wants a second person. */
+export async function anotherMay(ctx: Ctx, permission: Permission, userId: string): Promise<boolean> {
+  const others = await ctx.tx
+    .selectFrom('identity.appUser')
+    .select('id')
+    .where('status', '=', 'active')
+    .where('deletedAt', 'is', null)
+    .where('id', '!=', userId)
+    .execute()
+  for (const { id } of others) {
+    const held = await permissionsOfUser(ctx.tx, id)
+    if (held.everywhere.has(permission) || held.byBranch.get(ctx.branch)?.has(permission)) return true
+  }
+  return false
 }

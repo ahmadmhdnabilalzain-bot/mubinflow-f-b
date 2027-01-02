@@ -1,4 +1,5 @@
 import type { Ctx } from '../../../platform/context.ts'
+import type { CardSeen } from './card.ts'
 
 /**
  * A payment company, seen from here. Each restaurant connects its own account, so the money goes straight to it.
@@ -28,6 +29,8 @@ export interface GatewayCompany {
   confirmed: boolean
   /** Where the interface was taken from, with the date it was read. */
   sources: string[]
+  /** Its "paid" callback does not name the card, and asking about the payment does. */
+  cardOnlyWhenAsked?: boolean
   /** What the company wants to read back when it calls us. Without it: {"ok":true}. */
   callbackAnswer?: Record<string, string>
   /** Only offered outside a live system. */
@@ -149,6 +152,18 @@ export interface GatewayStatus {
   amountFils: number | null
   /** The currency the company says it was, when it says. Anything but AED is never booked. */
   currency?: string | null
+  /** Our payment number as the company's answer carries it, when it does. Another one is never booked. */
+  reference?: string | null
+  /** The card that paid, when the company says which. */
+  card?: CardSeen | undefined
+}
+
+/** Whether a company's answer is about this payment. Companies cut long references and drop the dashes. */
+export function sameReference(reference: string | null | undefined, paymentId: string): boolean {
+  if (!reference) return true
+  const plain = (text: string) => text.replaceAll('-', '').toLowerCase()
+  const [theirs, ours] = [plain(reference), plain(paymentId)]
+  return theirs === ours || (theirs.length >= 20 && ours.startsWith(theirs))
 }
 
 export interface GatewayNews extends GatewayStatus {

@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import {
-  BadSignature,
-  GatewayRefused,
-  GatewayUnreachable,
-  type NewGatewayPayment,
-} from '../infrastructure/gateway.ts'
+import { GatewayRefused, GatewayUnreachable, type NewGatewayPayment } from '../infrastructure/gateway.ts'
 import company, {
   ccavenueDecrypt,
   ccavenueEncrypt,
   ccavenueOrderId,
 } from '../infrastructure/gateways/ccavenue.ts'
 import standin from './ccavenue.ts'
+import { cardThatPaid } from './kit.ts'
 
 const NOW = new Date('2027-01-02T09:00:00Z')
 const ID = '0192f0c1-0000-7000-8000-000000000001'
@@ -83,6 +79,7 @@ describe('ccavenue', () => {
       state: 'paid',
       amountFils: 10_005,
       currency: 'AED',
+      card: { scheme: 'mastercard', area: null },
     })
   })
 
@@ -107,14 +104,13 @@ describe('ccavenue', () => {
     await expect(gateway.refund({ ref, refundId: 'a', amountFils: 5 })).rejects.toBeInstanceOf(GatewayRefused)
   })
 
-  it('takes what the guest brings back only as a reason to ask', async () => {
+  it('does not read what the guest brings back, whole or broken', async () => {
     const { world, gateway, ref, page } = await started()
     world.submit(page)
     const message = world.callback(ref)
-    if (!message) throw new Error('No message')
-    expect(gateway.readCallback(message, NOW)).toEqual({ ref, askAgain: true })
-    expect(() => gateway.readCallback({ ...message, rawBody: 'encResp=00' }, NOW)).toThrow(BadSignature)
-    expect(() => gateway.readCallback({ ...message, rawBody: 'order_id=x' }, NOW)).toThrow(BadSignature)
+    for (const rawBody of [message?.rawBody ?? '', 'encResp=00', 'order_id=x']) {
+      expect(gateway.readCallback({ rawBody, headers: {}, query: '' }, NOW)).toBeNull()
+    }
   })
 
   it('turns errors inside a 200 answer into errors', async () => {
@@ -129,5 +125,11 @@ describe('ccavenue', () => {
     const body = JSON.stringify({ order_status: 'Shipped', order_amt: '1,000.00', status: 0 })
     const gateway = answering(`status=0&enc_response=${ccavenueEncrypt(body, standin.values.workingKey)}`)
     await expect(gateway.status('x')).resolves.toEqual({ state: 'pending', amountFils: null })
+  })
+})
+
+describe('ccavenue card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'mastercard', area: null })
   })
 })

@@ -1,27 +1,44 @@
+import { addDays, businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
 import { remainingSpend } from '../domain/rules.ts'
+import { isNightVenue } from './shared.ts'
 import { releaseTabHold } from './tabs.ts'
 import { spentOn } from './vip.ts'
 
-const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
+/** A bill settled after closing or the next morning belongs to the night it was served in. */
+async function nightServed(
+  ctx: Ctx,
+  document: { orderId: string | null; businessDay: string },
+): Promise<string> {
+  if (!document.orderId) return document.businessDay
+  const { openedAt } = await orderView(ctx, document.orderId)
+  const { closingHour } = await getBranch(ctx, ctx.branch)
+  const opened = businessDay(new Date(openedAt), closingHour)
+  // Only the night just before: a pre-order taken days ahead belongs to the day it is sold.
+  return opened === addDays(document.businessDay, -1) ? opened : document.businessDay
+}
 
 /** Keeps the night's takings for the profit of a night. Credit notes count the other way. */
 export async function noteDocument(
   ctx: Ctx,
-  document: { id: string; businessDay: string; totals: { netFils: number; serviceChargeFils: number } },
+  document: {
+    id: string
+    orderId: string | null
+    businessDay: string
+    totals: { netFils: number; serviceChargeFils: number }
+  },
   sign: 1 | -1,
 ): Promise<void> {
-  const branch = await getBranch(ctx, ctx.branch)
-  if (!branch.venueTypes.some((v) => NIGHT_VENUES.has(v))) return
+  if (!(await isNightVenue(ctx))) return
   await ctx.tx
     .insertInto('nightlife.nightSale')
     .values({
       id: ctx.newId(),
       companyId: ctx.companyId,
       branchId: ctx.branch,
-      businessDate: document.businessDay,
+      businessDate: await nightServed(ctx, document),
       documentId: document.id,
       netFils: sign * (document.totals.netFils + document.totals.serviceChargeFils),
     })

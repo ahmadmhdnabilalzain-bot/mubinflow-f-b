@@ -7,6 +7,7 @@ import {
   GatewayUnreachable,
   type NewGatewayPayment,
   type PaymentGateway,
+  sameReference,
 } from './infrastructure/gateway.ts'
 import { companies } from './infrastructure/registry.ts'
 import type { Standin, StandinWorld } from './standins/kit.ts'
@@ -104,6 +105,7 @@ describe.each(real)('$id', (company) => {
     expect(now.state).toBe('paid')
     expect(now.amountFils).toBe(12_345)
     expect(now.currency ?? 'AED').toBe('AED')
+    expect(sameReference(now.reference, ID), `reference ${now.reference}`).toBe(true)
   })
 
   it('says failed when the card was declined', async () => {

@@ -8,6 +8,7 @@ import { calendarFile } from '@/features/reservations/calendar-file'
 import { clock } from '@/features/reservations/common'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
+import { OrderAheadCard } from '@/features/reservations/order-ahead'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PictureStrip } from '@/features/reservations/picture-strip'
 import { PriceTerms } from '@/features/reservations/price-terms'
@@ -145,6 +146,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {booking.canPay && (
           <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
         )}
+        {booking.canOrderAhead && booking.status === 'booked' && <OrderAheadCard token={token} />}
         {booking.noShowFeeFils > 0 && booking.status === 'booked' && (
           <p className="text-ink-soft">
             {t('guest.terms_fee', {

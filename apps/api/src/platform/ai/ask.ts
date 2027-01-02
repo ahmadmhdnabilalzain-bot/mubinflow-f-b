@@ -113,6 +113,18 @@ export async function aiJobState(ctx: Ctx, id: string) {
     .executeTakeFirst()
 }
 
+/** The latest askings of one kind, newest first. */
+export async function recentAiJobs(ctx: Ctx, kind: string) {
+  return ctx.tx
+    .selectFrom('platform.aiJob')
+    .select(['id', 'status', 'problem', 'input'])
+    .where('kind', '=', kind)
+    .orderBy('createdAt', 'desc')
+    .orderBy('id', 'desc')
+    .limit(200)
+    .execute()
+}
+
 /** Marks the result as taken in. False when somebody has done that already. */
 export async function useAiJob(ctx: Ctx, id: string): Promise<boolean> {
   const done = await ctx.tx

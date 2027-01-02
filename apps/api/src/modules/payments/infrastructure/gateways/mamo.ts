@@ -1,4 +1,5 @@
 import { formatAed, parseAed } from '@mubinflow/core'
+import { type CardSeen, cardSeen } from '../card.ts'
 import {
   addressOf,
   callGateway,
@@ -31,9 +32,11 @@ interface Charge {
   status?: string
   amount?: number | string
   amount_currency?: string
+  payment_method?: { type?: string; origin?: string }
 }
 
 interface Link {
+  custom_data?: { payment_id?: string }
   id?: string
   payment_url?: string
   active?: boolean
@@ -55,15 +58,36 @@ const filsOf = (amount: unknown): number | null => {
 
 const takenOf = (link: Link) => (link.charges ?? []).find((c) => TOOK_MONEY.includes(c.status ?? ''))
 
-function statusOf(link: Link): GatewayStatus {
+/** "type" is written like "CREDIT VISA", "origin" like "UAE card" or "International card". */
+function cardOf({ payment_method: method }: Charge): CardSeen | undefined {
+  const origin = method?.origin?.toLowerCase() ?? ''
+  const card = cardSeen(
+    method?.type?.replace(/^(credit|debit)\s+/i, ''),
+    origin === 'uae card' ? 'AE' : undefined,
+  )
+  return card && origin.startsWith('international') ? { ...card, area: 'international' } : card
+}
+
+function moneyOn(link: Link): GatewayStatus {
   const paid = takenOf(link)
   if (paid) {
     const currency = paid.amount_currency ?? link.amount_currency
-    return { state: 'paid', amountFils: filsOf(paid.amount), ...(currency ? { currency } : {}) }
+    const status: GatewayStatus = {
+      state: 'paid',
+      amountFils: filsOf(paid.amount),
+      ...(currency ? { currency } : {}),
+    }
+    const card = cardOf(paid)
+    return card ? { ...status, card } : status
   }
   // A declined card can be tried again while the link is open.
   const waiting = (link.charges ?? []).some((c) => UNDER_WAY.includes(c.status ?? ''))
   return { state: !waiting && link.active === false ? 'failed' : 'pending', amountFils: null }
+}
+
+function statusOf(link: Link): GatewayStatus {
+  const reference = link.custom_data?.payment_id
+  return { ...moneyOn(link), ...(reference ? { reference } : {}) }
 }
 
 export function mamoGateway(key: string, send: Fetch, address = LIVE): PaymentGateway {
@@ -172,6 +196,7 @@ const company: GatewayCompany = {
   sources: [
     "Mamo's OpenAPI 1.6 from docs.mamopay.com, as saved in github.com/fstodulski/mamo .api/apis/mamopay/openapi.json, read 2027-01-02",
     'github.com/xplicit-dev/mamopay (Packagist xplicit-dev/mamopay): idempotency, webhooks, read 2027-01-02',
+    'charges[].payment_method.type and .origin ("UAE card"): the OpenAPI above; "International card": docs.mamopay.com/reference/charge-object, search excerpts, seen 2027-01-02',
   ],
   connect: (account, { send }) =>
     mamoGateway(account.values.secretKey ?? '', send, addressOf(company, account)),

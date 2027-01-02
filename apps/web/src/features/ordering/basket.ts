@@ -150,8 +150,8 @@ export function useBasket(orderId: string) {
   const tell = useCallback(
     (priceNow: (line: BasketLine) => Price | null, all = false) => {
       const next = current.current.map((line) => {
-        const now = all || !line.told ? priceNow(line) : null
-        return now ? { ...line, told: now } : line
+        const now = priceNow(line)
+        return now && (all || line.told?.of !== now.of) ? { ...line, told: now } : line
       })
       if (next.some((line, i) => line !== current.current[i])) setLines(() => next)
     },
@@ -175,7 +175,8 @@ export function priceOf(line: BasketLine, items: ReadonlyMap<string, SellableIte
       const surcharge = step?.choices.find((x) => x.itemId === c.menuItemId)?.surchargeFils ?? 0
       return s + surcharge + optionsOf(c.menuItemId, c.options)
     }, 0)
-  return { unit: item.soldBy === 'open' ? (line.openPriceFils ?? 0) : item.priceFils, extras }
+  const of = JSON.stringify([line.menuItemId, line.options, line.choices ?? [], line.openPriceFils ?? null])
+  return { unit: item.soldBy === 'open' ? (line.openPriceFils ?? 0) : item.priceFils, extras, of }
 }
 
 /** An estimate for the screen. The server prices the lines when they are sent. */
