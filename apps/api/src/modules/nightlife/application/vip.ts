@@ -1,56 +1,75 @@
-import type { TablePrice, VipBoard, VipBookingInput, VipTable } from '@mubinflow/contracts'
-import type { z } from 'zod'
-import type { Ctx } from '../../../platform/context.ts'
-import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { listTables } from '../../floor/index.ts'
-import { openOrder, orderView } from '../../ordering/index.ts'
-import { minimumSpend, remainingSpend, shortfallPrice } from '../domain/rules.ts'
-import { viewEvents } from './events.ts'
-import { addOpenPrice, eventRow, readSettings, tonight, tradingDay } from './shared.ts'
-import { guestPhone } from './privacy.ts'
+import type {
+  TablePrice,
+  VipBoard,
+  VipBookingInput,
+  VipTable,
+} from "@mubinflow/contracts";
+import type { z } from "zod";
+import type { Ctx } from "../../../platform/context.ts";
+import { conflict, invalid, notFound } from "../../../platform/errors.ts";
+import { listTables } from "../../floor/index.ts";
+import { openOrder, orderView } from "../../ordering/index.ts";
+import {
+  minimumSpend,
+  remainingSpend,
+  shortfallPrice,
+} from "../domain/rules.ts";
+import { viewEvents } from "./events.ts";
+import {
+  addOpenPrice,
+  eventRow,
+  readSettings,
+  tonight,
+  tradingDay,
+} from "./shared.ts";
+import { knownPromoter } from "./door.ts";
+import { guestPhone } from "./privacy.ts";
 
 /** The night to look at: the one asked for, else tonight's, else the next one coming. */
 async function chosenEvent(ctx: Ctx, eventId: string | undefined) {
-  if (eventId) return eventRow(ctx, eventId)
-  const now = await tonight(ctx)
-  if (now) return now
+  if (eventId) return eventRow(ctx, eventId);
+  const now = await tonight(ctx);
+  if (now) return now;
   return ctx.tx
-    .selectFrom('nightlife.event')
+    .selectFrom("nightlife.event")
     .selectAll()
-    .where('branchId', '=', ctx.branch)
-    .where('businessDate', '>=', await tradingDay(ctx))
-    .where('status', '<>', 'cancelled')
-    .orderBy('businessDate')
-    .executeTakeFirst()
+    .where("branchId", "=", ctx.branch)
+    .where("businessDate", ">=", await tradingDay(ctx))
+    .where("status", "<>", "cancelled")
+    .orderBy("businessDate")
+    .executeTakeFirst();
 }
 
 const spentOn = async (ctx: Ctx, orderId: string | null) =>
-  orderId ? (await orderView(ctx, orderId)).totals.totalFils : 0
+  orderId ? (await orderView(ctx, orderId)).totals.totalFils : 0;
 
-export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<VipBoard> {
-  const rule = (await readSettings(ctx)).shortfallRule
-  const row = await chosenEvent(ctx, eventId)
-  if (!row) return { event: null, tables: [], rule }
-  const [event] = await viewEvents(ctx, [row])
+export async function vipBoard(
+  ctx: Ctx,
+  eventId: string | undefined,
+): Promise<VipBoard> {
+  const rule = (await readSettings(ctx)).shortfallRule;
+  const row = await chosenEvent(ctx, eventId);
+  if (!row) return { event: null, tables: [], rule };
+  const [event] = await viewEvents(ctx, [row]);
   const prices = await ctx.tx
-    .selectFrom('nightlife.tablePrice')
+    .selectFrom("nightlife.tablePrice")
     .selectAll()
-    .where('eventId', '=', row.id)
-    .execute()
+    .where("eventId", "=", row.id)
+    .execute();
   const bookings = await ctx.tx
-    .selectFrom('nightlife.vipBooking as b')
-    .leftJoin('nightlife.promoter as p', 'p.id', 'b.promoterId')
-    .selectAll('b')
-    .select('p.name as promoterName')
-    .where('b.eventId', '=', row.id)
-    .where('b.status', '<>', 'cancelled')
-    .execute()
-  const tables: VipTable[] = []
+    .selectFrom("nightlife.vipBooking as b")
+    .leftJoin("nightlife.promoter as p", "p.id", "b.promoterId")
+    .selectAll("b")
+    .select("p.name as promoterName")
+    .where("b.eventId", "=", row.id)
+    .where("b.status", "<>", "cancelled")
+    .execute();
+  const tables: VipTable[] = [];
   for (const table of await listTables(ctx)) {
-    const price = prices.find((p) => p.tableId === table.id)
-    if (!price) continue
-    const booking = bookings.find((b) => b.tableId === table.id)
-    const spentFils = booking ? await spentOn(ctx, booking.orderId) : 0
+    const price = prices.find((p) => p.tableId === table.id);
+    if (!price) continue;
+    const booking = bookings.find((b) => b.tableId === table.id);
+    const spentFils = booking ? await spentOn(ctx, booking.orderId) : 0;
     tables.push({
       tableId: table.id,
       name: table.name,
@@ -63,17 +82,17 @@ export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<V
             phone: guestPhone(ctx, booking.phone),
             covers: booking.covers,
             promoter: booking.promoterName,
-            status: booking.status as 'booked' | 'seated' | 'closed',
+            status: booking.status as "booked" | "seated" | "closed",
             orderId: booking.orderId,
             minSpendFils: booking.minSpendFils,
             spentFils,
             remainingFils: remainingSpend(booking.minSpendFils, spentFils),
-            shortfall: booking.shortfall as 'none' | 'charged' | 'waived',
+            shortfall: booking.shortfall as "none" | "charged" | "waived",
           }
         : null,
-    })
+    });
   }
-  return { event: event ?? null, tables, rule }
+  return { event: event ?? null, tables, rule };
 }
 
 export async function saveTablePrices(
@@ -81,14 +100,14 @@ export async function saveTablePrices(
   eventId: string,
   prices: readonly TablePrice[],
 ): Promise<void> {
-  const event = await eventRow(ctx, eventId, true)
-  const known = new Set((await listTables(ctx)).map((t) => t.id))
+  const event = await eventRow(ctx, eventId, true);
+  const known = new Set((await listTables(ctx)).map((t) => t.id));
   if (prices.some((p) => !known.has(p.tableId))) {
-    throw invalid('unknown_table', 'This table is not in this branch')
+    throw invalid("unknown_table", "This table is not in this branch");
   }
   for (const price of prices) {
     await ctx.tx
-      .insertInto('nightlife.tablePrice')
+      .insertInto("nightlife.tablePrice")
       .values({
         id: ctx.newId(),
         companyId: ctx.companyId,
@@ -100,45 +119,59 @@ export async function saveTablePrices(
       })
       .onConflict((c) =>
         c
-          .columns(['companyId', 'eventId', 'tableId'])
-          .doUpdateSet({ minSpendFils: price.minSpendFils, perPerson: price.perPerson }),
+          .columns(["companyId", "eventId", "tableId"])
+          .doUpdateSet({
+            minSpendFils: price.minSpendFils,
+            perPerson: price.perPerson,
+          }),
       )
-      .execute()
+      .execute();
   }
-  const kept = prices.map((p) => p.tableId)
-  let gone = ctx.tx.deleteFrom('nightlife.tablePrice').where('eventId', '=', eventId)
-  if (kept.length > 0) gone = gone.where('tableId', 'not in', kept)
-  await gone.execute()
-  await ctx.audit('nightlife.table_prices', {
-    entity: 'event',
+  const kept = prices.map((p) => p.tableId);
+  let gone = ctx.tx
+    .deleteFrom("nightlife.tablePrice")
+    .where("eventId", "=", eventId);
+  if (kept.length > 0) gone = gone.where("tableId", "not in", kept);
+  await gone.execute();
+  await ctx.audit("nightlife.table_prices", {
+    entity: "event",
     entityId: eventId,
     details: { name: event.name, tables: prices.length },
-  })
-  await ctx.live('nightlife', { id: eventId })
+  });
+  await ctx.live("nightlife", { id: eventId });
 }
 
-export async function bookTable(ctx: Ctx, input: z.output<typeof VipBookingInput>): Promise<string> {
-  const event = await eventRow(ctx, input.eventId)
-  if (event.status === 'cancelled') throw conflict('event_cancelled', 'This night was called off')
-  await ctx.lock(`nightlife.table:${input.eventId}:${input.tableId}`)
+export async function bookTable(
+  ctx: Ctx,
+  input: z.output<typeof VipBookingInput>,
+): Promise<string> {
+  const event = await eventRow(ctx, input.eventId);
+  if (event.status === "cancelled")
+    throw conflict("event_cancelled", "This night was called off");
+  await knownPromoter(ctx, input.promoterId);
+  await ctx.lock(`nightlife.table:${input.eventId}:${input.tableId}`);
   const price = await ctx.tx
-    .selectFrom('nightlife.tablePrice')
+    .selectFrom("nightlife.tablePrice")
     .selectAll()
-    .where('eventId', '=', input.eventId)
-    .where('tableId', '=', input.tableId)
-    .executeTakeFirst()
-  if (!price) throw invalid('table_no_price', 'This table has no minimum spend for this night')
+    .where("eventId", "=", input.eventId)
+    .where("tableId", "=", input.tableId)
+    .executeTakeFirst();
+  if (!price)
+    throw invalid(
+      "table_no_price",
+      "This table has no minimum spend for this night",
+    );
   const taken = await ctx.tx
-    .selectFrom('nightlife.vipBooking')
-    .select('id')
-    .where('eventId', '=', input.eventId)
-    .where('tableId', '=', input.tableId)
-    .where('status', 'in', ['booked', 'seated'])
-    .executeTakeFirst()
-  if (taken) throw conflict('table_booked', 'This table is already booked')
-  const id = ctx.newId()
+    .selectFrom("nightlife.vipBooking")
+    .select("id")
+    .where("eventId", "=", input.eventId)
+    .where("tableId", "=", input.tableId)
+    .where("status", "in", ["booked", "seated"])
+    .executeTakeFirst();
+  if (taken) throw conflict("table_booked", "This table is already booked");
+  const id = ctx.newId();
   await ctx.tx
-    .insertInto('nightlife.vipBooking')
+    .insertInto("nightlife.vipBooking")
     .values({
       id,
       companyId: ctx.companyId,
@@ -152,116 +185,144 @@ export async function bookTable(ctx: Ctx, input: z.output<typeof VipBookingInput
       minSpendFils: minimumSpend(price, input.covers),
       createdAt: ctx.now.toISOString(),
     })
-    .execute()
-  await ctx.audit('nightlife.table_booked', {
-    entity: 'booking',
+    .execute();
+  await ctx.audit("nightlife.table_booked", {
+    entity: "booking",
     entityId: id,
     details: { name: input.name, covers: input.covers },
-  })
-  await ctx.live('nightlife', { id: input.eventId })
-  return id
+  });
+  await ctx.live("nightlife", { id: input.eventId });
+  return id;
 }
 
 async function lockBooking(ctx: Ctx, id: string) {
   const row = await ctx.tx
-    .selectFrom('nightlife.vipBooking')
+    .selectFrom("nightlife.vipBooking")
     .selectAll()
-    .where('id', '=', id)
-    .where('branchId', '=', ctx.branch)
+    .where("id", "=", id)
+    .where("branchId", "=", ctx.branch)
     .forUpdate()
-    .executeTakeFirst()
-  if (!row) throw notFound('Booking')
-  return row
+    .executeTakeFirst();
+  if (!row) throw notFound("Booking");
+  return row;
 }
 
 export async function seatBooking(ctx: Ctx, id: string): Promise<string> {
-  const booking = await lockBooking(ctx, id)
-  if (booking.orderId && booking.status === 'seated') return booking.orderId
-  if (booking.status !== 'booked') throw conflict('booking_over', 'This booking is over')
+  const booking = await lockBooking(ctx, id);
+  if (booking.orderId && booking.status === "seated") return booking.orderId;
+  if (booking.status !== "booked")
+    throw conflict("booking_over", "This booking is over");
   const { order } = await openOrder(ctx, {
-    channel: 'waiter',
+    channel: "waiter",
     tableIds: [booking.tableId],
     covers: booking.covers,
     customerName: booking.name,
     phone: booking.phone,
-  })
+  });
   await ctx.tx
-    .updateTable('nightlife.vipBooking')
-    .set({ status: 'seated', orderId: order.id })
-    .where('id', '=', id)
-    .execute()
-  await ctx.live('nightlife', { id: booking.eventId })
-  return order.id
+    .updateTable("nightlife.vipBooking")
+    .set({ status: "seated", orderId: order.id })
+    .where("id", "=", id)
+    .execute();
+  await ctx.live("nightlife", { id: booking.eventId });
+  return order.id;
 }
 
 export async function cancelBooking(ctx: Ctx, id: string): Promise<void> {
-  const booking = await lockBooking(ctx, id)
-  if (booking.status !== 'booked') throw conflict('booking_over', 'This booking is over')
-  await ctx.tx.updateTable('nightlife.vipBooking').set({ status: 'cancelled' }).where('id', '=', id).execute()
-  await ctx.audit('nightlife.booking_cancelled', {
-    entity: 'booking',
+  const booking = await lockBooking(ctx, id);
+  if (booking.status !== "booked")
+    throw conflict("booking_over", "This booking is over");
+  await ctx.tx
+    .updateTable("nightlife.vipBooking")
+    .set({ status: "cancelled" })
+    .where("id", "=", id)
+    .execute();
+  await ctx.audit("nightlife.booking_cancelled", {
+    entity: "booking",
     entityId: id,
     details: { name: booking.name },
-  })
-  await ctx.live('nightlife', { id: booking.eventId })
+  });
+  await ctx.live("nightlife", { id: booking.eventId });
 }
 
-export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive') {
-  const booking = await lockBooking(ctx, id)
-  if (booking.status !== 'seated' || !booking.orderId) {
-    throw conflict('booking_over', 'This booking is over')
+export async function shortfall(
+  ctx: Ctx,
+  id: string,
+  action: "charge" | "waive",
+) {
+  const booking = await lockBooking(ctx, id);
+  if (booking.status !== "seated" || !booking.orderId) {
+    throw conflict("booking_over", "This booking is over");
   }
-  const view = await orderView(ctx, booking.orderId)
-  const remaining = remainingSpend(booking.minSpendFils, view.totals.totalFils)
-  if (remaining === 0) throw conflict('minimum_reached', 'The minimum is already reached')
-  const settings = await readSettings(ctx)
-  if (action === 'waive') {
+  const view = await orderView(ctx, booking.orderId);
+  const remaining = remainingSpend(booking.minSpendFils, view.totals.totalFils);
+  if (remaining === 0)
+    throw conflict("minimum_reached", "The minimum is already reached");
+  const settings = await readSettings(ctx);
+  if (action === "waive") {
     // The owner's rule: where the shortfall is charged, letting it go needs a manager.
-    if (settings.shortfallRule === 'charge') await ctx.allow('nightlife.manage')
+    if (settings.shortfallRule === "charge")
+      await ctx.allow("nightlife.manage");
     await ctx.tx
-      .updateTable('nightlife.vipBooking')
-      .set({ shortfall: 'waived' })
-      .where('id', '=', id)
-      .execute()
+      .updateTable("nightlife.vipBooking")
+      .set({ shortfall: "waived" })
+      .where("id", "=", id)
+      .execute();
   } else {
     if (!settings.shortfallItemId) {
-      throw invalid('no_shortfall_item', 'Choose the menu item for a minimum spend shortfall first')
+      throw invalid(
+        "no_shortfall_item",
+        "Choose the menu item for a minimum spend shortfall first",
+      );
     }
-    const lines = view.lines.filter((l) => l.state === 'sent' || l.state === 'draft')
+    const lines = view.lines.filter(
+      (l) => l.state === "sent" || l.state === "draft",
+    );
     const price = shortfallPrice(
       remaining,
       view.totals.totalFils,
       lines.reduce((s, l) => s + l.amountFils, 0),
-    )
-    await addOpenPrice(ctx, booking.orderId, settings.shortfallItemId, 1, price)
+    );
+    await addOpenPrice(
+      ctx,
+      booking.orderId,
+      settings.shortfallItemId,
+      1,
+      price,
+    );
     await ctx.tx
-      .updateTable('nightlife.vipBooking')
-      .set({ shortfall: 'charged' })
-      .where('id', '=', id)
-      .execute()
+      .updateTable("nightlife.vipBooking")
+      .set({ shortfall: "charged" })
+      .where("id", "=", id)
+      .execute();
   }
   await ctx.audit(`nightlife.shortfall_${action}`, {
-    entity: 'booking',
+    entity: "booking",
     entityId: id,
     details: { name: booking.name, amountFils: remaining },
-  })
-  await ctx.live('nightlife', { id: booking.eventId })
-  return { remainingFils: remainingSpend(booking.minSpendFils, await spentOn(ctx, booking.orderId)) }
+  });
+  await ctx.live("nightlife", { id: booking.eventId });
+  return {
+    remainingFils: remainingSpend(
+      booking.minSpendFils,
+      await spentOn(ctx, booking.orderId),
+    ),
+  };
 }
 
 export async function spendMeter(ctx: Ctx, orderId: string) {
   const booking = await ctx.tx
-    .selectFrom('nightlife.vipBooking')
-    .select(['minSpendFils', 'shortfall'])
-    .where('orderId', '=', orderId)
-    .where('branchId', '=', ctx.branch)
-    .where('status', '=', 'seated')
-    .executeTakeFirst()
-  if (!booking || booking.shortfall === 'waived') return null
-  const spentFils = await spentOn(ctx, orderId)
+    .selectFrom("nightlife.vipBooking")
+    .select(["minSpendFils", "shortfall"])
+    .where("orderId", "=", orderId)
+    .where("branchId", "=", ctx.branch)
+    .where("status", "=", "seated")
+    .executeTakeFirst();
+  if (!booking || booking.shortfall === "waived") return null;
+  const spentFils = await spentOn(ctx, orderId);
   return {
     minSpendFils: booking.minSpendFils,
     spentFils,
     remainingFils: remainingSpend(booking.minSpendFils, spentFils),
-  }
+  };
 }
