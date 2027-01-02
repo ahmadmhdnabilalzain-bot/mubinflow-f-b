@@ -40,6 +40,10 @@ Every pack sells through the ordinary order, till and tax invoice, so drawers, r
 - Internal orders do not move stock; use a stock transfer.
 - Nothing is printed on a label printer: cup labels are a browser print page.
 
+## Demo businesses
+
+`pnpm seed` makes the restaurant as before. `pnpm seed cafe`, `hotel`, `bakery` or `nightclub` makes a small business of that kind with its own sign-in (`<kind>@example.com`, "demo password"). `MF_SHOTS_EMAIL` makes `pnpm shots` look at one of them.
+
 ## Testing
 
 `*.test.ts` in the module, `apps/api/test/inquiry-to-books.test.ts`, `e2e/segments.spec.ts`.
