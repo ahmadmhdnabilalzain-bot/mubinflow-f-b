@@ -31,7 +31,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 14 | 1 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
-| 7.16 Purchasing and suppliers | 13 | 10 | 3 | 0 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 11 | 2 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 9 | 0 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 12 | 2 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
@@ -41,12 +41,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 14 | 1 | 1 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
-| **Total** | 298 | 250 | 46 | 2 | 0 |
+| **Total** | 298 | 251 | 45 | 2 | 0 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 106 | 16 | 0 | 0 |
-| Should | 148 | 123 | 24 | 1 | 0 |
+| Should | 148 | 124 | 23 | 1 | 0 |
 | Differentiator | 28 | 21 | 6 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -330,7 +330,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - |
 | 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; PDF text read on our own server; purchasing/reading.test, pdf-text.test; e2e/purchasing "photographs a bill" | A photo or scan is typed beside the picture unless a reading key is set; the Claude API was never tried. |
 | 7.16.9 | S | Compare quotes; preferred and backup supplier | done | /purchasing/prices with "Buy from"; purchasing.test "preferred supplier"; e2e/purchasing | |
-| 7.16.10 | S | Rebates, free goods, consignment | partly | Free packs, /purchasing/consignment, /purchasing/rebates; rebates are booked by ledger and tax; e2e/purchasing | No accrual in the books for consignment used and not yet billed (accounts) |
+| 7.16.10 | S | Rebates, free goods, consignment | done | Free packs, /purchasing/consignment, /purchasing/rebates; rebates booked (rebate-to-books.test); used, unbilled consignment accrued nightly in account 2015 (consignment-to-books.test); e2e/purchasing | The accrual is at the agreed price without VAT |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
 | 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers", Make a bill, into the same draft bill as a photo; purchasing/einvoice-bill.test "starts a bill with its supplier and lines, and is billed once", "joins an e-invoice to the bill typed from paper..." | Test provider only; no test takes an e-invoice into stock; a person says which line is which ingredient the first time |
 | 7.16.13 | D | Supplier portal and price benchmark | partly | /supplier/:token (link per supplier, can be withdrawn), /purchasing/from-suppliers; purchasing/portal.test.ts; e2e/purchasing "a supplier answers from their own page" | No price benchmark between customers, on purpose: it would share their data. Cloud only. On claude/supply-rest. |

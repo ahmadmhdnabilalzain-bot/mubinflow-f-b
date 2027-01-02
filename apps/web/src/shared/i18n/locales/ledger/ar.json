@@ -670,5 +670,6 @@
   "memo.vat_payment": "ضريبة الإقرار حتى {date}",
   "source.vat_payment": "ضريبة مدفوعة أو مستردة",
   "errors.vat_paid_already": "سبق تسجيل دفعة هذا الإقرار.",
-  "accounts.paid_to": "دُفع إلى"
+  "accounts.paid_to": "دُفع إلى",
+  "memo.consignment_used": "بضاعة أمانة مستخدمة لم تُفوتر بعد"
 }
