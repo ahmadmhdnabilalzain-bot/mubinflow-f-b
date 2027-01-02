@@ -43,6 +43,7 @@ function Form({ view }: { view: NightSettingsView }) {
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' } })
   const [settings, setSettings] = useState<NightSettings>(view.settings)
   const [flavours, setFlavours] = useState(view.settings.flavours.join('\n'))
+  const [zones, setZones] = useState(view.settings.shishaZones.map((z) => `${z.name}, ${z.seats}`).join('\n'))
   const set = (change: Partial<NightSettings>) => setSettings((s) => ({ ...s, ...change }))
   const save = useAction(nightlifeApi.saveSettings, {
     refreshes: [nightlifeApi.settings],
@@ -188,6 +189,12 @@ function Form({ view }: { view: NightSettingsView }) {
       <Card title={t('settings.shisha')}>
         <div className="grid gap-3">
           {number('shishaSeats', t('settings.seats'))}
+          <TextArea
+            label={t('settings.zones')}
+            hint={t('settings.zones_hint')}
+            value={zones}
+            onChange={(e) => setZones(e.target.value)}
+          />
           {number('coalEveryMinutes', t('settings.coal'))}
           {number('sessionMinutes', t('settings.session'))}
           <MoneyField
@@ -222,6 +229,7 @@ function Form({ view }: { view: NightSettingsView }) {
               {
                 body: {
                   ...settings,
+                  shishaZones: zonesOf(zones),
                   flavours: flavours
                     .split('\n')
                     .map((f) => f.trim())
@@ -286,4 +294,12 @@ function ReliefList() {
       }
     </QueryView>
   )
+}
+
+/** "Terrace, 12" a line, with a comma of either language. A line without a number of seats is left out. */
+function zonesOf(text: string): NightSettings['shishaZones'] {
+  return text.split('\n').flatMap((line) => {
+    const [name = '', seats = ''] = line.split(/[,،]/).map((part) => part.trim())
+    return name && Number(seats) > 0 ? [{ name, seats: Math.floor(Number(seats)) }] : []
+  })
 }

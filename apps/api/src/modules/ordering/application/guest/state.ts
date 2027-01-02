@@ -136,6 +136,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   const data = visitData(ctx)
   let visit = await peekVisit(ctx)
   const at = await standing(ctx, visit)
+  let money = at.own
   const blocked = at.over ? null : await blockedBy(ctx, visit, at)
   // Remember the table's order while it is open, so that the receipt can be found after it is paid. A page that only
   // shows the cloud's copy writes nothing.
@@ -147,6 +148,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       .where('id', '=', visit.id)
       .execute()
     visit = { ...visit, orderId: at.orderId }
+    money = undefined
   }
   const settings = await guestSettings(ctx)
   const mode = await modeOf(ctx, data)
@@ -156,14 +158,14 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   // A phone that has not passed the owner's check does not see what the table is having.
   const orderId = blocked ? null : (visit?.orderId ?? at.orderId)
   const mayShow = orderId !== null && (!at.over || visit?.orderId === orderId)
-  const money = visit?.orderId
-    ? await ctx.tx
-        .selectFrom('ordering.guestOrder')
-        .select(['status', 'payBy'])
-        .where('id', '=', visit.orderId)
-        .where('branchId', '=', ctx.branch)
-        .executeTakeFirst()
-    : undefined
+  if (!money && visit?.orderId) {
+    money = await ctx.tx
+      .selectFrom('ordering.guestOrder')
+      .select(['status', 'payBy'])
+      .where('id', '=', visit.orderId)
+      .where('branchId', '=', ctx.branch)
+      .executeTakeFirst()
+  }
   const payBy = money?.status === 'open' ? money.payBy : null
   const notPaid = money?.status === 'cancelled' && money.payBy !== null
   return {

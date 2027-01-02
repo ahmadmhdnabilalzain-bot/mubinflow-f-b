@@ -7,7 +7,7 @@ import type {
   GuestVisit,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { signedInGuest } from '@/entities/guest-visit/prefill'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
@@ -52,6 +52,8 @@ import { ToldAllergies } from './told-allergies.tsx'
 import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
 import { Usual } from './usual.tsx'
+
+const ChildrenMenu = lazy(() => import('./children-menu.tsx'))
 
 /** What each further menu language calls itself. Written out so that the guest's page ships no schema code. */
 const MENU_LANGUAGE_NAMES: Record<string, string> = {
@@ -362,6 +364,7 @@ function Visit({
 
   // What they left off the menu. Gone with the page, and at a kiosk with the next person.
   const [wants, setWants] = useState<Wants>(NOTHING)
+  const [children, setChildren] = useState(false)
   // A guest signed in with this venue said their allergies once: the order carries them and the menu leaves those
   // dishes off. Never on a kiosk, which belongs to whoever stands at it.
   const branchId = visit.branchId
@@ -568,6 +571,16 @@ function Visit({
               )}
             </p>
           )}
+          {state.charges.municipalityFeeBp > 0 && (
+            <p className="text-sm font-medium">
+              {x.t(
+                state.charges.priceBasis === 'all_inclusive'
+                  ? 'charge.municipality_note_included'
+                  : 'charge.municipality_note_added',
+                { percent: state.charges.municipalityFeeBp / 100 },
+              )}
+            </p>
+          )}
           {!!state.minimumChargeFils && (
             <p className="text-sm font-medium">
               {x.t('charge.minimum', { amount: x.money(state.minimumChargeFils) })}
@@ -593,8 +606,21 @@ function Visit({
       )}
       {tab === 'menu' ? (
         <>
-          <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
-          <Menu menu={menu} wants={wants} basket={basket} onPick={setPicked} />
+          {menu.items.some((i) => i.forChildren) && (
+            <Button look={children ? 'secondary' : 'quiet'} onClick={() => setChildren(!children)}>
+              {x.t(children ? 'children.all' : 'children.open')}
+            </Button>
+          )}
+          {children ? (
+            <Suspense>
+              <ChildrenMenu items={menu.items.filter((i) => i.forChildren)} onPick={setPicked} />
+            </Suspense>
+          ) : (
+            <>
+              <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
+              <Menu menu={menu} wants={wants} basket={basket} onPick={setPicked} />
+            </>
+          )}
           {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
         </>
       ) : (

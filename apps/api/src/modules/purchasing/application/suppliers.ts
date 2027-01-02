@@ -7,7 +7,7 @@ import {
   type SupplierPrice,
 } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
-import { plasticBan, supplierLicence } from '@mubinflow/uae-rules'
+import { plasticBan, supplierApprovalBlocks, supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
@@ -255,8 +255,17 @@ export async function buyables(ctx: Ctx) {
   })
   const lapsedSuppliers = (await listSuppliers(ctx)).flatMap((s) => {
     const licence = supplierLicence(s.licenceExpiresOn, branch.emirate, day)
-    return s.licenceExpiresOn && licence.lapsed
-      ? [{ supplierId: s.id, expiredOn: s.licenceExpiresOn, blocks: licence.blocks }]
+    const unapproved = supplierApprovalBlocks(s.approval, branch.emirate, day)
+    const lapsed = s.licenceExpiresOn !== null && licence.lapsed
+    return lapsed || s.approval !== 'approved'
+      ? [
+          {
+            supplierId: s.id,
+            expiredOn: lapsed ? s.licenceExpiresOn : null,
+            approval: s.approval,
+            blocks: licence.blocks || unapproved,
+          },
+        ]
       : []
   })
   return { ingredients: all.map((i) => ({ ...i, traceable: needsBatch(i) })), banned, lapsedSuppliers }

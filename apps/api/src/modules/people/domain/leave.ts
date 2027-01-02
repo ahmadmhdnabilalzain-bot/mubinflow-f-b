@@ -7,6 +7,8 @@ export interface LeaveSpan {
   kind: LeaveKind
   from: string
   to: string
+  /** How a kind the company added itself is paid. */
+  paid?: PaidShare | null
 }
 
 /** Annual leave earned by the end of a day, in thousandths of a day. */
@@ -41,6 +43,7 @@ export function paidShares(
       if (out.has(day)) continue
       let share: PaidShare = 'full'
       if (span.kind === 'unpaid') share = 'unpaid'
+      else if (span.kind === 'other') share = span.paid ?? 'full'
       else if (span.kind === 'sick') {
         if (day < probationEnd) share = 'unpaid'
         else {

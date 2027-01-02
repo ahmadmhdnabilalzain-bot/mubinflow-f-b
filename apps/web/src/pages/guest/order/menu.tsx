@@ -1,6 +1,7 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
 import { legendOf, menuPrice, type SignChoice, signsOf } from '@mubinflow/core'
 import type { ReactNode } from 'react'
+import { fileUrl } from '@/shared/api'
 import { contained, containsText } from './allergens.ts'
 import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
@@ -73,6 +74,7 @@ export function Menu({
                     ask={said.get(id) === 'ask'}
                     price={price}
                     signs={signsOf(item, chosen)}
+                    logo={menu.style?.healthyLogoFileId ?? null}
                     onPick={() => onPick(item)}
                     add={basket && orderable(item) ? <Add item={item} basket={basket} /> : null}
                     edit={basket && orderable(item) ? <Edit item={item} basket={basket} /> : null}
@@ -120,6 +122,7 @@ function Dish({
   ask,
   price,
   signs,
+  logo,
   onPick,
   add,
   edit,
@@ -132,6 +135,7 @@ function Dish({
   signs: readonly SignChoice[]
   /** Not known to be as they asked. */
   ask: boolean
+  logo: string | null
   onPick: () => void
 }) {
   const x = useText()
@@ -180,6 +184,14 @@ function Dish({
             {item.calories !== null && (
               <span className="text-sm text-ink-soft num">
                 {x.t('calories', { calories: item.calories })}
+              </span>
+            )}
+            {item.healthyApproved && logo && (
+              <img src={fileUrl(logo, 96)} alt="" className="h-6 self-center" />
+            )}
+            {item.nutriMark && (
+              <span className="text-sm text-ink-soft" dir="ltr">
+                Nutri-Mark {item.nutriMark.toUpperCase()}
               </span>
             )}
             {item.perPerson && <span className="text-sm">{x.t('per_person')}</span>}

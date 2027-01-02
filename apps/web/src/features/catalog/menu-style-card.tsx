@@ -9,6 +9,7 @@ import {
 } from '@mubinflow/core'
 import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
+import { fileUrl, uploadFile } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
 import {
   Button,
@@ -101,6 +102,39 @@ function Form({ saved }: { saved: MenuStyle }) {
           value={style.noteAr}
           onChange={(e) => setStyle({ ...style, noteAr: e.target.value })}
         />
+        <div className="grid gap-2">
+          <label className="grid gap-1 font-medium">
+            {t('style.healthy_logo')}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                try {
+                  // Public: guests see it on their phones beside the dish.
+                  const { id } = await uploadFile(file, { isPublic: true })
+                  setStyle((now) => ({ ...now, healthyLogoFileId: id }))
+                } catch (error) {
+                  toast('error', errorText(error))
+                }
+              }}
+            />
+          </label>
+          {style.healthyLogoFileId && (
+            <div className="flex items-center gap-3">
+              <img src={fileUrl(style.healthyLogoFileId, 96)} alt="" className="size-12 object-contain" />
+              <Button variant="quiet" onClick={() => setStyle({ ...style, healthyLogoFileId: null })}>
+                {t('style.remove_logo')}
+              </Button>
+            </div>
+          )}
+          <CheckboxField
+            label={t('style.hold_healthy')}
+            checked={style.holdHealthyRule ?? false}
+            onChange={(holdHealthyRule) => setStyle({ ...style, holdHealthyRule })}
+          />
+        </div>
         <div>
           <Button
             busy={save.isPending}

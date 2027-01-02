@@ -1,4 +1,10 @@
-import type { DayReport, MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
+import {
+  type DayReport,
+  type MoneyReport,
+  PAID_BEFORE,
+  type PaperReport,
+  type ShiftSummary,
+} from '@mubinflow/contracts'
 import { formatAed } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
@@ -31,8 +37,11 @@ function rowsOf(report: MoneyReport): Row[] {
     lines.map((l) => line(`method.${l.method}`, formatAed(l.amountFils + l.tipFils), '', ` (${l.count})`))
   return [
     heading('report.taken'),
-    ...money(report.taken),
+    ...money(report.taken.filter((l) => !PAID_BEFORE.includes(l.method))),
     ...(report.taken.length ? [] : [heading('report.nothing')]),
+    ...(report.taken.some((l) => PAID_BEFORE.includes(l.method))
+      ? [heading('report.paid_before'), ...money(report.taken.filter((l) => PAID_BEFORE.includes(l.method)))]
+      : []),
     ...(report.givenBack.length ? [heading('report.given_back'), ...money(report.givenBack)] : []),
     ...(report.tips.length
       ? [

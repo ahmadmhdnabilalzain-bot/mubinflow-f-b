@@ -328,8 +328,14 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /guests/:id/marketing',
     'PUT /guests/:id/status',
     'POST /guests/slipping/:id',
+    // A guest belongs to the company, and so does why they stopped coming.
+    'POST /guests/slipping/:id/ask',
+    'POST /guests/slipping/:id/why',
     // A guest belongs to the company, and so does the limit on calling them.
     'POST /guests/:id/calls',
+    'PUT /guests/:id/children/:childId',
+    'DELETE /guests/:id/children/:childId',
+    'POST /guests/:id/children/withdraw',
     'POST /guests/calls/:id/outcome',
     'POST /guests/credit',
     'POST /guests/credit/check',
@@ -381,6 +387,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/leave',
     'POST /people/leave/:id/decide',
     'POST /people/leave/adjustments',
+    'POST /people/substitute-days',
     'PUT /people/holidays/:year',
     'POST /people/payrolls',
     'POST /people/payrolls/:id/approve',

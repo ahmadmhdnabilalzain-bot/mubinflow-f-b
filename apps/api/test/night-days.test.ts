@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, it } from 'vitest'
+import { afterEach, beforeEach, describe, it } from 'vitest'
 import { createTestApp, type TestApp } from './harness.ts'
 import { random } from './money-day/random.ts'
 import { checkNight } from './night-day/checks.ts'
@@ -16,10 +16,11 @@ const seeds = Array.from({ length: last - first + 1 }, (_, i) => first + i)
 
 describe('a random night', () => {
   let t: TestApp
-  beforeAll(async () => {
+  // An app to each night: they are played on the same dates, and would share its limits on public addresses.
+  beforeEach(async () => {
     t = await createTestApp()
   })
-  afterAll(() => t.close())
+  afterEach(() => t.close())
 
   it.each(seeds)(
     'agrees everywhere, seed %i',
