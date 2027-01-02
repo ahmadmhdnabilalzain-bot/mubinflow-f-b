@@ -33,7 +33,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.14 Inventory | 15 | 12 | 3 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 12 | 1 | 0 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
-| 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
+| 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 9 | 0 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
 | 7.20 Compliance and food safety hooks | 11 | 10 | 0 | 1 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 225 | 67 | 5 | 1 |
+| **Total** | 298 | 226 | 66 | 5 | 1 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 98 | 23 | 0 | 1 |
-| Should | 148 | 108 | 37 | 3 | 0 |
+| Should | 148 | 109 | 36 | 3 | 0 |
 | Differentiator | 28 | 19 | 7 | 2 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -347,7 +347,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.17.5 | S | Multiple legal entities and TRNs | done | Settings, Company; api:tax/entities.test "each write under their own name and number...", "moves a branch from a day on..."; entities-two-servers.test; e2e/entities.spec.ts | Ledger does not post VAT or the debt between two of the companies; payroll, purchase orders and house-account statements are not split; the law on transfers was read in secondary sources only |
 | 7.17.6 | S | Franchise: royalty, fee, locked menu, score | done | royalty and marketing fee per branch; franchise visits with a score; menu closed to franchisee staff by company-wide permissions; groups.test; many-branches.test "scores a franchise visit" | Fees are worked out, not invoiced between legal entities (7.17.5) |
 | 7.17.7 | S | Branch groups, area managers, scheduled roll-outs | done | head-office: branch groups, area manager of a group, price changes from a date (many-branches.test; e2e/segments.spec.ts) | Roll-outs change prices only, not new dishes or menus |
-| 7.17.8 | S | Food court, hotel outlets, shared stock | partly | hotel outlet room charges and package inclusions; a food court or shared kitchen as one branch with several brands (brands-one-kitchen.test) | Two branches drawing on one store room: a venue server may not write another branch's stock, so this needs a design decision first |
+| 7.17.8 | S | Food court, hotel outlets, shared stock | done | a branch of kind "store" whose transfers to outlets are received by themselves (store-room.test; store-room-two-servers.test); hotel outlet room charges and package inclusions; a food court as one branch with several brands (brands-one-kitchen.test) | An outlet cannot pull by itself: it asks, and the store sends |
 | 7.17.9 | D | Branch benchmarking with causes | done | Branches beside the best seller over 28 days, the gap split into fewer and smaller bills, with ingredients, discounts and cancellations in money a day (api:insights/domain/branches.ts, web:reports/why_branches) | Staff cost, waste and rent are not among the causes |
 
 ## 7.18 Accounting, cash flow and tax
