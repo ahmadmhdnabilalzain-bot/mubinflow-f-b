@@ -340,6 +340,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           )}
         </div>
       )}
+      {order.depositFils > 0 && (
+        <p className="border-b border-line px-4 py-1 font-semibold">
+          {t('deposit.held', { amount: format.money(order.depositFils) })}
+        </p>
+      )}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
           {order.guest.name}

@@ -49,6 +49,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ### Decisions
 
+- A deposit for an order is a payments deposit whose reference is the order, so the pay screen offers it first. Cancelling the order does not give it back: a person does, on `/pos/deposits`, as a venue may keep it.
 - Curbside and drive-thru are not channels: they are a takeaway or phone order with `handover` and `car`, so packing, fees and what may leave the premises need no new case.
 - An option may ask one more question (`catalog.option.follow_group_id`), one level deep. `packages/core/src/options.ts` says which questions are asked, for the server, the till and the phone. Migration 1205 adds the column to the catalog table.
 - "On the side" is a flag on a chosen option. The allergens still count, as the thing is still brought to the table.

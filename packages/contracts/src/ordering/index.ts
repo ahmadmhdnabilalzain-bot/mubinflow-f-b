@@ -241,6 +241,8 @@ export const Order = z.object({
   waiterName: z.string().nullable(),
   openedAt: IsoDateTime,
   closedAt: IsoDateTime.nullable(),
+  /** Money held for this order and not yet used on its bill. */
+  depositFils: z.int(),
   billAskedAt: IsoDateTime.nullable(),
   /** A guest's order that goes to the kitchen once it is paid, and is given up after this moment. */
   payBy: IsoDateTime.nullable(),
@@ -763,6 +765,20 @@ export const orderingApi = {
     summary: 'People an order can be handed to',
     ...take,
     response: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })),
+  }),
+  takeOrderDeposit: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/deposit',
+    summary: 'Take a deposit for an order',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      paymentId: Id,
+      method: z.enum(['cash', 'card', 'bank_transfer']),
+      amountFils: z.int().min(1).max(100_000_000),
+    }),
+    response: Order,
   }),
   cancelOrder: endpoint({
     method: 'POST',

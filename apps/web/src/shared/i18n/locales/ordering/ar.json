@@ -179,6 +179,7 @@
   "discount.amount_value": "مبلغ الخصم",
   "discount.give": "تطبيق الخصم",
   "discount.remove": "إزالة الخصم",
+  "more.deposit": "أخذ عربون",
   "more.title": "المزيد",
   "more.repeat": "كرّر آخر طلب",
   "more.bill_asked": "الضيف طلب الحساب",
@@ -381,6 +382,7 @@
   "notice.table_waiting_bill": "طلبت الطاولة {table} الفاتورة منذ {minutes} دقيقة",
   "notice.table_waiting_food": "الطاولة {table} تنتظر طعامها منذ {minutes} دقيقة",
   "notice.guest_order": "طلب رقم {number} من هاتف الضيف بانتظارك",
+  "errors.practice_no_money": "طلب التدريب لا يأخذ مالاً.",
   "errors.no_car_expected": "هذا الطلب لا يُسلّم لسيارة.",
   "errors.handover_at_table": "التسليم للسيارة لطلبات السفري فقط.",
   "errors.allergy": "يحتوي هذا على ما يتحسس منه الضيف.",
@@ -624,5 +626,7 @@
   "handover.here_badge": "السيارة هنا",
   "handover.here": "وصلت السيارة",
   "handover.drive_thru": "خدمة السيارات",
-  "handover.curbside": "استلام من السيارة"
+  "handover.curbside": "استلام من السيارة",
+  "deposit.amount": "مبلغ العربون",
+  "deposit.held": "عربون محفوظ: {amount}"
 }

@@ -627,3 +627,16 @@ test('a curbside order shows the car, and staff say when it is here', async ({ p
   await page.getByRole('button', { name: 'Car is here' }).click()
   await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
 })
+
+test('a deposit is taken for an order and shown on it', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Takeaway' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Take a deposit' }).click()
+  await dialog.getByLabel('Deposit amount').fill('25')
+  await dialog.getByLabel('Paid by').selectOption('card')
+  await dialog.getByRole('button', { name: 'Take a deposit' }).click()
+  await expect(page.getByText(/Deposit held: .*25\.00/)).toBeVisible()
+})

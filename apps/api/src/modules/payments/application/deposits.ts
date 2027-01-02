@@ -22,7 +22,11 @@ export interface DepositLeft {
  * Deposits with money not yet used: what was taken, less what paid a bill (unless that was refunded again) and
  * less what was given back.
  */
-export async function openDeposits(ctx: Ctx, depositId?: string): Promise<DepositLeft[]> {
+export async function openDeposits(
+  ctx: Ctx,
+  depositId?: string,
+  referenceId?: string,
+): Promise<DepositLeft[]> {
   const { rows } = await sql<DepositLeft>`
     select * from (
       select d.id, d.method, d.taken_at, d.detail, d.reference_id, d.guest_id,
@@ -37,6 +41,7 @@ export async function openDeposits(ctx: Ctx, depositId?: string): Promise<Deposi
       from payments.payment d
       where d.purpose = 'deposit' and d.branch_id = ${ctx.branch}
         ${depositId ? sql`and d.id = ${depositId}` : sql``}
+        ${referenceId ? sql`and d.reference_id = ${referenceId}` : sql``}
     ) x
     where left_fils > 0
     order by taken_at desc
@@ -44,16 +49,22 @@ export async function openDeposits(ctx: Ctx, depositId?: string): Promise<Deposi
   return rows
 }
 
+/** What is still held for one thing it was taken for, such as an order. */
+export const depositLeftFor = async (ctx: Ctx, referenceId: string): Promise<number> =>
+  (await openDeposits(ctx, undefined, referenceId)).reduce((sum, d) => sum + d.leftFils, 0)
+
 export const depositView = (
   d: DepositLeft,
-  about: { reservationId?: string | null; guestId?: string | null } = {},
+  about: { reservationId?: string | null; orderId?: string | null; guestId?: string | null } = {},
 ): Deposit => ({
   id: d.id,
   leftFils: d.leftFils,
   takenAt: d.takenAt,
   method: d.method as PaymentMethod,
   detail: d.detail,
-  matches: d.referenceId === about.reservationId || (d.guestId !== null && d.guestId === about.guestId),
+  matches:
+    (d.referenceId !== null && (d.referenceId === about.reservationId || d.referenceId === about.orderId)) ||
+    (d.guestId !== null && d.guestId === about.guestId),
 })
 
 export async function takeDeposit(
@@ -64,6 +75,8 @@ export async function takeDeposit(
     amountFils: number
     detail: string
     reservationId?: string | null | undefined
+    /** The order it is held for. */
+    orderId?: string | undefined
     guestId?: string | null | undefined
   },
 ): Promise<void> {
@@ -82,7 +95,7 @@ export async function takeDeposit(
     method: input.method,
     amountFils: input.amountFils,
     tipFils: 0,
-    referenceId: input.reservationId ?? input.guestId ?? null,
+    referenceId: input.orderId ?? input.reservationId ?? input.guestId ?? null,
     guestId: input.guestId ?? null,
     staffId: ctx.actor.id,
     shiftId: shift?.id ?? null,

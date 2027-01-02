@@ -1,6 +1,7 @@
 import { orderingApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
+import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
@@ -133,6 +134,10 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.staff, (ctx) => activeStaff(ctx))
+  implement(api.takeOrderDeposit, async (ctx, { params, body }) => {
+    await takeOrderDeposit(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
   implement(api.cancelOrder, async (ctx, { params, body }) => {
     await cancelOrder(ctx, params.id, body)
     return orderView(ctx, params.id)

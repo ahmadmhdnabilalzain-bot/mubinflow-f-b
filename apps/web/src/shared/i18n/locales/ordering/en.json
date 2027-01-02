@@ -179,6 +179,7 @@
   "discount.amount_value": "Amount off",
   "discount.give": "Give discount",
   "discount.remove": "Remove discount",
+  "more.deposit": "Take a deposit",
   "more.title": "More",
   "more.repeat": "Repeat the last round",
   "more.bill_asked": "Guest asked for the bill",
@@ -381,6 +382,7 @@
   "notice.table_waiting_bill": "Table {table} asked for the bill {minutes} min ago",
   "notice.table_waiting_food": "Table {table} has waited {minutes} min for its food",
   "notice.guest_order": "Order #{number} from a guest’s phone waits for you",
+  "errors.practice_no_money": "A practice order takes no money.",
   "errors.no_car_expected": "This order is not handed to a car.",
   "errors.handover_at_table": "Only a takeaway can be handed to a car.",
   "errors.allergy": "This contains something the guest is allergic to.",
@@ -624,5 +626,7 @@
   "handover.here_badge": "Car here",
   "handover.here": "Car is here",
   "handover.drive_thru": "Drive-thru",
-  "handover.curbside": "Curbside"
+  "handover.curbside": "Curbside",
+  "deposit.amount": "Deposit amount",
+  "deposit.held": "Deposit held: {amount}"
 }

@@ -1,6 +1,7 @@
 import type { Allergen, Check, KitchenState, Order, OrderLine } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
+import { depositLeftFor } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { guestOf, tableNames } from './shared.ts'
@@ -77,6 +78,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const state = await loadState(ctx, row)
   const guest = await guestOf(ctx, row)
   const names = await tableNames(ctx)
+  const depositFils = await depositLeftFor(ctx, orderId)
   const kitchen = await kitchenStates(ctx, orderId)
   const allergies = knownAllergies(row, guest?.allergies.map((a) => a.allergen) ?? [])
   const rules = discountRules(state.discounts)
@@ -165,6 +167,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     payBy: row.status === 'open' ? row.payBy : null,
     changedAfterBill: row.changedAfterBill,
     idCheckedAge: row.idCheckedAge,
+    depositFils,
     lines,
     discounts: state.discounts.map((d) => ({
       id: d.id,
