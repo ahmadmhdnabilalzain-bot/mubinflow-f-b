@@ -287,5 +287,6 @@
   "import.live_menu": "This menu is live. Each new dish needs an Arabic name, and your word that its allergens are right.",
   "import.checked": "I have checked the allergens, pork and alcohol of the new dishes",
   "problem.name_taken": "somebody here already has this name",
-  "problem.pin_taken": "choose another PIN"
+  "problem.pin_taken": "choose another PIN",
+  "tills.equipment": "What to buy, and power and internet failures"
 }

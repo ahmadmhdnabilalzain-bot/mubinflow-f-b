@@ -17,7 +17,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Chapter | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| 7.1 POS and order taking | 17 | 7 | 8 | 2 | 0 |
+| 7.1 POS and order taking | 17 | 8 | 7 | 2 | 0 |
 | 7.2 Tables and floor service | 13 | 4 | 9 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 8 | 4 | 4 | 0 |
 | 7.4 Menu, pricing and images | 14 | 0 | 12 | 2 | 0 |
@@ -39,22 +39,22 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 5 | 3 | 0 | 0 |
-| 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
+| 7.23 Hardware | 9 | 1 | 8 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 145 | 124 | 27 | 2 |
+| **Total** | 298 | 147 | 124 | 25 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 66 | 16 | 1 |
-| Differentiator | 28 | 7 | 11 | 10 | 0 |
+| Must | 122 | 74 | 46 | 1 | 1 |
+| Should | 148 | 66 | 66 | 15 | 1 |
+| Differentiator | 28 | 7 | 12 | 9 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 27 | 14 | 12 | 0 | 1 |
+| Customer requests (PLAN section 2) | 27 | 16 | 10 | 0 | 1 |
 | Authority rules (PLAN section 3) | 73 | 52 | 16 | 2 | 3 |
-| Venue type features (PLAN section 4) | 54 | 39 | 6 | 1 | 8 |
+| Venue type features (PLAN section 4) | 54 | 44 | 9 | 0 | 1 |
 
 ## 7.1 POS and order taking
 
@@ -441,8 +441,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23.5 | S | Label printer, scale, bump bar, kiosk, order-ready screen | partly | e2e/devices.spec (label); e2e/guest-ordering (kiosk); ordering.test (pickup numbers); number keys as bump bar (e2e/ordering) | Label printer and scale: never on real hardware |
 | 7.23.6 | S | Card/wristband login; caller ID box; buzzers | partly | Caller pop-up from phone systems: api:inbox phone webhook; inbox.test "shows who is calling" | No card or wristband login, no buzzers, no caller ID box |
 | 7.23.7 | S | Device health page, remote assistance | partly | web:pages/console/printers (ready or problem), widgets/print-problems; e2e/devices.spec | Only printers and bridge. No remote assistance. On claude/installer: health page for database, disk, clock, backups |
-| 7.23.8 | S | UPS and 4G failover guidance | missing | nothing in docs/ | All |
-| 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | missing | none | All. No hardware has been tested |
+| 7.23.8 | S | UPS and 4G failover guidance | done | web:pages/print/equipment (EN, AR, printable); docs/research/04-hardware-and-power.md; e2e/setup.spec.ts | Nobody has tried it in a venue |
+| 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | partly | what each device must be able to do, by venue type: web:pages/print/equipment; features/setup/equipment.test.ts | No device tried; no models, suppliers or prices |
 
 ## 7.24 Platform, offline, self-hosting and security
 
