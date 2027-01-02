@@ -173,6 +173,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'floor',
   'forgot-password',
   'gift-card/:branchId',
+  'treat/:branchId',
   'meal-plan/:token',
   'login',
   'print/intercompany/:id',
