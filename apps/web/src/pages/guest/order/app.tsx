@@ -142,6 +142,18 @@ export function App() {
 }
 
 type Place = Exclude<Route, { place: 'receipt' | 'bill' | 'pay' }>
+
+/**
+ * The brand whose page this is, of a kitchen that runs several. Kept for the visit, so that coming back from paying
+ * shows the same brand again.
+ */
+function brandOf(route: Place): string | null {
+  if (route.place !== 'shop') return null
+  const key = `mf.brand.${route.branch}`
+  const named = new URLSearchParams(location.search).get('brand')
+  if (named !== null) sessionStorage.setItem(key, named)
+  return sessionStorage.getItem(key)
+}
 const VISIT_KEY = 'mf.guest.visit'
 
 const startVisit = (route: Place) =>
@@ -184,7 +196,7 @@ function useVisit(route: Place) {
           if (key) history.replaceState(null, '', path)
         }
         try {
-          const [menu, state] = await Promise.all([api.menu(), api.state()])
+          const [menu, state] = await Promise.all([api.menu(brandOf(route)), api.state()])
           setLoaded({ visit, menu: menu.data, state: state.data, away: menu.copy || state.copy })
           if (route.place !== 'kiosk') rememberMenu(visit, menu.data)
         } catch (e) {
@@ -201,7 +213,7 @@ function useVisit(route: Place) {
 
   const refresh = useCallback(async () => {
     try {
-      const [state, menu] = await Promise.all([api.state(), api.menu()])
+      const [state, menu] = await Promise.all([api.state(), api.menu(brandOf(route))])
       setLoaded((now) => now && { ...now, state: state.data, menu: menu.data, away: state.copy })
     } catch (e) {
       if (e instanceof Refused && e.code === 'card_ended') setError(e)
@@ -209,7 +221,7 @@ function useVisit(route: Place) {
         setLoaded((now) => now && { ...now, state: { ...now.state, visit: 'over' } })
       }
     }
-  }, [])
+  }, [route])
 
   useEffect(() => {
     open(false)
@@ -241,7 +253,7 @@ function Ordering({
   useEffect(() => onLanguages(codes ? codes.split(',') : []), [codes, onLanguages])
   const [shopError, setShopError] = useState<unknown>(null)
   useEffect(() => {
-    if (route.place === 'shop') api.shopInfo(route.branch).then(setShop, setShopError)
+    if (route.place === 'shop') api.shopInfo(route.branch, brandOf(route)).then(setShop, setShopError)
   }, [route])
 
   const problem = error ?? shopError
@@ -397,7 +409,8 @@ function Visit({
       <header className="flex items-center gap-3">
         <Brand brand={shop?.brand ?? visit.brand} />
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold">{x.name(visit)}</h1>
+          {/* The shop says whose page this is: a brand has its own. */}
+          <h1 className="text-2xl font-bold">{x.name(shop ?? visit)}</h1>
           <p className="text-ink-soft">
             {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
             {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}

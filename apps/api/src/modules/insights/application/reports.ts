@@ -11,7 +11,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { forbidden, invalid } from '../../../platform/errors.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
 import { itemIndex } from '../../catalog/index.ts'
-import { listNames } from '../../identity/index.ts'
+import { listBrands, listNames } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
 import { holidaysOf } from '../../people/index.ts'
 import { shareOverhead } from '../domain/net-profit.ts'
@@ -247,6 +247,34 @@ const sections: Builder = async (ctx, options) => {
       (row.values[2] as number) + s.net,
     ]
     groups.set(section ?? '', row)
+  }
+  const list = columns([
+    ['qty', 'qty'],
+    ['discount', 'money'],
+    ['net', 'money'],
+  ])
+  const rows = [...groups.values()].sort(byNet)
+  return { columns: list, rows, totals: sumColumns(list, rows) }
+}
+
+/** What each brand sold, for a company that runs several from one kitchen. */
+const brands: Builder = async (ctx, options) => {
+  const brandOf = new Map((await itemIndex(ctx)).map((i) => [i.id, i.brandId]))
+  const named = new Map((await listBrands(ctx)).map((b) => [b.id, b]))
+  const groups = new Map<string, Draft>()
+  for (const s of await itemSums(ctx, options)) {
+    const brand = named.get((s.menuItemId && brandOf.get(s.menuItemId)) || '')
+    const row = groups.get(brand?.id ?? '') ?? {
+      key: brand?.id ?? '',
+      ...(brand ? { name: brand.name, nameAr: brand.nameAr } : { code: 'no_section' }),
+      values: [0, 0, 0],
+    }
+    row.values = [
+      (row.values[0] as number) + s.qty,
+      (row.values[1] as number) + s.discount,
+      (row.values[2] as number) + s.net,
+    ]
+    groups.set(brand?.id ?? '', row)
   }
   const list = columns([
     ['qty', 'qty'],
@@ -703,6 +731,7 @@ const BUILDERS: Record<ReportKind, Builder> = {
   weekdays,
   items,
   sections,
+  brands,
   channels,
   staff,
   tables,
