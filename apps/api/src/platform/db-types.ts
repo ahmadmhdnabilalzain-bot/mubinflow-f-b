@@ -3871,6 +3871,26 @@ export interface PaymentsGiftPage {
   rowNode: string | null
 }
 
+export interface PaymentsOwedRefund {
+  id: string
+  companyId: string
+  branchId: string
+  checkId: string
+  paymentIds: string[]
+  invoiceId: string
+  invoiceNumber: string
+  creditNoteId: string
+  creditNoteNumber: string
+  customer: string | null
+  reason: string
+  amountFils: number
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsPayment {
   id: string
   companyId: string
@@ -4039,6 +4059,17 @@ export interface PaymentsTestSession {
   language: Generated<string>
   successUrl: string
   cancelUrl: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsValueBuyer {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6752,6 +6783,7 @@ export interface DB {
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.giftOrder': PaymentsGiftOrder
   'payments.giftPage': PaymentsGiftPage
+  'payments.owedRefund': PaymentsOwedRefund
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
@@ -6761,6 +6793,7 @@ export interface DB {
   'payments.settlementItem': PaymentsSettlementItem
   'payments.shift': PaymentsShift
   'payments.testSession': PaymentsTestSession
+  'payments.valueBuyer': PaymentsValueBuyer
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment

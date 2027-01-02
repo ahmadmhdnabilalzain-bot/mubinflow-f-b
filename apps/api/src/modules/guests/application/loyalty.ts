@@ -182,7 +182,26 @@ export async function settleInvoice(ctx: Ctx, invoiceId: string): Promise<void> 
       sourceKey: `invoice:${invoiceId}:${card}:${credits.length}`,
       expiresOn: amount > 0 ? terms.expiresOn : null,
     })
+    if (amount < 0 || valueFils < 0) await forgive(ctx, fact.guestId, card, invoiceId, credits.length)
   }
+}
+
+/**
+ * A refund takes back no more than the guest still has: what was spent meanwhile was a reward fairly given. Written
+ * as its own entry, not tied to the invoice, so that working the invoice out again asks for nothing twice.
+ */
+async function forgive(ctx: Ctx, guestId: string, card: string, invoiceId: string, refunds: number) {
+  const held = (await balances(ctx, guestId)).find((b) => b.card === card)
+  if (!held || (held.balance >= 0 && held.valueFils >= 0)) return
+  await addEntry(ctx, {
+    guestId,
+    card,
+    kind: 'adjust',
+    amount: Math.max(0, -held.balance),
+    valueFils: Math.max(0, -held.valueFils),
+    sourceKey: `forgive:${invoiceId}:${card}:${refunds}`,
+    reason: 'Refunded after it had been used',
+  })
 }
 
 interface Card {
