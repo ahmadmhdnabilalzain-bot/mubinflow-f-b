@@ -14,10 +14,11 @@ import type { Updateable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { blockedGuests } from '../../guests/index.ts'
 import { nightOn } from '../../nightlife/index.ts'
 import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
-import { takesOnline } from '../../payments/index.ts'
+import { takesOnline, undoBookingFee } from '../../payments/index.ts'
 import {
   amountsDue,
   chooseTables,
@@ -599,6 +600,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     }
   }
   const after = await update(ctx, id, values)
+  if (input.action === 'restore' && (await runsThisBranch(ctx))) await undoBookingFee(ctx, id)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
   if (input.action === 'cancel' || input.action === 'no_show') {
     // A booking let go because it was not paid for is not one the venue called off.

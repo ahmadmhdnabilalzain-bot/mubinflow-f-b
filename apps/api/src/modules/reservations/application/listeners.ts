@@ -1,6 +1,7 @@
 import { type EventHandler, on } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
+import { undoBookingFee } from '../../payments/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
 import { noteAheadPaid, refundAhead } from './ahead.ts'
 import { settleArrival } from './booking.ts'
@@ -32,6 +33,20 @@ export const listeners: EventHandler[] = [
       .where('status', 'in', ['cancelled', 'no_show'])
       .execute()
     for (const { id, branchId } of over) await settleDeposit(ctx.inBranch(branchId), id)
+  }),
+  // Brought back in the cloud after the fee was kept here.
+  on('sync.rows_arrived', 'reservations.undo_arrived_fees', async (ctx, event) => {
+    if (event.table !== 'reservations.reservation') return
+    const back = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'branchId'])
+      .where('id', 'in', event.ids)
+      .where('status', '=', 'booked')
+      .execute()
+    for (const { id, branchId } of back) {
+      const branch = ctx.inBranch(branchId)
+      if (await runsThisBranch(branch)) await undoBookingFee(branch, id)
+    }
   }),
   on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
     if (event.table !== 'reservations.reservation') return
