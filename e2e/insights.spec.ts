@@ -77,6 +77,11 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
   ])
   expect(csv.suggestedFilename()).toMatch(/\.csv$/)
 
+  await page.goto('/reports/days?from=2026-01-01&to=2026-01-31')
+  await expect(page.getByLabel('From')).toHaveValue('2026-01-01')
+  await expect(page.getByText('Nothing sold in this period')).toBeVisible()
+  await page.goto('/reports/days')
+
   await page.getByLabel('Compare with').selectOption('week')
   await expect(page.getByText(/Arrows compare with/)).toBeVisible()
 
@@ -114,6 +119,11 @@ test('an owner changes who hears about what', async ({ page }) => {
   const rule = page.getByTestId('rule-cash_short')
   await page.getByRole('button', { name: 'Work out again' }).click()
   await expect(page.getByText(/Done: 0 documents/).first()).toBeVisible()
+  await page.getByLabel('How often').selectOption('day')
+  await page.getByRole('button', { name: 'Send this report' }).click()
+  await expect(page.getByText('Every day · Huda')).toBeVisible()
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect(page.getByText('No report is sent by itself yet.')).toBeVisible()
   await rule.getByLabel('From (AED)').fill('75')
   await rule.getByRole('button', { name: 'Save rule' }).click()
   await expect(page.getByText('Saved').first()).toBeVisible()

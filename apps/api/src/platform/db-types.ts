@@ -1554,6 +1554,21 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsReportSchedule {
+  id: string
+  companyId: string
+  report: string
+  forBranchId: string | null
+  compare: Generated<string>
+  every: 'day' | 'week' | 'month'
+  userIds: string[]
+  lastSent: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsSale {
   id: string
   companyId: string
@@ -4451,6 +4466,7 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
   'insights.screenSeen': InsightsScreenSeen
