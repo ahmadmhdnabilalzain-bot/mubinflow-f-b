@@ -27,9 +27,11 @@ for (const lang of ['en', 'ar'] as const) {
     const card = page.getByTestId('profit')
     const words =
       lang === 'en'
-        ? ['Sales', 'Ingredients', 'Wages', 'Rent and running costs', 'Fees', 'broke even']
-        : ['المبيعات', 'المكوّنات', 'الأجور', 'الإيجار والتكاليف الجارية', 'الرسوم', 'التعادل']
+        ? ['Sales', 'Ingredients', 'Wages', 'Rent and running costs', 'Fees']
+        : ['المبيعات', 'المكوّنات', 'الأجور', 'الإيجار والتكاليف الجارية', 'الرسوم']
     for (const word of words) await expect(card).toContainText(word)
+    // The time it broke even stands on the clock beside it.
+    await expect(page.getByTestId('clock')).toContainText(lang === 'en' ? 'broke even' : 'التعادل')
     await expectGoodPage(page)
   })
 }

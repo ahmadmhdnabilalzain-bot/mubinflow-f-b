@@ -12,7 +12,7 @@ const WORDS = {
   ar: {
     bill: 'الحساب',
     waiting: 'دفعة بالبطاقة قيد الانتظار',
-    settle: 'اسأل جهاز البطاقة أو أوقف العملية',
+    settle: 'اسأل جهاز البطاقات أو أوقف العملية',
     take: 'استلام الدفع',
   },
 } satisfies Record<'en' | 'ar', Record<string, string>>

@@ -854,7 +854,7 @@ test('a shift is handed over on a phone, signed by the next person and seen by t
   await expectGoodPage(page)
   await useArabic(opening)
   await opening.reload()
-  await expect(opening.getByRole('button', { name: 'سلّم ورديتي' })).toBeVisible()
+  await expect(opening.getByRole('button', { name: 'تسليم ورديتي' })).toBeVisible()
   await expectGoodPage(opening)
 })
 

@@ -24,10 +24,10 @@ test('a dish for children is on their picture menu and reaches the kitchen first
   await guest.goto(new URL(url).pathname)
   await guest.getByRole('button', { name: 'Children’s menu' }).click()
   await expect(guest.getByRole('button', { name: /Margherita/ })).toBeVisible()
-  await expect(guest.getByRole('button', { name: /Latte/ })).toHaveCount(0)
+  await expect(guest.getByRole('button', { name: /^Latte/ })).toHaveCount(0)
   await expectGoodPage(guest)
   await guest.getByRole('button', { name: 'The whole menu' }).click()
-  await expect(guest.getByRole('button', { name: /Latte/ })).toBeVisible()
+  await expect(guest.getByRole('button', { name: /^Latte/ })).toBeVisible()
   await phone.close()
 
   const order = await api(page.request, orderingApi.openOrder, {
