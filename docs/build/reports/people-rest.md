@@ -85,3 +85,18 @@ Slowest files at 197: demo 76 s, `deploy/box/install` 24 (real processes, backup
 ### Found on the integration branch and fixed here
 
 The app did not start (`implement.public` lost in the practice guard), the demo planned the rota twice, left events undelivered, and guests' pages crashed on the plan guard. The lead has since fixed some of these the same way.
+
+### Proof on the last merged code (`f1a308b1`, stage-4 at `9196f05d`)
+
+| Check | Result |
+| --- | --- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build` | pass |
+| `pnpm db:types` (fresh database) | no difference |
+| `npx vitest run` | 261 files, 2321 tests passed, 295 s |
+| `pnpm e2e --trace off` | 197 passed, 11.7 min |
+
+Still not met: `demo.test.ts` is not under 45 s. Translations are machine-made.
+
+One merge earlier (`baca026d`), `e2e/ordering.spec.ts` "a lost answer does not order twice" failed about one run in three: the wanted time stood both above the order and in the phone panel. Stage-4 has since removed the second one.
+
+A local database that ran `2551_upkeep_recover.sql` before it was edited refuses to start. The file is not on `main`, so only working copies are affected: make a new database.
