@@ -997,12 +997,25 @@ export interface FloorSectionAssignment {
   rowNode: string | null
 }
 
+export interface GuestsAppSubscription {
+  id: string
+  companyId: string
+  guestId: string
+  endpointHash: string
+  pushSealed: string
+  language: 'en' | 'ar'
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsCampaign {
   id: string
   companyId: string
   name: string
   audience: Json
-  channel: 'sms' | 'whatsapp' | 'email'
+  channel: 'sms' | 'whatsapp' | 'email' | 'app'
   messageEn: string
   messageAr: string
   sendAt: string
@@ -1038,7 +1051,7 @@ export interface GuestsConsent {
   companyId: string
   guestId: string
   purpose: 'allergy' | 'marketing'
-  channel: 'sms' | 'whatsapp' | 'email' | 'call' | null
+  channel: 'sms' | 'whatsapp' | 'email' | 'call' | 'app' | null
   granted: boolean
   at: string
   source: string
@@ -5863,6 +5876,7 @@ export interface DB {
   'floor.diningTable': FloorDiningTable
   'floor.section': FloorSection
   'floor.sectionAssignment': FloorSectionAssignment
+  'guests.appSubscription': GuestsAppSubscription
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
   'guests.consent': GuestsConsent

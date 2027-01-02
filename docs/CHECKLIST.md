@@ -24,7 +24,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 6 | 4 | 2 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
-| 7.8 Own online ordering, kiosk and phone | 8 | 0 | 6 | 2 | 0 |
+| 7.8 Own online ordering, kiosk and phone | 8 | 0 | 7 | 1 | 0 |
 | 7.9 Delivery aggregators | 9 | 3 | 6 | 0 | 0 |
 | 7.10 Own delivery and drivers | 5 | 0 | 4 | 1 | 0 |
 | 7.11 Reservations, waitlist and events | 9 | 3 | 6 | 0 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 145 | 125 | 26 | 2 |
+| **Total** | 298 | 145 | 126 | 25 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 67 | 15 | 1 |
+| Should | 148 | 65 | 68 | 14 | 1 |
 | Differentiator | 28 | 7 | 11 | 10 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -197,7 +197,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.8.4 | S | Call-centre screen: caller ID, address history, branch routing | partly | web:features/ordering/phone-panel.tsx; application/phone.ts; ordering/phone.test.ts; e2e/phone-orders.spec.ts; e2e/inbox.spec.ts | No routing to another branch; phone systems never tried for real |
 | 7.8.5 | S | Self-order kiosk with accessible height and language | partly | `/kiosk` (guest/scan.ts); guest.test.ts; e2e/guest-ordering.spec.ts, guest-rest.spec.ts (Arabic) | No accessible-height layout (only larger font); no card payment at the kiosk |
 | 7.8.6 | S | Pause or slow orders per channel | partly | `pauseShop`, `slowShop`; guest.test.ts ("slows down when the kitchen is busy"); web:features/ordering/guest-desk.tsx | No pause for table QR or kiosk (only "look" mode) |
-| 7.8.7 | S | Branded app | missing | only the staff web manifest (apps/web/public) | No guest app |
+| 7.8.7 | S | Branded app | partly | api:ordering/application/guest/app.ts, guests/application/app-offers.ts; apps/api/test/guest-app.test.ts; e2e/guest-app.spec.ts | An app installed from the browser: not tried on a real phone or push service; not in the app stores; no page showing a guest their points |
 | 7.8.8 | D | Bag inserts and next-order offers | missing | web:pages/print/guest-cards has sign-up and rating cards only | No inserts or offers |
 
 ## 7.9 Delivery aggregators

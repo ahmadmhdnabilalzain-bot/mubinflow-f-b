@@ -67,6 +67,11 @@ async function companyOf(ctx: PublicCtx, branchId: string): Promise<string> {
   return row.companyId
 }
 
+/** The address of this branch's booking page, or null when guests cannot book online. */
+export async function bookingPagePath(ctx: Ctx): Promise<string | null> {
+  return (await loadRules(ctx)).online ? `/book/${ctx.branch}` : null
+}
+
 export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVenue> {
   const companyId = await companyOf(ctx, branchId)
   return inBranch(ctx, companyId, branchId, async (c) => {

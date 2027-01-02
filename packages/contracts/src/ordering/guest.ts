@@ -100,7 +100,20 @@ export const GuestVisit = z.object({
 })
 export type GuestVisit = z.infer<typeof GuestVisit>
 
+/** What makes the shop page an app a guest can install. */
+export const GuestAppInfo = z.object({
+  /** The branch's other guest pages, which open inside the same app. */
+  bookingPath: z.string().nullable(),
+  joinPath: z.string().nullable(),
+  /** Offers as notifications, where the venue does telemarketing. The words the guest agrees to come with it. */
+  offers: z
+    .object({ publicKey: z.string(), wording: z.object({ en: z.string(), ar: z.string() }) })
+    .nullable(),
+})
+export type GuestAppInfo = z.infer<typeof GuestAppInfo>
+
 export const GuestShopInfo = z.object({
+  app: GuestAppInfo,
   name: z.string(),
   nameAr: z.string().nullable(),
   branchName: z.string(),
@@ -557,6 +570,30 @@ export const guestOrderingApi = {
     secret: true,
     params: z.object({ token: z.string().min(20).max(200) }),
     body: z.object({ email: z.email().max(200), language: Language }),
+    response: Ok,
+  }),
+  appOffers: endpoint({
+    method: 'POST',
+    path: '/guest/app/offers',
+    summary: 'Ask to be shown offers by the installed app on this phone',
+    ...guest,
+    limit: { max: 10, minutes: 10 },
+    body: z.object({
+      subscription: z.object({
+        endpoint: z.url({ protocol: /^https$/ }).max(1000),
+        keys: z.object({ p256dh: z.string().min(20).max(200), auth: z.string().min(8).max(100) }),
+      }),
+      language: Language,
+    }),
+    response: Ok,
+  }),
+  stopAppOffers: endpoint({
+    method: 'POST',
+    path: '/guest/app/offers/stop',
+    summary: 'Stop offers on this phone',
+    ...guest,
+    limit: { max: 20, minutes: 10 },
+    body: z.object({ endpoint: z.string().min(1).max(1000), language: Language }),
     response: Ok,
   }),
   rate: endpoint({

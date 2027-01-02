@@ -9,6 +9,7 @@ import { type PublicCtx, runAs } from '../../../../platform/http.ts'
 import { getBranch, getCompany } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
+import { appInfo } from './app.ts'
 import { guestBrand, lookOf } from './brand.ts'
 import { readGuestPass } from './links.ts'
 import { startVisit } from './visit.ts'
@@ -126,6 +127,7 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
     const company = await getCompany(c)
     const brand = await guestBrand(c, { channel: 'web' })
     return {
+      app: await appInfo(c),
       name: brand?.name ?? company.name,
       nameAr: brand?.nameAr ?? null,
       branchName: branch.name,

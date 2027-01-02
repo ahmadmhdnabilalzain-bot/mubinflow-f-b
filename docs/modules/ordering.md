@@ -59,6 +59,17 @@ An area is a name, a circle around the branch, or an outline the owner draws on 
 
 Settings, Guest ordering, in the cloud. The owner enters a name, adds a CNAME to our host and a TXT record that shows the name is theirs, and presses "Check now". It works while both are true: `/` and `/menu` open the shop, `/book` the booking page. **Certificate:** with `install.sh --domain`, the bundled Caddy (`deploy/Caddyfile`) fetches one on the first visit, only for names `/api/guest/domain-allowed` says yes to. Behind any other web server a certificate for the name has to be installed there. Links the system sends (receipts, bills) still use the system's own address. Not tried with a real domain.
 
+### The venue's own app
+
+A guest can install the online shop from the browser (`/order/<branch>`): "Add to your home screen" on Android, Share then "Add to Home Screen" on an iPhone.
+
+- Name, colour and icons come from the brand on sale online: `/api/guest/app/<branch>/manifest.webmanifest` and `icon-180|192|512.png`, made from the logo (a plain plate where there is none). It opens on the shop; the booking page and the loyalty sign-up open inside it.
+- `public/guest-sw.js` keeps pages, code and public pictures, never an answer of the system. Without a connection the page shows the menu that phone saw last, with its date, and offers nothing that orders or sends. The kiosk and the staff app are not part of this.
+- Offers as notifications: only where the company confirmed its telemarketing approval, only to a guest who proved their number, after reading the marketing consent and then allowing the browser. It is the marketing channel `app`: a campaign sent that way follows the same consent, sending hours, weekly most and alcohol check as the others. A phone can stop from the same button; a removed app is forgotten. The phone's push address is sealed (`guests.app_subscription`) and the cloud sends, also for a guest who signed up through a venue server.
+- **Not tried on a real phone or a real push service.** There is no page where a guest sees their points: the "loyalty card" link is the sign-up page.
+
+**Being in the app stores** is a different product step and none of it is built. It needs: a developer account for each venue, or one for MubinFlow publishing under the venues' names if the stores accept that (Apple is strict about many near-identical apps from one publisher); a wrapper (a Trusted Web Activity for Google Play, which also needs `/.well-known/assetlinks.json` on the address; a native shell for Apple, which usually refuses a bare website); push through Apple's and Google's services for the wrapper; store listings, screenshots, a privacy policy and data declarations; and a release for every store review.
+
 ### A photographed table code
 
 Sending never waits for a waiter, so by default nothing stops a photo of a code except: the session is short and ends with the bill, each phone and table has limits, the card's code can be replaced, and staff are told when a phone orders at a table nobody had opened. The owner can add one of two checks: staff open the table first, or a four-digit code of the day on the table (5 wrong tries per page, 40 per table per day). Location checks were left out: indoors they fail and guests refuse them.

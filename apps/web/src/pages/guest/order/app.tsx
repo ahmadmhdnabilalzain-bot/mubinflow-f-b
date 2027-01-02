@@ -1,7 +1,9 @@
 import type { GuestItem, GuestMenu, GuestShopInfo, GuestState, GuestVisit } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
+import { AppBar } from './app-bar.tsx'
 import { Bill, Pay } from './bill.tsx'
 import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
@@ -11,6 +13,7 @@ import { Cart } from './checkout.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
+import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
 import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
@@ -114,6 +117,7 @@ function useVisit(route: Place) {
         try {
           const [menu, state] = await Promise.all([api.menu(), api.state()])
           setLoaded({ visit, menu: menu.data, state: state.data, away: menu.copy || state.copy })
+          if (route.place !== 'kiosk') rememberMenu(visit, menu.data)
         } catch (e) {
           // The saved visit ran out: start again, once.
           if (again && e instanceof Refused && e.status === 401) return open(true)
@@ -152,6 +156,7 @@ function useVisit(route: Place) {
 
 function Ordering({ route }: { route: Place }) {
   const x = useText()
+  useGuestApp(route, x.lang)
   const { loaded, error, refresh, restart } = useVisit(route)
   const [shop, setShop] = useState<GuestShopInfo | null>(null)
   const [shopError, setShopError] = useState<unknown>(null)
@@ -160,6 +165,9 @@ function Ordering({ route }: { route: Place }) {
   }, [route])
 
   const problem = error ?? shopError
+  const seen = problem && (problem as Refused).status === 0 && route.place !== 'kiosk' ? seenMenu() : null
+  // No connection at all: what was here last, said to be that, and nothing to order with.
+  if (seen) return <OfflineMenu seen={seen} />
   if (problem) {
     const kiosk = route.place === 'kiosk' && (problem as Refused).status === 401
     return (
@@ -186,6 +194,22 @@ function Ordering({ route }: { route: Place }) {
   return <Visit {...loaded} shop={shop} refresh={refresh} restart={restart} />
 }
 
+/** The shop is the venue's app: it names itself, and the pages open again without a connection. */
+function useGuestApp(route: Place, lang: Lang) {
+  useEffect(() => {
+    if (route.place === 'shop') nameTheApp(route.branch, lang)
+  }, [route, lang])
+  useEffect(() => {
+    if (route.place === 'kiosk') return
+    // Once the page has loaded what it needs, so that all of it is kept.
+    const timer = setTimeout(
+      () => keepOpenable(route.place === 'shop' ? '/order/' : '/t/', import.meta.env.PROD),
+      1500,
+    )
+    return () => clearTimeout(timer)
+  }, [route])
+}
+
 const CART_KEY = 'mf.guest.cart'
 
 function Visit({
@@ -199,6 +223,7 @@ function Visit({
 }: Loaded & { shop: GuestShopInfo | null; refresh: () => Promise<void>; restart: () => Promise<void> }) {
   const x = useText()
   const kiosk = visit.place === 'kiosk'
+  const online = useOnline()
   useBrand(shop?.brand ?? visit.brand)
   const saved = `${CART_KEY}:${location.pathname}`
   const [cart, setCart] = useState<Chosen[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? '[]'))
@@ -230,6 +255,7 @@ function Visit({
     state.mode !== 'pay_only' &&
     !state.blocked &&
     !away &&
+    online &&
     (!closed || closed === 'hours')
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
@@ -275,7 +301,8 @@ function Visit({
           </Button>
         </div>
       )}
-      {away && <Problem>{x.t('away')}</Problem>}
+      {!online ? <Problem>{x.t('offline.now')}</Problem> : away && <Problem>{x.t('away')}</Problem>}
+      {shop && <AppBar shop={shop} known={state.known} />}
       {closed && (
         <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
       )}

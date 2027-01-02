@@ -1,6 +1,7 @@
 import { guestOrderingApi as api, phoneOrderApi, webAddressApi } from '@mubinflow/contracts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
+import { askForOffers, stopOffers } from '../application/guest/app.ts'
 import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
@@ -34,6 +35,8 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.sendReceipt, (ctx, { params, body }) => sendReceiptByLink(ctx, params.token, body))
   implement(api.kioskStart, (ctx, _input, http) => kioskStart(ctx, http))
 
+  implement(api.appOffers, (ctx, { body }) => askForOffers(ctx, body))
+  implement(api.stopAppOffers, (ctx, { body }) => stopOffers(ctx, body))
   implement(api.menu, guestMenu)
   implement(api.state, guestState)
   implement(api.send, (ctx, { body }) => sendGuestOrder(ctx, body))

@@ -1,6 +1,6 @@
 import { type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
@@ -8,6 +8,7 @@ import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { BrandArea, Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
 
 export default function BookPage() {
@@ -15,6 +16,9 @@ export default function BookPage() {
   const { branchId = '' } = useParams()
   const { lang } = useI18n()
   const venue = useApi(reservationsApi.venue, { params: { branchId } })
+  // The booking page belongs to the venue's app, beside its shop.
+  useEffect(() => nameTheApp(branchId, lang), [branchId, lang])
+  useEffect(() => void keepOpenable('/book/', import.meta.env.PROD), [])
   if (venue.error) {
     return (
       <GuestShell>

@@ -6,6 +6,7 @@ import { releaseDueTickets } from './application/kitchen.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { alertWaitingTables } from './application/waiting.ts'
+import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
@@ -66,6 +67,7 @@ export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from 
 
 export const orderingModule: AppModule = {
   name: 'ordering',
+  rawRoutes: guestAppRoutes,
   routes: (implement) => {
     orderingRoutes(implement)
     guestOrderingRoutes(implement)
