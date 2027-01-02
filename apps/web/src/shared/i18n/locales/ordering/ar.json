@@ -704,5 +704,7 @@
   "handover.here_badge": "السيارة هنا",
   "handover.here": "وصلت السيارة",
   "handover.drive_thru": "خدمة السيارات",
-  "handover.curbside": "استلام من السيارة"
+  "handover.curbside": "استلام من السيارة",
+  "errors.guest_unknown": "أكّدوا رقم جوالكم أولًا.",
+  "errors.offers_off": "العروض غير متاحة هنا."
 }
