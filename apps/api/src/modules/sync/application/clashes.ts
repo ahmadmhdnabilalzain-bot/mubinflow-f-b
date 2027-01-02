@@ -196,6 +196,8 @@ const WORDS = new Set([
   'type_paid',
   'vehicle',
   'why',
+  'layout',
+  'pays',
   'run_mode',
   'seating',
   'shape',
