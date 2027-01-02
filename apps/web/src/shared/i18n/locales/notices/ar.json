@@ -36,7 +36,7 @@
   "channel.push": "الهاتف",
   "channel.email": "البريد",
   "channel.whatsapp": "واتساب",
-  "area.catalog": "القائمة",
+  "area.catalog": "قائمة الطعام",
   "area.channels": "تطبيقات التوصيل",
   "area.insights": "تنبيهات النشاط والملخصات",
   "area.stock": "المخزون",
@@ -52,6 +52,5 @@
   "area.nightlife": "السهرات",
   "area.devices": "الطابعات والشاشات",
   "area.people": "الفريق",
-  "area.sync": "خوادم الفروع",
-  "area.catalog": "قائمة الطعام"
+  "area.sync": "خوادم الفروع"
 }
