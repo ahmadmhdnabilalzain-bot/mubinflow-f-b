@@ -1364,6 +1364,223 @@ export interface InboxVisit {
   rowNode: string | null
 }
 
+export interface InsightsAlertRule {
+  id: string
+  companyId: string
+  kind: string
+  enabled: boolean
+  threshold: number | null
+  userId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsBillPrint {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  orderId: string
+  checkId: string
+  copy: number
+  totalFils: number
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsCost {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  lineId: string | null
+  part: Generated<number>
+  menuItemId: string | null
+  channel: string | null
+  costFils: number
+  incomplete: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsDaySummary {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  madeAt: string
+  figures: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsDiscount {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  orderId: string
+  kind: string
+  value: number
+  reason: string
+  byName: string
+  approvedByName: string | null
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsDrawerCount {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  staffId: string
+  expectedFils: number
+  countedFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsIngredientPrice {
+  id: string
+  companyId: string
+  ingredientId: string
+  billId: string
+  date: string
+  unitPriceMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsSale {
+  id: string
+  companyId: string
+  branchId: string
+  doc: 'invoice' | 'credit_note'
+  invoiceId: string
+  number: string
+  businessDay: string
+  issuedAt: string
+  hour: number
+  channel: string
+  orderId: string | null
+  staffId: string | null
+  tableName: string | null
+  covers: number | null
+  replacesInvoiceId: string | null
+  reason: string | null
+  byName: string | null
+  netFils: number
+  discountFils: number
+  serviceChargeFils: number
+  municipalityFeeFils: number
+  vatFils: number
+  roundingFils: number
+  totalFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsSaleLine {
+  id: string
+  companyId: string
+  branchId: string
+  saleId: string
+  position: number
+  businessDay: string
+  channel: string
+  lineId: string
+  menuItemId: string | null
+  name: string
+  nameAr: string | null
+  type: string
+  qty: number
+  grossFils: number
+  discountFils: number
+  netFils: number
+  vatFils: number
+  vatCategory: string
+  costFils: Generated<number>
+  costed: Generated<boolean>
+  incomplete: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsScreenSeen {
+  id: string
+  companyId: string
+  branchId: string
+  deviceId: string
+  seenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsTender {
+  id: string
+  companyId: string
+  branchId: string
+  sourceType: 'sale' | 'refund'
+  sourceId: string
+  businessDay: string
+  method: string
+  amountFils: number
+  tipFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsVoid {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  orderId: string
+  menuItemId: string | null
+  name: string | null
+  nameAr: string | null
+  qty: number
+  valueFils: number
+  made: boolean
+  afterBill: boolean
+  reason: string
+  channel: string
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAccount {
   id: string
   companyId: string
@@ -3938,6 +4155,18 @@ export interface DB {
   'inbox.quickReply': InboxQuickReply
   'inbox.thread': InboxThread
   'inbox.visit': InboxVisit
+  'insights.alertRule': InsightsAlertRule
+  'insights.billPrint': InsightsBillPrint
+  'insights.cost': InsightsCost
+  'insights.daySummary': InsightsDaySummary
+  'insights.discount': InsightsDiscount
+  'insights.drawerCount': InsightsDrawerCount
+  'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.sale': InsightsSale
+  'insights.saleLine': InsightsSaleLine
+  'insights.screenSeen': InsightsScreenSeen
+  'insights.tender': InsightsTender
+  'insights.void': InsightsVoid
   'ledger.account': LedgerAccount
   'ledger.bankLine': LedgerBankLine
   'ledger.bill': LedgerBill

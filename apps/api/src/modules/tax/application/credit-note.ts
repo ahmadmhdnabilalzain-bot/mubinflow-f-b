@@ -101,7 +101,7 @@ export async function issueCreditNote(
       })),
     )
     .execute()
-  const note = creditNoteDocument(row, plan.lines, document)
+  const note = { ...creditNoteDocument(row, plan.lines, document), issuedByName: ctx.actor.name }
   await ctx.emit('tax.credit_note_issued', note)
   await ctx.audit('tax.credit_note_issued', {
     entity: 'invoice',
