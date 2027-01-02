@@ -192,7 +192,7 @@ test('several dishes change at once, and the menu goes back to how it was publis
   await panel.getByLabel('All dishes shown').check()
   await panel.getByLabel('New price (AED)').fill('30')
   await panel.getByRole('button', { name: 'Change 3 dishes now' }).click()
-  await expect(page.getByText('3 dishes changed')).toBeVisible()
+  await expect(page.getByText('3 dishes changed', { exact: true })).toBeVisible()
   await expect(page.getByRole('row', { name: /Grilled hammour.*30\.00/ })).toBeVisible()
 
   // The same again, for a day to come: it waits, and can be called off.
