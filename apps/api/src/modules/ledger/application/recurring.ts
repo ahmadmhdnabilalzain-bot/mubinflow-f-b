@@ -74,6 +74,7 @@ export async function addRecurring(ctx: Ctx, input: RecurringInput, today: strin
           vatFils: vat[i] ?? 0,
           party: input.name,
           recurringId: id,
+          transfer: input.paidNow,
         })),
       )
       .execute()
@@ -305,7 +306,13 @@ export async function stopRecurring(ctx: Ctx, id: string, today: string): Promis
 }
 
 export async function listCheques(ctx: Ctx): Promise<Cheque[]> {
-  const rows = await ctx.tx.selectFrom('ledger.cheque').selectAll().orderBy('date').orderBy('id').execute()
+  const rows = await ctx.tx
+    .selectFrom('ledger.cheque')
+    .selectAll()
+    .where('transfer', '=', false)
+    .orderBy('date')
+    .orderBy('id')
+    .execute()
   return rows.map((r) => ({
     id: r.id,
     direction: r.direction,

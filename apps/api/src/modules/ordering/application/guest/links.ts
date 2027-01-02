@@ -48,6 +48,53 @@ export async function withLink<T>(
   })
 }
 
+/** How long the code on a bill opens it. A code from yesterday asks the guest to see the staff. */
+export const PAY_LINK_HOURS = 24
+
+/**
+ * The link behind the QR code of one bill (a check, not a whole order): one part longer than an order's link, so the
+ * two are never taken for each other. `until` counts minutes since 1970 and is inside the signature.
+ */
+export async function checkPayToken(ctx: Ctx, checkId: string): Promise<{ token: string; until: string }> {
+  // On the hour, so that the code a screen shows does not change every minute.
+  const until = Math.ceil((ctx.now.getTime() / 60_000 + PAY_LINK_HOURS * 60) / 60) * 60
+  const token = [
+    pack(ctx.companyId),
+    pack(ctx.branch),
+    pack(checkId),
+    until.toString(36),
+    await macOf(ctx, 'pay', `${checkId}:${until}`),
+  ].join('.')
+  return { token, until: new Date(until * 60_000).toISOString() }
+}
+
+export const isCheckPayToken = (token: string) => token.split('.').length === 5
+
+/** Runs work where the code of one bill points. `until` is when the code stops paying, as an ISO time. */
+export async function withCheckPayLink<T>(
+  ctx: PublicCtx,
+  token: string,
+  work: (inside: Ctx, checkId: string, link: { until: string; old: boolean }) => Promise<T>,
+): Promise<T> {
+  const missing = () => notFound('Bill')
+  const parts = token.split('.')
+  const [companyId = '', branchId = '', checkId = ''] = parts.slice(0, 3).map(unpack)
+  const until = Number.parseInt(parts[3] ?? '', 36)
+  if (
+    !Number.isFinite(until) ||
+    ![companyId, branchId, checkId].every((x) => z.uuid().safeParse(x).success)
+  ) {
+    throw missing()
+  }
+  return runAs(ctx.services, { companyId, branchId, actor: SYSTEM_ACTOR }, async (inside) => {
+    const expected = Buffer.from(await macOf(inside, 'pay', `${checkId}:${until}`).catch(() => ''))
+    const given = Buffer.from(parts[4] ?? '')
+    if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw missing()
+    const at = new Date(until * 60_000)
+    return work(inside, checkId, { until: at.toISOString(), old: at <= inside.now })
+  })
+}
+
 /** A link that says who its holder is, for a while. Sent only to the guest's own number. */
 export async function guestPass(ctx: Ctx, guestId: string, minutes: number): Promise<string> {
   const until = Math.floor(ctx.now.getTime() / 60_000) + minutes

@@ -9,6 +9,7 @@ import { lateTickets, openOrders } from '../../ordering/index.ts'
 import { openDrawers } from '../../payments/index.ts'
 import { stockList } from '../../stock/index.ts'
 import { ALERT_DEFAULTS, dirhams } from '../domain/alerts.ts'
+import { hoursOfDay } from '../domain/hours.ts'
 import { branchesFor } from './access.ts'
 import { alertRules } from './alerts.ts'
 import { tradingDay } from './signals.ts'
@@ -70,11 +71,11 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
     lastWeek: { salesFils: before.netFils, orders: before.orders },
     lastWeekDayFils: wholeDay.netFils,
     profit,
-    hours: hours.rows.map((r) => ({
-      hour: r.hour,
-      salesFils: Number(r.today),
-      lastWeekFils: Number(r.before),
-    })),
+    hours: hoursOfDay(
+      hours.rows.map((r) => ({ hour: r.hour, salesFils: Number(r.today), lastWeekFils: Number(r.before) })),
+      allowed[0]?.closingHour ?? 0,
+      (hour) => ({ hour, salesFils: 0, lastWeekFils: 0 }),
+    ),
     openTables,
     drawers,
     best: { food: await pick(false)('food'), drinks: await pick(false)('drinks') },

@@ -16,6 +16,7 @@ import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
+import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
@@ -95,6 +96,7 @@ export default function PayPage() {
                   view={data}
                   coinFils={till.data?.settings.coinFils ?? 25}
                   connected={till.data?.settings.terminal === 'connected'}
+                  online={!data.practice && (till.data?.onlineEnabled ?? false)}
                   // Practice money goes into no drawer, whatever its currency.
                   foreign={data.practice ? undefined : till.data?.settings}
                   // Practice money goes into no drawer, so no shift is needed for it.
@@ -264,6 +266,7 @@ function Take({
   view,
   coinFils,
   connected,
+  online,
   foreign,
   hasShift,
   done,
@@ -272,6 +275,8 @@ function Take({
   view: PayView
   coinFils: number
   connected: boolean
+  /** The venue's payment company is connected: the guest can scan a code. */
+  online: boolean
   /** The till's settings, when it may take other currencies. */
   foreign: TillSettings | undefined
   hasShift: boolean
@@ -296,6 +301,7 @@ function Take({
   const [tendered, setTendered] = useState<number | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
   const [abroad, setAbroad] = useState(false)
+  const [scan, setScan] = useState(false)
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const [paymentId, setPaymentId] = useState(newId)
@@ -569,6 +575,11 @@ function Take({
             <Button size="lg" disabled={busy || part <= 0} onClick={startCard}>
               {t('method.card')} · <span className="num">{format.money(part + tipFils)}</span>
             </Button>
+            {online && (
+              <Button size="lg" variant="secondary" onClick={() => setScan(true)}>
+                {t('ordering:qr.show')}
+              </Button>
+            )}
             <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'gift_card' })}>
               {t('method.gift_card')}
             </Button>
@@ -612,6 +623,7 @@ function Take({
         />
       )}
 
+      {scan && <PayQrDialog checkId={view.checkId} onClose={() => setScan(false)} />}
       {passOpen && <UsePassDialog view={view} onClose={() => setPassOpen(false)} />}
       {ask && ask.method !== 'reward' && (
         <OtherMethod

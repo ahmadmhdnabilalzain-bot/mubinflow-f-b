@@ -482,6 +482,8 @@ export type AccountStatement = z.infer<typeof AccountStatement>
 
 export const AccountReceiptInput = z
   .object({
+    /** The company that was paid, where there are several. Left out: the first. */
+    entityId: Id.optional(),
     date: IsoDate,
     method: z.enum(['bank', 'cash', 'cheque']),
     amountFils: z.int().positive(),

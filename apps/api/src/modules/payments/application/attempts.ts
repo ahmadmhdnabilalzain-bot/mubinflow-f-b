@@ -1,8 +1,12 @@
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError } from '../../../platform/errors.ts'
+import { receiptAfterPayment } from '../../devices/index.ts'
 import { makeGiftCard } from './gift-online.ts'
 import { bookMoney, type Money, type Purpose, payCheck } from './money.ts'
+
+/** Starts the reference of a payment made from the code of a bill: its receipt is printed at the till. */
+export const QR_REFERENCE = 'qr:'
 
 /** A payment somebody is making: a card at the terminal, a page a guest has open, money not yet given back. */
 export const attemptRow = (ctx: Ctx, id: string) =>
@@ -74,6 +78,10 @@ export async function received(ctx: Ctx, attempt: AttemptRow): Promise<void> {
     const { invoiceId } = await payCheck(ctx, { ...money, checkId: money.checkId })
     await sql`release savepoint pay`.execute(ctx.tx)
     await ctx.tx.updateTable('payments.attempt').set({ invoiceId }).where('id', '=', attempt.id).execute()
+    // The guest paid from the code on their bill: the till prints the receipt as if it had taken the money.
+    if (invoiceId && attempt.method === 'online' && attempt.reference?.startsWith(QR_REFERENCE)) {
+      await receiptAfterPayment(ctx, { invoiceId })
+    }
     return finish(ctx, attempt, 'paid')
   } catch (error) {
     if (!(error instanceof AppError)) throw error

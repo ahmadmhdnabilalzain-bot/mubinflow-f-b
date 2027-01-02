@@ -201,3 +201,40 @@ describe('sending an order by WhatsApp', () => {
     expect(inbox.items).toMatchObject([{ name: 'Gulf Foods' }])
   })
 })
+
+describe('choosing the company that carries email', () => {
+  const smtp = {
+    provider: 'smtp',
+    fromAddress: 'orders@palm.example.com',
+    fields: { host: 'smtp.example.com', username: 'palm', password: 'secret-token' },
+  }
+
+  it('lists the companies, keeps the password sealed and asks for it again for another server', async () => {
+    const company = await t.company()
+    const save = (body: object) => company.owner.call(api.saveSending, { body: body as never })
+    const state = await save(smtp)
+    expect(state.companies.map((c) => c.id)).toContain('ses')
+    expect(state).toMatchObject({
+      provider: 'smtp',
+      values: { host: 'smtp.example.com', security: 'starttls' },
+      saved: ['password'],
+    })
+    expect(JSON.stringify(state)).not.toContain('secret-token')
+    const row = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('platform.mailAccount').selectAll().executeTakeFirstOrThrow(),
+    )
+    expect(JSON.stringify(row)).not.toContain('secret-token')
+    expect((await company.owner.call(api.channels)).email).toBe(true)
+
+    await expect(save({ ...smtp, fields: { ...smtp.fields, password: '' } })).resolves.toMatchObject({
+      saved: ['password'],
+    })
+    await expect(
+      save({ ...smtp, fields: { host: 'smtp.other.example.com', username: 'palm' } }),
+    ).rejects.toMatchObject({ code: 'key_again' })
+    await expect(save({ ...smtp, provider: 'nobody' })).rejects.toMatchObject({ code: 'unknown_company' })
+    // Half an account is not ready to send.
+    await save({ provider: 'brevo', fromAddress: smtp.fromAddress, fields: {} })
+    expect((await company.owner.call(api.channels)).email).toBe(false)
+  })
+})

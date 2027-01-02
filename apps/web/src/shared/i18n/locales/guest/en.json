@@ -315,5 +315,18 @@
   "paylink.state.expired": "This link has run out. Ask us for a new one.",
   "paylink.state.withdrawn": "This link was withdrawn. Ask us for a new one.",
   "paylink.state.closed": "There is nothing left to pay here.",
-  "error.link_closed": "This link can no longer be paid."
+  "error.link_closed": "This link can no longer be paid.",
+  "bill.share": "How much of the bill",
+  "bill.share_all": "All",
+  "error.bill_code_old": "This code is old. Please ask our staff for a new bill.",
+  "error.check_changed": "The bill was split again. Please ask our staff for the new one.",
+  "mine.save": "Done",
+  "mine.consent": "Yes, use this to prepare my food. It is health information: it is removed after my visit unless I ask to be remembered.",
+  "mine.title": "Your allergies",
+  "mine.told": "Allergic to: {list}",
+  "mine.open": "I have an allergy",
+  "bill.other_ways": "Other ways to pay",
+  "bill.mobile": "Your mobile number",
+  "error.phone_needed": "Give your UAE mobile number.",
+  "error.way_refused": "This way of paying was not accepted. Choose another, or pay our staff."
 }

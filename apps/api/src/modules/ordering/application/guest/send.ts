@@ -259,6 +259,7 @@ export async function sendGuestOrder(
   const shop = data.place === 'shop' ? await readShopOrder(ctx, visit, input.fulfilment) : null
   const known = visit.guestId ? await guestForOrder(ctx, visit.guestId) : null
   const name = input.name || (data.place === 'table' ? (visit.name ?? undefined) : undefined)
+  const stated = input.allergies ?? []
   // Only a table has an order to add to. Every online and kiosk order is its own.
   const orderId = data.place === 'table' ? at.orderId : null
   const opened = orderId === null
@@ -275,7 +276,10 @@ export async function sendGuestOrder(
     dueAt: shop?.dueAt ?? null,
     note: input.note ?? null,
     signedAs: shop?.name ?? name ?? 'Guest',
-    ...(known ? { allergic: known.allergies.map((a) => a.allergen as Allergen), avoids: known.avoids } : {}),
+    ...(known ? { avoids: known.avoids } : {}),
+    // Somebody who asked to be remembered keeps it; for anybody else it is for this visit.
+    ...(visit.guestId ? {} : { forThisVisit: stated }),
+    allergic: [...new Set([...(known?.allergies.map((a) => a.allergen as Allergen) ?? []), ...stated])],
     hold: shop?.hold,
     ...(shop?.payFirst || (data.place === 'kiosk' && (await guestSettings(ctx)).kioskPayFirst)
       ? { payBy: new Date(ctx.now.getTime() + LIMITS.payWithinMinutes * 60_000).toISOString() }
