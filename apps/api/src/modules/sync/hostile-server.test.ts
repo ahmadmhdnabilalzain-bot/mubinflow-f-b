@@ -1,0 +1,172 @@
+import type { AddressInfo } from 'node:net'
+import { identityApi, syncApi } from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { WebSocket } from 'ws'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { invoiceNumbers, sell, until } from '../../../test/two-servers.ts'
+import { readMigrations } from '../../platform/migrate.ts'
+
+/** A computer in a venue can be stolen or tampered with. This plays one that knows the protocol and its token. */
+let cloud: TestApp
+let company: TestCompany
+let other: TestCompany
+let secondBranch: string
+let token = ''
+
+beforeAll(async () => {
+  cloud = await createTestApp()
+  company = await cloud.company()
+  other = await cloud.company()
+  secondBranch = (
+    await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Second', emirate: 'AUH', venueTypes: ['cafe'] },
+    })
+  ).id
+  await cloud.app.http.listen({ port: 0, host: '127.0.0.1' })
+  await cloud.app.startBackground()
+  const { code } = await company.owner.call(syncApi.connectVenue, {
+    params: { branchId: company.branchId },
+    body: { name: 'Back office PC' },
+  })
+  const response = await node('POST', 'pair', { ...about, code })
+  token = response.json().token
+  await node('POST', 'live')
+})
+afterAll(() => cloud.close())
+
+const about = {
+  nodeId: crypto.randomUUID(),
+  version: 'test',
+  migrations: readMigrations().map((m) => m.name),
+  clock: new Date().toISOString(),
+}
+const node = (method: 'GET' | 'POST', path: string, body?: object) =>
+  cloud.app.http.inject({
+    method,
+    url: `/api/sync/node/${path}`,
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+    ...(body ? { payload: body } : {}),
+  })
+
+let sent = 0
+/** Pushes rows the way a venue does. */
+async function push(table: string, rows: Record<string, unknown>[], op: 'INSERT' | 'UPDATE' = 'INSERT') {
+  const changes = rows.map((data) => ({
+    table,
+    id: data.id,
+    op,
+    version: Date.now() * 1_000 + 9_000_000,
+    node: about.nodeId,
+    data: { ...data, row_version: Date.now() * 1_000 + 9_000_000, row_node: about.nodeId },
+  }))
+  const response = await node('POST', 'push', { from: sent, to: sent + 1, received: null, changes })
+  if (response.statusCode === 200) sent += 1
+  return response
+}
+/** A stored row as it looks on the line. */
+async function rowOf(
+  table: 'tax.invoice' | 'tax.invoice_line' | 'identity.app_user' | 'platform.counter',
+  of: TestCompany,
+) {
+  const { rows } = await cloud.as(of, ({ tx }) =>
+    sql<{
+      row: Record<string, unknown>
+    }>`select to_jsonb(t) as row from ${sql.table(table)} t order by id limit 1`.execute(tx),
+  )
+  return rows[0]?.row ?? {}
+}
+
+describe('a venue server that misbehaves', () => {
+  it('needs a token', async () => {
+    const response = await cloud.app.http.inject({ method: 'GET', url: '/api/sync/node/copy' })
+    expect(response.statusCode).toBe(401)
+  })
+
+  it('cannot write sales into another branch, and the owner sees the attempt', async () => {
+    const { number } = await sell(cloud, { ...company, branchId: secondBranch }, 5_000)
+    const invoice = await rowOf('tax.invoice', company)
+    const line = await rowOf('tax.invoice_line', company)
+    const forged = { ...invoice, id: crypto.randomUUID(), number: 'B2-000099' }
+    expect((await push('tax.invoice', [forged])).statusCode).toBe(200)
+    // A line has no branch of its own. It must not reach the other branch's invoice either.
+    expect((await push('tax.invoice_line', [{ ...line, id: crypto.randomUUID() }])).statusCode).toBe(200)
+
+    expect(await invoiceNumbers(cloud, company)).toEqual([number])
+    const lines = await cloud.as(company, ({ tx }) => tx.selectFrom('tax.invoiceLine').select('id').execute())
+    expect(lines).toHaveLength(1)
+    const seen = await company.owner.call(syncApi.listConflicts)
+    expect(seen.map((c) => [c.tableName, c.reason, c.kept])).toEqual(
+      expect.arrayContaining([
+        ['tax.invoice', 'other_branch', null],
+        ['tax.invoice_line', 'other_branch', null],
+      ]),
+    )
+  })
+
+  it('cannot touch another company', async () => {
+    const victim = await rowOf('identity.app_user', other)
+    await push('identity.app_user', [{ ...victim, name: 'Stolen' }], 'UPDATE')
+    await push('identity.app_user', [{ ...victim, company_id: company.companyId, name: 'Stolen' }], 'UPDATE')
+    const now = await rowOf('identity.app_user', other)
+    expect(now).toMatchObject({ name: victim.name, company_id: other.companyId })
+  })
+
+  it('cannot stop the cloud with nonsense on the line', async () => {
+    const { port } = cloud.app.http.server.address() as AddressInfo
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/api/sync/node/line`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+    await new Promise((resolve, reject) => socket.once('open', resolve).once('error', reject))
+    for (const nonsense of ['not json', '{"t":"answer"}', '[]', 'null', '{"t":"live","messages":[1]}']) {
+      socket.send(nonsense)
+    }
+    await until('the cloud to still see the line', async () =>
+      (await company.owner.call(syncApi.listServers)).some((s) => s.online),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(socket.readyState).toBe(WebSocket.OPEN)
+    socket.terminate()
+  })
+
+  it('gets nothing and decides nothing once it was replaced, but may deliver late sales for a while', async () => {
+    await company.owner.call(syncApi.takeBack, {
+      params: { branchId: company.branchId },
+      body: { force: true },
+    })
+    expect((await node('GET', 'copy')).json().error.code).toBe('released')
+    expect((await node('GET', `files/${crypto.randomUUID()}`)).json().error.code).toBe('released')
+    expect((await node('POST', 'live')).json().error.code).toBe('released')
+    expect((await node('GET', 'pull?after=0')).json()).toMatchObject({ state: 'replaced', changes: [] })
+
+    const user = await rowOf('identity.app_user', company)
+    expect((await push('identity.app_user', [{ ...user, name: 'Thief' }], 'UPDATE')).statusCode).toBe(200)
+    expect((await rowOf('identity.app_user', company)).name).toBe(user.name)
+
+    const invoice = await rowOf('tax.invoice', company)
+    const late = {
+      ...invoice,
+      id: crypto.randomUUID(),
+      check_id: crypto.randomUUID(),
+      branch_id: company.branchId,
+      number: 'B1-000007',
+    }
+    expect((await push('tax.invoice', [late])).statusCode).toBe(200)
+    expect(await invoiceNumbers(cloud, company)).toContain('B1-000007')
+
+    // The cloud goes on counting. A late counter must not turn the numbers back.
+    const numbers = [await sell(cloud, company, 100), await sell(cloud, company, 200)].map((i) => i.number)
+    const counter = await rowOf('platform.counter', company)
+    await push('platform.counter', [{ ...counter, branch_id: company.branchId, value: 0 }], 'UPDATE')
+    numbers.push((await sell(cloud, company, 300)).number)
+    expect(numbers.map((n) => n.slice(-1))).toEqual(['1', '2', '3'])
+    expect(new Set(numbers.map((n) => n.split('-')[0])).size).toBe(1)
+
+    const branch = (await company.owner.call(identityApi.me)).branches.find((b) => b.id === company.branchId)
+    expect(branch).toMatchObject({ runMode: 'cloud' })
+    cloud.clock.advance({ days: 31 })
+    expect((await push('tax.invoice', [{ ...late, id: crypto.randomUUID() }])).json().error.code).toBe(
+      'released',
+    )
+  })
+})

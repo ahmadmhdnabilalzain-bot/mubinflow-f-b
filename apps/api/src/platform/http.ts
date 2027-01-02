@@ -6,6 +6,7 @@ import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { json, type Tx, withCompany, withSystem } from './db.ts'
 import { AppError, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
 import { readSession, type SessionKind } from './session.ts'
 
@@ -112,6 +113,14 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   return branch
 }
 
+const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
+  max,
+  timeWindow: minutes * 60_000,
+  allowList: [],
+  keyGenerator: (request: FastifyRequest) =>
+    `${request.ip} ${(request.params as { branchId?: string }).branchId ?? ''}`,
+})
+
 export function createImplement(
   app: FastifyInstance,
   services: Services,
@@ -140,11 +149,12 @@ export function createImplement(
         const session = await readSession(services.db, request, kind, now)
         if (!session?.companyId) throw unauthenticated()
         const { actor, companyId } = session
+        if (endpoint.only === 'cloud' && (await followsCloud(services))) {
+          throw new AppError(409, 'cloud_only', 'This is done in the cloud.')
+        }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
-        if (branch?.runMode === 'venue' && services.relay) {
-          if (await services.relay(endpoint, branch, request, reply)) return reply
-        }
+        if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
         const input = parseInput(endpoint, request)
         const key = request.headers['idempotency-key']
         const repeatable =
@@ -205,6 +215,7 @@ export function createImplement(
     app.route({
       method: endpoint.method,
       url: endpoint.path,
+      ...(endpoint.limit ? { config: { rateLimit: perAddress(endpoint.limit) } } : {}),
       handler: async (request, reply) => {
         const now = services.clock.now()
         let actor: Actor | null = null
