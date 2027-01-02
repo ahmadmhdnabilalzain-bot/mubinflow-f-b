@@ -263,11 +263,12 @@ async function lockRows(ctx: Ctx, ids: readonly string[]) {
   return rows.filter((r) => !isOver(r, ctx.now))
 }
 
-async function nameOf(ctx: Ctx, id: string): Promise<string> {
+async function namesOf(ctx: Ctx, id: string): Promise<{ name: string; nameAr: string | null }> {
+  const columns = ['name', 'nameAr'] as const
   const row =
-    (await ctx.tx.selectFrom('catalog.item').select('name').where('id', '=', id).executeTakeFirst()) ??
-    (await ctx.tx.selectFrom('catalog.option').select('name').where('id', '=', id).executeTakeFirst())
-  return row?.name ?? id
+    (await ctx.tx.selectFrom('catalog.item').select(columns).where('id', '=', id).executeTakeFirst()) ??
+    (await ctx.tx.selectFrom('catalog.option').select(columns).where('id', '=', id).executeTakeFirst())
+  return row ?? { name: id, nameAr: null }
 }
 
 /**
@@ -283,9 +284,10 @@ export async function takePortions(ctx: Ctx, lines: readonly PortionLine[]): Pro
     const take = portions(total.get(id) ?? 0)
     if (take <= 0) continue
     if (row.soldOut || (row.remaining !== null && row.remaining < take)) {
-      const name = await nameOf(ctx, id)
+      const { name, nameAr } = await namesOf(ctx, id)
       throw new AppError(409, 'sold_out', `${name}: sold out`, {
         about: name,
+        aboutAr: nameAr,
         left: row.soldOut ? 0 : row.remaining,
       })
     }

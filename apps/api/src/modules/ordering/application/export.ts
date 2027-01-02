@@ -46,3 +46,17 @@ export async function lateTickets(ctx: Ctx, graceMinutes: number): Promise<{ id:
     return Date.parse(due) < limit ? [{ id: t.id, dueBy: due }] : []
   })
 }
+
+/** Guests served at tables in this branch, by business day. Counter sales carry no number of guests. */
+export async function coversByDay(ctx: Ctx, since: string): Promise<Map<string, number>> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select((eb) => ['businessDay', eb.fn.sum<string>('covers').as('covers')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', since)
+    .where('status', '!=', 'cancelled')
+    .where('practice', '=', false)
+    .groupBy('businessDay')
+    .execute()
+  return new Map(rows.map((r) => [r.businessDay, Number(r.covers ?? 0)]))
+}

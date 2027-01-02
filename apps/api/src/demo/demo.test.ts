@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
   complianceApi,
+  devicesApi,
   guestsApi,
   identityApi,
   paymentsApi,
@@ -112,4 +113,18 @@ it('records attendance that fits the rota', async () => {
 it('does nothing the second time', async () => {
   await seed()
   expect(said.at(-1)).toBe('The demo company is already there')
+})
+
+it('has practice printers with tonight’s pages and nothing waiting for a computer', async () => {
+  const huda = await owner()
+  const { peripherals } = await huda.call(devicesApi.hardware)
+  expect(peripherals.map((p) => [p.name, p.connection])).toEqual([
+    ['Counter printer', 'test'],
+    ['Kitchen printer', 'test'],
+    ['Label printer', 'test'],
+  ])
+  await t.drainEvents()
+  const recent = await huda.call(devicesApi.jobs, { query: { show: 'recent' } })
+  expect(recent.filter((job) => job.kind === 'ticket').length).toBeGreaterThan(0)
+  expect(await huda.call(devicesApi.jobs, { query: { show: 'problems' } })).toEqual([])
 })

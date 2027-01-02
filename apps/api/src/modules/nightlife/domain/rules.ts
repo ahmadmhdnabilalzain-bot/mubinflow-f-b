@@ -40,6 +40,17 @@ export function shortfallPrice(remainingFils: number, totalFils: number, lineFil
   return Math.ceil((remainingFils * lineFils) / totalFils)
 }
 
+/**
+ * What a top-up line already on the bill should now cost: more while the table is short of its minimum, less
+ * when it has ordered more since, nothing when the rest of the bill reaches the minimum on its own.
+ */
+export const topUpPrice = (
+  priceFils: number,
+  minimumFils: number,
+  totalFils: number,
+  lineFils: number,
+): number => Math.max(0, priceFils + shortfallPrice(minimumFils - totalFils, totalFils, lineFils))
+
 /** Per guest of their list who came, plus a share of what their tables spent. */
 export const commission = (
   rate: { perGuestFils: number; spendBp: number },

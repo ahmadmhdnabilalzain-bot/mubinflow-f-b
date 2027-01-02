@@ -1,4 +1,5 @@
 import {
+  complianceApi,
   floorApi,
   guestsApi,
   identityApi,
@@ -9,11 +10,12 @@ import {
 } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedTables } from '../../../test/floor-fixture.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, useTestGateway } from '../../../test/payments-fixture.ts'
 import { startOnlinePayment } from '../payments/index.ts'
-import { openOrders, placeAppOrder } from './index.ts'
+import { applyPayment, openOrders, placeAppOrder } from './index.ts'
 
 // Practise mode: nothing a trainee does may be sold, cooked from stock or booked.
 
@@ -368,5 +370,39 @@ describe('once the venue is selling', () => {
     )
     const order = await placed
     expect((await manager.call(orderingApi.order, { params: { id: order.orderId } })).practice).toBe(false)
+  })
+})
+
+describe('what a trainee must not leave behind at the floor', () => {
+  it('no ID check in the compliance log, and no table to clear', async () => {
+    const company = await t.company({ alcoholLicensed: true })
+    const menu = await seedMenu(t, company)
+    const tables = await seedTables(t, company)
+    const owner = company.owner
+    await owner.call(orderingApi.startPractice, { body: {} })
+    const order = await owner.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1] },
+    })
+    await owner.call(orderingApi.idCheck, {
+      params: { id: order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+    })
+    const view = await owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.mojito, qty: 1_000 }], send: true },
+    })
+    expect((await owner.call(complianceApi.serving)).checks).toEqual([])
+    const check = view.checks[0]
+    await t.as(company, (ctx) =>
+      applyPayment(ctx, check?.id ?? '', {
+        paymentId: id(),
+        method: 'card',
+        amountFils: check?.openFils ?? 0,
+        tipFils: 0,
+      }),
+    )
+    expect((await owner.call(orderingApi.board)).toClear).toEqual([])
+    await owner.call(orderingApi.stopPractice, { body: {} })
+    expect((await owner.call(orderingApi.board)).toClear).toEqual([])
   })
 })

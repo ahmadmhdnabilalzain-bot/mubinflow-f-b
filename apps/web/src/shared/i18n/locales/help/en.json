@@ -59,10 +59,6 @@
   "guests/marketing.first": "Make a group, then write a campaign for it.",
   "money/accounts.body": "This is for your accountant: profit and loss, balance sheet, journal and corporate tax. The books are filled by sales and expenses as they happen. Closed periods cannot be changed.",
   "money/accounts.first": "Pick the dates and open the statement you need.",
-  "money/month-end.body": "This shows what is still missing before a month can be closed. Closing cannot be undone, and entries that arrive later are counted on the day they are booked. The report for the accountant is made here.",
-  "money/month-end.first": "Choose the month and deal with what is listed.",
-  "money/customer-accounts.body": "Companies that pay later are listed with what they owe, how late it is and what they have paid. Their bills are charged to the account at the till.",
-  "money/customer-accounts.first": "Open a company to see what is overdue.",
   "money/profit.body": "See sales, what they cost and what is left over for a period. Tap a line to see what is behind it. Wages of recent days are estimated until payroll is run.",
   "money/profit.first": "Choose a period.",
   "money/budget.body": "Plan a month and compare it with what really happens as the days pass. The difference shows where to act early.",
@@ -162,5 +158,9 @@
   "my.body": "Your own shifts, hours, leave and payslips are here, with the tasks of today. You can ask to swap or take a shift.",
   "my.first": "Check today’s shift.",
   "safety.body": "Do the food safety checks that are due, record them and report incidents. Missed checks stay visible until done.",
-  "safety.first": "Do what is listed as due now."
+  "safety.first": "Do what is listed as due now.",
+  "money/customer-accounts.body": "Companies and hotels that eat now and pay later. You see what each one owes and since when. Payments close the oldest invoices first.",
+  "money/customer-accounts.first": "Add the first company and the most it may owe.",
+  "money/month-end.body": "One list of what a month still needs before it is closed. Each line leads to the page where it is put right. After closing, nothing in that month changes any more.",
+  "money/month-end.first": "Pick the month and work down the list."
 }

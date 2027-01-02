@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { loadBook } from './book.ts'
 import { ingredientIndex, listPlaces, recentUse, requirePlace } from './ingredients.ts'
+import { mergedInto } from './merged.ts'
 import { defaultPlace, lockStock, type Move, onHand, post, today } from './movements.ts'
 
 const DAILY_ITEMS = 8
@@ -159,8 +160,12 @@ async function countLines(
   const rows = await ctx.tx
     .selectFrom('stock.countLine as l')
     .innerJoin('stock.ingredient as i', 'i.id', 'l.ingredientId')
+    .leftJoin('stock.branchIngredient as b', (join) =>
+      join.onRef('b.ingredientId', '=', 'l.ingredientId').onRef('b.branchId', '=', 'l.branchId'),
+    )
     .select(['l.ingredientId', 'l.placeId', 'l.countedQty', 'l.expectedQty', 'l.countedByName', 'i.category'])
     .where('l.countId', '=', countId)
+    .orderBy('b.walkOrder', (order) => order.asc().nullsLast())
     .orderBy('i.category')
     .orderBy('i.name')
     .execute()
@@ -196,13 +201,68 @@ async function countLines(
 export async function countSheet(ctx: Ctx, id: string) {
   const count = await oneCount(ctx, id)
   const lines = (await countLines(ctx, id)).map(({ expectedQty: _, ...line }) => line)
-  return { count, places: await listPlaces(ctx), lines }
+  const merged = await mergedInto(ctx)
+  const codes = await ctx.tx.selectFrom('stock.barcode').select(['code', 'ingredientId']).execute()
+  const barcodes = codes.map((b) => ({ ...b, ingredientId: merged.get(b.ingredientId) ?? b.ingredientId }))
+  return { count, places: await listPlaces(ctx), lines, barcodes }
+}
+
+export async function arrangeShelf(ctx: Ctx, ingredientIds: readonly string[]) {
+  await ctx.lock(`stock.shelf:${ctx.branch}`)
+  const known = new Set((await ingredientIndex(ctx, [...ingredientIds])).map((i) => i.id))
+  for (const [walkOrder, ingredientId] of ingredientIds.entries()) {
+    if (!known.has(ingredientId)) throw notFound('Ingredient')
+    await ctx.tx
+      .insertInto('stock.branchIngredient')
+      .values({
+        id: sql<string>`platform.stable_id('stock.branch_ingredient', ${ctx.branch}::text, ${ingredientId}::text)`,
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        ingredientId,
+        walkOrder,
+      })
+      .onConflict((c) => c.columns(['branchId', 'ingredientId']).doUpdateSet({ walkOrder }))
+      .execute()
+  }
+  await ctx.live('stock.count')
+  return { ok: true as const }
+}
+
+export async function linkBarcode(ctx: Ctx, code: string, ingredientId: string) {
+  const [ingredient] = await ingredientIndex(ctx, [ingredientId])
+  if (!ingredient) throw notFound('Ingredient')
+  await ctx.tx
+    .insertInto('stock.barcode')
+    .values({
+      id: sql<string>`platform.stable_id('stock.barcode', ${ctx.companyId}::text, ${code}::text)`,
+      companyId: ctx.companyId,
+      code,
+      ingredientId,
+    })
+    .onConflict((c) => c.columns(['companyId', 'code']).doUpdateSet({ ingredientId }))
+    .execute()
+  await ctx.audit('stock.barcode_saved', { entity: 'ingredient', entityId: ingredientId, details: { code } })
+  await ctx.live('stock.count', { branchId: null })
+  return { ok: true as const }
+}
+
+/** What the books held on that shelf a while ago: what they hold now, less what has moved since. */
+async function heldBefore(ctx: Ctx, ingredientId: string, placeId: string, since: string): Promise<number> {
+  const moved = await ctx.tx
+    .selectFrom('stock.movement')
+    .select((eb) => eb.fn.sum<string>('qty').as('qty'))
+    .where('branchId', '=', ctx.branch)
+    .where('ingredientId', '=', ingredientId)
+    .where('placeId', '=', placeId)
+    .where('at', '>', since)
+    .executeTakeFirst()
+  return (await onHand(ctx, ingredientId, placeId)) - Number(moved?.qty ?? 0)
 }
 
 export async function enterLine(
   ctx: Ctx,
   countId: string,
-  input: { ingredientId: string; placeId: string; qty: number | null },
+  input: { ingredientId: string; placeId: string; qty: number | null; ageSeconds?: number | undefined },
 ) {
   if ((await lockCount(ctx, countId)) !== 'open') throw conflict('count_closed', 'This count is finished')
   await requirePlace(ctx, input.placeId)
@@ -211,7 +271,15 @@ export async function enterLine(
   await lockStock(ctx, [input.ingredientId])
   const values = {
     countedQty: input.qty,
-    expectedQty: input.qty === null ? null : await onHand(ctx, input.ingredientId, input.placeId),
+    expectedQty:
+      input.qty === null
+        ? null
+        : await heldBefore(
+            ctx,
+            input.ingredientId,
+            input.placeId,
+            new Date(ctx.now.getTime() - (input.ageSeconds ?? 0) * 1_000).toISOString(),
+          ),
     countedByName: input.qty === null ? null : ctx.actor.name,
   }
   await ctx.tx

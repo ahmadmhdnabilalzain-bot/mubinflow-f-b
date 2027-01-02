@@ -90,8 +90,8 @@ function toRoute(route: PageRoute): RouteObject {
     </Suspense>
   )
   const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
-  // Visitors have no account to ask about: what they may do is decided by the server alone.
-  const signedIn = route.area !== 'guest' && route.area !== 'public'
+  // Only signed-in screens know the plan. A guest's or supplier's page has nobody signed in to ask.
+  const signedIn = route.area === 'console' || route.area === 'pos' || route.area === 'print'
   const planned = signedIn && featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
   const page =
     route.venues || route.group || route.needsTables ? <ForVenue route={route}>{planned}</ForVenue> : planned

@@ -1,7 +1,13 @@
 import { type BillDraft, purchasingApi } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { BillForm, type BillFormLine, type BillStart, blankBillLine } from '@/features/purchasing/bill-form'
+import {
+  BillForm,
+  type BillFormLine,
+  type BillStart,
+  blankBillLine,
+  vatOf,
+} from '@/features/purchasing/bill-form'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, Loading, PageHeader, QueryView, useErrorText } from '@/shared/ui'
@@ -22,13 +28,18 @@ const startOf = (draft: BillDraft): BillStart => ({
       ingredientId: l.ingredientId ?? '',
       qty: l.qty,
       net: amount(l.netFils),
-      vat: amount(l.vatFils ?? 0),
-      vatTyped: true,
+      // Where the bill gives no VAT for a line, the form starts from 5% and says when the totals differ.
+      vat: l.vatFils === null ? vatOf(amount(l.netFils)) : amount(l.vatFils),
+      vatTyped: l.vatFils !== null,
       receiptLineId: l.receiptLineId,
       readLine: i,
     }),
   ),
 })
+
+/** With nothing read there is still one empty line to type into. */
+const withALine = (start: BillStart): BillStart =>
+  start.lines.length ? start : { ...start, lines: [blankBillLine()] }
 
 export default function ReadBillPage() {
   const t = useT('purchasing')
@@ -56,13 +67,18 @@ export default function ReadBillPage() {
                       {t('reading.practice_note')}
                     </p>
                   )}
+                  {d.fromFile && (
+                    <p role="note" className="rounded-card border border-line p-3 text-ink-soft">
+                      {t(d.lines.length ? 'reading.from_file' : 'reading.nothing_read')}
+                    </p>
+                  )}
                   {d.printedSupplier && !d.supplierId && (
                     <p>{t('reading.unknown_supplier', { name: d.printedSupplier })}</p>
                   )}
                   {/* A new key when the supplier changes: the lines are joined again. */}
                   <BillForm
                     key={d.supplierId ?? ''}
-                    initial={startOf(d)}
+                    initial={withALine(startOf(d))}
                     onSupplier={setSupplier}
                     onSaved={done}
                   />

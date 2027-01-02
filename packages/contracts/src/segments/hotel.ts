@@ -80,6 +80,8 @@ export const RoomPosting = z.object({
   state: z.enum(['waiting', 'sent', 'failed', 'by_hand']),
   reference: z.string().nullable(),
   problem: z.string().nullable(),
+  /** Of a package the hotel sold: billed to the hotel, never to the room. Also what is given back of it. */
+  packageBilled: z.boolean(),
 })
 export type RoomPosting = z.infer<typeof RoomPosting>
 

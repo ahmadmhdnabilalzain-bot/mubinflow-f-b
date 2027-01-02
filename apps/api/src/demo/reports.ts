@@ -8,4 +8,6 @@ export async function writeUpTheWeek(venue: DemoVenue, today: string): Promise<v
   await venue.owner.call(insightsApi.saveFees, { body: { aggregatorBp: 2_500, cardBp: 180 } })
   // The story clock does not run the night jobs, so closing time is played here.
   for (let back = 7; back >= 1; back--) await venue.as(null, (ctx) => summarise(ctx, addDays(today, -back)))
+  // The alerts those raise are handled like any other event.
+  await venue.deliver()
 }

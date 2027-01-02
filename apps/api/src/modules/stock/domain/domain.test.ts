@@ -33,6 +33,7 @@ const facts = (id: string, extra: Partial<IngredientFacts> = {}): IngredientFact
   stocked: false,
   usableBp: 10_000,
   packaging: false,
+  baseUnit: 'g',
   ...extra,
 })
 const recipe = (lines: RecipeLine[], outputQty = 1_000, scaleBp = 10_000): Recipe => ({
@@ -89,6 +90,47 @@ describe('what a sold line uses', () => {
       sauce: 240_000,
       box: 2_000,
     })
+  })
+
+  it('gives a swapped ingredient the amount of what it replaces, in that dish and size', () => {
+    const drinks: Record<string, Recipe> = {
+      'item:cappuccino': recipe([line('beans', 18_000), line('milk', 150_000)]),
+      'item:flat_white': recipe([line('beans', 18_000), line('milk', 130_000)]),
+      'item:espresso': recipe([line('beans', 18_000)]),
+      'option:large': recipe([], 1_000, 13_333),
+      'option:small': recipe([], 1_000, 7_500),
+      'option:oat': recipe([line('oat', 180_000), line('milk', 0, { mode: 'remove' })]),
+      'option:no_milk': recipe([line('milk', 0, { mode: 'remove' })]),
+      'option:lettuce': recipe([line('lettuce', 2_000), line('bun', 0, { mode: 'remove' })]),
+      'item:burger': recipe([line('bun', 1_000)]),
+    }
+    const units: Record<string, 'g' | 'ml' | 'pc'> = {
+      milk: 'ml',
+      oat: 'ml',
+      beans: 'g',
+      bun: 'pc',
+      lettuce: 'g',
+    }
+    const bar: Book = {
+      ingredient: (id) => facts(id, { baseUnit: units[id] ?? 'g' }),
+      recipe: (kind, id) => drinks[`${kind}:${id}`],
+    }
+    const cup = (menuItemId: string, options: string[], qty = 1_000) =>
+      Object.fromEntries(
+        usableQuantities(bar, {
+          menuItemId,
+          qty,
+          options: options.map((optionId) => ({ optionId, qty: 1 })),
+        }) ?? [],
+      )
+    expect(cup('cappuccino', ['large', 'oat'])).toEqual({ beans: 23_999, oat: 199_995 })
+    expect(cup('flat_white', ['small', 'oat'], 2_000)).toEqual({ beans: 27_000, oat: 195_000 })
+    // Nothing to replace: the written amount, as for a milk added to an espresso.
+    expect(cup('espresso', ['oat'])).toEqual({ beans: 18_000, oat: 180_000 })
+    // "No milk" as well takes the dairy out, not the oat drink the guest asked for.
+    expect(cup('cappuccino', ['oat', 'no_milk'])).toEqual({ beans: 18_000, oat: 150_000 })
+    // Another kind of unit is not the same amount: lettuce for a bun keeps what is written.
+    expect(cup('burger', ['lettuce'])).toEqual({ lettuce: 2_000 })
   })
 
   it('says nothing at all about dishes without a recipe', () => {

@@ -145,6 +145,55 @@ beforeEach(async () => {
 })
 
 describe('selling takes ingredients out of stock', () => {
+  it('uses as much of a swapped milk as the dish and size used of the other, in stock and in cost', async () => {
+    const company = w.company
+    const drinks = { baseUnit: 'ml' as const, category: 'drinks' }
+    const milk = await ingredient(company, { name: 'Full fat milk', ...drinks, allergens: ['milk'] })
+    const oat = await ingredient(company, { name: 'Oat drink', ...drinks, allergens: ['gluten'] })
+    // AED 6 a litre of milk, 12 of oat drink.
+    await bill(w, 'SWAP-1', [
+      [milk, 10_000_000, 6_000],
+      [oat, 10_000_000, 12_000],
+    ])
+    // The fixture's latte stands in for the cappuccino and its mojito for the flat white; Large is half as much again.
+    const cappuccino = w.menu.items.latte
+    const flatWhite = w.menu.items.mojito
+    const large = w.menu.options.Large ?? ''
+    const oatOption = w.menu.options.Oat ?? ''
+    const small = await t.as(company, async (ctx) => {
+      const of = await ctx.tx
+        .selectFrom('catalog.option')
+        .select(['groupId', 'companyId'])
+        .where('id', '=', large)
+        .executeTakeFirstOrThrow()
+      const id = ctx.newId()
+      await ctx.tx
+        .insertInto('catalog.option')
+        .values({ id, ...of, name: 'Small', position: 2 })
+        .execute()
+      return id
+    })
+    await recipe(company, 'item', cappuccino, { lines: [line(milk, 150_000)] })
+    await recipe(company, 'item', flatWhite, { lines: [line(milk, 130_000)] })
+    await recipe(company, 'option', small, { scaleBp: 7_500, lines: [] })
+    await recipe(company, 'option', oatOption, {
+      lines: [line(oat, 180_000), line(milk, 0, { mode: 'remove' })],
+    })
+    const drink = (menuItemId: string, optionIds: string[]) => ({
+      ...sold(menuItemId),
+      options: optionIds.map((optionId) => ({ optionId, qty: 1 })),
+    })
+    const lines = [drink(cappuccino, [large, oatOption]), drink(flatWhite, [small, oatOption])]
+    await emit(company, 'ordering.lines_sent', { ...about(crypto.randomUUID()), lines })
+    await t.drainEvents()
+
+    expect((await row(company, milk)).onHandQty).toBe(10_000_000)
+    // 225 ml in the large cappuccino and 97.5 ml in the small flat white.
+    expect((await row(company, oat)).onHandQty).toBe(10_000_000 - 225_000 - 97_500)
+    const costed = (await events(company, 'stock.sale_costed')).at(-1)
+    expect(costed).toMatchObject({ lines: [{ costFils: 270 }, { costFils: 117 }] })
+  })
+
   it('deducts through sizes, extras, removals and prepared items, once, and freezes the cost', async () => {
     const plain = sold(w.menu.items.margherita)
     const big = sold(w.menu.items.margherita, 2_000, ['Large', 'Extra cheese', 'No onion'])
@@ -376,6 +425,43 @@ describe('what a dish costs', () => {
 })
 
 describe('counting, waste, preparation and transfers', () => {
+  it('walks a shelf in the order set, knows printed codes, and compares a late entry with that moment', async () => {
+    const company = w.company
+    const sheetOf = async () => {
+      const { id } = await company.owner.call(api.startCount, { body: { kind: 'full' } })
+      return { id, ...(await company.owner.call(api.countSheet, { params: { id } })) }
+    }
+    const first = await sheetOf()
+    const order = [w.tomato, w.beef, w.onion]
+    await company.owner.call(api.arrangeShelf, { body: { ingredientIds: order } })
+    await company.owner.call(api.linkBarcode, {
+      params: { code: '6291001234567' },
+      body: { ingredientId: w.beef },
+    })
+    await company.owner.call(api.linkBarcode, {
+      params: { code: '6291001234567' },
+      body: { ingredientId: w.onion },
+    })
+    const sheet = await company.owner.call(api.countSheet, { params: { id: first.id } })
+    expect(sheet.lines.slice(0, 3).map((l) => l.ingredientId)).toEqual(order)
+    // The newest answer for a code stands.
+    expect(sheet.barcodes).toEqual([{ code: '6291001234567', ingredientId: w.onion }])
+
+    // Counted 9 kg ten minutes ago; 100 g was sold five minutes ago and the entry arrives only now.
+    const held = (await row(company, w.beef)).onHandQty
+    t.clock.advance({ minutes: 5 })
+    await send(company, sold(w.menu.items.margherita))
+    t.clock.advance({ minutes: 5 })
+    const place = sheet.lines.find((l) => l.ingredientId === w.beef)?.placeId ?? ''
+    await company.owner.call(api.countLine, {
+      params: { id: first.id },
+      body: { ingredientId: w.beef, placeId: place, qty: held, ageSeconds: 600 },
+    })
+    const review = await company.owner.call(api.reviewCount, { params: { id: first.id } })
+    expect(review.lines).toMatchObject([{ ingredientId: w.beef, expectedQty: held, differenceQty: 0 }])
+    await company.owner.call(api.closeCount, { params: { id: first.id }, body: { action: 'cancel' } })
+  })
+
   it('counts blind, values the difference once it is approved, and only once', async () => {
     const cook = await t.person(w.company, 'kitchen')
     const { id } = await cook.call(api.startCount, { body: { kind: 'full' } })
@@ -591,5 +677,81 @@ describe('counting, waste, preparation and transfers', () => {
       valueFils: 8_750,
       unitCostMicro: 3_500,
     })
+  })
+})
+
+describe('a bill dearer than the last three', () => {
+  it('is warned about before and after saving, with the dishes that pass the cost target', async () => {
+    const company = w.company
+    const saffron = await ingredient(company, { name: 'Saffron', category: 'dry', baseUnit: 'g' })
+    const dish = w.menu.items.latte // AED 20.00 with VAT, so AED 19.05 without.
+    await recipe(company, 'item', dish, { lines: [line(saffron, 10_000)] })
+    // Three bills at AED 400 a kilogram: 10 g cost AED 4.00, 21% of the price.
+    for (const number of ['S1', 'S2', 'S3']) await bill(w, number, [[saffron, 1_000_000, 40_000]])
+    await t.drainEvents()
+    const ask = (netFils: number) =>
+      company.owner.call(api.priceCheck, { params: { id: saffron }, query: { qty: 1_000_000, netFils } })
+    // 8% more is within the ten allowed.
+    expect(await ask(43_200)).toMatchObject({ riseBp: 800, dearer: false, dishes: [] })
+    // Double: 10 g now cost AED 8.00, 42% of the price, over the 30% target.
+    expect(await ask(80_000)).toMatchObject({
+      usualUnitCostMicro: 400_000,
+      riseBp: 10_000,
+      dearer: true,
+      dishes: [{ menuItemId: dish, costBp: 4_199, wasCostBp: 2_100 }],
+    })
+
+    await bill(w, 'S4', [[saffron, 1_000_000, 80_000]])
+    await t.drainEvents()
+    const told = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select(['kind', 'params'])
+        .where('kind', '=', 'stock.bill_dearer_dishes')
+        .execute(),
+    )
+    expect(told).toMatchObject([{ params: { name: 'Saffron', percent: 100, count: 1, dishes: 'Latte' } }])
+  })
+})
+
+describe('recipe changes that start on a day', () => {
+  it('keeps selling by the old one until then, lists them all, and never changes the past', async () => {
+    const company = w.company
+    const mint = await ingredient(company, { name: 'Mint', category: 'vegetables', baseUnit: 'g' })
+    const dish = w.menu.items.lunch
+    const save = (qty: number, effectiveFrom?: string) =>
+      recipe(company, 'item', dish, { lines: [line(mint, qty)], ...(effectiveFrom ? { effectiveFrom } : {}) })
+    const now = () => company.owner.call(api.recipe, { params: { kind: 'item', id: dish } })
+    await save(10_000)
+    await expect(save(1_000, '2026-12-31')).rejects.toMatchObject({ code: 'recipe_past' })
+    await save(30_000, '2027-01-03')
+    await save(20_000)
+    // The newest saved for today is in use; the one for the 3rd waits.
+    let detail = await now()
+    expect(detail.lines).toMatchObject([{ qty: 20_000 }])
+    expect(detail.versions.map((v) => [v.version, v.status, v.effectiveFrom])).toEqual([
+      [3, 'current', '2027-01-01'],
+      [2, 'scheduled', '2027-01-03'],
+      [1, 'old', '2027-01-01'],
+    ])
+    t.clock.advance({ days: 2 })
+    detail = await now()
+    expect(detail.version).toBe(2)
+    expect(detail.lines).toMatchObject([{ qty: 30_000 }])
+    t.clock.advance({ days: -2 })
+
+    // Called off before its day, it never applies and is not listed; what is saved today stays.
+    const withdraw = (effectiveFrom: string) =>
+      company.owner.call(api.withdrawRecipe, {
+        params: { kind: 'item', id: dish },
+        body: { effectiveFrom },
+      })
+    detail = await withdraw('2027-01-03')
+    expect(detail.versions.map((v) => v.version)).toEqual([3, 1])
+    await expect(withdraw('2027-01-03')).rejects.toMatchObject({ code: 'recipe_no_change' })
+    await expect(withdraw('2027-01-01')).rejects.toMatchObject({ code: 'recipe_no_change' })
+    t.clock.advance({ days: 2 })
+    expect((await now()).lines).toMatchObject([{ qty: 20_000 }])
+    t.clock.advance({ days: -2 })
   })
 })

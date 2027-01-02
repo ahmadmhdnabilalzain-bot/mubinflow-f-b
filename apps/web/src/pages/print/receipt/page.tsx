@@ -13,5 +13,7 @@ export default function TillReceiptPage() {
     () => void call(paymentsApi.printed, { params: { id } }).catch(() => undefined),
     [id],
   )
-  return <QueryView query={query}>{(doc) => <Receipt doc={doc} onPrinted={printed} />}</QueryView>
+  return (
+    <QueryView query={query}>{(doc) => <Receipt doc={doc} onPrinted={printed} home="/pos/till" />}</QueryView>
+  )
 }
