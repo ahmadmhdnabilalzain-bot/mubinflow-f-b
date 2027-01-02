@@ -17,7 +17,9 @@ beforeAll(async () => {
     params: { branchId: c.branchId },
     body: { channel: 'whatsapp', provider: 'test', appSecret: 'meta-app-secret', phoneNumberId: '1555' },
   })
-  const [row] = await c.owner.call(inboxApi.accounts, { params: { branchId: c.branchId } })
+  const {
+    items: [row],
+  } = await c.owner.call(inboxApi.accounts, { params: { branchId: c.branchId } })
   account = { id: row?.webhookUrl?.split('/').at(-1) ?? '', verify: row?.verifyToken ?? '' }
 })
 afterAll(() => t.close())
@@ -316,7 +318,9 @@ describe('WhatsApp', () => {
       params: { branchId: other.branchId },
       body: { channel: 'whatsapp', provider: 'meta', phoneNumberId: '999', accessToken: 'EAAG-token' },
     })
-    const [incomplete] = await other.owner.call(inboxApi.accounts, { params: { branchId: other.branchId } })
+    const {
+      items: [incomplete],
+    } = await other.owner.call(inboxApi.accounts, { params: { branchId: other.branchId } })
     expect(incomplete).toMatchObject({ missing: ['appSecret'], hasAccessToken: true })
     expect(JSON.stringify(incomplete)).not.toContain('EAAG-token')
     expect((await other.owner.call(inboxApi.settings)).channels.whatsapp).toBe(false)
@@ -359,6 +363,59 @@ describe('WhatsApp', () => {
         template: { name: 'missed_call_v1', language: { code: 'en' } },
       },
     })
+  })
+
+  it('offers no practice provider on a live system, and does not count a saved one', async () => {
+    const shop = await t.company()
+    const params = { branchId: shop.branchId }
+    const practice = { channel: 'whatsapp' as const, provider: 'test' as const, phoneNumberId: '4711' }
+    await shop.owner.call(inboxApi.saveAccount, { params, body: practice })
+    expect((await shop.owner.call(inboxApi.accounts, { params })).testAvailable).toBe(true)
+    const { config } = t.app.services
+    const was = config.env
+    config.env = 'production'
+    try {
+      const live = await shop.owner.call(inboxApi.accounts, { params })
+      expect(live.testAvailable).toBe(false)
+      expect(live.items[0]?.missing).toEqual(['provider'])
+      expect((await shop.owner.call(inboxApi.settings)).channels).toEqual({ whatsapp: false, sms: false })
+      await expect(shop.owner.call(inboxApi.saveAccount, { params, body: practice })).rejects.toMatchObject({
+        code: 'test_provider_off',
+      })
+      const { id } = await shop.owner.call(inboxApi.start, { body: { phone: '0502220099' } })
+      await expect(
+        shop.owner.call(inboxApi.reply, { params: { id }, body: { text: 'Hi' } }),
+      ).rejects.toMatchObject({ code: 'no_channel' })
+    } finally {
+      config.env = was
+    }
+  })
+
+  it('refuses an SMS address inside our own network, when typed and when sending', async () => {
+    const shop = await t.company()
+    const params = { branchId: shop.branchId }
+    const sms = (url: string) =>
+      shop.owner.call(inboxApi.saveAccount, {
+        params,
+        body: { channel: 'sms', provider: 'http', url, senderId: 'PALM', accessToken: 'key' },
+      })
+    for (const url of [
+      'https://127.0.0.1/',
+      'https://169.254.169.254/latest',
+      'https://u:p@sms.example.com/',
+    ]) {
+      await expect(sms(url)).rejects.toMatchObject({ code: 'address_refused' })
+    }
+    // Saved while it pointed outside, and pointing inside by the time of sending.
+    await sms('https://sms.example.invalid/send')
+    await t.as(shop, (ctx) =>
+      ctx.tx.updateTable('inbox.account').set({ url: 'https://10.0.0.7/send' }).execute(),
+    )
+    await t.as(shop, (ctx) => sendSignInCode(ctx, { phone: '0502220098', code: '111222', language: 'en' }))
+    await deliverOutbox(t.app.services)
+    const [thread] = (await shop.owner.call(inboxApi.threads, { query: { show: 'all' } })).items
+    const detail = await shop.owner.call(inboxApi.thread, { params: { id: thread?.id ?? '' } })
+    expect(detail.messages[0]).toMatchObject({ status: 'failed', problem: 'address_refused' })
   })
 
   it('books a table by chat with buttons, and hands over when it does not understand', async () => {
@@ -432,6 +489,16 @@ describe('phone calls', () => {
     })
     return response.statusCode
   }
+
+  it('shows somebody who hangs up and rings again once', async () => {
+    const number = { body: { phone: '0501110077' } }
+    await c.owner.call(inboxApi.incomingCall, number)
+    t.clock.advance({ seconds: 20 })
+    const { id } = await c.owner.call(inboxApi.incomingCall, number)
+    const mine = (await c.owner.call(inboxApi.ringing)).filter((x) => x.phone === '+971501110077')
+    expect(mine.map((x) => x.id)).toEqual([id])
+    t.clock.advance({ minutes: 4 })
+  })
 
   it('shows who is calling, with allergies only to those who may see them', async () => {
     const guest = await c.owner.call(guestsApi.create, {

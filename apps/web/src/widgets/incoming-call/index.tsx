@@ -28,7 +28,8 @@ export function IncomingCall() {
 function Calls() {
   const t = useT('inbox')
   const { pathname } = useLocation()
-  const ringing = useApi(inboxApi.ringing, { live: ['inbox.calls'], every: 30_000 })
+  // 'inbox' too: a booking changed or cancelled from the card shows at once.
+  const ringing = useApi(inboxApi.ringing, { live: ['inbox.calls', 'inbox'], every: 30_000 })
   const [closed, setClosed] = useState<string[]>([])
   const calls = (ringing.data ?? []).filter((c) => !closed.includes(c.id))
   if (calls.length === 0) return null

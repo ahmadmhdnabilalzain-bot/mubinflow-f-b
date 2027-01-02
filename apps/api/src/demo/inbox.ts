@@ -43,7 +43,9 @@ const REPLIES = [
 export async function talkToGuests(venue: DemoVenue, guests: DemoGuest[], today: string): Promise<void> {
   const { owner, app, clock } = venue
   const now = clock.now()
-  const [account] = await owner.call(inboxApi.accounts, { params: { branchId: venue.branchId } })
+  const {
+    items: [account],
+  } = await owner.call(inboxApi.accounts, { params: { branchId: venue.branchId } })
   const hook = new URL(account?.webhookUrl ?? '').pathname
   for (const reply of REPLIES) {
     await owner.call(inboxApi.saveReply, { params: { id: crypto.randomUUID() }, body: reply })

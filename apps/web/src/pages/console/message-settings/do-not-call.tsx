@@ -89,10 +89,10 @@ export function DoNotCallList() {
   const source = (d: DoNotCall) => t(`dnc.source.${d.source}`)
   const error = add.error ?? remove.error
   return (
-    <div className="grid max-w-3xl gap-5">
+    <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
       <p className="text-ink-soft">{t('dnc.intro')}</p>
       <Card title={t('dnc.add_title')}>
-        <div className="grid gap-4 print:hidden">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 print:hidden">
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
@@ -104,7 +104,7 @@ export function DoNotCallList() {
               label={t('dnc.number')}
               type="tel"
               dir="ltr"
-              className="min-w-48 flex-1"
+              className="min-w-40 flex-1"
               value={number}
               onChange={(e) => setNumber(e.target.value)}
             />
@@ -150,7 +150,7 @@ export function DoNotCallList() {
           items.length === 0 ? (
             <EmptyState title={t('dnc.empty')} />
           ) : (
-            <div className="grid gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p>{t('dnc.total', { count: total })}</p>
                 <span className="flex gap-2 print:hidden">

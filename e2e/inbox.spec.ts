@@ -18,7 +18,9 @@ async function venue(page: Page) {
     params: { branchId },
     body: { channel: 'whatsapp', provider: 'test', phoneNumberId: branchId.slice(-12), appSecret: 'meta' },
   })
-  const [account] = await api(page.request, inboxApi.accounts, { params: { branchId } })
+  const {
+    items: [account],
+  } = await api(page.request, inboxApi.accounts, { params: { branchId } })
   const hook = new URL(account?.webhookUrl ?? '').pathname
   let n = 0
   /** A guest writes on WhatsApp, as Meta reports it. */
@@ -115,6 +117,34 @@ test('the phone rings on the host screen, who it is appears, and a table is book
 
   await call.getByRole('button', { name: 'Close' }).click()
   await expect(call).toHaveCount(0)
+})
+
+test('the caller changes their booking, then cancels it, from the call window', async ({ page }) => {
+  const { branchId } = await venue(page)
+  await regular(page, branchId)
+  const booked = async () =>
+    (await api(page.request, reservationsApi.day, { query: { date: tomorrow() }, branchId })).reservations[0]
+  await page.goto('/host')
+  await page.getByRole('button', { name: 'Incoming call' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Caller’s number').fill('0503330001')
+  await dialog.getByRole('button', { name: 'Show who it is' }).click()
+  const call = page.getByRole('region', { name: 'Call from Yusuf Demir' })
+  const bookings = call.getByRole('list', { name: 'Bookings' })
+
+  await bookings.getByRole('button', { name: /20:00/ }).click()
+  await dialog.getByRole('button', { name: 'Change' }).click()
+  await dialog.getByRole('button', { name: '4', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(async () => (await booked())?.partySize).toBe(4)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(bookings).toContainText('4 guests')
+
+  await bookings.getByRole('button', { name: /20:00/ }).click()
+  await dialog.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(bookings).toHaveCount(0)
+  expect((await booked())?.status).toBe('cancelled')
 })
 
 test('a WhatsApp message is read, taken, answered, noted and finished', async ({ page }) => {
@@ -234,6 +264,7 @@ for (const lang of ['en', 'ar'] as const) {
       params: { id: crypto.randomUUID() },
       body: { title: 'Parking', titleAr: 'المواقف', bodyEn: 'Free after 6.', bodyAr: 'مجانية بعد 6.' },
     })
+    await api(page.request, inboxApi.addLine, { body: { name: 'Front desk', system: 'yeastar' }, branchId })
     await api(page.request, inboxApi.addDoNotCall, {
       body: { numbers: ['0505550002'], source: 'staff' },
     })
@@ -257,6 +288,8 @@ for (const lang of ['en', 'ar'] as const) {
       }
       await api(page.request, inboxApi.incomingCall, { body: { phone: '0503330001' }, branchId })
       await page.goto('/host')
+      // Rung twice by the second size, and still one caller.
+      await expect(page.getByRole('complementary').locator('section')).toHaveCount(1)
       await expect(page.getByRole('complementary')).toContainText('Yusuf Demir')
       await expectGoodPage(page)
     }

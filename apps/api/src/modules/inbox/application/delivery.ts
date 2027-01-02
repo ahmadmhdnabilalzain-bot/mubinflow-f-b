@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { protectFile, saveFile } from '../../../platform/files.ts'
 import { runAs } from '../../../platform/http.ts'
+import { RefusedAddress } from '../../../platform/outside.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
 import { markMessage } from '../../guests/index.ts'
@@ -75,7 +76,7 @@ async function planSend(ctx: Ctx, id: string): Promise<Plan> {
     }
   }
 
-  const accounts = (await accountsOf(ctx, m.branchId)).filter((a) => missingFor(a).length === 0)
+  const accounts = (await accountsOf(ctx, m.branchId)).filter((a) => missingFor(ctx, a).length === 0)
   const whatsapp = accounts.find((a) => a.channel === 'whatsapp')
   const sms = accounts.find((a) => a.channel === 'sms')
   const extra = m.extra as Extra
@@ -185,7 +186,12 @@ export async function deliverNext(services: Services): Promise<boolean> {
     )
   } catch (error) {
     services.log.warn({ err: error, message: row.id }, 'A message could not be sent')
-    const problem = error instanceof SendError ? `provider:${error.code}` : 'unknown_outcome'
+    const problem =
+      error instanceof SendError
+        ? `provider:${error.code}`
+        : error instanceof RefusedAddress
+          ? 'address_refused'
+          : 'unknown_outcome'
     await runAs(services, who, (ctx) => finish(ctx, row.id, { status: 'failed', problem }))
   }
   return true

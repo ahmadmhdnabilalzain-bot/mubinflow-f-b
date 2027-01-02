@@ -8,8 +8,10 @@ import {
   type PhoneLine,
   type PhoneSystem,
 } from '@mubinflow/contracts'
+import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
+import { checkAddressAndName, RefusedAddress } from '../../../platform/outside.ts'
 import { getBranch } from '../../identity/index.ts'
 import { stableId } from '../infrastructure/stable.ts'
 
@@ -18,8 +20,17 @@ const SETTINGS = 'inbox.settings'
 const CHANNELS = 'inbox.channels'
 
 export const inboxSettings = (ctx: Ctx) => ctx.setting(SETTINGS, InboxSettings, InboxSettings.parse({}))
-export const connectedChannels = (ctx: Ctx) =>
-  ctx.setting(CHANNELS, ConnectedChannels, { whatsapp: false, sms: false })
+/** The practice provider keeps messages here, so that they look sent and reach nobody. A live system never offers it. */
+export const testAvailable = (ctx: Ctx) => ctx.services.config.env !== 'production'
+
+const Noted = ConnectedChannels.extend({ practice: z.array(z.enum(['whatsapp', 'sms'])).default([]) })
+
+export async function connectedChannels(ctx: Ctx): Promise<ConnectedChannels> {
+  const noted = await ctx.setting(CHANNELS, Noted, { whatsapp: false, sms: false, practice: [] })
+  const real = (channel: 'whatsapp' | 'sms') =>
+    noted[channel] && (testAvailable(ctx) || !noted.practice.includes(channel))
+  return { whatsapp: real('whatsapp'), sms: real('sms') }
+}
 
 export async function saveInboxSettings(ctx: Ctx, input: InboxSettings): Promise<void> {
   await ctx.saveSetting(SETTINGS, input)
@@ -37,9 +48,9 @@ type AccountRow = {
   sealedAppSecret: string | null
 }
 
-/** What still has to be filled in before a real provider can be used. The test one needs nothing. */
-export function missingFor(a: AccountRow): MessagingAccount['missing'] {
-  if (a.provider === 'test') return []
+/** What still has to be done before an account can be used. The practice one needs nothing, where it is allowed. */
+export function missingFor(ctx: Ctx, a: AccountRow): MessagingAccount['missing'] {
+  if (a.provider === 'test') return testAvailable(ctx) ? [] : ['provider']
   const need: [MessagingAccount['missing'][number], unknown][] =
     a.channel === 'whatsapp'
       ? [
@@ -68,9 +79,12 @@ async function requireBranch(ctx: Ctx, branchId: string) {
   await getBranch(ctx.inBranch(branchId))
 }
 
-export async function listAccounts(ctx: Ctx, branchId: string): Promise<MessagingAccount[]> {
+export async function listAccounts(
+  ctx: Ctx,
+  branchId: string,
+): Promise<{ items: MessagingAccount[]; testAvailable: boolean }> {
   await requireBranch(ctx, branchId)
-  return (await accountsOf(ctx, branchId)).map((a) => ({
+  const items = (await accountsOf(ctx, branchId)).map((a) => ({
     channel: a.channel,
     provider: a.provider,
     phoneNumberId: a.phoneNumberId,
@@ -78,24 +92,36 @@ export async function listAccounts(ctx: Ctx, branchId: string): Promise<Messagin
     senderId: a.senderId,
     hasAccessToken: a.sealedAccessToken !== null,
     hasAppSecret: a.sealedAppSecret !== null,
-    missing: missingFor(a),
+    missing: missingFor(ctx, a),
     webhookUrl: a.channel === 'whatsapp' ? `${ctx.services.guestUrl()}/api/inbox/whatsapp/${a.id}` : null,
     verifyToken: a.channel === 'whatsapp' ? a.verifyToken : null,
   }))
+  return { items, testAvailable: testAvailable(ctx) }
 }
 
 async function noteChannels(ctx: Ctx, branchId: string) {
-  const ready = (await accountsOf(ctx, branchId)).filter((a) => missingFor(a).length === 0)
+  const ready = (await accountsOf(ctx, branchId)).filter((a) => missingFor(ctx, a).length === 0)
   const branch = ctx.inBranch(branchId)
   await branch.saveSetting(CHANNELS, {
     whatsapp: ready.some((a) => a.channel === 'whatsapp'),
     sms: ready.some((a) => a.channel === 'sms'),
+    practice: ready.filter((a) => a.provider === 'test').map((a) => a.channel),
   })
   await branch.live('inbox')
 }
 
 export async function saveAccount(ctx: Ctx, branchId: string, input: MessagingAccountInput): Promise<void> {
   await requireBranch(ctx, branchId)
+  if (input.provider === 'test' && !testAvailable(ctx)) {
+    throw invalid('test_provider_off', 'The practice provider is not available on a live system')
+  }
+  // Said now, while somebody is looking at it. Every call checks again.
+  if (input.channel === 'sms' && input.url) {
+    await checkAddressAndName(input.url).catch((error) => {
+      if (!(error instanceof RefusedAddress)) throw error
+      throw invalid('address_refused', 'This web address is not allowed')
+    })
+  }
   await ctx.lock(`inbox.account:${branchId}:${input.channel}`)
   const before = (await accountsOf(ctx, branchId)).find((a) => a.channel === input.channel)
   const sealed = async (given: string, kept: string | null | undefined) =>

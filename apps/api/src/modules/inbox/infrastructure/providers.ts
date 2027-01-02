@@ -1,3 +1,6 @@
+import { MAX_UPLOAD_BYTES } from '../../../platform/files.ts'
+import { callOutside } from '../../../platform/outside.ts'
+
 /** The companies that carry messages, behind one small interface each, with a test one that only remembers. */
 
 export interface Outgoing {
@@ -73,6 +76,14 @@ export function metaBody(m: Outgoing): Record<string, unknown> {
   return { ...base, type: 'text', text: { preview_url: true, body: m.text } }
 }
 
+function parsed(text: string): Record<string, unknown> {
+  try {
+    return (JSON.parse(text) ?? {}) as Record<string, unknown>
+  } catch {
+    return {}
+  }
+}
+
 async function answer(response: Response): Promise<Record<string, unknown>> {
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
@@ -86,6 +97,7 @@ async function answer(response: Response): Promise<Record<string, unknown>> {
 export function metaWhatsApp(
   account: { phoneNumberId: string; accessToken: string },
   fetcher: typeof fetch = fetch,
+  outside: typeof callOutside = callOutside,
 ): Provider {
   const auth = { authorization: `Bearer ${account.accessToken}` }
   const signal = () => AbortSignal.timeout(20_000)
@@ -107,12 +119,13 @@ export function metaWhatsApp(
       const about = await answer(
         await fetcher(`${META_API}/${encodeURIComponent(id)}`, { headers: auth, signal: signal() }),
       )
-      if (typeof about.url !== 'string' || !about.url.startsWith('https://')) return null
-      const file = await fetcher(about.url, { headers: auth, signal: signal() })
-      if (!file.ok) return null
+      if (typeof about.url !== 'string') return null
+      // Meta says where the file is. That address is taken no more on trust than one a customer typed.
+      const file = await outside(about.url, { headers: auth, maxBytes: MAX_UPLOAD_BYTES })
+      if (file.status !== 200) return null
       return {
-        data: Buffer.from(await file.arrayBuffer()),
-        mime: String(about.mime_type ?? file.headers.get('content-type') ?? 'application/octet-stream'),
+        data: file.body,
+        mime: String(about.mime_type ?? file.headers['content-type'] ?? 'application/octet-stream'),
       }
     },
   }
@@ -124,19 +137,20 @@ export function metaWhatsApp(
  */
 export function httpSms(
   account: { url: string; accessToken: string },
-  fetcher: typeof fetch = fetch,
+  outside: typeof callOutside = callOutside,
 ): Provider {
   return {
     send: async (message) => {
-      const data = await answer(
-        await fetcher(account.url, {
-          method: 'POST',
-          headers: { authorization: `Bearer ${account.accessToken}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ from: message.sender, to: message.to, text: message.text }),
-          redirect: 'error',
-          signal: AbortSignal.timeout(20_000),
-        }),
-      )
+      // The restaurant typed this address in.
+      const response = await outside(account.url, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${account.accessToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ from: message.sender, to: message.to, text: message.text }),
+      })
+      const data = parsed(response.body.toString())
+      if (response.status < 200 || response.status >= 300) {
+        throw new SendError(String(response.status), 'The SMS provider refused the message')
+      }
       return { providerId: String(data.id ?? data.messageId ?? crypto.randomUUID()) }
     },
   }

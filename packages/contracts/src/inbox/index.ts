@@ -216,7 +216,7 @@ export const MessagingAccount = z.object({
   hasAccessToken: z.boolean(),
   hasAppSecret: z.boolean(),
   /** What still has to be filled in before it works. */
-  missing: z.array(z.enum(['phoneNumberId', 'accessToken', 'appSecret', 'url', 'senderId'])),
+  missing: z.array(z.enum(['provider', 'phoneNumberId', 'accessToken', 'appSecret', 'url', 'senderId'])),
   webhookUrl: z.string().nullable(),
   verifyToken: z.string().nullable(),
 })
@@ -476,7 +476,7 @@ export const inboxApi = {
     access: 'inbox.settings',
     only: 'cloud',
     params: z.object({ branchId: Id }),
-    response: z.array(MessagingAccount),
+    response: z.object({ items: z.array(MessagingAccount), testAvailable: z.boolean() }),
   }),
   saveAccount: endpoint({
     method: 'PUT',

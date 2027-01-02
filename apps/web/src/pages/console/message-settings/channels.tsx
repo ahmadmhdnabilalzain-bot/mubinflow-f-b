@@ -6,6 +6,7 @@ import {
   type MessagingChannel,
 } from '@mubinflow/contracts'
 import { useState } from 'react'
+import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -25,37 +26,70 @@ import {
 const LIVE = ['inbox']
 
 export function Channels() {
-  const { branch } = useSession()
-  const accounts = useApi(inboxApi.accounts, { params: { branchId: branch.id }, live: LIVE })
+  // The keys of WhatsApp and SMS are kept in the cloud. A venue's own server says so and points there.
+  const venue = useVenueLink()
   const settings = useApi(inboxApi.settings, { live: LIVE })
   return (
     <div className="grid max-w-3xl gap-5">
-      <QueryView query={accounts}>
-        {(list) => (
-          <>
-            {(['whatsapp', 'sms'] as const).map((channel) => (
-              <AccountCard
-                key={channel}
-                channel={channel}
-                account={list.find((a) => a.channel === channel) ?? null}
-              />
-            ))}
-          </>
-        )}
-      </QueryView>
+      {venue ? <InTheCloud cloudUrl={venue.cloudUrl} /> : <Accounts />}
       <QueryView query={settings}>{(data) => <Behaviour saved={data.settings} />}</QueryView>
     </div>
   )
 }
 
-function AccountCard({ channel, account }: { channel: MessagingChannel; account: MessagingAccount | null }) {
+function InTheCloud({ cloudUrl }: { cloudUrl: string | null }) {
+  const t = useT('inbox')
+  return (
+    <Card title={t('settings.tab.channels')}>
+      <p className="mb-3 text-ink-soft">{t('account.venue')}</p>
+      {cloudUrl && (
+        <a className="text-brand underline" href={`${cloudUrl}/settings/messages`}>
+          {t('account.open_cloud')}
+        </a>
+      )}
+    </Card>
+  )
+}
+
+function Accounts() {
+  const { branch } = useSession()
+  const accounts = useApi(inboxApi.accounts, { params: { branchId: branch.id }, live: LIVE })
+  return (
+    <QueryView query={accounts}>
+      {({ items, testAvailable }) => (
+        <>
+          {(['whatsapp', 'sms'] as const).map((channel) => (
+            <AccountCard
+              key={channel}
+              channel={channel}
+              testAvailable={testAvailable}
+              account={items.find((a) => a.channel === channel) ?? null}
+            />
+          ))}
+        </>
+      )}
+    </QueryView>
+  )
+}
+
+function AccountCard({
+  channel,
+  account,
+  testAvailable,
+}: {
+  channel: MessagingChannel
+  account: MessagingAccount | null
+  testAvailable: boolean
+}) {
   const t = useT('inbox')
   const { branch } = useSession()
   const errorText = useErrorText('inbox')
   const toast = useToast()
-  const [provider, setProvider] = useState<string>(
+  // A practice account saved elsewhere is shown as the real one still to be filled in.
+  const [chosen, setProvider] = useState<string>(
     account?.provider ?? (channel === 'whatsapp' ? 'meta' : 'http'),
   )
+  const provider = chosen === 'test' && !testAvailable ? (channel === 'whatsapp' ? 'meta' : 'http') : chosen
   const [phoneNumberId, setPhoneNumberId] = useState(account?.phoneNumberId ?? '')
   const [url, setUrl] = useState(account?.url ?? '')
   const [senderId, setSenderId] = useState(account?.senderId ?? '')
@@ -122,7 +156,7 @@ function AccountCard({ channel, account }: { channel: MessagingChannel; account:
             channel === 'whatsapp'
               ? { value: 'meta', label: t('account.meta') }
               : { value: 'http', label: t('account.http') },
-            { value: 'test', label: t('account.test') },
+            ...(testAvailable ? [{ value: 'test', label: t('account.test') }] : []),
           ]}
           hint={real ? '' : t('account.test_hint')}
         />

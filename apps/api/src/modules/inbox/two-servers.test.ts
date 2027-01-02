@@ -21,7 +21,9 @@ beforeAll(async () => {
     params: { branchId: company.branchId },
     body: { channel: 'whatsapp', provider: 'test', phoneNumberId: '1555', appSecret: 'meta' },
   })
-  const [row] = await cloud.call(inboxApi.accounts, { params: { branchId: company.branchId } })
+  const {
+    items: [row],
+  } = await cloud.call(inboxApi.accounts, { params: { branchId: company.branchId } })
   account = row?.webhookUrl?.split('/').at(-1) ?? ''
   line = await cloud.call(inboxApi.addLine, { body: { name: 'Front desk', system: 'generic' } })
   await servers.connect()

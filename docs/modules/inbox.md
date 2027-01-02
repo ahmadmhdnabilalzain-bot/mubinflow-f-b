@@ -24,11 +24,13 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
   - 3CX: header `x-mf-key: <secret>`, body `{ number, type: Ringing|Inbound|Missed|Notanswered, startTime?, durationSeconds?, callId?, recordingUrl? }`, as a CRM template would send it.
   - Yeastar: `x-signature` (base64 HMAC-SHA256 of the body), call state events (type 30011).
 - A recording's address is kept only when the branch switches that on.
+- An address somebody outside typed or answered with (the SMS gateway, Meta's file links) is called only through `platform/outside.ts`: https, public addresses only, checked as the socket connects, no redirects, limits on time and size. Other packages use the same.
+- The practice provider `test` exists only outside production. A saved one counts as not connected on a live system.
 
 ## With a server in the venue
 
 - Conversations travel both ways. The venue writes, the cloud sends and reports back.
-- WhatsApp and SMS keys never reach the venue computer, and are changed in the cloud.
+- WhatsApp and SMS keys never reach the venue computer, and are changed in the cloud: the venue's settings page says so and links there. Phone systems, wording, replies and the do-not-call list are on both.
 - A phone system in the building can post to the venue server, so calls show without internet.
 
 ## Open
@@ -40,4 +42,5 @@ Screens: `/inbox`, `/settings/messages`, and the call window on every screen of 
 - Guests are not asked for feedback by message after a visit.
 - WhatsApp ordering, address history and routing a call to another branch are not built.
 - "Order ready" goes only when a guest is on the order.
+- Booking by chat is tested against the database, not in a browser (there is no guest's phone to drive).
 - A forgotten guest's messages are deleted, but the files of pictures they sent stay stored.

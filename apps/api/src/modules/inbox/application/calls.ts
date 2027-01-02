@@ -213,7 +213,9 @@ export async function ringingCalls(ctx: Ctx): Promise<Call[]> {
     where m.branch_id = ${ctx.branch} and m.channel = 'call' and m.status in ('ringing', 'answered') and m.at > ${since}
     order by m.at desc limit 5`.execute(ctx.tx)
   const calls: Call[] = []
-  for (const row of rows) {
+  // Somebody who hangs up and rings again is one caller: the newest call is shown.
+  const latest = rows.filter((row, i) => rows.findIndex((other) => other.threadId === row.threadId) === i)
+  for (const row of latest) {
     calls.push({
       id: row.id,
       phone: row.phone,
