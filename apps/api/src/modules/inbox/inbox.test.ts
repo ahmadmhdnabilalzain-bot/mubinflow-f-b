@@ -606,7 +606,7 @@ describe('looking after a conversation', () => {
     const { thread } = await threadOf(phone)
     const handle = (body: Parameters<typeof c.owner.call<typeof inboxApi.handle>>[1]) =>
       c.owner.call(inboxApi.handle, { params: { id: thread.id }, ...body })
-    const [me] = await c.owner.call(inboxApi.colleagues)
+    const me = (await c.owner.call(inboxApi.colleagues)).find((person) => person.name === 'Owner')
     await handle({ body: { action: 'assign', userId: me?.id ?? null } })
     expect((await threadOf(phone)).thread.assigneeName).toBe('Owner')
     await c.owner.call(inboxApi.note, { params: { id: thread.id }, body: { text: 'Call him after six' } })
