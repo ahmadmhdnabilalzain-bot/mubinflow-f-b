@@ -479,5 +479,6 @@
   "audit.containers_returned": "Gave containers back",
   "audit.containers_missing": "Wrote off missing containers",
   "audit.containers_settled": "Container deposit paid back",
-  "notice.returnables_due": "{count} × {name} should go back to {supplier}"
+  "notice.returnables_due": "{count} × {name} should go back to {supplier}",
+  "errors.einvoice_other_company": "This e-invoice is for another of your companies. Open a branch of that company to enter it."
 }

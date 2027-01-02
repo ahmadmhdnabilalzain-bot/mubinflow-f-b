@@ -331,5 +331,6 @@
   "vat.ask_margin": "After box 14 the portal asks yes or no questions, such as whether you used the profit margin scheme (for reselling second-hand goods) or want excess tax refunded. Some call these box 15. Nothing here answers them: ask your tax agent.",
   "invoices.service": "Service charge",
   "invoices.fee": "Municipality fee",
-  "invoices.rounding": "Cash rounding"
+  "invoices.rounding": "Cash rounding",
+  "errors.einvoice_other_company": "This e-invoice is for another of your companies. Open a branch of that company to enter it."
 }

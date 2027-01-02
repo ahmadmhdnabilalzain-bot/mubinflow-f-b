@@ -52,6 +52,14 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 - What the hotel owes: its account is chosen on the room charges page; the statement has a month to pick, and the payment is recorded on the account.
 - Option names in Arabic on the invoice were fixed before the audit's commit was made current; `e2e/tax.spec.ts` checks it.
 
+## Added on stage-5
+
+- Rebates a supplier gives are booked: off the cost of sales, off what is owed or into the bank, with the VAT given back.
+- Audit 3: the unit price on paper holds size and extras; a new expense gets the open business day; the invoices Excel shows service charge, fee and rounding.
+- Several companies: statements are per company, and an e-invoice is booked only under the company it is for.
+- Room charges made before the hotel's account was chosen are shown and can be put on it.
+- The VAT page says that box 2 and the questions after box 14 ("box 15") are for a tax agent. The official guide could not be opened.
+
 ## 4. Not done
 
 | Item                                                        | Why                                                                                                                                                                                                                     |

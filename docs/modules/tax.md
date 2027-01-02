@@ -3,6 +3,7 @@
 **Does:** tax invoices, credit notes, charges per branch with a start date, bilingual A4 and 80 mm documents, invoice list, VAT return with drill-down and filing, fee statement per month, e-invoicing queue, audit file.
 
 **Decisions**
+
 - Refunds are credit notes only. Two refunds at once queue on a named lock, and can never exceed the invoice.
 - A wrong buyer is corrected by a credit note plus a new invoice that carries `replacesInvoiceId`. Stock must not be deducted again for it.
 - A company without a TRN is not VAT registered: no VAT on its sales.
@@ -10,12 +11,14 @@
 - Money going back to a guest is the payments module's work.
 
 **With a server in the venue**
+
 - The venue sells, refunds, reissues and prints for its own branch offline. VAT returns, audit file and e-invoicing pages are cloud only.
 - The venue only queues e-invoices. The cloud sends them after they arrive.
 - Documents that arrive for a filed period go into the next return. Both returns say so.
 - Charge settings belong to the branch and are changed on its server. The cloud passes the request on, and refuses while the venue is offline.
 
 **Open**
+
 - E-invoicing has a test provider only. A real accredited provider implements `EInvoiceProvider`. Never tried against a real one.
 - The audit file (FAF) layout and the VAT return boxes were checked against second-hand copies only, see below.
 - Imports and reverse charge: said on the supplier bill. Box 6 (goods), 3 (services and reverse charge), 7 (credits on imports), 10 (claimed). Box 6 must still be compared with what customs reports. A business without a TRN declares nothing.
@@ -36,26 +39,27 @@ The field list used for paths and cardinality is an unofficial transcription (PI
 
 Gaps, term by term:
 
-| Term | Gap |
-|---|---|
-| IBT-007 VAT point date | Not sent when the supply day differs from the issue day (reissued invoices) |
-| IBT-186 exemption reason | Not known to the system: a document with exempt lines is held as "incomplete" |
-| BTAE-02 transaction type | Always 00000000: free zone, deemed supply, margin, summary, continuous, agent, e-commerce, export are not supported |
-| BTAE-03 credit reason | Only A (cancelled) or C (amount changed). Not asked from the person |
-| IBT-008, 073, 074 periods | No summary or periodic invoices |
-| IBT-005 currency, BTAE-04 | AED only |
-| BTAE-15/18 registration type | Trade licence only, no passport or Emirates ID for a buyer |
-| BTAE-09 reverse charge | Not supported |
-| IBT-158 HS and service code | One code for everything sold, not per dish |
-| IBT-147 price discount | Always 0: discounts are already inside the price |
-| IBT-130 unit | C62 and GRM only |
-| Used equipment | Its sale has a printed tax invoice but is not sent as an e-invoice |
-| Self-billing | Not supported |
+| Term                         | Gap                                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| IBT-007 VAT point date       | Not sent when the supply day differs from the issue day (reissued invoices)                                         |
+| IBT-186 exemption reason     | Not known to the system: a document with exempt lines is held as "incomplete"                                       |
+| BTAE-02 transaction type     | Always 00000000: free zone, deemed supply, margin, summary, continuous, agent, e-commerce, export are not supported |
+| BTAE-03 credit reason        | Only A (cancelled) or C (amount changed). Not asked from the person                                                 |
+| IBT-008, 073, 074 periods    | No summary or periodic invoices                                                                                     |
+| IBT-005 currency, BTAE-04    | AED only                                                                                                            |
+| BTAE-15/18 registration type | Trade licence only, no passport or Emirates ID for a buyer                                                          |
+| BTAE-09 reverse charge       | Not supported                                                                                                       |
+| IBT-158 HS and service code  | One code for everything sold, not per dish                                                                          |
+| IBT-147 price discount       | Always 0: discounts are already inside the price                                                                    |
+| IBT-130 unit                 | C62 and GRM only                                                                                                    |
+| Used equipment               | Its sale has a printed tax invoice but is not sent as an e-invoice                                                  |
+| Self-billing                 | Not supported                                                                                                       |
 
 ## Several companies (7.17.5)
 
 One company of the product may sell through several companies, each with a TRN. The first is the company itself (its id, its details); the others are `identity.legal_entity`. A branch belongs to one from a day on (`identity.branch_entity`), never a day in the past. `entityAt(ctx, branchId, day)` answers which.
 
+- A supplier e-invoice is booked only at a branch of the company it is addressed to. An account's statement is per company: what that company charged, less what was placed against those charges.
 - Every document keeps the company it was written under (`seller.entityId` on invoices, `legal_entity_id` elsewhere, null for the company itself), so a move changes nothing issued. A credit note and a reissue stay with the original's.
 - Each company has its own number series in a branch. The cloud reserves it when the branch is moved, so a venue's own server never chooses one.
 - The VAT return, filed periods and audit file are per company, or one for a tax group. VAT is never added over two TRNs otherwise.
@@ -63,4 +67,3 @@ One company of the product may sell through several companies, each with a TRN. 
 - Profit and loss and the audit journal can be told apart by company. Balance sheet, trial balance and cash flow are for the business as a whole.
 
 Open: the ledger does not post the VAT or the debt of a transfer between companies (the accountant does); a transfer is valued at cost, not a transfer price; payroll and wage files, purchase orders, house-account statements and e-invoicing settings are still of the company as a whole.
-

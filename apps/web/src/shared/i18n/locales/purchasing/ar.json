@@ -479,5 +479,6 @@
   "audit.containers_returned": "أُرجعت عبوات",
   "audit.containers_missing": "شُطبت عبوات مفقودة",
   "audit.containers_settled": "استُرد عربون عبوات",
-  "notice.returnables_due": "{count} × {name} يجب إرجاعها إلى {supplier}"
+  "notice.returnables_due": "{count} × {name} يجب إرجاعها إلى {supplier}",
+  "errors.einvoice_other_company": "هذه الفاتورة الإلكترونية موجهة إلى شركة أخرى من شركاتك. افتح فرعاً تابعاً لها لإدخالها."
 }

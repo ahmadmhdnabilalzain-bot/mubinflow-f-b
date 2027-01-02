@@ -1,15 +1,20 @@
-import { identityApi, ledgerApi, stockApi, taxApi } from '@mubinflow/contracts'
+import { identityApi, ledgerApi, paymentsApi, purchasingApi, stockApi, taxApi } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { seedMenu } from '../../../test/menu-fixture.ts'
+import { counterOrder } from '../../../test/payments-fixture.ts'
 import { sell } from '../../../test/two-servers.ts'
+import { TestEInvoiceProvider, useEInvoiceProvider } from './infrastructure/einvoice-provider.ts'
 
 const TRN_A = '100000000000003'
 const TRN_B = '100000000000013'
 const GROUP_TRN = '100000000000023'
 
 let t: TestApp
+const provider = new TestEInvoiceProvider()
 beforeAll(async () => {
+  useEInvoiceProvider(provider)
   t = await createTestApp()
 })
 afterAll(() => t.close())
@@ -194,5 +199,107 @@ describe('two companies in two emirates', () => {
     await dubai.owner.call(taxApi.saveTaxGroup, { body: { answer: 'group', trn: GROUP_TRN, members } })
     expect((await returnOf(dubai.companyId)).documents).toEqual([])
     expect((await dubai.owner.call(taxApi.intercompany)).documents.every((d) => d.disregarded)).toBe(true)
+  })
+})
+
+describe('accounts and supplier e-invoices with two companies', () => {
+  it('give each company its own statement of what an account owes it', async () => {
+    const { dubai, sharjah, second } = await twoCompanies()
+    await move(dubai, sharjah.branchId, second)
+    await t.drainEvents()
+    const accountId = crypto.randomUUID()
+    await dubai.owner.call(ledgerApi.saveHouseAccount, {
+      params: { id: accountId },
+      body: { name: 'Marina Hotel', limitFils: null, termsDays: 30, blocked: false },
+    })
+    await dubai.owner.call(ledgerApi.addOpeningCharge, {
+      params: { id: accountId },
+      body: { number: 'OLD-1', date: addDays(today(), -10), amountFils: 4_000 },
+    })
+    const menu = await seedMenu(t, dubai)
+    const bill = await counterOrder(sharjah.owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    await sharjah.owner.call(paymentsApi.pay, {
+      params: { id: bill.checkId },
+      body: {
+        paymentId: crypto.randomUUID(),
+        method: 'house_account',
+        amountFils: bill.totalFils,
+        accountId,
+        detail: 'Marina Hotel',
+      },
+    })
+    await t.drainEvents()
+
+    const of = (entityId?: string) =>
+      dubai.owner.call(ledgerApi.accountStatement, {
+        params: { id: accountId },
+        query: entityId ? { entityId } : {},
+      })
+    const first = await of()
+    expect(first.seller).toMatchObject({ legalName: 'Palm LLC', trn: TRN_A })
+    expect(first.companies.map((c) => c.id)).toEqual([dubai.companyId, second])
+    expect([first.closingFils, first.account.owedFils]).toEqual([4_000, 4_000])
+    const other = await of(second)
+    expect(other.seller).toMatchObject({ legalName: 'Palm Sharjah LLC', trn: TRN_B })
+    expect([other.closingFils, other.account.owedFils]).toEqual([bill.totalFils, bill.totalFils])
+
+    // Money pays the oldest invoice first, and comes off the statement of the company whose invoice it was.
+    await dubai.owner.call(ledgerApi.receiveFromAccount, {
+      params: { id: accountId },
+      body: { method: 'bank', amountFils: 5_000, date: today() },
+    })
+    expect((await of()).closingFils).toBe(0)
+    expect((await of(second)).closingFils).toBe(bill.totalFils - 1_000)
+  })
+
+  it('book a supplier e-invoice only under the company it is addressed to', async () => {
+    const { dubai, sharjah, second } = await twoCompanies()
+    await move(dubai, sharjah.branchId, second)
+    await t.drainEvents()
+    await dubai.owner.call(taxApi.saveEInvoiceSettings, {
+      body: {
+        enabled: true,
+        licenceAuthority: 'Dubai Economy',
+        itemType: 'S',
+        itemCode: '996331',
+        providerAppointedOn: today(),
+        tin: null,
+        iban: null,
+      },
+    })
+    const supplierId = crypto.randomUUID()
+    await dubai.owner.call(purchasingApi.saveSupplier, {
+      params: { id: supplierId },
+      body: { name: 'Fresh Farms', trn: '100000000000103' },
+    })
+    provider.inbox.set(TRN_B, [
+      {
+        providerId: 'to-sharjah',
+        supplierName: 'Fresh Farms LLC',
+        supplierTrn: '100000000000103',
+        number: 'FF-1',
+        date: today(),
+        netFils: 10_000,
+        vatFils: 500,
+        totalFils: 10_500,
+        data: {},
+      },
+    ])
+    await dubai.owner.call(taxApi.checkIncoming)
+    const [incoming] = await dubai.owner.call(taxApi.listIncoming)
+    const bill = (at: TestCompany) =>
+      at.owner.call(purchasingApi.postBill, {
+        body: {
+          supplierId,
+          number: 'FF-1',
+          date: today(),
+          einvoiceId: incoming?.id as string,
+          lines: [{ account: 'cleaning', description: 'Hood', netFils: 10_000, vatFils: 500 }],
+        },
+      })
+    await expect(bill(dubai)).rejects.toMatchObject({ code: 'einvoice_other_company' })
+    expect(await dubai.owner.call(purchasingApi.bills)).toHaveLength(0)
+    await bill(sharjah)
+    expect(await sharjah.owner.call(purchasingApi.bills)).toHaveLength(1)
   })
 })

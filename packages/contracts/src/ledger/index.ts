@@ -469,6 +469,8 @@ export const AccountStatement = z.object({
     legalNameAr: z.string().nullable(),
     trn: z.string().nullable(),
   }),
+  /** The companies to choose between. Empty while the business is one company. */
+  companies: z.array(z.object({ id: Id, name: z.string() })),
   from: IsoDate,
   to: IsoDate,
   openingFils: z.int(),
@@ -1146,7 +1148,8 @@ export const ledgerApi = {
     summary: 'Statement of one account',
     access: 'ledger.receivables',
     params: IdParams,
-    query: z.object({ from: IsoDate.optional(), to: IsoDate.optional() }),
+    // Each company that sells has a statement of its own: left out, it is the first one's.
+    query: z.object({ from: IsoDate.optional(), to: IsoDate.optional(), entityId: Id.optional() }),
     response: AccountStatement,
   }),
   receiveFromAccount: endpoint({

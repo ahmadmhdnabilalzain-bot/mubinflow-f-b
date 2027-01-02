@@ -13,7 +13,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { getCompany, listBranches, listLegalEntities } from '../../identity/index.ts'
+import { entityAt, getCompany, listBranches, listLegalEntities } from '../../identity/index.ts'
 import { addBusinessDays, buildEInvoice, checkEInvoice, type EInvoiceData } from '../domain/einvoice.ts'
 import { einvoiceProvider } from '../infrastructure/einvoice-provider.ts'
 import { creditNoteDocument, loadCreditNotes, loadInvoice } from '../infrastructure/rows.ts'
@@ -295,6 +295,15 @@ export async function incomingEInvoices(
 
 /** Purchasing says which bill it made of a received e-invoice. */
 export async function markIncomingUsed(ctx: Ctx, id: string, billId: string): Promise<void> {
+  const invoice = await ctx.tx
+    .selectFrom('tax.incomingEinvoice')
+    .select('legalEntityId')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  // The bill is the branch's, and its VAT is claimed by the branch's company: it must be the one invoiced.
+  if (invoice && stored(ctx, await entityAt(ctx, ctx.branchId)) !== invoice.legalEntityId) {
+    throw conflict('einvoice_other_company', 'This e-invoice is for another of your companies')
+  }
   const row = await ctx.tx
     .updateTable('tax.incomingEinvoice')
     .set({ status: 'used', usedBy: billId })
