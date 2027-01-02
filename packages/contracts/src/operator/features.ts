@@ -328,6 +328,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['settings/bookings', 'reservations'],
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
+  ['energy', 'reports'],
   ['contests', 'reports'],
   ['worth-a-look', 'reports'],
   ['settings/alerts', 'reports'],

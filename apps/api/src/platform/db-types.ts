@@ -3184,6 +3184,22 @@ export interface InsightsDrawerOpen {
   rowNode: string | null
 }
 
+export interface InsightsEnergyBill {
+  id: string
+  companyId: string
+  branchId: string
+  utility: 'electricity' | 'water' | 'gas' | 'cooling'
+  periodFrom: string
+  periodTo: string
+  unitsMilli: number
+  costFils: number
+  purchasingBillId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsIngredientPrice {
   id: string
   companyId: string
@@ -3191,6 +3207,21 @@ export interface InsightsIngredientPrice {
   billId: string
   date: string
   unitPriceMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsMeterReading {
+  id: string
+  companyId: string
+  branchId: string
+  utility: 'electricity' | 'water' | 'gas' | 'cooling'
+  at: string
+  valueMilli: number
+  moment: 'closing' | 'opening'
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -9244,7 +9275,9 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.drawerOpen': InsightsDrawerOpen
+  'insights.energyBill': InsightsEnergyBill
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.meterReading': InsightsMeterReading
   'insights.neighbourPrice': InsightsNeighbourPrice
   'insights.outage': InsightsOutage
   'insights.priceTrial': InsightsPriceTrial

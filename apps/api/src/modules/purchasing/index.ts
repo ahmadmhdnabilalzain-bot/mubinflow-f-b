@@ -10,6 +10,7 @@ import { supplierPortalRoutes } from './http/portal-routes.ts'
 import { purchasingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from purchasing. */
+export { utilityBills } from './application/bills.ts'
 export { setBookedDishes } from './application/booked.ts'
 export { consignmentOwed } from './application/consignment.ts'
 export { draftFromEInvoice, readWaitingBills } from './application/drafts.ts'

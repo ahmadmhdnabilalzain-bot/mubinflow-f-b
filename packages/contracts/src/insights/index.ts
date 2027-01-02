@@ -1522,6 +1522,7 @@ export const insightsApi = {
     response: z.object({ documents: z.int() }),
   }),
 }
+export * from './energy.ts'
 
 // ----- How we compare with similar venues -----
 
