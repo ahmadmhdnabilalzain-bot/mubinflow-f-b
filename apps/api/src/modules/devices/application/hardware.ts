@@ -78,8 +78,9 @@ async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promi
     throw invalid('printer_address', 'Write the address like 192.168.1.50 or 192.168.1.50:9100')
   }
   if (input.connection !== 'test' && !input.address) throw invalid('address_needed', 'Say how to reach it')
-  if (input.connection === 'test' && input.kind === 'printer') {
-    throw invalid('printer_address', 'A printer needs a real connection')
+  if (input.provider === 'test' && input.kind === 'terminal' && ctx.services.config.env === 'production') {
+    // It approves cards nobody has read.
+    throw invalid('test_terminal_live', 'The test terminal cannot be used where real money is taken')
   }
   if (input.kind === 'terminal' && !input.provider)
     throw invalid('provider_needed', 'Choose the card terminal')

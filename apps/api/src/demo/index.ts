@@ -11,6 +11,7 @@ import { writeMenu } from './menu.ts'
 import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
+import { addPrinters } from './printers.ts'
 import { writeUpTheWeek } from './reports.ts'
 import { StoreRoom } from './storeroom.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
@@ -71,6 +72,8 @@ export async function seedDemo(
     await talkToGuests(venue, guests, today)
     await venue.settle()
     await writeUpTheWeek(venue, today)
+    // Only from here on, so that the weeks behind do not fill the print queue.
+    await addPrinters(venue)
     await holdTonight(venue, now)
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

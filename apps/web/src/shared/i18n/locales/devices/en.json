@@ -174,5 +174,10 @@
   "choice.never": "Do not print",
   "choice.question": "Print the receipt?",
   "choice.yes": "Print",
-  "choice.no": "No receipt"
+  "choice.no": "No receipt",
+  "status.practice": "Practice",
+  "field.practice_hint": "Nothing is printed. The pages can be looked at on screen.",
+  "recent": "Latest pages",
+  "recent_look": "Look",
+  "errors.test_terminal_live": "The test terminal cannot be used where real money is taken"
 }

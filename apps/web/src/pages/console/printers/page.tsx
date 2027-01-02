@@ -65,6 +65,7 @@ export default function PrintersPage() {
           <div className="grid gap-6">
             <Peripherals data={data} onEdit={setEditing} />
             <ReceiptChoices />
+            <RecentPages />
             <Bridges bridges={data.bridges} onConnect={() => setConnecting(true)} />
             {editing && (
               <PeripheralForm
@@ -127,7 +128,12 @@ function Peripherals({ data, onEdit }: { data: Hardware; onEdit: (p: Peripheral 
           {
             key: 'status',
             header: t('status'),
-            cell: (p) => <Badge tone={TONE[p.status]}>{t(`status.${p.status}`)}</Badge>,
+            cell: (p) =>
+              p.kind === 'printer' && p.connection === 'test' ? (
+                <Badge tone="neutral">{t('status.practice')}</Badge>
+              ) : (
+                <Badge tone={TONE[p.status]}>{t(`status.${p.status}`)}</Badge>
+              ),
           },
           {
             key: 'printed',
@@ -344,6 +350,7 @@ function ConnectBridge({ onClose }: { onClose: () => void }) {
   )
 }
 
+const PAPER: string[] = ['ticket', 'receipt', 'report', 'label', 'test']
 const CHOICES = ['always', 'ask', 'never'] as const
 
 /** Whether a receipt comes out by itself, till by till. */
@@ -379,6 +386,35 @@ function ReceiptChoices() {
           </div>
         )}
       </QueryView>
+    </Card>
+  )
+}
+
+/** The latest pages, each to be looked at or printed by the browser. */
+function RecentPages() {
+  const t = useT('devices')
+  const format = useFormat()
+  const jobs = useApi(devicesApi.jobs, { query: { show: 'recent' }, live: ['printing'] })
+  const pages = (jobs.data ?? []).filter((job) => PAPER.includes(job.kind)).slice(0, 8)
+  if (pages.length === 0) return null
+  return (
+    <Card title={t('recent')}>
+      <ul className="grid gap-1">
+        {pages.map((job) => (
+          <li key={job.id} className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <bdi>{job.title}</bdi>
+              <span className="text-sm text-ink-soft">
+                {' '}
+                · {job.printerName} · {format.dateTime(job.createdAt)}
+              </span>
+            </span>
+            <LinkButton to={`/print/job/${job.id}`} variant="quiet" size="sm">
+              {t('recent_look')}
+            </LinkButton>
+          </li>
+        ))}
+      </ul>
     </Card>
   )
 }

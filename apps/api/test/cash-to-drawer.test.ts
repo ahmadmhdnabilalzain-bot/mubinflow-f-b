@@ -263,3 +263,52 @@ describe('a card sent to the terminal', () => {
     ).rejects.toMatchObject({ code: 'no_terminal' })
   })
 })
+
+describe('with no hardware at all', () => {
+  it('shows a practice printer’s pages on screen, with nothing waiting', async () => {
+    await company.owner.call(devicesApi.addPeripheral, {
+      body: {
+        kind: 'printer',
+        name: 'Practice',
+        connection: 'test',
+        address: '',
+        routes: [route('kitchen')],
+      },
+    })
+    await order()
+    await t.drainEvents()
+    const recent = await cashier.call(devicesApi.jobs, { query: { show: 'recent' } })
+    const ticket = recent.find((job) => job.printerName === 'Practice')
+    expect(ticket).toMatchObject({ kind: 'ticket', state: 'done', stuck: false })
+    const picture = await cashier.call(devicesApi.jobPicture, { params: { id: ticket?.id as string } })
+    expect(picture.png.length).toBeGreaterThan(100)
+  })
+
+  it('never lets the test terminal take money on a live system', async () => {
+    const terminal = {
+      kind: 'terminal' as const,
+      name: 'Card terminal',
+      connection: 'test' as const,
+      address: '',
+      provider: 'test' as const,
+      routes: [],
+    }
+    await company.owner.call(devicesApi.addPeripheral, { body: terminal })
+    const { config } = t.app.services
+    const env = config.env
+    config.env = 'production'
+    try {
+      await expect(company.owner.call(devicesApi.addPeripheral, { body: terminal })).rejects.toMatchObject({
+        code: 'test_terminal_live',
+      })
+      // One set up before does not count either.
+      await expect(
+        company.owner.call(paymentsApi.saveTillSettings, {
+          body: { coinFils: 25, explainAboveFils: 100, terminal: 'connected' },
+        }),
+      ).rejects.toMatchObject({ code: 'no_terminal' })
+    } finally {
+      config.env = env
+    }
+  })
+})

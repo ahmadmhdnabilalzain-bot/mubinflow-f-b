@@ -174,5 +174,10 @@
   "choice.never": "لا تطبعه",
   "choice.question": "هل تطبع الإيصال؟",
   "choice.yes": "اطبع",
-  "choice.no": "دون إيصال"
+  "choice.no": "دون إيصال",
+  "status.practice": "تجريبية",
+  "field.practice_hint": "لا يُطبع شيء. يمكن الاطلاع على الصفحات على الشاشة.",
+  "recent": "أحدث الصفحات",
+  "recent_look": "اعرض",
+  "errors.test_terminal_live": "لا يمكن استخدام الجهاز التجريبي حيث تُقبض أموال حقيقية"
 }
