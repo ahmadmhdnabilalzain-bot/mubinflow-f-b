@@ -643,3 +643,29 @@ export async function noteDeviations(ctx: Ctx, payload: EventPayload<'purchasing
   }
   await ctx.live('compliance.checks', { branchId })
 }
+
+/** A delivery to a guest that took too long is a deviation in the food safety records. */
+export async function noteSlowDelivery(ctx: Ctx, payload: EventPayload<'channels.delivery_overtime'>) {
+  const branchId = ctx.branchId
+  if (!branchId) return
+  const { closingHour } = await getBranch(ctx, branchId)
+  await ctx.tx
+    .insertInto('compliance.safetyLog')
+    .values({
+      id: idOf(ctx, branchId, 'slow_delivery', payload.deliveryId, String(payload.minutes)),
+      companyId: ctx.companyId,
+      branchId,
+      kind: 'delivery',
+      subject: `#${payload.orderNumber}: ${payload.driverName}`,
+      businessDay: businessDay(ctx.now, closingHour),
+      data: json({ deliveryId: payload.deliveryId, minutes: payload.minutes }),
+      result: 'fail',
+      problem: 'too_long',
+      correctiveAction: `Out for ${payload.minutes} minutes without temperature control`,
+      userName: ctx.actor.name,
+      recordedAt: ctx.now.toISOString(),
+    })
+    .onConflict((c) => c.doNothing())
+    .execute()
+  await ctx.live('compliance.checks', { branchId })
+}

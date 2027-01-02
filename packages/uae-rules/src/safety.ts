@@ -306,6 +306,22 @@ export const THAWING = {
   confidence: 'unclear' as Confidence,
 }
 
+/**
+ * Food on its way to a guest is out no longer than this, unless the box or bag actively keeps it hot or cold.
+ * Dubai Municipality guide GU63, research 02 §1.1.
+ */
+export const DELIVERY_TRANSIT = {
+  maxMinutes: 30,
+  emirates: ['DXB'] as readonly Emirate[],
+  validFrom: '2022-01-01',
+  source: 'Dubai Municipality GU63 (research 02, §1.1)',
+  confidence: 'official' as Confidence,
+}
+
+/** Whether a delivery that has been out this long is past the rule. */
+export const deliveryOverTime = (emirate: Emirate, minutes: number, activelyControlled: boolean): boolean =>
+  !activelyControlled && DELIVERY_TRANSIT.emirates.includes(emirate) && minutes > DELIVERY_TRANSIT.maxMinutes
+
 /** Chilled ready-to-eat food kept longer than this carries a use-by time. Dubai Food Code 2013. */
 export const CHILLED_LABEL_AFTER_HOURS = 6
 

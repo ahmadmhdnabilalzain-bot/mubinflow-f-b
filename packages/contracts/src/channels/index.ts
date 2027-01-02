@@ -415,6 +415,8 @@ export type DriverInput = z.input<typeof DriverInput>
 export const DriverRules = z.object({
   /** Riders on motorcycles need a permit. A fleet of cars switches this off. */
   permitNeeded: z.boolean(),
+  /** Bags or boxes that actively keep food hot or cold, which lifts the 30 minute rule. */
+  temperatureControlled: z.boolean().optional(),
 })
 export type DriverRules = z.infer<typeof DriverRules>
 
@@ -564,6 +566,8 @@ export const Delivery = z.object({
   dueAt: IsoDateTime.nullable(),
   assignedAt: IsoDateTime.nullable(),
   outAt: IsoDateTime.nullable(),
+  /** Out longer than food safety allows without temperature control. */
+  overTime: z.boolean().optional(),
   deliveredAt: IsoDateTime.nullable(),
   /** Where the guest follows it: a whole address that opens outside the venue. */
   trackingUrl: z.string().nullable(),

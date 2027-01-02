@@ -6,6 +6,7 @@ import {
   noteDeviations,
   noteGuest,
   noteSentLines,
+  noteSlowDelivery,
   receiveGoods,
   settleArrivals,
 } from './application/trace.ts'
@@ -42,6 +43,9 @@ export const complianceModule: AppModule = {
     on('purchasing.goods_received', 'compliance.note_batches', (ctx, payload) => receiveGoods(ctx, payload)),
     on('purchasing.goods_deviation', 'compliance.note_deviations', (ctx, payload) =>
       noteDeviations(ctx, payload),
+    ),
+    on('channels.delivery_overtime', 'compliance.note_slow_delivery', (ctx, payload) =>
+      noteSlowDelivery(ctx, payload),
     ),
     on('ordering.lines_sent', 'compliance.note_sent_lines', (ctx, payload, event) =>
       noteSentLines(ctx, payload, event.occurredAt),

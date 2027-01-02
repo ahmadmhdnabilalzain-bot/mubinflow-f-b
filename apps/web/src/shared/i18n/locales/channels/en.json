@@ -473,5 +473,8 @@
   "ads.take_back": "Take back",
   "errors.already_reversed": "This entry was already taken back.",
   "audit.ad_spend_added": "Advertising recorded",
-  "audit.ad_spend_reversed": "Advertising taken back"
+  "audit.ad_spend_reversed": "Advertising taken back",
+  "drivers.controlled": "Bags actively keep food hot or cold",
+  "drivers.controlled_hint": "Heated or cooled, not only insulated. Without this, Dubai allows 30 minutes on the way.",
+  "drivers.over_time": "Over 30 minutes"
 }
