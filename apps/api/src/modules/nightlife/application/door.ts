@@ -6,6 +6,7 @@ import { addIdCheck } from '../../compliance/index.ts'
 import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
+import { creditReason, drinksFils } from './follow.ts'
 import { guestPhone } from './privacy.ts'
 import {
   type EventRow,
@@ -425,7 +426,7 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     .execute()
   const unpaid = await ctx.tx
     .selectFrom('nightlife.doorBill')
-    .select(['checkId', 'name', 'amountFils'])
+    .select(['checkId', 'name', 'amountFils', 'kind'])
     .where('eventId', '=', row.id)
     .where('paidAt', 'is', null)
     .orderBy('createdAt')
@@ -435,7 +436,7 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     businessDay,
     entries: (await listEntries(ctx, row.id)).filter((e) => e.status === 'listed'),
     refused: refused.reduce((s, r) => s + r.people, 0),
-    unpaid,
+    unpaid: unpaid.map(({ kind, ...u }) => ({ ...u, letIn: kind === 'cover' })),
     minAge: event?.minAge ?? null,
   }
 }
@@ -482,21 +483,15 @@ export async function useCredit(ctx: Ctx, orderId: string, wristband: string) {
     throw conflict('discount_in_the_way', 'Remove the discount on the whole order first')
   }
   // The credit is for drinks: food and anything else on the bill is paid as usual.
-  const drinks = view.lines
-    .filter(
-      (l) => (l.state === 'sent' || l.state === 'draft') && (l.type === 'drink' || l.type === 'alcohol'),
-    )
-    .reduce((sum, l) => sum + l.amountFils, 0)
-  const used = Math.min(leftFils, view.openFils, drinks - (before?.value ?? 0))
+  const used = Math.min(leftFils, view.openFils, drinksFils(view) - (before?.value ?? 0))
   if (used <= 0) throw conflict('credit_for_drinks', 'Entry credit is for drinks')
   await addDiscount(
     ctx,
     orderId,
-    { lineId: null, kind: 'amount', value: (before?.value ?? 0) + used, reason: `Entry credit ${wristband}` },
+    { lineId: null, kind: 'amount', value: (before?.value ?? 0) + used, reason: creditReason(wristband) },
     // The guest paid for it at the door, so it is not the staff member's discount to be limited.
     { paidFor: true },
   )
-  await carryDoorId(ctx, orderId, wristband)
   await ctx.tx
     .insertInto('nightlife.creditUse')
     .values({
@@ -510,6 +505,7 @@ export async function useCredit(ctx: Ctx, orderId: string, wristband: string) {
       at: ctx.now.toISOString(),
     })
     .execute()
+  await carryDoorId(ctx, orderId, wristband)
   await ctx.audit('nightlife.credit_used', {
     entity: 'order',
     entityId: orderId,

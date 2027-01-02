@@ -7,7 +7,7 @@ import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
 import { mayWorkAt } from '../../identity/index.ts'
 import { chargeHouseAccount } from '../../ledger/index.ts'
 import { applyPayment, type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
-import { depositView, lockDeposit, openDeposits } from './deposits.ts'
+import { depositView, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
 import { appliedReward } from './rewards.ts'
@@ -64,8 +64,9 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     .where('checkId', '=', checkId)
     .orderBy('takenAt')
     .execute()
+  const references = await referencesOf(ctx, check.orderId)
   const deposits = (await openDeposits(ctx))
-    .map((d) => depositView(d, check))
+    .map((d) => depositView(d, { ...check, references }))
     .filter((d) => d.matches || d.detail !== null)
     .sort((a, b) => Number(b.matches) - Number(a.matches))
     .slice(0, 20)
