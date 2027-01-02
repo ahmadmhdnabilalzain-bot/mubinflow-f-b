@@ -6603,8 +6603,8 @@ export interface ReservationsReservation {
   aheadFils: Generated<number>
   aheadRule: NullableJson
   aheadRefund: 'due' | 'done' | null
-  occasionDone: Generated<string[]>
   beforeRaise: NullableJson
+  occasionDone: Generated<string[]>
   madeFrom: string | null
   phoneProven: Generated<boolean>
 }
