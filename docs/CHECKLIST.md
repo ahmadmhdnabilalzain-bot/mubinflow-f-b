@@ -652,52 +652,17 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Setup 6 | practise mode, then go live | done | e2e/opening.spec.ts; practice.test.ts, setup.test.ts | |
 | Setup note | suppliers, recipes, accounting added later | done | stock.test "leaves a cafe without recipes completely alone"; ordering.test "needs no setup" | |
 
-## The ten most important gaps for a venue that wants to open tomorrow
+## What still stands between this and a venue opening tomorrow
 
-In order. "Reproduced" means it was run; the others were found by reading the code.
+The first audit's ten gaps, its contradictions and its empty promises were checked one by one; most are closed. What is left, with proof, is in [build/reports/audit-4.md](build/reports/audit-4.md). In order:
 
-1. **There is nothing to open on.** `main` does not hold the till, the kitchen, stock or the books, nothing is hosted, and a venue's own server cannot be installed without internet (`deploy/compose.yaml` needs an image `docs/INSTALL.md` does not ship). Why: without a running, released system none of the rest matters.
-2. **Nothing prints, no drawer opens, no card terminal gets the amount.** On `claude/devices` printing and the drawer exist, but no call from the till to the receipt printer or terminal was found. Why: a counter cannot serve a queue without a receipt and a drawer.
-3. **Allergy warnings can be lost.** Moving or merging tables drops the table's allergies and a nut dish is then accepted (reproduced); a ticket with an allergy can be made ready line by line without "I saw the allergy" (reproduced); the "Guests, allergies and notes" window can save old data over a newer allergy. Why: someone can be harmed.
-4. **Pre-orders can disappear.** A ticket sent more than 18 hours before it is due never shows on the kitchen screen (reproduced with an order two days ahead), and no staff screen shows when a pre-order is due. Why: a paid-for order is not cooked.
-5. **Money and legal figures go wrong.** Gift cards and store credit take no money and book no liability; prepaid passes cannot be used; the till's company form has no address, so an invoice over AED 10,000 with a TRN is refused; every guest ordering by code at a VAT-registered venue is told "5% VAT is added" on prices that include it (reproduced). Why: wrong books and wrong statements to guests from the first day.
-6. **A non-technical owner setting it up alone.** The guide, sample menu, dish library and practise mode are there (e2e/opening.spec.ts), but nobody without training has tried them, and there is still no password reset. Why: a forgotten password locks the owner out.
-7. **The owner sees nothing.** The home page is a greeting; no sales by hour, item, category or channel, no voids report, no daily summary (work on `claude/insights`). Why: it is the reason an owner buys.
-8. **No ID prompt for alcohol or shisha** when staff add them; only a log someone has to remember. Why: licence and legal risk in bars and shisha cafés.
-9. **No delivery app can connect.** Only a pretend app and typing by hand, and that is on `claude/delivery`. Why: many venues take a large share of sales there.
-10. **Bars, clubs and shisha cafés get nothing of their own** on the checked branch: no tab with a held card, door list, cover charge, minimum spend or shisha session, and the venue type switches nothing on (work on `claude/nightlife`). Why: these venue types cannot run a night.
-
-## Contradictions between the texts, the glossary and the screens
-
-| # | One says | The other says |
-| --- | --- | --- |
-| 1 | `GLOSSARY.md` and PLAN section 4: the venue type decides which features are switched on | It only shapes licence lists, check times and cleaning tasks |
-| 2 | `GLOSSARY.md`: avoid "Bill" for a Check, "Receipt" for a Tax Invoice | Screens say "Bill", "Split the bill", "Print receipt" |
-| 3 | `GLOSSARY.md`: avoid "dish" for Menu Item | Screens say "dish" (stock, reservations) |
-| 4 | `GLOSSARY.md`: avoid "Booking" and "Chat" in code and tables | Table `inbox.booking`, `BookingRules`, `inbox/domain/chat.ts` |
-| 5 | `GLOSSARY.md`: "Aggregator" | Screens say "Delivery app" |
-| 6 | `GLOSSARY.md` defines Tab (with a held card) and Minimum Spend | Neither exists |
-| 7 | Reservation settings: "Taking the money is not part of this screen yet" | The guest booking page announces "Deposit requested". Fixed on claude/guest-money: the guest pays it there |
-| 8 | `docs/modules/purchasing.md`: suggests the cheapest supplier | Fixed on claude/supply-rest: cheapest per unit, and the screen says why |
-| 9 | `docs/INSTALL.md`: a version that cannot start leaves the old one running | `deploy/update.sh` goes back only when the database step fails |
-| 10 | `docs/modules/ordering.md`: the guest page answers on venue Wi-Fi without internet | Table cards carry the cloud address |
-| 11 | `docs/modules/reservations.md` "Open": ordering at the table code is not built | It is built |
-| 12 | Guests' campaign page: sending from the system comes later | The inbox sends campaigns |
-| 13 | `CLAUDE.md`: every legal number has a start date and source | VAT rate, food-safety limits, serving and drinking age do not |
-| 14 | `docs/research/02`: keep drinking age 21 until the RAK circular is seen | An alcohol item in a RAK company gets minimum age 18 |
-
-## Screens that promise something that does not exist
-
-| Screen | Promise | Truth |
-| --- | --- | --- |
-| Menu item, picture | "Pick from the dish library (coming soon)" | No library on this branch. Fixed on claude/dishes: the button opens the library |
-| Till settings | Card terminal "Connected: the till sends the amount" | No terminal driver on this branch |
-| Stations | A printer's address "for ticket printing" | Nothing prints on this branch |
-| Gift cards and passes | Passes can be issued, "paid for in advance" | A pass cannot be used and no payment is taken. Fixed on claude/guest-money |
-| Guest campaigns | Channel "Email" | Nothing sends email |
-| Supplier e-invoices | "Invoices your suppliers send through the network arrive here" | They arrive and stop; no bill, no stock |
-| Branch settings | Status "Paused" | Nothing reads it: the branch keeps selling. Fixed on claude/guest-money: it stops selling and says so |
-| Devices | Device kind "Door and entry" | No door screen on this branch |
-| Branch, venue features | "age checks and alcohol reports" | No alcohol report, no age prompt |
-| Guest booking page | "Deposit requested" and a no-show fee | No way to pay it; no fee is charged. Fixed on claude/guest-money |
-| Guest code ordering | "5% VAT is added" | Prices already include VAT |
+1. Nothing of this is on `main` or hosted anywhere.
+2. No real delivery app connects (needs each app's partner approval).
+3. Nobody who was not taught has tried to set a venue up.
+4. Money papers: the Z report leaves out cash moved to the safe and the difference; cash refunds are not rounded to the coin.
+5. A first-time guest ordering by code can declare an allergy only as free text.
+6. Paid food that is ready shows no table.
+7. A supplier credit that corrects a price leaves stock and dish cost high.
+8. A returned card tip is still paid in payroll; the VAT page ignores a monthly period.
+9. Papers printed for an accountant name no company or period.
+10. The glossary and the screens disagree on "Bill", "dish" and "Delivery app".
