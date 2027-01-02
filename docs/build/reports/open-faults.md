@@ -6,7 +6,7 @@ A fault closes when it was tried on the running product and did not happen. "fix
 
 | Rank | S | M | F | T |
 | --- | --- | --- | --- | --- |
-| Open or not yet tried | 0 | 11 | 73 | 25 |
+| Open or not yet tried | 0 | 21 | 74 | 25 |
 
 | # | Rank | Fault | Source | Owner | State | Test that proves it |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -119,6 +119,17 @@ A fault closes when it was tried on the running product and did not happen. "fix
 | 264 | F | Asking a manager again after a lost answer makes two requests; the first yes does nothing | gate, 43096ba0 | till-faults | open | - |
 | 265 | F | A manager can say yes to a price cut over the nightly limit, which the till then refuses | gate, 43096ba0 | till-faults | open | - |
 | 266 | F | A bar tab with no guest count cannot be moved to a per-person minimum table from the move dialog | gate, 43096ba0 | nightlife | open | - |
+| 267 | M | A bill can be made free and closed while a card payment waits at the terminal; the attempt is then shown nowhere | a7 two tills | ordering-faults | open | - |
+| 268 | M | A line cancelled while a card waits: the approved money lands on no bill and blocks the rest | a7 two tills | till-faults | open | - |
+| 269 | M | A tip is accepted on a card payment already given back | a7 two tills | till-faults | open | - |
+| 270 | M | A deposit given back from another drawer leaves it expecting less than nothing, no warning | a7 two tills | till-faults | open | - |
+| 271 | M |  "Bring back" after a no-show keeps the fee invoiced while the guest page says it comes back | a7 bookings | venue-booking | open | - |
+| 272 | M | A cancellation confirmed after the limit keeps more than the dialog promised, without asking again | a7 bookings | venue-booking | open | - |
+| 273 | M | A guest cancels in time with food paid ahead: told it is sent back, only listed under "To give back" | a7 bookings | venue-booking | open | - |
+| 274 | M | A no-show can be recorded a week before the booking, taking the fee | a7 bookings | venue-booking | open | - |
+| 275 | M | A refund onto an expired gift card says given back but cannot be used | a7 gift cards | guest-money | open | - |
+| 276 | M | Home and profit leave out an offline branch and still say the day is whole | a7 venue server | insights | open | - |
+| 277 | F | An offline venue takes online bookings in the cloud and is overbooked | a7 venue server | venue-booking | open | - |
 
 ## Closed
 
