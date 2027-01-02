@@ -177,7 +177,10 @@ export async function guestPlan(ctx: Ctx, ask: Ask): Promise<GuestPlan> {
     eventNight: night !== null,
     areas: floor.areas
       .filter((a) => used.has(a.id))
-      .map(({ id, name, nameAr, smoking, outdoor, room }) => ({
+      .map(({ id, name, nameAr, smoking, outdoor, sunFrom, sunTo, noise, room }) => ({
+        sunFrom,
+        sunTo,
+        noise,
         id,
         name,
         nameAr,

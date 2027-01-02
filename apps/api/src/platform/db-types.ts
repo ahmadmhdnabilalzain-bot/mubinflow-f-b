@@ -1392,6 +1392,9 @@ export interface FloorArea {
   licensed: Generated<boolean>
   room: DefaultedJson
   roomVersion: Generated<number>
+  sunFrom: string | null
+  sunTo: string | null
+  noise: 'quiet' | 'lively' | 'loud' | null
 }
 
 export interface FloorDiningTable {

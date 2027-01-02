@@ -538,5 +538,15 @@
   "rules.extras": "يُعرض أثناء الحجز (حتى 12)",
   "rules.extras_hint": "مثل قائمة محددة أو كعكة أو زجاجة. يدفع الضيف ثمنها كطلب مسبق.",
   "rules.part.aheadExtras": "يُعرض أثناء الحجز",
-  "guest.add_extras": "ادفع ثمن ما اخترته"
+  "guest.add_extras": "ادفع ثمن ما اخترته",
+  "plan.sun": "تحت الشمس الساعة {time}",
+  "plan.shade": "في الظل الساعة {time}",
+  "plan.noise.quiet": "منطقة هادئة",
+  "plan.noise.lively": "منطقة حيوية",
+  "plan.noise.loud": "منطقة صاخبة",
+  "plan.stage_one": "نحو متر واحد من المسرح",
+  "plan.stage_two": "نحو مترين من المسرح",
+  "plan.stage_few": "نحو {count} أمتار من المسرح",
+  "plan.stage_many": "نحو {count} مترًا من المسرح",
+  "plan.stage_other": "نحو {count} متر من المسرح"
 }

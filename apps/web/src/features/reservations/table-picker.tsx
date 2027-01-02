@@ -1,6 +1,7 @@
 import { type GuestPlan, type PlanTable, reservationsApi } from '@mubinflow/contracts'
 import { List, Map as MapIcon, ZoomIn, ZoomOut } from 'lucide-react'
 import { useState } from 'react'
+import { stageMetres, sunAt } from '@/features/reservations/table-facts'
 import { useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -98,6 +99,20 @@ export function TablePicker({
         ]
       : []
   }
+  // Sun or shade at the hour asked for, and how loud it is there.
+  const comfort = (a: (typeof data.areas)[number]) => {
+    const sun = sunAt(a, data.time)
+    return [
+      ...(sun === null ? [] : [t(sun ? 'plan.sun' : 'plan.shade', { time: format.time(data.at) })]),
+      ...(a.noise ? [t(`plan.noise.${a.noise}`)] : []),
+    ]
+  }
+  const facts = (x: GuestPlanTable) => {
+    const a = areaOf.get(x.areaId)
+    if (!a) return []
+    const far = stageMetres(x, a.room.elements)
+    return [...comfort(a), ...(far === null ? [] : [t('plan.stage', { count: far })])]
+  }
   const describe = (x: GuestPlanTable) =>
     [
       t('plan.seats', { count: x.seats }),
@@ -147,6 +162,7 @@ export function TablePicker({
       <p>
         {t('plan.seats', { count: table.seats })} · {state(table)}
       </p>
+      {facts(table).length > 0 && <p data-testid="table-facts">{facts(table).join(' · ')}</p>}
       {table.joins.length > 0 && <p>{t('plan.joins', { names: table.joins.join(t('list_comma')) })}</p>}
       {table.features.length > 0 && (
         <p className="text-ink-soft">
@@ -228,10 +244,11 @@ export function TablePicker({
               ))}
             </div>
           )}
-          <p className="text-sm text-ink-soft">
+          <p className="text-sm text-ink-soft" data-testid="area-facts">
             {[
               area.outdoor ? t('plan.filter.outdoor') : t('plan.filter.indoor'),
               area.smoking ? t('plan.filter.smoking') : t('plan.filter.non_smoking'),
+              ...comfort(area),
             ].join(' · ')}
           </p>
           <FloorPlan

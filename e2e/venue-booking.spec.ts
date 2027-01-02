@@ -394,6 +394,47 @@ test('a guest adds a cake while booking and pays for it on the next screen', asy
   await guest.close()
 })
 
+test('before booking, a guest sees sun, noise and how far the stage is', async ({ page }) => {
+  const { branchId, plan } = await venue(page)
+  const terrace = plan.areas[1]
+  // The owner says it on the floor page.
+  await page.goto('/floor')
+  await page
+    .getByRole('button', { name: /Terrace/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: 'Change area' }).click()
+  await page.getByLabel('From').fill('11:00')
+  await page.getByLabel('Until').fill('23:00')
+  await page.getByLabel('How loud it is').selectOption('lively')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await api(page.request, floorApi.saveRoom, {
+    params: { id: terrace?.id ?? '' },
+    body: {
+      version: 0,
+      room: {
+        width: 900,
+        height: 500,
+        backdrop: null,
+        elements: [
+          { id: crypto.randomUUID(), kind: 'stage', x: 600, y: 300, width: 200, height: 100, rotation: 0 },
+        ],
+      },
+    },
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.getByRole('button', { name: 'Terrace' }).click()
+  await expect(page.getByTestId('area-facts')).toContainText(/In the sun at .*Lively area/)
+  await page.locator('[data-table="5"]').click()
+  await expect(page.getByTestId('table-facts')).toContainText(/metres from the stage/)
+  await expectGoodPage(page)
+  await look(page, 'en-table-facts')
+})
+
 test('a guest at the door joins the queue from their phone and sees the table is ready', async ({
   page,
   browser,

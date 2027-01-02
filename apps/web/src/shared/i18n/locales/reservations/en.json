@@ -502,5 +502,12 @@
   "rules.extras": "Offered while booking (up to 12)",
   "rules.extras_hint": "Such as a set menu, a cake or a bottle. Guests pay for them as food ordered ahead.",
   "rules.part.aheadExtras": "Offered while booking",
-  "guest.add_extras": "Pay for what you chose"
+  "guest.add_extras": "Pay for what you chose",
+  "plan.sun": "In the sun at {time}",
+  "plan.shade": "In the shade at {time}",
+  "plan.noise.quiet": "Quiet area",
+  "plan.noise.lively": "Lively area",
+  "plan.noise.loud": "Loud area",
+  "plan.stage_one": "About {count} metre from the stage",
+  "plan.stage_other": "About {count} metres from the stage"
 }
