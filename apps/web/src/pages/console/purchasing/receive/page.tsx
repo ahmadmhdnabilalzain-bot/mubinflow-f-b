@@ -17,6 +17,7 @@ import {
   QueryView,
   SelectField,
   TextField,
+  Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -38,6 +39,8 @@ interface Line {
   temperature: string
   refused: string
   refuseReason: string
+  free: string
+  consigned: boolean
 }
 const blank = (): Line => ({
   key: newId(),
@@ -54,6 +57,8 @@ const blank = (): Line => ({
   temperature: '',
   refused: '',
   refuseReason: '',
+  free: '',
+  consigned: false,
 })
 const fromOrder = (order: PurchaseOrder): Line[] =>
   order.lines.flatMap((l) => {
@@ -127,9 +132,14 @@ export default function ReceivePage() {
                           {r.lines.some((l) => l.refusedPacks > 0) && (
                             <Badge tone="warn">{t('receive.refused_some')}</Badge>
                           )}
-                          <Badge tone={r.billed ? 'good' : 'neutral'}>
-                            {t(r.billed ? 'receive.billed' : 'receive.not_billed')}
-                          </Badge>
+                          {r.lines.some((l) => l.consigned) && (
+                            <Badge tone="info">{t('receive.on_consignment')}</Badge>
+                          )}
+                          {!r.lines.every((l) => l.consigned) && (
+                            <Badge tone={r.billed ? 'good' : 'neutral'}>
+                              {t(r.billed ? 'receive.billed' : 'receive.not_billed')}
+                            </Badge>
+                          )}
                           <span className="num">{format.money(r.valueFils)}</span>
                         </span>
                       </li>
@@ -169,7 +179,8 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
   const ready = lines.flatMap((l) => {
     const packs = parsePacks(l.packs || '0') ?? 0
     const refusedPacks = parsePacks(l.refused || '0') ?? 0
-    if (!l.ingredientId || (packs === 0 && refusedPacks === 0)) return []
+    const freePacks = parsePacks(l.free || '0') ?? 0
+    if (!l.ingredientId || (packs === 0 && refusedPacks === 0 && freePacks === 0)) return []
     const degrees = l.temperature.trim() === '' ? null : Number(l.temperature.replace(',', '.'))
     return [
       {
@@ -184,6 +195,8 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
         temperatureTenthC: degrees === null || !Number.isFinite(degrees) ? null : Math.round(degrees * 10),
         refusedPacks,
         refuseReason: l.refuseReason || null,
+        freePacks,
+        consigned: l.consigned,
       },
     ]
   })
@@ -387,6 +400,19 @@ function DeliveryLine({
               onChange={(e) => onChange({ refused: e.target.value })}
             />
           </div>
+          <TextField
+            label={t('receive.free')}
+            hint={t('receive.free_hint')}
+            inputMode="decimal"
+            dir="ltr"
+            value={line.free}
+            onChange={(e) => onChange({ free: e.target.value })}
+          />
+          <Toggle
+            label={t('receive.consigned')}
+            checked={line.consigned}
+            onChange={(consigned) => onChange({ consigned })}
+          />
           {item.traceable && !line.expiresOn && !line.batchCode && (
             <div className="grid gap-2 text-sm text-ink-soft">
               <p>{t('receive.no_batch')}</p>
