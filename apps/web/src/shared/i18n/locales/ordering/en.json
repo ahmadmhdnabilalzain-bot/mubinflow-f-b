@@ -821,5 +821,6 @@
   "nav.sound_off": "Turn the sound off",
   "tables.guest_news": "New from the guest",
   "sheet.substitute": "Made with a substitute today. It now also contains: {allergens}",
-  "guests.zone_extra": "Extra minutes"
+  "guests.zone_extra": "Extra minutes",
+  "desk.switches": "Ordering by guests"
 }

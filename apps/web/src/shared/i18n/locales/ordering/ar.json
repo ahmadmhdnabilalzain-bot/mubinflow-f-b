@@ -829,5 +829,6 @@
   "nav.sound_off": "إيقاف الصوت",
   "tables.guest_news": "جديد من الضيف",
   "sheet.substitute": "تُحضَّر اليوم بمكوّن بديل، وصارت تحتوي أيضًا على: {allergens}",
-  "guests.zone_extra": "دقائق إضافية"
+  "guests.zone_extra": "دقائق إضافية",
+  "desk.switches": "طلب الضيوف"
 }

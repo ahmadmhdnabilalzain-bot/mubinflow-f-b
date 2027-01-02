@@ -297,5 +297,7 @@
   "blocked.paused": "We are not taking orders from here for a while. Please order with our staff.",
   "error.ordering_paused": "Ordering from here is paused. Please order with our staff.",
   "substitute_contains": "Made with a substitute today. It also contains: {list}",
-  "card.points": "Points"
+  "card.points": "Points",
+  "kiosk.lower": "♿ Bring it lower",
+  "kiosk.raise": "♿ Use the whole screen"
 }

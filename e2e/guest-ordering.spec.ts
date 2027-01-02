@@ -199,6 +199,12 @@ test('a tablet at the counter takes an order and starts over', async ({ page, br
   await tablet.getByRole('button', { name: 'Connect' }).click()
   await expect(tablet.getByText('Nobody has a PIN yet.', { exact: false })).toBeVisible()
   await tablet.goto('/kiosk')
+  // Somebody seated brings everything into reach; the next guest starts at full height again.
+  const height = async () => (await dish(tablet, 'Latte').boundingBox())?.y ?? 0
+  await expect(dish(tablet, 'Latte')).toBeVisible()
+  const high = await height()
+  await tablet.getByRole('button', { name: 'Bring it lower' }).click()
+  expect(await height()).toBeGreaterThan(high + 300)
   await dish(tablet, 'Latte').click()
   await dialog(tablet).getByRole('button', { name: /^Add/ }).click()
   await tablet.getByRole('button', { name: /^See your order/ }).click()
@@ -211,6 +217,7 @@ test('a tablet at the counter takes an order and starts over', async ({ page, br
   await tablet.getByRole('button', { name: 'Next guest' }).click()
   await expect(dish(tablet, 'Latte')).toBeVisible()
   await expect(tablet.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
+  await expect(tablet.getByRole('button', { name: 'Bring it lower' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
