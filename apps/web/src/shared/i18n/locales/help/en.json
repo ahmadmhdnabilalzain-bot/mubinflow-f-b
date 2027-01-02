@@ -294,5 +294,7 @@
   "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
   "contests.first": "Add a contest and name its prize.",
   "stock/price-shock.body": "Dishes a dearer supplier bill pushed past your cost target, with the price that repairs each. One press changes it.",
-  "stock/price-shock.first": "Look here when a bill comes in higher than usual."
+  "stock/price-shock.first": "Look here when a bill comes in higher than usual.",
+  "containers.body": "Trays, pots and other things that go out with food. See who has one, since when, and the deposit held.",
+  "containers.first": "List your pots and trays, then lend one out."
 }
