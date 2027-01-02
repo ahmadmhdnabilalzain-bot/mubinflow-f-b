@@ -552,6 +552,14 @@ export const orderingApi = {
     }),
     response: Order,
   }),
+  rush: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/rush',
+    summary: 'Ask the kitchen to hurry what it has for this order',
+    ...take,
+    params: IdParams,
+    response: Order,
+  }),
   repeatRound: endpoint({
     method: 'POST',
     path: '/ordering/orders/:id/repeat',

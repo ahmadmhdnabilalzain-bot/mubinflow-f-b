@@ -204,6 +204,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     onDone: () => toast('done', t('ticket.fired')),
   })
   const serve = useAction(orderingApi.serve, { refreshes })
+  const hurry = useAction(orderingApi.rush, { refreshes, onDone: () => toast('done', t('ticket.rushed')) })
 
   const counts = new Map<string, number>()
   for (const l of basket.lines)
@@ -212,8 +213,16 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const pending = order.lines.filter((l) => l.state === 'pending').length
   const held = [...new Set(order.lines.filter((l) => l.kitchen === 'held').map((l) => l.course))]
   const holdable = [
-    ...new Set([...basket.lines, ...drafts].map((l) => l.course).filter((c) => c >= 2)),
+    ...new Set([...basket.lines, ...drafts].map((l) => l.course).filter((c) => c >= 1)),
   ].sort()
+  const cooking = order.lines.some(
+    (l) => l.state === 'sent' && ['held', 'new', 'preparing'].includes(l.kitchen ?? ''),
+  )
+  const fireCourse = (course?: number, inMinutes?: number) =>
+    fire.mutate(
+      { params: { id: order.id }, body: { course, inMinutes } },
+      { onError: (e) => toast('error', errorText(e)) },
+    )
   const title = order.tableNames.length
     ? `${order.tableNames.join(' + ')} · #${order.number}`
     : `#${order.number} · ${order.customerName ?? t(`channel.${order.channel}`)}`
@@ -365,32 +374,52 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
         {open &&
-          (held.length > 0 || holdable.length > 0 || order.lines.some((l) => l.kitchen === 'ready')) && (
+          (held.length > 0 ||
+            holdable.length > 0 ||
+            cooking ||
+            order.lines.some((l) => l.kitchen === 'ready')) && (
             <div className="flex flex-wrap gap-2">
               {order.lines.some((l) => l.kitchen === 'ready') && (
                 <Button
                   size="lg"
                   variant="secondary"
-                  onClick={() => serve.mutate({ params: { id: order.id } })}
-                >
-                  {t('ticket.served')}
-                </Button>
-              )}
-              {held.map((c) => (
-                <Button
-                  key={c}
-                  size="lg"
-                  variant="secondary"
                   onClick={() =>
-                    fire.mutate(
-                      { params: { id: order.id }, body: { course: c } },
+                    serve.mutate(
+                      { params: { id: order.id } },
                       { onError: (e) => toast('error', errorText(e)) },
                     )
                   }
                 >
-                  {t('ticket.fire', { course: t(`course.${c}`) })}
+                  {t('ticket.served')}
                 </Button>
-              ))}
+              )}
+              {held.flatMap((c) => [
+                <Button key={c} size="lg" variant="secondary" onClick={() => fireCourse(c)}>
+                  {t('ticket.fire', { course: t(`course.${c}`) })}
+                </Button>,
+                <Button key={`later-${c}`} size="lg" variant="quiet" onClick={() => fireCourse(c, 10)}>
+                  {t('ticket.fire_in', { course: t(`course.${c}`), count: 10 })}
+                </Button>,
+              ])}
+              {held.length > 1 && (
+                <Button size="lg" variant="secondary" onClick={() => fireCourse()}>
+                  {t('ticket.fire_all')}
+                </Button>
+              )}
+              {cooking && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() =>
+                    hurry.mutate(
+                      { params: { id: order.id } },
+                      { onError: (e) => toast('error', errorText(e)) },
+                    )
+                  }
+                >
+                  {t('ticket.rush_sent')}
+                </Button>
+              )}
               {holdable.map((c) => (
                 <Chip
                   key={`hold-${c}`}

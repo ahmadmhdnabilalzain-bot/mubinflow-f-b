@@ -1,4 +1,4 @@
-import { identityApi, orderingApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi, orderingApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -284,6 +284,39 @@ test('a beer at the counter waits for an ID', async ({ page }) => {
   const idCheck = page.getByRole('dialog', { name: 'Check the ID' })
   await idCheck.getByRole('button', { name: 'GCC ID card' }).click()
   await expect(page).toHaveURL(/\/pos\/pay\//)
+})
+
+test('portions left show, and held courses are fired and rushed from the order', async ({ page }) => {
+  const { company, menu } = await venue(page)
+  const branchId = company.branchId
+  await api(page.request, catalogApi.setAvailability, {
+    body: { itemId: menu.items.latte, action: 'count', remaining: 3, for: 'today' },
+    branchId,
+  })
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  await expect(menuItem(page, 'Latte')).toHaveCount(0)
+  await page.getByRole('button', { name: 'All', exact: true }).click()
+  await expect(menuItem(page, 'Latte')).toContainText('3 left')
+  await menuItem(page, 'Latte').click()
+  await expect(menuItem(page, 'Latte')).toContainText('2 left')
+
+  // Starters and mains entered together, both kept back, then fired and rushed.
+  await page.getByLabel('Course').selectOption({ label: 'Starters' })
+  await menuItem(page, 'Margherita').click()
+  await page.getByLabel('Course').selectOption({ label: 'Mains' })
+  await menuItem(page, 'Margherita').click()
+  await page.getByRole('button', { name: 'Hold Starters' }).click()
+  await page.getByRole('button', { name: 'Hold Mains' }).click()
+  await send(page).click()
+  await table(page, 'T1').click()
+  await page.getByRole('button', { name: 'Fire all' }).click()
+  await expect(page.getByRole('button', { name: 'Fire all' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Rush the kitchen' }).click()
+  await expect(page.getByText('The kitchen was asked to hurry').first()).toBeVisible()
+  await page.goto('/pos/kitchen')
+  await expect(page.getByRole('article', { name: /T1/ }).first()).toContainText('Rush')
 })
 
 test('the bill is split, shown and traced in the order history', async ({ page }) => {

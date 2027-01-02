@@ -196,6 +196,24 @@ export async function fireHeld(
   await touched(ctx, order.id)
 }
 
+/** The guests are in a hurry: what the kitchen has and has not finished goes to the front of its screen. */
+export async function rushOrder(ctx: Ctx, order: OrderRow): Promise<void> {
+  const rushed = await ctx.tx
+    .updateTable('ordering.ticket')
+    .set({ rush: true })
+    .where('orderId', '=', order.id)
+    .where('state', 'in', ['held', 'new', 'preparing'])
+    .returning('id')
+    .execute()
+  if (rushed.length === 0) throw conflict('nothing_to_rush', 'The kitchen has nothing left to hurry')
+  await ctx.audit('ordering.rushed', {
+    entity: 'order',
+    entityId: order.id,
+    details: { number: order.number },
+  })
+  await touched(ctx, order.id)
+}
+
 /** Fires held tickets whose time has come. Runs every minute, for all branches. */
 export async function releaseDueTickets(ctx: Ctx): Promise<void> {
   const released = await ctx.tx

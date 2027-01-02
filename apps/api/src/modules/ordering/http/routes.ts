@@ -13,6 +13,7 @@ import {
   listStations,
   pickupBoard,
   recallTicket,
+  rushOrder,
   serveOrder,
 } from '../application/kitchen.ts'
 import { cancelLine, changeLine, removeLine, repeatRound } from '../application/lines.ts'
@@ -69,6 +70,10 @@ export function orderingRoutes(implement: Implement): void {
   })
   implement(api.fire, async (ctx, { params, body }) => {
     await fireHeld(ctx, await lockOpenOrder(ctx, params.id), body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.rush, async (ctx, { params }) => {
+    await rushOrder(ctx, await lockOpenOrder(ctx, params.id))
     return orderView(ctx, params.id)
   })
   implement(api.repeatRound, async (ctx, { params, body }) => {
