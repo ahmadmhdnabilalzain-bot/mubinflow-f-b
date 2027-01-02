@@ -3,6 +3,7 @@ import {
   type AddonCode,
   featuresOf,
   type LicenceFile,
+  PLAN_FEATURES,
   type PlanCode,
   type PlanFeature,
 } from '@mubinflow/contracts'
@@ -106,7 +107,8 @@ export async function licensed(
   if (!row) return null
   const body = await read(services, row)
   if (!body) {
-    return { level: 'limited', reason: 'licence_old', warnings: [], features: [] }
+    // Only the office waits: food safety and the rest of service must not depend on a file being intact.
+    return { level: 'limited', reason: 'licence_old', warnings: [], features: [...PLAN_FEATURES] }
   }
   // A clock set back does not make a licence young again.
   const today = [
@@ -146,7 +148,7 @@ export async function refreshLicences(ctx: Ctx): Promise<void> {
       issuedAt: ctx.now.toISOString(),
       validUntil: addDays(today, LICENCE.days),
       facts: known?.facts ?? null,
-      features: known?.features ?? [],
+      features: known?.features ?? [...PLAN_FEATURES],
     }
     const before = await ctx.tx
       .selectFrom('operator.licence')

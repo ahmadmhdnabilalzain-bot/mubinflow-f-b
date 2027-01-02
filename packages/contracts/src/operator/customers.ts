@@ -136,6 +136,8 @@ export const SellerBusiness = z.object({
   supportPhone: z.string().nullable(),
   supportEmail: z.string().nullable(),
   supportHours: z.string().nullable(),
+  /** Who signs in to the seller's own books. null until one is chosen. */
+  booksEmail: z.string().nullable(),
   /** Venue servers check licences with this. */
   licenceKey: z.string(),
 })
@@ -298,6 +300,15 @@ export const customersApi = {
     summary: 'Say that it is over',
     ...staff,
     params: IdParams,
+    response: Ok,
+  }),
+  saveBooksLogin: endpoint({
+    method: 'PUT',
+    path: '/operator/business/books',
+    summary: "Choose who signs in to the seller's own books",
+    ...staff,
+    secret: true,
+    body: z.object({ email: z.email(), password: Password }),
     response: Ok,
   }),
   operatorPlans: endpoint({

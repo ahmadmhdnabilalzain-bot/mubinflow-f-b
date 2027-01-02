@@ -1,4 +1,5 @@
 import { customersApi, EMIRATES, type SellerBusiness, SellerBusinessInput } from '@mubinflow/contracts'
+import { type FormEvent, useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
@@ -99,6 +100,7 @@ function Form({ data }: { data: SellerBusiness }) {
           {t('business.save')}
         </Button>
       </form>
+      {data.companyName && <BooksLogin email={data.booksEmail} />}
       <Card title={t('business.licence_key')} className="max-w-xl">
         <p className="mb-2 text-sm text-ink-soft">{t('business.licence_key_body')}</p>
         <code dir="ltr" className="break-all text-sm select-all">
@@ -106,5 +108,59 @@ function Form({ data }: { data: SellerBusiness }) {
         </code>
       </Card>
     </div>
+  )
+}
+
+/** The seller's books are a company's books: this is who signs in to them, on the normal sign-in page. */
+function BooksLogin({ email: current }: { email: string | null }) {
+  const t = useT('operator')
+  const toast = useToast()
+  const errorText = useErrorText('operator')
+  const [email, setEmail] = useState(current ?? '')
+  const [password, setPassword] = useState('')
+  const save = useAction(customersApi.saveBooksLogin, {
+    refreshes: [customersApi.sellerBusiness],
+    onDone: () => {
+      setPassword('')
+      toast('done', t('subscription.saved'))
+    },
+  })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    save.mutate({ body: { email, password } })
+  }
+  return (
+    <Card title={t('business.books')} className="max-w-xl">
+      <form onSubmit={submit} className="grid gap-3">
+        <p className="text-sm text-ink-soft">{t('business.books_body')}</p>
+        <TextField
+          label={t('login.email')}
+          type="email"
+          dir="ltr"
+          required
+          autoComplete="off"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <TextField
+          label={t('team.new_password')}
+          type="password"
+          dir="ltr"
+          required
+          minLength={10}
+          autoComplete="new-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <Button type="submit" variant="secondary" busy={save.isPending} className="justify-self-start">
+          {t('business.books_save')}
+        </Button>
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+      </form>
+    </Card>
   )
 }

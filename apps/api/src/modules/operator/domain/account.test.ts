@@ -6,6 +6,7 @@ const active: AccountFacts = {
   trialEndsOn: null,
   unpaidSince: null,
   suspendFrom: null,
+  closingOn: null,
   pausedFrom: null,
   pausedUntil: null,
 }
@@ -45,6 +46,13 @@ describe('a paying customer', () => {
     const suspended = { ...active, suspendFrom: '2027-05-01' }
     expect(at(suspended, '2027-04-30')).toEqual(['full', 'ok', 'suspension 2027-05-01'])
     expect(at(suspended, '2027-05-01')).toEqual(['stopped', 'suspended'])
+  })
+
+  it('stops on the day they leave, and leaving hides no announced stop', () => {
+    const leaving = { ...active, closingOn: '2027-06-01', suspendFrom: '2027-05-01' }
+    expect(at(leaving, '2027-04-30')).toEqual(['full', 'ok', 'suspension 2027-05-01'])
+    expect(at(leaving, '2027-05-01')).toEqual(['stopped', 'suspended'])
+    expect(at({ ...active, closingOn: '2027-06-01' }, '2027-06-01')).toEqual(['stopped', 'suspended'])
   })
 
   it('sells again by itself the day after a pause', () => {

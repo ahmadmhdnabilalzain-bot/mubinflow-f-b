@@ -168,7 +168,7 @@
   "invoice.method_cash": "Cash",
   "invoice.method_payment_link": "Payment link",
   "support.title": "Let support look",
-  "support.body": "Our support sees your account only while you allow it. They cannot change anything, and never see health notes, pay or identity papers.",
+  "support.body": "Our support sees your account only while you allow it. They cannot change anything. Guest health records, pay and identity papers stay closed to them; allergy warnings on open orders are visible, as they are to your kitchen.",
   "support.how_long": "For how long",
   "support.hours_1": "1 hour",
   "support.hours_8": "8 hours",
@@ -373,5 +373,8 @@
   "errors.notice_backwards": "It ends before it starts.",
   "errors.work_needs_end": "Say when the planned work ends.",
   "errors.work_in_service": "Planned work stays between 04:00 and 10:00, UAE time. Mark it as urgent if it cannot wait.",
-  "invoice.record_short": "Mark paid"
+  "invoice.record_short": "Mark paid",
+  "business.books": "Our books",
+  "business.books_body": "Our invoices, VAT return and accounts are kept like any company's. Choose who signs in to them on the normal sign-in page.",
+  "business.books_save": "Save sign-in"
 }

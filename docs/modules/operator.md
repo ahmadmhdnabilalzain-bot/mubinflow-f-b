@@ -19,7 +19,7 @@ The console of the business that sells the system, and what a Company sees of it
 ## Starting it
 
 1. `node apps/api/src/cli.ts operator-owner you@company.ae Name` on the cloud prints a first password. From then on new companies start on a trial. An installation with no seller account never limits anything.
-2. Sign in at `/operator/login`, set up two-step sign-in, then fill in "Our business". That makes the seller a Company of its own: its invoices, VAT return and ledger are the product's.
+2. Sign in at `/operator/login`, set up two-step sign-in, then fill in "Our business" and choose the sign-in under "Our books". That makes the seller a Company of its own: its invoices, VAT return and ledger are the product's.
 
 ## What an account allows
 
@@ -41,7 +41,7 @@ Changes apply when a business day starts, never during service, and are announce
 - A subscription keeps the price agreed. Invoices are in advance, no proration: a branch added mid-period is charged from the next one.
 - Payment is by transfer, cheque, cash or a link sent by hand, and is recorded by the seller. No card details anywhere.
 - The seller's tables are visible only to work across companies (row-level security). Invoice and note of the charge are written in one transaction.
-- Support is a read-only session of the Company's own screens. It never shows health notes, pay, identity documents or the export, and reads the cloud's copy of a venue.
+- Support is a read-only session of the Company's own screens. It never opens guest health records, pay, identity documents or the export (allergy warnings on open orders do show, as to the kitchen), and reads the cloud's copy of a venue.
 - Licence: signed with Ed25519, good for 90 days, renewed daily while connected. An old one warns from day 30 offline and limits the office after day 120. It never stops selling.
 - Closing an account forgets guests and removes logins. Invoices, books, stock and pay records stay.
 

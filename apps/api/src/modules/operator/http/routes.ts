@@ -14,7 +14,7 @@ import { setSessionCookie } from '../../../platform/session.ts'
 import { getBranch } from '../../identity/index.ts'
 import { accountIn, asState } from '../application/account.ts'
 import { chargeInvoice } from '../application/billing.ts'
-import { ensureSeller, saveSellerBusiness, sellerBusiness } from '../application/business.ts'
+import { ensureSeller, saveBooksLogin, saveSellerBusiness, sellerBusiness } from '../application/business.ts'
 import * as customers from '../application/customers.ts'
 import * as leaving from '../application/leaving.ts'
 import * as licence from '../application/licence.ts'
@@ -69,6 +69,7 @@ export function operatorRoutes(implement: Implement): void {
   console(customersApi.sellerBusiness, async (ctx) =>
     sellerBusiness(ctx, (await licence.signingKey(ctx.services)).publicKey),
   )
+  console(customersApi.saveBooksLogin, (ctx, { body }) => saveBooksLogin(ctx, body))
   console(customersApi.saveSellerBusiness, async (ctx, { body }) => {
     ctx.require('business')
     await ensureSeller(ctx.services, body)

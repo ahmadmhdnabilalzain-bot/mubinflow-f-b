@@ -65,6 +65,16 @@ const bill = () => seller.call(customersApi.billCustomer, { params: { id: custom
 const mine = () => customer.owner.call(subscriptionApi.subscription)
 
 describe('from a subscription to the books of the seller', () => {
+  it('lets whoever the seller chooses sign in to its books', async () => {
+    const { identityApi } = await import('@mubinflow/contracts')
+    expect((await seller.call(customersApi.sellerBusiness)).booksEmail).toBeNull()
+    const login = { email: 'books@seller.example.com', password: 'accountant password' }
+    await seller.call(customersApi.saveBooksLogin, { body: login })
+    const answer = await t.anonymous().call(identityApi.login, { body: login })
+    expect(answer.next).toBe('done')
+    expect((await seller.call(customersApi.sellerBusiness)).booksEmail).toBe(login.email)
+  })
+
   it('invoices each period once, with VAT, and books payment and credit note to the fil', async () => {
     // Nothing is due during the trial, also not after choosing a plan early.
     await customer.owner.call(subscriptionApi.choosePlan, { body: { plan: 'restaurant' } })

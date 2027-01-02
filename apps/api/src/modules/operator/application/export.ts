@@ -15,6 +15,8 @@ const NOT_RECORDS = new Set([
   'platform.event_delivery',
   'platform.job_run',
   'platform.idempotency',
+  // The key that seals the company's secrets.
+  'platform.company_key',
   'platform.notification_read',
   'identity.approval',
   'operator.licence',

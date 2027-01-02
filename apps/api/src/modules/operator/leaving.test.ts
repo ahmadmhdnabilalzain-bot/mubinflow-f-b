@@ -78,6 +78,7 @@ describe('taking everything along', () => {
     const everything = Object.values(files).join('\n')
     expect(everything).not.toContain('Somebody Else')
     expect(everything).not.toContain('scrypt$')
+    expect(Object.keys(files)).not.toContain('platform/company_key.csv')
     expect(files['identity/app_user.csv']).not.toMatch(/password_hash|totp/)
   })
 
@@ -124,6 +125,26 @@ describe('leaving', () => {
     await company.owner.call(leavingApi.stay)
     expect((await company.owner.call(leavingApi.closure)).closeOn).toBeNull()
     expect((await company.owner.call(subscriptionApi.accountState)).warnings).toEqual([])
+  })
+
+  it('does not undo a stop the seller announced', async () => {
+    const company = await signUp()
+    const id = company.companyId
+    t.clock.advance({ seconds: 30 })
+    const session = await t.anonymous().call(operatorAuthApi.operatorLogin, {
+      body: { email: seller.email, password: STAFF_PASSWORD, code: totpCode(seller.secret, t.clock.now()) },
+    })
+    if (session.next === 'done') seller.token = session.token
+    await seller.call(customersApi.setCustomerPlan, { params: { id }, body: { plan: 'start' } })
+    await seller.call(customersApi.suspendCustomer, {
+      params: { id },
+      body: { from: addDays(today(), 20), reason: 'Unpaid' },
+    })
+    await company.owner.call(leavingApi.leave, { body: { closeOn: addDays(today(), 10) } })
+    await company.owner.call(leavingApi.stay)
+    expect((await company.owner.call(subscriptionApi.accountState)).warnings).toEqual([
+      { code: 'suspension', on: addDays(today(), 20) },
+    ])
   })
 
   it('closes on the day: guests forgotten, nobody signs in, what the law wants stays', async () => {

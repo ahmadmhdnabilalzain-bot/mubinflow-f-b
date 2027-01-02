@@ -5,7 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
 import { eraseAllGuests } from '../../guests/index.ts'
 import { closeCompany } from '../../identity/index.ts'
-import { changed, findSubscription, lockSubscription, today } from './subscriptions.ts'
+import { changed, lockSubscription, today } from './subscriptions.ts'
 
 const ok = { ok: true as const }
 /** Time to take the data, and to change one's mind. */
@@ -40,15 +40,7 @@ export async function leave(ctx: Ctx, input: BodyOf<typeof leavingApi.leave>) {
       closeOn: input.closeOn,
     })
     .execute()
-  // Venue servers stop opening orders on that day too, and nothing is billed beyond it.
-  const subscription = await findSubscription(ctx)
-  if (subscription) {
-    await ctx.tx
-      .updateTable('operator.subscription')
-      .set({ suspendFrom: input.closeOn, suspendReason: 'leaving' })
-      .where('id', '=', subscription.id)
-      .execute()
-  }
+  // Venue servers stop opening orders on that day too, and nothing is billed from then on.
   await ctx.audit('operator.leaving', { details: { closeOn: input.closeOn } })
   await changed(ctx)
   return ok
@@ -59,11 +51,6 @@ export async function stay(ctx: Ctx) {
   const row = await find(ctx)
   if (!row || row.closedAt) throw conflict('not_leaving', 'The account is not set to close')
   await ctx.tx.deleteFrom('operator.closure').where('id', '=', row.id).execute()
-  await ctx.tx
-    .updateTable('operator.subscription')
-    .set({ suspendFrom: null, suspendReason: null })
-    .where('suspendReason', '=', 'leaving')
-    .execute()
   await ctx.audit('operator.staying')
   await changed(ctx)
   return ok

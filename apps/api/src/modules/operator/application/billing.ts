@@ -82,6 +82,8 @@ export async function billIfDue(ctx: Ctx): Promise<string | null> {
   const now = today(ctx)
   const from = addDays(subscription.billedThrough, 1)
   if (from > now || (subscription.suspendFrom && subscription.suspendFrom <= from)) return null
+  const closure = await ctx.tx.selectFrom('operator.closure').select('closeOn').executeTakeFirst()
+  if (closure && closure.closeOn <= from) return null
   const settings = await seller(ctx)
   const own = books(settings)
   if (!own || own.sellerCompanyId === ctx.companyId) return null

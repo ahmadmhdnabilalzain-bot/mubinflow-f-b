@@ -2,8 +2,17 @@ import type { SellerBusiness, SellerBusinessInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { newToken } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
+import { conflict } from '../../../platform/errors.ts'
 import type { Services } from '../../../platform/services.ts'
-import { createCompany, getBranch, getCompany, updateBranch, updateCompany } from '../../identity/index.ts'
+import {
+  createCompany,
+  getBranch,
+  getCompany,
+  ownerOf,
+  setOwnerSignIn,
+  updateBranch,
+  updateCompany,
+} from '../../identity/index.ts'
 import type { StaffCtx } from './staff-context.ts'
 
 const ok = { ok: true as const }
@@ -18,6 +27,7 @@ export async function sellerBusiness(staff: StaffCtx, licenceKey: string): Promi
     ? await staff.inCompany(row.sellerCompanyId, async (ctx) => ({
         company: await getCompany(ctx),
         branch: await getBranch(ctx, row.sellerBranchId as string),
+        owner: await ownerOf(ctx),
       }))
     : null
   return {
@@ -26,6 +36,8 @@ export async function sellerBusiness(staff: StaffCtx, licenceKey: string): Promi
     trn: own?.company.trn ?? null,
     address: own?.branch.address ?? null,
     emirate: own?.branch.emirate ?? null,
+    // The address made up for a company nobody signs in to yet is not one.
+    booksEmail: own?.owner?.email?.endsWith('@seller.invalid') ? null : (own?.owner?.email ?? null),
     trialDays: row.trialDays,
     pausePercent: row.pausePercent,
     supportPhone: row.supportPhone,
@@ -111,5 +123,14 @@ export async function saveSellerBusiness(staff: StaffCtx, input: SellerBusinessI
     })
     .execute()
   await staff.log('business_saved')
+  return ok
+}
+
+export async function saveBooksLogin(staff: StaffCtx, input: { email: string; password: string }) {
+  staff.require('business')
+  const { sellerCompanyId } = await settings(staff)
+  if (!sellerCompanyId) throw conflict('no_seller', 'Set up your own business first')
+  await staff.inCompany(sellerCompanyId, (ctx) => setOwnerSignIn(ctx, input))
+  await staff.log('books_login_set', { details: { email: input.email } })
   return ok
 }

@@ -111,7 +111,7 @@ describe('a venue server and the account', () => {
     const change = (body: string) =>
       venue.as(company, (ctx) => ctx.tx.updateTable('operator.licence').set({ body }).execute())
     await change((row?.body ?? '').replace('"stock"', '"accounting"'))
-    expect(await state()).toMatchObject({ level: 'limited', features: [] })
+    expect(await state()).toMatchObject({ level: 'limited', reason: 'licence_old' })
     await change(row?.body ?? '')
     expect((await state()).level).toBe('full')
   })

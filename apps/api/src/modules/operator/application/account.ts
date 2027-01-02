@@ -20,6 +20,10 @@ interface Known {
 async function known(tx: Tx): Promise<Known | null> {
   const subscription = await tx.selectFrom('operator.subscription').selectAll().executeTakeFirst()
   if (!subscription) return null
+  // The seller does not sell to itself, whatever order its business was set up in.
+  const seller = await tx.selectFrom('operator.business').select('sellerCompanyId').executeTakeFirst()
+  if (seller?.sellerCompanyId === subscription.companyId) return null
+  const closure = await tx.selectFrom('operator.closure').select('closeOn').executeTakeFirst()
   const unpaid = await tx
     .selectFrom('operator.charge')
     .select((eb) => eb.fn.min('dueOn').as('since'))
@@ -32,6 +36,7 @@ async function known(tx: Tx): Promise<Known | null> {
       trialEndsOn: subscription.trialEndsOn,
       unpaidSince: unpaid?.since ?? null,
       suspendFrom: subscription.suspendFrom,
+      closingOn: closure?.closeOn ?? null,
       pausedFrom: subscription.pausedFrom,
       pausedUntil: subscription.pausedUntil,
     },

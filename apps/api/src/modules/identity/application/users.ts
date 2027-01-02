@@ -200,3 +200,23 @@ export async function ownerOf(ctx: Ctx): Promise<{ name: string; email: string |
     .executeTakeFirst()
   return owner ?? null
 }
+
+/** Sets how the first owner signs in, for a company made on somebody's behalf. */
+export async function setOwnerSignIn(ctx: Ctx, input: { email: string; password: string }): Promise<void> {
+  const owner = await ctx.tx
+    .selectFrom('identity.userRole')
+    .select('userId')
+    .where('builtinRole', '=', 'owner')
+    .orderBy('createdAt')
+    .limit(1)
+    .executeTakeFirstOrThrow()
+  await ctx.tx
+    .updateTable('identity.appUser')
+    .set({
+      email: input.email,
+      passwordHash: await hashSecret(input.password, ctx.services.config.scryptCost),
+    })
+    .where('id', '=', owner.userId)
+    .execute()
+  await ctx.audit('identity.user_updated', { entity: 'user', entityId: owner.userId })
+}

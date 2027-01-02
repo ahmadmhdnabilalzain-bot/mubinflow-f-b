@@ -29,6 +29,8 @@ export interface AccountFacts {
   /** The earliest due date of an invoice that is not paid. */
   unpaidSince: string | null
   suspendFrom: string | null
+  /** The day the customer chose to close the account. */
+  closingOn: string | null
   pausedFrom: string | null
   pausedUntil: string | null
 }
@@ -60,9 +62,11 @@ export function standingOn(facts: AccountFacts, today: string): Standing {
   const warnings: Warning[] = []
   const stand = (level: AccountLevel, reason: AccountReason): Standing => ({ level, reason, warnings })
 
-  if (facts.suspendFrom) {
-    if (today >= facts.suspendFrom) return stand('stopped', 'suspended')
-    warnings.push({ code: 'suspension', on: facts.suspendFrom })
+  // Whichever comes first: the seller's announced stop, or the day the customer leaves.
+  const stopFrom = [facts.suspendFrom, facts.closingOn].filter((day): day is string => !!day).sort()[0]
+  if (stopFrom) {
+    if (today >= stopFrom) return stand('stopped', 'suspended')
+    warnings.push({ code: 'suspension', on: stopFrom })
   }
   if (facts.pausedFrom && facts.pausedUntil) {
     if (today >= facts.pausedFrom && today <= facts.pausedUntil) return stand('paused', 'paused')

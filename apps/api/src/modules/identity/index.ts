@@ -13,6 +13,6 @@ export {
 export { closeCompany } from './application/closing.ts'
 export { clearFailures, noteFailure, refuseIfGuessing } from './application/guard.ts'
 export { createCompany } from './application/sign-up.ts'
-export { listNames, ownerOf } from './application/users.ts'
+export { listNames, ownerOf, setOwnerSignIn } from './application/users.ts'
 
 export const identityModule: AppModule = { name: 'identity', routes: identityRoutes }
