@@ -17,6 +17,7 @@ export { holidaysOf } from './application/common.ts'
 export { takeBackImportedStaff } from './application/import.ts'
 export { addPay, listStaff, saveStaff } from './application/staff.ts'
 export { suggest as suggestedShifts } from './application/suggest.ts'
+export { branchWagesTonight } from './application/tonight.ts'
 export {
   type BranchCertificates,
   certificatesOfBranch,

@@ -47,7 +47,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | idea |
+| E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | done: the owner’s home (`/`), "Net profit today" and what it is made of |
 | E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | done: `/money/cash-flow` (13 weeks; warns of a cheque the money will not cover) |
 | E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | done: `/money/fee-check` (claim letters for payment companies and delivery apps; never tried on a real statement) |
 | E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
