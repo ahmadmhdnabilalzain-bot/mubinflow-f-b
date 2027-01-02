@@ -1,4 +1,10 @@
-import { PLASTIC_ITEMS, type Supplier, SupplierInput, type SupplierPrice } from '@mubinflow/contracts'
+import {
+  type EventPayload,
+  PLASTIC_ITEMS,
+  type Supplier,
+  SupplierInput,
+  type SupplierPrice,
+} from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { plasticBan } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
@@ -6,6 +12,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
+import { needsBatch } from '../domain/batches.ts'
 
 const toSupplier = (r: Record<string, unknown>) => r as unknown as Supplier
 
@@ -168,7 +175,7 @@ export async function buyables(ctx: Ctx) {
         ]
       : []
   })
-  return { ingredients: all, banned }
+  return { ingredients: all.map((i) => ({ ...i, traceable: needsBatch(i) })), banned }
 }
 
 /** Once a morning: supplier licences that run out within a month. */
@@ -191,4 +198,26 @@ export async function alertLicences(ctx: Ctx): Promise<void> {
       dedupeKey: `purchasing.licence:${row.id}:${row.licenceExpiresOn}`,
     })
   }
+}
+
+/** Two ingredients became one: price lists and what was learned from bills now mean the keeper. */
+export async function onIngredientsJoined(ctx: Ctx, event: EventPayload<'stock.ingredients_joined'>) {
+  const latest = await ctx.tx
+    .selectFrom('purchasing.price')
+    .distinctOn(['supplierId', 'packName'])
+    .select(['supplierId', 'packName', 'packQty', 'priceFils'])
+    .where('ingredientId', '=', event.fromId)
+    .orderBy('supplierId')
+    .orderBy('packName')
+    .orderBy('recordedAt', 'desc')
+    .execute()
+  for (const price of latest) {
+    await insertPrice(ctx, price.supplierId, { ...price, ingredientId: event.toId })
+  }
+  await ctx.tx
+    .updateTable('purchasing.lineAlias')
+    .set({ ingredientId: event.toId })
+    .where('ingredientId', '=', event.fromId)
+    .execute()
+  await ctx.live('purchasing', { branchId: null })
 }

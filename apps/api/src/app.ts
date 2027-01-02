@@ -73,6 +73,9 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     live: new LiveHub(config.databaseUrl),
     handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
     gate: null,
+    entitlement: null,
+    newOrder: null,
+    supportLog: null,
     guestUrl: () => config.publicUrl,
     nodeId,
   }
@@ -84,6 +87,8 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
         imgSrc: ["'self'", 'data:', 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: ["'self'", 'ws:', 'wss:'],
+        // A PDF attachment is shown beside its form from a blob the screen makes itself.
+        frameSrc: ["'self'", 'blob:'],
         // Venue servers are often opened by plain http on the local network.
         upgradeInsecureRequests: null,
       },

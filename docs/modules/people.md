@@ -1,13 +1,15 @@
 # People
 
-Staff files, rota, attendance, leave, payroll, the bank's wage file and opening and closing checklists.
+Staff files, training, rota, attendance, leave, payroll, the bank's wage file, announcements and opening and closing checklists.
 
 ## What it does
 
 | Part | Where |
 | --- | --- |
-| Staff files, documents with expiry reminders, pay and bank details | Team, Staff |
-| Week plan with warnings, templates, swaps, labour cost against expected sales | Team, Rota |
+| Staff files, documents with expiry reminders, pay and bank details, import from a spreadsheet | Team, Staff |
+| Health cards, training and the certified person in charge | Team, Training |
+| Week plan with warnings, templates, swaps, labour cost against expected sales, suggested shifts, moving a shift by finger or keyboard | Team, Rota |
+| Messages to the team in several languages, with who has read them | Team, Announcements, `/my` and the clock screen |
 | Clock in and out, breaks, corrections that keep the original | `/clock` on a till or tablet, or the phone inside the branch |
 | Leave and public holidays | Team, Leave |
 | Payroll: draft, what changed, approve, lock, wage file, payslips, advances, end of service | Team, Payroll |
@@ -25,9 +27,15 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - Tips paid through payroll are in gross pay and also in `tipsFils`, so the ledger can clear the tips it holds.
 - Nobody gives themselves money, approves their own request or takes over another person's staff file.
 
+- A suggested rota expects guests from the payments of the last four same weekdays (a bill counts the guests for its hour and the hour before) and from bookings. It fills the numbers typed under staffing, and waiters and cooks by guests per person. It proposes nothing a labour rule forbids; what nobody may work stays an open shift. A person accepts it, and it arrives as a draft.
+- Hours that arrive after a month is locked count in the next month's sharing of tips and service charge, in the branch where they were worked. Nothing is taken back from anybody.
+- Approving refuses when the split between people changed since the draft, even when the total did not.
+- A training record is a staff document of kind food training with its course and provider.
+- Health cards and training reach compliance by themselves (`people.certificates_changed`, `certificatesOfBranch`).
+
 ## With a server in the venue
 
-- Rota, clocking, corrections, leave and checklists work there without internet.
+- Rota, clocking, corrections, leave, checklists and announcements work there without internet. Staff and training pages are read-only there and say so.
 - Staff files, pay, bank details, documents, holidays and everything about payroll are changed in the cloud (`only: 'cloud'`).
 - `people.pay`, `bank`, `staff_terms`, `payroll`, `payroll_line`, `adjustment`, `advance` and `advance_repayment` are `'up'` with no `branch_id`, so no venue holds them. Never add a column with that name to them.
 - Account and document numbers are sealed. Scans and doctor's notes need a permission to open (`protectFile`) and are not handed to a venue server.
@@ -36,8 +44,10 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 
 ## Open
 
-- Announcements to staff in several languages, training records beyond the food handler document, a rota suggested from expected guests, and importing staff from a spreadsheet are not built.
 - A venue does not see shifts of other branches, so its 48 hour and rest day warnings count its own only.
-- Hours that arrive late do not change the month's sharing of tips and service charge by hours.
+- The suggested rota follows guests only for waiters and cooks. Other jobs follow the numbers typed under staffing.
+- The suggestion has no sales history before this version: payments recorded earlier carry no hour.
+- Screens are in English and Arabic. Announcements may be written in seven more languages; the buttons around them stay in the screen's language.
+- A scan of a health card stays in the staff file: compliance shows the dates only.
 - To confirm with a labour adviser: deduction limits, probation, parental and bereavement days (not in `docs/research`), and the 2027 holiday and Ramadan dates (estimates until the company confirms them).
 - National pension rates are settings. The wage file layout should be tried with the company's bank.

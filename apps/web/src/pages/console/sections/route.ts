@@ -6,5 +6,6 @@ export default defineRoute({
   path: 'waiter-sections',
   permission: 'floor.assign_sections',
   nav: { group: 'team', label: 'floor:sections.title', icon: Users, order: 40 },
+  needsTables: true,
   page: () => import('./page.tsx'),
 })

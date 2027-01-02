@@ -1,0 +1,575 @@
+import { complianceApi, floorApi, nightlifeApi, orderingApi, taxApi } from '@mubinflow/contracts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { idChecked } from '../../../test/id-checked.ts'
+import { eventBody, givePermits, payByCard, seedNightMenu, setUpNights } from '../../../test/night-fixture.ts'
+
+let t: TestApp
+beforeAll(async () => {
+  t = await createTestApp()
+})
+afterAll(() => t.close())
+
+const CLUB = {
+  venueTypes: ['nightclub' as const, 'shisha' as const],
+  alcoholLicensed: true,
+  shishaLicensed: true,
+}
+
+async function club(more: Record<string, unknown> = {}) {
+  t.clock.set('2027-01-01T08:00:00Z')
+  const company = await t.company({ ...CLUB, ...more })
+  const menu = await seedNightMenu(t, company)
+  await setUpNights(company, menu.items, { compLimitFils: 12_000, tokenLimit: 3, shishaSeats: 6 })
+  await company.owner.call(floorApi.quickSetup, { body: { areas: [{ name: 'Lounge', count: 4, seats: 6 }] } })
+  const tables = (await company.owner.call(floorApi.listTables)).map((x) => x.id)
+  return { company, menu, tables, owner: company.owner }
+}
+
+/** A published night tonight, at 22:00 in Dubai. */
+async function openNight(c: { company: TestCompany }, more: Record<string, unknown> = {}) {
+  const { owner } = c.company
+  const { id } = await owner.call(nightlifeApi.createEvent, { body: eventBody(more) })
+  await owner.call(nightlifeApi.publishEvent, { params: { id } })
+  t.clock.set('2027-01-01T18:00:00Z')
+  return id
+}
+
+const admit = (company: TestCompany, id: string, more: Record<string, unknown>) =>
+  company.owner.call(nightlifeApi.admit, {
+    params: { id },
+    body: { admissionId: crypto.randomUUID(), people: 1, ...more },
+  })
+
+const orderOf = async (company: TestCompany, checkId: string) => {
+  const tabs = await company.owner.call(orderingApi.board)
+  for (const row of tabs.orders) {
+    const order = await company.owner.call(orderingApi.order, { params: { id: row.id } })
+    if (order.checks.some((c) => c.id === checkId)) return order
+  }
+  throw new Error('order not found')
+}
+
+describe('publishing a night', () => {
+  it('is refused while the DJ or event has no permit', async () => {
+    const c = await club()
+    const { id } = await c.owner.call(nightlifeApi.createEvent, {
+      body: eventBody({ entertainment: true, special: true, name: 'DJ Noor' }),
+    })
+    await expect(c.owner.call(nightlifeApi.publishEvent, { params: { id } })).rejects.toMatchObject({
+      code: 'permit_missing',
+    })
+    await givePermits(c.company, '2027-01-01', 'DJ Noor')
+    await c.owner.call(nightlifeApi.publishEvent, { params: { id } })
+    const detail = await c.owner.call(nightlifeApi.event, { params: { id } })
+    expect(detail.event.status).toBe('published')
+    expect(detail.permits.filter((p) => p.blocks && !p.ready)).toEqual([])
+
+    // Another name needs another permit: back to draft.
+    await c.owner.call(nightlifeApi.updateEvent, {
+      params: { id },
+      body: eventBody({ entertainment: true, special: true, name: 'DJ Someone Else' }),
+    })
+    expect((await c.owner.call(nightlifeApi.event, { params: { id } })).event.status).toBe('draft')
+  })
+})
+
+describe('the door', () => {
+  it('counts people, keeps to capacity with two doors at once, and takes them back in', async () => {
+    const c = await club()
+    const id = await openNight(c, { capacity: 3, coverFils: 0, creditFils: 0 })
+    const second = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
+    const tries = await Promise.allSettled([
+      admit(c.company, id, { people: 2, wristband: 'A1' }),
+      second.call(nightlifeApi.admit, {
+        params: { id },
+        body: { admissionId: crypto.randomUUID(), people: 2, wristband: 'A2' },
+      }),
+    ])
+    expect(tries.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+    const inside = (await c.owner.call(nightlifeApi.doorBoard)).event
+    expect(inside?.inside).toBe(2)
+
+    const wristband = tries[0]?.status === 'fulfilled' ? 'A1' : 'A2'
+    await expect(admit(c.company, id, { wristband })).rejects.toMatchObject({ code: 'wristband_used' })
+    await expect(admit(c.company, id, { wristband, reentry: true })).rejects.toMatchObject({
+      code: 'already_inside',
+    })
+    await c.owner.call(nightlifeApi.exit, {
+      params: { id },
+      body: { exitId: crypto.randomUUID(), people: 1, wristband },
+    })
+    await admit(c.company, id, { wristband, reentry: true })
+    expect((await c.owner.call(nightlifeApi.doorBoard)).event?.inside).toBe(2)
+    await expect(
+      c.owner.call(nightlifeApi.exit, { params: { id }, body: { exitId: crypto.randomUUID(), people: 3 } }),
+    ).rejects.toMatchObject({ code: 'not_inside' })
+  })
+
+  it('lets a double tap in once, and keeps the night after midnight', async () => {
+    const c = await club()
+    const id = await openNight(c, { coverFils: 0, creditFils: 0 })
+    const admissionId = crypto.randomUUID()
+    const body = { admissionId, people: 2 }
+    await c.owner.call(nightlifeApi.admit, { params: { id }, body })
+    await c.owner.call(nightlifeApi.admit, { params: { id }, body })
+    // 02:30 on the 2nd in Dubai still belongs to the night of the 1st.
+    t.clock.set('2027-01-01T22:30:00Z')
+    const board = await c.owner.call(nightlifeApi.doorBoard)
+    expect(board.businessDay).toBe('2027-01-01')
+    expect(board.event?.inside).toBe(2)
+    await admit(c.company, id, { people: 1 })
+    t.clock.set('2027-01-02T10:00:00Z')
+    await expect(admit(c.company, id, { people: 1 })).rejects.toMatchObject({ code: 'not_tonight' })
+  })
+
+  it('follows the guest list: plus-ones, cut-off and a manager past it', async () => {
+    const c = await club()
+    const id = await openNight(c, { coverFils: 0, creditFils: 0 })
+    const promoter = await c.owner.call(nightlifeApi.savePromoter, {
+      body: { name: 'Rami', kind: 'promoter', perGuestFils: 2_000, spendBp: 0, active: true },
+    })
+    const { id: entryId } = await c.owner.call(nightlifeApi.addEntry, {
+      params: { id },
+      body: {
+        kind: 'guest',
+        name: 'Layla',
+        plusOnes: 2,
+        promoterId: promoter.id,
+        cutoffAt: '2027-01-01T23:00:00+04:00',
+      },
+    })
+    await admit(c.company, id, { entryId, people: 2 })
+    await expect(admit(c.company, id, { entryId, people: 2 })).rejects.toMatchObject({ code: 'list_full' })
+
+    t.clock.set('2027-01-01T19:30:00Z')
+    const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
+    await expect(
+      waiter.call(nightlifeApi.admit, {
+        params: { id },
+        body: { admissionId: crypto.randomUUID(), entryId, people: 1 },
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+    await admit(c.company, id, { entryId, people: 1 })
+
+    const report = await c.owner.call(nightlifeApi.report, { params: { id } })
+    expect(report.admitted).toBe(3)
+    expect(report.promoters).toMatchObject([{ name: 'Rami', guests: 3, commissionFils: 6_000 }])
+  })
+
+  it('keeps table prices to what was last saved', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const save = (tables: string[]) =>
+      c.owner.call(nightlifeApi.saveTablePrices, {
+        params: { id },
+        body: { prices: tables.map((tableId) => ({ tableId, minSpendFils: 10_000, perPerson: false })) },
+      })
+    await save([c.tables[0] as string, c.tables[1] as string])
+    await save([c.tables[1] as string])
+    const board = await c.owner.call(nightlifeApi.vipBoard, {})
+    expect(board.tables.map((x) => x.tableId)).toEqual([c.tables[1]])
+  })
+
+  it('records a refusal, with an ID check when age is the reason', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    await c.owner.call(nightlifeApi.refuse, { params: { id }, body: { people: 2, reason: 'under_age' } })
+    await c.owner.call(nightlifeApi.refuse, { params: { id }, body: { people: 1, reason: 'dress_code' } })
+    expect((await c.owner.call(nightlifeApi.doorBoard)).refused).toBe(3)
+    const { checks } = await c.owner.call(complianceApi.serving)
+    expect(checks).toMatchObject([{ outcome: 'refused', reason: 'under_age' }])
+    expect((await c.owner.call(nightlifeApi.doorBoard)).minAge).toBe(21)
+  })
+
+  it('charges the cover on a bill, and gives the credit back at the bar once it is paid', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const first = await admit(c.company, id, { people: 2, wristband: 'W7' })
+    expect(first).toMatchObject({ creditFils: 12_000 })
+    const checkId = first.checkId as string
+    const board = await c.owner.call(nightlifeApi.doorBoard)
+    expect(board.unpaid).toMatchObject([{ checkId, amountFils: 20_000 }])
+    const unpaid = await c.owner.call(nightlifeApi.credit, { query: { wristband: 'W7' } })
+    expect(unpaid.leftFils).toBe(0)
+
+    const bill = await orderOf(c.company, checkId)
+    await payByCard(c.owner, bill.id, checkId)
+    await t.drainEvents()
+    expect((await c.owner.call(nightlifeApi.doorBoard)).unpaid).toEqual([])
+    expect((await c.owner.call(nightlifeApi.credit, { query: { wristband: 'W7' } })).leftFils).toBe(12_000)
+
+    // Two mojitos at AED 55: the credit pays AED 110 of it, AED 10 stays on the wristband.
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'W7' } })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    await c.owner.call(nightlifeApi.repeatRound, { params: { id: tab.id } })
+    const used = await c.owner.call(nightlifeApi.useCredit, {
+      params: { id: tab.orderId },
+      body: { wristband: 'W7' },
+    })
+    expect(used).toEqual({ usedFils: 11_000, leftFils: 1_000 })
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    expect(order.openFils).toBe(0)
+  })
+
+  it('keeps entry credit to drinks', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const first = await admit(c.company, id, { people: 1, wristband: 'F1' })
+    const bill = await orderOf(c.company, first.checkId as string)
+    await payByCard(c.owner, bill.id, first.checkId as string)
+    await t.drainEvents()
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'F1' } })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: tab.orderId },
+      body: {
+        lines: [
+          {
+            menuItemId: c.menu.items.margherita,
+            qty: 1_000,
+            options: [{ optionId: c.menu.options.Regular ?? '' }],
+          },
+        ],
+        send: true,
+      },
+    })
+    const spend = () =>
+      c.owner.call(nightlifeApi.useCredit, { params: { id: tab.orderId }, body: { wristband: 'F1' } })
+    await expect(spend()).rejects.toMatchObject({ code: 'credit_for_drinks' })
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    // AED 55 of drink, AED 60 of credit: the drink is paid, the pizza is not, AED 5 stays on the wristband.
+    expect(await spend()).toEqual({ usedFils: 5_500, leftFils: 500 })
+  })
+
+  it('sells entry tickets that get in only once paid', async () => {
+    const c = await club()
+    const planned = await c.owner.call(nightlifeApi.createEvent, { body: eventBody({ ticketed: true }) })
+    await expect(
+      c.owner.call(nightlifeApi.publishEvent, { params: { id: planned.id } }),
+    ).rejects.toMatchObject({ code: 'permit_missing' })
+    await c.owner.call(complianceApi.saveAnswers, { body: { answers: { events: true } } })
+    const permit = await c.owner.call(complianceApi.addItem, {
+      body: { ruleKey: 'ticketing_permit', holderName: 'Friday Night' },
+    })
+    await c.owner.call(complianceApi.addRecord, {
+      params: { id: permit.id },
+      body: { expiresOn: '2027-01-01' },
+    })
+    await c.owner.call(nightlifeApi.publishEvent, { params: { id: planned.id } })
+    t.clock.set('2027-01-01T18:00:00Z')
+    const id = planned.id
+    const ticket = await c.owner.call(nightlifeApi.addEntry, {
+      params: { id },
+      body: { kind: 'ticket', name: 'Omar', plusOnes: 1 },
+    })
+    await expect(admit(c.company, id, { entryId: ticket.id, people: 2 })).rejects.toMatchObject({
+      code: 'ticket_unpaid',
+    })
+    const bill = await orderOf(c.company, ticket.checkId as string)
+    await payByCard(c.owner, bill.id, ticket.checkId as string)
+    await t.drainEvents()
+    const inside = await admit(c.company, id, { entryId: ticket.id, people: 2, wristband: 'T1' })
+    expect(inside).toMatchObject({ checkId: null, creditFils: 12_000 })
+
+    // A ticket nobody paid for takes its bill with it when it is cancelled.
+    const second = await c.owner.call(nightlifeApi.addEntry, {
+      params: { id },
+      body: { kind: 'ticket', name: 'Changed mind', plusOnes: 0 },
+    })
+    await c.owner.call(nightlifeApi.cancelEntry, { params: { id: second.id } })
+    expect((await c.owner.call(nightlifeApi.doorBoard)).unpaid).toEqual([])
+  })
+})
+
+describe('VIP tables', () => {
+  it('shows what is left of the minimum and charges the shortfall', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const table = c.tables[0] as string
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id },
+      body: { prices: [{ tableId: table, minSpendFils: 30_000, perPerson: true }] },
+    })
+    const booking = await c.owner.call(nightlifeApi.bookTable, {
+      body: { eventId: id, tableId: table, name: 'Khalid', covers: 4 },
+    })
+    await expect(
+      c.owner.call(nightlifeApi.bookTable, {
+        body: { eventId: id, tableId: table, name: 'Another', covers: 2 },
+      }),
+    ).rejects.toMatchObject({ code: 'table_booked' })
+    const { orderId } = await c.owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
+    await idChecked(c.owner, orderId)
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: orderId },
+      body: { lines: [{ menuItemId: c.menu.items.bottle, qty: 1_000 }], send: true },
+    })
+    expect(await c.owner.call(nightlifeApi.spendMeter, { params: { id: orderId } })).toEqual({
+      minSpendFils: 120_000,
+      spentFils: 80_000,
+      remainingFils: 40_000,
+    })
+
+    const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
+    await expect(
+      waiter.call(nightlifeApi.shortfall, { params: { id: booking.id }, body: { action: 'waive' } }),
+    ).rejects.toMatchObject({ status: 403 })
+    const left = await waiter.call(nightlifeApi.shortfall, {
+      params: { id: booking.id },
+      body: { action: 'charge' },
+    })
+    expect(left.remainingFils).toBe(0)
+    const board = await c.owner.call(nightlifeApi.vipBoard, {})
+    expect(board.tables[0]?.booking).toMatchObject({ shortfall: 'charged', spentFils: 120_000 })
+
+    const order = await c.owner.call(orderingApi.order, { params: { id: orderId } })
+    await payByCard(c.owner, orderId, order.checks[0]?.id as string)
+    await t.drainEvents()
+    expect((await c.owner.call(nightlifeApi.vipBoard, {})).tables[0]?.booking?.status).toBe('closed')
+    const { invoices } = { invoices: (await c.owner.call(taxApi.listInvoices, { query: {} })).items }
+    expect(invoices).toHaveLength(1)
+  })
+})
+
+describe('bar tabs', () => {
+  it('opens by name or card, moves to a table and lets the card go when paid', async () => {
+    const c = await club()
+    await openNight(c)
+    await expect(
+      c.owner.call(nightlifeApi.openTab, { body: { name: 'Sam', card: { amountFils: 50_000 } } }),
+    ).rejects.toMatchObject({ code: 'approval_code_required' })
+    const tab = await c.owner.call(nightlifeApi.openTab, {
+      body: { name: 'Sam', card: { amountFils: 50_000, approvalCode: 'OK1234' } },
+    })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.bottle },
+    })
+    let [row] = await c.owner.call(nightlifeApi.tabs)
+    expect(row).toMatchObject({ holdFils: 50_000, overHold: true, totalFils: 80_000 })
+    await c.owner.call(nightlifeApi.topUpHold, {
+      params: { id: tab.id },
+      body: { amountFils: 50_000, approvalCode: 'OK5678' },
+    })
+    await c.owner.call(nightlifeApi.moveTab, {
+      params: { id: tab.id },
+      body: { tableId: c.tables[1] as string },
+    })
+    ;[row] = await c.owner.call(nightlifeApi.tabs)
+    expect(row).toMatchObject({ holdFils: 100_000, overHold: false, tableNames: ['2'] })
+
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    await payByCard(c.owner, tab.orderId, order.checks[0]?.id as string)
+    await t.drainEvents()
+    expect(await c.owner.call(nightlifeApi.tabs)).toEqual([])
+  })
+
+  it('takes what the card holds from a walk-out and writes the rest off with the reason', async () => {
+    const c = await club()
+    await openNight(c)
+    const tab = await c.owner.call(nightlifeApi.openTab, {
+      body: { name: 'Gone', tableId: c.tables[2], card: { amountFils: 30_000, approvalCode: 'OK9' } },
+    })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.bottle },
+    })
+    const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
+    await expect(
+      waiter.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} }),
+    ).rejects.toMatchObject({ status: 403 })
+    const result = await c.owner.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} })
+    expect(result).toEqual({ capturedFils: 30_000, outstandingFils: 50_000 })
+    const [row] = await c.owner.call(nightlifeApi.tabs)
+    expect(row).toMatchObject({
+      status: 'walked_out',
+      openFils: 50_000,
+      holdState: 'captured',
+      tableNames: [],
+    })
+
+    await c.owner.call(nightlifeApi.writeOff, { params: { id: tab.id } })
+    await t.drainEvents()
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    expect(order).toMatchObject({ status: 'closed', paidFils: 30_000, openFils: 0 })
+    expect(order.totals.totalFils).toBe(30_000)
+    expect(await c.owner.call(nightlifeApi.tabs)).toEqual([])
+  })
+
+  it('forgets a walk-out that is paid after all', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Came back' } })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} })
+    expect((await c.owner.call(nightlifeApi.report, { params: { id } })).walkoutFils).toBe(5_500)
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    await payByCard(c.owner, tab.orderId, order.checks[0]?.id as string)
+    await t.drainEvents()
+    expect((await c.owner.call(nightlifeApi.report, { params: { id } })).walkoutFils).toBe(0)
+    expect(await c.owner.call(nightlifeApi.tabs)).toEqual([])
+  })
+
+  it('records the loss of a walk-out with no card as food made and not paid', async () => {
+    const c = await club()
+    await openNight(c)
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'No card' } })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} })
+    await c.owner.call(nightlifeApi.writeOff, { params: { id: tab.id } })
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    expect(order.status).toBe('cancelled')
+  })
+})
+
+describe('comps and tokens', () => {
+  it('stops a manager at their nightly limit and takes a token once', async () => {
+    const c = await club()
+    await openNight(c)
+    const manager = await t.person(c.company, 'manager', { branchId: c.company.branchId })
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Friends' } })
+    await idChecked(c.owner, tab.orderId)
+    const drink = () =>
+      c.owner.call(nightlifeApi.addDrink, {
+        params: { id: tab.id },
+        body: { menuItemId: c.menu.items.mojito },
+      })
+    for (let i = 0; i < 4; i++) await drink()
+    const lines = (await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })).lines
+    const comp = (i: number) =>
+      manager.call(nightlifeApi.giveComp, {
+        body: { orderId: tab.orderId, lineId: lines[i]?.id as string, note: 'Birthday' },
+      })
+    await comp(0)
+    await comp(1)
+    await expect(comp(2)).rejects.toMatchObject({ code: 'comp_limit' })
+    await expect(comp(0)).rejects.toMatchObject({ code: 'already_free' })
+    expect(await manager.call(nightlifeApi.compLeft)).toMatchObject({ usedFils: 11_000, limitFils: 12_000 })
+
+    const { codes } = await manager.call(nightlifeApi.issueTokens, { body: { count: 3 } })
+    await expect(manager.call(nightlifeApi.issueTokens, { body: { count: 1 } })).rejects.toMatchObject({
+      code: 'token_limit',
+    })
+    const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
+    const use = (line: number, code: string) =>
+      waiter.call(nightlifeApi.redeemToken, {
+        body: { orderId: tab.orderId, lineId: lines[line]?.id as string, code },
+      })
+    await use(2, codes[0] as string)
+    await expect(use(3, codes[0] as string)).rejects.toMatchObject({ code: 'token_used' })
+    await expect(
+      waiter.call(nightlifeApi.giveComp, {
+        body: { orderId: tab.orderId, lineId: lines[3]?.id as string, note: 'x' },
+      }),
+    ).rejects.toMatchObject({ status: 403 })
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    expect(order.openFils).toBe(5_500)
+  })
+})
+
+describe('shisha', () => {
+  it('keeps to the seats of the permit and says when coal is due', async () => {
+    const c = await club()
+    await openNight(c)
+    const start = (seats: number, more: Record<string, unknown> = {}) =>
+      c.owner.call(nightlifeApi.startShisha, {
+        body: { label: 'T1', flavour: 'Mint', seats, ageChecked: true, ...more },
+      })
+    await expect(start(2, { ageChecked: false })).rejects.toMatchObject({ code: 'age_not_checked' })
+    const first = await start(4)
+    await expect(start(3)).rejects.toMatchObject({ code: 'no_seats_left' })
+    t.clock.advance({ minutes: 21 })
+    let board = await c.owner.call(nightlifeApi.shishaBoard)
+    expect(board.sessions).toMatchObject([{ coalDue: true, overTime: false, coalRounds: 0 }])
+    await c.owner.call(nightlifeApi.coalDone, { params: { id: first.id } })
+    board = await c.owner.call(nightlifeApi.shishaBoard)
+    expect(board.sessions).toMatchObject([{ coalDue: false, coalRounds: 1 }])
+    await c.owner.call(nightlifeApi.endShisha, { params: { id: first.id } })
+    expect((await c.owner.call(nightlifeApi.shishaBoard)).seatsUsed).toBe(0)
+  })
+
+  it('is never started in Sharjah', async () => {
+    const c = await club({ emirate: 'SHJ', alcoholLicensed: false, shishaLicensed: false })
+    await expect(
+      c.owner.call(nightlifeApi.startShisha, {
+        body: { label: 'T1', flavour: 'Mint', seats: 1, ageChecked: true },
+      }),
+    ).rejects.toMatchObject({ code: 'serve_emirate_ban' })
+    expect((await c.owner.call(nightlifeApi.settings)).dry).toBe(true)
+  })
+})
+
+describe('cloakroom, lost property and bottles', () => {
+  it('numbers tickets from one each night and marks an old bottle', async () => {
+    const c = await club()
+    await openNight(c)
+    await setUpNights(c.company, c.menu.items, { bottleDays: 1 })
+    const first = await c.owner.call(nightlifeApi.takeCoat, { body: { items: 2 } })
+    const second = await c.owner.call(nightlifeApi.takeCoat, { body: { items: 1, wristband: 'W1' } })
+    expect([first.number, second.number]).toEqual([1, 2])
+    await c.owner.call(nightlifeApi.returnCoat, { params: { id: first.id } })
+    await expect(c.owner.call(nightlifeApi.returnCoat, { params: { id: first.id } })).rejects.toMatchObject({
+      code: 'already_returned',
+    })
+    await c.owner.call(nightlifeApi.found, { body: { description: 'Black wallet', place: 'Bar' } })
+    const [lost] = await c.owner.call(nightlifeApi.lost)
+    await c.owner.call(nightlifeApi.closeLost, {
+      params: { id: lost?.id as string },
+      body: { state: 'returned', claimedBy: 'Sara' },
+    })
+    await c.owner.call(nightlifeApi.storeBottle, {
+      body: { guestName: 'Khalid', itemName: 'House gin', levelPct: 60 },
+    })
+    expect(await c.owner.call(nightlifeApi.bottles)).toMatchObject([
+      { expired: false, expiresOn: '2027-01-02' },
+    ])
+    t.clock.set('2027-01-03T08:00:00Z')
+    const [bottle] = await c.owner.call(nightlifeApi.bottles)
+    expect(bottle).toMatchObject({ expired: true })
+    await c.owner.call(nightlifeApi.closeBottle, {
+      params: { id: bottle?.id as string },
+      body: { state: 'discarded' },
+    })
+  })
+})
+
+describe('who may see what', () => {
+  it('keeps nights to their company and branch, and reports to those who may', async () => {
+    const mine = await club()
+    const theirs = await club()
+    const id = await openNight(mine)
+    await expect(theirs.owner.call(nightlifeApi.event, { params: { id } })).rejects.toMatchObject({
+      status: 404,
+    })
+    expect(await theirs.owner.call(nightlifeApi.events)).toEqual([])
+    const waiter = await t.person(mine.company, 'waiter', { branchId: mine.company.branchId })
+    await mine.owner.call(nightlifeApi.savePromoter, {
+      body: { name: 'Rami', kind: 'promoter', perGuestFils: 2_000, spendBp: 500, active: true },
+    })
+    // The door needs the names; what people are paid stays with those who plan the night.
+    expect(await waiter.call(nightlifeApi.promoters)).toMatchObject([{ perGuestFils: 0, spendBp: 0 }])
+    expect(await waiter.call(nightlifeApi.events)).toMatchObject([{ feeFils: 0, promoFils: 0 }])
+    await expect(waiter.call(nightlifeApi.report, { params: { id } })).rejects.toMatchObject({ status: 403 })
+    await expect(waiter.call(nightlifeApi.createEvent, { body: eventBody() })).rejects.toMatchObject({
+      status: 403,
+    })
+  })
+})

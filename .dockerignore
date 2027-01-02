@@ -5,8 +5,10 @@
 !tsconfig.base.json
 !scripts/load-env.ts
 !apps/api/package.json
+!apps/bridge/package.json
 !apps/api/src
 !apps/api/migrations
+!apps/bridge/package.json
 !apps/web
 !packages
 **/node_modules

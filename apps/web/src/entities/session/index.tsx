@@ -9,6 +9,7 @@ const DEVICE_KEY = 'mf.device'
 /** Remembers that this browser is a connected till, so people sign in with a PIN here. */
 export const rememberDevice = (kind: string | null) =>
   kind ? localStorage.setItem(DEVICE_KEY, kind) : localStorage.removeItem(DEVICE_KEY)
+export const rememberedDevice = () => localStorage.getItem(DEVICE_KEY)
 export const signInPath = () => (localStorage.getItem(DEVICE_KEY) ? '/device' : '/login')
 
 interface Session {

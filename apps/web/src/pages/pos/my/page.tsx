@@ -3,6 +3,7 @@ import { Home, Languages, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { signInPath, useSession } from '@/entities/session'
+import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { thisMonth, today, useDuration, useMonthName } from '@/features/people/common'
 import { LeaveForm } from '@/features/people/leave-form'
@@ -91,6 +92,7 @@ function Today() {
       <Card>
         <ClockPanel />
       </Card>
+      <MyAnnouncements />
       <section>
         <h2 className="mb-3 text-lg font-semibold">{t('my.tasks')}</h2>
         <TaskLists />

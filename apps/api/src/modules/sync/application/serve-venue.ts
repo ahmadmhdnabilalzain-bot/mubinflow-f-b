@@ -9,6 +9,7 @@ import type {
   ServerHello,
   SyncChange,
 } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { companyKey } from '../../../platform/company-key.ts'
@@ -282,13 +283,11 @@ export async function recover(
     throw refused('not_asked', 'The cloud did not ask for these records', 409)
   }
   const files = await asPeer(services, peer, async (ctx) => {
-    // The same limits as for every push: a computer in a back office gains nothing by being asked.
+    // A lost backup gives a venue no rights it did not have before.
     const writer = { branchId: peer.branchId, nodeId: peer.nodeId, replaced: false }
     const { own, foreign, refused } = await splitWrites(ctx.tx, tables, request.changes, writer)
-    // The venue also sends its copies of the cloud's own records. Only what it wrote itself is worth showing the owner.
-    const itsOwn = (changes: readonly SyncChange[]) => changes.filter((c) => c.node === peer.nodeId)
-    await setAside(ctx, peer, itsOwn(foreign), 'other_branch')
-    await setAside(ctx, peer, itsOwn(refused), 'not_allowed')
+    await setAside(ctx, peer, foreign, 'other_branch')
+    await setAside(ctx, peer, await newerThanHere(ctx, refused), 'not_allowed')
     const { applied } = await applyChanges(ctx, peer, own)
     return applied.filter((c) => c.table === 'platform.file' && c.op !== 'DELETE').map((c) => c.id)
   })
@@ -309,6 +308,19 @@ export async function recovered(services: Services, peer: VenuePeer, id: string)
     if (done) await ctx.audit('sync.records_recovered', { details: { name: peer.name } })
   })
   return { ok: true }
+}
+
+/** Of records this server may not write, those the cloud has lost or holds in an older version. */
+async function newerThanHere(ctx: Ctx, changes: readonly SyncChange[]): Promise<SyncChange[]> {
+  const newer: SyncChange[] = []
+  for (const [name, group] of Map.groupBy(changes, (c) => c.table)) {
+    const { rows } = await sql<{ id: string; rowVersion: string }>`
+      select t.id, t.row_version from ${sql.table(name)} as t
+      where t.id in (${sql.join(group.map((c) => c.id))})`.execute(ctx.tx)
+    const here = new Map(rows.map((r) => [r.id, Number(r.rowVersion)]))
+    newer.push(...group.filter((c) => Number(c.data?.row_version ?? 0) > (here.get(c.id) ?? -1)))
+  }
+  return newer
 }
 
 /** Keeps records that were not accepted where the owner can see them, without holding up the rest. */

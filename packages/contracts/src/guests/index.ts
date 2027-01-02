@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import {
   Channel,
+  GuestBrand,
   Id,
   IdParams,
   IsoDate,
@@ -938,7 +939,12 @@ export const guestsApi = {
     access: 'public',
     limit: { max: 300, minutes: 5 },
     params: z.object({ code: short(20) }),
-    response: z.object({ name: z.string(), branch: z.string(), branchAr: z.string().nullable() }),
+    response: z.object({
+      name: z.string(),
+      branch: z.string(),
+      branchAr: z.string().nullable(),
+      brand: GuestBrand,
+    }),
   }),
   join: endpoint({
     method: 'POST',

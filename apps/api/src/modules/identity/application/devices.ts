@@ -26,6 +26,17 @@ export async function listDevices(ctx: Ctx) {
   return rows.map(toDevice)
 }
 
+/** One paired device of the company, for modules that devices sign in to. Null once disconnected. */
+export async function getDevice(ctx: Ctx, id: string) {
+  const row = await ctx.tx
+    .selectFrom('identity.device')
+    .selectAll()
+    .where('id', '=', id)
+    .where('revokedAt', 'is', null)
+    .executeTakeFirst()
+  return row ? toDevice(row) : null
+}
+
 export async function createDevice(ctx: Ctx, input: BodyOf<typeof identityApi.createDevice>) {
   const pairingCode = newDigits(8)
   const expiresAt = new Date(ctx.now.getTime() + PAIRING_MINUTES * 60_000).toISOString()

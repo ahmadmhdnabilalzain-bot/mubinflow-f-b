@@ -41,6 +41,11 @@ const Env = z.object({
   /** Where the backup and update tools say what happened. Unset: this server is looked after by somebody else. */
   MF_STATUS_DIR: z.string().optional(),
   MF_LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+  /**
+   * The seller's public key, which licences are checked with. Set in the product as it is delivered. Without it a venue
+   * server keeps the first one it is told.
+   */
+  MF_LICENCE_PUBLIC_KEY: z.string().optional(),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
 })
@@ -65,6 +70,7 @@ export interface Config {
   certDir: string | null
   logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
   scryptCost: number
+  licencePublicKey: string | null
 }
 
 const DEVELOPMENT_KEY = '11'.repeat(32)
@@ -112,5 +118,6 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     certDir: env.MF_CERT_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,
     scryptCost: env.MF_SCRYPT_COST,
+    licencePublicKey: env.MF_LICENCE_PUBLIC_KEY ?? null,
   }
 }

@@ -1,0 +1,54 @@
+import { insightsApi } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import { branchesFor } from '../application/access.ts'
+import { alertSettings, saveAlertRule } from '../application/alerts.ts'
+import { readFees, saveFees } from '../application/fees.ts'
+import { forecast } from '../application/forecast.ts'
+import { home } from '../application/home.ts'
+import { rebuild } from '../application/rebuild.ts'
+import { report } from '../application/reports.ts'
+import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
+import { summaries } from '../application/summary.ts'
+import { heartbeat } from '../application/watch.ts'
+
+const ok = { ok: true as const }
+
+export function insightsRoutes(implement: Implement): void {
+  implement(insightsApi.home, (ctx, { query }) => home(ctx, query.branchId))
+  implement(insightsApi.report, (ctx, { params, query }) => report(ctx, params.report, query))
+  implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
+  implement(insightsApi.summaries, async (ctx, { query }) => {
+    const branches = await branchesFor(ctx, 'insights.view', query.branchId)
+    return summaries(
+      ctx,
+      branches.map((b) => b.id),
+    )
+  })
+  implement(insightsApi.alertSettings, (ctx) => alertSettings(ctx))
+  implement(insightsApi.saveAlertRule, async (ctx, { params, body }) => {
+    await saveAlertRule(ctx, params.kind, body)
+    return ok
+  })
+  implement(insightsApi.schedules, async (ctx) => ({
+    schedules: await listSchedules(ctx),
+    people: await recipientsFor(ctx),
+  }))
+  implement(insightsApi.saveSchedule, async (ctx, { params, body }) => {
+    await saveSchedule(ctx, params.id, body)
+    return ok
+  })
+  implement(insightsApi.removeSchedule, async (ctx, { params }) => {
+    await removeSchedule(ctx, params.id)
+    return ok
+  })
+  implement(insightsApi.fees, (ctx) => readFees(ctx))
+  implement(insightsApi.saveFees, async (ctx, { body }) => {
+    await saveFees(ctx, body)
+    return ok
+  })
+  implement(insightsApi.heartbeat, async (ctx) => {
+    await heartbeat(ctx)
+    return ok
+  })
+  implement(insightsApi.rebuild, (ctx, { body }) => rebuild(ctx, body))
+}

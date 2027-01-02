@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
-import { openCashDrawer, usePrintReceipt } from '@/features/payments/printing.ts'
+import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { PackPayActions, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -46,15 +47,19 @@ export default function PayPage() {
             data.status === 'paid' ? (
               <Paid view={data} done={done} />
             ) : (
-              <Take
-                key={data.checkId}
-                view={data}
-                coinFils={till.data?.settings.coinFils ?? 25}
-                connected={till.data?.settings.terminal === 'connected'}
-                hasShift={till.data?.shift !== null}
-                done={done}
-                onDone={setDone}
-              />
+              <>
+                <PackPayActions checkId={data.checkId} />
+                <Take
+                  key={data.checkId}
+                  view={data}
+                  coinFils={till.data?.settings.coinFils ?? 25}
+                  connected={till.data?.settings.terminal === 'connected'}
+                  // Practice money goes into no drawer, so no shift is needed for it.
+                  hasShift={data.practice || till.data?.shift !== null}
+                  done={done}
+                  onDone={setDone}
+                />
+              </>
             )
           }
         </QueryView>
@@ -72,6 +77,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 py-8 text-center" role="status">
       <h2 className="text-2xl font-semibold">{t('pay.paid')}</h2>
+      {view.practice && <p className="font-semibold">{t('pay.practice_done')}</p>}
       {done && done.changeFils > 0 && (
         <p className="text-5xl font-bold">
           <span className="block text-lg font-medium">{t('pay.change')}</span>
@@ -122,6 +128,7 @@ function Take({
   const toast = useToast()
   const errorText = useErrorText('payments')
   const { can } = useSession()
+  const hotelConnected = useHotelSystemConnected()
   const onError = (e: unknown) => toast('error', errorText(e))
 
   const [ways, setWays] = useState(1)
@@ -149,7 +156,7 @@ function Take({
   const cashDue = cashPart + tipFils
 
   // Awaited rather than handed to mutate as callbacks: the bill can show as paid before the answer is here, and
-  // callbacks of a part that has left the screen never run. The change must still be told and the drawer opened.
+  // callbacks of a part that has left the screen never run. The change must still be told.
   const take = async (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => {
     try {
       const result = await pay.mutateAsync({
@@ -161,7 +168,6 @@ function Take({
       setTip(0)
       setTendered(null)
       setAsk(null)
-      if (input.method === 'cash') openCashDrawer()
       onDone(result)
     } catch (error) {
       onError(error)
@@ -173,8 +179,8 @@ function Take({
       { params: { id: view.checkId }, body: { paymentId, amountFils: part, tipFils } },
       {
         onError,
-        onSuccess: () => {
-          if (connected) send.mutate({ params: { id: paymentId } }, { onError })
+        onSuccess: (result) => {
+          if (connected && result.state === 'waiting') send.mutate({ params: { id: paymentId } }, { onError })
           setPaymentId(newId())
           setTyped(null)
           setTip(0)
@@ -348,11 +354,13 @@ function Take({
                 {t('method.deposit')}
               </Button>
             )}
-            {(['room_charge', 'house_account', 'staff_meal', 'bank_transfer'] as const).map((method) => (
-              <Button key={method} size="lg" variant="secondary" onClick={() => setAsk({ method })}>
-                {t(`method.${method}`)}
-              </Button>
-            ))}
+            {(['room_charge', 'house_account', 'staff_meal', 'bank_transfer'] as const)
+              .filter((method) => method !== 'room_charge' || !hotelConnected)
+              .map((method) => (
+                <Button key={method} size="lg" variant="secondary" onClick={() => setAsk({ method })}>
+                  {t(`method.${method}`)}
+                </Button>
+              ))}
           </div>
 
           {view.loyalty && (view.loyalty.applied || view.loyalty.rewards.length > 0) && (

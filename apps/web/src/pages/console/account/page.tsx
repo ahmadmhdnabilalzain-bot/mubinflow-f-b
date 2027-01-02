@@ -2,6 +2,7 @@ import { identityApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
 import { renderSVG } from 'uqr'
 import { useSession } from '@/entities/session'
+import { AlertsSettings } from '@/features/notices/alerts-settings'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, Card, PageHeader, TextField, useErrorText, useToast } from '@/shared/ui'
@@ -11,9 +12,12 @@ export default function AccountPage() {
   return (
     <>
       <PageHeader title={t('account.title')} />
-      <Card title={t('account.two_step')} className="max-w-xl">
-        <TwoStep />
-      </Card>
+      <div className="grid gap-4">
+        <Card title={t('account.two_step')} className="max-w-xl">
+          <TwoStep />
+        </Card>
+        <AlertsSettings />
+      </div>
     </>
   )
 }

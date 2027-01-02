@@ -1,10 +1,13 @@
 import { type Channel, type FloorTable, floorApi, type OrderSummary, orderingApi } from '@mubinflow/contracts'
-import { Bell, Clock, Flame, UserRound } from 'lucide-react'
+import { Bell, Clock, Flame, Hourglass, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { minutesSince, useNow } from '@/entities/order'
+import { useMyTables } from '@/entities/floor'
+import { minutesSince, useDueText, useNow } from '@/entities/order'
+import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
+import { usePractising } from '@/features/ordering/practice-banner.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -24,6 +27,7 @@ const LOOKS: Record<OrderSummary['state'], string> = {
   seated: 'border-info bg-info-soft',
   ordered: 'border-brand bg-brand-soft',
   food_ready: 'border-good bg-good-soft',
+  served: 'border-brand bg-surface',
   bill_asked: 'border-warn bg-warn-soft',
 }
 
@@ -35,6 +39,7 @@ export default function TablesPage() {
   const errorText = useErrorText('ordering')
   const tables = useApi(floorApi.listTables)
   const board = useApi(orderingApi.board, { live: ['ordering'] })
+  const practising = usePractising()
   const [details, setDetails] = useState<Channel | null>(null)
   const open = useAction(orderingApi.openOrder, {
     refreshes: [orderingApi.board],
@@ -43,10 +48,15 @@ export default function TablesPage() {
   const start = (channel: Channel, tableIds: string[] = []) =>
     open.mutate({ body: { channel, tableIds } }, { onError: (e) => toast('error', errorText(e)) })
 
+  const clear = useAction(orderingApi.tableCleared, { refreshes: [orderingApi.board] })
+  const toClear = new Set(board.data?.toClear ?? [])
+  const mine = useMyTables()
+  const [onlyMine, setOnlyMine] = useState(false)
   const orders = board.data?.orders ?? []
   const byTable = new Map(orders.flatMap((o) => o.tableIds.map((id) => [id, o] as const)))
   const rest = orders.filter((o) => o.tableIds.length === 0)
-  const areas = Map.groupBy(tables.data ?? [], (table) => table.areaId)
+  const shown = (tables.data ?? []).filter((table) => !onlyMine || mine.has(table.id))
+  const areas = Map.groupBy(shown, (table) => table.areaId)
 
   return (
     <div className="flex h-full flex-col">
@@ -88,6 +98,16 @@ export default function TablesPage() {
           </section>
         )}
 
+        {mine.size > 0 && (
+          <div className="mb-3 flex gap-2">
+            <Chip on={!onlyMine} onClick={() => setOnlyMine(false)}>
+              {t('tables.all')}
+            </Chip>
+            <Chip on={onlyMine} onClick={() => setOnlyMine(true)}>
+              {t('tables.mine')}
+            </Chip>
+          </div>
+        )}
         <QueryView query={tables}>
           {(all) =>
             all.length === 0 ? (
@@ -104,15 +124,29 @@ export default function TablesPage() {
                       {list.map((table) => {
                         const order = byTable.get(table.id)
                         return (
-                          <li key={table.id}>
+                          <li key={table.id} className="grid gap-1">
                             <Tile
                               name={table.name}
                               hint={t('tables.seats', { count: table.seats })}
                               order={order}
+                              // Opening the table again settles a practice order left on it, or says why not.
                               onClick={() =>
-                                order ? navigate(`/pos/order/${order.id}`) : start('waiter', [table.id])
+                                order && order.practice === practising
+                                  ? navigate(`/pos/order/${order.id}`)
+                                  : start('waiter', [table.id])
                               }
+                              toClear={!order && toClear.has(table.id)}
                             />
+                            {!order && toClear.has(table.id) && (
+                              <Button
+                                size="lg"
+                                variant="secondary"
+                                aria-label={t('tables.cleared_table', { name: table.name })}
+                                onClick={() => clear.mutate({ params: { id: table.id } })}
+                              >
+                                {t('tables.cleared')}
+                              </Button>
+                            )}
                           </li>
                         )
                       })}
@@ -134,14 +168,17 @@ function Tile({
   hint,
   order,
   onClick,
+  toClear = false,
 }: {
   name: string
   hint: string
+  toClear?: boolean
   order: OrderSummary | undefined
   onClick: () => void
 }) {
   const t = useT('ordering')
   const format = useFormat()
+  const dueText = useDueText()
   const now = useNow(30_000)
   return (
     <button
@@ -150,6 +187,7 @@ function Tile({
       className={cx(
         'flex min-h-28 w-full flex-col items-start gap-1 rounded-card border-2 p-3 text-start',
         order ? LOOKS[order.state] : 'border-line bg-surface hover:bg-sunken',
+        toClear && 'border-dashed border-warn',
         order?.late && 'border-danger',
       )}
     >
@@ -164,6 +202,7 @@ function Tile({
       </span>
       {order ? (
         <>
+          {order.practice && <span className="font-bold text-warn">{t('practice.tag')}</span>}
           <span className="font-medium">{t(`state.${order.state}`)}</span>
           <span className="flex w-full items-center justify-between gap-2 text-sm">
             <span className="flex items-center gap-1">
@@ -172,6 +211,13 @@ function Tile({
             </span>
             <span className="num">{format.amount(order.totalFils)}</span>
           </span>
+          {order.payBy && (
+            <span className="flex items-center gap-1 text-sm font-semibold">
+              <Hourglass className="size-4" aria-hidden />
+              {t('tables.awaiting_payment')}
+            </span>
+          )}
+          {order.dueAt && <span className="text-sm font-semibold">{dueText(order.dueAt)}</span>}
           {order.pending > 0 && (
             <span className="flex items-center gap-1 text-sm font-semibold">
               <Bell className="size-4" aria-hidden />
@@ -187,7 +233,9 @@ function Tile({
         </>
       ) : (
         <>
-          <span className="font-medium text-ink-soft">{t('state.free')}</span>
+          <span className={cx('font-medium', toClear ? 'text-warn' : 'text-ink-soft')}>
+            {t(toClear ? 'tables.to_clear' : 'state.free')}
+          </span>
           <span className="text-sm text-ink-soft">{hint}</span>
         </>
       )}

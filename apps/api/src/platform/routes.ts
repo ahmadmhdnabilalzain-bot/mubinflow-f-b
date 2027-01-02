@@ -2,7 +2,7 @@ import type { Permission } from '@mubinflow/contracts'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
-import { can } from './actor.ts'
+import { can, isSupport } from './actor.ts'
 import type { LiveMessage } from './context.ts'
 import { withSystem } from './db.ts'
 import { forbidden, invalid, notFound, unauthenticated } from './errors.ts'
@@ -73,6 +73,8 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
       const who = await identify(services, request, ['user', 'device'])
       if (who?.companyId !== file.companyId) throw notFound('File')
       if (file.permission && !can(who.actor, file.permission as Permission)) throw notFound('File')
+      // A protected file is somebody's papers: never support's to open.
+      if (file.permission && isSupport(who.actor)) throw notFound('File')
     }
     // Only pictures that cannot carry a script are shown by the browser. A file's type can come from a venue server, so
     // anything else is something to save, and what is not a document has no type at all.

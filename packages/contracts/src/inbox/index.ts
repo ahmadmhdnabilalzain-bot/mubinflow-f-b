@@ -38,9 +38,13 @@ export const TextKind = z.enum([
   'booking_reminder',
   'table_ready',
   'order_ready',
+  'driver_on_way',
+  'receipt',
   'missed_call',
   'sign_in_code',
   'campaign',
+  'staff_alert',
+  'quotation',
 ])
 export type TextKind = z.infer<typeof TextKind>
 

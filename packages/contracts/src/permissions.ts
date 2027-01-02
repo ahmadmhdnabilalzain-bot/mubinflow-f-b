@@ -1,6 +1,7 @@
 import { catalogPermissions } from './catalog/permissions.ts'
 import { channelsPermissions } from './channels/permissions.ts'
 import { compliancePermissions } from './compliance/permissions.ts'
+import { devicesPermissions } from './devices/permissions.ts'
 import { floorPermissions } from './floor/permissions.ts'
 import { guestsPermissions } from './guests/permissions.ts'
 import { identityPermissions } from './identity/permissions.ts'
@@ -14,6 +15,8 @@ import { paymentsPermissions } from './payments/permissions.ts'
 import { peoplePermissions } from './people/permissions.ts'
 import { purchasingPermissions } from './purchasing/permissions.ts'
 import { reservationsPermissions } from './reservations/permissions.ts'
+import { segmentsPermissions } from './segments/permissions.ts'
+import { setupPermissions } from './setup/permissions.ts'
 import { BUILTIN_ROLES, type BuiltinRole, type PermissionDefs } from './shared/permission.ts'
 import { stockPermissions } from './stock/permissions.ts'
 import { syncPermissions } from './sync/permissions.ts'
@@ -39,7 +42,10 @@ export const PERMISSIONS = {
   ...nightlifePermissions,
   ...insightsPermissions,
   ...operatorPermissions,
+  ...segmentsPermissions,
   ...syncPermissions,
+  ...devicesPermissions,
+  ...setupPermissions,
   ...upkeepPermissions,
 } satisfies PermissionDefs
 export type Permission = keyof typeof PERMISSIONS

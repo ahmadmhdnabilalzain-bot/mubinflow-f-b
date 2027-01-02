@@ -17,6 +17,8 @@ x-settings: &settings
   MF_NODE_KIND: ${MF_NODE_KIND:?Run install.sh first}
   MF_PUBLIC_URL: ${MF_PUBLIC_URL:?Run install.sh first}
   MF_SECRET_KEY: ${MF_SECRET_KEY:?Run install.sh first}
+  # The seller's public key: only licences signed with it are believed.
+  MF_LICENCE_PUBLIC_KEY: ${MF_LICENCE_PUBLIC_KEY:-}
   MF_DATABASE_URL: postgres://mubinflow_app:${MF_APP_PASSWORD:?Run install.sh first}@db:5432/mubinflow
 
 services:

@@ -1,0 +1,311 @@
+import { type CompareWith, type InsightReport, insightsApi, type ReportKind } from '@mubinflow/contracts'
+import { ArrowDownRight, ArrowUpRight, FileDown } from 'lucide-react'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
+import {
+  Button,
+  ChipGroup,
+  EmptyState,
+  ExportButton,
+  LinkButton,
+  PrintButton,
+  QueryView,
+  SelectField,
+} from '@/shared/ui'
+import { ColumnChart } from './charts.tsx'
+import { saveCsv } from './csv.ts'
+import { FeesCard } from './fees.tsx'
+import { useReportFilter } from './filters.tsx'
+import { changeBp, useReportText } from './format.ts'
+
+/** A screen shows this many rows. Excel, CSV and print have them all. */
+const SHOWN = 500
+/** Reports whose rows follow an order worth a picture, with the column drawn. */
+const CHARTED: Partial<Record<ReportKind, string>> = { days: 'net', hours: 'net', weekdays: 'net' }
+const GROUPED: readonly ReportKind[] = ['items', 'sections', 'profit_dishes', 'profit_channels']
+const PROFIT: readonly ReportKind[] = ['profit_dishes', 'profit_channels']
+
+export function ReportView({ kind }: { kind: ReportKind }) {
+  const t = useT('insights')
+  const filter = useReportFilter()
+  const [group, setGroup] = useState<'food' | 'drinks' | ''>('')
+  const [hour, setHour] = useState('')
+  const { can } = useSession()
+  const query = useApi(insightsApi.report, {
+    params: { report: kind },
+    query: {
+      ...filter.query,
+      ...(group && GROUPED.includes(kind) ? { group } : {}),
+      ...(hour && GROUPED.includes(kind) ? { hour: Number(hour) } : {}),
+    },
+    keepPrevious: true,
+    live: ['tax', 'ordering'],
+  })
+  return (
+    <>
+      {filter.bar}
+      {GROUPED.includes(kind) && (
+        <div className="mb-4 flex flex-wrap items-end gap-3" data-no-print>
+          <ChipGroup
+            label={t('filter.group')}
+            value={[group || 'all']}
+            onChange={(v) => {
+              const next = v.find((x) => x !== (group || 'all'))
+              if (next) setGroup(next === 'all' ? '' : (next as 'food' | 'drinks'))
+            }}
+            options={(['all', 'food', 'drinks'] as const).map((g) => ({ value: g, label: t(`group.${g}`) }))}
+          />
+          <div className="w-44">
+            <SelectField
+              label={t('filter.hour')}
+              value={hour}
+              onChange={(e) => setHour(e.target.value)}
+              options={[
+                { value: '', label: t('filter.all_day') },
+                ...Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${h}:00` })),
+              ]}
+            />
+          </div>
+        </div>
+      )}
+      {PROFIT.includes(kind) && can('insights.manage_alerts') && <FeesCard />}
+      <QueryView query={query}>
+        {(report) => <Report report={report} compare={filter.query.compare} />}
+      </QueryView>
+    </>
+  )
+}
+
+function Report({ report, compare }: { report: InsightReport; compare: CompareWith }) {
+  const t = useT('insights')
+  const format = useFormat()
+  const text = useReportText()
+  const kind = report.report
+  const charted = CHARTED[kind]
+  const chartAt = report.columns.findIndex((c) => c.key === charted)
+
+  if (report.rows.length === 0) {
+    return (
+      <EmptyState
+        title={t('report.empty')}
+        body={t('report.empty_body')}
+        action={<LinkButton to="/pos">{t('report.empty_action')}</LinkButton>}
+      />
+    )
+  }
+  const name = `${kind}-${report.range.from}-${report.range.to}`
+  const sheet = [
+    { header: t(`report.${kind}`), value: (row: InsightReport['rows'][number]) => text.rowName(kind, row) },
+    ...report.columns.map((column, i) => ({
+      header:
+        column.kind === 'money'
+          ? t('report.in_aed', { column: text.title(column.key) })
+          : text.title(column.key),
+      kind:
+        column.kind === 'money'
+          ? ('money' as const)
+          : column.kind === 'text' || column.kind === 'time'
+            ? ('text' as const)
+            : ('number' as const),
+      value: (row: InsightReport['rows'][number]) => text.raw(column, row.values[i] ?? null),
+    })),
+  ]
+  const csvRows = [
+    sheet.map((c) => c.header),
+    ...report.rows.map((row) =>
+      sheet.map((c) => {
+        const value = c.value(row) ?? null
+        return 'kind' in c && c.kind === 'money' && typeof value === 'number' ? value / 100 : value
+      }),
+    ),
+  ]
+  const shown = report.rows.slice(0, SHOWN)
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-ink-soft">
+          {report.previousRange
+            ? t('report.compared', {
+                from: format.date(report.previousRange.from),
+                to: format.date(report.previousRange.to),
+              })
+            : t('report.money_note')}
+        </p>
+        <div className="flex gap-2" data-no-print>
+          <ExportButton fileName={name} columns={sheet} rows={report.rows} />
+          <Button
+            variant="secondary"
+            icon={<FileDown className="size-4" aria-hidden />}
+            onClick={() => saveCsv(name, csvRows)}
+          >
+            {t('report.csv')}
+          </Button>
+          <PrintButton />
+        </div>
+      </div>
+      {compare === 'holiday' && !report.previousRange && (
+        <p className="text-sm text-ink-soft" role="status">
+          {t('report.no_holiday')}
+        </p>
+      )}
+      {report.costIncomplete && (
+        <p className="rounded-card border border-line bg-warn-soft p-3 text-sm text-warn" role="status">
+          {t('report.cost_incomplete')}
+        </p>
+      )}
+      {chartAt >= 0 && report.rows.length > 1 && (
+        <div className="rounded-card border border-line bg-surface p-4" data-no-print>
+          <ColumnChart
+            title={text.title(charted as string)}
+            {...(report.previousRange
+              ? { legend: { now: t('report.now'), before: t('report.before') } }
+              : {})}
+            points={report.rows.slice(0, 62).map((row, i, all) => {
+              const value = (row.values[chartAt] as number) ?? 0
+              const before = row.previous?.[chartAt] as number | undefined
+              const label = text.rowName(kind, row)
+              return {
+                key: row.key,
+                // Every label on few columns, every few on many.
+                label:
+                  all.length <= 12 || i % Math.ceil(all.length / 8) === 0
+                    ? shortLabel(kind, row.key, label)
+                    : '',
+                value,
+                ...(report.previousRange ? { before: before ?? 0 } : {}),
+                detail: `${label}: ${format.money(value)}${before === undefined ? '' : ` · ${t('report.was', { value: format.money(before) })}`}`,
+              }
+            })}
+          />
+        </div>
+      )}
+      {/* A wide report scrolls sideways on a phone, so the keyboard must be able to reach it. */}
+      <section
+        aria-label={t('report.table', { name: t(`report.${kind}`) })}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs the keyboard
+        tabIndex={0}
+        className="overflow-x-auto rounded-card border border-line bg-surface"
+      >
+        <table className="w-full border-collapse text-start">
+          <caption className="sr-only">{t(`report.${kind}`)}</caption>
+          <thead>
+            <tr className="border-b border-line text-sm text-ink-soft">
+              <th scope="col" className="px-3 py-2.5 text-start font-medium">
+                {t(`report.${kind}`)}
+              </th>
+              {report.columns.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={cx(
+                    'px-3 py-2.5 font-medium',
+                    column.kind === 'text' || column.kind === 'time' ? 'text-start' : 'text-end',
+                  )}
+                >
+                  {text.title(column.key)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.key} className="border-b border-line last:border-0">
+                <th scope="row" className="px-3 py-2.5 text-start font-medium">
+                  {text.rowName(kind, row)}
+                </th>
+                {report.columns.map((column, i) => (
+                  <Cell
+                    key={column.key}
+                    report={report}
+                    index={i}
+                    value={row.values[i] ?? null}
+                    before={row.previous?.[i]}
+                  />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-line font-semibold">
+              <th scope="row" className="px-3 py-2.5 text-start">
+                {t('report.total')}
+              </th>
+              {report.columns.map((column, i) => (
+                <Cell
+                  key={column.key}
+                  report={report}
+                  index={i}
+                  value={report.totals[i] ?? null}
+                  before={report.previousTotals?.[i]}
+                  total
+                />
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </section>
+      {report.rows.length > SHOWN && (
+        <p className="text-sm text-ink-soft">{t('report.more', { count: report.rows.length - SHOWN })}</p>
+      )}
+    </div>
+  )
+}
+
+function shortLabel(kind: ReportKind, key: string, label: string): string {
+  if (kind === 'days') return String(Number(key.slice(8)))
+  if (kind === 'hours') return String(Number(key))
+  return label.slice(0, 3)
+}
+
+function Cell({
+  report,
+  index,
+  value,
+  before,
+  total = false,
+}: {
+  report: InsightReport
+  index: number
+  value: number | string | null
+  before: number | string | null | undefined
+  total?: boolean
+}) {
+  const t = useT('insights')
+  const format = useFormat()
+  const text = useReportText()
+  const column = report.columns[index] as InsightReport['columns'][number]
+  const words = column.kind === 'text' || column.kind === 'time'
+  const change =
+    !words && typeof value === 'number' && typeof before === 'number'
+      ? column.kind === 'percent'
+        ? value - before
+        : changeBp(value, before)
+      : null
+  return (
+    <td
+      className={cx(
+        'px-3 py-2.5 align-top',
+        words ? 'text-start' : 'text-end num',
+        total && value === null && 'text-ink-soft',
+      )}
+    >
+      {total && value === null ? '' : text.cell(column, value)}
+      {change !== null && change !== 0 && (
+        <span className="flex items-center justify-end gap-0.5 text-xs font-normal text-ink-soft">
+          {change > 0 ? (
+            <ArrowUpRight className="size-3" aria-hidden />
+          ) : (
+            <ArrowDownRight className="size-3" aria-hidden />
+          )}
+          <span className="sr-only">{t(change > 0 ? 'report.up' : 'report.down')}</span>
+          {format.percent(Math.abs(change))}
+        </span>
+      )}
+    </td>
+  )
+}

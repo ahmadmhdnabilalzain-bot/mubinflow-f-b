@@ -56,8 +56,21 @@ export async function listNotifications(ctx: Ctx, query: QueryOf<typeof identity
     .orderBy('n.id', 'desc')
     .limit(200)
   if (query.cursor) select = select.where('n.id', '<', query.cursor)
-  const mine = (await select.execute()).filter((n) =>
-    n.userId ? n.userId === userId : can(ctx.actor, n.permission as Permission, n.branchId),
+  // Kinds this person asked not to see in the app.
+  const muted = new Set(
+    (
+      await ctx.tx
+        .selectFrom('platform.noticePreference')
+        .select('kind')
+        .where('userId', '=', userId)
+        .where('inApp', '=', false)
+        .execute()
+    ).map((p) => p.kind),
+  )
+  const mine = (await select.execute()).filter(
+    (n) =>
+      !muted.has(n.kind) &&
+      (n.userId ? n.userId === userId : can(ctx.actor, n.permission as Permission, n.branchId)),
   )
   const items = mine.slice(0, query.limit).map((n) => ({
     id: n.id,

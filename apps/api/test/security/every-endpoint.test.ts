@@ -24,9 +24,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/sync/node/copy',
   'GET /api/sync/node/pull',
   'POST /api/sync/node/push',
-  'POST /api/sync/node/recover', // the venue server's token, only when the cloud asked, see sync/certificate.test.ts
+  'POST /api/sync/node/recover', // only after the cloud asked for it, and only what push may write
   'POST /api/sync/node/recovered',
-  'POST /api/sync/node/certificate',
+  'POST /api/sync/node/certificate', // the venue server's token, see sync/certificate.test.ts
   'POST /api/sync/node/live',
   'GET /api/sync/node/line',
   'POST /api/sync/node/files/missing',
@@ -38,6 +38,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
   'POST /api/inbox/whatsapp/:id', // signed by Meta
   'POST /api/inbox/phone/:id', // signed by the phone system
+  'POST /api/channels/webhook/:appId', // signed by the delivery app
+  'GET /api/library/pictures/:key', // drawings that are the same for everybody
+  'GET /api/operator/export', // signed in with its permission, never for support
 ]
 
 const endpoints = Object.entries(contracts)
@@ -240,10 +243,9 @@ describe('every table', () => {
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where c.relkind in ('r', 'p') and n.nspname not in ('pg_catalog', 'information_schema', 'public')
         and not c.relrowsecurity`)
-    // These hold no company's records: guessing counters, the operator's own staff, and facts about the server itself.
+    // These hold no company's records: guessing counters and facts about the server itself.
     expect(rows.map((r) => r.name).sort()).toEqual([
       'identity.login_attempt',
-      'identity.operator_user',
       'platform.cloud_column',
       'platform.node',
       'platform.table_registry',
@@ -266,11 +268,13 @@ describe('every table', () => {
         and column_name !~ '(_hash|_sealed|^sealed_)' and data_type = 'text'
       order by 1`)
     expect(rows.map((r) => r.name)).toEqual([
+      'channels.delivery.tracking_token', // the guest's link, sent again and shown to the driver, only shows the way
       'floor.dining_table.qr_token', // printed on the table, and replaced there
       'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
       'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
-      'identity.operator_user.totp_secret', // no operator sign-in exists yet
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
+      'nightlife.comp.token_code', // printed on a drink token, worth one drink, taken once by staff
+      'operator.staff.totp_secret', // encrypted with the server's key before it is stored
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
     ])
   })

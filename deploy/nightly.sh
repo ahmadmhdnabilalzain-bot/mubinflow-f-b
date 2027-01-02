@@ -66,15 +66,22 @@ copy_away() {
   find /copy/mubinflow-copy -maxdepth 1 -name 'mubinflow-*.enc' -mtime "+${MF_BACKUP_KEEP_DAYS:-14}" -delete
 }
 
+# A venue that works with a cloud tells it how the backup went, so that somebody hears of a failed one.
+note() {
+  psql -qtAc "select operator.note_backup($1)" >/dev/null 2>&1 || true
+}
+
 # Each step as a program of its own: inside "step || ..." bash would carry on after an error.
 round() {
   local name said
   if ! name=$(bash "$0" backup 2>/tmp/said); then
     cat /tmp/said >&2
     report backup false "$(tail -n 1 /tmp/said)"
+    note false
     return 1
   fi
   report backup true "$name"
+  note true
   if said=$(bash "$0" try "$name" 2>&1); then report restore_test true "$name"; else
     echo "$said" >&2
     report restore_test false "$(echo "$said" | tail -n 1)"
