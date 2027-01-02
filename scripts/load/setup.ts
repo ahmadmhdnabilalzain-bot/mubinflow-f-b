@@ -3,7 +3,7 @@
  * the menu and the tables are written straight into the database: a hundred dishes one by one would tell nothing.
  */
 import { type Endpoint, floorApi, identityApi, paymentsApi, type ResponseOf } from '@mubinflow/contracts'
-import { buildApp } from '../../apps/api/src/app.ts'
+import { type App, buildApp } from '../../apps/api/src/app.ts'
 import { SYSTEM_ACTOR } from '../../apps/api/src/platform/actor.ts'
 import { loadConfig } from '../../apps/api/src/platform/config.ts'
 import { runAs } from '../../apps/api/src/platform/http.ts'
@@ -39,9 +39,27 @@ export interface Talk {
   call<E extends Endpoint>(endpoint: E, options?: { body?: unknown }): Promise<ResponseOf<E>>
 }
 
+/** A Client, or for a request that has to come from an address of its own, the same straight into the server. */
+function inside(app: App, who: { address?: string; branchId: string }): Talk {
+  const { address } = who
+  if (!address) return new Client(app, who)
+  return {
+    async call<E extends Endpoint>(endpoint: E, options: { body?: unknown } = {}) {
+      const response = await app.http.inject({
+        method: endpoint.method,
+        url: `/api${endpoint.path}`,
+        remoteAddress: address,
+        payload: options.body as object,
+      })
+      if (response.statusCode >= 400) throw new Error(`${endpoint.path}: ${response.body}`)
+      return response.json() as ResponseOf<E>
+    },
+  }
+}
+
 /** Gives each person a screen of their own, signed in, and opens the tills' shifts. */
 export async function pairScreens(
-  talk: (who: { token?: string; deviceToken?: string; branchId: string }) => Talk,
+  talk: (who: { token?: string; deviceToken?: string; branchId: string; address?: string }) => Talk,
   ownerToken: string,
   branchId: string,
   staff: Staff[],
@@ -52,7 +70,9 @@ export async function pairScreens(
     const { pairingCode } = await office.call(identityApi.createDevice, {
       body: { name: `${job} ${n + 1}`, kind: DEVICE[job] },
     })
-    const { deviceToken } = await talk({ branchId }).call(identityApi.pairDevice, {
+    // Each screen is a device of its own: pairing is limited per address.
+    const address = `10.250.${Math.floor(Math.random() * 250)}.${n + 1}`
+    const { deviceToken } = await talk({ branchId, address }).call(identityApi.pairDevice, {
       body: { code: pairingCode },
     })
     const { token } = (await talk({ deviceToken, branchId }).call(identityApi.pinLogin, {
@@ -257,7 +277,7 @@ export async function setUp(
       }
       // A venue server pairs its own screens, once it is connected.
       const screens = size.pair
-        ? await pairScreens((who) => new Client(app, who), signedUp.token, branchId, staff)
+        ? await pairScreens((who) => inside(app, who), signedUp.token, branchId, staff)
         : []
       branches.push({ id: branchId, staff, screens, tables: ids.slice(0, size.tables), guestTables })
       if ((b + 1) % 5 === 0) say(`  ${b + 1} branches set up`)
