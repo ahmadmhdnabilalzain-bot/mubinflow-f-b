@@ -555,5 +555,6 @@
   "feedback.offer_note": "It waits on the guest’s account for 90 days. The till offers it when they are on the bill.",
   "feedback.offered": "Offered: {amount}",
   "errors.offer_needs_guest": "No guest is on this feedback to give it to",
-  "errors.offer_made": "Something was already offered for this visit"
+  "errors.offer_made": "Something was already offered for this visit",
+  "segment.blocked": "Do not serve"
 }

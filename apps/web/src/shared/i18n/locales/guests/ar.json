@@ -559,5 +559,6 @@
   "feedback.offer_note": "يبقى في حساب الضيف ٩٠ يوماً. تعرضه نقطة البيع عندما يكون على الفاتورة.",
   "feedback.offered": "قُدّم: {amount}",
   "errors.offer_needs_guest": "لا يوجد ضيف على هذا التقييم لمنحه الرصيد",
-  "errors.offer_made": "سبق أن قُدّم شيء عن هذه الزيارة"
+  "errors.offer_made": "سبق أن قُدّم شيء عن هذه الزيارة",
+  "segment.blocked": "ممنوعون من الخدمة"
 }

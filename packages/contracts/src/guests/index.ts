@@ -413,6 +413,8 @@ export const READY_SEGMENTS = [
   'birthdays',
   'lunch',
   'vip',
+  /** The do-not-serve list. No campaign reaches them. */
+  'blocked',
 ] as const
 export const ReadySegment = z.enum(READY_SEGMENTS)
 export type ReadySegment = z.infer<typeof ReadySegment>

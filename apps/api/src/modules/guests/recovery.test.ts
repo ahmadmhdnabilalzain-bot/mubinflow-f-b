@@ -55,3 +55,23 @@ describe('making up for a bad visit', () => {
     ).rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('the do-not-serve list', () => {
+  it('lists the blocked guests, for those who browse profiles', async () => {
+    const company = await t.company()
+    const make = (name: string, phone: string) =>
+      company.owner.call(guestsApi.create, { body: { name, phones: [phone] } })
+    const omar = await make('Omar', '0501234567')
+    await make('Sara', '0507654321')
+    await company.owner.call(guestsApi.setStatus, {
+      params: { id: omar.id },
+      body: { vip: false, blockedReason: 'Left without paying' },
+    })
+    const list = await company.owner.call(guestsApi.list, { query: { segment: 'blocked' } })
+    expect(list.items.map((g) => g.name)).toEqual(['Omar'])
+    const waiter = await t.person(company, 'waiter', { branchId: company.branchId })
+    await expect(waiter.call(guestsApi.list, { query: { segment: 'blocked' } })).rejects.toMatchObject({
+      status: 403,
+    })
+  })
+})
