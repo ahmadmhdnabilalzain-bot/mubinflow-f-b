@@ -265,5 +265,9 @@
   "menu.library": "Pick from the dish library",
   "practice.counter": "Take one order at the counter",
   "errors.menu_first": "Make a menu first.",
-  "errors.door_items_failed": "These could not be made. Add them in the menu and choose them under Settings."
+  "errors.door_items_failed": "These could not be made. Add them in the menu and choose them under Settings.",
+  "column.sizes": "Sizes (Small 18, Large 22)",
+  "column.choice": "Choose one (Milk: Full fat, Oat +3)",
+  "column.extras": "Extras (Cheese +4, Avocado +6)",
+  "problem.options_unreadable": "write each as name and price, separated by commas"
 }

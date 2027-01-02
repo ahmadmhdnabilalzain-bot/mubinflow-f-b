@@ -206,6 +206,30 @@ describe('imports', () => {
     expect((await recipe()).lines).toEqual([])
   })
 
+  it('takes sizes, a choice and extras with a menu, shares equal ones, and undoes the lot', async () => {
+    const company = await t.company()
+    const run = await bring(company, 'menu', [
+      { section: 'Coffee', name: 'Latte', sizes: 'Small 18, Large 22', extras: 'Extra shot 4' },
+      { section: 'Coffee', name: 'Mocha', price: '24', extras: 'Extra shot 4' },
+      { section: 'Coffee', name: 'Broken', price: '10', sizes: 'Big' },
+    ])
+    expect(run.rows.map((r) => r.problems[0]?.code ?? r.action)).toEqual([
+      'create',
+      'create',
+      'options_unreadable',
+    ])
+    const items = await company.owner.call(catalogApi.listItems)
+    const latte = items.find((i) => i.name === 'Latte')
+    expect(latte?.priceFils).toBe(1_800)
+    const groups = await company.owner.call(catalogApi.listGroups)
+    expect(groups.map((g) => [g.kind, g.usedBy]).sort()).toEqual([
+      ['extra', 2],
+      ['size', 1],
+    ])
+    expect(await undo(company, run.runId)).toMatchObject({ removed: 2, kept: [] })
+    expect(await company.owner.call(catalogApi.listGroups)).toEqual([])
+  })
+
   it('adds suppliers and fills in known ones, and gives both back', async () => {
     const company = await t.company()
     await bring(company, 'suppliers', [{ name: 'Gulf Foods', phone: '04 123 4567' }])
