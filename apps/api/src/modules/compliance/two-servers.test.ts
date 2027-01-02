@@ -198,4 +198,19 @@ describe('compliance with a server in the venue', () => {
     )
     expect(stock.map((e) => e.branchId)).toEqual([secondBranch])
   }, 60_000)
+
+  it('asks the venue for the alcohol licence once the cloud says it may serve alcohol', async () => {
+    const owner = servers.company.owner
+    const { branches } = await owner.call(identityApi.me)
+    const branch = branches.find((b) => b.id === servers.company.branchId)
+    await owner.call(identityApi.updateBranch, {
+      params: { id: servers.company.branchId },
+      body: { ...(branch as NonNullable<typeof branch>), alcoholLicensed: true },
+    })
+    await servers.settled()
+    await until('both lists to ask for it', async () => {
+      const lists = await Promise.all([owner.call(api.overview), kitchen.call(api.overview)])
+      return lists.every((l) => l.items.some((i) => i.ruleKey === 'alcohol_licence_dxb'))
+    })
+  })
 })

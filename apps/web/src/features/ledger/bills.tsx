@@ -1,6 +1,7 @@
 import { ledgerApi, type OpenBill, type SupplierPayInput, type SupplierPayment } from '@mubinflow/contracts'
 import { addDays, type Fils } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
+import { useSupplierName } from '@/entities/supplier'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -61,6 +62,7 @@ export function Bills() {
 
 function BillList({ bills, onPaid }: { bills: OpenBill[]; onPaid: (payment: SupplierPayment) => void }) {
   const t = useT('ledger')
+  const supplierName = useSupplierName()
   const format = useFormat()
   const [chosen, setChosen] = useState<string[]>([])
   const [paying, setPaying] = useState<OpenBill[] | null>(null)
@@ -79,7 +81,7 @@ function BillList({ bills, onPaid }: { bills: OpenBill[]; onPaid: (payment: Supp
           fileName={t('pay.title')}
           rows={bills}
           columns={[
-            { header: t('pay.supplier'), value: (b) => b.supplierName },
+            { header: t('pay.supplier'), value: supplierName },
             { header: t('pay.bill'), value: (b) => b.number },
             { header: t('date'), value: (b) => b.date, kind: 'date' },
             { header: t('pay.due'), value: (b) => b.dueDate, kind: 'date' },
@@ -91,7 +93,7 @@ function BillList({ bills, onPaid }: { bills: OpenBill[]; onPaid: (payment: Supp
       {suppliers.map((supplierId) => {
         const own = bills.filter((b) => b.supplierId === supplierId)
         const picked = own.filter((b) => chosen.includes(b.id))
-        const supplier = own[0]?.supplierName ?? ''
+        const supplier = own[0] ? supplierName(own[0]) : ''
         return (
           <section key={supplierId} className="rounded-card border border-line bg-surface">
             <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
@@ -146,6 +148,7 @@ function Pay({
   onPaid: (payment: SupplierPayment) => void
 }) {
   const t = useT('ledger')
+  const supplierName = useSupplierName()
   const format = useFormat()
   const errorText = useErrorText('ledger')
   const [amounts, setAmounts] = useState<Record<string, Fils | null>>(() =>
@@ -180,7 +183,7 @@ function Pay({
       open
       onClose={onClose}
       kind="panel"
-      title={t('pay.pay_title', { supplier: bills[0]?.supplierName ?? '' })}
+      title={t('pay.pay_title', { supplier: bills[0] ? supplierName(bills[0]) : '' })}
       footer={
         <Button
           type="submit"

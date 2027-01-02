@@ -3,7 +3,7 @@ import { computeTax, type Fils } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
@@ -35,11 +35,12 @@ const CHANNELS: Channel[] = [
 
 export default function ChargesPage() {
   const t = useT('tax')
+  const localName = useLocalName()
   const { branch } = useSession()
   const query = useApi(taxApi.feeSettings, { live: ['tax'] })
   return (
     <>
-      <PageHeader title={t('charges.title')} intro={t('charges.intro', { branch: branch.name })} />
+      <PageHeader title={t('charges.title')} intro={t('charges.intro', { branch: localName(branch) })} />
       <QueryView query={query}>{(settings) => <Form key={branch.id} settings={settings} />}</QueryView>
     </>
   )

@@ -10,8 +10,8 @@ const VARIANTS = {
   danger: 'bg-danger text-white hover:opacity-90 dark:text-black',
 } as const
 const SIZES = {
-  sm: 'h-9 px-3 text-sm gap-1.5',
-  md: 'h-11 px-4 text-[0.9375rem] gap-2',
+  sm: 'min-h-9 px-3 py-1 text-sm gap-1.5',
+  md: 'min-h-11 px-4 py-1 text-[0.9375rem] gap-2',
   /** For tills, tablets and phones held in one hand. */
   lg: 'min-h-14 px-5 text-lg gap-2.5',
 } as const

@@ -54,7 +54,7 @@ export default function FeeStatementPage() {
       <QueryView query={query}>
         {(data) =>
           data.days.length === 0 ? (
-            <EmptyState title={t('fees.empty')} />
+            <EmptyState title={t('fees.empty')} body={t('fees.empty_body')} />
           ) : (
             <>
               <p className="mb-3 font-medium">

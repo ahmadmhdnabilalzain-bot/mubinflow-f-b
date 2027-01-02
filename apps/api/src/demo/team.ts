@@ -214,8 +214,8 @@ export async function hireTeam(venue: DemoVenue, today: string): Promise<DemoTea
   await owner.call(peopleApi.saveChecklist, {
     params: { id: newId() },
     body: {
-      name: 'Opening',
-      nameAr: 'الافتتاح',
+      name: 'Front of house',
+      nameAr: 'الصالة',
       moment: 'opening',
       items: [
         { id: newId(), title: 'Fridge temperatures written down', titleAr: 'تسجيل حرارة الثلاجات' },

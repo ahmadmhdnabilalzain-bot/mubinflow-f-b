@@ -1,8 +1,9 @@
 import type { BranchReadiness, ComplianceItem } from '@mubinflow/contracts'
 import { CircleAlert, CircleCheck, Paperclip, Trash2 } from 'lucide-react'
 import { useCallback, useId, useState } from 'react'
+import { useSupplierName } from '@/entities/supplier'
 import { fileUrl, uploadFile } from '@/shared/api/client'
-import { useI18n, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { Badge, IconButton, useErrorText, useToast } from '@/shared/ui'
@@ -11,6 +12,17 @@ import { Badge, IconButton, useErrorText, useToast } from '@/shared/ui'
 export function useText() {
   const { lang } = useI18n()
   return useCallback((text: { en: string; ar: string }) => (lang === 'ar' ? text.ar : text.en), [lang])
+}
+
+/** What arrived and from whom, in the reader's language. */
+export function useBatchNames() {
+  const localName = useLocalName()
+  const supplier = useSupplierName()
+  return {
+    supplier,
+    ingredient: (b: { ingredientName: string | null; ingredientNameAr: string | null }) =>
+      localName({ name: b.ingredientName ?? '', nameAr: b.ingredientNameAr }),
+  }
 }
 
 /** Today in Dubai, as the date fields want it. */

@@ -12,7 +12,7 @@ import { addDays, type Fils, parseAed } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
-import { call, useAction, useApi } from '@/shared/api'
+import { call, callAll, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -56,6 +56,7 @@ export function Journal() {
     refreshes: [ledgerApi.journal, ledgerApi.statements],
     onDone: () => setOpen(null),
   })
+  const lines = (entries: JournalEntry[]) => entries.flatMap((e) => e.lines.map((l) => ({ e, l })))
   const total = (e: JournalEntry) => e.lines.reduce((s, l) => s + l.debitFils, 0)
   return (
     <div className="grid gap-3">
@@ -67,7 +68,8 @@ export function Journal() {
         )}
         <ExportButton
           fileName={t('books.journal')}
-          rows={(query.data?.items ?? []).flatMap((e) => e.lines.map((l) => ({ e, l })))}
+          rows={lines(query.data?.items ?? [])}
+          all={async () => lines(await callAll(ledgerApi.journal, {}))}
           columns={[
             { header: t('date'), value: ({ e }) => e.date, kind: 'date' },
             { header: t('what'), value: ({ e }) => memo(e) },

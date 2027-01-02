@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { useSupplierName } from '@/entities/supplier'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { useOrderMessage } from '@/features/purchasing/message'
 import { useAction, useApi } from '@/shared/api'
@@ -42,6 +43,7 @@ const refreshes = [purchasingApi.orders, purchasingApi.suggestions]
 
 export default function OrdersPage() {
   const t = useT('purchasing')
+  const supplierName = useSupplierName()
   const name = useLocalName()
   const format = useFormat()
   const { can, branch } = useSession()
@@ -71,7 +73,7 @@ export default function OrdersPage() {
               rows={orders.data ?? []}
               columns={[
                 { header: t('orders.number'), kind: 'number', value: (o) => o.number },
-                { header: t('suppliers.one'), value: (o) => o.supplierName },
+                { header: t('suppliers.one'), value: supplierName },
                 { header: t('orders.date'), kind: 'date', value: (o) => o.createdAt },
                 { header: t('orders.status'), value: (o) => t(`order_status.${o.status}`) },
                 { header: t('orders.total'), kind: 'money', value: (o) => o.totalFils },
@@ -186,6 +188,7 @@ function Approval() {
 
 function One({ order, from }: { order: PurchaseOrder; from: string }) {
   const t = useT('purchasing')
+  const supplierName = useSupplierName()
   const name = useLocalName()
   const format = useFormat()
   const toast = useToast()
@@ -202,7 +205,7 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
   }
   return (
     <Card
-      title={t('orders.heading', { number: order.number, supplier: order.supplierName })}
+      title={t('orders.heading', { number: order.number, supplier: supplierName(order) })}
       actions={
         <Badge
           tone={

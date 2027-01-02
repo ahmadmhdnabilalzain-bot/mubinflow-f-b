@@ -1,4 +1,4 @@
-import { complianceApi } from '@mubinflow/contracts'
+import { complianceApi, purchasingApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
 const day = (offset = 0) => new Date(Date.now() + (4 + offset * 24) * 3_600_000).toISOString().slice(0, 10)
@@ -117,6 +117,67 @@ test('an allergic reaction shows what to do and is followed up', async ({ page }
   await expect(page.getByRole('dialog').getByText('Called the guest')).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByRole('row', { name: /dessert.*Closed/ })).toBeVisible()
+})
+
+test('a recalled batch is blocked, kept out of the kitchen and thrown away', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [supplierId, chicken] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Gulf Poultry', nameAr: 'دواجن الخليج' },
+  })
+  await api(page.request, stockApi.saveIngredient, {
+    branchId,
+    params: { id: chicken },
+    body: { name: 'Chicken', nameAr: 'دجاج', category: 'poultry', baseUnit: 'g', storage: 'chilled' },
+  })
+  const receive = (batchCode: string, packs: number) =>
+    api(page.request, purchasingApi.receive, {
+      branchId,
+      body: {
+        supplierId,
+        lines: [
+          {
+            ingredientId: chicken,
+            packName: '1 kg',
+            packQty: 1_000_000,
+            packs: packs * 1_000,
+            priceFils: 1_800,
+            batchCode,
+            expiresOn: day(5),
+            temperatureTenthC: 30,
+          },
+        ],
+      },
+    })
+  await receive('LOT-7', 5)
+  await receive('LOT-8', 2)
+
+  await page.goto('/compliance/trace')
+  await page.getByLabel('Search batch, ingredient or supplier').fill('LOT-7')
+  await page.getByRole('button', { name: /Chicken · LOT-7/ }).click()
+  const panel = page.getByRole('dialog')
+  await expect(panel.getByText('Quantity received: 5 kg')).toBeVisible()
+  await panel.getByLabel('Why block this batch?').fill('Recalled by the supplier')
+  await panel.getByRole('button', { name: 'Block this batch' }).click()
+  await expect(panel.getByText('Blocked', { exact: true })).toBeVisible()
+
+  await panel.getByLabel('What was done').selectOption({ label: 'Thrown away' })
+  await panel.getByLabel('Quantity (kg)').fill('4.5')
+  await panel.getByRole('button', { name: 'Record action' }).click()
+  await expect(panel.getByText(/Thrown away · 4\.5 kg/)).toBeVisible()
+  await panel.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('row', { name: /LOT-7.*Blocked/ })).toBeVisible()
+
+  // The other batch stays in use, and the loss is out of stock.
+  await expect
+    .poll(async () => (await api(page.request, stockApi.list, { branchId }))[0]?.onHandQty)
+    .toBe(2_500_000)
+  await useArabic(page)
+  await page.goto('/compliance/trace')
+  await expect(page.getByRole('row', { name: /دجاج · LOT-7.*دواجن الخليج/ })).toBeVisible()
+  await expectGoodPage(page)
 })
 
 test('a bar logs a refused sale and prints a label in both languages', async ({ page }) => {

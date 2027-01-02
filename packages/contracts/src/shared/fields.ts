@@ -15,6 +15,9 @@ export const Language = z.enum(['en', 'ar'])
 export const Ok = z.object({ ok: z.literal(true) })
 
 /** Uploads and lists. */
+/** Who did it when the system did it by itself. Screens show it in the reader's language. */
+export const SYSTEM_NAME = 'System'
+
 export const Page = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().optional(),

@@ -1,4 +1,4 @@
-import { identityApi, type SaleInput, taxApi } from '@mubinflow/contracts'
+import { identityApi, type ResponseOf, type SaleInput, taxApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { feeProfile, incomingEInvoices, issueInvoice } from './index.ts'
@@ -146,6 +146,36 @@ describe('correcting the buyer', () => {
     const company = await registered()
     await expect(sell(company, 1_100_000, { name: 'Gulf', trn: buyer.trn })).rejects.toMatchObject({
       code: 'buyer_address_needed',
+    })
+  })
+})
+
+describe('list of invoices', () => {
+  it('counts everything found, less refunds, also when the page shows only a part', async () => {
+    const company = await registered()
+    const first = await sell(company, 10_500)
+    await sell(company, 21_000)
+    await sell(company, 5_250)
+    await company.owner.call(taxApi.reissueInvoice, { params: { id: first.id }, body: { buyer } })
+    const seen: string[] = []
+    let cursor: string | null = null
+    do {
+      const page: ResponseOf<typeof taxApi.listInvoices> = await company.owner.call(taxApi.listInvoices, {
+        query: { limit: 1, ...(cursor ? { cursor } : {}) },
+      })
+      // Four papers, and the one that was written again counts once.
+      expect(page).toMatchObject({ count: 4, salesFils: 36_750 })
+      seen.push(...page.items.map((i) => i.number))
+      cursor = page.nextCursor
+    } while (cursor)
+    expect(new Set(seen).size).toBe(4)
+    expect(
+      await company.owner.call(taxApi.listInvoices, { query: { search: 'gulf', limit: 1 } }),
+    ).toMatchObject({ count: 1, salesFils: 10_500 })
+    expect(await company.owner.call(taxApi.listInvoices, { query: { from: '2027-02-01' } })).toMatchObject({
+      items: [],
+      count: 0,
+      salesFils: 0,
     })
   })
 })

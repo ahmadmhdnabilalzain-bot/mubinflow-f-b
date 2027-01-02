@@ -15,7 +15,7 @@ import {
   ShoppingBag,
   Users,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useVenueLink } from '@/entities/server'
 import { signInPath, useSession } from '@/entities/session'
@@ -65,6 +65,11 @@ function Pages() {
   const wanted = search.trim().toLocaleLowerCase()
   const found = wanted ? visible.filter((r) => t(r.nav.label).toLocaleLowerCase().includes(wanted)) : []
 
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    list.current?.querySelector(`a[href="${pathname}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [pathname])
+
   const link = (r: MenuPage, icon = false) => (
     <li key={r.path}>
       <NavLink
@@ -74,7 +79,7 @@ function Pages() {
         onClick={() => setSearch('')}
         className={({ isActive }) =>
           cx(
-            'flex min-h-10 items-center gap-3 rounded-control px-3 text-[0.9375rem]',
+            'flex min-h-10 scroll-my-10 items-center gap-3 rounded-control px-3 text-[0.9375rem]',
             !icon && 'ps-11',
             isActive ? 'bg-white/15 font-medium text-white' : 'hover:bg-white/8 hover:text-white',
           )
@@ -104,7 +109,7 @@ function Pages() {
           />
         </label>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+      <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {wanted ? (
           <>
             <ul>{found.map((r) => link(r, true))}</ul>
@@ -121,7 +126,7 @@ function Pages() {
             if (group === 'top') return <ul key={group}>{pages.map((r) => link(r, true))}</ul>
             const Icon = GROUP_ICONS[group]
             const unfolded = few || open === group
-            const list = unfolded && <ul id={`menu-${group}`}>{pages.map((r) => link(r, few))}</ul>
+            const links = unfolded && <ul id={`menu-${group}`}>{pages.map((r) => link(r, few))}</ul>
             return (
               <section key={group} className={cx(few && 'mb-4')}>
                 {few ? (
@@ -147,7 +152,7 @@ function Pages() {
                     </button>
                   </h2>
                 )}
-                {list}
+                {links}
               </section>
             )
           })

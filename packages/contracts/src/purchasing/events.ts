@@ -9,6 +9,7 @@ export const purchasingEvents = {
     supplierId: Id,
     /** Shown on traceability and recall reports. */
     supplierName: z.string().optional(),
+    supplierNameAr: z.string().nullish(),
     receivedOn: IsoDate,
     /** Value at the agreed prices, without VAT. The bill may differ. */
     valueFils: z.int(),
@@ -23,6 +24,8 @@ export const purchasingEvents = {
         /** What this line is worth at the agreed price, without VAT. */
         valueFils: z.int().optional(),
         ingredientName: z.string().optional(),
+        ingredientNameAr: z.string().nullish(),
+        baseUnit: z.enum(['g', 'ml', 'pc']).optional(),
         /** How it has to be kept, so that the arrival temperature can be judged. */
         storage: z.enum(['chilled', 'frozen', 'hot', 'ambient']).optional(),
       }),
@@ -32,6 +35,7 @@ export const purchasingEvents = {
     billId: Id,
     supplierId: Id,
     supplierName: z.string(),
+    supplierNameAr: z.string().nullish(),
     number: z.string(),
     date: IsoDate,
     dueDate: IsoDate,
