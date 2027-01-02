@@ -392,7 +392,8 @@ const BILL_ACCOUNT: Record<z.infer<typeof ExpenseAccount>, AccountKey> = {
   other: 'other_costs',
 }
 const billAccount = (name: string): AccountKey =>
-  (BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs'
+  // Not something a bill is typed against: only a supplier's credit for a rebate says it.
+  name === 'rebate' ? 'rebates' : ((BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs')
 
 /**
  * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
@@ -461,6 +462,30 @@ export function supplierCreditDraft(
           (selfDeclared?.vatFils ?? 0) -
           (selfDeclared?.recoverableFils ?? 0),
       ),
+    ],
+  }
+}
+
+/**
+ * A rebate the supplier owed and has now given: off what is owed to them, or money in the bank. It lowers the cost of
+ * what was sold; VAT the company cannot claim stays in that figure.
+ */
+export function rebateDraft(
+  rebate: EventPayload<'purchasing.rebate_received'>,
+  claimableVatFils: number,
+): Draft {
+  const about = { partyId: rebate.supplierId }
+  const totalFils = rebate.netFils + rebate.vatFils
+  return {
+    sourceType: 'rebate',
+    sourceKey: rebate.receivedId,
+    date: rebate.date,
+    memoKey: 'rebate',
+    memo: { supplier: rebate.supplierName },
+    lines: [
+      rebate.how === 'money' ? debit('bank', totalFils) : debit('payables', totalFils, about),
+      credit('rebates', totalFils - claimableVatFils),
+      credit('vat_input', claimableVatFils),
     ],
   }
 }

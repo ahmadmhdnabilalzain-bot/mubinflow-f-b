@@ -639,5 +639,8 @@
   "errors.cashless_here": "This branch takes no cash",
   "audit.cashless_set": "Cards only setting changed",
   "kitchen.send_all": "Send all {count} as asked",
-  "kitchen.send_all_body": "Every waiting order leaves with the quantities the branch asked for. To change one, send it on its own first."
+  "kitchen.send_all_body": "Every waiting order leaves with the quantities the branch asked for. To change one, send it on its own first.",
+  "hotel.earlier_book": "Put it on the account",
+  "errors.account_required": "Choose the account.",
+  "hotel.earlier": "{amount} was charged before the account was chosen and is not on its statement."
 }
