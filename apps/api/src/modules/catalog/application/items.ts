@@ -95,6 +95,9 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
       ? { on: row.healthyApprovedOn, reference: row.healthyApprovalRef ?? '' }
       : null,
     nutriMark: row.nutriMark as ItemDetail['nutriMark'],
+    portionGrams: row.portionGrams,
+    pieces: row.pieces,
+    sizePhotoFileId: row.sizePhotoFileId,
     prepMinutes: row.prepMinutes,
     barcode: row.barcode,
     sku: row.sku,
@@ -379,6 +382,9 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
         healthyApprovalRef: input.healthyApproval?.reference || null,
       }),
   ...(input.nutriMark === undefined ? {} : { nutriMark: input.nutriMark }),
+  ...(input.portionGrams === undefined ? {} : { portionGrams: input.portionGrams }),
+  ...(input.pieces === undefined ? {} : { pieces: input.pieces }),
+  ...(input.sizePhotoFileId === undefined ? {} : { sizePhotoFileId: input.sizePhotoFileId }),
   prepMinutes: input.prepMinutes,
   barcode: blankToNull(input.barcode),
   sku: blankToNull(input.sku),
@@ -455,6 +461,10 @@ export async function writeItem(
   if (input.picture) await savePicture(ctx, input.picture)
   // A lab report or a supplier's sheet is not for every colleague's eyes.
   if (input.calorieEvidenceFileId) await protectFile(ctx, input.calorieEvidenceFileId, 'catalog.manage_menu')
+  // Guests see it too, so it is held to the same rule as the dish's picture, and is the venue's own.
+  if (input.sizePhotoFileId) {
+    await savePicture(ctx, { fileId: input.sizePhotoFileId, origin: 'own' })
+  }
 
   const alcoholAge = Math.max(...(await openBranches(ctx)).map((b) => alcoholMinAge(b.emirate)))
   await keepingLiveMenusLawful(

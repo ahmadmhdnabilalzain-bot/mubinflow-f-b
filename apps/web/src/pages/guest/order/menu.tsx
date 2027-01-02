@@ -15,6 +15,7 @@ import { fileUrl } from '@/shared/api'
 import { contained, containsText } from './allergens.ts'
 import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
+import { useGuide } from './guide.tsx'
 import { useText } from './text.ts'
 import { cx } from './ui.tsx'
 
@@ -259,6 +260,7 @@ function Dish({
   onPick: () => void
 }) {
   const x = useText()
+  const approx = useGuide()
   const description = (x.lang === 'ar' && item.descriptionAr) || item.description
   const contains = containsText(x, contained(item, items))
   const extras = item.groups.filter((g) => g.onMenu).flatMap((g) => g.options)
@@ -325,6 +327,9 @@ function Dish({
           {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
           <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
             <span className="font-semibold num">{priceWords(x, item, price)}</span>
+            {item.priced !== false && item.soldBy !== 'weight' && approx(item.priceFils) && (
+              <bdi className="text-sm text-ink-soft num">{approx(item.priceFils)}</bdi>
+            )}
             {item.usualPriceFils !== null && (
               <s className="text-sm text-ink-soft num">{price(item.usualPriceFils)}</s>
             )}

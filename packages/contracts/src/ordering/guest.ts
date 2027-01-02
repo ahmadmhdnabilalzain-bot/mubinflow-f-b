@@ -1,3 +1,4 @@
+import { GUIDE_CURRENCIES } from '@mubinflow/core'
 import { z } from 'zod'
 import { MenuStyle, ShownDishFacts, ShownFees, ShownSectionStyle } from '../catalog/manage.ts'
 import { ConsumerNotice } from '../shared/consumer.ts'
@@ -27,7 +28,24 @@ export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
 export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
+export const GuideCurrencyCode = z.enum(GUIDE_CURRENCIES)
+
+/** Prices shown beside the dirhams for tourists, as a guide. The owner types the rates and says where from. */
+export const GuidePrices = z.object({
+  on: z.boolean(),
+  /** Where the typed rates come from, such as a bank's published list, and the day they are of. */
+  source: z.string().trim().max(120).nullable(),
+  asOf: IsoDate.nullable(),
+  /** rateMicros: what one unit is worth in dirhams, in millionths. */
+  rates: z
+    .array(z.object({ code: GuideCurrencyCode, rateMicros: z.int().min(1_000).max(100_000_000) }))
+    .max(GUIDE_CURRENCIES.length)
+    .refine((list) => new Set(list.map((c) => c.code)).size === list.length, 'Each currency once'),
+})
+export type GuidePrices = z.infer<typeof GuidePrices>
+
 export const GuestSettings = z.object({
+  guidePrices: GuidePrices.default({ on: false, source: null, asOf: null, rates: [] }),
   tableCheck: GuestTableCheck.default('none'),
   defaultMode: GuestMode.default('order'),
   /** Areas that differ from the default. */
@@ -80,6 +98,8 @@ export type ShopZone = z.infer<typeof ShopZone>
 
 export const ShopSettings = z.object({
   enabled: z.boolean().default(false),
+  /** A group can order together over one link, for one pick-up. */
+  rounds: z.boolean().default(false),
   pickup: z.boolean().default(true),
   delivery: z.boolean().default(false),
   zones: z.array(ShopZone).max(40).default([]),
@@ -229,6 +249,7 @@ const guestGroup = <T extends z.ZodType>(option: T) =>
     min: z.int(),
     max: z.int(),
     onMenu: z.boolean().optional(),
+    spice: z.boolean().default(false),
     options: z.array(option),
   })
 
@@ -262,6 +283,10 @@ export const GuestItem = z.object({
   pictureCredit: z.string().nullable(),
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
+  /** How much comes, where the venue says. */
+  portionGrams: z.int().optional(),
+  pieces: z.int().optional(),
+  sizePhotoFileId: Id.optional(),
   allergens: z.array(Allergen),
   /**
    * Everything that can be in the dish has been checked: the dish, and each choice that adds food to it. Only then
@@ -319,6 +344,10 @@ export const GuestMenu = z.object({
   ),
   /** Every item above, and the items that only appear inside set menus. */
   items: z.array(GuestItem),
+  /** Currencies a price may also be shown in, each with where its rate is from. */
+  guide: z
+    .array(z.object({ code: GuideCurrencyCode, rateMicros: z.int(), source: z.string(), asOf: IsoDate }))
+    .optional(),
   /** The daily energy figures to quote when dishes show calories. */
   dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullish(),
 })

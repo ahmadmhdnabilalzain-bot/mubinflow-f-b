@@ -34,7 +34,60 @@ export const VenueServer = z.object({
 })
 export type VenueServer = z.infer<typeof VenueServer>
 
+/** A value as a person reads it: the screen writes money, dates, words and yes or no the way it does everywhere. */
+export const ClashValue = z.object({
+  kind: z.enum([
+    'none',
+    'text',
+    'money',
+    'unit_cost',
+    'percent',
+    'number',
+    'quantity',
+    'date',
+    'datetime',
+    'yes_no',
+    'word',
+    'words',
+    'gone',
+    'file',
+  ]),
+  value: z.union([z.string(), z.number(), z.boolean()]).nullable(),
+  /** For words: each one. */
+  items: z.array(z.string()).optional(),
+  /** For quantities: what they are counted in. */
+  unit: z.enum(['g', 'ml', 'pc']).optional(),
+})
+export type ClashValue = z.infer<typeof ClashValue>
+
+/** One of the two versions: who made it, where and when. */
+export const ClashSide = z.object({
+  side: z.enum(['kept', 'dropped']),
+  /** The venue server's name. Null: the cloud. */
+  venue: z.string().nullable(),
+  by: z.string().nullable(),
+  at: IsoDateTime.nullable(),
+  /** Can be set back with one press. */
+  usable: z.boolean(),
+})
+
+export const ClashField = z.object({
+  column: z.string(),
+  kept: ClashValue,
+  dropped: ClashValue,
+  /** Which of the two the record holds now. Null: neither, it was changed again. */
+  now: z.enum(['kept', 'dropped']).nullable(),
+})
+export type ClashField = z.infer<typeof ClashField>
+
 export const SyncConflict = z.object({
+  /** The record's name, as the people of the venue know it. */
+  thing: z.string(),
+  thingAr: z.string().nullable(),
+  fields: z.array(ClashField),
+  sides: z.array(ClashSide),
+  /** Something that is never shown differs too, such as a password. */
+  hidden: z.boolean(),
   id: Id,
   tableName: z.string(),
   rowId: Id,
@@ -126,6 +179,17 @@ export const syncApi = {
     wholeCompany: true,
     only: 'cloud',
     response: z.array(SyncConflict),
+  }),
+  useConflict: endpoint({
+    method: 'POST',
+    path: '/sync/conflicts/:id/use',
+    summary: 'Sets the record to one of the two versions',
+    access: 'sync.manage',
+    wholeCompany: true,
+    only: 'cloud',
+    params: z.object({ id: Id }),
+    body: z.object({ side: z.enum(['kept', 'dropped']) }),
+    response: z.object({ ok: z.literal(true) }),
   }),
   resolveConflict: endpoint({
     method: 'POST',

@@ -193,6 +193,36 @@ describe('an offer that comes or goes while somebody pays (fault 278)', () => {
     return { orderId: bill.order.id, checkId: half?.id ?? '', fils: half?.totals.totalFils ?? 0 }
   }
 
+  it('keeps the part while its payer changes the tip on their phone, and takes the money on it', async () => {
+    await useTestGateway(company)
+    const part = await splitInTwo()
+    const start = (tipFils: number) =>
+      t.as(company, (ctx) =>
+        startOnlinePayment(ctx, {
+          purpose: 'check',
+          checkId: part.checkId,
+          reference: 'phone-of-a-guest',
+          amountFils: part.fils,
+          tipFils,
+          returnPath: '/t/back',
+          language: 'en',
+        }),
+      )
+    const old = await start(0)
+    const more = await addLatte(part.orderId)
+    expect(more.totals.discountFils).toBe(0)
+
+    const tipped = await start(500)
+    expect(tipped.paymentId).not.toBe(old.paymentId)
+    // The part the guest is paying is still there, so the offer still waits.
+    expect((await order(part.orderId)).checks.map((c) => c.id)).toContain(part.checkId)
+    await payOnline(t, tipped.payUrl)
+    await t.drainEvents()
+    expect(await second.call(paymentsApi.doubts)).toEqual([])
+    const after = await order(part.orderId)
+    expect(after.checks.find((c) => c.id === part.checkId)).toMatchObject({ paidFils: part.fils })
+  })
+
   it('keeps the split while a card waits on a part, and follows the order when the card is not taken', async () => {
     const part = await splitInTwo()
     const paymentId = id()

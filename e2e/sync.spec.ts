@@ -1,6 +1,7 @@
-import { identityApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi } from '@mubinflow/contracts'
 import { createCable } from '../apps/api/test/cable.ts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
+import { addClash, addDish } from './support/stock-dish.ts'
 
 test('a venue gets its own server, works without internet and everything arrives afterwards', async ({
   page,
@@ -117,5 +118,32 @@ for (const lang of ['en', 'ar'] as const) {
       await expect(page.getByRole('dialog')).toBeVisible()
       await expectGoodPage(page)
     }
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a clash reads as dish, price and place, and either version can be chosen, in ${lang}`, async ({
+    page,
+  }) => {
+    if (lang === 'ar') await useArabic(page)
+    const { companyId, branchId } = await signUp(page)
+    const dish = addDish(companyId, 'Karak tea', 'شاي كرك', 5_000)
+    addClash(companyId, dish, { price_fils: 5_000 }, { price_fils: 4_800 })
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/settings/servers')
+    const words =
+      lang === 'en'
+        ? { title: 'Dish or product: Karak tea', field: 'Price', use: 'Use this one', now: 'Used now' }
+        : { title: 'صنف: شاي كرك', field: 'السعر', use: 'اعتمد هذا', now: 'المعتمد الآن' }
+    await expect(page.getByText(words.title)).toBeVisible()
+    await expect(page.getByText(words.field, { exact: true }).first()).toBeVisible()
+    await expect(page.getByText(/48[.٫]00/)).toBeVisible()
+    await expect(page.getByText(words.now)).toBeVisible()
+    await expectGoodPage(page)
+    await page.getByRole('button', { name: words.use }).click()
+    await expect(page.getByText(words.title)).toHaveCount(0)
+    const menu = await api(page.request, catalogApi.listItems, { branchId })
+    expect(menu.find((i) => i.id === dish)?.priceFils).toBe(4_800)
   })
 }

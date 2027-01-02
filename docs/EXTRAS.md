@@ -102,18 +102,18 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E41 | Build it as you like: take an ingredient off or swap it with one tap, and price, calories and allergens change at once | Fewer wrong dishes | done (claude/x-guest): on the guest’s phone; option calories typed under Menu, Options |
-| E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | idea |
+| E42 | Portion truth: weight, number of pieces and "for how many" beside a photo with a hand for size | Fewer returns | done (claude/x-guest): the venue types the figures and takes the photo |
 | E43 | A few seconds of film for a dish, the venue's own | Sells the special dishes | idea |
-| E44 | My spice level, remembered and told to the kitchen | Fewer returns | idea |
+| E44 | My spice level, remembered and told to the kitchen | Fewer returns | done (claude/x-guest): on the guest’s phone, for choice groups marked “asks how spicy” |
 | E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
 | E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | done (claude/x-kitchen): children's dishes fired first, picture menu on the guest's phone; not yet on main |
-| E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
-| E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
+| E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | done (claude/x-guest): on the guest’s phone, with the phone’s own voice |
+| E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | done (claude/x-guest): on the booking page and in the host’s dialogs |
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | done (claude/x-kitchen): orders paid ahead with a booking; not yet on main |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | done (claude/x-guest): from the table, seen only by managers |
 | E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
-| E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | idea |
-| E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | idea |
+| E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | done (claude/x-guest): dollars at the peg, other rates typed with source and date |
+| E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | built |
 | E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | idea |
 
 ## Regulars
@@ -132,9 +132,9 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | --- | --- | --- | --- |
 | E60 | Mistakes and returns book: each dish that came back, why, whose mistake, what it cost, made again or taken off, and what to teach | The owner's own wish; the loss nobody writes down | building (ordering-faults) |
 | E61 | The right plate: photo and steps on the kitchen screen, in the cook's language | The same dish on every shift | done (claude/x-kitchen): plate photos and steps in nine languages on the recipe card; the steps are typed, not machine-translated; not yet on main |
-| E62 | Frying oil by use: counted from the baskets sold, with the change due and the check written down | Saves oil, passes inspection | idea |
+| E62 | Frying oil by use: counted from the baskets sold, with the change due and the check written down | Saves oil, passes inspection | done (claude/x-kitchen): baskets from the fried dishes sold, change due, change and check written down; not yet on main |
 | E63 | Thaw and prepare plan for tomorrow from bookings, weather and last weeks | Nothing frozen at noon, nothing thrown away at night | done (claude/x-kitchen): from the same weekdays, bookings, events, holidays and Ramadan; no weather; not yet on main |
-| E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | idea |
+| E64 | Yield test: what really comes out of a whole fish or a box of tomatoes, straight into the cost | True cost of a dish | done (claude/x-kitchen): weighings per ingredient, the share put into costs by one press; not yet on main |
 | E65 | Price shock: chicken went up 8%, these five dishes lose money, this price would repair it | Margin repaired the same day | done (claude/x-stock): `/stock/price-shock` |
 | E66 | What else can I use: a replacement when a supplier fails, with its allergens and its cost | Dish stays on, guest stays safe | done (claude/x-stock): top of `/stock/substitutes` |
 | E67 | Energy by hour: electricity, water and gas bills against sales, and what runs while nobody eats | A cost nobody watches | done (claude/x-stock): `/energy`; hours while shut need the meter read at lock-up and opening |

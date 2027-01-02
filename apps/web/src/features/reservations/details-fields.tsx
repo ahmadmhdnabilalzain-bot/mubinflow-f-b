@@ -1,7 +1,8 @@
-import { type Allergen, Language, Occasion, SeatingWish } from '@mubinflow/contracts'
+import { type Allergen, type GuestNeed, Language, Occasion, SeatingWish } from '@mubinflow/contracts'
 import { useT } from '@/shared/i18n'
 import { CheckboxField, SelectField, TextArea, TextField } from '@/shared/ui'
 import { AllergyChips } from './allergy-chips.tsx'
+import { NeedsChips } from './needs-fields.tsx'
 
 export interface Details {
   notes: string
@@ -9,6 +10,7 @@ export interface Details {
   allergyConsent: boolean
   occasion: Occasion | ''
   highChairs: string
+  needs: GuestNeed[]
   seating: SeatingWish
   smoking: boolean
   language: 'en' | 'ar'
@@ -20,6 +22,7 @@ export const NO_DETAILS: Details = {
   allergyConsent: false,
   occasion: '',
   highChairs: '',
+  needs: [],
   seating: 'any',
   smoking: false,
   language: 'en',
@@ -85,6 +88,7 @@ export function DetailsFields({ value, onChange }: { value: Details; onChange: (
               ]}
             />
           </div>
+          <NeedsChips value={value.needs} onChange={(needs) => set({ needs })} />
           <CheckboxField
             label={t('smoking')}
             checked={value.smoking}

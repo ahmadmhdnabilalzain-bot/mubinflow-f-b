@@ -93,3 +93,9 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 ## Repair or replace (E68)
 
 Each machine of Safety records, Equipment can carry when it was bought, what a new one costs and its expected life; each repair or service what it cost and how many days the machine was out. From the last twelve months the list says keep, watch or replace (`domain/equipment-life.ts`). Watch: repairs at a quarter of a new one, two repairs, a week out of use, or past its life. Replace: repairs at half a new one; or past its life with two repairs or that quarter; or three repairs with two weeks out. It is our rule of thumb, shown with the figures, not a law figure or an engineer's judgement. The costs are a record only and are not booked: the repair bill is entered under purchasing as before. Open: no reminder when a machine turns to replace; the equipment kinds are the food safety ones, so a coffee machine is "Other".
+## Frying oil by use (E62)
+
+Each fryer in use (`compliance.equipment` of kind `fryer`) has a tile on `/safety`. "Oil changed" writes the change (`compliance.oil_change`, only added); from then on the dishes whose preparation area is "fryer" that were sent to the kitchen (`compliance.sent_line`) are counted as baskets (portions a basket: the venue's figure). A manager sets after how many baskets the oil is changed; when reached, the kitchen screen shows a bar and the manager is told once. "Check the oil" records the ordinary `frying_oil` safety check against that fryer. No law figure: the limit is the venue's own.
+
+Open: sales do not say which fryer a portion went into, so fried portions are shared evenly; fried options on other dishes and dishes cancelled after frying are not told apart; no test of the oil itself (a meter) is read.
+

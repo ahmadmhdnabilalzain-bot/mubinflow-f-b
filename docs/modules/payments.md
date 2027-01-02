@@ -23,6 +23,8 @@
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
 - Money given back onto a gift card or pass that has run out opens it for `refundedCardMonths` (12, at least 6) from that day; only what comes back is spendable, and the refund screen says until when. A card held by a chargeback takes nothing back: the refund is refused with the reason.
 
+- A payment link for a bill or a deposit also offers the venue's ways of paying later (Tabby, Tamara, Aani) where they are connected.
+
 ## Treat a friend
 
 - A guest picks dishes on `/treat/<branch>`, is told the last day it can be used, pays, and sends the link. The friend sees a four-character code; staff take the money off the bill as a deposit (its line reads "Treat CODE · name · dishes").
@@ -34,6 +36,7 @@
 
 - A page of ours (practice page, posted form, card widget) opened for a bill that has since been paid or changed says so and takes nothing.
 - When a bill is closed, its other open payment pages are closed at the companies.
+- Replacing a guest's page (a changed tip or amount) is one step: the old page is closed at the company, the new payment is written, and only then is the old one given up. So a split part is never without its money, and no offer takes it away in between.
 - A real company's own page cannot be changed by us. Money that arrives from it and finds no room on the bill is written down and sent back at once; the guest's screen says so. What the company will not send back waits for a person, as before. Money for a bill that only grew counts as a part of it.
 
 ## Payment companies

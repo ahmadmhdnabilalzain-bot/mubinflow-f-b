@@ -83,6 +83,8 @@ const group = <T extends z.ZodType>(option: T) =>
     /** Somebody has checked the allergens of these choices. */
     allergensChecked: z.boolean().default(false),
     onMenu: z.boolean().optional(),
+    /** Asks how hot, lowest first. A guest's phone remembers the answer. */
+    spice: z.boolean().default(false),
     options: z.array(option),
   })
 
@@ -137,6 +139,9 @@ export const SellableItem = z.object({
   pictureCredit: z.string().nullable(),
   /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
   pictureMade: z.boolean().optional(),
+  portionGrams: z.int().optional(),
+  pieces: z.int().optional(),
+  sizePhotoFileId: Id.optional(),
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen).default([]),

@@ -1,4 +1,4 @@
-import type { ReservationStatus } from '@mubinflow/contracts'
+import type { GuestNeed, ReservationStatus } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { WITHOUT_THE_PERSON } from './forgotten.ts'
 
@@ -27,6 +27,23 @@ export async function bookingsOfGuests(ctx: Ctx, guestIds: string[], limit: numb
     partySize: r.partySize,
     status: r.status as ReservationStatus,
   }))
+}
+
+/** What the guest said they need the last time they booked, so that it is told once. */
+export async function needsOfGuests(ctx: Ctx, guestIds: string[], provenPhone: string): Promise<GuestNeed[]> {
+  const last = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select('needs')
+    .where((eb) =>
+      eb.or([
+        eb('guestId', 'in', guestIds),
+        eb.and([eb('guestId', 'is', null), eb('phone', '=', provenPhone)]),
+      ]),
+    )
+    .orderBy('createdAt', 'desc')
+    .limit(1)
+    .executeTakeFirst()
+  return (last?.needs ?? []) as GuestNeed[]
 }
 
 /** For a guest who has their data deleted: the person goes from the bookings no profile holds, too. */

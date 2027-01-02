@@ -34,6 +34,7 @@ import {
   ChipGroup,
   ErrorState,
   IconButton,
+  ImageUpload,
   Loading,
   MoneyField,
   SelectField,
@@ -147,12 +148,15 @@ function Editor({
     forChildren: item?.forChildren ?? false,
     healthyApproval: item?.healthyApproval ?? null,
     nutriMark: item?.nutriMark ?? null,
+    portionGrams: item?.portionGrams ?? null,
+    pieces: item?.pieces ?? null,
+    serves: item?.serves ?? null,
+    sizePhotoFileId: item?.sizePhotoFileId ?? null,
     prepMinutes: item?.prepMinutes ?? null,
     barcode: item?.barcode ?? null,
     sku: item?.sku ?? null,
     notInBranches: item?.notInBranches ?? [],
     dishNumber: item?.dishNumber ?? null,
-    serves: item?.serves ?? null,
     newUntil: item?.newUntil ?? null,
     servedFrom: item?.servedFrom ?? null,
     availableFrom: item?.availableFrom ?? null,
@@ -651,7 +655,7 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
   const soldBy = useWatch({ control: form.control, name: 'soldBy' })
   return (
     <>
-      <Fold title={t('part.menu')} invalid={Boolean(errors.dishNumber || errors.serves || errors.proteinG)}>
+      <Fold title={t('part.menu')} invalid={Boolean(errors.dishNumber || errors.proteinG)}>
         <DishFactsFields />
       </Fold>
       <Fold title={t('part.description')}>
@@ -713,7 +717,17 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
       >
         <Steps itemId={itemId} />
       </Fold>
-      <Fold title={t('part.food')} invalid={Boolean(errors.calories || errors.minAge || errors.tags)}>
+      <Fold
+        title={t('part.food')}
+        invalid={Boolean(
+          errors.calories ||
+            errors.minAge ||
+            errors.tags ||
+            errors.portionGrams ||
+            errors.pieces ||
+            errors.serves,
+        )}
+      >
         <Controller
           control={form.control}
           name="diets"
@@ -772,6 +786,42 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
             {...form.register('calorieMethod', { setValueAs: (v) => v || null })}
           />
           <MenuLawFields />
+          <TextField
+            label={t('field.portionGrams')}
+            type="number"
+            min={1}
+            dir="ltr"
+            error={errors.portionGrams?.message}
+            {...form.register('portionGrams', numberOrNull)}
+          />
+          <TextField
+            label={t('field.pieces')}
+            type="number"
+            min={1}
+            dir="ltr"
+            error={errors.pieces?.message}
+            {...form.register('pieces', numberOrNull)}
+          />
+          <TextField
+            label={t('field.serves')}
+            hint={t('field.serves_hint')}
+            type="number"
+            min={1}
+            dir="ltr"
+            error={errors.serves?.message}
+            {...form.register('serves', numberOrNull)}
+          />
+          <Controller
+            control={form.control}
+            name="sizePhotoFileId"
+            render={({ field }) => (
+              <ImageUpload
+                label={t('field.sizePhoto')}
+                value={field.value ?? null}
+                onChange={field.onChange}
+              />
+            )}
+          />
           <TextField
             label={t('field.minAge')}
             hint={t('field.minAge_hint')}

@@ -16,6 +16,12 @@
 - Own drivers work on any order with an address, whichever module took it. Cash at the door is rounded to the till's coin and held by the driver until someone counts it in. Counting in takes a cash payment (`takePayment` of payments) into that person's own open shift, so it is in their blind drawer count. A short handover shows as a short drawer, and the handover record names the driver.
 - When a driver leaves, a guest with a phone number gets the tracking link by WhatsApp or SMS (`sendTrackingLink` of inbox, text `driver_on_way`), where a channel is connected. Guests of delivery apps get nothing from us. Links use the address guests can open (`services.guestUrl()`), also on a venue server.
 
+- A cancelled order whose sale is written also leaves the kitchen, the bag and the riders. Cancelling it by hand is a refund: a reason, and somebody who may give money back.
+- A payout file counts each order once. Money above what clears our sales shows as "Cash over or short".
+- A credit note written on an app sale anywhere reaches what the app owes, its profit and what a file was short of.
+- A note that speaks of an allergy is read by a person before the order is accepted. Our own driver's order needs an address.
+- What apps took shows under Money, Payments (`payments.app_money`), from the day of this change on.
+
 ## Couriers of other companies
 
 - One driver per company (`infrastructure/riders/companies/`) behind the port in `infrastructure/couriers.ts`: quote, order, cancel, where the rider is, proof. Quiqup and Carriyo (which books several couriers) are built; none was tried with a real account. Neither is asked for a price: the venue types the one in its contract. The practice courier moves by the clock and is refused on a live system.

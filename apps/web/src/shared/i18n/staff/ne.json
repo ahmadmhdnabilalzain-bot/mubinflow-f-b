@@ -2415,5 +2415,11 @@
   "people:pulse.good": "राम्रो",
   "people:pulse.okay": "ठिकै",
   "people:pulse.hard": "गाह्रो",
-  "people:pulse.thanks": "धन्यवाद। तपाईंको जवाफ नामबिना दर्ता भयो।"
+  "people:pulse.thanks": "धन्यवाद। तपाईंको जवाफ नामबिना दर्ता भयो।",
+  "compliance:oil_use.title": "तार्ने तेल",
+  "compliance:oil_use.of": "{limit} मध्ये {count} बास्केट",
+  "compliance:oil_use.due": "अहिले तेल फेर्नुहोस्",
+  "compliance:oil_use.change": "तेल फेरियो",
+  "compliance:oil_use.check": "तेल जाँच्नुहोस्",
+  "compliance:oil_use.bar": "तार्ने तेल फेर्नुहोस्: {names}"
 }
