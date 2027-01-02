@@ -51,6 +51,35 @@ export const SYSTEM_ACTOR: Actor = {
   data: {},
 }
 
+/**
+ * Somebody of the seller's support looking into a company's account, with its permission. They only ever read, and what
+ * they read is written down for the company.
+ */
+export const isSupport = (actor: Actor): boolean =>
+  actor.kind === 'operator' && typeof actor.data.support === 'string'
+
+/** What support is never shown: health notes, pay, identity documents, and taking the data away. */
+export const HIDDEN_FROM_SUPPORT: readonly Permission[] = [
+  'guests.health',
+  'guests.export',
+  'people.view_pay',
+  'people.manage_pay',
+  'people.run_payroll',
+  'people.approve_payroll',
+  'people.manage_staff',
+  'operator.manage_subscription',
+  // The export of one guest carries their health notes, and the activity log names amounts of pay.
+  'guests.privacy',
+  'identity.view_audit',
+]
+
+/** Reads that hand out the codes guests order with, which would still work after support has left. */
+export const CLOSED_TO_SUPPORT: readonly string[] = [
+  '/floor/qr-cards',
+  '/ordering/guest-desk',
+  '/ordering/guest-settings',
+]
+
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */
 export function can(actor: Actor, permission: Permission, branchId?: string | null): boolean {
   if (actor.kind === 'system') return true

@@ -1,7 +1,7 @@
 import type { BodyOf, Endpoint, ParamsOf, Permission, QueryOf, ResponseInput } from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { type Actor, can, reachesBranch } from './actor.ts'
+import { type Actor, CLOSED_TO_SUPPORT, can, isSupport, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { json, type Tx, withCompany, withSystem } from './db.ts'
@@ -71,9 +71,27 @@ export async function identify(
 ): Promise<{ actor: Actor; companyId: string } | null> {
   for (const kind of kinds) {
     const session = await readSession(services.db, request, kind, services.clock.now())
-    if (session?.companyId) return { actor: session.actor, companyId: session.companyId }
+    if (!session?.companyId) continue
+    const { actor, companyId } = session
+    if (isSupport(actor)) await supportMay(services, request, actor, companyId)
+    return { actor, companyId }
   }
   return null
+}
+
+/** What screens ask all the time and shows nothing of the business, so the list of what support saw stays readable. */
+const NOT_NOTED = ['/api/identity/me', '/api/identity/notifications', '/api/operator/account', '/api/live']
+
+/** Support only reads, and every read is written down first. Signing out is theirs to do. */
+async function supportMay(services: Services, request: FastifyRequest, actor: Actor, companyId: string) {
+  const path = request.url.split('?')[0] ?? ''
+  if (path === '/api/identity/logout') return
+  if (request.method !== 'GET') {
+    throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
+  }
+  if (CLOSED_TO_SUPPORT.includes(path.slice('/api'.length))) throw forbidden('support')
+  if (!NOT_NOTED.includes(path))
+    await services.supportLog?.({ companyId, actor, path: path.slice('/api'.length) })
 }
 
 async function useApproval(
@@ -105,7 +123,7 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   const branch = await withCompany(services.db, companyId, (tx) =>
     tx
       .selectFrom('identity.branch')
-      .select(['id', 'companyId', 'runMode', 'nodeId'])
+      .select(['id', 'companyId', 'runMode', 'nodeId', 'closingHour'])
       .where('id', '=', id)
       .where('deletedAt', 'is', null)
       .executeTakeFirst(),
@@ -123,6 +141,17 @@ async function heldEverywhere(tx: Tx, actor: Actor, permission: Permission): Pro
     .where('deletedAt', 'is', null)
     .execute()
   return branches.every((b) => actor.byBranch.get(b.id)?.has(permission))
+}
+
+async function gateBranch(services: Services, endpoint: AnyEndpoint, branchId: string) {
+  const branch = await withSystem(services.db, (tx) =>
+    tx
+      .selectFrom('identity.branch')
+      .select(['companyId', 'closingHour'])
+      .where('id', '=', branchId)
+      .executeTakeFirst(),
+  )
+  if (branch) await services.entitlement?.({ endpoint, ...branch, branchId })
 }
 
 const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
@@ -199,12 +228,25 @@ export function createImplement(
         const session = await readSession(services.db, request, kind, now)
         if (!session?.companyId) throw unauthenticated()
         const { actor, companyId } = session
+        if (isSupport(actor)) await supportMay(services, request, actor, companyId)
         if (endpoint.only === 'cloud' && (await followsCloud(services))) {
           throw new AppError(409, 'cloud_only', 'This is done in the cloud.')
         }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
-        if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
+        await services.entitlement?.({
+          endpoint,
+          companyId,
+          closingHour: branch?.closingHour ?? null,
+          branchId: branch?.id ?? actor.homeBranchId,
+        })
+        // Support reads the cloud's copy: its grant is not known to a venue's own server.
+        if (
+          branch &&
+          !isSupport(actor) &&
+          (await services.gate?.({ endpoint, branch, actor, request, reply }))
+        )
+          return reply
         // Before the input is looked at: somebody who may not do this learns nothing about what it takes.
         if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
           throw forbidden(permission)
@@ -284,6 +326,9 @@ export function createImplement(
           actor = session.actor
         }
         const input = parseInput(endpoint, request)
+        const { branchId } = (input.params ?? {}) as { branchId?: string }
+        // A page for the guests of one branch, such as online booking, follows that company's plan too.
+        if (branchId && services.entitlement) await gateBranch(services, endpoint, branchId)
         return send(endpoint, await handler({ services, now, request, reply }, input, actor))
       },
     })

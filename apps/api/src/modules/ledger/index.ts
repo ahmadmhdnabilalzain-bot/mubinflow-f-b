@@ -8,6 +8,7 @@ import { matchStock } from './application/stock-worth.ts'
 import { ledgerRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ledger. */
+export { receiveFromCustomer } from './application/receipts.ts'
 export { profitNowFigures } from './application/reports.ts'
 export const ledgerModule: AppModule = {
   name: 'ledger',

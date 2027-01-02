@@ -1490,16 +1490,6 @@ export interface IdentityLoginAttempt {
   at: Generated<string>
 }
 
-export interface IdentityOperatorUser {
-  id: string
-  email: string
-  name: string
-  passwordHash: string
-  totpSecret: string | null
-  disabledAt: string | null
-  createdAt: Generated<string>
-}
-
 export interface IdentityRole {
   id: string
   companyId: string
@@ -2436,6 +2426,200 @@ export interface NightlifeVipBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface OperatorBackupReport {
+  id: string
+  companyId: string
+  branchId: string
+  at: string
+  ok: boolean
+  detail: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorBusiness {
+  singleton: Generated<boolean>
+  sellerCompanyId: string | null
+  sellerBranchId: string | null
+  selling: Generated<boolean>
+  trialDays: Generated<number>
+  pausePercent: Generated<number>
+  supportPhone: string | null
+  supportEmail: string | null
+  supportHours: string | null
+}
+
+export interface OperatorCharge {
+  id: string
+  companyId: string
+  periodStart: string
+  periodEnd: string
+  issuedOn: string
+  dueOn: string
+  netFils: number
+  vatFils: number
+  totalFils: number
+  invoiceId: string
+  invoiceNumber: string
+  paidOn: string | null
+  paidMethod: string | null
+  paidReference: string | null
+  cancelledAt: string | null
+  cancelReason: string | null
+  creditNoteNumber: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorClosure {
+  id: string
+  companyId: string
+  requestedByName: string
+  reason: string | null
+  closeOn: string
+  closedAt: string | null
+  erasedGuests: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorLicence {
+  id: string
+  companyId: string
+  branchId: string
+  body: string
+  signature: string
+  publicKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorLog {
+  id: string
+  at: string
+  staffId: string | null
+  staffName: string
+  action: string
+  aboutCompanyId: string | null
+  details: DefaultedJson
+}
+
+export interface OperatorNotice {
+  id: string
+  kind: 'info' | 'maintenance' | 'incident'
+  titleEn: string
+  titleAr: string
+  bodyEn: string
+  bodyAr: string
+  startsAt: string
+  endsAt: string | null
+  emergency: Generated<boolean>
+  resolvedAt: string | null
+  createdAt: Generated<string>
+}
+
+export interface OperatorPause {
+  id: string
+  companyId: string
+  fromDate: string
+  untilDate: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  creditedDays: Generated<number>
+}
+
+export interface OperatorPlan {
+  code: string
+  kind: 'plan' | 'addon'
+  monthlyFils: number
+  yearlyFils: number
+  sort: number
+}
+
+export interface OperatorSigningKey {
+  singleton: Generated<boolean>
+  privateSealed: string
+  publicKey: string
+}
+
+export interface OperatorStaff {
+  id: string
+  email: string
+  name: string
+  passwordHash: string
+  totpSecret: string | null
+  disabledAt: string | null
+  createdAt: Generated<string>
+  role: Generated<'owner' | 'sales' | 'support'>
+  totpLastStep: number | null
+}
+
+export interface OperatorSubscription {
+  id: string
+  companyId: string
+  status: 'trial' | 'active'
+  plan: string | null
+  addons: Generated<string[]>
+  period: Generated<'month' | 'year'>
+  price: DefaultedJson
+  trialEndsOn: string | null
+  billedThrough: string | null
+  suspendFrom: string | null
+  suspendReason: string | null
+  pausedFrom: string | null
+  pausedUntil: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  adjustFils: Generated<number>
+}
+
+export interface OperatorSupportGrant {
+  id: string
+  companyId: string
+  grantedBy: string | null
+  grantedByName: string
+  reason: string | null
+  startsAt: string
+  expiresAt: string
+  endedAt: string | null
+  endedByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorSupportView {
+  id: string
+  companyId: string
+  grantId: string
+  staffId: string
+  staffName: string
+  at: string
+  path: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorTrustedKey {
+  singleton: Generated<boolean>
+  publicKey: string
 }
 
 export interface OrderingCheckItem {
@@ -5137,7 +5321,6 @@ export interface DB {
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
   'identity.loginAttempt': IdentityLoginAttempt
-  'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
@@ -5193,6 +5376,21 @@ export interface DB {
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
   'nightlife.vipBooking': NightlifeVipBooking
+  'operator.backupReport': OperatorBackupReport
+  'operator.business': OperatorBusiness
+  'operator.charge': OperatorCharge
+  'operator.closure': OperatorClosure
+  'operator.licence': OperatorLicence
+  'operator.log': OperatorLog
+  'operator.notice': OperatorNotice
+  'operator.pause': OperatorPause
+  'operator.plan': OperatorPlan
+  'operator.signingKey': OperatorSigningKey
+  'operator.staff': OperatorStaff
+  'operator.subscription': OperatorSubscription
+  'operator.supportGrant': OperatorSupportGrant
+  'operator.supportView': OperatorSupportView
+  'operator.trustedKey': OperatorTrustedKey
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount

@@ -364,6 +364,7 @@
   "memo.recurring_paid": "دفع {name}",
   "memo.supplier_paid": "دفعة إلى {supplier}",
   "memo.cheque_received": "شيك من {party}",
+  "memo.customer_receipt": "تسوية حساب: {party}",
   "memo.cheque_given": "شيك إلى {party}",
   "memo.cheque_clear": "صرف شيك {party}",
   "memo.cheque_bounce": "ارتجاع شيك {party}",

@@ -16,6 +16,7 @@ import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { writeUpTheWeek } from './reports.ts'
+import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
 import { StoreRoom } from './storeroom.ts'
 import { buyingToday } from './supply.ts'
@@ -92,6 +93,11 @@ export async function seedDemo(
     await venue.settle()
     await finishSetup(venue)
     await buyingToday(venue, today)
+    await venue.settle()
+    const restaurant = await new Client(app).call(identityApi.login, { body: DEMO_LOGIN })
+    if (restaurant.next !== 'done') throw new Error('Sign-in did not finish')
+    const { company } = await new Client(app, { token: restaurant.token }).call(identityApi.me)
+    await openConsole(app, clock, company.id)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {

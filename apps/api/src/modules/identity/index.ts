@@ -10,10 +10,13 @@ export {
   listBrands,
   markSetupComplete,
   updateBranch,
+  updateCompany,
 } from './application/branches.ts'
+export { closeCompany } from './application/closing.ts'
 export { getDevice, listDevices } from './application/devices.ts'
+export { attempt, clearFailures, forgive } from './application/guard.ts'
 export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'
-export { createUser, listNames, listUsers, updateUser } from './application/users.ts'
+export { createUser, listNames, listUsers, ownerOf, setOwnerSignIn, updateUser } from './application/users.ts'
 
 export const identityModule: AppModule = { name: 'identity', routes: identityRoutes }

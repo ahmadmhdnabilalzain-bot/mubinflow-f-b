@@ -1,4 +1,47 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, on } from '../../platform/module.ts'
+import { billIfDue } from './application/billing.ts'
+import { entitlementGate } from './application/gate.ts'
+import { closeIfDue } from './application/leaving.ts'
+import { refreshLicences } from './application/licence.ts'
+import { startTrial } from './application/subscriptions.ts'
+import { supportLog } from './application/support.ts'
+import { exportRoute } from './http/export-route.ts'
+import { operatorRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from operator. */
-export const operatorModule: AppModule = { name: 'operator' }
+export { createFirstOwner } from './application/staff.ts'
+
+export const operatorModule: AppModule = {
+  name: 'operator',
+  routes: operatorRoutes,
+  rawRoutes: (app, services) => {
+    exportRoute(app, services)
+    services.entitlement = entitlementGate(services)
+    services.supportLog = supportLog(services)
+  },
+  handlers: [on('identity.company_created', 'operator.start_trial', (ctx) => startTrial(ctx))],
+  schedules: [
+    {
+      name: 'operator.licences',
+      every: { hour: true },
+      each: 'company',
+      run: refreshLicences,
+    },
+    {
+      name: 'operator.closing',
+      // After the night's business.
+      every: { day: '06:00' },
+      each: 'company',
+      run: closeIfDue,
+    },
+    {
+      name: 'operator.billing',
+      // After the night's business, early enough for the invoice to be read the same day.
+      every: { day: '08:00' },
+      each: 'company',
+      run: async (ctx) => {
+        await billIfDue(ctx)
+      },
+    },
+  ],
+}

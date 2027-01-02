@@ -1,11 +1,14 @@
+import { featureOfPage } from '@mubinflow/contracts'
 import { type ComponentType, lazy, type ReactNode, Suspense } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { fitsVenue, type PageRoute } from '@/shared/lib/route'
 import { EmptyState, LinkButton, Loading } from '@/shared/ui'
 import { ConsoleLayout } from './layouts/console-layout.tsx'
+import { OperatorLayout } from './layouts/operator-layout.tsx'
 import { PosLayout } from './layouts/pos-layout.tsx'
 import { PrintLayout } from './layouts/print-layout.tsx'
 import { PublicLayout } from './layouts/public-layout.tsx'
@@ -45,6 +48,24 @@ function InTheCloud({ path, children }: { path: string; children: ReactNode }) {
   )
 }
 
+/** A page of something the plan does not include says so, and who can change it. */
+function InPlan({ path, children }: { path: string; children: ReactNode }) {
+  const t = useT('common')
+  const has = useHasFeature()
+  const { can } = useSession()
+  if (has(featureOfPage(path))) return children
+  return (
+    <EmptyState
+      title={t('errors.not_in_plan')}
+      action={
+        can('operator.manage_subscription') && (
+          <LinkButton to="/settings/subscription">{t('plan.see')}</LinkButton>
+        )
+      }
+    />
+  )
+}
+
 function toRoute(route: PageRoute): RouteObject {
   const Page: ComponentType = lazy(route.page)
   const loaded = (
@@ -53,7 +74,8 @@ function toRoute(route: PageRoute): RouteObject {
     </Suspense>
   )
   const whole = route.only === 'cloud' ? <InTheCloud path={route.path}>{loaded}</InTheCloud> : loaded
-  const page = route.venues || route.group ? <ForVenue route={route}>{whole}</ForVenue> : whole
+  const planned = featureOfPage(route.path) ? <InPlan path={route.path}>{whole}</InPlan> : whole
+  const page = route.venues || route.group ? <ForVenue route={route}>{planned}</ForVenue> : planned
   return {
     path: `/${route.path}`,
     element: route.permission ? <Allowed permission={route.permission}>{page}</Allowed> : page,
@@ -77,6 +99,6 @@ export const router = createBrowserRouter([
   { element: <PrintLayout />, children: inArea('print') },
   { element: <PublicLayout />, children: inArea('public') },
   ...inArea('guest'),
-  ...inArea('operator'),
+  { element: <OperatorLayout />, children: inArea('operator') },
   { path: '*', element: <NotFound /> },
 ])

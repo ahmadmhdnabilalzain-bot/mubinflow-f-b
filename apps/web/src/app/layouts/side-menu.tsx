@@ -1,4 +1,4 @@
-import { identityApi } from '@mubinflow/contracts'
+import { featureOfPage, identityApi } from '@mubinflow/contracts'
 import {
   BookOpen,
   ChartColumn,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { signInPath, useSession } from '@/entities/session'
 import { call, useAction } from '@/shared/api'
@@ -52,10 +53,13 @@ function Pages() {
   const { pathname } = useLocation()
   const [search, setSearch] = useState('')
   const atVenue = useVenueLink() !== null
+  const has = useHasFeature()
   const visible = pageRoutes
     .filter(inMenu)
     .filter((r) => (!r.permission || can(r.permission)) && !(atVenue && r.only === 'cloud'))
     .filter((r) => fitsVenue(r, branch, me.branches.length))
+    // What the plan does not include is not offered.
+    .filter((r) => has(featureOfPage(r.path)))
   const isAt = (r: MenuPage) => pathname === `/${r.path}` || pathname.startsWith(`/${r.path}/`)
   const here = visible.filter(isAt).sort((a, b) => b.path.length - a.path.length)[0]?.nav.group ?? null
   // What somebody unfolded stays so until they are on a page of another group.
