@@ -1,4 +1,4 @@
-import { type InsightReport, insightsApi, type ReportKind } from '@mubinflow/contracts'
+import { type CompareWith, type InsightReport, insightsApi, type ReportKind } from '@mubinflow/contracts'
 import { ArrowDownRight, ArrowUpRight, FileDown } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -73,12 +73,14 @@ export function ReportView({ kind }: { kind: ReportKind }) {
         </div>
       )}
       {PROFIT.includes(kind) && can('insights.manage_alerts') && <FeesCard />}
-      <QueryView query={query}>{(report) => <Report report={report} />}</QueryView>
+      <QueryView query={query}>
+        {(report) => <Report report={report} compare={filter.query.compare} />}
+      </QueryView>
     </>
   )
 }
 
-function Report({ report }: { report: InsightReport }) {
+function Report({ report, compare }: { report: InsightReport; compare: CompareWith }) {
   const t = useT('insights')
   const format = useFormat()
   const text = useReportText()
@@ -146,6 +148,11 @@ function Report({ report }: { report: InsightReport }) {
           <PrintButton />
         </div>
       </div>
+      {compare === 'holiday' && !report.previousRange && (
+        <p className="text-sm text-ink-soft" role="status">
+          {t('report.no_holiday')}
+        </p>
+      )}
       {report.costIncomplete && (
         <p className="rounded-card border border-line bg-warn-soft p-3 text-sm text-warn" role="status">
           {t('report.cost_incomplete')}

@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import { buildApp } from './app.ts'
 import { startSeriesAfterRestore } from './modules/tax/index.ts'
 import { SYSTEM_ACTOR } from './platform/actor.ts'
@@ -8,7 +9,8 @@ import type { Clock } from './platform/services.ts'
 
 /**
  * Makes a database fit for use after a backup was put back into it. Runs before the server starts.
- * Returns the names of venue servers that know more than this database now, because they kept working after the backup.
+ * Venue servers that kept working after the backup know more than this database now. They are asked to send everything
+ * they hold as soon as they connect. Returns their names.
  */
 export async function afterRestore(config: Config, options: { clock?: Clock } = {}): Promise<string[]> {
   const app = await buildApp(config, options)
@@ -34,6 +36,15 @@ export async function afterRestore(config: Config, options: { clock?: Clock } = 
         await ctx.audit('sync.backup_restored', {})
       })
     }
+    await withSystem(services.db, (tx) =>
+      tx
+        .updateTable('platform.syncPeer')
+        .set({ recoverId: sql<string>`gen_random_uuid()`, ackedPosition: 0 })
+        .where('kind', '=', 'venue')
+        .where('revokedAt', 'is', null)
+        .where('state', 'not in', ['waiting', 'replaced'])
+        .execute(),
+    )
     return peers.map((p) => p.name)
   } finally {
     await app.close()

@@ -167,6 +167,11 @@ export async function removePeripheral(ctx: Ctx, id: string) {
   return { ok: true as const }
 }
 
+/** How many printers, drawers' printers, terminals and scales the branch has. For the setup guide. */
+export async function countPeripherals(ctx: Ctx): Promise<number> {
+  return (await rowsOfBranch(ctx)).length
+}
+
 export async function renameBridge(ctx: Ctx, id: string, name: string) {
   const device = await getDevice(ctx, id)
   if (device?.kind !== 'bridge' || device.branchId !== ctx.branch) throw notFound('Bridge')

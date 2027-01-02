@@ -332,5 +332,9 @@
   "kind.receipt": "Receipt",
   "kind.payment_link": "Payment link",
   "behaviour.chat_ordering": "Take orders by WhatsApp",
-  "behaviour.chat_ordering_hint": "“Order” gets the link to your online shop. “The same again” reads back their last order to confirm. Anything about allergies goes to your team."
+  "behaviour.chat_ordering_hint": "“Order” gets the link to your online shop. “The same again” reads back their last order to confirm. Anything about allergies goes to your team.",
+  "kind.supplier_order": "Purchase order",
+  "kind.driver_on_way": "Order is on its way",
+  "kind.staff_alert": "Alert to a colleague",
+  "kind.quotation": "Quotation"
 }

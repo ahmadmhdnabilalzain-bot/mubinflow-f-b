@@ -29,6 +29,7 @@ export async function pastVisits(
     .select(['id', 'covers', 'channel'])
     .where('guestId', '=', guestId)
     .where('status', '=', 'closed')
+    .where('practice', '=', false)
     .orderBy('openedAt', 'desc')
     .limit(VISITS)
     .execute()

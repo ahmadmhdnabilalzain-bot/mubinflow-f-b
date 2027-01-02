@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
 
 /** Public contract of the insights module: endpoints, schemas and types. */
 
@@ -25,8 +25,11 @@ export const REPORT_KINDS = [
 export const ReportKind = z.enum(REPORT_KINDS)
 export type ReportKind = z.infer<typeof ReportKind>
 
-/** What a period is set beside. ramadan: the same days of the Ramadan before. */
-export const COMPARE_WITH = ['none', 'week', 'month', 'year', 'ramadan'] as const
+/**
+ * What a period is set beside. ramadan: the same days of the Ramadan before. holiday: the days around the same public
+ * holiday a year before.
+ */
+export const COMPARE_WITH = ['none', 'week', 'month', 'year', 'ramadan', 'holiday'] as const
 export const CompareWith = z.enum(COMPARE_WITH)
 export type CompareWith = z.infer<typeof CompareWith>
 
@@ -198,7 +201,51 @@ export type DaySummary = z.infer<typeof DaySummary>
 
 const BranchQuery = z.object({ branchId: Id.optional() })
 
+export const ReportScheduleInput = z.object({
+  report: ReportKind,
+  /** Null: every branch the receiver may see. */
+  branchId: Id.nullable(),
+  compare: CompareWith.default('none'),
+  /** day: yesterday, each morning. week: Monday to Sunday. month: the month before. */
+  every: z.enum(['day', 'week', 'month']),
+  userIds: z.array(Id).min(1).max(30),
+})
+export type ReportScheduleInput = z.infer<typeof ReportScheduleInput>
+
+export const ReportSchedule = ReportScheduleInput.extend({ id: Id })
+export type ReportSchedule = z.infer<typeof ReportSchedule>
+
 export const insightsApi = {
+  schedules: endpoint({
+    method: 'GET',
+    path: '/insights/schedules',
+    summary: 'Reports that are sent by themselves, and who can receive them',
+    access: 'insights.manage_alerts',
+    only: 'cloud',
+    response: z.object({
+      schedules: z.array(ReportSchedule),
+      people: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })),
+    }),
+  }),
+  saveSchedule: endpoint({
+    method: 'PUT',
+    path: '/insights/schedules/:id',
+    summary: 'Send a report by itself every day, week or month',
+    access: 'insights.manage_alerts',
+    only: 'cloud',
+    params: IdParams,
+    body: ReportScheduleInput,
+    response: Ok,
+  }),
+  removeSchedule: endpoint({
+    method: 'DELETE',
+    path: '/insights/schedules/:id',
+    summary: 'Stop sending a report',
+    access: 'insights.manage_alerts',
+    only: 'cloud',
+    params: IdParams,
+    response: Ok,
+  }),
   home: endpoint({
     method: 'GET',
     path: '/insights/home',

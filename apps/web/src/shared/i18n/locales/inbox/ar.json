@@ -332,5 +332,9 @@
   "kind.receipt": "الإيصال",
   "kind.payment_link": "رابط الدفع",
   "behaviour.chat_ordering": "استقبال الطلبات عبر واتساب",
-  "behaviour.chat_ordering_hint": "كلمة «طلب» ترسل رابط متجركم. «نفس الطلب» يعرض طلبهم السابق للتأكيد. وكل ما يخص الحساسية يذهب إلى فريقكم."
+  "behaviour.chat_ordering_hint": "كلمة «طلب» ترسل رابط متجركم. «نفس الطلب» يعرض طلبهم السابق للتأكيد. وكل ما يخص الحساسية يذهب إلى فريقكم.",
+  "kind.supplier_order": "طلب شراء",
+  "kind.driver_on_way": "الطلب في الطريق",
+  "kind.staff_alert": "تنبيه لأحد الموظفين",
+  "kind.quotation": "عرض سعر"
 }

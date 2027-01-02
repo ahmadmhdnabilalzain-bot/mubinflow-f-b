@@ -13,10 +13,13 @@ export interface PictureValue {
 export function PictureField({
   value,
   onChange,
+  onLibrary,
   error,
 }: {
   value: PictureValue | null
   onChange: (value: PictureValue | null) => void
+  /** Opens the dish library, which fills the picture, names and allergens. */
+  onLibrary?: () => void
   error?: string | undefined
 }) {
   const t = useT('catalog')
@@ -28,10 +31,16 @@ export function PictureField({
           value={value?.fileId ?? null}
           onChange={(fileId) => onChange(fileId ? { fileId, origin: 'own' } : null)}
         />
-        {/* The dish library fills this place: picking from it sets the picture, names and allergens. */}
-        <Button variant="secondary" size="sm" disabled icon={<BookImage className="size-4" aria-hidden />}>
-          {t('picture.library')}
-        </Button>
+        {onLibrary && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onLibrary}
+            icon={<BookImage className="size-4" aria-hidden />}
+          >
+            {t('picture.library')}
+          </Button>
+        )}
       </div>
       {value && (
         <div className="grid min-w-52 flex-1 gap-3">

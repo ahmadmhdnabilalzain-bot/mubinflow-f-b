@@ -7,8 +7,17 @@ import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
 /** The only file other modules may import from payments. */
+export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
+export { takeDeposit } from './application/deposits.ts'
 export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
+export {
+  type AccountPayment,
+  payFromAccount,
+  type ReceivedMoney,
+  receiveForAccount,
+  receivePayment,
+} from './application/from-account.ts'
 export {
   closeOpenPayments,
   type OnlinePaymentRequest,
@@ -17,6 +26,9 @@ export {
   onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
+export { guardTillMethod, takePayment } from './application/pay.ts'
+export { returnStoredMoney } from './application/refunds.ts'
+export { cashRounding } from './application/settings.ts'
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)

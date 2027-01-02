@@ -1,10 +1,13 @@
 import { Menu as MenuIcon, X } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { SessionProvider } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
+import { AccountBanner } from '@/widgets/account-banner'
+import { AppOrdersAlert } from '@/widgets/app-orders-alert'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
 import { ServerStatus } from '@/widgets/server-status'
@@ -21,6 +24,7 @@ export function ConsoleLayout() {
 
 function Shell() {
   const t = useT('common')
+  const has = useHasFeature()
   const [openAt, setOpenAt] = useState<string | null>(null)
   const { pathname } = useLocation()
   // The phone menu closes by itself once another page opens.
@@ -50,11 +54,13 @@ function Shell() {
       <div className="min-w-0">
         <ConnectionBanner />
         <ServerStatus />
+        {has('delivery') && <AppOrdersAlert />}
+        <AccountBanner />
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           <Outlet />
         </main>
       </div>
-      <IncomingCall />
+      {has('inbox') && <IncomingCall />}
     </div>
   )
 }

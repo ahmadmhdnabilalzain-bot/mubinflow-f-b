@@ -1,5 +1,6 @@
 import { nightlifeApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as cloak from '../application/cloakroom.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
@@ -10,7 +11,9 @@ import * as shisha from '../application/shisha.ts'
 import * as tabs from '../application/tabs.ts'
 import * as vip from '../application/vip.ts'
 
-export function nightlifeRoutes(implement: Implement): void {
+export function nightlifeRoutes(register: Implement): void {
+  // The door, tabs and card holds of a night are real.
+  const implement = lookOnlyWhilePractising(register)
   const api = nightlifeApi
   const ok = { ok: true as const }
   /** For operations that only answer that they were done. */

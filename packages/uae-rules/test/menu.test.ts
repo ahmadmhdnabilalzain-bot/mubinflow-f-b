@@ -18,7 +18,8 @@ describe('menu rules', () => {
     expect(needs('SHJ', '2027-01-01')).toContain('no_alcohol')
     expect(needs('AUH', '2027-01-01', true)).toContain('healthy_option')
     expect(needs('AUH', '2027-01-01')).not.toContain('healthy_option')
-    expect(alcoholMinAge('RAK')).toBe(18)
+    // RAK is only reported to allow 18 (research file 02, A2): 21 until the official circular is seen.
+    expect(alcoholMinAge('RAK')).toBe(21)
     expect(alcoholMinAge('DXB')).toBe(21)
   })
 })

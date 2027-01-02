@@ -22,8 +22,11 @@ const escapeMarkup = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '
 
 interface Ink {
   width: number
+  /** What the line takes on paper: the same for any words of one size. */
   height: number
   data: Uint8Array
+  /** Rows of `data` above the line, such as the marks over Arabic letters. */
+  above: number
 }
 
 const rightToLeft = (s: string) => ARABIC.test([...s].find((c) => LETTER.test(c)) ?? '')
@@ -40,12 +43,22 @@ async function pango(line: string, px: number, bold: boolean): Promise<Ink> {
     .toColourspace('b-w')
     .raw()
     .toBuffer({ resolveWithObject: true })
-  return { width: info.width, height: info.height, data }
+  return { width: info.width, height: info.height, data, above: 0 }
+}
+
+const barHeights = new Map<string, Promise<number>>()
+
+/** How tall a line is: as tall as the font's bar. Measured once, as it is the same for the whole life of the program. */
+function lineHeight(px: number, bold: boolean): Promise<number> {
+  const key = `${px}${bold}`
+  const known = barHeights.get(key) ?? pango('|', px, bold).then((ink) => ink.height)
+  barHeights.set(key, known)
+  return known
 }
 
 /**
  * One line with a steady baseline. The engine trims pictures to the ink, so a bar is drawn in front and cut off again:
- * it is as tall as the font, whatever the words are.
+ * its top is the top of the line, whatever the words are. What reaches higher or lower runs into the gap between lines.
  */
 async function line(value: string, px: number, bold: boolean): Promise<Ink> {
   const rtl = rightToLeft(value)
@@ -58,7 +71,11 @@ async function line(value: string, px: number, bold: boolean): Promise<Ink> {
   const step = rtl ? -1 : 1
   let x = rtl ? ink.width - 1 : 0
   while (x >= 0 && x < ink.width && empty(x)) x += step
-  while (x >= 0 && x < ink.width && !empty(x)) x += step
+  let above = ink.height
+  while (x >= 0 && x < ink.width && !empty(x)) {
+    for (let y = 0; y < above; y++) if ((ink.data[y * ink.width + x] as number) > 0) above = y
+    x += step
+  }
   while (x >= 0 && x < ink.width && empty(x)) x += step
   const from = rtl ? 0 : Math.min(x, ink.width)
   const to = rtl ? Math.max(x + 1, 0) : ink.width
@@ -66,7 +83,7 @@ async function line(value: string, px: number, bold: boolean): Promise<Ink> {
   const data = new Uint8Array(width * ink.height)
   for (let y = 0; y < ink.height; y++)
     data.set(ink.data.subarray(y * ink.width + from, y * ink.width + to), y * width)
-  return { width, height: ink.height, data }
+  return { width, height: await lineHeight(px, bold), data, above }
 }
 
 /** Breaks between words so that every line fits. A word longer than the paper is broken where it must be. */
@@ -125,12 +142,14 @@ class Sheet {
   }
 
   draw(ink: Ink, left: number, top: number, value = 1): void {
-    for (let y = 0; y < ink.height; y++) {
+    for (let y = 0; y * ink.width < ink.data.length; y++) {
+      const down = top + y - ink.above
+      if (down < 0) continue
       for (let x = 0; x < ink.width; x++) {
         const at = left + x
         // Thin strokes would vanish at a higher threshold.
         if (at >= 0 && at < this.width && (ink.data[y * ink.width + x] as number) > 100) {
-          this.#data[(top + y) * this.width + at] = value
+          this.#data[down * this.width + at] = value
         }
       }
     }

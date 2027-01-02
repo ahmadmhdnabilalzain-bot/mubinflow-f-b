@@ -1,0 +1,130 @@
+import { catalogApi, identityApi, stockApi } from '@mubinflow/contracts'
+import type { Page } from '@playwright/test'
+import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
+
+async function makeMenu(page: Page) {
+  const me = await api(page.request, identityApi.me)
+  const brandId = me.brands[0]?.id ?? ''
+  const menu = await api(page.request, catalogApi.createMenu, {
+    body: {
+      brandId,
+      name: 'Main menu',
+      nameAr: 'القائمة الرئيسية',
+      channels: [],
+      branchIds: null,
+      schedule: null,
+    },
+  })
+  return { brandId, menuId: menu.id }
+}
+
+test('an owner takes dishes from the library, prices them and gets a menu with recipes', async ({ page }) => {
+  await signUp(page)
+  const { menuId } = await makeMenu(page)
+  await page.goto('/')
+  await openFromMenu(page, 'Menu', 'Dish library')
+
+  const search = page.getByLabel('Search dishes and drinks')
+  // Typed as people type: a spelling of their own, and Arabic.
+  await search.fill('humus')
+  await page.getByRole('button', { name: 'Hummus حمّص', exact: true }).click()
+  await search.fill('marg')
+  await page.getByRole('button', { name: /^Margherita pizza/ }).click()
+  await search.fill('شاي كرك')
+  await page.getByRole('button', { name: /^Karak tea/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'chosen' })).toHaveText('3 dishes chosen')
+  await page.getByRole('button', { name: 'Set prices' }).click()
+
+  const add = page.getByRole('button', { name: 'Add 3 dishes' })
+  await expect(add).toBeDisabled()
+  await page.getByLabel('Price (AED) Margherita pizza').fill('46')
+  await page.getByLabel('One price for the rest (AED)').fill('12')
+  await page.getByRole('button', { name: 'Fill empty prices' }).click()
+  await expect(page.getByLabel('Price (AED) Karak tea')).toHaveValue('12.00')
+  // The facts of each dish can be opened and corrected.
+  const margherita = page.getByRole('listitem').filter({ hasText: 'Margherita pizza' }).first()
+  await margherita.getByText('about 1015 kcal').click()
+  await margherita.getByLabel('Calories per portion').fill('990')
+  await page.getByLabel('I have checked the allergens, pork, alcohol and calories of these dishes').click()
+  await add.click()
+
+  await expect(page.getByText('3 dishes added')).toBeVisible()
+  await expect(page.getByText('3 starter recipes saved')).toBeVisible()
+  await page.getByRole('link', { name: 'Open the menu' }).click()
+  await expect(page.getByRole('link', { name: 'Margherita pizza' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hot drinks' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Publish' })).toBeEnabled()
+
+  const items = await api(page.request, catalogApi.listItems)
+  expect(items.map((i) => [i.name, i.priceFils]).sort()).toEqual([
+    ['Hummus', 1_200],
+    ['Karak tea', 1_200],
+    ['Margherita pizza', 4_600],
+  ])
+  expect(items.find((i) => i.name === 'Margherita pizza')?.calories).toBe(990)
+  const stock = await api(page.request, stockApi.list, {
+    branchId: (await api(page.request, identityApi.me)).branches[0]?.id ?? '',
+  })
+  expect(stock.map((s) => s.name)).toContain('Pizza dough')
+  expect(menuId).toBeTruthy()
+
+  // Taken once, it is not offered again.
+  await page.goto('/menu/library')
+  await page.getByLabel('Search dishes and drinks').fill('hummus')
+  await expect(page.getByRole('button', { name: /^Hummus.*On your list/s })).toBeDisabled()
+})
+
+test('a dish being typed in can be filled from the library, keeping its price', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/menu/items/new')
+  await page.getByLabel('Price (AED)').fill('39')
+  await page.getByRole('button', { name: 'Pick from the dish library' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Search dishes and drinks').fill('shwarma chiken')
+  await dialog.getByRole('button', { name: /^Chicken shawarma plate/ }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByLabel('Name (English)')).toHaveValue('Chicken shawarma plate')
+  await expect(page.getByLabel('Name (Arabic)')).toHaveValue('صحن شاورما دجاج')
+  await expect(page.getByLabel('Price (AED)')).toHaveValue('39.00')
+  await expect(page.getByTestId('phone-preview')).toContainText('Chicken shawarma plate')
+  await page.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByRole('heading', { name: 'Chicken shawarma plate' })).toBeVisible()
+  const [item] = await api(page.request, catalogApi.listItems)
+  expect(item).toMatchObject({ allergensConfirmed: false, priceFils: 3_900 })
+  expect(item?.picture).not.toBeNull()
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the library screens are accessible and fit a phone (${lang})`, async ({ page }) => {
+    test.slow()
+    await signUp(page)
+    await makeMenu(page)
+    if (lang === 'ar') await useArabic(page)
+    const ar = lang === 'ar'
+    for (const size of [
+      { width: 1366, height: 768 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(size)
+      await page.goto('/menu/library')
+      const search = page.getByLabel(ar ? 'ابحث في الأطباق والمشروبات' : 'Search dishes and drinks')
+      await search.fill('kunafa')
+      const card = page.getByRole('button', { name: ar ? /^كنافة بالجبن/ : /^Cheese kunafa/ })
+      await expect(card).toBeVisible()
+      await expectGoodPage(page)
+      await card.click()
+      await page.getByRole('button', { name: ar ? 'تحديد الأسعار' : 'Set prices' }).click()
+      await expect(page.getByRole('heading', { name: ar ? 'الوصفات' : 'Recipes' })).toBeVisible()
+      // Opened, so that what is folded away is checked too.
+      for (const fold of await page.locator('details > summary').all()) await fold.click()
+      await expectGoodPage(page)
+
+      await page.goto('/menu/items/new')
+      await page
+        .getByRole('button', { name: ar ? 'اختيار من مكتبة الأطباق' : 'Pick from the dish library' })
+        .click()
+      await expect(page.getByRole('dialog').getByRole('listitem').first()).toBeVisible()
+      await expectGoodPage(page)
+    }
+  })
+}

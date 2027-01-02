@@ -27,6 +27,11 @@ export const orderingPermissions = {
     ar: 'منح أي خصم، بما في ذلك مجانًا',
     roles: [],
   },
+  'ordering.change_price': {
+    en: 'Change the price of a dish on a bill',
+    ar: 'تغيير سعر طبق في الفاتورة',
+    roles: ['manager'],
+  },
   'ordering.run_kitchen': {
     en: 'Work the kitchen and bar screens',
     ar: 'العمل على شاشات المطبخ والبار',
@@ -36,6 +41,11 @@ export const orderingPermissions = {
     en: 'See past orders and who did what',
     ar: 'عرض الطلبات السابقة ومن قام بماذا',
     roles: ['manager', 'accountant'],
+  },
+  'ordering.practice': {
+    en: 'Start practise mode, where nothing is really sold',
+    ar: 'بدء وضع التدريب الذي لا يُباع فيه شيء فعليًا',
+    roles: ['manager'],
   },
   'ordering.setup': {
     en: 'Set up kitchen stations, reasons and discount limits',

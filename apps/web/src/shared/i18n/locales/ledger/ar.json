@@ -364,6 +364,7 @@
   "memo.recurring_paid": "دفع {name}",
   "memo.supplier_paid": "دفعة إلى {supplier}",
   "memo.cheque_received": "شيك من {party}",
+  "memo.customer_receipt": "تسوية حساب: {party}",
   "memo.cheque_given": "شيك إلى {party}",
   "memo.cheque_clear": "صرف شيك {party}",
   "memo.cheque_bounce": "ارتجاع شيك {party}",
@@ -415,5 +416,6 @@
   "repeat.asset": "هذه معدات أو تجهيزات ستُستخدم لسنوات",
   "repeat.life": "كم شهراً ستُستخدم؟",
   "errors.asset_paid_once": "تُسجَّل المعدات مدفوعة من البنك بمبلغ واحد.",
-  "errors.expense_other_branch": "سجّل مصروفات الفرع الآخر من النظام السحابي."
+  "errors.expense_other_branch": "سجّل مصروفات الفرع الآخر من النظام السحابي.",
+  "memo.opening_credit": "بطاقات هدايا منقولة من النظام القديم"
 }

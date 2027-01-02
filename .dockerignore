@@ -8,9 +8,12 @@
 !apps/bridge/package.json
 !apps/api/src
 !apps/api/migrations
+!apps/bridge/package.json
 !apps/web
 !packages
 **/node_modules
 **/dist
 **/*.test.ts
 **/*.test.tsx
+!deploy/box
+**/test-support.ts

@@ -81,6 +81,7 @@ export async function startOnlinePayment(
     await lockCheckMoney(ctx, input.checkId)
     const check = await checkForPayment(ctx, input.checkId)
     if (!check) throw notFound('Check')
+    if (check.practice) throw conflict('practice_no_online', 'A practice bill is not paid online')
     if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
 
     // The same person pressing Pay again.

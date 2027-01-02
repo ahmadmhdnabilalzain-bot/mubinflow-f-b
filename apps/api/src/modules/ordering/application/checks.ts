@@ -15,6 +15,7 @@ import { issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { sendLines } from './kitchen.ts'
 import { release } from './orders.ts'
+import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
   assertInCharge,
@@ -122,6 +123,8 @@ export interface CheckForPayment {
   totalFils: number
   openFils: number
   guestId: string | null
+  /** A practice bill: no money is booked for it. */
+  practice: boolean
   waiterId: string | null
   waiterName: string | null
   reservationId: string | null
@@ -156,6 +159,7 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     totalFils: check.totals.totalFils,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
     guestId: found.guestId,
+    practice: found.practice,
     waiterId: found.waiterId,
     waiterName: found.waiterName,
     reservationId: found.reservationId,
@@ -183,6 +187,7 @@ async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'wri
     .executeTakeFirst()
   if (!found) throw notFound('Check')
   const order = await lockOrder(ctx, found.orderId)
+  if (use === 'write') await assertSameMode(ctx, order)
   const state = await loadState(ctx, order)
   const check = state.checks.find((c) => c.row.id === checkId)
   if (!check) throw conflict('check_changed', 'The bill was split again. Look at it once more')
@@ -229,7 +234,7 @@ export async function printBill(ctx: Ctx, checkId: string): Promise<void> {
     })
     .where('id', '=', order.id)
     .execute()
-  await ctx.emit('ordering.bill_printed', {
+  await announce(ctx, order, 'ordering.bill_printed', {
     ...about(order, await tableIdsOf(ctx, order.id)),
     checkId,
     copy: check.row.billPrints + 1,
@@ -262,11 +267,13 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     waiterName: order.waiterName,
     printedAt: check.row.billPrintedAt,
     copy: check.row.billPrints > 1,
+    practice: order.practice,
     seller: {
       name: company.name,
       legalName: company.legalName,
       legalNameAr: company.legalNameAr,
-      trn: company.trn,
+      // A practice bill must not pass for a tax document.
+      trn: order.practice ? null : company.trn,
       branchName: branch.name,
       branchNameAr: branch.nameAr,
       address: branch.address,
@@ -294,7 +301,7 @@ async function settle(ctx: Ctx, order: OrderRow, state: OrderState): Promise<boo
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
-  await ctx.emit('ordering.order_closed', {
+  await announce(ctx, order, 'ordering.order_closed', {
     ...about(order, tables),
     totalFils: sumTotals(state.checks.filter((c) => c.row.status === 'paid')).totalFils,
     openedAt: order.openedAt,
@@ -315,7 +322,7 @@ async function closeCheck(
   state: OrderState,
   check: CheckState,
   extra: { roundingFils: number; buyer?: Buyer | null | undefined },
-): Promise<{ invoice: InvoiceDocument; orderClosed: boolean }> {
+): Promise<{ invoice: InvoiceDocument | null; orderClosed: boolean }> {
   const lineIds = check.shares.map((s) => s.lineId)
   // Paid before it was sent, as at a counter: the kitchen gets it now.
   const drafts = state.lines.filter((l) => l.state === 'draft' && lineIds.includes(l.id))
@@ -328,6 +335,7 @@ async function closeCheck(
   }
   if (!order.payBy || !owing) await sendLines(ctx, order, drafts, { paid: true })
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
+  if (order.practice) return closePractice(ctx, order, check, extra.roundingFils)
 
   const payments = await ctx.tx
     .selectFrom('ordering.checkPayment')
@@ -373,7 +381,7 @@ async function closeCheck(
     .where('id', '=', check.row.id)
     .execute()
   const tableIds = await tableIdsOf(ctx, order.id)
-  await ctx.emit('ordering.check_closed', {
+  await announce(ctx, order, 'ordering.check_closed', {
     ...about(order, tableIds),
     checkId: check.row.id,
     invoiceId: invoice.id,
@@ -381,6 +389,21 @@ async function closeCheck(
   })
   const after = await loadState(ctx, order)
   return { invoice, orderClosed: await settle(ctx, order, after) }
+}
+
+/** A practice bill is paid off with no tax invoice: nothing was sold. */
+async function closePractice(ctx: Ctx, order: OrderRow, check: CheckState, roundingFils: number) {
+  await ctx.tx
+    .updateTable('ordering.guestCheck')
+    .set({
+      status: 'paid',
+      roundingFils,
+      totalFils: check.totals.totalFils + roundingFils - check.totals.roundingFils,
+      closedAt: ctx.now.toISOString(),
+    })
+    .where('id', '=', check.row.id)
+    .execute()
+  return { invoice: null, orderClosed: await settle(ctx, order, await loadState(ctx, order)) }
 }
 
 export interface PaymentResult {
@@ -482,7 +505,7 @@ export async function applyPayment(
     buyer: options.buyer,
   })
   await touched(ctx, order.id)
-  return { openFils: 0, invoiceId: closed.invoice.id, ...closed }
+  return { openFils: 0, invoiceId: closed.invoice?.id ?? null, ...closed }
 }
 
 /**
