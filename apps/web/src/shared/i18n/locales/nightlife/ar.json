@@ -440,7 +440,7 @@
   "settings.token_max": "رمز المشروب يغطي مشروباً واحداً بسعر لا يتجاوز",
   "errors.token_one_drink": "رمز المشروب يغطي مشروباً واحداً",
   "errors.token_too_dear": "سعر هذا أعلى مما يغطيه رمز المشروب",
-  "errors.serve_licence_missing": "سجّل الرخصة في الامتثال أولًا",
+  "errors.serve_licence_missing": "سجّل الرخصة في «التراخيص والسلامة» أولًا",
   "errors.serve_not_self_order": "يرجى الطلب من أحد الموظفين",
   "errors.alcohol_offer": "المشروبات المجانية وعدة مشروبات بسعر واحد غير مسموحة هنا.",
   "settings.credit_alcohol": "هل يُدفع ثمن الكحول من رصيد الدخول؟",
