@@ -246,5 +246,6 @@
   "board.none_body": "In the office, open Settings, Menu boards, and put this screen on a board.",
   "audit.menu_board_saved": "Menu board saved",
   "audit.menu_board_removed": "Menu board removed",
-  "errors.not_a_menu_screen": "Choose screens that are connected as menu boards."
+  "errors.not_a_menu_screen": "Choose screens that are connected as menu boards.",
+  "errors.tip_not_asked": "No tip is being asked for"
 }

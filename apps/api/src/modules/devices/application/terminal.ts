@@ -25,6 +25,10 @@ const terminalFor = async (ctx: Ctx, tillId: string | null) => {
   return terminals.find((t) => tillId && t.tillId === tillId) ?? terminals.find((t) => t.tillId === null)
 }
 
+/** A card machine set up for exactly this device. A kiosk uses no other: never the one at the cashier's till. */
+export const hasOwnTerminal = async (ctx: Ctx, deviceId: string): Promise<boolean> =>
+  (await terminalFor(ctx, deviceId))?.tillId === deviceId
+
 /** Whether the till of this branch can send amounts to a terminal. */
 export const hasTerminal = async (ctx: Ctx, tillId?: string | null): Promise<boolean> =>
   (await terminalFor(ctx, tillId ?? ctx.actor.deviceId)) !== undefined
