@@ -10,5 +10,11 @@ export const catalogEvents = {
     optionId: Id.nullable(),
     soldOut: z.boolean(),
   }),
+  /** These items, or options they offer, are now said to contain something they were not said to before. */
+  'catalog.allergens_changed': z.object({ itemIds: z.array(Id).min(1) }),
+  /** A branch changed how its menu follows the stock, so the figures are wanted again. */
+  'catalog.stock_follow_changed': z.object({}),
+  /** Usual or standing prices changed. Empty when a price rule changed, which may cover any dish. */
+  'catalog.prices_changed': z.object({ itemIds: z.array(Id) }),
   'catalog.menu_published': z.object({ menuIds: z.array(Id) }),
 } satisfies EventDefs

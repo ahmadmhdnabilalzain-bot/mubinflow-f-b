@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
 import { Channel, Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
-import { MadePictures } from './made-pictures.ts'
+import { MadePictureSettings, MadePictures } from './made-pictures.ts'
 import {
   AvailabilityBoard,
   BulkPriceChange,
@@ -31,9 +31,12 @@ import {
   PrintableMenu,
   PromotionInput,
   PromotionRow,
+  ReplacedPrice,
   SetAvailability,
   SoldBy,
+  StockFollowRow,
 } from './manage.ts'
+import { ApplyMenuReading, MenuReading, MenuReadingResult } from './menu-reading.ts'
 import {
   MenuLanguage,
   MenuTextKind,
@@ -44,6 +47,7 @@ import {
 
 export * from './made-pictures.ts'
 export * from './manage.ts'
+export * from './menu-reading.ts'
 export * from './translations.ts'
 
 /** Public contract of the catalog module: endpoints, schemas and types. */
@@ -202,36 +206,111 @@ export const IndexedItem = z.object({
 })
 export type IndexedItem = z.infer<typeof IndexedItem>
 
+/** What head office lets one branch change about the company's menu. */
+export const BranchFreedom = z.object({
+  branchId: Id,
+  /** How far a price may move from the company's, up or down. 1000 is 10%. */
+  priceBandBp: z.int().min(0).max(5000),
+  mayHide: z.boolean(),
+})
+export type BranchFreedom = z.infer<typeof BranchFreedom>
+
+export const BranchMenu = z.object({
+  priceBandBp: z.int(),
+  mayHide: z.boolean(),
+  items: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      companyPriceFils: z.int(),
+      priceFils: z.int(),
+      minFils: z.int(),
+      maxFils: z.int(),
+      hidden: z.boolean(),
+    }),
+  ),
+})
+export type BranchMenu = z.infer<typeof BranchMenu>
+
 export const catalogApi = {
+  branchFreedoms: endpoint({
+    method: 'GET',
+    path: '/catalog/branch-freedom',
+    summary: 'What each branch may change about the menu',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    response: z.array(BranchFreedom),
+  }),
+  saveBranchFreedom: endpoint({
+    method: 'PUT',
+    path: '/catalog/branch-freedom',
+    summary: 'Say what a branch may change about the menu',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    only: 'cloud',
+    body: BranchFreedom,
+    response: Ok,
+  }),
+  branchMenu: endpoint({
+    method: 'GET',
+    path: '/catalog/branch-menu',
+    summary: 'The dishes of this branch with its own prices',
+    access: 'catalog.manage_prices',
+    scope: 'branch',
+    response: BranchMenu,
+  }),
+  saveBranchItem: endpoint({
+    method: 'PUT',
+    path: '/catalog/branch-menu/:id',
+    summary: 'Change a price here, or take a dish off the menu here',
+    access: 'catalog.manage_prices',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ priceFils: z.int().min(0).max(100_000_000).nullable(), hidden: z.boolean() }),
+    response: Ok,
+  }),
   madePictures: endpoint({
     method: 'GET',
     path: '/catalog/made-pictures',
-    summary: 'Dishes without a photo, and pictures waiting to be approved',
+    summary: 'Dishes, what they show, proposals waiting, and what making pictures would cost',
     access: 'catalog.manage_menu',
     response: MadePictures,
   }),
   saveMadePictures: endpoint({
     method: 'PUT',
     path: '/catalog/made-pictures',
-    summary: 'Switch pictures made by a computer on or off',
+    summary: 'Switch made pictures on or off and choose the service, the style and the number of proposals',
     access: 'catalog.manage_menu',
     wholeCompany: true,
-    body: z.object({ enabled: z.boolean() }),
+    only: 'cloud',
+    body: MadePictureSettings,
     response: Ok,
   }),
-  makePicture: endpoint({
+  makePictures: endpoint({
     method: 'POST',
-    path: '/catalog/made-pictures/:id/make',
-    summary: 'Have a picture made for one dish, to be looked at',
+    path: '/catalog/made-pictures/make',
+    summary: 'Queue proposals for these dishes, if the month’s limit allows all of them',
     access: 'catalog.manage_menu',
     wholeCompany: true,
+    only: 'cloud',
+    body: z.object({ itemIds: z.array(Id).min(1).max(500) }),
+    response: z.object({ queued: z.int() }),
+  }),
+  improvePicture: endpoint({
+    method: 'POST',
+    path: '/catalog/made-pictures/:id/improve',
+    summary: 'Queue proposals that change only the background and light of the venue’s own photo',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    only: 'cloud',
     params: IdParams,
-    response: z.object({ fileId: Id }),
+    response: z.object({ queued: z.int() }),
   }),
   approvePicture: endpoint({
     method: 'POST',
     path: '/catalog/made-pictures/:id/approve',
-    summary: 'A person approves the picture they see',
+    summary: 'A person approves one proposal they see',
     access: 'catalog.manage_menu',
     wholeCompany: true,
     params: IdParams,
@@ -241,7 +320,7 @@ export const catalogApi = {
   refusePicture: endpoint({
     method: 'POST',
     path: '/catalog/made-pictures/:id/refuse',
-    summary: 'Throw a waiting picture away, or take an approved one off',
+    summary: 'Throw waiting proposals away, or take a made picture off',
     access: 'catalog.manage_menu',
     wholeCompany: true,
     params: IdParams,
@@ -291,7 +370,23 @@ export const catalogApi = {
     access: 'catalog.manage_menu',
     wholeCompany: true,
     body: z.object({ lang: MenuLanguage }),
-    response: z.object({ drafted: z.int() }),
+    /** With a language model the drafts come later: ask translationJob with the id. */
+    response: z.object({ drafted: z.int(), jobId: Id.optional() }),
+  }),
+  translationJob: endpoint({
+    method: 'GET',
+    path: '/catalog/translations/draft/:id',
+    summary: 'How far the drafting is',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    response: z.object({
+      status: z.enum(['waiting', 'working', 'done', 'failed']),
+      problem: z.string().nullable(),
+      drafted: z.int(),
+      /** Texts the answer left out, or that were not believable. */
+      refused: z.int(),
+    }),
   }),
   approveTranslations: endpoint({
     method: 'POST',
@@ -414,7 +509,11 @@ export const catalogApi = {
     access: 'catalog.manage_menu',
     wholeCompany: true,
     body: ItemsEdit,
-    response: z.object({ changed: z.int(), planned: z.boolean() }),
+    response: z.object({
+      changed: z.int(),
+      planned: z.boolean(),
+      replaced: z.array(ReplacedPrice).default([]),
+    }),
   }),
   plannedChanges: endpoint({
     method: 'GET',
@@ -738,6 +837,33 @@ export const catalogApi = {
     body: SetAvailability,
     response: Ok,
   }),
+  stockFollow: endpoint({
+    method: 'GET',
+    path: '/catalog/stock-follow',
+    summary: 'What stock says about the dishes of this branch',
+    access: 'catalog.mark_sold_out',
+    scope: 'branch',
+    response: z.array(StockFollowRow),
+  }),
+  answerStockFollow: endpoint({
+    method: 'POST',
+    path: '/catalog/stock-follow',
+    summary: 'Agree that a dish goes, or say that it is there',
+    access: 'catalog.mark_sold_out',
+    scope: 'branch',
+    body: z.object({ itemId: Id.nullish(), optionId: Id.nullish(), out: z.boolean() }),
+    response: Ok,
+  }),
+  neverFollowStock: endpoint({
+    method: 'PUT',
+    path: '/catalog/items/:id/follow-stock',
+    summary: 'Whether a dish follows the stock',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ never: z.boolean() }),
+    response: Ok,
+  }),
   getSettings: endpoint({
     method: 'GET',
     path: '/catalog/settings',
@@ -754,6 +880,36 @@ export const catalogApi = {
     scope: 'branch',
     body: CatalogSettings,
     response: Ok,
+  }),
+  readMenu: endpoint({
+    method: 'POST',
+    path: '/catalog/menu-readings',
+    summary: 'Read a menu from a photo or PDF',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    only: 'cloud',
+    body: z.object({ fileId: Id }),
+    response: z.object({ id: Id }),
+  }),
+  menuReading: endpoint({
+    method: 'GET',
+    path: '/catalog/menu-readings/:id',
+    summary: 'What was read from a menu',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    response: MenuReading,
+  }),
+  applyMenuReading: endpoint({
+    method: 'POST',
+    path: '/catalog/menu-readings/:id/apply',
+    summary: 'Add the checked dishes of a reading',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: ApplyMenuReading,
+    response: MenuReadingResult,
   }),
   importItems: endpoint({
     method: 'POST',

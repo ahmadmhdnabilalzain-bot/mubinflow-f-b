@@ -2,7 +2,7 @@ import { devicesApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { claimJobs, hello, report } from '../application/bridge.ts'
 import { buzzers, giveBuzzer, ringBuzzer } from '../application/buzzers.ts'
-import { display, displayTills, showOnDisplay } from '../application/display.ts'
+import { chooseTip, display, displayTills, showOnDisplay } from '../application/display.ts'
 import {
   addPeripheral,
   hardware,
@@ -11,6 +11,7 @@ import {
   updatePeripheral,
 } from '../application/hardware.ts'
 import { dismissJob, jobPicture, jobView, listJobs } from '../application/jobs.ts'
+import { menuBoards, removeMenuBoard, saveMenuBoard, shownOnBoard } from '../application/menu-boards.ts'
 import {
   allowReceipt,
   openDrawer,
@@ -23,7 +24,7 @@ import {
 import { receiptChoices, saveReceiptChoice } from '../application/receipt-choice.ts'
 import { saveScaleLabels, scaleLabels } from '../application/scale-labels.ts'
 import { scanned } from '../application/scan.ts'
-import { replaceable, takeOverHardware } from '../application/take-over.ts'
+import { replaceable, takeOverDevice } from '../application/take-over.ts'
 
 export function devicesRoutes(implement: Implement): void {
   implement(api.hardware, (ctx) => hardware(ctx))
@@ -57,10 +58,15 @@ export function devicesRoutes(implement: Implement): void {
 
   implement(api.showOnDisplay, (ctx, { params, body }) => showOnDisplay(ctx, params.till, body))
   implement(api.display, (ctx, { params }) => display(ctx, params.till))
+  implement(api.chooseTip, (ctx, { params, body }) => chooseTip(ctx, params.till, body.tipFils))
+  implement(api.menuBoards, (ctx) => menuBoards(ctx))
+  implement(api.saveMenuBoard, (ctx, { params, body }) => saveMenuBoard(ctx, params.id, body))
+  implement(api.removeMenuBoard, (ctx, { params }) => removeMenuBoard(ctx, params.id))
+  implement(api.menuBoard, (ctx) => shownOnBoard(ctx))
   implement(api.displayTills, (ctx) => displayTills(ctx))
 
   implement(api.replaceable, (ctx) => replaceable(ctx))
-  implement(api.takeOverHardware, (ctx, { body }) => takeOverHardware(ctx, body.deviceId))
+  implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body))
 
   implement(api.buzzers, (ctx) => buzzers(ctx))
   implement(api.giveBuzzer, (ctx, { params, body }) => giveBuzzer(ctx, params.id, body.number))

@@ -11,7 +11,9 @@ import { noteConsigned } from './consigned.ts'
 import { type Move, post } from './movements.ts'
 import { alertDearBill } from './price-check.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
+import { recostSales } from './recost.ts'
 import { bookInUse } from './substitutes.ts'
+import { noteUsage } from './usage.ts'
 
 /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
 const partOf = (line: { part?: number | undefined }) => line.part ?? 0
@@ -162,11 +164,12 @@ export async function onLineVoided(
       part,
       eventId,
       qty,
-      made: event.made,
+      // Thrown away, it comes back off the sale like food never made, and then leaves as waste.
+      made: event.made && !event.thrownAway,
       applied: sale !== undefined,
     })
     .execute()
-  if (!sale || event.made) return
+  if (!sale || (event.made && !event.thrownAway)) return
   const before = earlier.reduce((s, v) => s + v.qty, 0)
   const taken = await ctx.tx
     .selectFrom('stock.movement')
@@ -198,6 +201,30 @@ export async function onLineVoided(
       businessDay: event.businessDay,
     })
   }
+  if (!event.thrownAway || taken.length === 0) return
+  const logId = ctx.newId()
+  const wasted = taken.map((m) => ({
+    ingredientId: m.ingredientId,
+    placeId: m.placeId,
+    batchId: m.batchId,
+    qty: -returnShare(-m.qty, sale.qty, before, qty),
+    valueMicro: -returnShare(-m.valueMicro, sale.qty, before, qty),
+    kind: 'waste' as const,
+    sourceId: logId,
+    note: event.reason,
+  }))
+  await post(ctx, wasted, event.businessDay)
+  await noteUsage(ctx, {
+    id: logId,
+    day: event.businessDay,
+    kind: 'waste',
+    menuItemId: event.line.menuItemId,
+    qty,
+    reason: 'order_cancelled',
+    note: event.reason,
+    valueMicro: wasted.reduce((sum, m) => sum - m.valueMicro, 0),
+    byName: event.byName ?? ctx.actor.name,
+  })
 }
 
 const alreadyPosted = async (ctx: Ctx, sourceId: string, kind: 'receipt' | 'return') =>
@@ -301,6 +328,12 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
     lines.flatMap((l) =>
       l.consigned ? [{ ingredientId: l.ingredientId, qty: -l.billedQty, lineKey: String(l.i) }] : [],
     ),
+  )
+  await recostSales(
+    ctx,
+    event.billId,
+    event.date,
+    lines.filter((l) => !l.consigned).map((l) => l.ingredientId),
   )
   await alertPriceRises(ctx, before, event.billId)
   await alertDearBill(

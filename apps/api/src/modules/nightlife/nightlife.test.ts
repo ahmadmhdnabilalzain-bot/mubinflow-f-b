@@ -348,7 +348,10 @@ describe('VIP tables', () => {
 
     const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
     await expect(
-      waiter.call(nightlifeApi.shortfall, { params: { id: booking.id }, body: { action: 'waive' } }),
+      waiter.call(nightlifeApi.shortfall, {
+        params: { id: booking.id },
+        body: { action: 'waive', reason: 'Regular guest' },
+      }),
     ).rejects.toMatchObject({ status: 403 })
     const left = await waiter.call(nightlifeApi.shortfall, {
       params: { id: booking.id },
@@ -425,6 +428,12 @@ describe('VIP tables', () => {
     expect((await v.order()).totals.totalFils).toBe(120_000)
     await v.cancelLine(v.topUpItem)
     const order = await v.order()
+    // Where the difference is charged, the money is not taken short of it.
+    await expect(payByCard(v.c.owner, v.orderId, order.checks[0]?.id as string)).rejects.toMatchObject({
+      code: 'minimum_short',
+    })
+    // Where staff decide, they may take it, and the owner is told what was missed.
+    await setUpNights(v.c.company, v.c.menu.items, { shortfallRule: 'waive' })
     await payByCard(v.c.owner, v.orderId, order.checks[0]?.id as string)
     await t.drainEvents()
     const notices = await t.as(v.c.company, (ctx) =>
@@ -637,7 +646,7 @@ describe('bar tabs', () => {
     await expect(
       waiter.call(nightlifeApi.walkOut, { params: { id: c.tab.id }, body: {} }),
     ).rejects.toMatchObject({ status: 403 })
-    expect(await c.walkOut()).toEqual({ capturedFils: 30_000, outstandingFils: 50_000 })
+    expect(await c.walkOut()).toMatchObject({ capturedFils: 30_000, outstandingFils: 50_000 })
     const order = await c.order()
     expect(order).toMatchObject({ status: 'closed', openFils: 0, discounts: [] })
     expect(order.totals).toMatchObject({ totalFils: 80_000, vatFils: VAT })
@@ -692,6 +701,19 @@ describe('bar tabs', () => {
     expect(acc('Owed by account customers')).toBe(0)
     expect(acc('Card payments on the way to the bank')).toBe(80_000)
     expect((await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })).walkoutFils).toBe(0)
+  })
+
+  it('does not credit a walked-out bill from the back office, which would take the money off twice', async () => {
+    const c = await walkedOut(30_000)
+    await c.walkOut()
+    await t.drainEvents()
+    const { items } = await c.owner.call(taxApi.listInvoices, { query: {} })
+    await expect(
+      c.owner.call(paymentsApi.creditInvoice, {
+        params: { id: items[0]?.id ?? '' },
+        body: { refundId: crypto.randomUUID(), reason: 'Disputed' },
+      }),
+    ).rejects.toMatchObject({ code: 'walked_out_bill' })
   })
 
   it('does not open a walked-out bill again: the debt follows its invoice', async () => {
@@ -1241,6 +1263,8 @@ describe('what a night must not lose sight of', () => {
     const checkId = order.checks[0]?.id as string
     const view = await c.owner.call(paymentsApi.check, { params: { id: checkId } })
     expect(view.deposits).toMatchObject([{ id: deposit.paymentId, matches: true }])
+    // What is missing to the minimum is settled before any money goes on the bill.
+    await c.owner.call(nightlifeApi.tillShortfall, { params: { id: orderId }, body: { action: 'charge' } })
     await c.owner.call(paymentsApi.pay, {
       params: { id: checkId },
       body: {

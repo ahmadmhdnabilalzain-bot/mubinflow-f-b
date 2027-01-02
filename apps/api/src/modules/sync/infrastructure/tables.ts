@@ -69,6 +69,10 @@ export class SyncTables {
 const CLOUD_WRITES = new Set([
   'payments.gateway',
   'payments.gateway_event',
+  'payments.fee_rule',
+  // What a branch may change is head office's to say.
+  'catalog.branch_freedom',
+  'payments.fee_claim',
   'operator.licence',
   // Who may owe how much is decided in the cloud; a venue's sales on account travel as their own records.
   'ledger.house_account',

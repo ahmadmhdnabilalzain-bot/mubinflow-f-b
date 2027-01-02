@@ -10,6 +10,7 @@ import { cx } from '@/shared/lib/cx'
 import { Card, ChipGroup, EmptyState, LinkButton, QueryView, SelectField, Stat } from '@/shared/ui'
 import { BarList, ColumnChart } from './charts.tsx'
 import { changeBp } from './format.ts'
+import { ActAndAsk, ProfitSoFar, Staff, Tonight, Yesterday } from './home-cards.tsx'
 
 /** The day at a glance, made for a phone held in one hand. */
 export function Dashboard() {
@@ -68,12 +69,12 @@ function Today({ home }: { home: OwnerHome }) {
       <section className="rounded-card border border-line bg-surface p-5" data-testid="today">
         <p className="text-ink-soft">{t('home.sales_today')}</p>
         <p className="mt-1 text-4xl font-semibold num">{format.money(home.salesFils)}</p>
-        <p className="mt-2 flex flex-wrap items-center gap-1 text-sm">
+        <p className="mt-2 flex items-start gap-1 text-sm">
           {change !== null &&
             (change >= 0 ? (
-              <ArrowUpRight className="size-4" aria-hidden />
+              <ArrowUpRight className="size-4 shrink-0" aria-hidden />
             ) : (
-              <ArrowDownRight className="size-4" aria-hidden />
+              <ArrowDownRight className="size-4 shrink-0" aria-hidden />
             ))}
           <span>
             {change === null
@@ -90,19 +91,15 @@ function Today({ home }: { home: OwnerHome }) {
         </p>
       </section>
 
+      <ProfitSoFar home={home} />
+
       {home.attention.length > 0 && <Attention items={home.attention} />}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        {home.profit && (
-          <div className="col-span-2 md:col-span-1" data-testid="profit">
-            <Stat
-              label={t('home.profit_today')}
-              value={format.money(home.profit.netFils)}
-              {...(home.profit.netFils < 0 ? { tone: 'danger' as const } : {})}
-              {...(home.profit.staffEstimated ? { note: t('home.staff_estimated') } : {})}
-            />
-          </div>
-        )}
+      <Tonight home={home} />
+      <Staff home={home} />
+      <Yesterday home={home} />
+
+      <div className="grid grid-cols-2 gap-3">
         {home.openTables && (
           <Stat
             label={t('home.open_tables')}
@@ -150,6 +147,7 @@ function Today({ home }: { home: OwnerHome }) {
         </Card>
       )}
 
+      <ActAndAsk home={home} />
       <Sellers home={home} />
       <div className="flex flex-wrap gap-2">
         <LinkButton to="/reports" variant="secondary">

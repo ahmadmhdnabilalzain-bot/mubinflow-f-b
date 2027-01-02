@@ -1,9 +1,12 @@
 import { type Display, devicesApi } from '@mubinflow/contracts'
 import { useParams } from 'react-router'
-import { useApi } from '@/shared/api'
+import { TIP_PERCENTS, tipOf } from '@/features/devices/tip.ts'
+import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { EmptyState, ErrorState, LinkButton, Loading } from '@/shared/ui'
+import ar from '@/shared/i18n/locales/payments/ar.json'
+import en from '@/shared/i18n/locales/payments/en.json'
+import { Button, EmptyState, ErrorState, LinkButton, Loading, QrCode } from '@/shared/ui'
 
 /** The screen facing the guest at a till: a second window on the till, or a screen of its own, paired as a device. */
 export default function CustomerDisplayPage() {
@@ -72,6 +75,43 @@ function Practice() {
   )
 }
 
+/** One kind question in both languages, and "no thank you" as easy to press as the rest. */
+function Tip({ display, venue }: { display: Display; venue: string }) {
+  const { till = '' } = useParams()
+  const format = useFormat()
+  const choose = useAction(devicesApi.chooseTip, { refreshes: [devicesApi.display] })
+  const say = (tipFils: number) => choose.mutate({ params: { till }, body: { tipFils } })
+  return (
+    <main className="grid min-h-dvh content-center justify-items-center gap-5 p-8 text-center">
+      <h1 className="text-3xl font-semibold">{venue}</h1>
+      <p lang="en" dir="ltr" className="text-3xl">
+        {en['tip_prompt.question']}
+      </p>
+      <p lang="ar" dir="rtl" className="text-3xl">
+        {ar['tip_prompt.question']}
+      </p>
+      {display.tipFils === undefined ? (
+        <div className="grid w-full max-w-xl grid-cols-3 gap-3">
+          {TIP_PERCENTS.map((percent) => (
+            <Button key={percent} size="lg" onClick={() => say(tipOf(display.totalFils, percent))}>
+              <span dir="ltr">
+                {percent}% · <span className="num">{format.amount(tipOf(display.totalFils, percent))}</span>
+              </span>
+            </Button>
+          ))}
+          <Button className="col-span-3" size="lg" variant="secondary" onClick={() => say(0)}>
+            <span lang="en">{en['tip_prompt.no']}</span> · <span lang="ar">{ar['tip_prompt.no']}</span>
+          </Button>
+        </div>
+      ) : (
+        <p role="status" className="text-4xl font-bold">
+          <span lang="en">{en['tip_prompt.thanks']}</span> · <span lang="ar">{ar['tip_prompt.thanks']}</span>
+        </p>
+      )}
+    </main>
+  )
+}
+
 function Facing({ display }: { display: Display }) {
   const t = useT('devices')
   const localName = useLocalName()
@@ -85,6 +125,17 @@ function Facing({ display }: { display: Display }) {
         <p className="text-3xl text-ink-soft">
           {display.mode === 'thanks' ? t('display.thanks') : t('display.welcome')}
         </p>
+      </main>
+    )
+  }
+  if (display.mode === 'tip' && !display.practice) return <Tip display={display} venue={venue} />
+  if (display.mode === 'pay' && display.payUrl && !display.practice) {
+    return (
+      <main className="grid min-h-dvh content-center justify-items-center gap-5 p-8 text-center">
+        <h1 className="text-3xl font-semibold">{venue}</h1>
+        <p className="text-6xl font-semibold whitespace-nowrap num">{format.money(display.totalFils)}</p>
+        <QrCode value={display.payUrl} className="w-full max-w-96" />
+        <p className="text-3xl">{t('display.scan')}</p>
       </main>
     )
   }

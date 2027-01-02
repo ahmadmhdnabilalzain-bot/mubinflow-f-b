@@ -115,6 +115,15 @@ export async function saveGroup(ctx: Ctx, id: string, input: z.output<typeof Gro
       ]),
     )
     .execute()
+  const said = new Map(
+    (
+      await tx
+        .selectFrom('catalog.option')
+        .select(['id', 'addsAllergens'])
+        .where('groupId', '=', id)
+        .execute()
+    ).map((o) => [o.id, o.addsAllergens]),
+  )
   await keepingLiveMenusLawful(
     ctx,
     async () => {
@@ -173,6 +182,10 @@ export async function saveGroup(ctx: Ctx, id: string, input: z.output<typeof Gro
       newFils: o.priceFils,
     }))
   await recordPrices(ctx, 'edit', prices)
+  const more = input.options.some((o) => o.addsAllergens.some((a) => !said.get(o.id)?.includes(a)))
+  if (more && using.length > 0) {
+    await ctx.emit('catalog.allergens_changed', { itemIds: [...new Set(using.map((u) => u.itemId))] })
+  }
   await ctx.audit('catalog.options_saved', {
     entity: 'optionGroup',
     entityId: id,

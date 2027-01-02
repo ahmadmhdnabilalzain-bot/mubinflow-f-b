@@ -1,12 +1,16 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
 import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
+import { contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
 
+/** The chosen option ids of each group. One taken twice is in the list twice. */
 type Picked = Record<string, string[]>
+
+const times = (list: readonly string[], id: string) => list.filter((x) => x === id).length
 
 /** The usual choice is made already, so most dishes are one tap. */
 const defaults = (item: GuestItem): Picked => {
@@ -61,20 +65,47 @@ function Choices({
         </legend>
         <div className="flex flex-wrap gap-2">
           {group.options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={chosen.includes(option.id)}
-              disabled={option.soldOut}
-              onClick={() => toggle(option.id)}
-              className={cx(
-                'min-h-12 rounded-control border px-4 disabled:opacity-50',
-                chosen.includes(option.id) ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface',
+            <span key={option.id} className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={chosen.includes(option.id)}
+                disabled={option.soldOut}
+                onClick={() => toggle(option.id)}
+                className={cx(
+                  'min-h-12 rounded-control border px-4 disabled:opacity-50',
+                  chosen.includes(option.id)
+                    ? 'border-brand bg-brand text-on-brand'
+                    : 'border-line bg-surface',
+                )}
+              >
+                {x.name(option)}
+                {option.priceFils > 0 && <span className="num"> +{x.money(option.priceFils)}</span>}
+              </button>
+              {option.maxQty > 1 && chosen.includes(option.id) && (
+                <>
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('less_of', { name: x.name(option) })}
+                    onClick={() => {
+                      const next = [...chosen]
+                      next.splice(next.lastIndexOf(option.id), 1)
+                      onChange({ ...picked, [group.id]: next })
+                    }}
+                  >
+                    −
+                  </Button>
+                  <output className="num">{times(chosen, option.id)}</output>
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('more_of', { name: x.name(option) })}
+                    disabled={times(chosen, option.id) >= option.maxQty || chosen.length >= group.max}
+                    onClick={() => onChange({ ...picked, [group.id]: [...chosen, option.id] })}
+                  >
+                    +
+                  </Button>
+                </>
               )}
-            >
-              {x.name(option)}
-              {option.priceFils > 0 && <span className="num"> +{x.money(option.priceFils)}</span>}
-            </button>
+            </span>
           ))}
         </div>
       </fieldset>
@@ -86,9 +117,10 @@ const complete = (item: GuestItem, picked: Picked) =>
   asked(item, picked).every((g) => (picked[g.id]?.length ?? 0) >= g.min)
 /** Only what is still asked: an answer to a question that went away is not sent. */
 const optionsOf = (item: GuestItem | undefined, picked: Picked) =>
-  (item ? asked(item, picked) : []).flatMap((g) =>
-    (picked[g.id] ?? []).map((optionId) => ({ optionId, qty: 1 })),
-  )
+  (item ? asked(item, picked) : []).flatMap((g) => {
+    const list = picked[g.id] ?? []
+    return [...new Set(list)].map((optionId) => ({ optionId, qty: times(list, optionId) }))
+  })
 
 export function ItemSheet({
   menu,
@@ -111,27 +143,38 @@ export function ItemSheet({
   const [qty, setQty] = useState(1)
   const [note, setNote] = useState('')
   const [agreed, setAgreed] = useState(false)
-  // One dish per step of a set menu, with that dish's own choices.
-  const [steps, setSteps] = useState<Record<string, { itemId: string; picked: Picked }>>(() =>
+  // The dishes chosen in each step of a set menu, with each dish's own choices.
+  type Chosen = { itemId: string; picked: Picked }
+  const [steps, setSteps] = useState<Record<string, Chosen[]>>(() =>
     Object.fromEntries(
       item.comboSteps.flatMap((s) => {
         const only = s.choices.length === 1 ? items.get(s.choices[0]?.itemId ?? '') : undefined
-        return only ? [[s.id, { itemId: only.id, picked: defaults(only) }]] : []
+        return only ? [[s.id, [{ itemId: only.id, picked: defaults(only) }]]] : []
       }),
     ),
   )
-  const choices = item.comboSteps.flatMap((s) => {
-    const chosen = steps[s.id]
-    return chosen
-      ? [
-          {
-            stepId: s.id,
-            menuItemId: chosen.itemId,
-            options: optionsOf(items.get(chosen.itemId), chosen.picked),
-          },
-        ]
-      : []
-  })
+  const choices = item.comboSteps.flatMap((s) =>
+    (steps[s.id] ?? []).map((chosen) => ({
+      stepId: s.id,
+      menuItemId: chosen.itemId,
+      options: optionsOf(items.get(chosen.itemId), chosen.picked),
+    })),
+  )
+  /** A step of one swaps its dish; a step of several takes dishes until it is full, and a tap takes one out. */
+  const pick = (step: { id: string; max: number }, dish: GuestItem) => {
+    const now = steps[step.id] ?? []
+    const without = now.filter((c) => c.itemId !== dish.id)
+    const added = { itemId: dish.id, picked: defaults(dish) }
+    const next =
+      step.max === 1
+        ? [added]
+        : without.length < now.length
+          ? without
+          : now.length < step.max
+            ? [...now, added]
+            : now
+    setSteps({ ...steps, [step.id]: next })
+  }
   const input: GuestLineInput = {
     menuItemId: item.id,
     qty: qty * 1000,
@@ -144,9 +187,14 @@ export function ItemSheet({
   const ready =
     complete(item, picked) &&
     item.comboSteps.every((s) => {
-      const chosen = steps[s.id]
-      const dish = chosen && items.get(chosen.itemId)
-      return s.min === 0 || (dish !== undefined && complete(dish, chosen?.picked ?? {}))
+      const chosen = steps[s.id] ?? []
+      return (
+        chosen.length >= s.min &&
+        chosen.every((c) => {
+          const dish = items.get(c.itemId)
+          return dish !== undefined && complete(dish, c.picked)
+        })
+      )
     }) &&
     (conflicts.length === 0 || agreed)
   const orderable = canOrder && !item.soldOut && !item.askStaff
@@ -158,13 +206,28 @@ export function ItemSheet({
       onClose={onClose}
       footer={
         orderable ? (
-          <Button
-            wide
-            disabled={!ready}
-            onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
-          >
-            {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
-          </Button>
+          <div className="grid gap-2">
+            {conflicts.length > 0 && (
+              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-1 size-5"
+                />
+                {x.t('allergy_agree', {
+                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
+                })}
+              </label>
+            )}
+            <Button
+              wide
+              disabled={!ready}
+              onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
+            >
+              {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
+            </Button>
+          </div>
         ) : (
           <p className="text-center font-semibold">
             {item.soldOut ? x.t('sold_out') : item.askStaff ? x.t(`ask.${item.askStaff}`) : x.t('ask.order')}
@@ -198,12 +261,9 @@ export function ItemSheet({
             })}
           </p>
         )}
-        <p className="text-sm text-ink-soft">
+        <p className="text-sm text-ink-soft" data-testid="contains">
           {[
-            item.allergens.length > 0 &&
-              x.t('contains', {
-                list: item.allergens.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-              }),
+            containsText(x, contained(item, items, inside.slice(1))),
             ...item.diets.map((d) => x.t(`diet.${d}`)),
             item.containsAlcohol && x.t('alcohol'),
             item.containsPork && x.t('pork'),
@@ -217,11 +277,17 @@ export function ItemSheet({
           <>
             <Choices item={item} picked={picked} onChange={setPicked} />
             {item.comboSteps.map((step) => {
-              const chosen = steps[step.id]
-              const dish = chosen && items.get(chosen.itemId)
+              const chosen = steps[step.id] ?? []
               return (
                 <fieldset key={step.id} className="grid gap-2">
-                  <legend className="mb-1 font-semibold">{x.name(step)}</legend>
+                  <legend className="mb-1 font-semibold">
+                    {x.name(step)}
+                    {step.max > 1 && (
+                      <span className="ms-2 font-normal text-ink-soft">
+                        {x.t('picked_of', { picked: chosen.length, count: step.max })}
+                      </span>
+                    )}
+                  </legend>
                   <div className="flex flex-wrap gap-2">
                     {step.choices.map((c) => {
                       const option = items.get(c.itemId)
@@ -229,33 +295,41 @@ export function ItemSheet({
                         <button
                           key={c.itemId}
                           type="button"
-                          aria-pressed={chosen?.itemId === c.itemId}
+                          aria-pressed={chosen.some((x) => x.itemId === c.itemId)}
                           disabled={option.soldOut || option.askStaff !== null}
-                          onClick={() =>
-                            setSteps({ ...steps, [step.id]: { itemId: c.itemId, picked: defaults(option) } })
-                          }
+                          onClick={() => pick(step, option)}
                           className={cx(
                             'min-h-12 rounded-control border px-4 disabled:opacity-50',
-                            chosen?.itemId === c.itemId
+                            chosen.some((x) => x.itemId === c.itemId)
                               ? 'border-brand bg-brand text-on-brand'
                               : 'border-line bg-surface',
                           )}
                         >
                           {x.name(option)}
                           {c.surchargeFils > 0 && <span className="num"> +{x.money(c.surchargeFils)}</span>}
+                          <span className="block text-sm">{containsText(x, contained(option, items))}</span>
                         </button>
                       ) : null
                     })}
                   </div>
-                  {dish && (
-                    <Choices
-                      item={dish}
-                      picked={chosen.picked}
-                      onChange={(next) =>
-                        setSteps({ ...steps, [step.id]: { itemId: dish.id, picked: next } })
-                      }
-                    />
-                  )}
+                  {chosen.map((c) => {
+                    const dish = items.get(c.itemId)
+                    return dish ? (
+                      <Choices
+                        key={c.itemId}
+                        item={dish}
+                        picked={c.picked}
+                        onChange={(next) =>
+                          setSteps({
+                            ...steps,
+                            [step.id]: chosen.map((o) =>
+                              o.itemId === c.itemId ? { ...o, picked: next } : o,
+                            ),
+                          })
+                        }
+                      />
+                    ) : null
+                  })}
                 </fieldset>
               )
             })}
@@ -288,19 +362,6 @@ export function ItemSheet({
                 +
               </Button>
             </div>
-            {conflicts.length > 0 && (
-              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-1 size-5"
-                />
-                {x.t('allergy_agree', {
-                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-                })}
-              </label>
-            )}
           </>
         )}
       </div>

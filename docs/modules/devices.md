@@ -25,7 +25,25 @@ Add a "Buzzer transmitter" (network, USB, serial, or the test one). The counter 
 
 ## A till breaks
 
-On the spare, sign in and open Take over a broken till (`/pos/take-over`). Its unsent baskets come over (ordering), and on a till, somebody who takes money also moves what was set up for the broken one: routes of printers, the drawer with its printer, the card terminal and the scale (`application/take-over.ts`). The cash shift belongs to the person, so it carries on by itself. A screen that faces the guest is pointed at the new till by hand, and a printer on a USB cable of the broken computer itself has to be moved with its bridge.
+On the spare, sign in and open Take over a broken till (`/pos/take-over`). Its unsent baskets come over (ordering), and on a till, somebody who takes money also moves what was set up for the broken one: routes of printers, the drawer with its printer, the card terminal and the scale (`application/take-over.ts`). The old device is then disconnected at once (`revokeDevice`): its sign-ins and its device token are refused and its live line is closed, so a till that is found or mended is paired with a new code. It is done from a paired screen. A till asks for the PIN of somebody who may take money, a manager's if that till was taken over in the last ten minutes (`devices.take_over`); the people who connect tills get a notice with who, when and which, and it is in the activity log. A waiter tablet needs no PIN. The cash shift belongs to the person, so it carries on by itself. A screen that faces the guest is pointed at the new till by hand, and a printer on a USB cable of the broken computer itself has to be moved with its bridge.
+
+## Card machines
+
+An amount typed in by hand on a stand-alone machine works with every bank and stays the default (Money, Till settings). To have the till send the amount, each maker is one file in `apps/bridge/src/terminals/makers/`, declaring its fields, abilities and sources. The server reads the declarations, seals what the venue types in and hands it only to the venue's own bridge.
+
+| Maker | State |
+| --- | --- |
+| Adyen (cloud) | Written from Adyen's OpenAPI files. Sale, stop, ask again, refund. Not tried with a real account |
+| Stripe Terminal | Written from Stripe's OpenAPI file. Stripe calls the UAE a private preview: ask Stripe first. Not tried |
+| Tap Payments | Written from Tap's Node library (intents sent to a terminal id). UAE availability not confirmed. Not tried |
+| Network International, Magnati, Mashreq NEOPAY, Geidea | No public interface for their machines: given under contract. Nothing is built |
+| Verifone, Ingenico, PAX | No public specification with the payment messages: from the maker or the acquirer. Nothing is built |
+| Worldline | A public terminal API exists, not shown to apply to UAE machines. Nothing is built |
+| Nomod | No way to start a payment from another system. Nothing is built |
+
+- A card is charged once for one payment. A lost answer is asked about at once; if the machine cannot tell, it is a payment in doubt, with "Ask the card machine" on the pay screen. Nothing is sent a second time.
+- `apps/bridge/test/terminals.test.ts` runs every maker against a stand-in (`test/stand-ins/`): a new maker needs one.
+- The drivers can refund where the table says so, but the till does not send refunds to a machine yet: staff refund on the machine. No driver asks for a tip on the machine, voids, or pre-authorises.
 
 ## Without hardware
 
@@ -60,13 +78,22 @@ The answer also arrives as the event `devices.terminal_answered`. The bridge onl
 
 - Shift reports (X, Z) are printed from the browser, not yet on the receipt printer (`printReport` is ready for it).
 - The automatic receipt cannot be switched off where a receipt printer is set up.
-- An online payment a guest makes prints nothing at the till.
+- An online payment prints a receipt only when it was made from the code of a bill.
 - Nothing was tried on a real printer, drawer, scale or terminal. Tests use a fake network printer that records bytes. USB, serial, CUPS and the Windows spooler script were never run against hardware; the Windows script was never run at all.
-- N-Genius: only the mapping of payment states. The terminal's own protocol comes under contract from Network International. The driver refuses, sending nothing.
+- N-Genius machines: only the mapping of payment states exists. A machine saved as N-Genius earlier is sent nothing.
 - The test terminal and test scale need no hardware. Scales are read as text lines at 9600 baud: check the real one.
-- No QR code on receipts yet.
 - Browsers keep the app for offline use only over `https` or on the computer itself. A venue served over plain `http` to other computers has no offline reload until it has a certificate.
 - **Nothing of the Windows installer was run on Windows**: not the Inno Setup script, not the PowerShell scripts, not the CI job. What ran here: the assembled program and the Linux script without a service manager (`apps/bridge/test/installer.test.ts`), and the script's Node download. The systemd service was never started.
 - Network Service sees printers installed for the whole computer. A printer added for one user only is not visible to the bridge.
 
 Bag labels of takeaway and delivery orders are printed when ordering says a bag is closed (`ordering.bag_packed`), on the label printer, or the receipt printer where there is none.
+
+## Menu boards
+
+- A screen paired as "Menu board" opens `/menu-board`. Boards are set up at Settings, Menu boards (`devices.manage`).
+- A board names its sections (none: all), whose prices (eating in as a waiter takes it, or takeaway), wide or upright, English and Arabic side by side or in turn, seconds per page, pictures, and its screens from left to right.
+- Prices of the minute, timed offers, sold out and portions gone come from `sellableMenu`. Changes arrive live; timed prices are also asked again every 30 seconds. A venue server does this without internet.
+- Screens of one board turn by the clock, so they stay in step and show pages that follow each other.
+- Calories show only where the law asks (`menuRules`: Abu Dhabi from 1 June 2027).
+- A television hung upright that still sends a wide picture is turned a quarter by the page.
+- Open: tried in a browser only, never on a television or stick; the look is plain until the design phase.

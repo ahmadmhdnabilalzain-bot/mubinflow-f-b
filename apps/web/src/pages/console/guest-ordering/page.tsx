@@ -13,6 +13,8 @@ import {
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { renderSVG } from 'uqr'
+import { useSession } from '@/entities/session'
+import { CardWarning } from '@/features/ordering/card-warning.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -32,7 +34,7 @@ import {
 import { AreaShape } from './area-shape.tsx'
 
 const MODES: GuestMode[] = ['look', 'order', 'pay', 'pay_only']
-const CHECKS: GuestTableCheck[] = ['none', 'staff_opens', 'daily_code']
+const CHECKS: GuestTableCheck[] = ['none', 'first_order', 'staff_opens', 'daily_code']
 
 export default function GuestOrderingPage() {
   const t = useT('ordering')
@@ -41,6 +43,7 @@ export default function GuestOrderingPage() {
   return (
     <>
       <PageHeader title={t('guests.title')} intro={t('guests.intro')} />
+      <CardWarning />
       <div className="grid gap-6">
         <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
         <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>
@@ -127,6 +130,14 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           label={t('guests.kiosk_pay_first')}
           checked={form.kioskPayFirst}
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
+        />
+        <TextField
+          label={t('guests.venue_url')}
+          hint={t('guests.venue_url_hint')}
+          type="url"
+          dir="ltr"
+          value={form.venueUrl ?? ''}
+          onChange={(e) => setForm({ ...form, venueUrl: e.target.value.trim() || null })}
         />
         <TextField
           label={t('guests.review_url')}
@@ -229,6 +240,7 @@ function Shop({ current }: { current: ShopState }) {
             </div>
           </div>
         )}
+        {current.enabled && <BrandPages url={url} />}
         <Toggle label={t('guests.shop_on')} checked={form.enabled} onChange={(enabled) => set({ enabled })} />
         {form.enabled && (
           <>
@@ -543,5 +555,35 @@ function OwnAddress() {
         )}
       </div>
     </Card>
+  )
+}
+
+/** A kitchen that runs several brands gives each its own page and code. */
+function BrandPages({ url }: { url: string }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const { me } = useSession()
+  if (me.brands.length < 2) return null
+  return (
+    <ul className="grid gap-3" aria-label={t('guests.brand_pages')}>
+      {me.brands.map((brand) => {
+        const own = `${url}${url.includes('?') ? '&' : '?'}brand=${brand.id}`
+        return (
+          <li key={brand.id} className="flex flex-wrap items-center gap-4 rounded-control bg-sunken p-3">
+            <img
+              className="size-28 bg-white p-1"
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(own))}`}
+              alt={t('guests.brand_code', { brand: localName(brand) })}
+            />
+            <div>
+              <p className="font-medium">{localName(brand)}</p>
+              <a className="text-brand underline" href={own} target="_blank" rel="noreferrer" dir="ltr">
+                {own}
+              </a>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

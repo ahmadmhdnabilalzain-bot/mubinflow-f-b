@@ -782,3 +782,190 @@ describe('non-food stock', () => {
     expect(entry).toMatchObject({ name: 'Dinner plate', reason: 'broken', qty: 3_000, baseUnit: 'pc' })
   })
 })
+
+describe('what may go below zero', () => {
+  const waste = (qty: number) =>
+    w.company.owner.call(api.recordUsage, {
+      body: { kind: 'waste', ingredientId: w.beef, qty, reason: 'spoiled' },
+    })
+
+  it('allows it unless the company says otherwise, and never stops a sale', async () => {
+    // 10 kg are on the shelf.
+    await waste(11_000_000)
+    await w.company.owner.call(api.saveCosting, {
+      body: {
+        method: { kind: 'last_bill' },
+        targetCostBp: 3_000,
+        alertRiseBp: 500,
+        belowZero: 'refuse',
+      },
+    })
+    await expect(waste(1_000)).rejects.toMatchObject({ code: 'below_zero' })
+    await send(w.company, sold(w.menu.items.margherita))
+    expect((await row(w.company, w.beef)).onHandQty).toBe(-1_100_000)
+  })
+})
+
+describe('a bill entered late', () => {
+  const dishCost = async () => {
+    const report = await w.company.owner.call(api.menuEngineering, {
+      query: { from: '2027-01-01', to: '2027-01-05' },
+    })
+    return report.rows.find((i) => i.menuItemId === w.menu.items.margherita)?.costFils
+  }
+  const lateBill = async (date: string, netFils: number) => {
+    await w.company.owner.call(buy.postBill, {
+      body: {
+        supplierId: w.supplier,
+        number: `L-${date}-${netFils}`,
+        date,
+        lines: [
+          {
+            account: 'stock',
+            description: 'beef',
+            ingredientId: w.beef,
+            qty: 1_000_000,
+            netFils,
+            vatFils: 0,
+          },
+        ],
+      },
+    })
+    await t.drainEvents()
+  }
+
+  it('works out again what dishes sold since its date cost, once', async () => {
+    await w.company.owner.call(api.saveCosting, {
+      body: { method: { kind: 'last_bill' }, targetCostBp: 3_000, alertRiseBp: 500 },
+    })
+    await send(w.company, sold(w.menu.items.margherita))
+    const before = (await dishCost()) ?? 0
+    t.clock.advance({ days: 2 })
+    // Dated before the sale: 100 g of beef went up from AED 4.00 to 6.00 for it.
+    await lateBill('2027-01-01', 6_000)
+    expect(await dishCost()).toBe(before + 200)
+  })
+
+  it('leaves sales alone when a newer bill already says what things cost', async () => {
+    await bill(w, 'Z-2', [[w.beef, 1_000_000, 4_000]])
+    await send(w.company, sold(w.menu.items.margherita))
+    const before = await dishCost()
+    t.clock.advance({ days: 2 })
+    await lateBill('2026-12-20', 9_000)
+    expect(await dishCost()).toBe(before)
+  })
+})
+
+describe('an open bottle', () => {
+  it('can be weighed once both weights are given', async () => {
+    const gin = (body: object) =>
+      w.company.owner.call(api.saveIngredient, {
+        params: { id: crypto.randomUUID() },
+        body: { name: 'Gin', category: 'alcohol', baseUnit: 'ml', bottleQty: 700_000, ...body } as never,
+      })
+    await expect(gin({ bottleFullG: 1_200 })).rejects.toMatchObject({ code: 'bottle_weights' })
+    await expect(gin({ bottleFullG: 400, bottleTareG: 500 })).rejects.toMatchObject({
+      code: 'bottle_weights',
+    })
+    await expect(gin({ bottleFullG: 1_200, bottleTareG: 500 })).resolves.toMatchObject({
+      bottleFullG: 1_200,
+      bottleTareG: 500,
+    })
+  })
+})
+
+describe("tonight's count", () => {
+  it('asks only for what is used, what may not last the night first', async () => {
+    // A pizza takes 100 g of beef; onions sit in plenty.
+    await send(w.company, sold(w.menu.items.margherita))
+    await w.company.owner.call(api.recordUsage, {
+      body: { kind: 'waste', ingredientId: w.beef, qty: 9_800_000, reason: 'spoiled' },
+    })
+    const { id } = await w.company.owner.call(api.startCount, { body: { kind: 'tonight' } })
+    const { lines } = await w.company.owner.call(api.countSheet, { params: { id } })
+    const names = lines.map((l) => l.name)
+    expect(names).toContain('Beef mince')
+    // Nothing uses the box for a pizza eaten here.
+    expect(names).not.toContain('Pizza box')
+  })
+})
+
+describe('plates on the scale', () => {
+  it('compares with the recipe, names the cook, and prices the difference over every plate sold', async () => {
+    const cook = await t.person(w.company, 'kitchen')
+    const choices = await cook.call(api.portionChoices)
+    expect(choices.cooks.map((c) => c.id)).toContain(cook.userId)
+    const weigh = (weighedQty: number) =>
+      cook.call(api.recordPortionCheck, {
+        body: {
+          id: crypto.randomUUID(),
+          menuItemId: w.menu.items.margherita,
+          ingredientId: w.beef,
+          weighedQty,
+          cookId: cook.userId,
+        },
+      })
+    // The recipe says 100 g of beef.
+    expect(await weigh(130_000)).toEqual({ overQty: 30_000 })
+    expect(await weigh(110_000)).toEqual({ overQty: 10_000 })
+    await send(w.company, sold(w.menu.items.margherita, 10_000))
+    const report = await w.company.owner.call(api.portionReport)
+    expect(report.cooks).toMatchObject([{ cookId: cook.userId, checks: 2, overBp: 2_000 }])
+    // 20 g over on ten plates at AED 40 a kilogram.
+    expect(report.dishes).toMatchObject([{ ingredient: 'Beef mince', plates: 10, costFils: 800 }])
+  })
+})
+
+describe('waste sent again after its answer was lost', () => {
+  it('is booked once, and says what was recorded', async () => {
+    const owner = w.company.owner
+    const before = (await row(w.company, w.beef)).onHandQty
+    const waste = {
+      sendingKey: crypto.randomUUID(),
+      kind: 'waste' as const,
+      ingredientId: w.beef,
+      qty: 500_000,
+      reason: 'spoiled' as const,
+    }
+    expect((await owner.call(api.recordUsage, { body: waste })).already).toBeUndefined()
+    const again = await owner.call(api.recordUsage, { body: waste })
+    expect(again.already).toMatchObject({ name: 'Beef mince', qty: 500_000, baseUnit: 'g' })
+    expect((await row(w.company, w.beef)).onHandQty).toBe(before - 500_000)
+    expect((await owner.call(api.log)).filter((e) => e.kind === 'waste')).toHaveLength(1)
+  })
+})
+
+describe('an equal record whose answer this screen never saw', () => {
+  const waste = (extra: object = {}) => ({
+    sendingKey: crypto.randomUUID(),
+    kind: 'waste' as const,
+    ingredientId: w.beef,
+    qty: 500_000,
+    reason: 'spoiled' as const,
+    ...extra,
+  })
+  const count = async () => (await w.company.owner.call(api.log)).length
+
+  it('is asked about, with when and by whom, and saved only when said to be another', async () => {
+    const owner = w.company.owner
+    const first = waste()
+    await owner.call(api.recordUsage, { body: first })
+    const anew = waste()
+    await expect(owner.call(api.recordUsage, { body: anew })).rejects.toMatchObject({
+      code: 'saved_lately',
+      details: { key: first.sendingKey, by: expect.any(String), at: expect.any(String) },
+    })
+    expect(await count()).toBe(1)
+    await owner.call(api.recordUsage, { body: { ...anew, another: true } })
+    expect(await count()).toBe(2)
+  })
+
+  it('is not asked about when the screen saw its answer, or when something else is recorded', async () => {
+    const owner = w.company.owner
+    const first = waste()
+    await owner.call(api.recordUsage, { body: first })
+    await owner.call(api.recordUsage, { body: waste({ seenKeys: [first.sendingKey] }) })
+    await owner.call(api.recordUsage, { body: waste({ qty: 400_000 }) })
+    expect(await count()).toBe(3)
+  })
+})

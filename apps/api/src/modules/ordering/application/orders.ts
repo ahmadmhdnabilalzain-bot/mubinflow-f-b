@@ -7,6 +7,7 @@ import type {
   OrderSummary,
 } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
+import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
@@ -15,6 +16,7 @@ import { recordUses } from '../../catalog/index.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
+import { billsInDoubt } from '../../payments/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { overdue } from '../domain/waiting.ts'
@@ -41,6 +43,7 @@ import {
 } from './state.ts'
 import { unsentOf } from './unsent.ts'
 import { screenInUse } from './waiting.ts'
+import { assertWaitingCovered } from './waiting-money.ts'
 
 async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return
@@ -252,6 +255,14 @@ export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typ
           (a) => !removeAllergies?.includes(a as Allergen),
         )
       : undefined
+  // What a waiter writes down is theirs to keep, also when a guest had said it first.
+  if (told?.length) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ statedAllergies: order.statedAllergies.filter((a) => !told.includes(a as Allergen)) })
+      .where('id', '=', orderId)
+      .execute()
+  }
   if (Object.keys(changes).length > 0 || allergies) {
     await ctx.tx
       .updateTable('ordering.guestOrder')
@@ -592,6 +603,7 @@ export async function cancelOrder(
     details: { number: order.number, reason: input.reason },
   })
   await closeEmpty(ctx, order, input.reason)
+  await assertWaitingCovered(ctx, orderId)
   await ctx.live('ordering', { id: orderId })
 }
 
@@ -685,6 +697,17 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
   const limits = { ...settings, screenInUse: await screenInUse(ctx) }
   const now = ctx.now.toISOString()
   const ticketsOf = Map.groupBy(tickets, (t) => t.orderId)
+  // A paid order has let its tables go, and its food still has to find them.
+  const closed = orders.filter((o) => o.status === 'closed').map((o) => o.id)
+  const seats = closed.length
+    ? await ctx.tx
+        .selectFrom('ordering.orderTable')
+        .select(['orderId', 'tableId'])
+        .where('orderId', 'in', closed)
+        .execute()
+    : []
+  const names = await tableNames(ctx)
+  const unsure = await billsInDoubt(ctx)
   return {
     toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
@@ -697,6 +720,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         channel: order.channel as Channel,
         practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],
+        servedTables: names(seats.filter((s) => s.orderId === order.id).map((s) => s.tableId)),
         covers: order.covers,
         handover: order.handover as Handover | null,
         car: order.car,
@@ -736,6 +760,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,
         totalFils: sumTotals(checks).totalFils,
+        paymentUnsure: checks.some((c) => unsure.has(c.row.id)),
         payBy: order.status === 'open' ? order.payBy : null,
       }
     }),
@@ -744,18 +769,40 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
 
 /** The items sold most in the last two weeks, best first. */
 export async function popularItems(ctx: Ctx): Promise<string[]> {
-  const rows = await ctx.tx
+  const { popularThisHour } = await readSettings(ctx)
+  if (!popularThisHour) return mostSold(ctx, { days: 14, limit: 12 })
+  // An hour either side: one quiet hour does not make a list.
+  const now = await mostSold(ctx, { days: 28, limit: 20, nearThisHour: true })
+  if (now.length === 20) return now
+  const rest = await mostSold(ctx, { days: 14, limit: 20 })
+  return [...new Set([...now, ...rest])].slice(0, 20)
+}
+
+/** What this branch sent to be made, the most first. */
+async function mostSold(
+  ctx: Ctx,
+  of: { days: number; limit: number; nearThisHour?: boolean },
+): Promise<string[]> {
+  let query = ctx.tx
     .selectFrom('ordering.orderLine')
     .select('menuItemId')
     .where('branchId', '=', ctx.branch)
-    .where('sentAt', '>', new Date(ctx.now.getTime() - 14 * 86_400_000).toISOString())
+    .where('sentAt', '>', new Date(ctx.now.getTime() - of.days * 86_400_000).toISOString())
     .where('orderId', 'not in', (eb) =>
       eb.selectFrom('ordering.guestOrder').select('id').where('practice', '=', true),
     )
     .where('state', '=', 'sent')
+  if (of.nearThisHour) {
+    // Hours apart around the clock, so that midnight is next to eleven at night.
+    const hour = sql<number>`extract(hour from sent_at at time zone 'Asia/Dubai')::int`
+    const now = sql<number>`extract(hour from ${ctx.now.toISOString()}::timestamptz at time zone 'Asia/Dubai')::int`
+    query = query.where(sql<boolean>`((${hour} - ${now} + 24) % 24) in (23, 0, 1)`)
+  }
+  const rows = await query
     .groupBy('menuItemId')
     .orderBy((eb) => eb.fn.sum('qty'), 'desc')
-    .limit(12)
+    .orderBy('menuItemId')
+    .limit(of.limit)
     .execute()
   return rows.map((r) => r.menuItemId)
 }

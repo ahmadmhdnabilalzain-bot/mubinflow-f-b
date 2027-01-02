@@ -1,11 +1,14 @@
 import { Navigate, Outlet } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { SessionProvider, useSession } from '@/entities/session'
+import { GuidePanel } from '@/features/guides/guide-panel.tsx'
 import { useRestart } from '@/features/identity/use-restart.ts'
 import { Heartbeat } from '@/features/insights/heartbeat'
 import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
+import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
+import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
 import { ServerStatus } from '@/widgets/server-status'
@@ -34,12 +37,15 @@ function Screen() {
       <AccountBanner />
       <PausedBanner />
       <PracticeBanner />
+      <GuidePanel />
       {has('delivery') && <AppOrdersAlert />}
       <PrintProblems />
+      <HelpRequests />
       <div className="min-h-0 flex-1">
         <Outlet />
       </div>
       {has('inbox') && <IncomingCall />}
+      <ApprovalsWaiting />
       <Heartbeat />
     </div>
   )

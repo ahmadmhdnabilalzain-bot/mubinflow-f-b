@@ -6,6 +6,7 @@ import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import type { Draft, DraftLine } from '../domain/posting.ts'
 import { accountIds, within } from './accounts.ts'
+import { mayAdjust } from './year-end.ts'
 
 export interface EntryLine {
   accountId: string
@@ -14,6 +15,8 @@ export interface EntryLine {
   branchId?: string | null | undefined
   brandId?: string | null | undefined
   partyId?: string | null | undefined
+  /** Which of the companies the money is, where no branch says it. Left out: the branch's, or the business itself. */
+  entityId?: string | null | undefined
 }
 
 export interface NewEntry {
@@ -36,11 +39,15 @@ const BOOKS = 'ledger.books'
 
 export async function lockedThrough(ctx: Ctx): Promise<string | null> {
   const row = await ctx.tx
-    .selectFrom('ledger.periodLock')
-    .select((eb) => eb.fn.max('through').as('through'))
+    .selectFrom('ledger.periodLock as l')
+    .select((eb) => eb.fn.max('l.through').as('through'))
+    .where(heldStill)
     .executeTakeFirst()
   return row?.through ?? null
 }
+
+/** A lock lifted by reopening its year holds no longer. */
+const heldStill = sql<boolean>`not exists (select 1 from ledger.year_step y where y.lock_id = l.id and y.step = 'reopened')`
 
 async function stableId(ctx: Ctx, table: string, key: string): Promise<string> {
   const { rows } = await sql<{ id: string }>`
@@ -53,10 +60,16 @@ async function stableId(ctx: Ctx, table: string, key: string): Promise<string> {
  * A date in a closed period is refused when a person chose it (strict), and moved to the first open day when
  * it comes from an event, such as a sale that a till sends late.
  */
-export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Promise<string | null> {
+export async function writeEntry(
+  ctx: Ctx,
+  entry: NewEntry,
+  strict = false,
+  /** A correction of a closed year, which the caller has checked the right for. */
+  adjusting = false,
+): Promise<string | null> {
   const merged = new Map<string, EntryLine>()
   for (const line of entry.lines) {
-    const key = [line.accountId, line.branchId, line.brandId, line.partyId].join('|')
+    const key = [line.accountId, line.branchId, line.brandId, line.partyId, line.entityId].join('|')
     const found = merged.get(key)
     if (found) found.fils += line.fils
     else merged.set(key, { ...line })
@@ -70,7 +83,8 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
   await sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${ctx.companyId}:${BOOKS}`}, 0))`.execute(
     ctx.tx,
   )
-  const closed = await lockedThrough(ctx)
+  const closed = adjusting ? null : await lockedThrough(ctx)
+  if (adjusting) await sql`select set_config('app.closed_year_adjust', 'on', true)`.execute(ctx.tx)
   let { date } = entry
   let originalDate: string | null = null
   if (closed && date <= closed) {
@@ -107,6 +121,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
     .onConflict((c) => c.doNothing())
     .returning('id')
     .executeTakeFirst()
+  if (adjusting) await sql`select set_config('app.closed_year_adjust', '', true)`.execute(ctx.tx)
   if (!inserted) return null
   await ctx.tx
     .insertInto('ledger.line')
@@ -121,6 +136,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
         forBranchId: line.branchId ?? branchId,
         brandId: line.brandId ?? null,
         partyId: line.partyId ?? null,
+        forEntityId: line.entityId ?? null,
         // biome-ignore lint/complexity/useMathMinMax: reads as the debit column, beside the credit one
         debitFils: line.fils > 0 ? line.fils : 0,
         creditFils: line.fils < 0 ? -line.fils : 0,
@@ -150,20 +166,42 @@ export async function postDraft(
   )
 }
 
-/** Posts the opposite of an entry. An entry can be reversed once. */
-export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<string> {
+/** Held while a statement line is matched and while an entry is reversed, so that one sees the other. */
+export const MATCHING = 'ledger.matching'
+
+/**
+ * Posts the opposite of an entry. An entry can be reversed once. One that a line of the bank statement is matched to
+ * is reversed only when that is meant: the match is opened.
+ */
+export async function reverse(ctx: Ctx, entryId: string, date: string, unmatch = false): Promise<string> {
+  await ctx.lock(MATCHING)
   const entry = await ctx.tx
     .selectFrom('ledger.entry')
     .selectAll()
     .where('id', '=', entryId)
     .executeTakeFirst()
   if (!entry) throw notFound('Entry')
+  // Taking an accrual back is a reversal itself: reversing it would book the cost again.
+  if (entry.sourceType === 'accrual_back') throw conflict('already_reversed', 'This entry is a reversal')
   const lines = await ctx.tx
     .selectFrom('ledger.line')
     .selectAll()
     .where('entryId', '=', entryId)
     .orderBy('position')
     .execute()
+  const matched = await bankMatched(ctx, [entryId])
+  if (matched.length > 0) {
+    if (!unmatch) throw conflict('entry_matched', 'This is matched to the bank statement')
+    const bankLines = matched.map((m) => m.bankLineId)
+    await ctx.tx
+      .updateTable('ledger.bankLine')
+      .set({ matchedLineId: null })
+      .where('id', 'in', bankLines)
+      .execute()
+    for (const bankLineId of bankLines) {
+      await ctx.audit('ledger.bank_unmatched', { entity: 'bank_line', entityId: bankLineId })
+    }
+  }
   const id = await writeEntry(
     ctx,
     {
@@ -183,6 +221,7 @@ export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<
         branchId: l.forBranchId,
         brandId: l.brandId,
         partyId: l.partyId,
+        entityId: l.forEntityId,
       })),
     },
     true,
@@ -192,16 +231,29 @@ export async function reverse(ctx: Ctx, entryId: string, date: string): Promise<
   return id
 }
 
+/** The statement lines matched to any of these entries. */
+export async function bankMatched(ctx: Ctx, entryIds: readonly string[]) {
+  if (entryIds.length === 0) return []
+  return ctx.tx
+    .selectFrom('ledger.bankLine as b')
+    .innerJoin('ledger.line as l', 'l.id', 'b.matchedLineId')
+    .select(['b.id as bankLineId', 'l.entryId'])
+    .where('l.entryId', 'in', [...entryIds])
+    .execute()
+}
+
 export async function postManual(
   ctx: Ctx,
   input: {
     date: string
     branchId: string | null
     note: string
+    intoClosedYear?: boolean | undefined
     lines: { accountId: string; debitFils: number; creditFils: number }[]
   },
 ): Promise<void> {
   within(ctx, 'ledger.manage', input.branchId)
+  const adjusting = input.intoClosedYear === true && (await mayAdjust(ctx, input.date))
   const known = await ctx.tx
     .selectFrom('ledger.account')
     .select('id')
@@ -224,6 +276,7 @@ export async function postManual(
       lines: input.lines.map((l) => ({ accountId: l.accountId, fils: l.debitFils - l.creditFils })),
     },
     true,
+    adjusting,
   )
   if (!id) throw invalid('unbalanced', 'Debits and credits differ')
   await ctx.audit('ledger.entry_posted', { entity: 'entry', entityId: id, details: { note: input.note } })
@@ -256,6 +309,7 @@ export async function journal(
   const reversed = ids.length
     ? await ctx.tx.selectFrom('ledger.entry').select('reversesId').where('reversesId', 'in', ids).execute()
     : []
+  const matched = new Set((await bankMatched(ctx, ids)).map((m) => m.entryId))
   return {
     items: page.map((e) => ({
       id: e.id,
@@ -265,8 +319,10 @@ export async function journal(
       memo: e.memo as JournalEntry['memo'],
       note: e.note,
       sourceType: e.sourceType,
-      reversesId: e.reversesId,
+      // An accrual taken back says which entry it undoes, though only one entry may be its formal reversal.
+      reversesId: e.reversesId ?? (e.sourceType === 'accrual_back' ? e.sourceKey : null),
       reversed: reversed.some((r) => r.reversesId === e.id),
+      bankMatched: matched.has(e.id),
       lines: lines.filter((l) => l.entryId === e.id).map(({ entryId: _, ...l }) => l),
     })),
     nextCursor: rows.length > query.limit ? (page.at(-1)?.id ?? null) : null,
@@ -275,9 +331,10 @@ export async function journal(
 
 export async function getLock(ctx: Ctx) {
   const row = await ctx.tx
-    .selectFrom('ledger.periodLock')
-    .select(['through', 'lockedAt'])
-    .orderBy('through', 'desc')
+    .selectFrom('ledger.periodLock as l')
+    .select(['l.through', 'l.lockedAt'])
+    .where(heldStill)
+    .orderBy('l.through', 'desc')
     .limit(1)
     .executeTakeFirst()
   return { through: row?.through ?? null, lockedAt: row?.lockedAt ?? null }

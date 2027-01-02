@@ -1,4 +1,6 @@
 // Keeps promotion discounts in step with what is on each order.
+import { describeOrderingApprovals } from './application/approval-subjects.ts'
+import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import {
@@ -14,13 +16,28 @@ import { releaseDueTickets } from './application/kitchen.ts'
 import { issueOffer, releaseOffer } from './application/offers.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
-import { onSubstitutesChanged } from './application/substitutes.ts'
+import { onAllergensChanged, onSubstitutesChanged } from './application/substitutes.ts'
 import { alertWaitingTables } from './application/waiting.ts'
 import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
-/** The only file other modules may import from ordering. */
+export {
+  type AheadAllows,
+  type AheadOrderInput,
+  ageOfChoice,
+  aheadIdSeen,
+  aheadMenu,
+  aheadOrder,
+  aheadTiming,
+  aheadWaitsForId,
+  dropAheadLines,
+  moveAheadOrder,
+  payAheadOrder,
+  placeAheadOrder,
+  tellAheadAllergies,
+  withdrawAheadOrder,
+} from './application/ahead.ts'
 export {
   type AppOrderInput,
   type AppOrderPlaced,
@@ -31,15 +48,18 @@ export {
   orderProgress,
   placeAppOrder,
 } from './application/app-orders.ts'
+export { checkStake, orderStake } from './application/approval-subjects.ts'
 export { countAwaitingPayment } from './application/awaiting.ts'
 export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  guardSplit,
   type PaymentOptions,
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
+export { payOrderBy } from './application/expiry.ts'
 export {
   coversByDay,
   type ExportedOrder,
@@ -55,8 +75,11 @@ export {
   previewOrder,
   shopLink,
 } from './application/guest/chat-order.ts'
+export { linkToken, withLink } from './application/guest/links.ts'
 export { receiptToken } from './application/guest/receipt.ts'
 export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
+/** The only file other modules may import from ordering. */
+export { shopWays } from './application/guest/shop.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { historyDetail } from './application/history.ts'
 export { carryIdCheck } from './application/id-check.ts'
@@ -68,13 +91,20 @@ export {
   ticketsForPrint,
 } from './application/kitchen.ts'
 export { removeLine, setPrice } from './application/lines.ts'
-
+export {
+  addSettleGuard,
+  assertMaySettle,
+  type Gift,
+  type GiftWatcher,
+  onGiveAway,
+} from './application/money-rules.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
-export { onOrderChanged } from './application/shared.ts'
+export { onOrderChanged, partNotPaid } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
+export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
 export { branchOfHost, ownAddressPage } from './application/web-address.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
@@ -83,6 +113,8 @@ export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'
 export { leaveOffGuestMenus } from './infrastructure/guest-exclusions.ts'
 export { type MapService, setMapService } from './infrastructure/maps.ts'
 export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from './infrastructure/receipts.ts'
+
+describeOrderingApprovals()
 
 export const orderingModule: AppModule = {
   name: 'ordering',
@@ -99,6 +131,12 @@ export const orderingModule: AppModule = {
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
     on('reservations.noted', 'ordering.note_booking', noteBooking),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
+    on('catalog.allergens_changed', 'ordering.menu_allergens', (ctx, e) =>
+      onAllergensChanged(ctx, e.itemIds),
+    ),
+    on('sync.rows_arrived', 'ordering.menu_allergens_arrived', (ctx, { table, ids }) =>
+      table === 'catalog.item' ? onAllergensChanged(ctx, ids) : Promise.resolve(),
+    ),
     on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
       onSubstitutesChanged(ctx, e),
     ),
@@ -107,6 +145,12 @@ export const orderingModule: AppModule = {
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
   ],
   schedules: [
+    {
+      name: 'ordering.forget_stated_allergies',
+      every: { minutes: 60 },
+      each: 'branch',
+      run: forgetStatedAllergies,
+    },
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
     { name: 'ordering.waiting_tables', every: { minutes: 1 }, each: 'branch', run: alertWaitingTables },
     // Training shifts that ran out leave their orders behind.

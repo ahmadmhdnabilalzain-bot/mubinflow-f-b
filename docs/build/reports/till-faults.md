@@ -145,3 +145,25 @@ Not covered: a guest picked at the counter (not the cup name) is still forgotten
 | 11. Reports leave out the closing drop and the difference | Z, X, day report and the printed paper show what went to the safe at closing on its own line, the difference, and each reason. The drawer lines still add up to what should be in it | `closing.test.ts`, `payments.spec.ts` |
 | 25. "Opening float" on the Arabic Z report | No English words are stored beside a float; old rows are blanked when read | `closing.test.ts`, `payments.spec.ts` |
 | 26. A pass is "Gift card sold" | Called a prepaid pass in Payments, its Excel and the journal. The money is booked where it was. Journal entries already written keep their old wording | `closing.test.ts`, `payments.spec.ts` |
+
+## Audit 4
+
+| Fault | What changed | Proof |
+| --- | --- | --- |
+| A6. The day report looks short during an open shift | It says how much of what is expected sits in drawers not closed yet, on screen and on paper | `closing.test.ts`, `payments.spec.ts` "after midnight" EN and AR |
+| audit 3, 9 (the rest) | The date fields of the ledger and venue-pack pages start on the business day | `trading-day.test.ts` |
+
+Audit 3 faults 10, 11, 25 and 26 are in stage-5 through commit `b0728db3`; audit 4 was run before it was joined.
+
+## Busy night at the till
+
+| Request | What changed | Proof |
+| --- | --- | --- |
+| The number of a split payment is lost on reload | Kept in the browser with the bill until the payment is done, like the line keys | `payment-number.test.ts` |
+| A price change reaches an open till | A basket begun before keeps the old price until the cashier has seen both and said so; sending and holding wait | `prices-told.test.ts`, `till-speed.spec.ts` two screens |
+| Speed for a cashier | This hour's sellers first (a switch), search by number and first letters in both languages, repeat the last round, a sale by keyboard or scanner. Taps and seconds are in `docs/modules/ordering.md` | `dish-search.test.ts`, `till-speed.spec.ts` |
+| A waiter's folded menu | Tables, Calls and Till stay above the scrolling list; Calls is a page with the number waiting | `waiter-menu.spec.ts` EN and AR, failed before |
+
+Fault of my own, found by the full browser run and fixed: typing anywhere on the order screen went to the dish search, so a scanned scale label no longer added its dish (`devices.spec.ts`, both label tests).
+
+"Bills" in the last request is the Till page, where bills wait for money. Seconds were measured by a script, so they show what the screens allow, not how fast a person is. No real scanner was used.

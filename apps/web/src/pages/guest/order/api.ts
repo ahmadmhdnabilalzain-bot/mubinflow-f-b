@@ -3,6 +3,7 @@ import type {
   guestOrderingApi as Api,
   BodyInput,
   Endpoint,
+  PayLinkPage,
   phoneOrderApi as Phone,
   ResponseOf,
 } from '@mubinflow/contracts'
@@ -26,17 +27,36 @@ export interface Answer<T> {
   copy: boolean
 }
 
+declare global {
+  interface Window {
+    /** Asked for by the script in guest.html, before this file had arrived. */
+    mfEarly?: Record<string, Promise<Response> | undefined>
+  }
+}
+
+/** The answer already on its way, used once. */
+async function early(method: string, path: string): Promise<Response | null> {
+  const name = `${method} ${path}`
+  const asked = window.mfEarly?.[name]
+  if (!asked) return null
+  delete window.mfEarly?.[name]
+  // The body can be read only once, and the scan's answer is looked at above as well.
+  return asked.then((answer) => answer.clone()).catch(() => null)
+}
+
 async function request<T>(method: string, path: string, body?: unknown, key?: string): Promise<Answer<T>> {
   let response: Response
   try {
-    response = await fetch(`/api${path}`, {
-      method,
-      headers: {
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(method === 'GET' ? {} : { 'idempotency-key': key ?? newId() }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
+    response =
+      (await early(method, path)) ??
+      (await fetch(`/api${path}`, {
+        method,
+        headers: {
+          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(method === 'GET' ? {} : { 'idempotency-key': key ?? newId() }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }))
   } catch {
     throw new Refused(0, 'network')
   }
@@ -56,21 +76,34 @@ const post = async <T>(path: string, body?: unknown, key?: string) =>
 
 export const api = {
   scan: (code: string) => post<Out<'scan'>>('/guest/scan', { code }),
-  shopInfo: (branch: string) => get<Out<'shopInfo'>>(`/guest/shop/${encodeURIComponent(branch)}`),
+  shopInfo: (branch: string, brand: string | null) =>
+    get<Out<'shopInfo'>>(
+      `/guest/shop/${encodeURIComponent(branch)}${brand ? `?brand=${encodeURIComponent(brand)}` : ''}`,
+    ),
   shopStart: (branch: string, key: string | null) =>
     post<Out<'shopStart'>>(
       `/guest/shop/${encodeURIComponent(branch)}/start${key ? `?key=${encodeURIComponent(key)}` : ''}`,
     ),
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
-  menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
+  kioskBill: () => get<Out<'kioskBill'>>('/guest/kiosk/bill'),
+  kioskCard: () => post<Out<'kioskCard'>>('/guest/kiosk/card'),
+  menu: (brand: string | null) =>
+    request<Out<'menu'>>('GET', `/guest/menu${brand ? `?brand=${encodeURIComponent(brand)}` : ''}`),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
   send: (body: In<'send'>, key: string) => post<Out<'send'>>('/guest/orders', body, key),
+  allergies: (body: In<'allergies'>) => post<Out<'allergies'>>('/guest/allergies', body),
   checkOffer: (code: string) => post<Out<'checkOffer'>>('/guest/offer', { code }),
   tableCode: (code: string) => post<Out<'tableCode'>>('/guest/table-code', { code }),
   call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card') => post<Out<'call'>>('/guest/call', { kind }),
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  payLink: (token: string, payment: string | null) =>
+    get<PayLinkPage>(
+      `/public/pay-links/${encodeURIComponent(token)}${payment ? `?payment=${encodeURIComponent(payment)}` : ''}`,
+    ),
+  payLinkPay: (token: string, language: 'en' | 'ar') =>
+    post<{ payUrl: string }>(`/public/pay-links/${encodeURIComponent(token)}/pay`, { language }),
   bill: (token: string) => get<ResponseOf<typeof Phone.bill>>(`/guest/bill/${encodeURIComponent(token)}`),
   openBill: (token: string) =>
     post<ResponseOf<typeof Phone.openBill>>(`/guest/bill/${encodeURIComponent(token)}/open`),

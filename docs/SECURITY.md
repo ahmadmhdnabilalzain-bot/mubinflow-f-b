@@ -28,7 +28,7 @@ Weaknesses still open are described by their effect, without the way to use them
 | Thief of a tablet | A paired device | Without a PIN: the staff list of that Branch and nothing else. PINs are counted. The owner disconnects the device |
 | Owner of a hacked venue server | That Company's shared records, its key | Cannot reach another Company. Cannot write the cloud's own records or another Branch's. Files from it are only ever saved, never run. A replaced server can only deliver what it had not sent |
 | Somebody else's software | An API key | One Branch, only the rights ticked, 120 requests a minute, every call logged, stopped at once from the settings. The key is kept as a fingerprint |
-| Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
+| Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing. A payment company that signs nothing is asked about the payment instead |
 
 ## If something goes wrong
 
@@ -153,6 +153,28 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 58 | A restore that failed half way could leave unpacked private files in the backup folder | Low | |
 | 59 | Renewing a subscription with another sale's payment number showed that card's code, also to a cashier | Critical | `payments/subscriptions` |
 | 60 | Pausing and resuming a pass lifted a card company's hold on it | High | `payments/subscriptions` |
+| 61 | A payment page the company cannot close was forgotten, and money paid on it later was never recorded | High | `payments/outsider` |
+| 62 | A venue server could put its own content on a payment page that the cloud shows | High | `payments/outsider` |
+| 63 | Knowing a payment's number was enough to be sent to the guest's private page | High | `payments/outsider` |
+| 64 | Anybody could make the server call a payment company, holding a database connection each time | High | `payments/outsider` |
+| 65 | With a card machine connected, a cashier could mark a card as paid that the machine had not approved | High | `payments/outsider` |
+| 66 | "Paid" without an amount was booked in full | Medium | `payments/outsider` |
+| 67 | Test keys on a live system let test cards close real bills | Medium | `payments/outsider` |
+| 68 | One company that did not answer could stop the check on all other payments of a branch | Medium | |
+| 69 | A key typed with a line break could reach the log, and a redirect was followed with keys | Low | `payments/outsider` |
+| 70 | A guest's move to a dearer or prepaid table started no deadline to pay, so the table stayed held unpaid | High | `reservations/layout-booking` |
+| 71 | Moving to a dearer table on an event night kept the cheaper table's minimum spend | High | `reservations/layout-booking` |
+| 72 | A card machine in its maker's test mode marked real bills paid on a live system | High | `test/security/devices` |
+| 73 | A few table holds for any day stopped everybody holding a table, and large parties held several times as much | Medium | `reservations/layout-booking` |
+| 74 | With no ceiling set by the seller, a new company could set its own limit on the seller's AI key | Medium | `platform/ai` |
+| 75 | One person could take cash to the bank and also confirm it arrived, with somebody else able to check | Medium | `payments/till` |
+| 76 | A bill changed after printing did not say on the new paper that the old one no longer counts | Low | `test/offer-to-bill` |
+| 77 | A hotel package was billed for dishes ordered outside its hours | Medium | `segments/package-limits` |
+| 78 | Nightly pause and resume stretched a month of a plan; a pause now has a shortest length and a limit a year | Medium | `payments/subscriptions` |
+| 79 | A till could put the tip of the guest before on the next bill without asking | High | `e2e/devices` |
+| 80 | Whoever asked for a remote approval could choose the sum the manager saw | High | `test/security/approvals` |
+| 81 | Food paid ahead could be refunded against the venue's refund rule | High | `reservations/order-ahead` |
+| 82 | With extra server processes, guest codes, links and gift cards failed on all but one, and restore or update left them selling | Medium | |
 
 ## Open
 
@@ -185,14 +207,30 @@ Decisions for the owner, and work for other packages.
 - The words beside a request for approval (table, bill number) come from the asking screen; the amount, percentage and
   reason shown under them come from the request itself, and the yes holds for that request only.
 - The limit on past reports covers the period of a report, not every list that pages back through old sales.
-- One person who may confirm bank deposits can also record the one they confirm.
 
-- A waiter may type a discount code also after the bill was printed. It is written down and marks the bill changed; no
-  manager is asked.
-- A hotel package's hours are checked against when the table was opened, not when each dish was ordered.
 
-- Pausing a pass late one day and resuming it the next gives that day back, so nightly pauses stretch the month. The
-  number of uses stays the same.
+
+**Paying online and at the table** (found in review, not yet corrected)
+- A bill can be paid on a guest's phone and at the till at nearly the same time. The second payment is shown to staff
+  as a doubt and has to be given back by hand.
+- Saying "declined" at the till frees the bill before the card machine has confirmed the cancel.
+- One card machine driver can say "declined" after a lost answer, when it does not know.
+- A bill's code from an earlier visit still shows that bill, without letting it be paid.
+- Holding a bill by opening payment pages is limited but possible; staff close the pages.
+- Most drivers do not compare our own reference in the company's answer. Two companies' test and message formats could
+  not be confirmed and need a real account: check them before relying on them.
+- With test keys a live system takes no guest's money, so a full trial payment can only be made outside production.
+
+- Made-up phone numbers can book out a night online, and a deposit asked by a deposit rule has no deadline to pay.
+- A table marked "by phone" can still be given to an online booking that did not choose a table.
+- A web booking counts against whoever owns the number given, which is not proven.
+
+- Extra server processes are off unless switched on. Rate limits count per process, so they are looser with several.
+- A venue's public page name is free for others the moment it is changed, and printed codes still point at it.
+- Unpaid online ticket orders under made-up numbers can hold all places for about half an hour. Cancelling a night does
+  not refund its online tickets by itself.
+- A guest who orders food ahead again before the first payment is confirmed can pay twice; staff see the second as a
+  doubt.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

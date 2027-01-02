@@ -1,11 +1,19 @@
 import { DepositRule, type Reservation } from '@mubinflow/contracts'
 import type { Selectable } from 'kysely'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
+import type { SpendTerms } from '../domain/spend.ts'
 
 export type Row = Selectable<ReservationsReservation>
 
 export const termsOf = (r: Pick<Row, 'depositTerms'>): DepositRule | null =>
   r.depositTerms ? DepositRule.parse(r.depositTerms) : null
+
+export const spendOf = (r: Pick<Row, 'spendTerms'>): SpendTerms | null =>
+  (r.spendTerms as SpendTerms | null) ?? null
+
+/** How long before arriving a cancellation still costs nothing, by what this party agreed. */
+export const lateHours = (r: Pick<Row, 'spendTerms' | 'depositTerms'>): number | undefined =>
+  spendOf(r)?.lateCancelHours ?? termsOf(r)?.lateCancelHours
 
 export const toReservation = (
   r: Row,
@@ -22,6 +30,7 @@ export const toReservation = (
   channelName: r.channelName,
   name: r.name,
   phone: r.phone,
+  email: r.email,
   language: r.language as Reservation['language'],
   guestId: r.guestId,
   notes: r.notes,
@@ -36,6 +45,11 @@ export const toReservation = (
   blocked: about.blocked ?? false,
   noShowFeeFils: r.noShowFeeFils,
   overbooked: r.overbooked,
+  minSpendFils: Number(r.minSpendFils),
+  aheadFils: Number(r.aheadFils),
+  ahead: r.aheadOrderId !== null,
+  chosenByGuest: r.chosenByGuest,
+  payBy: r.payBy,
   lateMinutes: r.lateMinutes,
   quotedMinutes: r.quotedMinutes,
   cancelReason: r.cancelReason,

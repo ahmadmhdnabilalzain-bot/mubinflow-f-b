@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { columnLabel, guessColumns } from '@/features/catalog/columns'
+import { MenuReadingCard } from '@/features/catalog/menu-reading'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -139,6 +140,7 @@ export default function MenuImportPage() {
             </p>
           )}
         </Card>
+        <MenuReadingCard brandId={brandId} menuId={menuId} />
         {sheet && rows.length > 0 && (
           <Card title={t('import.match_step')}>
             <p className="mb-4 text-ink-soft">{t('import.match_hint', { count: rows.length })}</p>

@@ -3,6 +3,9 @@
 **Does:** double entry posted from events, chart of accounts, closed periods and a guided month end, profit today, week and month, statements per branch, expenses, repeating costs, equipment, loans, supplier payments and cheques, customers who pay later, bank matching, 13 week cash flow, budget, corporate tax paper, export for outside accountants.
 
 **Decisions**
+
+- The financial year ends in the month the company names. Reports split there: income and costs count from the year's first day, and earlier years' result stands on 3100. No closing entries are stored: the year page shows the closing entry worked out from the books, so a late or late-synced entry corrects the carried figure by itself and exports hold nothing twice.
+- Closing a year locks the books to its last day. It can be opened again until it is marked filed. Someone with `ledger.adjust_closed` can post a correction into a closed, unfiled year.
 - The database refuses unbalanced or changed entries. Corrections are reversing entries.
 - Each source is posted once: unique on company, source type and source key. An invoice payment and `payments.captured` share the key.
 - A late event for a closed day is booked on the first open day. A person is refused.
@@ -12,6 +15,18 @@
 - Equipment is written off monthly in even shares down to what it is expected to be worth. Month bought counts in full. Selling books the gain or loss and VAT, with a printed tax invoice; the VAT return hears of it by `ledger.asset_sold`.
 - A change of the tax number mid-agreement: months still to come share what the cheques really leave, so nothing stays "paid in advance".
 - Loans: interest is a twelfth of the yearly rate on what is owed. What the bank really charged can be typed over it.
+
+## Bank statement
+
+- Statements are imported as files. There is no live feed from the bank: that needs an account with a licensed open-finance provider, which this product does not have.
+- Card and delivery-app payouts are recorded in their own modules (`payments`, `channels`); the books post them to the bank, and the statement line is matched to that entry. Where the line names the company that paid, its payout is suggested first. Incoming money that fits nothing, while payouts are still on the way, points to the two payout pages.
+- One statement line matches one entry. A deposit that covers two separately recorded payouts cannot be matched to both.
+- A matched expense is cancelled only on confirmation, which opens the match.
+
+## Month end and reversals
+
+- The month is not ready until someone has said what was used and not billed yet (`accruals.ts`): booked on the month's last day against account 2030 and reversed on the next 1st, without VAT. A branch answers a month once; a second sending returns the first. "Take them back" undoes a month's accruals in full and asks again. The "Close the books" tab asks the same of the month its range ends in; the endpoint itself does not require it.
+- Every reversal goes through `reverse()`: an entry matched to the bank statement needs confirming and frees the line. Reversed entries and their reversals are offered to no statement line. Reversing an expense's entry cancels the expense.
 
 ## Customers who pay later
 
@@ -24,6 +39,7 @@
 - A company cheque is recorded under the account. "Record a cheque received" on the cheques tab is for cheques without an account.
 
 **With a server in the venue**
+
 - The books are kept in the cloud. The venue records its own branch's expenses and posts its own events. Everything else is cloud only.
 - A journal line has `for_branch_id`, not `branch_id`: it goes where its entry goes, so salaries never reach a venue.
 - Standard accounts have the same ids on every server (`platform.stable_id`).
@@ -31,6 +47,7 @@
 - A late sale for closed days is booked on its own date when the venue did not know of the closing.
 
 **Open**
+
 - Loans have a fixed rate. A changed rate: repay and enter it again.
 - A bounced supplier or account cheque has no bank fee field; record it as an expense.
 - A receipt in advance, more than is owed, is refused.

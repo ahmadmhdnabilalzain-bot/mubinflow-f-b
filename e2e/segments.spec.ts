@@ -531,7 +531,7 @@ for (const lang of ['en', 'ar'] as const) {
             latte: /^لاتيه/,
             cup: 'الاسم على الكوب',
             find: 'البحث عن ضيف',
-            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            search: 'الهاتف أو الاسم أو رقم الضيف الدائم',
             name: 'الاسم',
             phone: 'الهاتف',
             save: 'إضافة هذا الضيف',
@@ -591,4 +591,38 @@ test('a restaurant lets its private room and invoices the party', async ({ page 
   await expect(page.getByRole('heading', { name: 'Quotation 1, version 1' })).toBeVisible()
   await goodEverywhere(page, url, { en: 'Engagement', ar: 'Engagement' })
   await page.screenshot({ path: '.data/shots/private-event-ar.png', fullPage: true })
+})
+
+test('a day pass whose answer got lost is the same booking after loading anew', async ({ page, browser }) => {
+  const { company, menu } = await venue(page, ['beach_club'])
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' }, branchId: company.branchId })
+  await page.goto('/beach')
+  await page.getByLabel('Add a day pass to sell online').selectOption(menu.items.latte)
+  await expect(button(page, 'Remove all day passes (1)')).toBeVisible()
+  await page.getByLabel('Guests can book online').click()
+  await expect(page.getByRole('link', { name: /beach-book/ })).toBeVisible()
+
+  const phone = await (await browser.newContext({ viewport: PHONE })).newPage()
+  // The venue takes the booking, and the first answer never reaches the phone.
+  const sent: string[] = []
+  await phone.route('**/api/public/segments/beach/**', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    sent.push(route.request().postDataJSON().requestId)
+    await route.fetch()
+    if (sent.length === 1) await route.abort()
+    else await route.continue()
+  })
+  const book = async () => {
+    await phone.goto(`/beach-book/${company.branchId}`)
+    await phone.getByRole('button', { name: /^Latte/ }).click()
+    await phone.getByLabel('Name', { exact: true }).fill('Dana')
+    await phone.getByLabel('Phone').fill('0501234567')
+    await phone.getByRole('button', { name: 'Pay and book' }).click()
+  }
+  await book()
+  await expect.poll(() => sent.length).toBe(1)
+  await expect(phone.getByRole('alert')).toBeVisible()
+  await book()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toBe(sent[0])
 })

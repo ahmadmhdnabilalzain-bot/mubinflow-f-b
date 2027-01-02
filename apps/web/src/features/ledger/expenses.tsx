@@ -133,11 +133,14 @@ export function Expenses() {
         onClose={() => setCancelling(null)}
         onConfirm={() => {
           if (!cancelling) return
-          cancel.mutate({ params: { id: cancelling.id } }, { onError: (e) => toast('error', errorText(e)) })
+          cancel.mutate(
+            { params: { id: cancelling.id }, ...(cancelling.bankMatched ? { body: { unmatch: true } } : {}) },
+            { onError: (e) => toast('error', errorText(e)) },
+          )
         }}
         title={t('expenses.cancel_title')}
-        body={t('expenses.cancel_body')}
-        action={t('expenses.cancel')}
+        body={t(cancelling?.bankMatched ? 'expenses.cancel_matched' : 'expenses.cancel_body')}
+        action={t('expenses.cancel_action')}
         busy={cancel.isPending}
       />
     </div>

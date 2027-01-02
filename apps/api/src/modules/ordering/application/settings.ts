@@ -15,6 +15,7 @@ const DEFAULTS: OrderingSettings = {
   busyTickets: 0,
   lockAfterMinutes: 0,
   favouriteItemIds: [],
+  popularThisHour: false,
   billWaitMinutes: 10,
   recipeCards: false,
   cookTogether: false,

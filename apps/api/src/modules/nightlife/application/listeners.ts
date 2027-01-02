@@ -1,27 +1,44 @@
+import { addDays, businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
 import { remainingSpend } from '../domain/rules.ts'
+import { isNightVenue } from './shared.ts'
 import { releaseTabHold } from './tabs.ts'
 import { spentOn } from './vip.ts'
 
-const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
+/** A bill settled after closing or the next morning belongs to the night it was served in. */
+async function nightServed(
+  ctx: Ctx,
+  document: { orderId: string | null; businessDay: string },
+): Promise<string> {
+  if (!document.orderId) return document.businessDay
+  const { openedAt } = await orderView(ctx, document.orderId)
+  const { closingHour } = await getBranch(ctx, ctx.branch)
+  const opened = businessDay(new Date(openedAt), closingHour)
+  // Only the night just before: a pre-order taken days ahead belongs to the day it is sold.
+  return opened === addDays(document.businessDay, -1) ? opened : document.businessDay
+}
 
 /** Keeps the night's takings for the profit of a night. Credit notes count the other way. */
 export async function noteDocument(
   ctx: Ctx,
-  document: { id: string; businessDay: string; totals: { netFils: number; serviceChargeFils: number } },
+  document: {
+    id: string
+    orderId: string | null
+    businessDay: string
+    totals: { netFils: number; serviceChargeFils: number }
+  },
   sign: 1 | -1,
 ): Promise<void> {
-  const branch = await getBranch(ctx, ctx.branch)
-  if (!branch.venueTypes.some((v) => NIGHT_VENUES.has(v))) return
+  if (!(await isNightVenue(ctx))) return
   await ctx.tx
     .insertInto('nightlife.nightSale')
     .values({
       id: ctx.newId(),
       companyId: ctx.companyId,
       branchId: ctx.branch,
-      businessDate: document.businessDay,
+      businessDate: await nightServed(ctx, document),
       documentId: document.id,
       netFils: sign * (document.totals.netFils + document.totals.serviceChargeFils),
     })
@@ -34,7 +51,7 @@ export async function noteDocument(
 async function noteDoorBill(ctx: Ctx, orderId: string, paid: boolean): Promise<void> {
   const bill = await ctx.tx
     .selectFrom('nightlife.doorBill')
-    .select(['id', 'eventId'])
+    .select(['id', 'eventId', 'entryId'])
     .where('orderId', '=', orderId)
     .where('paidAt', 'is', null)
     .executeTakeFirst()
@@ -47,6 +64,15 @@ async function noteDoorBill(ctx: Ctx, orderId: string, paid: boolean): Promise<v
       .execute()
   } else {
     await ctx.tx.deleteFrom('nightlife.doorBill').where('id', '=', bill.id).execute()
+    // A ticket a guest did not pay for gives its places back.
+    if (bill.entryId) {
+      await ctx.tx
+        .updateTable('nightlife.listEntry')
+        .set({ status: 'cancelled' })
+        .where('id', '=', bill.entryId)
+        .where('requestId', 'is not', null)
+        .execute()
+    }
   }
   await ctx.live('nightlife', { id: bill.eventId })
 }
@@ -89,5 +115,26 @@ export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): P
       dedupeKey: `nightlife.shortfall:${booking.id}`,
     })
   }
-  await ctx.live('nightlife', { id: booking.eventId })
+  await ctx.live('nightlife', { id: booking.eventId ?? undefined })
+}
+
+/** A ticket whose whole price was given back no longer opens the door. */
+export async function voidRefunded(
+  ctx: Ctx,
+  note: { orderId: string | null; totals: { totalFils: number } },
+): Promise<void> {
+  if (!note.orderId) return
+  const bill = await ctx.tx
+    .selectFrom('nightlife.doorBill')
+    .select(['entryId', 'eventId', 'amountFils'])
+    .where('orderId', '=', note.orderId)
+    .where('kind', '=', 'ticket')
+    .executeTakeFirst()
+  if (!bill?.entryId || note.totals.totalFils < bill.amountFils) return
+  await ctx.tx
+    .updateTable('nightlife.listEntry')
+    .set({ status: 'cancelled' })
+    .where('id', '=', bill.entryId)
+    .execute()
+  await ctx.live('nightlife', { id: bill.eventId })
 }

@@ -4,7 +4,7 @@ import { GuestPage } from '@/features/guests/guest-chrome'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, QueryView, useErrorText } from '@/shared/ui'
+import { AddToWallet, Button, QueryView, useErrorText } from '@/shared/ui'
 
 /** The guest's own link: what is left this month, and the ways to pause or end it. */
 export default function MealPlanPage() {
@@ -14,6 +14,10 @@ export default function MealPlanPage() {
   const errorText = useErrorText('guests')
   const { token = '' } = useParams()
   const mine = useApi(guestsApi.mySubscription, { params: { token } })
+  const wallet = useApi(guestsApi.myPlanWallet, {
+    params: { token },
+    enabled: Boolean(mine.data) && mine.data?.status !== 'ended',
+  })
   const change = useAction(guestsApi.changeSubscription, { onDone: () => mine.refetch() })
   const act = (action: 'pause' | 'resume' | 'end') => change.mutate({ params: { token }, body: { action } })
   return (
@@ -26,6 +30,7 @@ export default function MealPlanPage() {
             <p>{s.name}</p>
             <p className="text-lg font-semibold">{t('meal.uses_left', { count: s.usesLeft })}</p>
             <p>{t(`meal.status_${s.status}`, { date: format.date(s.periodEnd) })}</p>
+            {s.status !== 'ended' && <AddToWallet links={wallet.data} file="pass" />}
             {s.status === 'active' && (
               <Button size="lg" variant="secondary" busy={change.isPending} onClick={() => act('pause')}>
                 {t('meal.pause')}

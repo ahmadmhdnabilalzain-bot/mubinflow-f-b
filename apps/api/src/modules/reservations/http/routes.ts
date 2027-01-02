@@ -1,5 +1,7 @@
 import { reservationsApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { bookingShortfall, bookingSpend } from '../../nightlife/index.ts'
+import { aheadOfBooking, cannotServe, idSeen } from '../application/ahead.ts'
 import {
   addToWaitlist,
   availability,
@@ -13,11 +15,19 @@ import { listChannels, practiceBooking, replaceChannelSecret, saveChannel } from
 import { hostDay, report } from '../application/host.ts'
 import {
   manageLink,
+  myAllergies,
   myBooking,
   myCancel,
   myChange,
   myDeposit,
+  myOrderAhead,
+  myOrderSend,
+  myOrderTime,
+  myWallet,
   onlineBook,
+  onlineCalendar,
+  onlineHold,
+  onlinePlan,
   onlineTimes,
   venue,
 } from '../application/public.ts'
@@ -40,6 +50,13 @@ export function reservationsRoutes(implement: Implement): void {
   implement(api.guestLink, async (ctx, { params }) => ({ url: await manageLink(ctx, params.id) }))
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
   implement(api.addToWaitlist, (ctx, { body }) => addToWaitlist(ctx, body))
+  implement(api.aheadOfBooking, (ctx, { params }) => aheadOfBooking(ctx, params.id))
+  implement(api.aheadIdSeen, (ctx, { params, body }) => idSeen(ctx, params.id, body.document))
+  implement(api.aheadCannotServe, (ctx, { params, body }) => cannotServe(ctx, params.id, body))
+  implement(api.orderSpend, async (ctx, { params }) => ({ spend: await bookingSpend(ctx, params.id) }))
+  implement(api.shortfall, (ctx, { params, body }) =>
+    bookingShortfall(ctx, params.id, body.action, body.reason),
+  )
   implement(api.getRules, getRules)
   implement(api.saveRules, (ctx, { body }) => saveRules(ctx, body))
   implement(api.channels, (ctx) => listChannels(ctx))
@@ -50,9 +67,17 @@ export function reservationsRoutes(implement: Implement): void {
 
   implement.public(api.venue, (ctx, { params }) => venue(ctx, params.branchId))
   implement.public(api.onlineTimes, (ctx, { params, query }) => onlineTimes(ctx, params.branchId, query))
+  implement.public(api.onlineDays, (ctx, { params, query }) => onlineCalendar(ctx, params.branchId, query))
+  implement.public(api.onlinePlan, (ctx, { params, query }) => onlinePlan(ctx, params.branchId, query))
+  implement.public(api.onlineHold, (ctx, { params, body }) => onlineHold(ctx, params.branchId, body))
   implement.public(api.onlineBook, (ctx, { params, body }) => onlineBook(ctx, params.branchId, body))
   implement.public(api.myBooking, (ctx, { params }) => myBooking(ctx, params.token))
   implement.public(api.myChange, (ctx, { params, body }) => myChange(ctx, params.token, body))
-  implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
+  implement.public(api.myAllergies, (ctx, { params, body }) => myAllergies(ctx, params.token, body))
+  implement.public(api.myOrderAhead, (ctx, { params }) => myOrderAhead(ctx, params.token))
+  implement.public(api.myOrderSend, (ctx, { params, body }) => myOrderSend(ctx, params.token, body))
+  implement.public(api.myOrderTime, (ctx, { params, body }) => myOrderTime(ctx, params.token, body))
+  implement.public(api.myCancel, (ctx, { params, body }) => myCancel(ctx, params.token, body))
   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
+  implement.public(api.myWallet, (ctx, { params }) => myWallet(ctx, params.token))
 }

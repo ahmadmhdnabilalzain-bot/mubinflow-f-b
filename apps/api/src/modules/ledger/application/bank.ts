@@ -1,9 +1,10 @@
 import type { Bank, BankRow, Suggestion } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { fingerprints, suggest } from '../domain/bank.ts'
 import { accountIds, within } from './accounts.ts'
-import { writeEntry } from './journal.ts'
+import { MATCHING, writeEntry } from './journal.ts'
 import { settleCheque } from './payables.ts'
 
 export async function importBank(ctx: Ctx, rows: BankRow[]): Promise<{ added: number; known: number }> {
@@ -36,13 +37,20 @@ export async function importBank(ctx: Ctx, rows: BankRow[]): Promise<{ added: nu
 /** Movements of the bank account in the books, and whether a statement line already claims each. */
 async function bankMovements(ctx: Ctx) {
   const ids = await accountIds(ctx)
-  return ctx.tx
-    .selectFrom('ledger.line as l')
-    .innerJoin('ledger.entry as e', 'e.id', 'l.entryId')
-    .leftJoin('ledger.bankLine as b', 'b.matchedLineId', 'l.id')
-    .select(['l.id', 'l.date', 'l.debitFils', 'l.creditFils', 'e.memoKey', 'e.memo', 'b.id as bankLineId'])
-    .where('l.accountId', '=', ids.bank)
-    .execute()
+  return (
+    ctx.tx
+      .selectFrom('ledger.line as l')
+      .innerJoin('ledger.entry as e', 'e.id', 'l.entryId')
+      .leftJoin('ledger.bankLine as b', 'b.matchedLineId', 'l.id')
+      .select(['l.id', 'l.date', 'l.debitFils', 'l.creditFils', 'e.memoKey', 'e.memo', 'b.id as bankLineId'])
+      // A reversed entry and its reversal are money that never moved: neither is ever on a statement.
+      .select(
+        sql<boolean>`e.reverses_id is not null
+        or exists (select 1 from ledger.entry r where r.reverses_id = e.id)`.as('undone'),
+      )
+      .where('l.accountId', '=', ids.bank)
+      .execute()
+  )
 }
 
 export async function bank(ctx: Ctx): Promise<Bank> {
@@ -62,7 +70,7 @@ export async function bank(ctx: Ctx): Promise<Bank> {
     .execute()
   const candidates = [
     ...movements
-      .filter((m) => !m.bankLineId)
+      .filter((m) => !m.bankLineId && !m.undone)
       .map((m) => ({
         kind: 'entry' as const,
         id: m.id,
@@ -70,7 +78,8 @@ export async function bank(ctx: Ctx): Promise<Bank> {
         memoKey: m.memoKey,
         memo: m.memo as Suggestion['memo'],
         amountFils: m.debitFils - m.creditFils,
-        hint: null as string | null,
+        // A statement usually names who paid: their payout comes first among equal amounts.
+        hint: typeof m.memo === 'object' && m.memo && 'provider' in m.memo ? String(m.memo.provider) : null,
       })),
     ...cheques.map((c) => ({
       kind: 'cheque' as const,
@@ -84,22 +93,46 @@ export async function bank(ctx: Ctx): Promise<Bank> {
   ]
   const booksFils = movements.reduce((s, m) => s + m.debitFils - m.creditFils, 0)
   const since = lines.at(-1)?.date
+  const onTheWay = (await onTheWayFils(ctx)) > 0
+  const alone = movements.filter((m) => !m.bankLineId && !m.undone && since && m.date >= since)
   return {
-    lines: lines.map((l) => ({
-      id: l.id,
-      date: l.date,
-      description: l.description,
-      reference: l.reference,
-      amountFils: l.amountFils,
-      matched: !!l.matchedLineId,
-      suggestions: l.matchedLineId ? [] : suggest(l, candidates).map(({ hint: _, ...s }) => s),
-    })),
+    lines: lines.map((l) => {
+      const suggestions = l.matchedLineId ? [] : suggest(l, candidates).map(({ hint: _, ...s }) => s)
+      return {
+        id: l.id,
+        date: l.date,
+        description: l.description,
+        reference: l.reference,
+        amountFils: l.amountFils,
+        matched: !!l.matchedLineId,
+        suggestions,
+        maybePayout: onTheWay && !l.matchedLineId && l.amountFils > 0 && suggestions.length === 0,
+      }
+    }),
     booksFils,
-    notOnStatementFils: movements
-      .filter((m) => !m.bankLineId && since && m.date >= since)
-      .reduce((s, m) => s + m.debitFils - m.creditFils, 0),
+    notOnStatementFils: alone.reduce((s, m) => s + m.debitFils - m.creditFils, 0),
+    notOnStatement: alone
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((m) => ({
+        id: m.id,
+        date: m.date,
+        memoKey: m.memoKey,
+        memo: m.memo as Suggestion['memo'],
+        amountFils: m.debitFils - m.creditFils,
+      })),
     notInBooksFils: lines.filter((l) => !l.matchedLineId).reduce((s, l) => s + l.amountFils, 0),
   }
+}
+
+/** Card, online and delivery-app money that is taken and not yet paid out. */
+async function onTheWayFils(ctx: Ctx): Promise<number> {
+  const ids = await accountIds(ctx)
+  const { fils } = await ctx.tx
+    .selectFrom('ledger.line')
+    .select((eb) => eb.fn.sum<string>(eb('debitFils', '-', eb.ref('creditFils'))).as('fils'))
+    .where('accountId', 'in', [ids.card_clearing, ids.online_clearing, ids.aggregator_receivable])
+    .executeTakeFirstOrThrow()
+  return Number(fils ?? 0)
 }
 
 async function lockedLine(ctx: Ctx, id: string) {
@@ -121,6 +154,7 @@ export async function matchBankLine(
     | { kind: 'new'; accountId: string; branchId: string | null },
 ): Promise<void> {
   within(ctx, 'ledger.manage', null)
+  await ctx.lock(MATCHING)
   const line = await lockedLine(ctx, id)
   if (line.matchedLineId) throw conflict('already_matched', 'This line is already matched')
   const ids = await accountIds(ctx)
@@ -177,6 +211,7 @@ export async function matchBankLine(
   if (movement.debitFils - movement.creditFils !== line.amountFils) {
     throw invalid('amount_differs', 'The amounts differ')
   }
+  if (movement.undone) throw conflict('already_reversed', 'This entry was reversed')
   await ctx.tx.updateTable('ledger.bankLine').set({ matchedLineId: target }).where('id', '=', id).execute()
   await ctx.live('ledger', { branchId: null })
 }

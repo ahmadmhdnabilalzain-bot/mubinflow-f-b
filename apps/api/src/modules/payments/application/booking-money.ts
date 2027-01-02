@@ -1,11 +1,12 @@
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError, conflict } from '../../../platform/errors.ts'
-import { feeProfile, issueInvoice } from '../../tax/index.ts'
+import { feeProfile, getInvoice, issueInvoice } from '../../tax/index.ts'
 import { activeAccount } from './account.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
 import { bookMoney } from './money.ts'
 import { onlinePayment, startOnlinePayment } from './online.ts'
+import { creditInvoice } from './owed-refunds.ts'
 import { returnOnlineDeposit } from './refunds.ts'
 
 /** The money of a booking: its deposit, and the fee the guest agreed to. */
@@ -81,26 +82,68 @@ async function heldFor(ctx: Ctx, reservationId: string) {
   return mine()
 }
 
+/** The reason on the refunds of a fee that was undone: such a fee may be taken again. */
+const BROUGHT_BACK = 'Booking brought back'
+
+/**
+ * The bills a booking's fee was kept on. A bill has one invoice, so each time more is kept it is under its own number,
+ * worked out from all that was kept until then.
+ */
+async function feeBills(ctx: Ctx, reservationId: string) {
+  const bills: { billId: string; invoiceIds: string[] }[] = []
+  let kept = 0
+  let undone = 0
+  let billId = reservationId
+  for (;;) {
+    const rows = await ctx.tx
+      .selectFrom('payments.payment')
+      .select(['id', 'amountFils', 'invoiceId'])
+      .where('checkId', '=', billId)
+      .where('method', '=', 'deposit')
+      .execute()
+    if (rows.length === 0) return { bills, billId, kept, undone }
+    const back = await ctx.tx
+      .selectFrom('payments.refund')
+      .select('amountFils')
+      .where(
+        'paymentId',
+        'in',
+        rows.map((r) => r.id),
+      )
+      .where('reason', '=', BROUGHT_BACK)
+      .execute()
+    kept += rows.reduce((sum, r) => sum + r.amountFils, 0)
+    undone += back.reduce((sum, r) => sum + r.amountFils, 0)
+    bills.push({ billId, invoiceIds: [...new Set(rows.flatMap((r) => (r.invoiceId ? [r.invoiceId] : [])))] })
+    billId = await stableId(ctx, reservationId, 'fee-bill', String(kept))
+  }
+}
+
+/** A party brought back was not a no-show after all: the fee is credited and its money is on the deposit again. */
+export async function undoBookingFee(ctx: Ctx, reservationId: string): Promise<void> {
+  await ctx.lock(`payments.booking:${reservationId}`)
+  for (const { invoiceIds } of (await feeBills(ctx, reservationId)).bills) {
+    for (const invoiceId of invoiceIds) {
+      // Given back already by somebody: nothing is left to credit.
+      const { left } = await getInvoice(ctx, invoiceId)
+      if (Object.values(left).every((qty) => qty <= 0)) continue
+      await creditInvoice(ctx, invoiceId, {
+        refundId: await stableId(ctx, reservationId, 'undo-fee', invoiceId),
+        reason: BROUGHT_BACK,
+      })
+    }
+  }
+}
+
 /** Keeps the fee out of the deposits of a booking, with a tax invoice. Says what was kept. */
 async function keepFee(
   ctx: Ctx,
   input: { reservationId: string; feeFils: number; vat: boolean; name: string },
 ): Promise<number> {
-  // What was kept before, also if the fee's invoice was given back since: it is not taken a second time. A bill has
-  // one invoice, so each time more is kept it is under its own number, worked out from what was kept until then.
-  let before = 0
-  let billId = input.reservationId
-  for (;;) {
-    const { fils } = await ctx.tx
-      .selectFrom('payments.payment')
-      .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
-      .where('checkId', '=', billId)
-      .where('method', '=', 'deposit')
-      .executeTakeFirstOrThrow()
-    if (fils === 0) break
-    before += fils
-    billId = await stableId(ctx, input.reservationId, 'fee-bill', String(before))
-  }
+  // What was kept before, also if the fee's invoice was given back since: it is not taken a second time. Only a fee
+  // undone by bringing the booking back can be taken again.
+  const { billId, kept: ever, undone } = await feeBills(ctx, input.reservationId)
+  const before = ever - undone
   if (before >= input.feeFils) return input.feeFils
   const held = (await heldFor(ctx, input.reservationId)).reverse()
   const parts: { paymentId: string; depositId: string; fils: number }[] = []
@@ -108,7 +151,7 @@ async function keepFee(
   for (const deposit of held) {
     const fils = Math.min(left, deposit.leftFils)
     if (fils <= 0) continue
-    const paymentId = await stableId(ctx, input.reservationId, 'fee', deposit.id, String(before))
+    const paymentId = await stableId(ctx, input.reservationId, 'fee', deposit.id, String(ever))
     parts.push({ paymentId, depositId: deposit.id, fils })
     left -= fils
   }
@@ -186,6 +229,15 @@ async function keepFee(
   return before + kept
 }
 
+async function givenBack(ctx: Ctx, depositId: string): Promise<number> {
+  const { fils } = await ctx.tx
+    .selectFrom('payments.refund')
+    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
+    .where('paymentId', '=', depositId)
+    .executeTakeFirstOrThrow()
+  return fils
+}
+
 /**
  * A booking that will not happen: the agreed fee is kept from its deposit and the rest goes back. What cannot be
  * done by itself is told to the staff.
@@ -207,7 +259,15 @@ export async function settleBookingMoney(
     })
   }
   for (const deposit of await heldFor(ctx, input.reservationId)) {
-    const requestId = await stableId(ctx, input.reservationId, 'return', deposit.id)
+    // A booking brought back can be cancelled again: what its fee gave back is a new return, not the first one again.
+    const before = await givenBack(ctx, deposit.id)
+    const requestId = await stableId(
+      ctx,
+      input.reservationId,
+      'return',
+      deposit.id,
+      ...(before > 0 ? [String(before)] : []),
+    )
     let returned = false
     try {
       returned = await returnOnlineDeposit(ctx, deposit.id, deposit.leftFils, {

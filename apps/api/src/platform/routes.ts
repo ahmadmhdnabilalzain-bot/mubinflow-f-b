@@ -125,6 +125,8 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
       } else if (message.branchId && actor.homeBranchId && message.branchId !== actor.homeBranchId) return
       const { topic, branchId, id }: LiveMessage = message
       socket.send(JSON.stringify({ topic, branchId, id }))
+      // A disconnected device hears that, and nothing after it.
+      if (topic === 'device.ended' && id === actor.deviceId) socket.close(4401, 'Disconnected')
     })
     const ping = setInterval(() => socket.ping(), 25_000)
     socket.on('close', () => {

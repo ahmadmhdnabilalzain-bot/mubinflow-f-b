@@ -1,7 +1,7 @@
 import type { Allergen, Check, KitchenState, Order, OrderLine } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
-import { depositLeftFor } from '../../payments/index.ts'
+import { billsInDoubt, depositLeftFor, moneyWaiting } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { billLines } from './lines-of-check.ts'
@@ -36,7 +36,12 @@ async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, Kit
   return new Map([...states].map(([id, list]) => [id, lineState(list)]))
 }
 
-function checkView(state: OrderState, check: OrderState['checks'][number]): Check {
+function checkView(
+  state: OrderState,
+  check: OrderState['checks'][number],
+  unsure: Check['unsure'],
+  waiting: Check['waiting'],
+): Check {
   return {
     id: check.row.id,
     number: check.row.number,
@@ -51,6 +56,8 @@ function checkView(state: OrderState, check: OrderState['checks'][number]): Chec
     billPrints: check.row.billPrints,
     invoiceId: check.row.invoiceId,
     invoiceNumber: check.row.invoiceNumber,
+    unsure,
+    waiting,
   }
 }
 
@@ -71,6 +78,8 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const rules = discountRules(state.discounts)
   const checks = visibleChecksOf(state)
   const totals = sumTotals(checks)
+  const unsure = await billsInDoubt(ctx)
+  const held = await moneyWaiting(ctx)
 
   const amountOf = new Map<string, { discount: number; amount: number }>()
   for (const share of state.checks.flatMap((c) => c.shares)) {
@@ -170,8 +179,17 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
       givenBy: d.givenBy,
       approvedBy: d.approvedByName,
     })),
-    checks: checks.map((c) => checkView(state, c)),
+    checks: checks.map((c) =>
+      checkView(
+        state,
+        c,
+        unsure.get(c.row.id) ?? [],
+        // What is in doubt is told as that.
+        unsure.has(c.row.id) ? [] : (held.get(c.row.id) ?? []),
+      ),
+    ),
     totals,
+    paymentUnsure: checks.some((c) => unsure.has(c.row.id)),
     paidFils: checks.reduce((s, c) => s + c.paidFils, 0),
     openFils: checks.reduce((s, c) => s + c.openFils, 0),
   }

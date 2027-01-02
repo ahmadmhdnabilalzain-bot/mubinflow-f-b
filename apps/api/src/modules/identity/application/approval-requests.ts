@@ -1,4 +1,11 @@
-import type { ApprovalRequestRow, BodyOf, Endpoint, identityApi, Permission } from '@mubinflow/contracts'
+import type {
+  ApprovalRequestRow,
+  BodyOf,
+  Endpoint,
+  identityApi,
+  ParamsOf,
+  Permission,
+} from '@mubinflow/contracts'
 import * as contracts from '@mubinflow/contracts'
 import { can, reachesBranch } from '../../../platform/actor.ts'
 import { actionHash } from '../../../platform/approval-action.ts'
@@ -28,17 +35,43 @@ function operationOf(action: Action) {
   throw invalid('approval_action', 'This cannot be approved from a phone')
 }
 
-/** What is at stake, read from the request. */
-function figuresOf(action: Action | null): ApprovalRequestRow['figures'] {
-  const body = (action?.body ?? {}) as Record<string, unknown>
-  const number = (value: unknown) => (typeof value === 'number' ? Math.round(value) : undefined)
-  const amount = number(body.amountFils) ?? (body.kind === 'amount' ? number(body.value) : undefined)
-  const percent = body.kind === 'percent' ? number(body.value) : undefined
-  return {
-    ...(amount === undefined ? {} : { amountFils: amount }),
-    ...(percent === undefined ? {} : { percentBp: percent }),
-    ...(typeof body.reason === 'string' ? { reason: body.reason.slice(0, 200) } : {}),
+/** What will really happen, as the module that owns the thing reads it. Never in the words of the one who asks. */
+export interface Subject {
+  name?: string
+  nameAr?: string | null
+  /** The money at stake. */
+  amountFils?: number
+  /** What it costs now and what it will cost after a yes. */
+  fromFils?: number
+  toFils?: number
+}
+type Describer<E> = (ctx: Ctx, request: { params: ParamsOf<E>; body: BodyOf<E> }) => Promise<Subject | null>
+
+const describers = new Map<string, { endpoint: Endpoint; describe: Describer<Endpoint> }>()
+const keyOf = (endpoint: { method: string; path: string }) => `${endpoint.method} ${endpoint.path}`
+
+/** Every endpoint that can be approved has one: a test fails for a new kind without it. */
+export function describeApproval<E extends Endpoint>(endpoint: E, describe: Describer<E>): void {
+  describers.set(keyOf(endpoint), { endpoint, describe: describe as unknown as Describer<Endpoint> })
+}
+
+export const describedApprovals = (): string[] => [...describers.keys()]
+
+const pattern = (path: string) => new RegExp(`^${path.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`)
+
+export async function describeAction(ctx: Ctx, action: Action): Promise<Subject | null> {
+  for (const { endpoint, describe } of describers.values()) {
+    const found = endpoint.method === action.method ? pattern(endpoint.path).exec(action.path) : null
+    if (!found) continue
+    return describe(ctx, { params: { ...found.groups }, body: action.body ?? {} } as never)
   }
+  return null
+}
+
+/** The reason typed with the request. No amount is taken from it: whoever asks writes the request. */
+function figuresOf(action: Action | null): ApprovalRequestRow['figures'] {
+  const { reason } = (action?.body ?? {}) as { reason?: unknown }
+  return typeof reason === 'string' ? { reason: reason.slice(0, 200) } : {}
 }
 
 export async function askApproval(ctx: Ctx, input: BodyOf<typeof identityApi.askApproval>) {
@@ -95,16 +128,29 @@ export async function waitingApprovals(ctx: Ctx): Promise<ApprovalRequestRow[]> 
     .orderBy('askedAt')
     .limit(100)
     .execute()
-  return rows
-    .filter((row) => mayDecide(ctx, row))
-    .map((row) => ({
-      id: row.id,
-      permission: row.permission,
-      what: row.what,
-      figures: figuresOf(row.action as Action | null),
-      requestedName: row.requestedName,
-      askedAt: row.askedAt,
-    }))
+  return Promise.all(
+    rows
+      .filter((row) => mayDecide(ctx, row))
+      .map(async (row) => {
+        const action = row.action as Action | null
+        const subject = action && (await describeAction(ctx, action))
+        return {
+          id: row.id,
+          permission: row.permission,
+          what: row.what,
+          subject: subject && {
+            name: subject.name ?? '',
+            nameAr: subject.nameAr ?? null,
+            amountFils: subject.amountFils ?? null,
+            fromFils: subject.fromFils ?? null,
+            toFils: subject.toFils ?? null,
+          },
+          figures: figuresOf(action),
+          requestedName: row.requestedName,
+          askedAt: row.askedAt,
+        }
+      }),
+  )
 }
 
 const locked = (ctx: Ctx, id: string) =>

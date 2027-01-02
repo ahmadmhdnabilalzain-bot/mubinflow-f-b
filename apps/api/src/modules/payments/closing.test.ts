@@ -131,3 +131,52 @@ describe('a pass that is sold', () => {
     expect(journal.items.map((e) => e.memoKey)).not.toContain('payment_gift_card')
   })
 })
+
+describe('the day report while a drawer is still open', () => {
+  it('says how much of what is expected has not been counted yet', async () => {
+    await openShift()
+    const { due } = await sell()
+    await closeShift(0, 20_000 + due)
+    await openShift()
+    const day = await manager.call(paymentsApi.dayReport, { params: { day: TODAY } })
+    expect(day.cash).toMatchObject({
+      expectedFils: 20_000 + due + 20_000,
+      stillOpenFils: 20_000,
+      countedFils: null,
+    })
+    await closeShift(0, 20_000)
+    const closed = await manager.call(paymentsApi.dayReport, { params: { day: TODAY } })
+    expect(closed.cash.stillOpenFils).toBe(0)
+  })
+})
+
+describe('a card refund at the till', () => {
+  it('stands on the shift report, so that it agrees with the card machine', async () => {
+    await openShift()
+    const bill = await counterOrder(manager, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    const total = (await manager.call(paymentsApi.check, { params: { id: bill.checkId } })).openFils
+    const paymentId = id()
+    await manager.call(paymentsApi.startCard, {
+      params: { id: bill.checkId },
+      body: { paymentId, amountFils: total },
+    })
+    const paid = await manager.call(paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+    })
+    const invoiceId = paid.invoiceId ?? ''
+    const view = await manager.call(paymentsApi.refundView, { params: { id: invoiceId } })
+    await manager.call(paymentsApi.refund, {
+      params: { id: invoiceId },
+      body: {
+        refundId: id(),
+        lines: view.invoice.lines.map((l) => ({ lineId: l.lineId })),
+        reason: 'Wrong dish',
+        cardDone: true,
+      },
+    })
+    const shift = (await manager.call(paymentsApi.till)).shift
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shift?.id ?? '' } })
+    expect(report.givenBack).toMatchObject([{ method: 'card', amountFils: total }])
+  })
+})

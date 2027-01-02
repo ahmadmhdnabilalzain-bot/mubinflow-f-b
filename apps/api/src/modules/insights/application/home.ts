@@ -1,17 +1,24 @@
 import type { AttentionItem, OwnerHome } from '@mubinflow/contracts'
-import { addDays } from '@mubinflow/core'
+import { addDays, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { runsCompanyWork } from '../../../platform/responsibility.ts'
+import { sellableMenu } from '../../catalog/index.ts'
 import { listBranches } from '../../identity/index.ts'
 import { profitNowFigures } from '../../ledger/index.ts'
 import { lateTickets, openOrders } from '../../ordering/index.ts'
 import { openDrawers } from '../../payments/index.ts'
+import { type StaffToday, staffToday } from '../../people/index.ts'
+import { bookedParties } from '../../reservations/index.ts'
 import { stockList } from '../../stock/index.ts'
 import { ALERT_DEFAULTS, dirhams } from '../domain/alerts.ts'
+import { hoursOfDay } from '../domain/hours.ts'
+import { shareOfDay } from '../domain/so-far.ts'
 import { branchesFor } from './access.ts'
 import { alertRules } from './alerts.ts'
+import { forecast } from './forecast.ts'
 import { tradingDay } from './signals.ts'
+import { suggestedActions } from './suggestions.ts'
 import { salesBetween, sellers, within } from './totals.ts'
 
 const SELLERS = 3
@@ -41,9 +48,13 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
     for (const id of whole ? [undefined] : branchIds) {
       figures.push(await profitNowFigures(ctx, { from: day, to: day, ...(id ? { branchId: id } : {}) }))
     }
+    // Wages and rent are booked for the whole day: only the part of the day that has passed counts against it yet.
+    const share = await passed(ctx, branchIds, day, allowed[0]?.closingHour ?? 0)
+    const fixed = figures.reduce((sum, f) => sum + (f.staffFils ?? 0) + (f.otherFils ?? 0), 0)
     profit = {
-      netFils: figures.reduce((sum, f) => sum + f.leftFils, 0),
+      netFils: figures.reduce((sum, f) => sum + f.leftFils, 0) + Math.round(fixed * (1 - share)),
       staffEstimated: figures.some((f) => f.staffEstimated),
+      dayShareBp: Math.round(share * 10_000),
     }
   }
 
@@ -58,10 +69,13 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
   const openTables = one ? await openOrders(one) : null
   const drawers = one && may('ledger.view') ? await openDrawers(one) : null
 
+  const yesterday = await dayResult(ctx, branchIds, addDays(day, -1), profit !== null, branchId)
+  const onSale = await onSaleNow(ctx, branchIds)
   const sellersFrom = addDays(day, 1 - SELLER_DAYS)
   const period = { from: sellersFrom, to: day, branchIds }
   const pick = (worst: boolean) => async (group: 'food' | 'drinks') =>
-    sellers(ctx, period, { worst, limit: SELLERS, group })
+    // A dish nobody ordered because it is not offered today, such as a brunch on a Tuesday, is no slow seller.
+    sellers(ctx, period, { worst, limit: SELLERS, group, ...(worst ? { onSale } : {}) })
 
   return {
     businessDay: day,
@@ -70,11 +84,15 @@ export async function home(ctx: Ctx, branchId?: string): Promise<OwnerHome> {
     lastWeek: { salesFils: before.netFils, orders: before.orders },
     lastWeekDayFils: wholeDay.netFils,
     profit,
-    hours: hours.rows.map((r) => ({
-      hour: r.hour,
-      salesFils: Number(r.today),
-      lastWeekFils: Number(r.before),
-    })),
+    yesterday,
+    tonight: await tonight(ctx, branchIds, day, branchId),
+    staff: await staffNow(ctx, branchIds),
+    actions: may('stock.view_cost') ? await waiting(ctx) : null,
+    hours: hoursOfDay(
+      hours.rows.map((r) => ({ hour: r.hour, salesFils: Number(r.today), lastWeekFils: Number(r.before) })),
+      allowed[0]?.closingHour ?? 0,
+      (hour) => ({ hour, salesFils: 0, lastWeekFils: 0 }),
+    ),
     openTables,
     drawers,
     best: { food: await pick(false)('food'), drinks: await pick(false)('drinks') },
@@ -144,4 +162,97 @@ async function attention(ctx: Ctx, branchIds: string[], day: string): Promise<At
   if (late > 0) add('late_orders', { count: late })
   if (low > 0) add('low_stock', { count: low })
   return items.sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'))
+}
+
+/** How much of a usual trading day has passed, from the hours that sold in the last four weeks. */
+async function passed(ctx: Ctx, branchIds: string[], day: string, closingHour: number): Promise<number> {
+  const { rows } = await sql<{ hour: number }>`
+    select distinct s.hour from insights.sale s where s.business_day >= ${addDays(day, -28)}
+      and s.business_day < ${day} and s.branch_id = any(${branchIds}::uuid[]) and s.order_id is not null`.execute(
+    ctx.tx,
+  )
+  const clock = new Date(ctx.now.getTime() + UAE_OFFSET_MINUTES * 60_000)
+  return shareOfDay(
+    rows.map((r) => r.hour),
+    { hour: clock.getUTCHours(), minute: clock.getUTCMinutes() },
+    closingHour,
+  )
+}
+
+async function dayResult(
+  ctx: Ctx,
+  branchIds: string[],
+  day: string,
+  withProfit: boolean,
+  branchId?: string,
+): Promise<OwnerHome['yesterday']> {
+  const range = { from: day, to: day, branchIds }
+  const sales = await salesBetween(ctx, range)
+  if (sales.orders === 0 && sales.netFils === 0) return null
+  let profitFils: number | null = null
+  if (withProfit) {
+    const whole = !branchId && branchIds.length === (await listBranches(ctx)).length
+    profitFils = 0
+    for (const id of whole ? [undefined] : branchIds) {
+      profitFils += (await profitNowFigures(ctx, { from: day, to: day, ...(id ? { branchId: id } : {}) }))
+        .leftFils
+    }
+  }
+  const voids = await sql<{ count: string; value: string | null }>`
+    select count(*) as count, sum(v.value_fils) as value from insights.void v
+    where v.business_day = ${day} and v.branch_id = any(${branchIds}::uuid[])`.execute(ctx.tx)
+  const [best] = await sellers(ctx, range, { worst: false, limit: 1 })
+  return {
+    businessDay: day,
+    salesFils: sales.netFils,
+    orders: sales.orders,
+    profitFils,
+    voids: Number(voids.rows[0]?.count ?? 0),
+    voidsFils: Number(voids.rows[0]?.value ?? 0),
+    best: best ? { name: best.name, nameAr: best.nameAr } : null,
+  }
+}
+
+async function tonight(
+  ctx: Ctx,
+  branchIds: string[],
+  day: string,
+  branchId?: string,
+): Promise<OwnerHome['tonight']> {
+  const today = (await forecast(ctx, branchId)).days[0]
+  let bookings = 0
+  for (const id of branchIds) bookings += (await bookedParties(ctx.inBranch(id), day, day)).length
+  return {
+    expectedFils: today && today.basedOn > 0 ? today.salesFils : null,
+    basedOn: today?.basedOn ?? 0,
+    bookings,
+    bookedGuests: today?.bookedGuests ?? 0,
+    bookedValueFils: today?.bookedValueFils ?? null,
+  }
+}
+
+async function staffNow(ctx: Ctx, branchIds: string[]): Promise<OwnerHome['staff']> {
+  if (!branchIds.every((id) => ctx.inBranch(id).can('people.manage_attendance'))) return null
+  const all: StaffToday[] = []
+  for (const id of branchIds) all.push(await staffToday(ctx.inBranch(id)))
+  return {
+    here: all.reduce((sum, s) => sum + s.here, 0),
+    expected: all.reduce((sum, s) => sum + s.expected, 0),
+    missing: all.flatMap((s) => s.missing),
+  }
+}
+
+async function waiting(ctx: Ctx): Promise<OwnerHome['actions']> {
+  const { actions } = await suggestedActions(ctx)
+  return { count: actions.length, worthFils: actions.reduce((sum, a) => sum + a.worthFils, 0) }
+}
+
+/** What a guest could order in one of these branches right now. */
+async function onSaleNow(ctx: Ctx, branchIds: string[]): Promise<Set<string>> {
+  const found = new Set<string>()
+  for (const id of branchIds) {
+    const menu = await sellableMenu(ctx.inBranch(id), { channel: 'waiter' })
+    for (const item of menu.items) if (!item.soldOut) found.add(item.id)
+  }
+  return found
 }

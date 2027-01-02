@@ -1,11 +1,13 @@
 import { type Count, type CountLine, stockApi } from '@mubinflow/contracts'
+import { openBottleQty } from '@mubinflow/core'
 import { ArrowDown, ArrowUp, Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { BarcodeEntry } from '@/features/stock/barcode'
 import { useCountOutbox } from '@/features/stock/count-outbox'
-import { QtyField, useUnits } from '@/features/stock/units'
+import { parseQty, QtyField, useUnits } from '@/features/stock/units.tsx'
+import { VoiceButton } from '@/features/stock/voice-button.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -21,6 +23,7 @@ import {
   QueryView,
   SelectField,
   Table,
+  TextField,
   useErrorText,
 } from '@/shared/ui'
 
@@ -69,7 +72,14 @@ function Start({ list, onOpen }: { list: Count[]; onOpen: (id: string) => void }
         </Button>
       ) : (
         <div className="grid gap-3">
-          <Button size="lg" busy={start.isPending} onClick={() => start.mutate({ body: { kind: 'daily' } })}>
+          <Button
+            size="lg"
+            busy={start.isPending}
+            onClick={() => start.mutate({ body: { kind: 'tonight' } })}
+          >
+            {t('count.tonight')}
+          </Button>
+          <Button size="lg" variant="secondary" onClick={() => start.mutate({ body: { kind: 'daily' } })}>
             {t('count.daily')}
           </Button>
           <Button size="lg" variant="secondary" onClick={() => start.mutate({ body: { kind: 'full' } })}>
@@ -357,7 +367,20 @@ function Shelf({ line, onEntered }: { line: CountLine; onEntered: (qty: number |
   const name = useLocalName()
   const format = useFormat()
   const units = useUnits()
+  const t = useT('stock')
   const [value, setValue] = useState(line.countedQty)
+  const [weighed, setWeighed] = useState('')
+  const { bottleQty, bottleFullG: fullG, bottleTareG: tareG } = line
+  // What is on the scale is added to the full bottles already entered.
+  const addWeighed =
+    bottleQty && fullG && tareG
+      ? () => {
+          const next = (value ?? 0) + openBottleQty(Number(weighed), { bottleQty, fullG, tareG })
+          setValue(next)
+          setWeighed('')
+          onEntered(next)
+        }
+      : null
   return (
     <li id={boxId(line)} className="grid gap-2 rounded-card border border-line bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
@@ -369,18 +392,46 @@ function Shelf({ line, onEntered }: { line: CountLine; onEntered: (qty: number |
           </span>
         )}
       </div>
-      <QtyField
-        large
-        hideLabel
-        label={name(line)}
-        value={value}
-        start={line.bottleQty ? 'bottle' : ''}
-        units={units(line)}
-        onChange={setValue}
-        onDone={() => {
-          if (value !== line.countedQty) onEntered(value)
-        }}
-      />
+      <div className="flex items-center gap-2">
+        <QtyField
+          large
+          hideLabel
+          className="flex-1"
+          label={name(line)}
+          value={value}
+          start={line.bottleQty ? 'bottle' : ''}
+          units={units(line)}
+          onChange={setValue}
+          onDone={() => {
+            if (value !== line.countedQty) onEntered(value)
+          }}
+        />
+        <VoiceButton
+          name={name(line)}
+          onHeard={(said) => {
+            // In the unit counted in first: bottles where there are bottles.
+            const unit = units(line).find((u) => u.key === 'bottle') ?? units(line)[0]
+            const qty = unit ? parseQty(said, unit.qty) : null
+            if (qty === null) return
+            setValue(qty)
+            onEntered(qty)
+          }}
+        />
+      </div>
+      {addWeighed && (
+        <div className="flex items-end gap-2">
+          <TextField
+            label={t('count.weigh', { name: name(line) })}
+            inputMode="numeric"
+            dir="ltr"
+            value={weighed}
+            onChange={(e) => setWeighed(e.target.value.replace(/\D/g, ''))}
+          />
+          <Button size="lg" variant="secondary" disabled={!weighed} onClick={addWeighed}>
+            {t('count.weigh_add')}
+          </Button>
+        </div>
+      )}
     </li>
   )
 }

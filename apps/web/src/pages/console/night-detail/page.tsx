@@ -12,6 +12,7 @@ import { useSession } from '@/entities/session'
 import { EntryForm } from '@/features/nightlife/entry-form.tsx'
 import { EventForm } from '@/features/nightlife/event-form.tsx'
 import { type ReportRow, reportRows } from '@/features/nightlife/report-rows.ts'
+import { TicketSaleCard } from '@/features/nightlife/ticket-sale.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -57,7 +58,18 @@ export default function NightPage() {
             value={tab}
             onChange={setTab}
             tabs={[
-              { key: 'details', label: t('events.tab.details'), content: <Details event={event} /> },
+              {
+                key: 'details',
+                label: t('events.tab.details'),
+                content: (
+                  <>
+                    <Details event={event} />
+                    {event.ticketed && event.status !== 'cancelled' && can('nightlife.manage') && (
+                      <TicketSaleCard event={event} />
+                    )}
+                  </>
+                ),
+              },
               { key: 'list', label: t('events.tab.list'), content: <GuestList event={event} /> },
               { key: 'tables', label: t('events.tab.tables'), content: <TablePrices event={event} /> },
               ...(can('nightlife.reports')
@@ -413,6 +425,19 @@ function Figures({ report }: { report: NightReport }) {
           {...(report.walkoutFils > 0 ? { tone: 'danger' as const } : {})}
         />
       </div>
+      {report.openTabs.length > 0 && (
+        <Table
+          caption={t('report.open_tabs')}
+          rows={report.openTabs}
+          rowKey={(x) => x.name}
+          columns={[
+            { key: 'name', header: t('report.open_tab'), cell: (x) => x.name },
+            { key: 'owed', header: t('report.open_owed'), align: 'end', cell: (x) => money(x.openFils) },
+            { key: 'held', header: t('report.open_held'), align: 'end', cell: (x) => money(x.holdFils) },
+            { key: 'why', header: t('minimum.reason'), cell: (x) => x.keptReason ?? '' },
+          ]}
+        />
+      )}
       {report.promoters.length > 0 && (
         <Table
           caption={t('promoters.title')}

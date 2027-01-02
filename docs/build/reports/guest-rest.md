@@ -194,3 +194,42 @@ deploy/test.sh   All good
 ```
 
 The 4 failures are `features/help/texts.test.ts`: the page `pos/take-over`, from stage-5, has no help text. This branch adds no page. Not green, then, until that is written. GitHub CI has not run here and nothing is on `main`.
+
+## The three tests that failed once in a while (2 January 2027)
+
+**Did sync lose or reorder anything?** No sign of it. In every failure that was read, both servers ended with the same, right figures, or did so once the wait was long enough. The causes:
+
+1. **Stock, transfers: the test was impatient.** `settled()` only asked whether the venue had something left to send. A delivery booked by a venue handler that had not run yet was missing from the starting stock a test read (10 kg instead of 30 kg).
+2. **Inbox, and slow first steps in channels: the same.** Right after connecting, a venue has a few hundred first-copy events queued. On the tests' standing clock they run in random order, so a test's own event could wait behind all of them.
+3. **Channels, "closes the store": a small fault in the product.** The cloud stamped a venue's `lastSeenAt` when it answered a pull, which can be after waiting for other writing. A request from before the outage then made the venue look just heard. It is stamped on arrival now.
+
+**Fixes.** `settled()` waits for event work on both servers, for what the venue has to send and for the venue to have what the cloud holds for it. `connect()` ends with it, with 40 s because that is the first copy's work. `pull` takes the time when the request arrives. The inbox setup no longer has its own 40 s limit, which was shorter than the usual 60 s.
+
+**Proof with one delay put in on purpose, old code against new** (the delay was removed afterwards):
+
+| Delay                                                         | Old code           | New code   |
+| ------------------------------------------------------------- | ------------------ | ---------- |
+| Venue books a delivery 3 s late (stock)                       | fails 3 of 3       | passes 3/3 |
+| Pull still being answered at the outage, then 1.5 s (channels) | fails 3 of 3       | passes 3/3 |
+| Each first-copy event takes 150 ms (inbox)                    | fails 4 of 4       | passes 4/4 |
+
+Regression tests: `apps/api/test/two-servers.test.ts` (3, all fail with the old `settled()`) and `sync/heard.test.ts` (the pull case fails by the 120 s the clock was moved).
+
+**Loops** of the three files together:
+
+| Load                                                  | Before                                | After       |
+| ----------------------------------------------------- | ------------------------------------- | ----------- |
+| 3 at once and 4 busy processes on 4 cores             | 120 of 120 passed: did not reproduce  | 90 of 90    |
+| Random delays up to 80 ms on sync requests and events | 4 of 24 runs failed (stock transfers) | 42 of 42    |
+
+More stock-only runs on the old code with the same delays failed 2 of 36, 4 of 42 and 2 of 42. The inbox failure never showed by itself; its cause rests on the delay above.
+
+On `claude/stage-5` 16abf469: lint and typecheck clean, `vitest run` 461 files, 3559 tests passed. The loops ran on e093ff78. Build, browser tests and the deploy test were not run again: the only product change is the time `pull` writes down. GitHub CI has not run and nothing is on `main`.
+
+## The public link, first version (2 January 2027)
+
+**A user can now:** publish one page per branch at `/v/<name>` (Settings, Public page), in English and Arabic, and put a separate link on Instagram, Google and print. A guest chooses dine in, delivery or pick-up, sees only what the venue offers, can chat or call, and finds the bookings made in their browser. The owner sees visits and choices per link.
+
+**Proof** on `a6381fb1`: lint and typecheck clean; `vitest run` 3672 passed, 1 skipped, 1 failed; build ok; browser tests `publicpage every-page help reservations guest-ordering` 37 passed. The failure is `statement-budget.test.ts` (sending an order takes 91 statements, 87 allowed), which `claude/stage-5` edcfafa6 fails the same way on its own.
+
+**Not done:** sign-in by code and the guest's account (past visits, orders, points, data download and deletion), own web address opening this page, link preview and search data, gift cards, tickets, waiting list and event requests on the page, counting bookings (`booked`), the full browser suite and the deploy test. Nothing is on `main`.

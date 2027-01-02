@@ -20,7 +20,7 @@ import { assertMayMark, assertRoom, assertStorable } from './apart.ts'
 import { type LoadedBook, loadBook } from './book.ts'
 import { consignedHere } from './consigned.ts'
 import { mergedInto } from './merged.ts'
-import { announceLow, defaultPlace, lockStock, post, today, usable } from './movements.ts'
+import { announceLow, defaultPlace, lockStock, onHand, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
 import { refreshAllSubstituteAllergens } from './substitutes.ts'
 
@@ -45,6 +45,12 @@ export async function ingredientIndex(ctx: Ctx, ids?: readonly string[]): Promis
 }
 
 export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInput): Promise<Ingredient> {
+  const { bottleFullG: full, bottleTareG: tare } = input
+  if (full != null || tare != null) {
+    if (full == null || tare == null || full <= tare) {
+      throw invalid('bottle_weights', 'Give both weights, the full one above the empty one')
+    }
+  }
   const { packs, ...data } = IngredientInput.parse(input)
   await ctx.lock('stock.ingredients')
   const old = await ctx.tx
@@ -77,6 +83,8 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
     densityMgPerMl: data.densityMgPerMl ?? null,
     shelfLifeDays: data.shelfLifeDays ?? null,
     bottleQty: data.bottleQty ?? null,
+    bottleFullG: data.bottleFullG ?? null,
+    bottleTareG: data.bottleTareG ?? null,
     plasticItem: data.plasticItem ?? null,
   }
   await ctx.tx
@@ -202,6 +210,24 @@ export async function stockWorth(ctx: Ctx): Promise<number> {
       sum + (unit.missing.length === 0 ? Math.sign(own) * microToFils(costOf(Math.abs(own), unit.cost)) : 0)
     )
   }, 0)
+}
+
+/**
+ * What of suppliers' consigned goods has been used and is not billed yet, at the cost stockWorth counts it against the
+ * shelves. The books carry the bill that is still to come instead.
+ */
+export async function consignedUsedWorth(ctx: Ctx): Promise<number> {
+  const theirs = await consignedHere(ctx)
+  if (theirs.size === 0) return 0
+  const book = await loadBook(ctx)
+  let fils = 0
+  for (const [ingredientId, qty] of theirs) {
+    const unit = book.unit(ingredientId)
+    if (unit.missing.length > 0) continue
+    const used = Math.min(qty, Math.max(0, qty - (await onHand(ctx, ingredientId))))
+    fils += microToFils(costOf(used, unit.cost))
+  }
+  return fils
 }
 
 const NAMED = 5

@@ -4,6 +4,7 @@
 
 **Decisions**
 
+- Cash rounding goes back with the credit note that leaves nothing that cost money: a free dish left on the bill does not keep it.
 - Refunds are credit notes only. Two refunds at once queue on a named lock, and can never exceed the invoice.
 - A wrong buyer is corrected by a credit note plus a new invoice that carries `replacesInvoiceId`. Stock must not be deducted again for it.
 - A company without a TRN is not VAT registered: no VAT on its sales.
@@ -64,6 +65,6 @@ One company of the product may sell through several companies, each with a TRN. 
 - Each company has its own number series in a branch. The cloud reserves it when the branch is moved, so a venue's own server never chooses one.
 - The VAT return, filed periods and audit file are per company, or one for a tax group. VAT is never added over two TRNs otherwise.
 - Stock sent between branches of two companies is noted in `tax.intercompany` at cost. It enters the returns only once the business answers that VAT is charged on it; `print/intercompany/:id` is the invoice.
-- Profit and loss and the audit journal can be told apart by company. Balance sheet, trial balance and cash flow are for the business as a whole.
+- Each company has its own profit and loss, balance sheet, trial balance, cash flow and audit journal, and they balance on their own (`apps/api/test/group-month.test.ts`). What pays for both is shared between them: a supplier payment by the bills it pays, a card payout by the takings in it, wages by the branches the payroll booked them to, a repaid advance by where it was lent. Loans, manual entries and bank lines without a branch are the first company's. One company paying another's bill shows in the paying side of the billed company's books; what the two then owe each other is the accountant's to book.
 
-Open: the ledger does not post the VAT or the debt of a transfer between companies (the accountant does); a transfer is valued at cost, not a transfer price; payroll and wage files, purchase orders, house-account statements and e-invoicing settings are still of the company as a whole.
+Open: the ledger does not post the VAT or the debt of a transfer between companies (the accountant does); a transfer is valued at cost, not a transfer price; payroll and wage files, purchase orders, e-invoicing settings are still of the company as a whole.

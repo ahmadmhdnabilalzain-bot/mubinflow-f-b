@@ -94,6 +94,15 @@ test('a guest orders, a waiter adds to it, the kitchen makes it and the cashier 
   await expect(staff.getByRole('heading', { name: 'Paid' })).toBeVisible()
   await expectGoodPage(staff)
 
+  // A counter sale: what is being charged can be read back and corrected, also on the smallest phone.
+  await staff.goto('/pos/counter')
+  await dish(staff, 'Latte').click()
+  const chooser = staff.getByRole('dialog')
+  if (await chooser.isVisible()) await chooser.getByRole('button', { name: /^Add/ }).click()
+  await expect(staff.getByRole('button', { name: 'One more' })).toBeInViewport({ ratio: 0.9 })
+  await expect(staff.getByRole('button', { name: 'Take payment' })).toBeInViewport({ ratio: 0.9 })
+  await expectGoodPage(staff)
+
   await useArabic(staff)
   await staff.goto('/pos')
   await expect(staff.getByRole('button', { name: /^T1/ })).toBeVisible()

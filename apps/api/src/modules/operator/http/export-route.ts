@@ -4,8 +4,8 @@ import { can, isSupport } from '../../../platform/actor.ts'
 import { forbidden, unauthenticated } from '../../../platform/errors.ts'
 import { identify, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
+import { type Entry, zip } from '../../../platform/zip.ts'
 import { exportSheets, README } from '../application/export.ts'
-import { type Entry, zip } from '../infrastructure/zip.ts'
 
 /** The export is a file, which a contract cannot describe. Also open while an account is limited or leaving. */
 export function exportRoute(app: FastifyInstance, services: Services): void {

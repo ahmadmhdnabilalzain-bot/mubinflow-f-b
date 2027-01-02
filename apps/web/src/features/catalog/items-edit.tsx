@@ -16,13 +16,8 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
-
-const refreshes = [
-  catalogApi.listItems,
-  catalogApi.priceHistory,
-  catalogApi.plannedChanges,
-  catalogApi.getMenu,
-]
+import { PRICE_REFRESHES } from './price-refreshes.ts'
+import { NOW, useOnceOnly, useSayReplaced, type When, WhenFields, whenBody } from './when-fields.tsx'
 
 /** One change to several dishes, made now or on a day to come. */
 export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
@@ -38,10 +33,14 @@ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
   const [prepArea, setPrepArea] = useState('')
   const [archive, setArchive] = useState(false)
   const [diets, setDiets] = useState<string[]>([])
-  const [onDate, setOnDate] = useState('')
+  const [when, setWhen] = useState<When>(NOW)
+  const sayReplaced = useSayReplaced()
+  const { onceOnly, plannedArrived } = useOnceOnly()
   const edit = useAction(catalogApi.editItems, {
-    refreshes,
-    onDone: ({ changed, planned }) => {
+    refreshes: PRICE_REFRESHES,
+    onDone: ({ changed, planned, replaced }) => {
+      sayReplaced(replaced)
+      if (planned) plannedArrived()
       toast('done', t(planned ? 'several.planned' : 'several.done', { count: changed }))
       onClose()
     },
@@ -71,9 +70,9 @@ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
           <Button
             disabled={!ready}
             busy={edit.isPending}
-            onClick={() => edit.mutate({ body: { itemIds: chosen, changes, onDate: onDate || null } })}
+            onClick={() => edit.mutate({ body: onceOnly({ itemIds: chosen, changes, ...whenBody(when) }) })}
           >
-            {onDate
+            {when.date
               ? t('several.plan', { count: chosen.length })
               : t('several.apply', { count: chosen.length })}
           </Button>
@@ -123,14 +122,7 @@ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
           onChange={setDiets}
         />
         <CheckboxField label={t('several.archive')} checked={archive} onChange={setArchive} />
-        <TextField
-          label={t('several.on_date')}
-          hint={t('several.on_date_hint')}
-          type="date"
-          dir="ltr"
-          value={onDate}
-          onChange={(e) => setOnDate(e.target.value)}
-        />
+        <WhenFields value={when} onChange={setWhen} />
         {edit.error && (
           <p role="alert" className="text-danger">
             {errorText(edit.error)}
@@ -148,7 +140,7 @@ export function PlannedChanges() {
   const format = useFormat()
   const { can } = useSession()
   const planned = useApi(catalogApi.plannedChanges, { live: ['catalog'] })
-  const cancel = useAction(catalogApi.cancelPlanned, { refreshes })
+  const cancel = useAction(catalogApi.cancelPlanned, { refreshes: PRICE_REFRESHES })
   const open = (planned.data ?? []).filter((p) => p.status === 'waiting' || p.status === 'failed')
   if (open.length === 0) return null
   return (
@@ -157,12 +149,16 @@ export function PlannedChanges() {
         {open.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              <span className="font-medium">{format.date(p.onDate)}</span>
+              <span className="font-medium">
+                {format.date(p.onDate)}
+                {p.atTime && <span dir="ltr"> {p.atTime}</span>}
+              </span>
               {p.status === 'failed' && <span className="ms-2 text-danger">{t('several.failed')}</span>}
               <span className="block text-sm text-ink-soft">
                 {p.items.map(localName).join(', ')} ·{' '}
                 {[
                   p.changes.priceFils !== undefined && format.money(p.changes.priceFils),
+                  p.changes.prices && Object.values(p.changes.prices).map(format.money).join(' / '),
                   p.changes.prepArea && t(`prep.${p.changes.prepArea}`),
                   p.changes.status === 'archived' && t('several.archive'),
                   ...(p.changes.addDiets ?? []).map((d) => t(`diet.${d}`)),

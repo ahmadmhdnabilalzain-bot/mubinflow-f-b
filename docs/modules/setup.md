@@ -45,6 +45,20 @@ one (`/setup/old-till`) and practise mode (`/pos/practice`).
   to). Nobody becomes an owner through a file. Staff files are added in the cloud only.
 - Import rows are limited to 2,000 a time.
 
+## The short way to the first bill
+
+Until a venue is live the guide shows only what stands between it and a sale (charges, menu) as buttons, then "Sell
+the first bill". `e2e/first-sale.spec.ts` walks sign-up to paid bill for a cafeteria, a nightclub and a hotel with three
+outlets and counts: 13 to 22 taps and 6 to 8 typed answers, an estimate of 5.5 to 8 minutes. Nobody was timed.
+
+## Moving over in one night
+
+`/setup/old-till` names the three moves: bring in the files, run a day on both, switch. A day opens on
+`/setup/old-till/:day`, where the old till's report of items sold (CSV or Excel, columns matched by the person) and its
+cash and card totals are brought in. Dishes are matched by name in either language; a name without a match is not
+guessed, the person says once which dish it is (`setup.old_till_name`). Credit notes come off. Money is what invoices
+took: refunds of cash by a credit note are not taken off the cash figure.
+
 ## Help on every page
 
 `features/help` shows a few sentences and the first step on every page of the side menu, open the first time a person
@@ -62,6 +76,8 @@ browser tests do, except `e2e/help.spec.ts`.
 
 - Column matching knows general headings and the Loyverse item file. The export files of Foodics, Sapaad and Petpooja
   could not be read from here, and no file of any of the four was tried.
+- The old till's report was tried with made-up files only: no real till's export was read.
+- The comparison is by dish name: sizes and extras are not compared one by one.
 - No videos or in-app training beyond practise mode.
 - Loyalty points brought over are booked by the ledger as a loyalty cost of the day, not against opening balances.
 - The way to open was counted, not timed with a person (`e2e/opening.spec.ts`).

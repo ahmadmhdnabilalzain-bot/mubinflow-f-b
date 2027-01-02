@@ -187,6 +187,7 @@ test('the owner sets up the online shop and somebody orders a delivery', async (
 test('a tablet at the counter takes an order and starts over', async ({ page, browser }) => {
   const errors: string[] = []
   const { company } = await venue(page)
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
   const { pairingCode } = await api(page.request, identityApi.createDevice, {
     body: { name: 'Counter tablet', kind: 'waiter' },
     branchId: company.branchId,
@@ -214,6 +215,9 @@ test('a tablet at the counter takes an order and starts over', async ({ page, br
     .getByRole('button', { name: /^Order ·/ })
     .click()
   await expect(tablet.getByText('Please pay at the counter.')).toBeVisible()
+  // With a payment company connected, the code of this bill is on the screen to pay by phone.
+  await expect(tablet.getByText('Or scan to pay with your phone')).toBeVisible()
+  await expect(tablet.locator('svg[data-qr]')).toHaveAttribute('data-qr', /\/bill\//)
   await expectGoodPage(tablet)
   await tablet.getByRole('button', { name: 'Next guest' }).click()
   await expect(dish(tablet, 'Latte')).toBeVisible()
@@ -251,10 +255,15 @@ test('a guest pays from the phone, with a tip, and keeps the receipt', async ({ 
   await expect(guest.getByText('The bill is paid.', { exact: false })).toBeVisible()
   await expectGoodPage(guest)
 
+  // The receipt is asked for where the connection is bad: it offers another try.
+  await guest.context().route('**/api/guest/receipt/**', (route) => route.abort())
   const [receipt] = await Promise.all([
     guest.waitForEvent('popup'),
     guest.getByRole('link', { name: 'Open the receipt' }).click(),
   ])
+  await expect(receipt.getByText('No connection.', { exact: false })).toBeVisible()
+  await guest.context().unroute('**/api/guest/receipt/**')
+  await receipt.getByRole('button', { name: 'Try again' }).click()
   await expect(receipt.getByText('Latte')).toBeVisible()
   await expectGoodPage(receipt)
   expect(errors).toEqual([])
@@ -372,6 +381,105 @@ test('a phone from before cascade layers still gets a styled menu', async ({ pag
   await old.screenshot({ path: '.data/shots/guest-without-layers.png' })
 })
 
+test('a first-time guest states an allergy, and the kitchen is told', async ({ page, browser }) => {
+  const errors: string[] = []
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, errors)
+  await guest.goto(address(tables.T1))
+  await guest.getByRole('button', { name: 'I have an allergy' }).click()
+  await dialog(guest).getByRole('button', { name: 'Milk', exact: true }).click()
+  // Nothing is taken without their yes.
+  await expect(dialog(guest).getByRole('button', { name: 'Done' })).toBeDisabled()
+  await dialog(guest).getByRole('checkbox').check()
+  await expectGoodPage(guest)
+  await dialog(guest).getByRole('button', { name: 'Done' }).click()
+  await expect(guest.getByRole('button', { name: 'Allergic to: Milk' })).toBeVisible()
+  await dish(guest, 'Latte').click()
+  await expect(dialog(guest)).toContainText('You told us you are allergic')
+  await dialog(guest).getByRole('checkbox').check()
+  await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await dialog(guest)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  await page.goto('/pos/kitchen')
+  await expect(page.getByRole('button', { name: /I saw the allergy/ })).toBeVisible()
+  await expect(page.getByRole('article').first()).toContainText('milk')
+  expect(errors).toEqual([])
+  expect(company.branchId).toBeTruthy()
+})
+
+test('an extra can be taken twice on the guest’s phone', async ({ page, browser }) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  await dish(guest, 'Margherita').click()
+  await dialog(guest)
+    .getByRole('button', { name: /^Extra cheese/ })
+    .click()
+  await dialog(guest).getByRole('button', { name: 'One more Extra cheese' }).click()
+  // The menu allows two of it, and no more.
+  await expect(dialog(guest).getByRole('button', { name: 'One more Extra cheese' })).toBeDisabled()
+  await expectGoodPage(guest)
+  await expect(dialog(guest).getByRole('button', { name: 'Add · AED 59.00' })).toBeVisible()
+  await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await expect(dialog(guest)).toContainText('2× Extra cheese')
+  await dialog(guest)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  expect(order.lines[0]?.options.find((o) => o.name === 'Extra cheese')?.qty).toBe(2)
+})
+
+test('an allergy said after ordering reaches the kitchen screen, and the phone only then says so', async ({
+  page,
+  browser,
+}) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  await dish(guest, 'Latte').click()
+  await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await dialog(guest)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  // The cook has the ticket in front of them and has seen nothing to warn of.
+  await page.goto('/pos/kitchen')
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /I saw the allergy/ })).toHaveCount(0)
+
+  const tell = async (allergen: string) => {
+    await guest.getByRole('button', { name: /^(I have an allergy|Allergic to:)/ }).click()
+    await dialog(guest).getByRole('button', { name: allergen, exact: true }).click()
+    const consent = dialog(guest).getByRole('checkbox')
+    if (!(await consent.isChecked())) await consent.check()
+    await dialog(guest).getByRole('button', { name: 'Done' }).click()
+  }
+  // No connection: it is not said to be told, and they are asked to speak up.
+  await guest.route('**/api/guest/allergies', (route) => route.abort())
+  await tell('Milk')
+  await expect(guest.getByText('This has not reached the kitchen. Please tell our staff now.')).toBeVisible()
+  await expect(guest.getByText('Our kitchen and staff have been told.')).toHaveCount(0)
+  await expectGoodPage(guest)
+
+  await guest.unroute('**/api/guest/allergies')
+  await guest.getByRole('button', { name: 'Send it again' }).click()
+  await expect(guest.getByText('Our kitchen and staff have been told.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /I saw the allergy/ })).toBeVisible()
+  await expect(page.getByRole('article')).toContainText('milk')
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  expect(orders).toHaveLength(1)
+})
+
 test('an answer lost on the way, and the page loaded anew, orders nothing twice', async ({
   page,
   browser,
@@ -425,4 +533,33 @@ test('an answer lost on the way, and the page loaded anew, orders nothing twice'
   await send()
   await expect(guest.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
   expect(await dishes()).toBe(2)
+})
+
+test('a set meal says what it contains, and what each choice would add', async ({ page, browser }) => {
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  // The card in the menu: what is in it whatever is chosen. The main of this set is always the pizza.
+  await expect(dish(guest, 'Lunch set')).toContainText(/Contains: .*Milk/)
+  await dish(guest, 'Lunch set').click()
+  const line = dialog(guest).getByTestId('contains')
+  await expect(line).toContainText(/Contains: .*Gluten/)
+  await expect(line).toContainText(/Contains: .*Milk/)
+  await expect(dialog(guest).getByRole('button', { name: /^Latte/ })).toContainText('Contains: Milk')
+  await expect(dialog(guest).getByRole('button', { name: /^Mojito/ })).not.toContainText('Contains')
+  await expectGoodPage(guest)
+})
+
+test('a new code for a table stops a phone that scanned the old one', async ({ page, browser }) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  await expect(dish(guest, 'Latte')).toBeVisible()
+  await api(page.request, floorApi.replaceCode, {
+    params: { id: tables.T1 },
+    branchId: company.branchId,
+    body: { endVisits: true },
+  })
+  await expect(guest.getByText(/This table has a new code/)).toBeVisible({ timeout: 10_000 })
+  await expect(dish(guest, 'Latte')).toHaveCount(0)
 })

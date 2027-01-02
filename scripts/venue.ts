@@ -178,7 +178,7 @@ try {
 
   // 1. An evening, connected to the cloud.
   const evening = new Stopwatch()
-  const memory = watchMemory(venue.pid, venue.admin.pool)
+  const memory = watchMemory([venue.pid], venue.admin.pool)
   say(`\nAn evening on the venue server: ${values.minutes} minutes, ${screens.length} screens`)
   const from = Date.now()
   const first = await playEvening(venue.base, evening, here, {
@@ -205,7 +205,7 @@ try {
   say(`\nThe line is out. Selling about ${orders} orders in ${minutes} minutes`)
   const day = new Stopwatch()
   const before = await counts(venue.admin.pool)
-  const dayMemory = watchMemory(venue.pid, venue.admin.pool)
+  const dayMemory = watchMemory([venue.pid], venue.admin.pool)
   const dayFrom = Date.now()
   const second: Promised = await playEvening(venue.base, day, here, {
     seconds: minutes * 60,
@@ -244,6 +244,11 @@ try {
     3_600,
   )
   say(`The line is back: the cloud had everything after ${((Date.now() - plugged) / 1_000).toFixed(1)} s`)
+  // What arrived is announced in the cloud, which has its own work to do with it: books, reports, notes.
+  const worked = await drain(cloud.admin.pool, 900)
+  say(
+    `and had worked through what arrived after another ${(worked.ms / 1_000).toFixed(1)} s (${worked.left} left)`,
+  )
 
   const promised: Promised = {
     ...second,

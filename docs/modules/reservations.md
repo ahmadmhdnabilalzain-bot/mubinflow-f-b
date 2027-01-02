@@ -15,6 +15,34 @@
 - The rule a guest agreed to is kept on the booking (`deposit_terms`). On a no-show or a late cancellation the fee is kept from the deposit with a tax invoice, the rest goes back (online money by itself, other money by a person, who is told).
 - Messages are not sent here. The inbox sends them when it hears `reservations.*` events.
 
+## Picking a table on the venue's plan
+
+- `/book/<branch>`: party, a calendar of the days that still have room, times, then the room as the venue drew it (`docs/modules/floor.md`) with each table free, taken, too small or by phone, and the same tables as a list. "Any table" stays. Nothing about another booking reaches the page.
+- A picked table is held (`reservations.hold`) for the venue's minutes. A hold ends by its own time: nothing has to run. One page holds one table set; a branch holds at most a third of its tables (at least 3), so that a stranger cannot close the room.
+- A party too large for one table gets it together with the free tables that push against it.
+- The guest moves to another table or time on their own page, by the same rules. Staff move them with a few words that appear on the guest's page (`venueNote`); the guest gets the usual "booking changed" message.
+- `application/plan.ts` is the only place that decides what a guest may pick.
+
+## What a booking costs
+
+- `BookingRules.spend`: the first rule that fits by area, table, weekday, time, party size and event night. Minimum spend, deposit, everything ahead, or nothing; per table or per guest; a fee kept on a late cancellation or no-show, never more than was paid. A matching rule replaces the party-size deposit rules.
+- A table with a VIP price on a published night asks that price.
+- What is paid is a deposit like any other: it comes off the bill, its VAT and return are the deposit code's.
+- A booking made on the page that must be paid lets the table go after `holdMinutes` (`pay_by`). The cloud cancels it, because online money arrives there; money arriving afterwards goes back by itself. Staff bookings never run out.
+- The minimum is held by the nightlife record (`holdToMinimum`), so the order screen shows what is missing, and charging it or letting it go is the same code as for VIP tables. A comp does not count.
+- Age: bars, lounges and nightclubs serving alcohol ask `doorAge` (21), and so does an event night; smoking areas of shisha venues ask 18 (`docs/research/02`, A2 and S1). The guest ticks it; the door still checks.
+
+## Ordering ahead
+
+- Off until the venue switches it on (booking rules) and online payment is connected. A booked guest orders from their own page once the table itself is paid.
+- It is a paid-first guest order (`ordering/application/ahead.ts`) with the moment it is wanted: the kitchen hears of it once paid, and holds it until the usual notice, or longer for a dish that takes longer. The booking's allergy is on it; a later correction is written on it and the kitchen is warned.
+- Timing knows the kitchen: while it is full or the venue has said it is busy, the notice is longer and only `busyPerQuarter` orders fit a quarter of an hour (the online shop's settings).
+- The ticket says the guest's name and table. The order does not stand open on the table: it is paid, and so closed.
+- What was paid counts towards the minimum spend (`ahead_fils`). The guest may move the time within an hour; a moved booking moves its food.
+- Set menus with one choice per step can be chosen. Others are ordered at the table.
+- Alcohol and shisha: only with the venue's yes (`aheadAlcohol`, `aheadShisha`, both off), a licence in date for the hour, a licensed or smoking table, and the age confirmed. They are paid, but their tickets wait until the host records the ID on the booking; that goes into the compliance log. Other age-limited things are ordered at the table.
+- Refunds: none once paid, unless the venue set "free until N hours before". The guest ticks the rule and it is kept on the booking. When the venue cancels ("our doing or excused"), or within the rule, the invoice is credited and online money goes back by itself (`reservations.refund_ahead`). "We cannot serve these" on the booking credits those dishes at once. Food not yet started is taken off the kitchen.
+
 ## Booking channels
 
 A booking site or search partner books over `modules/reservations/application/channels.ts`. Each connection belongs to one branch and has its own address and secret (Settings, Booking rules, Booking sites). The partner sends `POST <address>/<operation>` with a JSON body and two headers: `x-mf-timestamp` (seconds since 1970, within 5 minutes of ours) and `x-mf-signature`: `sha256=` followed by the HMAC-SHA256, in hex, with the secret, of `timestamp.operation.body`.
@@ -64,8 +92,16 @@ Settings, Booking rules gives an `<iframe>` of `/book/<branch>`. Only that addre
 
 ## Open
 
+- The guest's account is guest-rest's: `/book` uses `entities/guest-visit` to fill in and remember.
+- Booking partners and WhatsApp cannot pick a table; they get the best free one and no age question.
+- A party seated from the VIP screen instead of the host screen keeps its booking as "booked".
+
 - `infrastructure/guests.ts` is to call `findOrCreateGuest` of the guests module.
 - A fee without a deposit cannot be collected: no card is held. Staff are told.
 - A fee stays when staff cancel late; to waive it, give the fee's invoice back.
 - A real connection to Reserve with Google or a booking site (see above), telling a partner of changes made by staff, private events with quotations, a forecast of booking value, covers per waiter section.
 - Dragging tables on a real tablet and scanning a printed card with a phone were not tried.
+
+## Reserve with Google
+
+Google takes bookings only through approved partners (Actions Center). It is declared in `infrastructure/booking-sites.ts` and shown on the booking channels screen, with nothing to fill in. Nothing was built for it: the maker of the system has to be approved first.

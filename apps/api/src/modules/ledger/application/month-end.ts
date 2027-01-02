@@ -3,6 +3,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { addMonths, monthRange } from '../domain/periods.ts'
 import { within } from './accounts.ts'
+import { answersOf } from './accruals.ts'
 import { lockedThrough } from './journal.ts'
 import { balances, today as businessToday } from './reports.ts'
 
@@ -38,6 +39,10 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
   // Goods that arrived and wait for the paper.
   const grni = -held('2010')
   add('bills_in', grni === 0, { amountFils: grni, link: '/purchasing/bills' })
+
+  // Rent, water and power, telephone: used in the month and billed later. Somebody has to say.
+  const answers = (await answersOf(ctx, month)).filter((a) => a.counts)
+  add('accruals', answers.length > 0, { amountFils: answers.reduce((s, a) => s + a.fils, 0), link: null })
 
   const unexplained = held('1260')
   add('cash_explained', unexplained === 0, { amountFils: unexplained, link: '/money/expenses' })
@@ -77,8 +82,9 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
     from,
     to,
     steps,
+    answeredBranches: answers.map((a) => a.branchId),
     closedThrough,
     closed,
-    canClose: over && !closed,
+    canClose: over && !closed && answers.length > 0,
   }
 }

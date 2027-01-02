@@ -1,5 +1,10 @@
-import { type BuyIngredient, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
-import { localDate, newId } from '@mubinflow/core'
+import {
+  type BuyIngredient,
+  purchasingApi,
+  type ReceivingBoard,
+  type ReceivingOrder,
+} from '@mubinflow/contracts'
+import { localDate, newId, priceAtPack } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
@@ -7,14 +12,18 @@ import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { markSeen, seenKeys, useSending } from '@/shared/lib/sending-key.ts'
 import {
+  AlreadySaved,
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   IconButton,
   MoneyField,
   PageHeader,
   QueryView,
+  SavedLately,
   SelectField,
   TextField,
   Toggle,
@@ -60,7 +69,7 @@ const blank = (): Line => ({
   free: '',
   consigned: false,
 })
-const fromOrder = (order: PurchaseOrder): Line[] =>
+const fromOrder = (order: ReceivingOrder): Line[] =>
   order.lines.flatMap((l) => {
     const left = Math.round(((l.packQty * l.packs) / 1_000 - l.receivedQty) / (l.packQty / 1_000))
     return left > 0
@@ -85,31 +94,29 @@ export default function ReceivePage() {
   const t = useT('purchasing')
   const supplierName = useSupplierName()
   const format = useFormat()
-  const orders = useApi(purchasingApi.orders, { live: ['purchasing'] })
-  const receipts = useApi(purchasingApi.receipts, { live: ['purchasing'] })
-  const [form, setForm] = useState<{ key: string; order: PurchaseOrder | null } | null>(null)
-  const open = orders.data?.filter((o) => ['approved', 'sent', 'partly_received'].includes(o.status)) ?? []
+  const board = useApi(purchasingApi.receiving, { live: ['purchasing'] })
+  const [form, setForm] = useState<{ key: string; order: ReceivingOrder | null } | null>(null)
   return (
     <div className="mx-auto max-w-xl">
       <PageHeader title={t('receive.title')} intro={t('receive.intro')} />
-      {form ? (
-        <Delivery key={form.key} order={form.order} onDone={() => setForm(null)} />
-      ) : (
-        <div className="grid gap-3">
-          {open.map((o) => (
-            <Button key={o.id} size="lg" onClick={() => setForm({ key: o.id, order: o })}>
-              {t('orders.heading', { number: o.number, supplier: supplierName(o) })}
-            </Button>
-          ))}
-          <Button size="lg" variant="secondary" onClick={() => setForm({ key: newId(), order: null })}>
-            {t('receive.without_order')}
-          </Button>
-          <QueryView query={receipts}>
-            {(list) =>
-              list.length === 0 ? null : (
+      <QueryView query={board}>
+        {(data) =>
+          form ? (
+            <Delivery key={form.key} board={data} order={form.order} onDone={() => setForm(null)} />
+          ) : (
+            <div className="grid gap-3">
+              {data.orders.map((o) => (
+                <Button key={o.id} size="lg" onClick={() => setForm({ key: o.id, order: o })}>
+                  {t('orders.heading', { number: o.number, supplier: supplierName(o) })}
+                </Button>
+              ))}
+              <Button size="lg" variant="secondary" onClick={() => setForm({ key: newId(), order: null })}>
+                {t('receive.without_order')}
+              </Button>
+              {data.receipts.length > 0 && (
                 <Card title={t('receive.earlier')}>
                   <ul className="grid gap-2">
-                    {list.slice(0, 20).map((r) => (
+                    {data.receipts.map((r) => (
                       <li
                         key={r.id}
                         className="flex flex-wrap justify-between gap-2 border-b border-line pb-2"
@@ -135,42 +142,63 @@ export default function ReceivePage() {
                           {r.lines.some((l) => l.consigned) && (
                             <Badge tone="info">{t('receive.on_consignment')}</Badge>
                           )}
-                          {!r.lines.every((l) => l.consigned) && (
+                          {data.prices && !r.lines.every((l) => l.consigned) && (
                             <Badge tone={r.billed ? 'good' : 'neutral'}>
                               {t(r.billed ? 'receive.billed' : 'receive.not_billed')}
                             </Badge>
                           )}
-                          <span className="num">{format.money(r.valueFils)}</span>
+                          {r.valueFils !== null && <span className="num">{format.money(r.valueFils)}</span>}
                         </span>
                       </li>
                     ))}
                   </ul>
                 </Card>
-              )
-            }
-          </QueryView>
-        </div>
-      )}
+              )}
+            </div>
+          )
+        }
+      </QueryView>
     </div>
   )
 }
 
-function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () => void }) {
+function Delivery({
+  board,
+  order,
+  onDone,
+}: {
+  board: ReceivingBoard
+  order: ReceivingOrder | null
+  onDone: () => void
+}) {
   const t = useT('purchasing')
   const name = useLocalName()
   const toast = useToast()
+  const format = useFormat()
   const errorText = useErrorText('purchasing')
-  const suppliers = useApi(purchasingApi.suppliers)
-  const buy = useApi(purchasingApi.ingredients)
   const [supplierId, setSupplier] = useState(order?.supplierId ?? '')
   const [reference, setReference] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [note, setNote] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
+  const sending = useSending()
+  const [changed, setChanged] = useState(false)
+  /** Saved the first time, and the form was changed since: say what is there. */
+  const [kept, setKept] = useState<{ number: number; lines: string[] } | null>(null)
   const save = useAction(purchasingApi.receive, {
-    refreshes: [purchasingApi.receipts, purchasingApi.orders, purchasingApi.suggestions],
-    onDone: () => {
-      toast('done', t('receive.done'))
+    refreshes: [
+      purchasingApi.receiving,
+      purchasingApi.receipts,
+      purchasingApi.orders,
+      purchasingApi.suggestions,
+    ],
+    onDone: ({ already }) => {
+      sending.answered()
+      if (already && changed) return setKept(already)
+      toast(
+        'done',
+        already ? t('common:saved_before', { time: format.dateTime(already.at) }) : t('receive.done'),
+      )
       onDone()
     },
   })
@@ -189,7 +217,7 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
         packName: l.packName,
         packQty: l.packQty,
         packs,
-        priceFils: l.priceFils ?? 0,
+        priceFils: board.prices ? l.priceFils : null,
         batchCode: l.batchCode || null,
         expiresOn: l.expiresOn || null,
         temperatureTenthC: degrees === null || !Number.isFinite(degrees) ? null : Math.round(degrees * 10),
@@ -200,17 +228,42 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
       },
     ]
   })
-  const submit = async () => {
+  /** What the order said for the pack that came, when the price typed is another one. */
+  const orderedInstead = (line: Line) => {
+    const ordered = order?.lines.find((l) => l.id === line.orderLineId)
+    if (!board.prices || ordered?.priceFils == null || line.priceFils === null) return null
+    const was = priceAtPack({ priceFils: ordered.priceFils, packQty: ordered.packQty }, line.packQty)
+    return was === line.priceFils ? null : was
+  }
+  const unlike = lines.flatMap((l) => {
+    const was = orderedInstead(l)
+    return was === null || !(parsePacks(l.packs || '0') ?? 0) || l.priceFils === null
+      ? []
+      : [{ key: l.key, ingredientId: l.ingredientId, was, now: l.priceFils }]
+  })
+  const [asking, setAsking] = useState(false)
+  const compared = ({ was, now }: { was: number; now: number }) =>
+    t('receive.price_compare', {
+      ordered: format.money(was),
+      received: format.money(now),
+      difference: `${now > was ? '+' : '−'}${format.money(Math.abs(now - was))}`,
+    })
+  const submit = async (another = false) => {
+    setAsking(false)
     let photoFileId: string | null = null
     if (photo) photoFileId = (await uploadFile(photo, { origin: 'document' })).id
+    const said = {
+      supplierId,
+      orderId: order?.id ?? null,
+      reference: reference || null,
+      note: note || null,
+      lines: ready,
+    }
+    const form = sending.form(said)
+    setChanged(form.changed)
+    setKept(null)
     save.mutate({
-      body: {
-        supplierId,
-        orderId: order?.id ?? null,
-        reference: reference || null,
-        photoFileId,
-        lines: ready,
-      },
+      body: { ...said, sendingKey: form.key, seenKeys: seenKeys(), another, photoFileId },
     })
   }
   return (
@@ -221,14 +274,16 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
         disabled={order !== null}
         onChange={(e) => setSupplier(e.target.value)}
         placeholder={t('choose')}
-        options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: name(s) }))}
+        options={board.suppliers.map((s) => ({ value: s.id, label: name(s) }))}
       />
       {lines.map((line) => (
         <DeliveryLine
           key={line.key}
           line={line}
-          ingredients={buy.data?.ingredients ?? []}
+          ingredients={board.ingredients}
+          prices={board.prices}
           fromOrder={line.orderLineId !== null}
+          priceNote={unlike.filter((u) => u.key === line.key).map(compared)[0]}
           onChange={(change) => set(line.key, change)}
           onRemove={() => setLines(lines.filter((l) => l.key !== line.key))}
         />
@@ -257,14 +312,48 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
           onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
         />
       </label>
-      {save.error && (
+      <SavedLately
+        error={save.error}
+        busy={save.isPending}
+        onAnother={() => submit(true)}
+        onSame={(key) => {
+          markSeen(key)
+          onDone()
+        }}
+      />
+      {save.error && save.error.code !== 'saved_lately' && (
         <p role="alert" className="text-danger">
           {errorText(save.error)}
         </p>
       )}
-      <Button size="lg" busy={save.isPending} disabled={!supplierId || ready.length === 0} onClick={submit}>
+      {kept && <AlreadySaved title={t('receive.already', { number: kept.number })} lines={kept.lines} />}
+      <Button
+        size="lg"
+        busy={save.isPending}
+        disabled={!supplierId || ready.length === 0 || kept !== null}
+        onClick={() => (unlike.length > 0 ? setAsking(true) : submit())}
+      >
         {t('receive.save')}
       </Button>
+      <ConfirmDialog
+        open={asking}
+        onClose={() => setAsking(false)}
+        onConfirm={() => submit()}
+        title={t('receive.price_differs')}
+        body={t('receive.price_differs_body')}
+        action={t('receive.price_confirm')}
+      >
+        <ul className="grid gap-1">
+          {unlike.map((u) => (
+            <li key={u.key}>
+              <span className="font-medium">
+                {name(board.ingredients.find((i) => i.id === u.ingredientId) ?? { name: '', nameAr: null })}
+              </span>
+              <span className="block">{compared(u)}</span>
+            </li>
+          ))}
+        </ul>
+      </ConfirmDialog>
       <Button size="lg" variant="quiet" onClick={onDone}>
         {t('common:cancel')}
       </Button>
@@ -275,13 +364,18 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
 function DeliveryLine({
   line,
   ingredients,
+  prices,
   fromOrder: ordered,
+  priceNote,
   onChange,
   onRemove,
 }: {
   line: Line
   ingredients: BuyIngredient[]
+  prices: boolean
   fromOrder: boolean
+  /** Ordered and typed price side by side, when they differ. */
+  priceNote: string | undefined
   onChange: (change: Partial<Line>) => void
   onRemove: () => void
 }) {
@@ -303,6 +397,11 @@ function DeliveryLine({
       ]
     : []
   const packs = [...new Map(standard.map((p) => [p.name, p])).values()]
+  /** An ordered line keeps its unit price when another pack came: a box price must not become the price of a kilo. */
+  const repriced = (packQty: number) =>
+    ordered && line.priceFils !== null
+      ? { priceFils: priceAtPack({ priceFils: line.priceFils, packQty: line.packQty }, packQty) }
+      : {}
   const refused = (parsePacks(line.refused || '0') ?? 0) > 0
   return (
     <fieldset className="grid gap-3 rounded-card border border-line bg-surface p-3">
@@ -316,12 +415,14 @@ function DeliveryLine({
           onChange={(e) => {
             const next = ingredients.find((x) => x.id === e.target.value)
             const first = next?.packs[0]
+            const packQty = first?.qty ?? (next?.baseUnit === 'pc' ? 1_000 : 1_000_000)
             onChange({
+              ...repriced(packQty),
               ingredientId: e.target.value,
               packName:
                 first?.name ??
                 t(`common:unit.${next?.baseUnit === 'g' ? 'kg' : next?.baseUnit === 'ml' ? 'l' : 'pc'}`),
-              packQty: first?.qty ?? (next?.baseUnit === 'pc' ? 1_000 : 1_000_000),
+              packQty,
             })
           }}
           placeholder={t('choose')}
@@ -356,20 +457,25 @@ function DeliveryLine({
               label={t('pack')}
               value={line.packName}
               disabled={ordered && !line.substitute}
-              onChange={(e) =>
-                onChange({
-                  packName: e.target.value,
-                  packQty: packs.find((p) => p.name === e.target.value)?.qty ?? line.packQty,
-                })
-              }
+              onChange={(e) => {
+                const packQty = packs.find((p) => p.name === e.target.value)?.qty ?? line.packQty
+                onChange({ ...repriced(packQty), packName: e.target.value, packQty })
+              }}
               options={packs.map((p) => ({ value: p.name, label: p.name }))}
             />
           </div>
-          <MoneyField
-            label={t('pack_price')}
-            value={line.priceFils}
-            onChange={(priceFils) => onChange({ priceFils })}
-          />
+          {prices && (
+            <MoneyField
+              label={t('pack_price')}
+              value={line.priceFils}
+              onChange={(priceFils) => onChange({ priceFils })}
+            />
+          )}
+          {priceNote && (
+            <p role="status" className="font-medium text-warn">
+              {priceNote}
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             {cold && (
               <TextField

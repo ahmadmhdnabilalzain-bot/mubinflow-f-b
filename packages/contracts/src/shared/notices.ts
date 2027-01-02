@@ -58,12 +58,22 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     ar: 'تقرير مجدول جاهز',
   },
   'stock.low': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
+  'stock.cold_risk': {
+    permission: 'stock.view_cost',
+    en: 'A fridge or freezer is too warm',
+    ar: 'ثلاجة أو فريزر أدفأ من الحد',
+  },
   'stock.low_several': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
   'stock.low_list': { permission: 'stock.manage', en: 'What to order this morning', ar: 'قائمة الطلب صباحاً' },
   'stock.expiring': {
     permission: 'stock.manage',
     en: 'Goods about to expire',
     ar: 'مواد قاربت على الانتهاء',
+  },
+  'purchasing.price_differs': {
+    permission: 'purchasing.approve_order',
+    en: 'Delivered at a price unlike the order',
+    ar: 'وصل التوريد بسعر يخالف الطلب',
   },
   'stock.count_ready': {
     permission: 'stock.approve_count',
@@ -110,6 +120,21 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'purchasing.order',
     en: 'Something was asked to be bought',
     ar: 'طلب شراء جديد',
+  },
+  'catalog.stock_out': {
+    permission: 'catalog.mark_sold_out',
+    en: 'Off the menu, out of stock',
+    ar: 'أصناف خرجت من القائمة لنفادها',
+  },
+  'catalog.stock_ask': {
+    permission: 'catalog.mark_sold_out',
+    en: 'Take these off the menu?',
+    ar: 'هل تُزال هذه الأصناف من القائمة؟',
+  },
+  'catalog.stock_count': {
+    permission: 'catalog.mark_sold_out',
+    en: 'A stock figure needs counting',
+    ar: 'رصيد مخزون يحتاج إلى جرد',
   },
   'purchasing.supplier_sent': {
     permission: 'purchasing.order',
@@ -166,6 +191,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A delivery order is still unanswered',
     ar: 'طلب توصيل ما زال دون رد',
   },
+  'channels.prices_by_hand': {
+    permission: 'channels.manage',
+    en: 'Prices changed: update them on a delivery app',
+    ar: 'تغيّرت الأسعار: حدّثها في تطبيق التوصيل',
+  },
   'payments.cash_difference': {
     permission: 'payments.shifts',
     en: 'A drawer does not add up',
@@ -202,6 +232,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A table is waiting for its bill',
     ar: 'طاولة تنتظر فاتورتها',
   },
+  'ordering.guest_allergy': {
+    permission: 'ordering.take_orders',
+    en: 'A guest told of an allergy',
+    ar: 'ضيف أبلغ عن حساسية',
+  },
+  'ordering.guest_allergy_served': {
+    permission: 'ordering.take_orders',
+    en: 'A guest told of an allergy after food was served',
+    ar: 'ضيف أبلغ عن حساسية بعد تقديم الطعام',
+  },
   'ordering.guest_seated': {
     permission: 'ordering.take_orders',
     en: 'A guest opened a table',
@@ -216,6 +256,21 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'reservations.manage',
     en: 'A booking has no table',
     ar: 'حجز بلا طاولة',
+  },
+  'reservations.allergy_changed': {
+    permission: 'reservations.manage',
+    en: 'A guest changed their allergies',
+    ar: 'ضيف غيّر الحساسية',
+  },
+  'reservations.ahead_take_again': {
+    permission: 'reservations.manage',
+    en: 'A party brought back needs its food ordered again',
+    ar: 'مجموعة أُعيد حجزها وتحتاج إلى طلب طعامها من جديد',
+  },
+  'reservations.ahead_started': {
+    permission: 'reservations.manage',
+    en: 'Food of a cancelled booking is being made',
+    ar: 'طعام حجز ملغى قيد التحضير',
   },
   'inbox.missed_call': { permission: 'inbox.reply', en: 'Missed call', ar: 'مكالمة فائتة' },
   'inbox.needs_person': {
@@ -280,6 +335,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A table is below its minimum spend',
     ar: 'طاولة دون الحد الأدنى',
   },
+  'nightlife.release_by_hand': {
+    permission: 'nightlife.floor',
+    en: 'Release a card hold on the terminal',
+    ar: 'حرّر حجز البطاقة على الجهاز',
+  },
+  'nightlife.take_by_hand': {
+    permission: 'nightlife.floor',
+    en: 'Take held money on the card terminal',
+    ar: 'خذ المبلغ المحجوز على جهاز الدفع',
+  },
   'nightlife.walkout': {
     permission: 'nightlife.manage',
     en: 'A table left without paying',
@@ -310,6 +375,8 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Checklist tasks still open',
     ar: 'مهام لم تُنجز بعد',
   },
+  'people.message': { permission: null, en: 'A message from the team', ar: 'رسالة من الفريق' },
+  'people.lesson': { permission: null, en: 'A short lesson for you', ar: 'درس قصير لك' },
   'people.payslip_ready': { permission: null, en: 'Your payslip is ready', ar: 'قسيمة راتبك جاهزة' },
   'people.rota_published': { permission: null, en: 'Your rota is published', ar: 'نُشر جدول مناوباتك' },
   'people.shift_removed': {

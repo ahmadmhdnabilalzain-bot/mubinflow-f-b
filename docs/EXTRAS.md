@@ -1,0 +1,94 @@
+# Extras: what should put us above every other system
+
+Decided on 2 January 2027 with the owner: first every feature any competitor has that makes sense in the UAE, then 30 to 40 more on top.
+
+- **Part 1, competitors:** the 298-item checklist (`docs/CHECKLIST.md`) came from the first study. The second sweep of about 60 products found 41 more (`docs/research/06-second-sweep.md`, from search extracts, some from memory). They go before part 2.
+- **Part 2, our own:** the 40 ideas below. They are ideas, not promises. "New" means that our first study did not find it in the products it read; each is checked once more before anybody says "nobody else has this" to a customer.
+
+State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
+
+## The guest
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E1 | See your table before you book: photo of the view, sun or shade at that hour, noise, distance to the stage | Fewer calls, better tables sold | building (venue-booking) |
+| E2 | Table worth more: a better table offered for a higher minimum spend while booking | More income from the same room | idea |
+| E3 | One allergy card for life: told once, warned at every table, shop and booking of the company, checked against each recipe as it is today | Trust, safety | idea |
+| E4 | Group order from many phones: everyone sees the shared basket, who ordered what, pays their own or a share | Big tables without a waiter | idea |
+| E5 | Order before arriving: book, choose the food, it is fired when the party sits down | Faster lunch turns | idea |
+| E6 | "When will my food come": an honest time worked out from the kitchen's load now | Fewer complaints | idea |
+| E7 | Ask the menu: "something light without nuts under 60 dirhams", in any of the offered languages, answers only from real recipes | Sells more, helps tourists | idea |
+| E8 | Occasion helper: birthday or proposal booked with cake, flowers, music, paid in advance, with a task list for staff | New income | idea |
+| E9 | Waiting list that fills gaps: a cancelled table is offered by WhatsApp to those waiting, first to answer and pay has it | No empty tables | idea |
+| E10 | Parking and valet on the same link: ticket by QR, "bring my car" from the bill page | Belongs to the evening here | idea |
+
+## Regulars
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E11 | Who is coming tonight, in 30 seconds: a briefing for the team before service with regulars, allergies, occasions, last complaint | Guests feel known | idea |
+| E12 | Win-back by itself: a slipping regular gets the offer that worked for similar guests, with consent and a limit, and the owner sees what came back in dirhams | Measured return | idea |
+| E13 | What a regular is worth in a year, and what losing them costs | Right decisions on comps | idea |
+| E14 | Company guests: monthly invoice, allowed people, limits and a report for the company | Business lunches | idea |
+
+## Kitchen and stock
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E15 | Cook this, not that: what should be used today before it spoils, as a special with price and margin ready to publish | Less waste | building (supply-rest): built, not yet on main |
+| E16 | Weight against recipe: which cook, shift or dish uses more meat than the recipe says | The biggest hidden loss | building (supply-rest): by cook and dish from spot weighing; not by shift |
+| E17 | Count by walking: shelf order, voice or scale, only the twenty items that matter tonight | A count in ten minutes | building (supply-rest): built, not yet on main; a real scale and real speech never tried |
+| E18 | Supplier watch: short deliveries, late vans, prices creeping up, a score for each, with a ready message to the supplier | Stronger buying | building (supply-rest): built, not yet on main |
+| E19 | Order proposal that knows weather, Ramadan, holidays, bookings and events | Neither too much nor too little | building (supply-rest): bookings, events, holidays and Ramadan; no weather |
+| E20 | Fridge alarm with money: what is inside, what it is worth, how long it holds, what to move first | Saves stock, proof for the inspector | building (installer): from typed readings, no sensors |
+| E21 | Kitchen load balance: when grill is full, the guest's menu shows other dishes first and waits are longer there only | Calm service | idea |
+
+## The owner's money
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | idea |
+| E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | done: `/money/cash-flow` (13 weeks; warns of a cheque the money will not cover) |
+| E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | done: `/money/fee-check` (claim letters for payment companies and delivery apps; never tried on a real statement) |
+| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
+| E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | idea |
+| E27 | Bank file: a loan-ready report with sales, profit and cash, signed by the venue, for a bank or investor | Growth | done: `/money/month-end`, "Report for a bank" (`/print/bank-report`) |
+
+## Staff
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E28 | Training that follows mistakes: a wrong void or missed upsell brings a one-minute lesson in the person's language | Staff change often here | building (people-rest) |
+| E29 | Fair tips seen by everyone: how the pool is shared, each person's part at once | Fewer fights, people stay | building (people-rest) |
+| E30 | Shift swap with law check: rest hours, midday break, overtime, cost | No fines | building (people-rest) |
+| E31 | Translate between staff: kitchen notes and messages in each person's language | Mixed teams | building (people-rest) |
+
+## The law of the UAE
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E32 | Inspector mode: one code opens exactly the papers this authority asks for, nothing else | Inspection in minutes | partly there (7.20.7) |
+| E33 | Self-inspection score: the municipality's own points answered from real data each week, with what to correct | Better grade on the door | idea |
+| E34 | Ramadan, Eid and National Day at one press: hours, menus, rota, shorter staff hours, iftar sittings, prices, and back again | Takes days elsewhere | partly there |
+| E35 | VAT health check each week: what would be asked in an audit, corrected before the return | No penalties | done: `/money/vat` (weekly health check) |
+
+## Nights, beach and events
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E36 | Promoter truth: who really brought guests and what those spent, commission worked out | No arguments | partly there |
+| E37 | Bottle on the way: from the bar to the table, each hand-over scanned, measured against the stock | Stops theft | idea |
+| E38 | Crowd and licence count: people inside against the allowed number, from door and bills | Safety and licence | partly there |
+
+## Running it
+
+| # | Extra | Why a venue pays for it | State |
+| --- | --- | --- | --- |
+| E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | idea |
+| E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | built (setup); no real till’s file tried |
+
+## Not without a clear yes
+
+- Recognising faces of guests: personal data of a special kind, high risk.
+- Collecting donations on the bill: in the UAE only licensed bodies may collect; possible only together with one.
+- Prices that rise with demand: possible as happy hours and time prices; secret rises harm trust and may break consumer rules.

@@ -46,13 +46,14 @@ import {
   updateOrder,
 } from '../application/orders.ts'
 import { finishPacking, packingOf, tickPacking } from '../application/packing.ts'
+import { payQr } from '../application/pay-qr.ts'
 import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { markChanged, touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
-import { noteCounterUnsent, noteUnsent, takeOverUnsent, unsentByDevice } from '../application/unsent.ts'
+import { noteCounterUnsent, noteUnsent, unsentByDevice } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
 export function orderingRoutes(implement: Implement): void {
@@ -107,7 +108,7 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.setPrice, async (ctx, { params, body }) =>
-    orderView(ctx, await setPrice(ctx, params.id, body)),
+    orderView(ctx, await setPrice(ctx, params.id, body, { byStaff: true })),
   )
   implement(api.tableCleared, async (ctx, { params }) => {
     await clearTable(ctx, params.id)
@@ -139,7 +140,7 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.addDiscount, async (ctx, { params, body }) => {
-    await addDiscount(ctx, params.id, body)
+    await addDiscount(ctx, params.id, body, { byStaff: true })
     return orderView(ctx, params.id)
   })
   implement(api.removeDiscount, async (ctx, { params }) =>
@@ -182,7 +183,11 @@ export function orderingRoutes(implement: Implement): void {
     await printBill(ctx, params.id)
     return ok
   })
-  implement(api.bill, (ctx, { params }) => bill(ctx, params.id))
+  implement(api.bill, async (ctx, { params }) => ({
+    ...(await bill(ctx, params.id)),
+    payUrl: (await payQr(ctx, params.id)).url,
+  }))
+  implement(api.payQr, (ctx, { params }) => payQr(ctx, params.id))
   implement(api.setBuyer, async (ctx, { params, body }) =>
     orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
   )
@@ -195,7 +200,6 @@ export function orderingRoutes(implement: Implement): void {
     return { ok: true as const }
   })
   implement(api.unsentByDevice, (ctx) => unsentByDevice(ctx))
-  implement(api.takeOverUnsent, (ctx, { body }) => takeOverUnsent(ctx, body))
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
   implement(api.idCheck, async (ctx, { params, body }) => {
     await answerIdCheck(ctx, params.id, body)

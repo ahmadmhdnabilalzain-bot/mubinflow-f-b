@@ -2,15 +2,17 @@ import {
   floorApi,
   type Placement,
   type PlanTable,
+  TableFeature,
   TableInput,
   TableKind,
   TableShape,
 } from '@mubinflow/contracts'
-import { Printer, QrCode, Trash2 } from 'lucide-react'
+import { Copy, Printer, QrCode, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
+import { useSending } from '@/shared/lib/sending-key.ts'
 import {
   Button,
   Card,
@@ -18,6 +20,7 @@ import {
   ConfirmDialog,
   SelectField,
   TextField,
+  Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -28,12 +31,14 @@ export function TableEditor({
   tables,
   areas,
   onPlace,
+  onCopy,
   onRemoved,
 }: {
   table: PlanTable
   tables: PlanTable[]
   areas: { id: string; name: string; nameAr: string | null }[]
   onPlace: (id: string, placement: Placement) => void
+  onCopy: () => void
   onRemoved: () => void
 }) {
   const t = useT('floor')
@@ -47,15 +52,20 @@ export function TableEditor({
     kind: table.kind,
     areaId: table.areaId,
     combinesWith: table.combinesWith,
+    features: table.features,
   })
   const [problem, setProblem] = useState<string>()
   const [ask, setAsk] = useState<'remove' | 'code' | null>(null)
+  const [endVisits, setEndVisits] = useState(true)
   const refreshes = [floorApi.getPlan, floorApi.listTables]
   const save = useAction(floorApi.saveTable, { refreshes, onDone: () => toast('done', t('common:saved')) })
   const remove = useAction(floorApi.removeTable, { refreshes, onDone: onRemoved })
+  // Asked again after no answer came, it is the same request: one new code and not a second.
+  const sending = useSending()
   const replace = useAction(floorApi.replaceCode, {
     refreshes: [floorApi.qrCards],
     onDone: () => {
+      sending.done()
       setAsk(null)
       toast('done', t('code.replaced'))
     },
@@ -123,6 +133,12 @@ export function TableEditor({
             {t('table.turn_right')}
           </Button>
         </div>
+        <ChipGroup
+          label={t('table.features')}
+          value={form.features}
+          onChange={(features) => setForm({ ...form, features: TableFeature.array().parse(features) })}
+          options={TableFeature.options.map((f) => ({ value: f, label: t(`feature.${f}`) }))}
+        />
         {joinable.length > 0 && (
           <ChipGroup
             label={t('table.joins')}
@@ -141,6 +157,9 @@ export function TableEditor({
         </Button>
       </form>
       <div className="mt-5 grid gap-2 border-t border-line pt-4">
+        <Button variant="secondary" icon={<Copy className="size-4" aria-hidden />} onClick={onCopy}>
+          {t('table.copy')}
+        </Button>
         <Link
           to={`/print/table-cards?table=${table.id}`}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-line font-medium hover:bg-sunken"
@@ -165,13 +184,34 @@ export function TableEditor({
       </div>
       <ConfirmDialog
         open={ask === 'code'}
-        onClose={() => setAsk(null)}
-        onConfirm={() => replace.mutate({ params: { id: table.id } })}
+        onClose={() => {
+          replace.reset()
+          sending.done()
+          setAsk(null)
+        }}
+        onConfirm={() =>
+          replace.mutate(
+            {
+              params: { id: table.id },
+              body: { endVisits },
+              requestKey: sending.key({ id: table.id, endVisits }),
+            },
+            { onError: (e) => e.status !== 0 && toast('error', errorText(e)) },
+          )
+        }
         title={t('code.replace_title', { name: table.name })}
         body={t('code.replace_body')}
-        action={t('code.replace')}
+        action={replace.isError ? t('code.try_again') : t('code.replace')}
         busy={replace.isPending}
-      />
+      >
+        <Toggle label={t('code.end_visits')} checked={endVisits} onChange={setEndVisits} />
+        <p className="text-sm text-ink-soft">{t('code.end_visits_hint')}</p>
+        {replace.isError && (
+          <p role="alert" className="font-semibold text-warn">
+            {replace.error.status === 0 ? t('code.no_answer') : errorText(replace.error)}
+          </p>
+        )}
+      </ConfirmDialog>
       <ConfirmDialog
         open={ask === 'remove'}
         onClose={() => setAsk(null)}

@@ -2,6 +2,7 @@ import { ledgerApi, type MonthEnd } from '@mubinflow/contracts'
 import { CircleAlert, CircleCheck, Info } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { Accruals } from '@/features/ledger/accruals'
 import { todayDate, useMemoText } from '@/features/ledger/common'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -68,9 +69,14 @@ function Steps({ data }: { data: MonthEnd }) {
         data.closed ? t('month.closed') : missing ? t('month.missing', { count: missing }) : t('month.ready')
       }
       actions={
-        <LinkButton variant="secondary" to={`/print/month-report/${data.month}`}>
-          {t('month.report')}
-        </LinkButton>
+        <>
+          <LinkButton variant="secondary" to="/print/bank-report">
+            {t('bank_report.open')}
+          </LinkButton>
+          <LinkButton variant="secondary" to={`/print/month-report/${data.month}`}>
+            {t('month.report')}
+          </LinkButton>
+        </>
       }
     >
       <ul className="grid gap-1">
@@ -99,6 +105,15 @@ function Steps({ data }: { data: MonthEnd }) {
                 <LinkButton variant="quiet" size="sm" to={step.link}>
                   {t('month.open')}
                 </LinkButton>
+              )}
+              {step.key === 'accruals' && can('ledger.manage') && !data.closed && (
+                <Accruals
+                  key={data.month}
+                  month={data.month}
+                  to={data.to}
+                  done={step.done}
+                  answeredBranches={data.answeredBranches}
+                />
               )}
             </li>
           )

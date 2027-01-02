@@ -187,6 +187,35 @@ test('the guest sees the order on the customer screen as it is rung up, in both 
   await till.context().close()
 })
 
+test('the guest chooses a tip on their own screen and the till takes it over', async ({ page, browser }) => {
+  const { company } = await venue(page)
+  const till = await tillScreen(page, browser, company.branchId)
+  const screen = await till.context().newPage()
+  await screen.goto('/display')
+  await screen.getByRole('link', { name: 'Front till' }).click()
+
+  await till.goto('/pos')
+  await item(till, 'T4').click()
+  await item(till, 'Latte').click()
+  await send(till).click()
+  await item(till, 'T4').click()
+  await till.getByRole('button', { name: 'Bill', exact: true }).click()
+  await till.getByRole('link', { name: 'Take payment' }).click()
+  await till.getByRole('button', { name: 'Ask the guest' }).click()
+
+  await expect(screen.getByText('Would you like to leave a tip')).toBeVisible()
+  await expectGoodPage(screen)
+  await screen.getByRole('button', { name: /^15%/ }).click()
+  // The till's question closes by itself, with the guest's answer in the tip.
+  await expect(till.getByRole('dialog')).toHaveCount(0)
+  await expect(till.getByLabel('Another tip')).toHaveValue('3.00')
+  // Asked again, it waits for an answer to this question: the one before is not given twice.
+  await till.getByRole('button', { name: 'Ask the guest' }).click()
+  await till.waitForTimeout(2_500)
+  await expect(till.getByRole('dialog')).toBeVisible()
+  await till.context().close()
+})
+
 test('a screen paired as the customer screen goes straight to it', async ({ page, browser }) => {
   const { company } = await venue(page)
   const { pairingCode } = await api(page.request, identityApi.createDevice, {
@@ -368,7 +397,8 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   const noted = dead.waitForResponse((r) => r.url().endsWith('/api/ordering/unsent/counter'))
   await item(dead, 'Latte').click()
   await noted
-  await dead.context().close()
+  // The screen goes dark. It is switched on again further down.
+  await dead.goto('about:blank')
 
   // From here the clock runs: a tablet out of the drawer, connected with a code, signed in and selling.
   const started = Date.now()
@@ -391,7 +421,14 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   await expect(old).toContainText('Comes with: Counter printer')
   await expectGoodPage(spare)
   await old.getByRole('button', { name: 'Take over' }).click()
-  await spare.getByRole('dialog').getByRole('button', { name: 'Take over' }).click()
+  // The question names what is signed out, and asks for the PIN of somebody who takes money.
+  const question = spare.getByRole('dialog', { name: 'Sign out Front till and take over?' })
+  await expectGoodPage(spare)
+  await spare.keyboard.type('1111')
+  await spare.keyboard.press('Enter')
+  await expect(question.getByText('Type the PIN of somebody who may take money.')).toBeVisible()
+  await spare.keyboard.type('2468')
+  await spare.keyboard.press('Enter')
   await expect(spare.getByRole('status').filter({ hasText: 'taken over from Front till' })).toContainText(
     'Now on this till: Counter printer',
   )
@@ -411,6 +448,11 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   await item(spare, 'T2').click()
   await send(spare).click()
   await expect(item(spare, 'T2')).toContainText('Ordered')
+
+  // The broken till comes back to life: it is no longer connected and asks to be paired.
+  await dead.goto('/device')
+  await expect(dead.getByLabel('Pairing code')).toBeVisible()
+  await dead.context().close()
 
   await useArabic(spare)
   await spare.goto('/pos/take-over')

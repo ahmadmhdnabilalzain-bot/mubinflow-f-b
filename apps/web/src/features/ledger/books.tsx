@@ -19,6 +19,7 @@ import {
   Badge,
   Button,
   Card,
+  CheckboxField,
   ConfirmDialog,
   Dialog,
   EmptyState,
@@ -32,8 +33,10 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { Accruals } from './accruals.tsx'
 import { todayDate, useMemoText } from './common.tsx'
 import { downloadText } from './download.ts'
+import { FinancialYears } from './year-end.tsx'
 
 export function Journal() {
   const t = useT('ledger')
@@ -44,6 +47,8 @@ export function Journal() {
   const [cursors, setCursors] = useState<string[]>([])
   const [open, setOpen] = useState<JournalEntry | null>(null)
   const [adding, setAdding] = useState(false)
+  /** The day the reversal is dated, while it is being asked for. */
+  const [backOn, setBackOn] = useState<string | null>(null)
   const cursor = cursors.at(-1)
   const query = useApi(ledgerApi.journal, {
     query: { limit: 50, ...(cursor ? { cursor } : {}) },
@@ -127,16 +132,7 @@ export function Journal() {
           description={format.date(open.date)}
           footer={
             can('ledger.manage') && !open.reversed && !open.reversesId ? (
-              <Button
-                variant="secondary"
-                busy={reverse.isPending}
-                onClick={() =>
-                  reverse.mutate(
-                    { params: { id: open.id }, body: { date: todayDate() } },
-                    { onError: (e) => toast('error', errorText(e)) },
-                  )
-                }
-              >
+              <Button variant="secondary" onClick={() => setBackOn(open.date)}>
                 {t('journal.reverse')}
               </Button>
             ) : undefined
@@ -156,6 +152,43 @@ export function Journal() {
               </li>
             ))}
           </ul>
+        </Dialog>
+      )}
+      {open && backOn !== null && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setBackOn(null)}
+          title={t('journal.reverse')}
+          footer={
+            <Button
+              variant="danger"
+              busy={reverse.isPending}
+              disabled={!backOn}
+              onClick={() =>
+                reverse.mutate(
+                  {
+                    params: { id: open.id },
+                    body: { date: backOn, ...(open.bankMatched ? { unmatch: true } : {}) },
+                  },
+                  { onSuccess: () => setBackOn(null), onError: (e) => toast('error', errorText(e)) },
+                )
+              }
+            >
+              {t('journal.reverse')}
+            </Button>
+          }
+        >
+          <div className="grid gap-3">
+            <p>{t('journal.reverse_ask')}</p>
+            {open.bankMatched && <p className="text-warn">{t('journal.reverse_matched')}</p>}
+            <TextField
+              type="date"
+              label={t('journal.reverse_date')}
+              value={backOn}
+              onChange={(e) => setBackOn(e.target.value)}
+            />
+          </div>
         </Dialog>
       )}
       {adding && <ManualEntry onClose={() => setAdding(false)} />}
@@ -179,6 +212,11 @@ function ManualEntry({ onClose }: { onClose: () => void }) {
   const accounts = useApi(ledgerApi.accounts)
   const [date, setDate] = useState(todayDate)
   const [note, setNote] = useState('')
+  // A correction of a year that was closed has to be meant: it is asked for where the date falls in one.
+  const { can } = useSession()
+  const years = useApi(ledgerApi.years)
+  const closed = years.data?.some((y) => y.state === 'closed' && date >= y.from && date <= y.to) ?? false
+  const [intoClosed, setIntoClosed] = useState(false)
   const blank = { accountId: '', debit: '', credit: '' }
   const [lines, setLines] = useState([blank, blank])
   const save = useAction(ledgerApi.postJournal, {
@@ -197,7 +235,15 @@ function ManualEntry({ onClose }: { onClose: () => void }) {
   const ready = used.length >= 2 && difference === 0 && note.trim().length >= 2
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    save.mutate({ body: { date, branchId: null, note, lines: used } })
+    save.mutate({
+      body: {
+        date,
+        branchId: null,
+        note,
+        lines: used,
+        ...(closed && intoClosed ? { intoClosedYear: true } : {}),
+      },
+    })
   }
   return (
     <Dialog
@@ -213,6 +259,9 @@ function ManualEntry({ onClose }: { onClose: () => void }) {
       }
     >
       <form id="manual" onSubmit={submit} className="grid gap-4">
+        {closed && can('ledger.adjust_closed') && (
+          <CheckboxField label={t('year.into_closed')} checked={intoClosed} onChange={setIntoClosed} />
+        )}
         <TextField label={t('date')} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         <TextField label={t('journal.note')} value={note} onChange={(e) => setNote(e.target.value)} />
         {lines.map((line, i) => (
@@ -455,6 +504,12 @@ export function CloseBooks() {
   const [through, setThrough] = useState(() => addDays(`${todayDate().slice(0, 7)}-01`, -1))
   const [asking, setAsking] = useState(false)
   const query = useApi(ledgerApi.lock, { live: ['ledger'] })
+  // The month the range ends in: its costs not billed yet are asked about here as at the month end.
+  const month = useApi(ledgerApi.monthEnd, {
+    query: { month: (through || todayDate()).slice(0, 7) },
+    live: ['ledger'],
+  })
+  const asked = month.data?.steps.find((s) => s.key === 'accruals')?.done === true
   const close = useAction(ledgerApi.closePeriod, {
     refreshes: [ledgerApi.lock],
     onDone: () => {
@@ -481,8 +536,17 @@ export function CloseBooks() {
               value={through}
               onChange={(e) => setThrough(e.target.value)}
             />
+            {through && month.data && !month.data.closed && (
+              <Accruals
+                key={month.data.month}
+                month={month.data.month}
+                to={month.data.to}
+                done={asked}
+                answeredBranches={month.data.answeredBranches}
+              />
+            )}
             <div>
-              <Button disabled={!through} onClick={() => setAsking(true)}>
+              <Button disabled={!through || !asked} onClick={() => setAsking(true)}>
                 {t('close.action')}
               </Button>
             </div>
@@ -508,6 +572,7 @@ export function CloseBooks() {
         action={t('close.action')}
         busy={close.isPending}
       />
+      <FinancialYears />
     </div>
   )
 }
@@ -536,6 +601,7 @@ export function ExportBooks() {
   return (
     <form onSubmit={download} className="grid gap-4 lg:max-w-xl">
       <p className="text-ink-soft">{t('export.body')}</p>
+      <p className="text-ink-soft">{t('export.no_closing')}</p>
       <SelectField
         label={t('export.program')}
         value={format}

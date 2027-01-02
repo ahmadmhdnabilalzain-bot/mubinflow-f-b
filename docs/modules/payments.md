@@ -11,7 +11,7 @@
 - The pay screen lists what is on the bill with its sizes and choices.
 - After a PIN sign-in on a paired till, waiter phone, kitchen or door screen, the person lands on that screen (`pages/public/device/screen.ts`).
 - A paid bill goes to `applyPayment` of ordering with the same payment id, so the invoice and `payments.captured` book the money once.
-- Gateways (Ziina, Stripe, and a built-in test one) sit behind `PaymentGateway`. Each restaurant uses its own account. Keys are sealed. Webhooks are signed, and payments are also checked back every minute.
+- Every restaurant uses its own account with its own payment company; the money goes straight there. See "Payment companies" below.
 - Only cash is rounded, to the coin set for the till. There is no card surcharge.
 - A drawer is counted blind. Whoever takes or gives cash holds the shift row, so a close waits for them or they find it closed.
 - A refund goes back the way the money came, with a credit note from tax. Online money is asked for last, and an unclear answer is kept as a doubt.
@@ -21,6 +21,60 @@
 - A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.
 - Guests can buy a gift card for a friend at `/gift-card/<branch>`, switched on per branch on the till settings page once online payment and text messages are connected. Between AED 50 and AED 2,000. The card is made only when the payment company confirms the money; the friend gets the code by message, and the buyer sees it for a day. Names and the note may not hold web addresses. The friend's number is forgotten once the message is written.
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
+- Money given back onto a gift card or pass that has run out opens it for `refundedCardMonths` (12, at least 6) from that day; only what comes back is spendable, and the refund screen says until when. A card held by a chargeback takes nothing back: the refund is refused with the reason.
+
+## Payment companies
+
+- One file per company in `infrastructure/gateways/`, found by `infrastructure/registry.ts`. There is no list anywhere else: not in contracts, the database or the screens.
+- The file declares the name in both languages, the account fields (which are secret, which are needed), test and live address, what the company can do, the sources with their date, and `connect()`, which gives a `PaymentGateway`.
+- The settings page (Money, Till and online payment) builds its form from the declaration. "Check connection" makes one harmless request and says whether the keys are taken.
+- `confirmed: false` is shown to the owner as "not yet tried with a real account". It becomes true only after a real test.
+- Secret fields are sealed one by one and never sent to a screen. `secretKey` and `webhookSecret` keep their old columns, so accounts saved before work unchanged.
+- A callback is believed only when its proof is right, or when `readCallback` answers `askAgain` and the company confirms it. Every open payment is also asked about each minute.
+- A payment in another currency or of another amount is never booked: a person looks. So is an answer that carries another payment's number.
+- A company reached by a posted form or its own script gives `page` instead of `payUrl`; the guest sees `/api/payments/pay-page/<id>`. Companies send the browser back to `/api/payments/return/<id>`.
+- A company that might pay twice when a refund is sent twice (`repeatableRefunds: false`) is never sent it again: a person looks in the company's dashboard and records it.
+- One account of each `kind` can be on: one `card` and one `pay_later`. `startOnlinePayment` takes `provider` to use the other one.
+- Adding a company: the driver file, a stand-in in `standins/<id>.ts`, then `contract.test.ts` runs it without further changes.
+
+## The code on a bill
+
+- The till's payment screen, the waiter's bill window, the customer screen and the printed bill show a QR code for one bill (one check). `GET /ordering/checks/:id/pay-qr` gives its address; `ordering/application/pay-qr.ts`.
+- It opens MubinFlow's guest page for that bill, not the payment company directly, so the guest always sees what is open now. From there the venue's own company takes the money through the gateway port, so it works with every company.
+- The guest may pay all or a share (1/2, 1/3, 1/4) and add a tip. When the money is confirmed the till closes the bill by itself, and prints the receipt where a receipt printer is set to print by itself.
+
+| Case | What happens |
+| --- | --- |
+| Bill grew after the code was shown | The page shows the new total. A payment page already open with the old amount counts as a part |
+| Bill became smaller, or was paid meanwhile | The money is written down and listed under payments in doubt for a person to settle |
+| Two people pay the same bill | Money being paid is held for 15 minutes; the second is told what is left. Staff can stop a held payment |
+| Code from yesterday | Works for 24 hours, then says it is old. A paid bill says it is paid |
+| Bill split or joined after printing | The code says to ask the staff for the new bill |
+| Practice bill, or no company connected | No code |
+
+## Tabby, Tamara and Aani
+
+Drivers in `infrastructure/gateways/`, beside one card company (kinds `pay_later` and `bank`). The venue switches each on under Money, Till settings, with its own account; the guest picks one on the page of a bill's code and gives a mobile number.
+
+- Tabby: a checkout session, captured in full once authorised. Tamara: its in-store session, authorised then captured. Neither company's notices are signed as a whole, so none is read: every payment is asked about.
+- Aani: Al Etihad Payments gives merchants no interface, so it goes through Network International (request to pay to the guest's number). There is no Aani code to scan yet: the server call for one was not found.
+- None was tried with a real account. Each file says what is not confirmed.
+
+## A card machine the till sends to
+
+- While the machine has the sale, nobody types how it went. "Stop on the card machine" asks it to stop; its answer counts.
+- Only when its answer is lost does a person decide (payments in doubt, `payments.resolve`), saying why. The payment is marked "not confirmed by the card machine" and the machine is asked again.
+- If it then says declined, the bill opens again, the money is taken back out of the books and the manager is told. A bill that may not be opened (a guard, a delivery app bill, already credited) keeps it, and the manager is told to put it right.
+
+## A table that pays in several bills
+
+The pay screen shows all the bills of the table in a row, each with what is left or "paid", and the total still to pay. After one is paid, "Next: bill 2" goes straight on. "Ask the guest" shows a tip question in English and Arabic, with "No, thank you" as easy as the rest.
+
+## Tap to Pay on a waiter's phone
+
+No acquirer has a public way for a web app to start a tap on its phone app and check the result by our reference (`docs/research/11-tap-to-pay.md`, read 2027-01-02; most documentation hosts were blocked, so much of it is from search summaries). Network International, Magnati and NEOPAY publish no link or interface for their phone apps. Nomod has a link with the amount, but documents nothing that ties the charge back to our number. Adyen has an app-to-app interface that needs a contract and is not documented for web apps.
+
+So nothing is built that pretends. The waiter types the amount into the bank's own app on the phone and says what it showed, as with a stand-alone machine.
 
 ## Foreign cash
 
@@ -57,6 +111,40 @@
 
 ## Open
 
-- The Ziina and Stripe adapters were written without access to the live services and were never run against them. Try each with a test account before a restaurant uses it.
+- A venue with its own server: the code points at that server's guest address, so the guest's phone must reach it.
+- The till that showed a code is not remembered: the receipt prints at the branch's default printer.
+- Pay later and Aani are offered only on the page of a bill's code, not on table or web ordering.
+
+- No driver has been tried against its real company. Try each with a test account before a restaurant uses it. What each could not confirm is at the top of its file and in `docs/build/reports/pay-online.md`.
+- A company that only accepts a refund and finishes it later is recorded as given back when it accepts.
+- Hold and capture is declared where a company offers it; nothing uses it yet.
 - Removing a reward on the pay screen gives the points back. Removing its discount on the order screen does not.
 - The ledger finds the waiting account of a payout from the payments it has booked. A payout handled before them is taken from the card account, also when it was online money. A `method` in `payments.settled` would close this.
+
+**Tips from card slips.** A payment is never changed, so a tip keyed in after the terminal is a payment of its own:
+nothing towards the bill, the tip, and `tips_payment_id` naming the card payment. Same day only, not after that
+payment was paid out, never more than the bill. Staff tip shares and insights listen for it (`tipOf` on
+`payments.captured`), because the invoice does not carry it.
+
+**On account and the owner.** The house-account tender takes a real account only; a typed name is refused, because
+nobody can be billed for it. With no account yet the till says so and links to where one is added. What the owners
+eat or take is its own tender, "owner": it needs `payments.on_account` and a note of whose it was, and is booked to
+"Money the owners took out".
+
+**Payment links.** `payments.pay_link` says what to ask for: a bill, a booking's deposit or a house account, for how
+long, and for how much (a part of a bill is said to be a part). What was paid is counted from the payments carrying
+`link_id`, so a link is never paid twice: pressing Pay again gives the same payment page, and a paid, run-out or
+withdrawn link takes nothing. The guest's page is `/pay/<token>`; it needs no sign-in and shows the venue, what the
+money is for and the sum. Staff make, send (WhatsApp or text message through the inbox), show as a code and withdraw
+links from the till's pay screen, a booking on the host screen and a house account. A deposit link does not check
+that the booking still stands: money for a cancelled booking is settled by reservations as any late deposit.
+
+## Fees and missing money
+
+- Money, Fees and missing money (`payments.settle`): agreed fees per way of paying, company, card and where the card is from. The most precise rule counts; VAT on the fee is 5%.
+- A payout that kept more than agreed (beyond a fils per payment) is listed with a claim letter and what became of it. A payout holding a payment no rule covers is never claimed.
+- Money past its agreed day and in no payout is listed with a letter. Delivery app statements with open differences get their letter there too.
+- The card comes from the company's answer or the machine (`infrastructure/card.ts`). Nothing said is nothing recorded.
+
+**A payment's number survives a reload.** The till keeps it on the device from the moment a payment is sent until
+the server answers or the bill shows the money, so a reload and a second press take nothing twice.

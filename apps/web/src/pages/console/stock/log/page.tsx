@@ -1,17 +1,22 @@
+import type { Recorded } from '@mubinflow/contracts'
 import { type LogEntry, stockApi, WASTE_REASONS } from '@mubinflow/contracts'
 import { CookingPot, Trash2, UtensilsCrossed } from 'lucide-react'
 import { useState } from 'react'
+import type { z } from 'zod'
 import { QtyField, useUnits } from '@/features/stock/units'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { markSeen, seenKeys, useSending } from '@/shared/lib/sending-key.ts'
 import {
+  AlreadySaved,
   Button,
   Dialog,
   EmptyState,
   ExportButton,
   PageHeader,
   QueryView,
+  SavedLately,
   SelectField,
   Table,
   TextField,
@@ -102,13 +107,19 @@ export default function LogPage() {
                 { key: 'qty', header: t('log.amount'), align: 'end', cell: (e) => <bdi>{amount(e)}</bdi> },
                 { key: 'by', header: t('count.by'), optional: true, cell: (e) => e.by },
                 { key: 'at', header: t('log.when'), optional: true, cell: (e) => format.dateTime(e.at) },
-                {
-                  key: 'value',
-                  header: t('list.value'),
-                  align: 'end',
-                  optional: true,
-                  cell: (e) => (e.valueFils === null ? '' : format.money(e.valueFils)),
-                },
+                // Somebody who may not see costs gets no column of blanks.
+                ...(entries.some((e) => e.valueFils !== null)
+                  ? [
+                      {
+                        key: 'value',
+                        header: t('list.value'),
+                        align: 'end' as const,
+                        optional: true,
+                        cell: (e: (typeof entries)[number]) =>
+                          e.valueFils === null ? '' : format.money(e.valueFils),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )
@@ -134,8 +145,18 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const [note, setNote] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [tried, setTried] = useState(false)
-  const done = () => {
-    toast('done', t('common:saved'))
+  const format = useFormat()
+  const sending = useSending()
+  const [changed, setChanged] = useState(false)
+  /** Saved the first time, and the form was changed since: say what is there. */
+  const [kept, setKept] = useState<z.output<typeof Recorded>['already']>()
+  const done = ({ already }: z.output<typeof Recorded>) => {
+    sending.answered()
+    if (already && changed) return setKept(already)
+    toast(
+      'done',
+      already ? t('common:saved_before', { time: format.dateTime(already.at) }) : t('common:saved'),
+    )
     onClose()
   }
   const refreshes = [stockApi.log, stockApi.list, stockApi.detail]
@@ -146,25 +167,28 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const amount = type === 'd' ? Math.round(Number(portions) * 1_000) || null : qty
   const error = record.error ?? produce.error
 
-  const submit = async () => {
+  const submit = async (another = false) => {
     setTried(true)
     if (!what || !amount || (kind === 'waste' && !reason)) return
     if (kind === 'production') {
-      produce.mutate({ body: { ingredientId: id, plannedQty: amount, actualQty: actual } })
+      const said = { ingredientId: id, plannedQty: amount, actualQty: actual }
+      const form = sending.form(said)
+      setChanged(form.changed)
+      produce.mutate({ body: { ...said, sendingKey: form.key, seenKeys: seenKeys(), another } })
       return
     }
     let photoFileId: string | null = null
     if (photo) photoFileId = (await uploadFile(photo, { origin: 'document' })).id
-    record.mutate({
-      body: {
-        kind,
-        ...(type === 'd' ? { menuItemId: id } : { ingredientId: id }),
-        qty: amount,
-        reason: kind === 'waste' ? (reason as (typeof WASTE_REASONS)[number]) : null,
-        note: note || null,
-        photoFileId,
-      },
-    })
+    const said = {
+      kind,
+      ...(type === 'd' ? { menuItemId: id } : { ingredientId: id }),
+      qty: amount,
+      reason: kind === 'waste' ? (reason as (typeof WASTE_REASONS)[number]) : null,
+      note: note || null,
+    }
+    const form = sending.form(said)
+    setChanged(form.changed)
+    record.mutate({ body: { ...said, photoFileId, sendingKey: form.key, seenKeys: seenKeys(), another } })
   }
 
   return (
@@ -173,16 +197,38 @@ function Record({ kind, onClose }: { kind: Kind; onClose: () => void }) {
       onClose={onClose}
       title={t(`log.add.${kind}`)}
       footer={
-        <Button size="lg" busy={record.isPending || produce.isPending} onClick={submit}>
+        <Button
+          size="lg"
+          busy={record.isPending || produce.isPending}
+          disabled={kept !== undefined}
+          onClick={() => submit()}
+        >
           {t('common:save')}
         </Button>
       }
     >
       <div className="grid gap-4">
-        {error && (
+        <SavedLately
+          error={error}
+          busy={record.isPending || produce.isPending}
+          onAnother={() => submit(true)}
+          onSame={(key) => {
+            markSeen(key)
+            onClose()
+          }}
+        />
+        {error && error.code !== 'saved_lately' && (
           <p role="alert" className="text-danger">
             {errorText(error)}
           </p>
+        )}
+        {kept && (
+          <AlreadySaved
+            title={t('log.already')}
+            lines={[
+              `${name(kept)}: ${kept.baseUnit ? format.qty(kept.qty, kept.baseUnit) : t('log.portions', { count: kept.qty / 1_000 })}`,
+            ]}
+          />
         )}
         <SelectField
           label={kind === 'production' ? t('log.made') : t('log.what')}

@@ -8,6 +8,7 @@ import {
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
+import { askIfSaved, mayRepeat, savedSince } from '../../../platform/sent-again.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
@@ -17,7 +18,7 @@ import { getSupplier, listSuppliers } from './suppliers.ts'
 
 const SETTINGS_KEY = 'purchasing.settings'
 export const buyingSettings = (ctx: Ctx) =>
-  ctx.setting(SETTINGS_KEY, BuyingSettings, { approvalAboveFils: null, billAboveOrderPercent: null })
+  ctx.setting(SETTINGS_KEY, BuyingSettings, BuyingSettings.parse({ approvalAboveFils: null }))
 export async function saveBuyingSettings(ctx: Ctx, change: z.output<typeof BuyingSettingsChange>) {
   await ctx.lock('purchasing.settings')
   const before = await buyingSettings(ctx)
@@ -28,6 +29,8 @@ export async function saveBuyingSettings(ctx: Ctx, change: z.output<typeof Buyin
       change.billAboveOrderPercent === undefined
         ? before.billAboveOrderPercent
         : change.billAboveOrderPercent,
+    holidayPercent: change.holidayPercent ?? before.holidayPercent,
+    ramadanPercent: change.ramadanPercent ?? before.ramadanPercent,
   }
   await ctx.saveSetting(SETTINGS_KEY, next, null)
   await ctx.audit('purchasing.settings_saved', { details: next })
@@ -114,11 +117,59 @@ export async function getOrder(ctx: Ctx, id: string) {
   }
 }
 
+/** What an order asks for in one line, to tell whether another is equal. */
+const goodsOf = (lines: readonly { ingredientId: string; packName: string; packs: number }[]) =>
+  lines
+    .map((l) => [l.ingredientId, l.packName, l.packs].join(' '))
+    .sort()
+    .join()
+
+/** Asks when an equal order of the last minutes is news to the screen that sends. */
+async function askAboutEqual(ctx: Ctx, input: z.output<typeof OrderInput>) {
+  if (!mayRepeat(input)) return
+  const recent = await ctx.tx
+    .selectFrom('purchasing.order')
+    .select(['id', 'sendingKey', 'createdAt as at', 'sentByName as by'])
+    .where('branchId', '=', ctx.branch)
+    .where('supplierId', '=', input.supplierId)
+    .where('status', '!=', 'cancelled')
+    .where('createdAt', '>=', savedSince(ctx))
+    .orderBy('createdAt', 'desc')
+    .execute()
+  if (recent.length === 0) return
+  const lines = await ctx.tx
+    .selectFrom('purchasing.orderLine')
+    .select(['orderId', 'ingredientId', 'packName', 'packs'])
+    .where(
+      'orderId',
+      'in',
+      recent.map((r) => r.id),
+    )
+    .execute()
+  const linesOf = Map.groupBy(lines, (l) => l.orderId)
+  const goods = goodsOf(input.lines)
+  askIfSaved(
+    input,
+    recent.filter((r) => goodsOf(linesOf.get(r.id) ?? []) === goods),
+  )
+}
+
 export async function createOrder(
   ctx: Ctx,
   input: z.output<typeof OrderInput>,
   { unattended = false } = {},
-): Promise<PurchaseOrder> {
+): Promise<PurchaseOrder & { again?: boolean }> {
+  if (input.sendingKey) {
+    await ctx.lock(`purchasing.sending:${input.sendingKey}`)
+    const saved = await ctx.tx
+      .selectFrom('purchasing.order')
+      .select('id')
+      .where('sendingKey', '=', input.sendingKey)
+      .executeTakeFirst()
+    const [first] = saved ? await listOrders(ctx, saved.id) : []
+    if (first) return { ...first, again: true }
+    await askAboutEqual(ctx, input)
+  }
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
     (
@@ -149,6 +200,8 @@ export async function createOrder(
       expectedOn: input.expectedOn ?? null,
       note: input.note ?? null,
       totalFils,
+      sendingKey: input.sendingKey ?? null,
+      sentByName: input.sendingKey ? ctx.actor.name : null,
     })
     .execute()
   await ctx.tx

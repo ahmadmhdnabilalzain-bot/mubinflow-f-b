@@ -10,6 +10,8 @@ const Count = z.int().min(1).max(10_000)
 const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
+export * from './tickets.ts'
+
 export const NightSettings = z.object({
   /** An open-price dish the cover charge and entry tickets are sold as. */
   entryItemId: Id.nullable().default(null),
@@ -266,10 +268,49 @@ export type VipBoard = z.infer<typeof VipBoard>
 /** What the order screen shows for a table with a minimum spend. Nothing when there is none. */
 export const SpendMeter = z.object({ minSpendFils: Money, spentFils: Money, remainingFils: Money }).nullable()
 
+/** The same at the till. mustSettle: no money is taken until it is charged or a manager lets it go. */
+/** What staff have to do themselves on a card terminal that is not connected. */
+export const TerminalTask = z.object({
+  action: z.enum(['take', 'release']),
+  name: z.string(),
+  amountFils: Money,
+  code: z.string(),
+})
+export type TerminalTask = z.infer<typeof TerminalTask>
+/** One that is written down and waits for somebody to say it is done. */
+export const PendingTerminalTask = TerminalTask.extend({ id: Id })
+export type PendingTerminalTask = z.infer<typeof PendingTerminalTask>
+const ByHand = z.object({ byHand: z.array(TerminalTask) })
+
+/** An open tab as whoever closes a drawer has to see it. */
+export const TillOpenTab = z.object({
+  id: Id,
+  name: z.string(),
+  openFils: Money,
+  holdFils: Money,
+  codes: z.array(z.string()),
+  /** Left from an earlier night: it has to be dealt with, not just seen. */
+  lastNight: z.boolean(),
+  keptReason: z.string().nullable(),
+})
+export type TillOpenTab = z.infer<typeof TillOpenTab>
+
+export const TillMinimum = z
+  .object({ minSpendFils: Money, spentFils: Money, remainingFils: Money, mustSettle: z.boolean() })
+  .nullable()
+export type TillMinimum = z.infer<typeof TillMinimum>
+const Settle = z.object({
+  action: z.enum(['charge', 'waive']),
+  /** Why the minimum is let go. Needed to let it go. */
+  reason: z.string().trim().min(1).max(200).optional(),
+})
+
 export const TabInput = z
   .object({
     name: OptionalText,
     tableId: Id.nullish(),
+    /** How many sit at the table: needed where its minimum spend is per person. */
+    covers: z.int().min(1).max(500).optional(),
     /** The guest's wristband: an ID seen at the door is then not asked again. */
     wristband: Wristband.nullish(),
     /** A card held for the tab. */
@@ -290,6 +331,8 @@ export const Tab = z.object({
   /** Each time the card was held, with the code the terminal gave for it. */
   holds: z.array(z.object({ ref: z.string(), amountFils: Money })),
   holdState: z.enum(['none', 'held', 'captured', 'released']),
+  /** The code was typed in by hand: no machine has said the money is held. */
+  holdUnconfirmed: z.boolean(),
   /** Spent more than the card holds. */
   overHold: z.boolean(),
   walkoutFils: Money,
@@ -456,6 +499,10 @@ export const NightReport = z.object({
   commissionFils: Money,
   compFils: Money,
   walkoutFils: Money,
+  /** Tabs of this night nobody has settled yet, with what their cards hold. */
+  openTabs: z.array(
+    z.object({ name: z.string(), openFils: Money, holdFils: Money, keptReason: z.string().nullable() }),
+  ),
   /** Takings less fee, promotion and commission. The cost of drinks and food is not taken off. */
   profitFils: z.int(),
   promoters: z.array(
@@ -716,7 +763,28 @@ export const nightlifeApi = {
     ...floor,
     approval: true,
     params: IdParams,
-    body: z.object({ action: z.enum(['charge', 'waive']) }),
+    body: Settle,
+    response: z.object({ remainingFils: Money }),
+  }),
+  // Under /payments: a booking can agree to a minimum where the nightlife add-on is not bought.
+  tillMinimum: endpoint({
+    method: 'GET',
+    path: '/payments/orders/:id/minimum',
+    summary: 'Whether a bill is short of its minimum spend',
+    access: 'payments.take',
+    ...branch,
+    params: IdParams,
+    response: TillMinimum,
+  }),
+  tillShortfall: endpoint({
+    method: 'POST',
+    path: '/payments/orders/:id/shortfall',
+    summary: 'Charge what is missing to the minimum at the till, or let it go with a manager',
+    access: 'payments.take',
+    ...branch,
+    approval: true,
+    params: IdParams,
+    body: Settle,
     response: z.object({ remainingFils: Money }),
   }),
   spendMeter: endpoint({
@@ -784,7 +852,59 @@ export const nightlifeApi = {
     summary: 'Give the held card back after the tab was paid another way',
     ...bar,
     params: IdParams,
+    response: ByHand,
+  }),
+  closeTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/close',
+    summary: 'Close a tab nothing was served on',
+    ...bar,
+    params: IdParams,
+    response: ByHand,
+  }),
+  // Under /payments: these are read at the till, by whoever takes money.
+  tillOpenTabs: endpoint({
+    method: 'GET',
+    path: '/payments/open-tabs',
+    summary: 'Tabs still open, with what they owe and what their cards hold',
+    access: 'payments.take',
+    ...branch,
+    response: z.array(TillOpenTab),
+  }),
+  terminalTasks: endpoint({
+    method: 'GET',
+    path: '/payments/terminal-tasks',
+    summary: 'What is still to be taken or released on the card terminal',
+    ...bar,
+    response: z.array(PendingTerminalTask),
+  }),
+  terminalTaskDone: endpoint({
+    method: 'POST',
+    path: '/payments/terminal-tasks/:id/done',
+    summary: 'Say that it was done on the card terminal',
+    ...bar,
+    params: IdParams,
     response: Ok,
+  }),
+  keepTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/keep',
+    summary: 'Carry an open tab past closing, saying why',
+    ...manage,
+    approval: true,
+    params: IdParams,
+    body: z.object({ reason: z.string().trim().min(1).max(200) }),
+    response: Ok,
+  }),
+  writeOffTab: endpoint({
+    method: 'POST',
+    path: '/nightlife/tabs/:id/give-up',
+    summary: 'Invoice an open tab nobody will pay and write it off, saying why',
+    ...manage,
+    approval: true,
+    params: IdParams,
+    body: z.object({ reason: z.string().trim().min(1).max(200) }),
+    response: ByHand,
   }),
   walkOut: endpoint({
     method: 'POST',
@@ -795,7 +915,7 @@ export const nightlifeApi = {
     approval: true,
     params: IdParams,
     body: WalkOutInput,
-    response: z.object({ capturedFils: Money, outstandingFils: Money }),
+    response: ByHand.extend({ capturedFils: Money, outstandingFils: Money }),
   }),
   collectDebt: endpoint({
     method: 'POST',

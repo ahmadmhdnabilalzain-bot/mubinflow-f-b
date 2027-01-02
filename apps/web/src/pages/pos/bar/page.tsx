@@ -5,6 +5,7 @@ import {
   type OrderLine,
   orderingApi,
   type Tab,
+  type TerminalTask,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Moon, Sun } from 'lucide-react'
@@ -12,6 +13,8 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
+import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
+import { PendingTerminalTasks, TerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -54,6 +57,7 @@ export default function BarPage() {
         </IconButton>
       </NightHeader>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <PendingTerminalTasks />
         <QueryView query={tabs}>
           {(all) => {
             const current = all.find((x) => x.id === chosen) ?? null
@@ -116,6 +120,9 @@ function TabTile({ tab, on, onClick }: { tab: Tab; on: boolean; onClick: () => v
         {tab.tableNames.join(', ') || t('bar.no_table')}
         {tab.holdState === 'held' ? ` · ${t('bar.hold', { amount: format.money(tab.holdFils) })}` : ''}
       </span>
+      {tab.holdUnconfirmed && (
+        <span className="block text-sm font-medium text-warn">{t('bar.unconfirmed')}</span>
+      )}
       {tab.overHold && <span className="block text-sm font-medium text-warn">{t('bar.over_hold')}</span>}
       {tab.status === 'walked_out' && (
         <span className="block text-sm font-medium text-danger">
@@ -137,6 +144,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
   const tables = useTables()
   const [name, setName] = useState('')
   const [tableId, setTableId] = useState('')
+  const [covers, setCovers] = useState('')
   const [wristband, setWristband] = useState('')
   const [hold, setHold] = useState<number | null>(null)
   const [code, setCode] = useState('')
@@ -157,6 +165,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
                 body: {
                   name,
                   tableId: tableId || null,
+                  ...(tableId && Number(covers) > 0 ? { covers: Math.floor(Number(covers)) } : {}),
                   wristband: wristband.trim() || null,
                   card: hold ? { amountFils: hold, approvalCode: code } : null,
                 },
@@ -180,6 +189,15 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
             ...(tables.data ?? []).map((x) => ({ value: x.id, label: x.name })),
           ]}
         />
+        {tableId && (
+          <TextField
+            label={t('bar.covers')}
+            value={covers}
+            inputMode="numeric"
+            dir="ltr"
+            onChange={(e) => setCovers(e.target.value)}
+          />
+        )}
         <TextField
           label={t('door.wristband')}
           value={wristband}
@@ -200,7 +218,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
   )
 }
 
-type Ask = 'move' | 'hold' | 'credit' | 'walkout' | 'writeoff' | 'tokens' | null
+type Ask = 'move' | 'hold' | 'credit' | 'walkout' | 'writeoff' | 'tokens' | 'keep' | 'giveup' | null
 
 function OpenTab({ tab }: { tab: Tab }) {
   const t = useT('nightlife')
@@ -216,8 +234,13 @@ function OpenTab({ tab }: { tab: Tab }) {
   const act = { refreshes: REFRESH }
   const drink = useAction(nightlifeApi.addDrink, act)
   const repeat = useAction(nightlifeApi.repeatRound, act)
-  const release = useAction(nightlifeApi.releaseHold, act)
+  // What is then owed to the card terminal is read from the server, not from these answers.
+  const terminal = { refreshes: [...REFRESH, nightlifeApi.terminalTasks] }
+  const release = useAction(nightlifeApi.releaseHold, terminal)
   const collect = useAction(nightlifeApi.collectDebt, act)
+  const keep = useAction(nightlifeApi.keepTab, act)
+  const giveUp = useAction(nightlifeApi.writeOffTab, terminal)
+  const close = useAction(nightlifeApi.closeTab, terminal)
   const id = useIdQuestion(order.data ?? null)
   // Alcohol asks for an ID once per tab, as on every other till screen. Then the same tap goes through.
   const askOrFail = (retry: () => void) => ({
@@ -247,6 +270,7 @@ function OpenTab({ tab }: { tab: Tab }) {
           {t('bar.total')} <span className="font-semibold num">{format.money(tab.totalFils)}</span>
         </p>
         <Holds holds={tab.holds} />
+        {tab.holdUnconfirmed && <p className="text-sm text-warn">{t('bar.unconfirmed_note')}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           {open && (
             <>
@@ -276,10 +300,30 @@ function OpenTab({ tab }: { tab: Tab }) {
                   {t('bar.pay')}
                 </LinkButton>
               )}
+              {lines.length === 0 && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  busy={close.isPending}
+                  onClick={() => close.mutate({ params }, failed)}
+                >
+                  {t('bar.close_empty')}
+                </Button>
+              )}
               {can('nightlife.floor') && (
                 <Button size="lg" variant="danger" onClick={() => setAsk('walkout')}>
                   {t('bar.walkout')}
                 </Button>
+              )}
+              {can('nightlife.manage') && (
+                <>
+                  <Button size="lg" variant="quiet" onClick={() => setAsk('keep')}>
+                    {t('bar.keep_open')}
+                  </Button>
+                  <Button size="lg" variant="quiet" onClick={() => setAsk('giveup')}>
+                    {t('bar.give_up')}
+                  </Button>
+                </>
               )}
             </>
           )}
@@ -339,6 +383,21 @@ function OpenTab({ tab }: { tab: Tab }) {
       )}
 
       {id.dialog}
+      {(ask === 'keep' || ask === 'giveup') && (
+        <ReasonDialog
+          title={t(ask === 'keep' ? 'bar.keep_open' : 'bar.give_up')}
+          confirm={t(ask === 'keep' ? 'bar.keep_open' : 'bar.give_up')}
+          busy={keep.isPending || giveUp.isPending}
+          onClose={() => setAsk(null)}
+          onConfirm={(reason) => {
+            if (ask === 'keep') {
+              keep.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => setAsk(null) })
+              return
+            }
+            giveUp.mutate({ params, body: { reason } }, { ...failed, onSuccess: () => setAsk(null) })
+          }}
+        />
+      )}
       {ask === 'move' && <Move tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}
@@ -623,7 +682,18 @@ function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const errorText = useErrorText('nightlife')
   const toast = useToast()
   const [code, setCode] = useState('')
-  const walk = useAction(nightlifeApi.walkOut, { refreshes: REFRESH, onDone: onClose })
+  const walk = useAction(nightlifeApi.walkOut, {
+    refreshes: [...REFRESH, nightlifeApi.terminalTasks],
+    onDone: onClose,
+  })
+  // Before it is confirmed: what will have to be taken on the terminal, hold by hold.
+  let left = tab.openFils
+  const toTake: TerminalTask[] = []
+  for (const hold of tab.holdUnconfirmed ? tab.holds : []) {
+    const amountFils = Math.min(hold.amountFils, left)
+    left -= amountFils
+    if (amountFils > 0) toTake.push({ action: 'take', name: tab.name, amountFils, code: hold.ref })
+  }
   return (
     <Dialog
       open
@@ -646,6 +716,9 @@ function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
         </Button>
       }
     >
+      <div className="mb-3 empty:hidden">
+        <TerminalTasks tasks={toTake} />
+      </div>
       {tab.holds.length > 1 && (
         <div className="mb-3 grid gap-1">
           <p className="text-sm text-ink-soft">{t('bar.holds_to_take')}</p>

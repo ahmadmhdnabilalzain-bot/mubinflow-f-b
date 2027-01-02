@@ -1,8 +1,11 @@
 import { type Currency, orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { OpenTabs, useOpenTabs } from '@/features/nightlife/open-tabs.tsx'
 import { UnpaidCovers } from '@/features/nightlife/unpaid-covers.tsx'
+import { CardTips } from '@/features/payments/card-tips.tsx'
 import { DecimalField } from '@/features/payments/foreign.tsx'
 import { freeDrawer } from '@/features/payments/free-drawer.ts'
 import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
@@ -13,6 +16,7 @@ import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
+  CheckboxField,
   Dialog,
   MoneyField,
   QueryView,
@@ -39,6 +43,7 @@ export default function ShiftPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           {closed && <Closed shift={closed} />}
+          <CardTips />
           <UnpaidCovers />
           <QueryView query={till}>
             {(data) =>
@@ -201,6 +206,9 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
   const errorText = useErrorText('payments')
   const [amount, setAmount] = useState<number | null>(null)
   const [reason, setReason] = useState('')
+  // One key for one movement: tapped again after a lost answer, it is not put in the drawer twice. Another amount or
+  // reason is another movement.
+  const [requestKey, setRequestKey] = useState(newId)
   const move = useAction(paymentsApi.drawer, {
     refreshes: REFRESH,
     onDone: () => {
@@ -221,7 +229,7 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
           disabled={!ready}
           onClick={() =>
             move.mutate(
-              { body: { kind, amountFils: amount ?? 0, reason: reason.trim() } },
+              { body: { kind, amountFils: amount ?? 0, reason: reason.trim() }, requestKey },
               { onError: (e) => toast('error', errorText(e)) },
             )
           }
@@ -232,9 +240,24 @@ function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
     >
       <div className="grid gap-3">
         {kind !== 'no_sale' && (
-          <MoneyField label={t('drawer.amount')} value={amount} onChange={setAmount} autoFocus />
+          <MoneyField
+            label={t('drawer.amount')}
+            value={amount}
+            onChange={(value) => {
+              setAmount(value)
+              setRequestKey(newId())
+            }}
+            autoFocus
+          />
         )}
-        <TextField label={t('drawer.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <TextField
+          label={t('drawer.reason')}
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value)
+            setRequestKey(newId())
+          }}
+        />
       </div>
     </Dialog>
   )
@@ -262,6 +285,10 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
   const [toSafe, setToSafe] = useState<number | null>(null)
   const [reason, setReason] = useState('')
   const [next, setNext] = useState('')
+  const openTabs = useOpenTabs()
+  const [tabsSeen, setTabsSeen] = useState(false)
+  // Tabs of tonight only have to be seen; carried over ones have been dealt with already.
+  const askAboutTabs = openTabs.some((x) => !x.lastNight && !x.keptReason)
   const count = useAction(paymentsApi.countShift)
   const close = useAction(paymentsApi.closeShift, { refreshes: REFRESH, onDone: onClosed })
 
@@ -290,6 +317,7 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
           )
         }}
       >
+        <OpenTabs tabs={openTabs} />
         <h3 className="text-lg font-semibold">{t('shift.count_title')}</h3>
         <p className="text-ink-soft">{t('shift.count_hint')}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -339,12 +367,21 @@ function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: Shi
         close.mutate(
           {
             params: { id: shift.id },
-            body: { toSafeFils: toSafe ?? 0, reason: reason.trim() || null, handOverTo: next || null },
+            body: {
+              toSafeFils: toSafe ?? 0,
+              reason: reason.trim() || null,
+              handOverTo: next || null,
+              openTabsSeen: tabsSeen,
+            },
           },
           { onError },
         )
       }}
     >
+      <OpenTabs tabs={openTabs} />
+      {askAboutTabs && (
+        <CheckboxField label={t('nightlife:left_open.yes')} checked={tabsSeen} onChange={setTabsSeen} />
+      )}
       <h3 className="text-lg font-semibold">
         {t('shift.counted_was', { counted: format.money(result.countedFils) })}
       </h3>

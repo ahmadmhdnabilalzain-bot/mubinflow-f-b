@@ -3,14 +3,18 @@ import { useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { SessionProvider, useSession } from '@/entities/session'
+import { GuidePanel } from '@/features/guides/guide-panel.tsx'
 import { PracticeBanner } from '@/features/ordering/practice-banner.tsx'
 import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
 import { AccountBanner } from '@/widgets/account-banner'
 import { AppOrdersAlert } from '@/widgets/app-orders-alert'
+import { ApprovalsWaiting } from '@/widgets/approvals-waiting'
+import { HelpRequests } from '@/widgets/help-request'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
+import { PaperHead } from '@/widgets/paper-head'
 import { ServerStatus } from '@/widgets/server-status'
 import { ConnectionBanner } from './connection-banner.tsx'
 import { SideMenu } from './side-menu.tsx'
@@ -58,16 +62,18 @@ function Shell() {
       <div className="min-w-0">
         <ConnectionBanner />
         <ServerStatus />
+        <HelpRequests />
         {has('delivery') && <AppOrdersAlert />}
         <AccountBanner />
         {/* Cards and money are refused while practising, here as on the till. */}
         <PracticeBanner />
-        {/* Cards and money are refused while practising, here as on the till. */}
-        <PracticeBanner />
+        <GuidePanel />
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
+          <PaperHead />
           <Outlet />
         </main>
       </div>
+      <ApprovalsWaiting />
       {has('inbox') && <IncomingCall />}
     </div>
   )

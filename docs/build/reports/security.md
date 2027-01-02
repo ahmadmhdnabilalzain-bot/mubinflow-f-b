@@ -2,13 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, holding `claude/stage-5` up to its commit before "Handover: who builds the connectors" and the ten or
-so joins just before that one, which are not in it. The code was last changed in 8df5624a; the commit after it changes only
-this report.
+`claude/security`: the release candidate 8955f914 (`claude/round-5`) plus this review's corrections. The code was last
+changed in 64d0e6ae; the commit after it changes only documents.
 
 ## 2. What a user gets
 
-The threats, what stops them, 60 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 82 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
@@ -43,28 +42,22 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On 8df5624a:
+On 64d0e6ae, the release candidate with the corrections:
 
 ```
-pnpm lint       Checked 2286 files. No fixes applied.
+pnpm lint       Checked 2813 files. No fixes applied.
 pnpm typecheck  no errors
 pnpm db:types   no change to db-types.ts
-npx vitest run  Test Files  375 passed (375), Tests  2813 passed (2813)
+npx vitest run  Test Files  488 passed (488), Tests  3730 passed | 1 skipped (3731)
 pnpm build      built
-pnpm e2e        303 passed (18.8m)
+pnpm e2e        427 passed (25.4m)
 ```
 
-An earlier whole run had 5 failures: one missing label (added) and one floor plan test that passed in both runs since.
-`pnpm db:types` was run on the commit before, which differs by two lines of text.
-
-`bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
-(1 low, 1 moderate). `deploy/restore.sh` was changed since (a clean-up on failure) and only syntax-checked. CI does not
-run on this branch.
-
-After the review of stage 4, on the lead's orders: the public API with scoped keys, webhooks and a sandbox (7.24.11,
-`docs/modules/integrations.md`), and reviews of what stage 5 brought (rows 37 to 60 of the table). A partner's signed
-change counts once. A manager's yes from their own screen now holds for one request. There is a one-page incident guide,
-also as a page in the product (Settings).
+Reviewed for the release gate, by reading and by tests: payments, payment links, card machines, booking and holds, order
+ahead and its refunds, event tickets, the public venue page, wallet passes, remote approvals, the marketing assistant,
+kiosk and tip screens, several server processes. No real payment company, card machine, wallet or model was tried.
+`bash deploy/test.sh` and `pnpm audit` were last run before stage 5. `deploy/restore.sh` and `update.sh` were changed
+since and only syntax-checked. CI does not run on this branch.
 
 ## 4. Not done
 

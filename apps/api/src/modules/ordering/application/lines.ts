@@ -26,8 +26,10 @@ import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { bringAllergensUpToDate } from './allergens.ts'
 import { soldItems } from './kitchen.ts'
+import { givenAway } from './money-rules.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
+import { isMistake } from './setup.ts'
 import { about, areaOf, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
   assertUnpaid,
@@ -45,7 +47,7 @@ import {
 
 type LineInput = z.output<typeof OrderLineInput>
 
-const requestOf = (line: LineInput): LineRequest => ({
+export const requestOf = (line: LineInput): LineRequest => ({
   menuItemId: line.menuItemId,
   qty: line.qty,
   options: line.options,
@@ -424,6 +426,8 @@ export async function setPrice(
   ctx: Ctx,
   lineId: string,
   input: { unitPriceFils: number; reason: string },
+  /** byStaff: lowering it here gives money away; the system repricing a line of its own does not. */
+  options: { byStaff?: boolean } = {},
 ): Promise<string> {
   const { order, line } = await lockLine(ctx, lineId)
   if (line.state === 'cancelled' || line.state === 'removed') throw notFound('Item')
@@ -438,9 +442,16 @@ export async function setPrice(
   )
   await ctx.tx
     .updateTable('ordering.orderLine')
-    .set({ unitPriceFils: input.unitPriceFils, grossFils: Math.max(0, line.grossFils + more) })
+    .set({
+      unitPriceFils: input.unitPriceFils,
+      grossFils: Math.max(0, line.grossFils + more),
+      // Chosen by somebody: sending it later asks nothing about the menu's price.
+      priceSet: true,
+    })
     .where('id', '=', lineId)
     .execute()
+  if (options.byStaff && more !== 0)
+    await givenAway(ctx, { orderId: order.id, key: lineId, deltaFils: -more })
   const changed = await markChanged(ctx, order)
   await ctx.audit('ordering.price_changed', {
     entity: 'order',
@@ -515,6 +526,7 @@ export async function voidSent(
   if (lines.length === 0) return
   const state = await loadState(ctx, order)
   const rules = discountRules(state.discounts)
+  const mistake = await isMistake(ctx, input.reason)
   const now = ctx.now.toISOString()
   const ids = lines.map((l) => l.id)
   await ctx.tx
@@ -573,6 +585,8 @@ export async function voidSent(
         reason: input.reason,
         valueFils: i === 0 ? value : 0,
         byName: ctx.actor.name,
+        ...(ctx.actor.kind === 'user' && ctx.actor.id ? { byId: ctx.actor.id } : {}),
+        mistake,
         name: line.name,
         nameAr: line.nameAr,
         afterBill: order.billPrintedAt !== null,
@@ -617,6 +631,30 @@ export async function cancelLine(
   return order.id
 }
 
+/** A stored line as it was asked for. */
+export function asInput(
+  line: LineRow,
+  extra: { confirmAllergy?: boolean; sawAllergens?: string[] | undefined } = {},
+): LineInput {
+  const chosen = (list: { optionId: string | null; qty: number; onSide?: boolean }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty, onSide: o.onSide }] : []))
+  return OrderLineInput.parse({
+    menuItemId: line.menuItemId,
+    qty: line.qty,
+    options: chosen(optionsOf(line)),
+    choices: partsOf(line).map((p) => ({
+      stepId: p.stepId,
+      menuItemId: p.menuItemId,
+      options: chosen(p.options),
+    })),
+    openPriceFils: line.soldBy === 'open' ? line.unitPriceFils : undefined,
+    seat: line.seat,
+    course: line.course,
+    note: line.note,
+    ...extra,
+  })
+}
+
 /** Puts the same dishes on an order again at today's prices, unsent, so the waiter can check them first. */
 async function orderAgain(
   ctx: Ctx,
@@ -624,25 +662,7 @@ async function orderAgain(
   round: readonly LineRow[],
   allergy: (line: LineRow) => { confirmAllergy: boolean; sawAllergens?: string[] | undefined },
 ): Promise<void> {
-  const chosen = (list: { optionId: string | null; qty: number; onSide?: boolean }[]) =>
-    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty, onSide: o.onSide }] : []))
-  const inputs = round.map((line) =>
-    OrderLineInput.parse({
-      menuItemId: line.menuItemId,
-      qty: line.qty,
-      options: chosen(optionsOf(line)),
-      choices: partsOf(line).map((p) => ({
-        stepId: p.stepId,
-        menuItemId: p.menuItemId,
-        options: chosen(p.options),
-      })),
-      openPriceFils: line.soldBy === 'open' ? line.unitPriceFils : undefined,
-      seat: line.seat,
-      course: line.course,
-      note: line.note,
-      ...allergy(line),
-    }),
-  )
+  const inputs = round.map((line) => asInput(line, allergy(line)))
   const { lines } = await priceLines(ctx, order, inputs)
   await insertLines(ctx, order, lines, 'draft')
 }

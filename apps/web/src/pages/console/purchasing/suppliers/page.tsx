@@ -1,4 +1,4 @@
-import { purchasingApi, type Supplier, type SupplierInput } from '@mubinflow/contracts'
+import { englishName, purchasingApi, type Supplier, type SupplierInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { FileUp, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -79,7 +79,7 @@ export default function SuppliersPage() {
           list.length === 0 ? (
             <EmptyState
               title={t('suppliers.empty')}
-              body={t('suppliers.empty_body')}
+              body={t(manage ? 'suppliers.empty_body' : 'suppliers.empty_ask')}
               action={
                 manage ? <Button onClick={() => setOpen('new')}>{t('suppliers.add')}</Button> : undefined
               }
@@ -170,7 +170,7 @@ function SupplierForm({ supplier, onSaved }: { supplier: Supplier | null; onSave
   const { can } = useSession()
   const [id] = useState(() => supplier?.id ?? newId())
   const [f, setForm] = useState({
-    name: supplier?.name ?? '',
+    name: supplier ? englishName(supplier) : '',
     nameAr: supplier?.nameAr ?? '',
     trn: supplier?.trn ?? '',
     licenceNo: supplier?.licenceNo ?? '',
@@ -196,9 +196,10 @@ function SupplierForm({ supplier, onSaved }: { supplier: Supplier | null; onSave
   })
   const trnOk = !f.trn || /^1\d{13}3$/.test(f.trn)
   const emailOk = !f.email || /^\S+@\S+\.\S+$/.test(f.email)
+  const named = Boolean(f.name.trim() || f.nameAr.trim())
   const submit = () => {
     setTried(true)
-    if (!f.name.trim() || !trnOk || !emailOk) return
+    if (!named || !trnOk || !emailOk) return
     const { active, ...rest } = f
     const body: SupplierInput = {
       ...rest,
@@ -238,7 +239,7 @@ function SupplierForm({ supplier, onSaved }: { supplier: Supplier | null; onSave
           {errorText(save.error)}
         </p>
       )}
-      {text('name', { error: tried && !f.name.trim() ? t('common:validation.required') : undefined })}
+      {text('name', { error: tried && !named ? t('common:validation.name_needed') : undefined })}
       {text('nameAr', { dir: 'rtl', lang: 'ar' })}
       {text('trn', {
         dir: 'ltr',
@@ -333,7 +334,8 @@ function Prices({ supplierId }: { supplierId: string }) {
         ...item.packs,
       ]
     : []
-  const chosen = packs.find((p) => p.name === pack) ?? packs[0]
+  // A price list is in the packs the supplier sells, so the first of them is offered and not the kilo.
+  const chosen = packs.find((p) => p.name === pack) ?? item?.packs[0] ?? packs[0]
   return (
     <div className="grid gap-4">
       {can('purchasing.suppliers') && (
@@ -420,7 +422,7 @@ function Import({ onClose }: { onClose: () => void }) {
       hint={t('import.hint')}
       onClose={onClose}
       fields={[
-        field('name', true, 'name', 'supplier', 'المورد'),
+        field('name', false, 'name', 'supplier', 'المورد'),
         field('nameAr', false, 'arabic name'),
         field('trn', false, 'trn', 'tax number'),
         field('licenceNo', false, 'licence', 'license'),
@@ -431,14 +433,14 @@ function Import({ onClose }: { onClose: () => void }) {
       ]}
       onImport={async (sheet) => {
         const rows = sheet.map((r, i) => {
-          if (!r.name?.trim()) throw new Error(t('import.no_name', { row: i + 2 }))
+          if (!r.name?.trim() && !r.nameAr?.trim()) throw new Error(t('import.no_name', { row: i + 2 }))
           const trn = r.trn?.replace(/\D/g, '') || null
           if (trn && !/^1\d{13}3$/.test(trn)) throw new Error(t('import.bad_trn', { row: i + 2 }))
           const email = r.email?.trim() || null
           if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new Error(t('import.bad_email', { row: i + 2 }))
           const terms = Number(r.terms)
           return {
-            name: r.name.trim(),
+            name: r.name?.trim() ?? '',
             nameAr: r.nameAr || null,
             trn,
             email,

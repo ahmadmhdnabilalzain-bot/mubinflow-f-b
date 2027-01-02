@@ -1,4 +1,4 @@
-import { purchasingApi, stockApi } from '@mubinflow/contracts'
+import { identityApi, purchasingApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { sentOrderLink } from './support/order-link.ts'
 
@@ -214,6 +214,7 @@ test('a delivery photo can be seen again, and a suggestion says why that supplie
   await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
   await page.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
   await page.getByLabel('Packs accepted').fill('1')
+  await page.getByLabel('Price of one pack, without VAT').fill('18')
   await page.getByLabel('Temperature (°C)').fill('3')
   await page.getByLabel('Photo of the delivery note').setInputFiles({
     name: 'note.png',
@@ -343,6 +344,11 @@ test('a dearer bill is warned about while it is typed, and suppliers are compare
   await expect(page.getByRole('row', { name: /Emirates Poultry.*Cheapest/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /Dear Foods.*33% dearer/ })).toBeVisible()
   await expectGoodPage(page)
+  // The buyer may put the dearer one first, and the choice is kept.
+  await page.getByLabel('Chicken from Dear Foods').selectOption('preferred')
+  await expect(page.getByLabel('Chicken from Dear Foods')).toHaveValue('preferred')
+  await page.reload()
+  await expect(page.getByLabel('Chicken from Dear Foods')).toHaveValue('preferred')
 
   await page.goto('/purchasing/bills')
   await page.getByRole('button', { name: 'Enter a bill' }).click()
@@ -386,6 +392,13 @@ test('an owner sees what to order tonight, why, and makes the order', async ({ p
   await expect(page.getByText('Nothing needs ordering tonight')).toBeVisible()
   await page.goto('/purchasing/orders')
   await expect(page.getByText(/Order 1/)).toBeVisible()
+  // Cancelling an order is not done by one stray tap.
+  await page.getByRole('button', { name: 'Cancel order' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Cancel order' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel order' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel order' })).toHaveCount(0)
 })
 
 test('something is asked for, ordered, and shown as ordered', async ({ page }) => {
@@ -534,6 +547,29 @@ test('a supplier answers from their own page, and nothing changes until it is ac
   await context.close()
 })
 
+test('an owner sees who served badly and has the words to tell them', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  const line = { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 }
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: { supplierId, expectedOn: '2020-01-01', lines: [{ ...line, packs: 2_000 }] },
+  })
+  await page.goto('/purchasing/watch')
+  const card = page.getByRole('listitem', { name: 'Emirates Poultry' })
+  await expect(card.getByText(/Score \d+/)).toBeVisible()
+  await card.getByText('Message to the supplier').click()
+  await expect(card.getByText(/We are still waiting for order 1\./)).toBeVisible()
+  await expectGoodPage(page)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -591,6 +627,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/purchasing/consignment',
       '/purchasing/rebates',
       '/purchasing/from-suppliers',
+      '/purchasing/watch',
     ]
     for (const size of [
       { width: 1366, height: 768 },
@@ -606,3 +643,262 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a cook receives an ordered delivery on a phone and sees no price', async ({ page, browser }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [{ ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, packs: 2_000, priceFils: 18_000 }],
+    },
+  })
+  const email = `cook-${crypto.randomUUID().slice(-12)}@example.com`
+  await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Cook',
+      email,
+      password: 'correct horse battery',
+      roles: [{ branchId: null, builtinRole: 'kitchen', roleId: null }],
+    },
+  })
+
+  const theirs = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await api(theirs.request, identityApi.login, { body: { email, password: 'correct horse battery' } })
+  await theirs.goto('/purchasing/receive')
+  await theirs.getByRole('button', { name: /Order 1/ }).click()
+  await theirs.getByLabel('Temperature (°C)').fill('3')
+  await theirs.getByLabel('Expiry date').fill('2030-01-05')
+  await expect(theirs.getByLabel('Price of one pack')).toHaveCount(0)
+  await expectGoodPage(theirs)
+  await theirs.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(theirs.getByText('Earlier deliveries')).toBeVisible()
+  await expect(theirs.getByText(/360\.00|180\.00/)).toHaveCount(0)
+  await useArabic(theirs)
+  await expectGoodPage(theirs)
+  const [kept] = await api(page.request, purchasingApi.receipts, { branchId })
+  expect(kept?.valueFils).toBe(36_000)
+  await theirs.context().close()
+})
+
+test('a delivery saved again after a lost answer is booked once, and a changed one says what is there', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [
+        { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 2_000 },
+      ],
+    },
+  })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: /Order 1/ }).click()
+  await page.getByLabel('Packs accepted').fill('1')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Expiry date').fill('2030-01-05')
+  // The server saves it, the answer never arrives.
+  await page.route('**/api/purchasing/receipts', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+  const save = page.getByRole('button', { name: 'Save delivery' })
+  await save.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/purchasing/receipts')
+
+  await page.getByLabel('Temperature (°C)').fill('4')
+  await save.click()
+  await expect(page.getByText('Delivery 1 was already saved')).toBeVisible()
+  await expect(page.getByText('1 × Box 10 kg: Chicken')).toBeVisible()
+  await expect(save).toBeDisabled()
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(1)
+})
+
+test('a purchase order saved again after a lost answer is made once', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, stockApi.saveLevel, {
+    branchId,
+    params: { id: breast },
+    body: { reorderQty: 5_000_000 },
+  })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.savePrice, {
+    branchId,
+    params: { id: supplierId },
+    body: { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 },
+  })
+  await page.goto('/purchasing/orders')
+  await page.getByRole('button', { name: 'Prepare this order' }).click()
+  const panel = page.getByRole('dialog')
+  // The server makes the order, the answer never arrives.
+  await page.route('**/api/purchasing/orders', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+  await panel.getByRole('button', { name: /Save order/ }).click()
+  await expect(panel.getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/purchasing/orders')
+
+  await panel.getByLabel('Note').fill('Morning please')
+  await panel.getByRole('button', { name: /Save order/ }).click()
+  await expect(panel.getByText('Order 1 was already saved')).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Save order/ })).toBeDisabled()
+  expect(await api(page.request, purchasingApi.orders, { branchId })).toHaveLength(1)
+})
+
+test('a delivery at another price than ordered shows both and asks once', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [
+        { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 9_250, packs: 1_000 },
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: /Order 1/ }).click()
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Expiry date').fill('2030-01-05')
+  await page.getByLabel('Price of one pack, without VAT').fill('97.50')
+  await expect(
+    page.getByText(/Ordered AED\s92\.50 · received AED\s97\.50 · difference \+AED\s5\.00/),
+  ).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  const asked = page.getByRole('dialog')
+  await expect(asked.getByText('The price is not the ordered one')).toBeVisible()
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(0)
+  await asked.getByRole('button', { name: 'Save at this price' }).click()
+  await expect(page.getByText('No bill yet')).toBeVisible()
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(1)
+})
+
+test('a delivery without a price is not saved at nothing', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: 'Delivery without an order' }).click()
+  await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
+  await page.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
+  await page.getByLabel('Packs accepted').fill('2')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Expiry date').fill('2030-01-05')
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(page.getByRole('alert')).toContainText('Enter the price')
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(0)
+})
+
+test('a lost order or delivery, then the page loaded anew, is asked about and not booked twice', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, stockApi.saveLevel, {
+    branchId,
+    params: { id: breast },
+    body: { reorderQty: 50_000_000 },
+  })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.savePrice, {
+    branchId,
+    params: { id: supplierId },
+    body: { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 },
+  })
+  const loseAnswers = (path: string) =>
+    page.route(path, async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      await route.fetch()
+      await route.abort()
+    })
+  const asked = page.getByText(/This was saved at .+ by .+: is this another one\?/)
+
+  const order = async () => {
+    await page.goto('/purchasing/orders')
+    // Typed by hand: once an order exists, nothing is suggested any more.
+    await page.getByRole('button', { name: 'New order' }).first().click()
+    const panel = page.getByRole('dialog')
+    await panel.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
+    await panel.getByRole('button', { name: 'Add a line' }).click()
+    await panel.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
+    await panel.getByLabel('Price of one pack, without VAT').fill('18')
+    await panel.getByRole('button', { name: /Save order/ }).click()
+  }
+  await loseAnswers('**/api/purchasing/orders')
+  await order()
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/purchasing/orders')
+  await order()
+  await expect(asked).toBeVisible()
+  await page.getByRole('button', { name: 'No, it is the same one' }).click()
+  expect(await api(page.request, purchasingApi.orders, { branchId })).toHaveLength(1)
+
+  const deliver = async () => {
+    await page.goto('/purchasing/receive')
+    await page.getByRole('button', { name: 'Delivery without an order' }).click()
+    await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
+    await page.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
+    await page.getByLabel('Packs accepted').fill('1')
+    await page.getByLabel('Price of one pack, without VAT').fill('18')
+    await page.getByLabel('Temperature (°C)').fill('3')
+    await page.getByLabel('Expiry date').fill('2030-01-05')
+    await page.getByRole('button', { name: 'Save delivery' }).click()
+  }
+  await loseAnswers('**/api/purchasing/receipts')
+  await deliver()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/purchasing/receipts')
+  await deliver()
+  await expect(asked).toBeVisible()
+  await expectGoodPage(page)
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(1)
+  await page.getByRole('button', { name: 'Yes, save another one' }).click()
+  await expect(page.getByText('No bill yet').first()).toBeVisible()
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(2)
+})

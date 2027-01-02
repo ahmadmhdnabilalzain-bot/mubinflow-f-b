@@ -1,4 +1,5 @@
 import { identityApi, ledgerApi } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { seedSales } from './support/seed.ts'
 
@@ -63,6 +64,8 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
     .setInputFiles({ name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   await page.getByRole('button', { name: 'Add 1 line' }).click()
   await expect(page.getByText('Bank charges')).toBeVisible()
+  // Money going out is never taken for a payout.
+  await expect(page.getByText(/Is this a payout/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Record it' }).click()
   await page.getByLabel('What was it paid for?').selectOption({ label: 'Card and payment fees' })
   await page.getByRole('button', { name: 'Record and match' }).click()
@@ -85,6 +88,48 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
   await page.getByLabel('Amount').fill('500000')
   await page.getByRole('button', { name: 'Show the effect' }).click()
   await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // A cost paid from the bank that no statement shows yet is listed by name.
+  const accounts = await api(page.request, ledgerApi.accounts)
+  await api(page.request, ledgerApi.addExpense, {
+    body: {
+      date: localDate(new Date()),
+      accountId: accounts.find((a) => a.key === 'rent')?.id ?? '',
+      grossFils: 900,
+      paidFrom: 'bank',
+      branchId: null,
+    },
+  })
+  await page.goto('/money/bank')
+  await expect(page.getByRole('heading', { name: 'In the books, not on the bank statement' })).toBeVisible()
+
+  // The month end asks about costs not billed yet; answering books them.
+  await page.goto('/money/month-end')
+  await page.getByRole('button', { name: 'Yes, book them' }).click()
+  const costs = page.getByRole('dialog')
+  await costs.getByLabel('Kind of cost').selectOption({ label: 'Rent' })
+  await costs.getByLabel('Amount without VAT').fill('100')
+  await costs.getByLabel('What is it for?').fill('Rent not billed')
+  await costs.getByRole('button', { name: 'Book these costs' }).click()
+  await expect(page.getByRole('button', { name: 'Take them back' })).toBeVisible()
+  // Booked wrongly: all of it comes off again, and the question is asked anew.
+  await page.getByRole('button', { name: 'Take them back' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Take them back' }).click()
+  await expect(page.getByRole('button', { name: 'Yes, book them' })).toBeVisible()
+
+  // Reversing the entry that the statement line is matched to says so, and frees the line.
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Journal' }).click()
+  await page
+    .getByRole('row', { name: /Bank charges/ })
+    .first()
+    .click()
+  await page.getByRole('dialog').first().getByRole('button', { name: 'Reverse this entry' }).click()
+  const ask = page.getByRole('dialog').filter({ has: page.getByLabel('Date of the reversal') })
+  await expect(ask.getByText(/matched to a line of the bank statement/)).toBeVisible()
+  await ask.getByRole('button', { name: 'Reverse this entry' }).click()
+  await page.goto('/money/bank')
+  await expect(page.getByText('Matched', { exact: true })).toHaveCount(0)
 
   await page.goto('/money/accounts')
   await expect(page.getByText('Rent', { exact: true })).toBeVisible()
@@ -198,6 +243,8 @@ const PAGES = [
   '/money/bank',
   '/money/budget',
   '/money/accounts',
+  '/money/vat',
+  '/print/bank-report',
 ]
 for (const lang of ['en', 'ar'] as const) {
   test(`money screens are accessible and fit a phone (${lang})`, async ({ page }) => {
@@ -218,3 +265,119 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('the budget says that its sales row holds the service charge', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/money/budget')
+  // Reports call the smaller figure without it "net sales": one word must not mean both.
+  await expect(page.getByText('Sales and service charge').first()).toBeVisible()
+})
+
+test('the owner hears of a cheque that will bounce, checks the VAT and prints a report for the bank', async ({
+  page,
+}) => {
+  await signUp(page)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  const accounts = await api(page.request, ledgerApi.accounts)
+  const inAWeek = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
+  await api(page.request, ledgerApi.addRecurring, {
+    body: {
+      name: 'Landlord',
+      accountId: accounts.find((a) => a.key === 'rent')?.id ?? '',
+      branchId: null,
+      totalFils: 1_200_000,
+      startsOn: inAWeek,
+      months: 12,
+      payments: [{ date: inAWeek, amountFils: 1_200_000, number: '000123' }],
+    },
+  })
+  await page.goto('/money/cash-flow')
+  await expect(page.getByText(/The cheque to Landlord for .* will not be covered\./)).toBeVisible()
+
+  await page.goto('/money/vat')
+  await expect(page.getByText(/Nothing to put right/)).toBeVisible()
+
+  await page.goto('/money/month-end')
+  await page.getByRole('link', { name: 'Report for a bank' }).click()
+  await expect(page.getByRole('heading', { name: 'Report for a bank or investor' })).toBeVisible()
+  await expect(page.getByText(/They are not audited\./)).toBeVisible()
+})
+
+test('last year is closed on its own page, and the new one starts at nothing', async ({ page }) => {
+  await signUp(page)
+  const accounts = await api(page.request, ledgerApi.accounts)
+  const lastYear = new Date().getUTCFullYear() - 1
+  await api(page.request, ledgerApi.addExpense, {
+    body: {
+      date: `${lastYear}-12-01`,
+      accountId: accounts.find((a) => a.key === 'rent')?.id ?? '',
+      grossFils: 40_000,
+      paidFrom: 'bank',
+      branchId: null,
+    },
+  })
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Close the books' }).click()
+  // Closing any range asks what that month used and was not billed for, as the month end does.
+  const closeRange = page.getByRole('button', { name: 'Close', exact: true })
+  await expect(closeRange).toBeDisabled()
+  await page.getByRole('button', { name: 'No, nothing' }).click()
+  await expect(closeRange).toBeEnabled()
+  await page.getByRole('button', { name: 'Close the year' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close the year' }).click()
+  await expect(page.getByRole('button', { name: 'Open it again' })).toBeVisible()
+  await page.locator('summary').click()
+  await expect(page.getByRole('cell', { name: /6100/ }).last()).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('tab', { name: 'Trial balance' }).click()
+  await expect(page.getByRole('cell', { name: /3100/ })).toBeVisible()
+  // On paper the statement says whose it is and for which days.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('[data-paper-head]')).toContainText('Period')
+  await expect(page.locator('[data-paper-head]')).toBeVisible()
+  await page.emulateMedia({ media: 'screen' })
+
+  // A cost found after the closing leaves the closed figure as it was and is listed under it.
+  const bank = accounts.find((a) => a.key === 'bank')?.id ?? ''
+  const rent = accounts.find((a) => a.key === 'rent')?.id ?? ''
+  await api(page.request, ledgerApi.postJournal, {
+    body: {
+      date: `${lastYear}-12-15`,
+      branchId: null,
+      note: 'Rent found late',
+      intoClosedYear: true,
+      lines: [
+        { accountId: rent, debitFils: 5_000, creditFils: 0 },
+        { accountId: bank, debitFils: 0, creditFils: 5_000 },
+      ],
+    },
+  })
+  await page.getByRole('tab', { name: 'Close the books' }).click()
+  await page.reload()
+  await page.getByRole('tab', { name: 'Close the books' }).click()
+  await expect(page.getByText('Changed after closing')).toBeVisible()
+  await expect(page.getByText(/Rent found late/)).toBeVisible()
+  await expect(page.getByText(/Today the books have/)).toBeVisible()
+  await page.getByRole('tab', { name: 'Export' }).click()
+  await expect(page.getByText(/No closing entry is sent/)).toBeVisible()
+})
+
+test('reversing a journal entry asks first, and is dated as the entry unless changed', async ({ page }) => {
+  await ready(page)
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Journal' }).click()
+  const { items } = await api(page.request, ledgerApi.journal)
+  await page.getByRole('row', { name: /Sale / }).first().click()
+  const dialog = page.getByRole('dialog').first()
+  await dialog.getByRole('button', { name: 'Reverse this entry' }).click()
+  const ask = page.getByRole('dialog').filter({ has: page.getByLabel('Date of the reversal') })
+  await expect(ask.getByLabel('Date of the reversal')).not.toHaveValue('')
+  // Nothing is posted until it is answered.
+  expect((await api(page.request, ledgerApi.journal)).items).toHaveLength(items.length)
+  await ask.getByRole('button', { name: 'Reverse this entry' }).click()
+  await expect
+    .poll(async () => (await api(page.request, ledgerApi.journal)).items.length)
+    .toBe(items.length + 1)
+})

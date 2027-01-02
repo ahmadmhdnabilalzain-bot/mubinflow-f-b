@@ -332,6 +332,15 @@ export async function countShift(
   }
 }
 
+/** openTabsSeen: the person closing has been shown what is still open and said yes. */
+type CloseGuard = (ctx: Ctx, close: { openTabsSeen: boolean }) => Promise<void>
+const closeGuards = new Map<string, CloseGuard>()
+
+/** A module with something that must be dealt with before a night's drawer is closed refuses until it is. */
+export function guardShiftClose(name: string, guard: CloseGuard): void {
+  closeGuards.set(name, guard)
+}
+
 export async function closeShift(
   ctx: Ctx,
   id: string,
@@ -340,6 +349,7 @@ export async function closeShift(
   const shift = await ownShift(ctx, id)
   const { countedFils, expectedFils } = shift
   if (countedFils === null || expectedFils === null) throw conflict('count_first', 'Count the drawer first')
+  for (const guard of closeGuards.values()) await guard(ctx, { openTabsSeen: input.openTabsSeen === true })
   const foreign = foreignOf(shift)
   const movedAbroad = (await foreignTaken(ctx, id)).some(
     (x) => foreign.find((c) => c.currency === x.currency)?.expectedMinor !== x.minor,

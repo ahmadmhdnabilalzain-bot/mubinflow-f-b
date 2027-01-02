@@ -1,5 +1,6 @@
 import { BookingRules, floorApi, guestsApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
+import { pickDay } from './support/booking.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 
 // The branch's day: it starts at 05:00 in the UAE, which is 01:00 UTC.
@@ -117,7 +118,7 @@ test('a guest pays the deposit on their own phone and the host sees it', async (
   const guest = await phone.newPage()
   await guest.goto(`/book/${branchId}`)
   await expect(guest.getByTestId('deposit-terms')).toContainText(/AED\s100\.00/)
-  await guest.getByLabel('Date').fill(tomorrow())
+  await pickDay(guest, tomorrow())
   await guest.getByRole('button', { name: '20:00', exact: true }).click()
   await guest.getByLabel('Name').fill('Mariam')
   await guest.getByLabel('Phone').fill('0501239999')
@@ -182,7 +183,7 @@ test('a restaurant puts its booking page into its own website', async ({ page, b
   )
   await site.goto('http://127.0.0.1:9/')
   const widget = site.frameLocator('iframe')
-  await widget.getByLabel('Date').fill(tomorrow())
+  await pickDay(widget, tomorrow())
   await widget.getByRole('button', { name: '20:00', exact: true }).click()
   await widget.getByLabel('Name').fill('Framed')
   await widget.getByLabel('Phone').fill('0501230000')
@@ -221,7 +222,7 @@ test('a guest books on their phone, changes the time and cancels', async ({ page
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
   await phone.goto(url)
   await expect(phone.getByRole('heading', { level: 1, name: 'Palm Kitchen' })).toBeVisible()
-  await phone.getByLabel('Date').fill(tomorrow())
+  await pickDay(phone, tomorrow())
   await phone.getByRole('button', { name: '20:00' }).click()
   await phone.getByLabel('Name').fill('Noor')
   await phone.getByLabel('Phone').fill('0507654321')
@@ -234,6 +235,15 @@ test('a guest books on their phone, changes the time and cancels', async ({ page
   await phone.getByRole('button', { name: '21:00' }).click()
   await phone.getByRole('button', { name: 'Save new time' }).click()
   await expect(phone.getByText(/9:00\s?pm/i)).toBeVisible()
+  // The same booking for the phone's wallet. No seller keys here, so it says it is a practice card.
+  await expect(phone.getByRole('link', { name: 'Add to Google Wallet' })).toHaveAttribute(
+    'href',
+    /^https:\/\/pay\.google\.com\/gp\/v\/save\//,
+  )
+  await expect(phone.getByText('Practice card: no phone accepts it yet.')).toBeVisible()
+  const download = phone.waitForEvent('download')
+  await phone.getByRole('button', { name: 'Add to Apple Wallet' }).click()
+  expect((await download).suggestedFilename()).toBe('booking.pkpass')
   await expectGoodPage(phone)
   await phone.getByRole('button', { name: 'Cancel booking' }).click()
   await phone.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
@@ -313,7 +323,7 @@ test('a booking whose answer got lost is not made twice after loading anew', asy
   await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
   const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
   const fill = async () => {
-    await guest.getByLabel('Date').fill(tomorrow())
+    await pickDay(guest, tomorrow())
     await guest.getByRole('button', { name: '20:00', exact: true }).click()
     await guest.getByLabel('Name').fill('Mariam')
     await guest.getByLabel('Phone').fill('0501239999')

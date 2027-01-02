@@ -66,6 +66,8 @@ export const orderingEvents = {
      */
     sentAsLineId: Id.optional(),
     made: z.boolean(),
+    /** It was made and will not be served: its ingredients leave cost of sales and are written down as waste. */
+    thrownAway: z.boolean().optional(),
     reason: z.string(),
     valueFils: z.int(),
     /** Who cancelled it, what it was called, and whether the bill had been printed by then. */
@@ -73,6 +75,9 @@ export const orderingEvents = {
     name: z.string().optional(),
     nameAr: z.string().nullish(),
     afterBill: z.boolean().optional(),
+    /** The person who cancelled it, and whether the reason says it was entered by mistake. */
+    byId: Id.optional(),
+    mistake: z.boolean().optional(),
   }),
   /** A bill was asked for. copy counts from 1: anything above 1 is a reprint. */
   'ordering.bill_printed': About.extend({

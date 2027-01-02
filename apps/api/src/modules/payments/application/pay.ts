@@ -6,9 +6,16 @@ import { openDrawer, receiptAfterPayment } from '../../devices/index.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
 import { mayWorkAt } from '../../identity/index.ts'
 import { chargeHouseAccount } from '../../ledger/index.ts'
-import { applyPayment, type CheckForPayment, checkForPayment, isPractising } from '../../ordering/index.ts'
+import {
+  applyPayment,
+  assertMaySettle,
+  type CheckForPayment,
+  checkForPayment,
+  isPractising,
+} from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
+import { changeToHand } from './hand-over.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
 import { appliedReward } from './rewards.ts'
 import { tillSettings } from './settings.ts'
@@ -44,6 +51,7 @@ export async function takable(ctx: Ctx, checkId: string, amountFils: number): Pr
   const check = await foundCheck(ctx, checkId)
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
   assertInvoiceable(check)
+  await assertMaySettle(ctx, check.orderId)
   const free = check.openFils - (await reservedFils(ctx, checkId))
   // Cash rounded up to the coin may be a few fils more than is open.
   const { coinFils } = await tillSettings(ctx)
@@ -118,6 +126,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
       detail: p.detail,
     })),
     pending,
+    change: check.practice ? null : await changeToHand(ctx, checkId),
     // Nothing of a guest's is offered on a practice bill: it is all real.
     deposits: check.practice ? [] : deposits,
     passes: check.practice ? [] : passes,
@@ -255,13 +264,15 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     throw invalid('not_enough_cash', 'The cash handed over is less than the amount')
   }
   // Money the till never sees needs somebody who may give credit.
-  if (['room_charge', 'house_account', 'staff_meal', 'bank_transfer'].includes(input.method)) {
+  if (['room_charge', 'house_account', 'staff_meal', 'owner', 'bank_transfer'].includes(input.method)) {
     await ctx.allow('payments.on_account')
     if (!input.detail) throw invalid('detail_required', 'Say whose it is')
   }
   const valueAccountId = await takeFromValue(ctx, input)
   // The ledger refuses a bill the account may not take, before anything is written.
   if (input.method === 'house_account') {
+    // A bill nobody can be billed for is money lost: a name typed at the till is not an account.
+    if (!input.accountId) throw invalid('account_required', 'Choose the account')
     await chargeHouseAccount(ctx, {
       accountId: input.accountId,
       paymentId: input.paymentId,

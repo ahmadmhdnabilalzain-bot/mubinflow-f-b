@@ -1,28 +1,109 @@
-import type { Receipt, ReceiptInput } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import type { PurchaseOrder, Receipt, ReceiptInput } from '@mubinflow/contracts'
+import { formatAed, localDate, priceAtPack } from '@mubinflow/core'
 import { receivingLimit } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
+import { askIfSaved, mayRepeat, savedSince } from '../../../platform/sent-again.ts'
 import { assertStorable, ingredientIndex } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
+import { deliveryPrices } from './delivery-prices.ts'
 import { listOrders } from './orders.ts'
 import { getSupplier } from './suppliers.ts'
 
 type Input = z.output<typeof ReceiptInput>
 
+/** The delivery already saved under this key, as it was saved. */
+async function savedBefore(ctx: Ctx, sendingKey: string) {
+  await ctx.lock(`purchasing.sending:${sendingKey}`)
+  const found = await ctx.tx
+    .selectFrom('purchasing.receipt')
+    .select(['id', 'number', 'valueFils', 'createdAt'])
+    .where('sendingKey', '=', sendingKey)
+    .executeTakeFirst()
+  if (!found) return null
+  const lines = await ctx.tx
+    .selectFrom('purchasing.receiptLine')
+    .select(['id', 'ingredientName', 'packName', 'packs'])
+    .where('receiptId', '=', found.id)
+    .orderBy('position')
+    .execute()
+  return {
+    id: found.id,
+    valueFils: found.valueFils,
+    lineIds: lines.map((l) => l.id),
+    already: {
+      at: found.createdAt,
+      number: found.number,
+      lines: lines.map((l) => `${l.packs / 1_000} × ${l.packName}: ${l.ingredientName}`),
+    },
+  }
+}
+
+/** The goods of a delivery in one line, to tell whether another is equal. The price may have been corrected. */
+const goodsOf = (
+  lines: readonly {
+    ingredientId: string
+    packName: string
+    packs: number
+    freePacks: number
+    refusedPacks: number
+  }[],
+) =>
+  lines
+    .map((l) => [l.ingredientId, l.packName, l.packs, l.freePacks, l.refusedPacks].join(' '))
+    .sort()
+    .join()
+
+/** Asks when an equal delivery of the last minutes is news to the screen that sends. */
+async function askAboutEqual(ctx: Ctx, input: Input) {
+  if (!mayRepeat(input)) return
+  const recent = await ctx.tx
+    .selectFrom('purchasing.receipt')
+    .select(['id', 'sendingKey', 'createdAt as at', 'receivedByName as by'])
+    .where('branchId', '=', ctx.branch)
+    .where('supplierId', '=', input.supplierId)
+    .where('orderId', input.orderId ? '=' : 'is', input.orderId ?? null)
+    .where('createdAt', '>=', savedSince(ctx))
+    .orderBy('createdAt', 'desc')
+    .execute()
+  if (recent.length === 0) return
+  const lines = await ctx.tx
+    .selectFrom('purchasing.receiptLine')
+    .select(['receiptId', 'ingredientId', 'packName', 'packs', 'freePacks', 'refusedPacks'])
+    .where(
+      'receiptId',
+      'in',
+      recent.map((r) => r.id),
+    )
+    .execute()
+  const linesOf = Map.groupBy(lines, (l) => l.receiptId)
+  const goods = goodsOf(input.lines)
+  askIfSaved(
+    input,
+    recent.filter((r) => goodsOf(linesOf.get(r.id) ?? []) === goods),
+  )
+}
+
 /** Records what actually arrived and tells stock. Orders move to partly or fully received. */
 export async function receive(
   ctx: Ctx,
   input: Input,
-  /** came: the day the goods arrived, when that is not today. */
-  options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
+  /**
+   * came: the day the goods arrived, when that is not today. billed: the prices are the bill's own, where a line of
+   * nothing is written down by the supplier.
+   */
+  options: { checkTemperature: boolean; came?: string; billed?: boolean } = { checkTemperature: true },
 ) {
+  // Before anything is judged: the order may have moved on because of this very delivery.
+  const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
+  if (before) return before
+  await askAboutEqual(ctx, input)
   const supplier = await getSupplier(ctx, input.supplierId)
-  /** The ingredient of each line of the order. */
-  let orderLines = new Map<string, string>()
+  let orderLines = new Map<string, PurchaseOrder['lines'][number]>()
+  let orderNumber = 0
   if (input.orderId) {
     const order = await ctx.tx
       .selectFrom('purchasing.order')
@@ -36,19 +117,24 @@ export async function receive(
       throw conflict('order_state', 'This order is not waiting for a delivery')
     }
     const [found] = await listOrders(ctx, input.orderId)
-    orderLines = new Map(found?.lines.map((l) => [l.id, l.ingredientId]))
+    orderLines = new Map(found?.lines.map((l) => [l.id, l]))
+    orderNumber = found?.number ?? 0
   }
-  const asked = [...input.lines.map((l) => l.ingredientId), ...orderLines.values()]
+  const asked = [...input.lines, ...orderLines.values()].map((l) => l.ingredientId)
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(asked)])).map((i) => [i.id, i]))
   await assertStorable(
     ctx,
     input.lines.map((l) => l.ingredientId),
   )
   const day = localDate(ctx.now)
-  const lines = input.lines.map((line) => {
+  // Somebody who may not see prices does not set them either.
+  const known = ctx.can('purchasing.view')
+    ? null
+    : await deliveryPrices(ctx, input.supplierId, input.lines, orderLines)
+  const lines = input.lines.map((line, i) => {
     const ingredient = ingredients.get(line.ingredientId)
     if (!ingredient) throw notFound('Ingredient')
-    const ordered = line.orderLineId ? orderLines.get(line.orderLineId) : undefined
+    const ordered = line.orderLineId ? orderLines.get(line.orderLineId)?.ingredientId : undefined
     if (line.orderLineId && !ordered) throw notFound('Order line')
     // A substitute counts towards the ordered line, so it has to be measured the same way.
     if (ordered && ingredients.get(ordered)?.baseUnit !== ingredient.baseUnit) {
@@ -79,11 +165,18 @@ export async function receive(
         })
       }
     }
+    // Nothing paid for on this line: free or sent back, so there is no price to ask for.
+    const priceFils = known ? (known[i] ?? 0) : (line.priceFils ?? (line.packs === 0 ? 0 : null))
+    // Goods taken in at nothing raise the stock and lower what it cost: a free delivery is counted as free packs.
+    if (priceFils === null || (priceFils === 0 && line.packs > 0 && !known && !options.billed)) {
+      throw invalid('price_needed', `${ingredient.name}: enter the price`, { name: ingredient.name })
+    }
     return {
       ...line,
+      priceFils,
       ingredient,
       qty: qtyOf(line.packQty, line.packs + line.freePacks),
-      valueFils: priceOfPacks(line.priceFils, line.packs),
+      valueFils: priceOfPacks(priceFils, line.packs),
     }
   })
   // A delivery note shows what the venue pays its suppliers.
@@ -115,6 +208,7 @@ export async function receive(
       receivedOn: options.came ?? day,
       valueFils,
       receivedByName: ctx.actor.name,
+      sendingKey: input.sendingKey ?? null,
     })
     .execute()
   const lineIds = lines.map(() => ctx.newId())
@@ -181,9 +275,27 @@ export async function receive(
       })),
     })
   }
+  const unlikeOrder = lines.flatMap((l) => {
+    const ordered = l.orderLineId ? orderLines.get(l.orderLineId) : undefined
+    if (!ordered || l.packs === 0) return []
+    const was = priceAtPack(ordered, l.packQty)
+    return was === l.priceFils
+      ? []
+      : [`${l.ingredient.name} AED ${formatAed(was)} → AED ${formatAed(l.priceFils)}`]
+  })
+  if (unlikeOrder.length > 0) {
+    await ctx.notify({
+      kind: 'purchasing.price_differs',
+      params: { number: orderNumber, supplier: supplier.name, prices: unlikeOrder.join(', ') },
+      link: '/purchasing/receive',
+      permission: 'purchasing.approve_order',
+      branchId: ctx.branch,
+      dedupeKey: `purchasing.price_differs:${id}`,
+    })
+  }
   await ctx.audit('purchasing.goods_received', { entity: 'receipt', entityId: id, details: { valueFils } })
   await ctx.live('purchasing')
-  return { id, valueFils, lineIds }
+  return { id, valueFils, lineIds, already: undefined }
 }
 
 export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {

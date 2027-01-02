@@ -101,6 +101,24 @@ describe('credit notes', () => {
     ).rejects.toMatchObject({ code: 'nothing_left' })
   })
 
+  it('gives the cash rounding back once only lines that cost nothing are left', async () => {
+    const invoice = await sell([line(2_140), line(0)], -40)
+    const note = await t.as(company, (ctx) =>
+      issueCreditNote(ctx, {
+        invoiceId: invoice.id,
+        reason: 'Cold food',
+        lines: [{ lineId: invoice.lines[0]?.lineId ?? '' }],
+      }),
+    )
+    expect(note.totals.roundingFils).toBe(-40)
+    expect(note.totals.totalFils).toBe(invoice.totals.totalFils)
+    // The free dish can still be credited, and takes nothing with it.
+    const free = await t.as(company, (ctx) =>
+      issueCreditNote(ctx, { invoiceId: invoice.id, reason: 'Cold food' }),
+    )
+    expect(free.totals).toMatchObject({ roundingFils: 0, totalFils: 0 })
+  })
+
   it('never gives back more than is left, also when two people refund at once', async () => {
     const invoice = await sell([line(5_000)])
     const results = await Promise.allSettled(

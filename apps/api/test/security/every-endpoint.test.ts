@@ -23,6 +23,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/v1/orders',
   'GET /api/v1/orders/:id',
   'POST /api/v1/orders',
+  // The venue's own assistant: an API key, and no web page (modules/integrations/http/mcp.ts).
+  'GET /api/mcp',
+  'POST /api/mcp',
   'GET /api/v1/invoices',
   'GET /api/v1/payments',
   'GET /api/v1/stock',
@@ -45,7 +48,11 @@ const WITHOUT_CONTRACT = [
   'POST /api/sync/node/files/missing',
   'GET /api/sync/node/files/:id',
   'POST /api/sync/node/files/:id',
-  'POST /api/payments/webhooks/:id', // signed by the gateway
+  'GET /api/payments/webhooks/:id', // signed by the payment company, or asked about at that company
+  'POST /api/payments/webhooks/:id',
+  'GET /api/payments/pay-page/:id/:key', // the guest's own payment page, by a key only they were given
+  'GET /api/payments/return/:id/:key', // where a payment company sends the guest back; nothing it brings is believed
+  'POST /api/payments/return/:id/:key',
   'GET /api/payments/test-pay/:id', // the pretend gateway, refused in production
   'POST /api/payments/test-pay/:id',
   'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
@@ -250,7 +257,8 @@ describe('every address', () => {
         return null
       }),
     ).toEqual([])
-  })
+    // Every address with an id of every table: the work grows with both.
+  }, 120_000)
 })
 
 describe('every table', () => {
@@ -295,6 +303,13 @@ describe('every table', () => {
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
       'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
+      // "visa" and the like, and whether the card is from the UAE: nothing of the card itself
+      'payments.attempt.card_area',
+      'payments.attempt.card_scheme',
+      'payments.gateway_event.card_area',
+      'payments.gateway_event.card_scheme',
+      'payments.payment.card_area',
+      'payments.payment.card_scheme',
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
     ])
   })
@@ -319,6 +334,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /guests/feedback/:id',
   ],
   'the use case checks the branch of the person or record': [
+    'PUT /public-page-settings/:branchId',
     'POST /identity/users',
     'POST /identity/users/:id/cards',
     'DELETE /identity/cards/:id',
@@ -327,6 +343,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /inbox/accounts/:branchId',
     'DELETE /inbox/accounts/:branchId/:channel',
     'POST /ledger/accounts',
+    'POST /ledger/month-end/accruals',
     'POST /ledger/journal',
     'POST /ledger/journal/:id/reverse',
     'PUT /ledger/lock',
@@ -379,6 +396,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   ],
   'one’s own records': [
     'POST /people/me/announcements/:id/read',
+    'POST /people/me/lessons/:id/read',
     'POST /people/me/swaps',
     'POST /people/me/swaps/:id',
     'POST /people/me/corrections',
@@ -415,7 +433,8 @@ describe('an answer that carries a secret', () => {
     const kept = endpoints.filter((e) => {
       if (e.secret || e.method === 'GET') return false
       const shape = z.toJSONSchema(e.response, { io: 'output', unrepresentable: 'any' })
-      return /"\w*secret\w*":\{/i.test(JSON.stringify(shape))
+      // A yes or no only says that a field holds a secret, as the forms of outside services do.
+      return /"\w*secret\w*":\{(?!"type":"boolean"\})/i.test(JSON.stringify(shape))
     })
     expect(kept.map(named)).toEqual([])
   })

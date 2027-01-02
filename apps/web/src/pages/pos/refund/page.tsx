@@ -7,6 +7,7 @@ import { Code } from '@/features/payments/code.tsx'
 import { OwedRefunds } from '@/features/payments/owed-refunds.tsx'
 import { ReopenBill } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { ToHand } from '@/features/payments/to-hand.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -94,15 +95,27 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
           <h2 className="text-xl font-semibold">
             {t('refund.done', { amount: format.money(result.totalFils) })}
           </h2>
-          {result.cashFils > 0 && <p>{t('refund.hand_over', { amount: format.money(result.cashFils) })}</p>}
           {result.code && (
             <div className="grid gap-2">
               <p>{t('refund.new_code')}</p>
               <Code value={result.code} printable />
             </div>
           )}
+          {result.cardReopened && (
+            <p className="font-medium" data-testid="card-reopened">
+              {t('refund.card_until', {
+                end: result.cardReopened.codeEnd,
+                date: format.date(result.cardReopened.until),
+              })}
+            </p>
+          )}
           {result.inDoubt && <p className="font-medium text-danger">{t('refund.in_doubt')}</p>}
         </div>
+      )}
+      {view.handOver && (
+        <ToHand key={view.handOver.requestId} id={view.handOver.requestId}>
+          {t('refund.hand_over', { amount: format.money(view.handOver.cashFils) })}
+        </ToHand>
       )}
       {view.owedFils > 0 && (
         <p role="status" className="rounded-card border border-line bg-warn-soft p-3 text-warn">
@@ -204,7 +217,8 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
       {/* Only a bill nothing was given back from can be opened again. */}
       {view.invoice.lines.every((l) => view.left[l.lineId] === l.qty) && <ReopenBill invoiceId={id} />}
       <ConfirmDialog
-        open={terminal !== null}
+        // Nothing left to give back: the answer was lost, but the refund was made.
+        open={terminal !== null && open.length > 0}
         onClose={() => setTerminal(null)}
         title={t('refund.terminal_title')}
         body={t('refund.terminal_body', { amount: format.money(terminal ?? 0) })}

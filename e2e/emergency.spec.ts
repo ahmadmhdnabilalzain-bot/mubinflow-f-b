@@ -15,7 +15,7 @@ test('a manager finds what to do when something goes wrong, in both languages', 
   await page.setViewportSize(PHONE)
   await useArabic(page)
   await page.goto('/settings/emergency')
-  await expect(page.getByRole('heading', { name: 'إذا حدث خطأ أمني' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'إذا حدث أمر طارئ' })).toBeVisible()
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/emergency-ar.png', fullPage: true })
 })

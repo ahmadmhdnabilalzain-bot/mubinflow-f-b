@@ -2,8 +2,10 @@ import { ledgerApi } from '@mubinflow/contracts'
 import { forbidden } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { addAccount, listAccounts, within } from '../application/accounts.ts'
+import { answerAccruals, takeBackAccruals } from '../application/accruals.ts'
 import { addAsset, assetSale, disposeAsset, listAssets } from '../application/assets.ts'
 import { bank, importBank, matchBankLine, unmatchBankLine } from '../application/bank.ts'
+import { bankReport } from '../application/bank-report.ts'
 import { addExpense, cancelExpense, listExpenses } from '../application/expenses.ts'
 import { cashForecast, ledgerSettings, saveLedgerSettings } from '../application/forecast.ts'
 import {
@@ -15,7 +17,7 @@ import {
   recordReminder,
   saveHouseAccount,
 } from '../application/house-accounts.ts'
-import { closePeriod, getLock, journal, lateEntries, postManual, reverse } from '../application/journal.ts'
+import { closePeriod, getLock, journal, lateEntries, postManual } from '../application/journal.ts'
 import { addLoan, listLoans, payInstalment, settleLoan } from '../application/loans.ts'
 import { moneyBalances, transfer } from '../application/money.ts'
 import { monthEnd } from '../application/month-end.ts'
@@ -23,7 +25,9 @@ import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../appl
 import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
+import { reverseEntry } from '../application/reverse-entry.ts'
 import { listVatPayments, recordVatPayment } from '../application/vat-payment.ts'
+import { closeYear, fileYear, reopenYear, years } from '../application/year-end.ts'
 
 const ok = { ok: true as const }
 
@@ -51,8 +55,7 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
   implement(ledgerApi.reverseEntry, async (ctx, { params, body }) => {
-    within(ctx, 'ledger.manage', null)
-    await reverse(ctx, params.id, body.date)
+    await reverseEntry(ctx, params.id, body.date, body.unmatch)
     return ok
   })
   implement(ledgerApi.lock, (ctx) => getLock(ctx))
@@ -64,8 +67,8 @@ export function ledgerRoutes(implement: Implement): void {
 
   implement(ledgerApi.listExpenses, (ctx, { query }) => listExpenses(ctx, query))
   implement(ledgerApi.addExpense, (ctx, { body }) => addExpense(ctx, body))
-  implement(ledgerApi.cancelExpense, async (ctx, { params }) => {
-    await cancelExpense(ctx, params.id, await today(ctx))
+  implement(ledgerApi.cancelExpense, async (ctx, { params, body }) => {
+    await cancelExpense(ctx, params.id, await today(ctx), body?.unmatch)
     return ok
   })
   implement(ledgerApi.listRecurring, async (ctx) => listRecurring(ctx, await today(ctx)))
@@ -173,7 +176,26 @@ export function ledgerRoutes(implement: Implement): void {
     await recordReminder(ctx, params.id)
     return ok
   })
+  implement(ledgerApi.bankReport, (ctx) => bankReport(ctx))
+  implement(ledgerApi.answerAccruals, (ctx, { body }) => answerAccruals(ctx, body))
+  implement(ledgerApi.takeBackAccruals, async (ctx, { body }) => {
+    await takeBackAccruals(ctx, body.month)
+    return ok
+  })
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
+  implement(ledgerApi.years, (ctx) => years(ctx))
+  implement(ledgerApi.closeYear, async (ctx, { body }) => {
+    await closeYear(ctx, body.yearEnd)
+    return ok
+  })
+  implement(ledgerApi.reopenYear, async (ctx, { body }) => {
+    await reopenYear(ctx, body.yearEnd)
+    return ok
+  })
+  implement(ledgerApi.fileYear, async (ctx, { body }) => {
+    await fileYear(ctx, body.yearEnd)
+    return ok
+  })
   implement(ledgerApi.vatPayments, (ctx) => listVatPayments(ctx))
   implement(ledgerApi.recordVatPayment, async (ctx, { body }) => {
     await recordVatPayment(ctx, body)

@@ -1,4 +1,4 @@
-import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contracts'
+import { purchasingApi as api, identityApi, peopleApi, stockApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { saveFile } from '../../platform/files.ts'
@@ -131,6 +131,8 @@ describe('a bill above the ordered price', () => {
     expect(await company.owner.call(api.settings)).toEqual({
       approvalAboveFils: null,
       billAboveOrderPercent: 5,
+      holidayPercent: 0,
+      ramadanPercent: 0,
     })
     const accountant = await t.person(company, 'accountant')
     await billed(accountant, 18_900, 'AT')
@@ -678,6 +680,22 @@ describe('what to order tonight', () => {
         },
       ],
     })
+    expect(plan).toMatchObject({ holidays: [], ramadan: false })
+    // The company makes tomorrow a holiday, on which it uses half as much again.
+    await company.owner.call(peopleApi.saveHolidays, {
+      params: { year: '2027' },
+      body: {
+        days: [{ date: '2027-01-02', name: 'Day off', nameAr: 'عطلة' }],
+        ramadanFrom: null,
+        ramadanTo: null,
+      },
+    })
+    await company.owner.call(api.saveSettings, { body: { holidayPercent: 50 } })
+    const [busier] = await company.owner.call(api.tonight)
+    expect(busier).toMatchObject({
+      holidays: [{ date: '2027-01-02', name: 'Day off' }],
+      lines: [{ why: { usualQty: 4_000_000, seasonQty: 2_000_000 } }],
+    })
   })
 })
 
@@ -885,5 +903,231 @@ describe('free goods, consignment and rebates', () => {
     await expect(take(6_000)).rejects.toMatchObject({ code: 'rebate_more' })
     await take(2_000)
     expect(await owner.call(api.rebates)).toMatchObject([{ receivedFils: 2_000, owedFils: 3_000 }])
+  })
+})
+
+describe('a cook receives a delivery', () => {
+  it('sees what was ordered without any price, and the delivery is valued as ordered', async () => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    const cook = await t.person(company, 'kitchen')
+    const seen = await cook.call(api.receiving)
+    expect(seen.prices).toBe(false)
+    expect(seen.suppliers.map((s) => s.name)).toEqual(['Emirates Poultry'])
+    expect(seen.ingredients.map((i) => i.name)).toContain('Chicken')
+    const [waiting] = seen.orders
+    expect(waiting?.lines.map((l) => l.priceFils)).toEqual([null])
+    expect(JSON.stringify(seen)).not.toMatch(/18000|36000/)
+
+    const done = await cook.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        // Whatever the cook's screen sends as a price is not taken.
+        lines: [received({ orderLineId: waiting?.lines[0]?.id, priceFils: 1 })],
+      },
+    })
+    expect(done.valueFils).toBeNull()
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept).toMatchObject({ valueFils: 36_000, lines: [{ priceFils: 18_000 }] })
+    const [earlier] = (await cook.call(api.receiving)).receipts
+    expect(earlier?.valueFils).toBeNull()
+    expect((await company.owner.call(api.receiving)).receipts[0]?.valueFils).toBe(36_000)
+  })
+
+  it('values goods that came without an order at the supplier’s price', async () => {
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    const cook = await t.person(company, 'kitchen')
+    const { priceFils: _, ...unpriced } = received()
+    await cook.call(api.receive, { body: { supplierId: supplier, lines: [unpriced] } })
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept).toMatchObject({ valueFils: 36_000 })
+  })
+
+  it('still needs a price from somebody who sees prices', async () => {
+    const { priceFils: _, ...unpriced } = received()
+    await expect(
+      company.owner.call(api.receive, { body: { supplierId: supplier, lines: [unpriced] } }),
+    ).rejects.toMatchObject({ code: 'price_needed' })
+  })
+})
+
+describe('watching suppliers', () => {
+  it('counts what came short, late, refused and dearer, and puts the weakest first', async () => {
+    const good = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, { params: { id: good }, body: { name: 'Steady Foods' } })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    t.clock.advance({ minutes: 1 })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box, priceFils: 19_800 },
+    })
+    const make = async (expectedOn: string) =>
+      company.owner.call(api.createOrder, {
+        body: { supplierId: supplier, expectedOn, lines: [line({ packs: 4_000 })] },
+      })
+    // Wanted yesterday: half came, today, and one box was too warm to take.
+    const first = await make('2027-01-01')
+    await company.owner.call(api.moveOrder, { params: { id: first.id }, body: { action: 'sent' } })
+    const [sent] = (await company.owner.call(api.order, { params: { id: first.id } })).lines
+    t.clock.advance({ days: 1 })
+    const owner = await t.person(company, 'owner')
+    await owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: first.id,
+        lines: [received({ packs: 2_000, refusedPacks: 1_000, refuseReason: 'Warm', orderLineId: sent?.id })],
+      },
+    })
+    const rows = await owner.call(api.supplierWatch)
+    expect(rows[0]).toMatchObject({
+      supplierId: supplier,
+      deliveries: 1,
+      fillBp: 5_000,
+      late: 1,
+      dated: 1,
+      refused: 1,
+      priceRiseBp: 1_000,
+    })
+    // 20 for half, nothing for time or what was fit, 10 for a price up by a tenth.
+    expect(rows[0]?.score).toBe(30)
+    expect(rows.find((r) => r.supplierId === good)).toMatchObject({ score: null, deliveries: 0 })
+  })
+})
+
+describe('a delivery sent again after its answer was lost', () => {
+  const key = () => crypto.randomUUID()
+  const boxes = async () => (await company.owner.call(api.receipts)).length
+
+  it('is booked once, also in part and without an order', async () => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 2_000 })] },
+    })
+    const [sent] = order.lines
+    const part = {
+      sendingKey: key(),
+      supplierId: supplier,
+      orderId: order.id,
+      lines: [received({ packs: 1_000, orderLineId: sent?.id })],
+    }
+    const first = await company.owner.call(api.receive, { body: part })
+    const again = await company.owner.call(api.receive, { body: part })
+    expect(again.id).toBe(first.id)
+    expect(again.already).toMatchObject({ number: 1, lines: ['1 × Box 10 kg: Chicken'] })
+    expect(first.already).toBeUndefined()
+
+    const loose = { sendingKey: key(), supplierId: supplier, lines: [received({ packs: 1_000 })] }
+    await company.owner.call(api.receive, { body: loose })
+    await company.owner.call(api.receive, { body: loose })
+    expect(await boxes()).toBe(2)
+    await t.drainEvents()
+    expect((await stockRow(chicken))?.onHandQty).toBe(20_000_000)
+  })
+})
+
+describe('a purchase order sent again after its answer was lost', () => {
+  it('is made once, and the same order comes back', async () => {
+    const body = { sendingKey: crypto.randomUUID(), supplierId: supplier, lines: [line({ packs: 2_000 })] }
+    const first = await company.owner.call(api.createOrder, { body })
+    const again = await company.owner.call(api.createOrder, { body })
+    expect(again).toMatchObject({ id: first.id, number: first.number, again: true })
+    expect(first.again).toBeUndefined()
+    expect(await company.owner.call(api.orders)).toHaveLength(1)
+  })
+})
+
+describe('a delivery at a price unlike the order', () => {
+  const told = () =>
+    t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('platform.notification')
+        .select('params')
+        .where('kind', '=', 'purchasing.price_differs')
+        .execute(),
+    )
+  const arrive = async (priceFils: number, packs = 1_000) => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line({ packs: 1_000, priceFils: 9_250 })] },
+    })
+    const [sent] = order.lines
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        lines: [received({ packs, priceFils, orderLineId: sent?.id })],
+      },
+    })
+  }
+
+  it('is saved, and the manager is told both prices', async () => {
+    await arrive(9_750)
+    expect(await told()).toEqual([
+      { params: { number: 1, supplier: 'Emirates Poultry', prices: 'Chicken AED 92.50 → AED 97.50' } },
+    ])
+  })
+
+  it('says nothing when the price is the ordered one, or nothing came', async () => {
+    await arrive(9_250)
+    await company.owner.call(api.receive, { body: { supplierId: supplier, lines: [received()] } })
+    expect(await told()).toEqual([])
+  })
+})
+
+describe('a delivery needs a price, or is said to be free', () => {
+  it('is not taken in at nothing by leaving the price out', async () => {
+    for (const priceFils of [0, null]) {
+      await expect(
+        company.owner.call(api.receive, {
+          body: { supplierId: supplier, lines: [received({ priceFils })] },
+        }),
+      ).rejects.toMatchObject({ code: 'price_needed' })
+    }
+    expect(await company.owner.call(api.receipts)).toHaveLength(0)
+  })
+
+  it('takes free packs without any price', async () => {
+    await company.owner.call(api.receive, {
+      body: { supplierId: supplier, lines: [received({ packs: 0, freePacks: 1_000, priceFils: null })] },
+    })
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept?.valueFils).toBe(0)
+  })
+})
+
+describe('an equal order or delivery whose answer this screen never saw', () => {
+  const key = () => crypto.randomUUID()
+
+  it('is asked about for a purchase order', async () => {
+    const body = () => ({ sendingKey: key(), supplierId: supplier, lines: [line({ packs: 2_000 })] })
+    const first = body()
+    await company.owner.call(api.createOrder, { body: first })
+    await expect(company.owner.call(api.createOrder, { body: body() })).rejects.toMatchObject({
+      code: 'saved_lately',
+      details: { key: first.sendingKey, by: expect.any(String) },
+    })
+    expect(await company.owner.call(api.orders)).toHaveLength(1)
+    const second = body()
+    await company.owner.call(api.createOrder, { body: { ...second, another: true } })
+    const seenKeys = [first.sendingKey, second.sendingKey]
+    await company.owner.call(api.createOrder, { body: { ...body(), seenKeys } })
+    expect(await company.owner.call(api.orders)).toHaveLength(3)
+  })
+
+  it('is asked about for a delivery without an order', async () => {
+    const body = () => ({ sendingKey: key(), supplierId: supplier, lines: [received({ packs: 1_000 })] })
+    await company.owner.call(api.receive, { body: body() })
+    await expect(company.owner.call(api.receive, { body: body() })).rejects.toMatchObject({
+      code: 'saved_lately',
+    })
+    expect(await company.owner.call(api.receipts)).toHaveLength(1)
+    await company.owner.call(api.receive, { body: { ...body(), another: true } })
+    expect(await company.owner.call(api.receipts)).toHaveLength(2)
   })
 })

@@ -16,6 +16,9 @@ import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, CheckboxField, ChipGroup, Dialog, SelectField, TextField, useErrorText } from '@/shared/ui'
 
+/** A maker's words, in the shape names come in. */
+const words = (w: { en: string; ar: string }) => ({ name: w.en, nameAr: w.ar })
+
 const emptyRoute = (use: PrintUse): PrintRoute => ({
   use,
   stationIds: [],
@@ -27,7 +30,14 @@ const emptyRoute = (use: PrintUse): PrintRoute => ({
 
 const start = (current: Peripheral | null): PeripheralInput => {
   if (current) {
-    const { id: _id, status: _status, statusAt: _at, lastPrintedAt: _printed, ...input } = current
+    const {
+      id: _id,
+      status: _status,
+      statusAt: _at,
+      lastPrintedAt: _printed,
+      saved: _saved,
+      ...input
+    } = current
     return input
   }
   return {
@@ -42,6 +52,8 @@ const start = (current: Peripheral | null): PeripheralInput => {
     spareId: null,
     tillId: null,
     provider: null,
+    fields: {},
+    testMode: false,
     routes: [],
   }
 }
@@ -83,6 +95,19 @@ export function PeripheralForm({
             ? form.routes.map((r) => (r.use === use ? { ...r, ...change } : r))
             : [...form.routes, { ...emptyRoute(use), ...change }],
     })
+  const maker = hardware.makers.find((m) => m.id === form.provider)
+  const terminal = form.kind === 'terminal'
+  /** A card machine says itself how it is found. */
+  const pickMaker = (provider: string) => {
+    const chosen = hardware.makers.find((m) => m.id === provider)
+    set({
+      provider,
+      fields: {},
+      testMode: false,
+      connection: provider === 'test' ? 'test' : 'network',
+      ...(chosen?.reach === 'cloud' ? { address: '' } : {}),
+    })
+  }
   const tills = hardware.tills.map((d) => ({ value: d.id, label: d.name }))
   // A transmitter is not a printer the computer knows by name.
   const connections = Connection.options.filter((c) => form.kind !== 'pager' || c !== 'system')
@@ -111,7 +136,13 @@ export function PeripheralForm({
             value={form.kind}
             onChange={(e) => {
               const kind = PeripheralKind.parse(e.target.value)
-              set({ kind, provider: kind === 'terminal' ? 'test' : null, routes: [] })
+              const first = hardware.makers[0]?.id ?? null
+              set({
+                kind,
+                provider: kind === 'terminal' ? first : null,
+                ...(kind === 'terminal' && first === 'test' ? { connection: 'test' as const } : {}),
+                routes: [],
+              })
             }}
             options={PeripheralKind.options.map((k) => ({ value: k, label: t(`kind.${k}`) }))}
           />
@@ -121,22 +152,67 @@ export function PeripheralForm({
           value={form.name}
           onChange={(e) => set({ name: e.target.value })}
         />
-        {form.kind === 'terminal' && (
+        {terminal && (
+          <>
+            <SelectField
+              label={t('field.provider')}
+              value={form.provider ?? ''}
+              onChange={(e) => pickMaker(e.target.value)}
+              options={hardware.makers.map((m) => ({ value: m.id, label: localName(words(m.name)) }))}
+              hint={t('terminal.by_hand')}
+            />
+            <p className="text-sm text-ink-soft">{t('terminal.not_public')}</p>
+            {maker && !maker.confirmed && (
+              <p className="rounded-card bg-warn-soft p-3">{t('terminal.untried')}</p>
+            )}
+            {maker?.fields.map((field) =>
+              field.options ? (
+                <SelectField
+                  key={field.key}
+                  label={localName(words(field.label))}
+                  value={form.fields?.[field.key] ?? ''}
+                  placeholder={t('field.choose')}
+                  onChange={(e) => set({ fields: { ...form.fields, [field.key]: e.target.value } })}
+                  options={field.options.map((o) => ({ value: o.value, label: localName(words(o.label)) }))}
+                />
+              ) : (
+                <TextField
+                  key={field.key}
+                  label={localName(words(field.label))}
+                  type={field.secret ? 'password' : 'text'}
+                  autoComplete="off"
+                  dir="ltr"
+                  value={form.fields?.[field.key] ?? ''}
+                  hint={
+                    current?.saved.includes(field.key)
+                      ? t('terminal.kept')
+                      : field.hint
+                        ? localName(words(field.hint))
+                        : undefined
+                  }
+                  onChange={(e) => set({ fields: { ...form.fields, [field.key]: e.target.value } })}
+                />
+              ),
+            )}
+            {maker?.reach === 'cloud' && (
+              <CheckboxField
+                label={t('terminal.test_mode')}
+                checked={form.testMode ?? false}
+                onChange={(testMode) => set({ testMode })}
+              />
+            )}
+          </>
+        )}
+        {!terminal && (
           <SelectField
-            label={t('field.provider')}
-            value={form.provider ?? 'test'}
-            onChange={(e) => set({ provider: e.target.value as 'test' | 'ngenius' })}
-            options={(['test', 'ngenius'] as const).map((p) => ({ value: p, label: t(`provider.${p}`) }))}
+            label={t('field.connection')}
+            value={form.connection}
+            onChange={(e) => set({ connection: Connection.parse(e.target.value) })}
+            options={connections.map((c) => ({ value: c, label: t(`connection.${c}`) }))}
+            hint={printer && form.connection === 'test' ? t('field.practice_hint') : undefined}
           />
         )}
-        <SelectField
-          label={t('field.connection')}
-          value={form.connection}
-          onChange={(e) => set({ connection: Connection.parse(e.target.value) })}
-          options={connections.map((c) => ({ value: c, label: t(`connection.${c}`) }))}
-          hint={printer && form.connection === 'test' ? t('field.practice_hint') : undefined}
-        />
-        {form.connection !== 'test' && (
+        {form.connection !== 'test' && maker?.reach !== 'cloud' && (
           <>
             {printer && found.length > 0 && (
               <SelectField
@@ -181,7 +257,10 @@ export function PeripheralForm({
             value={form.tillId ?? ''}
             placeholder={t('field.any_till')}
             onChange={(e) => set({ tillId: e.target.value || null })}
-            options={tills}
+            options={
+              // A card machine may also stand at a kiosk tablet.
+              terminal ? [...tills, ...hardware.screens.map((d) => ({ value: d.id, label: d.name }))] : tills
+            }
           />
         )}
         {printer && (

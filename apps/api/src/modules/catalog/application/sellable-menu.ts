@@ -15,7 +15,10 @@ import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
+import { branchChanges } from './branch-menu.ts'
+import { loadRules } from './price-history.ts'
 import { stockAllergens } from './stock-allergens.ts'
+import { followsStock, stockFacts } from './stock-follow.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
@@ -73,7 +76,8 @@ export async function sellableMenu(
           .orderBy('position')
           .execute()
   const items = await loadItems(ctx, [...new Set(placed.map((p) => p.itemId))], where, placed)
-  const active = new Set(items.map((i) => i.id))
+  const hidden = await hiddenByStock(ctx, items)
+  const active = new Set(items.filter((i) => !hidden.has(i.id)).map((i) => i.id))
   const sectionsOf = groupBy(sections, 'menuId')
   const itemsOf = groupBy(placed, 'sectionId')
   return {
@@ -93,6 +97,16 @@ export async function sellableMenu(
     })),
     items,
   }
+}
+
+async function hiddenByStock(ctx: Ctx, items: readonly SellableItem[]): Promise<ReadonlySet<string>> {
+  // A branch whose menu does not follow its stock hides nothing, and an order is not the place to read stock figures.
+  if (!(await followsStock(ctx))) return new Set()
+  const stock = await stockFacts(ctx)
+  if (stock.settings.show !== 'hide') return new Set()
+  const emptied = (item: SellableItem) =>
+    item.groups.some((g) => g.min > 0 && g.options.length > 0 && g.options.every((o) => stock.off(o.id)))
+  return new Set(items.filter((i) => stock.off(i.id) || emptied(i)).map((i) => i.id))
 }
 
 /** Items with everything needed to sell them, including the items inside set menus. */
@@ -125,6 +139,7 @@ async function loadItems(
           .execute()
   const all = [...new Set([...ids, ...choices.map((c) => c.itemId)])]
   const branch = await getBranch(ctx)
+  const own = await branchChanges(ctx)
   const noAlcohol = menuRules(branch, localDate(ctx.now)).some((r) => r.requirement === 'no_alcohol')
   const rows = (
     await tx
@@ -134,10 +149,15 @@ async function loadItems(
       .where('status', '=', 'active')
       .orderBy('name')
       .execute()
-  ).filter(
-    (r) =>
-      !r.notInBranches.includes(branch.id) && !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
   )
+    .filter(
+      (r) =>
+        !r.notInBranches.includes(branch.id) &&
+        !own.hides(r.id) &&
+        !(noAlcohol && (r.type === 'alcohol' || r.containsAlcohol)),
+    )
+    // The branch's own price is what offers are taken off.
+    .map((r) => ({ ...r, priceFils: own.priceOf(r.id, r.priceFils) }))
   const sold = new Set(rows.map((r) => r.id))
   const links = await tx
     .selectFrom('catalog.itemOptionGroup as l')
@@ -178,15 +198,7 @@ async function loadItems(
           .where('status', '=', 'active')
           .execute()
   const followOptions = await optionRows(followGroups.map((g) => g.id))
-  const rules = (
-    await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
-  ).map(
-    (r): PriceRule => ({
-      ...r,
-      kind: r.kind as PriceRule['kind'],
-      schedule: r.schedule as WeeklySchedule | null,
-    }),
-  )
+  const rules = await loadRules(ctx)
   const pictures = new Map(
     (
       await tx
@@ -248,7 +260,7 @@ async function loadItems(
   const choicesOf = groupBy(choices, 'stepId')
 
   const swapped = await stockAllergens(ctx)
-  return rows.map((row) => {
+  const built = rows.map((row) => {
     const type = row.type as ItemType
     const now = priceNow(
       {
@@ -321,4 +333,32 @@ async function loadItems(
       })),
     }
   })
+  return withoutWhatCannotBeMade(built)
+}
+
+/** A dish whose must-choose group has nothing left cannot be ordered, and neither can such a set menu. */
+function withoutWhatCannotBeMade(items: SellableItem[]): SellableItem[] {
+  const nothingLeft = (min: number, soldOut: boolean[]) =>
+    min > 0 && soldOut.filter((out) => !out).length < min
+  const first = items.map((item) =>
+    item.groups.some((g) =>
+      nothingLeft(
+        g.min,
+        g.options.map((o) => o.soldOut),
+      ),
+    )
+      ? { ...item, soldOut: true }
+      : item,
+  )
+  const gone = new Set(first.filter((i) => i.soldOut).map((i) => i.id))
+  return first.map((item) =>
+    item.comboSteps.some((s) =>
+      nothingLeft(
+        s.min,
+        s.choices.map((c) => gone.has(c.itemId)),
+      ),
+    )
+      ? { ...item, soldOut: true }
+      : item,
+  )
 }

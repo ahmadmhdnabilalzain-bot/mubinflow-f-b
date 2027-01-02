@@ -4,13 +4,14 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
+import { type Asking, askIfSaved, mayRepeat, savedSince } from '../../../platform/sent-again.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { takeFefo } from '../domain/stock.ts'
 import { assertRoom } from './apart.ts'
 import type { LoadedBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
-import { lockStock, type Move, post, today } from './movements.ts'
+import { lockStock, type Move, post, requireInStock, today } from './movements.ts'
 import { bookInUse } from './substitutes.ts'
 
 function consume(
@@ -27,8 +28,69 @@ function consume(
   return { moves, micro }
 }
 
+/** What was already recorded under this key, as it was recorded. */
+async function savedBefore(ctx: Ctx, sendingKey: string) {
+  await ctx.lock(`stock.sending:${sendingKey}`)
+  const found = await ctx.tx
+    .selectFrom('stock.log')
+    .select(['ingredientId', 'menuItemId', 'qty', 'at'])
+    .where('sendingKey', '=', sendingKey)
+    .executeTakeFirst()
+  if (!found) return null
+  const ingredient = found.ingredientId ? (await ingredientIndex(ctx, [found.ingredientId]))[0] : undefined
+  const named = ingredient ?? (await itemIndex(ctx)).find((i) => i.id === found.menuItemId)
+  return {
+    ok: true as const,
+    already: {
+      name: named?.name ?? '',
+      nameAr: named?.nameAr ?? null,
+      qty: found.qty,
+      baseUnit: ingredient?.baseUnit ?? null,
+      at: found.at,
+    },
+  }
+}
+
+/** Asks when an equal entry of the last minutes is news to the screen that sends. */
+async function askAboutEqual(
+  ctx: Ctx,
+  input: Asking,
+  entry: {
+    kind: LogEntry['kind']
+    ingredientId: string | null
+    menuItemId: string | null
+    qty: number
+    reason: string | null
+  },
+) {
+  if (!mayRepeat(input)) return
+  const equal = await ctx.tx
+    .selectFrom('stock.log')
+    .select(['sendingKey', 'at', 'byName as by'])
+    .where('branchId', '=', ctx.branch)
+    .where('kind', '=', entry.kind)
+    .where('ingredientId', entry.ingredientId ? '=' : 'is', entry.ingredientId)
+    .where('menuItemId', entry.menuItemId ? '=' : 'is', entry.menuItemId)
+    .where('qty', '=', entry.qty)
+    .where('reason', entry.reason ? '=' : 'is', entry.reason)
+    .where('at', '>=', savedSince(ctx))
+    .orderBy('at', 'desc')
+    .execute()
+  askIfSaved(input, equal)
+}
+
 /** Food thrown away, or eaten by the team. Takes the ingredients out of stock and records the value. */
 export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) {
+  // Before anything is judged: the stock may be short because of this very sending.
+  const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
+  if (before) return before
+  await askAboutEqual(ctx, input, {
+    kind: input.kind,
+    ingredientId: input.ingredientId ?? null,
+    menuItemId: input.menuItemId ?? null,
+    qty: input.qty,
+    reason: input.reason ?? null,
+  })
   if (input.placeId) await requirePlace(ctx, input.placeId)
   const book = await bookInUse(ctx)
   let parts: Map<string, number>
@@ -48,6 +110,10 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
     if (!usable) throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
     parts = fromStock(book, usable)
   }
+  await requireInStock(
+    ctx,
+    [...parts].map(([ingredientId, qty]) => ({ ingredientId, qty })),
+  )
   const id = ctx.newId()
   const day = await today(ctx)
   const { moves, micro } = consume(book, parts, {
@@ -58,7 +124,7 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
   })
   await post(ctx, moves, day)
   await noteUsage(ctx, { ...input, id, day, valueMicro: micro, byName: ctx.actor.name })
-  return { ok: true as const }
+  return { ok: true as const, already: undefined }
 }
 
 /** The page of the waste book: what it was, why, who, and the loss for the accounts. */
@@ -88,6 +154,7 @@ export async function noteUsage(
       photoFileId: entry.photoFileId ?? null,
       byName: entry.byName,
       valueMicro: entry.valueMicro,
+      sendingKey: entry.sendingKey ?? null,
     })
     .execute()
   const valueFils = microToFils(entry.valueMicro)
@@ -108,6 +175,15 @@ export async function noteUsage(
 
 /** A batch of a prepared item: its ingredients leave stock, the batch comes in with its expiry date. */
 export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>) {
+  const before = input.sendingKey ? await savedBefore(ctx, input.sendingKey) : null
+  if (before) return before
+  await askAboutEqual(ctx, input, {
+    kind: 'production',
+    ingredientId: input.ingredientId,
+    menuItemId: null,
+    qty: input.actualQty ?? input.plannedQty,
+    reason: null,
+  })
   if (input.placeId) await requirePlace(ctx, input.placeId)
   const [item] = await ingredientIndex(ctx, [input.ingredientId])
   if (!item) throw notFound('Ingredient')
@@ -121,9 +197,14 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
       .filter((l) => l.mode === 'add')
       .map((l) => [l.ingredientId, Math.round((l.qty * input.plannedQty) / recipe.outputQty)]),
   )
+  const inputs = fromStock(book, parts)
+  await requireInStock(
+    ctx,
+    [...inputs].map(([ingredientId, qty]) => ({ ingredientId, qty })),
+  )
   const id = ctx.newId()
   const day = await today(ctx)
-  const { moves, micro } = consume(book, fromStock(book, parts), { kind: 'production_out', sourceId: id })
+  const { moves, micro } = consume(book, inputs, { kind: 'production_out', sourceId: id })
   await post(ctx, moves, day)
   const actual = input.actualQty ?? input.plannedQty
   const value = costOf(actual, book.unit(item.id).cost)
@@ -168,6 +249,7 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
       qty: actual,
       byName: ctx.actor.name,
       valueMicro: value,
+      sendingKey: input.sendingKey ?? null,
     })
     .execute()
   // A batch that came out short is worth less than what went into it.
@@ -185,7 +267,7 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
     entityId: id,
     details: { name: item.name, qty: actual },
   })
-  return { ok: true as const }
+  return { ok: true as const, already: undefined }
 }
 
 export async function recentLog(ctx: Ctx): Promise<LogEntry[]> {

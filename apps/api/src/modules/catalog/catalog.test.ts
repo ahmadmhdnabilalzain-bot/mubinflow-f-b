@@ -273,7 +273,8 @@ describe('items, prices and who may change them', () => {
     const latte = async () => (await sellable()).items.find((i) => i.id === seeded.items.latte)?.priceFils
     expect(await latte()).toBe(2_500)
     t.clock.set('2027-01-01T18:00:00+04:00')
-    expect(await latte()).toBe(1_000)
+    // Half of what the guest would otherwise pay in this branch, not half of the company's price.
+    expect(await latte()).toBe(1_250)
     await company.owner.call(catalogApi.archivePriceRule, { params: { id: happy } })
     expect(await latte()).toBe(2_500)
   })
@@ -389,50 +390,63 @@ describe('sold out and countdowns', () => {
     expect(await state()).toMatchObject({ status: 'sold_out' })
   })
 
-  const stock = async (name: 'stock.depleted' | 'stock.replenished', ingredientId: string) => {
+  /** What stock says about the latte: how many can still be made. */
+  const report = (portions: number) => ({
+    dishes: [
+      {
+        kind: 'item' as const,
+        id: seeded.items.latte,
+        portions,
+        portionsPacked: portions,
+        short: null,
+        countNeeded: false,
+        freshAt: '2027-01-01T07:00:00Z',
+      },
+    ],
+  })
+  const stock = async (portions: number) => {
     t.clock.advance({ minutes: 1 })
-    await t.as(company, (ctx) => ctx.emit(name, { ingredientId, menuItemIds: [seeded.items.latte] }))
+    await t.as(company, (ctx) => ctx.emit('stock.portions_changed', report(portions)))
+    await t.drainEvents()
+  }
+  const follow = async () => {
+    await company.owner.call(catalogApi.saveSettings, { body: { autoSoldOut: true } })
     await t.drainEvents()
   }
 
-  it('follows stock only when the setting is on, waiting for every ingredient', async () => {
-    const [milk, coffee] = [newId(), newId()]
-    await stock('stock.depleted', milk)
+  it('follows stock only when the setting is on, and comes back with it', async () => {
+    await stock(0)
     expect(await state()).toMatchObject({ status: 'available' })
-    await company.owner.call(catalogApi.saveSettings, { body: { autoSoldOut: true } })
+    await follow()
     expect(await state()).toMatchObject({ status: 'sold_out', byStock: true })
-    await stock('stock.depleted', coffee)
-    await stock('stock.replenished', milk)
-    expect(await state()).toMatchObject({ status: 'sold_out' })
-    await stock('stock.replenished', coffee)
+    await stock(4)
     expect(await state()).toMatchObject({ status: 'available' })
   })
 
   it('never lets stock undo what a person switched off, and a person may overrule stock', async () => {
-    await company.owner.call(catalogApi.saveSettings, { body: { autoSoldOut: true } })
-    const milk = newId()
+    await follow()
     await set({ for: 'manual' })
-    await stock('stock.depleted', milk)
-    await stock('stock.replenished', milk)
+    await stock(0)
+    await stock(4)
     expect(await state()).toMatchObject({ status: 'sold_out', byStock: false })
-    await stock('stock.depleted', milk)
+    await stock(0)
     await set({ action: 'available' })
+    expect(await state()).toMatchObject({ status: 'available' })
+    // Until the next delivery or count, not only until the next sale.
+    await stock(0)
     expect(await state()).toMatchObject({ status: 'available' })
   })
 
   it('ignores an older stock message that arrives late or twice', async () => {
-    await company.owner.call(catalogApi.saveSettings, { body: { autoSoldOut: true } })
-    const milk = newId()
-    const { noteStock } = await import('./application/availability.ts')
-    const say = (out: boolean, at: string) =>
-      t.as(company, (ctx) =>
-        noteStock(ctx, { ingredientId: milk, menuItemIds: [seeded.items.latte] }, out, at),
-      )
-    await say(false, '2027-01-01T08:05:00Z')
-    await say(true, '2027-01-01T08:00:00Z')
+    await follow()
+    const { noteStock } = await import('./application/stock-follow.ts')
+    const say = (portions: number, at: string) =>
+      t.as(company, (ctx) => noteStock(ctx, report(portions).dishes, at))
+    await say(3, '2027-01-01T08:05:00Z')
+    await say(0, '2027-01-01T08:00:00Z')
     expect(await state()).toMatchObject({ status: 'available' })
-    await say(true, '2027-01-01T08:10:00Z')
-    await say(true, '2027-01-01T08:10:00Z')
+    await say(0, '2027-01-01T08:10:00Z')
+    await say(0, '2027-01-01T08:10:00Z')
     expect(await state()).toMatchObject({ status: 'sold_out' })
     expect(await events('catalog.availability_changed')).toHaveLength(1)
   })

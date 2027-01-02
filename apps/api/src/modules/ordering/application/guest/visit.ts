@@ -7,6 +7,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import type { DB } from '../../../../platform/db-types.ts'
 import { AppError, conflict } from '../../../../platform/errors.ts'
 import { createSession, setSessionCookie } from '../../../../platform/session.ts'
+import { visitsEndedAt } from '../../../floor/index.ts'
 import { getBranch, getCompany } from '../../../identity/index.ts'
 import { VISIT_HOURS } from '../../domain/guest.ts'
 import { guestBrand, lookOf } from './brand.ts'
@@ -26,6 +27,8 @@ interface VisitData {
   startedAt: string
   /** Who this is, when they came from a link sent to their own number. */
   guestId?: string | undefined
+  /** At a kiosk: the paired tablet, which may have a card machine of its own. */
+  deviceId?: string | undefined
 }
 
 export function visitData(ctx: Ctx): VisitData {
@@ -59,6 +62,7 @@ export async function pauseGuests(
     details: { place },
   })
   await ctx.live('ordering')
+  await ctx.live('ordering.calls')
   return { ok: true }
 }
 
@@ -80,7 +84,17 @@ export async function todayCode(ctx: Ctx): Promise<string> {
   return String(Number.parseInt(hash.slice(0, 8), 16) % 10_000).padStart(4, '0')
 }
 
-const find = (ctx: Ctx, lock: boolean) => {
+/** A table's code was renewed since this phone scanned: a card somebody kept orders nothing more. */
+async function assertCardStands(ctx: Ctx): Promise<void> {
+  const { tableId, startedAt } = visitData(ctx)
+  const ended = tableId ? await visitsEndedAt(ctx, tableId) : null
+  if (ended && Date.parse(startedAt) < Date.parse(ended)) {
+    throw new AppError(401, 'card_ended', 'Scan the code on your table again')
+  }
+}
+
+const find = async (ctx: Ctx, lock: boolean) => {
+  await assertCardStands(ctx)
   const query = ctx.tx.selectFrom('ordering.guestVisit').selectAll().where('id', '=', ctx.actor.id)
   return (lock ? query.forUpdate() : query).executeTakeFirst()
 }

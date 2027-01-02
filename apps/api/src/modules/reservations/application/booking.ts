@@ -3,20 +3,22 @@ import type {
   BookInput,
   BookingRules,
   ChangeInput,
-  DepositRule,
   PartyInput,
   Reservation,
   Slot,
   StatusAction,
   WaitlistInput,
 } from '@mubinflow/contracts'
-import { addDays } from '@mubinflow/core'
+import { addDays, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import type { Updateable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { blockedGuests } from '../../guests/index.ts'
-import { practiceShift } from '../../ordering/index.ts'
+import { nightOn } from '../../nightlife/index.ts'
+import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
+import { takesOnline, undoBookingFee } from '../../payments/index.ts'
 import {
   amountsDue,
   chooseTables,
@@ -29,27 +31,21 @@ import {
   slotsOn,
   stayMinutes,
   type TableSpec,
-  termsFor,
   type Wish,
   waitMinutes,
 } from '../domain/availability.ts'
+import { amountsOf } from '../domain/spend.ts'
 import { nextStatus } from '../domain/status.ts'
 import { linkGuest } from '../infrastructure/guests.ts'
-import { type Row, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
+import { lateHours, type Row, spendOf, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
+import { endAhead, returnGivenUpFood } from './ahead.ts'
+import { NOT_PAID } from './expiry.ts'
 import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
 import { loadRules } from './rules.ts'
+import { dueAfter, dueColumns, keepMinimum, price } from './terms.ts'
 
 const MINUTE = 60_000
 type Changes = Updateable<ReservationsReservation>
-
-/** What a party owes, and the rule it agreed to, as stored on the booking. */
-function dueValues(rules: readonly DepositRule[], party: number, agreed?: DepositRule | null) {
-  const terms = termsFor(rules, party, agreed)
-  return {
-    ...amountsDue(rules, party, agreed),
-    depositTerms: terms ? JSON.stringify(terms) : null,
-  }
-}
 
 const newLinkKey = () => randomBytes(18).toString('base64url')
 
@@ -78,6 +74,8 @@ async function update(ctx: Ctx, id: string, values: Changes): Promise<Row> {
 }
 
 const changed = (ctx: Ctx, id: string) => ctx.live('reservations', { id })
+/** The time on the clock in the UAE of a moment. */
+const clockOf = (ms: number) => new Date(ms + UAE_OFFSET_MINUTES * MINUTE).toISOString().slice(11, 16)
 
 // ---------------------------------------------------------------- availability
 
@@ -88,6 +86,8 @@ export interface AvailabilityQuery {
   smoking?: boolean
   /** A booking being moved does not stand in its own way. */
   ignore?: string | undefined
+  /** Nor does the asker's own hold. */
+  holdKey?: string | undefined
 }
 
 /** Every time of the day's sittings, and whether a party of this size fits then. */
@@ -97,8 +97,9 @@ export async function availability(ctx: Ctx, query: AvailabilityQuery): Promise<
   const first = slots[0]
   const last = slots.at(-1)
   if (!first || !last) return []
-  const all = await tables(ctx)
-  const busy = await holdings(ctx, first.at, last.at + 12 * 60 * MINUTE, query.ignore)
+  const taken = (await nightOn(ctx, query.date))?.taken
+  const all = (await tables(ctx)).filter((t) => !taken?.has(t.id))
+  const busy = await holdings(ctx, first.at, last.at + 12 * 60 * MINUTE, query.ignore, query.holdKey)
   const wish = { seating: query.seating ?? 'any', smoking: query.smoking ?? false }
   return slots.map((slot) => {
     const end = slot.at + stayMinutes(rules, query.partySize, slot.period) * MINUTE
@@ -131,15 +132,19 @@ interface Want {
   /** How long the kept tables must be free for, when less than the whole stay. */
   keepMinutes?: number
   ignore?: string | undefined
+  /** The asker's own hold of a table. */
+  holdKey?: string | undefined
   pace: BookingRules['coversPerQuarterHour']
   force: boolean
+  /** Tables the night's own list has given away. Staff may still name one. */
+  without?: ReadonlySet<string> | undefined
 }
 
 /** Finds the tables for a time, or explains why it cannot be booked. */
 async function place(ctx: Ctx, want: Want): Promise<string[]> {
-  const all = await tables(ctx)
+  const all = (await tables(ctx)).filter((t) => !want.without?.has(t.id) || want.tableIds?.includes(t.id))
   const end = want.start + want.minutes * MINUTE
-  const busy = await holdings(ctx, want.start, end, want.ignore)
+  const busy = await holdings(ctx, want.start, end, want.ignore, want.holdKey)
   if (!want.force && !paceAllows(want.pace, arrivals(busy), want.start, want.party)) {
     throw conflict('too_many_arrivals', 'Too many guests arrive at this time already')
   }
@@ -183,6 +188,13 @@ export interface BookOptions {
   requestKey?: string
   /** The booking site it came through, and its reference there. */
   channel?: { id: string; name: string; ref: string }
+  /** The guest picked the table on the plan, and holds it under this key. */
+  chosenByGuest?: boolean
+  holdKey?: string | undefined
+  ageConfirmed?: number | undefined
+  email?: string | undefined
+  /** Booked on the page: what has to be paid must be paid before this many minutes are over. */
+  payWithinMinutes?: number | undefined
 }
 
 export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}): Promise<Reservation> {
@@ -203,9 +215,18 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
     party: input.partySize,
     wish: { seating: input.seating, smoking: input.smoking },
     tableIds: input.tableIds,
+    holdKey: options.holdKey,
     pace: rules.coversPerQuarterHour,
     force,
+    without: (await nightOn(ctx, input.date))?.taken,
   })
+  const priced = await price(ctx, rules, { date: input.date, minutes, party: input.partySize, tableIds })
+  const due = dueColumns(rules.deposits, priced, input.partySize)
+  // A party that has to pay something on the page keeps the table only while it pays.
+  const payBy =
+    options.payWithinMinutes && priced.spend && due.depositFils > 0 && (await takesOnline(ctx))
+      ? new Date(ctx.now.getTime() + options.payWithinMinutes * MINUTE).toISOString()
+      : null
   const guestId = input.phone
     ? await linkGuest(ctx, {
         name: input.name,
@@ -246,10 +267,15 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       channelName: options.channel?.name ?? null,
       channelRef: options.channel?.ref ?? null,
       createdAt: ctx.now.toISOString(),
-      ...dueValues(rules.deposits, input.partySize),
+      chosenByGuest: options.chosenByGuest ?? false,
+      ageConfirmed: options.ageConfirmed ?? null,
+      email: options.email ?? null,
+      payBy,
+      ...due,
     })
     .returningAll()
     .executeTakeFirstOrThrow()
+  await keepMinimum(ctx, row)
   await ctx.emit('reservations.booked', toEvent(row))
   if (force) {
     await ctx.audit('reservations.overbooked', {
@@ -282,7 +308,7 @@ export async function change(
   ctx: Ctx,
   id: string,
   input: ChangeInput,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; holdKey?: string | undefined; chosenByGuest?: boolean; byGuest?: boolean } = {},
 ): Promise<Reservation> {
   await lockBook(ctx)
   const force = options.force ?? false
@@ -333,6 +359,7 @@ export async function change(
       tableIds: input.tableIds,
       keep: row.tableIds,
       ignore: id,
+      holdKey: options.holdKey,
       pace: timeChanged || partyChanged ? rules.coversPerQuarterHour : null,
       force,
     })
@@ -350,14 +377,49 @@ export async function change(
     ...(input.allergies === undefined ? {} : { allergies: [...new Set(input.allergies)] }),
     ...(input.occasion === undefined ? {} : { occasion: input.occasion }),
     ...(input.highChairs === undefined ? {} : { highChairs: input.highChairs }),
-    ...(partyChanged ? dueValues(rules.deposits, party, termsOf(row)) : {}),
+    ...(row.status === 'booked' &&
+    (partyChanged || timeChanged || [...tableIds].sort().join() !== [...row.tableIds].sort().join())
+      ? await dueAfter(ctx, rules, row, {
+          date,
+          minutes: await minutesFor(ctx, rules, date, clockOf(start)),
+          party,
+          tableIds,
+        })
+      : partyChanged
+        ? dueColumns(rules.deposits, { night: null, spend: spendOf(row) }, party, termsOf(row))
+        : {}),
+    ...(input.message ? { venueNote: input.message } : {}),
+    ...(options.chosenByGuest === undefined ? {} : { chosenByGuest: options.chosenByGuest }),
     ...(timeChanged ? { lateMinutes: null, timeGivenAt: ctx.now.toISOString() } : {}),
     ...(force ? { overbooked: true } : {}),
+    // The venue moved it or changed it: what stands now is what counts, for the refund rule too.
+    ...(options.byGuest
+      ? {}
+      : {
+          beforeRaise: null,
+          ...(timeChanged && row.aheadRule
+            ? { aheadRule: JSON.stringify({ ...(row.aheadRule as object), startsAt: new Date(start) }) }
+            : {}),
+        }),
   }
   const after = await update(ctx, id, values)
+  await keepMinimum(ctx, after)
+  // Food ordered ahead follows the booking to its new time, and hears of a new allergy.
+  if (after.aheadOrderId) {
+    if (timeChanged) await moveAheadOrder(ctx, after.aheadOrderId, after.startsAt)
+    if (after.allergies.join() !== row.allergies.join()) {
+      await tellAheadAllergies(ctx, after.aheadOrderId, after.allergies)
+    }
+  }
   const tablesChanged = [...after.tableIds].sort().join() !== [...row.tableIds].sort().join()
-  if ((timeChanged || partyChanged || tablesChanged) && !['waiting', 'ready'].includes(row.status)) {
-    await ctx.emit('reservations.changed', toEvent(after))
+  if (
+    (timeChanged || partyChanged || tablesChanged || input.message) &&
+    !['waiting', 'ready'].includes(row.status)
+  ) {
+    await ctx.emit('reservations.changed', {
+      ...toEvent(after),
+      ...(input.message ? { message: input.message } : {}),
+    })
   }
   // A table that is already eating has to hear it too.
   if (
@@ -392,7 +454,8 @@ export async function settleArrival(ctx: Ctx, id: string): Promise<void> {
   if (row.overbooked || row.tableIds.every((tableId) => free.has(tableId))) return
   const wish = { seating: row.seating as Wish['seating'], smoking: row.smoking }
   const other = chooseTables(all, busy, start, end, row.partySize, wish)
-  await update(ctx, id, other ? { tableIds: other } : { tableIds: [], overbooked: true })
+  const moved = await update(ctx, id, other ? { tableIds: other } : { tableIds: [], overbooked: true })
+  await keepMinimum(ctx, moved)
   if (!other) {
     await ctx.notify({
       kind: 'reservations.no_table_left',
@@ -482,6 +545,13 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     if ((same as Record<string, string>)[input.action] === row.status) return toReservation(row)
     throw conflict('wrong_step', 'This cannot be done with this reservation now')
   }
+  if (status === 'no_show' && row.status === 'booked') {
+    // Nobody has failed to come before the time they were to come, and the few minutes the venue allows.
+    const from = Date.parse(row.startsAt) + (await loadRules(ctx)).graceMinutes * MINUTE
+    if (ctx.now.getTime() < from) {
+      throw invalid('no_show_early', 'It is too early to record that they did not come')
+    }
+  }
   const now = ctx.now.toISOString()
   const values: Changes = { status }
   const booked = row.source !== 'walk_in'
@@ -502,10 +572,9 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   if (input.action === 'cancel') {
     values.cancelledAt = now
     values.cancelReason = input.reason ?? null
-    const rules = await loadRules(ctx)
-    const rule = termsOf(row) ?? ruleFor(rules.deposits, row.partySize)
+    const hours = lateHours(row) ?? ruleFor((await loadRules(ctx)).deposits, row.partySize)?.lateCancelHours
     // The fee only stands for a cancellation that came too late.
-    const late = rule && ctx.now.getTime() > Date.parse(row.startsAt) - rule.lateCancelHours * 60 * MINUTE
+    const late = hours !== undefined && ctx.now.getTime() > Date.parse(row.startsAt) - hours * 60 * MINUTE
     if (!late) values.noShowFeeFils = 0
   }
   if (input.action === 'restore') {
@@ -514,7 +583,10 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     if (!booked) values.status = 'waiting'
     else {
       const rules = await loadRules(ctx)
-      values.noShowFeeFils = amountsDue(rules.deposits, row.partySize, termsOf(row)).noShowFeeFils
+      const spend = spendOf(row)
+      values.noShowFeeFils = spend
+        ? amountsOf(spend, row.partySize).feeFils
+        : amountsDue(rules.deposits, row.partySize, termsOf(row)).noShowFeeFils
       values.tableIds = await place(ctx, {
         start: Date.parse(row.startsAt),
         minutes: row.durationMinutes,
@@ -527,7 +599,14 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
       })
     }
   }
-  const after = await update(ctx, id, values)
+  let after = await update(ctx, id, values)
+  if (input.action === 'restore' && (await runsThisBranch(ctx))) await undoBookingFee(ctx, id)
+  if (input.action === 'restore' && (await returnGivenUpFood(ctx, row))) after = await getRow(ctx, id)
+  if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
+  if (input.action === 'cancel' || input.action === 'no_show') {
+    // A booking let go because it was not paid for is not one the venue called off.
+    await endAhead(ctx, row, input.action, input.waiveFee === true && input.reason !== NOT_PAID)
+  }
 
   // Seated from the waiting list, or given a table only now, is the first time an order can be opened.
   const firstTable = !after.orderId && (row.status === 'waiting' || row.tableIds.length === 0)

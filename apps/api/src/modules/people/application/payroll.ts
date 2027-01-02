@@ -137,7 +137,7 @@ async function advancesLeft(ctx: Ctx) {
 }
 
 /** Everything about one month that the pay rules need, for all staff at once. */
-async function monthFacts(ctx: Ctx, month: string, settings: PayrollSettings) {
+export async function monthFacts(ctx: Ctx, month: string, settings: PayrollSettings) {
   const from = weekStart(monthStart(month))
   const to = monthEnd(month)
   const cal = await calendar(ctx, from, to)
@@ -186,6 +186,36 @@ async function monthFacts(ctx: Ctx, month: string, settings: PayrollSettings) {
   return { work, input, leave }
 }
 
+/** What one branch has to share in a month, and who shares it with how much time. */
+export function branchPool(
+  here: readonly { serviceChargeFils: number; tipFils: number }[],
+  branch: string,
+  month: string,
+  staff: readonly StaffRow[],
+  work: readonly { staffId: string; branchId: string; day: string; workedMinutes: number }[],
+  settings: PayrollSettings,
+  late: ReadonlyMap<string, Record<string, number>> = new Map(),
+) {
+  const total = (of: 'serviceChargeFils' | 'tipFils') => here.reduce((sum, s) => sum + s[of], 0)
+  const collected = {
+    serviceCharge: Math.max(0, total('serviceChargeFils')),
+    tips: Math.max(0, total('tipFils')),
+  }
+  const charge = Math.max(0, applyRate(total('serviceChargeFils'), settings.serviceChargeShareBp))
+  const tipPool = settings.tipsThroughPayroll ? collected.tips : 0
+  const sharers: Sharer[] = staff.map((s) => ({
+    staffId: s.id,
+    points: s.tipPoints,
+    minutes: Math.max(
+      0,
+      work
+        .filter((w) => w.staffId === s.id && w.branchId === branch && w.day.startsWith(month))
+        .reduce((sum, w) => sum + w.workedMinutes, 0) + (late.get(s.id)?.[branch] ?? 0),
+    ),
+  }))
+  return { collected, charge, tipPool, sharers }
+}
+
 /** Each person's part of the service charge and tips of the month, branch by branch. */
 async function pools(
   ctx: Ctx,
@@ -210,29 +240,7 @@ async function pools(
   const branches = new Set(sales.map((s) => s.branchId))
   for (const branch of branches) {
     const here = sales.filter((s) => s.branchId === branch)
-    const charge = Math.max(
-      0,
-      applyRate(
-        here.reduce((sum, s) => sum + s.serviceChargeFils, 0),
-        settings.serviceChargeShareBp,
-      ),
-    )
-    const tipPool = settings.tipsThroughPayroll
-      ? Math.max(
-          0,
-          here.reduce((sum, s) => sum + s.tipFils, 0),
-        )
-      : 0
-    const sharers: Sharer[] = staff.map((s) => ({
-      staffId: s.id,
-      points: s.tipPoints,
-      minutes: Math.max(
-        0,
-        work
-          .filter((w) => w.staffId === s.id && w.branchId === branch && w.day.startsWith(month))
-          .reduce((sum, w) => sum + w.workedMinutes, 0) + (late.get(s.id)?.[branch] ?? 0),
-      ),
-    }))
+    const { charge, tipPool, sharers } = branchPool(here, branch, month, staff, work, settings, late)
     for (const [pool, into] of [
       [charge, service],
       [tipPool, tips],
@@ -971,6 +979,7 @@ export async function giveAdvance(ctx: Ctx, input: AdvanceInput) {
     staffId: staff.id,
     amountFils: input.amountFils,
     paidOn: input.paidOn,
+    branchId: staff.homeBranchId,
   })
   await ctx.audit('people.advance_paid', {
     entity: 'staff',

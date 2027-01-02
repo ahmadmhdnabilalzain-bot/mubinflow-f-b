@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { describeTaxApprovals } from './application/approval-subjects.ts'
 import {
   queueCreditNote,
   queueInvoice,
@@ -29,11 +30,15 @@ export { issueInvoice } from './application/issue-invoice.ts'
 export { lastSales } from './application/last-sales.ts'
 
 import { reserveSeries } from './application/number-series.ts'
+import { warnVatHealth } from './application/vat-health.ts'
 
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
 export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
 
+describeTaxApprovals()
+
+export { creditNoteStake, invoiceStake } from './application/approval-subjects.ts'
 export const taxModule: AppModule = {
   name: 'tax',
   routes: taxRoutes,
@@ -62,6 +67,12 @@ export const taxModule: AppModule = {
       run: async (ctx) => {
         await sendDueEInvoices(ctx)
       },
+    },
+    {
+      name: 'tax.vat_health',
+      every: { day: '07:30' },
+      each: 'company',
+      run: warnVatHealth,
     },
     {
       name: 'tax.receive_einvoices',

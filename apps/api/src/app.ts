@@ -17,6 +17,7 @@ import { createDatabase, withSystem } from './platform/db.ts'
 import { AppError } from './platform/errors.ts'
 import { FileStore } from './platform/files.ts'
 import { createImplement, openApi } from './platform/http.ts'
+import { inlineScriptHashes } from './platform/inline-scripts.ts'
 import { LiveHub } from './platform/live.ts'
 import { safeUrl } from './platform/log-safe.ts'
 import { noteError } from './platform/recent-errors.ts'
@@ -90,6 +91,7 @@ export async function buildApp(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", ...inlineScriptHashes(path.join(config.webDir ?? '', 'guest.html'))],
         imgSrc: ["'self'", 'data:', 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: ["'self'", 'ws:', 'wss:'],
@@ -200,7 +202,7 @@ export async function buildApp(
       },
     })
     // Guests get their own small app (apps/web/guest.html), everybody else the main one.
-    const guestPages = /^\/(t|order|receipt|bill)\/|^\/kiosk(\?|$)/
+    const guestPages = /^\/(t|order|receipt|bill|pay)\/|^\/kiosk(\?|$)/
     http.setNotFoundHandler((request, reply) =>
       request.method === 'GET'
         ? reply.sendFile(guestPages.test(request.url) ? 'guest.html' : 'index.html')
@@ -208,7 +210,9 @@ export async function buildApp(
     )
   }
 
-  const worker = new Worker(services, handlers, schedules)
+  // An extra process answers requests and delivers events. Scheduled and recurring work stays in the first one.
+  const first = !config.primaryUrl
+  const worker = new Worker(services, handlers, first ? schedules : [])
   const stops: (() => Promise<void>)[] = []
   return {
     http,
@@ -218,7 +222,9 @@ export async function buildApp(
     async startBackground() {
       await services.live.start()
       worker.start()
-      for (const module of modules) if (module.start) stops.push(await module.start(services))
+      for (const module of first ? modules : []) {
+        if (module.start) stops.push(await module.start(services))
+      }
     },
     async close() {
       for (const stop of stops.reverse()) await stop()

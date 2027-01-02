@@ -17,7 +17,7 @@ import { WhatIfView } from './what-if-view.tsx'
 
 const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches', 'custom'],
-  menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
+  menu: ['items', 'sections', 'brands', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
   ahead: ['ask', 'forecast', 'dishes', 'prep', 'what_if', 'actions', 'summaries'],
 } as const
@@ -49,7 +49,10 @@ export function ReportsPage() {
         <SelectField
           label={t('reports.choose')}
           value={current}
-          onChange={(e) => navigate(`/reports/${e.target.value}`)}
+          // The address as it is now: a period chosen a moment ago may not have been drawn yet.
+          onChange={(e) =>
+            navigate({ pathname: `/reports/${e.target.value}`, search: window.location.search })
+          }
           options={Object.entries(GROUPS).flatMap(([group, keys]) =>
             keys
               .filter((key) => !hidden(key))

@@ -1,8 +1,12 @@
 import { type EventHandler, on } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { bindMinimum } from '../../nightlife/index.ts'
+import { undoBookingFee } from '../../payments/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
+import { noteAheadPaid, refundAhead } from './ahead.ts'
 import { settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
+import { keepPaid } from './expiry.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
 const SEATED_AFTER_ORDER_MS = 60 * 60_000
@@ -11,10 +15,13 @@ export const listeners: EventHandler[] = [
   on('reservations.cancelled', 'reservations.settle_cancelled', (ctx, e) =>
     settleDeposit(ctx, e.reservationId),
   ),
+  on('reservations.cancelled', 'reservations.refund_ahead', (ctx, e) => refundAhead(ctx, e.reservationId)),
   on('reservations.no_show', 'reservations.settle_no_show', (ctx, e) => settleDeposit(ctx, e.reservationId)),
   // Money that arrives for a booking that is already off goes the same way.
   on('payments.captured', 'reservations.late_deposit', async (ctx, payment) => {
-    if (payment.purpose === 'deposit') await settleDeposit(ctx, payment.referenceId)
+    if (payment.purpose !== 'deposit') return
+    await keepPaid(ctx, payment.referenceId)
+    await settleDeposit(ctx, payment.referenceId)
   }),
   // A booking cancelled in the cloud for a branch with its own server: that server holds the money.
   on('sync.rows_arrived', 'reservations.settle_arrived_deposits', async (ctx, event) => {
@@ -26,6 +33,22 @@ export const listeners: EventHandler[] = [
       .where('status', 'in', ['cancelled', 'no_show'])
       .execute()
     for (const { id, branchId } of over) await settleDeposit(ctx.inBranch(branchId), id)
+  }),
+  // Brought back in the cloud after the fee was kept here.
+  on('sync.rows_arrived', 'reservations.undo_arrived_fees', async (ctx, event) => {
+    if (event.table !== 'reservations.reservation') return
+    const back = await ctx.tx
+      .selectFrom('reservations.reservation')
+      .select(['id', 'branchId'])
+      .where('id', 'in', event.ids)
+      .where('status', '=', 'booked')
+      .execute()
+    for (const { id, branchId } of back) {
+      const branch = ctx.inBranch(branchId)
+      if (!(await runsThisBranch(branch))) continue
+      await undoBookingFee(branch, id)
+      await refundAhead(branch, id)
+    }
   }),
   on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
     if (event.table !== 'reservations.reservation') return
@@ -90,6 +113,8 @@ export const listeners: EventHandler[] = [
         .set({ orderId: event.orderId })
         .where('id', '=', mine.id)
         .execute()
+      // The minimum it agreed to is now followed on this bill.
+      await bindMinimum(ctx, mine.id, event.orderId)
     }
     await ctx.live('reservations')
   }),
@@ -103,6 +128,9 @@ export const listeners: EventHandler[] = [
       .execute()
   }),
 
+  on('ordering.order_closed', 'reservations.ahead_paid', (ctx, event) =>
+    noteAheadPaid(ctx, event.orderId, event.totalFils),
+  ),
   on('ordering.order_closed', 'reservations.table_freed', async (ctx, event, meta) => {
     await ctx.tx
       .insertInto('reservations.occupancy')
@@ -177,7 +205,16 @@ export const listeners: EventHandler[] = [
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
     await ctx.tx
       .updateTable('reservations.reservation')
-      .set({ guestId: null, name: '—', phone: null, notes: null, allergies: [], marketingConsent: false })
+      .set({
+        guestId: null,
+        name: '—',
+        phone: null,
+        email: null,
+        venueNote: null,
+        notes: null,
+        allergies: [],
+        marketingConsent: false,
+      })
       .where('guestId', '=', event.guestId)
       .execute()
   }),

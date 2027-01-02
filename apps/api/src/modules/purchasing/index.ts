@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { describePurchasingApprovals } from './application/approval-subjects.ts'
 import { onSupplierPaid } from './application/bills.ts'
 import { readWaitingBills } from './application/drafts.ts'
 import { remindReturnables } from './application/returnables.ts'
@@ -9,9 +10,14 @@ import { supplierPortalRoutes } from './http/portal-routes.ts'
 import { purchasingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from purchasing. */
+export { setBookedDishes } from './application/booked.ts'
+export { consignmentOwed } from './application/consignment.ts'
 export { draftFromEInvoice, readWaitingBills } from './application/drafts.ts'
 export { deliverOrderEmails } from './application/sending.ts'
 export { listSuppliers, saveSupplier } from './application/suppliers.ts'
+
+describePurchasingApprovals()
+
 export const purchasingModule: AppModule = {
   name: 'purchasing',
   routes: purchasingRoutes,

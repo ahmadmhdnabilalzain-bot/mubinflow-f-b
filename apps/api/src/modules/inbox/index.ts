@@ -20,6 +20,7 @@ import {
 import { inboxRoutes, inboxWebhooks } from './http/routes.ts'
 
 /** The only file other modules may import from inbox. */
+export { checkWhatsApp, type WhatsAppCheck } from './application/check.ts'
 export { deliverOutbox } from './application/delivery.ts'
 export {
   canAlertStaff,
@@ -35,20 +36,25 @@ export {
   sendSupplierMessage,
   sendTrackingLink,
 } from './application/outbox.ts'
+export { lastMessageSent } from './application/proof.ts'
+export { listAccounts, listLines, removeAccount, removeLine } from './application/settings.ts'
 
 addHealthCheck(messageHealth)
 
 export const inboxModule: AppModule = {
   name: 'inbox',
   routes: inboxRoutes,
-  rawRoutes: inboxWebhooks,
-  handlers: listeners,
-  schedules: [{ name: 'inbox.campaigns', every: { minutes: 5 }, each: 'company', run: sendCampaigns }],
-  start: async (services) => {
+  rawRoutes: (app, services) => {
+    // In every process that answers requests, not only the one that runs the schedules: guests are served by all.
     setNoticeMessenger(services, { ready: canAlertStaff, send: sendStaffAlert })
     setGuestCodeSender(services, { ready: canSendCodes, send: sendSignInCode })
     setGuestLinkSender(services, { ready: canMessageGuests, send: sendGuestLink })
     setGiftCardSender(services, { ready: canSendGiftCards, send: sendGiftCard })
-    return startDelivery(services)
+    inboxWebhooks(app, services)
   },
+  handlers: listeners,
+  schedules: [{ name: 'inbox.campaigns', every: { minutes: 5 }, each: 'company', run: sendCampaigns }],
+  start: async (services) => startDelivery(services),
 }
+// For the connections page: which text message companies can be chosen.
+export { smsCompanies } from './infrastructure/sms/registry.ts'

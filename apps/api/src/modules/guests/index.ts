@@ -29,7 +29,14 @@ export {
 export { findOrCreateGuest } from './application/profiles.ts'
 export { joinPath } from './application/public.ts'
 export { lookupGuests } from './application/queries.ts'
-export { mealPlan, nextMonth, renewed, startSubscription } from './application/subscriptions.ts'
+export {
+  mealPlan,
+  nextMonth,
+  planStake,
+  renewed,
+  startSubscription,
+  subscriptionStake,
+} from './application/subscriptions.ts'
 export { type ImportedBefore, importGuests, takeBackImportedGuest } from './application/transfer.ts'
 export {
   balance,
@@ -40,9 +47,12 @@ export {
   holdValue,
   issue,
   listValue,
+  reopenValue,
+  returnable,
   spend,
   takeBackGiftCard,
 } from './application/value.ts'
+export { expiryDay } from './domain/loyalty.ts'
 
 export const guestsModule: AppModule = {
   name: 'guests',

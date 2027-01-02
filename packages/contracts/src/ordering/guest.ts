@@ -22,7 +22,7 @@ export type GuestMode = z.infer<typeof GuestMode>
 /** The extra check before a phone may order: none, staff open the table first, or today's code. */
 export const Rated = Ok.extend({ reviewUrl: z.string().nullable() })
 
-export const GuestTableCheck = z.enum(['none', 'staff_opens', 'daily_code'])
+export const GuestTableCheck = z.enum(['none', 'first_order', 'staff_opens', 'daily_code'])
 export type GuestTableCheck = z.infer<typeof GuestTableCheck>
 
 export const GuestSettings = z.object({
@@ -44,6 +44,15 @@ export const GuestSettings = z.object({
    * the usual choice.
    */
   reviewFor: z.enum(['everyone', 'happy']).default('everyone'),
+  /**
+   * The venue's own computer on its Wi-Fi, such as http://192.168.1.10. Cards then carry a second code for a guest
+   * who has the Wi-Fi and no internet. Plain http is usual inside a venue.
+   */
+  venueUrl: z
+    .url({ protocol: /^https?$/ })
+    .max(200)
+    .nullable()
+    .default(null),
 })
 export type GuestSettings = z.infer<typeof GuestSettings>
 
@@ -403,19 +412,60 @@ export const GuestFulfilment = z.object({
 })
 export type GuestFulfilment = z.input<typeof GuestFulfilment>
 
-export const GuestOrderSend = z.object({
-  lines: z.array(GuestLineInput).min(1).max(30),
-  note: ShortText(300).optional(),
-  /** What the others at the table see next to these dishes, and what staff call out. */
-  name: ShortText(30).optional(),
-  /** Online shop only. */
-  fulfilment: GuestFulfilment.optional(),
-  /** The code from a slip that came with an earlier order. Online shop only. */
-  offerCode: z.string().trim().max(20).optional(),
-  /** The total the guest saw. Refused when prices changed in between. */
-  expectedFils: z.int().min(0).optional(),
-})
+export const GuestOrderSend = z
+  .object({
+    lines: z.array(GuestLineInput).min(1).max(30),
+    /** What the person ordering is allergic to. It goes to the kitchen like a waiter's entry. */
+    allergies: z.array(Allergen).max(14).optional(),
+    /** They agreed that we use this. Health data is not taken without it. */
+    allergyConsent: z.literal(true).optional(),
+    note: ShortText(300).optional(),
+    /** What the others at the table see next to these dishes, and what staff call out. */
+    name: ShortText(30).optional(),
+    /** Online shop only. */
+    fulfilment: GuestFulfilment.optional(),
+    /** The code from a slip that came with an earlier order. Online shop only. */
+    offerCode: z.string().trim().max(20).optional(),
+    /** The total the guest saw. Refused when prices changed in between. */
+    expectedFils: z.int().min(0).optional(),
+  })
+  .refine((o) => !o.allergies?.length || o.allergyConsent === true, {
+    message: 'consent_needed',
+    path: ['allergyConsent'],
+  })
 export type GuestOrderSend = z.input<typeof GuestOrderSend>
+
+/** Said after ordering. It reaches the order, the kitchen and the waiters at once. */
+export const GuestAllergiesSend = z.object({
+  allergies: z.array(Allergen).min(1).max(14),
+  /** They agreed that we use this. */
+  allergyConsent: z.literal(true),
+})
+
+export const GuestAllergiesTold = z.object({
+  /** Whether there was an order for it to reach. Without one it goes with the next one. */
+  told: z.boolean(),
+  /** Dishes already with them that hold it. */
+  served: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+})
+export type GuestAllergiesTold = z.infer<typeof GuestAllergiesTold>
+
+export const TableCards = z.object({
+  /** Paying by phone is chosen for some table while online payment is not switched on. */
+  payOff: z.boolean(),
+  cards: z.array(
+    z.object({
+      tableId: Id,
+      name: z.string(),
+      /** What a phone at this table can do now. */
+      order: z.boolean(),
+      pay: z.boolean(),
+      /** The card last printed for it says something else. */
+      outdated: z.boolean(),
+    }),
+  ),
+})
+export type TableCards = z.infer<typeof TableCards>
 
 export const GuestSent = z.object({
   orderNumber: z.int(),
@@ -469,6 +519,18 @@ const setup = { access: 'ordering.setup', scope: 'branch' } as const
 const staff = { access: 'ordering.take_orders', scope: 'branch' } as const
 const CodeParams = z.object({ branchId: Id })
 
+/** What a kiosk shows after an order: the code that pays it, and its own card machine where it has one. */
+export const KioskBill = z.object({
+  /** card: its machine is working. declined: it said no. ask_staff: its answer was lost. */
+  state: z.enum(['open', 'card', 'declined', 'ask_staff', 'paid']),
+  openFils: z.int(),
+  /** The address in the code a guest scans to pay. Null: no payment company. */
+  url: z.string().nullable(),
+  /** A card machine stands at this kiosk. */
+  machine: z.boolean(),
+})
+export type KioskBill = z.infer<typeof KioskBill>
+
 export const guestOrderingApi = {
   scan: endpoint({
     method: 'POST',
@@ -487,6 +549,8 @@ export const guestOrderingApi = {
     access: 'public',
     limit: { max: 240, minutes: 10 },
     params: CodeParams,
+    /** brand: the page of one brand of a kitchen that runs several. */
+    query: z.object({ brand: Id.optional() }),
     response: GuestShopInfo,
   }),
   shopStart: endpoint({
@@ -511,11 +575,31 @@ export const guestOrderingApi = {
     secret: true,
     response: GuestVisit,
   }),
+  kioskBill: endpoint({
+    method: 'GET',
+    path: '/guest/kiosk/bill',
+    summary: 'How the order just made on the kiosk can be paid',
+    access: 'guest',
+    scope: 'branch',
+    limit: { max: 600, minutes: 10 },
+    response: KioskBill,
+  }),
+  kioskCard: endpoint({
+    method: 'POST',
+    path: '/guest/kiosk/card',
+    summary: 'Send the amount to the card machine of this kiosk',
+    access: 'guest',
+    scope: 'branch',
+    limit: { max: 60, minutes: 10 },
+    secret: true,
+    response: Ok,
+  }),
   menu: endpoint({
     method: 'GET',
     path: '/guest/menu',
     summary: 'The menu as a guest may order it now',
     ...guest,
+    query: z.object({ brand: Id.optional() }),
     limit: { max: 120, minutes: 10 },
     response: GuestMenu,
   }),
@@ -535,6 +619,15 @@ export const guestOrderingApi = {
     limit: { max: 20, minutes: 10 },
     body: GuestOrderSend,
     response: GuestSent,
+  }),
+  allergies: endpoint({
+    method: 'POST',
+    path: '/guest/allergies',
+    summary: 'Say an allergy after ordering',
+    ...guest,
+    limit: { max: 30, minutes: 10 },
+    body: GuestAllergiesSend,
+    response: GuestAllergiesTold,
   }),
   checkOffer: endpoint({
     method: 'POST',
@@ -704,6 +797,23 @@ export const guestOrderingApi = {
   }),
 
   // Staff.
+  tableCards: endpoint({
+    method: 'GET',
+    path: '/ordering/table-cards',
+    summary: 'What each table card may say, and which printed ones are no longer true',
+    access: 'session',
+    scope: 'branch',
+    response: TableCards,
+  }),
+  tableCardsPrinted: endpoint({
+    method: 'POST',
+    path: '/ordering/table-cards/printed',
+    summary: 'Note what the cards just printed say',
+    access: 'floor.manage',
+    scope: 'branch',
+    body: z.object({ tableIds: z.array(Id).min(1).max(1000) }),
+    response: Ok,
+  }),
   getSettings: endpoint({
     method: 'GET',
     path: '/ordering/guest-settings',

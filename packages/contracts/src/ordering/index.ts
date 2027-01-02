@@ -66,7 +66,23 @@ const SendOptions = z.object({
   rush: z.boolean().default(false),
 })
 
+/** The answers to "a price has changed since this was saved". */
+const PRICE_ANSWERS = {
+  /** What the waiter was told each of these costs now, and said yes to. */
+  prices: z
+    .array(z.object({ lineId: Id, nowFils: z.int() }))
+    .max(300)
+    .optional(),
+  /** The guest was promised the old price. For those who may change prices. */
+  keepPrices: z.boolean().optional(),
+}
+export type PriceAnswers = {
+  prices?: { lineId: string; nowFils: number }[] | undefined
+  keepPrices?: boolean | undefined
+}
+
 export const AddLinesInput = SendOptions.extend({
+  ...PRICE_ANSWERS,
   lines: z.array(OrderLineInput).min(1).max(100),
   /** Send to the kitchen in the same step. */
   send: z.boolean().default(false),
@@ -76,6 +92,7 @@ export const AddLinesInput = SendOptions.extend({
 export type AddLinesInput = z.input<typeof AddLinesInput>
 
 export const SendInput = SendOptions.extend({
+  ...PRICE_ANSWERS,
   /** Only these unsent lines. Empty means all of them. */
   lineIds: z.array(Id).max(300).optional(),
   confirmAllergy: z.boolean().default(false),
@@ -220,6 +237,10 @@ export const Check = z.object({
   billPrints: z.int(),
   invoiceId: Id.nullable(),
   invoiceNumber: z.string().nullable(),
+  /** Payments on this bill that may or may not have taken money. Somebody has to ask before more is taken. */
+  unsure: z.array(z.object({ amountFils: z.int(), at: IsoDateTime })),
+  /** Payments being taken on it right now, with the drawer of the till that asked. */
+  waiting: z.array(z.object({ amountFils: z.int(), at: IsoDateTime, till: z.string().nullable() })),
 })
 export type Check = z.infer<typeof Check>
 
@@ -292,6 +313,8 @@ export const Order = z.object({
   openFils: z.int(),
   /** Baskets not yet sent, on any device. */
   unsent: z.array(Unsent),
+  /** As on the floor: some payment on it is in doubt. */
+  paymentUnsure: z.boolean(),
 })
 export type Order = z.infer<typeof Order>
 
@@ -303,6 +326,8 @@ export const OrderSummary = z.object({
   channel: Channel,
   practice: z.boolean(),
   tableIds: z.array(Id),
+  /** Where paid food goes: the tables the order had, once its bill is closed. Empty while it is open. */
+  servedTables: z.array(z.string()),
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),
@@ -326,6 +351,8 @@ export const OrderSummary = z.object({
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
   payBy: IsoDateTime.nullable(),
+  /** A card or a page may or may not have taken money for it: nobody takes it again before that is settled. */
+  paymentUnsure: z.boolean(),
   unsent: z.array(Unsent),
 })
 export type OrderSummary = z.infer<typeof OrderSummary>
@@ -354,6 +381,8 @@ export const Bill = z.object({
   printedAt: IsoDateTime,
   /** This bill was printed before. */
   copy: z.boolean(),
+  /** It takes the place of a printed bill that no longer counts. */
+  replaces: z.boolean(),
   seller: z.object({
     name: z.string(),
     legalName: z.string(),
@@ -369,8 +398,21 @@ export const Bill = z.object({
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
   paidFils: z.int(),
+  /** What the code on this bill opens for paying it from the guest's phone. Null: no code. */
+  payUrl: z.string().nullable().default(null),
 })
 export type Bill = z.infer<typeof Bill>
+
+/** The code a guest scans to pay one bill with the venue's own payment company. */
+export const PayQr = z.object({
+  url: z.string().nullable(),
+  openFils: z.int(),
+  /** When the code stops working. */
+  until: IsoDateTime.optional(),
+  /** Why there is no code. */
+  why: z.enum(['off', 'paid', 'practice']).optional(),
+})
+export type PayQr = z.infer<typeof PayQr>
 
 export const Station = z.object({
   id: Id,
@@ -431,6 +473,8 @@ export const OrderingSettings = z.object({
   lockAfterMinutes: z.int().min(0).max(240).default(0),
   /** Dishes the venue puts first on the order screen. */
   favouriteItemIds: z.array(Id).max(24).default([]),
+  /** Offer first what sells most at this time of day, not over the whole fortnight. */
+  popularThisHour: z.boolean().default(false),
   /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
   billWaitMinutes: z.int().min(0).max(240).default(10),
   /** The kitchen screen opens a recipe card for each dish. */
@@ -713,14 +757,6 @@ export const orderingApi = {
     ...take,
     response: z.array(LostDevice),
   }),
-  takeOverUnsent: endpoint({
-    method: 'POST',
-    path: '/ordering/unsent/take-over',
-    summary: 'Carry on the baskets of a device that broke, on this one',
-    ...take,
-    body: z.object({ deviceId: Id, holder: Id }),
-    response: z.array(TakenBasket),
-  }),
   popularItems: endpoint({
     method: 'GET',
     path: '/ordering/popular-items',
@@ -767,6 +803,7 @@ export const orderingApi = {
     path: '/ordering/orders/:id/lines',
     summary: 'Add items, and send them if asked',
     ...take,
+    approval: true,
     params: IdParams,
     body: AddLinesInput,
     response: Order,
@@ -808,6 +845,7 @@ export const orderingApi = {
     path: '/ordering/orders/:id/send',
     summary: 'Send unsent items to the kitchen and bar',
     ...take,
+    approval: true,
     params: IdParams,
     body: SendInput,
     response: Order,
@@ -1018,6 +1056,14 @@ export const orderingApi = {
     ...take,
     params: IdParams,
     response: Bill,
+  }),
+  payQr: endpoint({
+    method: 'GET',
+    path: '/ordering/checks/:id/pay-qr',
+    summary: 'The code that pays this bill from a phone',
+    ...take,
+    params: IdParams,
+    response: PayQr,
   }),
   setBuyer: endpoint({
     method: 'PUT',

@@ -205,6 +205,7 @@ for (const lang of ['en', 'ar'] as const) {
             yourPhone: 'Your mobile number',
             pay: 'Pay and send',
             sent: 'Your gift card is on its way',
+            wallet: 'Add to Apple Wallet',
           }
         : {
             title: 'أرسل بطاقة هدية',
@@ -214,6 +215,7 @@ for (const lang of ['en', 'ar'] as const) {
             yourPhone: 'رقم هاتفك المتحرك',
             pay: 'ادفع وأرسل',
             sent: 'بطاقة هديتك في الطريق',
+            wallet: 'أضف إلى Apple Wallet',
           }
     await phone.goto(`/gift-card/${branchId}`)
     await expect(phone.getByRole('heading', { name: t.title })).toBeVisible()
@@ -226,6 +228,7 @@ for (const lang of ['en', 'ar'] as const) {
     await phone.locator('button[value="pay"]').click()
     await expect(phone.getByRole('heading', { name: t.sent })).toBeVisible()
     await expect(phone.getByText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)).toBeVisible()
+    await expect(phone.getByRole('button', { name: t.wallet })).toBeVisible()
     await expectGoodPage(phone)
     await guest.close()
   })
@@ -347,8 +350,8 @@ const WORDS = {
     save: 'حفظ',
     card: /^بطاقة ·/,
     exact: 'المبلغ بالضبط',
-    stuck: 'مبلغ مستلم دون فاتورة',
-    apply: 'أضِفه إلى الفاتورة',
+    stuck: 'مبلغ مستلم دون حساب',
+    apply: 'أضِفه إلى الحساب',
     none: 'لا شيء يحتاج إلى قرار',
   },
 }
@@ -444,7 +447,7 @@ for (const lang of ['en', 'ar'] as const) {
     if (lang === 'ar') await useArabic(page)
     const latte = lang === 'en' ? 'Latte' : 'لاتيه'
     await page.goto('/pos/counter')
-    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذه العملية' })
+    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذا البيع' })
     await menuItem(page, latte).click()
     await expect(basket.getByText('Full fat')).toBeVisible()
     await basket.getByRole('button', { name: new RegExp(`^${latte}`) }).click()
@@ -474,7 +477,7 @@ for (const lang of ['en', 'ar'] as const) {
             left: 'متبقٍ 3',
             one: 'متبقٍ 1',
             pay: 'استلام الدفع',
-            refused: 'لاتيه: المتبقي 1 فقط',
+            refused: 'لاتيه: لم يبقَ منه إلا 1',
           }
     await page.goto('/pos/counter')
     const tile = menuItem(page, words.dish).first()
@@ -587,10 +590,10 @@ for (const lang of ['en', 'ar'] as const) {
           }
         : {
             latte: 'لاتيه',
-            open: 'إعادة فتح الفاتورة',
+            open: 'إعادة فتح الحساب',
             why: 'لماذا يُعاد فتحها؟',
-            confirm: 'افتح الفاتورة',
-            banner: 'أُعيد فتح هذه الفاتورة.',
+            confirm: 'فتح الحساب',
+            banner: 'أُعيد فتح هذا الحساب.',
             send: 'إرسال',
             pay: 'استلام الدفع',
             exact: 'المبلغ بالضبط',
@@ -654,7 +657,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: 'لاتيه',
             pizza: 'مارغريتا',
-            add: 'أضف اقتراحًا',
+            add: 'إضافة اقتراح',
             when: 'عند طلب',
             save: 'حفظ',
             offer: 'مع ذلك؟',
@@ -710,7 +713,7 @@ for (const lang of ['en', 'ar'] as const) {
             closed: 'Shift 1 is closed',
           }
         : {
-            add: 'أضف عملة',
+            add: 'إضافة عملة',
             rate: 'كم درهمًا يساوي 1 دولار أمريكي',
             save: 'حفظ',
             saved: 'تم الحفظ',
@@ -800,7 +803,7 @@ for (const lang of ['en', 'ar'] as const) {
             print: 'Print the evidence',
           }
         : {
-            add: 'سجّل اعتراضًا',
+            add: 'تسجيل اعتراض',
             which: 'أي دفعة؟',
             reason: 'السبب الذي تذكره الشركة',
             save: 'حفظ',
@@ -809,7 +812,7 @@ for (const lang of ['en', 'ar'] as const) {
             file: 'الملف 1',
             lost: 'خسرنا',
             state: 'خُسر',
-            print: 'اطبع الأدلة',
+            print: 'طباعة الأدلة',
           }
     if (lang === 'ar') await useArabic(page)
     await page.goto('/money/chargebacks')
@@ -986,7 +989,7 @@ for (const lang of ['en', 'ar'] as const) {
         : {
             latte: /^لاتيه/,
             find: 'البحث عن ضيف',
-            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            search: 'الهاتف أو الاسم أو رقم الضيف الدائم',
             ready: 'بطاقة القهوة: مجانًا الآن',
             pay: 'استلام الدفع',
             reward: 'بطاقة القهوة',
@@ -1056,6 +1059,7 @@ for (const lang of ['en', 'ar'] as const) {
             float: 'Started with',
             atClosing: 'Moved to the safe at closing',
             difference: 'Difference',
+            stillOpen: 'Of which in drawers not closed yet',
             pass: 'Prepaid pass sold',
           }
         : {
@@ -1063,6 +1067,7 @@ for (const lang of ['en', 'ar'] as const) {
             float: 'رصيد البداية',
             atClosing: 'نُقل إلى الخزنة عند الإغلاق',
             difference: 'الفرق',
+            stillOpen: 'منها في أدراج لم تُغلق بعد',
             pass: 'بيع اشتراك مدفوع مسبقًا',
           }
     if (lang === 'ar') await useArabic(page)
@@ -1085,5 +1090,406 @@ for (const lang of ['en', 'ar'] as const) {
     await page.goto('/money/payments')
     await expect(page.getByRole('cell', { name: words.pass })).toBeVisible()
     await expectGoodPage(page)
+
+    // With a drawer open, the report says how much of what it expects nobody has counted yet.
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 24_000 },
+      branchId,
+    })
+    await page.goto('/money/shifts')
+    await button(page, words.day).click()
+    await expect(page.getByRole('dialog').getByText(words.stillOpen)).toBeVisible()
+    await expect(page.getByRole('dialog')).toContainText('240.00')
+    await expectGoodPage(page)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a tip written on the card slip is keyed in afterwards (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const paymentId = crypto.randomUUID()
+    await api(page.request, paymentsApi.startCard, {
+      params: { id: order.checks[0]?.id ?? '' },
+      body: { paymentId, amountFils: 4_500 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            section: 'Tips on card slips',
+            add: 'Add the tip',
+            amount: 'Tip written on the slip',
+            done: 'Tip added',
+            soFar: /Tip AED\s5\.00/,
+          }
+        : {
+            section: 'إكراميات قسائم البطاقة',
+            add: 'أضف الإكرامية',
+            amount: 'الإكرامية المكتوبة على القسيمة',
+            done: 'أُضيفت الإكرامية',
+            soFar: /الإكرامية .*5\.00/,
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/pos/shift')
+    const slips = page.getByRole('region', { name: words.section })
+    await slips.getByRole('button', { name: words.add }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(words.amount).fill('5')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.add }).click()
+    await expect(page.getByText(words.done).first()).toBeVisible()
+    await expect(slips).toContainText(words.soFar)
+    await expectGoodPage(page)
+  })
+}
+
+for (const language of ['en', 'ar'] as const) {
+  test(`a guest scans the bill's code and pays, and the till hears of it (${language})`, async ({
+    page,
+    browser,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+    const order = await tableOrder(page, company.branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    if (language === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    await page.getByRole('button', { name: language === 'ar' ? 'عرض رمز QR' : 'Show QR code' }).click()
+    const dialog = page.getByRole('dialog')
+    const url = await dialog.locator('svg[data-qr]').getAttribute('data-qr')
+    await expectGoodPage(page)
+
+    // The guest's own phone, which is signed in to nothing.
+    const phone = await browser.newPage({ viewport: PHONE, isMobile: true, hasTouch: true })
+    if (language === 'ar') await useArabic(phone)
+    await phone.goto(url ?? '')
+    await phone.getByRole('button', { name: language === 'ar' ? /^ادفع/ : /^Pay AED/ }).click()
+    // The practice payment company's page.
+    await phone.getByRole('button', { name: language === 'ar' ? 'ادفع' : 'Pay' }).click()
+    await expect(
+      phone.getByText(language === 'ar' ? 'تم دفع هذا الطلب' : 'This order is paid', { exact: false }),
+    ).toBeVisible()
+
+    // Nobody touched the till.
+    await expect(page.getByRole('heading', { name: language === 'ar' ? 'تم الدفع' : 'Paid' })).toBeVisible()
+    await phone.close()
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill goes to a house account or the owner, never to a typed name (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const words =
+      lang === 'en'
+        ? {
+            house: 'House account',
+            none: 'There is no house account yet.',
+            add: 'Add a house account',
+            owner: 'Owner’s account',
+            who: 'Which owner, and for whom',
+            take: /^Take AED/,
+            paid: 'Paid',
+          }
+        : {
+            house: 'حساب آجل',
+            none: 'لا يوجد حساب آجل بعد.',
+            add: 'إضافة حساب آجل',
+            owner: 'حساب المالك',
+            who: 'أي مالك، ولمن',
+            take: /^استلام/,
+            paid: 'تم الدفع',
+          }
+    if (lang === 'ar') await useArabic(page)
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/pos/pay/${order.checks[0]?.id}`)
+
+    await button(page, words.house).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(words.none)
+    await expect(dialog.getByRole('link', { name: words.add })).toBeVisible()
+    await expect(dialog.getByRole('textbox')).toHaveCount(0)
+    await expectGoodPage(page)
+    await page.keyboard.press('Escape')
+
+    await button(page, words.owner).click()
+    await dialog.getByLabel(words.who).fill('Mr Khalid')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.take }).click()
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+  })
+}
+
+for (const language of ['en', 'ar'] as const) {
+  const words =
+    language === 'ar'
+      ? {
+          save: 'حفظ',
+          off: 'إيقاف',
+          add: 'إضافة جهاز',
+          untried: /لم (تُجرَّب|يُجرَّب) بعد/,
+          merchant: /حساب التاجر/,
+          key: /مفتاح الربط/,
+          terminal: /رقم الجهاز/,
+        }
+      : {
+          save: 'Save',
+          off: 'Switch off',
+          add: 'Add a device',
+          untried: /Not yet tried/,
+          merchant: /Merchant account/,
+          key: /API key/,
+          terminal: /Terminal ID/,
+        }
+
+  test(`an owner switches pay later on and sets up a card machine (${language})`, async ({ page }) => {
+    await venue(page)
+    if (language === 'ar') await useArabic(page)
+
+    await page.goto('/money/till')
+    const tabby = page.locator('[data-way="tabby"]')
+    await tabby.locator('summary').click()
+    await expect(tabby.getByText(words.untried)).toBeVisible()
+    const inputs = tabby.locator('input:not([type="checkbox"])')
+    await inputs.nth(0).fill('sk_test_0000')
+    await inputs.nth(1).fill('AE')
+    await tabby.getByRole('button', { name: words.save, exact: true }).click()
+    await expect(tabby.getByRole('button', { name: words.off, exact: true })).toBeVisible()
+    await expectGoodPage(page)
+
+    await page.goto('/settings/printers')
+    await page
+      .getByRole('button', { name: new RegExp(words.add) })
+      .first()
+      .click()
+    const panel = page.getByRole('dialog')
+    await panel.locator('select').first().selectOption('terminal')
+    await panel.locator('input:not([type="checkbox"])').first().fill('Front card machine')
+    await panel.locator('select').nth(1).selectOption('adyen')
+    await expect(panel.getByText(words.untried)).toBeVisible()
+    await panel.getByLabel(words.merchant).fill('PalmKitchen')
+    await panel.getByLabel(words.key).fill('key-1234')
+    await panel.getByLabel(words.terminal).fill('V400m-123456789')
+    await panel.locator('select').nth(2).selectOption('eu')
+    await expectGoodPage(page)
+    await panel.getByRole('button', { name: words.save, exact: true }).click()
+    await expect(panel).toBeHidden()
+    await expect(page.getByText('Front card machine')).toBeVisible()
+  })
+}
+
+for (const language of ['en', 'ar'] as const) {
+  test(`a table pays in two bills in one go, with the rest always in sight (${language})`, async ({
+    page,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    const order = await tableOrder(page, company.branchId, tables.T1, [
+      menu.items.margherita,
+      menu.items.mojito,
+    ])
+    const split = await api(page.request, orderingApi.split, {
+      params: { id: order.id },
+      body: { by: 'even', ways: 2 },
+      branchId: company.branchId,
+    })
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId: company.branchId,
+    })
+    if (language === 'ar') await useArabic(page)
+    const ar = language === 'ar'
+    await page.goto(`/pos/pay/${split.checks[0]?.id}`)
+    const bills = page.getByRole('navigation', {
+      name: ar ? 'فواتير هذه الطاولة' : 'The bills of this table',
+    })
+    await expect(bills.getByRole('link')).toHaveCount(2)
+
+    await page.getByRole('button', { name: ar ? 'اسأل الضيف' : 'Ask the guest' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Would you like to leave a tip')
+    await expect(page.getByRole('dialog')).toContainText('إكرامية')
+    await expectGoodPage(page)
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /No, thank you/ })
+      .click()
+
+    await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()
+    await page.getByRole('link', { name: ar ? /^التالية/ : /^Next: bill/ }).click()
+    await expect(page.getByTestId('table-left')).toContainText(ar ? 'المتبقي' : 'Left to pay')
+    await expectGoodPage(page)
+    await button(page, ar ? 'المبلغ بالضبط' : 'Exact amount').click()
+    await expect(page.getByTestId('table-left')).toContainText(ar ? 'دُفع كل' : 'is paid')
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a price changed during a sale is said aloud before any money (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const words =
+      lang === 'en'
+        ? {
+            latte: /^Latte/,
+            changed: 'A price changed while this sale was open.',
+            use: 'Use the new price',
+            all: 'All',
+            pay: 'Take payment',
+            send: 'Send',
+          }
+        : {
+            latte: /^لاتيه/,
+            changed: 'تغيّر سعر أثناء هذا البيع.',
+            use: 'اعتمد السعر الجديد',
+            all: 'All',
+            pay: 'استلام الدفع',
+            send: 'إرسال',
+          }
+    if (lang === 'ar') await useArabic(page)
+    const newPrice = (priceFils: number) =>
+      api(page.request, catalogApi.editItems, {
+        body: { itemIds: [menu.items.latte], changes: { priceFils } },
+      })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+
+    // The till begins a sale. The manager changes the price on another screen.
+    await page.goto('/pos/counter')
+    await button(page, words.all).click()
+    await page.getByRole('button', { name: words.latte }).first().click()
+    const basket = page.locator('section', { has: button(page, words.pay) })
+    await expect(basket).toContainText('20.00')
+    await newPrice(2_500)
+    const notice = page.getByRole('alert').filter({ hasText: words.changed })
+    await expect(notice).toContainText('25.00')
+    await expect(notice).toContainText('20.00')
+    // Until somebody says yes, the basket keeps its price and takes no money.
+    await expect(button(page, words.pay)).toBeDisabled()
+    await expectGoodPage(page)
+    await notice.getByRole('button', { name: words.use }).click()
+    await expect(notice).toBeHidden()
+    await expect(basket).toContainText('25.00')
+    await expect(button(page, words.pay)).toBeEnabled()
+
+    // A till that never heard of it: its line to the server for news is cut.
+    const deaf = await page.context().newPage()
+    await deaf.routeWebSocket(/\/api\/live/, () => undefined)
+    await deaf.goto(`/pos/order/${order.id}`)
+    await button(deaf, words.all).click()
+    await deaf.getByRole('button', { name: words.latte }).first().click()
+    await newPrice(3_000)
+    await button(deaf, words.send).click()
+    await expect(deaf.getByRole('alert').filter({ hasText: words.changed })).toContainText('30.00')
+    const now = await api(page.request, orderingApi.order, { params: { id: order.id }, branchId })
+    expect(now.lines.map((l) => l.name)).toEqual(['Margherita'])
+    await expectGoodPage(deaf)
+  })
+
+  test(`a payment whose answer was lost keeps its number over a reload (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    const words =
+      lang === 'en' ? { half: '1 of 2', exact: 'Exact amount' } : { half: '1 من 2', exact: 'المبلغ بالضبط' }
+    if (lang === 'ar') await useArabic(page)
+    const sent: { paymentId: string }[] = []
+    // The request leaves the till and nothing comes back.
+    const lost = /\/api\/payments\/checks\/[^/]+\/pay$/
+    await page.route(lost, async (route) => {
+      sent.push(route.request().postDataJSON())
+      await route.abort()
+    })
+    await page.goto(`/pos/pay/${checkId}`)
+    await button(page, words.half).click()
+    await button(page, words.exact).click()
+    await expect.poll(() => sent.length).toBe(1)
+    await page.reload()
+    await button(page, words.half).click()
+    await button(page, words.exact).click()
+    await expect.poll(() => sent.length).toBe(2)
+    expect(sent[1]?.paymentId).toBe(sent[0]?.paymentId)
+  })
+}
+
+test('a gift card order whose answer got lost is the same order after loading anew', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const branchId = company.branchId
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, inboxApi.saveAccount, {
+    params: { branchId },
+    body: { channel: 'sms', provider: 'test', senderId: 'PALM' },
+  })
+  await page.goto('/money/till')
+  await page.getByRole('switch', { name: 'Guests can buy gift cards for a friend online' }).click()
+  await expect(page.getByRole('link', { name: /gift-card/ })).toBeVisible()
+
+  const phone = await (await browser.newContext({ viewport: PHONE })).newPage()
+  const sent: string[] = []
+  await phone.route('**/api/public/payments/**', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    sent.push(route.request().postDataJSON().requestId)
+    await route.fetch()
+    if (sent.length === 1) await route.abort()
+    else await route.continue()
+  })
+  const buy = async () => {
+    await phone.goto(`/gift-card/${branchId}`)
+    await phone.getByLabel('Their name', { exact: true }).fill('Omar')
+    await phone.getByLabel('Their mobile number').fill('0505111333')
+    await phone.getByLabel('Your name', { exact: true }).fill('Sara')
+    await phone.getByLabel('Your mobile number').fill('0501111222')
+    await phone.getByRole('button', { name: 'Pay and send' }).click()
+  }
+  await buy()
+  await expect(phone.getByRole('alert')).toBeVisible()
+  await buy()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toBe(sent[0])
+})
+
+test('money put in the drawer is counted once when the answer is lost and the button is tapped again', async ({
+  page,
+}) => {
+  const { company } = await venue(page)
+  const shift = await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos/shift')
+  // The server does it, and the till never hears.
+  await page.route('**/api/payments/drawer', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await button(page, 'Pay in').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Amount').fill('50')
+  await dialog.getByLabel('Reason').fill('Change from the safe')
+  await dialog.getByRole('button', { name: 'Pay in' }).click()
+  await expect(page.getByText('No connection to the server').first()).toBeVisible()
+  await page.unrouteAll({ behavior: 'wait' })
+  await dialog.getByRole('button', { name: 'Pay in' }).click()
+  await expect(dialog).toBeHidden()
+
+  const counted = await api(page.request, paymentsApi.countShift, {
+    params: { id: shift.id },
+    body: { notes: [{ fils: 5_000, count: 5 }] },
+    branchId: company.branchId,
+  })
+  expect(counted.differenceFils).toBe(0)
+})

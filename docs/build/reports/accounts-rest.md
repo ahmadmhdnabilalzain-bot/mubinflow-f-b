@@ -64,6 +64,15 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 
 - Open with several companies: a payment on an account is placed on the oldest invoices whichever company made them, and the entry for a second company's VAT payment is booked in the first company's books.
 
+## Added for the lead's extras and audit 4
+
+- Audit 4: the VAT page opens on the company's own period (M2); printed screens say whose they are, the VAT return and month report also their period (A3); "Sales" in the budget is named with its service charge and e-invoicing says its figure is before VAT and charges (A5); a cost paid from the bank is no cheque (M3).
+- E23: cash for the weeks ahead names the cheques the money will not cover. E27: a report for a bank from Month end. E35: a weekly VAT check on the VAT page.
+- E-invoicing dates: the official sites could not be opened; search summaries of official pages agree with `packages/uae-rules`.
+- Not explained: audit 4 saw the e-invoicing 12-month figure 17.05 below net sales. By reading the code the two add the same documents; I did not reproduce it.
+
+- Audit 5, fault 6: a new financial year starts at nothing; years are closed, reopened and filed on Accounts, Close the books.
+
 ## 4. Not done
 
 | Item                                                        | Why                                                                                                                                                                                                                     |

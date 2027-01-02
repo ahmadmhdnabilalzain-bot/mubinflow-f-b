@@ -73,20 +73,35 @@ test('an app is set up, its order is answered and cooked, and another is typed i
   await expectGoodPage(page)
 })
 
-test('a new order calls the staff wherever they are', async ({ page }) => {
+test('a new order calls the staff without getting in the way of a sale', async ({ page }) => {
   const owner = await kitchen(page)
   await addApp(page, owner.branchId)
   const { apps } = await api(page.request, channelsApi.apps, { branchId: owner.branchId })
-  await page.goto('/pos/kitchen')
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: owner.branchId,
+  })
+  await page.goto('/pos/counter')
+  const dish = page.getByRole('button', { name: /^Latte/ }).first()
+  await dish.click()
+  // The sale is half done: something is ordered, not yet paid, and the keyboard is on the dish.
+  const pay = page.getByRole('button', { name: 'Take payment', exact: true })
+  await expect(pay).toBeEnabled()
+  await dish.focus()
   await api(page.request, channelsApi.testOrder, {
     params: { id: apps[0]?.id ?? '' },
     branchId: owner.branchId,
   })
-  const alert = page.getByRole('dialog', { name: 'New delivery app order' })
-  await expect(alert).toBeVisible()
+  const bar = page.getByRole('region', { name: 'New delivery app order' })
+  await expect(bar).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(dish).toBeFocused()
+  // Nothing of the sale is covered: this click would fail on anything lying over it.
+  await pay.click({ trial: true })
   await expectGoodPage(page)
-  await alert.getByRole('button', { name: 'Accept' }).click()
-  await expect(alert).toBeHidden()
+  await bar.getByRole('button', { name: 'Accept' }).click()
+  await expect(bar).toBeHidden()
+  await expect(pay).toBeEnabled()
 })
 
 test('a payout statement is read, matched, and entered into the books', async ({ page }) => {
@@ -253,6 +268,7 @@ test('a courier company is added, priced and booked for a paid order', async ({ 
   await page.goto('/drivers?tab=couriers')
   await page.getByRole('button', { name: 'Add a courier' }).first().click()
   const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Courier company').selectOption('practice')
   await dialog.getByLabel('Name').fill('Practice riders')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('heading', { name: 'Practice riders' })).toBeVisible()

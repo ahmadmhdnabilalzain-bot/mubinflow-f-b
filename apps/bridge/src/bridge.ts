@@ -1,5 +1,5 @@
 import { hostname } from 'node:os'
-import { Journal } from './journal.ts'
+import { Journal, Notes } from './journal.ts'
 import { buzz } from './pager.ts'
 import { NotPrinted, print } from './printer.ts'
 import { weigh } from './scale.ts'
@@ -25,6 +25,7 @@ export interface BridgeOptions {
 export class Bridge {
   readonly #options: BridgeOptions
   readonly #journal: Journal
+  readonly #notes: Notes
   readonly #terminal: Terminal
   readonly #queues = new Map<string, Promise<void>>()
   readonly #busy = new Set<string>()
@@ -37,6 +38,7 @@ export class Bridge {
   constructor(options: BridgeOptions) {
     this.#options = options
     this.#journal = new Journal(options.dir)
+    this.#notes = new Notes(options.dir)
     this.#terminal = options.terminal ?? testTerminal()
   }
 
@@ -77,7 +79,9 @@ export class Bridge {
       started += 1
       // A cancellation must not wait behind the sale it cancels.
       const line =
-        job.kind === 'terminal_cancel' ? job.id : `${job.connection}:${job.address}:${job.provider}`
+        job.kind === 'terminal_cancel'
+          ? job.id
+          : `${job.connection}:${job.address}:${job.provider}:${JSON.stringify(job.fields ?? {})}`
       const next = (this.#queues.get(line) ?? Promise.resolve()).then(() => this.#handle(job))
       this.#queues.set(line, next)
     }
@@ -117,7 +121,12 @@ export class Bridge {
     try {
       if (job.kind === 'weigh') return { result: 'done', grams: await weigh(job.connection, job.address) }
       if (job.kind.startsWith('terminal_')) {
-        const terminal = terminalFor(job.provider, this.#terminal)
+        const terminal = terminalFor(
+          job.provider,
+          { address: job.address, values: job.fields ?? {}, testMode: job.testMode ?? false },
+          this.#terminal,
+          { notes: this.#notes, server: this.#options.server },
+        )
         const reference = job.attemptId ?? ''
         if (job.kind === 'terminal_sale') return await terminal.sale(reference, job.amountFils ?? 0)
         if (job.kind === 'terminal_cancel') return await terminal.cancel(reference)

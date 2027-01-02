@@ -22,10 +22,16 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **Following the bill:** ordering calls `onOrderChanged` inside the transaction that changed an order. Nightlife uses it (`application/follow.ts`) so that a charged top-up is only what is still missing (a top-up taken off by a manager can be charged again), and entry credit goes back to the wristband when what it paid for is given free or cancelled. Nothing changes once money was taken for the line.
 - **Entry credit counts towards a minimum spend**: the guest paid it at the door. A comp does not: a table under its minimum still pays the minimum.
 - **A VIP deposit** is taken on the booking and offered first on that table's bill (`referToDeposits` in payments).
+- **Ordinary bookings with a minimum** have a `vip_booking` row without a night (`application/booked.ts`), so they are charged by the same code.
 - **A shisha session** can be tied to a bill and shows whether the pipe is on it. Ending one that is not tells the manager.
 - **Unpaid covers** of people already inside show on the shift screen and in the night's report.
 - **A drink token** is one drink: a line of one, priced up to the Night settings limit (AED 100 to start), never a package. Bottles go through a manager's comp and its money limit.
 - **A cover with drink credit needs a wristband number** at the door: the credit is found by it.
+
+- **Online tickets** (`/tickets/<branch>`): a published ticketed night can have kinds of ticket with a price and places. A buyer's places are held for 35 minutes on an ordinary bill with a pay-by time, and come back if unpaid. The door code is worked out from the ticket (nothing that opens the door is stored) and typed or scanned into the door's search box. Giving the whole price back on the invoice voids the ticket. A branch with its own server cannot sell online, as with other online payments.
+- **Minimum spend at the till:** no money is taken for a table short of its minimum until the difference is charged or a manager lets it go with a reason. Bookings with a minimum are held to the same.
+- **Given away:** comps, tokens, staff discounts and prices brought down count against one nightly limit per person who allowed them.
+- **Closing:** card holds typed by hand show as unconfirmed, with notices saying what to take or release. Tabs from last night are settled, carried over or written off before a drawer closes. At night venues, money taken after closing into last night's open shift belongs to that night.
 
 ## Decisions
 
@@ -42,5 +48,6 @@ All tables are `'up'` with a branch. The door, bar, tables, cloakroom and shisha
 
 - No card hold through a payment company. `setCardHold` is the place for a connected terminal.
 - A debt collected after it was written off has no screen; the accountant books it.
-- No bottle presentation, no printed tickets or tokens, no online ticket sales.
+- No bottle presentation, no printed tickets or tokens.
+- Online tickets: a guest cannot cancel by themselves, and nothing is sent to their phone (the page with the code is what they keep). A called-off night's tickets are refunded one by one from their invoices.
 - No age prompt when alcohol is added on the order screen.

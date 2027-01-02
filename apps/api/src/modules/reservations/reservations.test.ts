@@ -1,6 +1,7 @@
 import { reservationsApi as api, BookingRules, type EventName, floorApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { unzip } from '../../../test/wallet-zip.ts'
 import { sendDueReminders } from './application/reminders.ts'
 import { availability, book, cancel, change, manageLink } from './index.ts'
 
@@ -253,6 +254,8 @@ describe('the day at the door', () => {
     const a = await v.owner.call(api.book, { body: party({ date: TODAY, time: '13:00' }) })
     const b = await v.owner.call(api.book, { body: party({ date: TODAY, time: '13:00', source: 'staff' }) })
     await v.owner.call(api.setStatus, { params: { id: a.id }, body: { action: 'seat' } })
+    // A no-show is only one once the booked time and its grace have passed.
+    t.clock.set('2027-01-01T09:20:00Z')
     await v.owner.call(api.setStatus, { params: { id: b.id }, body: { action: 'no_show' } })
     await v.owner.call(api.walkIn, { body: { partySize: 3 } })
     // Somebody on the waiting list is not a booking.
@@ -343,6 +346,29 @@ describe('the booking page', () => {
     const id = first.token.split('.')[0] ?? ''
     const link = await t.as(v, (ctx) => manageLink(ctx, id))
     expect(link).toBe(`${t.app.services.config.publicUrl}/book/manage/${first.token}`)
+  })
+
+  it('gives the guest their booking as a wallet card, in their language, while it stands', async () => {
+    const v = await venue(2)
+    await rules(v, { online: true })
+    const params = { branchId: v.branchId }
+    const guest = visitor()
+    const { token } = await guest.call(api.onlineBook, { params, body: online({ language: 'ar' }) })
+    const card = await guest.call(api.myWallet, { params: { token } })
+    // No seller keys here: a practice card, which says so.
+    expect(card.practice).toBe(true)
+    expect(card.google).toContain('https://pay.google.com/gp/v/save/')
+    const pass = JSON.parse(unzip(card.apple ?? '')['pass.json']?.toString() ?? '{}')
+    const text = JSON.stringify(pass)
+    expect(text).toContain('حجز طاولة')
+    expect(text).toContain('Noor')
+    await expect(
+      guest.call(api.myWallet, { params: { token: `${token.slice(0, -2)}xx` } }),
+    ).rejects.toMatchObject({ status: 404 })
+    await guest.call(api.myCancel, { params: { token } })
+    await expect(guest.call(api.myWallet, { params: { token } })).rejects.toMatchObject({
+      code: 'reservation_over',
+    })
   })
 
   it('stops somebody who hammers it', async () => {

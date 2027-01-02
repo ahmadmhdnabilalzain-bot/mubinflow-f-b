@@ -1,6 +1,7 @@
 import { type Allergen, OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
+import { guestSettings } from './guest/visit.ts'
 import { tellFloor } from './guest-news.ts'
 import { sendLines, warnKitchen } from './kitchen.ts'
 import {
@@ -15,6 +16,7 @@ import { attachGuest, openOrder } from './orders.ts'
 import { readSettings } from './settings.ts'
 import { allergiesOf, takeOn, touched } from './shared.ts'
 import { lockOpenOrder, type OrderRow } from './state.ts'
+import { noteStated } from './stated-allergies.ts'
 
 export interface GuestOrderInput {
   /** The table the code was scanned on. Without it, a new takeaway or web order. */
@@ -37,8 +39,12 @@ export interface GuestOrderInput {
   avoids?: readonly string[]
   /** Staff accept it first, whatever the branch does for tables. The online shop has its own switch. */
   hold?: boolean | undefined
+  /** Of `allergic`, what is to be forgotten once the visit is over. */
+  forThisVisit?: readonly Allergen[] | undefined
   /** The kitchen gets it only once it is paid, which has to happen by this moment. */
   payBy?: string | undefined
+  /** Ordered ahead: alcohol and shisha are paid now and made only once staff have seen the ID at the table. */
+  idAtTable?: boolean | undefined
 }
 
 export interface GuestOrderResult {
@@ -135,16 +141,21 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   })
   const by = input.signedAs ?? priced.guest?.name ?? input.customerName ?? 'Guest'
   const note = input.note?.trim().slice(0, 300)
+  // Before they are written on the order: one that is there already is not this guest's to take away.
+  await noteStated(ctx, order, input.forThisVisit ?? [])
   order = await signOrder(ctx, orderId, by, note, input.allergic ?? [])
   if (input.allergic?.length) await warnKitchen(ctx, orderId)
   const { acceptGuestOrders } = await readSettings(ctx)
   // Paying first takes the place of staff accepting it. Nothing free has to be paid for.
   const payFirst = input.payBy && priced.lines.some((l) => l.grossFils > 0) ? input.payBy : undefined
-  const forId = payFirst ? priced.lines.find((l) => l.needsIdCheck) : undefined
+  const forId = payFirst && !input.idAtTable ? priced.lines.find((l) => l.needsIdCheck) : undefined
   if (forId) {
     throw conflict('needs_id_ask', `Please order ${forId.name} with our staff`, { about: forId.name })
   }
-  const waits = priced.lines.map((l) => !payFirst && ((input.hold ?? acceptGuestOrders) || l.needsIdCheck))
+  const unconfirmed = input.tableId !== undefined && (await unconfirmedTable(ctx, order))
+  const waits = priced.lines.map(
+    (l) => !payFirst && ((input.hold ?? (acceptGuestOrders || unconfirmed)) || l.needsIdCheck),
+  )
   if (payFirst) {
     await ctx.tx
       .updateTable('ordering.guestOrder')
@@ -185,6 +196,22 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     awaitingStaff: waitingLineIds.length > 0,
     payBy: payFirst ?? null,
   }
+}
+
+/**
+ * Where the venue asks a waiter to confirm a free table: nobody of the staff opened it, and nothing on it has gone to
+ * the kitchen yet. A photograph of the code, used from elsewhere, then cooks nothing.
+ */
+async function unconfirmedTable(ctx: Ctx, order: OrderRow): Promise<boolean> {
+  if (order.waiterId || (await guestSettings(ctx)).tableCheck !== 'first_order') return false
+  const sent = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select('id')
+    .where('orderId', '=', order.id)
+    .where('sentAt', 'is not', null)
+    .limit(1)
+    .executeTakeFirst()
+  return sent === undefined
 }
 
 /** A delivery fee without anything to deliver is not owed. */

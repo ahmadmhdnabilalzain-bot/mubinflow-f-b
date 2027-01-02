@@ -1,9 +1,11 @@
 import { stockApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { costingSettings } from '../application/book.ts'
+import { coldReport, setUnitPlace } from '../application/cold.ts'
 import * as counts from '../application/counts.ts'
 import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
+import { portionChoices, portionReport, recordPortionCheck } from '../application/portion-checks.ts'
 import { checkPrice } from '../application/price-check.ts'
 import * as cooks from '../application/recipe-book.ts'
 import * as recipes from '../application/recipes.ts'
@@ -11,6 +13,7 @@ import { menuEngineering, variance } from '../application/reports.ts'
 import * as substitutes from '../application/substitutes.ts'
 import * as transfers from '../application/transfers.ts'
 import * as usage from '../application/usage.ts'
+import { useToday } from '../application/use-today.ts'
 
 export function stockRoutes(implement: Implement): void {
   implement(api.list, (ctx) => ingredients.stockList(ctx))
@@ -18,6 +21,11 @@ export function stockRoutes(implement: Implement): void {
   implement(api.saveIngredient, (ctx, { params, body }) => ingredients.saveIngredient(ctx, params.id, body))
   implement(api.saveLevel, (ctx, { params, body }) => ingredients.saveLevel(ctx, params.id, body))
   implement(api.places, (ctx) => ingredients.listPlaces(ctx))
+  implement(api.cold, (ctx) => coldReport(ctx))
+  implement(api.setUnitPlace, async (ctx, { params, body }) => {
+    await setUnitPlace(ctx, params.id, body.placeId)
+    return { ok: true as const }
+  })
   implement(api.savePlace, (ctx, { params, body }) => ingredients.savePlace(ctx, params.id, body))
   implement(api.importRows, (ctx, { body }) => ingredients.importRows(ctx, body.rows))
 
@@ -44,6 +52,10 @@ export function stockRoutes(implement: Implement): void {
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))
 
   implement(api.counts, (ctx) => counts.listCounts(ctx))
+  implement(api.portionChoices, (ctx) => portionChoices(ctx))
+  implement(api.recordPortionCheck, (ctx, { body }) => recordPortionCheck(ctx, body))
+  implement(api.portionReport, (ctx) => portionReport(ctx))
+  implement(api.useToday, (ctx) => useToday(ctx))
   implement(api.startCount, (ctx, { body }) => counts.startCount(ctx, body))
   implement(api.countSheet, (ctx, { params }) => counts.countSheet(ctx, params.id))
   implement(api.countLine, (ctx, { params, body }) => counts.enterLine(ctx, params.id, body))
