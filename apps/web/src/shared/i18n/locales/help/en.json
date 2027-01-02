@@ -258,5 +258,9 @@
   "private-events.body": "Note parties and functions held in your own rooms, quote them, and take the deposit and the final payment. A room held for one event cannot be given to another at the same time.",
   "private-events.first": "Add your next inquiry.",
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
-  "settings/connections.first": "Open the first one that needs attention."
+  "settings/connections.first": "Open the first one that needs attention.",
+  "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "guide.first": "Press Start here",
+  "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "pos/guide.first": "Press Start here"
 }

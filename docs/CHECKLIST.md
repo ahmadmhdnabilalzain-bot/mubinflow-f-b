@@ -40,13 +40,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 14 | 1 | 1 | 0 |
-| 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
-| **Total** | 298 | 250 | 46 | 2 | 0 |
+| 7.25 Onboarding, migration and commercial | 9 | 8 | 1 | 0 | 0 |
+| **Total** | 298 | 251 | 45 | 2 | 0 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 106 | 16 | 0 | 0 |
-| Should | 148 | 123 | 24 | 1 | 0 |
+| Should | 148 | 124 | 23 | 1 | 0 |
 | Differentiator | 28 | 21 | 6 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -472,7 +472,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.25.2 | M | Import menu, modifiers, recipes, suppliers, guests, gift cards, points, opening stock | done | web:pages/console/setup-imports; setup.test (each kind, sizes and extras, staff files and pay, undo); e2e/setup.spec.ts | |
 | 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Loyverse item and Foodics product headings match by themselves (features/setup/columns.test.ts, docs/research/05-importers.md); Excel/CSV with column matching | No public description reachable for Sapaad or Petpooja, or for any customer, stock or supplier file of the four. No real export file tried |
 | 7.25.4 | S | Parallel run and go-live checklist | done | go-live checks and daily totals beside the old till (pages/console/setup, setup-old-till); setup.test; e2e/setup.spec.ts | |
-| 7.25.5 | S | In-app training, videos, practice mode | partly | practise mode (7.1.13); short help on every page of the menu in English and Arabic (features/help; e2e/help.spec.ts) | No videos (left out on purpose) |
+| 7.25.5 | S | In-app training, videos, practice mode | done | Practise mode (7.1.13), help on every menu page, and a ten-step guide for owner, cashier, waiter, cook and accountant that stays beside each page it opens (web:features/guides; steps.test.ts; e2e/guides.spec.ts) | No videos (left out on purpose) |
 | 7.25.6 | S | Support with published response times | done | Response times set under Our business and shown on Settings, Subscription: operator/promises.test "are shown to the seller’s customers"; e2e/operator; support access (support.test) | The times are the seller’s to choose; nothing measures whether they are kept |
 | 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
 | 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |
