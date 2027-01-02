@@ -28,7 +28,11 @@ export const DELIVERY_FEE_ITEM = '00000000-0000-4000-8000-00000000fee1'
 /** Refuses what the guest's menu does not offer for ordering, whatever the request says. */
 function checkAgainstMenu(menu: GuestMenu, lines: Send['lines']): void {
   const items = new Map(menu.items.map((i) => [i.id, i]))
+  // What a guest's page shows is what stands in a section. Anything else, such as a choice inside a set menu, is not
+  // sold on its own.
+  const listed = new Set(menu.sections.flatMap((s) => s.itemIds))
   for (const line of lines) {
+    if (!listed.has(line.menuItemId)) throw conflict('not_sold_here', 'This is not sold here')
     for (const id of [line.menuItemId, ...(line.choices ?? []).map((c) => c.menuItemId)]) {
       const item = items.get(id)
       if (!item) throw conflict('not_sold_here', 'This is not sold here')
@@ -61,6 +65,8 @@ async function checkLimits(ctx: Ctx, visit: Visit, lines: number): Promise<void>
 }
 
 interface ShopOrder {
+  /** So many online orders came in that a person should look before the kitchen starts. */
+  watched: boolean
   name: string
   phone: string
   address: string | null
@@ -95,7 +101,20 @@ async function readShopOrder(ctx: Ctx, fulfilment: Send['fulfilment']): Promise<
   if (Number(count) >= LIMITS.openPerNumber) {
     throw conflict('too_many_orders', 'There are orders open for this number already. Please call us')
   }
-  const base = { name, phone, dueAt: at, settings: shop }
+  await ctx.lock(`ordering.shop_orders:${ctx.branch}`)
+  const hour = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('branchId', '=', ctx.branch)
+    .where('channel', '=', 'web')
+    .where('openedAt', '>', new Date(ctx.now.getTime() - 3_600_000).toISOString())
+    .executeTakeFirstOrThrow()
+  if (Number(hour.count) >= LIMITS.shopOrdersPerHour) {
+    throw conflict('too_many_orders', 'We are very busy. Please call us')
+  }
+  const watched = Number(hour.count) >= LIMITS.shopOrdersUnwatched
+
+  const base = { name, phone, dueAt: at, settings: shop, watched }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }
   const zone = shop.zones.find((z) => z.name === fulfilment.zone)
   if (!zone) throw invalid('area_needed', 'Choose your delivery area')
@@ -189,7 +208,7 @@ export async function sendGuestOrder(
     note: input.note ?? null,
     signedAs: shop?.name ?? name ?? 'Guest',
     ...(known ? { allergic: known.allergies.map((a) => a.allergen as Allergen), avoids: known.avoids } : {}),
-    hold: shop ? shop.settings.acceptFirst : undefined,
+    hold: shop ? shop.settings.acceptFirst || shop.watched : undefined,
   })
 
   const { goodsFils } = await ctx.tx

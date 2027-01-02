@@ -33,7 +33,18 @@ export async function enterTableCode(
     .where('tableId', '=', data.tableId)
     .where('startedAt', '>', new Date(ctx.now.getTime() - 24 * 3_600_000).toISOString())
     .executeTakeFirstOrThrow()
-  if (visit.codeTries >= LIMITS.codeTries || Number(tries) >= LIMITS.codeTriesPerTable) {
+  await ctx.lock(`ordering.table_codes:${ctx.branch}`)
+  const everywhere = await ctx.tx
+    .selectFrom('ordering.guestVisit')
+    .select((eb) => eb.fn.sum<number>('codeTries').as('tries'))
+    .where('branchId', '=', ctx.branch)
+    .where('startedAt', '>', new Date(ctx.now.getTime() - 24 * 3_600_000).toISOString())
+    .executeTakeFirstOrThrow()
+  if (
+    visit.codeTries >= LIMITS.codeTries ||
+    Number(tries) >= LIMITS.codeTriesPerTable ||
+    Number(everywhere.tries) >= LIMITS.codeTriesPerBranch
+  ) {
     throw conflict('code_locked', 'Too many wrong codes. Please ask our staff')
   }
   const ok = input.code === (await todayCode(ctx))

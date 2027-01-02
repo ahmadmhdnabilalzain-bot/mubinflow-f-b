@@ -14,9 +14,17 @@ export const LIMITS = {
   ordersPerTable: 20,
   /** Online orders one phone number can have open. */
   openPerNumber: 3,
+  /**
+   * Online orders of a whole branch in an hour. A number given online is not proven, so past the first limit orders wait
+   * for somebody to look at them before the kitchen hears of them, and past the second no more are taken.
+   */
+  shopOrdersUnwatched: 20,
+  shopOrdersPerHour: 60,
   /** Wrong codes: per visit, and per table per day. */
   codeTries: 5,
   codeTriesPerTable: 40,
+  /** The code is the same for every table, so wrong ones are counted for the whole branch as well. */
+  codeTriesPerBranch: 100,
   /** Messages with a code to one number in an hour. */
   codesPerHour: 3,
   /** Messages cost the venue money: all guests of a branch together in an hour. */
