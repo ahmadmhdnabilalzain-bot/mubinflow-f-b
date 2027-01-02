@@ -12,6 +12,7 @@ import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
+import { chargeHouseAccount } from '../../ledger/index.ts'
 import { checkForPayment } from '../../ordering/index.ts'
 import { payFromAccount } from '../../payments/index.ts'
 import { packageUse } from '../domain/hotel.ts'
@@ -19,10 +20,11 @@ import { hotelSystem, NEEDED_BY_PROVIDER } from '../infrastructure/hotel-system.
 import { HOTEL, requireVenue, tradingDay } from './venue.ts'
 
 const SETTING = 'segments.hotel'
-const Stored = z.object({ provider: HotelProvider })
+const Stored = z.object({ provider: HotelProvider, accountId: z.string().nullish() })
 
 const testAllowed = (ctx: Ctx) => ctx.services.config.env !== 'production'
-const provider = async (ctx: Ctx) => (await ctx.setting(SETTING, Stored, { provider: 'none' })).provider
+const stored = (ctx: Ctx) => ctx.setting(SETTING, Stored, { provider: 'none' })
+const provider = async (ctx: Ctx) => (await stored(ctx)).provider
 const systemOf = async (ctx: Ctx) => hotelSystem(await provider(ctx), testAllowed(ctx))
 
 /** With a hotel system connected, a room is charged through it: the till's free-text button reaches no hotel. */
@@ -44,16 +46,26 @@ export async function hotelSettings(ctx: Ctx): Promise<HotelSettings> {
     connected: works,
     missing: chosen === 'none' || works ? [] : NEEDED_BY_PROVIDER[chosen],
     testAvailable: testAllowed(ctx),
+    accountId: (await stored(ctx)).accountId ?? null,
   }
 }
 
-export async function saveHotelSettings(ctx: Ctx, input: { provider: HotelProvider }) {
+export async function saveHotelSettings(
+  ctx: Ctx,
+  input: { provider?: HotelProvider | undefined; accountId?: string | null | undefined },
+) {
   await requireVenue(ctx, HOTEL)
   if (input.provider === 'test' && !testAllowed(ctx)) {
     throw invalid('test_system_off', 'The practice hotel system is not offered on a live system')
   }
-  await ctx.saveSetting(SETTING, input)
-  await ctx.audit('segments.hotel_system_set', { details: { provider: input.provider } })
+  await ctx.lock(SETTING)
+  const before = await stored(ctx)
+  const next = {
+    provider: input.provider ?? before.provider,
+    accountId: input.accountId === undefined ? (before.accountId ?? null) : input.accountId,
+  }
+  await ctx.saveSetting(SETTING, next)
+  await ctx.audit('segments.hotel_system_set', { details: next })
   await ctx.live('segments')
   return { ok: true as const }
 }
@@ -149,26 +161,44 @@ interface NewPosting {
   checkId: string
   paymentId: string
   amountFils: number
+  /** Never to be sent. */
+  dropped?: boolean
+}
+
+/** What the till never collects is owed by the hotel: it goes on the hotel's account, where one is chosen. */
+async function oweByHotel(ctx: Ctx, paymentId: string, checkId: string, amountFils: number): Promise<void> {
+  const { accountId } = await stored(ctx)
+  if (!accountId) return
+  const check = await checkForPayment(ctx, checkId)
+  await chargeHouseAccount(ctx, {
+    accountId,
+    paymentId,
+    amountFils,
+    number: String(check?.orderNumber ?? ''),
+    date: await tradingDay(ctx),
+  })
 }
 
 /** Writes the posting down and, when there is a hotel system, has it sent once this work is saved. */
 export async function addPosting(ctx: Ctx, posting: NewPosting): Promise<void> {
-  const send = (await systemOf(ctx)) !== null && posting.kind !== 'package'
+  // Only a room charge, and what is given back of one, concerns the room.
+  const send = (await systemOf(ctx)) !== null && posting.packageCode === null
+  const { dropped, ...row } = posting
   const added = await ctx.tx
     .insertInto('segments.roomPosting')
     .values({
-      ...posting,
+      ...row,
       companyId: ctx.companyId,
       branchId: ctx.branch,
       businessDay: await tradingDay(ctx),
       at: ctx.now.toISOString(),
-      state: send ? 'waiting' : 'by_hand',
+      state: dropped ? 'dropped' : send ? 'waiting' : 'by_hand',
     })
     .onConflict((c) => c.doNothing())
     .returning('id')
     .executeTakeFirst()
   if (!added) return
-  if (send) await ctx.emit('segments.room_posting_due', { postingId: posting.id })
+  if (send && !dropped) await ctx.emit('segments.room_posting_due', { postingId: posting.id })
   await ctx.live('segments', { id: posting.id })
 }
 
@@ -189,6 +219,7 @@ export async function chargeRoom(ctx: Ctx, checkId: string, input: z.output<type
     detail: `${input.room} · ${input.guestName}`,
   })
   if (!result.repeated) {
+    await oweByHotel(ctx, input.paymentId, checkId, input.amountFils + input.tipFils)
     await addPosting(ctx, {
       id: input.paymentId,
       kind: 'charge',
@@ -240,6 +271,7 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
     tipFils: 0,
     detail: `${pack.code} · ${input.room} · ${stay.guestName}`,
   })
+  await oweByHotel(ctx, input.paymentId, checkId, useFils)
   await addPosting(ctx, {
     id: input.paymentId,
     kind: 'package',
@@ -263,6 +295,7 @@ export async function listPostings(ctx: Ctx, day: string | undefined): Promise<R
   return ctx.tx
     .selectFrom('segments.roomPosting')
     .select(['id', 'kind', 'room', 'guestName', 'amountFils', 'at', 'state', 'reference', 'problem'])
+    .select((eb) => eb('packageCode', 'is not', null).as('packageBilled'))
     .where('branchId', '=', ctx.branch)
     .where('businessDay', '=', day ?? (await tradingDay(ctx)))
     .orderBy('at', 'desc')
@@ -280,6 +313,15 @@ export async function sendPosting(ctx: Ctx, postingId: string): Promise<void> {
   if (row?.state !== 'waiting') return
   const system = await systemOf(ctx.inBranch(row.branchId))
   if (!system) return
+  // What was given back before the hotel took the charge comes off it.
+  const back = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select('amountFils')
+    .where('checkId', '=', row.checkId)
+    .where('kind', '=', 'reversal')
+    .where('state', '=', 'dropped')
+    .execute()
+  const owed = row.amountFils - (row.kind === 'charge' ? back.reduce((s, r) => s + r.amountFils, 0) : 0)
   let reference: string | null = null
   let problem: string | null = null
   try {
@@ -287,7 +329,7 @@ export async function sendPosting(ctx: Ctx, postingId: string): Promise<void> {
       id: row.id,
       room: row.room,
       guestName: row.guestName,
-      amountFils: row.kind === 'reversal' ? -row.amountFils : row.amountFils,
+      amountFils: row.kind === 'reversal' ? -row.amountFils : owed,
       checkNumber: row.checkId,
     })
     reference = sent.reference
@@ -317,13 +359,15 @@ export async function retryPosting(ctx: Ctx, id: string, input: { byHand: boolea
   await requireVenue(ctx, HOTEL)
   const row = await ctx.tx
     .selectFrom('segments.roomPosting')
-    .select(['state'])
+    .select(['state', 'packageCode'])
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
     .forUpdate()
     .executeTakeFirst()
   if (!row) throw notFound('Posting')
   if (row.state === 'sent') throw conflict('already_sent', 'The hotel already has this')
+  if (row.state === 'dropped') throw conflict('charge_refunded', 'This was given back and is not sent')
+  if (row.packageCode !== null) throw conflict('billed_to_hotel', 'This is billed to the hotel, not the room')
   await ctx.tx
     .updateTable('segments.roomPosting')
     .set({ state: input.byHand ? 'by_hand' : 'waiting', problem: null })
@@ -348,7 +392,10 @@ export async function onRefund(
     .where('kind', '<>', 'reversal')
     .executeTakeFirst()
   if (!original) return
-  await addPosting(ctx.inBranch(original.branchId), {
+  // The hotel never took this charge: nothing goes back to it, and once all is given back nothing goes out either.
+  const neverTaken = original.kind === 'charge' && original.state === 'failed'
+  const at = ctx.inBranch(original.branchId)
+  await addPosting(at, {
     id: refund.refundId,
     kind: 'reversal',
     room: original.room,
@@ -357,5 +404,21 @@ export async function onRefund(
     checkId: original.checkId,
     paymentId: refund.refundId,
     amountFils: refund.amountFils + refund.tipFils,
+    dropped: neverTaken,
   })
+  if (!neverTaken) return
+  const back = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select('amountFils')
+    .where('checkId', '=', original.checkId)
+    .where('kind', '=', 'reversal')
+    .where('state', '=', 'dropped')
+    .execute()
+  if (back.reduce((s, r) => s + r.amountFils, 0) >= original.amountFils) {
+    await ctx.tx
+      .updateTable('segments.roomPosting')
+      .set({ state: 'dropped' })
+      .where('id', '=', original.id)
+      .execute()
+  }
 }

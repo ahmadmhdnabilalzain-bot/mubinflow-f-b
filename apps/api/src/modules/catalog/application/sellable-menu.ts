@@ -9,11 +9,11 @@ import type {
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { creditToShow } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { endsAt, localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
-import { appliesHere, type PriceRule, priceNow } from '../domain/pricing.ts'
+import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
@@ -23,13 +23,25 @@ function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[
   return map
 }
 
+/** A price that runs by the clock. A standing branch or area price is just the price. */
+function offerOf(rule: PriceRule | null, at: Date): SellableItem['offer'] {
+  if (!rule?.schedule) return null
+  return { name: rule.name, nameAr: rule.nameAr, until: endsAt(rule.schedule, at)?.toISOString() ?? null }
+}
+
 /** What the branch sells right now on one channel: live menus, current prices and what is sold out. */
 export async function sellableMenu(
   ctx: Ctx,
-  input: { channel: Channel; brandId?: string | undefined },
+  input: {
+    channel: Channel
+    brandId?: string | undefined
+    areaId?: string | undefined
+    guestTags?: readonly string[] | string | undefined
+  },
 ): Promise<SellableMenu> {
   const { tx } = ctx
-  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now }
+  const guestTags = typeof input.guestTags === 'string' ? input.guestTags.split(',') : input.guestTags
+  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now, areaId: input.areaId, guestTags }
   const menus = (await tx.selectFrom('catalog.menu').selectAll().where('status', '=', 'live').execute())
     .filter((m) => !input.brandId || m.brandId === input.brandId)
     .filter((m) => appliesHere({ ...m, schedule: m.schedule as WeeklySchedule | null }, where))
@@ -86,7 +98,7 @@ export async function sellableMenu(
 async function loadItems(
   ctx: Ctx,
   ids: string[],
-  where: { branchId: string; channel: Channel; at: Date },
+  where: Selling,
   placed: readonly { sectionId: string; itemId: string }[],
 ): Promise<SellableItem[]> {
   const { tx } = ctx
@@ -142,16 +154,29 @@ async function loadItems(
     .where('l.itemId', 'in', all)
     .orderBy('l.position')
     .execute()
-  const options =
-    links.length === 0
-      ? []
-      : await tx
+  const optionRows = (groupIds: string[]) =>
+    groupIds.length === 0
+      ? Promise.resolve([])
+      : tx
           .selectFrom('catalog.option')
           .selectAll()
-          .where('groupId', 'in', [...new Set(links.map((l) => l.id))])
+          .where('groupId', 'in', [...new Set(groupIds)])
           .where('status', '=', 'active')
           .orderBy('position')
           .execute()
+  const options = await optionRows(links.map((l) => l.id))
+  // What the options ask in turn, one level deep.
+  const followIds = [...new Set(options.flatMap((o) => o.followGroupId ?? []))]
+  const followGroups =
+    followIds.length === 0
+      ? []
+      : await tx
+          .selectFrom('catalog.optionGroup')
+          .select(['id', 'kind', 'name', 'nameAr', 'minChoices', 'maxChoices'])
+          .where('id', 'in', followIds)
+          .where('status', '=', 'active')
+          .execute()
+  const followOptions = await optionRows(followGroups.map((g) => g.id))
   const rules = (
     await tx.selectFrom('catalog.priceRule').selectAll().where('status', '=', 'active').execute()
   ).map(
@@ -171,10 +196,48 @@ async function loadItems(
     ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
   )
   const stateOf = await availabilityNow(ctx)
+  const upsellRules = new Map(
+    (await tx.selectFrom('catalog.upsell').select(['targetId', 'itemIds']).execute()).map((r) => [
+      r.targetId,
+      r.itemIds,
+    ]),
+  )
+  /** The dish's own suggestions, else those of the categories it is listed in. Only what is sold here. */
+  const upsellsOf = (id: string, sectionIds: readonly string[]) =>
+    [...new Set(upsellRules.get(id) ?? sectionIds.flatMap((s) => upsellRules.get(s) ?? []))].filter(
+      (other) => other !== id && sold.has(other),
+    )
   const isOut = (id: string) => stateOf(id).status === 'sold_out'
   const sectionIdsOf = groupBy(placed, 'itemId')
   const linksOf = groupBy(links, 'itemId')
   const optionsOf = groupBy(options, 'groupId')
+  const followOptionsOf = groupBy(followOptions, 'groupId')
+  const sellableOption = (o: (typeof options)[number]) => ({
+    id: o.id,
+    name: o.name,
+    nameAr: o.nameAr,
+    priceFils: o.priceFils,
+    isDefault: o.isDefault,
+    maxQty: o.maxQty,
+    soldOut: isOut(o.id),
+    addsAllergens: o.addsAllergens as Allergen[],
+    removesAllergens: o.removesAllergens as Allergen[],
+    removesTag: o.removesTag,
+  })
+  const groupShape = (g: (typeof followGroups)[number]) => ({
+    id: g.id,
+    kind: g.kind as SellableItem['groups'][number]['kind'],
+    name: g.name,
+    nameAr: g.nameAr,
+    min: g.minChoices,
+    max: g.maxChoices,
+  })
+  const followUpOf = new Map(
+    followGroups.map((g) => [
+      g.id,
+      { ...groupShape(g), options: (followOptionsOf.get(g.id) ?? []).map(sellableOption) },
+    ]),
+  )
   const stepsOf = groupBy(steps, 'itemId')
   const choicesOf = groupBy(choices, 'stepId')
 
@@ -201,6 +264,7 @@ async function loadItems(
       soldBy: row.soldBy as SellableItem['soldBy'],
       priceFils: now.priceFils,
       usualPriceFils: now.priceFils < row.priceFils ? row.priceFils : null,
+      offer: offerOf(now.rule, where.at),
       vatCategory: row.vatCategory as SellableItem['vatCategory'],
       prepArea: row.prepArea as PrepArea,
       imageFileId: row.imageFileId,
@@ -222,25 +286,16 @@ async function loadItems(
       barcode: row.barcode,
       soldOut: isOut(row.id),
       remaining: stateOf(row.id).remaining,
+      upsellIds: upsellsOf(
+        row.id,
+        (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+      ),
       groups: (linksOf.get(row.id) ?? []).map((g) => ({
-        id: g.id,
-        kind: g.kind as SellableItem['groups'][number]['kind'],
-        name: g.name,
-        nameAr: g.nameAr,
-        min: g.minChoices,
-        max: g.maxChoices,
-        options: (optionsOf.get(g.id) ?? []).map((o) => ({
-          id: o.id,
-          name: o.name,
-          nameAr: o.nameAr,
-          priceFils: o.priceFils,
-          isDefault: o.isDefault,
-          maxQty: o.maxQty,
-          soldOut: isOut(o.id),
-          addsAllergens: o.addsAllergens as Allergen[],
-          removesAllergens: o.removesAllergens as Allergen[],
-          removesTag: o.removesTag,
-        })),
+        ...groupShape(g),
+        options: (optionsOf.get(g.id) ?? []).map((o) => {
+          const followUp = o.followGroupId ? followUpOf.get(o.followGroupId) : undefined
+          return { ...sellableOption(o), ...(followUp ? { followUp } : {}) }
+        }),
       })),
       comboSteps: (stepsOf.get(row.id) ?? []).map((s) => ({
         id: s.id,

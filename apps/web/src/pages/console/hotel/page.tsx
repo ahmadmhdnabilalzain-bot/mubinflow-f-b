@@ -3,10 +3,12 @@ import {
   type HotelPackage,
   type HotelProvider,
   hotelApi,
+  ledgerApi,
   type RoomPosting,
 } from '@mubinflow/contracts'
 import { type Fils, newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
+import { useHasFeature } from '@/entities/account'
 import { useSession } from '@/entities/session'
 import { todayDate } from '@/features/segments/common.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -31,7 +33,13 @@ import {
   useToast,
 } from '@/shared/ui'
 
-const TONES = { waiting: 'info', sent: 'good', failed: 'danger', by_hand: 'warn' } as const
+const TONES = {
+  waiting: 'info',
+  sent: 'good',
+  failed: 'danger',
+  by_hand: 'warn',
+  dropped: 'neutral',
+} as const
 
 export default function HotelPage() {
   const t = useT('segments')
@@ -65,7 +73,10 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
   const again = (id: string, byHand: boolean) =>
     retry.mutate({ params: { id }, body: { byHand } }, { onError: (e) => toast('error', errorText(e)) })
   if (rows.length === 0) return <EmptyState title={t('hotel.none')} body={t('hotel.none_body')} />
-  const sum = rows.reduce((s, r) => s + (r.kind === 'reversal' ? -r.amountFils : r.amountFils), 0)
+  // The hotel owes only what it took or is still to be given.
+  const sum = rows
+    .filter((r) => r.state !== 'failed' && r.state !== 'dropped')
+    .reduce((s, r) => s + (r.kind === 'reversal' ? -r.amountFils : r.amountFils), 0)
   return (
     <div className="grid gap-3">
       <p className="font-semibold">{t('hotel.total', { amount: format.money(sum) })}</p>
@@ -84,7 +95,7 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
             header: t('state'),
             cell: (r) => (
               <div className="flex flex-wrap items-center gap-2">
-                {r.kind === 'package' ? (
+                {r.packageBilled ? (
                   <Badge>{t('hotel.state.package')}</Badge>
                 ) : (
                   <Badge tone={TONES[r.state]}>{t(`hotel.state.${r.state}`)}</Badge>
@@ -113,11 +124,41 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
             { header: t('room.guest'), value: (r) => r.guestName },
             { header: t('hotel.kind'), value: (r) => t(`hotel.kind.${r.kind}`) },
             { header: t('amount'), value: (r) => r.amountFils, kind: 'money' },
-            { header: t('state'), value: (r) => t(`hotel.state.${r.state}`) },
+            { header: t('state'), value: (r) => t(`hotel.state.${r.packageBilled ? 'package' : r.state}`) },
           ]}
         />
       </div>
     </div>
+  )
+}
+
+/** Which account the hotel pays from: its statement and payments are with the other customer accounts. */
+function HotelAccount({ accountId }: { accountId: string | null }) {
+  const t = useT('segments')
+  const toast = useToast()
+  const errorText = useErrorText('segments')
+  const name = useLocalName()
+  const accounts = useApi(ledgerApi.houseAccountChoices, { live: ['ledger'] })
+  const save = useAction(hotelApi.saveSettings, {
+    refreshes: [hotelApi.settings],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  return (
+    <SelectField
+      label={t('hotel.account')}
+      hint={t('hotel.account_hint')}
+      value={accountId ?? ''}
+      onChange={(e) =>
+        save.mutate(
+          { body: { accountId: e.target.value || null } },
+          { onError: (err) => toast('error', errorText(err)) },
+        )
+      }
+      options={[
+        { value: '', label: t('hotel.account_none') },
+        ...(accounts.data ?? []).map((a) => ({ value: a.id, label: name(a) })),
+      ]}
+    />
   )
 }
 
@@ -135,6 +176,7 @@ function Settings() {
     onDone: () => toast('done', t('common:saved')),
   })
   const [editing, setEditing] = useState<HotelPackage | 'new' | null>(null)
+  const has = useHasFeature()
   if (!may) return null
   return (
     <>
@@ -157,6 +199,7 @@ function Settings() {
                   label: t(`hotel.provider.${p}`),
                 }))}
               />
+              {has('accounting') && <HotelAccount accountId={data.accountId} />}
               {data.missing.length > 0 && (
                 <p role="status" className="text-warn">
                   {t('hotel.missing', {

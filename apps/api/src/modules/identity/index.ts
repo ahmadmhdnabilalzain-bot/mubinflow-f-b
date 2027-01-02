@@ -14,8 +14,9 @@ export {
   updateCompany,
 } from './application/branches.ts'
 export { closeCompany } from './application/closing.ts'
-export { getDevice, listDevices } from './application/devices.ts'
+export { createDevice, getDevice, listDevices } from './application/devices.ts'
 export { attempt, clearFailures, forgive } from './application/guard.ts'
+export { entityAt, listBranchEntities, listLegalEntities } from './application/legal-entities.ts'
 export { recoverFromServer } from './application/recovery.ts'
 export { connectedScreens } from './application/screens.ts'
 export { createCompany } from './application/sign-up.ts'

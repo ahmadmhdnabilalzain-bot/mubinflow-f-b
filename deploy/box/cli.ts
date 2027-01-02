@@ -5,6 +5,7 @@
  *                                  [--https-name <name> --https-provider duckdns|cloudflare --https-token <token>]
  *                                  [--copy-dir <folder>] [--restore-from <copy folder> --key <recovery key>]
  *                                  [--answers <file.json>] [--result <file>]
+ *                                  [--update-url <address> --update-key <public key>]
  *                                  [--pg-bin <folder>] [--http-port <n>] [--https-port <n>]
  *
  * The installer writes its answers, some of them secret, into a file rather than on the command line, where any program
@@ -28,6 +29,7 @@ import { defaults, folders, loadSettings, type Settings, saveSettings } from './
 import { readStatus } from './status.ts'
 import { startSupervisor } from './supervisor.ts'
 import { currentRelease, setCurrent, stage, waitingRelease } from './update.ts'
+import { pruneVersions } from './versions.ts'
 
 /** The launcher starts this program again when it ends with this code: a new version is in place. */
 export const RESTART = 75
@@ -41,6 +43,9 @@ export interface SetupOptions {
   httpsProvider?: Settings['httpsProvider']
   httpsToken?: string
   copyDir?: string
+  /** Turns on fetching new versions by itself. Off unless both are given. */
+  updateUrl?: string
+  updateKey?: string
   restoreFrom?: string
   key?: string
   /** For tests and special cases: changes any setting of a new installation. */
@@ -93,8 +98,12 @@ export async function setup(options: SetupOptions): Promise<{ settings: Settings
       settings.httpsToken = options.httpsToken ?? settings.httpsToken
       settings.publicUrl = addressFor(settings, options.address)
     }
+    if (options.updateUrl !== undefined) settings.updateUrl = options.updateUrl
+    if (options.updateKey !== undefined) settings.updateKey = options.updateKey
     saveSettings(settings)
     stage(settings, release)
+    // Run by the installer as an administrator, who may remove what the service may not.
+    pruneVersions(settings, path.dirname(release))
     return { settings, staged: waitingRelease(settings) !== '' }
   }
   if (options.restoreFrom && !/^[0-9a-f]{64}$/i.test(options.key ?? '')) {
@@ -106,6 +115,8 @@ export async function setup(options: SetupOptions): Promise<{ settings: Settings
     ...options.overrides,
     cloudUrl: options.cloud?.replace(/\/$/, '') ?? '',
     copyDir: options.copyDir ?? '',
+    updateUrl: options.updateUrl ?? '',
+    updateKey: options.updateKey ?? '',
     httpsName: options.httpsName ?? '',
     httpsProvider: options.httpsName ? (options.httpsProvider ?? providerFor(options.httpsName)) : '',
     httpsToken: options.httpsToken ?? '',
@@ -167,6 +178,8 @@ async function main(): Promise<void> {
       key: { type: 'string' },
       answers: { type: 'string' },
       result: { type: 'string' },
+      'update-url': { type: 'string' },
+      'update-key': { type: 'string' },
       'pg-bin': { type: 'string' },
       'http-port': { type: 'string' },
       'https-port': { type: 'string' },
@@ -205,6 +218,8 @@ async function main(): Promise<void> {
       ...given('copyDir', values['copy-dir']),
       ...given('restoreFrom', values['restore-from']),
       ...given('key', values.key),
+      ...given('updateUrl', values['update-url']),
+      ...given('updateKey', values['update-key']),
       overrides: chosen(values),
     })
     const done = [

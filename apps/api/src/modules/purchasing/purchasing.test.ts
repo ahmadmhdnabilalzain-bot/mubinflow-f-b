@@ -2,6 +2,7 @@ import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contract
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { saveFile } from '../../platform/files.ts'
+import { stockWorth } from '../stock/index.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -540,5 +541,318 @@ describe('the scan of a bill', () => {
       ).statusCode
     expect(await open(await t.person(company, 'accountant'))).toBe(200)
     expect(await open(await t.person(company, 'waiter'))).toBe(404)
+  })
+})
+
+describe('comparing suppliers', () => {
+  it('lists what each asks for the same thing, by the unit, cheapest first', async () => {
+    const company = await t.company()
+    const flour = crypto.randomUUID()
+    await company.owner.call(stockApi.saveIngredient, {
+      params: { id: flour },
+      body: { name: 'Flour', category: 'dry', baseUnit: 'g', storage: 'ambient' },
+    })
+    const make = async (name: string, prices: [string, number, number][]) => {
+      const id = crypto.randomUUID()
+      await company.owner.call(api.saveSupplier, { params: { id }, body: { name } })
+      for (const [packName, packQty, priceFils] of prices) {
+        await company.owner.call(api.savePrice, {
+          params: { id },
+          body: { ingredientId: flour, packName, packQty, priceFils },
+        })
+      }
+      return id
+    }
+    // AED 4.00 a kilogram in the small bag, 3.00 in the sack.
+    const dear = await make('Corner Shop', [['Bag 1 kg', 1_000_000, 400]])
+    const cheap = await make('Mill', [
+      ['Bag 1 kg', 1_000_000, 380],
+      ['Sack 25 kg', 25_000_000, 7_500],
+    ])
+    const [row] = await company.owner.call(api.priceComparison)
+    expect(row).toMatchObject({
+      name: 'Flour',
+      offers: [
+        { supplierId: cheap, packName: 'Sack 25 kg', unitFils: 300, overBp: 0 },
+        { supplierId: dear, unitFils: 400, overBp: 3_333 },
+      ],
+    })
+  })
+})
+
+describe('what to order tonight', () => {
+  it('goes by the same weekday before, adds for bookings, and says why', async () => {
+    const company = await t.company()
+    const rice = crypto.randomUUID()
+    await company.owner.call(stockApi.saveIngredient, {
+      params: { id: rice },
+      body: { name: 'Rice', category: 'dry', baseUnit: 'g', storage: 'ambient' },
+    })
+    const supplier = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, {
+      params: { id: supplier },
+      body: { name: 'Mill', leadDays: 1, minOrderFils: 5_000 },
+    })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: rice, packName: 'Sack 5 kg', packQty: 5_000_000, priceFils: 2_000 },
+    })
+    // Today is Friday 1 January 2027. The last four Saturdays each threw away 4 kg, as a stand-in for use.
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        lines: [{ ingredientId: rice, packName: 'kg', packQty: 1_000_000, packs: 17_000, priceFils: 400 }],
+      },
+    })
+    await t.drainEvents()
+    await t.as(company, async (ctx) => {
+      const held = await ctx.tx
+        .selectFrom('stock.movement')
+        .select(['placeId', 'branchId'])
+        .where('ingredientId', '=', rice)
+        .executeTakeFirstOrThrow()
+      for (const day of ['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26']) {
+        await ctx.tx
+          .insertInto('stock.movement')
+          .values({
+            id: ctx.newId(),
+            companyId: ctx.companyId,
+            branchId: held.branchId,
+            placeId: held.placeId,
+            ingredientId: rice,
+            kind: 'waste',
+            qty: -4_000_000,
+            sourceId: ctx.newId(),
+            at: `${day}T12:00:00Z`,
+            businessDay: day,
+          })
+          .execute()
+      }
+    })
+    // 17 kg came in and 16 kg went: the level table follows the movements, so 1 kg is there.
+    const [plan] = await company.owner.call(api.tonight)
+    expect(plan).toMatchObject({
+      supplier: { id: supplier },
+      arrivesOn: '2027-01-02',
+      until: '2027-01-02',
+      // 4 kg for a Saturday, 1 kg in stock: one sack. AED 20 is under the AED 50 minimum, topped up to three.
+      totalFils: 6_000,
+      shortOfMinimumFils: 0,
+      lines: [
+        {
+          ingredientId: rice,
+          packName: 'Sack 5 kg',
+          packs: 3_000,
+          why: { usualQty: 4_000_000, haveQty: 1_000_000, weeks: 4, toppedUpPacks: 2_000 },
+        },
+      ],
+    })
+  })
+})
+
+describe('purchase requests', () => {
+  it('lets the kitchen ask without seeing prices, and a buyer order or say no', async () => {
+    const company = await t.company()
+    const cook = await t.person(company, 'kitchen')
+    const ingredient = async (name: string) => {
+      const id = crypto.randomUUID()
+      await company.owner.call(stockApi.saveIngredient, {
+        params: { id },
+        body: { name, category: 'dry', baseUnit: 'g', storage: 'ambient' },
+      })
+      return id
+    }
+    const flour = await ingredient('Flour')
+    const sugar = await ingredient('Sugar')
+    const supplier = crypto.randomUUID()
+    await company.owner.call(api.saveSupplier, { params: { id: supplier }, body: { name: 'Mill' } })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: flour, packName: 'Sack 25 kg', packQty: 25_000_000, priceFils: 7_500 },
+    })
+    const ask = (...ids: string[]) =>
+      cook.call(api.createRequest, {
+        body: { lines: ids.map((ingredientId) => ({ ingredientId, qty: 30_000_000 })) },
+      })
+    await ask(flour, sugar)
+    const { requests, ingredients } = await cook.call(api.requests)
+    expect(ingredients.map((i) => i.name)).toEqual(expect.arrayContaining(['Flour', 'Sugar']))
+    expect(JSON.stringify({ requests, ingredients })).not.toContain('7500')
+    const id = requests[0]?.id as string
+    await expect(cook.call(api.orderRequest, { params: { id } })).rejects.toMatchObject({ status: 403 })
+    // Nobody sells us sugar yet.
+    await expect(company.owner.call(api.orderRequest, { params: { id } })).rejects.toMatchObject({
+      code: 'request_no_price',
+    })
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: sugar, packName: 'Bag 10 kg', packQty: 10_000_000, priceFils: 4_000 },
+    })
+    const { orderNumbers } = await company.owner.call(api.orderRequest, { params: { id } })
+    expect(orderNumbers).toEqual([1])
+    const [order] = await company.owner.call(api.orders)
+    // 30 kg asked for: two sacks of flour, three bags of sugar.
+    expect(order?.lines.map((l) => [l.ingredientName, l.packs])).toEqual([
+      ['Flour', 2_000],
+      ['Sugar', 3_000],
+    ])
+    await expect(company.owner.call(api.orderRequest, { params: { id } })).rejects.toMatchObject({
+      code: 'request_answered',
+    })
+    t.clock.advance({ minutes: 1 })
+    await ask(flour)
+    const next = (await cook.call(api.requests)).requests.find((r) => r.status === 'open')?.id as string
+    await company.owner.call(api.declineRequest, {
+      params: { id: next },
+      body: { reason: 'Enough in store' },
+    })
+    expect((await cook.call(api.requests)).requests).toMatchObject([
+      { status: 'declined', reason: 'Enough in store' },
+      { status: 'ordered', orderNumbers: [1] },
+    ])
+    t.clock.advance({ minutes: -1 })
+  })
+})
+
+describe('free goods, consignment and rebates', () => {
+  const setup = async () => {
+    const company = await t.company()
+    const { owner } = company
+    const gin = crypto.randomUUID()
+    await owner.call(stockApi.saveIngredient, {
+      params: { id: gin },
+      body: { name: 'Tonic', category: 'drinks', baseUnit: 'pc', storage: 'ambient' },
+    })
+    const supplierId = crypto.randomUUID()
+    await owner.call(api.saveSupplier, { params: { id: supplierId }, body: { name: 'Mixers Co' } })
+    const deliver = (packs: number, extra: object = {}) =>
+      owner.call(api.receive, {
+        body: {
+          supplierId,
+          lines: [
+            { ingredientId: gin, packName: 'Case 24', packQty: 24_000, packs, priceFils: 4_800, ...extra },
+          ],
+        },
+      })
+    const onShelf = async () => (await owner.call(stockApi.list)).find((s) => s.id === gin)?.onHandQty
+    return { company, owner, item: gin, supplierId, deliver, onShelf }
+  }
+
+  it('spreads what was paid over what came free as well', async () => {
+    const { company, item, deliver, onShelf, supplierId, owner } = await setup()
+    // Ten cases paid, two free: 288 bottles for AED 480.
+    const { id } = await deliver(10_000, { freePacks: 2_000 })
+    await t.drainEvents()
+    expect(await onShelf()).toBe(288_000)
+    const receipts = await owner.call(api.receipts)
+    const line = receipts.find((r) => r.id === id)?.lines[0]
+    await owner.call(api.postBill, {
+      body: {
+        supplierId,
+        number: 'M-1',
+        date: '2027-01-01',
+        lines: [
+          {
+            account: 'stock',
+            description: 'Tonic',
+            ingredientId: item,
+            qty: 240_000,
+            netFils: 48_000,
+            vatFils: 0,
+            receiptLineId: line?.id,
+          },
+        ],
+      },
+    })
+    await t.drainEvents()
+    const detail = await owner.call(stockApi.detail, { params: { id: item } })
+    // AED 1.67 a bottle, not 2.00.
+    expect(detail.ingredient.unitCostMicro).toBe(1_666_667)
+    expect(await t.as(company, (ctx) => stockWorth(ctx.inBranch(company.branchId)))).toBe(48_000)
+  })
+
+  it('counts consigned goods without owning them, bills what was used and gives the rest back', async () => {
+    const { company, item, supplierId, deliver, onShelf, owner } = await setup()
+    await deliver(2_000, { consigned: true })
+    await t.drainEvents()
+    const worth = () => t.as(company, (ctx) => stockWorth(ctx.inBranch(company.branchId)))
+    expect(await onShelf()).toBe(48_000)
+    expect(await worth()).toBe(0)
+    await owner.call(stockApi.recordUsage, {
+      body: { kind: 'waste', ingredientId: item, qty: 12_000, reason: 'spoiled' },
+    })
+    await t.drainEvents()
+    expect(await owner.call(api.consignment)).toMatchObject([
+      { heldQty: 36_000, usedQty: 12_000, owedFils: 2_400 },
+    ])
+    // Twelve used at AED 2.00 are gone from the books and not yet billed.
+    expect(await worth()).toBe(-2_400)
+
+    const pay = (qty: number, number: string) =>
+      owner.call(api.postBill, {
+        body: {
+          supplierId,
+          number,
+          date: '2027-01-01',
+          lines: [
+            {
+              account: 'stock',
+              description: 'Tonic used',
+              ingredientId: item,
+              qty,
+              netFils: (qty / 1_000) * 200,
+              vatFils: 0,
+              consigned: true,
+            },
+          ],
+        },
+      })
+    await expect(pay(60_000, 'M-9')).rejects.toMatchObject({ code: 'consigned_more' })
+    await pay(12_000, 'M-2')
+    await t.drainEvents()
+    expect(await onShelf()).toBe(36_000)
+    expect(await worth()).toBe(0)
+    await expect(
+      owner.call(api.returnConsigned, { body: { supplierId, lines: [{ ingredientId: item, qty: 40_000 }] } }),
+    ).rejects.toMatchObject({ code: 'consigned_not_here' })
+    await owner.call(api.returnConsigned, {
+      body: { supplierId, lines: [{ ingredientId: item, qty: 36_000 }] },
+    })
+    await t.drainEvents()
+    expect(await onShelf()).toBe(0)
+    expect(await owner.call(api.consignment)).toEqual([])
+    expect(await worth()).toBe(0)
+  })
+
+  it('shows what a rebate has earned and what is still owed', async () => {
+    const { owner, item, supplierId } = await setup()
+    await owner.call(api.addRebate, {
+      body: { supplierId, rateBp: 500, fromDate: '2027-01-01', minPurchasesFils: 50_000 },
+    })
+    const buyFor = (netFils: number, number: string) =>
+      owner.call(api.postBill, {
+        body: {
+          supplierId,
+          number,
+          date: '2027-01-01',
+          receiveNow: true,
+          lines: [
+            { account: 'stock', description: 'Tonic', ingredientId: item, qty: 24_000, netFils, vatFils: 0 },
+          ],
+        },
+      })
+    await buyFor(30_000, 'R-1')
+    expect(await owner.call(api.rebates)).toMatchObject([{ purchasesFils: 30_000, earnedFils: 0 }])
+    await buyFor(70_000, 'R-2')
+    const [rebate] = await owner.call(api.rebates)
+    expect(rebate).toMatchObject({ purchasesFils: 100_000, earnedFils: 5_000, owedFils: 5_000 })
+    const take = (netFils: number) =>
+      owner.call(api.receiveRebate, {
+        params: { id: rebate?.id ?? '' },
+        body: { date: '2027-01-01', netFils, how: 'credit_note' },
+      })
+    await expect(take(6_000)).rejects.toMatchObject({ code: 'rebate_more' })
+    await take(2_000)
+    expect(await owner.call(api.rebates)).toMatchObject([{ receivedFils: 2_000, owedFils: 3_000 }])
   })
 })

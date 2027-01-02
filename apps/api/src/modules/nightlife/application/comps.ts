@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { addDiscount, orderView } from '../../ordering/index.ts'
+import { ownDiscountFils } from './follow.ts'
 import { readSettings, tradingDay } from './shared.ts'
 
 const mine = async (ctx: Ctx, day: string) =>
@@ -33,8 +34,11 @@ async function lineOn(ctx: Ctx, orderId: string, lineId: string) {
   const view = await orderView(ctx, orderId)
   const line = view.lines.find((l) => l.id === lineId && (l.state === 'sent' || l.state === 'draft'))
   if (!line) throw notFound('Item')
-  if (line.amountFils === 0) throw conflict('already_free', 'This is already free')
-  return line
+  // What is given away is the dish less any discount on it. Entry credit on the bill does not lower that: it goes
+  // back to the wristband when it is no longer needed.
+  const valueFils = line.grossFils - ownDiscountFils(view, lineId)
+  if (valueFils === 0) throw conflict('already_free', 'This is already free')
+  return { ...line, valueFils }
 }
 
 const free = (ctx: Ctx, orderId: string, lineId: string, reason: string) =>
@@ -45,7 +49,7 @@ export async function giveComp(ctx: Ctx, input: z.output<typeof CompInput>): Pro
   await lockLimit(ctx, day)
   const line = await lineOn(ctx, input.orderId, input.lineId)
   const left = await compLeft(ctx)
-  if (left.usedFils + line.amountFils > left.limitFils) {
+  if (left.usedFils + line.valueFils > left.limitFils) {
     throw conflict('comp_limit', 'This is more than what you may give away tonight', {
       leftFils: Math.max(0, left.limitFils - left.usedFils),
     })
@@ -61,7 +65,7 @@ export async function giveComp(ctx: Ctx, input: z.output<typeof CompInput>): Pro
       kind: 'comp',
       orderId: input.orderId,
       lineId: input.lineId,
-      valueFils: line.amountFils,
+      valueFils: line.valueFils,
       userId: ctx.actor.id,
       userName: ctx.actor.name,
       note: input.note,
@@ -71,7 +75,7 @@ export async function giveComp(ctx: Ctx, input: z.output<typeof CompInput>): Pro
   await ctx.audit('nightlife.comp_given', {
     entity: 'order',
     entityId: input.orderId,
-    details: { name: line.name, amountFils: line.amountFils, reason: input.note },
+    details: { name: line.name, amountFils: line.valueFils, reason: input.note },
   })
   await ctx.live('nightlife')
 }
@@ -138,7 +142,7 @@ export async function redeemToken(ctx: Ctx, input: { orderId: string; lineId: st
     .set({
       orderId: input.orderId,
       lineId: input.lineId,
-      valueFils: line.amountFils,
+      valueFils: line.valueFils,
       redeemedAt: ctx.now.toISOString(),
     })
     .where('id', '=', token.id)
@@ -146,7 +150,7 @@ export async function redeemToken(ctx: Ctx, input: { orderId: string; lineId: st
   await ctx.audit('nightlife.token_used', {
     entity: 'order',
     entityId: input.orderId,
-    details: { name: line.name, amountFils: line.amountFils },
+    details: { name: line.name, amountFils: line.valueFils },
   })
   await ctx.live('nightlife')
 }

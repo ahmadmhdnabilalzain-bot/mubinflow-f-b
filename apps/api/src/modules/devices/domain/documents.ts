@@ -11,6 +11,9 @@ const when = (iso: string) =>
     timeStyle: 'short',
     timeZone: 'Asia/Dubai',
   }).format(new Date(iso))
+/** A date with no time, written as the other dates on paper are. */
+const day = (date: string) =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(date))
 const clock = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Asia/Dubai' }).format(new Date(iso))
 const quantity = (thousandths: number) => String(thousandths / 1_000)
@@ -28,7 +31,7 @@ const both = (words: Words, key: string) => {
  * An invoice or credit note as the tax module describes it, in the order the printed page in the browser uses. Narrow
  * paper has no columns, so a full invoice says each line's unit price and VAT under it.
  */
-export function receiptRows(doc: ReceiptDocument, words: Words): Row[] {
+export function receiptRows(doc: ReceiptDocument, words: Words, link: string | null = null): Row[] {
   const { seller, buyer, totals, credit } = doc
   const label = (key: string, value: string, more: { bold?: boolean; size?: 2 } = {}) =>
     pair(both(words, key), value, more)
@@ -49,7 +52,11 @@ export function receiptRows(doc: ReceiptDocument, words: Words): Row[] {
     space,
     center(seller.legalName, { bold: true }),
     ...optional(seller.legalNameAr, center),
-    center([seller.branchName, seller.address, seller.emirate].filter(Boolean).join(', ')),
+    center(
+      [seller.branchName, seller.address, both(words, `emirate.${seller.emirate}`)]
+        .filter(Boolean)
+        .join(', '),
+    ),
     ...optional(seller.addressAr, center),
     ...optional(seller.phone, center),
     rule,
@@ -119,6 +126,14 @@ export function receiptRows(doc: ReceiptDocument, words: Words): Row[] {
     ...(doc.kind === 'receipt'
       ? []
       : [space, center(words('doc.currency_note').en), center(words('doc.currency_note').ar)]),
+    ...(link
+      ? [
+          space,
+          { type: 'qr', data: link } as const,
+          center(words('paper.own_receipt').en),
+          center(words('paper.own_receipt').ar),
+        ]
+      : []),
   ]
 }
 
@@ -137,6 +152,7 @@ export interface TicketDish {
 
 export interface TicketHead {
   orderNumber: number
+  brand?: string | null
   tableNames: readonly string[]
   channel: string
   customerName: string | null
@@ -148,11 +164,17 @@ export interface TicketHead {
   rush: boolean
   allergies: readonly Allergen[]
   note: string | null
+  /** When a pre-order is wanted. */
+  dueAt?: string | null
+  /** Handed to a car: how, and what to look for. */
+  handover?: 'curbside' | 'drive_thru' | null
+  car?: string | null
   at: string
 }
 
 export type TicketKind =
-  | { kind: 'new' }
+  /** warned: the same dishes again, because an allergy was told after they were printed. */
+  | { kind: 'new' | 'warned' }
   /** cancelled: the whole ticket. change: part of it; `still` is what remains to be made. */
   | { kind: 'change' | 'cancelled'; still: readonly TicketDish[]; reason: string | null; made: boolean }
 
@@ -191,7 +213,13 @@ export function ticketRows(
   type: TicketKind,
   words: Words,
 ): Row[] {
-  const banner = { new: 'paper.new_order', change: 'paper.change', cancelled: 'paper.cancelled' }[type.kind]
+  const banner = {
+    new: 'paper.new_order',
+    warned: 'paper.allergy_told',
+    change: 'paper.change',
+    cancelled: 'paper.cancelled',
+  }[type.kind]
+  const slip = type.kind === 'change' || type.kind === 'cancelled' ? type : null
   const where = head.tableNames.length
     ? `${words('paper.table').en} ${head.tableNames.join(' + ')}`
     : (head.customerName ?? words(`channel.${head.channel}`).en)
@@ -204,11 +232,23 @@ export function ticketRows(
       ? [{ type: 'banner' as const, text: both(words, 'paper.rush') }]
       : []),
     center(station, { bold: true }),
+    ...(head.brand ? [center(head.brand, { size: 2, bold: true })] : []),
     center(where, { size: 3, bold: true }),
     pair(`${both(words, 'paper.order')} #${head.orderNumber}`, clock(head.at), { size: 2 }),
     ...(head.waiterName ? [pair(both(words, 'paper.waiter'), head.waiterName)] : []),
     ...(head.covers ? [pair(both(words, 'paper.guests'), String(head.covers))] : []),
     ...(head.course > 0 ? [center(both(words, `course.${head.course}`), { bold: true })] : []),
+    ...(head.handover
+      ? [
+          center([both(words, `paper.${head.handover}`), head.car].filter(Boolean).join(': '), {
+            size: 2,
+            bold: true,
+          }),
+        ]
+      : []),
+    ...(head.dueAt
+      ? [center(`${both(words, 'paper.due')}: ${when(head.dueAt)}`, { size: 2, bold: true })]
+      : []),
     ...(head.allergies.length
       ? [
           {
@@ -222,20 +262,20 @@ export function ticketRows(
         ]
       : []),
     rule,
-    ...dishes.flatMap((d, i) => [...(i ? [space] : []), ...dishRows(d, words, type.kind !== 'new')]),
+    ...dishes.flatMap((d, i) => [...(i ? [space] : []), ...dishRows(d, words, slip !== null)]),
     rule,
-    ...(type.kind === 'new'
+    ...(!slip
       ? head.note
         ? [text(`${both(words, 'paper.note')}: ${head.note}`, { size: 2 })]
         : []
       : [
-          ...(type.reason ? [text(`${both(words, 'paper.reason')}: ${type.reason}`)] : []),
-          text(both(words, type.made ? 'paper.made' : 'paper.not_made'), { bold: true }),
-          ...(type.still.length
+          ...(slip.reason ? [text(`${both(words, 'paper.reason')}: ${slip.reason}`)] : []),
+          text(both(words, slip.made ? 'paper.made' : 'paper.not_made'), { bold: true }),
+          ...(slip.still.length
             ? [
                 space,
                 text(both(words, 'paper.still'), { bold: true }),
-                ...type.still.flatMap((d) => dishRows(d, words, false)),
+                ...slip.still.flatMap((d) => dishRows(d, words, false)),
               ]
             : []),
         ]),
@@ -266,7 +306,7 @@ export function labelRows(input: LabelInput, packedAt: string, words: Words): Ro
     label('paper.price_kg', `AED ${aed(input.pricePerKgFils)}`),
     pair(both(words, 'paper.price'), `AED ${aed(price)}`, { size: 2, bold: true }),
     label('paper.packed', when(packedAt)),
-    ...(input.useBy ? [label('paper.use_by', input.useBy)] : []),
+    ...(input.useBy ? [label('paper.use_by', day(input.useBy))] : []),
     ...(input.plu ? [{ type: 'barcode' as const, digits: weightBarcode(input.plu, input.grams) }] : []),
   ]
 }
@@ -284,5 +324,57 @@ export function testRows(name: string, address: string, at: string, words: Words
     rule,
     center(words('paper.test_ok').en),
     center(words('paper.test_ok').ar),
+  ]
+}
+
+export interface BagLabel {
+  orderNumber: number
+  customerName: string | null
+  channel: string
+  bags: number
+  allergens: readonly Allergen[]
+}
+
+/** The label of one bag of a takeaway or delivery order, in both languages. */
+export function bagLabelRows(label: BagLabel, bag: number, words: Words): Row[] {
+  const allergy = (language: 'en' | 'ar', separator: string) =>
+    `${words('paper.allergy')[language]}: ${label.allergens.map((a) => words(`allergen.${a}`)[language]).join(separator)}`
+  return [
+    center(`#${label.orderNumber}`, { size: 2, bold: true }),
+    ...(label.customerName ? [center(label.customerName, { size: 2 })] : []),
+    center(both(words, `channel.${label.channel}`)),
+    center(`${words('paper.bag').en} ${bag} ${words('paper.of').en} ${label.bags}`, { size: 2, bold: true }),
+    center(`${words('paper.bag').ar} ${bag} ${words('paper.of').ar} ${label.bags}`, { size: 2, bold: true }),
+    ...(label.allergens.length
+      ? [center(allergy('en', ', '), { bold: true }), center(allergy('ar', '، '), { bold: true })]
+      : []),
+  ]
+}
+
+export interface OfferPaper {
+  percentBp: number
+  code: string
+  expiresOn: string
+  textEn: string
+  textAr: string
+  shopUrl: string
+}
+
+/** The slip that goes into the bag: money off the next order from the venue's own shop. */
+export function offerRows(offer: OfferPaper, words: Words): Row[] {
+  const off = (language: 'en' | 'ar') =>
+    words('paper.offer_off')[language].replace('{percent}', String(offer.percentBp / 100))
+  const day = offer.expiresOn.split('-').reverse().join('/')
+  return [
+    center(off('en'), { size: 2, bold: true }),
+    center(off('ar'), { size: 2, bold: true }),
+    ...(offer.textEn ? [center(offer.textEn)] : []),
+    ...(offer.textAr ? [center(offer.textAr)] : []),
+    center(offer.code, { size: 2, bold: true }),
+    center(`${words('paper.offer_until').en} ${day}`),
+    center(`${words('paper.offer_until').ar} ${day}`),
+    { type: 'qr', data: offer.shopUrl },
+    center(words('paper.offer_how').en),
+    center(words('paper.offer_how').ar),
   ]
 }

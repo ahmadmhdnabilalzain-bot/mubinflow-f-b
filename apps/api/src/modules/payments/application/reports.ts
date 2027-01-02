@@ -1,4 +1,11 @@
-import type { DayReport, MoneyReport, PaymentMethod, ShiftReport, ShiftSummary } from '@mubinflow/contracts'
+import type {
+  Currency,
+  DayReport,
+  MoneyReport,
+  PaymentMethod,
+  ShiftReport,
+  ShiftSummary,
+} from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { listNames } from '../../identity/index.ts'
@@ -44,6 +51,24 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
     movements = movements.where('businessDay', '=', scope.day)
   }
   const taken: Taken[] = await payments.execute()
+  let notes = ctx.tx
+    .selectFrom('payments.payment')
+    .select(['foreignCurrency', 'foreignMinor', 'foreignFils'])
+    .where('branchId', '=', ctx.branch)
+    .where('foreignCurrency', 'is not', null)
+  notes =
+    'shiftId' in scope
+      ? notes.where('shiftId', '=', scope.shiftId)
+      : notes.where('businessDay', '=', scope.day)
+  const handed = await notes.execute()
+  const foreign = [...new Set(handed.map((n) => n.foreignCurrency as Currency))].sort().map((currency) => {
+    const mine = handed.filter((n) => n.foreignCurrency === currency)
+    return {
+      currency,
+      minor: sum(mine, (n) => n.foreignMinor ?? 0),
+      fils: sum(mine, (n) => n.foreignFils ?? 0),
+    }
+  })
   const back: Taken[] = await refunds.execute()
   const moved = await movements.orderBy('at').execute()
   const names = new Map((await listNames(ctx)).map((p) => [p.id, p.name]))
@@ -90,6 +115,8 @@ async function figures(ctx: Ctx, scope: Scope, shifts: ShiftRow[]): Promise<Mone
       payInFils: moveOf('pay_in'),
       payOutFils: moveOf('pay_out', 'bank_deposit'),
       droppedFils: moveOf('safe_drop'),
+      foreignFils: sum(foreign, (f) => f.fils),
+      foreign,
       expectedFils,
       countedFils: closed.length ? sum(closed, (s) => s.countedFils ?? 0) : null,
     },

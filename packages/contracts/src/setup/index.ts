@@ -185,6 +185,8 @@ export const ImportRowResult = z.object({
   row: z.int(),
   action: z.enum(['create', 'update', 'skip']),
   name: z.string(),
+  /** For menus: what the row says the dish costs, as it was read. */
+  priceFils: z.int().optional(),
   problems: z.array(z.object({ field: z.string().nullable(), code: z.string() })),
 })
 export type ImportRowResult = z.infer<typeof ImportRowResult>
@@ -233,6 +235,7 @@ export const setupApi = {
     path: '/setup/door-items',
     summary: 'Make what entry and a minimum spend shortfall are charged as',
     access: 'setup.manage',
+    wholeCompany: true,
     scope: 'branch',
     response: SetupStatus,
   }),
@@ -285,6 +288,7 @@ export const setupApi = {
     path: '/setup/sample-menu',
     summary: 'Take the sample menu as a draft',
     access: 'setup.manage',
+    wholeCompany: true,
     scope: 'branch',
     response: SetupStatus,
   }),
@@ -293,6 +297,7 @@ export const setupApi = {
     path: '/setup/sample-menu/publish',
     summary: 'Confirm the ingredients warnings of the sample dishes and put the menu live',
     access: 'setup.manage',
+    wholeCompany: true,
     scope: 'branch',
     response: SetupStatus,
   }),

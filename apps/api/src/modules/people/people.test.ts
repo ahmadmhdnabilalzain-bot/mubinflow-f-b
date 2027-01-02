@@ -31,9 +31,14 @@ async function hire(company: TestCompany, more: Partial<StaffInput> = {}, basicF
   return id
 }
 
+/** No two people of a company may share a PIN. */
+const pinOf = new Map<string, string>()
+
 /** A waiter with a sign-in, linked to a staff file. */
 async function member(company: TestCompany, name: string, more: Partial<StaffInput> = {}) {
-  const client = await t.person(company, 'waiter', { name, pin: '2468' })
+  const pin = String(2000 + pinOf.size)
+  const client = await t.person(company, 'waiter', { name, pin })
+  pinOf.set(client.userId, pin)
   const staffId = await hire(company, { name, job: 'waiter', userId: client.userId, ...more })
   return { client, staffId }
 }
@@ -44,7 +49,7 @@ async function onTill(company: TestCompany, userId: string) {
   })
   const { deviceToken } = await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })
   const login = await new Client(t.app, { deviceToken }).call(identityApi.pinLogin, {
-    body: { userId, pin: '2468' },
+    body: { userId, pin: pinOf.get(userId) ?? '' },
   })
   return new Client(t.app, { token: login.token, branchId: company.branchId })
 }
@@ -818,5 +823,31 @@ describe('late, absent and commission', () => {
     // Two and a half percent of AED 2,000.
     expect([commission(late.staffId), commission(gone.staffId)]).toEqual([5_000, undefined])
     expect(draft.warnings).toContainEqual({ staffId: gone.staffId, code: 'absent_days', days: 1 })
+  })
+})
+
+describe('my own papers', () => {
+  it('names only my papers that run out within two months, and forgets one that was renewed', async () => {
+    t.clock.set('2027-03-01T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const other = await member(company, 'Omar')
+    const save = (staffId: string, kind: 'visa' | 'health_card' | 'passport', expiresOn: string) =>
+      company.owner.call(peopleApi.saveDocument, {
+        params: { id: newId() },
+        body: { staffId, kind, expiresOn },
+      })
+    await save(sara.staffId, 'visa', '2027-03-21')
+    await save(sara.staffId, 'health_card', '2027-02-27')
+    await save(sara.staffId, 'passport', '2029-01-01')
+    await save(other.staffId, 'visa', '2027-03-02')
+    const mine = () => sara.client.call(peopleApi.myPapers)
+    expect((await mine()).map((p) => [p.kind, p.daysLeft])).toEqual([
+      ['health_card', -2],
+      ['visa', 20],
+    ])
+    await save(sara.staffId, 'health_card', '2028-02-27')
+    expect((await mine()).map((p) => p.kind)).toEqual(['visa'])
+    expect(await company.owner.call(peopleApi.myPapers)).toEqual([])
   })
 })

@@ -6,7 +6,16 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Card, LinkButton, QueryView, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  Card,
+  LinkButton,
+  MoneyField,
+  QueryView,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 export default function RoomPage() {
   const { id = '' } = useParams()
@@ -46,6 +55,7 @@ function Charge({ checkId, openFils }: { checkId: string; openFils: number }) {
   const [typed, setTyped] = useState('')
   const [room, setRoom] = useState('')
   const [name, setName] = useState('')
+  const [tip, setTip] = useState<number | null>(null)
   // One number per payment, so that trying again never charges twice.
   const [chargeId, setChargeId] = useState(newId)
   const [packageId, setPackageId] = useState(newId)
@@ -57,6 +67,7 @@ function Charge({ checkId, openFils }: { checkId: string; openFils: number }) {
     refreshes,
     onDone: () => {
       setChargeId(newId())
+      setTip(null)
       toast('done', t('room.charged', { room }))
     },
   })
@@ -145,6 +156,7 @@ function Charge({ checkId, openFils }: { checkId: string; openFils: number }) {
                   })}
                 </Button>
               )}
+              <MoneyField label={t('room.tip')} value={tip} onChange={setTip} />
               <Button
                 size="lg"
                 busy={charge.isPending}
@@ -153,13 +165,19 @@ function Charge({ checkId, openFils }: { checkId: string; openFils: number }) {
                   charge.mutate(
                     {
                       params: { id: checkId },
-                      body: { paymentId: chargeId, room, guestName: guest, amountFils: openFils },
+                      body: {
+                        paymentId: chargeId,
+                        room,
+                        guestName: guest,
+                        amountFils: openFils,
+                        tipFils: tip ?? 0,
+                      },
                     },
                     { onError },
                   )
                 }
               >
-                {t('room.charge', { amount: format.money(openFils), room })}
+                {t('room.charge', { amount: format.money(openFils + (tip ?? 0)), room })}
               </Button>
               {data.stay && <p className="text-sm text-ink-soft">{t('room.sign')}</p>}
             </div>

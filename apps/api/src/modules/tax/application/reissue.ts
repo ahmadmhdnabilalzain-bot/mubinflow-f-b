@@ -1,7 +1,7 @@
 import type { Buyer, InvoiceDocument } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { loadCreditNotes, loadInvoice } from '../infrastructure/rows.ts'
+import { loadCreditNotes, loadInvoice, type Seller } from '../infrastructure/rows.ts'
 import { issueCreditNote } from './credit-note.ts'
 import { writeInvoice } from './issue-invoice.ts'
 
@@ -16,6 +16,11 @@ export async function reissueInvoice(ctx: Ctx, invoiceId: string, buyer: Buyer):
   if ((await loadCreditNotes(ctx, invoiceId)).length > 0) {
     throw conflict('already_credited', 'This invoice has refunds, so it cannot be issued again')
   }
+  const { seller } = await ctx.tx
+    .selectFrom('tax.invoice')
+    .select('seller')
+    .where('id', '=', invoiceId)
+    .executeTakeFirstOrThrow()
   await issueCreditNote(ctx, { invoiceId, reason: 'Buyer details corrected' })
   const {
     id: _i,
@@ -36,6 +41,6 @@ export async function reissueInvoice(ctx: Ctx, invoiceId: string, buyer: Buyer):
       lines: lines.map(({ netFils: _net, vatFils: _vat, ...line }) => line),
       roundingFils: totals.roundingFils,
     },
-    { invoiceId, supplyDate },
+    { invoiceId, supplyDate, entityId: (seller as Seller).entityId ?? null },
   )
 }

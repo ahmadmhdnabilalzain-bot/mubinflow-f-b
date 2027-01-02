@@ -1,7 +1,7 @@
 import type { Ctx } from '../../../platform/context.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { readSettings } from './settings.ts'
-import { loadState, sumTotals } from './state.ts'
+import { loadState, loadStates, sumTotals } from './state.ts'
 
 /** What is going on in this branch right now. */
 export async function openOrders(ctx: Ctx): Promise<{ tables: number; orders: number; openFils: number }> {
@@ -45,4 +45,73 @@ export async function lateTickets(ctx: Ctx, graceMinutes: number): Promise<{ id:
     const due = dueBy(t.firedAt as string, t.prepMinutes, lateAfterMinutes)
     return Date.parse(due) < limit ? [{ id: t.id, dueBy: due }] : []
   })
+}
+
+/** Guests served at tables in this branch, by business day. Counter sales carry no number of guests. */
+export async function coversByDay(ctx: Ctx, since: string): Promise<Map<string, number>> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select((eb) => ['businessDay', eb.fn.sum<string>('covers').as('covers')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', since)
+    .where('status', '!=', 'cancelled')
+    .where('practice', '=', false)
+    .groupBy('businessDay')
+    .execute()
+  return new Map(rows.map((r) => [r.businessDay, Number(r.covers ?? 0)]))
+}
+
+export interface ExportedOrder {
+  id: string
+  number: number
+  businessDay: string
+  channel: string
+  status: 'open' | 'closed' | 'cancelled'
+  openedAt: string
+  totalFils: number
+  lines: {
+    itemId: string | null
+    name: string
+    nameAr: string | null
+    qty: number
+    amountFils: number
+    sent: boolean
+  }[]
+}
+
+/** Orders of this branch for other software: by business days, or named ones. Practice is asked for by name. */
+export async function exportedOrders(
+  ctx: Ctx,
+  which: { from: string; to: string } | { ids: readonly string[] },
+  practice: boolean,
+): Promise<ExportedOrder[]> {
+  let query = ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .where('practice', '=', practice)
+  if ('ids' in which) {
+    if (which.ids.length === 0) return []
+    query = query.where('id', 'in', which.ids)
+  } else query = query.where('businessDay', '>=', which.from).where('businessDay', '<=', which.to)
+  const orders = await query.orderBy('openedAt').orderBy('id').limit(2000).execute()
+  return (await loadStates(ctx, orders)).map((state) => ({
+    id: state.order.id,
+    number: state.order.number,
+    businessDay: state.order.businessDay,
+    channel: state.order.channel,
+    status: state.order.status as ExportedOrder['status'],
+    openedAt: state.order.openedAt,
+    totalFils: sumTotals(state.checks).totalFils,
+    lines: state.lines
+      .filter((l) => l.state !== 'removed' && l.state !== 'cancelled')
+      .map((l) => ({
+        itemId: l.menuItemId,
+        name: l.name,
+        nameAr: l.nameAr,
+        qty: Number(l.qty),
+        amountFils: l.grossFils,
+        sent: l.state === 'sent',
+      })),
+  }))
 }

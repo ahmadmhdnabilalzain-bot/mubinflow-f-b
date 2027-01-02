@@ -291,6 +291,8 @@ export async function saveMarkdown(ctx: Ctx, input: z.output<typeof Markdown>) {
       itemTypes: [],
       branchIds: [ctx.branch],
       channels: [],
+      areaIds: null,
+      guestTags: [],
       schedule: {
         days: [],
         from: input.from,

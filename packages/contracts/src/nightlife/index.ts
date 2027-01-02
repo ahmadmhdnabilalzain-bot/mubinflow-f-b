@@ -190,7 +190,14 @@ export const DoorBoard = z.object({
   entries: z.array(ListEntry),
   refused: z.int(),
   /** Cover and ticket bills still to be paid. */
-  unpaid: z.array(z.object({ checkId: Id, name: z.string(), amountFils: Money })),
+  unpaid: z.array(
+    z.object({
+      /** A cover of people already inside, not a ticket bought ahead. */ letIn: z.boolean(),
+      checkId: Id,
+      name: z.string(),
+      amountFils: Money,
+    }),
+  ),
   minAge: z.int().nullable(),
 })
 export type DoorBoard = z.infer<typeof DoorBoard>
@@ -236,6 +243,9 @@ export const VipTable = z.object({
       promoter: z.string().nullable(),
       status: z.enum(['booked', 'seated', 'closed']),
       orderId: Id.nullable(),
+      /** Taken for this booking, and what of it has not yet paid a bill or gone back. */
+      depositFils: Money,
+      depositLeftFils: Money,
       minSpendFils: Money,
       spentFils: Money,
       remainingFils: Money,
@@ -275,6 +285,8 @@ export const Tab = z.object({
   totalFils: Money,
   openFils: Money,
   holdFils: Money,
+  /** Each time the card was held, with the code the terminal gave for it. */
+  holds: z.array(z.object({ ref: z.string(), amountFils: Money })),
   holdState: z.enum(['none', 'held', 'captured', 'released']),
   /** Spent more than the card holds. */
   overHold: z.boolean(),
@@ -323,6 +335,8 @@ export const ShishaStart = z.object({
   deposit: z
     .object({ paymentId: Id, amountFils: Money.min(100), method: z.enum(['cash', 'card']) })
     .nullish(),
+  /** The bill the pipe goes on. */
+  orderId: Id.nullish(),
 })
 export const ShishaEnd = z.object({
   /** What happens to a held deposit. */
@@ -342,6 +356,10 @@ export const ShishaSession = z.object({
   coalRounds: z.int(),
   /** Still held for this session. Zero when none. */
   depositFils: Money,
+  orderId: Id.nullable(),
+  orderNumber: z.int().nullable(),
+  /** Whether the pipe is on that bill: a session with no bill or no shisha on it has not been charged. */
+  billing: z.enum(['no_order', 'not_billed', 'billed', 'paid']),
   coalDue: z.boolean(),
   overTime: z.boolean(),
 })
@@ -422,6 +440,9 @@ export const CompLeft = z.object({
 export type CompLeft = z.infer<typeof CompLeft>
 
 export const NightReport = z.object({
+  /** Cover not yet paid for people who were let in. */
+  unpaidCoverFils: Money,
+  unpaidCoverPeople: z.int(),
   event: NightEvent,
   admitted: z.int(),
   refused: z.int(),
@@ -673,6 +694,19 @@ export const nightlifeApi = {
     params: IdParams,
     response: Ok,
   }),
+  bookingDeposit: endpoint({
+    method: 'POST',
+    path: '/nightlife/bookings/:id/deposit',
+    summary: 'Take a deposit for a VIP table',
+    ...floor,
+    params: IdParams,
+    body: z.object({
+      paymentId: Id,
+      method: z.enum(['cash', 'card', 'bank_transfer']),
+      amountFils: Money.min(100),
+    }),
+    response: Ok,
+  }),
   shortfall: endpoint({
     method: 'POST',
     path: '/nightlife/bookings/:id/shortfall',
@@ -810,6 +844,15 @@ export const nightlifeApi = {
     ...floor,
     body: ShishaStart,
     response: z.object({ id: Id }),
+  }),
+  shishaOrder: endpoint({
+    method: 'POST',
+    path: '/nightlife/shisha/:id/order',
+    summary: 'Say which bill a session goes on',
+    ...floor,
+    params: IdParams,
+    body: z.object({ orderId: Id }),
+    response: Ok,
   }),
   coalDone: endpoint({
     method: 'POST',

@@ -17,6 +17,7 @@ import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { consignedHere } from './consigned.ts'
 import { mergedInto } from './merged.ts'
 import { announceLow, defaultPlace, lockStock, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
@@ -187,9 +188,15 @@ export async function stockWorth(ctx: Ctx): Promise<number> {
     .execute()
   if (levels.length === 0) return 0
   const book = await loadBook(ctx)
+  // Less what is still a supplier's. What of theirs was used and not yet billed counts against the value, as in the
+  // books, where its cost has gone out and its bill has not come in.
+  const theirs = await consignedHere(ctx)
   return levels.reduce((sum, { ingredientId, qty }) => {
     const unit = book.unit(ingredientId)
-    return sum + (unit.missing.length === 0 ? microToFils(costOf(Number(qty), unit.cost)) : 0)
+    const own = Number(qty) - (theirs.get(ingredientId) ?? 0)
+    return (
+      sum + (unit.missing.length === 0 ? Math.sign(own) * microToFils(costOf(Math.abs(own), unit.cost)) : 0)
+    )
   }, 0)
 }
 
@@ -263,6 +270,31 @@ export async function recentUse(ctx: Ctx): Promise<Map<string, { qty: number; da
       },
     ]),
   )
+}
+
+/** What each ingredient was used, day by day, since a day: sold, prepared from, wasted and eaten by staff. */
+export async function dailyUse(
+  ctx: Ctx,
+  since: string,
+): Promise<Map<string, { firstUsed: string; usedOn: Map<string, number> }>> {
+  const rows = await ctx.tx
+    .selectFrom('stock.movement')
+    .select((eb) => ['ingredientId', 'businessDay', eb.fn.sum<string>('qty').as('qty')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', since)
+    .where('kind', 'in', ['sale', 'sale_reversed', 'production_out', 'waste', 'staff_meal'])
+    .groupBy(['ingredientId', 'businessDay'])
+    .orderBy('businessDay')
+    .execute()
+  const merged = await mergedInto(ctx)
+  const out = new Map<string, { firstUsed: string; usedOn: Map<string, number> }>()
+  for (const r of rows) {
+    const id = merged.get(r.ingredientId) ?? r.ingredientId
+    const use = out.get(id) ?? { firstUsed: r.businessDay, usedOn: new Map<string, number>() }
+    use.usedOn.set(r.businessDay, (use.usedOn.get(r.businessDay) ?? 0) - Number(r.qty))
+    out.set(id, use)
+  }
+  return out
 }
 
 export async function ingredientDetail(ctx: Ctx, id: string): Promise<IngredientDetail> {

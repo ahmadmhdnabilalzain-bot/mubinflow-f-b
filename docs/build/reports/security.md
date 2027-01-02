@@ -2,11 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, started from `claude/stage-2` and holding everything on it when this was written. The code was last
-changed in c1fc3fc; the commit after it changes only this report.
+`claude/security`, started from `claude/stage-2`, later based on `claude/stage-4` and merged with it again up to
+980f6765. The code was last changed in 4f1f3ee2; the commits after it change only this report.
+
 ## 2. What a user gets
 
-The threats, what stops them, 24 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 36 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A manager could give themselves more rights, or take over a colleague's account.
@@ -25,23 +26,42 @@ After the lead's review:
 - Incident illness details and phone numbers are encrypted.
 - A company can require two-step sign-in of everybody with office rights. Off by default, with a reminder.
 
+After joining stage 3 and stage 4 (rows 25 to 33 of the table):
+
+- The parts written before the guards existed (night life, insights, devices and the bridge, setup, segments, people,
+  supply) were read again; what was found is fixed, test first.
+- `recover()` was attacked like the other sync calls; the public pages for tracking, supplier orders and quotations and the
+  seller's support sessions were checked.
+- `nightlife.comp.token_code`: I agree it may stay readable. It is printed on a paper token, is good for one night and is
+  taken once, by staff who may give comps.
+
+What people will notice: a manager of one Branch can no longer bring in files other than staff, change alerts or
+scheduled reports, or set how orders are sent (now the owner). Importing needs a password, not a PIN. Night staff without
+guest rights see the last four digits of a phone number.
+
 ## 3. Proof
 
-On c1fc3fc:
+The last runs, each on the commit named. `stage-4` kept moving, so not every run is on the final commit.
 
 ```
-pnpm lint       Checked 992 files in 619ms. No fixes applied.
-pnpm typecheck  tsc -p packages/core && ... && tsc -p .        (no errors printed)
-pnpm db:types   Database is up to date / Wrote db-types.ts      (git status: clean)
-npx vitest run  Test Files  92 passed (92)
-                     Tests  851 passed (851)
-pnpm build      ✓ built in 716ms
-pnpm e2e        79 passed (5.0m)
-bash deploy/test.sh mubinflow:sec   12 ok lines, "All good"
-pnpm audit      2 vulnerabilities found. Severity: 1 low | 1 moderate
+on 3d625006 (with stage-4 up to 980f6765)
+  pnpm lint, typecheck   no errors
+  pnpm db:types          no change to db-types.ts
+  npx vitest run         Tests  2322 passed, 1 failed (2323)
+                         the one: the reviewed list in every-endpoint.test.ts had lost entries in a merge
+on 4f1f3ee2 (that list put right)
+  npx vitest run apps/api/test/security   Tests  66 passed (66)
+  pnpm build             built
+on b9b70c06 (before the last merge of stage-4)
+  pnpm e2e               195 passed (12.3m)
+  bash deploy/test.sh mubinflow:sec       21 ok lines, "All good"
+  pnpm audit             2 vulnerabilities found. Severity: 1 low | 1 moderate
 ```
 
-CI does not run on this branch: it runs on `main` and on pull requests, and none was opened.
+Not run on the final commit: the browser tests and the install test. CI does not run on this branch.
+
+Fixed on the way, from the joined branches: guest pages showed an error instead (the lead fixed it the same way), and the
+screen labels two browser tests looked for.
 
 ## 4. Not done
 
@@ -49,8 +69,9 @@ Nothing here is merged to `main` by this session. Open weaknesses are listed in 
 need work by somebody:
 
 - People and roles can still be changed from a venue server (design in section 7, not built, as asked).
-- Venue servers speak plain http, and there is no password reset: both are with other branches.
+- Venue servers speak plain http: that is with another branch.
 - On pages that are partly shared, the buttons are still shown to a one-Branch person; the page says why they will refuse.
+- A scheduled report's file is not limited to the person it was sent to.
 - A waste photo taken in the cloud for a venue Branch, before its record reached the venue, stays unprotected.
 - A guest who types a regular's number is counted as that regular for the hourly limit (3 open orders a number still holds).
 - Where no messaging channel is connected, consent asked on the join page stays asked.
@@ -70,6 +91,9 @@ The package is the whole system, so changes are spread. What other branches must
   and holding one makes a person subject to required two-step sign-in.
 - A venue server's writes are checked (`splitWrites`). A new `'up'` table without a Branch is refused from venues unless
   listed; a new table only the cloud writes goes in `CLOUD_WRITES`.
+- A change that is not tied to a Branch needs `wholeCompany` or a line with its reason in `every-endpoint.test.ts`.
+- `ctx.requireEverywhere`, and `heldEverywhere` moved to `platform/actor.ts`.
+- `apps/bridge/src/address.ts` and `devices/application/hardware.ts` hold the same address rule: change both.
 - `services.side`: for a query made while a request holds its transaction.
 - `protectFile` refuses published files and other people's uploads. `hasFile` is new. `?public=true` uploads need
   `catalog.manage_menu` or `identity.manage_company`.
@@ -91,6 +115,8 @@ The package is the whole system, so changes are spread. What other branches must
    table codes per Branch in 3 hours; 30 wrong PINs a day; 6 web bookings per number a day. (The 20 an hour is now a setting.)
 2. **Who must use two-step sign-in** when required: everybody holding any office right, so accountants too.
 3. **Venue server trust:** section 7.
+4. **Supplier book:** a manager of one Branch may still add and change suppliers and prices, though importing them now needs
+   all Branches. Ask for all Branches there too if supplier details should be the office's.
 
 ## 7. Design, not built: people and roles changeable in the cloud only
 

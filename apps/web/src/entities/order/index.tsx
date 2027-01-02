@@ -1,6 +1,6 @@
-import type { Allergen, SellableItem } from '@mubinflow/contracts'
+import type { Allergen } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
-import { useI18n, useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 
 /** Names of allergens and food tags in the person's language. */
@@ -28,8 +28,30 @@ export function useQtyText() {
 export function useOptionsText() {
   const localName = useLocalName()
   const t = useT('ordering')
+  return (
+    options: readonly { name: string; nameAr: string | null; qty: number; onSide?: boolean | undefined }[],
+  ) =>
+    options
+      .map((o) => {
+        const words = o.qty > 1 ? `${o.qty}× ${localName(o)}` : localName(o)
+        return o.onSide ? `${words} (${t('line.on_side')})` : words
+      })
+      .join(t('list_comma'))
+}
+
+/** The options in the other language. Empty when none of them has another word. */
+export function useOtherOptionsText() {
+  const otherName = useOtherName()
+  const t = useT('ordering')
   return (options: readonly { name: string; nameAr: string | null; qty: number }[]) =>
-    options.map((o) => (o.qty > 1 ? `${o.qty}× ${localName(o)}` : localName(o))).join(t('list_comma'))
+    options.some((o) => otherName(o))
+      ? options
+          .map((o) => {
+            const word = otherName(o) ?? o.name
+            return o.qty > 1 ? `${o.qty}× ${word}` : word
+          })
+          .join(t('list_comma'))
+      : ''
 }
 
 /** The time now, ticking, for timers on screens that stay open. */
@@ -55,17 +77,4 @@ export function useDueText() {
 export const minutesSince = (iso: string, now: number) =>
   Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000))
 
-export interface Choice {
-  optionId: string
-  qty: number
-}
-
-/** Allergens of an item with the chosen options, the same way the server works them out. */
-export function allergensOf(item: SellableItem, chosen: readonly Choice[]): Allergen[] {
-  const ids = new Set(chosen.map((c) => c.optionId))
-  const picked = item.groups.flatMap((g) => g.options).filter((o) => ids.has(o.id))
-  const removed = new Set(picked.flatMap((o) => o.removesAllergens))
-  return [
-    ...new Set([...item.allergens.filter((a) => !removed.has(a)), ...picked.flatMap((o) => o.addsAllergens)]),
-  ]
-}
+export { allergensOf, type Choice } from './allergens.ts'

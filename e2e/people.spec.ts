@@ -219,6 +219,8 @@ const clockScreen = async (page: Page, browser: Browser, branchId: string, baseU
   await door.goto('/device')
   await door.getByLabel('Pairing code').fill(pairingCode)
   await door.getByRole('button', { name: 'Connect' }).click()
+  // Leaving the page earlier would break off the connecting.
+  await expect(door.getByRole('button', { name: 'Sara' })).toBeVisible()
   await door.goto('/clock')
   return door
 }
@@ -480,6 +482,61 @@ test('the manager accepts suggested shifts, and nothing is planned before that',
   await expect(page.getByText(/shifts? not published/)).toHaveCount(0)
   await panel.getByRole('button', { name: /^Plan \d+ shifts?$/ }).click()
   await expect(page.getByText(/shifts not published$/)).toBeVisible()
+})
+
+test('a cook reads the own page in Hindi, and the choice is kept for them only', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await api(page.request, peopleApi.saveDocument, {
+    params: { id: crypto.randomUUID() },
+    body: { staffId: sara.staffId, kind: 'health_card', expiresOn: day(20) },
+  })
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await expect(phone.getByRole('heading', { name: 'Papers running out' })).toBeVisible()
+  await expect(phone.locator('link[rel="manifest"]')).toHaveAttribute('href', '/my.webmanifest')
+  await phone.getByLabel('Language').selectOption('hi')
+  await expect(phone.getByRole('heading', { name: 'मेरा काम' })).toBeVisible()
+  await expect(phone.getByText('ब्रांच के टिल या टैबलेट पर हाज़िरी लगाएँ।')).toBeVisible()
+  await expect(phone.getByText('हेल्थ कार्ड')).toBeVisible()
+  await phone.reload()
+  await expect(phone.getByRole('heading', { name: 'मेरा काम' })).toBeVisible()
+  await expectGoodPage(phone)
+
+  // Urdu runs from right to left.
+  await phone.getByRole('combobox').selectOption('ur')
+  await expect(phone.locator('html')).toHaveAttribute('dir', 'rtl')
+  await expect(phone.getByRole('heading', { name: 'میرا کام' })).toBeVisible()
+  await expectGoodPage(phone)
+  // Leaving the page gives the screen back its own language.
+  await phone.getByRole('link', { name: 'مینو پر واپس' }).click()
+  await expect(phone.locator('html')).toHaveAttribute('lang', 'en')
+})
+
+test('clocking by phone works at the branch and is refused away from it', async ({ page, browser }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  await api(page.request, peopleApi.saveAttendanceSettings, {
+    body: { phoneAllowed: true, latitude: 25.08, longitude: 55.14, radiusMetres: 150 },
+    branchId: company.branchId,
+  })
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    permissions: ['geolocation'],
+    geolocation: { latitude: 25.2, longitude: 55.27 },
+  })
+  const phone = await context.newPage()
+  await signIn(phone, sara.email)
+  await phone.goto('/my')
+  await phone.getByRole('button', { name: 'Clock in' }).click()
+  await expect(phone.getByRole('alert')).toContainText('too far')
+  await context.setGeolocation({ latitude: 25.0801, longitude: 55.1401 })
+  await phone.getByRole('button', { name: 'Clock in' }).click()
+  await expect(phone.getByText(/^Clocked in since/)).toBeVisible()
 })
 
 const PAGES = [

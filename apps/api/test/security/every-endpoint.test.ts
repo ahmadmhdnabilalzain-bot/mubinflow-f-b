@@ -14,6 +14,18 @@ import { seedMenu } from '../menu-fixture.ts'
 /** Addresses with no contract, each with what guards it. A new one fails this file until it is listed here. */
 const WITHOUT_CONTRACT = [
   'GET /api/health', // says nothing about anybody
+  // The public API: an API key with its scope, see public-api.test.ts. The description is for anybody.
+  'GET /api/v1',
+  'GET /api/v1/openapi.json',
+  'GET /api/v1/menu',
+  'PUT /api/v1/menu/items/:id/availability',
+  'GET /api/v1/orders',
+  'GET /api/v1/orders/:id',
+  'POST /api/v1/orders',
+  'GET /api/v1/invoices',
+  'GET /api/v1/payments',
+  'GET /api/v1/stock',
+  'GET /api/v1/guests',
   'GET /api/ready',
   'GET /api/openapi.json', // the list of operations, which the product publishes
   'POST /api/files', // signed in, see files.test.ts
@@ -39,6 +51,9 @@ const WITHOUT_CONTRACT = [
   'POST /api/inbox/whatsapp/:id', // signed by Meta
   'POST /api/inbox/phone/:id', // signed by the phone system
   'POST /api/channels/webhook/:appId', // signed by the delivery app
+  'GET /api/guest/app/:branchId/manifest.webmanifest', // public, as the shop page itself
+  'GET /api/guest/app/:branchId/icon-:size.png', // public, as the shop page itself
+  'POST /api/reservations/channel/:channelId/:operation', // signed by the booking site
   'GET /api/library/pictures/:key', // drawings that are the same for everybody
   'GET /api/operator/export', // signed in with its permission, never for support
 ]
@@ -121,7 +136,7 @@ async function someone(permissions: string[], branchId: string | null) {
   const email = `${roleId}@example.com`
   await mine.owner.call(identityApi.createUser, {
     body: {
-      name: 'Somebody',
+      name: `Somebody ${roleId}`,
       email,
       password: 'correct horse battery',
       roles: [{ branchId, builtinRole: null, roleId }],
@@ -277,5 +292,113 @@ describe('every table', () => {
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
     ])
+  })
+})
+
+/**
+ * Changes that are not tied to one branch and do not ask for the right in all of them, each group with what keeps
+ * somebody with one branch out of the others. A new one fails this test until somebody has looked at it: give it
+ * wholeCompany in its contract, or list it here with its reason.
+ */
+const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
+  'the guest book is one for the company, and serving a guest is work of every branch': [
+    'POST /guests',
+    'PUT /guests/:id',
+    'PUT /guests/:id/allergies',
+    'PUT /guests/:id/marketing',
+    'PUT /guests/:id/status',
+    'POST /guests/slipping/:id',
+    'POST /guests/credit',
+    'POST /guests/credit/check',
+    'POST /guests/segments/count',
+    'POST /guests/feedback/:id',
+  ],
+  'the use case checks the branch of the person or record': [
+    'POST /identity/users',
+    'PUT /identity/users/:id',
+    'PUT /identity/roles/:id',
+    'PUT /inbox/accounts/:branchId',
+    'DELETE /inbox/accounts/:branchId/:channel',
+    'POST /ledger/accounts',
+    'POST /ledger/journal',
+    'POST /ledger/journal/:id/reverse',
+    'PUT /ledger/lock',
+    'POST /ledger/expenses',
+    'POST /ledger/expenses/:id/cancel',
+    'POST /ledger/recurring',
+    'POST /ledger/recurring/:id/stop',
+    'POST /ledger/transfers',
+    'POST /ledger/payments',
+    'POST /ledger/cheques',
+    'POST /ledger/cheques/:id/:action',
+    'POST /ledger/bank/import',
+    'POST /ledger/bank/:id/match',
+    'DELETE /ledger/bank/:id/match',
+    'PUT /ledger/settings',
+    'PUT /ledger/budget',
+    'PUT /people/announcements/:id',
+    'POST /people/announcements/:id/withdraw',
+    'POST /people/training',
+    'PUT /people/staff/:id',
+    'POST /people/staff/:id/sensitive',
+    'POST /people/staff/:id/pay',
+    'PUT /people/staff/:id/bank',
+    'PUT /people/documents/:id',
+    'DELETE /people/documents/:id',
+    'POST /people/staff/:id/leave-company',
+    'POST /people/leave',
+    'POST /people/leave/:id/decide',
+    'POST /people/leave/adjustments',
+    'PUT /people/holidays/:year',
+    'POST /people/payrolls',
+    'POST /people/payrolls/:id/approve',
+    'POST /people/payrolls/:id/paid',
+    'POST /people/payrolls/:id/wage-file',
+    'POST /people/adjustments',
+    'DELETE /people/adjustments/:id',
+    'POST /people/advances',
+    'PUT /people/payroll-settings',
+    'POST /tax/vat-returns',
+    'POST /identity/users/:id/reset-two-step',
+    'POST /ledger/assets',
+    'POST /ledger/assets/:id/dispose',
+    'PUT /ledger/house-accounts/:id',
+    'POST /ledger/house-accounts/:id/charges',
+    'POST /ledger/house-accounts/:id/receipts',
+    'POST /ledger/house-accounts/:id/reminders',
+    'POST /ledger/instalments/:id/pay',
+    'POST /ledger/loans',
+    'POST /ledger/loans/:id/settle',
+  ],
+  'one’s own records': [
+    'POST /people/me/announcements/:id/read',
+    'POST /people/me/swaps',
+    'POST /people/me/swaps/:id',
+    'POST /people/me/corrections',
+    'POST /people/me/leave',
+    'POST /people/me/leave/:id/cancel',
+  ],
+  'works something out and saves nothing': [
+    'POST /library/photos/match',
+    'POST /library/plan',
+    'POST /library/prefill',
+    'POST /library/photos/prepare', // makes a new picture beside the old one
+    'POST /stock/costing/preview',
+  ],
+  'a printed code stands for the same product everywhere, and is learned while counting': [
+    'PUT /stock/barcodes/:code',
+  ],
+  'a supplier book shared by all, kept day to day by branch managers': [
+    'PUT /purchasing/suppliers/:id',
+    'POST /purchasing/suppliers/:id/prices',
+  ],
+}
+
+describe('a change that is not tied to a branch', () => {
+  it('asks for the right in all of them, or is known to be safe without', () => {
+    const open = permitted
+      .filter((e) => e.method !== 'GET' && e.scope !== 'branch' && !e.wholeCompany)
+      .map(named)
+    expect([...new Set(open)].sort()).toEqual(Object.values(ONE_BRANCH_MAY_CALL).flat().sort())
   })
 })

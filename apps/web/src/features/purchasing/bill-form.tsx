@@ -1,4 +1,4 @@
-import { EXPENSE_ACCOUNTS, purchasingApi, type Receipt, type ResponseOf } from '@mubinflow/contracts'
+import { EXPENSE_ACCOUNTS, purchasingApi, type Receipt } from '@mubinflow/contracts'
 import { localDate, newId, type PrintedTotals, totalsGap } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -8,6 +8,7 @@ import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, IconButton, SelectField, TextField, Toggle, useErrorText, useToast } from '@/shared/ui'
+import { PriceWarning } from './price-warning.tsx'
 
 const WRITE_OFF_YEARS = [1, 3, 5, 10] as const
 
@@ -27,6 +28,8 @@ export interface BillFormLine {
   writeOffMonths: number
   /** The line of the draft this came from. */
   readLine: number | null
+  /** Pays for goods already here on consignment. */
+  consigned: boolean
 }
 export const blankBillLine = (): BillFormLine => ({
   key: newId(),
@@ -41,15 +44,16 @@ export const blankBillLine = (): BillFormLine => ({
   receiptLineId: null,
   writeOffMonths: 60,
   readLine: null,
+  consigned: false,
 })
 /** 5% of the amount, as a starting point that can be changed to what the bill says. */
-const vatOf = (net: string) => {
+export const vatOf = (net: string) => {
   const fils = parseMoney(net)
   return fils === null ? '' : (Math.round(fils * 0.05) / 100).toFixed(2)
 }
 
 export interface BillStart {
-  draftId: string
+  draftId?: string
   supplierId: string
   number: string
   date: string
@@ -58,26 +62,12 @@ export interface BillStart {
   printed: PrintedTotals
 }
 
-export type EInvoiceStart = ResponseOf<typeof purchasingApi.einvoiceDraft>
-
-const fromEInvoice = (draft: EInvoiceStart): BillFormLine[] =>
-  draft.lines.map((l) => ({
-    ...blankBillLine(),
-    account: 'other',
-    description: l.description,
-    net: (l.netFils / 100).toFixed(2),
-    vat: (l.vatFils / 100).toFixed(2),
-    vatTyped: true,
-  }))
-
 export function BillForm({
-  einvoice,
   initial,
   onSaved,
   onSupplier,
 }: {
   /** A received e-invoice to start from. */
-  einvoice?: EInvoiceStart
   /** What was read from a picture, for a person to check. */
   initial?: BillStart
   onSaved: () => void
@@ -93,18 +83,16 @@ export function BillForm({
   const suppliers = useApi(purchasingApi.suppliers)
   const buy = useApi(purchasingApi.ingredients)
   const receipts = useApi(purchasingApi.receipts)
-  const [supplierId, setSupplier] = useState(initial?.supplierId ?? einvoice?.supplierId ?? '')
-  const [number, setNumber] = useState(initial?.number ?? einvoice?.number ?? '')
-  const [date, setDate] = useState(() => initial?.date || einvoice?.date || localDate(new Date()))
+  const [supplierId, setSupplier] = useState(initial?.supplierId ?? '')
+  const [number, setNumber] = useState(initial?.number ?? '')
+  const [date, setDate] = useState(() => initial?.date || localDate(new Date()))
   const [file, setFile] = useState<File | null>(null)
   // Deliveries already joined to a line show as ticked.
   const [picked, setChosen] = useState<string[]>([])
   const [receiveNow, setReceiveNow] = useState(false)
   // The supplier charged no VAT and the business declares it.
   const [reverseCharge, setReverseCharge] = useState<'' | 'goods_import' | 'services'>('')
-  const [lines, setLines] = useState<BillFormLine[]>(
-    () => initial?.lines ?? (einvoice ? fromEInvoice(einvoice) : [blankBillLine()]),
-  )
+  const [lines, setLines] = useState<BillFormLine[]>(() => initial?.lines ?? [blankBillLine()])
   const save = useAction(purchasingApi.postBill, {
     refreshes: [purchasingApi.bills, purchasingApi.receipts, purchasingApi.billDrafts],
     onDone: () => {
@@ -130,7 +118,7 @@ export function BillForm({
       return [
         ...rest,
         ...receipt.lines
-          .filter((l) => l.packs > 0)
+          .filter((l) => l.packs > 0 && !l.consigned)
           .map((l) => {
             const net = (l.valueFils / 100).toFixed(2)
             return {
@@ -165,6 +153,7 @@ export function BillForm({
         receiptLineId: l.receiptLineId,
         writeOffMonths: l.account === 'equipment' ? l.writeOffMonths : null,
         readLine: l.readLine,
+        consigned: l.consigned,
       },
     ]
   })
@@ -182,7 +171,6 @@ export function BillForm({
         lines: ready,
         reverseCharge: reverseCharge || null,
         draftId: initial?.draftId ?? null,
-        einvoiceId: einvoice?.einvoiceId ?? null,
       },
     })
   }
@@ -194,12 +182,6 @@ export function BillForm({
           {errorText(save.error)}
         </p>
       )}
-      {einvoice && (
-        <p className="rounded-card bg-info-soft p-3">
-          {t('bills.from_einvoice', { name: einvoice.supplierName, total: format.money(einvoice.totalFils) })}
-          {einvoice.supplierId ? '' : ` ${t('bills.choose_supplier', { trn: einvoice.supplierTrn ?? '' })}`}
-        </p>
-      )}
       <SelectField
         label={t('suppliers.one')}
         value={supplierId}
@@ -207,8 +189,7 @@ export function BillForm({
           if (onSupplier) return onSupplier(e.target.value)
           setSupplier(e.target.value)
           setChosen([])
-          // What an e-invoice says stays, whoever the supplier turns out to be.
-          if (!einvoice) setLines([blankBillLine()])
+          setLines([blankBillLine()])
         }}
         placeholder={t('choose')}
         options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: name(s) }))}
@@ -350,6 +331,9 @@ export function BillForm({
                 />
               )}
             </div>
+            {line.account === 'stock' && item && (
+              <PriceWarning ingredientId={item.id} baseUnit={item.baseUnit} qty={line.qty} net={line.net} />
+            )}
             <Toggle
               label={t('bills.claim_line')}
               checked={line.claimVat}

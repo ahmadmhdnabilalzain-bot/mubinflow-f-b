@@ -2,6 +2,7 @@ import {
   hotelApi,
   identityApi,
   inboxApi,
+  ledgerApi,
   orderingApi,
   paymentsApi,
   type VenueType,
@@ -47,8 +48,15 @@ async function goodEverywhere(page: Page, path: string, heading: { en: string; a
 
 test('a hotel outlet signs a bill to a room, with the package first', async ({ page }) => {
   const { company, menu } = await venue(page, ['hotel_outlet'])
+  const accountId = crypto.randomUUID()
+  await api(page.request, ledgerApi.saveHouseAccount, {
+    params: { id: accountId },
+    body: { name: 'Marina Hotel', limitFils: null, termsDays: 30, blocked: false },
+  })
   await page.goto('/hotel')
   await page.getByLabel('Hotel system', { exact: true }).selectOption('test')
+  await page.getByLabel("The hotel's account").selectOption(accountId)
+  await expect(page.getByText('Saved').first()).toBeVisible()
   await button(page, 'Add package').click()
   await page.getByLabel('Code').fill('BB')
   await page.getByLabel('Name in English').fill('Breakfast')
@@ -72,6 +80,12 @@ test('a hotel outlet signs a bill to a room, with the package first', async ({ p
 
   await page.goto('/hotel')
   await expect(page.getByRole('row', { name: /104.*At the hotel/ })).toBeVisible()
+  // The package and the room charge are both on the hotel's statement of the month.
+  await page.goto(`/print/statement/${accountId}`)
+  const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 7)
+  await page.getByLabel('Month').fill(month)
+  await expect(page.getByLabel('From')).toHaveValue(`${month}-01`)
+  await expect(page.getByRole('article')).toContainText('45.00')
   await goodEverywhere(page, '/hotel', { en: 'Room charges', ar: 'قيود الغرف' })
 })
 
@@ -109,6 +123,7 @@ test('a caterer quotes an inquiry, takes a deposit and gets its invoice', async 
   await page.getByLabel('Occasion').fill('Wedding')
   await page.getByLabel('How many people').fill('80')
   await page.getByLabel('Client', { exact: true }).fill('Haddad family')
+  await page.getByLabel('Client’s emirate').selectOption('DXB')
   await button(page, 'Save').click()
   await expect(page.getByRole('heading', { name: 'Wedding' })).toBeVisible()
 
@@ -125,6 +140,11 @@ test('a caterer quotes an inquiry, takes a deposit and gets its invoice', async 
   await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('4800.00')
   await button(page, 'Take AED\u00a04,800.00 and issue invoice').click()
   await expect(page.getByText('Invoiced AED\u00a04,800.00 · still to pay AED\u00a04,800.00')).toBeVisible()
+  const here = page.url()
+  await page.getByRole('link', { name: 'Invoice', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Invoice/ }).first()).toBeVisible()
+  await expect(page.getByRole('cell', { name: /Deposit: Buffet dinner/ })).toBeVisible()
+  await page.goto(here)
   await button(page, 'Fill from quotation').click()
   await expect(page.getByText('80 × Buffet dinner')).toBeVisible()
   await expect(page.getByText('Without VAT')).toBeVisible()

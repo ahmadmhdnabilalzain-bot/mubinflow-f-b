@@ -15,7 +15,7 @@ Staff files, training, rota, attendance, leave, payroll, the bank's wage file, a
 | Payroll: draft, what changed, approve, lock, wage file, payslips, advances, end of service | Team, Payroll |
 | Sales per person and hour, labour cost per day | Team, Performance |
 | Checklists with photos | Team, Checklists |
-| A person's own shifts, hours, leave and payslips | `/my` |
+| A person's own shifts, swaps, hours, leave, payslips and papers running out, as a phone app in nine languages | `/my`, `/clock`, payslip |
 
 Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `holidays.ts`.
 
@@ -33,6 +33,8 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - A training record is a staff document of kind food training with its course and provider.
 - Health cards and training reach compliance by themselves (`people.certificates_changed`, `certificatesOfBranch`).
 
+- Staff screens (`/my`, `/clock`, the payslip) can be read in nine languages. The choice is kept on the device for each person. Texts are in `shared/i18n/staff/<language>.json`, and what is missing shows in English. A new text on these screens goes into all seven files (`staff.test.ts`).
+
 ## With a server in the venue
 
 - Rota, clocking, corrections, leave, checklists and announcements work there without internet. Staff and training pages are read-only there and say so.
@@ -47,7 +49,7 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - A venue does not see shifts of other branches, so its 48 hour and rest day warnings count its own only.
 - The suggested rota follows guests only for waiters and cooks. Other jobs follow the numbers typed under staffing.
 - The suggestion has no sales history before this version: payments recorded earlier carry no hour.
-- Screens are in English and Arabic. Announcements may be written in seven more languages; the buttons around them stay in the screen's language.
+- **Not checked by a person:** the Hindi, Urdu, Bengali, Filipino, Malayalam, Nepali and Tamil texts (`apps/web/src/shared/i18n/staff/`) are machine-made. Holiday names and what a person types stay as written. Sign-in, the manager screens and alerts are English and Arabic only.
 - A scan of a health card stays in the staff file: compliance shows the dates only.
 - To confirm with a labour adviser: deduction limits, probation, parental and bereavement days (not in `docs/research`), and the 2027 holiday and Ramadan dates (estimates until the company confirms them).
 - National pension rates are settings. The wage file layout should be tried with the company's bank.

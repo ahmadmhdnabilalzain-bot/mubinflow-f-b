@@ -27,7 +27,7 @@ import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
-import { about, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
+import { about, areaOf, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
   assertUnpaid,
   discountRules,
@@ -107,13 +107,19 @@ export async function priceLines(
   const guest = await guestOf(ctx, order)
   const avoids = [...new Set([...(guest?.avoids ?? []), ...(options.alsoAvoids ?? [])])]
   let requests = inputs.map(requestOf)
-  let resolved = await resolveLines(ctx, { channel, lines: requests })
+  // Some prices belong to a part of the room or to a group of guests.
+  const who = {
+    channel,
+    areaId: await areaOf(ctx, await tableIdsOf(ctx, order.id)),
+    guestTags: guest?.tags,
+  }
+  let resolved = await resolveLines(ctx, { ...who, lines: requests })
   if (avoids.length > 0) {
     requests = requests.map((r, i) => {
       const line = resolved[i]
       return line ? withWishes(r, line, avoids) : r
     })
-    resolved = await resolveLines(ctx, { channel, lines: requests })
+    resolved = await resolveLines(ctx, { ...who, lines: requests })
   }
   const known = knownAllergies(order, [
     ...(guest?.allergies.map((a) => a.allergen) ?? []),
@@ -502,6 +508,8 @@ export async function voidSent(
   order: OrderRow,
   lines: readonly LineRow[],
   input: { reason: string; made: boolean },
+  /** The sent line a part was split off from, when only part of it is cancelled. */
+  sentAsLineId?: string,
 ): Promise<void> {
   if (lines.length === 0) return
   const state = await loadState(ctx, order)
@@ -559,6 +567,7 @@ export async function voidSent(
       await announce(ctx, order, 'ordering.line_voided', {
         ...about(order, tables),
         line: item,
+        ...(sentAsLineId ? { sentAsLineId } : {}),
         made: input.made,
         reason: input.reason,
         valueFils: i === 0 ? value : 0,
@@ -602,7 +611,7 @@ export async function cancelLine(
   }
   await resetSplit(ctx, state)
   const target = input.qty !== undefined && input.qty < line.qty ? await splitOff(ctx, line, input.qty) : line
-  await voidSent(ctx, order, [target], input)
+  await voidSent(ctx, order, [target], input, target === line ? undefined : line.id)
   await touched(ctx, order.id)
   return order.id
 }
@@ -614,8 +623,8 @@ async function orderAgain(
   round: readonly LineRow[],
   allergy: (line: LineRow) => { confirmAllergy: boolean; sawAllergens?: string[] | undefined },
 ): Promise<void> {
-  const chosen = (list: { optionId: string | null; qty: number }[]) =>
-    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
+  const chosen = (list: { optionId: string | null; qty: number; onSide?: boolean }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty, onSide: o.onSide }] : []))
   const inputs = round.map((line) =>
     OrderLineInput.parse({
       menuItemId: line.menuItemId,
@@ -646,6 +655,7 @@ export async function repeatLastVisit(ctx: Ctx, order: OrderRow, confirmAllergy:
         .select('o.id')
         .where('o.branchId', '=', ctx.branch)
         .where('o.guestId', '=', order.guestId)
+        .where('o.practice', '=', false)
         .where('o.id', '!=', order.id)
         .where('l.state', '=', 'sent')
         .where('l.sentAt', 'is not', null)

@@ -24,6 +24,10 @@ test('an owner takes dishes from the library, prices them and gets a menu with r
   await page.goto('/')
   await openFromMenu(page, 'Menu', 'Dish library')
 
+  // A company without the licences is not offered those courses at all.
+  await expect(page.getByRole('button', { name: 'Hot drinks', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Shisha', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Bar', exact: true })).toHaveCount(0)
   const search = page.getByLabel('Search dishes and drinks')
   // Typed as people type: a spelling of their own, and Arabic.
   await search.fill('humus')

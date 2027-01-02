@@ -18,6 +18,11 @@ export interface Doc {
   /** On a kitchen ticket: the cancellations it already left out, so no slip follows for them. */
   cancelledSeen?: string[]
   openDrawer?: boolean
+  /** Of a kitchen ticket: its dishes and the allergies it warned of, to print it again as things stand. */
+  lineIds?: string[]
+  allergies?: string[]
+  /** A code that stands at {secret} in the rows, sealed, and until when it may be printed. */
+  sealed?: { value: string; until: string }
 }
 
 export interface NewJob {
@@ -35,6 +40,13 @@ export interface NewJob {
 /** Puts something in the queue of a bridge. Returns its id, also when it was queued before. */
 export async function queue(ctx: Ctx, job: NewJob): Promise<string> {
   const id = ctx.newId()
+  const to = await ctx.tx
+    .selectFrom('devices.peripheral')
+    .select(['kind', 'connection'])
+    .where('id', '=', job.peripheralId)
+    .executeTakeFirst()
+  // A practice printer has no hardware: the page counts as out at once and can be looked at on screen.
+  const practice = to?.kind === 'printer' && to.connection === 'test'
   const inserted = await ctx.tx
     .insertInto('devices.job')
     .values({
@@ -50,6 +62,7 @@ export async function queue(ctx: Ctx, job: NewJob): Promise<string> {
       amountFils: job.amountFils ?? null,
       copy: job.copy ?? false,
       queuedAt: ctx.now.toISOString(),
+      ...(practice ? { state: 'done' as const, finishedAt: ctx.now.toISOString() } : {}),
     })
     .onConflict((c) => c.doNothing())
     .returning('id')
@@ -149,7 +162,7 @@ export async function jobView(ctx: Ctx, id: string): Promise<PrintJob & { grams:
 }
 
 /** What is added above the rows when a page is a copy or came out of another printer. */
-export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
+export async function rowsToPrint(ctx: Ctx, job: JobRow, reveal = false): Promise<Row[]> {
   const doc = job.doc as Doc | null
   if (!doc?.rows) return []
   const mark: Row[] = []
@@ -172,14 +185,23 @@ export async function rowsToPrint(ctx: Ctx, job: JobRow): Promise<Row[]> {
       space,
     )
   }
-  return [...mark, ...doc.rows]
+  return [...mark, ...(await filled(ctx, doc, reveal))]
+}
+
+/** The rows with the sealed code in its place. Only paper gets it, and only while it may still be given out. */
+async function filled(ctx: Ctx, doc: Doc, reveal: boolean): Promise<Row[]> {
+  const rows = doc.rows ?? []
+  if (!doc.sealed) return rows
+  const open = reveal && doc.sealed.until > ctx.now.toISOString()
+  const [value] = open ? await ctx.unseal([doc.sealed.value]) : []
+  return JSON.parse(JSON.stringify(rows).replaceAll('{secret}', value ?? '••••')) as Row[]
 }
 
 /**
  * Tries again. What may have come out already is printed as a copy, so that nobody cooks or pays twice. A job that
  * never printed moves, one that did stays as it was and a new one is made.
  */
-export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) {
+export async function retryJob(ctx: Ctx, id: string, printerId?: string | null, fresh?: Doc) {
   await ctx.lock(`devices.job:${id}`)
   const job = await ownJob(ctx, id)
   // A drawer is opened with a reason that is written down, never by trying an old job again.
@@ -206,7 +228,7 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
         attempt: job.attempt + 1,
         queuedAt: ctx.now.toISOString(),
         // Only the first try opens the drawer: it was written down for that moment.
-        ...(job.doc ? { doc: json({ ...(job.doc as Doc), openDrawer: false }) } : {}),
+        ...(job.doc ? { doc: json({ ...(fresh ?? (job.doc as Doc)), openDrawer: false }) } : {}),
       })
       .where('id', '=', id)
       .execute()
@@ -218,7 +240,7 @@ export async function retryJob(ctx: Ctx, id: string, printerId?: string | null) 
     peripheralId: target.id,
     kind: job.kind as JobKind,
     title: job.title,
-    doc: { ...(job.doc as Doc), openDrawer: false },
+    doc: { ...(fresh ?? (job.doc as Doc)), openDrawer: false },
     refId: job.refId,
     copy: true,
   })

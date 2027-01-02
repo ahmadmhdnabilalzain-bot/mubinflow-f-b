@@ -1,9 +1,11 @@
 import type { Allergen, Check, KitchenState, Order, OrderLine } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
+import { depositLeftFor } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
-import { guestOf, tableNames } from './shared.ts'
+import { billLines } from './lines-of-check.ts'
+import { areaOf, guestOf, tableNames } from './shared.ts'
 import {
   billable,
   discountRules,
@@ -15,6 +17,7 @@ import {
   sumTotals,
   visibleChecksOf,
 } from './state.ts'
+import { unsentOf } from './unsent.ts'
 
 /** What the kitchen has done with each line of an order. */
 async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, KitchenState | null>> {
@@ -34,23 +37,13 @@ async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, Kit
 }
 
 function checkView(state: OrderState, check: OrderState['checks'][number]): Check {
-  const byId = new Map(state.lines.map((l) => [l.id, l]))
   return {
     id: check.row.id,
     number: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
     rest: check.row.rest,
-    lines: check.lines.map((l) => ({
-      lineId: l.lineId,
-      name: l.name,
-      nameAr: l.nameAr,
-      qty: l.qty,
-      soldBy: (byId.get(l.lineId)?.soldBy ?? 'portion') as Check['lines'][number]['soldBy'],
-      grossFils: l.grossFils,
-      discountFils: l.discountFils,
-      amountFils: l.amountFils,
-      options: l.options,
-    })),
+    reopened: check.row.status === 'open' && check.row.reopenedInvoiceId !== null,
+    lines: billLines(state, check),
     totals: check.totals,
     paidFils: check.paidFils,
     openFils: check.openFils,
@@ -72,6 +65,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const state = await loadState(ctx, row)
   const guest = await guestOf(ctx, row)
   const names = await tableNames(ctx)
+  const depositFils = await depositLeftFor(ctx, orderId)
   const kitchen = await kitchenStates(ctx, orderId)
   const allergies = knownAllergies(row, guest?.allergies.map((a) => a.allergen) ?? [])
   const rules = discountRules(state.discounts)
@@ -141,7 +135,11 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     status: row.status,
     tableIds: state.tableIds,
     tableNames: names(state.tableIds),
+    areaId: (await areaOf(ctx, state.tableIds)) ?? null,
     covers: row.covers,
+    handover: row.handover as Order['handover'],
+    car: row.car,
+    carHereAt: row.carHereAt,
     customerName: row.customerName,
     phone: row.phone,
     address: row.address,
@@ -156,8 +154,11 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     closedAt: row.closedAt,
     billAskedAt: row.billAskedAt,
     payBy: row.status === 'open' ? row.payBy : null,
+    unsent: row.status === 'open' ? ((await unsentOf(ctx, [orderId])).get(orderId) ?? []) : [],
     changedAfterBill: row.changedAfterBill,
     idCheckedAge: row.idCheckedAge,
+    depositFils,
+    leaveBy: row.leaveBy,
     lines,
     discounts: state.discounts.map((d) => ({
       id: d.id,

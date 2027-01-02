@@ -18,8 +18,9 @@ import { call, useAction } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { hasTables } from '@/shared/lib/route'
-import { IconButton } from '@/shared/ui'
+import { HelpButton, IconButton } from '@/shared/ui'
 import { CallBell } from './call-bell.tsx'
+import { useIdleLock } from './use-idle-lock.ts'
 
 const tab = ({ isActive }: { isActive: boolean }) =>
   cx(
@@ -49,6 +50,7 @@ export function PosHeader({
     hasNightlife && branch.venueTypes.some((v) => ['bar', 'nightclub', 'lounge', 'shisha'].includes(v))
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
+  useIdleLock()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
   const switchLanguage = () => {
     const next = lang === 'ar' ? 'en' : 'ar'
@@ -109,6 +111,7 @@ export function PosHeader({
       </h1>
       {can('ordering.take_orders') && <CallBell />}
       {children}
+      <HelpButton size="lg" />
       <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
         {can('ordering.take_orders') && (

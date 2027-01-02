@@ -24,8 +24,10 @@ export const setPushTransport = (services: Services, transport: PushTransport) =
   transports.set(services, transport)
 }
 const overTheWire: PushTransport = async (endpoint, headers, body) =>
-  (await callOutside(endpoint, { method: 'POST', headers, body })).status
+  (await callOutside(endpoint, { method: 'POST', headers, body, timeoutMs: PUSH_WAIT_MS })).status
 
+// A push service answers at once. An address that only keeps the line open must not hold the others up.
+const PUSH_WAIT_MS = 5_000
 const MOST_TRIES = 4
 const STALE_MS = 10 * 60_000
 
@@ -248,6 +250,30 @@ export async function deliverNextNotice(services: Services): Promise<boolean> {
     } else await finish({ status: 'failed', attempts, problem })
   }
   return true
+}
+
+/** One push message to one subscribed browser, with this server's keys. Returns the push service's status. */
+export async function sendPush(
+  services: Services,
+  subscription: { endpoint: string; keys: { p256dh: string; auth: string } },
+  message: { title: string; body: string; url: string },
+): Promise<number> {
+  const keys = await serverKeys(services)
+  return (transports.get(services) ?? overTheWire)(
+    subscription.endpoint,
+    {
+      authorization: vapidAuthorization(
+        subscription.endpoint,
+        keys,
+        services.config.publicUrl,
+        services.clock.now(),
+      ),
+      'content-encoding': 'aes128gcm',
+      'content-type': 'application/octet-stream',
+      ttl: '43200',
+    },
+    encryptPush(Buffer.from(JSON.stringify(message)), subscription.keys),
+  )
 }
 
 /** Sends what waits, on the one server that sends: the cloud, or a venue that has none. */

@@ -2,118 +2,84 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `e40fc6b`, based on `claude/stage-4` (`cfd884f`). Only this report comes after it.
+`claude/supply-rest`, code at `8faccc99`, with `claude/stage-4` merged at `1da2071b`. Only this report comes after it. `stage-4` has since moved to `4199c6a4`, which was not tested here.
 
 ## 2. What a user can now do
 
-- Send a purchase order by email or WhatsApp with one tap and see what happened to it: sent, delivered, read, opened, confirmed. The supplier confirms from a link. Without any connection, "Open in WhatsApp" opens a ready message on the person's own phone.
-- Photograph a supplier bill or pick a PDF, check what was read beside the paper, and save it. Lines are joined to ingredients and deliveries, corrections are remembered per supplier, totals that do not add up are shown and left to the person.
-- Receive perishable food with no batch code or date and still be able to recall it. Expired goods need a written reason.
-- Refuse all or part of a transfer with a reason and pictures; the sending branch is told and sees them.
-- Hear at once when an ingredient falls under its level (one message when a sale takes several under), and get one list per branch at 09:00 of everything still to order.
-- Have a manager's PIN asked for a bill more than a chosen percentage above the ordered price. Off until the company sets it.
-- Decide, on one screen, between two versions of a recipe or ingredient changed on both servers, and join two ingredients that are one.
-- Buy equipment on a supplier bill and have it written off month by month; a credit reduces what is left.
-- Receive something else in place of an ordered item against that line.
-- Have an order repeat on chosen weekdays; it is made at 06:00 and a person sends it.
-- Move stock between store rooms, close an order that arrived short, open waste and delivery photos, see what a bill asks above the order price. The suggested supplier is now the cheapest, and the order page says why.
-- The weighted average no longer depends on whether the bill or the delivery reaches the cloud first. Rule and examples: `stock/average.test.ts`.
+Added since the lead's last joining:
+
+- A swapped milk now takes the amount the dish uses of the one it replaces, in that size (audit 2, fault 5).
+- A PDF bill is read from its own text on our server, English or Arabic, with no service; a photo or scan opens beside an empty form.
+- Compare suppliers by the kilogram, litre or piece. A bill dearer than the last three is warned about while typed and after saving, with the dishes pushed over their cost target.
+- Count on a phone in walking order, find a line by barcode (typed, hand scanner, or camera where the browser allows), and keep counting with no connection.
+- See what to order tonight, with the figures behind each line, and make the order in one tap.
+- Change a recipe from a later day, call the change off, and read old versions.
+- The kitchen asks for things to be bought; a buyer orders them or says why not.
+- Supplier bills to pay are grouped by how late they are, with a reminder when some are due.
+
+Earlier on this branch, already joined: sending orders by email or WhatsApp with their state, bill capture, traceable deliveries without batch codes, transfer refusals with pictures, low-stock alerts, price approval above the order, two-server clashes and joining ingredients, equipment write-off, substitutes, standing orders, audit faults C1 to C5.
 
 ## 3. Proof
 
-Run on `e40fc6b`, after merging `claude/stage-4`. **Not all green: every failure below also happens on an untouched copy of `cfd884f`.**
+Run on `8faccc99`. **Not all green: one browser test fails.**
 
 ```
-$ pnpm lint
-Checked 1588 files in 972ms. No fixes applied.
-
-$ pnpm typecheck        exit 0
-$ pnpm db:types         no change
-
-$ npx vitest run
- Test Files  3 failed | 176 passed (179)
-      Tests  4 failed | 1837 passed | 8 skipped (1849)
-
-$ pnpm build
-✓ built in 784ms
-
-$ pnpm e2e --trace off
-  47 failed, 98 passed
-$ pnpm e2e --trace off --shard=1/2
-  1 failed, 72 passed
-$ pnpm e2e --trace off --shard=2/2
-  72 passed
+$ pnpm lint                Checked 1860 files. No fixes applied.
+$ pnpm typecheck           exit 0
+$ pnpm db:types            no change
+$ npx vitest run           252 files passed, 1 failed; 2277 passed, 1 skipped
+$ npx vitest run apps/bridge/test/installer.test.ts      1 passed
+$ pnpm build               exit 0
+$ pnpm e2e --trace off     194 passed, 1 failed
 ```
 
-Failing on `claude/stage-4`, none in `stock` or `purchasing`:
-
-| What | Where it comes from |
-| --- | --- |
-| Whole browser run: 45 of the 47 are `429` on sign-up. The limit is 100 an hour from one address (`identity.signUp`) and the joined suite signs up more often. Each half passes by itself, but for the next row | shared test setup |
-| `e2e/operator.spec.ts` "takes a plan": the Guests menu is still shown | operator |
-| `segments/groups.test.ts` "keeps the menu out of the hands of the franchisee": `forbidden` instead of `menu_locked` | segments |
-| `demo.test.ts`: `leave_overlaps` in `demo/team.ts` `planRota` | team demo |
-| `security/every-endpoint.test.ts`, 3 tests: five routes not listed (library, channels, operator, sync recover); `identity.operator_user` listed but gone; `channels.delivery.tracking_token` and `operator.staff.totp_secret` not listed | channels, operator and others |
-
-### The supplier link's secret
-
-`purchasing.order_send` keeps `link_hash` only (migration 1352 changed in place). The link was also readable in the stored email and in the inbox's WhatsApp message, so the email is now encrypted and emptied once sent, and the inbox shows the link masked with its secret encrypted. Inbox changes: `sendSupplierMessage` takes `secret?`, templates can carry `sealedSecret`, and a supplier order cannot be resent from the inbox (sending the order again makes a new link). The practice email sender writes what it was given to `<data dir>/practice-mail.log`, never on a live system.
-
-Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
-
-Screens were looked at with `pnpm shots` on the seeded demo, English and Arabic, desktop and phone. That found the blank bill preview, since fixed.
+- **The browser failure:** `e2e/ordering.spec.ts`, "a lost answer does not order twice, and a pre-order shows when it is wanted". `getByText(/^Wanted at /)` finds two places, the panel and the "Pick-up or delivery" region. It failed this way in full runs here, passed twice alone, and passed once alone on an untouched `stage-4` at `1bb8a1b2`. Ordering's screen and test were not changed on this branch.
+- **The suite failure in the unit run:** `apps/bridge/test/installer.test.ts` timed out in its 10 s start-up hook under the full run and passes alone.
+- **Seen once, cause unknown:** on `f105bfe1`, `stock/decisions.test.ts` "asks the owner when a recipe and an ingredient were changed on both sides" failed in one of three full runs and passed 8 times alone. The assertion was not captured.
+- New screens were looked at with `pnpm shots` on the seeded demo, English and Arabic (before the last two merges). That found two screens with the same Arabic name and fractions of bottles, both fixed.
 
 ## 4. Not done
 
-Never tried against the real service:
+Never tried for real: the Claude bill reader (needs a key), the email sender, the WhatsApp supplier template, the camera barcode scanner on a phone, push or mail of the alerts.
 
-- The Claude API bill reader. It is tested against a stand-in that answers in the API's shape. It needs a key, and `claude-opus-5-6` needs 30-day data retention on that organisation.
-- The email sender. It posts a generic `{from, fromName, to, subject, text}`; a named provider may need a few lines in `infrastructure/email.ts`.
-- The WhatsApp template for suppliers, which Meta has to approve first.
+Limits of what was added:
+
+- PDF reading handles compressed and packed files and Arabic; not locked files or unusual compression. It was tested on files made by Chromium and by hand, not on a real supplier's bill.
+- Tonight's order knows nothing of holidays, Ramadan, weather or catering events.
+- Counting works through a lost connection only if the sheet was already open.
+- The dearer-bill warning costs dishes without their sizes and options.
 
 Open in checklist 7.14 to 7.16:
 
-| Item | What is missing | Why |
-| --- | --- | --- |
-| 7.14.3 (M) | Low-stock alert by push, email or WhatsApp: it is in the app only | No push service; not in the brief |
-| 7.15.5 (M) | Recipe changes dated ahead, and a screen of old versions | Not in the brief; needs costing by date |
-| 7.16.3 (M) | A separate purchase request. Only bill lines tied to a delivery of an order are compared with its price, so a bill entered without ticking the delivery is not checked | Not built |
-| 7.16.5 (M) | Ageing buckets and due reminders | Belongs to `ledger` |
-| 7.14.10, 11, 13, 14 | Weighing open bottles, negative-stock policy, returnables, smallware and breakage | Not built |
-| 7.15.10, 12 | Substitute ingredients, recipe book with photos for cooks | Not built |
-| 7.16.9, 10 | Comparing quotes and preferred supplier, rebates and consignment | Not built |
-| 7.16.12 | Supplier e-invoices into stock and payables | Not built; the bill draft would be the place to put them |
-| D items | Forecast, what-if simulator, supplier portal | Not built |
+| Item | What is missing |
+| --- | --- |
+| 7.14.10, 11, 13, 14 | Weighing open bottles, negative-stock policy, returnables, smallware and breakage |
+| 7.15.6, 7.15.10, 12 | A test of a staff meal, substitute ingredients, recipe book with photos for cooks |
+| 7.16.9, 10 | Preferred and backup supplier, rebates and consignment |
+| 7.16.12 | Supplier e-invoices into stock and payables |
+| D items | What-if simulator, supplier portal |
 
-Other limits:
-
-- Email delivery reports are not read. Arrival is known when the supplier opens or confirms the link.
-- A supplier who answers on WhatsApp lands in the inbox like a guest. If chat booking is on, it may try to help them.
-- After two ingredients are joined, the weighted average of the keeper does not take in bills still filed under the old one.
-- Joining cannot be undone.
-- `demo.test.ts` took 62 s run alone on this machine, above the "under a minute" of the build notes. The buying story added here is a few requests; I did not time it without them.
+Other limits: email delivery reports are not read; a supplier who answers on WhatsApp lands in the inbox like a guest; after two ingredients are joined the keeper's weighted average ignores bills filed under the old one; joining cannot be undone.
 
 ## 5. Changes outside `stock` and `purchasing`
 
+Since the lead's last joining (earlier ones are in the history of this file):
+
 | Where | Change |
 | --- | --- |
-| `inbox/application/outbox.ts`, `index.ts` | New exports: `canMessageSupplier(ctx): Promise<boolean>`, `sendSupplierMessage(ctx, { phone, name, text, dedupeKey, template? }): Promise<string \| null>`, `messageStates(ctx, ids): Promise<Map<id, { status, problem }>>`. Text `kind.supplier_order` |
-| `ledger/application/assets.ts`, `index.ts` | Handlers `ledger.assets` and `ledger.asset_credit`. No ledger migration |
-| `contracts` events | `purchasing.bill_posted` lines: optional `writeOffMonths`. `supplier_credit_posted` lines: optional `billLine`. New `stock.ingredients_joined { fromId, toId }` |
-| `packages/core` | `totalsGap(lines, printed)` and type `PrintedTotals` |
-| `apps/api/src/app.ts` | Content security policy: `frame-src 'self' blob:`, so a PDF bill can be shown beside its form |
-| `apps/api/src/demo` | `supply.ts`: one confirmed order and one bill waiting to be checked |
-| `apps/api/test/recall.test.ts` | The instant alert is asserted as before, and the morning list beside it |
-| `docs/CHECKLIST.md` | Rows 7.14.3, 4, 6, 12 and 7.16.3, 4, 6, 7, 8 (4 and 6 again after they were built), request rows 12 and 16, contradiction 8, and the count tables, recomputed from the rows |
+| `apps/web/src/app/routes.tsx` | Guest pages do not check the plan in the browser (it crashed the supplier's page); the lead made the same fix, merged |
+| `ordering/index.ts`, `application/export.ts` | New export `coversByDay(ctx, since)` |
+| `reservations/index.ts`, `application/floor.ts` | New export `guestsByDay(ctx, from, to)` |
+| `ledger` | Daily job `ledger.bills_due`; age groups on pay-suppliers; texts |
+| `packages/core` | `ageGroup(dueDate, today)` |
+| `contracts/shared/notices.ts` | Kinds for the stock, buying and bills-due alerts |
+| `docs/CHECKLIST.md` | Rows of 7.14 to 7.16 and the count tables |
 
-New exports of my modules: `deliverOrderEmails(services)`, `readWaitingBills(services)` from `purchasing/index.ts`.
-
-Migrations: 1302, 1303, 1304, 1351, 1352, 1353, 1354.
-
-No new dependencies. The Claude reader therefore calls the API over plain HTTPS and not through the SDK.
+New permission `purchasing.request` (manager, store keeper, kitchen). Migrations since the last joining: 1305, 1306, 1355. No new dependencies.
 
 ## 6. For the lead to decide
 
+- Two migrations carry the number 1354 (`purchasing_reverse_charge` and `purchasing_standing`). They apply, since they are tracked by name.
+- Who takes the `Wanted at` browser test above.
+- The nightlife session asked to add returnables (7.14.13) inside `purchasing`, as new files with migrations 1380 to 1389. I agreed.
 - Which email provider to use, so that its exact format can be added.
-- `docs/build/reports/audit.md` is the audit's own report and was not edited; its C1 to C5 are fixed.
-- The activity log had no entry text for the low-stock alert before, so there was none to restore.

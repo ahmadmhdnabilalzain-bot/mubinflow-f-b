@@ -67,7 +67,7 @@ function Event({ event }: { event: CateringDetail }) {
     )
   const open = event.status !== 'done' && event.status !== 'cancelled'
   const canQuote = event.status === 'inquiry' || event.status === 'quoted'
-  const due = (event.totalFils ?? 0) - event.paidFils
+  const due = (event.totalFils ?? 0) - event.paidFils - event.writtenOffFils
   const accepted = event.quotes.find((q) => q.version === event.acceptedVersion)
   return (
     <>
@@ -178,7 +178,7 @@ function Event({ event }: { event: CateringDetail }) {
                       </>
                     )}
                   </span>
-                  <LinkButton size="sm" variant="quiet" to={`/print/tax-invoice/${i.invoiceId}`}>
+                  <LinkButton size="sm" variant="quiet" to={`/print/invoice/${i.invoiceId}`}>
                     {t('catering.invoice')}
                   </LinkButton>
                 </li>
@@ -537,6 +537,7 @@ function Plan({ event }: { event: CateringDetail }) {
   const t = useT('segments')
   const format = useFormat()
   const onError = useToastError()
+  const localName = useLocalName()
   const [name, setName] = useState('')
   const [qty, setQty] = useState<number | null>(1)
   const [kind, setKind] = useState<'pick' | 'hire'>('pick')
@@ -577,7 +578,7 @@ function Plan({ event }: { event: CateringDetail }) {
                   className="flex items-center justify-between gap-3 border-b border-line last:border-0"
                 >
                   <CheckboxField
-                    label={`${format.number(p.qty)} × ${p.name}`}
+                    label={`${format.number(p.qty)} × ${localName(p)}`}
                     checked={p.done}
                     onChange={(done) =>
                       save.mutate(

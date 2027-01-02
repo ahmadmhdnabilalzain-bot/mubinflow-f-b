@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Channel, Id, IdParams, Ok } from '../shared/fields.ts'
+import { Channel, Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
 
 import {
@@ -14,12 +14,16 @@ import {
   ItemDetail,
   ItemInput,
   ItemRow,
+  ItemsEdit,
+  MenuChange,
   MenuDetail,
   MenuInput,
   MenuSectionInput,
   MenuSummary,
+  MenuVersionRow,
   OptionGroup,
   OptionGroupKind,
+  PlannedChangeRow,
   PriceChangeRow,
   PriceRow,
   PriceRuleInput,
@@ -33,7 +37,7 @@ export * from './manage.ts'
 
 /** Public contract of the catalog module: endpoints, schemas and types. */
 
-export const SellableOption = z.object({
+const PlainOption = z.object({
   id: Id,
   name: z.string(),
   nameAr: z.string().nullable(),
@@ -46,17 +50,23 @@ export const SellableOption = z.object({
   /** What it leaves out, for example "onion". */
   removesTag: FoodTag.nullable(),
 })
+
+const group = <T extends z.ZodType>(option: T) =>
+  z.object({
+    id: Id,
+    kind: OptionGroupKind,
+    name: z.string(),
+    nameAr: z.string().nullable(),
+    min: z.int(),
+    max: z.int(),
+    options: z.array(option),
+  })
+
+/** An option may ask one more question of whoever takes it, and that question asks no further one. */
+export const SellableOption = PlainOption.extend({ followUp: group(PlainOption).optional() })
 export type SellableOption = z.infer<typeof SellableOption>
 
-export const SellableGroup = z.object({
-  id: Id,
-  kind: OptionGroupKind,
-  name: z.string(),
-  nameAr: z.string().nullable(),
-  min: z.int(),
-  max: z.int(),
-  options: z.array(SellableOption),
-})
+export const SellableGroup = group(SellableOption)
 export type SellableGroup = z.infer<typeof SellableGroup>
 
 export const SellableItem = z.object({
@@ -72,6 +82,11 @@ export const SellableItem = z.object({
   priceFils: z.int(),
   /** The usual price, when a timed price is lower. */
   usualPriceFils: z.int().nullable(),
+  /** The timed price that is on, so that staff and guests know until when it lasts. */
+  offer: z
+    .object({ name: z.string(), nameAr: z.string().nullable(), until: IsoDateTime.nullable() })
+    .nullable()
+    .optional(),
   vatCategory: VatCategory,
   prepArea: PrepArea,
   imageFileId: Id.nullable(),
@@ -89,6 +104,8 @@ export const SellableItem = z.object({
   soldOut: z.boolean(),
   /** Portions left, when the kitchen counts down. */
   remaining: z.int().nullable(),
+  /** What the owner wants suggested after this dish. */
+  upsellIds: z.array(Id),
   groups: z.array(SellableGroup),
   /** For set menus: each step and what can be chosen in it. */
   comboSteps: z.array(
@@ -103,6 +120,24 @@ export const SellableItem = z.object({
   ),
 })
 export type SellableItem = z.infer<typeof SellableItem>
+
+export const UpsellTarget = z.enum(['item', 'section'])
+
+export const Upsell = z.object({
+  targetId: Id,
+  targetKind: UpsellTarget,
+  targetName: z.string(),
+  targetNameAr: z.string().nullable(),
+  itemIds: z.array(Id),
+})
+export type Upsell = z.infer<typeof Upsell>
+
+export const UpsellInput = z.object({
+  kind: UpsellTarget,
+  /** None takes the rule away. */
+  itemIds: z.array(Id).max(6),
+})
+export type UpsellInput = z.infer<typeof UpsellInput>
 
 export const SellableMenu = z.object({
   menus: z.array(
@@ -166,7 +201,12 @@ export const catalogApi = {
     summary: 'What this branch sells right now on one channel, with current prices',
     access: 'session',
     scope: 'branch',
-    query: z.object({ channel: Channel }),
+    query: z.object({
+      channel: Channel,
+      /** Where the order sits and who it is for, when the prices depend on it. Tags are separated by commas. */
+      areaId: Id.optional(),
+      guestTags: z.string().max(500).optional(),
+    }),
     response: SellableMenu,
   }),
   listMenus: endpoint({
@@ -215,7 +255,58 @@ export const catalogApi = {
   publishMenu: endpoint({
     method: 'POST',
     path: '/catalog/menus/:id/publish',
-    summary: 'Put a menu in front of guests',
+    summary: 'Put a menu in front of guests, and keep it as it is now as a version',
+    access: 'catalog.manage_menu',
+    approval: true,
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
+  menuChanges: endpoint({
+    method: 'GET',
+    path: '/catalog/menus/:id/changes',
+    summary: 'What differs from the menu as it was last published',
+    access: 'catalog.view_menu',
+    params: IdParams,
+    response: z.object({ since: IsoDateTime.nullable(), changes: z.array(MenuChange) }),
+  }),
+  menuVersions: endpoint({
+    method: 'GET',
+    path: '/catalog/menus/:id/versions',
+    summary: 'How the menu was each time it was published',
+    access: 'catalog.view_menu',
+    params: IdParams,
+    response: z.array(MenuVersionRow),
+  }),
+  restoreVersion: endpoint({
+    method: 'POST',
+    path: '/catalog/menus/:id/versions/:versionId/restore',
+    summary: 'Put sections, dishes and prices back as they were in a version',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: z.object({ id: Id, versionId: Id }),
+    response: Ok,
+  }),
+  editItems: endpoint({
+    method: 'POST',
+    path: '/catalog/items-edit',
+    summary: 'Change several items at once, now or on a day to come',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    body: ItemsEdit,
+    response: z.object({ changed: z.int(), planned: z.boolean() }),
+  }),
+  plannedChanges: endpoint({
+    method: 'GET',
+    path: '/catalog/planned-changes',
+    summary: 'Changes that wait for their day, and what became of the recent ones',
+    access: 'catalog.view_menu',
+    response: z.array(PlannedChangeRow),
+  }),
+  cancelPlanned: endpoint({
+    method: 'POST',
+    path: '/catalog/planned-changes/:id/cancel',
+    summary: 'Do not make a planned change after all',
     access: 'catalog.manage_menu',
     wholeCompany: true,
     params: IdParams,
@@ -255,6 +346,23 @@ export const catalogApi = {
     access: 'catalog.view_menu',
     params: IdParams,
     response: z.array(CheckProblem),
+  }),
+  upsells: endpoint({
+    method: 'GET',
+    path: '/catalog/upsells',
+    summary: 'What is suggested after which dish or category',
+    access: 'catalog.view_menu',
+    response: z.array(Upsell),
+  }),
+  saveUpsell: endpoint({
+    method: 'PUT',
+    path: '/catalog/upsells/:id',
+    summary: 'Set what is suggested after a dish or category',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    body: UpsellInput,
+    response: Ok,
   }),
   createSection: endpoint({
     method: 'POST',

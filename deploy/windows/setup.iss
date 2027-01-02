@@ -119,6 +119,9 @@ begin
     '"https-name": ' + Quoted(HttpsPage.Values[0]) + ', ' +
     '"https-token": ' + Quoted(HttpsPage.Values[1]) + ', ' +
     '"restore-from": ' + Quoted(RestorePage.Values[0]) + ', ' +
+    { Off unless the supplier passes both when installing. }
+    '"update-url": ' + Quoted(ExpandConstant('{param:UPDATEURL|}')) + ', ' +
+    '"update-key": ' + Quoted(ExpandConstant('{param:UPDATEKEY|}')) + ', ' +
     '"key": ' + Quoted(RestorePage.Values[1]) + '}'), False);
   Parameters := ExpandConstant('-NoProfile -ExecutionPolicy Bypass -File "{app}\install.ps1" -App "{app}" -Data "{commonappdata}\MubinFlow" -Version "{#Version}"') +
     ' -Answers "' + Answers + '" -Result "' + ResultFile + '"';

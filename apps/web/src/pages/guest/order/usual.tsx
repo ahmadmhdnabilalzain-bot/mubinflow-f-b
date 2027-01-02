@@ -1,4 +1,5 @@
 import type { GuestItem, GuestMenu, GuestState, GuestUsual } from '@mubinflow/contracts'
+import { activeGroups, allGroups } from '@mubinflow/core'
 import type { Chosen } from './cart.ts'
 import { lineTotal } from './cart.ts'
 import { useText } from './text.ts'
@@ -7,10 +8,14 @@ import { Button } from './ui.tsx'
 type Line = GuestUsual['lines'][number]
 
 const picksFit = (item: GuestItem, picks: Line['options']) => {
-  const options = new Map(item.groups.flatMap((g) => g.options).map((o) => [o.id, o]))
+  const options = new Map(
+    allGroups(item.groups)
+      .flatMap((g) => g.options)
+      .map((o) => [o.id, o]),
+  )
   return (
     picks.every((p) => options.get(p.optionId)?.soldOut === false) &&
-    item.groups.every((g) => {
+    activeGroups(item.groups, new Set(picks.map((p) => p.optionId))).every((g) => {
       const chosen = picks.filter((p) => g.options.some((o) => o.id === p.optionId))
       const count = chosen.reduce((sum, p) => sum + p.qty, 0)
       return count >= g.min && count <= g.max

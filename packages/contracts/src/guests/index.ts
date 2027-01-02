@@ -25,6 +25,8 @@ export const OrderGuest = z.object({
   regularNumber: z.string().nullable(),
   vip: z.boolean(),
   visits: z.int(),
+  /** The groups the guest is in. Some prices are for one group only. */
+  tags: z.array(z.string()).optional(),
   /** Safety warnings. An order that contains one is stopped until a person confirms. */
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   /** Wishes, applied to the order by themselves where the dish has a matching "leave out" option. */
@@ -47,7 +49,7 @@ export const CONSENT_WORDING = {
   },
 } as const
 
-export const MARKETING_CHANNELS = ['whatsapp', 'sms', 'email', 'call'] as const
+export const MARKETING_CHANNELS = ['whatsapp', 'sms', 'email', 'call', 'app'] as const
 export const MarketingChannel = z.enum(MARKETING_CHANNELS)
 export type MarketingChannel = z.infer<typeof MarketingChannel>
 
@@ -424,7 +426,7 @@ export type Audience = z.infer<typeof Audience>
 export const CampaignInput = z.object({
   name: Name,
   audience: Audience,
-  channel: z.enum(['sms', 'whatsapp', 'email']),
+  channel: z.enum(['sms', 'whatsapp', 'email', 'app']),
   messageEn: short(600).min(1),
   messageAr: short(600).min(1),
   sendAt: IsoDateTime,
@@ -746,7 +748,7 @@ export const guestsApi = {
     summary: 'How many guests match these conditions, and how many may be messaged',
     access: 'guests.marketing',
     only: 'cloud',
-    body: z.object({ audience: Audience, channel: z.enum(['sms', 'whatsapp', 'email']).optional() }),
+    body: z.object({ audience: Audience, channel: z.enum(['sms', 'whatsapp', 'email', 'app']).optional() }),
     response: z.object({ count: z.int(), reachable: z.int() }),
   }),
   saveSegment: endpoint({

@@ -8,7 +8,7 @@ import {
 } from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { hashSecret } from '../../../platform/crypto.ts'
+import { hashSecret, verifySecret } from '../../../platform/crypto.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { clearFailures } from './guard.ts'
 import { endSessions } from './recovery.ts'
@@ -152,8 +152,36 @@ const columns = (input: UserInput) => ({
   status: input.status,
 })
 
+const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase()
+
+/**
+ * Two people called the same cannot be told apart on the sign-in list, and a PIN shared by two puts one's name on what
+ * the other approves. Checked against everybody who can still sign in, for what is new: people who already share a
+ * name stay editable.
+ */
+async function assertTellApart(ctx: Ctx, input: UserInput, before: User | null): Promise<void> {
+  const newName = !before || sameName(before.name) !== sameName(input.name)
+  const pin = input.pin
+  if (!newName && !pin) return
+  await ctx.lock('identity.tell_apart')
+  let query = ctx.tx
+    .selectFrom('identity.appUser')
+    .select(['name', 'pinHash'])
+    .where('status', '=', 'active')
+    .where('deletedAt', 'is', null)
+  if (before) query = query.where('id', '<>', before.id)
+  const others = await query.execute()
+  if (newName && others.some((u) => sameName(u.name) === sameName(input.name))) {
+    throw conflict('name_taken', 'Somebody here already has this name. Add a family name or an initial')
+  }
+  if (!pin) return
+  const same = await Promise.all(others.map((u) => (u.pinHash ? verifySecret(pin, u.pinHash) : false)))
+  if (same.includes(true)) throw conflict('pin_taken', 'Choose another PIN')
+}
+
 export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
   await check(ctx, input)
+  await assertTellApart(ctx, input, null)
   const id = ctx.newId()
   await ctx.tx
     .insertInto('identity.appUser')
@@ -190,6 +218,7 @@ export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promis
       .executeTakeFirst()
     if (!others) throw conflict('last_owner', 'At least one active owner is needed')
   }
+  await assertTellApart(ctx, input, before)
   await ctx.tx
     .updateTable('identity.appUser')
     .set({ ...columns(input), ...(await secrets(ctx, input)) })

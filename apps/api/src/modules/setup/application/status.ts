@@ -13,9 +13,10 @@ import { listMenus } from '../../catalog/index.ts'
 import { storedAnswers } from '../../compliance/index.ts'
 import { countPeripherals } from '../../devices/index.ts'
 import { listTables } from '../../floor/index.ts'
-import { getBranch, getCompany, listDevices, listUsers, markSetupComplete } from '../../identity/index.ts'
+import { entityAt, getBranch, listDevices, listUsers, markSetupComplete } from '../../identity/index.ts'
 import { readNightSettings } from '../../nightlife/index.ts'
 import { hasPractisedSale, listStations, practiceStatus } from '../../ordering/index.ts'
+import { listSuppliers } from '../../purchasing/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { currentSample } from './sample.ts'
 
@@ -71,7 +72,6 @@ export async function setMark(ctx: Ctx, key: string, value: 'skipped' | 'done' |
 /** What there is of each thing, read from the module that owns it. */
 async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count: number | null }>> {
   const branch = await getBranch(ctx, ctx.branch)
-  const company = await getCompany(ctx)
   const tables = (await listTables(ctx)).length
   const stations = (await listStations(ctx)).length
   const dishes = (await listMenus(ctx))
@@ -86,11 +86,22 @@ async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count:
   const tills = (await listDevices(ctx)).filter((d) => d.pairedAt).length + (await countPeripherals(ctx))
   const night = (await readNightSettings(ctx)).entryItemId !== null
   const ingredients = (await ingredientIndex(ctx)).filter((i) => i.status === 'active').length
+  const stocked =
+    (await listSuppliers(ctx)).length > 0 ||
+    (await ctx.tx
+      .selectFrom('setup.importRun')
+      .select('id')
+      .where('branchId', '=', ctx.branch)
+      .where('kind', '=', 'ingredients')
+      .where('undoneAt', 'is', null)
+      .limit(1)
+      .executeTakeFirst()) !== undefined
   const answered = (await storedAnswers(ctx, ctx.branch))?.answered ?? false
   const counted = (count: number) => ({ done: count > 0, count })
+  const entity = await entityAt(ctx, branch.id)
   return {
     business: {
-      done: Boolean((branch.tradeLicenceNo || company.tradeLicenceNo) && branch.address),
+      done: Boolean((branch.tradeLicenceNo || entity.tradeLicenceNo) && branch.address),
       count: null,
     },
     // Hours and extras are confirmed by a person: an empty answer is an answer too.
@@ -105,7 +116,8 @@ async function counts(ctx: Ctx): Promise<Record<StepKey, { done: boolean; count:
     team: counted(staff),
     tills: counted(tills),
     licences: { done: answered, count: null },
-    stock: counted(ingredients),
+    // Ingredients that recipes made by themselves have no stock and no price: that is not stock looked after.
+    stock: { done: ingredients > 0 && stocked, count: ingredients },
     practice: { done: await hasPractisedSale(ctx), count: null },
   }
 }
@@ -161,8 +173,10 @@ export async function goLive(ctx: Ctx): Promise<SetupStatus> {
   const status = await setupStatus(ctx)
   if (status.liveAt) return status
   if (status.missing.length > 0) throw conflict('not_ready', 'Finish what is needed before the first sale')
-  if ((await practiceStatus(ctx)).people.length > 0) {
-    throw conflict('still_practising', 'Somebody is still practising. End practise mode first')
+  const { people } = await practiceStatus(ctx)
+  if (people.length > 0) {
+    const names = people.map((p) => p.userName).join(', ')
+    throw conflict('still_practising', `${names} is still practising. End practise mode first`, { names })
   }
   await setMark(ctx, LIVE, 'done')
   await markSetupComplete(ctx)

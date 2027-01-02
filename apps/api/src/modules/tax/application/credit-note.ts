@@ -6,7 +6,13 @@ import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { CreditError, type Credited, planCredit } from '../domain/credit.ts'
-import { creditNoteDocument, loadCreditNotes, loadInvoice, totalsOf } from '../infrastructure/rows.ts'
+import {
+  creditNoteDocument,
+  loadCreditNotes,
+  loadInvoice,
+  type Seller,
+  totalsOf,
+} from '../infrastructure/rows.ts'
 import { nextDocumentNumber } from './number-series.ts'
 
 const SENTENCES = {
@@ -72,7 +78,9 @@ export async function issueCreditNote(
       id,
       companyId: ctx.companyId,
       branchId: ctx.branch,
-      number: await nextDocumentNumber(ctx, 'credit_note'),
+      number: await nextDocumentNumber(ctx, 'credit_note', {
+        id: (invoice.seller as Seller).entityId ?? ctx.companyId,
+      }),
       invoiceId,
       businessDay: businessDay(ctx.now, branch.closingHour),
       issuedAt: ctx.now.toISOString(),

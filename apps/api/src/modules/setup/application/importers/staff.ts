@@ -80,17 +80,15 @@ export const staffImporter: Importer = {
         }
         let userId: string | null = null
         if (role) {
-          const user = await createUser(
-            ctx,
-            UserInput.parse({
-              name,
-              nameAr: plain(cells.nameAr) || null,
-              email: email || null,
-              phone: plain(cells.phone) || null,
-              ...(pin ? { pin } : {}),
-              roles: [{ branchId: ctx.branch, builtinRole: role, roleId: null }],
-            }),
-          )
+          const person = UserInput.parse({
+            name,
+            nameAr: plain(cells.nameAr) || null,
+            email: email || null,
+            phone: plain(cells.phone) || null,
+            ...(pin ? { pin } : {}),
+            roles: [{ branchId: ctx.branch, builtinRole: role, roleId: null }],
+          })
+          const user = await createUser(ctx, person)
           userId = user.id
           written.push({ what: 'user', recordId: user.id, name, action: 'created' })
         }

@@ -19,6 +19,7 @@ export interface ResolvedOption {
   /** For one unit of the option. */
   priceFils: Fils
   removesTag: string | null
+  onSide?: boolean
 }
 
 export interface ResolvedPart {
@@ -45,24 +46,31 @@ export interface ResolvedLine extends ResolvedPart {
  */
 export async function resolveLines(
   ctx: Ctx,
-  input: { channel: Channel; brandId?: string; lines: readonly LineRequest[] },
+  input: {
+    channel: Channel
+    brandId?: string
+    areaId?: string | undefined
+    guestTags?: readonly string[] | undefined
+    lines: readonly LineRequest[]
+  },
 ): Promise<ResolvedLine[]> {
   const { items } = await sellableMenu(ctx, input)
   const byId = new Map(items.map((i) => [i.id, i]))
   const part = (menuItemId: string, chosen: LineRequest['options']): ResolvedPart => {
     const item = byId.get(menuItemId)
     if (!item) throw new SelectionError('not_sold_here', menuItemId)
-    if (item.soldOut) throw new SelectionError('sold_out', item.name)
+    if (item.soldOut) throw new SelectionError('sold_out', item.name, { aboutAr: item.nameAr, left: 0 })
     const picked = checkOptions(item.groups, chosen)
     return {
       item,
-      options: picked.map(({ option, qty }) => ({
+      options: picked.map(({ option, qty, onSide }) => ({
         optionId: option.id,
         name: option.name,
         nameAr: option.nameAr,
         qty,
         priceFils: option.priceFils,
         removesTag: option.removesTag,
+        ...(onSide ? { onSide } : {}),
       })),
       allergens: allergensWith(
         item,
@@ -81,7 +89,7 @@ export async function resolveLines(
         throw new SelectionError('whole_portions_only', item.name)
       }
       if (item.remaining !== null && request.qty > item.remaining * 1_000) {
-        throw new SelectionError('sold_out', item.name)
+        throw new SelectionError('sold_out', item.name, { aboutAr: item.nameAr, left: item.remaining })
       }
       if (item.soldBy === 'open' && request.openPriceFils === undefined) {
         throw new SelectionError('price_needed', item.name)
@@ -114,6 +122,7 @@ export async function resolveLines(
     if (error instanceof SelectionError) {
       throw new AppError(409, error.problem, `${error.about}: ${error.problem.replaceAll('_', ' ')}`, {
         about: error.about,
+        ...error.short,
       })
     }
     throw error

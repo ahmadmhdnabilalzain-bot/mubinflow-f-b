@@ -1,5 +1,89 @@
 # Ordering faults: report
 
+## Second package, on `claude/stage-4`: points 1 and 2
+
+- **Audit 2, day 2:** the ID question shows when a waiter accepts a guest's phone order (browser journey); a write-off
+  announces `ordering.discount_given` with who and why; the pay screen of a bill of 0 offers "Close, nothing to pay".
+- **Kitchen paper:** a pre-order's ticket says when it is wanted. An allergy told after printing gets an "ALLERGY TOLD"
+  page (new event `ordering.allergy_told`), and "print again" writes the ticket with what is known now.
+- Practice orders stay out: no paper, no ID in the compliance log, no table to clear, not a guest's last visit.
+
+**`claude/stage-4` is not green by itself.** It did not start at all (the practise-mode wrapper dropped the public routes of
+segments; fixed here in `practice-guard.ts`). These fail the same way on a clean copy of it and are left to their owners:
+
+- vitest: `every-endpoint.test.ts` (`segments.quote_send.link_key` not listed), both `operator/plan-lists.test.ts` (new
+  segments and notices endpoints and pages are in no plan), `demo.test.ts` "leaves no job or event undone"
+  (`notices.plan` deliveries still pending).
+- browser (8): channels driver journey; guests sign-up and both accessibility checks; purchasing send by email;
+  reservations guest booking and both accessibility checks.
+
+`sync/recovery.test.ts` ("loses nothing the venue has") is unreliable: it failed one run in three on a clean stage-4, and
+two in three here. Somebody should find out why.
+
+Here, on the final code: lint, types and build clean, `pnpm db:types` no diff; `npx vitest run` 1956 passed, 5 failed;
+`pnpm e2e` 150 passed, 8 failed. Every failure is one listed above.
+
+## Second package, points 3 to 7
+
+- **Waiting tables** (7.2.13): a table not served or not billed after the minutes in Order rules raises an alert and says
+  so on its tile.
+- **Refund and pay-out limits** (7.5.1): above the limit on the money settings page a manager approves. Refunds of one
+  bill are added up.
+- **Options** (7.1.3): an option can ask one more question (one level), and a chosen option can be "on the side", on the
+  till, the guest's phone, the kitchen screen and paper.
+- **Curbside and drive-thru** (7.1.1): switched on in Order rules. A takeaway or phone order with optional `handover` and
+  `car`, not a new channel, and "Car is here".
+- **Deposit on an order** (7.1.11): booked through payments with the order as its reference, shown on the order, offered
+  first on the pay screen.
+
+Not done: delivery apps send no answers to an inner question; guests cannot choose curbside or pay a deposit from their
+phone (they pay the whole bill); a cancelled order's deposit stays on `/pos/deposits` until a person gives it back.
+Also seen and not changed: a phone booking's allergy note does not reach the order (audit 2).
+
+Changes outside ordering: catalog (`follow_group_id`, migration 1205; follow-up groups in the sellable menu, sold-out
+board and group editor), payments (`takeDeposit` takes an optional `orderId`; `depositLeftFor` exported; limits), guest
+order pages (they ask the inner question), `packages/core/src/options.ts`, devices (a curbside line on paper).
+
+Proof, with `claude/stage-4` merged a second time (bb3675c4), all on 781734b4:
+
+```
+pnpm lint, pnpm typecheck   clean
+pnpm db:types               no diff
+npx vitest run              Test Files 259 passed (259), Tests 2298 passed (2298)
+pnpm build                  built
+pnpm e2e                    198 passed (12.6m)
+bash deploy/test.sh         All good (image built from deploy/Dockerfile)
+pnpm audit --prod           1 low, 1 moderate, none high
+```
+
+The stage-4 failures listed under points 1 and 2 are gone on this newer stage-4. The one browser test that failed on the
+first run of the merge found "Wanted at" twice, as the new phone panel says it too; the test now reads the order's own
+line. The new dialogs were exercised in browser tests in English; their Arabic was not looked at by eye or reviewed by a
+native speaker, and nothing was tried on real hardware.
+
+## After the first report: merged with `claude/stage-3`
+
+**One more fault, reported by the lead, fixed:** cancelling part of a sent line gave nothing back to stock or cost of sales,
+because the cancelled part has a line id stock had never seen. `ordering.line_voided` now has an optional `sentAsLineId`,
+which stock uses. `apps/api/test/cancel-to-books.test.ts` follows it to the ledger: part cancelled (several times), made
+food, a line split between bills, menu figures, and a refund of one dish of a line. Three of its five tests failed before.
+Stock that was already wrong before this fix stays wrong until counted.
+
+Proof on the merged code (f876c45):
+
+```
+pnpm lint, pnpm typecheck   clean
+pnpm db:types               no diff
+npx vitest run              Test Files 116 passed (116), Tests 1057 passed (1057)
+pnpm build                  built
+pnpm e2e                    104 passed (6.6m)
+bash deploy/test.sh         All good (image built at 15f2afe; only test files changed since)
+pnpm audit --prod           1 low, 1 moderate, none high
+```
+
+Still open from this round: kitchen paper (now joined from `claude/devices`) shows a ticket's allergies but not when a
+pre-order is wanted. The sections below are the first report, as of before these merges.
+
 ## 1. Branch and last commit
 
 `claude/ordering-faults`, started from `claude/stage-2` and merged with it again (up to 29b48ad). All checks below ran on

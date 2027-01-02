@@ -122,7 +122,14 @@ export async function importItems(
     const found = await findItem(ctx, brandId, values)
     const key = found?.id ?? values.barcode ?? same(values.name ?? '')
     const report = (action: 'create' | 'update' | 'skip', more: ImportProblem[] = problems) =>
-      rows.push({ row: index + 1, action, name: values.name ?? found?.name ?? '', problems: more })
+      rows.push({
+        row: index + 1,
+        action,
+        name: values.name ?? found?.name ?? '',
+        // Shown beside the row, so a price read wrongly is seen before it is on a menu.
+        ...(values.priceFils === undefined ? {} : { priceFils: values.priceFils }),
+        problems: more,
+      })
     if (!values.name && !found) problems.push({ field: 'name', code: 'needed' })
     const unread = problems.some((p) => p.field === 'price')
     if (!found && !unread && values.priceFils === undefined && values.soldBy !== 'open') {

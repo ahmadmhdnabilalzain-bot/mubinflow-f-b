@@ -1,13 +1,15 @@
-import { type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
+import { type Allergen, type BookingVenue, OnlineBookInput, reservationsApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { BrandArea, Button, CheckboxField, EmptyState, Loading, TextField, useErrorText } from '@/shared/ui'
 
 export default function BookPage() {
@@ -15,6 +17,9 @@ export default function BookPage() {
   const { branchId = '' } = useParams()
   const { lang } = useI18n()
   const venue = useApi(reservationsApi.venue, { params: { branchId } })
+  // The booking page belongs to the venue's app, beside its shop.
+  useEffect(() => nameTheApp(branchId, lang), [branchId, lang])
+  useEffect(() => void keepOpenable('/book/', import.meta.env.PROD), [])
   if (venue.error) {
     return (
       <GuestShell>
@@ -64,6 +69,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
+  const [allergies, setAllergies] = useState<Allergen[]>([])
   const [requestKey] = useState(newId)
   const [problem, setProblem] = useState<string>()
   const book = useAction(reservationsApi.onlineBook, { refreshes: [reservationsApi.onlineTimes] })
@@ -105,6 +111,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
       name,
       phone,
       language: lang,
+      allergies,
       marketingConsent: consent,
       requestKey,
     })
@@ -155,6 +162,10 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         value={phone}
         onChange={(e) => setPhone(e.target.value)}
       />
+      <div className="grid gap-2">
+        <AllergyChips legend={t('guest.allergies')} value={allergies} onChange={setAllergies} />
+        <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
+      </div>
       {rule && (
         <p className="rounded-card border border-line bg-surface p-3" data-testid="deposit-terms">
           {rule.depositPerGuestFils > 0 &&

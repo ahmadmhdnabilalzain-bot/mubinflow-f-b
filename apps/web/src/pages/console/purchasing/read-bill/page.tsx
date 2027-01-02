@@ -1,9 +1,16 @@
 import { type BillDraft, purchasingApi } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
-import { BillForm, type BillFormLine, type BillStart, blankBillLine } from '@/features/purchasing/bill-form'
+import {
+  BillForm,
+  type BillFormLine,
+  type BillStart,
+  blankBillLine,
+  vatOf,
+} from '@/features/purchasing/bill-form'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import { Button, Loading, PageHeader, QueryView, useErrorText } from '@/shared/ui'
 
 const amount = (fils: number | null) => (fils === null ? '' : (fils / 100).toFixed(2))
@@ -22,13 +29,18 @@ const startOf = (draft: BillDraft): BillStart => ({
       ingredientId: l.ingredientId ?? '',
       qty: l.qty,
       net: amount(l.netFils),
-      vat: amount(l.vatFils ?? 0),
-      vatTyped: true,
+      // Where the bill gives no VAT for a line, the form starts from 5% and says when the totals differ.
+      vat: l.vatFils === null ? vatOf(amount(l.netFils)) : amount(l.vatFils),
+      vatTyped: l.vatFils !== null,
       receiptLineId: l.receiptLineId,
       readLine: i,
     }),
   ),
 })
+
+/** With nothing read there is still one empty line to type into. */
+const withALine = (start: BillStart): BillStart =>
+  start.lines.length ? start : { ...start, lines: [blankBillLine()] }
 
 export default function ReadBillPage() {
   const t = useT('purchasing')
@@ -47,7 +59,7 @@ export default function ReadBillPage() {
       <QueryView query={draft}>
         {(d) => (
           <div className="grid gap-6 lg:grid-cols-2">
-            <Picture draft={d} />
+            {d.fileId ? <Picture draft={d} fileId={d.fileId} /> : <EInvoice draft={d} />}
             <div className="grid content-start gap-4">
               {d.status === 'ready' ? (
                 <>
@@ -56,13 +68,18 @@ export default function ReadBillPage() {
                       {t('reading.practice_note')}
                     </p>
                   )}
+                  {d.fromFile && (
+                    <p role="note" className="rounded-card border border-line p-3 text-ink-soft">
+                      {t(d.lines.length ? 'reading.from_file' : 'reading.nothing_read')}
+                    </p>
+                  )}
                   {d.printedSupplier && !d.supplierId && (
                     <p>{t('reading.unknown_supplier', { name: d.printedSupplier })}</p>
                   )}
                   {/* A new key when the supplier changes: the lines are joined again. */}
                   <BillForm
                     key={d.supplierId ?? ''}
-                    initial={startOf(d)}
+                    initial={withALine(startOf(d))}
                     onSupplier={setSupplier}
                     onSaved={done}
                   />
@@ -116,24 +133,41 @@ function Actions({ draft, onDiscarded }: { draft: BillDraft; onDiscarded: () => 
   )
 }
 
-/** The paper itself, kept in view while its lines are checked. */
-function Picture({ draft }: { draft: BillDraft }) {
+/** What the supplier's e-invoice says, where a picture would be. */
+function EInvoice({ draft }: { draft: BillDraft }) {
   const t = useT('purchasing')
-  const url = fileUrl(draft.fileId)
+  const format = useFormat()
+  return (
+    <section aria-label={t('reading.the_bill')} className="grid content-start gap-2 self-start">
+      <p className="rounded-card border border-line bg-surface p-4">
+        {t('bills.from_einvoice', {
+          name: draft.printedSupplier ?? '',
+          total: draft.printed.totalFils === null ? '' : format.money(draft.printed.totalFils),
+        })}
+        {draft.supplierId ? '' : ` ${t('bills.choose_supplier', { trn: draft.printedTrn ?? '' })}`}
+      </p>
+    </section>
+  )
+}
+
+/** The paper itself, kept in view while its lines are checked. */
+function Picture({ draft, fileId }: { draft: BillDraft; fileId: string }) {
+  const t = useT('purchasing')
+  const url = fileUrl(fileId)
   const size = 'h-[50dvh] w-full rounded-card border border-line lg:h-[80dvh]'
   return (
     <section
       aria-label={t('reading.the_bill')}
       className="grid content-start gap-2 lg:sticky lg:top-4 lg:self-start"
     >
-      {draft.fileMime.startsWith('image/') ? (
+      {draft.fileMime?.startsWith('image/') ? (
         <img
           src={url}
           alt={t('reading.the_bill')}
           className="max-h-[50dvh] w-full rounded-card border border-line object-contain lg:max-h-[80dvh]"
         />
       ) : (
-        <Document url={url} mime={draft.fileMime} className={size} />
+        <Document url={url} mime={draft.fileMime ?? ''} className={size} />
       )}
       <a className="font-medium text-brand underline" href={url} target="_blank" rel="noreferrer">
         {t('bills.open_file')}

@@ -151,6 +151,34 @@ describe('charging to a room', () => {
   })
 })
 
+describe('giving back what a package paid', () => {
+  it('lowers what the hotel is billed and sends nothing to the room', async () => {
+    const bill = await order()
+    const used = await hotel.owner.call(hotelApi.chargePackage, {
+      params: { id: bill.checkId },
+      body: { paymentId: id(), room: '110' },
+    })
+    const rest = used.openFils
+    if (rest > 0) {
+      await hotel.owner.call(paymentsApi.openShift, { body: { drawer: 'Bar', floatFils: 100_000 } })
+      await hotel.owner.call(paymentsApi.pay, {
+        params: { id: bill.checkId },
+        body: { paymentId: id(), method: 'cash', amountFils: rest, tenderedFils: rest },
+      })
+    }
+    const paid = await hotel.owner.call(orderingApi.order, { params: { id: bill.order.id } })
+    await hotel.owner.call(paymentsApi.refund, {
+      params: { id: paid.checks[0]?.invoiceId as string },
+      body: { refundId: id(), reason: 'Not served' },
+    })
+    await t.drainEvents()
+    const rows = (await postings()).filter((p) => p.room === '110')
+    const back = rows.find((p) => p.kind === 'reversal')
+    expect(back).toMatchObject({ packageBilled: true, state: 'by_hand', reference: null })
+    expect(back?.amountFils).toBe(used.usedFils)
+  })
+})
+
 describe('sunbeds and day passes', () => {
   it('sells a sunbed once, opens a bill and marks it paid', async () => {
     const spotId = id()
@@ -243,5 +271,68 @@ describe('other venues and companies', () => {
     expect((await rival.owner.call(hotelApi.beachDay, { query: {} })).spots).toEqual([])
     expect(await rival.owner.call(hotelApi.postings, { query: {} })).toEqual([])
     expect((await rival.owner.call(identityApi.me)).company.id).not.toBe(hotel.companyId)
+  })
+})
+
+describe('a bill refunded after it left the till', () => {
+  it('drops a charge the hotel never took, so that nobody can send it later', async () => {
+    const bill = await order()
+    const chargeId = id()
+    const first = await hotel.owner.call(hotelApi.chargeRoom, {
+      params: { id: bill.checkId },
+      body: { paymentId: chargeId, room: '130', guestName: 'Gone', amountFils: bill.totalFils },
+    })
+    await t.drainEvents()
+    await hotel.owner.call(paymentsApi.refund, {
+      params: { id: first.invoiceId as string },
+      body: { refundId: id(), reason: 'Wrong room' },
+    })
+    await t.drainEvents()
+    const rows = await postings()
+    const charge = rows.find((p) => p.id === chargeId)
+    expect(charge?.state).toBe('dropped')
+    expect(rows.filter((p) => p.kind === 'reversal' && p.state === 'dropped')).toMatchObject([
+      { amountFils: bill.totalFils, reference: null },
+    ])
+    await expect(
+      hotel.owner.call(hotelApi.retryPosting, { params: { id: chargeId }, body: {} }),
+    ).rejects.toMatchObject({ code: 'charge_refunded' })
+  })
+
+  it('lets the sunbed be cancelled and sold again once its money is back', async () => {
+    const spotId = id()
+    await hotel.owner.call(hotelApi.saveSpot, {
+      params: { id: spotId },
+      body: { name: 'R1', kind: 'sunbed', col: 5, row: 5, menuItemId: menu.items.latte },
+    })
+    const book = () =>
+      hotel.owner.call(hotelApi.book, {
+        params: { id: id() },
+        body: { spotId, day: '2027-01-01', name: 'Maya', persons: 1 },
+      })
+    const booking = await book()
+    await hotel.owner
+      .call(paymentsApi.openShift, { body: { drawer: 'Beach', floatFils: 100_000 } })
+      .catch(() => {})
+    const bill = await hotel.owner.call(paymentsApi.check, { params: { id: booking.checkId as string } })
+    await hotel.owner.call(paymentsApi.pay, {
+      params: { id: booking.checkId as string },
+      body: { paymentId: id(), method: 'cash', amountFils: bill.openFils, tenderedFils: bill.openFils },
+    })
+    await t.drainEvents()
+    const cancel = () =>
+      hotel.owner.call(hotelApi.setBookingStatus, {
+        params: { id: booking.id },
+        body: { status: 'cancelled' },
+      })
+    await expect(cancel()).rejects.toMatchObject({ code: 'refund_first' })
+    const paid = await hotel.owner.call(paymentsApi.check, { params: { id: booking.checkId as string } })
+    await hotel.owner.call(paymentsApi.refund, {
+      params: { id: paid.invoiceId as string },
+      body: { refundId: id(), reason: 'Rain' },
+    })
+    await t.drainEvents()
+    await cancel()
+    await expect(book()).resolves.toBeTruthy()
   })
 })

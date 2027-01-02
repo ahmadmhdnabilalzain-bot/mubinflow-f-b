@@ -44,16 +44,46 @@ export async function openDeposits(ctx: Ctx, depositId?: string): Promise<Deposi
   return rows
 }
 
+type DepositReferences = (ctx: Ctx, orderId: string) => Promise<readonly string[]>
+
+const referrers = new Map<string, DepositReferences>()
+
+/**
+ * A module that takes deposits for something of its own, such as a table for a night, says here which of its
+ * references belong to an order, so that the order's bill offers those deposits first.
+ */
+export function referToDeposits(name: string, references: DepositReferences): void {
+  referrers.set(name, references)
+}
+
+export const referencesOf = async (ctx: Ctx, orderId: string): Promise<string[]> =>
+  (await Promise.all([...referrers.values()].map((find) => find(ctx, orderId)))).flat()
+
+/** What is still held for one order, under its own number or under something another module took it for. */
+export async function depositLeftFor(ctx: Ctx, orderId: string): Promise<number> {
+  const own = new Set([orderId, ...(await referencesOf(ctx, orderId))])
+  const held = (await openDeposits(ctx)).filter((d) => own.has(d.referenceId))
+  return held.reduce((sum, d) => sum + d.leftFils, 0)
+}
+
 export const depositView = (
   d: DepositLeft,
-  about: { reservationId?: string | null; guestId?: string | null } = {},
+  about: {
+    reservationId?: string | null
+    orderId?: string | null
+    guestId?: string | null
+    references?: readonly string[]
+  } = {},
 ): Deposit => ({
   id: d.id,
   leftFils: d.leftFils,
   takenAt: d.takenAt,
   method: d.method as PaymentMethod,
   detail: d.detail,
-  matches: d.referenceId === about.reservationId || (d.guestId !== null && d.guestId === about.guestId),
+  matches:
+    (d.referenceId !== null && (d.referenceId === about.reservationId || d.referenceId === about.orderId)) ||
+    (d.guestId !== null && d.guestId === about.guestId) ||
+    (about.references?.includes(d.referenceId) ?? false),
 })
 
 export async function takeDeposit(
@@ -64,6 +94,8 @@ export async function takeDeposit(
     amountFils: number
     detail: string
     reservationId?: string | null | undefined
+    /** The order it is held for. */
+    orderId?: string | undefined
     guestId?: string | null | undefined
   },
 ): Promise<void> {
@@ -82,7 +114,7 @@ export async function takeDeposit(
     method: input.method,
     amountFils: input.amountFils,
     tipFils: 0,
-    referenceId: input.reservationId ?? input.guestId ?? null,
+    referenceId: input.orderId ?? input.reservationId ?? input.guestId ?? null,
     guestId: input.guestId ?? null,
     staffId: ctx.actor.id,
     shiftId: shift?.id ?? null,

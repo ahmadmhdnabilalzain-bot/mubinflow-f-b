@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
+import { Emirate, Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
 
 /** Catering: inquiry, quotation, plan and invoices in parts. */
 
@@ -64,6 +64,7 @@ export const CateringEventInput = z.object({
     .regex(/^(1\d{13}3)?$/, '15 digits, starting with 1 and ending with 3')
     .nullish(),
   address: OptionalText,
+  emirate: Emirate.nullish().or(z.literal('')),
   day: IsoDate,
   startTime: z.string().trim().max(20).nullish(),
   place: OptionalText,
@@ -76,6 +77,7 @@ export const PlanItem = z.object({
   id: Id,
   kind: z.enum(['pick', 'hire']),
   name: z.string(),
+  nameAr: z.string().nullable(),
   qty: z.int(),
   supplier: z.string().nullable(),
   /** Loaded, or for hired things: given back. */
@@ -112,6 +114,7 @@ export const CateringEvent = z.object({
   email: z.string().nullable(),
   trn: z.string().nullable(),
   address: z.string().nullable(),
+  emirate: Emirate.nullable(),
   day: IsoDate,
   startTime: z.string().nullable(),
   place: z.string().nullable(),
@@ -122,6 +125,8 @@ export const CateringEvent = z.object({
   totalFils: z.int().nullable(),
   /** Invoiced and not credited again. */
   paidFils: z.int(),
+  /** Taken off by credit notes with no money given back. Not owed any more. */
+  writtenOffFils: z.int(),
 })
 export type CateringEvent = z.infer<typeof CateringEvent>
 

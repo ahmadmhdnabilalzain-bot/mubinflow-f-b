@@ -7,7 +7,7 @@ const SHELL = 'mf-shell-v1'
 const DATA = 'mf-data-v1'
 /** What the till asks to draw the order screens. */
 const KEPT =
-  /^\/api\/(identity\/(me|device\/staff)|catalog\/[a-z-]+|ordering\/(board|orders\/[^/]+)|floor(\/[a-z-]+)*)$/
+  /^\/api\/(identity\/(me|device\/staff)|catalog\/[a-z-]+|ordering\/(board|orders\/[^/]+)|floor(\/[a-z-]+)*|people\/me\/(rota|leave|papers))$/
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

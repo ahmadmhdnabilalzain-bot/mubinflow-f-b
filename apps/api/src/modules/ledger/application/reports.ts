@@ -21,6 +21,7 @@ import {
   splitByMonth,
 } from '../domain/periods.ts'
 import { ensureChart, within } from './accounts.ts'
+import { ofEntityLines } from './entity-lines.ts'
 
 export async function today(ctx: Ctx, branchId?: string): Promise<string> {
   const branch = branchId ? await getBranch(ctx, branchId) : (await listBranches(ctx))[0]
@@ -307,11 +308,40 @@ const row = (b: Balance): StatementRow => ({
 const isResult = (b: Balance) => b.type === 'income' || b.type === 'expense'
 const resultOf = (list: Balance[]) => list.filter(isResult).reduce((s, b) => s + b.credit - b.debit, 0)
 
+/**
+ * Profit and loss of one of the companies. Only that: money and debts are kept for the business as a whole, so a balance
+ * sheet of one of them would not add up.
+ */
+async function profitOfEntity(ctx: Ctx, from: string, to: string, entityId: string): Promise<Statements> {
+  within(ctx, 'ledger.view', null)
+  await ensureChart(ctx)
+  const theirs = await ofEntityLines(ctx, [entityId], 'l')
+  const { rows } = await sql<Balance>`
+    select a.id as "account_id", a.code, a.name, a.name_ar, a.type, a.grp as "group", a.money,
+           sum(l.debit_fils)::bigint as debit, sum(l.credit_fils)::bigint as credit
+      from ledger.account a
+      join ledger.line l on l.account_id = a.id
+     where l.date between ${from}::date and ${to}::date and ${theirs}
+     group by a.id
+     order by a.code`.execute(ctx.tx)
+  return {
+    from,
+    to,
+    profitAndLoss: rows.filter(isResult).map(row),
+    profitFils: resultOf(rows),
+    balanceSheet: [],
+    earningsFils: 0,
+    trialBalance: [],
+    cashFlow: { openingFils: 0, closingFils: 0, rows: [] },
+  }
+}
+
 export async function statements(
   ctx: Ctx,
-  query: { from: string; to: string; branchId?: string | undefined },
+  query: { from: string; to: string; branchId?: string | undefined; entityId?: string | undefined },
 ): Promise<Statements> {
   within(ctx, 'ledger.view', query.branchId)
+  if (query.entityId) return profitOfEntity(ctx, query.from, query.to, query.entityId)
   const period = await balances(ctx, query)
   const ever = await balances(ctx, { to: query.to, branchId: query.branchId })
   const before = await balances(ctx, { to: addDays(query.from, -1), branchId: query.branchId })

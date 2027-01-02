@@ -60,6 +60,13 @@ export function ReportView({ report }: { report: MoneyReport }) {
         <Row label={t('report.pay_in')} value={format.money(cash.payInFils)} />
         <Row label={t('report.pay_out')} value={format.money(cash.payOutFils)} />
         <Row label={t('report.dropped')} value={format.money(cash.droppedFils)} />
+        {cash.foreign.map((f) => (
+          <Row
+            key={f.currency}
+            label={t('report.foreign', { currency: f.currency, amount: format.number(f.minor / 100) })}
+            value={format.money(-f.fils)}
+          />
+        ))}
         <Row label={t('report.expected')} value={format.money(cash.expectedFils)} strong />
         {cash.countedFils !== null && (
           <Row label={t('report.counted')} value={format.money(cash.countedFils)} strong />

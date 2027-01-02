@@ -70,6 +70,7 @@ export function Receipt({ token }: { token: string }) {
       </dl>
       <Rate ask={receipt.canRate} onSend={(answer) => api.rateReceipt(token, answer)} />
       {receipt.canSend && <Send token={token} />}
+      {receipt.canEmail && <Email token={token} />}
       <div className="print:hidden">
         <Button look="secondary" wide onClick={() => print()}>
           {x.t('receipt.print')}
@@ -82,15 +83,52 @@ export function Receipt({ token }: { token: string }) {
 /** To the guest's own mobile, by whatever the venue has connected. */
 function Send({ token }: { token: string }) {
   const x = useText()
-  const [phone, setPhone] = useState('')
+  return (
+    <SendBox
+      field={{ type: 'tel', inputMode: 'tel', autoComplete: 'tel', maxLength: 20 }}
+      label={x.t('receipt.to_phone')}
+      button={x.t('receipt.send')}
+      done={x.t('receipt.sent')}
+      ready={(phone) => phone.trim().length >= 7}
+      send={(phone) => api.sendReceipt(token, { phone, language: x.lang })}
+    />
+  )
+}
+
+/** To an email address, from the company's own account. */
+function Email({ token }: { token: string }) {
+  const x = useText()
+  return (
+    <SendBox
+      field={{ type: 'email', inputMode: 'email', autoComplete: 'email', maxLength: 200 }}
+      label={x.t('receipt.to_email')}
+      button={x.t('receipt.email')}
+      done={x.t('receipt.emailed')}
+      ready={(email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())}
+      send={(email) => api.emailReceipt(token, { email: email.trim(), language: x.lang })}
+    />
+  )
+}
+
+/** One address to send the receipt to, and what came of it. */
+function SendBox(props: {
+  field: Pick<Parameters<typeof Field>[0], 'type' | 'inputMode' | 'autoComplete' | 'maxLength'>
+  label: string
+  button: string
+  done: string
+  ready: (value: string) => boolean
+  send: (value: string) => Promise<unknown>
+}) {
+  const x = useText()
+  const [value, setValue] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const send = async () => {
+  const submit = async () => {
     setBusy(true)
     setError(null)
     try {
-      await api.sendReceipt(token, { phone, language: x.lang })
+      await props.send(value)
       setSent(true)
     } catch (e) {
       setError(e)
@@ -100,24 +138,21 @@ function Send({ token }: { token: string }) {
   return (
     <div className="grid gap-2 rounded-card border border-line bg-surface p-3 print:hidden">
       <Field
-        label={x.t('receipt.to_phone')}
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
+        {...props.field}
+        label={props.label}
         ltr
-        value={phone}
-        onChange={(value) => {
-          setPhone(value)
+        value={value}
+        onChange={(next) => {
+          setValue(next)
           setSent(false)
         }}
-        maxLength={20}
       />
-      <Button wide disabled={busy || sent || phone.trim().length < 7} onClick={send}>
-        {x.t('receipt.send')}
+      <Button wide disabled={busy || sent || !props.ready(value)} onClick={submit}>
+        {props.button}
       </Button>
       {sent && (
         <p role="status" className="font-semibold">
-          {x.t('receipt.sent')}
+          {props.done}
         </p>
       )}
       <Problem>{error ? problemText(x, error) : null}</Problem>

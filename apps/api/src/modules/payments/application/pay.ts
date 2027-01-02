@@ -1,13 +1,13 @@
 import type { Attempt, PaymentMethod, PayResult, PayView, TakePayment } from '@mubinflow/contracts'
-import { roundToCoin } from '@mubinflow/core'
+import { foreignValueFils, roundToCoin } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { openDrawer, printReceipt } from '../../devices/index.ts'
+import { openDrawer, receiptAfterPayment } from '../../devices/index.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
 import { mayWorkAt } from '../../identity/index.ts'
 import { chargeHouseAccount } from '../../ledger/index.ts'
-import { applyPayment, type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
-import { depositView, lockDeposit, openDeposits } from './deposits.ts'
+import { applyPayment, type CheckForPayment, checkForPayment, isPractising } from '../../ordering/index.ts'
+import { depositView, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
 import { appliedReward } from './rewards.ts'
@@ -20,6 +20,13 @@ async function foundCheck(ctx: Ctx, checkId: string): Promise<CheckForPayment> {
   return check
 }
 
+/** Money is taken only for a bill that can be invoiced: after it, nothing could put it right at the till. */
+export function assertInvoiceable(check: CheckForPayment): void {
+  if (check.buyerAddressMissing) {
+    throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
+  }
+}
+
 /** The check, when this much of it can be taken now. Call with the check's money locked. */
 /** A tip is money owed to a person, so it names somebody who works here. */
 export async function requireTipPerson(ctx: Ctx, userId: string | null | undefined): Promise<void> {
@@ -30,12 +37,13 @@ export async function requireTipPerson(ctx: Ctx, userId: string | null | undefin
 
 export async function takable(ctx: Ctx, checkId: string, amountFils: number): Promise<CheckForPayment> {
   if (amountFils <= 0) throw invalid('bad_amount', 'The amount must be more than nothing')
+  // Every payment of a real bill comes through here, and somebody practising takes none.
+  if (await isPractising(ctx)) {
+    throw conflict('practice_only', 'You are practising. Real orders cannot be changed')
+  }
   const check = await foundCheck(ctx, checkId)
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
-  // Before a card is charged: the invoice could not be issued after.
-  if (check.buyerNeedsAddress) {
-    throw invalid('buyer_address_needed', 'Add the company address before taking the money')
-  }
+  assertInvoiceable(check)
   const free = check.openFils - (await reservedFils(ctx, checkId))
   // Cash rounded up to the coin may be a few fils more than is open.
   const { coinFils } = await tillSettings(ctx)
@@ -64,8 +72,9 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     .where('checkId', '=', checkId)
     .orderBy('takenAt')
     .execute()
+  const references = await referencesOf(ctx, check.orderId)
   const deposits = (await openDeposits(ctx))
-    .map((d) => depositView(d, check))
+    .map((d) => depositView(d, { ...check, references }))
     .filter((d) => d.matches || d.detail !== null)
     .sort((a, b) => Number(b.matches) - Number(a.matches))
     .slice(0, 20)
@@ -83,11 +92,15 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
   return {
     checkId,
     practice: check.practice,
+    buyer: check.buyer,
+    buyerAddressMissing: check.buyerAddressMissing,
     orderId: check.orderId,
     orderNumber: check.orderNumber,
     checkNumber: check.checkNumber,
     tableNames: check.tableNames,
     status: check.status,
+    reopened: check.reopened,
+    lines: check.lines,
     totalFils: check.totalFils,
     openFils: check.openFils,
     reservedFils: reservedNow,
@@ -184,6 +197,14 @@ async function practicePayment(ctx: Ctx, check: CheckForPayment, input: Input): 
   }
 }
 
+/** What the notes of another currency are worth, at the owner's rate. */
+async function foreignNotes(ctx: Ctx, notes: { currency: string; minor: number }) {
+  const { currencies, coinFils } = await tillSettings(ctx)
+  const rate = currencies.find((c) => c.code === notes.currency)
+  if (!rate) throw invalid('currency_not_taken', 'This currency is not taken here')
+  return { ...notes, fils: foreignValueFils(notes.minor, rate.rateMicros, coinFils) }
+}
+
 /** Takes money for a bill. Sent again with the same payment id, it answers the same and takes nothing. */
 export async function takePayment(ctx: Ctx, checkId: string, input: Input): Promise<PayResult> {
   await lockCheckMoney(ctx, checkId)
@@ -222,7 +243,8 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     }
   }
   const due = amountFils + input.tipFils
-  const tenderedFils = cash ? (input.tenderedFils ?? due) : null
+  const foreign = cash && input.foreign ? await foreignNotes(ctx, input.foreign) : null
+  const tenderedFils = cash ? (foreign?.fils ?? input.tenderedFils ?? due) : null
   if (tenderedFils !== null && tenderedFils < due) {
     throw invalid('not_enough_cash', 'The cash handed over is less than the amount')
   }
@@ -255,8 +277,9 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
       guestId: check.guestId,
       staffId: input.tipFor ?? check.waiterId ?? ctx.actor.id,
       shiftId: shift?.id ?? null,
-      detail: input.detail ?? null,
+      detail: foreign ? `${foreign.currency} ${(foreign.minor / 100).toFixed(2)}` : (input.detail ?? null),
       valueAccountId,
+      foreign,
     },
     { roundingFils },
   )
@@ -273,7 +296,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
   const after = await foundCheck(ctx, checkId)
   // The drawer for the cash and, once the bill is paid, its receipt. Nothing happens where none is set up.
   if (cash) await openDrawer(ctx, { reason: 'cash_sale', key: input.paymentId })
-  if (after.invoiceId) await printReceipt(ctx, { invoiceId: after.invoiceId })
+  if (after.invoiceId) await receiptAfterPayment(ctx, { invoiceId: after.invoiceId })
   return {
     changeFils: tenderedFils === null ? 0 : tenderedFils - due,
     openFils: after.openFils,

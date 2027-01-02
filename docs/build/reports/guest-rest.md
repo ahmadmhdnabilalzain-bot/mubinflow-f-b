@@ -66,7 +66,7 @@ Pictures of the kiosk, pay sheet, receipt, calls banner, shop and table cards we
 
 # Second round, on claude/stage-3
 
-Asked for by the lead: seven items. Six are done; **receipt by email is not**.
+Asked for by the lead: seven items. Six were done then; receipt by email followed once the shared sender was joined (see the end).
 
 ## What a user can now do
 
@@ -96,7 +96,6 @@ GitHub CI has not run on this branch.
 
 ## Not done
 
-- **Receipt by email.** The shared sender (`platform/mail`) is on `claude/insights` only. I merged that branch, and one test failed: the security test that lists columns holding secrets does not list `purchasing.order_send.link_key`. Saying whether that column may stay as it is belongs to purchasing and security, so I undid the merge. `claude/stage-4` at `cf3a721` fails the same test. Once the column is settled and the sender is on an integration branch, this is a small job.
 - Never tried against a real service: Meta (WhatsApp ordering), SMS, payment companies, a real domain and certificate. No map company: the owner draws on a plain grid and no address is looked up.
 - Links the system sends (receipts, bills) use the system's address, not the restaurant's own.
 - A branch with its own server answers "the same again" with the shop link only.
@@ -112,3 +111,28 @@ GitHub CI has not run on this branch.
 - `.dockerignore`: lets in `apps/bridge/package.json`. **Without it the product image does not build on `claude/stage-3`, and `claude/stage-4` has the same line missing.**
 - Ordering exports for inbox: `shopLink`, `lastOrder`, `previewOrder`, `orderAgain`, `setGuestLinkSender`; also `setMapService`, `setDomainProbe`, `ownAddressPage`.
 - Migration 2156. No new dependencies. No event shape changed.
+
+## After joining stage-4 (2 January 2027)
+
+**Fault of the second audit, fixed.** An item whose price staff type in (entry, minimum spend top-up) is no longer on any guest menu, and an order that names one is refused. Items sold by weight keep "ask our staff". Test: `ordering/guest.test.ts`, "is never offered an item whose price staff type in".
+
+**Two faults met while joining, fixed.** The practise guard dropped `implement.public`, so the API did not start on stage-4. A pre-order showed its wanted time twice on the order screen (the phone panel repeated the header).
+
+**Receipt by email, done.** With an email account connected, a guest can have the receipt link emailed from its page, in English or Arabic; 3 sendings per receipt, phone and email together. The request waits sealed in `ordering.receipt_email` (migration 2157), so one taken on a venue server is sent by the server that holds the account; address and link are cleared once tried. Tests: `test/receipt-by-email.test.ts`, the last case of `ordering/two-servers.test.ts`, both journeys of `e2e/guest-rest.spec.ts`. No real email service was tried.
+
+**Failures met on stage-4 earlier tonight** (API not starting, unlisted link key, plan lists, public pages crashing, and others) are fixed on stage-4 as of `1da2071b`.
+
+## Proof
+
+On the latest merge of `claude/stage-4` (`1da2071b`):
+
+```
+pnpm lint        Checked 1862 files. No fixes applied.
+pnpm typecheck   passed
+vitest run       Test Files  254 passed (254)
+                      Tests  2283 passed (2283)
+pnpm build       passed
+pnpm e2e         195 passed (11.2m)
+```
+
+The browser run was made before the last change, which only puts two export lines in order; the rest ran after it. The install test in containers was not run again, and GitHub CI has not run on this branch. Nothing is merged to `main`.

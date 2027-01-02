@@ -1,20 +1,22 @@
 import {
   type Bill,
   type Buyer,
+  type Check,
   type InvoiceDocument,
   PaymentMethod,
   type SalePayment,
   type SplitInput,
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
-import { SIMPLIFIED_INVOICE_LIMIT } from '@mubinflow/uae-rules'
+import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
-import { issueInvoice } from '../../tax/index.ts'
+import { entityAt, getBranch, getCompany } from '../../identity/index.ts'
+import { getInvoice, issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { sendLines } from './kitchen.ts'
+import { billLines } from './lines-of-check.ts'
 import { release } from './orders.ts'
 import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -63,7 +65,9 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
   const state = await loadState(ctx, order)
   const rest = state.checks.find((c) => c.row.rest && c.row.status === 'open')
   if (!rest || rest.shares.length === 0) throw conflict('nothing_to_split', 'There is nothing left to split')
-  if (rest.paidFils > 0) throw conflict('already_paid', 'A part of this check was already paid')
+  if (rest.paidFils > 0 || rest.row.reopenedInvoiceId) {
+    throw conflict('already_paid', 'A part of this check was already paid')
+  }
 
   let checks: Share[][]
   if (input.by === 'even') checks = splitEvenly(rest.shares, input.ways)
@@ -115,7 +119,6 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
 /** What payments needs to know about a check to take money for it. Reads only. */
 export interface CheckForPayment {
   /** Money must not be taken until the buyer's address is added. */
-  buyerNeedsAddress: boolean
   checkId: string
   orderId: string
   orderNumber: number
@@ -123,6 +126,8 @@ export interface CheckForPayment {
   status: 'open' | 'paid'
   /** The check that holds everything nobody split off. */
   rest: boolean
+  /** Opened again after it was closed: what was paid is still on it. */
+  reopened: boolean
   totalFils: number
   openFils: number
   guestId: string | null
@@ -135,13 +140,10 @@ export interface CheckForPayment {
   tableNames: string[]
   invoiceId: string | null
   invoiceNumber: string | null
-  lines: {
-    lineId: string
-    menuItemId: string | null
-    qty: number
-    grossFils: number
-    discountFils: number
-  }[]
+  lines: (Check['lines'][number] & { menuItemId: string | null })[]
+  buyer: Buyer | null
+  /** The invoice could not be made as things stand, so no money may be taken yet. */
+  buyerAddressMissing: boolean
 }
 
 /** One check of this branch, or nothing when it does not exist or was split again. */
@@ -158,15 +160,17 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
   const check = state.checks.find((c) => c.row.id === checkId)
   if (!check) return null
   const names = await tableNames(ctx)
+  const buyer = check.row.buyer as Buyer | null
   return {
     checkId,
+    buyer,
+    buyerAddressMissing: !found.practice && needsBuyerAddress(buyer, check.totals.totalFils),
     orderId: found.id,
     orderNumber: found.number,
     checkNumber: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
-    // A registered company above the limit gets a full invoice, which cannot be issued without their address.
-    buyerNeedsAddress: needsAddress(check.row.buyer as Buyer | null, check.totals.totalFils),
     rest: check.row.rest,
+    reopened: check.row.status === 'open' && check.row.reopenedInvoiceId !== null,
     totalFils: check.totals.totalFils,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
     guestId: found.guestId,
@@ -178,21 +182,12 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     tableNames: names(state.tableIds),
     invoiceId: check.row.invoiceId,
     invoiceNumber: check.row.invoiceNumber,
-    lines: check.lines.map((l) => ({
-      lineId: l.lineId,
-      menuItemId: l.menuItemId,
-      qty: l.qty,
-      grossFils: l.grossFils,
-      discountFils: l.discountFils,
-    })),
+    lines: billLines(state, check).map((l, i) => ({ ...l, menuItemId: check.lines[i]?.menuItemId ?? null })),
   }
 }
 
-const needsAddress = (buyer: Buyer | null, totalFils: number) =>
-  !!buyer?.trn && !buyer.address && totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils
-
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
-async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
+export async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
   if (use === 'write') await assertInCharge(ctx)
   const found = await ctx.tx
     .selectFrom('ordering.guestCheck')
@@ -216,6 +211,9 @@ const openCheck = (check: CheckState) => {
 export async function setBuyer(ctx: Ctx, checkId: string, buyer: Buyer | null): Promise<string> {
   const { order, check } = await lockCheck(ctx, checkId)
   openCheck(check)
+  if (needsBuyerAddress(buyer, check.totals.totalFils)) {
+    throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
+  }
   await ctx.tx
     .updateTable('ordering.guestCheck')
     .set({ buyer: buyer ? json(buyer) : null })
@@ -273,6 +271,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
   const { order, state, check } = await lockCheck(ctx, checkId, 'read')
   if (!check.row.billPrintedAt) throw conflict('bill_not_asked', 'Ask for the bill first')
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
+  const entity = await entityAt(ctx, branch.id)
   const names = await tableNames(ctx)
   return {
     checkId,
@@ -285,10 +284,10 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     practice: order.practice,
     seller: {
       name: company.name,
-      legalName: company.legalName,
-      legalNameAr: company.legalNameAr,
+      legalName: entity.name,
+      legalNameAr: entity.nameAr,
       // A practice bill must not pass for a tax document.
-      trn: order.practice ? null : company.trn,
+      trn: order.practice ? null : entity.trn,
       branchName: branch.name,
       branchNameAr: branch.nameAr,
       address: branch.address,
@@ -330,8 +329,31 @@ async function settle(ctx: Ctx, order: OrderRow, state: OrderState): Promise<boo
   return true
 }
 
-/** Fixes what is on the check, issues its tax invoice and marks it paid. The order must be locked. */
-async function closeCheck(
+/** The payments of a check, less what was given back out of them when it was corrected. */
+async function paymentsOf(ctx: Ctx, checkId: string) {
+  const rows = await ctx.tx
+    .selectFrom('ordering.checkPayment')
+    .selectAll()
+    .where('checkId', '=', checkId)
+    .orderBy('id')
+    .execute()
+  const returned = (paymentId: string) =>
+    rows.filter((r) => r.returnsPaymentId === paymentId).reduce((s, r) => s + r.amountFils, 0)
+  return rows
+    .filter((r) => !r.returnsPaymentId)
+    .map((r) => ({
+      ...r,
+      amountFils: r.amountFils + returned(r.paymentId),
+      returnedFils: -returned(r.paymentId),
+    }))
+    .filter((r) => r.amountFils > 0 || r.tipFils > 0)
+}
+
+/**
+ * Fixes what is on the check, issues its tax invoice and marks it paid. The order must be locked. roundingFils comes
+ * on top of what the check already carries from before it was opened again.
+ */
+export async function closeCheck(
   ctx: Ctx,
   order: OrderRow,
   state: OrderState,
@@ -352,42 +374,51 @@ async function closeCheck(
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
   if (order.practice) return closePractice(ctx, order, check, extra.roundingFils)
 
-  const payments = await ctx.tx
-    .selectFrom('ordering.checkPayment')
-    .selectAll()
-    .where('checkId', '=', check.row.id)
-    .orderBy('id')
-    .execute()
+  const payments = await paymentsOf(ctx, check.row.id)
+  const replaced = check.row.reopenedInvoiceId
+    ? (await getInvoice(ctx, check.row.reopenedInvoiceId)).invoice
+    : null
+  const before = new Set(replaced?.payments.map((p) => p.paymentId))
+  const roundingFils = check.row.roundingFils + extra.roundingFils
   const tables = await tableNames(ctx)
   const byId = new Map(state.lines.map((l) => [l.id, l]))
-  const invoice = await issueInvoice(ctx, {
-    checkId: check.row.id,
-    orderId: order.id,
-    orderNumber: String(order.number),
-    channel: order.channel as InvoiceDocument['channel'],
-    guestId: order.guestId,
-    staffId: order.waiterId,
-    tableName: tables(await tableIdsOf(ctx, order.id)).join(', ') || null,
-    covers: order.covers,
-    buyer: extra.buyer === undefined ? (check.row.buyer as Buyer | null) : extra.buyer,
-    feeProfile: state.profile,
-    lines: check.shares.flatMap((share) => {
-      const line = byId.get(share.lineId)
-      return line ? [saleLine(line, share)] : []
-    }),
-    payments: payments.map((p) => ({
-      paymentId: p.paymentId,
-      method: PaymentMethod.parse(p.method),
-      amountFils: p.amountFils,
-      tipFils: p.tipFils,
-    })),
-    roundingFils: extra.roundingFils,
-  })
+  const invoice = await issueInvoice(
+    ctx,
+    {
+      checkId: check.row.id,
+      orderId: order.id,
+      orderNumber: String(order.number),
+      channel: order.channel as InvoiceDocument['channel'],
+      guestId: order.guestId,
+      staffId: order.waiterId,
+      // A re-opened order has let its tables go: the new invoice names the ones of the old.
+      tableName: tables(await tableIdsOf(ctx, order.id)).join(', ') || (replaced?.tableName ?? null),
+      covers: order.covers,
+      buyer: extra.buyer === undefined ? (check.row.buyer as Buyer | null) : extra.buyer,
+      feeProfile: state.profile,
+      lines: check.shares.flatMap((share) => {
+        const line = byId.get(share.lineId)
+        return line ? [saleLine(line, share)] : []
+      }),
+      payments: payments.map((p) => ({
+        paymentId: p.paymentId,
+        method: PaymentMethod.parse(p.method),
+        amountFils: p.amountFils,
+        tipFils: p.tipFils,
+        // Taken after the bill was opened again, so that reports count it and nothing twice.
+        ...(replaced && !before.has(p.paymentId) ? { fresh: true } : {}),
+        ...(p.returnedFils ? { returnedFils: p.returnedFils } : {}),
+      })),
+      roundingFils,
+    },
+    replaced?.id,
+  )
   await ctx.tx
     .updateTable('ordering.guestCheck')
     .set({
       status: 'paid',
-      roundingFils: extra.roundingFils,
+      roundingFils,
+      reopenedInvoiceId: null,
       totalFils: invoice.totals.totalFils,
       invoiceId: invoice.id,
       invoiceNumber: invoice.number,
