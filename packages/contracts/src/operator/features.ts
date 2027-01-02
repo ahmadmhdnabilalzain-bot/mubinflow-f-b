@@ -107,6 +107,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/segments/quote',
   '/insights/home',
   '/insights/heartbeat',
+  // Home and the books say which branch is not in the figures.
+  '/insights/reach',
   // The law on personal data applies whatever the company pays for.
   '/privacy',
   // How a person is told about things is their own, whatever the company pays for.
