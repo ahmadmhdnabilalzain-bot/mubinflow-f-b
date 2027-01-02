@@ -45,8 +45,8 @@
   "send.table": "أرسل إلى المطبخ · {amount}",
   "send.shop": "أرسل الطلب · {amount}",
   "send.kiosk": "اطلب · {amount}",
-  "charge.service": "تُضاف رسوم خدمة {percent}%",
-  "charge.municipality": "تُضاف رسوم بلدية {percent}%",
+  "charge.service": "رسوم الخدمة",
+  "charge.municipality": "رسوم البلدية",
   "charge.vat_included": "الأسعار تشمل ضريبة القيمة المضافة {percent}%",
   "charge.vat_added": "تُضاف ضريبة القيمة المضافة {percent}%",
   "way.how": "كيف تريد استلامه؟",
@@ -288,5 +288,10 @@
   "offline.now": "لا يوجد اتصال. قد يكون ما ترونه قديمًا، ولا يمكن إرسال شيء حتى يعود الاتصال.",
   "error.guest_unknown": "أكّدوا رقم جوالكم أولًا.",
   "error.offers_off": "العروض غير متاحة هنا.",
-  "diet.halal": "حلال"
+  "diet.halal": "حلال",
+  "charge.vat": "ضريبة القيمة المضافة على ما سبق",
+  "charge.rounding": "التقريب",
+  "charge.in_prices.service": "رسوم الخدمة، ضمن الأسعار",
+  "charge.in_prices.municipality": "رسوم البلدية، ضمن الأسعار",
+  "charge.discounted": "الخصم، محسوم من الأسعار"
 }

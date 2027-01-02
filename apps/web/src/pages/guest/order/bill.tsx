@@ -1,6 +1,7 @@
 import type { GuestState } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { api } from './api.ts'
+import { ChargeRows } from './charge-rows.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Note, Problem, Sheet } from './ui.tsx'
 
@@ -30,14 +31,8 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
     }
   }
   const order = state.order
-  const totals = order?.totals
-  const rows: [string, number][] = totals
-    ? ([
-        [x.t('bill.discount'), -totals.discountFils],
-        [x.t('bill.service'), totals.serviceChargeFils],
-        [x.t('bill.municipality'), totals.municipalityFeeFils],
-      ].filter(([, v]) => v !== 0) as [string, number][])
-    : []
+  // A dish still waiting for staff is listed, and is not yet part of the total.
+  const linesFils = order?.lines.reduce((sum, l) => sum + (l.status === 'waiting' ? 0 : l.amountFils), 0) ?? 0
   return (
     <div className="grid gap-3 py-3">
       {order ? (
@@ -68,12 +63,7 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
             ))}
           </ul>
           <dl className="grid gap-1 rounded-card border border-line bg-surface p-3">
-            {rows.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-3">
-                <dt>{label}</dt>
-                <dd className="num">{x.money(value)}</dd>
-              </div>
-            ))}
+            <ChargeRows linesFils={linesFils} totals={order.totals} />
             <div className="flex justify-between gap-3 text-lg font-bold">
               <dt>{x.t('bill.total')}</dt>
               <dd className="num">{x.money(order.totals.totalFils)}</dd>
@@ -156,7 +146,7 @@ export function Pay({ state, onClose }: { state: GuestState; onClose: () => void
   const [error, setError] = useState<unknown>(null)
   if (!order) return null
   const mine = order.lines.filter((l) => l.mine && l.amountFils > 0)
-  const all = order.lines.reduce((s, l) => s + l.amountFils, 0)
+  const all = order.lines.reduce((s, l) => s + (l.status === 'waiting' ? 0 : l.amountFils), 0)
   const amountFils = Math.round(Number(typed.replace(',', '.')) * 100) || 0
   // The same arithmetic as the server's, to name the sum on the button.
   const due = Math.min(

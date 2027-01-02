@@ -801,5 +801,13 @@
   "deposit.amount": "Deposit amount",
   "deposit.held": "Deposit held: {amount}",
   "menu.offer_until": "{name} until {time}",
-  "more.repriced": "{name} was {was} last round and is {now} now"
+  "more.repriced": "{name} was {was} last round and is {now} now",
+  "charge.service": "Service charge",
+  "charge.municipality": "Municipality fee",
+  "charge.vat": "VAT added",
+  "charge.rounding": "Rounding",
+  "charge.in_prices.service": "Service charge, already in the prices",
+  "charge.in_prices.municipality": "Municipality fee, already in the prices",
+  "charge.discounted": "Discount, already taken off",
+  "charge.vat_of_it": "VAT in the total"
 }

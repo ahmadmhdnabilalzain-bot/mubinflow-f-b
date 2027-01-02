@@ -26,6 +26,8 @@ async function note(ctx: Ctx, r: Booking, status: 'booked' | 'arrived' | 'cancel
     at: r.at,
     partySize: r.partySize,
     status,
+    // An announcement that says nothing about allergies leaves what is known.
+    ...(r.allergies ? { allergies: r.allergies } : {}),
   }
   await ctx.tx
     .insertInto('inbox.booking')
@@ -110,6 +112,15 @@ export const listeners: EventHandler[] = [
     // Moving a party to another table is not news for the guest.
     if (before && Date.parse(before.at) === Date.parse(r.at) && before.partySize === r.partySize) return
     await tell(ctx, r, 'booking_changed', `changed:${r.reservationId}:${r.at}:${r.partySize}`, startsAt(r))
+  }),
+  on('reservations.noted', 'inbox.note_booking_allergies', async (ctx, r) => {
+    if (!r.allergies) return
+    await ctx.tx
+      .updateTable('inbox.booking')
+      .set({ allergies: r.allergies })
+      .where('id', '=', r.reservationId)
+      .execute()
+    await ctx.live('inbox')
   }),
   on('reservations.cancelled', 'inbox.tell_cancellation', async (ctx, r, event) => {
     await note(ctx, r, 'cancelled')

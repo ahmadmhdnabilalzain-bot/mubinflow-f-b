@@ -553,6 +553,27 @@ describe('phone calls', () => {
     ])
   })
 
+  it('shows what a booking says the party cannot eat, also when it is added later', async () => {
+    const number = '0503330009'
+    const made = await book({
+      phone: number,
+      name: 'Sara',
+      date: '2027-01-02',
+      time: '21:00',
+      allergies: ['peanuts'],
+    })
+    await flush()
+    await c.owner.call(inboxApi.incomingCall, { body: { phone: number } })
+    const seen = async () =>
+      (await c.owner.call(inboxApi.ringing))
+        .find((x) => x.phone === '+971503330009')
+        ?.caller.next.map((b) => b.allergies)
+    expect(await seen()).toEqual([['peanuts']])
+    await c.owner.call(reservationsApi.change, { params: { id: made.id }, body: { allergies: ['milk'] } })
+    await flush()
+    expect(await seen()).toEqual([['milk']])
+  })
+
   it('turns an unanswered call into a to-do until someone writes back', async () => {
     const phone = '+971503330002'
     expect(await ring({ callId: 'b1', from: phone, event: 'ringing' })).toBe(200)

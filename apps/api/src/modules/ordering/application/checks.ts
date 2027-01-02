@@ -3,6 +3,7 @@ import {
   type Buyer,
   type Check,
   type InvoiceDocument,
+  type InvoiceTotals,
   PaymentMethod,
   type SalePayment,
   type SplitInput,
@@ -129,6 +130,8 @@ export interface CheckForPayment {
   /** Opened again after it was closed: what was paid is still on it. */
   reopened: boolean
   totalFils: number
+  /** What the total is made of. */
+  totals: InvoiceTotals
   openFils: number
   guestId: string | null
   /** A practice bill: no money is booked for it. */
@@ -172,6 +175,7 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     rest: check.row.rest,
     reopened: check.row.status === 'open' && check.row.reopenedInvoiceId !== null,
     totalFils: check.totals.totalFils,
+    totals: check.totals,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
     guestId: found.guestId,
     practice: found.practice,

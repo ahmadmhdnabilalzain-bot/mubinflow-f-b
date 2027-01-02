@@ -42,6 +42,8 @@ export function CallerFacts({ caller }: { caller: Caller }) {
   const day = useApi(reservationsApi.day, { query: {}, enabled: can('reservations.view') })
   const { guest } = caller
   const bookings = [...caller.today, ...caller.next]
+  // What the bookings still to come say, whoever may see the profile: the host asked for it to keep the party safe.
+  const booked = [...new Set(bookings.filter((b) => b.status !== 'cancelled').flatMap((b) => b.allergies))]
   return (
     <div className="grid gap-3">
       {guest && (
@@ -58,6 +60,12 @@ export function CallerFacts({ caller }: { caller: Caller }) {
         </div>
       )}
       {guest && guest.avoids.length > 0 && <Needs allergies={[]} avoids={guest.avoids} />}
+      {booked.length > 0 && (
+        <div>
+          <p className="text-sm font-semibold text-danger">{t('booking_allergies')}</p>
+          <Needs allergies={booked.map((allergen) => ({ allergen, note: null }))} avoids={[]} />
+        </div>
+      )}
       {guest?.note && <p className="rounded-control bg-sunken px-3 py-2 text-sm">{guest.note}</p>}
       {guest && guest.usual.length > 0 && (
         <p className="text-sm">

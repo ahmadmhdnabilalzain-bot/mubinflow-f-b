@@ -809,5 +809,13 @@
   "deposit.amount": "مبلغ العربون",
   "deposit.held": "عربون محفوظ: {amount}",
   "menu.offer_until": "{name} حتى {time}",
-  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}"
+  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}",
+  "charge.service": "رسوم الخدمة",
+  "charge.municipality": "رسوم البلدية",
+  "charge.vat": "ضريبة القيمة المضافة على ما سبق",
+  "charge.rounding": "التقريب",
+  "charge.in_prices.service": "رسوم الخدمة، ضمن الأسعار",
+  "charge.in_prices.municipality": "رسوم البلدية، ضمن الأسعار",
+  "charge.discounted": "الخصم، محسوم من الأسعار",
+  "charge.vat_of_it": "ضريبة القيمة المضافة ضمن الإجمالي"
 }

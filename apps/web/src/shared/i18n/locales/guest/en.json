@@ -45,8 +45,8 @@
   "send.table": "Send to the kitchen · {amount}",
   "send.shop": "Place the order · {amount}",
   "send.kiosk": "Order · {amount}",
-  "charge.service": "{percent}% service charge is added",
-  "charge.municipality": "{percent}% municipality fee is added",
+  "charge.service": "Service charge",
+  "charge.municipality": "Municipality fee",
   "charge.vat_included": "Prices include {percent}% VAT",
   "charge.vat_added": "{percent}% VAT is added",
   "way.how": "How do you want it?",
@@ -288,5 +288,10 @@
   "offline.now": "No connection. What you see may be out of date, and nothing can be sent until you are connected.",
   "error.guest_unknown": "Confirm your mobile number first.",
   "error.offers_off": "Offers are not available here.",
-  "diet.halal": "Halal"
+  "diet.halal": "Halal",
+  "charge.vat": "VAT added",
+  "charge.rounding": "Rounding",
+  "charge.in_prices.service": "Service charge, already in the prices",
+  "charge.in_prices.municipality": "Municipality fee, already in the prices",
+  "charge.discounted": "Discount, already taken off"
 }

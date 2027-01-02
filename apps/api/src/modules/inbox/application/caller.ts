@@ -16,7 +16,7 @@ export async function callerOf(
   const today = businessDay(ctx.now, closingHour)
   const rows = await ctx.tx
     .selectFrom('inbox.booking')
-    .select(['id', 'at', 'partySize', 'name', 'status'])
+    .select(['id', 'at', 'partySize', 'name', 'status', 'allergies'])
     .where('branchId', '=', ctx.branch)
     .where((eb) => eb.or([eb('phone', '=', thread.phone), ...(known ? [eb('guestId', '=', known.id)] : [])]))
     .orderBy('at', 'desc')
@@ -31,6 +31,7 @@ export async function callerOf(
       partySize: r.partySize,
       name: r.name,
       status: r.status,
+      allergies: r.allergies as BookingBrief['allergies'],
     }
   })
   const visits = known
