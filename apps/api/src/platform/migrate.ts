@@ -53,8 +53,15 @@ export async function createDatabaseIfMissing(adminUrl: string): Promise<void> {
   }
 }
 
-/** Applies every migration that has not run yet, each in its own transaction. */
-export async function migrate(adminUrl: string, appUrl: string): Promise<string[]> {
+/**
+ * Applies every migration that has not run yet, each in its own transaction, also one numbered below what has run: a
+ * later release fills gaps. upgrade.test.ts proves that the released versions end where a new installation does.
+ */
+export async function migrate(
+  adminUrl: string,
+  appUrl: string,
+  migrations: Migration[] = readMigrations(),
+): Promise<string[]> {
   const client = new pg.Client({ connectionString: adminUrl })
   await client.connect()
   const applied: string[] = []
@@ -68,7 +75,7 @@ export async function migrate(adminUrl: string, appUrl: string): Promise<string[
       'select name, checksum from public.migration',
     )
     const done = new Map(rows.map((r) => [r.name, r.checksum]))
-    for (const { name, text } of readMigrations()) {
+    for (const { name, text } of migrations) {
       const checksum = createHash('sha256').update(text).digest('hex')
       const before = done.get(name)
       if (before) {
