@@ -370,9 +370,6 @@ export async function assertNotWalkedOut(ctx: Ctx, orderId: string): Promise<voi
     .where('t.branchId', '=', ctx.branch)
     .executeTakeFirst()
   if (debt) {
-    throw conflict(
-      'walked_out_bill',
-      'This bill was walked out on. Settle the debt instead of opening it again',
-    )
+    throw conflict('walked_out_bill', 'This bill was walked out on. Settle the debt instead of changing it')
   }
 }

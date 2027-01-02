@@ -694,6 +694,19 @@ describe('bar tabs', () => {
     expect((await c.owner.call(nightlifeApi.report, { params: { id: c.eventId } })).walkoutFils).toBe(0)
   })
 
+  it('does not credit a walked-out bill from the back office, which would take the money off twice', async () => {
+    const c = await walkedOut(30_000)
+    await c.walkOut()
+    await t.drainEvents()
+    const { items } = await c.owner.call(taxApi.listInvoices, { query: {} })
+    await expect(
+      c.owner.call(paymentsApi.creditInvoice, {
+        params: { id: items[0]?.id ?? '' },
+        body: { refundId: crypto.randomUUID(), reason: 'Disputed' },
+      }),
+    ).rejects.toMatchObject({ code: 'walked_out_bill' })
+  })
+
   it('does not open a walked-out bill again: the debt follows its invoice', async () => {
     const c = await walkedOut(30_000)
     await c.walkOut()
