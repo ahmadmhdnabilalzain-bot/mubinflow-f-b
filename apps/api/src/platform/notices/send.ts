@@ -24,8 +24,10 @@ export const setPushTransport = (services: Services, transport: PushTransport) =
   transports.set(services, transport)
 }
 const overTheWire: PushTransport = async (endpoint, headers, body) =>
-  (await callOutside(endpoint, { method: 'POST', headers, body })).status
+  (await callOutside(endpoint, { method: 'POST', headers, body, timeoutMs: PUSH_WAIT_MS })).status
 
+// A push service answers at once. An address that only keeps the line open must not hold the others up.
+const PUSH_WAIT_MS = 5_000
 const MOST_TRIES = 4
 const STALE_MS = 10 * 60_000
 

@@ -279,3 +279,96 @@ describe('every table', () => {
     ])
   })
 })
+
+/**
+ * Changes that are not tied to one branch and do not ask for the right in all of them, each group with what keeps
+ * somebody with one branch out of the others. A new one fails this test until somebody has looked at it: give it
+ * wholeCompany in its contract, or list it here with its reason.
+ */
+const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
+  'the guest book is one for the company, and serving a guest is work of every branch': [
+    'POST /guests',
+    'PUT /guests/:id',
+    'PUT /guests/:id/allergies',
+    'PUT /guests/:id/marketing',
+    'PUT /guests/:id/status',
+    'POST /guests/slipping/:id',
+    'POST /guests/credit',
+    'POST /guests/credit/check',
+    'POST /guests/segments/count',
+    'POST /guests/feedback/:id',
+  ],
+  'the use case checks the branch of the person or record': [
+    'POST /identity/users',
+    'PUT /identity/users/:id',
+    'PUT /identity/roles/:id',
+    'PUT /inbox/accounts/:branchId',
+    'DELETE /inbox/accounts/:branchId/:channel',
+    'POST /ledger/accounts',
+    'POST /ledger/journal',
+    'POST /ledger/journal/:id/reverse',
+    'PUT /ledger/lock',
+    'POST /ledger/expenses',
+    'POST /ledger/expenses/:id/cancel',
+    'POST /ledger/recurring',
+    'POST /ledger/recurring/:id/stop',
+    'POST /ledger/transfers',
+    'POST /ledger/payments',
+    'POST /ledger/cheques',
+    'POST /ledger/cheques/:id/:action',
+    'POST /ledger/bank/import',
+    'POST /ledger/bank/:id/match',
+    'DELETE /ledger/bank/:id/match',
+    'PUT /ledger/settings',
+    'PUT /ledger/budget',
+    'PUT /people/announcements/:id',
+    'POST /people/announcements/:id/withdraw',
+    'POST /people/training',
+    'PUT /people/staff/:id',
+    'POST /people/staff/:id/sensitive',
+    'POST /people/staff/:id/pay',
+    'PUT /people/staff/:id/bank',
+    'PUT /people/documents/:id',
+    'DELETE /people/documents/:id',
+    'POST /people/staff/:id/leave-company',
+    'POST /people/leave',
+    'POST /people/leave/:id/decide',
+    'POST /people/leave/adjustments',
+    'PUT /people/holidays/:year',
+    'POST /people/payrolls',
+    'POST /people/payrolls/:id/approve',
+    'POST /people/payrolls/:id/paid',
+    'POST /people/payrolls/:id/wage-file',
+    'POST /people/adjustments',
+    'DELETE /people/adjustments/:id',
+    'POST /people/advances',
+    'PUT /people/payroll-settings',
+    'POST /tax/vat-returns',
+  ],
+  'one’s own records': [
+    'POST /people/me/announcements/:id/read',
+    'POST /people/me/swaps',
+    'POST /people/me/swaps/:id',
+    'POST /people/me/corrections',
+    'POST /people/me/leave',
+    'POST /people/me/leave/:id/cancel',
+  ],
+  'works something out and saves nothing': [
+    'POST /library/plan',
+    'POST /library/prefill',
+    'POST /stock/costing/preview',
+  ],
+  'a supplier book shared by all, kept day to day by branch managers': [
+    'PUT /purchasing/suppliers/:id',
+    'POST /purchasing/suppliers/:id/prices',
+  ],
+}
+
+describe('a change that is not tied to a branch', () => {
+  it('asks for the right in all of them, or is known to be safe without', () => {
+    const open = permitted
+      .filter((e) => e.method !== 'GET' && e.scope !== 'branch' && !e.wholeCompany)
+      .map(named)
+    expect([...new Set(open)].sort()).toEqual(Object.values(ONE_BRANCH_MAY_CALL).flat().sort())
+  })
+})

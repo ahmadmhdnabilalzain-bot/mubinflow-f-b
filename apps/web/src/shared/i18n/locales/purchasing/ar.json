@@ -299,6 +299,7 @@
   "receive.instead_of": "بدلاً من {name}. اختر ما وصل وتحقق من العبوة والسعر.",
   "orders.came_instead": "وصل {name} بدلاً منه",
   "errors.substitute_unit": "{name} لا يُقاس بالطريقة نفسها كالمطلوب.",
+  "errors.key_again": "اكتب المفتاح مرة أخرى للعنوان الجديد",
   "standing.repeat": "كرر هذا الطلب",
   "standing.intro": "يُنشأ صباح الأيام التي تختارها، وترسله أنت.",
   "standing.days": "في هذه الأيام",

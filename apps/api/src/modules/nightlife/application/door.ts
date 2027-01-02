@@ -73,6 +73,17 @@ export async function listEntries(ctx: Ctx, eventId: string): Promise<ListEntry[
   }))
 }
 
+export async function knownPromoter(ctx: Ctx, id: string | null | undefined): Promise<void> {
+  if (!id) return
+  const known = await ctx.tx
+    .selectFrom('nightlife.promoter')
+    .select('id')
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!known) throw notFound('Promoter')
+}
+
 export async function addEntry(
   ctx: Ctx,
   eventId: string,
@@ -80,15 +91,7 @@ export async function addEntry(
 ): Promise<{ id: string; checkId: string | null }> {
   const event = await eventRow(ctx, eventId)
   if (event.status === 'cancelled') throw conflict('event_cancelled', 'This night was called off')
-  if (input.promoterId) {
-    const known = await ctx.tx
-      .selectFrom('nightlife.promoter')
-      .select('id')
-      .where('id', '=', input.promoterId)
-      .where('branchId', '=', ctx.branch)
-      .executeTakeFirst()
-    if (!known) throw notFound('Promoter')
-  }
+  await knownPromoter(ctx, input.promoterId)
   const id = ctx.newId()
   await ctx.tx
     .insertInto('nightlife.listEntry')
@@ -225,6 +228,7 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
     .leftJoin('nightlife.doorBill as b', 'b.id', 'a.doorBillId')
     .select(['a.creditFils', 'b.checkId'])
     .where('a.id', '=', input.admissionId)
+    .where('a.eventId', '=', eventId)
     .executeTakeFirst()
   // The same tap sent twice.
   if (done) return { inside, capacity: event.capacity, checkId: done.checkId, creditFils: done.creditFils }
@@ -335,6 +339,7 @@ export async function exit(
     .selectFrom('nightlife.admission')
     .select('id')
     .where('id', '=', input.exitId)
+    .where('eventId', '=', eventId)
     .executeTakeFirst()
   if (done) return { inside }
   const wristband = input.wristband || null
