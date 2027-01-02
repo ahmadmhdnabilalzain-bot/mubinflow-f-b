@@ -73,6 +73,10 @@ const READABLE = /^(image\/|application\/pdf|text\/)/
 /** What can be opened without a reading service: a PDF's own text, or a picture to type from. */
 const HERE = /^(image\/|application\/pdf)/
 
+/** Some files are read here; a photo needs the reader to be set up. */
+export const canRead = async (ctx: Ctx, mime: string): Promise<boolean> =>
+  HERE.test(mime) || (await readerReady(ctx))
+
 export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: string }> {
   const file = await ctx.tx
     .selectFrom('platform.file')
@@ -81,7 +85,7 @@ export async function startReading(ctx: Ctx, fileId: string): Promise<{ id: stri
     .executeTakeFirst()
   if (!file) throw notFound('File')
   if (!READABLE.test(file.mime)) throw invalid('file_type', 'This kind of file cannot be read')
-  if (!HERE.test(file.mime) && !(await readerReady(ctx))) {
+  if (!(await canRead(ctx, file.mime))) {
     throw invalid('reader_off', 'Reading bills is not set up yet')
   }
   // A bill shows prices.
