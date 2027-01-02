@@ -14,3 +14,5 @@
 **/dist
 **/*.test.ts
 **/*.test.tsx
+!deploy/box
+**/test-support.ts

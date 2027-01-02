@@ -184,5 +184,6 @@
   "errors.locked_for_today": "محاولات خاطئة كثيرة. حاول غدًا، أو اطلب من المدير تعيين رمز PIN جديد.",
   "errors.password_needed": "سجّل الدخول بالبريد الإلكتروني وكلمة المرور للقيام بذلك.",
   "errors.current_code_needed": "أدخل رمزًا من الهاتف الذي تستخدمه حاليًا.",
-  "account.two_step_current": "الرمز من الهاتف الذي تستخدمه حاليًا"
+  "account.two_step_current": "الرمز من الهاتف الذي تستخدمه حاليًا",
+  "audit.company_closed": "أُغلقت الشركة"
 }

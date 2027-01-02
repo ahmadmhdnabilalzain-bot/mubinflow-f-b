@@ -1,5 +1,5 @@
 import { catalogApi, type MenuDetail, type SectionItem } from '@mubinflow/contracts'
-import { ChevronLeft, Pencil, Plus, Printer, Settings, Trash2, X } from 'lucide-react'
+import { BookImage, ChevronLeft, Pencil, Plus, Printer, Settings, Trash2, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useSession } from '@/entities/session'
@@ -122,6 +122,7 @@ function Builder({ menu }: { menu: MenuDetail }) {
             <SectionCard
               section={s}
               brandId={menu.brandId}
+              menuId={menu.id}
               editable={editable}
               controls={controls}
               onRename={() => setSection(s)}
@@ -154,12 +155,14 @@ function Builder({ menu }: { menu: MenuDetail }) {
 function SectionCard({
   section,
   brandId,
+  menuId,
   editable,
   controls,
   onRename,
 }: {
   section: Section
   brandId: string
+  menuId: string
   editable: boolean
   controls: React.ReactNode
   onRename: () => void
@@ -253,6 +256,14 @@ function SectionCard({
             onClick={() => navigate(`/menu/items/new?section=${section.id}&brand=${brandId}`)}
           >
             {t('sections.new_item')}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={<BookImage className="size-4" aria-hidden />}
+            onClick={() => navigate(`/menu/library?menu=${menuId}&section=${section.id}&brand=${brandId}`)}
+          >
+            {t('sections.from_library')}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
             {t('sections.existing_item')}

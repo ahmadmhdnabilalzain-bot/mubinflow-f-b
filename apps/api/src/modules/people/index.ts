@@ -10,6 +10,11 @@ import { peopleRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from people. */
 export { holidaysOf } from './application/common.ts'
+export {
+  type BranchCertificates,
+  certificatesOfBranch,
+  type StaffCertificate,
+} from './application/training.ts'
 export const peopleModule: AppModule = {
   name: 'people',
   routes: peopleRoutes,

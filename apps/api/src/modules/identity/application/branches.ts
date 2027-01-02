@@ -114,6 +114,17 @@ export async function updateCompany(
   return toCompany(row)
 }
 
+/** The company has said that it now sells with the system. Only the first time counts. */
+export async function markSetupComplete(ctx: Ctx): Promise<void> {
+  await ctx.tx
+    .updateTable('identity.company')
+    .set({ setupCompletedAt: ctx.now.toISOString() })
+    .where('id', '=', ctx.companyId)
+    .where('setupCompletedAt', 'is', null)
+    .execute()
+  await ctx.live('identity', { branchId: null })
+}
+
 export async function listBrands(ctx: Ctx): Promise<Brand[]> {
   const rows = await ctx.tx
     .selectFrom('identity.brand')

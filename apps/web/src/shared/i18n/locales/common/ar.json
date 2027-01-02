@@ -65,6 +65,7 @@
   "errors.already_exists": "هذا موجود بالفعل.",
   "errors.network": "لا يوجد اتصال بالخادم.",
   "errors.too_many_requests": "طلبات كثيرة جداً. انتظر قليلاً.",
+  "errors.pack_off": "هذه الصفحة لنوع آخر من المنشآت.",
   "errors.bad_request": "لم يتم فهم الطلب.",
   "errors.branch_required": "اختر الفرع أولاً.",
   "errors.venue_offline": "الفرع غير متصل الآن. لم يتغير شيء.",
@@ -126,5 +127,10 @@
   "errors.unknown_alert": "لا يوجد تنبيه كهذا.",
   "errors.sign_in_needed": "سجّل الدخول باسمك أولاً.",
   "errors.address_refused": "عنوان الويب هذا غير مسموح.",
-  "errors.test_sender_off": "مرسل التجربة غير متاح على النظام الفعلي."
+  "errors.test_sender_off": "مرسل التجربة غير متاح على النظام الفعلي.",
+  "errors.not_in_plan": "باقتك لا تشمل هذه الخدمة.",
+  "errors.account_limited": "هذا الإجراء متوقف حتى تسوية الحساب. البيع لا يتأثر. راجع الإعدادات، الاشتراك.",
+  "errors.selling_stopped": "الطلبات الجديدة متوقفة لهذا الحساب. يمكن إكمال الطلبات المفتوحة وتحصيلها. راجع الإعدادات، الاشتراك.",
+  "errors.support_read_only": "الدعم يطّلع فقط ولا يمكنه التغيير.",
+  "plan.see": "عرض الباقات"
 }

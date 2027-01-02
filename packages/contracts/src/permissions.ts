@@ -15,10 +15,13 @@ import { paymentsPermissions } from './payments/permissions.ts'
 import { peoplePermissions } from './people/permissions.ts'
 import { purchasingPermissions } from './purchasing/permissions.ts'
 import { reservationsPermissions } from './reservations/permissions.ts'
+import { segmentsPermissions } from './segments/permissions.ts'
+import { setupPermissions } from './setup/permissions.ts'
 import { BUILTIN_ROLES, type BuiltinRole, type PermissionDefs } from './shared/permission.ts'
 import { stockPermissions } from './stock/permissions.ts'
 import { syncPermissions } from './sync/permissions.ts'
 import { taxPermissions } from './tax/permissions.ts'
+import { upkeepPermissions } from './upkeep/permissions.ts'
 
 export const PERMISSIONS = {
   ...identityPermissions,
@@ -39,8 +42,11 @@ export const PERMISSIONS = {
   ...nightlifePermissions,
   ...insightsPermissions,
   ...operatorPermissions,
+  ...segmentsPermissions,
   ...syncPermissions,
   ...devicesPermissions,
+  ...setupPermissions,
+  ...upkeepPermissions,
 } satisfies PermissionDefs
 export type Permission = keyof typeof PERMISSIONS
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[]
