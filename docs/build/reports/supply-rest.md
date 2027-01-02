@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `5414912` (`claude/stage-2` at `01e52dd` merged in, nothing newer there when tested). Only this report comes after it.
+`claude/supply-rest`, code at `2e4c25e` (`claude/stage-2` at `29b48ad` merged in). Only this report comes after it.
 
 ## 2. What a user can now do
 
@@ -14,16 +14,18 @@
 - Have a manager's PIN asked for a bill more than a chosen percentage above the ordered price. Off until the company sets it.
 - Decide, on one screen, between two versions of a recipe or ingredient changed on both servers, and join two ingredients that are one.
 - Buy equipment on a supplier bill and have it written off month by month; a credit reduces what is left.
+- Receive something else in place of an ordered item against that line.
+- Have an order repeat on chosen weekdays; it is made at 06:00 and a person sends it.
 - Move stock between store rooms, close an order that arrived short, open waste and delivery photos, see what a bill asks above the order price. The suggested supplier is now the cheapest, and the order page says why.
 - The weighted average no longer depends on whether the bill or the delivery reaches the cloud first. Rule and examples: `stock/average.test.ts`.
 
 ## 3. Proof
 
-Run on `5414912`:
+Run on `2e4c25e`:
 
 ```
 $ pnpm lint
-Checked 1015 files in 516ms. No fixes applied.
+Checked 1017 files in 510ms. No fixes applied.
 
 $ pnpm typecheck
 tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p apps/api && tsc -p apps/web && tsc -p .
@@ -35,13 +37,13 @@ Wrote apps/api/src/platform/db-types.ts
 
 $ npx vitest run
  Test Files  95 passed (95)
-      Tests  841 passed (841)
+      Tests  844 passed (844)
 
 $ pnpm build
-✓ built in 693ms
+✓ built in 684ms
 
 $ pnpm e2e --trace off
-  84 passed (5.1m)
+  86 passed (5.1m)
 ```
 
 Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
@@ -63,11 +65,10 @@ Open in checklist 7.14 to 7.16:
 | 7.14.3 (M) | Low-stock alert by push, email or WhatsApp: it is in the app only | No push service; not in the brief |
 | 7.15.5 (M) | Recipe changes dated ahead, and a screen of old versions | Not in the brief; needs costing by date |
 | 7.16.3 (M) | A separate purchase request. Only bill lines tied to a delivery of an order are compared with its price, so a bill entered without ticking the delivery is not checked | Not built |
-| 7.16.4 (M) | A substituted item is not linked to the line it replaces | Not built |
 | 7.16.5 (M) | Ageing buckets and due reminders | Belongs to `ledger` |
 | 7.14.10, 11, 13, 14 | Weighing open bottles, negative-stock policy, returnables, smallware and breakage | Not built |
 | 7.15.10, 12 | Substitute ingredients, recipe book with photos for cooks | Not built |
-| 7.16.6, 9, 10 | Standing orders, comparing quotes and preferred supplier, rebates and consignment | Not built |
+| 7.16.9, 10 | Comparing quotes and preferred supplier, rebates and consignment | Not built |
 | 7.16.12 | Supplier e-invoices into stock and payables | Not built; the bill draft would be the place to put them |
 | D items | Forecast, what-if simulator, supplier portal | Not built |
 
@@ -90,11 +91,11 @@ Other limits:
 | `apps/api/src/app.ts` | Content security policy: `frame-src 'self' blob:`, so a PDF bill can be shown beside its form |
 | `apps/api/src/demo` | `supply.ts`: one confirmed order and one bill waiting to be checked |
 | `apps/api/test/recall.test.ts` | The instant alert is asserted as before, and the morning list beside it |
-| `docs/CHECKLIST.md` | Rows 7.14.3, 4, 6, 12 and 7.16.3, 4, 6, 7, 8, request rows 12 and 16, contradiction 8, and the count tables, recomputed from the rows |
+| `docs/CHECKLIST.md` | Rows 7.14.3, 4, 6, 12 and 7.16.3, 4, 6, 7, 8 (4 and 6 again after they were built), request rows 12 and 16, contradiction 8, and the count tables, recomputed from the rows |
 
 New exports of my modules: `deliverOrderEmails(services)`, `readWaitingBills(services)` from `purchasing/index.ts`.
 
-Migrations: 1302, 1303, 1304, 1351, 1352, 1353.
+Migrations: 1302, 1303, 1304, 1351, 1352, 1353, 1354.
 
 No new dependencies. The Claude reader therefore calls the API over plain HTTPS and not through the SDK.
 
