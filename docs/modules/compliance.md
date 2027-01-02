@@ -15,7 +15,7 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 
 ## For other modules
 
-- `mayServe(ctx, { kind, at?, channel? })`: ask before an alcohol or shisha item is added.
+- `mayServe(ctx, { kind, at?, channel? })`: ask before an alcohol or shisha item is added. Ordering does so for every line, whoever adds it, so the till, the guest's phone and the shop need not.
 - `setUpCompliance(ctx, branchId, answers?)`: safe to repeat. For the setup wizard.
 - `complianceStatus(ctx)`: what needs attention, most urgent first. For the home page.
 - `eventReadiness(ctx, { date, name?, ticketed? })`: permits needed before an event.
