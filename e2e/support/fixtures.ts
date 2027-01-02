@@ -7,6 +7,12 @@ export { expect }
 
 const unique = () => crypto.randomUUID().slice(0, 13)
 
+/**
+ * Every test's owner signs up from an address of their own, as real owners do. Without it the whole suite looks like one
+ * visitor, and the limit on new companies from one address stops it. The test servers sit behind "one proxy".
+ */
+const visitorAddress = () => `10.${[...crypto.getRandomValues(new Uint8Array(3))].join('.')}`
+
 /** Calls the API as whoever is signed in on the page. Use it to prepare data, not to replace clicking. */
 export async function api<E extends Endpoint>(
   request: APIRequestContext,
@@ -42,9 +48,8 @@ export interface SignedUp {
 export async function signUp(page: Page, branch: Partial<SignUpInput['branch']> = {}): Promise<SignedUp> {
   const email = `owner-${unique()}@example.com`
   const password = 'correct horse battery'
-  const octet = () => Math.floor(Math.random() * 254) + 1
   await api(page.request, identityApi.signUp, {
-    headers: { 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` },
+    headers: { 'x-forwarded-for': visitorAddress() },
     body: {
       companyName: 'Palm Kitchen',
       ownerName: 'Huda',
