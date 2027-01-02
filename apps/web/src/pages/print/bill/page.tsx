@@ -2,6 +2,7 @@ import { type Bill, orderingApi } from '@mubinflow/contracts'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
+import { BillRows } from '@/entities/order/bill-rows.tsx'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -95,14 +96,13 @@ function Sheet({ bill }: { bill: Bill }) {
           </li>
         ))}
       </ul>
-      <dl className="grid gap-1 border-t border-black pt-2">
-        {totals.discountFils > 0 && row(t('bill.discount'), -totals.discountFils)}
-        {totals.serviceChargeFils > 0 && row(t('bill.service'), totals.serviceChargeFils)}
-        {totals.municipalityFeeFils > 0 && row(t('bill.municipality'), totals.municipalityFeeFils)}
-        {row(t('bill.vat'), totals.vatFils)}
-        {row(t('bill.total'), totals.totalFils, true)}
-        {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
-      </dl>
+      <div className="grid gap-1 border-t border-black pt-2">
+        <BillRows totals={totals} lines={bill.lines} total={row(t('bill.total'), totals.totalFils, true)} />
+        <dl className="grid gap-1">
+          {row(t('bill.vat_of_it'), totals.vatFils)}
+          {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
+        </dl>
+      </div>
       <p className="text-center">{t('bill.thanks')}</p>
     </article>
   )

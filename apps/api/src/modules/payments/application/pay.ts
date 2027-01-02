@@ -102,6 +102,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     reopened: check.reopened,
     lines: check.lines,
     totalFils: check.totalFils,
+    totals: check.totals,
     openFils: check.openFils,
     reservedFils: reservedNow,
     freeFils,

@@ -1,4 +1,5 @@
 import type { GuestState } from '@mubinflow/contracts'
+import { billRows } from '@mubinflow/core'
 import { useState } from 'react'
 import { api } from './api.ts'
 import { problemText, useText } from './text.ts'
@@ -31,13 +32,9 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
   }
   const order = state.order
   const totals = order?.totals
-  const rows: [string, number][] = totals
-    ? ([
-        [x.t('bill.discount'), -totals.discountFils],
-        [x.t('bill.service'), totals.serviceChargeFils],
-        [x.t('bill.municipality'), totals.municipalityFeeFils],
-      ].filter(([, v]) => v !== 0) as [string, number][])
-    : []
+  // A dish that still waits for staff is listed with its price, and is not in the total yet.
+  const counted = order?.lines.filter((l) => l.status !== 'waiting').reduce((sum, l) => sum + l.amountFils, 0)
+  const { added, included } = totals ? billRows(totals, counted ?? 0) : { added: [], included: [] }
   return (
     <div className="grid gap-3 py-3">
       {order ? (
@@ -68,10 +65,10 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
             ))}
           </ul>
           <dl className="grid gap-1 rounded-card border border-line bg-surface p-3">
-            {rows.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-3">
-                <dt>{label}</dt>
-                <dd className="num">{x.money(value)}</dd>
+            {added.map((r) => (
+              <div key={r.key} className="flex justify-between gap-3">
+                <dt>{x.t(r.key === 'vat' ? 'bill.vat_added' : `bill.${r.key}`)}</dt>
+                <dd className="num">{x.money(r.fils)}</dd>
               </div>
             ))}
             <div className="flex justify-between gap-3 text-lg font-bold">
@@ -82,6 +79,12 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
               <dt>{x.t('bill.vat_of_it')}</dt>
               <dd className="num">{x.money(order.totals.vatFils)}</dd>
             </div>
+            {included.map((r) => (
+              <div key={r.key} className="flex justify-between gap-3 text-sm text-ink-soft">
+                <dt>{x.t(`bill.in_prices.${r.key as 'discount'}`)}</dt>
+                <dd className="num">{x.money(r.fils)}</dd>
+              </div>
+            ))}
             {order.paidFils > 0 && (
               <>
                 <div className="flex justify-between gap-3">

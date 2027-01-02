@@ -237,6 +237,8 @@ export const PayView = z.object({
   reopened: z.boolean(),
   /** What is on this bill. */
   lines: Check.shape.lines,
+  /** What the total is made of, so that the screen can show how the prices come to it. */
+  totals: Check.shape.totals,
   /** The company the invoice is for. */
   buyer: Buyer.nullable(),
   /** Over AED 10,000 a company's address is needed first: no money can be taken until it is given. */

@@ -1,5 +1,5 @@
-import { catalogApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
-import type { Page } from '@playwright/test'
+import { catalogApi, floorApi, identityApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import type { Locator, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { dropBuyerAddress, stockVenue } from './support/venue.ts'
 
@@ -723,5 +723,83 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page).toHaveURL(/\/print\/chargeback\//)
     await expect(page.getByText('SLIP-7781')).toBeVisible()
     await expectGoodPage(page)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`every bill adds up where service charge and fee come on top (${lang})`, async ({ page, browser }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const { today } = await api(page.request, taxApi.feeSettings, { branchId })
+    await api(page.request, taxApi.saveFeeSettings, {
+      body: {
+        validFrom: today,
+        serviceChargeBp: 1_000,
+        serviceChargeChannels: ['waiter', 'table_qr'],
+        municipalityFeeBp: 700,
+        feeOnServiceCharge: true,
+        vatOnFee: true,
+        priceBasis: 'vat_inclusive',
+        acceptServiceChargeWarning: true,
+      },
+      branchId,
+    })
+    const cards = await api(page.request, floorApi.qrCards, { branchId })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita, menu.items.latte])
+    const check = order.checks[0]
+    const words =
+      lang === 'en'
+        ? { bill: 'Bill', service: 'Service charge', fee: 'Municipality fee', vat: 'VAT added' }
+        : {
+            bill: 'الحساب',
+            service: 'رسوم الخدمة',
+            fee: 'رسوم البلدية',
+            vat: 'ضريبة القيمة المضافة المُضافة',
+          }
+    if (lang === 'ar') await useArabic(page)
+
+    /** The prices and the rows added under them, read off the screen, come to the total beside them. */
+    const addsUp = async (scope: Locator) => {
+      await expect(scope.getByText(words.vat, { exact: true })).toBeVisible()
+      await expect(scope.getByText(words.service, { exact: true })).toBeVisible()
+      await expect(scope.getByText(words.fee, { exact: true })).toBeVisible()
+      const text = (await scope.innerText()).replace(/,/g, '')
+      for (const fils of [
+        ...(check?.lines.map((l) => l.amountFils) ?? []),
+        check?.totals.serviceChargeFils,
+        check?.totals.municipalityFeeFils,
+        check?.totals.totalFils,
+      ]) {
+        expect(text).toContain(((fils ?? 0) / 100).toFixed(2))
+      }
+    }
+    const lines = check?.lines.reduce((sum, l) => sum + l.amountFils, 0) ?? 0
+    const onTop = (check?.totals.totalFils ?? 0) - lines
+    const vatAdded = onTop - (check?.totals.serviceChargeFils ?? 0) - (check?.totals.municipalityFeeFils ?? 0)
+    expect(vatAdded).toBeGreaterThan(0)
+    const vatText = (vatAdded / 100).toFixed(2)
+
+    await page.goto(`/pos/order/${order.id}`)
+    await button(page, words.bill).click()
+    const dialog = page.getByRole('dialog')
+    await addsUp(dialog)
+    await expect(dialog).toContainText(vatText)
+    await expectGoodPage(page)
+
+    await page.goto(`/pos/pay/${check?.id}`)
+    await addsUp(page.locator('main, body').first())
+    await expectGoodPage(page)
+
+    await api(page.request, orderingApi.printBill, { params: { id: check?.id ?? '' }, branchId })
+    await page.goto(`/print/bill/${check?.id}`)
+    await addsUp(page.locator('article'))
+    await expectGoodPage(page)
+
+    const guest = await (await browser.newContext({ locale: lang === 'ar' ? 'ar-AE' : 'en-AE' })).newPage()
+    await guest.setViewportSize({ width: 390, height: 844 })
+    await guest.goto(new URL(cards.find((c) => c.tableId === tables.T1)?.url ?? '').pathname)
+    await guest.getByRole('button', { name: lang === 'en' ? 'Your table' : 'طاولتك' }).click()
+    await addsUp(guest.locator('body'))
+    await expectGoodPage(guest)
   })
 }

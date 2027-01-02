@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQtyText } from '@/entities/order'
+import { BillRows } from '@/entities/order/bill-rows.tsx'
 import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -190,10 +191,16 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
           </li>
         ))}
       </ul>
-      <p className="flex justify-between font-semibold">
-        <span>{t('ticket.total')}</span>
-        <span className="num">{format.money(check.totals.totalFils)}</span>
-      </p>
+      <BillRows
+        totals={check.totals}
+        lines={check.lines}
+        total={
+          <div className="flex justify-between gap-3 font-semibold">
+            <dt>{t('ticket.total')}</dt>
+            <dd className="num">{format.money(check.totals.totalFils)}</dd>
+          </div>
+        }
+      />
       {check.paidFils > 0 && check.status === 'open' && (
         <p className="flex justify-between">
           <span>{t('bill.still_open')}</span>

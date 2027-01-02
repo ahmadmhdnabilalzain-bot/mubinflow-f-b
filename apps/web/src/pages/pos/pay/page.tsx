@@ -12,6 +12,7 @@ import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
+import { BillRows } from '@/entities/order/bill-rows.tsx'
 import { useSession } from '@/entities/session'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
@@ -379,6 +380,16 @@ function Take({
           </p>
         )}
         <Items lines={view.lines} />
+        <BillRows
+          totals={view.totals}
+          lines={view.lines}
+          total={
+            <div className="flex justify-between gap-3 font-semibold">
+              <dt>{t('ordering:ticket.total')}</dt>
+              <dd className="num">{format.money(view.totalFils)}</dd>
+            </div>
+          }
+        />
         {view.pending.map((attempt) => (
           <AttemptCard key={attempt.id} attempt={attempt} connected={connected} />
         ))}
