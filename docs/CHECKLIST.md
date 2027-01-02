@@ -150,7 +150,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.5.8 | M | Immutable audit log | done | platform.refuse_change trigger; console/activity; identity.test.ts 206 | |
 | 7.5.9 | S | Bank deposit tracking, petty cash | partly | drawer "Take to bank"; petty cash expenses (ledger/two-servers.test.ts ~70) | No test of the till bank deposit; no slip or confirmation follow-up |
 | 7.5.10 | S | Report access by date range and branch | partly | roles per branch; identity.test.ts 103 | No date-range limit |
-| 7.5.11 | D | Fraud signals | partly | console/home "attention", console/alerts rules (void after bill, high voids, reprints); insights/alerts.test.ts:174; e2e/insights.spec.ts:49 | No discount-cluster signal; no test of the reprint alert |
+| 7.5.11 | D | Fraud signals | done | console/home "attention"; alert rules for void after bill, high voids, reprints and many discounts by one person in a day; insights/alerts.test.ts "fraud signals on bills", and the void rules there; e2e/insights.spec.ts | Rules with fixed figures, not learned patterns |
 
 ## 7.6 Kitchen and bar production
 
