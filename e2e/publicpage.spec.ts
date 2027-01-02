@@ -38,6 +38,7 @@ for (const arabic of [false, true]) {
         chat: 'تحدث معنا',
         booked: 'حجزوا',
         yours: 'حجوزاتك',
+        download: 'تنزيل بياناتي',
         account: 'حسابي',
         name: 'اسمك',
         mobile: 'رقم الهاتف المحمول',
@@ -55,6 +56,7 @@ for (const arabic of [false, true]) {
         chat: 'Chat with us',
         booked: 'Booked',
         yours: 'Your bookings',
+        download: 'Download my data',
         account: 'My account',
         name: 'Your name',
         mobile: 'Mobile number',
@@ -85,6 +87,9 @@ for (const arabic of [false, true]) {
     })
     const guest = await context.newPage()
     await guest.goto(`/v/${name}?from=instagram`)
+    // The link shows the venue's name where it is shared.
+    const shared = await (await page.request.get(`/v/${name}?from=instagram`)).text()
+    expect(shared).toContain('<meta property="og:title" content="Palm Kitchen · Marina" />')
     const dineIn = guest.getByRole('link', { name: words.dineIn })
     await expect(dineIn).toBeVisible()
     // Delivery is not offered by this venue, so the page does not mention it.
@@ -155,6 +160,9 @@ for (const arabic of [false, true]) {
     await expect(guest.locator(`a[href="/book/manage/${booked.token}"]`)).toBeVisible()
     await expectGoodPage(guest)
     await look(guest, `page-account-${arabic ? 'ar' : 'en'}`)
+    const file = guest.waitForEvent('download')
+    await guest.getByRole('button', { name: words.download }).click()
+    expect((await file).suggestedFilename()).toBe('my-data.json')
     await guest.getByRole('button', { name: words.signOut, exact: true }).click()
     await expect(guest.getByRole('button', { name: words.sendCode })).toBeVisible()
     await context.close()

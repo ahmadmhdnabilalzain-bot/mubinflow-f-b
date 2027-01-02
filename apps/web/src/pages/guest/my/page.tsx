@@ -132,6 +132,7 @@ function Account({ slug, session, onSignedOut }: { slug: string; session: string
       <Bookings bookings={read.data.bookings} />
       <Points loyalty={read.data.loyalty} />
       <Receipts receipts={read.data.receipts} />
+      <YourData slug={slug} session={session} onErased={onSignedOut} />
       {([false, true] as const).map((everywhere) => (
         <Button
           key={String(everywhere)}
@@ -143,6 +144,54 @@ function Account({ slug, session, onSignedOut }: { slug: string; session: string
         </Button>
       ))}
     </div>
+  )
+}
+
+function YourData({ slug, session, onErased }: { slug: string; session: string; onErased: () => void }) {
+  const t = useT('guestaccount')
+  const errorText = useErrorText('guestaccount')
+  const [sure, setSure] = useState(false)
+  const download = useAction(guestAccountApi.download, {
+    onDone: (data) => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'my-data.json'
+      link.click()
+      URL.revokeObjectURL(url)
+    },
+  })
+  const erase = useAction(guestAccountApi.erase, { onDone: onErased })
+  const failed = download.error ?? erase.error
+  const call = { params: { slug }, body: { session } }
+  return (
+    <Card title={t('data')}>
+      <div className="grid gap-3">
+        <Button variant="secondary" busy={download.isPending} onClick={() => download.mutate(call)}>
+          {t('download')}
+        </Button>
+        {sure ? (
+          <>
+            <p>{t('erase_what')}</p>
+            <Button variant="danger" busy={erase.isPending} onClick={() => erase.mutate(call)}>
+              {t('erase_yes')}
+            </Button>
+            <Button variant="quiet" onClick={() => setSure(false)}>
+              {t('erase_no')}
+            </Button>
+          </>
+        ) : (
+          <Button variant="quiet" onClick={() => setSure(true)}>
+            {t('erase')}
+          </Button>
+        )}
+        {failed && (
+          <p role="alert" className="text-danger">
+            {errorText(failed)}
+          </p>
+        )}
+      </div>
+    </Card>
   )
 }
 

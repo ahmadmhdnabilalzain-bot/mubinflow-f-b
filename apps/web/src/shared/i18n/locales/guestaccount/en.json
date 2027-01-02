@@ -29,5 +29,13 @@
   "errors.code_too_often": "Several codes were sent already. Try again in an hour.",
   "errors.mobile_needed": "Enter a mobile number.",
   "errors.phone_invalid": "This is not a phone number.",
-  "errors.guest_signed_out": "Please sign in again."
+  "errors.guest_signed_out": "Please sign in again.",
+  "data": "My data",
+  "download": "Download my data",
+  "erase": "Delete my data",
+  "erase_what": "Your name, number, allergies, preferences and points are deleted and cannot be brought back. Invoices are kept, as the law asks.",
+  "erase_yes": "Yes, delete my data",
+  "erase_no": "Keep my data",
+  "errors.booking_coming": "You have a booking coming. Cancel it first.",
+  "errors.money_left": "There is still money or a pass on your account. Use it or ask our staff first."
 }

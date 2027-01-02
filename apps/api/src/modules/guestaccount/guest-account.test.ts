@@ -120,4 +120,29 @@ describe('a guest’s own account', () => {
     await guest().call(api.signOut, { params: { slug }, body: { session: third, everywhere: true } })
     await expect(read(there)).rejects.toMatchObject({ code: 'guest_signed_out' })
   })
+
+  it('hands the guest their data, and forgets them when nothing is left open', async () => {
+    t.clock.advance({ hours: 2 })
+    const session = await signedIn('0509998877')
+    const booked = await book('0509998877')
+    await t.drainEvents()
+    const data = await guest().call(api.download, { params: { slug }, body: { session } })
+    expect(data).toMatchObject({ profile: { name: 'Mona' }, bookings: [{ partySize: 2 }] })
+    expect(JSON.stringify(data)).not.toContain(booked.token)
+    const erase = () => guest().call(api.erase, { params: { slug }, body: { session } })
+    await expect(erase()).rejects.toMatchObject({ code: 'booking_coming' })
+    await guest().call(reservationsApi.myCancel, { params: { token: booked.token } })
+    await t.drainEvents()
+    await erase()
+    await t.drainEvents()
+    await expect(read(session)).rejects.toMatchObject({ code: 'guest_signed_out' })
+    const left = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('reservations.reservation')
+        .select(['name', 'phone', 'guestId'])
+        .where('id', '=', booked.token.split('.')[0] ?? '')
+        .executeTakeFirstOrThrow(),
+    )
+    expect(left).toEqual({ name: '—', phone: null, guestId: null })
+  })
 })

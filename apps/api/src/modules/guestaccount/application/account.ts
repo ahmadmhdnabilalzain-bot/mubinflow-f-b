@@ -1,8 +1,16 @@
 import type { GuestAccount } from '@mubinflow/contracts'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { AppError } from '../../../platform/errors.ts'
-import { guestContact, loyaltyFor, profileIds, renameGuest } from '../../guests/index.ts'
+import { AppError, conflict } from '../../../platform/errors.ts'
+import {
+  eraseGuest,
+  exportPerson,
+  guestContact,
+  listValue,
+  loyaltyFor,
+  profileIds,
+  renameGuest,
+} from '../../guests/index.ts'
 import { listBranches } from '../../identity/index.ts'
 import { receiptToken } from '../../ordering/index.ts'
 import { bookingsOfGuests } from '../../reservations/index.ts'
@@ -74,5 +82,41 @@ export async function signOut(
     .where(input.everywhere ? 'phoneHash' : 'id', '=', input.everywhere ? hash : sessionId)
     .where('revokedAt', 'is', null)
     .execute()
+  return { ok: true }
+}
+
+/** Everything kept about the guest, as a file to take away. */
+export async function downloadData(ctx: Ctx, token: string): Promise<Record<string, unknown>> {
+  const { guest } = await signedIn(ctx, token)
+  const { bookings, receipts } = await readAccount(ctx, token)
+  return {
+    ...(await exportPerson(ctx, guest.id)),
+    bookings: bookings.map(({ manageToken: _, ...booking }) => booking),
+    receipts: receipts.map(({ token: _, ...receipt }) => receipt),
+  }
+}
+
+/** Statuses of a booking that still waits for its guest. */
+const COMING = new Set(['waiting', 'ready', 'booked'])
+
+/**
+ * Forgets the guest, the same way as when staff do it: invoices stay, bookings keep their counts without the person.
+ * Not while something would be left stranded: a table still held for them, or their money.
+ */
+export async function eraseData(ctx: Ctx, token: string): Promise<{ ok: true }> {
+  const { guest, phoneHash: hash } = await signedIn(ctx, token)
+  const ids = await profileIds(ctx, guest.id)
+  const bookings = await bookingsOfGuests(ctx, ids, SHOWN)
+  if (bookings.some((b) => COMING.has(b.status) && Date.parse(b.at) > ctx.now.getTime())) {
+    throw conflict('booking_coming', 'Cancel your coming booking first')
+  }
+  if ((await listValue(ctx, guest.id)).some((account) => account.balance > 0)) {
+    throw conflict('money_left', 'There is still money or a pass on your account')
+  }
+  await eraseGuest(ctx, guest.id)
+  // Both hold the number itself, sealed.
+  for (const table of ['guestaccount.session', 'guestaccount.code'] as const) {
+    await ctx.tx.deleteFrom(table).where('phoneHash', '=', hash).execute()
+  }
   return { ok: true }
 }
