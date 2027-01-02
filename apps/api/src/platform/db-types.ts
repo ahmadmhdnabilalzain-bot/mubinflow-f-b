@@ -839,6 +839,187 @@ export interface IdentityUserRole {
   rowNode: string | null
 }
 
+export interface InboxAccount {
+  id: string
+  companyId: string
+  forBranchId: string
+  channel: 'whatsapp' | 'sms'
+  provider: 'meta' | 'http' | 'test'
+  phoneNumberId: Generated<string>
+  url: Generated<string>
+  senderId: Generated<string>
+  sealedAccessToken: string | null
+  sealedAppSecret: string | null
+  verifyToken: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxBooking {
+  id: string
+  companyId: string
+  branchId: string
+  phone: string | null
+  guestId: string | null
+  name: string
+  at: string
+  partySize: number
+  status: 'booked' | 'arrived' | 'cancelled' | 'no_show'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxChat {
+  id: string
+  companyId: string
+  branchId: string
+  step: string
+  data: Json
+  expiresAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxDoNotCall {
+  id: string
+  companyId: string
+  number: string
+  source: 'asked' | 'list' | 'staff'
+  addedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxMessage {
+  id: string
+  companyId: string
+  branchId: string
+  threadId: string
+  channel: 'whatsapp' | 'sms' | 'call' | 'note'
+  direction: 'in' | 'out' | 'note'
+  kind: string
+  body: Generated<string>
+  sealedBody: string | null
+  at: string
+  status: string
+  problem: string | null
+  sentBy: string | null
+  expiresAt: string | null
+  extra: DefaultedJson
+  marketing: Generated<boolean>
+  campaignMessageId: string | null
+  claimedAt: string | null
+  providerId: string | null
+  mediaRef: string | null
+  fileId: string | null
+  fileMime: string | null
+  lineId: string | null
+  callRef: string | null
+  endedAt: string | null
+  durationSeconds: number | null
+  recordingUrl: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxMessageText {
+  id: string
+  companyId: string
+  kind: string
+  bodyEn: string
+  bodyAr: string
+  whatsappTemplate: Generated<string>
+  enabled: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxOrderWait {
+  id: string
+  companyId: string
+  branchId: string
+  guestId: string
+  sent: Generated<string[]>
+  ready: Generated<string[]>
+  told: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxPhoneLine {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  system: 'generic' | '3cx' | 'yeastar'
+  sealedSecret: string
+  lastHeardAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxQuickReply {
+  id: string
+  companyId: string
+  title: string
+  titleAr: Generated<string>
+  bodyEn: string
+  bodyAr: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxThread {
+  id: string
+  companyId: string
+  branchId: string
+  phone: string
+  name: string | null
+  guestId: string | null
+  assigneeId: string | null
+  assigneeName: string | null
+  doneAt: string | null
+  snoozedUntil: string | null
+  snoozedAt: string | null
+  readAt: string | null
+  needsPersonAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InboxVisit {
+  id: string
+  companyId: string
+  branchId: string
+  guestId: string
+  at: string
+  items: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleAdjustment {
   id: string
   companyId: string
@@ -1734,6 +1915,17 @@ export interface DB {
   'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
+  'inbox.account': InboxAccount
+  'inbox.booking': InboxBooking
+  'inbox.chat': InboxChat
+  'inbox.doNotCall': InboxDoNotCall
+  'inbox.message': InboxMessage
+  'inbox.messageText': InboxMessageText
+  'inbox.orderWait': InboxOrderWait
+  'inbox.phoneLine': InboxPhoneLine
+  'inbox.quickReply': InboxQuickReply
+  'inbox.thread': InboxThread
+  'inbox.visit': InboxVisit
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment
