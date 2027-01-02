@@ -67,6 +67,9 @@ for kind in backup restore_test copy; do
 done
 [ "$(head -c 8 "usb/mubinflow-copy/$name.enc")" = Salted__ ] || fail 'the copy is not encrypted'
 ok 'the backup was tried by putting it back, and copied away encrypted'
+[ "$(head -c 8 "backups/$name")" = Salted__ ] || fail 'the backup on the computer is not encrypted'
+[ -z "$(find backups/files -type f ! -name '*.enc')" ] || fail 'a stored file is in the backup folder unencrypted'
+ok 'the backup on the computer is encrypted too'
 for _ in $(seq 40); do
   health=$(curl -sS -H "authorization: Bearer $(token)" "$url/api/upkeep/health")
   [[ $health == *'"key":"restore_test","level":"ok"'* ]] && break

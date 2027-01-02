@@ -4,6 +4,7 @@ import { endExpired, noteStock } from './application/availability.ts'
 import { applyDueChanges } from './application/items-edit.ts'
 import { catalogRoutes } from './http/routes.ts'
 
+export { allergensNow, type OrderedDish } from './application/allergens-now.ts'
 /** The only file other modules may import from catalog. */
 export {
   type PortionLine,
@@ -20,6 +21,15 @@ export { drawnItems, getItem, setItemPicture, setItemStatus, updateItem } from '
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
 export { archivePriceRule, savePriceRule } from './application/prices.ts'
+export {
+  addOrderCode,
+  couponByCode,
+  type OfferDiscount,
+  type OfferLine,
+  offerDiscountIds,
+  offersFor,
+  recordUses,
+} from './application/promotions.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,

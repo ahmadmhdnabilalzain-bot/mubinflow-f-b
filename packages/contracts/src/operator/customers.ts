@@ -139,6 +139,9 @@ export const SellerBusiness = z.object({
   supportPhone: z.string().nullable(),
   supportEmail: z.string().nullable(),
   supportHours: z.string().nullable(),
+  supportUrgentHours: z.int().nullable(),
+  supportNormalHours: z.int().nullable(),
+  uptimeTargetPercent: z.number().nullable(),
   /** Who signs in to the seller's own books. null until one is chosen. */
   booksEmail: z.string().nullable(),
   /** Venue servers check licences with this. */
@@ -160,6 +163,11 @@ export const SellerBusinessInput = z.object({
   supportPhone: OptionalText,
   supportEmail: z.email().nullish(),
   supportHours: OptionalText,
+  /** Within how many hours a customer hears back. Published to customers where given. */
+  supportUrgentHours: z.int().min(1).max(720).nullish(),
+  supportNormalHours: z.int().min(1).max(720).nullish(),
+  /** What the status page says the seller aims for, in percent of the time. The seller's alone. */
+  uptimeTargetPercent: z.number().min(90).max(100).nullish(),
 })
 export type SellerBusinessInput = z.infer<typeof SellerBusinessInput>
 

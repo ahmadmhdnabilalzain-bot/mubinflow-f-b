@@ -145,6 +145,8 @@ test('a driver takes an order out and hands in the cash, and the guest can follo
   await page.getByRole('button', { name: 'Add a driver' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Name').fill('Bilal')
+  // From 2027 nobody is sent out without a rider permit in date.
+  await dialog.getByLabel(/Rider permit/).fill('2030-01-01')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('row', { name: /Bilal/ })).toBeVisible()
   await expectGoodPage(page)
@@ -270,7 +272,7 @@ test('a driver works from their own phone, and the proof reaches the office', as
   const driverId = crypto.randomUUID()
   await api(page.request, channelsApi.saveDriver, {
     params: { id: driverId },
-    body: { name: 'Bilal', userId: user.id },
+    body: { name: 'Bilal', userId: user.id, expires: { rider_permit: '2030-01-01' } },
     branchId: owner.branchId,
   })
   for (const [code, address] of [
@@ -319,4 +321,22 @@ test('a driver works from their own phone, and the proof reaches the office', as
   await expect(page.getByRole('heading', { name: 'توصيلاتي' })).toBeVisible()
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/driver-phone-ar.png', fullPage: true })
+})
+
+test('a complaint about an app order is logged and followed', async ({ page }) => {
+  const owner = await kitchen(page)
+  await addApp(page, owner.branchId)
+  await page.goto('/delivery-apps?tab=complaints')
+  await page.getByRole('button', { name: 'Log a complaint' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Order number on the app').fill('A100')
+  await dialog.getByLabel('What was wrong').fill('The drink was missing')
+  await dialog.getByLabel('Amount in question').fill('15')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /A100/ })).toContainText('Not sent yet')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('row', { name: /A100/ })).toContainText('لم تُرسل بعد')
+  await expectGoodPage(page)
 })

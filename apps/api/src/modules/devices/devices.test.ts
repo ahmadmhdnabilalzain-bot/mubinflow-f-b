@@ -417,7 +417,21 @@ describe('receipts and the drawer', () => {
     expect(await waiter.call(devicesApi.scanned, { params: { code: bars?.digits ?? '' } })).toEqual({
       menuItemId: menu.items.steak,
       grams: 350,
+      priceFils: null,
     })
+    // A scale that puts the price on the label: 22, item 42, AED 12.40.
+    const priced = '2200042012407'
+    const asWeight = await waiter.call(devicesApi.scanned, { params: { code: priced } })
+    expect(asWeight.priceFils).toBeNull()
+    await company.owner.call(devicesApi.saveScaleLabels, { body: { pricePrefixes: ['22'] } })
+    expect(await waiter.call(devicesApi.scanned, { params: { code: priced } })).toEqual({
+      menuItemId: menu.items.steak,
+      grams: null,
+      priceFils: 1_240,
+    })
+    await expect(
+      company.owner.call(devicesApi.saveScaleLabels, { body: { pricePrefixes: ['21'] } }),
+    ).rejects.toMatchObject({ status: 422 })
     await expect(
       waiter.call(devicesApi.scanned, { params: { code: '6291041500213' } }),
     ).rejects.toMatchObject({

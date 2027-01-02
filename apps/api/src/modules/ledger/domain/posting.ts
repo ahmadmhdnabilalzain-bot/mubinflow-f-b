@@ -118,12 +118,13 @@ export function paymentDraft(payment: {
   amountFils: number
   tipFils: number
   date: string
+  pass?: boolean | undefined
 }): Draft {
   return {
     sourceType: 'payment',
     sourceKey: payment.paymentId,
     date: payment.date,
-    memoKey: payment.purpose === 'check' ? 'payment' : `payment_${payment.purpose}`,
+    memoKey: payment.purpose === 'check' ? 'payment' : `payment_${payment.pass ? 'pass' : payment.purpose}`,
     memo: {},
     lines: [
       debit(METHOD_ACCOUNT[payment.method] ?? 'cash_other', payment.amountFils + payment.tipFils),
@@ -171,7 +172,16 @@ export function refundDraft(refund: EventPayload<'payments.refunded'>): Draft {
     sourceType: 'refund',
     sourceKey: refund.refundId,
     memoKey: 'refund',
-    lines: paid.lines.map((l) => ({ ...l, fils: -l.fils })),
+    lines: [
+      ...paid.lines.map((l) => ({ ...l, fils: -l.fils })),
+      // Handed over in coins: what the coin added or took off is rounding, as on a sale.
+      ...(refund.roundingFils
+        ? [
+            credit(METHOD_ACCOUNT[refund.method] ?? 'cash_other', refund.roundingFils),
+            debit('cash_differences', refund.roundingFils),
+          ]
+        : []),
+    ],
   }
 }
 

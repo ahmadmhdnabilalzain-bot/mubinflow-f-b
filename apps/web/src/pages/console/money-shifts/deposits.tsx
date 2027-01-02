@@ -4,7 +4,7 @@ import { useSession } from '@/entities/session'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Card, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
+import { Badge, Button, Card, Dialog, MoneyField, TextField, useErrorText, useToast } from '@/shared/ui'
 
 /** Cash that left the till for the bank, until its slip has come back. */
 export function BankDeposits({ from, to }: { from: string; to: string }) {
@@ -28,6 +28,12 @@ export function BankDeposits({ from, to }: { from: string; to: string }) {
               {row.slip && (
                 <p className="text-sm text-ink-soft">
                   {t('deposits_bank.slip_of', { number: row.slip.reference, name: row.slip.confirmedBy })}
+                  {row.slip.bankedFils !== null && row.slip.bankedFils !== row.amountFils && (
+                    <span className="font-semibold text-warn">
+                      {' · '}
+                      {t('deposits_bank.banked_was', { amount: format.money(row.slip.bankedFils) })}
+                    </span>
+                  )}
                   {row.slip.fileId && (
                     <>
                       {' · '}
@@ -67,6 +73,7 @@ function ConfirmDialog({ deposit, onClose }: { deposit: BankDeposit; onClose: ()
   const errorText = useErrorText('payments')
   const [reference, setReference] = useState('')
   const [slip, setSlip] = useState<File | null>(null)
+  const [banked, setBanked] = useState<number | null>(deposit.amountFils)
   const [busy, setBusy] = useState(false)
   const confirm = useAction(paymentsApi.confirmDeposit, {
     refreshes: [paymentsApi.bankDeposits],
@@ -76,7 +83,10 @@ function ConfirmDialog({ deposit, onClose }: { deposit: BankDeposit; onClose: ()
     setBusy(true)
     try {
       const slipFileId = slip ? (await uploadFile(slip, { origin: 'document' })).id : null
-      await confirm.mutateAsync({ params: { id: deposit.id }, body: { reference, slipFileId } })
+      await confirm.mutateAsync({
+        params: { id: deposit.id },
+        body: { reference, slipFileId, bankedFils: banked },
+      })
     } catch (e) {
       toast('error', errorText(e))
     } finally {
@@ -102,6 +112,7 @@ function ConfirmDialog({ deposit, onClose }: { deposit: BankDeposit; onClose: ()
           value={reference}
           onChange={(e) => setReference(e.target.value)}
         />
+        <MoneyField label={t('deposits_bank.banked')} value={banked} onChange={setBanked} />
         <TextField
           label={t('deposits_bank.photo')}
           type="file"

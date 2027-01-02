@@ -650,5 +650,11 @@
   "hotel.excluded": "أطباق لا تغطيها الباقة: {count}",
   "hotel.children": "عدد الأطفال منهم",
   "errors.package_covers_nothing": "الباقة لا تغطي شيئاً في هذه الفاتورة",
-  "errors.package_hours": "الباقة غير صالحة في هذا الوقت"
+  "errors.package_hours": "الباقة غير صالحة في هذا الوقت",
+  "hotel.invoice": "الفاتورة",
+  "private.title": "المناسبات الخاصة",
+  "private.intro": "الحفلات والمناسبات في قاعاتكم: من الاستفسار إلى عرض السعر والعربون والفاتورة النهائية.",
+  "private.area": "القاعة أو المنطقة المحجوزة",
+  "private.end": "حتى",
+  "errors.area_taken": "هذه القاعة محجوزة لمناسبة أخرى في ذلك الوقت"
 }

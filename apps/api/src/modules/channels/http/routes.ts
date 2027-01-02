@@ -4,6 +4,7 @@ import { withSystem } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { runAs } from '../../../platform/http.ts'
+import { complaints, saveComplaint } from '../application/complaints.ts'
 import * as couriers from '../application/couriers.ts'
 import * as work from '../application/driver-work.ts'
 import * as drivers from '../application/drivers.ts'
@@ -70,6 +71,11 @@ export function channelsRoutes(implement: Implement): void {
   })
   implement(api.profit, (ctx, { query }) => payouts.profit(ctx, query))
 
+  implement(api.complaints, (ctx) => complaints(ctx))
+  implement(api.saveComplaint, async (ctx, { params, body }) => {
+    await saveComplaint(ctx, params.id, body)
+    return done
+  })
   implement(api.deliveries, (ctx) => drivers.board(ctx))
   implement(api.assign, async (ctx, { params, body }) => {
     await drivers.assign(ctx, params.id, body.driverId)
@@ -120,6 +126,11 @@ export function channelsRoutes(implement: Implement): void {
   implement(api.handInCash, (ctx, { params, body }) => drivers.handInCash(ctx, params.id, body))
   implement(api.saveDriver, async (ctx, { params, body }) => {
     await drivers.saveDriver(ctx, params.id, body)
+    return done
+  })
+  implement(api.driverRules, (ctx) => drivers.driverRules(ctx))
+  implement(api.saveDriverRules, async (ctx, { body }) => {
+    await drivers.saveDriverRules(ctx, body)
     return done
   })
   implement(api.driverUsers, (ctx) => drivers.driverUsers(ctx))

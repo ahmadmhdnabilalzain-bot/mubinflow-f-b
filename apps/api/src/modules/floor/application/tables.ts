@@ -35,11 +35,24 @@ export async function listPlanTables(ctx: Ctx): Promise<PlanTable[]> {
 export async function getFloorPlan(ctx: Ctx): Promise<FloorPlanData> {
   const areas = await ctx.tx
     .selectFrom('floor.area')
-    .select(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'position'])
+    .select(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'licensed', 'position'])
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)
     .orderBy('position')
     .orderBy('id')
     .execute()
   return { areas, tables: await listPlanTables(ctx) }
+}
+
+/** The names of those of these tables that the liquor licence does not cover. */
+export async function tablesOutsideLicence(ctx: Ctx, tableIds: readonly string[]): Promise<string[]> {
+  if (tableIds.length === 0) return []
+  const rows = await ctx.tx
+    .selectFrom('floor.diningTable as t')
+    .innerJoin('floor.area as a', 'a.id', 't.areaId')
+    .select('t.name')
+    .where('t.id', 'in', [...tableIds])
+    .where('a.licensed', '=', false)
+    .execute()
+  return rows.map((r) => r.name)
 }

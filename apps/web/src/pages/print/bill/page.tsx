@@ -109,7 +109,6 @@ function Sheet({ bill }: { bill: Bill }) {
         ))}
       </ul>
       <div className="grid gap-1 border-t border-black pt-2">
-        {/* Lines of their own, not pairs of the list below: a list of terms may hold nothing else. */}
         <ChargeRows linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={totals} />
         <dl className="grid gap-1">
           {row(t('bill.total'), totals.totalFils, true)}

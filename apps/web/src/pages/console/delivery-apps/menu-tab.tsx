@@ -73,7 +73,7 @@ function AppMenuList({ app }: { app: DeliveryAppAccount }) {
     i.notAllowed ? 'not_allowed' : i.leftOut ? 'left_out' : i.soldOut ? 'sold_out' : 'listed'
   return (
     <QueryView query={menu}>
-      {({ items, unmatched }) =>
+      {({ items, unmatched, matches }) =>
         items.length === 0 ? (
           <EmptyState
             title={t('menu.empty')}
@@ -121,6 +121,33 @@ function AppMenuList({ app }: { app: DeliveryAppAccount }) {
                     {t('which_dish', { name: u.name })}
                   </Button>
                 ))}
+              </section>
+            )}
+            {matches.length > 0 && (
+              <section aria-labelledby="matched-names" className="grid gap-2">
+                <h3 id="matched-names" className="font-semibold">
+                  {t('menu.matched')}
+                </h3>
+                <div>
+                  <ExportButton
+                    fileName={`${app.name} - ${t('menu.matched')}`}
+                    rows={matches}
+                    columns={[
+                      { header: t('menu.their_name'), value: (u) => u.name, width: 30 },
+                      { header: t('menu.their_code'), value: (u) => u.externalId },
+                      { header: t('menu.our_dish'), value: (u) => u.dish, width: 30 },
+                    ]}
+                  />
+                </div>
+                <Table
+                  caption={t('menu.matched')}
+                  rows={matches}
+                  rowKey={(u) => u.externalId}
+                  columns={[
+                    { key: 'theirs', header: t('menu.their_name'), cell: (u) => u.name },
+                    { key: 'ours', header: t('menu.our_dish'), cell: (u) => u.dish },
+                  ]}
+                />
               </section>
             )}
             <Table

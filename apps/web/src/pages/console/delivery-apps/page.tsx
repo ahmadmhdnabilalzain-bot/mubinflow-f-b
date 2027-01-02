@@ -4,6 +4,7 @@ import { useSession } from '@/entities/session'
 import { OrdersBoard } from '@/features/channels/orders-board'
 import { useT } from '@/shared/i18n'
 import { LinkButton, PageHeader, Tabs } from '@/shared/ui'
+import { ComplaintsTab } from './complaints-tab.tsx'
 import { MenuTab } from './menu-tab.tsx'
 import { PayoutsTab } from './payouts-tab.tsx'
 import { ProfitTab } from './profit-tab.tsx'
@@ -18,6 +19,7 @@ export default function DeliveryAppsPage() {
   const tabs = [
     { key: 'orders', show: true, content: <OrdersBoard /> },
     { key: 'menu', show: true, content: <MenuTab /> },
+    { key: 'complaints', show: can('channels.work_orders'), content: <ComplaintsTab /> },
     { key: 'payouts', show: can('channels.money') && !inVenue, content: <PayoutsTab /> },
     { key: 'profit', show: can('channels.money') && !inVenue, content: <ProfitTab /> },
     { key: 'setup', show: can('channels.manage'), content: <SetupTab /> },

@@ -459,6 +459,30 @@ export async function writeMenu(venue: DemoVenue): Promise<DemoDish[]> {
     questions: questions.get(name) ?? [],
   }))
   await owner.call(catalogApi.publishMenu, { params: { id: menu.id } })
+  // A coupon to hand to a new neighbour. It changes nothing until somebody types it.
+  await owner.call(catalogApi.savePromotion, {
+    params: { id: newId() },
+    body: {
+      name: 'Welcome, neighbour',
+      nameAr: 'أهلًا بالجيران',
+      kind: 'coupon',
+      buyItemIds: [],
+      buyQty: 1,
+      getItemIds: [],
+      getQty: 1,
+      percentOff: 1_000,
+      amountOff: null,
+      code: 'WELCOME10',
+      maxPerOrder: 1,
+      maxPerDay: 20,
+      maxTotal: null,
+      stackable: false,
+      priority: 0,
+      branchIds: null,
+      channels: [],
+      schedule: null,
+    },
+  })
   return dishes
 }
 
