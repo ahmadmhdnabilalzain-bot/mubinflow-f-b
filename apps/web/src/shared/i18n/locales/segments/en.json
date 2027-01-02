@@ -576,5 +576,6 @@
   "hotel.account_none": "Not kept on an account",
   "hotel.account_hint": "Room charges and package meals go on it. Open the account under Money for the month's statement and to record the hotel's payment.",
   "hotel.earlier": "{amount} was charged before the account was chosen and is not on its statement.",
-  "hotel.earlier_book": "Put it on the account"
+  "hotel.earlier_book": "Put it on the account",
+  "errors.account_required": "Choose the account."
 }
