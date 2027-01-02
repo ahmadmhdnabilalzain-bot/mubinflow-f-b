@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { RewardRef } from '../guests/index.ts'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
@@ -284,13 +285,13 @@ export const PayView = z.object({
       points: z.int().nullable(),
       rewards: z.array(
         z.object({
-          rewardId: Id,
+          rewardId: RewardRef,
           name: z.string(),
           nameAr: z.string().nullable(),
           amountFils: z.int().nullable(),
         }),
       ),
-      applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
+      applied: z.object({ rewardId: RewardRef, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })
     .nullable(),
   invoiceId: Id.nullable(),
@@ -704,6 +705,8 @@ export const BankDeposit = z.object({
     .object({
       reference: z.string(),
       fileId: Id.nullable(),
+      /** What the slip says was paid in, when somebody typed it. */
+      bankedFils: z.int().nullable(),
       confirmedBy: z.string(),
       confirmedAt: IsoDateTime,
     })
@@ -865,7 +868,7 @@ export const paymentsApi = {
     access: 'payments.take',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ rewardId: Id }),
+    body: z.object({ rewardId: RewardRef }),
     response: Ok,
   }),
   removeReward: endpoint({
@@ -1066,7 +1069,11 @@ export const paymentsApi = {
     access: 'payments.settle',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ reference: z.string().trim().min(1).max(60), slipFileId: Id.nullish() }),
+    body: z.object({
+      reference: z.string().trim().min(1).max(60),
+      slipFileId: Id.nullish(),
+      bankedFils: z.int().min(0).max(100_000_000_000).nullish(),
+    }),
     response: Ok,
   }),
   shiftReport: endpoint({

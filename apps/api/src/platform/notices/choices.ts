@@ -6,12 +6,15 @@ import { NOTICE_KINDS, type NoticeChoice } from '@mubinflow/contracts'
  */
 const EMAILED_BY_DEFAULT = new Set(['insights.report_ready', 'insights.summary', 'insights.summary_profit'])
 
+/** An order a guest is waiting for and nobody answers also goes by message, unless the person says no. */
+const MESSAGED_BY_DEFAULT = new Set(['channels.order_escalated'])
+
 export const defaultChoice = (kind: string): NoticeChoice => ({
   kind,
   inApp: true,
   push: true,
   email: EMAILED_BY_DEFAULT.has(kind),
-  whatsapp: false,
+  whatsapp: MESSAGED_BY_DEFAULT.has(kind),
 })
 
 /** The words that may show on a locked screen. */

@@ -47,7 +47,7 @@ const SYNONYMS: Record<string, string[]> = {
   unit: ['uom', 'unit of measure', 'storage unit', 'الوحدة'],
   category: ['الصنف'],
   openingQty: ['opening stock', 'stock', 'quantity', 'qty', 'in stock', 'الرصيد', 'الكمية'],
-  openingPrice: ['cost', 'unit cost', 'cost price', 'purchase price', 'التكلفة'],
+  openingPrice: ['cost', 'average cost', 'unit cost', 'cost price', 'purchase price', 'التكلفة'],
   reorderLevel: ['reorder level', 'low stock', 'minimum stock', 'par level', 'حد الطلب'],
   usablePercent: ['yield', 'usable %', 'usable percent'],
   dish: ['menu item', 'item name', 'product', 'product name', 'الطبق'],

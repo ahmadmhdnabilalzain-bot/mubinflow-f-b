@@ -60,7 +60,14 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
 
   api.get('/files/:id', async (request, reply) => {
     const { id } = FileParams.parse(request.params)
-    const { w } = z.object({ w: z.coerce.number().int().min(16).max(4000).optional() }).parse(request.query)
+    const asked = z
+      .object({
+        w: z.coerce.number().int().min(16).max(4000).optional(),
+        crop: z.enum(['square', 'wide', 'app']).optional(),
+      })
+      .safeParse(request.query)
+    if (!asked.success) throw invalid('invalid_input', 'This size or shape does not exist')
+    const { w, crop } = asked.data
     const file = await withSystem(services.db, (tx) =>
       tx
         .selectFrom('platform.file')
@@ -79,9 +86,16 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
     // Only pictures that cannot carry a script are shown by the browser. A file's type can come from a venue server, so
     // anything else is something to save, and what is not a document has no type at all.
     const image = /^image\/(jpeg|png|webp|avif|gif)$/.test(file.mime)
-    const data = image && w ? await services.files.resized(id, w) : await services.files.read(id)
+    const shaped = image && (w || crop)
+    const data = shaped ? await services.files.resized(id, w ?? 1280, crop) : await services.files.read(id)
     reply
-      .type(image || DOCUMENT_TYPES.test(file.mime) ? file.mime : 'application/octet-stream')
+      .type(
+        shaped
+          ? 'image/webp'
+          : image || DOCUMENT_TYPES.test(file.mime)
+            ? file.mime
+            : 'application/octet-stream',
+      )
       .header('content-security-policy', "default-src 'none'; sandbox")
       .header(
         'cache-control',

@@ -101,6 +101,7 @@ export async function quickSetup(ctx: Ctx, input: QuickSetupInput) {
           nameAr: wanted.nameAr ?? null,
           smoking: wanted.smoking,
           outdoor: wanted.outdoor,
+          licensed: wanted.licensed,
           position: await nextPosition(ctx),
         })
         .returning('id')
@@ -122,6 +123,7 @@ export async function saveArea(ctx: Ctx, id: string, input: AreaInput) {
     nameAr: input.nameAr ?? null,
     smoking: input.smoking,
     outdoor: input.outdoor,
+    licensed: input.licensed,
   }
   // Insert if new, then change: an id that belongs to another branch or company is reported as missing.
   await ctx.tx
@@ -141,7 +143,7 @@ export async function saveArea(ctx: Ctx, id: string, input: AreaInput) {
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)
-    .returning(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'position'])
+    .returning(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'licensed', 'position'])
     .executeTakeFirst()
   if (!row) throw notFound('Area')
   await ctx.audit('floor.area_saved', { entity: 'area', entityId: id, details: values })

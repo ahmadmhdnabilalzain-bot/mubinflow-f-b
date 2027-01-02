@@ -139,5 +139,7 @@
   "approval.waiting": "Waiting for a manager’s answer…",
   "approval.refused": "A manager said no.",
   "approval.gone": "Nobody answered in time.",
-  "errors.history_limit": "You cannot look that far back."
+  "errors.history_limit": "You cannot look that far back.",
+  "errors.nothing_owed": "Nothing is owed that has not been invoiced.",
+  "venue.store": "Store room"
 }

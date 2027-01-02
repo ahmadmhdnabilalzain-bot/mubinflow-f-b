@@ -16,6 +16,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
+import { assertMayMark, assertRoom, assertStorable } from './apart.ts'
 import { type LoadedBook, loadBook } from './book.ts'
 import { consignedHere } from './consigned.ts'
 import { mergedInto } from './merged.ts'
@@ -332,8 +333,9 @@ export async function ingredientDetail(ctx: Ctx, id: string): Promise<Ingredient
     .execute()
   const prices = ctx.can('stock.view_cost')
     ? await ctx.tx
-        .selectFrom('stock.price')
+        .selectFrom('stock.priceNet')
         .select(['id', 'date', 'netFils', 'qty', 'supplierName', 'source'])
+        .$narrowType<{ id: string; date: string; netFils: number; qty: number }>()
         .where('ingredientId', '=', id)
         .orderBy('date', 'desc')
         .orderBy('createdAt', 'desc')
@@ -367,7 +369,10 @@ export async function ingredientDetail(ctx: Ctx, id: string): Promise<Ingredient
 export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<typeof LevelInput>) {
   const [ingredient] = await ingredientIndex(ctx, [ingredientId])
   if (!ingredient) throw notFound('Ingredient')
-  if (input.placeId) await requirePlace(ctx, input.placeId)
+  if (input.placeId) {
+    await requirePlace(ctx, input.placeId)
+    await assertRoom(ctx, ingredientId, input.placeId)
+  }
   await ctx.lock(`stock:${ctx.branch}:${ingredientId}`)
   const old = await ctx.tx
     .selectFrom('stock.branchIngredient')
@@ -407,7 +412,7 @@ export async function listPlaces(ctx: Ctx): Promise<Place[]> {
   await defaultPlace(ctx)
   return ctx.tx
     .selectFrom('stock.place')
-    .select(['id', 'name', 'nameAr'])
+    .select(['id', 'name', 'nameAr', 'keeps'])
     .where('branchId', '=', ctx.branch)
     .orderBy('position')
     .orderBy('createdAt')
@@ -427,15 +432,20 @@ export async function requirePlace(ctx: Ctx, id: string): Promise<void> {
 export async function savePlace(
   ctx: Ctx,
   id: string,
-  input: { name: string; nameAr?: string | null | undefined },
+  input: { name: string; nameAr?: string | null | undefined; keeps?: 'any' | 'pork' | 'alcohol' | undefined },
 ) {
   await defaultPlace(ctx)
-  const values = { name: input.name, nameAr: input.nameAr || null }
+  if (input.keeps) await assertMayMark(ctx, id, input.keeps)
+  const values = {
+    name: input.name,
+    nameAr: input.nameAr || null,
+    ...(input.keeps ? { keeps: input.keeps } : {}),
+  }
   const row = await ctx.tx
     .insertInto('stock.place')
     .values({ id, companyId: ctx.companyId, branchId: ctx.branch, ...values })
     .onConflict((c) => c.column('id').doUpdateSet(values).where('stock.place.branchId', '=', ctx.branch))
-    .returning(['id', 'name', 'nameAr'])
+    .returning(['id', 'name', 'nameAr', 'keeps'])
     .executeTakeFirst()
   if (!row) throw notFound('Storage place')
   await ctx.live('stock')
@@ -558,6 +568,7 @@ export async function importRows(
     const unitFils = Math.round((row.openingPrice ?? 0) * 100_000)
     const netFils = Math.round((unitFils * qty) / toMilli(1, row.unit) / 1_000)
     const sourceId = ctx.newId()
+    await assertStorable(ctx, [id])
     await post(ctx, [{ ingredientId: id, qty, kind: 'opening', sourceId, valueMicro: netFils * 10_000 }], day)
     if (netFils > 0) {
       await recordPrice(ctx, {

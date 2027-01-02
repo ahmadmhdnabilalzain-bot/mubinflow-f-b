@@ -127,8 +127,8 @@
   "receipt.print": "Print on the receipt printer",
   "receipt.sent": "Sent to the receipt printer",
   "receipt.none": "No receipt printer is set up. Print from the browser.",
-  "labels.title": "Weight labels",
-  "labels.intro": "A label with weight, price and a barcode the till can read.",
+  "labels.title": "Labels from the scale",
+  "labels.intro": "A label is read as weight. If your scale prints the price instead, type the first two digits of those labels, such as 22. The five digits before the last one are then the price in fils. Scan one and check the price.",
   "labels.empty": "Nothing is sold by weight yet",
   "labels.empty_body": "Mark an item as sold by weight in the menu to label it here.",
   "labels.item": "Item",
@@ -197,5 +197,8 @@
   "audit.till_taken_over": "Moved a till’s hardware to a spare",
   "errors.take_over_on_a_till": "Do this on the till that takes over.",
   "kind.pager": "Buzzer transmitter",
-  "errors.no_transmitter": "No buzzer transmitter is set up here."
+  "errors.no_transmitter": "No buzzer transmitter is set up here.",
+  "labels.prefixes": "Labels with a price start with",
+  "labels.wrong": "Two digits from 20 to 29, but not 21",
+  "audit.scale_labels_saved": "Changed how scale labels are read"
 }

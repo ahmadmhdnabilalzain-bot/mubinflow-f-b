@@ -12,7 +12,7 @@ import { mailReady, openMail } from '../../../platform/mail/account.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { canSendQuotations, messageStates, sendQuotationLink } from '../../inbox/index.ts'
 import { depositDue } from '../domain/catering.ts'
-import { CATERING, requireVenue, tradingDay } from './venue.ts'
+import { tradingDay } from './venue.ts'
 
 export const canSend = async (ctx: Ctx) => ({
   email: await mailReady(ctx),
@@ -81,7 +81,6 @@ export async function sendQuote(
   eventId: string,
   input: { channel: 'email' | 'whatsapp'; language: 'en' | 'ar' },
 ): Promise<void> {
-  await requireVenue(ctx, CATERING)
   const event = await ctx.tx
     .selectFrom('segments.event')
     .selectAll()

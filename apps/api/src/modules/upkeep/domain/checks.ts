@@ -129,3 +129,12 @@ export function cloudCheck(link: CloudState, now: Date): HealthCheck {
   const level = age(link.lastSeenAt, now) > VENUE_AWAY_BAD_MS ? 'bad' : 'warn'
   return check('cloud', level, 'away', { count: link.unsent })
 }
+
+/**
+ * The database is not encrypted by the product: the disk under it has to be, by BitLocker on Windows or by volume
+ * encryption at a host. Only what was found or declared is claimed.
+ */
+export function diskEncryptionCheck(encrypted: boolean | null): HealthCheck {
+  if (encrypted) return check('disk_encryption', 'ok', 'on')
+  return check('disk_encryption', 'warn', encrypted === false ? 'off' : 'unknown')
+}

@@ -1,4 +1,6 @@
 {
+  "settings/emergency.body": "What to do when a till is stolen, a key gets out or somebody leaves on bad terms. Each step says where it is done.",
+  "settings/emergency.first": "Print the page and keep it by the manager’s desk.",
   "button": "Help with this page",
   "close": "Close help",
   "title": "About this page",
@@ -250,5 +252,9 @@
   "menu/made-pictures.body": "Pictures made by a computer for dishes that have no photo. Nothing reaches guests until you approve it, and guests are told what it is. A photo of your own always wins.",
   "menu/made-pictures.first": "Switch it on, then make a picture for one dish.",
   "approvals.body": "Requests from staff who need a manager’s yes, such as a cancelled item or a large discount. Answer from your own phone.",
-  "approvals.first": "Allow notices on your phone so that you hear of them."
+  "approvals.first": "Allow notices on your phone so that you hear of them.",
+  "pos/recipes.body": "How each dish is made and how it should look, for the cooks. Costs are never shown here. An approved recipe is locked until somebody unlocks it.",
+  "pos/recipes.first": "Choose a dish.",
+  "private-events.body": "Note parties and functions held in your own rooms, quote them, and take the deposit and the final payment. A room held for one event cannot be given to another at the same time.",
+  "private-events.first": "Add your next inquiry."
 }

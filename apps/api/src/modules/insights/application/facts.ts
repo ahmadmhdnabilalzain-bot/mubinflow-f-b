@@ -80,6 +80,7 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
       channel: invoice.channel,
       orderId: invoice.orderId,
       staffId: invoice.staffId,
+      guestId: invoice.guestId,
       tableName: invoice.tableName,
       covers: invoice.covers,
       replacesInvoiceId: invoice.replacesInvoiceId ?? null,

@@ -65,6 +65,9 @@ export async function mayServe(
   return { allowed: true, reason: null, minAge }
 }
 
+/** Whether the owner says the liquor licence covers only the areas marked for it. */
+export const alcoholOnlyInLicensedArea = async (ctx: Ctx) => (await settingsOf(ctx)).alcoholLicensedAreasOnly
+
 export async function idChecks(ctx: Ctx, period?: { from: string; to: string }): Promise<IdCheck[]> {
   let query = ctx.tx.selectFrom('compliance.idCheck').selectAll().where('branchId', '=', ctx.branch)
   if (period) {

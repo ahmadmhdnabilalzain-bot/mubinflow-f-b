@@ -16,6 +16,7 @@ import { onTransfersArrived } from './application/transfers.ts'
 import { stockRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from stock. */
+export { assertStorable } from './application/apart.ts'
 export { type DishRecipe, recipeAsOrdered } from './application/cards.ts'
 export { type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
 export {
@@ -32,7 +33,15 @@ export {
   usedInRecipes,
 } from './application/ingredients.ts'
 export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.ts'
-export { allergensOf, costOf, dishCosts, expectedCost, getRecipe, saveRecipe } from './application/recipes.ts'
+export {
+  allergensOf,
+  costOf,
+  dishCosts,
+  expectedCost,
+  getRecipe,
+  ingredientsOfDishes,
+  saveRecipe,
+} from './application/recipes.ts'
 export { variance } from './application/reports.ts'
 export { createTransfer, moveTransfer } from './application/transfers.ts'
 export { recordUsage } from './application/usage.ts'

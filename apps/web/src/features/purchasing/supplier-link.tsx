@@ -30,8 +30,8 @@ export function SupplierLinkPanel({ supplierId }: { supplierId: string }) {
           <div className="grid gap-3">
             {active && (
               <p role="status">
-                {t('link.active', { date: format.date(active.createdAt) })}{' '}
-                {active.openedAt ? t('link.opened') : t('link.not_opened')}
+                {!active.ended && t('link.active', { date: format.date(active.createdAt) })}{' '}
+                {active.ended ? t('link.ended') : active.openedAt ? t('link.opened') : t('link.not_opened')}
               </p>
             )}
             {url && (

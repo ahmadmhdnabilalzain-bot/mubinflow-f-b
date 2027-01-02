@@ -24,6 +24,7 @@ export type StatusLine = z.infer<typeof StatusLine>
 export const HealthKey = z.enum([
   'database',
   'disk',
+  'disk_encryption',
   'clock',
   'backup',
   'restore_test',
@@ -91,6 +92,10 @@ export const Uptime = z.object({
   percent: z.number().min(0).max(100).nullable(),
   since: IsoDateTime.nullable(),
   downMinutes: z.int().min(0),
+  /** Announced work outside opening hours, counted apart: it is neither up nor down time. */
+  plannedMinutes: z.int().min(0),
+  /** What the seller aims for, where it has said. */
+  targetPercent: z.number().nullable(),
 })
 export type Uptime = z.infer<typeof Uptime>
 

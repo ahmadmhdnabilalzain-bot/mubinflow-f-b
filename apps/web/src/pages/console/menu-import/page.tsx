@@ -1,4 +1,5 @@
 import { catalogApi, IMPORT_FIELDS, type ImportField } from '@mubinflow/contracts'
+import { readMenuText } from '@mubinflow/core'
 import { ChevronLeft } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
@@ -8,7 +9,7 @@ import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { readSheetFile } from '@/shared/lib/spreadsheet'
-import { Badge, Button, Card, PageHeader, SelectField, Table, useErrorText } from '@/shared/ui'
+import { Badge, Button, Card, PageHeader, SelectField, Table, TextArea, useErrorText } from '@/shared/ui'
 
 type Columns = Partial<Record<ImportField, number>>
 
@@ -29,6 +30,18 @@ export default function MenuImportPage() {
   const run = useAction(catalogApi.importItems, {
     refreshes: [catalogApi.listItems, catalogApi.listMenus, catalogApi.getMenu],
   })
+
+  const [pasted, setPasted] = useState('')
+  // Text copied out of a PDF, or read off a photo by the phone, becomes the same rows a file would.
+  const readPasted = () => {
+    run.reset()
+    const dishes = readMenuText(pasted)
+    const fields = ['section', 'name', 'nameAr', 'description', 'price'] as const
+    const read = [[...fields], ...dishes.map((d) => fields.map((f) => d[f]))]
+    setSheet(read)
+    setColumns(guessColumns(read[0] ?? []))
+    setBroken(dishes.length === 0)
+  }
 
   const headings = sheet?.[0] ?? []
   const rows = (sheet?.slice(1) ?? []).map((row) =>
@@ -102,6 +115,23 @@ export default function MenuImportPage() {
                 }}
               />
             )}
+          </div>
+          <div className="mt-4 grid gap-2">
+            <TextArea
+              label={t('import.paste')}
+              hint={t('import.paste_hint')}
+              rows={5}
+              value={pasted}
+              onChange={(e) => setPasted(e.target.value)}
+            />
+            <Button
+              variant="secondary"
+              className="justify-self-start"
+              disabled={!pasted.trim()}
+              onClick={readPasted}
+            >
+              {t('import.read_text')}
+            </Button>
           </div>
           {broken && (
             <p role="alert" className="mt-3 text-danger">

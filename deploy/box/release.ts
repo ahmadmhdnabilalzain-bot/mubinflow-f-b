@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
 import path from 'node:path'
 
-export const OWN_PACKAGES = ['contracts', 'core', 'uae-rules'] as const
+export const OWN_PACKAGES = ['contracts', 'core', 'dish-library', 'uae-rules'] as const
 
 export function linkPackages(release: string): void {
   const scope = path.join(release, 'node_modules', '@mubinflow')

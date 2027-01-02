@@ -9,7 +9,7 @@ import {
   type SellableMenu,
 } from '@mubinflow/contracts'
 import { Minus, Plus, TriangleAlert, UserRound, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { useFoodWords } from '@/entities/order'
@@ -33,6 +33,7 @@ import { useRefusalText } from '@/features/ordering/refusal.ts'
 import { suggestionsFor } from '@/features/ordering/suggest.ts'
 import { Suggestions } from '@/features/ordering/suggestions.tsx'
 import { useNoteUnsent } from '@/features/ordering/unsent.tsx'
+import { WordsDialog } from '@/features/ordering/words-dialog.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useAction, useApi } from '@/shared/api'
@@ -85,6 +86,9 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const [guest, setGuest] = useState<GuestCard | null>(null)
   const [finding, setFinding] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [saying, setSaying] = useState(false)
+  // Dishes understood from words, waiting to go into the sale one by one.
+  const [heard, setHeard] = useState<BasketLine[]>([])
   const [warning, setWarning] = useState<{ found: Allergen[]; confirm: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
   // Kept when sending fails, also over a reload, so that trying again finds the order the items are already on.
@@ -120,6 +124,17 @@ function Counter({ menu }: { menu: SellableMenu }) {
     if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
     else addChecked(fresh)
   }
+  // One at a time, so that a dish still to be chosen, or an allergy warning, is not run over by the next.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it moves on only when the queue or what blocks it changes
+  useEffect(() => {
+    const [next, ...rest] = heard
+    if (!next || sheet || warning) return
+    setHeard(rest)
+    const item = items.get(next.menuItemId)
+    if (!item) return
+    if (needsChoice(item, next.options)) setSheet({ ...next, isNew: true })
+    else addChecked(next)
+  }, [heard, sheet, warning])
   // After the last dish tapped.
   const latest = basket.lines.at(-1)
   const offers = latest
@@ -213,6 +228,11 @@ function Counter({ menu }: { menu: SellableMenu }) {
           className="flex max-h-[50dvh] min-h-0 flex-col border-t border-line bg-surface lg:max-h-none lg:border-s lg:border-t-0"
         >
           <GuestBar guest={guest} onFind={() => setFinding(true)} onRemove={() => setGuest(null)} />
+          <div className="border-b border-line p-2">
+            <Button size="lg" variant="secondary" className="w-full" onClick={() => setSaying(true)}>
+              {ordering('words.title')}
+            </Button>
+          </div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2">
             {basket.lines.length === 0 && (
               <li className="p-4 text-center text-ink-soft">{t('counter.empty')}</li>
@@ -283,6 +303,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
         </section>
       </div>
 
+      {saying && (
+        <WordsDialog
+          items={items}
+          onClose={() => setSaying(false)}
+          onAdd={(lines) => {
+            setHeard(lines)
+            setSaying(false)
+          }}
+        />
+      )}
       {sheet && items.get(sheet.menuItemId) && (
         <ItemSheet
           item={items.get(sheet.menuItemId) as SellableItem}

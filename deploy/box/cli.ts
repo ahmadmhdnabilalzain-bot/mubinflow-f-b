@@ -25,6 +25,7 @@ import { command, migrate } from './app.ts'
 import { backupsIn, fetchCopy, nightly, restore } from './backup.ts'
 import { createCluster, isRunning, startCluster, stopCluster } from './database.ts'
 import { localAddress } from './dns.ts'
+import { choosePorts } from './ports.ts'
 import { linkPackages } from './release.ts'
 import { defaults, folders, loadSettings, type Settings, saveSettings } from './settings.ts'
 import { readStatus } from './status.ts'
@@ -112,7 +113,7 @@ export async function setup(options: SetupOptions): Promise<{ settings: Settings
   }
   const earlier = existsSync(folders(home).settings) ? loadSettings(home) : null
   const settings: Settings = {
-    ...(earlier ?? defaults(home)),
+    ...(earlier ?? { ...defaults(home), ...(await choosePorts(options.overrides ?? {})) }),
     ...options.overrides,
     cloudUrl: options.cloud?.replace(/\/$/, '') ?? '',
     copyDir: options.copyDir ?? '',

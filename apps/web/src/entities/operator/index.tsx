@@ -7,6 +7,7 @@ export interface Staff {
   email: string
   role: OperatorRole
   resellerName: string | null
+  resellerId: string | null
 }
 
 const Context = createContext<Staff | null>(null)

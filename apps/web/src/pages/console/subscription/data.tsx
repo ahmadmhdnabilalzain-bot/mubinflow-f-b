@@ -99,6 +99,59 @@ export function LicenceCard() {
   )
 }
 
+/** While a dispute or an audit runs, nothing is erased, not even when the account closes. */
+function LegalHold({ held }: { held: string | null }) {
+  const t = useT('operator')
+  const errorText = useErrorText('operator')
+  const [reason, setReason] = useState('')
+  const save = useAction(leavingApi.holdRecords, {
+    refreshes: [leavingApi.closure],
+    onDone: () => setReason(''),
+  })
+  return (
+    <Card title={t('hold.title')}>
+      <div className="grid justify-items-start gap-3">
+        <p className="text-ink-soft">{t('hold.body')}</p>
+        {held ? (
+          <>
+            <p className="font-medium">{t('hold.on', { reason: held })}</p>
+            <Button
+              variant="secondary"
+              busy={save.isPending}
+              onClick={() => save.mutate({ body: { reason: null } })}
+            >
+              {t('hold.end')}
+            </Button>
+          </>
+        ) : (
+          <form
+            className="grid justify-items-start gap-3"
+            onSubmit={(e) => {
+              e.preventDefault()
+              save.mutate({ body: { reason } })
+            }}
+          >
+            <TextField label={t('hold.why')} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={reason.trim().length < 3}
+              busy={save.isPending}
+            >
+              {t('hold.start')}
+            </Button>
+          </form>
+        )}
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function Leaving() {
   const t = useT('operator')
   const format = useFormat()
@@ -119,52 +172,55 @@ function Leaving() {
           setAsking(true)
         }
         return (
-          <Card title={t('leave.title')}>
-            {data.closeOn ? (
-              <div className="grid justify-items-start gap-3">
-                <p className="font-medium text-danger">
-                  {t('leave.planned', { date: format.date(data.closeOn) })}
+          <div className="grid gap-5">
+            <LegalHold held={data.legalHold} />
+            <Card title={t('leave.title')}>
+              {data.closeOn ? (
+                <div className="grid justify-items-start gap-3">
+                  <p className="font-medium text-danger">
+                    {t('leave.planned', { date: format.date(data.closeOn) })}
+                  </p>
+                  <Button busy={stay.isPending} onClick={() => stay.mutate({})}>
+                    {t('leave.stay')}
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={submit} className="grid gap-4">
+                  <p>{t('leave.body')}</p>
+                  <p className="text-ink-soft">{t('leave.kept', { years: data.keptYears })}</p>
+                  <TextField
+                    label={t('leave.day')}
+                    type="date"
+                    min={data.earliest}
+                    value={day}
+                    onChange={(e) => setCloseOn(e.target.value)}
+                  />
+                  <TextField
+                    label={t('leave.reason')}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                  <Button type="submit" variant="secondary" className="justify-self-start">
+                    {t('leave.start')}
+                  </Button>
+                </form>
+              )}
+              {(leave.error ?? stay.error) && (
+                <p role="alert" className="mt-3 text-danger">
+                  {errorText(leave.error ?? stay.error)}
                 </p>
-                <Button busy={stay.isPending} onClick={() => stay.mutate({})}>
-                  {t('leave.stay')}
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={submit} className="grid gap-4">
-                <p>{t('leave.body')}</p>
-                <p className="text-ink-soft">{t('leave.kept', { years: data.keptYears })}</p>
-                <TextField
-                  label={t('leave.day')}
-                  type="date"
-                  min={data.earliest}
-                  value={day}
-                  onChange={(e) => setCloseOn(e.target.value)}
-                />
-                <TextField
-                  label={t('leave.reason')}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                />
-                <Button type="submit" variant="secondary" className="justify-self-start">
-                  {t('leave.start')}
-                </Button>
-              </form>
-            )}
-            {(leave.error ?? stay.error) && (
-              <p role="alert" className="mt-3 text-danger">
-                {errorText(leave.error ?? stay.error)}
-              </p>
-            )}
-            <ConfirmDialog
-              open={asking}
-              onClose={() => setAsking(false)}
-              onConfirm={() => leave.mutate({ body: { closeOn: day, reason: reason.trim() || null } })}
-              title={t('leave.confirm_title', { date: format.date(day) })}
-              body={t('leave.confirm_body')}
-              action={t('leave.start')}
-              busy={leave.isPending}
-            />
-          </Card>
+              )}
+              <ConfirmDialog
+                open={asking}
+                onClose={() => setAsking(false)}
+                onConfirm={() => leave.mutate({ body: { closeOn: day, reason: reason.trim() || null } })}
+                title={t('leave.confirm_title', { date: format.date(day) })}
+                body={t('leave.confirm_body')}
+                action={t('leave.start')}
+                busy={leave.isPending}
+              />
+            </Card>
+          </div>
         )
       }}
     </QueryView>

@@ -39,6 +39,14 @@ export async function encryptFile(from: string, to: string, secretKey: string): 
   renameSync(`${to}.partial`, to)
 }
 
+/** Whether a file is one of these. Backups made before they were encrypted are not. */
+export async function isEncrypted(file: string): Promise<boolean> {
+  const handle = await open(file, 'r')
+  const head = Buffer.alloc(8)
+  await handle.read(head, 0, 8, 0).finally(() => handle.close())
+  return head.equals(MAGIC)
+}
+
 /** Fails with "wrong key or damaged file" rather than writing rubbish. */
 export async function decryptFile(from: string, to: string, secretKey: string): Promise<void> {
   const handle = await open(from, 'r')

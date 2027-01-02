@@ -1,6 +1,7 @@
 import { type Reseller, type ResellerInput, resellerApi } from '@mubinflow/contracts'
 import { Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { ResellerAccount } from '@/features/operator/reseller-account'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import {
@@ -20,6 +21,7 @@ export default function ResellersPage() {
   const t = useT('operator')
   const [adding, setAdding] = useState(false)
   const [ending, setEnding] = useState<Reseller | null>(null)
+  const [account, setAccount] = useState<Reseller | null>(null)
   const query = useApi(resellerApi.listResellers)
   const end = useAction(resellerApi.endReseller, {
     refreshes: [resellerApi.listResellers],
@@ -46,6 +48,15 @@ export default function ResellersPage() {
                 { key: 'name', header: t('reseller.name'), cell: (r) => <bdi>{r.name}</bdi> },
                 { key: 'customers', header: t('nav.customers'), align: 'end', cell: (r) => r.customers },
                 {
+                  key: 'account',
+                  header: t('share.column'),
+                  cell: (r) => (
+                    <Button size="sm" variant="secondary" onClick={() => setAccount(r)}>
+                      {t('share.open')}
+                    </Button>
+                  ),
+                },
+                {
                   key: 'end',
                   header: '',
                   align: 'end',
@@ -63,6 +74,16 @@ export default function ResellersPage() {
           )
         }
       </QueryView>
+      {account && (
+        <Dialog
+          open
+          kind="panel"
+          onClose={() => setAccount(null)}
+          title={t('share.title', { name: account.name })}
+        >
+          <ResellerAccount id={account.id} />
+        </Dialog>
+      )}
       {adding && <AddReseller onClose={() => setAdding(false)} />}
       <ConfirmDialog
         open={ending !== null}

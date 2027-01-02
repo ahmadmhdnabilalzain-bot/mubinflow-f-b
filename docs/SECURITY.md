@@ -30,6 +30,33 @@ Weaknesses still open are described by their effect, without the way to use them
 | Somebody else's software | An API key | One Branch, only the rights ticked, 120 requests a minute, every call logged, stopped at once from the settings. The key is kept as a fingerprint |
 | Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
 
+## If something goes wrong
+
+One page. The same steps are in the product under Settings, **If something goes wrong**, to print and keep.
+
+**A till or tablet is lost or stolen**
+1. Settings, Tills and screens: **Disconnect** it. Everyone signed in on it is signed out.
+2. Give a new PIN to anyone who may have been watched typing theirs. A new PIN signs them out everywhere.
+3. Connect the replacement with a new code.
+4. Settings, Activity log: what was done on that screen since it went missing.
+
+**A key or a private link got out**
+1. Other software: Settings, Integrations, **Stop key**, make a new one. Webhook: remove the address and add it again.
+2. Booking site: Settings, Booking rules, **Replace the secret**.
+3. Supplier page: open the supplier, withdraw the link, make a new one.
+4. Payment, message or email key: a new one at that company, typed in here, the old one cancelled there.
+5. The activity log shows what the key or link did.
+
+**Somebody leaves on bad terms**
+1. Settings, People: switch off **Can sign in**. Every session ends; PIN and card stop working.
+2. Change what they knew or made: API keys, partners' secrets, supplier links, shared passwords of outside services.
+3. Settings, Subscription: **End now**, if they let support look.
+4. If they could reach the computer of a venue server, have it set up afresh, and treat the Company's keys as known.
+5. Activity log, voids and discounts of their last weeks.
+
+**The server itself** (whoever runs it): restore from the night's backup (`docs/INSTALL.md`). An owner locked out:
+`node apps/api/src/cli.ts recover <email>`.
+
 ## How the main guards work
 
 - **Company isolation** is in the database. **Branch isolation** is in the code: `scope: 'branch'` endpoints take the Branch
@@ -113,6 +140,8 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 45 | Rights in one Branch answered a supplier's change to another's order | Medium | `purchasing/portal` |
 | 46 | A removed sign-in card left whoever had signed in with it signed in; a PIN could let the seller's support in | Medium | `identity/cards` |
 | 47 | Putting a guest on a bill, who then earns on it, was not written down; on a shared cloud the support file held other companies' errors | Low | |
+| 48 | Staff could earn cashback as their own guest, and nobody was told of one guest on many bills of one person | Medium | `test/security/loyalty` |
+| 49 | Cashback could not be used, and a guest who had some could not be opened: its marker was refused as an id | Fault | `test/security/loyalty` |
 
 ## Open
 
@@ -159,8 +188,9 @@ Decisions for the owner, and work for other packages.
   news is theirs.
 
 
-- A waiter can put any guest on a bill that has none, and that guest earns its points and cashback; somebody who takes
-  payments can spend a guest's cashback without proof from the guest. Both are written down, neither asks the guest.
+- A waiter can put a friend on a bill that has none, and the friend earns on it; four such bills in a day are reported
+  to those who get alerts. Staff are recognised by their phone number only. Somebody who takes payments can spend a
+  guest's cashback without proof from the guest.
 - A supplier's link does not expire. Keys of links opened before this fix may stand in old logs: make those links anew.
 - Taking over the work of a broken till does not disconnect that till: somebody does it under Devices.
 - A supplier still sees, as cancelled, an order that was cancelled before it was approved.
