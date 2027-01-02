@@ -14,9 +14,10 @@ create table ledger.house_account (
   limit_fils bigint check (limit_fils >= 0),
   terms_days integer not null default 30 check (terms_days between 0 and 365),
   blocked boolean not null default false,
-  -- What they owed when the cloud last worked it out, for a venue server that cannot see the other branches.
+  -- What they owed when the cloud last worked it out, for a venue server that cannot see the other branches, and what
+  -- of each branch's charges that figure holds: the venue adds what it has charged beyond that.
   owed_fils bigint not null default 0,
-  owed_at timestamptz,
+  counted jsonb not null default '{}',
   created_at timestamptz not null
 );
 -- Every till needs them, at the venue too.

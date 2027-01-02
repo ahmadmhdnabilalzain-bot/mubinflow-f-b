@@ -9,9 +9,10 @@ import { addDays, localDate } from '@mubinflow/core'
 import { type Selectable, sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { runsCompanyWork } from '../../../platform/responsibility.ts'
+import { branchesRunHere, runsCompanyWork } from '../../../platform/responsibility.ts'
 import { getCompany } from '../../identity/index.ts'
 import { ageOf, oldestFirst, overdueOf } from '../domain/receivables.ts'
 import { accountIds, within } from './accounts.ts'
@@ -43,17 +44,24 @@ async function owedByRows(ctx: Ctx, accountId: string): Promise<number> {
   return rows[0]?.fils ?? 0
 }
 
+/** Charges of each branch added up. */
+async function chargedByBranch(ctx: Ctx, accountId: string): Promise<Record<string, number>> {
+  const { rows } = await sql<{ branchId: string; fils: number }>`
+    select branch_id, sum(amount_fils)::bigint as fils from ledger.charge
+     where account_id = ${accountId} and branch_id is not null group by branch_id`.execute(ctx.tx)
+  return Object.fromEntries(rows.map((r) => [r.branchId, r.fils]))
+}
+
 /**
  * What they owe as far as this server knows. The cloud adds up everything. A server in a venue takes the cloud's last
- * figure and what it has charged itself since.
+ * figure and adds what it has charged itself beyond what that figure holds.
  */
 async function owedNow(ctx: Ctx, account: Row): Promise<number> {
   if (await runsCompanyWork(ctx)) return owedByRows(ctx, account.id)
-  const since = account.owedAt ?? account.createdAt
-  const { rows } = await sql<{ fils: number }>`
-    select coalesce(sum(amount_fils), 0)::bigint as fils from ledger.charge
-     where account_id = ${account.id} and created_at > ${since}`.execute(ctx.tx)
-  return account.owedFils + (rows[0]?.fils ?? 0)
+  const counted = account.counted as Record<string, number>
+  const here = await branchesRunHere(ctx)
+  const charged = await chargedByBranch(ctx, account.id)
+  return here.reduce((sum, branch) => sum + (charged[branch] ?? 0) - (counted[branch] ?? 0), account.owedFils)
 }
 
 /** Keeps the figure the venues receive up to date. Only the cloud may write the account. */
@@ -61,7 +69,10 @@ export async function refreshOwed(ctx: Ctx, accountId: string): Promise<void> {
   if (!(await runsCompanyWork(ctx))) return
   await ctx.tx
     .updateTable('ledger.houseAccount')
-    .set({ owedFils: await owedByRows(ctx, accountId), owedAt: ctx.now.toISOString() })
+    .set({
+      owedFils: await owedByRows(ctx, accountId),
+      counted: json(await chargedByBranch(ctx, accountId)),
+    })
     .where('id', '=', accountId)
     .execute()
   await ctx.live('ledger', { branchId: null })

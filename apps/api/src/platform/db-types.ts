@@ -1568,7 +1568,7 @@ export interface LedgerHouseAccount {
   termsDays: Generated<number>
   blocked: Generated<boolean>
   owedFils: Generated<number>
-  owedAt: string | null
+  counted: DefaultedJson
   createdAt: string
   updatedAt: Generated<string>
   rowVersion: Generated<number>
