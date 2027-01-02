@@ -224,6 +224,7 @@ test('a café writes the name on the cup and records grinder waste', async ({ pa
   const { company, menu } = await venue(page, ['cafe'])
   await bill(page, company.branchId, menu.items.latte)
   await page.goto('/cafe')
+  await button(page, /^Name for order/).click()
   await page.getByLabel(/^Name for order/).fill('Noor')
   await button(page, 'Save').click()
   await page.getByRole('link', { name: 'Cup labels' }).click()
@@ -344,4 +345,33 @@ test('a guest books a day pass online and pays on their phone', async ({ page, b
   await phone.goto(`/beach-book/${company.branchId}`)
   await expect(phone.getByText('احجز يومك')).toBeVisible()
   await expectGoodPage(phone)
+})
+
+test('a café takes an order at the counter with the name for the cup', async ({ page }) => {
+  const { company, menu } = await venue(page, ['cafe'])
+  await till(page, company.branchId)
+  await page.goto('/pos/counter')
+  await button(page, /^Latte/).click()
+  // One tap adds the usual; the line in the basket opens it for another milk.
+  await page
+    .getByRole('region', { name: 'This sale' })
+    .getByRole('button', { name: /^Latte/ })
+    .click()
+  await page.getByRole('dialog').getByText('Oat').click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^(Save|Add|Update|Done)/ })
+    .click()
+  await page.getByLabel('Name for the cup').fill('Noor')
+  await expectGoodPage(page)
+  await button(page, 'Take payment').click()
+  await button(page, '50.00').click()
+  await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
+  // A few more waiting, so that the queue can be looked at.
+  for (let i = 0; i < 8; i++) await bill(page, company.branchId, menu.items.latte)
+  await page.goto('/cafe')
+  await expect(button(page, 'Name for order 1')).toContainText('Noor')
+  await expect(page.getByText('Oat').first()).toBeVisible()
+  await page.setViewportSize(PHONE)
+  await expectGoodPage(page)
 })

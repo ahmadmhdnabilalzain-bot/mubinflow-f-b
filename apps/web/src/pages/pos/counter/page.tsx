@@ -24,6 +24,7 @@ import {
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -77,6 +78,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const [sheet, setSheet] = useState<Sheet | null>(null)
   const [warning, setWarning] = useState<{ found: Allergen[]; confirm: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [cupName, setCupName] = useState('')
   // Kept when sending fails, so that trying again does not open a second order.
   const opened = useRef<string | null>(null)
 
@@ -107,11 +109,15 @@ function Counter({ menu }: { menu: SellableMenu }) {
       opened.current ??= (await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id
       const path = { params: { id: opened.current } }
       if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      // Before it is sent, so that the cup labels are made with it.
+      if (cupName.trim())
+        await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines: basket.lines.map(toRequest), send: true },
       })
       basket.clear()
+      setCupName('')
       const check = order.checks.find((c) => c.status === 'open')
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
@@ -166,6 +172,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
               <span>{t('counter.total')}</span>
               <span className="num">{format.money(total)}</span>
             </p>
+            <CupName value={cupName} onChange={setCupName} />
             <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
               {t('counter.pay')}
             </Button>

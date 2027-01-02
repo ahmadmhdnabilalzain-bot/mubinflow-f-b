@@ -533,5 +533,7 @@
   "online.link": "رابط الحجز للضيوف:",
   "brands.title": "حسب العلامة",
   "brands.orders": "الطلبات: {count}",
-  "brands.clear": "لا شيء قيد الانتظار."
+  "brands.clear": "لا شيء قيد الانتظار.",
+  "cafe.name_for_cup": "الاسم على الكوب",
+  "cafe.add_name": "إضافة اسم"
 }

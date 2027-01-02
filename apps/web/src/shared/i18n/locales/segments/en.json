@@ -533,5 +533,7 @@
   "online.link": "Guests book at",
   "brands.title": "By brand",
   "brands.orders": "Orders: {count}",
-  "brands.clear": "Nothing waiting."
+  "brands.clear": "Nothing waiting.",
+  "cafe.name_for_cup": "Name for the cup",
+  "cafe.add_name": "Add name"
 }
