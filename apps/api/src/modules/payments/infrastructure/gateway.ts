@@ -9,8 +9,13 @@ export interface GatewayCompany {
   /** Lower case, digits and "_". Stored with every payment: never change it. */
   id: string
   name: Words
-  /** card: takes the money of a bill. pay_later: offered beside it, such as instalments. */
-  kind: 'card' | 'pay_later'
+  /**
+   * card: takes the money of a bill. pay_later (instalments) and bank (straight from the guest's bank app) are
+   * offered beside it.
+   */
+  kind: 'card' | 'pay_later' | 'bank'
+  /** The guest gives a mobile number first: this company needs it. */
+  asksPhone?: boolean
   /** What the venue types in, from its own account with the company. */
   fields: AccountField[]
   /** Where requests go. A company with one address for both tells them apart by the keys. */
@@ -23,6 +28,8 @@ export interface GatewayCompany {
   confirmed: boolean
   /** Where the interface was taken from, with the date it was read. */
   sources: string[]
+  /** What the company wants to read back when it calls us. Without it: {"ok":true}. */
+  callbackAnswer?: Record<string, string>
   /** Only offered outside a live system. */
   practice?: boolean
   connect(account: GatewayAccount, deps: GatewayDeps): PaymentGateway
@@ -120,6 +127,8 @@ export interface NewGatewayPayment {
   notifyUrl: string
   language: 'en' | 'ar'
   expiresAt: Date
+  /** The guest's mobile number, such as "+971501234567", for the companies that ask for it. */
+  phone?: string
 }
 
 /** Where the guest pays: an address, or a form their browser must send, or the company's own form drawn by a script. */

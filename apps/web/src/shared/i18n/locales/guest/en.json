@@ -313,5 +313,9 @@
   "mine.consent": "Yes, use this to prepare my food. It is health information: it is removed after my visit unless I ask to be remembered.",
   "mine.title": "Your allergies",
   "mine.told": "Allergic to: {list}",
-  "mine.open": "I have an allergy"
+  "mine.open": "I have an allergy",
+  "bill.other_ways": "Other ways to pay",
+  "bill.mobile": "Your mobile number",
+  "error.phone_needed": "Give your UAE mobile number.",
+  "error.way_refused": "This way of paying was not accepted. Choose another, or pay our staff."
 }

@@ -32,6 +32,7 @@ export function BillPage({ token }: { token: string }) {
   const [error, setError] = useState<unknown>(null)
   const [tip, setTip] = useState(0)
   const [ways, setWays] = useState(1)
+  const [phone, setPhone] = useState('')
   const [busy, setBusy] = useState(false)
   const [paid, setPaid] = useState<'waiting' | 'paid' | 'failed' | 'in_doubt' | null>(null)
   useBrand(bill?.brand)
@@ -67,7 +68,7 @@ export function BillPage({ token }: { token: string }) {
   if (error && !bill) return <Problem>{problemText(x, error)}</Problem>
   if (!bill) return <p className="py-8 text-center">{x.t('loading')}</p>
   const amountFils = Math.ceil(bill.openFils / ways)
-  const pay = async () => {
+  const pay = async (provider?: string) => {
     setBusy(true)
     setError(null)
     try {
@@ -76,6 +77,7 @@ export function BillPage({ token }: { token: string }) {
         tipFils: tip,
         language: x.lang,
         ...(bill.oneBill ? { payer: payer(), amountFils } : {}),
+        ...(provider ? { provider, ...(phone.trim() ? { phone: phone.trim() } : {}) } : {}),
       })
       location.assign(payUrl)
     } catch (e) {
@@ -162,9 +164,38 @@ export function BillPage({ token }: { token: string }) {
               </button>
             ))}
           </fieldset>
-          <Button wide disabled={busy} onClick={pay}>
+          <Button wide disabled={busy} onClick={() => pay()}>
             {x.t('pay.now', { amount: x.money(amountFils + tip) })}
           </Button>
+          {bill.otherWays && (
+            <section aria-label={x.t('bill.other_ways')} className="grid gap-2">
+              <h2 className="font-semibold">{x.t('bill.other_ways')}</h2>
+              {bill.otherWays.some((way) => way.asksPhone) && (
+                <label className="grid gap-1">
+                  {x.t('bill.mobile')}
+                  <input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    dir="ltr"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="min-h-12 rounded-control border border-line bg-surface px-3"
+                  />
+                </label>
+              )}
+              {bill.otherWays.map((way) => (
+                <Button
+                  key={way.id}
+                  wide
+                  disabled={busy || (way.asksPhone && phone.trim().length < 9)}
+                  onClick={() => pay(way.id)}
+                >
+                  {x.lang === 'ar' ? way.name.ar : way.name.en}
+                </Button>
+              ))}
+            </section>
+          )}
         </>
       )}
       <Problem>{error ? problemText(x, error) : null}</Problem>

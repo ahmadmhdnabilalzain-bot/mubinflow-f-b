@@ -28,7 +28,7 @@ Weaknesses still open are described by their effect, without the way to use them
 | Thief of a tablet | A paired device | Without a PIN: the staff list of that Branch and nothing else. PINs are counted. The owner disconnects the device |
 | Owner of a hacked venue server | That Company's shared records, its key | Cannot reach another Company. Cannot write the cloud's own records or another Branch's. Files from it are only ever saved, never run. A replaced server can only deliver what it had not sent |
 | Somebody else's software | An API key | One Branch, only the rights ticked, 120 requests a minute, every call logged, stopped at once from the settings. The key is kept as a fingerprint |
-| Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
+| Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing. A payment company that signs nothing is asked about the payment instead |
 
 ## If something goes wrong
 
