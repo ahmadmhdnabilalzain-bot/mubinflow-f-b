@@ -28,6 +28,8 @@ export interface BillFormLine {
   writeOffMonths: number
   /** The line of the draft this came from. */
   readLine: number | null
+  /** Pays for goods already here on consignment. */
+  consigned: boolean
 }
 export const blankBillLine = (): BillFormLine => ({
   key: newId(),
@@ -42,6 +44,7 @@ export const blankBillLine = (): BillFormLine => ({
   receiptLineId: null,
   writeOffMonths: 60,
   readLine: null,
+  consigned: false,
 })
 /** 5% of the amount, as a starting point that can be changed to what the bill says. */
 export const vatOf = (net: string) => {
@@ -50,7 +53,7 @@ export const vatOf = (net: string) => {
 }
 
 export interface BillStart {
-  draftId: string
+  draftId?: string
   supplierId: string
   number: string
   date: string
@@ -115,7 +118,7 @@ export function BillForm({
       return [
         ...rest,
         ...receipt.lines
-          .filter((l) => l.packs > 0)
+          .filter((l) => l.packs > 0 && !l.consigned)
           .map((l) => {
             const net = (l.valueFils / 100).toFixed(2)
             return {
@@ -150,6 +153,7 @@ export function BillForm({
         receiptLineId: l.receiptLineId,
         writeOffMonths: l.account === 'equipment' ? l.writeOffMonths : null,
         readLine: l.readLine,
+        consigned: l.consigned,
       },
     ]
   })

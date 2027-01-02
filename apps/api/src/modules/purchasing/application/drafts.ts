@@ -229,6 +229,7 @@ const unbilled = (ctx: Ctx, supplierId: string) =>
     .where('r.branchId', '=', ctx.branch)
     .where('b.id', 'is', null)
     .where('l.packs', '>', 0)
+    .where('l.consigned', '=', false)
     .orderBy('r.createdAt', 'desc')
     .execute()
 

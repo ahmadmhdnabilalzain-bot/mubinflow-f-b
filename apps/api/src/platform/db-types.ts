@@ -4371,6 +4371,22 @@ export interface PurchasingBillLine {
   rowVersion: Generated<number>
   rowNode: string | null
   writeOffMonths: number | null
+  freeQty: number | null
+  consigned: Generated<boolean>
+}
+
+export interface PurchasingConsignmentReturn {
+  id: string
+  companyId: string
+  createdAt: string
+  branchId: string
+  supplierId: string
+  ingredientId: string
+  qty: number
+  returnedByName: string | null
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface PurchasingCredit {
@@ -4516,6 +4532,36 @@ export interface PurchasingReaderAccount {
   rowNode: string | null
 }
 
+export interface PurchasingRebate {
+  id: string
+  companyId: string
+  supplierId: string
+  rateBp: number
+  fromDate: string
+  toDate: string | null
+  minPurchasesFils: Generated<number>
+  note: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingRebateReceived {
+  id: string
+  companyId: string
+  rebateId: string
+  date: string
+  netFils: number
+  vatFils: Generated<number>
+  how: 'credit_note' | 'money'
+  reference: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingReceipt {
   id: string
   companyId: string
@@ -4558,6 +4604,8 @@ export interface PurchasingReceiptLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  freePacks: Generated<number>
+  consigned: Generated<boolean>
 }
 
 export interface PurchasingRequest {
@@ -5222,6 +5270,20 @@ export interface StockBranchIngredient {
   rowVersion: Generated<number>
   rowNode: string | null
   walkOrder: number | null
+}
+
+export interface StockConsigned {
+  id: string
+  companyId: string
+  branchId: string
+  ingredientId: string
+  qty: number
+  sourceId: string
+  lineKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface StockCount {
@@ -6035,6 +6097,7 @@ export interface DB {
   'purchasing.bill': PurchasingBill
   'purchasing.billDraft': PurchasingBillDraft
   'purchasing.billLine': PurchasingBillLine
+  'purchasing.consignmentReturn': PurchasingConsignmentReturn
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
   'purchasing.lineAlias': PurchasingLineAlias
@@ -6044,6 +6107,8 @@ export interface DB {
   'purchasing.payment': PurchasingPayment
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
+  'purchasing.rebate': PurchasingRebate
+  'purchasing.rebateReceived': PurchasingRebateReceived
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
   'purchasing.request': PurchasingRequest
@@ -6084,6 +6149,7 @@ export interface DB {
   'stock.barcode': StockBarcode
   'stock.batch': StockBatch
   'stock.branchIngredient': StockBranchIngredient
+  'stock.consigned': StockConsigned
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision

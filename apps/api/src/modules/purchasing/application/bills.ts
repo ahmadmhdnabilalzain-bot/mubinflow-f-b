@@ -9,6 +9,7 @@ import { getCompany } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { markIncomingUsed } from '../../tax/index.ts'
 import { aboveOrder, billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
+import { checkConsigned } from './consignment.ts'
 import { useDraft } from './drafts.ts'
 import { buyingSettings } from './orders.ts'
 import { receive } from './receipts.ts'
@@ -66,6 +67,8 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
               'l.packName',
               'l.packQty',
               'l.packs',
+              'l.freePacks',
+              'l.consigned',
               'l.valueFils',
               'b.id as billed',
               'r.id as receiptId',
@@ -83,7 +86,9 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     const from = received.get(line.receiptLineId)
     if (!from || from.ingredientId !== line.ingredientId) throw notFound('Delivery line')
     if (from.billed) throw conflict('already_billed', 'These goods are already on a bill')
+    if (from.consigned) throw conflict('consigned_here', 'These goods are on consignment: bill what was used')
   }
+  await checkConsigned(ctx, supplier.id, input.lines)
 
   // A price well above what was ordered needs somebody who may approve orders, where the company asks for it.
   const { billAboveOrderPercent } = await buyingSettings(ctx)
@@ -133,7 +138,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     })
     .execute()
   const toReceive = input.receiveNow
-    ? input.lines.filter((l) => l.account === 'stock' && !l.receiptLineId)
+    ? input.lines.filter((l) => l.account === 'stock' && !l.receiptLineId && !l.consigned)
     : []
   // Goods taken in with the bill count as billed, so they cannot be billed a second time.
   const takenIn = new Map<(typeof toReceive)[number], string>()
@@ -151,6 +156,8 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
           packs: 1_000,
           priceFils: l.netFils,
           refusedPacks: 0,
+          freePacks: l.freeQty && l.qty ? Math.round((l.freeQty * 1_000) / l.qty) : 0,
+          consigned: false,
         })),
       },
       // The goods were put away before the paper arrived, so there is no temperature to take.
@@ -177,6 +184,8 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         claimVat: l.claimVat,
         writeOffMonths: writeOffOf(l),
         receiptLineId: l.receiptLineId ?? takenIn.get(l) ?? null,
+        freeQty: l.freeQty ?? null,
+        consigned: l.consigned,
         position,
       })),
     )
@@ -207,11 +216,15 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     lines: input.lines.map((l) => {
       const stock = l.account === 'stock' && l.ingredientId && l.qty
       const from = l.receiptLineId ? received.get(l.receiptLineId) : undefined
-      const delivery = from
-        ? { receiptId: from.receiptId, receivedFils: from.valueFils }
-        : takenIn.has(l)
-          ? { receiptId: takenInReceipt, receivedFils: l.netFils }
-          : {}
+      const free = from ? qtyOf(from.packQty, from.freePacks) : (l.freeQty ?? 0)
+      // Nothing was booked when consigned goods arrived, so the whole bill is their cost.
+      const delivery = l.consigned
+        ? { consigned: true, receivedFils: 0 }
+        : from
+          ? { receiptId: from.receiptId, receivedFils: from.valueFils }
+          : takenIn.has(l)
+            ? { receiptId: takenInReceipt, receivedFils: l.netFils }
+            : {}
       return {
         account: l.account,
         description: l.description,
@@ -219,7 +232,14 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
         vatFils: l.vatFils,
         costFils: lineCost(l),
         ...(writeOffOf(l) ? { writeOffMonths: writeOffOf(l) ?? undefined } : {}),
-        ...(stock ? { ingredientId: l.ingredientId ?? undefined, qty: l.qty ?? undefined, ...delivery } : {}),
+        ...(stock
+          ? {
+              ingredientId: l.ingredientId ?? undefined,
+              qty: l.qty ?? undefined,
+              ...(free ? { freeQty: free } : {}),
+              ...delivery,
+            }
+          : {}),
       }
     }),
     ...totals,

@@ -134,6 +134,70 @@ export const PurchaseRequest = z.object({
 })
 export type PurchaseRequest = z.infer<typeof PurchaseRequest>
 
+/** A supplier's goods that are with us on consignment. Quantities in milli base units. */
+export const ConsignmentRow = z.object({
+  ingredientId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  baseUnit: z.enum(['g', 'ml', 'pc']),
+  supplierId: Id,
+  supplierName: z.string(),
+  supplierNameAr: z.string().nullable(),
+  /** Still on the shelf, and not ours. */
+  heldQty: z.int(),
+  /** Used and not yet billed. */
+  usedQty: z.int(),
+  packName: z.string(),
+  packQty: z.int(),
+  priceFils: z.int(),
+  /** What the used part comes to at the agreed price, without VAT. */
+  owedFils: z.int(),
+})
+export type ConsignmentRow = z.infer<typeof ConsignmentRow>
+export const ConsignmentReturnInput = z.object({
+  supplierId: Id,
+  lines: z
+    .array(z.object({ ingredientId: Id, qty: Qty.min(1) }))
+    .min(1)
+    .max(100),
+})
+export type ConsignmentReturnInput = z.input<typeof ConsignmentReturnInput>
+
+export const RebateInput = z.object({
+  supplierId: Id,
+  rateBp: z.int().min(1).max(10_000),
+  fromDate: IsoDate,
+  toDate: IsoDate.nullish(),
+  minPurchasesFils: Money.default(0),
+  note: OptionalText,
+})
+export type RebateInput = z.input<typeof RebateInput>
+export const Rebate = z.object({
+  id: Id,
+  supplierId: Id,
+  supplierName: z.string(),
+  supplierNameAr: z.string().nullable(),
+  rateBp: z.int(),
+  fromDate: IsoDate,
+  toDate: IsoDate.nullable(),
+  minPurchasesFils: z.int(),
+  note: z.string().nullable(),
+  purchasesFils: z.int(),
+  earnedFils: z.int(),
+  receivedFils: z.int(),
+  /** Below zero when a later credit took back purchases a rebate was already paid on. */
+  owedFils: z.int(),
+})
+export type Rebate = z.infer<typeof Rebate>
+export const RebateReceivedInput = z.object({
+  date: IsoDate,
+  netFils: Money.min(1),
+  vatFils: Money.default(0),
+  how: z.enum(['credit_note', 'money']),
+  reference: OptionalText,
+})
+export type RebateReceivedInput = z.input<typeof RebateReceivedInput>
+
 export const OrderStatus = z.enum([
   'awaiting_approval',
   'approved',
@@ -408,6 +472,10 @@ export const ReceiptLineInput = z.object({
   batchCode: OptionalText,
   expiresOn: IsoDate.nullish(),
   temperatureTenthC: z.int().min(-600).max(1000).nullish(),
+  /** Packs given free on top of those paid for. */
+  freePacks: Qty.default(0),
+  /** Left with us: ours, and billed, only once used. */
+  consigned: z.boolean().default(false),
   /** Packs sent back at the door. */
   refusedPacks: Qty.default(0),
   refuseReason: OptionalText,
@@ -438,6 +506,8 @@ export const ReceiptLine = z.object({
   temperatureTenthC: z.int().nullable(),
   refusedPacks: z.int(),
   refuseReason: z.string().nullable(),
+  freePacks: z.int(),
+  consigned: z.boolean(),
   /** The ordered ingredient, when something else came in its place. */
   insteadOf: z.string().nullable(),
   insteadOfAr: z.string().nullable(),
@@ -484,6 +554,10 @@ export const BillLineInput = z.object({
   /** Whether the VAT of this line may be claimed back. */
   claimVat: z.boolean().default(true),
   receiptLineId: Id.nullish(),
+  /** Given free on top of qty, when goods are taken in with the bill. */
+  freeQty: Qty.nullish(),
+  /** Pays for goods that are here on consignment and were used. */
+  consigned: z.boolean().default(false),
   /** Which line of the draft this came from, counted from 0, so that the choice is remembered. */
   readLine: z.int().min(0).max(499).nullish(),
   /** Equipment only: how long it is used. Left out, five years. */
@@ -723,6 +797,63 @@ export const purchasingApi = {
     scope: 'branch',
     params: IdParams,
     body: z.object({ reason: Name }),
+    response: Ok,
+  }),
+  consignment: endpoint({
+    method: 'GET',
+    path: '/purchasing/consignment',
+    summary: 'Goods of suppliers that are here on consignment, and what of them was used',
+    access: 'purchasing.view',
+    scope: 'branch',
+    response: z.array(ConsignmentRow),
+  }),
+  returnConsigned: endpoint({
+    method: 'POST',
+    path: '/purchasing/consignment/return',
+    summary: 'Give unused consigned goods back',
+    access: 'purchasing.receive',
+    scope: 'branch',
+    body: ConsignmentReturnInput,
+    response: Ok,
+  }),
+  rebates: endpoint({
+    method: 'GET',
+    path: '/purchasing/rebates',
+    summary: 'Rebates agreed with suppliers: earned, received and still owed',
+    access: 'purchasing.view',
+    only: 'cloud',
+    response: z.array(Rebate),
+  }),
+  addRebate: endpoint({
+    method: 'POST',
+    path: '/purchasing/rebates',
+    summary: 'Write down a rebate a supplier agreed to',
+    access: 'purchasing.suppliers',
+    only: 'cloud',
+    wholeCompany: true,
+    body: RebateInput,
+    response: Ok,
+  }),
+  endRebate: endpoint({
+    method: 'POST',
+    path: '/purchasing/rebates/:id/end',
+    summary: 'Stop a rebate agreement after a day',
+    access: 'purchasing.suppliers',
+    only: 'cloud',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ toDate: IsoDate }),
+    response: Ok,
+  }),
+  receiveRebate: endpoint({
+    method: 'POST',
+    path: '/purchasing/rebates/:id/received',
+    summary: 'Record a rebate that came, by credit note or in money',
+    access: 'purchasing.bills',
+    only: 'cloud',
+    wholeCompany: true,
+    params: IdParams,
+    body: RebateReceivedInput,
     response: Ok,
   }),
   orders: endpoint({

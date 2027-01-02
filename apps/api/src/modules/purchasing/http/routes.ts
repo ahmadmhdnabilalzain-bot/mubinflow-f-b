@@ -2,8 +2,10 @@ import { purchasingApi as api } from '@mubinflow/contracts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
+import * as consigned from '../application/consignment.ts'
 import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
+import * as rebates from '../application/rebates.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import * as requests from '../application/requests.ts'
 import * as sending from '../application/sending.ts'
@@ -27,6 +29,12 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.declineRequest, (ctx, { params, body }) =>
     requests.declineRequest(ctx, params.id, body.reason),
   )
+  implement(api.consignment, (ctx) => consigned.consignment(ctx))
+  implement(api.returnConsigned, (ctx, { body }) => consigned.returnConsigned(ctx, body))
+  implement(api.rebates, (ctx) => rebates.listRebates(ctx))
+  implement(api.addRebate, (ctx, { body }) => rebates.addRebate(ctx, body))
+  implement(api.endRebate, (ctx, { params, body }) => rebates.endRebate(ctx, params.id, body.toDate))
+  implement(api.receiveRebate, (ctx, { params, body }) => rebates.receiveRebate(ctx, params.id, body))
   implement(api.suggestions, (ctx) => orders.suggestions(ctx))
   implement(api.orders, (ctx) => orders.listOrders(ctx))
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))
