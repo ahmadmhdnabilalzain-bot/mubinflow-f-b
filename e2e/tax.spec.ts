@@ -66,6 +66,19 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
     page.getByRole('button', { name: 'Download audit file' }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/\.csv$/)
+
+  // While another period is on its way, the return on the screen is the old one and cannot be filed by mistake.
+  const file = page.getByRole('button', { name: 'Mark as filed' })
+  await expect(file).toBeVisible()
+  await page.route('**/tax/vat-return**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500))
+    await route.continue()
+  })
+  await page.getByLabel('From').fill(`${Number(today.slice(0, 4)) - 1}${today.slice(4, 7)}-01`)
+  const old = page.locator('[inert]').filter({ has: file })
+  await expect(old).toHaveCount(1)
+  await expect(old).toHaveCount(0)
+  await expect(file).toBeVisible()
 })
 
 test('a company invoice is made from a bill and shows on the e-invoicing page', async ({ page }) => {
