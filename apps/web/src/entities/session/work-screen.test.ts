@@ -20,3 +20,9 @@ describe('where somebody lands after signing in with their e-mail', () => {
     expect(screenOf('store_keeper')).toBe('/')
   })
 })
+
+describe('a driver signing in with their e-mail', () => {
+  it('lands on their deliveries', () => {
+    expect(screenOf('driver')).toBe('/pos/my-deliveries')
+  })
+})

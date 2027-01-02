@@ -392,6 +392,8 @@ export const GuestOrder = z.object({
   billAsked: z.boolean(),
   /** The wanted time of a later pick-up or delivery. */
   dueAt: IsoDateTime.nullable(),
+  /** Where the driver stands with it. Null: not left, or not a delivery of ours. */
+  delivery: z.enum(['out', 'delivered', 'failed']).nullable(),
 })
 export type GuestOrder = z.infer<typeof GuestOrder>
 

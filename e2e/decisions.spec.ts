@@ -1,4 +1,13 @@
-import { floorApi, identityApi, insightsApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  channelsApi,
+  floorApi,
+  identityApi,
+  insightsApi,
+  ledgerApi,
+  orderingApi,
+  paymentsApi,
+} from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -213,4 +222,41 @@ test('an owner notes a neighbour’s price and sees ours beside it', async ({ pa
   await page.goto('/reports/neighbours')
   await expect(page.getByRole('region', { name: 'مارغريتا' })).toContainText('أعلى')
   await expectGoodPage(page)
+})
+
+test('a driver is told what is still cooking, and a failed delivery says why', async ({ page }) => {
+  const branchId = await tradedVenue(page)
+  const driverId = crypto.randomUUID()
+  await api(page.request, channelsApi.saveDriver, {
+    params: { id: driverId },
+    body: { name: 'Bilal Khan', expires: { licence: '2028-06-01', rider_permit: '2028-06-01' } },
+    branchId,
+  })
+  const menu = await api(page.request, catalogApi.listItems)
+  const order = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'own_delivery', customerName: 'Noor', phone: '050 111 2222', address: 'Villa 3' },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: {
+      lines: [{ menuItemId: menu.find((i) => i.name === 'Margherita')?.id ?? '', qty: 1_000 }],
+      send: true,
+    },
+    branchId,
+  })
+  await api(page.request, channelsApi.assign, { params: { id: order.id }, body: { driverId }, branchId })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/drivers')
+  const card = page.getByRole('article').filter({ hasText: 'Villa 3' })
+  await card.getByRole('button', { name: 'I have left' }).click()
+  const asked = page.getByRole('dialog', { name: 'The kitchen has not finished' })
+  await expect(asked).toContainText('Margherita')
+  await expectGoodPage(page)
+  await asked.getByRole('button', { name: 'I have the food, go' }).click()
+  await card.getByRole('button', { name: 'Could not deliver' }).click()
+  await page.getByRole('dialog').getByLabel('What happened').fill('Nobody answered')
+  await page.getByRole('dialog').getByRole('button', { name: 'Could not deliver' }).click()
+  await expect(card).toContainText('Nobody answered')
 })

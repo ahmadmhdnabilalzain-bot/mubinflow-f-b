@@ -61,6 +61,16 @@ const order = async () => {
   return taken
 }
 
+/** The kitchen cooks the order, as its screen does, so that a driver may take it. */
+async function cook(orderId: string) {
+  for (const from of ['new', 'preparing'] as const) {
+    const { tickets } = await company.owner.call(orderingApi.kitchen, { query: {} })
+    for (const ticket of tickets.filter((x) => x.orderId === orderId && x.state === from)) {
+      await company.owner.call(orderingApi.bumpTicket, { params: { id: ticket.id }, body: { from } })
+    }
+  }
+}
+
 it('gives an order to a driver, who takes it out and delivers it', async () => {
   const taken = await order()
   const orderId = taken.orderId as string
@@ -69,6 +79,7 @@ it('gives an order to a driver, who takes it out and delivers it', async () => {
     'driver_licence_expired',
   )
   await company.owner.call(channelsApi.assign, { params: { id: orderId }, body: { driverId: driver } })
+  await cook(orderId)
   await company.owner.call(channelsApi.deliveryState, { params: { id: orderId }, body: { state: 'out' } })
   await failsWith(
     company.owner.call(channelsApi.assign, { params: { id: orderId }, body: { driverId: null } }),
@@ -146,6 +157,7 @@ it('collects to the coin and sends the guest where to follow the driver', async 
   const due = (await mine())?.toCollectFils as number
   expect(due % 25).toBe(0)
   await company.owner.call(channelsApi.assign, { params, body: { driverId: driver } })
+  await cook(params.id)
   testOutbox.length = 0
   await company.owner.call(channelsApi.deliveryState, { params, body: { state: 'out' } })
   await t.drainEvents()
@@ -173,7 +185,9 @@ it('shows a driver their own deliveries only, and lets them change only those', 
   const first = (await order()).orderId as string
   const second = (await order()).orderId as string
   await company.owner.call(channelsApi.assign, { params: { id: first }, body: { driverId: mine } })
+  await cook(first)
   await company.owner.call(channelsApi.assign, { params: { id: second }, body: { driverId: driver } })
+  await cook(second)
   expect((await person.call(channelsApi.deliveries)).deliveries.map((d) => d.orderId)).toEqual([first])
   await failsWith(
     person.call(channelsApi.deliveryState, { params: { id: second }, body: { state: 'out' } }),
@@ -250,6 +264,7 @@ it('gives change out of a drawer, pays for trips and hours, and asks for proof w
   const both = [(await order()).orderId as string, (await order()).orderId as string]
   for (const id of both) {
     await company.owner.call(channelsApi.assign, { params: { id }, body: { driverId: rider } })
+    await cook(id)
   }
   await company.owner.call(channelsApi.leave, { params: { id: rider }, body: { orderIds: both } })
   await company.owner.call(channelsApi.saveDriverSettings, { body: { proofRequired: true } })
@@ -310,6 +325,7 @@ it('flags food out for more than 30 minutes without temperature control, in the 
     const taken = await order()
     const params = { id: taken.orderId as string }
     await company.owner.call(channelsApi.assign, { params, body: { driverId: rider } })
+    await cook(params.id)
     await company.owner.call(channelsApi.deliveryState, { params, body: { state: 'out' } })
     t.clock.advance({ minutes: 31 })
     const out = (await board()).deliveries.find((d) => d.orderId === params.id)
@@ -421,4 +437,60 @@ it('sends no vehicle without a food transport permit, where the branch moves foo
   })
   expect((await listed())?.blocked).toBeNull()
   await give()
+})
+
+it('lets no driver leave with food still cooking unless they say so on purpose', async () => {
+  const orderId = (await order()).orderId as string
+  await company.owner.call(channelsApi.assign, { params: { id: orderId }, body: { driverId: driver } })
+  const move = (state: 'out' | 'delivered', anyway?: boolean) =>
+    company.owner.call(channelsApi.deliveryState, { params: { id: orderId }, body: { state, anyway } })
+  for (const state of ['out', 'delivered'] as const) {
+    await expect(move(state)).rejects.toMatchObject({
+      code: 'food_not_ready',
+      details: { dishes: expect.stringContaining('Margherita') },
+    })
+  }
+  await expect(
+    company.owner.call(channelsApi.leave, { params: { id: driver }, body: { orderIds: [orderId] } }),
+  ).rejects.toMatchObject({ code: 'food_not_ready' })
+  const tickets = async () =>
+    (await company.owner.call(orderingApi.kitchen, { query: {} })).tickets.filter(
+      (x) => x.orderId === orderId,
+    )
+  const before = (await tickets()).map((x) => x.state)
+
+  await move('out', true)
+  // Nothing is said to be cooked that nobody cooked, and the kitchen still has it on its screen.
+  expect((await tickets()).map((x) => x.state)).toEqual(before)
+  expect((await board()).deliveries.find((d) => d.orderId === orderId)).toMatchObject({
+    state: 'out',
+    foodReady: false,
+  })
+  const told = await t.as(company, (ctx) =>
+    ctx.tx
+      .selectFrom('platform.notification')
+      .select('kind')
+      .where('kind', '=', 'channels.left_before_ready')
+      .execute(),
+  )
+  expect(told).toHaveLength(1)
+  // Having left, handing it over asks nothing more.
+  await move('delivered')
+})
+
+it('keeps the reason a delivery failed where the driver and the office see it', async () => {
+  const orderId = (await order()).orderId as string
+  await company.owner.call(channelsApi.assign, { params: { id: orderId }, body: { driverId: driver } })
+  await company.owner.call(channelsApi.deliveryState, {
+    params: { id: orderId },
+    body: { state: 'out', anyway: true },
+  })
+  await company.owner.call(channelsApi.deliveryState, {
+    params: { id: orderId },
+    body: { state: 'failed', reason: 'Nobody answered the door' },
+  })
+  expect((await board()).deliveries.find((d) => d.orderId === orderId)).toMatchObject({
+    state: 'failed',
+    reason: 'Nobody answered the door',
+  })
 })

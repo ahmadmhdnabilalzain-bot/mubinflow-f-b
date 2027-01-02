@@ -659,6 +659,8 @@ export const Delivery = z.object({
   /** Collected and not yet handed in. */
   cashHeldFils: z.int(),
   foodReady: z.boolean(),
+  /** Why it could not be delivered, while it stands as failed. */
+  reason: z.string().nullable(),
   dueAt: IsoDateTime.nullable(),
   assignedAt: IsoDateTime.nullable(),
   outAt: IsoDateTime.nullable(),
@@ -1047,6 +1049,8 @@ export const channelsApi = {
       reason: OptionalText,
       proofName: OptionalText,
       proofFileId: Id.nullish(),
+      /** Leave although the kitchen has not finished: said on purpose, after being warned. */
+      anyway: z.boolean().optional(),
     }),
     response: Ok,
   }),
@@ -1178,7 +1182,7 @@ export const channelsApi = {
     ...branch,
     access: 'channels.deliveries',
     params: IdParams,
-    body: z.object({ orderIds: z.array(Id).min(1).max(30) }),
+    body: z.object({ orderIds: z.array(Id).min(1).max(30), anyway: z.boolean().optional() }),
     response: Ok,
   }),
   duty: endpoint({

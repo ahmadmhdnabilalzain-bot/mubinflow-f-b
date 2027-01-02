@@ -20,13 +20,14 @@ import type { Ctx } from '../../../platform/context.ts'
 import { newToken } from '../../../platform/crypto.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
+import type { DeliveryNews } from '../../../platform/delivery-news.ts'
 import { conflict, forbidden, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { vehiclePermitCheck } from '../../compliance/index.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { sendTrackingLink } from '../../inbox/index.ts'
-import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
+import { type DeliveryOrder, deliveryOrders, handOverFood, stillCooking } from '../../ordering/index.ts'
 import { cashRounding, takePayment, useDrawer } from '../../payments/index.ts'
 import { dispatchBlock, documentState, middayBlocked } from '../domain/rules.ts'
 import { jobOf, jobViews } from './couriers.ts'
@@ -162,6 +163,7 @@ function toDelivery(
     toCollectFils: state === 'delivered' ? 0 : inCash(order.openFils),
     cashHeldFils: row && !row.cashHandedAt ? row.cashFils : 0,
     foodReady: order.ready,
+    reason: state === 'failed' ? (row?.reason ?? null) : null,
     dueAt: order.dueAt,
     assignedAt: row?.assignedAt ?? null,
     outAt: row?.outAt ?? null,
@@ -363,6 +365,7 @@ export async function setState(
   state: 'out' | 'delivered' | 'failed',
   reason: string | null,
   proof: { name?: string | null | undefined; fileId?: string | null | undefined } = {},
+  anyway = false,
 ): Promise<void> {
   await ownBranch(ctx)
   await ctx.lock(`channels.delivery:${orderId}`)
@@ -386,6 +389,12 @@ export async function setState(
   // Only whoever dispatches sees the picture: it shows a guest's door.
   if (proof.fileId) await protectFile(ctx, proof.fileId, 'channels.dispatch')
   if (state === 'out') await refuseMidday(ctx, row.driverId, ctx.now)
+  // Food that the kitchen still has leaves only when somebody says so on purpose. Once out, nothing more is asked.
+  const cooking = state === 'failed' || row.state === 'out' ? [] : await stillCooking(ctx, orderId)
+  if (cooking.length > 0 && !anyway) {
+    const dishes = cooking.join(', ')
+    throw conflict('food_not_ready', `The kitchen has not finished: ${dishes}`, { dishes })
+  }
   const now = ctx.now.toISOString()
   const order = await orderOf(ctx, orderId)
   await ctx.tx
@@ -414,6 +423,17 @@ export async function setState(
         key: row.id,
       })
     }
+  }
+  // The tickets stay as the kitchen left them: nothing is called cooked that nobody cooked. It is told instead.
+  if (cooking.length > 0) {
+    await ctx.notify({
+      kind: 'channels.left_before_ready',
+      severity: 'warning',
+      permission: 'ordering.run_kitchen',
+      params: { number: row.orderNumber },
+      link: '/pos/kitchen',
+      dedupeKey: `channels.early:${orderId}:${now}`,
+    })
   }
   // The food was out from the moment it left until it was handed over or brought back.
   if (state !== 'out' && row.outAt) {
@@ -451,13 +471,13 @@ export async function setState(
 }
 
 /** Several orders at once: they leave in the same instant, and count as one trip. */
-export async function leave(ctx: Ctx, driverId: string, orderIds: string[]): Promise<void> {
+export async function leave(ctx: Ctx, driverId: string, orderIds: string[], anyway = false): Promise<void> {
   await ownOrDispatched(ctx, driverId)
   for (const orderId of [...new Set(orderIds)].sort()) {
     const row = await deliveryOf(ctx, orderId)
     if (row?.driverId !== driverId)
       throw conflict('delivery_state', 'This delivery is no longer at that step')
-    await setState(ctx, orderId, 'out', null)
+    await setState(ctx, orderId, 'out', null, {}, anyway)
   }
 }
 
@@ -697,4 +717,16 @@ export async function tracking(ctx: Ctx, token: string): Promise<Tracking> {
     outAt: row.outAt,
     deliveredAt: row.deliveredAt,
   }
+}
+
+/** For the guest's own page: gone, arrived or failed. Nothing of who or why. */
+export async function deliveryOfOrder(ctx: Ctx, orderId: string): Promise<DeliveryNews> {
+  const row = await ctx.tx
+    .selectFrom('channels.delivery')
+    .select('state')
+    .where('orderId', '=', orderId)
+    .executeTakeFirst()
+  return row && (row.state === 'out' || row.state === 'delivered' || row.state === 'failed')
+    ? row.state
+    : null
 }

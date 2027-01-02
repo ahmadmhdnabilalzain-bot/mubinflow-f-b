@@ -457,5 +457,8 @@
   "charge.municipality_included": "الأسعار تشمل رسوم البلدية بنسبة {percent}%",
   "bill.refunded": "المبلغ المسترد: {amount}",
   "receipt.refunded": "المبلغ المسترد",
-  "receipt.credit_note": "إشعار دائن"
+  "receipt.credit_note": "إشعار دائن",
+  "delivery.out": "طلبك في الطريق",
+  "delivery.delivered": "تم توصيل طلبك",
+  "delivery.failed": "لم نتمكن من توصيل طلبك. يرجى الاتصال بنا."
 }

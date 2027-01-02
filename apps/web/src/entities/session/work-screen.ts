@@ -30,6 +30,8 @@ const FLOOR: readonly (readonly [readonly Permission[], string])[] = [
   [['payments.take'], '/pos/till'],
   [['ordering.run_kitchen'], '/pos/kitchen'],
   [['nightlife.door'], '/pos/door'],
+  // A driver has nothing else on the floor.
+  [['channels.deliveries'], '/pos/my-deliveries'],
 ]
 
 export function screenAfterEmailSignIn(held: ReadonlySet<string>): string {

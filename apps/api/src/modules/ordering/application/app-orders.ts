@@ -219,3 +219,18 @@ export async function dropAppOrder(ctx: Ctx, orderId: string, reason: string): P
   await closeEmpty(ctx, order, reason)
   await touched(ctx, orderId)
 }
+
+/** The dishes of an order the kitchen has not finished, as its screens name them. */
+export async function stillCooking(ctx: Ctx, orderId: string): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('ordering.ticketLine as l')
+    .innerJoin('ordering.ticket as t', 't.id', 'l.ticketId')
+    .select('l.name')
+    .where('t.orderId', '=', orderId)
+    .where('t.state', 'not in', ['ready', 'served'])
+    .where('l.readyAt', 'is', null)
+    .where('l.cancelledAt', 'is', null)
+    .orderBy('l.position')
+    .execute()
+  return rows.map((r) => r.name)
+}

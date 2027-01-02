@@ -1,9 +1,10 @@
+import { useDeliveryNews } from '../../platform/delivery-news.ts'
 import { addHealthCheck } from '../../platform/health-checks.ts'
 import type { AppModule } from '../../platform/module.ts'
 import { venueLink } from '../sync/index.ts'
 import { describeChannelsApprovals } from './application/approval-subjects.ts'
 import { watchCouriers } from './application/couriers.ts'
-import { checkDocuments } from './application/drivers.ts'
+import { checkDocuments, deliveryOfOrder } from './application/drivers.ts'
 import { forgetOldAppOrders } from './application/retention.ts'
 
 export { ridersOfOrders } from './application/drivers.ts'
@@ -25,6 +26,8 @@ export { deliveryCompanies } from './infrastructure/delivery/registry.ts'
 export { courierCompanies } from './infrastructure/riders/registry.ts'
 
 describeChannelsApprovals()
+
+useDeliveryNews(deliveryOfOrder)
 
 export const channelsModule: AppModule = {
   name: 'channels',

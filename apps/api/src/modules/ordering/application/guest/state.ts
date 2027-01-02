@@ -1,6 +1,7 @@
 import type { Allergen, GuestOrder, GuestState } from '@mubinflow/contracts'
 import { consumerNotice } from '../../../../platform/consumer.ts'
 import type { Ctx } from '../../../../platform/context.ts'
+import { deliveryNews } from '../../../../platform/delivery-news.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
@@ -88,6 +89,7 @@ async function orderFor(
     openFils: Math.max(0, order.openFils - (await heldForBill(ctx, order.id))),
     billAsked: order.billAskedAt !== null,
     dueAt: order.dueAt,
+    delivery: await deliveryNews(ctx, order.id),
   }
 }
 

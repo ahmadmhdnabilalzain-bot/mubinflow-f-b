@@ -23,6 +23,11 @@ test('a new café answers the guide, takes the sample menu and goes live', async
 
   await page.getByRole('button', { name: 'Take the sample menu' }).click()
   await expect(page.getByText(/The sample menu is saved as a draft/)).toBeVisible()
+  // Said at the top, with the button there: under seventeen dishes nobody sees that nothing can be sold yet.
+  await expect(page.getByText('It is not published yet', { exact: false })).toBeVisible()
+  const dishes = await page.getByRole('table').boundingBox()
+  const publish = await page.getByRole('button', { name: 'The warnings are right, publish' }).boundingBox()
+  expect(publish?.y).toBeLessThan(dishes?.y ?? 0)
   await page.getByRole('button', { name: 'The warnings are right, publish' }).click()
   await expect(page.getByRole('link', { name: 'Coffee and cups' })).toBeVisible()
   await page.getByRole('button', { name: 'I have looked' }).click()

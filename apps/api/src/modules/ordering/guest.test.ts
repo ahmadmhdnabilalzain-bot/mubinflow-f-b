@@ -1,6 +1,7 @@
 import {
   guestOrderingApi as api,
   catalogApi,
+  channelsApi,
   complianceApi,
   floorApi,
   type GuestLineInput,
@@ -1391,6 +1392,33 @@ describe('the online shop', () => {
     })
     expect(await board()).toEqual([])
     await t.drainEvents()
+  })
+
+  it('tells the guest on their own page when the driver could not deliver', async () => {
+    await save()
+    const guest = await visitor()
+    await send(guest, [pizza(), latte()], { fulfilment: delivery })
+    const number = (await state(guest)).order?.orderNumber
+    const orderId = (await board()).find((o) => o.number === number)?.id as string
+    const driverId = crypto.randomUUID()
+    await company.owner.call(channelsApi.saveDriver, {
+      params: { id: driverId },
+      body: { name: 'Bilal Khan', expires: { licence: '2028-06-01', rider_permit: '2028-06-01' } },
+    })
+    await company.owner.call(channelsApi.assign, { params: { id: orderId }, body: { driverId } })
+    const move = (to: 'out' | 'failed') =>
+      company.owner.call(channelsApi.deliveryState, {
+        params: { id: orderId },
+        body: { state: to, anyway: true, reason: 'Nobody answered the door' },
+      })
+    expect((await state(guest)).order?.delivery).toBeNull()
+    await move('out')
+    expect((await state(guest)).order?.delivery).toBe('out')
+    await move('failed')
+    const seen = await state(guest)
+    expect(seen.order?.delivery).toBe('failed')
+    // Why it failed is the venue's own note, not for the page.
+    expect(JSON.stringify(seen)).not.toContain('Nobody answered')
   })
 
   it('can be paid online when the owner allows it', async () => {

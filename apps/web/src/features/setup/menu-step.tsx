@@ -30,6 +30,18 @@ export function MenuStep({ sample, refresh }: { sample: SetupStatus['sample']; r
   ].filter((key): key is string => Boolean(key))
   return (
     <div className="grid gap-4">
+      {/* Above the dishes: until it is published nothing on it can be sold. */}
+      {sample && !sample.published && (
+        <div className="grid justify-items-start gap-2 rounded-card border border-line bg-warn-soft p-4">
+          <p className="font-medium" role="status">
+            {t('menu.taken', { count: sample.items })}
+          </p>
+          <p>{t('menu.confirm_allergens')}</p>
+          <Button busy={publish.isPending} onClick={() => publish.mutate({}, { onError })}>
+            {t('menu.publish')}
+          </Button>
+        </div>
+      )}
       {!sample &&
         leftOut.map((key) => (
           <p key={key} className="text-warn">
@@ -79,20 +91,7 @@ export function MenuStep({ sample, refresh }: { sample: SetupStatus['sample']; r
           {t('menu.take')}
         </Button>
       )}
-      {sample && !sample.published && (
-        <div className="grid gap-2">
-          <p className="font-medium" role="status">
-            {t('menu.taken', { count: sample.items })}
-          </p>
-          <p>{t('menu.confirm_allergens')}</p>
-        </div>
-      )}
       <div className="flex flex-wrap gap-2">
-        {sample && !sample.published && (
-          <Button busy={publish.isPending} onClick={() => publish.mutate({}, { onError })}>
-            {t('menu.publish')}
-          </Button>
-        )}
         {sample && (
           <>
             <LinkButton to={`/menu/menus/${sample.menuId}`} variant="secondary">

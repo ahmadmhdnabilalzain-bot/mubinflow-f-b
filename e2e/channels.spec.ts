@@ -177,6 +177,8 @@ test('a driver takes an order out and hands in the cash, and the guest can follo
   const card = page.getByRole('article').filter({ hasText: 'Al Wasl' })
   await card.getByLabel('Driver').selectOption({ label: 'Bilal' })
   await card.getByRole('button', { name: 'I have left' }).click()
+  // The kitchen has not marked it ready: the driver is told, and goes only on saying they have it.
+  await page.getByRole('dialog').getByRole('button', { name: 'I have the food, go' }).click()
   await expect(card).toContainText('On the way')
   // The button turns into the main one: look at it once its colour has arrived.
   await card
@@ -325,6 +327,8 @@ test('a driver works from their own phone, and the proof reaches the office', as
   await expect(page.getByRole('button', { name: 'End work' })).toBeVisible()
   const first = page.getByRole('article').filter({ hasText: 'Al Wasl' })
   await first.getByRole('button', { name: 'I have left' }).click()
+  // The kitchen has not marked it ready: the driver is told, and goes only on saying they have it.
+  await page.getByRole('dialog').getByRole('button', { name: 'I have the food, go' }).click()
   await expect(first).toContainText('On the way')
   await expect(first.getByRole('link', { name: 'Map' })).toHaveAttribute('href', /google\.com\/maps/)
   // The button turns into the main one: look at it once its colour has arrived.

@@ -236,6 +236,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A delivery order is still unanswered',
     ar: 'طلب توصيل ما زال دون رد',
   },
+  'channels.left_before_ready': {
+    permission: 'ordering.run_kitchen',
+    en: 'A driver left before the food was marked ready',
+    ar: 'غادر السائق قبل تعليم الطلب جاهزاً',
+  },
   'channels.prices_by_hand': {
     permission: 'channels.manage',
     en: 'Prices changed: update them on a delivery app',

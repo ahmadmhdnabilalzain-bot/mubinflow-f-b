@@ -1,6 +1,7 @@
-import { channelsApi, type Delivery, type Driver } from '@mubinflow/contracts'
+import { type BodyOf, channelsApi, type Delivery, type Driver } from '@mubinflow/contracts'
 import { Camera, MapPin, Phone } from 'lucide-react'
 import { useState } from 'react'
+import { useLeaveAnyway } from '@/features/channels/leave-anyway.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -75,6 +76,12 @@ function Day({
   const failed = useFailed()
   const duty = useAction(channelsApi.duty, { refreshes: REFRESH })
   const leave = useAction(channelsApi.leave, { refreshes: REFRESH })
+  const early = useLeaveAnyway()
+  const takeAll = (orderIds: string[], anyway?: boolean) =>
+    leave.mutate(
+      { params: { id: me.id }, body: { orderIds, anyway } },
+      { onError: (e) => early.refused(e, () => takeAll(orderIds, true)) || failed.onError(e) },
+    )
   const ready = deliveries.filter((d) => d.state === 'assigned' && d.foodReady)
   const open = deliveries.filter((d) => d.state !== 'delivered')
   const held = me.cashToHandInFils + me.floatFils
@@ -95,13 +102,7 @@ function Day({
         </Button>
       </div>
       {ready.length > 1 && (
-        <Button
-          size="lg"
-          busy={leave.isPending}
-          onClick={() =>
-            leave.mutate({ params: { id: me.id }, body: { orderIds: ready.map((d) => d.orderId) } }, failed)
-          }
-        >
+        <Button size="lg" busy={leave.isPending} onClick={() => takeAll(ready.map((d) => d.orderId))}>
           {t('mine.leave_all', { count: ready.length })}
         </Button>
       )}
@@ -109,6 +110,7 @@ function Day({
       {open.map((d) => (
         <Stop key={d.orderId} delivery={d} proofRequired={proofRequired} />
       ))}
+      {early.dialog}
     </>
   )
 }
@@ -120,6 +122,13 @@ function Stop({ delivery: d, proofRequired }: { delivery: Delivery; proofRequire
   const [closing, setClosing] = useState<'delivered' | 'failed' | null>(null)
   const state = useAction(channelsApi.deliveryState, { refreshes: REFRESH, onDone: () => setClosing(null) })
   const id = { id: d.orderId }
+  const early = useLeaveAnyway()
+  type Move = BodyOf<typeof channelsApi.deliveryState>
+  const move = (body: Move) =>
+    state.mutate(
+      { params: id, body },
+      { onError: (e) => early.refused(e, () => move({ ...body, anyway: true })) || failed.onError(e) },
+    )
   return (
     <article
       aria-label={t('delivery.order', { number: d.orderNumber })}
@@ -133,6 +142,17 @@ function Stop({ delivery: d, proofRequired }: { delivery: Delivery; proofRequire
             : t(d.foodReady ? 'delivery.food_ready' : 'mine.cooking')}
         </Badge>
       </header>
+      {d.state === 'failed' && (
+        <p role="status" className="rounded-control bg-warn-soft p-3 font-medium text-warn">
+          {t('delivery.state.failed')}
+          {d.reason && (
+            <>
+              {': '}
+              <bdi>{d.reason}</bdi>
+            </>
+          )}
+        </p>
+      )}
       <p className="text-xl">
         <bdi>{d.address}</bdi>
       </p>
@@ -167,12 +187,8 @@ function Stop({ delivery: d, proofRequired }: { delivery: Delivery; proofRequire
         )}
       </div>
       {d.state !== 'out' && (
-        <Button
-          size="lg"
-          busy={state.isPending}
-          onClick={() => state.mutate({ params: id, body: { state: 'out' } }, failed)}
-        >
-          {t('delivery.out')}
+        <Button size="lg" busy={state.isPending} onClick={() => move({ state: 'out' })}>
+          {t(d.state === 'failed' ? 'delivery.again' : 'delivery.out')}
         </Button>
       )}
       {d.state !== 'failed' && (
@@ -194,16 +210,17 @@ function Stop({ delivery: d, proofRequired }: { delivery: Delivery; proofRequire
           required={proofRequired}
           busy={state.isPending}
           onClose={() => setClosing(null)}
-          onDone={(proof) => state.mutate({ params: id, body: { state: 'delivered', ...proof } }, failed)}
+          onDone={(proof) => move({ state: 'delivered', ...proof })}
         />
       )}
       {closing === 'failed' && (
         <Why
           busy={state.isPending}
           onClose={() => setClosing(null)}
-          onDone={(reason) => state.mutate({ params: id, body: { state: 'failed', reason } }, failed)}
+          onDone={(reason) => move({ state: 'failed', reason })}
         />
       )}
+      {early.dialog}
     </article>
   )
 }

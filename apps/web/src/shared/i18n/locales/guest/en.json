@@ -447,5 +447,8 @@
   "charge.municipality_included": "A municipality fee of {percent}% is included in the prices",
   "bill.refunded": "Refunded: {amount}",
   "receipt.refunded": "Refunded",
-  "receipt.credit_note": "Credit note"
+  "receipt.credit_note": "Credit note",
+  "delivery.out": "Your order is on the way",
+  "delivery.delivered": "Your order was delivered",
+  "delivery.failed": "We could not deliver your order. Please call us."
 }

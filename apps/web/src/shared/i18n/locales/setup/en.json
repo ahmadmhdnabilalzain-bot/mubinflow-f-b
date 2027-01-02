@@ -68,7 +68,7 @@
   "menu.none": "None listed",
   "menu.price": "Price",
   "menu.take": "Take the sample menu",
-  "menu.taken": "The sample menu is saved as a draft: {count} dishes.",
+  "menu.taken": "The sample menu is saved as a draft: {count} dishes. It is not published yet, so nothing on it can be sold.",
   "menu.confirm_allergens": "Guests see these allergen warnings. Change any dish your kitchen makes differently, then publish.",
   "menu.publish": "The warnings are right, publish",
   "menu.change": "Change dishes and prices",

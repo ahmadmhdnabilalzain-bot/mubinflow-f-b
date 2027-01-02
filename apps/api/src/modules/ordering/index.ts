@@ -52,6 +52,7 @@ export {
   type OrderProgress,
   orderProgress,
   placeAppOrder,
+  stillCooking,
 } from './application/app-orders.ts'
 export { checkStake, orderStake } from './application/approval-subjects.ts'
 export { countAwaitingPayment } from './application/awaiting.ts'

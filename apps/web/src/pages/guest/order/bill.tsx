@@ -16,6 +16,8 @@ const STATUS = {
   cancelled: 'bg-sunken',
 }
 
+const DELIVERY = { out: 'bg-info-soft', delivered: 'bg-brand-soft', failed: 'bg-warn-soft text-warn' }
+
 /** What was sent and where it is, for the whole table, with the bill under it. */
 export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: boolean; onPay: () => void }) {
   const x = useText()
@@ -38,6 +40,11 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
       {order ? (
         <>
           <h2 className="text-xl font-bold">{x.t('bill.order', { number: order.orderNumber })}</h2>
+          {order.delivery && (
+            <p role="status" className={cx('rounded-card p-3 font-semibold', DELIVERY[order.delivery])}>
+              {x.t(`delivery.${order.delivery}`)}
+            </p>
+          )}
           {order.dueAt && <p className="font-medium">{x.t('bill.due', { time: x.dateTime(order.dueAt) })}</p>}
           <ul className="grid gap-2">
             {order.lines.map((line) => (

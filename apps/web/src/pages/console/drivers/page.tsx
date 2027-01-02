@@ -1,9 +1,10 @@
-import { channelsApi, type Delivery, DRIVER_DOCUMENTS, type Driver } from '@mubinflow/contracts'
+import { type BodyOf, channelsApi, type Delivery, DRIVER_DOCUMENTS, type Driver } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { useLeaveAnyway } from '@/features/channels/leave-anyway.tsx'
 import { RiderChecks } from '@/features/channels/rider-checks'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -101,6 +102,13 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
   const assign = useAction(channelsApi.assign, { refreshes: REFRESH })
   const state = useAction(channelsApi.deliveryState, { refreshes: REFRESH, onDone: () => setFailing(false) })
   const id = { id: d.orderId }
+  const early = useLeaveAnyway()
+  type Move = BodyOf<typeof channelsApi.deliveryState>
+  const move = (body: Move) =>
+    state.mutate(
+      { params: id, body },
+      { onError: (e) => early.refused(e, () => move({ ...body, anyway: true })) || failed.onError(e) },
+    )
   const movable = d.state === 'waiting' || d.state === 'assigned' || d.state === 'failed'
   return (
     <article
@@ -113,6 +121,12 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
           {t(`delivery.state.${d.state}`)}
         </Badge>
       </header>
+      {d.reason && (
+        <p className="rounded-control bg-warn-soft p-3 text-warn">
+          <bdi>{d.reason}</bdi>
+        </p>
+      )}
+      {early.dialog}
       <div>
         <p className="font-medium">{d.address}</p>
         <p className="text-ink-soft">
@@ -160,11 +174,7 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
       )}
       <div className="flex flex-wrap gap-2">
         {d.driverId && (d.state === 'assigned' || d.state === 'failed') && (
-          <Button
-            size="lg"
-            busy={state.isPending}
-            onClick={() => state.mutate({ params: id, body: { state: 'out' } }, failed)}
-          >
+          <Button size="lg" busy={state.isPending} onClick={() => move({ state: 'out' })}>
             {t('delivery.out')}
           </Button>
         )}
@@ -173,7 +183,7 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
             <Button
               size="lg"
               variant={d.state === 'out' ? 'primary' : 'secondary'}
-              onClick={() => state.mutate({ params: id, body: { state: 'delivered' } }, failed)}
+              onClick={() => move({ state: 'delivered' })}
             >
               {t('delivery.delivered')}
             </Button>

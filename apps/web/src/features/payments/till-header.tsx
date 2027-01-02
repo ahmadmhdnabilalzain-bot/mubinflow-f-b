@@ -2,6 +2,7 @@ import { paymentsApi } from '@mubinflow/contracts'
 import { Banknote, ShoppingBag } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
+import { useSession } from '@/entities/session'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -16,7 +17,10 @@ const tab = ({ isActive }: { isActive: boolean }) =>
 /** The top of the till screens, with the two places a cashier goes between. */
 export function TillHeader({ title, children }: { title: string; children?: ReactNode }) {
   const t = useT('payments')
-  const toReturn = useApi(paymentsApi.till, { live: ['payments'] }).data?.depositsToReturn ?? 0
+  const { can } = useSession()
+  const toReturn =
+    useApi(paymentsApi.till, { live: ['payments'], enabled: can('payments.take') }).data?.depositsToReturn ??
+    0
   return (
     <PosHeader title={title} compact till={false}>
       {children}
@@ -29,14 +33,19 @@ export function TillHeader({ title, children }: { title: string; children?: Reac
           {t('deposit.to_return', { count: toReturn })}
         </NavLink>
       )}
-      <NavLink to="/pos/till" className={tab} aria-label={t('nav.till')}>
-        <Banknote className="size-5" aria-hidden />
-        <span className="hidden md:inline">{t('nav.till')}</span>
-      </NavLink>
-      <NavLink to="/pos/counter" className={tab} aria-label={t('nav.counter')}>
-        <ShoppingBag className="size-5" aria-hidden />
-        <span className="hidden md:inline">{t('nav.counter')}</span>
-      </NavLink>
+      {/* A driver shares this header and may not take money at a till. */}
+      {can('payments.take') && (
+        <>
+          <NavLink to="/pos/till" className={tab} aria-label={t('nav.till')}>
+            <Banknote className="size-5" aria-hidden />
+            <span className="hidden md:inline">{t('nav.till')}</span>
+          </NavLink>
+          <NavLink to="/pos/counter" className={tab} aria-label={t('nav.counter')}>
+            <ShoppingBag className="size-5" aria-hidden />
+            <span className="hidden md:inline">{t('nav.counter')}</span>
+          </NavLink>
+        </>
+      )}
     </PosHeader>
   )
 }

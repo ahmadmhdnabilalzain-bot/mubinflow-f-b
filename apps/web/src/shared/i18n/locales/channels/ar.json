@@ -553,5 +553,13 @@
   "audit.allergy_read": "قرأ ملاحظة حساسية قبل قبول طلب تطبيق",
   "problem.no_address": "سائقنا يوصله لكن لا يوجد عنوان",
   "errors.address_needed": "اكتب العنوان من التطبيق أولاً",
-  "setup.check_field": "أكمل هذا الحقل بشكل صحيح"
+  "setup.check_field": "أكمل هذا الحقل بشكل صحيح",
+  "early.title": "المطبخ لم ينتهِ بعد",
+  "early.cooking": "ما زال قيد التحضير:",
+  "early.sure": "لا تغادر إلا إذا كان الطعام معك. سيُبلَّغ المطبخ.",
+  "early.go": "الطعام معي، سأغادر",
+  "early.wait": "أنتظر",
+  "delivery.again": "حاول مرة أخرى",
+  "errors.food_not_ready": "المطبخ لم ينتهِ من هذا الطلب",
+  "notice.left_before_ready": "الطلب {number}: غادر السائق قبل تعليم الطعام جاهزاً"
 }
