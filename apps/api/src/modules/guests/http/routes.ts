@@ -1,4 +1,11 @@
-import { complaintsApi, guestsApi, privacyApi } from '@mubinflow/contracts'
+import {
+  complaintsApi,
+  familyApi,
+  guestsApi,
+  journeyApi,
+  privacyApi,
+  promisesApi,
+} from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
@@ -20,8 +27,10 @@ import {
   saveComplaintSettings,
   takeComplaint,
 } from '../application/complaint-cases.ts'
+import { listChildren, removeChild, saveChild, withdrawFamily } from '../application/family.ts'
 import { addFeedback, handleFeedback, listFeedback } from '../application/feedback.ts'
 import { rhythmSettings, saveRhythmSettings } from '../application/habits.ts'
+import { journeyOverview, journeySettings, saveJourneySettings } from '../application/journey.ts'
 import {
   adjustLoyalty,
   listRewards,
@@ -47,6 +56,7 @@ import {
   setStatus,
   updateGuest,
 } from '../application/profiles.ts'
+import { keepPromise, listPromises, makePromise, withdrawPromise } from '../application/promises.ts'
 import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } from '../application/public.ts'
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
 import {
@@ -64,6 +74,7 @@ import { countAudience, listSegments, narrowTo, saveSegment } from '../applicati
 import * as subscriptions from '../application/subscriptions.ts'
 import { exportGuests, importGuests } from '../application/transfer.ts'
 import { balance, issue, listValue } from '../application/value.ts'
+import { askWhy, whyFigures, writeWhy } from '../application/why-left.ts'
 
 const ok = { ok: true as const }
 
@@ -176,6 +187,31 @@ export function guestsRoutes(implement: Implement): void {
   })
 
   implement(guestsApi.feedback, (ctx, { query }) => listFeedback(ctx, query.show))
+  implement(journeyApi.overview, (ctx) => journeyOverview(ctx))
+  implement(journeyApi.settings, (ctx) => journeySettings(ctx))
+  implement(journeyApi.saveSettings, async (ctx, { body }) => {
+    await saveJourneySettings(ctx, body)
+    return ok
+  })
+  implement(promisesApi.list, (ctx, { query }) => listPromises(ctx, query))
+  implement(promisesApi.make, (ctx, { body }) => makePromise(ctx, body))
+  implement(promisesApi.keep, async (ctx, { params }) => {
+    await keepPromise(ctx, params.id)
+    return ok
+  })
+  implement(promisesApi.withdraw, async (ctx, { params, body }) => {
+    await withdrawPromise(ctx, params.id, body.reason)
+    return ok
+  })
+  implement(complaintsApi.askWhy, async (ctx, { params }) => {
+    await askWhy(ctx, params.id)
+    return ok
+  })
+  implement(complaintsApi.writeWhy, async (ctx, { params, body }) => {
+    await writeWhy(ctx, params.id, body)
+    return ok
+  })
+  implement(complaintsApi.whyFigures, (ctx) => whyFigures(ctx))
   implement(complaintsApi.people, (ctx) => complaintPeople(ctx))
   implement(complaintsApi.figures, (ctx) => complaintFigures(ctx))
   implement(complaintsApi.settings, (ctx) => complaintSettings(ctx))
@@ -237,6 +273,19 @@ export function guestsRoutes(implement: Implement): void {
   })
   implement(guestsApi.setStatus, async (ctx, { params, body }) => {
     await setStatus(ctx, params.id, body)
+    return ok
+  })
+  implement(familyApi.children, (ctx, { params }) => listChildren(ctx, params.id))
+  implement(familyApi.save, async (ctx, { params, body }) => {
+    await saveChild(ctx, params.id, params.childId, body)
+    return ok
+  })
+  implement(familyApi.remove, async (ctx, { params }) => {
+    await removeChild(ctx, params.id, params.childId)
+    return ok
+  })
+  implement(familyApi.withdraw, async (ctx, { params }) => {
+    await withdrawFamily(ctx, params.id)
     return ok
   })
   implement(guestsApi.loyalty, async (ctx, { params }) => {

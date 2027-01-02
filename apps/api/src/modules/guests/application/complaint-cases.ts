@@ -4,14 +4,19 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto'
-import { type ComplaintFigures, ComplaintSettings, type GuestQuestion } from '@mubinflow/contracts'
+import {
+  type ComplaintFigures,
+  ComplaintSettings,
+  type GuestQuestion,
+  type WhyReason,
+} from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
-import { colleaguesWho, getBranch, getCompany, listBrands } from '../../identity/index.ts'
+import { colleaguesWho, getCompany, listBrands } from '../../identity/index.ts'
 import { dueBy } from '../domain/complaints.ts'
 import { resolveGuest } from './profiles.ts'
 
@@ -169,87 +174,139 @@ export async function followUpComplaints(ctx: Ctx): Promise<void> {
   if (late.length || due.length) await ctx.live('guests', { branchId: null })
 }
 
+type Asked = { kind: 'complaint' | 'why_left'; id: string; companyId: string; branchId: string | null }
+
 /** Finds whom a question link belongs to and works there. The same answer for a link nobody has: not found. */
 async function atQuestion<T>(
   ctx: PublicCtx,
   token: string,
-  work: (inside: Ctx, feedbackId: string) => Promise<T>,
+  work: (inside: Ctx, asked: Asked) => Promise<T>,
 ): Promise<T> {
-  const found = await withSystem(ctx.services.db, (tx) =>
-    tx
+  const hash = questionHash(token)
+  const found = await withSystem(ctx.services.db, async (tx): Promise<Asked | null> => {
+    const complaint = await tx
       .selectFrom('guests.feedback')
       .select(['id', 'companyId', 'branchId'])
-      .where('questionHash', '=', questionHash(token))
-      .executeTakeFirst(),
-  )
+      .where('questionHash', '=', hash)
+      .executeTakeFirst()
+    if (complaint) return { kind: 'complaint', ...complaint }
+    const slip = await tx
+      .selectFrom('guests.slip')
+      .select(['id', 'companyId', 'usualBranchId as branchId'])
+      .where('questionHash', '=', hash)
+      .executeTakeFirst()
+    return slip ? { kind: 'why_left', ...slip } : null
+  })
   if (!found) throw notFound('Page')
   return runAs(
     ctx.services,
     { companyId: found.companyId, branchId: found.branchId, actor: { ...SYSTEM_ACTOR, name: 'Guest page' } },
-    (inside) => work(inside, found.id),
+    (inside) => work(inside, found),
   )
 }
 
 export async function guestQuestion(ctx: PublicCtx, token: string): Promise<GuestQuestion> {
-  return atQuestion(ctx, token, async (inside, id) => {
-    const row = await inside.tx
-      .selectFrom('guests.feedback')
-      .select(['answeredAt', 'guestId'])
-      .where('id', '=', id)
-      .executeTakeFirstOrThrow()
+  return atQuestion(ctx, token, async (inside, asked) => {
+    const row =
+      asked.kind === 'complaint'
+        ? await inside.tx
+            .selectFrom('guests.feedback')
+            .select(['answeredAt', 'guestId'])
+            .where('id', '=', asked.id)
+            .executeTakeFirstOrThrow()
+        : await inside.tx
+            .selectFrom('guests.slip')
+            .select(['whyAt as answeredAt', 'guestId'])
+            .where('id', '=', asked.id)
+            .executeTakeFirstOrThrow()
     const guest = row.guestId ? await resolveGuest(inside, row.guestId) : null
-    const [company, branch] = [await getCompany(inside), await getBranch(inside)]
-    const [brand] = await listBrands(inside)
+    const [company, [brand]] = [await getCompany(inside), await listBrands(inside)]
     return {
-      venue: brand?.name ?? branch.name ?? company.name,
+      venue: brand?.name ?? company.name,
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
       language: (guest?.language ?? 'en') as 'en' | 'ar',
-      kind: 'complaint',
+      kind: asked.kind,
       answered: row.answeredAt !== null,
     }
   })
 }
 
 /** "No" opens the complaint again for the same person, with a new deadline. The first answer stands. */
+async function answerComplaint(
+  inside: Ctx,
+  id: string,
+  answer: 'yes' | 'no',
+  comment: string | null,
+): Promise<void> {
+  const row = await inside.tx
+    .selectFrom('guests.feedback')
+    .select(['answeredAt', 'inChargeId'])
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirstOrThrow()
+  if (row.answeredAt) return
+  const now = inside.now.toISOString()
+  const again = answer === 'no'
+  await inside.tx
+    .updateTable('guests.feedback')
+    .set({
+      answer,
+      answerComment: comment,
+      answeredAt: now,
+      ...(again
+        ? {
+            handledAt: null,
+            dueAt: dueBy(inside.now, (await complaintSettings(inside)).answerHours).toISOString(),
+          }
+        : {}),
+    })
+    .where('id', '=', id)
+    .execute()
+  if (again) {
+    await inside.notify({
+      kind: 'guests.complaint_not_right',
+      severity: 'warning',
+      ...(row.inChargeId ? { userId: row.inChargeId } : { permission: 'guests.view' }),
+      link: '/guests/feedback',
+      dedupeKey: `guests:complaint:again:${id}:${now}`,
+    })
+  }
+}
+
+/** The first answer stands, also when somebody on the floor wrote it down first. */
+async function answerWhy(inside: Ctx, id: string, why: WhyReason, comment: string | null): Promise<void> {
+  const written = await inside.tx
+    .updateTable('guests.slip')
+    .set({ why, whyComment: comment, whyAt: inside.now.toISOString() })
+    .where('id', '=', id)
+    .where('why', 'is', null)
+    .returning('id')
+    .executeTakeFirst()
+  if (!written) return
+  await inside.notify({
+    kind: 'guests.why_answered',
+    permission: 'guests.view',
+    link: '/guests/slipping',
+    dedupeKey: `guests:why:${id}`,
+  })
+}
+
 export async function answerQuestion(
   ctx: PublicCtx,
   token: string,
-  input: { answer: 'yes' | 'no'; comment?: string | null | undefined },
+  input: {
+    answer?: 'yes' | 'no' | undefined
+    why?: WhyReason | undefined
+    comment?: string | null | undefined
+  },
 ): Promise<void> {
-  await atQuestion(ctx, token, async (inside, id) => {
-    const row = await inside.tx
-      .selectFrom('guests.feedback')
-      .select(['answeredAt', 'inChargeId'])
-      .where('id', '=', id)
-      .forUpdate()
-      .executeTakeFirstOrThrow()
-    if (row.answeredAt) return
-    const now = inside.now.toISOString()
-    const again = input.answer === 'no'
-    await inside.tx
-      .updateTable('guests.feedback')
-      .set({
-        answer: input.answer,
-        answerComment: input.comment || null,
-        answeredAt: now,
-        ...(again
-          ? {
-              handledAt: null,
-              dueAt: dueBy(inside.now, (await complaintSettings(inside)).answerHours).toISOString(),
-            }
-          : {}),
-      })
-      .where('id', '=', id)
-      .execute()
-    if (again) {
-      await inside.notify({
-        kind: 'guests.complaint_not_right',
-        severity: 'warning',
-        ...(row.inChargeId ? { userId: row.inChargeId } : { permission: 'guests.view' }),
-        link: '/guests/feedback',
-        dedupeKey: `guests:complaint:again:${id}:${now}`,
-      })
-    }
+  await atQuestion(ctx, token, async (inside, asked) => {
+    const comment = input.comment || null
+    if (asked.kind === 'complaint' && input.answer) {
+      await answerComplaint(inside, asked.id, input.answer, comment)
+    } else if (asked.kind === 'why_left' && input.why) {
+      await answerWhy(inside, asked.id, input.why, comment)
+    } else throw invalid('answer_missing', 'Choose an answer')
     await inside.live('guests', { branchId: null })
   })
 }

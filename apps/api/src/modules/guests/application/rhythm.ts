@@ -10,9 +10,12 @@ import { silenceOf, suggestFor } from '../domain/rhythm.ts'
 import { readAllergies } from '../infrastructure/health.ts'
 import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent } from './consent.ts'
+import { childrenOf } from './family.ts'
 import { catchUpHabits, pausesBetween, rhythmSettings } from './habits.ts'
 import { phonesOf } from './profiles.ts'
+import { owedTo } from './promises.ts'
 import { liveGuests, usualOf } from './queries.ts'
+import { askable } from './why-left.ts'
 
 /** More than this in one day and the manager gets one summary instead of a pile of alerts. */
 const ALERTS_ONE_BY_ONE = 5
@@ -131,6 +134,9 @@ export async function listSlipping(
       's.actionAt',
       's.actionBy',
       's.returnedOn',
+      's.askedAt',
+      's.why',
+      's.whyComment',
       'h.monthlyFils',
       'h.favourites',
     ])
@@ -162,6 +168,7 @@ export async function listSlipping(
         ).map((r) => r.guestId)
       : [],
   )
+  const may = await askable(ctx, ids)
   const items: SlippingGuest[] = []
   for (const row of rows) {
     const consent = currentConsent(await consentHistory(ctx, row.guestId))
@@ -189,6 +196,10 @@ export async function listSlipping(
       actionAt: row.actionAt,
       actionBy: row.actionBy,
       returnedOn: row.returnedOn,
+      canAsk: may.has(row.guestId) && row.why === null && row.returnedOn === null,
+      askedAt: row.askedAt,
+      why: row.why as SlippingGuest['why'],
+      whyComment: row.whyComment,
     })
   }
   // Of the missing regulars of the last three months: how many were contacted, and how many came back.
@@ -306,6 +317,8 @@ export async function regularsToday(ctx: Ctx): Promise<TodayGuest[]> {
     .execute()
   const allergies = ctx.can('guests.health') ? await readAllergies(ctx, ids) : new Map()
   const byId = new Map(guests.map((g) => [g.id, g]))
+  const promises = await owedTo(ctx, ids)
+  const children = await childrenOf(ctx, ids, ctx.can('guests.health'))
   return ids.flatMap((id) => {
     const g = byId.get(id)
     const reason = why.get(id)
@@ -324,6 +337,8 @@ export async function regularsToday(ctx: Ctx): Promise<TodayGuest[]> {
         allergies: allergies.get(id) ?? [],
         usual: usualOf(g.favourites),
         note: g.note,
+        promises: promises.get(id) ?? [],
+        children: children.get(id) ?? [],
       },
     ]
   })

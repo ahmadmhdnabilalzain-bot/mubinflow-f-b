@@ -4,7 +4,9 @@ import { rowsArrived } from './application/arrivals.ts'
 import { prepareCampaigns } from './application/campaigns.ts'
 import { followUpComplaints } from './application/complaint-cases.ts'
 import { startCampaignEmails } from './application/email-campaigns.ts'
+import { removeGrownUps } from './application/family.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
+import { followNewGuests } from './application/journey.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
 import { forgetStaleGuests } from './application/records.ts'
@@ -78,6 +80,8 @@ export const guestsModule: AppModule = {
         'guests.health',
         'guests.loyalty_entry',
         'guests.value_entry',
+        'guests.promise',
+        'guests.child',
       ],
       'guests.work_out_arrivals',
       (ctx, { table, ids }) => rowsArrived(ctx, table, ids),
@@ -143,12 +147,22 @@ export const guestsModule: AppModule = {
       run: async (ctx) => {
         await catchUpHabits(ctx)
         await dailyLoyalty(ctx)
+        await removeGrownUps(ctx)
         await expireValue(ctx)
       },
     },
     { name: 'guests.reviews', every: { minutes: 15 }, each: 'company', run: fetchAllReviews },
     // Retries what did not go the first time.
     { name: 'guests.review_replies', every: { minutes: 1 }, each: 'company', run: sendReplies },
+    {
+      // Late morning, inside any sensible sending hours.
+      name: 'guests.journey',
+      every: { day: '11:00' },
+      each: 'company',
+      run: async (ctx) => {
+        await followNewGuests(ctx)
+      },
+    },
     // Deadlines and the question afterwards: on the server of the branch, so they work without the cloud.
     { name: 'guests.complaints', every: { minutes: 30 }, each: 'branch', run: followUpComplaints },
     { name: 'guests.campaigns', every: { minutes: 10 }, each: 'company', run: prepareCampaigns },
