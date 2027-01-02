@@ -292,7 +292,7 @@ for (const lang of ['en', 'ar'] as const) {
           }
         : {
             name: 'اسمك',
-            phone: 'رقم الجوال',
+            phone: 'رقم الهاتف المتحرك',
             submit: 'احصل على رقمي',
             code: 'الرمز المكوّن من ستة أرقام',
             confirm: 'تأكيد',

@@ -512,7 +512,7 @@
   "errors.sale_closed": "تذاكر هذه الليلة غير معروضة للبيع",
   "errors.tier_sold": "بيعت تذاكر من هذا النوع، فيبقى كما هو",
   "errors.tier_needed": "أضف نوع تذكرة أولاً",
-  "errors.bad_phone": "أدخل رقم جوال",
+  "errors.bad_phone": "أدخل رقم هاتف متحرك",
   "errors.check_paid": "تم الدفع من قبل",
   "errors.online_payments_off": "الدفع الإلكتروني غير مجهّز",
   "errors.pay_the_others": "ادفع ثمن طلبك الآخر أولًا",

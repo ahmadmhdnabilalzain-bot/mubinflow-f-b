@@ -268,7 +268,7 @@
   "people.report_days_hint": "Leave empty for no limit. Applies to dated lists and reports.",
   "errors.history_limit": "You cannot look that far back.",
   "branch.openedOn": "Opened to the public on",
-  "branch.openedOn_hint": "A branch open less than six months need not show calories yet.",
+  "branch.openedOn_hint": "In Abu Dhabi, a branch open less than six months need not show calories yet.",
   "role.outside_accountant": "Accountant from outside",
   "demo.banner": "Demo: every name and figure here is made up.",
   "demo.tour": "Take the tour"

@@ -306,7 +306,7 @@
   "audit.credit_used": "Used entry credit",
   "validation.tab_needs_name": "Give a name or choose a table",
   "errors.walk_out_closed": "This walk-out’s debt is already paid or written off. The bill stays as it is.",
-  "errors.walk_out_at_venue": "Correct this bill at the venue’s own computer.",
+  "errors.walk_out_at_venue": "Correct this bill on the branch’s own computer.",
   "audit.debt_corrected": "Corrected a walk-out’s bill",
   "errors.walked_out_bill": "This guest left without paying, so the bill is not opened again. To correct it, make a credit note from the invoice.",
   "errors.no_entry_item": "Choose the menu item for entry charges in Night settings first",
