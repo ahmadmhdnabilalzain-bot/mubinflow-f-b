@@ -20,7 +20,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1 POS and order taking | 17 | 14 | 2 | 1 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 11 | 4 | 1 | 0 |
-| 7.4 Menu, pricing and images | 14 | 9 | 5 | 0 | 0 |
+| 7.4 Menu, pricing and images | 14 | 10 | 4 | 0 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 10 | 1 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
@@ -31,7 +31,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 12 | 2 | 0 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 12 | 3 | 0 | 0 |
-| 7.15 Recipes, costing and menu engineering | 13 | 12 | 1 | 0 | 0 |
+| 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
 | 7.16 Purchasing and suppliers | 13 | 9 | 4 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 8 | 1 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
@@ -40,14 +40,14 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
-| 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 224 | 68 | 5 | 1 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 11 | 2 | 2 | 1 |
+| 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
+| **Total** | 298 | 229 | 63 | 5 | 1 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 98 | 23 | 0 | 1 |
-| Should | 148 | 107 | 38 | 3 | 0 |
+| Must | 122 | 100 | 21 | 0 | 1 |
+| Should | 148 | 110 | 35 | 3 | 0 |
 | Differentiator | 28 | 19 | 7 | 2 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -127,7 +127,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.4.4 | M | Happy hour with cut-off for open orders | done | menu-to-bill.test.ts (cut-off, repeat round); till shows "until" | - |
 | 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | done | halal label refused on pork or alcohol (catalog domain/rules.test.ts); allergens, diets, calories | - |
 | 7.4.6 | M | Scheduled menu changes, bulk edits | done | menu-history.test.ts; e2e/catalog.spec.ts "several dishes change at once"; /menu/items | - |
-| 7.4.7 | M | Photo upload with auto-crop per channel | partly | features/catalog/picture-field.tsx, features/library/photo.ts; api:library/application/photos.ts; library/pictures.test.ts "crops a photo square and lifts a dim one", "gives several items their photos at once"; e2e/library.spec.ts "an owner adds their own photos" | Crops per channel wait for the dishes package, which owns pictures |
+| 7.4.7 | M | Photo upload with auto-crop per channel | done | one photo, cut when asked for around what draws the eye: square in lists, wide on the dish sheet, 4:3 in the menu given to delivery apps (`/api/files/:id?crop=`); apps/api/test/picture-crops.test.ts; e2e/library.spec.ts "an owner adds their own photos" | The 4:3 shape for delivery apps is an assumption: check each app's rules when its account is opened. No preview of the shapes in the editor |
 | 7.4.8 | S | Seasonal menus, brunch, buffet, child price | done | menu schedules; package per head (catalog domain/promotions.test.ts); buffet adult and child price | Buffet counter only where its pack is on |
 | 7.4.9 | S | Draft, preview, approve, publish, history, rollback | done | menu-history.test.ts; e2e/catalog.spec.ts (what changed, go back); publish permission with PIN approval | Changes to a live menu show at once; a version is the way back, not a draft |
 | 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | done | catalog domain/promotions.test.ts; apps/api/test/offer-to-bill.test.ts; e2e/ordering.spec.ts "an offer on the order" | Caps are counted per server |
@@ -315,7 +315,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.15.9 | S | Price-rise alert with dishes and suggested price | done | api:stock/application/recipes.ts and price-check.ts; warning while a bill is typed (e2e/purchasing "a dearer bill is warned about"); stock.test "is warned about before and after saving" | Suggested price is on the page, not in the alert. On claude/supply-rest. |
 | 7.15.10 | S | Substitute ingredients | done | /stock/substitutes; test/substitutes.test.ts (shelf to kitchen ticket); domain/substitutes.test; e2e/stock "a substitute is agreed" | Printed menus are not changed. On claude/supply-rest. |
 | 7.15.11 | S | Allergen roll-up to dish | done | stock.test.ts:420; web:pages/console/menu-item/page.tsx:400-422 ("mark them"); /stock/recipes warning | Staff must press to copy it onto the menu item |
-| 7.15.12 | S | Recipe book with photos and method, locked | partly | Method text in recipe editor; `stock.recipes` locks editing | No photos; no book for cooks (/stock/recipes needs `stock.view_cost`, which kitchen lacks) |
+| 7.15.12 | S | Recipe book with photos and method, locked | done | Kitchen screens, Recipe book: amounts for one portion, steps and photos, no costs, for whoever holds "read the recipe book" (kitchen); an approved recipe and its photos are locked until unlocked; stock/recipe-book.test.ts; e2e/recipe-book.spec.ts | Approval is per dish; option and prepared-item recipes are not in the book or locked |
 | 7.15.13 | D | What-if simulator | done | Supplier price, portion and menu price changes against four weeks of sales: margin per dish and profit, nothing saved (api:insights/application/what-if.ts, stock/application/what-if.ts, web:reports/what_if) | One change of each kind at a time; assumes the same number is sold; option recipes do not scale with the portion |
 
 ## 7.16 Purchasing and suppliers
@@ -359,7 +359,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.18.3 | M | Expenses, payables, receivables, bank and cash accounts | done | ledger/house-accounts.test.ts, apps/api/test/account-to-books.test.ts, payments/company-and-account.test.ts; e2e/ledger.spec.ts; /money/customer-accounts, /pos/accounts | No receipt or undo for account money taken at the till |
 | 7.18.4 | M | Card, cash, aggregator settlement matching to bank | done | /money/payouts, /money/bank, /delivery-apps payouts; app-to-books.test "enters the payout..."; ledger.test.ts:308; e2e/channels, e2e/ledger | No real gateway or app statement tried |
 | 7.18.5 | M | P&L by branch, balance sheet, cash-flow statement | done | ledger/reports.test.ts (balance sheet, cash flow); /money/accounts, /money/month-end | - |
-| 7.18.6 | M | Export to Xero, QuickBooks, Zoho, Tally, Odoo | partly | ledger/reports.test.ts (all six formats) | None tried in the target program |
+| 7.18.6 | M | Export to Xero, QuickBooks, Zoho, Tally, Odoo | partly | ledger/reports.test.ts; ledger/domain/export.test.ts (a sample file for each format) | The programs’ own pages could not be reached, so the formats are not checked against them, and none was tried in the program |
 | 7.18.7 | S | E-invoicing through accredited provider, B2B sales and purchases | partly | tax/einvoice.test.ts (PINT AE; XML passed the schematron by hand), purchasing/einvoice-bill.test.ts | Test provider only; official examples and data dictionary not reachable; gaps listed in docs/modules/tax.md |
 | 7.18.8 | S | Cash-flow forecast: rent cheques, payroll, suppliers, VAT, loans | done | ledger.test.ts, ledger/assets-loans.test.ts; e2e/ledger.spec.ts; /money/cash-flow | - |
 | 7.18.9 | S | Configurable levy stack with correct VAT order | done | packages/core/test/tax.test.ts:67; tax.test.ts:66; /settings/charges | One fee field per branch (no several levies at once) |
@@ -452,7 +452,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.2 | M | No lost/duplicated order on reconnect; visible sync status | being built | sync/chaos.test, two-servers tests; idempotency keys; widgets/server-status | Till can double an order after an allergy question or reload; fix on claude/ordering-faults |
 | 7.24.3 | M | No dependence on one main till | done | Browser tills against one server; payments/till.test "lets one of two tills take the same bill" | The venue server itself is a single point |
 | 7.24.4 | M | Automatic backup, tested restore | done | deploy/nightly.sh (tests each backup, copies it away); deploy/test.sh; deploy/box/install.test; /settings/health | Copy away needs a drive or folder to be set |
-| 7.24.5 | M | Encryption, MFA for managers, device revocation | partly | sealed secrets; TOTP, which the owner can require (test/security/two-step.test); recovery codes and password reset (identity/recovery.test); revoke (identity.test); test/security/accounts.test; https possible | No database or local backup encryption |
+| 7.24.5 | M | Encryption, MFA for managers, device revocation | done | sealed secrets; two-step sign-in the owner can require; recovery codes; device revocation (test/security); backups encrypted on the computer and away from it (deploy/box/install.test, deploy/test.sh); Settings, Health warns about an unencrypted disk; docs/INSTALL.md, Encryption | The database is encrypted only by the disk under it. BitLocker detection never ran on a real Windows |
 | 7.24.6 | M | Card data never stored | done | Hosted gateway pages (api:payments/infrastructure), terminal external; no card columns in migrations | Shown by reading the code only; no test can name it |
 | 7.24.7 | M | Data export at any time, incl. on leaving | done | operator: Settings, Subscription, Your data; leaving.test "hands over the records readable, without passwords, and nobody else’s" and "closes on the day"; zip.test (large groups) | Download tried by the test and the browser journey, never with a real large group |
 | 7.24.8 | S | Self-hosted installer on mini-PC, updates with rollback, licence surviving long internet loss | partly | deploy/install.sh, update.sh, test.sh; signed licence: operator/two-servers.test "receives a signed licence when the plan changes", "loads a licence file by hand..."; standalone.test "says so, and goes on selling" | Linux+Docker only (no Windows installer). Rollback only if the migration fails (see Faults). No offline install of the database image |
@@ -460,8 +460,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.10 | S | Hybrid; switch cloud/local later | done | e2e/sync.spec (cloud to venue and "Move to the cloud"); apps/api/src/move.test (a venue without a cloud moves into one, with sales, books, files, invoice numbers); docs/INSTALL.md | Moving a venue without a cloud is two server commands and a file, done by whoever runs the servers, not a screen |
 | 7.24.11 | S | Public API, webhooks, sandbox, scoped keys | missing | only /api/openapi.json (identity.test); inbound webhooks for payments/phone | No API keys, no outgoing webhooks, no sandbox |
 | 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
-| 7.24.13 | S | Status page, uptime target | partly | web:pages/public/status; upkeep/domain/uptime.test and upkeep.test "measures uptime"; operator leaving.test (planned work) | Uptime is measured by the server itself, not from outside, and counts planned work as down. No target is stated: that is the seller's promise to make. Notices are written by hand |
-| 7.24.14 | S | White-label and reseller console | partly | Reseller console with its own customers, prices, people, books and name: operator/resellers.test, e2e/operator "the seller adds a reseller..." | The product a restaurant sees keeps its own name and logo. What a reseller pays the seller is not billed |
+| 7.24.13 | S | Status page, uptime target | done | web:pages/public/status; operator/promises.test "counts announced work apart from down time, and says the target"; upkeep.test | Measured by the server itself, not from outside. Notices are written by hand |
+| 7.24.14 | S | White-label and reseller console | partly | Reseller console: operator/resellers.test; what a reseller owes and its invoice: operator/promises.test "is its share of what it invoices..."; e2e/operator | The product a restaurant sees keeps its own name and logo |
 | 7.24.15 | S | Update windows outside service hours | done | deploy/box/timing.test and install.test (night only, never with an open shift); deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default, and needs somewhere to serve signed versions. Windows not run |
 | 7.24.16 | D | Spare till takeover under a minute | done | web:pages/pos/take-over; ordering/take-over.test (unsent items, once only; printers, drawer, terminal); e2e/devices.spec "a spare till carries on from one that broke, in under a minute" (times pairing to cash in the drawer) | Timed by a script (about 3 s), not by a person. A printer cabled to the broken computer is moved by hand; the guest screen is re-pointed by hand |
 
@@ -474,7 +474,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Loyverse item and Foodics product headings match by themselves (features/setup/columns.test.ts, docs/research/05-importers.md); Excel/CSV with column matching | No public description reachable for Sapaad or Petpooja, or for any customer, stock or supplier file of the four. No real export file tried |
 | 7.25.4 | S | Parallel run and go-live checklist | done | go-live checks and daily totals beside the old till (pages/console/setup, setup-old-till); setup.test; e2e/setup.spec.ts | |
 | 7.25.5 | S | In-app training, videos, practice mode | partly | practise mode (7.1.13); short help on every page of the menu in English and Arabic (features/help; e2e/help.spec.ts) | No videos (left out on purpose) |
-| 7.25.6 | S | Support with published response times | partly | Support access the owner opens and can read back (operator/support.test); support contact on the subscription pages | No published response times (a business decision) |
+| 7.25.6 | S | Support with published response times | done | Response times set under Our business and shown on Settings, Subscription: operator/promises.test "are shown to the seller’s customers"; e2e/operator; support access (support.test) | The times are the seller’s to choose; nothing measures whether they are kept |
 | 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
 | 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |
 | 7.25.9 | D | Self-service one-day go-live for a cafe | done | sign-up, /setup; e2e/setup "a new café answers the guide, takes the sample menu and goes live" | Not timed with a real owner; nothing hosted |

@@ -153,7 +153,20 @@ export const MoneyReport = z.object({
     foreign: z.array(z.object({ currency: Currency, minor: z.int(), fils: z.int() })),
     expectedFils: z.int(),
     countedFils: z.int().nullable(),
+    /** Moved to the safe as drawers were closed, after they were counted. */
+    closingDropFils: z.int(),
+    /** Counted less expected, over the drawers closed. Null until all are. */
+    differenceFils: z.int().nullable(),
   }),
+  /** Each closed drawer that was out, and what was said about it. */
+  differences: z.array(
+    z.object({
+      drawer: z.string(),
+      name: z.string(),
+      differenceFils: z.int(),
+      reason: z.string().nullable(),
+    }),
+  ),
   noSales: z.int(),
   movements: z.array(CashMovement),
 })

@@ -17,6 +17,7 @@ import { itemIndex } from '../../catalog/index.ts'
 import { allIngredients, type Book, price, unitCosts, usableQuantities } from '../domain/recipes.ts'
 import { priceForTarget, withoutVat } from '../domain/stock.ts'
 import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY, standing } from './book.ts'
+import { assertUnlocked } from './recipe-book.ts'
 import { bookInUse, refreshAllSubstituteAllergens } from './substitutes.ts'
 
 type SoldItem = EventPayload<'ordering.lines_sent'>['lines'][number]
@@ -242,6 +243,7 @@ export async function saveRecipe(
   input: ReturnType<typeof RecipeInput.parse>,
 ): Promise<RecipeDetail> {
   await ctx.lock('stock.recipes')
+  if (kind === 'item') await assertUnlocked(ctx, id)
   const book = await loadBook(ctx)
   for (const line of input.lines) {
     if (!book.ingredients.has(line.ingredientId)) throw notFound('Ingredient')

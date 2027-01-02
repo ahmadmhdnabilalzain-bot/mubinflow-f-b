@@ -330,6 +330,7 @@
   "memo.payment": "Payment from a guest",
   "memo.payment_deposit": "Deposit received",
   "memo.payment_gift_card": "Gift card sold",
+  "memo.payment_pass": "Prepaid pass sold",
   "memo.payment_store_credit": "Guest credit added",
   "memo.payment_house_account": "Account paid",
   "memo.credit_given": "Credit or gift card given away",
