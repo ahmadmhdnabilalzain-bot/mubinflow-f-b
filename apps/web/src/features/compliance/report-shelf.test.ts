@@ -42,6 +42,8 @@ const NOT_A_REPORT = [
   'money/cash-flow',
   'money/budget',
   'money/bank',
+  // Papers for a buyer of the business, not for an authority.
+  'money/sale-folder',
 ]
 
 const src = path.resolve(import.meta.dirname, '../..')
