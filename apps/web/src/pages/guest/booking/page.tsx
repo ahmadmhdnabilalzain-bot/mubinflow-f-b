@@ -1,20 +1,27 @@
-import { type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
+import { type Allergen, type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
+import { CalendarPlus, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { AllergyChips } from '@/features/reservations/allergy-chips'
+import { BookingCalendar } from '@/features/reservations/calendar'
+import { calendarFile } from '@/features/reservations/calendar-file'
 import { clock } from '@/features/reservations/common'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
+import { PictureStrip } from '@/features/reservations/picture-strip'
+import { PriceTerms } from '@/features/reservations/price-terms'
+import { type GuestPlanTable, TablePicker } from '@/features/reservations/table-picker'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   BrandArea,
   Button,
+  CheckboxField,
   ConfirmDialog,
   EmptyState,
   Loading,
-  TextField,
   useErrorText,
   useToast,
 } from '@/shared/ui'
@@ -66,12 +73,62 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         <p>
           <bdi>{booking.name}</bdi>
         </p>
+        {booking.tableNames.length > 0 && (
+          <p className="font-medium" data-testid="my-table">
+            {t('table_names', { names: booking.tableNames.join(t('list_comma')) })}
+          </p>
+        )}
+        {booking.venueNote && (
+          <p role="status" className="rounded-card border border-info bg-info-soft p-3">
+            {t('guest.venue_says')} <bdi>{booking.venueNote}</bdi>
+          </p>
+        )}
+        {booking.minSpendFils > 0 && booking.status === 'booked' && (
+          <p>{t('price.minimum', { amount: format.money(booking.minSpendFils) })}</p>
+        )}
+        {booking.payBy && (
+          <p className="font-medium text-warn">{t('guest.pay_by', { time: format.time(booking.payBy) })}</p>
+        )}
+        {STILL_COMING.includes(booking.status) && (
+          <Allergies key={booking.allergies.join()} token={token} saved={booking.allergies} />
+        )}
+        <PictureStrip pictures={booking.pictures} />
+        {booking.status === 'booked' && (
+          <div className="flex flex-wrap gap-2">
+            {booking.mapUrl && (
+              <a
+                href={booking.mapUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-12 items-center gap-2 underline"
+              >
+                <MapPin className="size-4" aria-hidden />
+                {t('guest.map')}
+              </a>
+            )}
+            {v && (
+              <Button
+                variant="quiet"
+                icon={<CalendarPlus className="size-4" aria-hidden />}
+                onClick={() =>
+                  saveCalendar(
+                    booking,
+                    t('guest.calendar_title', { venue: lang === 'ar' ? (v.nameAr ?? v.name) : v.name }),
+                    v.address ?? undefined,
+                  )
+                }
+              >
+                {t('guest.calendar')}
+              </Button>
+            )}
+          </div>
+        )}
         {booking.status !== 'booked' && (
           <p role="status" className="font-medium">
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
           </p>
         )}
-        {booking.depositFils > 0 && (
+        {(booking.depositFils > 0 || booking.depositPaidFils > 0) && (
           <p className="font-medium" data-testid="deposit">
             {booking.depositPaidFils >= booking.depositFils
               ? t('guest.deposit_paid', { amount: format.money(booking.depositPaidFils) })
@@ -121,13 +178,78 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           onClose={() => setAsking(false)}
           onConfirm={() => cancel.mutate({ params: { token } })}
           title={t('guest.cancel_title')}
-          body={t('guest.cancel_body')}
+          body={
+            booking.depositPaidFils > 0
+              ? `${t('guest.cancel_body')} ${t(
+                  booking.cancelKeptFils > 0 ? 'guest.cancel_kept' : 'guest.cancel_back',
+                  {
+                    kept: format.money(booking.cancelKeptFils),
+                    back: format.money(booking.cancelBackFils),
+                  },
+                )}`
+              : t('guest.cancel_body')
+          }
           action={t('guest.cancel')}
           busy={cancel.isPending}
         />
       </BrandArea>
     </div>
   )
+}
+
+const STILL_COMING = ['booked', 'arrived', 'seated']
+
+/** What the venue has been told not to serve this party, which the guest can put right at any time. */
+function Allergies({ token, saved }: { token: string; saved: Allergen[] }) {
+  const t = useT('reservations')
+  const errorText = useErrorText('reservations')
+  const toast = useToast()
+  const [value, setValue] = useState(saved)
+  const save = useAction(reservationsApi.myAllergies, {
+    refreshes: [reservationsApi.myBooking],
+    onDone: () => toast('done', t('guest.allergies_saved')),
+  })
+  const changed = [...value].sort().join() !== [...saved].sort().join()
+  return (
+    <div className="grid gap-2" data-testid="allergies">
+      <AllergyChips legend={t('guest.allergies')} value={value} onChange={setValue} />
+      <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
+      {save.error && (
+        <p role="alert" className="text-danger">
+          {errorText(save.error)}
+        </p>
+      )}
+      {changed && (
+        <Button
+          size="lg"
+          busy={save.isPending}
+          onClick={() => save.mutate({ params: { token }, body: { allergies: value } })}
+        >
+          {t('guest.allergies_save')}
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function saveCalendar(booking: GuestBooking, title: string, location: string | undefined) {
+  const file = calendarFile(
+    {
+      uid: `${booking.at}-${booking.branchId}@mubinflow`,
+      title,
+      start: booking.at,
+      durationMinutes: booking.durationMinutes,
+      location,
+      url: window.location.href,
+    },
+    Date.now(),
+  )
+  const address = URL.createObjectURL(new Blob([file], { type: 'text/calendar;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = address
+  link.download = 'booking.ics'
+  link.click()
+  URL.revokeObjectURL(address)
 }
 
 function Change({
@@ -149,6 +271,8 @@ function Change({
     new Date(Date.parse(booking.at) + 4 * 3_600_000).toISOString().slice(0, 10),
   )
   const [time, setTime] = useState(clock(booking.at))
+  const [table, setTable] = useState<GuestPlanTable | null>(null)
+  const [oldEnough, setOldEnough] = useState(false)
   const save = useAction(reservationsApi.myChange, {
     refreshes: [reservationsApi.myBooking, reservationsApi.onlineTimes],
     onDone: () => {
@@ -158,14 +282,24 @@ function Change({
   })
   return (
     <div className="grid gap-5">
-      <GuestParty value={party} min={venue.minParty} max={venue.maxParty} onChange={setParty} />
-      <TextField
-        label={t('date')}
-        type="date"
-        min={venue.firstDate}
-        max={venue.lastDate}
+      <GuestParty
+        value={party}
+        min={venue.minParty}
+        max={venue.maxParty}
+        onChange={(n) => {
+          setParty(n)
+          setTable(null)
+        }}
+      />
+      <BookingCalendar
+        branchId={booking.branchId}
+        partySize={party}
+        token={token}
         value={date}
-        onChange={(e) => setDate(e.target.value || date)}
+        onChange={(day) => {
+          setDate(day)
+          setTable(null)
+        }}
       />
       <GuestTimes
         branchId={booking.branchId}
@@ -173,8 +307,42 @@ function Change({
         partySize={party}
         token={token}
         value={time}
-        onChange={setTime}
+        onChange={(next) => {
+          if (next !== time) setTable(null)
+          setTime(next)
+        }}
       />
+      {venue.pickTable && time && (
+        <>
+          <h3 className="font-semibold">{t('plan.move')}</h3>
+          {table && (
+            <p role="status" data-testid="held">
+              {t('plan.chosen', { name: table.name })}
+            </p>
+          )}
+          <TablePicker
+            key={`${date} ${time} ${party}`}
+            branchId={booking.branchId}
+            date={date}
+            time={time}
+            partySize={party}
+            token={token}
+            takenId={table?.id}
+            onTake={(next) => {
+              setTable(next)
+              setOldEnough(false)
+            }}
+          />
+          {table?.price && <PriceTerms price={table.price} />}
+          {table?.ageAsk && (
+            <CheckboxField
+              label={t('guest.old_enough', { age: table.ageAsk })}
+              checked={oldEnough}
+              onChange={setOldEnough}
+            />
+          )}
+        </>
+      )}
       {save.error && (
         <p role="alert" className="text-danger">
           {errorText(save.error)}
@@ -183,7 +351,18 @@ function Change({
       <Button
         size="lg"
         busy={save.isPending}
-        onClick={() => save.mutate({ params: { token }, body: { date, time, partySize: party } })}
+        onClick={() =>
+          save.mutate({
+            params: { token },
+            body: {
+              date,
+              time,
+              partySize: party,
+              ...(table ? { tableId: table.id } : {}),
+              ...(table?.ageAsk && oldEnough ? { confirmedAge: table.ageAsk } : {}),
+            },
+          })
+        }
       >
         {t('guest.save')}
       </Button>

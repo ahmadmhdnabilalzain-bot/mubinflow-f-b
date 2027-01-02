@@ -19,7 +19,6 @@ import {
   type BasketLine,
   conflictsOf,
   defaultOptions,
-  estimate,
   needsChoice,
   newLine,
   toRequest,
@@ -29,6 +28,7 @@ import { BasketDetails } from '@/features/ordering/basket-details.tsx'
 import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
+import { PriceNotice, usePriceWatch } from '@/features/ordering/price-watch.tsx'
 import { useRefusalText } from '@/features/ordering/refusal.ts'
 import { suggestionsFor } from '@/features/ordering/suggest.ts'
 import { Suggestions } from '@/features/ordering/suggestions.tsx'
@@ -54,7 +54,7 @@ import {
 export default function CounterPage() {
   const t = useT('payments')
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' }, live: ['catalog'] })
-  if (menu.data) return <Counter menu={menu.data} />
+  if (menu.data) return <Counter menu={menu.data} refreshMenu={async () => (await menu.refetch()).data} />
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('nav.counter')} />
@@ -67,7 +67,14 @@ const COUNTER_ORDER = 'mf.counter.order'
 
 type Sheet = BasketLine & { isNew: boolean }
 
-function Counter({ menu }: { menu: SellableMenu }) {
+function Counter({
+  menu,
+  refreshMenu,
+}: {
+  menu: SellableMenu
+  /** Reads the menu again, so that no money is taken at a price nobody was told. */
+  refreshMenu: () => Promise<SellableMenu | undefined>
+}) {
   const t = useT('payments')
   const ordering = useT('ordering')
   const localName = useLocalName()
@@ -109,7 +116,13 @@ function Counter({ menu }: { menu: SellableMenu }) {
   }
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
-  const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
+  const prices = usePriceWatch(basket, items)
+  const total = basket.lines.reduce((sum, line) => sum + prices.amountOf(line), 0)
+  /** False where a price moved: the notice is on the screen by then. */
+  const priced = async () => {
+    const fresh = await refreshMenu()
+    return !fresh || prices.stillTold(fresh.items)
+  }
   const counts = new Map<string, number>()
   for (const l of basket.lines) counts.set(l.menuItemId, (counts.get(l.menuItemId) ?? 0) + l.qty / 1_000)
 
@@ -147,6 +160,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
 
   /** Kept as an order on the tables screen, where any till can pick it up again. */
   const hold = async () => {
+    if (!(await priced())) return
     setBusy(true)
     try {
       if (!opened.current) remember((await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id)
@@ -180,6 +194,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
 
   /** `hits` are the dishes the cashier just said yes to. */
   const pay = async (hits?: AllergyHit[]) => {
+    if (!(await priced())) return
     setBusy(true)
     const lines = basket.lines.map((l) => {
       const hit = hits?.find((h) => h.key === l.key)
@@ -253,7 +268,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
                   >
                     <span className="block font-medium">{localName(item)}</span>
                     <BasketDetails line={line} items={items} allergies={allergies} showStandard />
-                    <span className="text-sm text-ink-soft num">{format.amount(estimate(line, items))}</span>
+                    <span className="text-sm text-ink-soft num">{format.amount(prices.amountOf(line))}</span>
                   </button>
                   <IconButton size="lg" label={ordering('sheet.less')} onClick={() => step(line, -1_000)}>
                     <Minus className="size-5" aria-hidden />
@@ -286,6 +301,9 @@ function Counter({ menu }: { menu: SellableMenu }) {
           )}
           {/* On a phone this stays in view while the sale above it scrolls. */}
           <div className="grid gap-2 border-t border-line bg-surface p-2 max-md:sticky max-md:bottom-0 max-md:order-3 max-md:grid-cols-2">
+            <div className="col-span-full empty:hidden">
+              <PriceNotice watch={prices} lines={basket.lines} items={items} />
+            </div>
             {refusal?.lines === basket.lines && (
               <p role="alert" className="col-span-full rounded-card bg-warn-soft p-3 font-semibold">
                 {refusal.text}
@@ -299,7 +317,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
               size="lg"
               className="only-of-type:col-span-full"
               busy={busy}
-              disabled={basket.lines.length === 0}
+              disabled={basket.lines.length === 0 || prices.changes.length > 0}
               onClick={() => void pay()}
             >
               {t('counter.pay')}
@@ -308,7 +326,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
               <Button
                 size="lg"
                 variant="secondary"
-                disabled={busy || basket.lines.length === 0}
+                disabled={busy || basket.lines.length === 0 || prices.changes.length > 0}
                 onClick={() => void hold()}
               >
                 {t('counter.hold')}

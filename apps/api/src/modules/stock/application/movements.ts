@@ -10,6 +10,7 @@ import { rightRoom, roomsOf } from './apart.ts'
 import { costingSettings, type LoadedBook, loadBook } from './book.ts'
 import { ingredientIndex } from './ingredients.ts'
 import { mergedInto } from './merged.ts'
+import { levelsChanged } from './portions.ts'
 
 export interface Move {
   ingredientId: string
@@ -194,6 +195,7 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
     }
   }
   await alertCrossings(ctx, before, blocked)
+  await levelsChanged(ctx, ids)
   await ctx.live('stock')
 }
 

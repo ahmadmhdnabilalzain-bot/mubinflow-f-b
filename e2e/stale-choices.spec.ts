@@ -7,6 +7,7 @@ import {
   reservationsApi,
 } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
+import { pickDay } from './support/booking.ts'
 import { api, expect, signUp, test } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
 
@@ -43,14 +44,13 @@ test('a guest cannot tap a time of the day before, and loses one the new day doe
 }) => {
   const { branchId } = await bookingVenue(page)
   await page.goto(`/book/${branchId}`)
-  const day = page.getByLabel('Date')
-  await day.fill(dayFrom(1))
+  await pickDay(page, dayFrom(1))
   const eight = page.getByRole('button', { name: '20:00', exact: true })
   await expect(eight).toBeVisible()
   await slow(page, '**/reservations/**date=**')
 
   // The old day's button is still there for a second. A tap on it counts for nothing.
-  await day.fill(dayFrom(2))
+  await pickDay(page, dayFrom(2))
   await eight.click({ force: true })
   await expect(page.locator('fieldset[aria-busy="false"]')).toBeVisible()
   await expect(eight).toHaveAttribute('aria-pressed', 'false')
@@ -58,9 +58,12 @@ test('a guest cannot tap a time of the day before, and loses one the new day doe
   // A time already chosen goes when the day asked for has none.
   await eight.click()
   await expect(eight).toHaveAttribute('aria-pressed', 'true')
-  await day.fill(dayFrom(3))
-  await expect(eight).toHaveCount(0)
-  await day.fill(dayFrom(1))
+  // A day that takes no bookings cannot be tapped. Another day forgets the time chosen.
+  await expect(page.locator(`button[data-date="${dayFrom(3)}"]`)).toBeDisabled()
+  await pickDay(page, dayFrom(4))
+  await expect(page.locator('fieldset[aria-busy="false"]')).toBeVisible()
+  await expect(eight).toHaveAttribute('aria-pressed', 'false')
+  await pickDay(page, dayFrom(1))
   await expect(page.locator('fieldset[aria-busy="false"]')).toBeVisible()
   await expect(eight).toHaveAttribute('aria-pressed', 'false')
 })

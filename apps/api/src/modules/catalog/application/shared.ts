@@ -60,4 +60,5 @@ export async function recordPrices(
       })),
     )
     .execute()
+  await ctx.emit('catalog.prices_changed', { itemIds: [...new Set(changes.map((c) => c.itemId))] })
 }

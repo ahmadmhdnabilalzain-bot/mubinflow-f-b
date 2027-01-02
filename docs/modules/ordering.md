@@ -133,6 +133,10 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 `ordering.test.ts`, `allergies.test.ts`, `preorders.test.ts`, `id-check.test.ts`, `floor-service.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
 
+- An answer to "send" can be lost. Every basket line has its own key, so a basket that comes again, also from a
+  page loaded anew, is never made twice: all of it there gets the first answer, part of it is refused for the guest
+  to look at (`already_sent`). The phone drops from its basket what `state.taken` says has arrived.
+
 ## Open
 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.
@@ -153,3 +157,9 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
   `ordering.calls` only, announced with a call, an answer to it, the guest settings and the shop: announce both when
   you add something the box shows.
 - The kitchen screen reads the 20 tickets finished last, not everything finished lately.
+
+**A price that changes during a sale.** A basket line remembers the price it was added at (`told`, on the device
+only) and keeps showing it. When the menu says another, the till names the item with what it was and is, and takes
+no money and sends nothing until the cashier accepts. The menu is live; before paying, holding or sending the till
+also reads it again, for a till that missed the news. Offers and discounts are worked out by the server and are not
+part of this.

@@ -16,6 +16,7 @@ import { getBranch } from '../../identity/index.ts'
 import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
 import { stockAllergens } from './stock-allergens.ts'
+import { stockFacts } from './stock-follow.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
 function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[]> {
@@ -73,7 +74,8 @@ export async function sellableMenu(
           .orderBy('position')
           .execute()
   const items = await loadItems(ctx, [...new Set(placed.map((p) => p.itemId))], where, placed)
-  const active = new Set(items.map((i) => i.id))
+  const hidden = await hiddenByStock(ctx, items)
+  const active = new Set(items.filter((i) => !hidden.has(i.id)).map((i) => i.id))
   const sectionsOf = groupBy(sections, 'menuId')
   const itemsOf = groupBy(placed, 'sectionId')
   return {
@@ -93,6 +95,14 @@ export async function sellableMenu(
     })),
     items,
   }
+}
+
+async function hiddenByStock(ctx: Ctx, items: readonly SellableItem[]): Promise<ReadonlySet<string>> {
+  const stock = await stockFacts(ctx)
+  if (stock.settings.show !== 'hide') return new Set()
+  const emptied = (item: SellableItem) =>
+    item.groups.some((g) => g.min > 0 && g.options.length > 0 && g.options.every((o) => stock.off(o.id)))
+  return new Set(items.filter((i) => stock.off(i.id) || emptied(i)).map((i) => i.id))
 }
 
 /** Items with everything needed to sell them, including the items inside set menus. */
@@ -248,7 +258,7 @@ async function loadItems(
   const choicesOf = groupBy(choices, 'stepId')
 
   const swapped = await stockAllergens(ctx)
-  return rows.map((row) => {
+  const built = rows.map((row) => {
     const type = row.type as ItemType
     const now = priceNow(
       {
@@ -321,4 +331,32 @@ async function loadItems(
       })),
     }
   })
+  return withoutWhatCannotBeMade(built)
+}
+
+/** A dish whose must-choose group has nothing left cannot be ordered, and neither can such a set menu. */
+function withoutWhatCannotBeMade(items: SellableItem[]): SellableItem[] {
+  const nothingLeft = (min: number, soldOut: boolean[]) =>
+    min > 0 && soldOut.filter((out) => !out).length < min
+  const first = items.map((item) =>
+    item.groups.some((g) =>
+      nothingLeft(
+        g.min,
+        g.options.map((o) => o.soldOut),
+      ),
+    )
+      ? { ...item, soldOut: true }
+      : item,
+  )
+  const gone = new Set(first.filter((i) => i.soldOut).map((i) => i.id))
+  return first.map((item) =>
+    item.comboSteps.some((s) =>
+      nothingLeft(
+        s.min,
+        s.choices.map((c) => gone.has(c.itemId)),
+      ),
+    )
+      ? { ...item, soldOut: true }
+      : item,
+  )
 }

@@ -74,6 +74,7 @@ export async function savePriceRule(ctx: Ctx, id: string, input: z.output<typeof
     entityId: id,
     details: { name: input.name, kind: input.kind, value: input.value },
   })
+  await ctx.emit('catalog.prices_changed', { itemIds: [] })
   await menuChanged(ctx, id)
   return { ok: true as const }
 }
@@ -88,6 +89,7 @@ export async function archivePriceRule(ctx: Ctx, id: string) {
     .executeTakeFirst()
   if (!row) throw notFound('Offer')
   await ctx.audit('catalog.offer_ended', { entity: 'priceRule', entityId: id, details: { name: row.name } })
+  await ctx.emit('catalog.prices_changed', { itemIds: [] })
   await menuChanged(ctx, id)
   return { ok: true as const }
 }

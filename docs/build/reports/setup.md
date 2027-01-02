@@ -119,3 +119,54 @@ need it.
 **Proof on `b4c2d06e`:** lint, typecheck, build clean; vitest 2782 of 2782; e2e 292 of 296, all four for one missing
 text that newer `claude/stage-5` adds (they pass after merging it, `4fb402f8`). Image and `deploy/test.sh` were last run
 on `8f950f39`: "All good".
+
+## Connections (the owner's addition)
+
+**Done.** `/settings/connections` and a guide step gather payment company, card terminal, printers, WhatsApp, SMS, phone
+system, delivery apps, e-mail sender, e-invoice provider and image service: state, what it is for, who usually has the
+keys, steps, who saved it and when, disconnect with what stops. "Check connection" really asks Meta (number, and message
+templates with their state when the business account ID is given), sends a test message for e-mail, and a test page for
+printers and terminals. `docs/CONNECT.md` is the question list for a new customer.
+
+**Not done.** Payment companies have no check yet and their names are shown as stored: the registry on
+`claude/pay-online` is not in the base; its declarations and `check()` are to be read once it is. SMS has nothing
+harmless to ask. Templates are submitted in Meta's own manager, not from here. No provider for e-invoices or pictures
+can be connected by a venue. Nothing was tried against a real service.
+
+**Proof on `c3f0bd7d`:** lint, typecheck, `db:types`, build clean; vitest 2847 of 2850; e2e 312 of 312; image built;
+`deploy/test.sh` "All good". The three failures are `money-days.test.ts` seeds 7, 10 and 11, which fail the same way on
+`claude/stage-5` alone (`02f53024`).
+
+## Own AI assistant, and moving over in one night (E40)
+
+**Done.**
+
+| What | Where |
+| --- | --- |
+| A restaurant's own AI assistant reaches its data over MCP, at `/api/mcp`, with an API key. The tools are the public API's calls. It changes nothing unless the key was given such a right, it never exceeds what the key's maker may do today, and every message is logged. Address and steps are on Settings, Integrations | `docs/modules/integrations.md` |
+| A day on the old till beside the same day here: its report of items sold and its cash and card totals are brought in, every difference is shown, and an unmatched name is paired by a person | `/setup/old-till/:day`, `docs/modules/setup.md` |
+| Connections also shows the language model, courier companies and booking sites, and says missing fields of SMS and e-mail companies in words | `/settings/connections` |
+
+**Not done.** No real assistant was connected, and there is no sign-in without a key (OAuth). No real old till's export
+was read. Dishes are compared by name, not by size or extra; cash refunds by credit note are not taken off the cash
+figure. Payment companies still show no check and their names as stored.
+
+**Outside `setup`.** `integrations`: migration `2701` (who made a key; in that module's range, because its table does
+not exist yet when `24xx` runs), `serve` taken out of the v1 route handler. Exports added to `channels` and
+`reservations`. A line in `every-endpoint.test.ts` for the two MCP addresses.
+
+## Connections proof and the way to the first sale (the lead's note)
+
+**Done.** A payment company can be checked from Connections, and a connection is "connected" once it has really done its
+work: an online payment, an approved card sale, a sent message, an app order, a courier delivery, a site booking. Until a
+venue is live the guide shows only what a sale still needs, then "Sell the first bill"; a step saving in the background
+no longer pulls the guide away from the one just opened. A new branch starts in the first branch's emirate.
+
+| Walked by a browser, sign-up to first paid bill | Taps | Typed or chosen answers | Estimate |
+| --- | --- | --- | --- |
+| Cafeteria | 13 | 6 | 5.5 min |
+| Nightclub | 14 | 6 | 5.7 min |
+| Hotel with three outlets | 22 | 8 | 7.9 min |
+
+The minutes assume 6 s a tap, 20 s an answer and 45 s a new screen (`e2e/first-sale.spec.ts`). Nobody was timed. One
+menu serves all outlets. E-mail is proven only by its check: nothing records sent e-mail in one place.

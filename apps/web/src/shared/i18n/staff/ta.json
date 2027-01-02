@@ -203,5 +203,22 @@
   "people:weekday.3": "புதன்",
   "people:weekday.4": "வியாழன்",
   "people:weekday.5": "வெள்ளி",
-  "people:weekday.6": "சனி"
+  "people:weekday.6": "சனி",
+  "people:my.swapRule": "இது வேலை நேர விதி ஒன்றை மீறும். உங்கள் மேலாளர் முடிவு செய்வார்.",
+  "people:my.swapOver": "உங்கள் வழக்கமான நேரத்தை விட {time} அதிகம்",
+  "people:my.swapRest": "இந்த ஷிப்டுக்கு முன் அல்லது பின் {time} ஓய்வு",
+  "people:tips.title": "இந்த மாத டிப்ஸ் மற்றும் சேவைக் கட்டணம்",
+  "people:tips.how.equal": "வேலை செய்த அனைவருக்கும் சமமாகப் பிரிக்கப்படுகிறது",
+  "people:tips.how.hours": "வேலை நேரப்படி பிரிக்கப்படுகிறது",
+  "people:tips.how.points": "வேலை நேரம் மற்றும் புள்ளிகளின்படி பிரிக்கப்படுகிறது",
+  "people:tips.collected": "கார்டு வழி வந்த டிப்ஸ்",
+  "people:tips.service": "குழுவுக்கான சேவைக் கட்டணம்",
+  "people:tips.myHours": "உங்கள் கணக்கிடப்பட்ட நேரம்",
+  "people:tips.allHours": "அனைவரின் நேரம்",
+  "people:tips.people": "பங்கு பெறுவோர்",
+  "people:tips.points": "உங்கள் புள்ளிகள்",
+  "people:tips.mine": "இதுவரை உங்கள் டிப்ஸ்",
+  "people:tips.myService": "இதுவரை உங்கள் சேவைக் கட்டணம்",
+  "people:tips.onTheDay": "டிப்ஸ் அன்றே வழங்கப்படுகிறது.",
+  "people:tips.soFar": "இதுவரை உள்ளது. இறுதித் தொகை உங்கள் சம்பளச் சீட்டில் வரும்."
 }

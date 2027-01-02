@@ -36,6 +36,7 @@ export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,
+  guardSplit,
   type PaymentOptions,
   type PaymentResult,
 } from './application/checks.ts'
@@ -55,6 +56,7 @@ export {
   previewOrder,
   shopLink,
 } from './application/guest/chat-order.ts'
+export { linkToken, withLink } from './application/guest/links.ts'
 export { receiptToken } from './application/guest/receipt.ts'
 export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'

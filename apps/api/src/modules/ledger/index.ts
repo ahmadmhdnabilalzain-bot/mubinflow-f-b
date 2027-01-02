@@ -3,6 +3,9 @@ import { assetsAfterCredit, assetsFromBill } from './application/assets.ts'
 import { warnLowCash } from './application/forecast.ts'
 import * as h from './application/handlers.ts'
 import { chargesArrived, warnOverdue } from './application/house-accounts.ts'
+
+export { claimsWithoutPaper } from './application/expenses.ts'
+
 import { remindOfDueBills } from './application/payables.ts'
 import { recognise } from './application/recurring.ts'
 import { today } from './application/reports.ts'
@@ -15,6 +18,7 @@ export { ledgerSettings, saveFilingPeriod } from './application/forecast.ts'
 export {
   chargeHouseAccount,
   collectFromAccount,
+  houseAccountChoices,
   houseAccountCompanies,
   paymentsOnNoAccount,
 } from './application/house-accounts.ts'

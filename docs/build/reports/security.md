@@ -2,13 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, holding `claude/stage-5` up to its commit before "Handover: who builds the connectors" and the ten or
-so joins just before that one, which are not in it. The code was last changed in 8df5624a; the commit after it changes only
-this report.
+`claude/security`, with `claude/stage-5` joined as it stood at about 11:35 on 2 January. The code was last changed in bf539ac3;
+the commit after it changes only documents.
 
 ## 2. What a user gets
 
-The threats, what stops them, 60 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 69 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A cashier could read the code of any gift card through the renewal of a subscription (new in stage 5, not released).
@@ -43,28 +42,29 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On 8df5624a:
+On bf539ac3:
 
 ```
-pnpm lint       Checked 2286 files. No fixes applied.
+pnpm lint       Checked 2502 files. No fixes applied.
 pnpm typecheck  no errors
-pnpm db:types   no change to db-types.ts
-npx vitest run  Test Files  375 passed (375), Tests  2813 passed (2813)
+npx vitest run  Test Files  1 failed | 422 passed (423), Tests  8 failed | 3373 passed (3381)
 pnpm build      built
-pnpm e2e        303 passed (18.8m)
+pnpm e2e        332 passed, 4 failed (20.8m)
 ```
 
-An earlier whole run had 5 failures: one missing label (added) and one floor plan test that passed in both runs since.
-`pnpm db:types` was run on the commit before, which differs by two lines of text.
+**Not green.** All twelve failures come with `claude/stage-5` and are in files this branch did not change:
 
-`bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
-(1 low, 1 moderate). `deploy/restore.sh` was changed since (a clean-up on failure) and only syntax-checked. CI does not
-run on this branch.
+- 8 in `apps/web/src/shared/i18n/words.test.ts`: Arabic texts of other work that do not follow the glossary.
+- `e2e/payment-companies.spec.ts`, both journeys: the page now has several payment forms, and the journey expects one.
+- `e2e/payments.spec.ts:465` in Arabic: the journey looks for the wording this message had before.
+- `e2e/identity.spec.ts:5`: the waiter's home no longer shows the link the journey expects.
 
-After the review of stage 4, on the lead's orders: the public API with scoped keys, webhooks and a sandbox (7.24.11,
-`docs/modules/integrations.md`), and reviews of what stage 5 brought (rows 37 to 60 of the table). A partner's signed
-change counts once. A manager's yes from their own screen now holds for one request. There is a one-page incident guide,
-also as a page in the product (Settings).
+The payment and pay-at-the-venue code was attacked on the lead's orders (rows 61 to 69, and "Paying online and at the
+table" under Open). The attacks are tests in `apps/api/src/modules/payments/outsider.test.ts`, which failed before the
+fixes. No real payment company or card machine was tried.
+
+`bash deploy/test.sh` and `pnpm audit` were last run before stage 5. `deploy/restore.sh` was changed since and only
+syntax-checked. CI does not run on this branch.
 
 ## 4. Not done
 

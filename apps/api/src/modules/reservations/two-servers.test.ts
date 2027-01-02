@@ -230,3 +230,55 @@ describe('a booking site and a venue with its own server', () => {
     })
   }, 60_000)
 })
+
+describe('picking a table with a server in the venue', () => {
+  const branchId = () => servers.company.branchId
+  const guest = () => servers.cloud.anonymous()
+  const slot = { date: '2027-01-09', time: '20:00', partySize: 2 }
+  const plan = () => guest().call(api.onlinePlan, { params: { branchId: branchId() }, query: slot })
+
+  it('sends a guest’s hold to the venue, and gives two guests two tables after a cut line', async () => {
+    for (const side of [servers.cloud, servers.venue]) side.clock.set('2027-01-03T19:00:00Z')
+    servers.cable.plugIn()
+    await servers.settled()
+    const [first, second] = (await plan()).tables
+    if (!first || !second) throw new Error('no tables')
+    const held = await guest().call(api.onlineHold, {
+      params: { branchId: branchId() },
+      body: { ...slot, tableId: first.id },
+    })
+    await until('the venue to hear of the hold', () =>
+      servers.venue.as(servers.company, async (ctx) => {
+        return (await ctx.tx.selectFrom('reservations.hold').select('id').execute()).length === 1
+      }),
+    )
+    await expect(
+      host.call(api.book, { body: { ...slot, name: 'At the door', tableIds: [first.id] } }),
+    ).rejects.toMatchObject({ code: 'table_taken' })
+
+    await servers.unplug()
+    // The venue cannot hear of the booking, and gives the same table away itself.
+    await guest().call(api.onlineBook, {
+      params: { branchId: branchId() },
+      body: {
+        ...slot,
+        tableId: first.id,
+        holdKey: held.holdKey,
+        name: 'Online',
+        phone: '0503333333',
+        language: 'en',
+        requestKey: crypto.randomUUID(),
+      },
+    })
+    servers.cloud.clock.advance({ minutes: 20 })
+    servers.venue.clock.advance({ minutes: 20 })
+    await host.call(api.book, { body: { ...slot, name: 'Phoned', tableIds: [first.id] } })
+    servers.cable.plugIn()
+    await servers.settled()
+    await until('the two to sit at two tables', async () => {
+      const all = (await host.call(api.day, { query: { date: slot.date } })).reservations
+      const tables = all.filter((r) => ['Online', 'Phoned'].includes(r.name)).flatMap((r) => r.tableIds)
+      return tables.length === 2 && new Set(tables).size === 2
+    })
+  })
+})

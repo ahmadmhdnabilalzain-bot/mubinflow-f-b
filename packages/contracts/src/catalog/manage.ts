@@ -152,6 +152,8 @@ export const ItemRow = z.object({
   id: Id,
   status: z.enum(['active', 'archived']),
   sectionNames: z.array(z.string()),
+  /** The same places in Arabic, in the same order, with the English where there is no Arabic. */
+  sectionNamesAr: z.array(z.string()),
 })
 export type ItemRow = z.infer<typeof ItemRow>
 
@@ -366,6 +368,8 @@ export type MenuVersionRow = z.infer<typeof MenuVersionRow>
 export const ItemChanges = z
   .object({
     priceFils: Price.optional(),
+    /** A new price for each dish by its id, when many change by different amounts. */
+    prices: z.record(Id, Price).optional(),
     prepArea: PrepArea.optional(),
     vatCategory: VatCategory.optional(),
     status: z.enum(['active', 'archived']).optional(),
@@ -380,12 +384,17 @@ export const ItemsEdit = z.object({
   changes: ItemChanges,
   /** Wait for this day. Without it the change is made now. */
   onDate: z.iso.date().nullable().default(null),
+  /** With a day: the time on that day, such as 18:00. Without it the change is made as the day starts. */
+  atTime: z.iso.time({ precision: -1 }).nullable().default(null),
+  /** The prices the person saw. A change made now is refused when one of them is different by then. */
+  expected: z.record(Id, Price).optional(),
 })
 export type ItemsEdit = z.infer<typeof ItemsEdit>
 
 export const PlannedChangeRow = z.object({
   id: Id,
   onDate: z.string(),
+  atTime: z.string().nullable(),
   changes: ItemChanges,
   items: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
   byName: z.string(),
@@ -495,9 +504,45 @@ export const SetAvailability = z
 export type SetAvailability = z.infer<typeof SetAvailability>
 
 export const CatalogSettings = z.object({
-  /** Mark dishes sold out by themselves when stock runs out. */
+  /** The menu follows the stock: dishes go when they cannot be made and come back by themselves. */
   autoSoldOut: z.boolean(),
+  /** What guests and order screens see of a dish that ran out. */
+  show: z.enum(['sold_out', 'hide']).default('sold_out'),
+  /** A dish goes when fewer than this many portions are left. */
+  reserve: z.int().min(1).max(100).default(1),
+  /** Ask a person before taking a dish off. */
+  askFirst: z.boolean().default(false),
+  /** Also stop a dish when its packaging has run out. */
+  packaging: z.boolean().default(false),
 })
+export type CatalogSettings = z.infer<typeof CatalogSettings>
+
+/** What there is least of, for a dish that stock limits. Quantity in milli base units. */
+export const ShortOf = z.object({
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  qty: z.int(),
+  baseUnit: z.string(),
+})
+
+export const StockFollowRow = z.object({
+  itemId: Id.nullable(),
+  optionId: Id.nullable(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  portions: z.int().nullable(),
+  /** Off the menu because of stock. */
+  out: z.boolean(),
+  /** Would go, and waits for a person to agree. */
+  asked: z.boolean(),
+  /** A person said it is there although stock says not. */
+  kept: z.boolean(),
+  countNeeded: z.boolean(),
+  never: z.boolean(),
+  short: ShortOf.nullable(),
+  since: IsoDateTime.nullable(),
+})
+export type StockFollowRow = z.infer<typeof StockFollowRow>
 
 /** The columns of the menu spreadsheet, in order. Export and import use the same ones. */
 export const IMPORT_FIELDS = [

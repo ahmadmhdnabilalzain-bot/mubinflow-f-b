@@ -648,6 +648,8 @@ export const CashForecast = z.object({
   ),
   /** The first week that ends below the limit. */
   warningWeek: IsoDate.nullable(),
+  /** Cheques handed over that fall when the money is gone. */
+  uncovered: z.array(z.object({ date: IsoDate, party: z.string(), amountFils: z.int() })),
 })
 export type CashForecast = z.infer<typeof CashForecast>
 
@@ -667,6 +669,8 @@ export const LedgerSettings = z.object({
   vatPeriodMonths: z.union([z.literal(1), z.literal(3)]),
   /** A month in which a quarterly VAT period starts. */
   vatFirstMonth: z.int().min(1).max(3),
+  /** The month the financial year ends with. Left out: December. */
+  yearEndMonth: z.int().min(1).max(12).optional(),
 })
 export type LedgerSettings = z.infer<typeof LedgerSettings>
 
@@ -696,6 +700,38 @@ export type ExportFormat = z.infer<typeof ExportFormat>
 
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const Range = z.object({ from: IsoDate, to: IsoDate, branchId: Id.optional() })
+
+export const BankReport = z.object({
+  /** The first and last day of the twelve full months. */
+  from: IsoDate,
+  to: IsoDate,
+  months: z.array(z.object({ month: Month, incomeFils: z.int(), costFils: z.int(), moneyFils: z.int() })),
+  /** Still to repay on loans today, without interest. */
+  loansFils: z.int(),
+})
+export type BankReport = z.infer<typeof BankReport>
+
+export const FinancialYear = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  state: z.enum(['open', 'closed', 'filed']),
+  /** The last day has passed, so it can be closed. */
+  over: z.boolean(),
+  /** Income less costs. */
+  resultFils: z.int(),
+  /** The closing entry: what brings each income and cost account back to nothing. */
+  closing: z.array(
+    z.object({
+      code: z.string(),
+      name: z.string(),
+      nameAr: z.string(),
+      debitFils: z.int(),
+      creditFils: z.int(),
+    }),
+  ),
+})
+export type FinancialYear = z.infer<typeof FinancialYear>
+const YearEnd = z.object({ yearEnd: IsoDate })
 
 export const ledgerApi = {
   profitNow: endpoint({
@@ -769,6 +805,8 @@ export const ledgerApi = {
     body: z.object({
       date: IsoDate,
       branchId: Id.nullable(),
+      /** A correction dated in a closed financial year that is not filed yet. */
+      intoClosedYear: z.boolean().optional(),
       note: z.string().trim().min(2).max(300),
       lines: z.array(JournalLine).min(2).max(100),
     }),
@@ -791,6 +829,44 @@ export const ledgerApi = {
     summary: 'Up to which day the books are closed',
     access: 'ledger.view',
     response: z.object({ through: IsoDate.nullable(), lockedAt: IsoDateTime.nullable() }),
+  }),
+  years: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/years',
+    summary: 'The financial years, where each stands and what closing it moves',
+    access: 'ledger.view',
+    response: z.array(FinancialYear),
+  }),
+  closeYear: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/years/close',
+    summary: 'Close a financial year that is over',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: YearEnd,
+    response: Ok,
+  }),
+  reopenYear: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/years/reopen',
+    summary: 'Take the closing of a year back, before it is filed',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: YearEnd,
+    response: Ok,
+  }),
+  fileYear: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/years/file',
+    summary: 'Mark a closed year as filed: it changes no more',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: YearEnd,
+    response: Ok,
   }),
   closePeriod: endpoint({
     only: 'cloud',
@@ -1223,6 +1299,14 @@ export const ledgerApi = {
     response: Ok,
   }),
 
+  bankReport: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/bank-report',
+    summary: 'Twelve months of income, costs and money, for a bank or an investor',
+    access: 'ledger.view',
+    response: BankReport,
+  }),
   monthEnd: endpoint({
     only: 'cloud',
     method: 'GET',

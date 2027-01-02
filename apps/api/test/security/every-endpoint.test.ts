@@ -23,6 +23,9 @@ const WITHOUT_CONTRACT = [
   'GET /api/v1/orders',
   'GET /api/v1/orders/:id',
   'POST /api/v1/orders',
+  // The venue's own assistant: an API key, and no web page (modules/integrations/http/mcp.ts).
+  'GET /api/mcp',
+  'POST /api/mcp',
   'GET /api/v1/invoices',
   'GET /api/v1/payments',
   'GET /api/v1/stock',
@@ -47,9 +50,9 @@ const WITHOUT_CONTRACT = [
   'POST /api/sync/node/files/:id',
   'GET /api/payments/webhooks/:id', // signed by the payment company, or asked about at that company
   'POST /api/payments/webhooks/:id',
-  'GET /api/payments/pay-page/:id', // the guest's own payment page, by the payment's number
-  'GET /api/payments/return/:id', // where a payment company sends the guest back; nothing it brings is believed
-  'POST /api/payments/return/:id',
+  'GET /api/payments/pay-page/:id/:key', // the guest's own payment page, by a key only they were given
+  'GET /api/payments/return/:id/:key', // where a payment company sends the guest back; nothing it brings is believed
+  'POST /api/payments/return/:id/:key',
   'GET /api/payments/test-pay/:id', // the pretend gateway, refused in production
   'POST /api/payments/test-pay/:id',
   'GET /api/inbox/whatsapp/:id', // Meta's handshake with the account's own token
@@ -299,6 +302,13 @@ describe('every table', () => {
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
       'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
+      // "visa" and the like, and whether the card is from the UAE: nothing of the card itself
+      'payments.attempt.card_area',
+      'payments.attempt.card_scheme',
+      'payments.gateway_event.card_area',
+      'payments.gateway_event.card_scheme',
+      'payments.payment.card_area',
+      'payments.payment.card_scheme',
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
     ])
   })

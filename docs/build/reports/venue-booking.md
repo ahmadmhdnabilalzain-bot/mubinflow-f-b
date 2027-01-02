@@ -1,0 +1,54 @@
+# Report: booking on the venue's own layout
+
+Branch `claude/venue-booking`, migrations 3100 to 3104.
+
+## What is done
+
+| Part | Result |
+| --- | --- |
+| 1 Layout | Room size, walls, windows, doors, bar, stage, pool, stairs, toilets, plants, a drawing to trace, starting shapes; move, turn, resize, copy, snap, undo by mouse, finger and keyboard. Data plus one drawing component |
+| 2 Pictures | Venue, area and table, sorted, words in both languages, view from the table, consent for people. A port for made pictures, private until approved, marked as an illustration |
+| 3 Booking | Calendar, times, the plan or a list, filters, "any table", hold while deciding, two guests never get one table (also with a venue server offline) |
+| 4 Money | Rules by table, area, day, time, party, event night: minimum, deposit, all ahead, nothing. Comes off the bill; what is missing is charged by the nightlife code |
+| 5 Afterwards | Table, pictures, map, calendar file, move by the rules; staff move with a message; host day and booking sites respect it |
+
+## Proof (2 January 2027, code at bdd7ec54 unless said)
+
+| Check | Result |
+| --- | --- |
+| `pnpm fix`, `typecheck`, `db:types`, `build` | Clean |
+| `pnpm test` | Last full run, before the last two merges of stage-5: 3,388 passed, 8 failed, all Arabic wording of other branches that stage-5 corrected afterwards |
+| `pnpm build && pnpm e2e` | Last full run, same code: 335 of 339. The 4 failures passed after merging stage-5, or were stage-5's and passed after the next merge |
+| On bdd7ec54 | identity and venue-booking journeys, 19 of 19. The whole suite was not run again |
+| `bash deploy/test.sh` | All good |
+| Races | 6 holds and 6 bookings of one table at once: one wins. A venue server offline: two guests end at two tables |
+
+## Audit of the guest's page (lead, 2 January)
+
+Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. **Open: booking and order-ahead as one thing** (order-ahead is not built).
+
+## Owner's wishes added while building
+
+Done: name and mobile only; each table says seats, inside or outside, smoking, free and minimum spend; WhatsApp is only a button. Asked guest-rest to agree one booking path: no answer yet.
+
+**Not built:** order ahead with the booking, waiting list from the guest's phone, set menu, cake or bottle while booking, E1, E2, E9, E8.
+
+## Decisions the lead should know
+
+- A booking made on the page that has to be paid under a price rule is cancelled by the cloud when unpaid. The old party-size deposit rules never run out, as before.
+- A guest's booking never creates menu dishes: the "minimum spend top-up" dish is made when staff save a rule with a minimum.
+- `modules/nightlife/module.ts` and `modules/reservations/module.ts` now hold the module definitions, so that using a function of either from `index.ts` starts nothing (this broke on an import circle).
+- One phone or page can hold one table; a branch holds at most a third of its tables at once.
+- The guest's page no longer has a date field: it has a calendar. `e2e/reservations.spec.ts` and `stale-choices.spec.ts` tap a day instead.
+
+## Not done
+
+| What | Why |
+| --- | --- |
+| Made pictures of the room | No image model is connected. `platform/ai` has keys, limits and cost but no picture call; nothing was built beside it |
+| Guest's own account | guest-rest has pushed no port; the booking takes name, mobile and e-mail |
+| Picking a table by WhatsApp or a booking site | They get the best free table |
+| Restyle | The look is the visual phase's |
+| Real photos, real payment, real tablet and phone | Nothing of these was tried |
+
+Legal points for an expert: the age questions (21 for bars and clubs, 18 for shisha areas) and VAT on a kept fee.

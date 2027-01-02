@@ -115,6 +115,7 @@
   "venue.canteen": "مقصف",
   "branch": "الفرع",
   "notifications": "الإشعارات",
+  "notification": "إشعار",
   "notifications.empty": "لا شيء يحتاج إلى انتباهك.",
   "notifications.unread_zero": "لا إشعارات غير مقروءة",
   "notifications.unread_one": "إشعار واحد غير مقروء",

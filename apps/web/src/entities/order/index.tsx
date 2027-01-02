@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { useI18n, useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 
+export { useReasonName } from './reason-name.ts'
+
 /** Names of allergens and food tags in the person's language. */
 export function useFoodWords() {
   const t = useT('ordering')

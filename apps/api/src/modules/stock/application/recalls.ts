@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { blockedStock } from '../../compliance/index.ts'
 import { loadBook } from './book.ts'
 import { alertCrossings, lockStock, type Move, onHand, post, today, usable } from './movements.ts'
+import { levelsChanged } from './portions.ts'
 import { noteUsage } from './usage.ts'
 
 async function inBatch(ctx: Ctx, batchId: string) {
@@ -35,6 +36,7 @@ export async function onBatchBlocked(
   const now = await usable(ctx, event.ingredientId, blocked)
   const before = change === 'blocked' ? now.qty + qty : now.qty - qty
   await alertCrossings(ctx, new Map([[event.ingredientId, before]]), blocked)
+  await levelsChanged(ctx, [event.ingredientId])
   await ctx.live('stock')
 }
 

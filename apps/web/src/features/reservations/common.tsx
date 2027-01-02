@@ -5,7 +5,7 @@ import { Badge } from '@/shared/ui'
 /** The clock time in the UAE, as "19:30". */
 export const clock = (iso: string) => new Date(Date.parse(iso) + 4 * 3_600_000).toISOString().slice(11, 16)
 
-export const LIVE = ['reservations', 'floor']
+export const LIVE = ['reservations', 'floor', 'payments']
 
 /** The server keeps a stand-in name for a walk-in who gave none. Shown in the reader's language. */
 export const shownName = (r: Reservation, walkIn: string) =>
