@@ -22,7 +22,7 @@ Nothing is hosted anywhere yet. No customer uses the system.
 | --- | --- | --- |
 | `main` | Always what may be deployed | Stages 0 to 3, at 9a324da0 |
 | `claude/stage-3`, `claude/stage-3-orders` | Merged with pull request 6 | Finished |
-| `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Pull request 7. Push only to correct it, that starts its checks over |
+| `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
 | `claude/stage-5` | `main` plus the next round of everybody. **New work starts from it** | At 26031875: all 2,756 unit and database tests pass, browser run going on. Joined since: supply-rest, segments, people-rest, ordering-faults, dishes, till-faults, guest-money, operator |
 | The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
@@ -62,7 +62,7 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 ## Known and open
 
 - `stock/two-servers.test.ts`, "moves stock from the cloud kitchen to the venue and back", failed once in a full run. It passed 4 full runs and over 200 repeats since. The cause is not known. If it fails again, the error now says what each server knew.
-- Money faults found by the second audit are corrected in `claude/stage-4`. Until that is on `main`, `main` charges the minimum spend early and does not take it back, takes the card for a company bill over AED 10,000 before the address is known, and says a refund in the office returned the money when it did not.
+- Money faults found by the second audit are corrected on `main`.
 - Restoring a cloud server while venues keep sending: no records were lost in the repeats, the failing test did not wait long enough. The gap that was left, when the step after restoring is forgotten, is closed in `claude/stage-4` (migration 2552).
 - `inbox/two-servers.test.ts` failed once on GitHub: a booking confirmation showed as waiting after it had been sent. It did not happen again in about 50 reconnects here, so the cause is not proven. The search found a real fault beside it: a record written in the same instant that an older version of it arrives was overwritten. Corrected with a test (migration 0008). The inbox test now looks for a second send and says what each server knew.
 - A use case that holds a database connection must never ask for a second one (`platform/db.ts`). Tests refuse it since 06:00; seven places did it, and could have stopped a busy server.
