@@ -20,6 +20,13 @@ async function foundCheck(ctx: Ctx, checkId: string): Promise<CheckForPayment> {
   return check
 }
 
+/** Money is taken only for a bill that can be invoiced: after it, nothing could put it right at the till. */
+export function assertInvoiceable(check: CheckForPayment): void {
+  if (check.buyerAddressMissing) {
+    throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
+  }
+}
+
 /** The check, when this much of it can be taken now. Call with the check's money locked. */
 /** A tip is money owed to a person, so it names somebody who works here. */
 export async function requireTipPerson(ctx: Ctx, userId: string | null | undefined): Promise<void> {
@@ -32,10 +39,7 @@ export async function takable(ctx: Ctx, checkId: string, amountFils: number): Pr
   if (amountFils <= 0) throw invalid('bad_amount', 'The amount must be more than nothing')
   const check = await foundCheck(ctx, checkId)
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
-  // Before a card is charged: the invoice could not be issued after.
-  if (check.buyerNeedsAddress) {
-    throw invalid('buyer_address_needed', 'Add the company address before taking the money')
-  }
+  assertInvoiceable(check)
   const free = check.openFils - (await reservedFils(ctx, checkId))
   // Cash rounded up to the coin may be a few fils more than is open.
   const { coinFils } = await tillSettings(ctx)
@@ -84,11 +88,14 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
   return {
     checkId,
     practice: check.practice,
+    buyer: check.buyer,
+    buyerAddressMissing: check.buyerAddressMissing,
     orderId: check.orderId,
     orderNumber: check.orderNumber,
     checkNumber: check.checkNumber,
     tableNames: check.tableNames,
     status: check.status,
+    lines: check.lines,
     totalFils: check.totalFils,
     openFils: check.openFils,
     reservedFils: reservedNow,

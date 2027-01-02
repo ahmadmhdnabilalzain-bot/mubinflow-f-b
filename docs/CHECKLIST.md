@@ -107,7 +107,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.5 | M | Re-open closed bill with audit | missing | docs/modules/ordering.md says it cannot | Only refund or credit note |
 | 7.3.6 | M | Pro-forma bill; reprints marked copy | done | web:pages/print/bill (no tax number, "not a tax invoice" in both languages); o.test 575; e2e ordering (split test) | Item names follow the screen language |
 | 7.3.7 | M | Tips on card and cash; adjust after authorisation | partly | pos/pay tip buttons; api:people/people.test.ts ~554 | No tip adjustment after the card is taken |
-| 7.3.8 | M | Full tax invoice with TRN, also after payment | done | bill-dialog "Invoice for a company"; web:features/tax/invoice-panel.tsx; tax.test.ts 112; e2e/tax.spec.ts 66 | After payment only from the back office, not the till |
+| 7.3.8 | M | Full tax invoice with TRN, also after payment | done | bill-dialog "Invoice for a company"; web:features/tax/invoice-panel.tsx; tax.test.ts 112; e2e/tax.spec.ts 66 | After payment only from the back office, not the till. Over AED 10,000 the till takes the company address before any money (payments/company-bill.test.ts; e2e/payments.spec.ts) |
 | 7.3.9 | M | Cash rounding | done | till settings coin; till.test 73 | |
 | 7.3.10 | S | Tip pooling by role or hours | done | web:pages/console/team/payroll/rules.tsx; api:people/domain/share.ts; people.test.ts ~554; domain/pay.test.ts 334 | "Role" is points per person |
 | 7.3.11 | S | House accounts, corporate credit, staff meals, owner, room | partly | pos/pay room/house/staff meal; till.test 417. On claude/segments: pos/room and console/hotel (hotel.test); meal accounts with company statement (console/canteen; counter.test) | No owner account; the till's house-account tender is still a free-text name |
@@ -389,7 +389,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.20.1 | M | Bilingual tax invoice and receipt, required fields, gapless numbers | partly | web:features/tax/receipt.tsx; tax/invoice.test.ts:77, 88; e2e/tax.spec.ts:10 | Modifier names print in English only; till cannot enter a buyer address (see Faults) |
+| 7.20.1 | M | Bilingual tax invoice and receipt, required fields, gapless numbers | partly | web:features/tax/receipt.tsx; tax/invoice.test.ts:77, 88; e2e/tax.spec.ts:10 | Modifier names print in English only |
 | 7.20.2 | M | Retention and export of records for the legal period | partly | append-only tables; invoice.test.ts:96; tax.test.ts:250; ledger export; deploy/backup.sh | No retention setting or legal hold (`RECORD_RETENTION` is never used); no full export on exit |
 | 7.20.3 | S | Fridge, freezer, cooking, delivery temperature logs, manual or sensor | done | compliance.test.ts:183, 325; purchasing.test.ts:88; e2e/compliance.spec.ts:27; /safety | Manual only, no sensors |
 | 7.20.4 | S | Opening, closing, cleaning checklists with photo and signature | done | e2e/compliance.spec.ts:52 (signature); people.test.ts:593 (photo); web:features/compliance/check-dialog.tsx | Two separate checklist systems: /safety signs, /team/tasks has no signature |

@@ -1,43 +1,14 @@
 import type { Allergen, Order, OrderLine, SellableItem } from '@mubinflow/contracts'
-import { Minus, Plus, TriangleAlert } from 'lucide-react'
-import { useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
+import { Minus, Plus } from 'lucide-react'
+import { useOptionsText, useQtyText } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { Badge } from '@/shared/ui'
-import { type BasketLine, conflictsOf, estimate } from './basket.ts'
+import { type BasketLine, estimate } from './basket.ts'
+import { Allergy, BasketDetails, Details } from './basket-details.tsx'
 
 const TONES = { held: 'neutral', new: 'info', preparing: 'warn', ready: 'good', served: 'neutral' } as const
-
-function Details({
-  line,
-}: {
-  line: { seat: number | null; course: number; note: string | null; leaveOut?: string[] }
-}) {
-  const t = useT('ordering')
-  const words = useFoodWords()
-  const parts = [
-    line.seat ? t('seat.number', { seat: line.seat }) : null,
-    line.course ? t(`course.${line.course}`) : null,
-    line.leaveOut?.length
-      ? t('line.leave_out', { what: line.leaveOut.map(words.tag).join(t('list_comma')) })
-      : null,
-    line.note,
-  ].filter(Boolean)
-  return parts.length ? <span className="block text-sm text-ink-soft">{parts.join(' · ')}</span> : null
-}
-
-function Allergy({ found }: { found: readonly Allergen[] }) {
-  const t = useT('ordering')
-  const words = useFoodWords()
-  if (found.length === 0) return null
-  return (
-    <span className="flex items-center gap-1 text-sm font-semibold text-danger">
-      <TriangleAlert className="size-4 shrink-0" aria-hidden />
-      {t('allergy.has', { allergens: words.allergens(found) })}
-    </span>
-  )
-}
 
 /** The order so far: what was sent, what a guest asks for, and what is about to be sent. */
 export function TicketPane({
@@ -76,13 +47,6 @@ export function TicketPane({
           <ul className="divide-y divide-line">
             {basket.map((line) => {
               const item = items.get(line.menuItemId)
-              const options = line.options.flatMap((c) => {
-                const o = item?.groups.flatMap((g) => g.options).find((x) => x.id === c.optionId)
-                return o && !o.isDefault ? [{ ...o, qty: c.qty }] : []
-              })
-              const dishes = (line.choices ?? [])
-                .map((c) => items.get(c.menuItemId))
-                .filter((d) => d !== undefined)
               return (
                 <li key={line.key} className="flex items-center gap-1 py-1">
                   <button
@@ -99,12 +63,7 @@ export function TicketPane({
                       </span>
                       <span className="num">{format.amount(estimate(line, items))}</span>
                     </span>
-                    {options.length > 0 && <span className="block text-sm">{optionsText(options)}</span>}
-                    {dishes.length > 0 && (
-                      <span className="block text-sm">{dishes.map(localName).join(t('list_comma'))}</span>
-                    )}
-                    <Details line={line} />
-                    <Allergy found={conflictsOf(line, items, allergies)} />
+                    <BasketDetails line={line} items={items} allergies={allergies} />
                   </button>
                   {item?.soldBy === 'portion' && (
                     <>

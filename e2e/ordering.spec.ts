@@ -31,7 +31,7 @@ async function staffScreen(owner: Page, browser: Browser, branchId: string) {
   await page.getByRole('button', { name: 'Sara' }).click()
   await page.keyboard.type('2468')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  await expect(page).toHaveURL(/\/pos$/)
   return page
 }
 
@@ -554,5 +554,40 @@ for (const lang of ['en', 'ar'] as const) {
         await expectGoodPage(page)
       }
     }
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`others are told of items typed and not sent, and nothing is lost (${lang})`, async ({
+    page,
+    browser,
+  }) => {
+    await venue(page)
+    // The other screen: signed in, with its own storage.
+    const context = await browser.newContext()
+    await context.addCookies(await page.context().cookies())
+    const other = await context.newPage()
+    if (lang === 'ar') await useArabic(other)
+    const note = lang === 'en' ? 'Huda: 2 items not sent' : 'Huda: صنفان لم يُرسلا'
+
+    await page.goto('/pos')
+    await table(page, 'T1').click()
+    await menuItem(page, 'Latte').click()
+    await menuItem(page, 'Latte').click()
+
+    await other.goto('/pos')
+    await expect(table(other, 'T1')).toContainText(note)
+    await expectGoodPage(other)
+    await table(other, 'T1').click()
+    await expect(other.getByRole('status').filter({ hasText: note })).toBeVisible()
+    await expectGoodPage(other)
+
+    // Still on the device it was typed on, which is not told about itself.
+    await page.reload()
+    await expect(page.getByRole('complementary')).toContainText('Latte')
+    await expect(page.getByText(/items? not sent,/)).toHaveCount(0)
+    await send(page).click()
+    await expect(other.getByRole('status').filter({ hasText: note })).toHaveCount(0)
+    await context.close()
   })
 }

@@ -48,6 +48,9 @@ test('an owner signs up, adds a waiter and the waiter signs in on a connected ti
   await expect(till.getByText('Wrong PIN.')).toBeVisible()
   await till.keyboard.type('2468')
   await till.keyboard.press('Enter')
+  // A waiter may take money, so a connected till shows them the till.
+  await expect(till).toHaveURL(/\/pos\/till$/)
+  await till.goto('/')
   await expect(till.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
   // A waiter has few pages and sees them all at once, without the office ones.
   await expect(till.getByRole('link', { name: 'Tables', exact: true })).toBeVisible()
@@ -208,3 +211,35 @@ test('a company that requires two-step sign-in leads a manager through setting i
   await manager.goto('/settings/people')
   await expect(manager.getByRole('heading', { name: 'People' })).toBeVisible()
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`signing in on a paired screen lands on that screen (${lang})`, async ({ page, browser }) => {
+    const { branchId } = await signUp(page)
+    const screens = [
+      { kind: 'till', role: 'cashier', lands: /\/pos\/till$/ },
+      { kind: 'waiter', role: 'waiter', lands: /\/pos$/ },
+      { kind: 'kitchen', role: 'kitchen', lands: /\/pos\/kitchen$/ },
+    ] as const
+    for (const [i, screen] of screens.entries()) {
+      const name = `${screen.role} ${i}`
+      const pin = `246${i}`
+      await api(page.request, identityApi.createUser, {
+        body: { name, pin, language: 'en', roles: [{ branchId, builtinRole: screen.role, roleId: null }] },
+      })
+      const { pairingCode } = await api(page.request, identityApi.createDevice, {
+        body: { name: screen.kind, kind: screen.kind },
+        branchId,
+      })
+      const device = await (await browser.newContext()).newPage()
+      if (lang === 'ar') await useArabic(device)
+      await device.goto('/device')
+      await device.getByLabel(lang === 'en' ? 'Pairing code' : 'رمز الربط').fill(pairingCode)
+      await device.getByRole('button', { name: lang === 'en' ? 'Connect' : 'ربط' }).click()
+      await device.getByRole('button', { name }).click()
+      await device.keyboard.type(pin)
+      await device.keyboard.press('Enter')
+      await expect(device).toHaveURL(screen.lands)
+      await device.context().close()
+    }
+  })
+}

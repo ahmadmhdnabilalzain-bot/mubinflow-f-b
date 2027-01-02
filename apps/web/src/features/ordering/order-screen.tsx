@@ -39,7 +39,9 @@ import { MenuPane } from './menu-pane.tsx'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
+import { useRefusalText } from './refusal.ts'
 import { TicketPane } from './ticket-pane.tsx'
+import { heldElsewhere, UnsentNote, useNoteUnsent } from './unsent.tsx'
 
 type Sheet = BasketLine & { isNew: boolean }
 
@@ -59,6 +61,8 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const dueText = useDueText()
   const toast = useToast()
   const errorText = useErrorText('ordering')
+  const refusalText = useRefusalText()
+  const [refusal, setRefusal] = useState<{ text: string; lines: BasketLine[] } | null>(null)
   const navigate = useNavigate()
   const basket = useBasket(order.id)
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
@@ -92,6 +96,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   useEffect(() => basket.setLines((all) => stillToSend(all, order.lines)), [order.lines, basket.setLines])
 
   const id = useIdQuestion(order)
+  const nothingHeld = useNoteUnsent(order.id, order.unsent, basket.lines, items)
   const put = (next: BasketLine) => id.ensure(ageAsked([next], items), () => setLast(basket.add(next)))
   /** Adds at once, unless the guest is allergic to something in it. */
   const addChecked = (item: SellableItem, next: BasketLine) => {
@@ -147,6 +152,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
   const sent = () => {
     basket.clear()
+    nothingHeld()
     setLast(null)
     setHold([])
     setRush(false)
@@ -172,7 +178,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       : basket.lines
     const onError = (e: unknown) => {
       if (id.ask(e, () => submit(hits))) return
-      if (!sendQuestion.ask(e, submit)) toast('error', errorText(e))
+      if (!sendQuestion.ask(e, submit)) setRefusal({ text: refusalText(e), lines: basket.lines })
     }
     // Only a yes about dishes that were on the order before covers those.
     const confirmAllergy = Boolean(hits?.some((h) => h.lineId))
@@ -333,6 +339,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           {t('guest.blocked')}
         </p>
       )}
+      {heldElsewhere(order.unsent).length > 0 && (
+        <p role="status" className="bg-warn-soft px-4 py-1 font-semibold">
+          <UnsentNote unsent={order.unsent} className="flex items-center gap-2" />
+        </p>
+      )}
       {order.dueAt && <p className="border-b border-line px-4 py-1 font-semibold">{dueText(order.dueAt)}</p>}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
@@ -447,6 +458,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       </div>
 
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
+        {refusal?.lines === basket.lines && (
+          <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
+            {refusal.text}
+          </p>
+        )}
         {open &&
           (held.length > 0 ||
             holdable.length > 0 ||
