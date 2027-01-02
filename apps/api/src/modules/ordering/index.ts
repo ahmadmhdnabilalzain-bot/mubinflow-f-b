@@ -94,6 +94,7 @@ export {
   ticketsForPrint,
 } from './application/kitchen.ts'
 export { removeLine, setPrice } from './application/lines.ts'
+export { abandonedAfterWaiting } from './application/lost.ts'
 export {
   addSettleGuard,
   assertMaySettle,

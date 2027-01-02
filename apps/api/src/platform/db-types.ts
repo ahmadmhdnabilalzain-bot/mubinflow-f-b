@@ -2728,6 +2728,19 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsOutage {
+  id: string
+  companyId: string
+  branchId: string
+  menuItemId: string
+  fromAt: string
+  toAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsReportSchedule {
   id: string
   companyId: string
@@ -8101,6 +8114,7 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.outage': InsightsOutage
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
