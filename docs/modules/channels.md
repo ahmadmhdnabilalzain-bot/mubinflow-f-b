@@ -59,3 +59,7 @@ From 1 January 2027 an order goes only to a rider whose permit is in date (`doma
 - The VAT return does not yet pick up the input VAT on commission that `payments.settled` books.
 - Driver location and route order: both need the phone to report where it is. Zones and delivery fees belong to the shop that takes the order.
 - Delivery of an app order by an own driver was tried only with typed orders and the test app.
+
+## Summer midday ban
+
+From 15 June to 15 September, 12:30 to 15:00, a rider gets no order unless the day they agreed to (this year) is on their file. A fleet of cars switches the rule off in the drivers page.

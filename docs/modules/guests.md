@@ -37,3 +37,9 @@
 - The id of a guest made from a phone number is derived from that number. It stays on an erased profile, so someone with the database could test a number against it.
 - A merge does not move points earned at a venue for the old profile after the merge was made.
 - Withdrawing allergy consent does not remove an allergy added on the other server while the two were apart.
+
+## Personal data (Federal Decree-Law 45/2021)
+
+- Marketing calls are written down before they are made: 09:00 to 18:00, once a day, two unanswered in seven days, never to a do-not-call number.
+- Settings, Personal data: retention periods (off until set), processing record, breach log, breach contact.
+- Retention forgets guest profiles and takes names off old bookings. Open: online orders, deliveries and inbox messages keep their names and numbers.
