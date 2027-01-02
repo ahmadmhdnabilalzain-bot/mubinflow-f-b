@@ -55,6 +55,7 @@ How bad: **M** money or money figures, **G** guest harmed (food not made, made t
 | 330 | G | An allergy on an app order is only small grey text | V6 |
 | 331 | G | An own-driver order with no address is accepted and never reaches the driver list | V6 |
 | 332 | L | Guest basket says a 7% fee "is added" when prices include it | V5 |
+| 369 | M L | Bills paid after the business day changes count as money one day and as sales the next | V8 |
 
 ## What confused a person who never saw the system (most common)
 
@@ -110,6 +111,10 @@ Steps are in the venue section named.
 | 366 | Profit says "making money" with food cost 0.00 and no recipes | V2, V1 |
 | 367 | Refund preview lists one payment method on three lines | V2 |
 | 368 | A different statement with the same day and paid total is refused as "already read" | V6 |
+| 370 | Double press makes two cloakroom tickets for one coat | V8 |
+| 371 | Double press makes two valet cars with one plate | V8 |
+| 372 | "Ask a manager on their phone" from a venue server never reaches a manager away from the venue | V9 |
+| 373 | The double-spent gift card notice shows braces and no amount | V9 |
 
 Numbers 334, 339 and 341 are not used.
 
