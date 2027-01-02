@@ -9,7 +9,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { keepUnanswered, sendingDone, sendingKey, takeUnanswered } from '../lib/sending-key.ts'
 import { useApprovalRequest } from './approval.ts'
 import { ApiError, type CallOptions, call, currentBranchId, pathOf } from './client.ts'
@@ -72,6 +72,9 @@ export function useAction<E extends Endpoint>(
 ): UseMutationResult<ResponseOf<E>, ApiError, CallOptions<E>> {
   const client = useQueryClient()
   const requestApproval = useApprovalRequest()
+  // A manager's yes that was not used up, because the server first asked for something to be done. It rolled the
+  // first try back, so the same yes still counts for the second: one question, asked before the money moves.
+  const yes = useRef<string | undefined>(undefined)
   return useMutation<ResponseOf<E>, ApiError, CallOptions<E>>({
     mutationFn: async (given) => {
       const { input, sending } = options.once
@@ -81,8 +84,10 @@ export function useAction<E extends Endpoint>(
         if (sending && !options.perTap) sendingDone(sending)
         return result
       }
+      const asked = yes.current ? { ...input, approvalToken: yes.current } : input
+      yes.current = undefined
       try {
-        return answered(await call(endpoint, input))
+        return answered(await call(endpoint, asked))
       } catch (error) {
         // A refusal is an answer; no answer, or a broken one, may have been done all the same.
         const unanswered = !(error instanceof ApiError) || error.status === 0 || error.status >= 500
@@ -98,7 +103,12 @@ export function useAction<E extends Endpoint>(
           body: input.body,
         })
         if (!approvalToken) throw error
-        return answered(await call(endpoint, { ...input, approvalToken }))
+        try {
+          return answered(await call(endpoint, { ...input, approvalToken }))
+        } catch (again) {
+          if (again instanceof ApiError && again.code === 'give_back_on_terminal') yes.current = approvalToken
+          throw again
+        }
       }
     },
     onSuccess: async (result) => {

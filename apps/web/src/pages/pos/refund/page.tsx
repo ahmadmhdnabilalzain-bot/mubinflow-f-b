@@ -143,7 +143,10 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
                   className="flex min-h-14 items-center justify-between gap-2 rounded-control border border-line bg-surface px-3"
                 >
                   <CheckboxField
-                    label={`${format.number(left / 1_000)} × ${localName(line)}`}
+                    // With what it cost, so that the happy hour's drink and the full price one are told apart.
+                    label={`${format.number(left / 1_000)} × ${localName(line)} · ${format.money(
+                      Math.round((line.amountFils * left) / line.qty),
+                    )}`}
                     checked={qty > 0}
                     onChange={(on) => choose(line.lineId, on ? left : 0)}
                   />

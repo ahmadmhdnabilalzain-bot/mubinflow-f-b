@@ -37,6 +37,17 @@ export function ApprovalProvider({ children }: { children: ReactNode }) {
     setAsked(null)
     answerWith(token)
   }
+  // The device's Back button leaves the screen that asked, so it also takes the question back: nothing is done
+  // behind a screen that is no longer there to say what to do next.
+  useEffect(() => {
+    if (!permission) return
+    const leave = () => {
+      setAsked(null)
+      answerWith(null)
+    }
+    window.addEventListener('popstate', leave)
+    return () => window.removeEventListener('popstate', leave)
+  }, [permission, answerWith])
   const askElsewhere = async () => {
     const action = refused.current
     if (!permission || !action) return

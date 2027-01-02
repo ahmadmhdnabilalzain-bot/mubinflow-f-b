@@ -167,3 +167,17 @@ Audit 3 faults 10, 11, 25 and 26 are in stage-5 through commit `b0728db3`; audit
 Fault of my own, found by the full browser run and fixed: typing anywhere on the order screen went to the dish search, so a scanned scale label no longer added its dish (`devices.spec.ts`, both label tests).
 
 "Bills" in the last request is the Till page, where bills wait for money. Seconds were measured by a script, so they show what the screens allow, not how fast a person is. No real scanner was used.
+
+## Played days (claude/x-play)
+
+| Play | What changed | Proof |
+| --- | --- | --- |
+| 300 | A new record already on its way is not asked for again; the counter is locked from the first press | `double-tap.spec.ts` at 0, 80 and 200 ms |
+| (the other side) | A drink or round tapped twice is two; before, the bar poured one | `real-taps.spec.ts` |
+| 314 | "Open shift" waits a moment where "Close shift" was just pressed | `double-tap.spec.ts` |
+| 301, 316 | Offline: cash and "Send" are kept on the device, listed and sent later; every other change fails aloud | `offline-till.spec.ts` |
+| 302 | "Bills to pay" lists only what is owed | `bills-to-pay.spec.ts` |
+| 340, 323 | Closing lists unpaid bills; the drawer goes only to people who take money here | `bills-to-pay.spec.ts`, `closing.test.ts` |
+| 319, 320, 321 | Prices on refund lines, one PIN, Back closes the PIN box | `refund-till.spec.ts` |
+
+Not covered: opening a new table or counter sale while offline says there is no connection and keeps nothing. Unpaid bills at closing are a warning on the screen; the server does not refuse. No real touch screen or scanner was used.
