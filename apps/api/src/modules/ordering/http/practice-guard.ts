@@ -19,7 +19,7 @@ export const lookOnlyWhilePractising = (
         ? handler
         : async (ctx, input) => {
             if (await isPractising(ctx)) {
-              throw conflict('practice_not_here', 'Not in practise mode. End practising first')
+              throw conflict('practice_not_here', 'Not in practice mode. End practising first')
             }
             return handler(ctx, input)
           },

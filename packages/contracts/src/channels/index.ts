@@ -374,6 +374,30 @@ export const ProfitRow = z.object({
 })
 export type ProfitRow = z.infer<typeof ProfitRow>
 
+export const DishProfitRow = z.object({
+  appId: Id,
+  appName: z.string(),
+  menuItemId: Id.nullable(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** In milli-units: 2000 is two portions. */
+  qty: z.int(),
+  orders: z.int(),
+  /** Orders on no payout file yet: their commission is worked out from the contract. */
+  estimatedOrders: z.int(),
+  salesFils: z.int(),
+  /** The restaurant's own discounts, already off the sales. */
+  offersFils: z.int(),
+  commissionFils: z.int(),
+  /** Refunds, promotions and charges the app took beyond the commission, as its files showed. */
+  deductionsFils: z.int(),
+  packagingFils: z.int(),
+  foodFils: z.int(),
+  profitFils: z.int(),
+  costIncomplete: z.boolean(),
+})
+export type DishProfitRow = z.infer<typeof DishProfitRow>
+
 export const AdSpend = z.object({
   id: Id,
   appId: Id,
@@ -944,6 +968,16 @@ export const channelsApi = {
     only: 'cloud',
     query: z.object({ from: IsoDate, to: IsoDate }),
     response: z.array(ProfitRow),
+  }),
+
+  dishProfit: endpoint({
+    method: 'GET',
+    path: '/channels/profit/dishes',
+    summary: 'What each dish leaves on each delivery app',
+    access: 'channels.money',
+    only: 'cloud',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: z.array(DishProfitRow),
   }),
 
   deliveries: endpoint({

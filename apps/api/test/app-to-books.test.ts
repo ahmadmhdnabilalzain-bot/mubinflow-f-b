@@ -174,3 +174,31 @@ it('shows what the app leaves after commission, packaging and food', async () =>
     (profit?.salesFils ?? 0) - (profit?.commissionFils ?? 0) - 450 - (profit?.foodFils ?? 0),
   )
 })
+
+it('shows what each dish leaves, adding up to what the app leaves', async () => {
+  const days = { from: '2027-01-01', to: '2027-01-31' }
+  const [app] = await company.owner.call(channelsApi.profit, { query: days })
+  const dishes = await company.owner.call(channelsApi.dishProfit, { query: days })
+  const sum = (key: 'salesFils' | 'commissionFils' | 'packagingFils' | 'foodFils' | 'deductionsFils') =>
+    dishes.reduce((s, d) => s + d[key], 0)
+  // The same sales and, from the payout files, the same commission: the accepted thirty per cent included.
+  expect(sum('salesFils')).toBe(app?.salesFils)
+  expect(sum('commissionFils')).toBe(app?.commissionFils)
+  expect(sum('deductionsFils')).toBe(0)
+  // A4 was refunded after it was made: no sale, but its food and box are counted here.
+  expect(sum('packagingFils')).toBe((app?.packagingFils ?? 0) + 150)
+  expect(sum('foodFils')).toBeGreaterThanOrEqual(app?.foodFils ?? 0)
+  expect(dishes.every((d) => d.estimatedOrders === 0)).toBe(true)
+  // Worst first.
+  expect(dishes.map((d) => d.profitFils)).toEqual([...dishes.map((d) => d.profitFils)].sort((a, b) => a - b))
+})
+
+it('says when a commission comes from the contract, with no payout file yet', async () => {
+  await sell('A5', [margherita(menu)])
+  const dishes = await company.owner.call(channelsApi.dishProfit, {
+    query: { from: '2027-01-01', to: '2027-01-31' },
+  })
+  const pizza = dishes.find((d) => d.menuItemId === menu.items.margherita)
+  expect(pizza?.estimatedOrders).toBe(1)
+  expect(pizza?.commissionFils).toBeGreaterThan(0)
+})

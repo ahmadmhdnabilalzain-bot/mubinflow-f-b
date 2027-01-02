@@ -206,7 +206,9 @@ function Start({
   const bills = useBills()
   const [deposit, setDeposit] = useState<number | null>(suggested || null)
   const [method, setMethod] = useState<'cash' | 'card'>('cash')
-  const start = useAction(nightlifeApi.startShisha, { refreshes: REFRESH, onDone: onClose })
+  // One number for one dialog: sent again, the deposit is taken once.
+  const [paymentId] = useState(newId)
+  const start = useAction(nightlifeApi.startShisha, { refreshes: REFRESH, once: true, onDone: onClose })
   return (
     <Dialog
       open
@@ -226,7 +228,7 @@ function Start({
                   seats: Number(seats),
                   ageChecked: aged,
                   orderId: orderId || null,
-                  deposit: deposit ? { paymentId: newId(), amountFils: deposit, method } : null,
+                  deposit: deposit ? { paymentId, amountFils: deposit, method } : null,
                 },
               },
               { onError: (e) => toast('error', errorText(e)) },

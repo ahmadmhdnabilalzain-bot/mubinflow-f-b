@@ -7,7 +7,7 @@ import { useVenueLink } from '@/entities/server'
 import { Can, useSession } from '@/entities/session'
 import { IngredientForm } from '@/features/stock/ingredient-form'
 import { RecipeEditor } from '@/features/stock/recipe-editor'
-import { QtyField, useUnits } from '@/features/stock/units'
+import { QtyField, unitPrice, useUnits } from '@/features/stock/units'
 import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -33,9 +33,6 @@ import {
 } from '@/shared/ui'
 
 /** Cost of one unit people think in: per kg, per litre or per piece. */
-const unitPrice = (micro: number, baseUnit: StockRow['baseUnit']) =>
-  Math.round(micro / (baseUnit === 'pc' ? 10_000 : 10))
-
 export default function StockPage() {
   const t = useT('stock')
   const name = useLocalName()
