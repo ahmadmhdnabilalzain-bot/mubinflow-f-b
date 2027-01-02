@@ -249,6 +249,8 @@ describe('payouts', () => {
         },
       })
     await expect(record(bill.totalFils)).rejects.toMatchObject({ code: 'payout_mismatch' })
+    // The ledger reads which account the money waits in from the payment it has booked.
+    await t.drainEvents()
     await record(bill.totalFils - 105)
     await expect(record(bill.totalFils - 105)).rejects.toMatchObject({ code: 'already_paid_out' })
     expect(await owner().call(paymentsApi.settlements)).toMatchObject([
