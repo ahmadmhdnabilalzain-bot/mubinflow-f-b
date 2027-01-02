@@ -136,6 +136,12 @@ export function TicketCard({
                     })}
                   </span>
                 )}
+                {line.startAfterMinutes !== null &&
+                  !line.ready &&
+                  !line.cancelled &&
+                  ticket.state !== 'held' && (
+                    <StartWhen ticket={ticket} after={line.startAfterMinutes} now={now} />
+                  )}
                 <span className="block text-sm text-ink-soft">
                   {[line.seat && t('seat.number', { seat: line.seat }), line.setName]
                     .filter(Boolean)
@@ -175,5 +181,27 @@ export function TicketCard({
         </button>
       )}
     </article>
+  )
+}
+
+/** When to start one dish so that it is ready with the rest of its ticket. */
+function StartWhen({ ticket, after, now }: { ticket: Ticket; after: number; now: number }) {
+  const t = useT('ordering')
+  if (!ticket.startedAt) {
+    return (
+      <span className="block text-lg font-semibold">
+        {after === 0 ? t('kds.start_first') : t('kds.start_after', { count: after })}
+      </span>
+    )
+  }
+  // The screen's clock moves in steps, so it may still be a moment before the start.
+  const started = Date.parse(ticket.startedAt)
+  const left = Math.ceil((started + after * 60_000 - Math.max(now, started)) / 60_000)
+  return left > 0 ? (
+    <span className="block text-lg font-semibold">{t('kds.start_in', { count: left })}</span>
+  ) : (
+    <span className="mt-1 inline-block rounded-control bg-warn-soft px-2 text-lg font-bold">
+      {t('kds.start_now')}
+    </span>
   )
 }

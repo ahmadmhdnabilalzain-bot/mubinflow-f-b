@@ -694,5 +694,20 @@
   "kds.allergens": "يحتوي على:",
   "unit.g": "غ",
   "unit.ml": "مل",
-  "unit.pc": "حبة"
+  "unit.pc": "حبة",
+  "rules.cook_together": "توقيت الأطباق لتجهز الطلبية معًا",
+  "kds.start_first": "ابدأ به أولًا",
+  "kds.start_now": "ابدأ الآن",
+  "kds.start_after_zero": "يبدأ مع الأول",
+  "kds.start_after_one": "يبدأ بعد الأول بدقيقة",
+  "kds.start_after_two": "يبدأ بعد الأول بدقيقتين",
+  "kds.start_after_few": "يبدأ بعد الأول بـ {count} دقائق",
+  "kds.start_after_many": "يبدأ بعد الأول بـ {count} دقيقة",
+  "kds.start_after_other": "يبدأ بعد الأول بـ {count} دقيقة",
+  "kds.start_in_zero": "ابدأ الآن",
+  "kds.start_in_one": "ابدأ بعد دقيقة",
+  "kds.start_in_two": "ابدأ بعد دقيقتين",
+  "kds.start_in_few": "ابدأ بعد {count} دقائق",
+  "kds.start_in_many": "ابدأ بعد {count} دقيقة",
+  "kds.start_in_other": "ابدأ بعد {count} دقيقة"
 }

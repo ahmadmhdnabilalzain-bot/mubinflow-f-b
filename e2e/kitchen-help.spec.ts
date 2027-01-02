@@ -1,4 +1,4 @@
-import { orderingApi, stockApi } from '@mubinflow/contracts'
+import { catalogApi, orderingApi, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
@@ -66,3 +66,51 @@ test('the recipe card reads in Arabic', async ({ page }) => {
   await expect(page.getByRole('dialog').getByText('حبوب القهوة')).toBeVisible()
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the cook is told when to start each dish of a ticket (${lang})`, async ({ page }) => {
+    const company = await signUp(page)
+    const { menu, tables } = await stockVenue(company)
+    const branchId = company.branchId
+    for (const [id, prepMinutes] of [
+      [menu.items.steak, 18],
+      [menu.items.margherita, 12],
+    ] as const) {
+      const { id: _, ...item } = await api(page.request, catalogApi.getItem, { params: { id } })
+      await api(page.request, catalogApi.updateItem, {
+        params: { id },
+        body: { ...item, prepMinutes } as never,
+      })
+    }
+    const now = await api(page.request, orderingApi.settings, { branchId })
+    await api(page.request, orderingApi.saveSettings, { body: { ...now, cookTogether: true }, branchId })
+    const order = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1] },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: {
+        send: true,
+        holdCourses: [],
+        lines: [
+          { menuItemId: menu.items.steak, qty: 250_000 },
+          { menuItemId: menu.items.margherita, qty: 1_000 },
+        ],
+      },
+      branchId,
+    })
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/kitchen')
+    const ar = lang === 'ar'
+    await expect(page.getByText(ar ? 'ابدأ به أولًا' : 'Start first')).toBeVisible()
+    await expect(
+      page.getByText(ar ? 'يبدأ بعد الأول بـ 6 دقائق' : 'Start 6 minutes after the first'),
+    ).toBeVisible()
+    await page.getByRole('button', { name: ar ? 'ابدأ' : 'Start', exact: true }).click()
+    await expect(page.getByText(ar ? 'ابدأ الآن' : 'Start now')).toBeVisible()
+    await expect(page.getByText(ar ? 'ابدأ بعد 6 دقائق' : 'Start in 6 minutes')).toBeVisible()
+    await expectGoodPage(page)
+    await page.screenshot({ path: `.data/shots/cook-${lang}.png` })
+  })
+}

@@ -29,6 +29,7 @@ Each is off until a branch switches it on under Settings, Order rules.
 | Part | Rule |
 | --- | --- |
 | Recipe card | One tap beside a dish on a ticket. One portion (or the weight sold) as it was ordered: sizes, extras, swaps and things left out counted by stock's own rule (`recipeAsOrdered`), prepared items named as they are, packaging not listed, no cost. Steps are the lines of the recipe's method. The ticket's allergy warning stays on top. |
+| Cooking together | Each dish of a ticket says when to start it: the longest first, the others by the difference in the items' preparation minutes, counted from when the ticket is started (`ticket.started_at`). Dishes without a time are left to the cook. Only within one ticket: two stations are not lined up. |
 
 ## Guests' phones
 

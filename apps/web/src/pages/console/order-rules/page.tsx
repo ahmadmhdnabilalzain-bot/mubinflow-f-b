@@ -85,6 +85,7 @@ function Limits({ current }: { current: OrderingSettings }) {
     lead: String(current.releaseLeadMinutes),
     accept: current.acceptGuestOrders,
     recipeCards: current.recipeCards,
+    cookTogether: current.cookTogether,
   })
   const number = (key: 'staff' | 'manager' | 'late' | 'table' | 'lead', label: string, hint: string) => (
     <TextField
@@ -111,6 +112,7 @@ function Limits({ current }: { current: OrderingSettings }) {
               releaseLeadMinutes: Number(form.lead),
               acceptGuestOrders: form.accept,
               recipeCards: form.recipeCards,
+              cookTogether: form.cookTogether,
             },
           })
         }}
@@ -136,6 +138,11 @@ function Limits({ current }: { current: OrderingSettings }) {
           label={t('rules.recipe_cards')}
           checked={form.recipeCards}
           onChange={(recipeCards) => setForm({ ...form, recipeCards })}
+        />
+        <Toggle
+          label={t('rules.cook_together')}
+          checked={form.cookTogether}
+          onChange={(cookTogether) => setForm({ ...form, cookTogether })}
         />
         <div>
           <Button type="submit" busy={save.isPending}>

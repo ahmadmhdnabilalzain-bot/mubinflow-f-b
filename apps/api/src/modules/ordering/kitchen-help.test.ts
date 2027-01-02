@@ -1,4 +1,4 @@
-import { orderingApi, stockApi } from '@mubinflow/contracts'
+import { catalogApi, orderingApi, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { seedTables } from '../../../test/floor-fixture.ts'
@@ -113,5 +113,40 @@ describe('the recipe card', () => {
     expect((await card(line)).ingredients).toEqual([])
     await expect(card(line, waiter)).rejects.toMatchObject({ status: 403 })
     await expect(card(newId())).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('cooking so that a ticket is ready together', () => {
+  const times = async (id: string, prepMinutes: number) => {
+    const { id: _, ...item } = await company.owner.call(catalogApi.getItem, { params: { id } })
+    await company.owner.call(catalogApi.updateItem, {
+      params: { id },
+      body: { ...item, prepMinutes } as never,
+    })
+  }
+  const of = (tickets: Awaited<ReturnType<typeof send>>['tickets']) =>
+    Object.fromEntries(tickets.flatMap((k) => k.lines).map((l) => [l.name, l.startAfterMinutes]))
+
+  it('says nothing until the branch asks for it', async () => {
+    await times(menu.items.steak, 18)
+    await times(menu.items.margherita, 12)
+    const { tickets } = await send(tables.T3, [
+      { menuItemId: menu.items.steak, qty: 1 },
+      { menuItemId: menu.items.margherita, qty: 1 },
+    ])
+    expect(Object.values(of(tickets))).toEqual([null, null])
+  })
+
+  it('has the longest started first, and counts from when the kitchen starts', async () => {
+    await settings({ cookTogether: true })
+    const board = await kitchen.call(orderingApi.kitchen, { query: {} })
+    const ticket = board.tickets.find((k) => k.lines.length === 2)
+    expect(of(ticket ? [ticket] : [])).toEqual({ 'Steak by weight': 0, Margherita: 6 })
+    expect(ticket?.startedAt).toBeNull()
+    await kitchen.call(orderingApi.bumpTicket, { params: { id: ticket?.id ?? '' }, body: { from: 'new' } })
+    const started = (await kitchen.call(orderingApi.kitchen, { query: {} })).tickets.find(
+      (k) => k.id === ticket?.id,
+    )
+    expect(started?.startedAt).toBe(t.clock.now().toISOString())
   })
 })

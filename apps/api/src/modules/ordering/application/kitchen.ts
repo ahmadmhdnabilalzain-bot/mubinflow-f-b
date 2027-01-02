@@ -14,7 +14,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
-import { dueBy, nextState, stationFor } from '../domain/kitchen.ts'
+import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { assertIdChecked } from './id-check.ts'
 import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
@@ -392,7 +392,7 @@ export async function bumpTicket(
     .updateTable('ordering.ticket')
     .set({
       state: to,
-      ...(to === 'preparing' ? { startedBy: ctx.actor.name } : {}),
+      ...(to === 'preparing' ? { startedBy: ctx.actor.name, startedAt: ticket.startedAt ?? now } : {}),
       ...(to === 'ready' ? { readyAt: now } : {}),
       ...(to === 'served' ? { servedAt: now } : {}),
     })
@@ -433,7 +433,7 @@ export async function bumpLine(ctx: Ctx, ticketLineId: string, ready: boolean): 
   const state = waiting ? 'preparing' : 'ready'
   await ctx.tx
     .updateTable('ordering.ticket')
-    .set({ state, readyAt: waiting ? null : (ticket.readyAt ?? now) })
+    .set({ state, readyAt: waiting ? null : (ticket.readyAt ?? now), startedAt: ticket.startedAt ?? now })
     .where('id', '=', ticket.id)
     .execute()
   if (ready) await announceReady(ctx, order, [found.lineId])
@@ -517,6 +517,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       'l.allergens',
       'l.allergyConflicts',
       'l.allergyConfirmedBy',
+      'l.prepMinutes',
+      'l.parts',
     ])
     .where('t.ticketId', 'in', ticketIds)
     .orderBy('t.position')
@@ -524,7 +526,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     .execute()
   const stations = await listStations(ctx)
   const names = await tableNames(ctx)
-  const { lateAfterMinutes } = await readSettings(ctx)
+  const { lateAfterMinutes, cookTogether } = await readSettings(ctx)
   const allergies = new Map<string, Ticket['allergies']>()
   for (const order of orders) {
     allergies.set(order.id, await allergiesOf(ctx, order))
@@ -549,6 +551,18 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
     const own = lines.filter((l) => l.ticketId === id)
     const warnings = warningsOf(known, own)
     const unseen = own.every((l) => l.cancelledAt) ? [] : warnings
+    // A dish of a set menu has its own cooking time.
+    const delays = cookTogether
+      ? startDelays(
+          own.map((l) => {
+            if (l.cancelledAt) return null
+            const part = l.setName
+              ? partsOf(l as unknown as LineRow).find((p) => p.name === l.name)
+              : undefined
+            return (part ? part.prepMinutes : l.prepMinutes) ?? null
+          }),
+        )
+      : []
     return {
       id: ticket.id,
       orderId: order.id,
@@ -578,9 +592,10 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       firedAt: ticket.firedAt,
       releaseAt: ticket.releaseAt,
       readyAt: ticket.readyAt,
+      startedAt: ticket.startedAt,
       dueBy: ticket.firedAt ? dueBy(ticket.firedAt, ticket.prepMinutes, lateAfterMinutes) : null,
       lines: own.map(
-        (l): TicketLine => ({
+        (l, index): TicketLine => ({
           id: l.id,
           name: l.name,
           nameAr: l.nameAr,
@@ -598,6 +613,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
           allergyConfirmedBy: l.allergyConfirmedBy,
           ready: l.readyAt !== null,
           cancelled: l.cancelledAt !== null,
+          startAfterMinutes: delays[index] ?? null,
         }),
       ),
     }

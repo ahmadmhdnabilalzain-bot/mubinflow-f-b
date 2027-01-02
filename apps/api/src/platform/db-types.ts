@@ -3234,6 +3234,7 @@ export interface OrderingTicket {
   rowNode: string | null
   allergySeen: Generated<string[]>
   allergySeenBy: string | null
+  startedAt: string | null
 }
 
 export interface OrderingTicketLine {

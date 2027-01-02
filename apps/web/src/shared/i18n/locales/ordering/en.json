@@ -694,5 +694,12 @@
   "kds.allergens": "Contains:",
   "unit.g": "g",
   "unit.ml": "ml",
-  "unit.pc": "pc"
+  "unit.pc": "pc",
+  "rules.cook_together": "Time dishes so that a ticket is ready together",
+  "kds.start_first": "Start first",
+  "kds.start_now": "Start now",
+  "kds.start_after_one": "Start {count} minute after the first",
+  "kds.start_after_other": "Start {count} minutes after the first",
+  "kds.start_in_one": "Start in {count} minute",
+  "kds.start_in_other": "Start in {count} minutes"
 }

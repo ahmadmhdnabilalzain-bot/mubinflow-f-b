@@ -367,6 +367,8 @@ export const OrderingSettings = z.object({
   releaseLeadMinutes: z.int().min(0).max(1_440),
   /** The kitchen screen opens a recipe card for each dish. */
   recipeCards: z.boolean().default(false),
+  /** The kitchen screen says when to start each dish of a ticket, so that they are ready together. */
+  cookTogether: z.boolean().default(false),
 })
 export type OrderingSettings = z.infer<typeof OrderingSettings>
 
@@ -386,6 +388,8 @@ export const TicketLine = z.object({
   allergyConfirmedBy: z.string().nullable(),
   ready: z.boolean(),
   cancelled: z.boolean(),
+  /** Minutes after the ticket is started at which to start this dish. Only when dishes are timed together. */
+  startAfterMinutes: z.int().nullable().default(null),
 })
 export type TicketLine = z.infer<typeof TicketLine>
 
@@ -417,6 +421,7 @@ export const Ticket = z.object({
   firedAt: IsoDateTime.nullable(),
   releaseAt: IsoDateTime.nullable(),
   readyAt: IsoDateTime.nullable(),
+  startedAt: IsoDateTime.nullable().default(null),
   /** Late once the clock passes this. */
   dueBy: IsoDateTime.nullable(),
   lines: z.array(TicketLine),
