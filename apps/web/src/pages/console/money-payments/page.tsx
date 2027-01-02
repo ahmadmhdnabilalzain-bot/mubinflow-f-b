@@ -49,7 +49,7 @@ export default function PaymentsPage() {
               fileName={`payments-${from}-${to}`}
               rows={rows}
               columns={[
-                { header: t('list.when'), value: (r) => format.dateTime(r.takenAt) },
+                { header: t('list.when'), kind: 'datetime', value: (r) => r.takenAt },
                 { header: t('list.what'), value: kind },
                 { header: t('list.how'), value: (r) => t(`method.${r.method}`) },
                 { header: t('list.about'), value: about },

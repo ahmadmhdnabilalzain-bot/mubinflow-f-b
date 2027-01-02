@@ -73,6 +73,7 @@
   "errors.other_branch": "This server only works for its own branch. Open the other branch in the cloud.",
   "errors.cloud_only": "This is done in the cloud. Open MubinFlow at its cloud address.",
   "validation.required": "This is needed.",
+  "validation.name_needed": "Give a name, in Arabic or in English.",
   "validation.choose_one": "Choose at least one.",
   "validation.min_length_one": "At least {count} character.",
   "validation.min_length_other": "At least {count} characters.",
@@ -147,5 +148,9 @@
   "connector.kept": "One is saved. Leave empty to keep it.",
   "paper_head.trn": "TRN: {trn}",
   "paper_head.period": "Period: {from} to {to}",
-  "paper_head.printed": "Printed on {date}"
+  "paper_head.printed": "Printed on {date}",
+  "errors.connect_in_cloud": "Connect the app from the cloud, not from the venue computer.",
+  "errors.connection_incomplete": "Fill in everything this company asks for.",
+  "errors.courier_partner_only": "This company connects only its partners. Book in its own app.",
+  "errors.courier_no_answer": "The courier company did not accept this. Try again or use a driver."
 }

@@ -91,6 +91,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/setup',
   '/integrations',
   '/library',
+  // Which model, whose key and the monthly limit: what it costs is held by that limit, whatever the plan.
+  '/ai',
   '/upkeep',
   // A quotation already sent stays readable: sending it was behind a plan.
   '/public/segments/quote',
@@ -221,6 +223,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/table-cards',
   'reset-password',
   'settings/activity',
+  'settings/ai',
   'settings/charges',
   'settings/company',
   'settings/devices',

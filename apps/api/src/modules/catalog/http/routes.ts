@@ -29,6 +29,7 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.translations, (ctx, { query }) => translated.translations(ctx, query.lang))
   implement(api.saveTranslations, (ctx, { body }) => translated.saveTranslations(ctx, body))
   implement(api.draftTranslations, (ctx, { body }) => translated.draftTranslations(ctx, body.lang))
+  implement(api.translationJob, (ctx, { params }) => translated.translationJob(ctx, params.id))
   implement(api.approveTranslations, (ctx, { body }) => translated.approveTranslations(ctx, body))
   implement(api.sellableMenu, (ctx, { query }) => sellableMenu(ctx, query))
 
