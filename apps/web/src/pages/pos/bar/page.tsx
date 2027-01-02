@@ -1,0 +1,648 @@
+import {
+  catalogApi,
+  floorApi,
+  nightlifeApi,
+  type OrderLine,
+  orderingApi,
+  type Tab,
+} from '@mubinflow/contracts'
+import { Moon, Sun } from 'lucide-react'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  EmptyState,
+  IconButton,
+  LinkButton,
+  MoneyField,
+  QueryView,
+  SelectField,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+const REFRESH = [nightlifeApi.tabs, orderingApi.order, nightlifeApi.compLeft]
+const THEME_KEY = 'mf.bar.theme'
+
+export default function BarPage() {
+  const t = useT('nightlife')
+  const [night, setNight] = useState(() => localStorage.getItem(THEME_KEY) !== 'day')
+  const flip = () => {
+    localStorage.setItem(THEME_KEY, night ? 'day' : 'night')
+    setNight(!night)
+  }
+  const tabs = useApi(nightlifeApi.tabs, { live: ['nightlife', 'ordering'] })
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [opening, setOpening] = useState(false)
+  return (
+    <div data-theme={night ? 'night' : 'day'} className="flex h-full flex-col bg-canvas">
+      <NightHeader title={t('bar.title')}>
+        <IconButton size="lg" label={night ? t('bar.light') : t('bar.dark')} onClick={flip}>
+          {night ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
+        </IconButton>
+      </NightHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <QueryView query={tabs}>
+          {(all) => {
+            const current = all.find((x) => x.id === chosen) ?? null
+            return (
+              <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
+                <div className="grid content-start gap-2">
+                  <Button size="lg" onClick={() => setOpening(true)}>
+                    {t('bar.new')}
+                  </Button>
+                  {all.length === 0 && <EmptyState title={t('bar.empty')} body={t('bar.empty_hint')} />}
+                  <ul className="grid gap-2">
+                    {all.map((tab) => (
+                      <li key={tab.id}>
+                        <TabTile tab={tab} on={tab.id === current?.id} onClick={() => setChosen(tab.id)} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                {current ? (
+                  <OpenTab key={current.id} tab={current} />
+                ) : (
+                  all.length > 0 && <p className="text-ink-soft">{t('bar.choose')}</p>
+                )}
+              </div>
+            )
+          }}
+        </QueryView>
+      </div>
+      {opening && (
+        <NewTab
+          onClose={() => setOpening(false)}
+          onDone={(id) => {
+            setChosen(id)
+            setOpening(false)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function TabTile({ tab, on, onClick }: { tab: Tab; on: boolean; onClick: () => void }) {
+  const t = useT('nightlife')
+  const format = useFormat()
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cx(
+        'min-h-16 w-full rounded-card border p-3 text-start',
+        on ? 'border-brand bg-brand-soft' : 'border-line bg-surface hover:bg-sunken',
+      )}
+    >
+      <span className="flex justify-between gap-2">
+        <span className="font-semibold">{tab.name}</span>
+        <span className="num">{format.money(tab.totalFils)}</span>
+      </span>
+      <span className="block text-sm text-ink-soft">
+        {tab.tableNames.join(', ') || t('bar.no_table')}
+        {tab.holdState === 'held' ? ` · ${t('bar.hold', { amount: format.money(tab.holdFils) })}` : ''}
+      </span>
+      {tab.overHold && <span className="block text-sm font-medium text-warn">{t('bar.over_hold')}</span>}
+      {tab.status === 'walked_out' && (
+        <span className="block text-sm font-medium text-danger">
+          {t('bar.walked_out', { amount: format.money(tab.walkoutFils) })}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function useTables() {
+  return useApi(floorApi.listTables)
+}
+
+function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string) => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const tables = useTables()
+  const [name, setName] = useState('')
+  const [tableId, setTableId] = useState('')
+  const [hold, setHold] = useState<number | null>(null)
+  const [code, setCode] = useState('')
+  const open = useAction(nightlifeApi.openTab, { refreshes: REFRESH, onDone: (r) => onDone(r.id) })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('bar.new')}
+      footer={
+        <Button
+          size="lg"
+          busy={open.isPending}
+          disabled={!name.trim() && !tableId}
+          onClick={() =>
+            open.mutate(
+              {
+                body: {
+                  name,
+                  tableId: tableId || null,
+                  card: hold ? { amountFils: hold, approvalCode: code } : null,
+                },
+              },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('bar.open')}
+        </Button>
+      }
+    >
+      <div className="grid gap-3">
+        <TextField label={t('bar.name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        <SelectField
+          label={t('bar.table')}
+          value={tableId}
+          onChange={(e) => setTableId(e.target.value)}
+          options={[
+            { value: '', label: t('bar.no_table') },
+            ...(tables.data ?? []).map((x) => ({ value: x.id, label: x.name })),
+          ]}
+        />
+        <MoneyField label={t('bar.hold_amount')} value={hold} onChange={setHold} />
+        {hold ? (
+          <TextField
+            label={t('bar.approval')}
+            value={code}
+            dir="ltr"
+            onChange={(e) => setCode(e.target.value)}
+          />
+        ) : null}
+      </div>
+    </Dialog>
+  )
+}
+
+type Ask = 'move' | 'hold' | 'credit' | 'walkout' | 'writeoff' | 'tokens' | null
+
+function OpenTab({ tab }: { tab: Tab }) {
+  const t = useT('nightlife')
+  const format = useFormat()
+  const localName = useLocalName()
+  const toast = useToast()
+  const errorText = useErrorText('nightlife')
+  const { can } = useSession()
+  const order = useApi(orderingApi.order, { params: { id: tab.orderId }, live: ['ordering'] })
+  const [ask, setAsk] = useState<Ask>(null)
+  const [picked, setPicked] = useState<OrderLine | null>(null)
+  const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
+  const act = { refreshes: REFRESH }
+  const drink = useAction(nightlifeApi.addDrink, act)
+  const repeat = useAction(nightlifeApi.repeatRound, act)
+  const release = useAction(nightlifeApi.releaseHold, act)
+  const open = tab.status === 'open'
+  const toPay = order.data?.checks.find((c) => c.status === 'open')
+  const lines = (order.data?.lines ?? []).filter((l) => l.state === 'sent' || l.state === 'draft')
+  const params = { id: tab.id }
+
+  return (
+    <div className="grid content-start gap-3">
+      <div className="rounded-card border border-line bg-surface p-3">
+        <h2 className="text-lg font-semibold">{tab.name}</h2>
+        <p className="text-ink-soft">
+          {t('bar.total')} <span className="font-semibold num">{format.money(tab.totalFils)}</span>
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {open && (
+            <>
+              <Button
+                size="lg"
+                busy={repeat.isPending}
+                disabled={lines.length === 0}
+                onClick={() => repeat.mutate({ params }, failed)}
+              >
+                {t('bar.repeat')}
+              </Button>
+              <Button size="lg" variant="secondary" onClick={() => setAsk('move')}>
+                {t('bar.move')}
+              </Button>
+              <Button size="lg" variant="secondary" onClick={() => setAsk('hold')}>
+                {tab.holdState === 'held' ? t('bar.top_up') : t('bar.card')}
+              </Button>
+              {tab.holdState === 'held' && (
+                <Button size="lg" variant="secondary" onClick={() => release.mutate({ params }, failed)}>
+                  {t('bar.release')}
+                </Button>
+              )}
+              <Button size="lg" variant="secondary" onClick={() => setAsk('credit')}>
+                {t('bar.credit')}
+              </Button>
+              <LinkButton size="lg" variant="secondary" to={`/pos/order/${tab.orderId}`}>
+                {t('bar.order')}
+              </LinkButton>
+              {toPay && can('payments.take') && (
+                <LinkButton size="lg" to={`/pos/pay/${toPay.id}`}>
+                  {t('bar.pay')}
+                </LinkButton>
+              )}
+              {can('nightlife.floor') && (
+                <Button size="lg" variant="danger" onClick={() => setAsk('walkout')}>
+                  {t('bar.walkout')}
+                </Button>
+              )}
+            </>
+          )}
+          {tab.status === 'walked_out' && (
+            <>
+              {toPay && can('payments.take') && (
+                <LinkButton size="lg" to={`/pos/pay/${toPay.id}`}>
+                  {t('bar.pay')}
+                </LinkButton>
+              )}
+              {can('nightlife.manage') && (
+                <Button size="lg" variant="danger" onClick={() => setAsk('writeoff')}>
+                  {t('bar.write_off')}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      <section className="rounded-card border border-line bg-surface p-3" aria-label={t('bar.lines')}>
+        <h3 className="mb-1 font-semibold">{t('bar.lines')}</h3>
+        {lines.length === 0 ? (
+          <p className="text-ink-soft">{t('bar.nothing')}</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {lines.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center gap-2 py-1">
+                <span className="flex-1">
+                  <span className="num">{format.number(l.qty / 1000)} ×</span> {localName(l)}
+                </span>
+                <span className="num">{format.money(l.amountFils)}</span>
+                {open && l.amountFils > 0 && (
+                  <Button size="lg" variant="quiet" onClick={() => setPicked(l)}>
+                    {can('nightlife.comp') ? t('bar.comp') : t('bar.token')}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {open && (
+        <Drinks
+          onPick={(id, name) =>
+            drink.mutate(
+              { params, body: { menuItemId: id } },
+              { onSuccess: () => toast('done', t('bar.added', { name })), ...failed },
+            )
+          }
+        />
+      )}
+      {open && can('nightlife.comp') && (
+        <Button size="lg" variant="quiet" onClick={() => setAsk('tokens')}>
+          {t('bar.tokens')}
+        </Button>
+      )}
+
+      {ask === 'move' && <Move tab={tab} onClose={() => setAsk(null)} />}
+      {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
+      {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}
+      {ask === 'tokens' && <Tokens onClose={() => setAsk(null)} />}
+      {ask === 'walkout' && <WalkOut tab={tab} onClose={() => setAsk(null)} />}
+      {ask === 'writeoff' && <WriteOff tab={tab} onClose={() => setAsk(null)} />}
+      {picked && <Give tab={tab} line={picked} onClose={() => setPicked(null)} />}
+    </div>
+  )
+}
+
+/** Two taps: the tab, then the drink. The most sold come first. */
+function Drinks({ onPick }: { onPick: (id: string, name: string) => void }) {
+  const t = useT('nightlife')
+  const format = useFormat()
+  const localName = useLocalName()
+  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' }, live: ['catalog'] })
+  const popular = useApi(orderingApi.popularItems)
+  const rank = new Map((popular.data ?? []).map((id, i) => [id, i]))
+  const drinks = (menu.data?.items ?? [])
+    .filter((i) => (i.type === 'drink' || i.type === 'alcohol') && i.soldBy === 'portion')
+    .sort((a, b) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999))
+  return (
+    <section aria-label={t('bar.drinks')}>
+      <h3 className="mb-2 font-semibold">{t('bar.drinks')}</h3>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
+        {drinks.map((item) => (
+          <li key={item.id}>
+            <button
+              type="button"
+              onClick={() => onPick(item.id, localName(item))}
+              className="flex min-h-20 w-full flex-col justify-between rounded-card border border-line bg-surface p-3 text-start hover:bg-sunken"
+            >
+              <span className="text-lg font-medium">{localName(item)}</span>
+              <span className="text-sm text-ink-soft num">{format.money(item.priceFils)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Move({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const tables = useTables()
+  const move = useAction(nightlifeApi.moveTab, {
+    refreshes: REFRESH,
+    onDone: () => {
+      toast('done', t('bar.moved'))
+      onClose()
+    },
+  })
+  return (
+    <Dialog open onClose={onClose} title={t('bar.move')}>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">
+        {(tables.data ?? []).map((x) => (
+          <Button
+            key={x.id}
+            size="lg"
+            variant="secondary"
+            onClick={() =>
+              move.mutate(
+                { params: { id: tab.id }, body: { tableId: x.id } },
+                { onError: (e) => toast('error', errorText(e)) },
+              )
+            }
+          >
+            {x.name}
+          </Button>
+        ))}
+      </div>
+    </Dialog>
+  )
+}
+
+function Hold({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const [amount, setAmount] = useState<number | null>(null)
+  const [code, setCode] = useState('')
+  const hold = useAction(nightlifeApi.topUpHold, { refreshes: REFRESH, onDone: onClose })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={tab.holdState === 'held' ? t('bar.top_up') : t('bar.card')}
+      footer={
+        <Button
+          size="lg"
+          busy={hold.isPending}
+          disabled={!amount}
+          onClick={() =>
+            hold.mutate(
+              { params: { id: tab.id }, body: { amountFils: amount ?? 0, approvalCode: code } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('bar.card')}
+        </Button>
+      }
+    >
+      <div className="grid gap-3">
+        <MoneyField label={t('bar.hold_amount')} value={amount} onChange={setAmount} autoFocus />
+        <TextField
+          label={t('bar.approval')}
+          value={code}
+          dir="ltr"
+          onChange={(e) => setCode(e.target.value)}
+        />
+      </div>
+    </Dialog>
+  )
+}
+
+function Credit({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  const t = useT('nightlife')
+  const format = useFormat()
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const [wristband, setWristband] = useState('')
+  const use = useAction(nightlifeApi.useCredit, {
+    refreshes: REFRESH,
+    onDone: (r) => {
+      toast('done', t('bar.credit_used', { amount: format.money(r.usedFils) }))
+      onClose()
+    },
+  })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('bar.credit')}
+      footer={
+        <Button
+          size="lg"
+          disabled={!wristband.trim()}
+          busy={use.isPending}
+          onClick={() =>
+            use.mutate(
+              { params: { id: tab.orderId }, body: { wristband: wristband.trim() } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('bar.credit')}
+        </Button>
+      }
+    >
+      <TextField
+        label={t('door.wristband')}
+        value={wristband}
+        dir="ltr"
+        autoFocus
+        onChange={(e) => setWristband(e.target.value)}
+      />
+    </Dialog>
+  )
+}
+
+/** Free: by a manager within their limit, or by a drink token. */
+function Give({ tab, line, onClose }: { tab: Tab; line: OrderLine; onClose: () => void }) {
+  const t = useT('nightlife')
+  const format = useFormat()
+  const localName = useLocalName()
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const { can } = useSession()
+  const manager = can('nightlife.comp')
+  const left = useApi(nightlifeApi.compLeft, { enabled: manager })
+  const [reason, setReason] = useState('')
+  const [code, setCode] = useState('')
+  const comp = useAction(nightlifeApi.giveComp, { refreshes: REFRESH, onDone: onClose })
+  const token = useAction(nightlifeApi.redeemToken, { refreshes: REFRESH, onDone: onClose })
+  const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
+  return (
+    <Dialog open onClose={onClose} title={localName(line)}>
+      <div className="grid gap-4">
+        {manager && (
+          <div className="grid gap-2">
+            {left.data && (
+              <p className="text-sm text-ink-soft">
+                {t('bar.comp_left', {
+                  amount: format.money(Math.max(0, left.data.limitFils - left.data.usedFils)),
+                })}
+              </p>
+            )}
+            <TextField
+              label={t('bar.comp_reason')}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <Button
+              size="lg"
+              disabled={!reason.trim()}
+              busy={comp.isPending}
+              onClick={() =>
+                comp.mutate({ body: { orderId: tab.orderId, lineId: line.id, note: reason } }, failed)
+              }
+            >
+              {t('bar.comp')}
+            </Button>
+          </div>
+        )}
+        <div className="grid gap-2">
+          <TextField
+            label={t('bar.token_code')}
+            value={code}
+            dir="ltr"
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+          />
+          <Button
+            size="lg"
+            variant="secondary"
+            disabled={code.length < 3}
+            busy={token.isPending}
+            onClick={() => token.mutate({ body: { orderId: tab.orderId, lineId: line.id, code } }, failed)}
+          >
+            {t('bar.token')}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+function Tokens({ onClose }: { onClose: () => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const [count, setCount] = useState('1')
+  const [forName, setForName] = useState('')
+  const make = useAction(nightlifeApi.issueTokens, { refreshes: [nightlifeApi.compLeft] })
+  return (
+    <Dialog open onClose={onClose} title={t('bar.tokens')}>
+      <div className="grid gap-3">
+        <TextField
+          label={t('bar.tokens_count')}
+          value={count}
+          dir="ltr"
+          inputMode="numeric"
+          onChange={(e) => setCount(e.target.value.replace(/\D/g, ''))}
+        />
+        <TextField label={t('bar.tokens_for')} value={forName} onChange={(e) => setForName(e.target.value)} />
+        <Button
+          size="lg"
+          disabled={!Number(count)}
+          busy={make.isPending}
+          onClick={() =>
+            make.mutate(
+              { body: { count: Number(count), forName } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('bar.tokens')}
+        </Button>
+        {make.data && (
+          <div role="status">
+            <p className="text-ink-soft">{t('bar.tokens_made')}</p>
+            <p className="text-2xl font-semibold num" dir="ltr">
+              {make.data.codes.join('  ')}
+            </p>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
+function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const [code, setCode] = useState('')
+  const walk = useAction(nightlifeApi.walkOut, { refreshes: REFRESH, onDone: onClose })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('bar.walkout')}
+      description={t('bar.walkout_body')}
+      footer={
+        <Button
+          size="lg"
+          variant="danger"
+          busy={walk.isPending}
+          onClick={() =>
+            walk.mutate(
+              { params: { id: tab.id }, body: { approvalCode: code } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('bar.walkout')}
+        </Button>
+      }
+    >
+      {tab.holdState === 'held' && (
+        <TextField
+          label={t('bar.approval')}
+          value={code}
+          dir="ltr"
+          onChange={(e) => setCode(e.target.value)}
+        />
+      )}
+    </Dialog>
+  )
+}
+
+function WriteOff({ tab, onClose }: { tab: Tab; onClose: () => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  const write = useAction(nightlifeApi.writeOff, { refreshes: REFRESH, onDone: onClose })
+  return (
+    <ConfirmDialog
+      open
+      onClose={onClose}
+      title={t('bar.write_off')}
+      body={t('bar.write_off_body')}
+      action={t('bar.write_off')}
+      busy={write.isPending}
+      onConfirm={() =>
+        write.mutate({ params: { id: tab.id } }, { onError: (e) => toast('error', errorText(e)) })
+      }
+    />
+  )
+}

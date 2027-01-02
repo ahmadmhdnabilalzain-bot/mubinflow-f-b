@@ -12,8 +12,10 @@ export {
   checkForPayment,
   type PaymentOptions,
   type PaymentResult,
+  settleShort,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
+export { lateTickets, openOrders } from './application/export.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export {
   listStations,
@@ -22,7 +24,8 @@ export {
   ticketIdsOfLines,
   ticketsForPrint,
 } from './application/kitchen.ts'
-export { requestBill } from './application/orders.ts'
+export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
+export { addLines, repeatAndSend } from './application/send.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 

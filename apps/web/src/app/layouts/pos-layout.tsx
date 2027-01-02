@@ -1,5 +1,6 @@
 import { Outlet } from 'react-router'
 import { SessionProvider } from '@/entities/session'
+import { Heartbeat } from '@/features/insights/heartbeat'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { PrintProblems } from '@/widgets/print-problems'
 import { ServerStatus } from '@/widgets/server-status'
@@ -17,6 +18,7 @@ export function PosLayout() {
           <Outlet />
         </div>
         <IncomingCall />
+        <Heartbeat />
       </div>
     </SessionProvider>
   )

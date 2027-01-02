@@ -1,2 +1,282 @@
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Id, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
+
 /** Public contract of the insights module: endpoints, schemas and types. */
-export {}
+
+export const REPORT_KINDS = [
+  'days',
+  'hours',
+  'weekdays',
+  'items',
+  'sections',
+  'channels',
+  'staff',
+  'tables',
+  'methods',
+  'tax',
+  'voids',
+  'discounts',
+  'refunds',
+  'profit_dishes',
+  'profit_channels',
+  'branches',
+] as const
+export const ReportKind = z.enum(REPORT_KINDS)
+export type ReportKind = z.infer<typeof ReportKind>
+
+/** What a period is set beside. ramadan: the same days of the Ramadan before. */
+export const COMPARE_WITH = ['none', 'week', 'month', 'year', 'ramadan'] as const
+export const CompareWith = z.enum(COMPARE_WITH)
+export type CompareWith = z.infer<typeof CompareWith>
+
+/** Food and drinks are ranked apart. */
+export const DishGroup = z.enum(['food', 'drinks'])
+export type DishGroup = z.infer<typeof DishGroup>
+
+export const InsightQuery = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  /** Leave out for every branch the person may see. */
+  branchId: Id.optional(),
+  compare: CompareWith.default('none'),
+  group: DishGroup.optional(),
+  /** Only what was billed in this hour of the day, for the reports about dishes. */
+  hour: z.coerce.number().int().min(0).max(23).optional(),
+})
+export type InsightQuery = z.infer<typeof InsightQuery>
+
+export const InsightColumn = z.object({
+  key: z.string(),
+  kind: z.enum(['money', 'count', 'qty', 'percent', 'text', 'time']),
+})
+export type InsightColumn = z.infer<typeof InsightColumn>
+
+const Cell = z.union([z.number(), z.string(), z.null()])
+
+export const InsightRow = z.object({
+  key: z.string(),
+  /** A name as it is written, such as a dish or a person. */
+  name: z.string().nullable(),
+  nameAr: z.string().nullable(),
+  /** A value the screen translates instead, such as a channel or a payment method. */
+  code: z.string().nullable(),
+  values: z.array(Cell),
+  /** The same figures of the period compared with. Empty when that period had none for this row. */
+  previous: z.array(Cell).nullable(),
+})
+export type InsightRow = z.infer<typeof InsightRow>
+
+export const InsightReport = z.object({
+  report: ReportKind,
+  range: z.object({ from: IsoDate, to: IsoDate }),
+  previousRange: z.object({ from: IsoDate, to: IsoDate }).nullable(),
+  columns: z.array(InsightColumn),
+  rows: z.array(InsightRow),
+  totals: z.array(Cell),
+  previousTotals: z.array(Cell).nullable(),
+  /** True when costs are missing for some of what was sold, so profit looks better than it is. */
+  costIncomplete: z.boolean(),
+})
+export type InsightReport = z.infer<typeof InsightReport>
+
+export const ALERT_KINDS = [
+  'high_voids',
+  'void_after_bill',
+  'reprints',
+  'cash_short',
+  'late_orders',
+  'below_cost',
+  'price_rise',
+  'low_stock',
+  'device_offline',
+  'server_offline',
+] as const
+export const AlertKind = z.enum(ALERT_KINDS)
+export type AlertKind = z.infer<typeof AlertKind>
+
+export const AlertRule = z.object({
+  kind: AlertKind,
+  enabled: z.boolean(),
+  /** Fils, a count, minutes or basis points, as the kind needs. Null: this kind has no threshold. */
+  threshold: z.int().min(0).nullable(),
+  /** Null: everyone who may receive alerts. */
+  userId: Id.nullable(),
+})
+export type AlertRule = z.infer<typeof AlertRule>
+
+export const InsightAlertSettings = z.object({
+  rules: z.array(AlertRule),
+  people: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })),
+})
+
+/** What selling costs beyond the ingredients, for profit per dish and channel. Each in basis points of what was paid. */
+export const InsightFees = z.object({
+  /** Commission of delivery apps on their orders. */
+  aggregatorBp: z.int().min(0).max(10_000),
+  /** What the card and online payment companies keep. */
+  cardBp: z.int().min(0).max(2_000),
+})
+export type InsightFees = z.infer<typeof InsightFees>
+
+export const AttentionItem = z.object({
+  kind: AlertKind,
+  severity: z.enum(['info', 'warning', 'critical']),
+  /** Numbers and names for the sentence. */
+  params: z.record(z.string(), z.union([z.string(), z.number()])),
+  /** Where it is solved. */
+  link: z.string(),
+})
+export type AttentionItem = z.infer<typeof AttentionItem>
+
+export const BestSeller = z.object({
+  key: z.string(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  qty: z.int(),
+  netFils: z.int(),
+})
+export type BestSeller = z.infer<typeof BestSeller>
+
+export const OwnerHome = z.object({
+  businessDay: IsoDate,
+  /** Sales without VAT and charges, after refunds. */
+  salesFils: z.int(),
+  orders: z.int(),
+  /** The same weekday last week, up to this time of day. */
+  lastWeek: z.object({ salesFils: z.int(), orders: z.int() }),
+  /** What the whole day a week ago ended at. */
+  lastWeekDayFils: z.int(),
+  /** Null when the person may not see profit, or on a venue's own server, where the books are not kept. */
+  profit: z.object({ netFils: z.int(), staffEstimated: z.boolean() }).nullable(),
+  hours: z.array(z.object({ hour: z.int(), salesFils: z.int(), lastWeekFils: z.int() })),
+  openTables: z.object({ tables: z.int(), orders: z.int(), openFils: z.int() }).nullable(),
+  drawers: z.array(z.object({ name: z.string(), person: z.string(), expectedFils: z.int() })).nullable(),
+  best: z.object({ food: z.array(BestSeller), drinks: z.array(BestSeller) }),
+  worst: z.object({ food: z.array(BestSeller), drinks: z.array(BestSeller) }),
+  /** The days the sellers are counted over. */
+  sellersFrom: IsoDate,
+  attention: z.array(AttentionItem),
+})
+export type OwnerHome = z.infer<typeof OwnerHome>
+
+export const SalesForecast = z.object({
+  days: z.array(
+    z.object({
+      date: IsoDate,
+      salesFils: z.int(),
+      /** What made the estimate different from an ordinary week. */
+      special: z.enum(['ramadan', 'holiday']).nullable(),
+      /** How many earlier days it rests on. Few means a rough guess. */
+      basedOn: z.int(),
+      hours: z.array(z.object({ hour: z.int(), salesFils: z.int() })),
+    }),
+  ),
+  /** What was expected and what happened, for the last seven days. */
+  lastWeek: z.array(z.object({ date: IsoDate, expectedFils: z.int(), actualFils: z.int() })),
+  /** Average miss in basis points of what happened. Null without enough history. */
+  missBp: z.int().nullable(),
+})
+export type SalesForecast = z.infer<typeof SalesForecast>
+
+export const DaySummary = z.object({
+  branchId: Id,
+  businessDay: IsoDate,
+  createdAt: IsoDateTime,
+  salesFils: z.int(),
+  orders: z.int(),
+  lastWeekFils: z.int(),
+  profitFils: z.int().nullable(),
+  voidsFils: z.int(),
+  voids: z.int(),
+  discountsFils: z.int(),
+  refundsFils: z.int(),
+  cashShortFils: z.int(),
+  best: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
+})
+export type DaySummary = z.infer<typeof DaySummary>
+
+const BranchQuery = z.object({ branchId: Id.optional() })
+
+export const insightsApi = {
+  home: endpoint({
+    method: 'GET',
+    path: '/insights/home',
+    summary: "The owner's day at a glance",
+    access: 'insights.view',
+    query: BranchQuery,
+    response: OwnerHome,
+  }),
+  report: endpoint({
+    method: 'GET',
+    path: '/insights/reports/:report',
+    summary: 'One report, with the period it is compared with',
+    access: 'insights.view',
+    params: z.object({ report: ReportKind }),
+    query: InsightQuery,
+    response: InsightReport,
+  }),
+  forecast: endpoint({
+    method: 'GET',
+    path: '/insights/forecast',
+    summary: 'Expected sales of the next seven days, and how good the last estimate was',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: SalesForecast,
+  }),
+  summaries: endpoint({
+    method: 'GET',
+    path: '/insights/summaries',
+    summary: 'The daily summaries, newest first',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: z.array(DaySummary),
+  }),
+  alertSettings: endpoint({
+    method: 'GET',
+    path: '/insights/alerts',
+    summary: 'The alert rules and who can be told',
+    access: 'insights.manage_alerts',
+    response: InsightAlertSettings,
+  }),
+  saveAlertRule: endpoint({
+    method: 'PUT',
+    path: '/insights/alerts/:kind',
+    summary: 'Change one alert rule',
+    access: 'insights.manage_alerts',
+    params: z.object({ kind: AlertKind }),
+    body: AlertRule.omit({ kind: true }),
+    response: Ok,
+  }),
+  fees: endpoint({
+    method: 'GET',
+    path: '/insights/fees',
+    summary: 'Commission and card rates used for profit per dish',
+    access: 'insights.view',
+    response: InsightFees,
+  }),
+  saveFees: endpoint({
+    method: 'PUT',
+    path: '/insights/fees',
+    summary: 'Change the commission and card rates',
+    access: 'insights.manage_alerts',
+    body: InsightFees,
+    response: Ok,
+  }),
+  heartbeat: endpoint({
+    method: 'POST',
+    path: '/insights/heartbeat',
+    summary: 'A till or kitchen screen says it is switched on',
+    access: 'session',
+    scope: 'branch',
+    response: Ok,
+  }),
+  rebuild: endpoint({
+    method: 'POST',
+    path: '/insights/rebuild',
+    summary: 'Work the figures out again from the invoices and stock records',
+    access: 'insights.manage_alerts',
+    body: z.object({ from: IsoDate, to: IsoDate }),
+    response: z.object({ documents: z.int() }),
+  }),
+}
