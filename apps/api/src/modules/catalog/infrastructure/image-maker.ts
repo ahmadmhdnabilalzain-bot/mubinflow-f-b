@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import sharp from 'sharp'
 import { AiError } from '../../../platform/ai/types.ts'
-import type { Services } from '../../../platform/services.ts'
+import type { Config } from '../../../platform/config.ts'
 import { makeWithFal } from './image-fal.ts'
 import { makeWithGemini } from './image-gemini.ts'
 import type { ImageAdapter, PictureRequest } from './image-types.ts'
@@ -27,12 +27,12 @@ async function even(data: Buffer): Promise<Buffer | null> {
 
 /** Never called inside a transaction: a picture can take minutes. */
 export async function makePictures(
-  services: Services,
+  ai: Config['ai'],
   provider: PictureProvider,
   request: PictureRequest,
   account: { apiKey: string; model: string },
 ): Promise<Buffer[]> {
-  const { practice, practicePicture } = services.config.ai
+  const { practice, practicePicture } = ai
   // Browser tests and demos: nothing is sent, and the file they name comes back.
   const raw =
     practice && practicePicture

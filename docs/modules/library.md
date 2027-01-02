@@ -35,13 +35,49 @@ Shown and added only when a branch is licensed (never in Sharjah). The item is n
 - A company stores each picture once (`library.picture_file`).
 - **Own photos:** "Take a photo" on a phone, or "Add photos" for many at once, matched to dishes by file name. They are cropped square around the dish and brightened if dim; the one as taken can be had back.
 
+## Filling the library with made pictures
+
+The seller does this once, on the server that holds the data of the cloud, and every venue gets the result.
+
+```
+node scripts/library-make-pictures.ts make                 # how many dishes, and the cost; makes nothing
+node scripts/library-make-pictures.ts make --yes           # 20 dishes, 2 proposals each (--max, --per)
+# look at .data/library-pictures/proposals/index.html
+node scripts/library-make-pictures.ts approve hummus 2
+node scripts/library-make-pictures.ts refuse falafel
+```
+
+Approved pictures lie in `<MF_DATA_DIR>/library-pictures` with their origin in `approved.json` (provider, model, style and its version, the exact words, when). They are not in git, and they are part of the server's data, so back them up with it. A real fetched photo wins over a made one. Copies on a menu are marked as made: guests are told, delivery apps do not get them.
+
+## Trying it with the real fal.ai key
+
+No call has reached a real service: the request shapes come from the official client libraries, and the tests answer as the services do (`catalog/infrastructure/image-stand-in.ts`). To try it:
+
+1. Put these in `.env` of one working copy (never in git), with the models and today's prices from fal's own site, in US dollars a picture:
+
+```
+MF_AI_FAL_KEY=...
+MF_AI_IMAGE_MODELS={"fal":"fal-ai/flux/dev"}
+MF_AI_PRICES={"fal-ai/flux/dev":{"input":0,"output":0,"image":0.03},"fal-ai/flux-pro/kontext":{"input":0,"output":0,"image":0.04}}
+MF_AI_SELLER_LIMIT_FILS=2000
+```
+
+The model names above are what fal's catalogue listed when this was written; check them there.
+
+2. One dish, about two pictures: `node scripts/library-make-pictures.ts make --yes --provider fal hummus`. Open the proposals page.
+3. In the app: Menu, Pictures by computer. Switch on, choose fal.ai, press "Make proposals" on one dish. For "Improve this photo", type `fal-ai/flux-pro/kontext` as the model for improving photos.
+4. If a picture does not come, the dish says why. The likely differences from our assumption: a model that does not take `image_size`, `aspect_ratio` or `num_images`, or names its result differently than `images[].url`. Both are in `catalog/infrastructure/image-fal.ts`.
+
+Google's Nano Banana is the same with `MF_AI_GEMINI_KEY` and `MF_AI_IMAGE_MODELS={"gemini":"gemini-2.5-flash-image"}`; one model both makes and improves.
+
 ## With a server in the venue
 
 The library is in the program, so it works without a connection. Both sides can take the same dish while apart; both items are kept, and one has to be archived.
 
 ## Open
 
-- No real photos yet (see above).
+- No real photos yet (see above), and no made ones until the seller runs the script with a key.
+- The seller's made pictures live on the cloud's disk. A venue server does not have them: a dish added there gets its picture from the cloud's nightly job.
 - The recipes, calories and Arabic wording are typical figures written for this library, not checked by a dietitian, a chef or a native proof-reader.
 - A branch licensed after a dish was added stays off that item until someone turns it on.
 - A group the venue made itself, or one that existed before, is not given option recipes.

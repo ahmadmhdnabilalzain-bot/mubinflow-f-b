@@ -40,8 +40,9 @@ export {
 export { sellableMenu } from './application/sellable-menu.ts'
 export { setStockAllergens } from './application/stock-allergens.ts'
 export { approvedTranslations } from './application/translations.ts'
+export { type HouseStyle, picturePrompt, STYLE_VERSION } from './domain/house-style.ts'
 export { type LineRequest, lineAmount } from './domain/selection.ts'
-export { setImageFetch } from './infrastructure/image-maker.ts'
+export { makePictures, type PictureProvider, setImageFetch } from './infrastructure/image-maker.ts'
 export { setTranslator, type Translator } from './infrastructure/translator.ts'
 
 export const catalogModule: AppModule = {

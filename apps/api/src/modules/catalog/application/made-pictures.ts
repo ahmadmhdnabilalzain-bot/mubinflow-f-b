@@ -191,7 +191,7 @@ async function make(services: Services, who: { companyId: string; branchId?: str
       ? { data: await services.files.read(sourceFileId), mime: 'image/webp' }
       : undefined
     const pictures = await makePictures(
-      services,
+      services.config.ai,
       settings.provider,
       { prompt: ready.prompt, photo, count: settings.perDish },
       grant,
