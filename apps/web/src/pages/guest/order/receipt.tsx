@@ -57,7 +57,11 @@ export function Receipt({ token }: { token: string }) {
         {receipt.lines.map((line) => (
           <li key={line.lineId} className="flex justify-between gap-3">
             <span>
-              <span className="num">{line.soldBy === 'weight' ? '' : `${line.qty / 1000} × `}</span>
+              <span className="num">
+                {line.soldBy === 'weight'
+                  ? `${x.t('grams', { grams: line.qty / 1000 })} · `
+                  : `${line.qty / 1000} × `}
+              </span>
               {x.name(line)}
             </span>
             <span className="num">{x.money(line.amountFils)}</span>

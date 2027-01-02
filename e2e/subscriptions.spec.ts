@@ -51,6 +51,7 @@ test('a coffee plan is sold at the till, and the guest pauses it from their own 
   const phone = await guestPhone.newPage()
   await phone.goto(url)
   await expect(phone.getByText('20 left this month')).toBeVisible()
+  await expect(phone.getByRole('button', { name: 'Add to Apple Wallet' })).toBeVisible()
   await expectGoodPage(phone)
   await phone.getByRole('button', { name: 'Pause' }).click()
   await expect(phone.getByText('Paused. No day of it runs out.')).toBeVisible()

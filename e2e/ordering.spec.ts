@@ -49,6 +49,9 @@ async function staffScreen(owner: Page, browser: Browser, branchId: string) {
 const menuItem = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
 const table = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
 const send = (page: Page) => page.getByRole('button', { name: 'Send', exact: true })
+/** A line that has been sent, in the order's own list: not one still waiting, which has + and − beside it. */
+const sentLine = (page: Page, name: RegExp) =>
+  page.getByRole('region', { name: 'On the order', exact: true }).getByRole('button', { name })
 
 test('a waiter takes an order on a phone, the kitchen makes it, and a manager approves a cancel', async ({
   page,
@@ -121,10 +124,7 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   // Cancelling something sent asks whether it was made, and needs a manager.
   await table(phone, 'T1').click()
   await phone.getByRole('button', { name: /^Order \(/ }).click()
-  await phone
-    .getByRole('complementary')
-    .getByRole('button', { name: /Latte.*Oat/s })
-    .click()
+  await sentLine(phone, /^1× Latte [\d.]+.*Oat/s).click()
   const dialog = phone.getByRole('dialog', { name: /Latte/ })
   await dialog.getByRole('button', { name: 'Guest changed their mind' }).click()
   await dialog.getByRole('button', { name: 'No, not started' }).click()
@@ -821,6 +821,43 @@ test('an offer on the order reaches the bill, and so does a coupon', async ({ pa
   expect(order.totals.discountFils).toBe(price + Math.round(price / 10))
 })
 
+test('a slow answer to one split does not take away the next one being chosen', async ({ page }) => {
+  const company = await signUp(page)
+  const { menu, tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await page.goto(`/pos/order/${opened.id}`)
+  await page.getByRole('button', { name: 'Bill', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  await page.route(`**/orders/${opened.id}/split`, async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  const answered = page.waitForResponse((r) => r.url().endsWith('/split'))
+  await dialog.getByRole('button', { name: 'By percent', exact: true }).click()
+  await dialog.getByLabel('Person 1 pays, %').fill('50')
+  await dialog.getByRole('button', { name: 'Split', exact: true }).click()
+  await dialog.getByRole('button', { name: 'By item', exact: true }).click()
+  answer()
+  await answered
+  // The two new bills show that the answer has arrived.
+  await expect(dialog.getByRole('button', { name: 'One bill again', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('group', { name: 'Separate bill 1' })).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`a bill is split by percent, between several people and with a shared dish (${lang})`, async ({
     page,
@@ -958,7 +995,7 @@ test('cancelling again after the answer got lost takes off one dish, not two', a
   await expect(page).toHaveURL(/\/pos$/)
   await page.goto(`/pos/order/${opened.id}`)
   await page.getByRole('button', { name: /^Order \(/ }).click()
-  await page.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
+  await sentLine(page, /^3× Latte /).click()
   const dialog = page.getByRole('dialog', { name: /Latte/ })
   await dialog.getByRole('button', { name: 'One less' }).click()
   await dialog.getByRole('button', { name: 'One less' }).click()
@@ -1017,4 +1054,42 @@ test('a manager on another page sees what is asked, with dish and amount, and sa
   await asked.getByRole('button', { name: 'Approve' }).click()
   await expect(asked).toHaveCount(0)
   await expect(dialog).toBeHidden({ timeout: 10_000 })
+})
+
+test('a saved line is sent only after the waiter has seen what it costs now', async ({ page }) => {
+  const { company, menu, tables } = await venue(page)
+  const branchId = company.branchId
+  const price = (priceFils: number) =>
+    api(page.request, catalogApi.editItems, {
+      body: { itemIds: [menu.items.latte], changes: { priceFils } },
+    })
+  await price(1_000)
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: {
+      lines: [
+        {
+          menuItemId: menu.items.latte,
+          qty: 1_000,
+          options: [{ optionId: menu.options['Full fat'] ?? '', qty: 1 }],
+        },
+      ],
+    },
+    branchId,
+  })
+  await price(2_000)
+  await page.setViewportSize(PHONE)
+  await page.goto(`/pos/order/${opened.id}`)
+  await send(page).click()
+  const asked = page.getByRole('dialog', { name: 'The price has changed' })
+  await expect(asked).toContainText('Latte: was AED 10.00, now AED 20.00')
+  await expectGoodPage(page)
+  await asked.getByRole('button', { name: 'Send at the new price' }).click()
+  await expect(page).toHaveURL(/\/pos$/)
+  const order = await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })
+  expect(order.lines.map((l) => [l.state, l.unitPriceFils])).toEqual([['sent', 2_000]])
 })
