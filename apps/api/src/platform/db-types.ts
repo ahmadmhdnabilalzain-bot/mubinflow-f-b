@@ -6064,6 +6064,23 @@ export interface ReservationsRules {
   rowNode: string | null
 }
 
+export interface ReservationsWanted {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  wantedTime: string
+  partySize: number
+  name: string
+  phone: string
+  language: 'en' | 'ar'
+  toldAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsBag {
   id: string
   companyId: string
@@ -7776,6 +7793,7 @@ export interface DB {
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'reservations.wanted': ReservationsWanted
   'segments.bag': SegmentsBag
   'segments.beachPage': SegmentsBeachPage
   'segments.branchGroup': SegmentsBranchGroup

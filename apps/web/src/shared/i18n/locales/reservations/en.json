@@ -514,5 +514,13 @@
   "plan.better_see": "See table {name}",
   "rules.offer_better": "Offer a table with a view",
   "rules.offer_better_hint": "A guest who takes a plain table is told of a free one with a view, where your price rules ask a higher minimum for it.",
-  "rules.part.offerBetter": "Offer a better table"
+  "rules.part.offerBetter": "Offer a better table",
+  "tell.full": "Full times: ask to be told if one frees up",
+  "tell.me": "Tell me",
+  "tell.done": "We will send you a message if a table frees up. The first to book has it.",
+  "rules.tell_free": "Guests can ask to be told when a full time frees up",
+  "rules.tell_free_hint": "When a booking is cancelled, everyone waiting for that time gets a message. The first to book has the table.",
+  "rules.part.tellWhenFree": "Tell guests when a table frees up",
+  "errors.not_full": "That time can be booked now.",
+  "errors.too_many_wanted": "No more requests can be taken for this day."
 }

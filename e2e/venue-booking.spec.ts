@@ -474,6 +474,42 @@ test('a guest who takes a plain table is offered the one with a view', async ({ 
   await expect(page.getByTestId('better-table')).toHaveCount(0)
 })
 
+test('a guest asks to be told when a full time frees up', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 1, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true, tellWhenFree: true }),
+    branchId,
+  })
+  await api(page.request, reservationsApi.book, {
+    body: { date: tomorrow(), time: '20:00', partySize: 2, name: 'First', phone: '0501230008' },
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  const box = page.getByTestId('tell-me')
+  await box.getByRole('button', { name: '20:00' }).click()
+  await box.getByLabel('Name').fill('Sara')
+  await box.getByLabel('Phone').fill('0501230009')
+  await expectGoodPage(page)
+  await look(page, 'en-tell-me')
+  await box.getByRole('button', { name: 'Tell me' }).click()
+  await expect(page.getByText('We will send you a message')).toBeVisible()
+  // The link in that message opens on the day, time and party that were asked for.
+  await page.goto(`/book/${branchId}?date=${tomorrow()}&time=18%3A00&party=3`)
+  await expect(page.getByRole('button', { name: '18:00', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByRole('button', { name: '3', exact: true }).first()).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
 test('a guest at the door joins the queue from their phone and sees the table is ready', async ({
   page,
   browser,

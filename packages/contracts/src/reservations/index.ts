@@ -141,6 +141,8 @@ export const BookingRules = z.object({
   aheadAlcohol: z.boolean().default(false),
   /** Menu items offered while booking, such as a set menu, a cake or a bottle. Paid as food ordered ahead. */
   aheadExtras: z.array(Id).max(12).default([]),
+  /** Guests can ask to be told when a full time frees up. */
+  tellWhenFree: z.boolean().default(false),
   /** After a guest takes a table, offer a free one with a view for its higher minimum spend. */
   offerBetter: z.boolean().default(false),
   /** Guests can book on the public page. */
@@ -438,6 +440,8 @@ export const BookingVenue = z.object({
       }),
     )
     .default([]),
+  /** A guest can ask to be told when a full time frees up. */
+  tellWhenFree: z.boolean().default(false),
   /** The waiting list can be joined from a phone now. */
   waitlist: z.boolean().default(false),
   /** Digits only, with the country code. */
@@ -871,6 +875,33 @@ export const reservationsApi = {
     params: BranchParams,
     query: Day.extend({ token: z.string().max(200).optional() }),
     response: z.array(z.object({ time: z.string(), at: IsoDateTime })),
+  }),
+  onlineFull: endpoint({
+    method: 'GET',
+    path: '/reservations/public/:branchId/full',
+    summary: 'Times that are full, for a guest to ask about',
+    access: 'public',
+    limit: LOOK,
+    params: BranchParams,
+    query: Day,
+    response: z.array(z.object({ time: z.string(), at: IsoDateTime })),
+  }),
+  onlineWant: endpoint({
+    method: 'POST',
+    path: '/reservations/public/:branchId/tell-me',
+    summary: 'A guest asks to be told when a table frees up',
+    access: 'public',
+    limit: WRITE,
+    params: BranchParams,
+    body: z.object({
+      date: IsoDate,
+      time: Hhmm,
+      partySize: Party,
+      name: Name,
+      phone: Phone,
+      language: Language,
+    }),
+    response: Ok,
   }),
   onlineDays: endpoint({
     method: 'GET',

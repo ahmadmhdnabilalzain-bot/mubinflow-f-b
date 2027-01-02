@@ -340,5 +340,6 @@
   "kind.driver_on_way": "Order is on its way",
   "kind.staff_alert": "Alert to a colleague",
   "kind.quotation": "Quotation",
-  "kind.gift_card": "Gift card for a friend"
+  "kind.gift_card": "Gift card for a friend",
+  "kind.table_free": "A table came free"
 }

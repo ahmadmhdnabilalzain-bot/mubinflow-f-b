@@ -111,6 +111,12 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
             </Button>
           </div>
           <Toggle
+            label={t('rules.tell_free')}
+            hint={t('rules.tell_free_hint')}
+            checked={rules.tellWhenFree}
+            onChange={(tellWhenFree) => set({ tellWhenFree })}
+          />
+          <Toggle
             label={t('rules.waitlist')}
             hint={t('rules.waitlist_hint')}
             checked={rules.waitlistOnline}

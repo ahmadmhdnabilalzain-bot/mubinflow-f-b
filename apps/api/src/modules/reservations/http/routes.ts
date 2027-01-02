@@ -26,10 +26,12 @@ import {
   myWallet,
   onlineBook,
   onlineCalendar,
+  onlineFull,
   onlineHold,
   onlinePlan,
   onlineTimes,
   onlineWait,
+  onlineWant,
   venue,
 } from '../application/public.ts'
 import { getRules, saveRules } from '../application/rules.ts'
@@ -79,6 +81,8 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.myOrderSend, (ctx, { params, body }) => myOrderSend(ctx, params.token, body))
   implement.public(api.myOrderTime, (ctx, { params, body }) => myOrderTime(ctx, params.token, body))
   implement.public(api.onlineWait, (ctx, { params, body }) => onlineWait(ctx, params.branchId, body))
+  implement.public(api.onlineFull, (ctx, { params, query }) => onlineFull(ctx, params.branchId, query))
+  implement.public(api.onlineWant, (ctx, { params, body }) => onlineWant(ctx, params.branchId, body))
   implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
   implement.public(api.myWallet, (ctx, { params }) => myWallet(ctx, params.token))

@@ -11,6 +11,10 @@ A venue that takes food ordered ahead picks up to 12 menu items (a set menu, a c
 
 Off until switched on (settings, bookings, beside choosing a table). A guest who takes a table without a view is told of one free table that has the view feature and whose price rule asks a higher minimum spend: the smallest step up, shown once below the plan. Nothing changes unless the guest takes it.
 
+## Telling guests a table came free
+
+Off until switched on. Under the times, the booking page lists the full ones; a guest picks one and leaves name and mobile (three requests a day per number). When a booking is cancelled or marked no-show, everyone waiting for a time of that day that can now be booked gets a message (`table_free`, WhatsApp template of that name) with a link that opens the booking page on that day, time and party. Nothing is held: the first to finish booking, and pay where the rules ask, has it. Each request is told once. A table freed by a lapsed hold or by shortening a booking does not send messages, and WhatsApp has never been tried with Meta (the template must be approved there).
+
 ## Joining the queue from a phone
 
 Off until the venue switches it on (settings, bookings). The settings page then shows a code for the door (`/book/<branch>/wait`); the public page links to it while the queue is open: from half an hour before the first arrival to the last, on the venue's own hours. A guest gives name, mobile, party size and allergies, and watches how many parties are before them on the booking page until the host presses "ready". Leaving is free. One place per number and day; somebody else's place is never handed to whoever types their number. Over 60 waiting, the phone is told to ask the host. Nothing is sent by message: the guest's page asks again every 15 seconds, and the host's existing "table ready" message still works.

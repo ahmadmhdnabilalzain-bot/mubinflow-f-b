@@ -8,7 +8,7 @@ import {
 import { newId } from '@mubinflow/core'
 import { MessageCircle } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { rememberBooking, useGuestDetails } from '@/entities/guest-visit'
 import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { BookingCalendar } from '@/features/reservations/calendar'
@@ -19,6 +19,7 @@ import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PriceTerms } from '@/features/reservations/price-terms'
 import { HeldNote, useTableHold } from '@/features/reservations/table-hold'
 import { TablePicker } from '@/features/reservations/table-picker'
+import { TellMe } from '@/features/reservations/tell-me'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -96,9 +97,16 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const format = useFormat()
   const errorText = useErrorText('reservations')
   const { lang } = useI18n()
-  const [party, setParty] = useState(Math.max(venue.minParty, Math.min(2, venue.maxParty)))
-  const [date, setDate] = useState(venue.firstDate)
-  const [time, setTime] = useState('')
+  const [asked] = useSearchParams()
+  const [party, setParty] = useState(() => {
+    const wanted = Number(asked.get('party')) || Math.min(2, venue.maxParty)
+    return Math.max(venue.minParty, Math.min(wanted, venue.maxParty))
+  })
+  const [date, setDate] = useState(() => {
+    const day = asked.get('date') ?? ''
+    return day >= venue.firstDate && day <= venue.lastDate ? day : venue.firstDate
+  })
+  const [time, setTime] = useState(() => asked.get('time') ?? '')
   // A guest this browser knows does not type their name and mobile again.
   const known = useGuestDetails()
   const [form, setForm] = useState({ name: known?.name ?? '', phone: known?.phone ?? '' })
@@ -196,6 +204,9 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
           setTime(next)
         }}
       />
+      {venue.tellWhenFree && (
+        <TellMe key={`${date} ${party}`} branchId={branchId} date={date} party={party} known={form} />
+      )}
       {venue.pickTable && time && (
         <section aria-labelledby="choose-table" className="grid gap-3">
           <h2 id="choose-table" className="text-lg font-semibold">
