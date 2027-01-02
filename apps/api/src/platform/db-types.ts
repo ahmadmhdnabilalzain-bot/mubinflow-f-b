@@ -2893,6 +2893,20 @@ export interface LedgerAccount {
   rowNode: string | null
 }
 
+export interface LedgerAccountPerson {
+  id: string
+  companyId: string
+  accountId: string
+  name: string
+  reference: string | null
+  monthlyLimitFils: number | null
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAccrualAnswer {
   id: string
   companyId: string
@@ -3037,6 +3051,7 @@ export interface LedgerCharge {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  personId: string | null
 }
 
 export interface LedgerCheque {
@@ -8004,6 +8019,7 @@ export interface DB {
   'integrations.delivery': IntegrationsDelivery
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
+  'ledger.accountPerson': LedgerAccountPerson
   'ledger.accrualAnswer': LedgerAccrualAnswer
   'ledger.accrualTakenBack': LedgerAccrualTakenBack
   'ledger.allocation': LedgerAllocation

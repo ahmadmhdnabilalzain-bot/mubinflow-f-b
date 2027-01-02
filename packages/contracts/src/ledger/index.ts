@@ -447,6 +447,53 @@ export const HouseAccountInput = z.object({
 })
 export type HouseAccountInput = z.input<typeof HouseAccountInput>
 
+export const AccountPersonInput = z.object({
+  name: Name,
+  /** The company's own name for the person, such as a staff number. */
+  reference: z.string().trim().max(60).nullish(),
+  /** For a calendar month. Null: no limit of their own. */
+  monthlyLimitFils: PositiveFils.nullable(),
+  active: z.boolean(),
+})
+export type AccountPersonInput = z.infer<typeof AccountPersonInput>
+
+export const AccountPerson = z.object({
+  id: Id,
+  name: z.string(),
+  reference: z.string().nullable(),
+  monthlyLimitFils: z.int().nullable(),
+  active: z.boolean(),
+})
+export type AccountPerson = z.infer<typeof AccountPerson>
+
+export const AccountMonth = z.object({
+  account: z.object({ name: z.string(), nameAr: z.string().nullable(), trn: z.string().nullable() }),
+  month: z.string(),
+  from: IsoDate,
+  to: IsoDate,
+  people: z.array(
+    z.object({
+      /** Null: signed before people were named. */
+      name: z.string().nullable(),
+      reference: z.string().nullable(),
+      count: z.int(),
+      amountFils: z.int(),
+      limitFils: z.int().nullable(),
+    }),
+  ),
+  lines: z.array(
+    z.object({
+      date: IsoDate,
+      invoiceNumber: z.string().nullable(),
+      number: z.string(),
+      person: z.string().nullable(),
+      amountFils: z.int(),
+    }),
+  ),
+  totalFils: z.int(),
+})
+export type AccountMonth = z.infer<typeof AccountMonth>
+
 export const Ages = z.object({
   notDueFils: z.int(),
   days30Fils: z.int(),
@@ -1356,8 +1403,40 @@ export const ledgerApi = {
         owedFils: z.int(),
         /** Null: no limit. */
         availableFils: z.int().nullable(),
+        /** The account names who may sign: one of `people` has to be chosen. */
+        named: z.boolean(),
+        people: z.array(z.object({ id: Id, name: z.string(), leftFils: z.int().nullable() })),
       }),
     ),
+  }),
+  accountPeople: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts/:id/people',
+    summary: 'Who of a company may sign its bills',
+    access: 'ledger.receivables',
+    params: IdParams,
+    response: z.array(AccountPerson),
+  }),
+  saveAccountPerson: endpoint({
+    method: 'PUT',
+    path: '/ledger/house-accounts/:id/people/:personId',
+    summary: 'Name a person who may sign, with their limit for a month',
+    access: 'ledger.receivables',
+    wholeCompany: true,
+    params: z.object({ id: Id, personId: Id }),
+    body: AccountPersonInput,
+    response: Ok,
+  }),
+  accountMonth: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts/:id/month',
+    summary: 'One month of an account for the company: who signed what',
+    access: 'ledger.receivables',
+    params: IdParams,
+    query: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
+    response: AccountMonth,
   }),
   saveHouseAccount: endpoint({
     only: 'cloud',

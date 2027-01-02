@@ -16,6 +16,7 @@ import { branchesRunHere, runsCompanyWork } from '../../../platform/responsibili
 import { entityAt, listLegalEntities } from '../../identity/index.ts'
 import { ageOf, oldestFirst, overdueOf } from '../domain/receivables.ts'
 import { accountIds, within } from './accounts.ts'
+import { checkSigner, peopleForTill } from './company-guests.ts'
 import { writeEntry } from './journal.ts'
 
 type Row = Selectable<DB['ledger.houseAccount']>
@@ -176,10 +177,12 @@ export async function listHouseAccounts(ctx: Ctx): Promise<HouseAccount[]> {
 
 export async function houseAccountChoices(ctx: Ctx) {
   const rows = await allAccounts(ctx)
+  const signers = await peopleForTill(ctx, localDate(ctx.now))
   const out = []
   for (const r of rows) {
     const owed = await owedNow(ctx, r)
     out.push({
+      ...signers(r.id),
       id: r.id,
       name: r.name,
       nameAr: r.nameAr,
@@ -239,6 +242,8 @@ export async function chargeHouseAccount(
     amountFils: number
     number: string
     date: string
+    /** Who of the company signs, on an account that names its people. */
+    personId?: string | null | undefined
   },
 ): Promise<void> {
   if (!charge.accountId) {
@@ -257,6 +262,16 @@ export async function chargeHouseAccount(
       })
     }
   }
+  // A payment sent again is the same signature: it is not counted against the month a second time.
+  const known = await ctx.tx
+    .selectFrom('ledger.charge')
+    .select('id')
+    .where('paymentId', '=', charge.paymentId)
+    .where('sourceType', '=', 'sale')
+    .executeTakeFirst()
+  const personId = known
+    ? null
+    : await checkSigner(ctx, account.id, charge.personId, charge.amountFils, charge.date)
   await ctx.tx
     .insertInto('ledger.charge')
     .values({
@@ -264,6 +279,7 @@ export async function chargeHouseAccount(
       companyId: ctx.companyId,
       branchId: ctx.branch,
       accountId: account.id,
+      personId,
       sourceType: 'sale',
       sourceId: charge.paymentId,
       paymentId: charge.paymentId,

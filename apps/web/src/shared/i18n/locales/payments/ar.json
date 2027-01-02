@@ -773,5 +773,10 @@
   "meal.save_rules": "حفظ القواعد",
   "meal.pause_rules": "قواعد الإيقاف المؤقت",
   "meal.pause_min_days": "أقصر مدة للإيقاف، بالأيام",
-  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً"
+  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً",
+  "pay.who_signs": "من يوقّع عن {name}؟",
+  "pay.choose_signer": "اختر الشخص",
+  "pay.signer_left": "{name}، المتبقي هذا الشهر {amount}",
+  "errors.person_required": "حدّد من يوقّع عن هذه الشركة.",
+  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر."
 }

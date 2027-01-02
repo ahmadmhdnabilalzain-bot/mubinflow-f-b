@@ -41,6 +41,7 @@ import {
   MoneyField,
   QueryView,
   ScreenBody,
+  SelectField,
   TextField,
   useErrorText,
   useToast,
@@ -775,6 +776,8 @@ function OtherMethod({
   const toast = useToast()
   const { can } = useSession()
   const [text, setText] = useState('')
+  /** Who of a company is signing, by account. */
+  const [signer, setSigner] = useState<Record<string, string>>({})
   const check = useAction(paymentsApi.giftCard)
   const localName = useLocalName()
   const accounts = useApi(ledgerApi.houseAccountChoices, {
@@ -875,14 +878,33 @@ function OtherMethod({
                       ? t('pay.account_no_limit')
                       : t('pay.account_can_take', { amount: format.money(account.availableFils) })}
                 </p>
+                {account.named && (
+                  <SelectField
+                    label={t('pay.who_signs', { name: localName(account) })}
+                    placeholder={t('pay.choose_signer')}
+                    value={signer[account.id] ?? ''}
+                    onChange={(e) => setSigner({ ...signer, [account.id]: e.target.value })}
+                    options={account.people.map((p) => ({
+                      value: p.id,
+                      label:
+                        p.leftFils === null
+                          ? p.name
+                          : t('pay.signer_left', { name: p.name, amount: format.money(p.leftFils) }),
+                    }))}
+                  />
+                )}
                 {button(
                   part,
-                  { accountId: account.id, detail: account.name },
+                  {
+                    accountId: account.id,
+                    detail: account.name,
+                    ...(account.named ? { personId: signer[account.id] } : {}),
+                  },
                   t('pay.on_account_of', {
                     name: localName(account),
                     amount: format.money(part + tipFils),
                   }),
-                  account.blocked || over,
+                  account.blocked || over || (account.named && !signer[account.id]),
                 )}
               </div>
             )
