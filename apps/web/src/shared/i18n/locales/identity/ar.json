@@ -284,5 +284,11 @@
   "approvals.from_to": "من {from} إلى {to}",
   "role.outside_accountant": "محاسب خارجي",
   "demo.banner": "عرض تجريبي: كل الأسماء والأرقام هنا مختلقة.",
-  "demo.tour": "ابدأوا الجولة"
+  "demo.tour": "ابدأوا الجولة",
+  "branch.zone": "المنطقة",
+  "branch.zone_hint": "لمركز دبي المالي العالمي وسوق أبوظبي العالمي قواعدهما الخاصة في الرسوم والبيانات الشخصية.",
+  "branch.zone.mainland": "البر الرئيسي",
+  "branch.zone.difc": "مركز دبي المالي العالمي",
+  "branch.zone.adgm": "سوق أبوظبي العالمي",
+  "branch.zone.free_zone": "منطقة حرة أخرى"
 }

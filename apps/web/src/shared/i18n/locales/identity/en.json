@@ -271,5 +271,11 @@
   "branch.openedOn_hint": "An outlet open less than six months need not show calories yet.",
   "role.outside_accountant": "Accountant from outside",
   "demo.banner": "Demo: every name and figure here is made up.",
-  "demo.tour": "Take the tour"
+  "demo.tour": "Take the tour",
+  "branch.zone": "Zone",
+  "branch.zone_hint": "DIFC and ADGM have their own rules for fees and personal data.",
+  "branch.zone.mainland": "Mainland",
+  "branch.zone.difc": "DIFC",
+  "branch.zone.adgm": "ADGM",
+  "branch.zone.free_zone": "Other free zone"
 }

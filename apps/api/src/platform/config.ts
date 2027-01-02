@@ -35,6 +35,11 @@ const Env = z.object({
   MF_PRIMARY_URL: z.url().optional(),
   /** Whether the disk that holds the database is encrypted, as the installer found it or the host says. */
   MF_DISK_ENCRYPTED: z.enum(['yes', 'no']).optional(),
+  /** The country the server and its database are in, as two letters. The server cannot see this from inside. */
+  MF_DATA_REGION: z
+    .string()
+    .regex(/^[A-Za-z]{2}$/)
+    .optional(),
   MF_WEB_DIR: z.string().optional(),
   /**
    * Cloud: a domain of yours under which venue servers get a name and a certificate, and a Cloudflare token that may
@@ -108,6 +113,8 @@ export interface Config {
   statusDir: string | null
   /** null: nobody knows. */
   diskEncrypted: boolean | null
+  /** The country the data is kept in, as the operator says. Null: not said. */
+  dataRegion: string | null
   venueDomain: string | null
   venueDnsToken: string | null
   acmeDirectory: string | null
@@ -202,6 +209,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     webDir: env.MF_WEB_DIR ?? null,
     statusDir: env.MF_STATUS_DIR ?? null,
     diskEncrypted: env.MF_DISK_ENCRYPTED ? env.MF_DISK_ENCRYPTED === 'yes' : null,
+    dataRegion: env.MF_DATA_REGION?.toUpperCase() ?? null,
     venueDomain: env.MF_VENUE_DOMAIN ?? null,
     venueDnsToken: env.MF_VENUE_DNS_TOKEN ?? null,
     acmeDirectory: env.MF_ACME_DIRECTORY ?? null,
