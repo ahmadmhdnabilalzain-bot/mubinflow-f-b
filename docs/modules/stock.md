@@ -20,6 +20,7 @@
 - Transfers: **goods that have left are closed by the branch they go to.** It receives them, or refuses them (cancel, or receive 0), and then they go back onto the sender's books. The sender can call them back only when one server runs both branches. A request dropped while the goods were being sent counts as sent. The branch that refuses all or some of the goods gives a reason and pictures (`stock.transfer_refusal`, only added), and the sender is told.
 - Changing how dishes are costed is done in the cloud.
 - Each branch warns about its own expiring batches.
+- **Changed twice, or entered twice** (`/stock/decide`, cloud only, `application/decisions.ts`): two recipe versions with the same number and different content, an ingredient change that sync set aside (`platform.sync_conflict`), and active ingredients with the same name. The owner chooses; choosing a recipe saves it again as the newest. Joining sets `merged_into`: each server moves what it counts under the old one to the keeper (movements of kind `join`, value moves along, so the books do not change), recipes and price lists follow (`stock.ingredients_joined`), allergens of both are kept, and late movements under the old id are posted to the keeper.
 
 ## Recalls
 
@@ -28,5 +29,5 @@
 ## Open
 
 - A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
-- Two servers can add an ingredient with the same name while apart. Both are kept, and somebody has to archive one.
-- The owner is not told when both sides changed the same recipe. Both versions are stored, no screen lists them.
+- A joined ingredient keeps its history under its old id: the weighted average of the keeper does not take in bills still filed under the old one (the other costing methods do).
+- Bought ingredients can be joined only with bought ones, prepared with prepared, in the same unit.

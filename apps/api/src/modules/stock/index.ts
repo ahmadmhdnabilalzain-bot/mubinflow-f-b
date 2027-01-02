@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { askOwner, moveJoinedStock } from './application/decisions.ts'
 import { alertLow } from './application/ingredients.ts'
 import { onBatchBlocked, onBatchDisposed } from './application/recalls.ts'
 import {
@@ -35,10 +36,19 @@ export const stockModule: AppModule = {
     on('compliance.batch_disposed', 'stock.take_out_recalled', (ctx, event) => onBatchDisposed(ctx, event)),
     on('sync.rows_arrived', 'stock.average_prices', (ctx, event) => onPricesArrived(ctx, event)),
     on('sync.rows_arrived', 'stock.settle_transfers', (ctx, event) => onTransfersArrived(ctx, event)),
+    on('sync.rows_arrived', 'stock.settle_joined', async (ctx, event) => {
+      // A venue learns that two ingredients became one, and moves what it counted under the old name.
+      if (event.table === 'stock.ingredient') await moveJoinedStock(ctx)
+    }),
+    on('sync.rows_arrived', 'stock.ask_owner', async (ctx, event) => {
+      if (event.table === 'stock.ingredient' || event.table === 'stock.recipe_version') await askOwner(ctx)
+    }),
   ],
   // Each branch on its own, so a venue warns its kitchen also when the line is down.
   schedules: [
     { name: 'stock.expiring', every: { day: '07:00' }, each: 'branch', run: alertExpiring },
+    // A change set aside by sync announces nothing, so the cloud also looks for itself.
+    { name: 'stock.decisions', every: { minutes: 15 }, each: 'company', run: askOwner },
     // One list, early enough to order the same day.
     { name: 'stock.low', every: { day: '09:00' }, each: 'branch', run: alertLow },
   ],

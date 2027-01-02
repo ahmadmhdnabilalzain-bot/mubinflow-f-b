@@ -2,6 +2,7 @@ import { stockApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { costingSettings } from '../application/book.ts'
 import * as counts from '../application/counts.ts'
+import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
 import * as recipes from '../application/recipes.ts'
 import { menuEngineering, variance } from '../application/reports.ts'
@@ -46,6 +47,10 @@ export function stockRoutes(implement: Implement): void {
     }),
   )
 
+  implement(api.decisions, (ctx) => decisions.decisions(ctx))
+  implement(api.decideRecipe, (ctx, { body }) => decisions.decideRecipe(ctx, body))
+  implement(api.decideIngredient, (ctx, { body }) => decisions.decideIngredient(ctx, body))
+  implement(api.joinIngredients, (ctx, { body }) => decisions.join(ctx, body))
   implement(api.variance, (ctx, { query }) => variance(ctx, query))
   implement(api.menuEngineering, (ctx, { query }) => menuEngineering(ctx, query))
 }

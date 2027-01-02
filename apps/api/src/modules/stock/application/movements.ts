@@ -6,6 +6,7 @@ import { getBranch } from '../../identity/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { crossings, takeFefo } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { mergedInto } from './merged.ts'
 
 export interface Move {
   ingredientId: string
@@ -89,7 +90,13 @@ const USES: ReadonlySet<MovementKind> = new Set(['sale', 'staff_meal', 'producti
 
 /** The one way stock changes: writes movements, then raises the alerts for levels that were crossed. */
 export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void> {
-  const real = moves.filter((m) => m.qty !== 0)
+  // Something still coming in or going out under a joined name belongs to the ingredient that stayed.
+  const merged = await mergedInto(ctx)
+  const real = moves
+    .filter((m) => m.qty !== 0)
+    .map((m) =>
+      m.kind === 'join' ? m : { ...m, ingredientId: merged.get(m.ingredientId) ?? m.ingredientId },
+    )
   if (real.length === 0) return
   const branchId = ctx.branch
   await lockStock(

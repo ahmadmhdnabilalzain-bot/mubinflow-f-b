@@ -3185,6 +3185,17 @@ export interface StockCountLine {
   rowNode: string | null
 }
 
+export interface StockDecision {
+  id: string
+  companyId: string
+  key: string
+  byName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockIngredient {
   id: string
   companyId: string
@@ -3207,6 +3218,7 @@ export interface StockIngredient {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  mergedInto: string | null
 }
 
 export interface StockLevel {
@@ -3250,7 +3262,7 @@ export interface StockMovement {
   placeId: string
   ingredientId: string
   batchId: string | null
-  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out'
+  kind: 'opening' | 'receipt' | 'return' | 'sale' | 'sale_reversed' | 'count' | 'waste' | 'staff_meal' | 'production_in' | 'production_out' | 'transfer_in' | 'transfer_out' | 'join'
   qty: number
   valueMicro: Generated<number>
   sourceId: string
@@ -3843,6 +3855,7 @@ export interface DB {
   'stock.branchIngredient': StockBranchIngredient
   'stock.count': StockCount
   'stock.countLine': StockCountLine
+  'stock.decision': StockDecision
   'stock.ingredient': StockIngredient
   'stock.level': StockLevel
   'stock.log': StockLog

@@ -2,7 +2,8 @@ import { type StockRow, stockApi } from '@mubinflow/contracts'
 import { newId, toMilli } from '@mubinflow/core'
 import { FileUp, Plus, Warehouse } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useVenueLink } from '@/entities/server'
 import { Can, useSession } from '@/entities/session'
 import { IngredientForm } from '@/features/stock/ingredient-form'
 import { RecipeEditor } from '@/features/stock/recipe-editor'
@@ -47,6 +48,7 @@ export default function StockPage() {
   const open = search.get('item')
   const costs = can('stock.view_cost')
   const manage = can('stock.manage')
+  const venue = useVenueLink()
   const today = new Date().toISOString().slice(0, 10)
   const soon = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)
   const expiring = (r: StockRow) => r.nextExpiry !== null && r.nextExpiry <= soon
@@ -144,6 +146,7 @@ export default function StockPage() {
           }
           return (
             <>
+              {manage && !venue && <NeedsDecision />}
               <div className="mb-5 grid gap-3 sm:grid-cols-3">
                 <Stat label={t('stat.low')} value={rows.filter((r) => r.low).length} />
                 <Stat
@@ -620,3 +623,22 @@ const CATEGORIES = [
   'cleaning',
   'other',
 ]
+
+/** Something was changed twice or exists twice: one line that leads to the choice. */
+function NeedsDecision() {
+  const t = useT('stock')
+  const open = useApi(stockApi.decisions, { live: ['stock'] })
+  const count = open.data
+    ? open.data.recipes.length + open.data.ingredients.length + open.data.doubles.length
+    : 0
+  if (count === 0) return null
+  return (
+    <Link
+      to="/stock/decide"
+      className="mb-4 flex min-h-14 items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 focus-visible:outline-3 focus-visible:outline-brand"
+    >
+      <span className="font-medium text-warn">{t('decide.banner', { count })}</span>
+      <span className="text-brand underline">{t('decide.look')}</span>
+    </Link>
+  )
+}

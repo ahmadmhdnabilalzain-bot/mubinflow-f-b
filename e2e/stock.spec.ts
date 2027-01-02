@@ -142,6 +142,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/stock/count',
       '/stock/log',
       '/stock/transfers',
+      '/stock/decide',
       '/stock/usage',
       '/stock/menu-engineering',
     ]
@@ -159,3 +160,25 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('an owner joins an ingredient that was entered twice under two names', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: {
+      rows: [
+        { name: 'Mozzarella', unit: 'kg', openingQty: 3, openingPrice: 30 },
+        { name: 'Mozzarella cheese', unit: 'kg', openingQty: 2, openingPrice: 30 },
+      ],
+    },
+  })
+  await page.goto('/stock/decide')
+  await expect(page.getByText('Nothing to decide')).toBeVisible()
+  await page.getByLabel('Keep', { exact: true }).selectOption({ label: 'Mozzarella' })
+  await page.getByLabel('Join into it').selectOption({ label: 'Mozzarella cheese' })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Join into one' }).click()
+  await page.goto('/stock')
+  await expect(page.getByRole('row', { name: /Mozzarella.*5\skg/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Mozzarella cheese/ })).toHaveCount(0)
+})

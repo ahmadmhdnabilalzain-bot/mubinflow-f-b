@@ -17,6 +17,7 @@ import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { mergedInto } from './merged.ts'
 import { announceLow, defaultPlace, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
 
@@ -107,7 +108,9 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
 
 /** What the branch has of each ingredient, with level, cost and anything that needs attention. */
 export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<StockRow[]> {
-  const ingredients = await ingredientIndex(ctx, ids)
+  // A joined ingredient lives on under its keeper. It is listed only when somebody asks for it by name.
+  const joined = ids ? new Map<string, string>() : await mergedInto(ctx)
+  const ingredients = (await ingredientIndex(ctx, ids)).filter((i) => !joined.has(i.id))
   if (ingredients.length === 0) return []
   const levels = await ctx.tx
     .selectFrom('stock.level as l')
