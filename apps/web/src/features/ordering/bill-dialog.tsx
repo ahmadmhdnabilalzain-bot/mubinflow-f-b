@@ -3,13 +3,13 @@ import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQtyText } from '@/entities/order'
-import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Dialog, LinkButton, useErrorText, useToast } from '@/shared/ui'
+import { Badge, Button, Dialog, useErrorText, useToast } from '@/shared/ui'
 import { ChargeRows } from './charge-rows.tsx'
 import { CompanyForm } from './company-form.tsx'
+import { PayActions } from './pay-actions.tsx'
 import { PayQrDialog } from './pay-qr.tsx'
 import { SplitBill } from './split-bill.tsx'
 
@@ -68,7 +68,6 @@ function CheckCard({ check, count, seats }: { check: Check; count: number; seats
   const localName = useLocalName()
   const format = useFormat()
   const qtyText = useQtyText()
-  const { can } = useSession()
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const navigate = useNavigate()
@@ -118,11 +117,7 @@ function CheckCard({ check, count, seats }: { check: Check; count: number; seats
         </p>
       )}
       {check.buyer && <p className="text-sm">{t('bill.for', { name: check.buyer.name })}</p>}
-      {check.status === 'open' && check.totals.totalFils > 0 && can('payments.take') && (
-        <LinkButton to={`/pos/pay/${check.id}`} size="lg">
-          {t('payments:pay.now')}
-        </LinkButton>
-      )}
+      {check.status === 'open' && check.totals.totalFils > 0 && <PayActions check={check} />}
       <Button
         size="lg"
         busy={print.isPending}
@@ -131,7 +126,7 @@ function CheckCard({ check, count, seats }: { check: Check; count: number; seats
       >
         {check.billPrints > 0 ? t('bill.print_again') : t('bill.print')}
       </Button>
-      {payable && qr.data?.url && (
+      {payable && check.unsure.length === 0 && qr.data?.url && (
         <Button size="lg" variant="secondary" onClick={() => setScan(true)}>
           {t('qr.show')}
         </Button>
