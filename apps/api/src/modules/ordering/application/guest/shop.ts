@@ -117,6 +117,8 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       leadMinutes: shop.leadMinutes,
       openFrom: shop.openFrom,
       openTo: shop.openTo,
+      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+      coverFileId: shop.coverFileId,
     }
   })
 }

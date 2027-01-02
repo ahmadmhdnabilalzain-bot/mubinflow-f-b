@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
+import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, ItemType } from '../shared/food.ts'
 import { InvoiceTotals, ReceiptDocument } from '../tax/index.ts'
 
@@ -55,6 +55,8 @@ export const ShopSettings = z.object({
   onlinePayment: z.boolean().default(false),
   /** The largest order taken without a phone call. */
   maxOrderFils: z.int().min(1_000).max(100_000_000).default(150_000),
+  /** A picture across the top of the shop. Uploaded as a public file, like a menu picture. */
+  coverFileId: Id.nullable().default(null),
 })
 export type ShopSettings = z.infer<typeof ShopSettings>
 
@@ -70,6 +72,7 @@ export const GuestVisit = z.object({
   branchName: z.string(),
   branchNameAr: z.string().nullable(),
   tableName: z.string().nullable(),
+  brand: GuestBrand,
 })
 export type GuestVisit = z.infer<typeof GuestVisit>
 
@@ -89,6 +92,8 @@ export const GuestShopInfo = z.object({
   leadMinutes: z.int(),
   openFrom: z.string().nullable(),
   openTo: z.string().nullable(),
+  brand: GuestBrand,
+  coverFileId: Id.nullable(),
 })
 export type GuestShopInfo = z.infer<typeof GuestShopInfo>
 
@@ -305,6 +310,10 @@ export const GuestCall = z.object({
 })
 export type GuestCall = z.infer<typeof GuestCall>
 
+/** A tax invoice as its private link shows it. */
+export const GuestReceipt = ReceiptDocument.extend({ brand: GuestBrand })
+export type GuestReceipt = z.infer<typeof GuestReceipt>
+
 const guest = { access: 'guest', scope: 'branch' } as const
 const setup = { access: 'ordering.setup', scope: 'branch' } as const
 const staff = { access: 'ordering.take_orders', scope: 'branch' } as const
@@ -429,7 +438,7 @@ export const guestOrderingApi = {
     access: 'public',
     limit: { max: 120, minutes: 10 },
     params: z.object({ token: z.string().min(20).max(200) }),
-    response: ReceiptDocument,
+    response: GuestReceipt,
   }),
   phoneCode: endpoint({
     method: 'POST',

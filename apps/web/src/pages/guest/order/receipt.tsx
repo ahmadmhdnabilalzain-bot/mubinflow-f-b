@@ -1,17 +1,19 @@
-import type { ReceiptDocument } from '@mubinflow/contracts'
+import type { GuestReceipt } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { api } from './api.ts'
+import { Brand, useBrand } from './brand.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, Problem } from './ui.tsx'
 
 /** A tax invoice by its private link. */
 export function Receipt({ token }: { token: string }) {
   const x = useText()
-  const [receipt, setReceipt] = useState<ReceiptDocument | null>(null)
+  const [receipt, setReceipt] = useState<GuestReceipt | null>(null)
   const [error, setError] = useState<unknown>(null)
   useEffect(() => {
     api.receipt(token).then(setReceipt, setError)
   }, [token])
+  useBrand(receipt?.brand)
   if (error) return <Problem>{problemText(x, error)}</Problem>
   if (!receipt) return <p className="py-8 text-center">{x.t('loading')}</p>
   const { seller, totals } = receipt
@@ -28,7 +30,8 @@ export function Receipt({ token }: { token: string }) {
   )
   return (
     <div className="grid gap-3 py-4">
-      <div className="text-center">
+      <div className="grid justify-items-center text-center">
+        <Brand brand={receipt.brand} />
         <h1 className="text-xl font-bold">{(x.lang === 'ar' && seller.legalNameAr) || seller.legalName}</h1>
         <p>{(x.lang === 'ar' && seller.branchNameAr) || seller.branchName}</p>
         <p className="text-sm">{(x.lang === 'ar' && seller.addressAr) || seller.address}</p>

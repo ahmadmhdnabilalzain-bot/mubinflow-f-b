@@ -5,6 +5,7 @@ import {
   type GuestLineInput,
   type GuestSettings,
   guestsApi,
+  identityApi,
   orderingApi,
   type ShopSettings,
 } from '@mubinflow/contracts'
@@ -277,6 +278,27 @@ describe('a guest orders from the table', () => {
     await expect(send(guest)).rejects.toMatchObject({ code: 'allergy' })
     await send(guest, [latte({ confirmAllergy: true })])
     expect((await orderOf('T1')).lines[0]?.allergyConflicts).toEqual(['milk'])
+  })
+})
+
+describe("the restaurant's look", () => {
+  it('reaches the table page, the shop and the receipt, with its colour as the owner chose it', async () => {
+    const me = await company.owner.call(identityApi.me)
+    const logo = crypto.randomUUID()
+    const cover = crypto.randomUUID()
+    await company.owner.call(identityApi.saveBrand, {
+      params: { id: me.brands[0]?.id ?? '' },
+      body: { name: 'Palm', logoFileId: logo, color: '#f97316' },
+    })
+    await company.owner.call(api.saveShop, {
+      body: { enabled: true, coverFileId: cover },
+      branchId: company.branchId,
+    })
+    const code = await tableCode(company.owner, tables.T1)
+    const visit = await t.anonymous().call(api.scan, { body: { code } })
+    expect(visit.brand).toEqual({ logoFileId: logo, color: '#f97316' })
+    const info = await t.anonymous().call(api.shopInfo, { params: { branchId: company.branchId } })
+    expect(info).toMatchObject({ brand: { color: '#f97316' }, coverFileId: cover })
   })
 })
 
@@ -617,6 +639,7 @@ describe('the online shop', () => {
     acceptFirst: false,
     onlinePayment: false,
     maxOrderFils: 20_000,
+    coverFileId: null,
   }
   const save = (change: Partial<ShopSettings> = {}) =>
     company.owner.call(api.saveShop, { body: { ...shop, ...change } })

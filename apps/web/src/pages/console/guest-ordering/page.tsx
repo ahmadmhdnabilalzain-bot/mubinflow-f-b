@@ -17,6 +17,7 @@ import {
   Button,
   Card,
   IconButton,
+  ImageUpload,
   MoneyField,
   PageHeader,
   QueryView,
@@ -188,6 +189,11 @@ function Shop({ current }: { current: ShopState }) {
         <Toggle label={t('guests.shop_on')} checked={form.enabled} onChange={(enabled) => set({ enabled })} />
         {form.enabled && (
           <>
+            <ImageUpload
+              label={t('guests.cover')}
+              value={form.coverFileId}
+              onChange={(coverFileId) => set({ coverFileId })}
+            />
             <Toggle label={t('guests.pickup')} checked={form.pickup} onChange={(pickup) => set({ pickup })} />
             <Toggle
               label={t('guests.delivery')}

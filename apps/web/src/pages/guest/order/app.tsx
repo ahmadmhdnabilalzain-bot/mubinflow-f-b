@@ -3,11 +3,12 @@ import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, Refused } from './api.ts'
 import { Bill, Pay } from './bill.tsx'
+import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartTotal } from './cart.ts'
 import { Cart } from './checkout.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
-import { Menu } from './menu.tsx'
+import { Menu, picture } from './menu.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
@@ -182,6 +183,7 @@ function Visit({
 }: Loaded & { shop: GuestShopInfo | null; refresh: () => Promise<void>; restart: () => Promise<void> }) {
   const x = useText()
   const kiosk = visit.place === 'kiosk'
+  useBrand(shop?.brand ?? visit.brand)
   const saved = `${CART_KEY}:${location.pathname}`
   const [cart, setCart] = useState<Chosen[]>(() => JSON.parse(sessionStorage.getItem(saved) ?? '[]'))
   const [tab, setTab] = useState<'menu' | 'order'>('menu')
@@ -227,12 +229,22 @@ function Visit({
   return (
     // One column that may be narrower than what is in it, so that the row of sections scrolls and not the page.
     <div className="grid grid-cols-1 gap-2">
-      <header>
-        <h1 className="text-2xl font-bold">{x.name(visit)}</h1>
-        <p className="text-ink-soft">
-          {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
-          {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}
-        </p>
+      {shop?.coverFileId && (
+        <img
+          src={picture(shop.coverFileId, 640)}
+          alt=""
+          className="aspect-[5/2] w-full rounded-card object-cover"
+        />
+      )}
+      <header className="flex items-center gap-3">
+        <Brand brand={shop?.brand ?? visit.brand} />
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold">{x.name(visit)}</h1>
+          <p className="text-ink-soft">
+            {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
+            {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}
+          </p>
+        </div>
       </header>
       <PaymentReturn onPaid={refresh} />
       {state.visit === 'over' && (

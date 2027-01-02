@@ -1,10 +1,11 @@
 import { timingSafeEqual } from 'node:crypto'
-import type { ReceiptDocument } from '@mubinflow/contracts'
+import type { GuestReceipt } from '@mubinflow/contracts'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../../platform/actor.ts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { notFound } from '../../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../../platform/http.ts'
+import { listBrands } from '../../../identity/index.ts'
 import { receiptDocument } from '../../../tax/index.ts'
 
 // The link stays under a hundred characters, which is what an address segment may have.
@@ -24,7 +25,7 @@ export async function receiptToken(ctx: Ctx, invoiceId: string): Promise<string>
   return [pack(ctx.companyId), pack(ctx.branch), pack(invoiceId), await macOf(ctx, invoiceId)].join('.')
 }
 
-export async function receiptByLink(ctx: PublicCtx, token: string): Promise<ReceiptDocument> {
+export async function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestReceipt> {
   const parts = token.split('.')
   const [companyId = '', branchId = '', invoiceId = ''] = parts.slice(0, 3).map(unpack)
   const mac = parts[3] ?? ''
@@ -36,6 +37,10 @@ export async function receiptByLink(ctx: PublicCtx, token: string): Promise<Rece
     const expected = Buffer.from(await macOf(inside, invoiceId).catch(() => ''))
     const given = Buffer.from(mac)
     if (expected.length !== given.length || !timingSafeEqual(expected, given)) throw notFound('Receipt')
-    return receiptDocument(inside, invoiceId)
+    const [brand] = await listBrands(inside)
+    return {
+      ...(await receiptDocument(inside, invoiceId)),
+      brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+    }
   })
 }

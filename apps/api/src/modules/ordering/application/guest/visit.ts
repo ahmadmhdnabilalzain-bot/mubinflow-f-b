@@ -161,5 +161,6 @@ export async function startVisit(
     branchName: branch.name,
     branchNameAr: branch.nameAr,
     tableName: data.tableName,
+    brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
   }
 }
