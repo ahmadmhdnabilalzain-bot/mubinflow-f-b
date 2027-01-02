@@ -1,6 +1,6 @@
 {
   "servers.title": "Venue servers",
-  "servers.intro": "Every branch runs in the cloud. A branch can also have its own server, a computer in the venue. It keeps selling when the internet is down and sends everything to the cloud afterwards.",
+  "servers.intro": "Branches run in the cloud. A branch can also have its own server, a computer in the venue. It keeps selling when the internet is down and sends everything to the cloud afterwards.",
   "servers.runs_on": "Runs on",
   "servers.cloud": "Cloud",
   "servers.state": "Status",

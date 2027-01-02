@@ -72,3 +72,7 @@ Each morning the cloud notes what an owner should hear about (the account's own 
 
 - The seller (or a reseller, for its own customers) may state hours to answer something urgent and anything else; they show with the support contact. Empty means nothing is promised. A running target shows on `/status`, where announced work outside opening hours is counted apart and emergency work counts as down time.
 - A reseller's share is noted on each invoice it writes, so a new share never changes what is already owed. The seller invoices it from its own books when it chooses (Resellers, Account) and marks it paid; a credit given to a customer comes off the next invoice.
+
+## Rules that changed (E92)
+
+The seller writes a note under Messages: text in both languages, the official source and its date, the day it applies, emirates and kinds of venue (none means all), and the areas it touches. Each branch concerned sees it under Settings, Rules that changed, with links to those screens, and confirms by name; a changed text must be confirmed again. The morning schedule says once inside the app that something is unread. Cloud only: a venue server does not hold the notes. Nothing is checked automatically against a venue’s own values.

@@ -2,12 +2,13 @@ import { type ImportRequest, type ImportResult, type ItemDetail, ItemInput } fro
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { AppError, notFound } from '../../../platform/errors.ts'
+import { AppError, invalid, notFound } from '../../../platform/errors.ts'
 import { type ImportProblem, type ImportValues, readRow } from '../domain/import.ts'
 import { keepingLiveMenusLawful } from './checks.ts'
 import { getItem, type ItemValues, writeItem } from './items.ts'
 import { placeItems } from './menus.ts'
 import { lockMenus, menuChanged } from './shared.ts'
+import { keepWaiting } from './waiting.ts'
 
 const same = (a: string) => a.trim().toLowerCase()
 
@@ -26,6 +27,8 @@ async function findItem(ctx: Ctx, brandId: string, values: ImportValues) {
     items.find((i) => !values.name && values.nameAr && i.nameAr?.trim() === values.nameAr.trim())
   )
 }
+
+const UNCHECKED = 'allergens_not_checked'
 
 /** The section of the menu with this name, made when there is none. */
 export async function sectionFor(ctx: Ctx, menuId: string, name: string, nameAr?: string): Promise<string> {
@@ -154,17 +157,38 @@ export async function importItems(
       const input: ItemValues = parsed.data
       const before = written && found ? await getItem(ctx, found.id) : null
       const id = await writeItem(ctx, found?.id ?? null, input, 'import')
+      // A selling menu takes only what may be sold. A new dish that may not yet is kept, and its place waits.
+      let waits: string | null = null
       if (menuId && values.section) {
-        const sectionId = await sectionFor(ctx, menuId, values.section, values.sectionAr)
-        await keepingLiveMenusLawful(
-          ctx,
-          () => placeItems(ctx, sectionId, [id]),
-          () => [id],
-        )
+        await sql`savepoint import_place`.execute(ctx.tx)
+        try {
+          const sectionId = await sectionFor(ctx, menuId, values.section, values.sectionAr)
+          await keepingLiveMenusLawful(
+            ctx,
+            () => placeItems(ctx, sectionId, [id]),
+            () => [id],
+          )
+        } catch (error) {
+          // Only the check by a person can wait. Anything else wrong with the dish keeps the row out, and is named.
+          const wrong =
+            error instanceof AppError ? ((error.details?.problems ?? []) as { code: string }[]) : []
+          const other = wrong.find((p) => p.code !== UNCHECKED)
+          if (other) throw invalid(`publish_${other.code}`, other.code.replaceAll('_', ' '))
+          if (found || wrong.length === 0) throw error
+          await sql`rollback to savepoint import_place`.execute(ctx.tx)
+          await keepWaiting(ctx, {
+            menuId,
+            itemId: id,
+            section: values.section,
+            sectionAr: values.sectionAr ?? null,
+          })
+          waits = `publish_${UNCHECKED}`
+        }
       }
       await written?.({ row: index + 1, id, before })
       await sql`release savepoint import_row`.execute(ctx.tx)
-      report(found ? 'update' : 'create')
+      report(found ? 'update' : 'create', waits ? [{ field: null, code: waits }] : [])
+      if (waits) Object.assign(rows.at(-1) as object, { waiting: true })
     } catch (error) {
       if (!(error instanceof AppError) || error.status === 403) throw error
       await sql`rollback to savepoint import_row`.execute(ctx.tx)

@@ -56,3 +56,11 @@ export const cartLines = (menu: GuestMenu, cart: readonly Chosen[]) =>
     amountFils: lineTotal(menu, line),
     noVat: menu.items.find((i) => i.id === line.input.menuItemId)?.noVat ?? false,
   }))
+
+/** The basket with the carrier bag put in or taken out, as the guest ticked. Never put in by itself. */
+export function withBag(cart: readonly Chosen[], bagItemId: string, wanted: boolean): Chosen[] {
+  const rest = cart.filter((l) => l.input.menuItemId !== bagItemId)
+  if (!wanted) return rest
+  if (rest.length < cart.length) return [...cart]
+  return [...rest, { key: newId(), input: { menuItemId: bagItemId, qty: 1000 } }]
+}

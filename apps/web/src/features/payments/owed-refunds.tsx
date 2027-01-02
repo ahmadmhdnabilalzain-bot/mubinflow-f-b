@@ -52,6 +52,10 @@ function Owed({ row, onCode }: { row: OwedRefund; onCode: (code: string) => void
         onSuccess: (result) => {
           setTerminal(null)
           if (result.code) onCode(result.code)
+          if (result.cardReopened) {
+            const { codeEnd: end, until } = result.cardReopened
+            toast('done', t('refund.card_until', { end, date: format.date(until) }))
+          }
           const amount = format.money(result.totalFils)
           if (result.inDoubt) toast('error', t('refund.in_doubt'))
           else if (result.cashFils > 0) toast('done', t('refund.hand_over', { amount }))

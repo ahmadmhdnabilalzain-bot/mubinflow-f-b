@@ -87,6 +87,17 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
           hint={t('branch.openedOn_hint')}
           {...form.register('openedOn', { setValueAs: (v) => v || null })}
         />
+        <SelectField
+          label={t('branch.zone')}
+          hint={t('branch.zone_hint')}
+          options={[...new Set(['mainland', 'difc', 'adgm', 'free_zone', branch?.zone ?? 'mainland'])].map(
+            (z) => ({
+              value: z,
+              label: ['mainland', 'difc', 'adgm', 'free_zone'].includes(z) ? t(`branch.zone.${z}`) : z,
+            }),
+          )}
+          {...form.register('zone')}
+        />
         <TextField {...text('area')} />
         <TextField {...text('address')} />
         <TextField {...text('addressAr')} dir="rtl" lang="ar" />

@@ -67,6 +67,32 @@ test('the recipe card reads in Arabic', async ({ page }) => {
   await expectGoodPage(page)
 })
 
+test('the chef shows the right plate and a cook reads the steps in Hindi', async ({ page }) => {
+  const { branchId } = await kitchen(page)
+  const now = await api(page.request, orderingApi.settings, { branchId })
+  await api(page.request, orderingApi.saveSettings, { body: { ...now, recipeCards: true }, branchId })
+
+  await page.goto('/pos/recipes')
+  await page.getByRole('button', { name: 'Latte' }).click()
+  await page.getByLabel('Add a photo').setInputFiles('e2e/support/practice-picture.jpg')
+  await expect(page.getByRole('img', { name: 'Photo 1 of Latte' })).toBeVisible()
+  await page.getByLabel('Steps in हिन्दी').fill('डबल शॉट निकालें\nदूध गरम करें')
+  await page.getByRole('button', { name: 'Keep these steps' }).click()
+  await expect(page.getByRole('region', { name: 'Steps in your cooks’ languages' })).toContainText('हिन्दी')
+  await expectGoodPage(page)
+
+  const { user } = await api(page.request, identityApi.me)
+  await page.addInitScript((id) => localStorage.setItem(`mf.staffLang.${id}`, 'hi'), user.id)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/pos/kitchen')
+  await page.getByRole('button', { name: /Latte/ }).last().click()
+  const card = page.getByRole('dialog')
+  await expect(card.getByText('दूध गरम करें')).toBeVisible()
+  await expect(card.getByRole('img', { name: 'तैयार प्लेट की फ़ोटो 1' })).toBeVisible()
+  await expectGoodPage(page)
+  await card.screenshot({ path: process.env.MF_SHOT ?? 'test-results/plate.png' })
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`the cook is told when to start each dish of a ticket (${lang})`, async ({ page }) => {
     const company = await signUp(page)

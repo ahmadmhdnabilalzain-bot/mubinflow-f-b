@@ -16,6 +16,9 @@ import {
 } from '../shared/fields.ts'
 import { Allergen, FoodTag } from '../shared/food.ts'
 import { WalletLinks } from '../shared/wallet.ts'
+import { WhyReason } from './complaints.ts'
+import { Child } from './family.ts'
+import { OwedPromise } from './promises.ts'
 
 /** Public contract of the guests module: endpoints, schemas and types. */
 
@@ -36,11 +39,19 @@ export const OrderGuest = z.object({
   note: z.string().nullable(),
   /** Not to be served, with the reason. Shown to managers only. */
   blocked: z.boolean(),
+  /** What the house still owes them from the promise book. */
+  promises: z.array(OwedPromise).optional(),
+  /** Their children on the family card: the ones whose allergies matter at this table. */
+  children: z.array(Child).optional(),
 })
 export type OrderGuest = z.infer<typeof OrderGuest>
 
 /** What a guest agreed to, in the exact words they saw. Kept with every consent. */
 export const CONSENT_WORDING = {
+  family: {
+    en: 'I am the parent or guardian. I agree that you keep my child’s first name, month of birth and allergies, to serve them safely and remember their birthday.',
+    ar: 'أنا ولي الأمر. أوافق على أن تحتفظوا بالاسم الأول لطفلي وشهر ميلاده وحساسيته، لخدمته بأمان وتذكّر عيد ميلاده.',
+  },
   allergy: {
     en: 'I agree that you keep my allergies and use them to keep my food safe.',
     ar: 'أوافق على أن تحتفظوا بمعلومات الحساسية لديّ وتستخدموها للحفاظ على سلامة طعامي.',
@@ -130,6 +141,8 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  promises: z.array(OwedPromise).default([]),
+  children: z.array(Child).default([]),
   /** Their stamp cards, so that whoever serves them sees a free one coming. */
   stamps: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
@@ -168,7 +181,7 @@ export type Habits = z.infer<typeof Habits>
 
 export const ConsentRecord = z.object({
   id: Id,
-  purpose: z.enum(['allergy', 'marketing']),
+  purpose: z.enum(['allergy', 'marketing', 'family']),
   channel: MarketingChannel.nullable(),
   granted: z.boolean(),
   at: IsoDateTime,
@@ -296,6 +309,11 @@ export const SlippingGuest = z.object({
   actionAt: IsoDateTime.nullable(),
   actionBy: z.string().nullable(),
   returnedOn: IsoDate.nullable(),
+  /** They agreed to messages and were not asked in the last half year. */
+  canAsk: z.boolean(),
+  askedAt: IsoDateTime.nullable(),
+  why: WhyReason.nullable(),
+  whyComment: z.string().nullable(),
 })
 export type SlippingGuest = z.infer<typeof SlippingGuest>
 
@@ -315,6 +333,8 @@ export const TodayGuest = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
   note: z.string().nullable(),
+  promises: z.array(OwedPromise).default([]),
+  children: z.array(Child).default([]),
 })
 export type TodayGuest = z.infer<typeof TodayGuest>
 
@@ -566,6 +586,23 @@ export const Feedback = z.object({
   /** Null while it is on its way. */
   replySentAt: IsoDateTime.nullable(),
   replyProblem: z.string().nullable(),
+  /** For a complaint of our own guest: who has it, by when, what it cost and what the guest said afterwards. */
+  complaint: z
+    .object({
+      inChargeId: Id.nullable(),
+      inChargeName: z.string().nullable(),
+      dueAt: IsoDateTime.nullable(),
+      overdue: z.boolean(),
+      otherCostFils: z.int(),
+      askOk: z.boolean(),
+      askedAt: IsoDateTime.nullable(),
+      answer: z.enum(['yes', 'no']).nullable(),
+      answerComment: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
+  /** Whether there is a phone number to ask on afterwards. */
+  canAsk: z.boolean().default(false),
 })
 export type Feedback = z.infer<typeof Feedback>
 
@@ -1092,6 +1129,12 @@ export const guestsApi = {
       note: short(500).min(3),
       /** Credit for the guest's next visit. Needs the right to issue credit. */
       offerFils: z.int().min(100).max(1_000_000).optional(),
+      /** What else it cost, such as food given away. */
+      costFils: z.int().min(0).max(10_000_000).optional(),
+      /** The guest agreed to one message asking whether it was put right. */
+      askOk: z.boolean().optional(),
+      /** Something promised for a next visit, written into the promise book. */
+      promise: z.string().trim().min(3).max(200).optional(),
     }),
     response: Ok,
   }),

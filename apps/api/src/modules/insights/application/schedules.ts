@@ -1,4 +1,5 @@
 import type { ReportKind, ReportSchedule, ReportScheduleInput } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
 import { can, SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import { Ctx } from '../../../platform/context.ts'
 import { AppError, invalid, notFound } from '../../../platform/errors.ts'
@@ -7,6 +8,7 @@ import { permissionsOfUser } from '../../../platform/session.ts'
 import { getBranch, listNames } from '../../identity/index.ts'
 import { lastWholePeriod } from '../domain/schedule.ts'
 import { reportSheet } from '../infrastructure/report-sheet.ts'
+import { reach } from './reach.ts'
 import { report } from './reports.ts'
 import { tradingDay } from './signals.ts'
 
@@ -152,6 +154,14 @@ async function sendTo(
   })
   const en = reportSheet(found, 'en').title
   const ar = reportSheet(found, 'ar').title
+  // A branch that has not been heard from is missing from the file, and the message says so.
+  const gaps = (await reach(theirs)).missing.filter(
+    (m) =>
+      (!schedule.forBranchId || m.branchId === schedule.forBranchId) &&
+      localDate(new Date(m.since)) <= period.to,
+  )
+  const named = (language: 'en' | 'ar') =>
+    gaps.map((m) => (language === 'ar' ? (m.nameAr ?? m.name) : m.name)).join(language === 'ar' ? '، ' : ', ')
   await ctx.notify({
     kind: 'insights.report_ready',
     userId,
@@ -160,8 +170,8 @@ async function sendTo(
     link: `/reports/${kind}?${query}`,
     fileId: file.id,
     away: {
-      en: `${en}, ${period.from} to ${period.to}.`,
-      ar: `${ar}، من ${period.from} إلى ${period.to}.`,
+      en: `${en}, ${period.from} to ${period.to}.${gaps.length ? ` Not complete: nothing newer from ${named('en')}.` : ''}`,
+      ar: `${ar}، من ${period.from} إلى ${period.to}.${gaps.length ? ` غير مكتمل: لا جديد من ${named('ar')}.` : ''}`,
     },
     dedupeKey: `insights.report:${schedule.id}:${period.from}:${userId}`,
   })

@@ -268,6 +268,7 @@
   "reason.kitchen_mistake": "خطأ في المطبخ",
   "reason.returned_by_guest": "أعاده الضيف",
   "reason.recalled": "سُحبت من السوق",
+  "reason.order_cancelled": "أُلغي الطلب بعد طهوه",
   "reason.other": "سبب آخر",
   "transfers.title": "التحويلات",
   "transfers.intro": "انقل المخزون بين الفروع أو اطلب من المطبخ المركزي.",
@@ -631,5 +632,12 @@
   "missing.cheaper": "أرخص بنسبة {percent}",
   "missing.unmarked": "لا توجد مسببات حساسية مسجلة عليه. تحقق من ملصقه قبل استخدامه.",
   "missing.cost": "{dish}: تكلفة تحضيره {after} بدلًا من {before}",
-  "missing.use": "استخدم هذا بدلًا منه"
+  "missing.use": "استخدم هذا بدلًا منه",
+  "book.languages": "الخطوات بلغات الطهاة",
+  "book.languages_hint": "خطوة في كل سطر. يرى كل طاهٍ الخطوات بلغة شاشته، وخطوات الوصفة الأصلية إن لم تُكتب بلغته.",
+  "book.language": "اللغة",
+  "book.steps_in": "الخطوات بلغة {language}",
+  "book.save_steps": "احفظ هذه الخطوات",
+  "book.stale": "{language}: تغيّرت الوصفة، اكتبها من جديد",
+  "errors.alcohol_handler_age": "يجب أن يتعامل مع {name} شخص عمره {age} سنة أو أكثر."
 }

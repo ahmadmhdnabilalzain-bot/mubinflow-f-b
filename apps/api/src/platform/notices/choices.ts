@@ -4,7 +4,12 @@ import { NOTICE_KINDS, type NoticeChoice } from '@mubinflow/contracts'
  * Reports somebody asked for by name and the day's summary go by email too, unless the person says no: they are read
  * later, not glanced at.
  */
-const EMAILED_BY_DEFAULT = new Set(['insights.report_ready', 'insights.summary', 'insights.summary_profit'])
+const EMAILED_BY_DEFAULT = new Set([
+  'insights.report_ready',
+  'insights.summary',
+  'insights.summary_missing',
+  'insights.summary_profit',
+])
 
 /** An order a guest is waiting for and nobody answers also goes by message, unless the person says no. */
 const MESSAGED_BY_DEFAULT = new Set(['channels.order_escalated'])

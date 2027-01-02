@@ -19,6 +19,7 @@ import {
   Badge,
   Button,
   Card,
+  Dialog,
   EmptyState,
   ExportButton,
   LinkButton,
@@ -86,6 +87,7 @@ function Orders({ onEdit }: { onEdit: (order: CakeOrder | 'new') => void }) {
           </Button>
         ))}
       </div>
+      {which === 'open' && <Online />}
       <QueryView query={orders}>
         {(rows) =>
           rows.length === 0 ? (
@@ -107,6 +109,37 @@ function Orders({ onEdit }: { onEdit: (order: CakeOrder | 'new') => void }) {
   )
 }
 
+/** Guests' own orders by phone and web for a later day: the baker sees them days ahead. */
+function Online() {
+  const t = useT('segments')
+  const name = useLocalName()
+  const format = useFormat()
+  const quantity = useQuantity()
+  const orders = useApi(bakeryApi.online, { live: ['segments', 'ordering'] })
+  if (!orders.data?.length) return null
+  return (
+    <section className="mb-4 grid gap-2" aria-label={t('bakery.online')}>
+      <h2 className="font-semibold">{t('bakery.online')}</h2>
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {orders.data.map((o) => (
+          <li key={o.orderId} className="rounded-card border border-line bg-surface p-4">
+            <p className="font-semibold">{t('bakery.order_of', { number: o.number, name: o.name ?? '' })}</p>
+            <p className="text-ink-soft">{format.dateTime(o.dueAt)}</p>
+            <ul>
+              {o.lines.map((l) => (
+                <li key={`${l.menuItemId}${l.qty}${l.name}`}>
+                  {quantity(l)} × {name(l)}
+                </li>
+              ))}
+            </ul>
+            {o.note && <p dir="auto">{o.note}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 const TONES = { ordered: 'info', ready: 'good', collected: 'neutral', cancelled: 'danger' } as const
 
 function Order({ order, onEdit }: { order: CakeOrder; onEdit: () => void }) {
@@ -121,6 +154,7 @@ function Order({ order, onEdit }: { order: CakeOrder; onEdit: () => void }) {
   const status = useAction(bakeryApi.setStatus, { refreshes: REFRESH })
   const collect = useAction(bakeryApi.collect, { refreshes: REFRESH })
   const open = order.status === 'ordered' || order.status === 'ready'
+  const [calling, setCalling] = useState(false)
   return (
     <li className="grid content-start gap-2 rounded-card border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
@@ -128,7 +162,12 @@ function Order({ order, onEdit }: { order: CakeOrder; onEdit: () => void }) {
           <p className="font-semibold">{t('bakery.order_of', { number: order.number, name: order.name })}</p>
           <p className="text-ink-soft">
             {format.date(order.dueDay)}
-            {order.dueTime && <span dir="ltr"> {order.dueTime}</span>}
+            {order.dueTime && (
+              <>
+                {' · '}
+                <bdi dir="ltr">{order.dueTime}</bdi>
+              </>
+            )}
             {order.phone && (
               <>
                 {' · '}
@@ -141,12 +180,19 @@ function Order({ order, onEdit }: { order: CakeOrder; onEdit: () => void }) {
       </div>
       <ul>
         {order.lines.map((l) => (
-          <li key={l.menuItemId}>
+          <li key={`${l.menuItemId}${l.options.map((o) => o.optionId).join()}`}>
             {quantity(l)} × {name(l)}
+            {l.options.length > 0 && (
+              <span className="text-ink-soft"> · {l.options.map(name).join(t('ordering:list_comma'))}</span>
+            )}
           </li>
         ))}
       </ul>
-      {order.designNote && <p className="whitespace-pre-line">{order.designNote}</p>}
+      {order.designNote && (
+        <p className="whitespace-pre-line" dir="auto">
+          {order.designNote}
+        </p>
+      )}
       {order.photoFileId && (
         <a href={fileUrl(order.photoFileId)} target="_blank" rel="noreferrer">
           <img
@@ -178,6 +224,11 @@ function Order({ order, onEdit }: { order: CakeOrder; onEdit: () => void }) {
           >
             {t('bakery.collect')}
           </Button>
+          {order.status === 'ready' && !order.checkId && (
+            <Button size="sm" variant="secondary" onClick={onEdit}>
+              {t('edit')}
+            </Button>
+          )}
           {order.status === 'ordered' && !order.checkId && (
             <>
               <Button
@@ -195,17 +246,43 @@ function Order({ order, onEdit }: { order: CakeOrder; onEdit: () => void }) {
             </>
           )}
           {!order.checkId && (
-            <Button
-              size="sm"
-              variant="quiet"
-              onClick={() =>
-                status.mutate({ params: { id: order.id }, body: { status: 'cancelled' } }, { onError })
-              }
-            >
+            <Button size="sm" variant="quiet" onClick={() => setCalling(true)}>
               {t('bakery.cancel')}
             </Button>
           )}
         </div>
+      )}
+      {calling && (
+        <Dialog
+          open
+          onClose={() => setCalling(false)}
+          title={t('bakery.call_off_title', { number: order.number })}
+        >
+          <div className="grid gap-3">
+            <p>
+              {order.depositFils > 0
+                ? t('bakery.call_off_owed', { amount: format.money(order.depositFils), name: order.name })
+                : t('bakery.call_off_body', { name: order.name })}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="secondary" onClick={() => setCalling(false)}>
+                {t('common:cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                busy={status.isPending}
+                onClick={() =>
+                  status.mutate(
+                    { params: { id: order.id }, body: { status: 'cancelled' } },
+                    { onError, onSuccess: () => setCalling(false) },
+                  )
+                }
+              >
+                {t('bakery.cancel')}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
       )}
       {order.status === 'cancelled' && order.depositFils > 0 && (
         <LinkButton size="sm" variant="secondary" to="/pos/deposits">
@@ -222,7 +299,13 @@ function Production() {
   const quantity = useQuantity()
   const [day, setDay] = useState(() => addDays(todayDate(), 1))
   const list = useApi(bakeryApi.production, { query: { day }, live: ['segments'] })
-  const notes = (r: ProductionRow) => r.notes.map((n) => `#${n.orderNumber}: ${n.note}`).join(' · ')
+  const notes = (r: ProductionRow) =>
+    r.notes
+      .map(
+        (n) =>
+          `${n.online ? t('bakery.online_short', { number: n.orderNumber }) : `#${n.orderNumber}`}${n.note ? `: ${n.note}` : ''}`,
+      )
+      .join(' · ')
   return (
     <div className="grid gap-4 lg:max-w-2xl">
       <div className="flex flex-wrap items-end gap-3" data-no-print>
@@ -248,7 +331,11 @@ function Production() {
                     <p className="text-lg font-semibold">
                       {quantity(r)} × {name(r)}
                     </p>
-                    {r.notes.length > 0 && <p className="text-ink-soft">{notes(r)}</p>}
+                    {r.notes.length > 0 && (
+                      <p className="text-ink-soft" dir="auto">
+                        {notes(r)}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

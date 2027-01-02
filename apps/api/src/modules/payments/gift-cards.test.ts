@@ -185,9 +185,15 @@ describe('the sum of all cards', () => {
       params: { id: paid.invoiceId as string },
       body: { refundId: id(), reason: 'Wrong dish' },
     })
+    // The money came back: the card is good again for a year, so it is still owed the next day.
     t.clock.set('2027-01-04T08:00:00Z')
     await t.app.worker.runDueSchedules()
     await tied('2027-01-04')
+    expect(await owed()).toEqual({ cards: bill.totalFils, credit: 0 })
+    // And written off when that year is over.
+    t.clock.set('2028-01-05T08:00:00Z')
+    await t.app.worker.runDueSchedules()
+    await t.drainEvents()
     expect(await owed()).toEqual({ cards: 0, credit: 0 })
   })
 })

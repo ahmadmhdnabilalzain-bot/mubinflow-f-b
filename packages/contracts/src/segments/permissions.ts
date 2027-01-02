@@ -57,4 +57,9 @@ export const segmentsPermissions = {
     ar: 'ضبط أسعار التحويل ورسوم الامتياز',
     roles: ['accountant'],
   },
+  'segments.containers': {
+    en: 'Lend trays and pots and take them back',
+    ar: 'إعارة الصواني والقدور واستلامها',
+    roles: ['manager', 'cashier'],
+  },
 } satisfies PermissionDefs

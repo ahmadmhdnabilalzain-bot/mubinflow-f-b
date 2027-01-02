@@ -1,5 +1,11 @@
 import type { Allergen, CheckProblem, Diet, Emirate } from '@mubinflow/contracts'
-import { type MenuRequirement, menuRules, type PorkStatus, startsLater } from '@mubinflow/uae-rules'
+import {
+  HEALTHY_CHILD_SHARE,
+  type MenuRequirement,
+  menuRules,
+  type PorkStatus,
+  startsLater,
+} from '@mubinflow/uae-rules'
 
 export interface BranchFacts {
   id: string
@@ -31,6 +37,9 @@ export interface ItemFacts extends Named {
   containsPork: boolean
   calories: number | null
   calorieMethod?: string | null | undefined
+  calorieEvidenceFileId?: string | null | undefined
+  forChildren?: boolean | undefined
+  healthyApprovedOn?: string | null | undefined
   diets: readonly string[]
   notInBranches: readonly string[]
   groups: readonly (Named & { options: readonly { name: string; nameAr: string | null }[] })[]
@@ -43,6 +52,8 @@ export interface SectionFacts extends Named {
 }
 
 export interface MenuFacts extends Named {
+  /** The owner asked to be held to the healthy minimums, not only warned. */
+  holdHealthyRule?: boolean | undefined
   /** The branches the menu reaches. */
   branches: readonly BranchFacts[]
   sections: readonly SectionFacts[]
@@ -109,6 +120,13 @@ export function checkItem(item: ItemFacts, branches: readonly BranchFacts[], day
   if (item.calories !== null && rules.has('calories') && !item.calorieMethod) {
     add('missing_calorie_method', 'warning')
   }
+  if (item.calories !== null && rules.has('calorie_evidence') && !item.calorieEvidenceFileId) {
+    add('missing_calorie_evidence', 'warning')
+  }
+  // The logo belongs to a recipe the authority approved.
+  if (rules.has('healthy_option') && item.diets.includes('healthy') && !item.healthyApprovedOn) {
+    add('healthy_not_approved', 'warning')
+  }
   if (item.calories === null) {
     if (rules.has('calories')) add('missing_calories', severity('calories'))
     else {
@@ -145,6 +163,14 @@ export function checkMenu(menu: MenuFacts, day: string): CheckProblem[] {
     found.push(problem('menu', menu, 'missing_arabic_name'))
   }
   if (menu.sections.every((s) => s.items.length === 0)) found.push(problem('menu', menu, 'empty_menu'))
+  const healthy = menu.holdHealthyRule ? 'error' : 'warning'
+  const children = menu.sections.flatMap((s) => s.items).filter((i) => i.forChildren)
+  if (
+    rules.has('healthy_option') &&
+    children.filter((i) => i.diets.includes('healthy')).length < children.length * HEALTHY_CHILD_SHARE
+  ) {
+    found.push(problem('menu', menu, 'kids_healthy_share', healthy))
+  }
   for (const section of menu.sections) {
     if (section.items.length === 0) continue
     if (rules.has('arabic_names') && !hasArabic(section.nameAr)) {
@@ -156,7 +182,7 @@ export function checkMenu(menu: MenuFacts, day: string): CheckProblem[] {
       found.push(problem('section', section, 'pork_not_apart', 'error'))
     }
     if (rules.has('healthy_option') && !section.items.some((i) => i.diets.includes('healthy'))) {
-      found.push(problem('section', section, 'no_healthy_option', 'warning'))
+      found.push(problem('section', section, 'no_healthy_option', healthy))
     }
     for (const item of section.items) found.push(...checkItem(item, menu.branches, day))
   }

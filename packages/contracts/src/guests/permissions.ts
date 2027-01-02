@@ -27,6 +27,11 @@ export const guestsPermissions = {
     ar: 'حظر ضيف أو تمييزه كشخصية مهمة',
     roles: ['manager'],
   },
+  'guests.promise': {
+    en: 'Promise a guest something for a next visit, and take a promise back',
+    ar: 'وعد الضيف بشيء في زيارته القادمة، وسحب الوعد',
+    roles: ['manager'],
+  },
   'guests.privacy': {
     en: "Merge, erase and export one person's data",
     ar: 'دمج بيانات الضيف ومحوها وتصديرها',

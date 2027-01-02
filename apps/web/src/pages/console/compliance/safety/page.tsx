@@ -14,9 +14,12 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { CameraTab, ContractorTab, IllnessTab, RatingCard } from '@/features/compliance/books-tabs'
 import { CheckDialog, type CheckTarget } from '@/features/compliance/check-dialog'
 import { dubaiToday, FileLinks, FilePicker, useDegrees, useText } from '@/features/compliance/common'
 import { TemperatureChart } from '@/features/compliance/fridge-chart'
+import { HaccpTab } from '@/features/compliance/haccp-tab'
+import { SortingTab } from '@/features/compliance/sorting-tab'
 import { useAction, useApi } from '@/shared/api'
 import { fileUrl } from '@/shared/api/client'
 import { useT } from '@/shared/i18n'
@@ -50,6 +53,12 @@ export default function SafetyRecordsPage() {
   const chemicals = can('compliance.record')
     ? [{ key: 'chemicals', label: t('chemicals.tab'), content: <ChemicalsTab /> }]
     : []
+  const emirate = useSession().branch.emirate
+  const health = can('compliance.manage')
+    ? [{ key: 'illness', label: t('illness.tab'), content: <IllnessTab /> }]
+    : []
+  // Dubai’s camera programme and Abu Dhabi’s rating are asked of nobody else.
+  const cameras = emirate === 'DXB' ? [{ key: 'camera', label: t('camera.tab'), content: <CameraTab /> }] : []
   return (
     <>
       <PageHeader
@@ -73,7 +82,21 @@ export default function SafetyRecordsPage() {
           { key: 'records', label: t('records.tab'), content: <RecordsTab /> },
           { key: 'equipment', label: t('equipment.tab'), content: <EquipmentTab /> },
           { key: 'plans', label: t('plans.tab'), content: <PlansTab /> },
+          { key: 'haccp', label: t('haccp.tab'), content: <HaccpTab /> },
+          {
+            key: 'contractors',
+            label: t('contractors.tab'),
+            content: (
+              <div className="grid gap-4">
+                {emirate === 'AUH' && <RatingCard />}
+                <ContractorTab />
+              </div>
+            ),
+          },
           { key: 'oil', label: t('oil.tab'), content: <OilTab /> },
+          ...health,
+          ...cameras,
+          { key: 'sorting', label: t('sorting.tab'), content: <SortingTab /> },
           ...chemicals,
         ]}
       />
@@ -137,6 +160,10 @@ function RecordsTab() {
             { header: t('records.person'), value: (e) => e.userName },
             { header: t('records.device'), value: (e) => e.deviceName ?? '' },
             { header: t('records.correction'), value: (e) => e.correctionReason ?? '' },
+            {
+              header: t('records.place'),
+              value: (e) => (e.position ? `${e.position.lat.toFixed(5)}, ${e.position.lng.toFixed(5)}` : ''),
+            },
           ]}
         />
         <PrintButton />
@@ -562,6 +589,34 @@ function ThawRule() {
   )
 }
 
+function PositionRule() {
+  const t = useT('compliance')
+  const errorText = useErrorText('compliance')
+  const { can } = useSession()
+  const rule = useApi(complianceApi.positionRule)
+  const save = useAction(complianceApi.savePositionRule, {
+    refreshes: [complianceApi.positionRule, complianceApi.today],
+  })
+  if (!rule.data || !can('compliance.manage')) return null
+  return (
+    <Card title={t('position.title')}>
+      <div className="grid gap-3">
+        <p className="text-ink-soft">{t('position.hint')}</p>
+        <Toggle
+          label={t('position.record')}
+          checked={rule.data.record}
+          onChange={(record) => save.mutate({ body: { record } })}
+        />
+        {save.error && (
+          <p role="alert" className="text-danger">
+            {errorText(save.error)}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
 function PlansTab() {
   const t = useT('compliance')
   const text = useText()
@@ -587,6 +642,7 @@ function PlansTab() {
   return (
     <div className="grid gap-6">
       <ThawRule />
+      <PositionRule />
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t('plans.schedule')}</h2>

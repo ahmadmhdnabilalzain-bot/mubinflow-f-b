@@ -5,10 +5,12 @@ import type {
   ProcessingActivityInput,
 } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
+import { adgmBreachDue, privacyRegime } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { cutoff, PRIVACY_SETTINGS, privacySettings } from '../../../platform/privacy.ts'
+import { listBranches } from '../../identity/index.ts'
 import { eraseGuest } from './privacy.ts'
 
 export async function privacyRecords(ctx: Ctx): Promise<PrivacyRecords> {
@@ -32,7 +34,41 @@ export async function privacyRecords(ctx: Ctx): Promise<PrivacyRecords> {
     ])
     .orderBy('foundOn', 'desc')
     .execute()
-  return { settings: await privacySettings(ctx), activities, breaches }
+  const regimes = (await listBranches(ctx)).flatMap((b) => {
+    const regime = privacyRegime(b.zone)
+    return regime === 'pdpl' ? [] : [{ branchId: b.id, name: b.name, nameAr: b.nameAr, regime }]
+  })
+  const adgm = regimes.some((r) => r.regime === 'adgm')
+  return {
+    settings: await privacySettings(ctx),
+    activities,
+    breaches: breaches.map((b) => ({ ...b, authorityDueOn: adgm ? adgmBreachDue(b.foundOn) : null })),
+    serverRegion: ctx.services.config.dataRegion,
+    regimes,
+  }
+}
+
+/** Once a morning, where a venue is in ADGM: breaches the regulator has not been told of, with their last day. */
+export async function remindBreachNotice(ctx: Ctx): Promise<void> {
+  if (!(await listBranches(ctx)).some((b) => privacyRegime(b.zone) === 'adgm')) return
+  const today = localDate(ctx.now)
+  const open = await ctx.tx
+    .selectFrom('guests.breach')
+    .select(['id', 'foundOn'])
+    .where('authorityToldOn', 'is', null)
+    .execute()
+  for (const breach of open) {
+    const due = adgmBreachDue(breach.foundOn)
+    await ctx.notify({
+      kind: due < today ? 'guests.breach_late' : 'guests.breach_due',
+      severity: 'critical',
+      permission: 'identity.manage_company',
+      branchId: null,
+      params: { day: due },
+      link: '/privacy',
+      dedupeKey: `guests.breach:${breach.id}:${due < today ? 'late' : 'due'}`,
+    })
+  }
 }
 
 export async function savePrivacySettings(ctx: Ctx, input: PrivacySettings): Promise<void> {

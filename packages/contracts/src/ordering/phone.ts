@@ -156,6 +156,8 @@ export const phoneOrderApi = {
       provider: z.string().max(30).optional(),
       /** For a way that asks for it. */
       phone: z.string().max(30).optional(),
+      /** A person of the bill's fair split: what they still pay is taken, whatever amountFils says. */
+      personId: Id.optional(),
     }),
     response: z.object({ paymentId: Id, payUrl: z.string() }),
   }),

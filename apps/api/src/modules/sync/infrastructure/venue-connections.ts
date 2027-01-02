@@ -152,7 +152,8 @@ export class VenueConnections {
 
   /** Passes work for a branch with its own server to that server. */
   gate: BranchGate = async ({ endpoint, branch, actor, request, reply }) => {
-    if (branch.runMode !== 'venue') return false
+    // What only the cloud does is done here, also for a branch with its own server.
+    if (branch.runMode !== 'venue' || endpoint.only === 'cloud') return false
     // The node id is what a server said about itself when it was connected, so the company and branch must fit as well.
     const connection = [...this.#connections.values()].find(
       (c) =>

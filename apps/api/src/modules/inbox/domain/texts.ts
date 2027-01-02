@@ -76,6 +76,17 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
       'Hello {name}, {from} sent you a gift card of AED {amount} for {venue}. Your code: {code}\n{note}',
     bodyAr: 'مرحباً {name}، أهداكم {from} بطاقة هدية بقيمة {amount} درهم من {venue}. رمزكم: {code}\n{note}',
   },
+  // Sent once, and only where the guest said they may be asked.
+  complaint_followup: {
+    bodyEn: 'Hello {name}, about your last visit to {venue}: did we put it right? {link}',
+    bodyAr: 'مرحباً {name}، بخصوص زيارتكم الأخيرة إلى {venue}: هل أصلحنا الأمر؟ {link}',
+  },
+  // To a regular who stopped coming, once, and only with their yes to offers.
+  why_left: {
+    bodyEn:
+      'Hello {name}, we have not seen you at {venue} for a while. One question: what kept you away? {link}',
+    bodyAr: 'مرحباً {name}، مضت فترة لم نركم في {venue}. سؤال واحد: ما الذي أبعدكم؟ {link}',
+  },
   // Only the WhatsApp template name matters here: the words are the campaign's own.
   campaign: { bodyEn: '{text}', bodyAr: '{text}' },
 }
@@ -101,6 +112,8 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   staff_alert: 'staff_alert',
   quotation: 'quotation',
   gift_card: 'gift_card',
+  complaint_followup: 'complaint_followup',
+  why_left: 'why_left',
 }
 
 /** The places each text can use, for the editing screen and for checking what was typed. */
@@ -121,6 +134,8 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   campaign: ['text'],
   quotation: ['name', 'venue', 'link'],
   gift_card: ['name', 'from', 'amount', 'venue', 'code', 'note'],
+  complaint_followup: ['name', 'venue', 'link'],
+  why_left: ['name', 'venue', 'link'],
 }
 
 const local = (iso: string) => new Date(Date.parse(iso) + UAE_OFFSET_MINUTES * 60_000)

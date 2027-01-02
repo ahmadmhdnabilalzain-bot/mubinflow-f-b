@@ -60,11 +60,37 @@ export function pathOf(endpoint: Endpoint, params: Record<string, string> | unde
   })
 }
 
-/** Calls one API operation. Types come from the shared contract. */
-export async function call<E extends Endpoint>(
-  endpoint: E,
-  options: CallOptions<E> = {},
-): Promise<ResponseOf<E>> {
+/** Changes on their way, by what they say. */
+const sendings = new Map<string, Promise<unknown>>()
+
+/**
+ * Calls one API operation. Types come from the shared contract.
+ *
+ * A change that is already on its way is not sent a second time: two taps that come before the screen has drawn
+ * anything make one bill, not two, on every button and every chain of calls.
+ */
+export function call<E extends Endpoint>(endpoint: E, options: CallOptions<E> = {}): Promise<ResponseOf<E>> {
+  if (endpoint.method === 'GET' || options.signal) return send(endpoint, options)
+  const { params, query, body, approvalToken, requestKey } = options
+  const said = JSON.stringify([
+    endpoint.method,
+    pathOf(endpoint, params),
+    branchId,
+    query,
+    body,
+    approvalToken,
+    requestKey,
+  ])
+  const underway = sendings.get(said)
+  if (underway) return underway as Promise<ResponseOf<E>>
+  const sending = send(endpoint, options)
+  sendings.set(said, sending)
+  const done = () => sendings.delete(said)
+  sending.then(done, done)
+  return sending
+}
+
+async function send<E extends Endpoint>(endpoint: E, options: CallOptions<E> = {}): Promise<ResponseOf<E>> {
   const path = pathOf(endpoint, options.params)
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries((options.query ?? {}) as Record<string, unknown>)) {
