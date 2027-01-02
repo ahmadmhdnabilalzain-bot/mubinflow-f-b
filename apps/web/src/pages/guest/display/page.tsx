@@ -3,7 +3,7 @@ import { useParams } from 'react-router'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { EmptyState, ErrorState, LinkButton, Loading } from '@/shared/ui'
+import { EmptyState, ErrorState, LinkButton, Loading, QrCode } from '@/shared/ui'
 
 /** The screen facing the guest at a till: a second window on the till, or a screen of its own, paired as a device. */
 export default function CustomerDisplayPage() {
@@ -85,6 +85,16 @@ function Facing({ display }: { display: Display }) {
         <p className="text-3xl text-ink-soft">
           {display.mode === 'thanks' ? t('display.thanks') : t('display.welcome')}
         </p>
+      </main>
+    )
+  }
+  if (display.mode === 'pay' && display.payUrl && !display.practice) {
+    return (
+      <main className="grid min-h-dvh content-center justify-items-center gap-5 p-8 text-center">
+        <h1 className="text-3xl font-semibold">{venue}</h1>
+        <p className="text-6xl font-semibold whitespace-nowrap num">{format.money(display.totalFils)}</p>
+        <QrCode value={display.payUrl} className="w-full max-w-96" />
+        <p className="text-3xl">{t('display.scan')}</p>
       </main>
     )
   }

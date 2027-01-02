@@ -218,6 +218,8 @@ export const DisplaySnapshot = z.object({
   practice: z.boolean().optional(),
   lines: z.array(DisplayLine).max(200).default([]),
   totalFils: Fils.default(0),
+  /** With mode pay: the address the guest scans to pay from their phone. */
+  payUrl: z.string().max(500).optional(),
 })
 export type DisplaySnapshot = z.infer<typeof DisplaySnapshot>
 

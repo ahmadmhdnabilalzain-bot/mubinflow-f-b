@@ -1134,3 +1134,36 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+for (const language of ['en', 'ar'] as const) {
+  test(`a guest scans the bill's code and pays, and the till hears of it (${language})`, async ({
+    page,
+    browser,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+    const order = await tableOrder(page, company.branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    if (language === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    await page.getByRole('button', { name: language === 'ar' ? 'عرض رمز QR' : 'Show QR code' }).click()
+    const dialog = page.getByRole('dialog')
+    const url = await dialog.locator('svg[data-qr]').getAttribute('data-qr')
+    await expectGoodPage(page)
+
+    // The guest's own phone, which is signed in to nothing.
+    const phone = await browser.newPage({ viewport: PHONE, isMobile: true, hasTouch: true })
+    if (language === 'ar') await useArabic(phone)
+    await phone.goto(url ?? '')
+    await phone.getByRole('button', { name: language === 'ar' ? /^ادفع/ : /^Pay AED/ }).click()
+    // The practice payment company's page.
+    await phone.getByRole('button', { name: language === 'ar' ? 'ادفع' : 'Pay' }).click()
+    await expect(
+      phone.getByText(language === 'ar' ? 'تم دفع هذا الطلب' : 'This order is paid', { exact: false }),
+    ).toBeVisible()
+
+    // Nobody touched the till.
+    await expect(page.getByRole('heading', { name: language === 'ar' ? 'تم الدفع' : 'Paid' })).toBeVisible()
+    await phone.close()
+  })
+}
