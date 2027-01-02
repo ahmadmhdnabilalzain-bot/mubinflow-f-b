@@ -19,7 +19,7 @@ export async function sendPhoneCode(
   input: BodyOf<typeof guestOrderingApi.phoneCode>,
 ): Promise<{ ok: true; testCode?: string }> {
   await assertInCharge(ctx)
-  const sender = guestCodeSender(ctx.services)
+  const sender = await guestCodeSender(ctx)
   if (!sender) throw conflict('codes_unavailable', 'We cannot send messages yet. Please tell our staff')
   const number = normalisePhone(input.phone)
   if (!number) throw invalid('phone_invalid', 'This is not a phone number')
