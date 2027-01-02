@@ -3,7 +3,7 @@ import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
-import { activeAccount, checkGateway, gatewaySettings, saveGateway } from '../application/account.ts'
+import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
 import { bankDeposits, confirmDeposit } from '../application/bank-deposits.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
@@ -24,6 +24,7 @@ import {
   giftPageSettings,
   saveGiftPage,
 } from '../application/gift-online.ts'
+import { checkKeys, requireKeyShapes } from '../application/key-check.ts'
 import {
   createPayLink,
   payLinkPage,
@@ -90,8 +91,11 @@ export function paymentsRoutes(register: Implement): void {
     await saveFeeClaim(ctx, params.id, body.state)
     return { ok: true as const }
   })
-  implement(api.saveGateway, (ctx, { body }) => saveGateway(ctx, body))
-  implement(api.checkGateway, (ctx) => checkGateway(ctx))
+  implement(api.saveGateway, (ctx, { body }) => {
+    requireKeyShapes(body)
+    return saveGateway(ctx, body)
+  })
+  implement(api.checkGateway, (ctx, { body }) => checkKeys(ctx, body.provider))
 
   implement(api.till, async (ctx) => {
     const shift = await myShift(ctx)
