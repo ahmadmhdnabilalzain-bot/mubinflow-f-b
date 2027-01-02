@@ -11,7 +11,7 @@
 - The pay screen lists what is on the bill with its sizes and choices.
 - After a PIN sign-in on a paired till, waiter phone, kitchen or door screen, the person lands on that screen (`pages/public/device/screen.ts`).
 - A paid bill goes to `applyPayment` of ordering with the same payment id, so the invoice and `payments.captured` book the money once.
-- Gateways (Ziina, Stripe, and a built-in test one) sit behind `PaymentGateway`. Each restaurant uses its own account. Keys are sealed. Webhooks are signed, and payments are also checked back every minute.
+- Every restaurant uses its own account with its own payment company; the money goes straight there. See "Payment companies" below.
 - Only cash is rounded, to the coin set for the till. There is no card surcharge.
 - A drawer is counted blind. Whoever takes or gives cash holds the shift row, so a close waits for them or they find it closed.
 - A refund goes back the way the money came, with a credit note from tax. Online money is asked for last, and an unclear answer is kept as a doubt.
@@ -21,6 +21,20 @@
 - A booking's deposit is paid online (`payBookingDeposit`) or at the till. `settleBookingMoney` keeps an agreed fee with its own tax invoice and returns the rest.
 - Guests can buy a gift card for a friend at `/gift-card/<branch>`, switched on per branch on the till settings page once online payment and text messages are connected. Between AED 50 and AED 2,000. The card is made only when the payment company confirms the money; the friend gets the code by message, and the buyer sees it for a day. Names and the note may not hold web addresses. The friend's number is forgotten once the message is written.
 - A card, pass or credit sale has a printed receipt. It carries the code only for whoever sold it, within the same ten minutes; the print job keeps it sealed, and screens show it masked.
+
+## Payment companies
+
+- One file per company in `infrastructure/gateways/`, found by `infrastructure/registry.ts`. There is no list anywhere else: not in contracts, the database or the screens.
+- The file declares the name in both languages, the account fields (which are secret, which are needed), test and live address, what the company can do, the sources with their date, and `connect()`, which gives a `PaymentGateway`.
+- The settings page (Money, Till and online payment) builds its form from the declaration. "Check connection" makes one harmless request and says whether the keys are taken.
+- `confirmed: false` is shown to the owner as "not yet tried with a real account". It becomes true only after a real test.
+- Secret fields are sealed one by one and never sent to a screen. `secretKey` and `webhookSecret` keep their old columns, so accounts saved before work unchanged.
+- A callback is believed only when its proof is right, or when `readCallback` answers `askAgain` and the company confirms it. Every open payment is also asked about each minute.
+- A payment in another currency or of another amount is never booked: a person looks.
+- A company reached by a posted form or its own script gives `page` instead of `payUrl`; the guest sees `/api/payments/pay-page/<id>`. Companies send the browser back to `/api/payments/return/<id>`.
+- A company that might pay twice when a refund is sent twice (`repeatableRefunds: false`) is never sent it again: a person looks in the company's dashboard and records it.
+- One account of each `kind` can be on: one `card` and one `pay_later`. `startOnlinePayment` takes `provider` to use the other one.
+- Adding a company: the driver file, a stand-in in `standins/<id>.ts`, then `contract.test.ts` runs it without further changes.
 
 ## Foreign cash
 
@@ -57,7 +71,9 @@
 
 ## Open
 
-- The Ziina and Stripe adapters were written without access to the live services and were never run against them. Try each with a test account before a restaurant uses it.
+- No driver has been tried against its real company. Try each with a test account before a restaurant uses it. What each could not confirm is at the top of its file and in `docs/build/reports/pay-online.md`.
+- A company that only accepts a refund and finishes it later is recorded as given back when it accepts.
+- Hold and capture is declared where a company offers it; nothing uses it yet.
 - Removing a reward on the pay screen gives the points back. Removing its discount on the order screen does not.
 - The ledger finds the waiting account of a payout from the payments it has booked. A payout handled before them is taken from the card account, also when it was online money. A `method` in `payments.settled` would close this.
 
