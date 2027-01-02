@@ -937,6 +937,18 @@ export interface DevicesBridge {
   rowNode: string | null
 }
 
+export interface DevicesBuzzer {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  number: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesDisplay {
   id: string
   companyId: string
@@ -953,7 +965,7 @@ export interface DevicesJob {
   companyId: string
   branchId: string
   peripheralId: string | null
-  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh'
+  kind: 'ticket' | 'receipt' | 'report' | 'label' | 'test' | 'drawer' | 'terminal_sale' | 'terminal_cancel' | 'terminal_inquiry' | 'weigh' | 'page'
   sourceKey: string | null
   title: string
   doc: NullableJson
@@ -982,7 +994,7 @@ export interface DevicesPeripheral {
   id: string
   companyId: string
   branchId: string
-  kind: 'printer' | 'terminal' | 'scale'
+  kind: 'printer' | 'terminal' | 'scale' | 'pager'
   name: string
   connection: 'network' | 'usb' | 'serial' | 'system' | 'test'
   address: Generated<string>
@@ -6301,6 +6313,7 @@ export interface DB {
   'compliance.violation': ComplianceViolation
   'compliance.visit': ComplianceVisit
   'devices.bridge': DevicesBridge
+  'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
   'devices.job': DevicesJob
   'devices.peripheral': DevicesPeripheral

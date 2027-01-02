@@ -1,6 +1,7 @@
 import {
   type Allergen,
   catalogApi,
+  devicesApi,
   type GuestCard,
   guestsApi,
   orderingApi,
@@ -87,6 +88,11 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const id = useIdQuestion(null)
   const question = useAllergyQuestion()
   const [cupName, setCupName] = useState('')
+  const pagers = useApi(devicesApi.buzzers)
+  const [buzzer, setBuzzer] = useState('')
+  const handOut = async (id: string) => {
+    if (buzzer) await call(devicesApi.giveBuzzer, { params: { id }, body: { number: Number(buzzer) } })
+  }
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
   const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
@@ -124,6 +130,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
       // Before it is sent, so that the cup labels are made with it.
       if (cupName.trim())
         await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
+      await handOut(path.params.id)
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines: basket.lines.map(toRequest), send: false },
@@ -134,6 +141,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
         remember(null)
         setGuest(null)
         setCupName('')
+        setBuzzer('')
         toast('done', t('counter.held', { number: order.number }))
       }
       // A held sale may be paid without being sent again, so the ID is asked for now.
@@ -164,6 +172,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
       // Before it is sent, so that the cup labels are made with it.
       if (cupName.trim())
         await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
+      await handOut(path.params.id)
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
@@ -172,6 +181,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
       nothingHeld()
       remember(null)
       setCupName('')
+      setBuzzer('')
       const check = order.checks.find((c) => c.status === 'open')
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
@@ -236,6 +246,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
               <span className="num">{format.money(total)}</span>
             </p>
             <CupName value={cupName} onChange={setCupName} />
+            {pagers.data?.available && (
+              <TextField
+                label={t('counter.buzzer')}
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={3}
+                value={buzzer}
+                onChange={(e) => setBuzzer(e.target.value.replace(/\D/g, ''))}
+              />
+            )}
             <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
               {t('counter.pay')}
             </Button>

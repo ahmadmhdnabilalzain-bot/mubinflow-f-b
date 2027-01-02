@@ -527,5 +527,6 @@
   "receipt_value.uses": "عدد مرات الاستخدام",
   "receipt_value.until": "صالحة حتى",
   "receipt_value.not_invoice": "هذا ليس فاتورة ضريبية",
-  "cards.print": "طباعة الإيصال"
+  "cards.print": "طباعة الإيصال",
+  "counter.buzzer": "رقم جهاز التنبيه"
 }

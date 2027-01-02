@@ -527,5 +527,6 @@
   "receipt_value.uses": "Number of uses",
   "receipt_value.until": "Valid until",
   "receipt_value.not_invoice": "This is not a tax invoice",
-  "cards.print": "Print receipt"
+  "cards.print": "Print receipt",
+  "counter.buzzer": "Buzzer number"
 }

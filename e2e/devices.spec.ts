@@ -418,3 +418,38 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   await bridge.stop()
   printer.close()
 })
+
+test('a guest takes a buzzer at the counter and it is rung when the order is ready', async ({ page }) => {
+  const { company } = await venue(page)
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: { kind: 'pager', name: 'Buzzers', connection: 'test' },
+  })
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos/counter')
+  await item(page, 'Latte').click()
+  await page.getByLabel('Buzzer number').fill('12')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Take payment', exact: true }).click()
+  await page.getByRole('button', { name: '50.00', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
+
+  // The bar marks the drink ready, and the transmitter is told which buzzer.
+  await page.goto('/pos/kitchen')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByRole('button', { name: 'Ready', exact: true }).click()
+  await expect
+    .poll(async () =>
+      (
+        await api(page.request, devicesApi.jobs, { query: { show: 'recent' }, branchId: company.branchId })
+      ).map((j) => j.title),
+    )
+    .toContain('Buzzers 12')
+  await useArabic(page)
+  await page.goto('/pos/counter')
+  await expect(page.getByLabel('رقم جهاز التنبيه')).toBeVisible()
+  await expectGoodPage(page)
+})

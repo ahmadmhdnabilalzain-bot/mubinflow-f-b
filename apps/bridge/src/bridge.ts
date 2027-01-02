@@ -1,5 +1,6 @@
 import { hostname } from 'node:os'
 import { Journal } from './journal.ts'
+import { buzz } from './pager.ts'
 import { NotPrinted, print } from './printer.ts'
 import { weigh } from './scale.ts'
 import { type Terminal, terminalFor, testTerminal } from './terminal.ts'
@@ -121,6 +122,10 @@ export class Bridge {
         if (job.kind === 'terminal_sale') return await terminal.sale(reference, job.amountFils ?? 0)
         if (job.kind === 'terminal_cancel') return await terminal.cancel(reference)
         return await terminal.inquire(reference)
+      }
+      if (job.kind === 'page') {
+        await buzz(job.connection, job.address, job.buzzer ?? 0)
+        return { result: 'done', status: 'ok' }
       }
       const status = await print(job.connection, job.address, Buffer.from(job.bytes ?? '', 'base64'))
       return { result: 'done', status: status === 'unknown' ? 'ok' : status }

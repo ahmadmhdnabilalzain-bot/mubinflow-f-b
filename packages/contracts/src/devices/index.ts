@@ -5,7 +5,7 @@ import { PrepArea } from '../shared/food.ts'
 
 /** Public contract of the devices module: printers, drawer, card terminal, scale, customer screen and the bridge. */
 
-export const PeripheralKind = z.enum(['printer', 'terminal', 'scale'])
+export const PeripheralKind = z.enum(['printer', 'terminal', 'scale', 'pager'])
 export type PeripheralKind = z.infer<typeof PeripheralKind>
 
 /**
@@ -23,6 +23,8 @@ export const PrintUse = z.enum(['kitchen', 'receipt', 'report', 'label'])
 export type PrintUse = z.infer<typeof PrintUse>
 
 /** An empty list means "all". A dish or document goes to every route that matches, so one item can print twice. */
+export const BuzzerNumber = z.int().min(1).max(999)
+
 export const ReplaceableDevice = z.object({
   id: Id,
   name: z.string(),
@@ -112,6 +114,7 @@ export const JobKind = z.enum([
   'terminal_cancel',
   'terminal_inquiry',
   'weigh',
+  'page',
 ])
 export type JobKind = z.infer<typeof JobKind>
 
@@ -232,6 +235,8 @@ export const BridgeJob = z.object({
   /** Card terminal jobs. */
   attemptId: Id.nullable(),
   amountFils: z.int().nullable(),
+  /** Which guest buzzer to ring. */
+  buzzer: z.int().nullable(),
 })
 export type BridgeJob = z.infer<typeof BridgeJob>
 
@@ -473,6 +478,33 @@ export const devicesApi = {
     scope: 'branch',
     body: z.object({ deviceId: Id }),
     response: z.object({ moved: z.array(z.string()) }),
+  }),
+  buzzers: endpoint({
+    method: 'GET',
+    path: '/devices/buzzers',
+    summary: 'Whether guest buzzers can be rung from this branch',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    response: z.object({ available: z.boolean() }),
+  }),
+  giveBuzzer: endpoint({
+    method: 'PUT',
+    path: '/devices/orders/:id/buzzer',
+    summary: 'Hand a guest buzzer out with an order. It rings when food or drinks are ready',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ number: BuzzerNumber }),
+    response: Ok,
+  }),
+  ringBuzzer: endpoint({
+    method: 'POST',
+    path: '/devices/buzzers/ring',
+    summary: 'Ring a guest buzzer again',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    body: z.object({ number: BuzzerNumber }),
+    response: Ok,
   }),
   bridgeHello: endpoint({
     method: 'POST',
