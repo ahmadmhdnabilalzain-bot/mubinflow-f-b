@@ -539,5 +539,10 @@
   "audit.supplier_link_made": "أنشأ رابطاً لمورّد",
   "audit.supplier_answered": "ردّ على ما أرسله مورّد",
   "errors.deposit_recorded": "سُجّلت عبوات لهذا العربون. أرجعها من صفحة العبوات المرتجعة بدلاً من ذلك",
-  "errors.pork_needs_store": "خصّص مخزناً للحم الخنزير قبل استلامه"
+  "errors.pork_needs_store": "خصّص مخزناً للحم الخنزير قبل استلامه",
+  "portal.order.approved": "للتسليم",
+  "portal.order.sent": "للتسليم",
+  "portal.order.partly_received": "سُلّم جزئياً",
+  "portal.order.received": "تم التسليم",
+  "portal.order.cancelled": "ملغي"
 }
