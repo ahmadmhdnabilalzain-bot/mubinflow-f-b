@@ -6,7 +6,7 @@
 import path from 'node:path'
 import { AppProcess, migrate, openShifts } from './app.ts'
 import { backupNow, nightly } from './backup.ts'
-import { type CertificateSetup, ensureCertificate, setupFor } from './certificates.ts'
+import { type CertificateSetup, ensureCertificate, setupFor, useCloudCertificate } from './certificates.ts'
 import { createCluster, replaceDatabase, startCluster, stopCluster } from './database.ts'
 import { type Front, openFront } from './front.ts'
 import { folders, type Settings } from './settings.ts'
@@ -72,12 +72,13 @@ export async function startSupervisor(
 
   const certificateSetup = options.certificate === undefined ? setupFor(s) : options.certificate
   let certificateChecked = 0
+  let fromCloud = { cert: '', noted: 0 }
   const secure = async (at: Date) => {
     certificateChecked = at.getTime()
     const certificate = await ensureCertificate(s, certificateSetup, at)
     if (certificate) await front.secure(certificate)
     // Without one, for example because the internet is not there yet, the next try is in an hour.
-    else if (certificateSetup) certificateChecked = at.getTime() - DAY + HOUR
+    else certificateChecked = at.getTime() - DAY + HOUR
   }
 
   const steps: UpdateSteps = {
@@ -106,8 +107,14 @@ export async function startSupervisor(
       )
     }
     if (waitingRelease(s)) outcome = await update(s, steps, { at })
+    // Without a name of its own, the certificate the app got from the cloud is used, as soon as it is there.
+    if (!certificateSetup) {
+      const directory = folders(s.home).certificates
+      const take = front.secure.bind(front)
+      fromCloud = await useCloudCertificate(directory, folders(s.home).status, take, fromCloud, at)
+    }
     // Once a day is plenty, and it also tells the DNS if the router gave the computer another address.
-    if (at.getTime() - certificateChecked > DAY) await secure(at)
+    else if (at.getTime() - certificateChecked > DAY) await secure(at)
     return outcome
   }
   return {

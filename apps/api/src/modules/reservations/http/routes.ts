@@ -10,7 +10,16 @@ import {
   walkIn,
 } from '../application/booking.ts'
 import { hostDay, report } from '../application/host.ts'
-import { myBooking, myCancel, myChange, onlineBook, onlineTimes, venue } from '../application/public.ts'
+import {
+  manageLink,
+  myBooking,
+  myCancel,
+  myChange,
+  myDeposit,
+  onlineBook,
+  onlineTimes,
+  venue,
+} from '../application/public.ts'
 import { getRules, saveRules } from '../application/rules.ts'
 
 export function reservationsRoutes(implement: Implement): void {
@@ -27,6 +36,7 @@ export function reservationsRoutes(implement: Implement): void {
   )
   implement(api.change, (ctx, { params, body }) => change(ctx, params.id, body))
   implement(api.setStatus, (ctx, { params, body }) => setStatus(ctx, params.id, body))
+  implement(api.guestLink, async (ctx, { params }) => ({ url: await manageLink(ctx, params.id) }))
   implement(api.walkIn, (ctx, { body }) => walkIn(ctx, body))
   implement(api.addToWaitlist, (ctx, { body }) => addToWaitlist(ctx, body))
   implement(api.getRules, getRules)
@@ -39,4 +49,5 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.myBooking, (ctx, { params }) => myBooking(ctx, params.token))
   implement.public(api.myChange, (ctx, { params, body }) => myChange(ctx, params.token, body))
   implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
+  implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
 }

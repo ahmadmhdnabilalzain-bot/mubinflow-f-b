@@ -90,6 +90,7 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
         />
         <SelectField
           label={t('branch.status')}
+          hint={t('branch.status_hint')}
           options={(['active', 'paused', 'closed'] as const).map((s) => ({
             value: s,
             label: t(`branch.status.${s}`),

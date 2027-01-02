@@ -1,6 +1,6 @@
 import type { AppModule } from '../../platform/module.ts'
 import { setNoticeMessenger } from '../../platform/notices/messenger.ts'
-import { setGuestCodeSender, setGuestReceiptSender } from '../ordering/index.ts'
+import { setGuestCodeSender, setGuestLinkSender } from '../ordering/index.ts'
 import { sendCampaigns } from './application/campaigns.ts'
 import { startDelivery } from './application/delivery.ts'
 import { listeners } from './application/listeners.ts'
@@ -8,7 +8,7 @@ import {
   canAlertStaff,
   canMessageGuests,
   canSendCodes,
-  sendReceiptLink,
+  sendGuestLink,
   sendSignInCode,
   sendStaffAlert,
 } from './application/outbox.ts'
@@ -23,8 +23,8 @@ export {
   canSendCodes,
   canSendQuotations,
   messageStates,
+  sendGuestLink,
   sendQuotationLink,
-  sendReceiptLink,
   sendSignInCode,
   sendStaffAlert,
   sendSupplierMessage,
@@ -40,7 +40,7 @@ export const inboxModule: AppModule = {
   start: async (services) => {
     setNoticeMessenger(services, { ready: canAlertStaff, send: sendStaffAlert })
     setGuestCodeSender(services, { ready: canSendCodes, send: sendSignInCode })
-    setGuestReceiptSender(services, { ready: canMessageGuests, send: sendReceiptLink })
+    setGuestLinkSender(services, { ready: canMessageGuests, send: sendGuestLink })
     return startDelivery(services)
   },
 }

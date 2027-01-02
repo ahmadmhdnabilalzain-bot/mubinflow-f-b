@@ -309,12 +309,12 @@
   "notice.standing_made": "Order {number} to {supplier} is ready to send",
   "audit.order_repeats": "Set an order to repeat",
   "audit.order_repeat_stopped": "Stopped an order from repeating",
-  "bills.vat_services": "Service from abroad or reverse charge: we declare the VAT",
-  "bills.vat_on_bill": "As written on the bill",
-  "bills.vat_kind_hint": "Enter the amounts without VAT. It is added to your VAT return for you.",
-  "bills.vat_import": "Imported goods: we declare the VAT",
-  "bills.choose_supplier": "Choose the supplier (tax number {trn}).",
-  "bills.from_einvoice": "From {name}'s e-invoice, {total}. Check each line and say what it is for.",
   "bills.from_einvoice_title": "Bill from an e-invoice",
-  "bills.vat_kind": "VAT on this bill"
+  "bills.from_einvoice": "From {name}'s e-invoice, {total}. Check each line and say what it is for.",
+  "bills.choose_supplier": "Choose the supplier (tax number {trn}).",
+  "bills.vat_kind": "VAT on this bill",
+  "bills.vat_on_bill": "As written on the bill",
+  "bills.vat_import": "Imported goods: we declare the VAT",
+  "bills.vat_services": "Service from abroad or reverse charge: we declare the VAT",
+  "bills.vat_kind_hint": "Enter the amounts without VAT. It is added to your VAT return for you."
 }

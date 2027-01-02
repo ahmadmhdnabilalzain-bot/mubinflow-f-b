@@ -309,12 +309,12 @@
   "notice.standing_made": "طلب الشراء {number} إلى {supplier} جاهز للإرسال",
   "audit.order_repeats": "جعل طلباً يتكرر",
   "audit.order_repeat_stopped": "أوقف تكرار طلب",
-  "bills.vat_services": "خدمة من الخارج أو احتساب عكسي: نحن نصرّح بالضريبة",
-  "bills.vat_on_bill": "كما هي في الفاتورة",
-  "bills.vat_kind_hint": "أدخل المبالغ دون ضريبة، وتُضاف تلقائياً إلى إقرارك الضريبي.",
-  "bills.vat_import": "بضاعة مستوردة: نحن نصرّح بالضريبة",
-  "bills.choose_supplier": "اختر المورد (الرقم الضريبي {trn}).",
-  "bills.from_einvoice": "من الفاتورة الإلكترونية لـ {name} بمبلغ {total}. راجع كل سطر وحدد غرضه.",
   "bills.from_einvoice_title": "فاتورة من فاتورة إلكترونية",
-  "bills.vat_kind": "ضريبة هذه الفاتورة"
+  "bills.from_einvoice": "من الفاتورة الإلكترونية لـ {name} بمبلغ {total}. راجع كل سطر وحدد غرضه.",
+  "bills.choose_supplier": "اختر المورد (الرقم الضريبي {trn}).",
+  "bills.vat_kind": "ضريبة هذه الفاتورة",
+  "bills.vat_on_bill": "كما هي في الفاتورة",
+  "bills.vat_import": "بضاعة مستوردة: نحن نصرّح بالضريبة",
+  "bills.vat_services": "خدمة من الخارج أو احتساب عكسي: نحن نصرّح بالضريبة",
+  "bills.vat_kind_hint": "أدخل المبالغ دون ضريبة، وتُضاف تلقائياً إلى إقرارك الضريبي."
 }

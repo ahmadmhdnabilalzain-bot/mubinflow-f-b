@@ -67,6 +67,24 @@ const commands: Record<string, () => Promise<void>> = {
     )
     say('Change it after signing in. Two-step sign-in is set up at the first sign-in.')
   },
+  // For whoever has the server itself when nobody can get in: node src/cli.ts recover owner@example.com
+  recover: async () => {
+    const email = process.argv[3]
+    if (!email) throw new Error('Give the email address: node src/cli.ts recover <email>')
+    const { buildApp } = await import('./app.ts')
+    const { recoverFromServer } = await import('./modules/identity/index.ts')
+    const app = await buildApp(config)
+    try {
+      const accounts = await recoverFromServer(app.services, email)
+      if (accounts.length === 0) say('No account has this email address')
+      for (const a of accounts) {
+        say(`${a.companyName}: ${a.name} can sign in with the temporary password ${a.password}`)
+        say('Two-step sign-in is off. Change the password and turn it on again under My account.')
+      }
+    } finally {
+      await app.close()
+    }
+  },
   // pnpm seed [restaurant|cafe|hotel|bakery|nightclub]
   seed: async () => {
     await runMigrate()

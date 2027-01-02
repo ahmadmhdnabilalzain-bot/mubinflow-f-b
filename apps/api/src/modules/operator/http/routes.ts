@@ -54,7 +54,7 @@ export function operatorRoutes(implement: Implement): void {
   console(customersApi.customer, (ctx, { params }) => customers.customer(ctx, params.id))
   console(customersApi.createCustomer, async (ctx, { body }) => {
     ctx.require('customers_create')
-    const { id } = await customers.createCustomer(ctx.services, body)
+    const { id } = await customers.createCustomer(ctx.services, body, ctx.services.side)
     await customers.takeOn(ctx, id)
     await ctx.log('customer_created', { companyId: id })
     return { id }

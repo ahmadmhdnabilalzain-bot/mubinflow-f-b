@@ -11,6 +11,8 @@
 - A time before the closing hour belongs to the night before, as everywhere else.
 - Guests book at `/book/<branch>` and change or cancel through their own link, `manageLink(ctx, id)`. The secret of the link is stored with the booking.
 - The printed card of a table opens `/t/<code>`. The code is random and can be replaced. `tableByQrToken` says which table it is.
+- A guest pays the deposit on their own booking page (the link the confirmation carries; staff can copy it from the booking). It comes onto their bill as a deposit. A branch with its own server: the cloud opens the payment page, the venue writes the money down.
+- The rule a guest agreed to is kept on the booking (`deposit_terms`). On a no-show or a late cancellation the fee is kept from the deposit with a tax invoice, the rest goes back (online money by itself, other money by a person, who is told).
 - Messages are not sent here. The inbox sends them when it hears `reservations.*` events.
 
 ## With a server in the venue
@@ -23,6 +25,7 @@
 
 - Ordering at `/t/<code>` comes with the guest ordering package. Do not hand out cards before that.
 - `infrastructure/guests.ts` is to call `findOrCreateGuest` of the guests module.
-- Taking deposits and no-show fees: the amounts are worked out and stored, payments come with the till package.
+- A fee without a deposit cannot be collected: no card is held. Staff are told.
+- A fee stays when staff cancel late; to waive it, give the fee's invoice back.
 - Booking channels such as Reserve with Google, private events with quotations, a forecast of booking value, covers per waiter section.
 - Dragging tables on a real tablet and scanning a printed card with a phone were not tried.

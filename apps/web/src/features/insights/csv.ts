@@ -1,13 +1,8 @@
+import { csvCell } from '@mubinflow/core'
+
 /** A CSV file that Excel reads correctly in Arabic too: UTF-8 with a mark at the front. */
 export function toCsv(rows: readonly (readonly (string | number | null)[])[]): string {
-  const cell = (value: string | number | null) => {
-    if (value === null) return ''
-    const text = String(value)
-    // A cell that starts like a formula would be run by a spreadsheet.
-    const safe = typeof value === 'string' && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text
-    return /[",\n\r;]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
-  }
-  return `\uFEFF${rows.map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`
+  return `\uFEFF${rows.map((row) => row.map((value) => csvCell(value)).join(',')).join('\r\n')}\r\n`
 }
 
 export function saveCsv(name: string, rows: readonly (readonly (string | number | null)[])[]): void {

@@ -173,27 +173,34 @@ export async function sendSignInCode(
   })
 }
 
-/** Whether anything is connected that a message to a guest can leave through. */
-export async function canMessageGuests(ctx: Ctx): Promise<boolean> {
-  // A venue that switched the receipt text off does not offer what would never be sent.
-  if (!(await textOf(ctx, 'receipt')).enabled) return false
+/** Whether a link of this kind can reach a guest: something is connected and the text is not switched off. */
+export async function canMessageGuests(ctx: Ctx, kind: 'receipt' | 'payment_link'): Promise<boolean> {
+  if (!(await textOf(ctx, kind)).enabled) return false
   const channels = await connectedChannels(ctx)
   return channels.whatsapp || channels.sms
 }
 
-/** The link to a receipt a guest asked for. Needs a ctx with a branch. */
-export async function sendReceiptLink(
+/** A link a guest is waiting for: their receipt, or the page to pay an order. Needs a ctx with a branch. */
+export async function sendGuestLink(
   ctx: Ctx,
-  input: { phone: string; link: string; language: 'en' | 'ar'; key: string },
+  input: {
+    kind: 'receipt' | 'payment_link'
+    phone: string
+    link: string
+    number?: string
+    amount?: string
+    language: 'en' | 'ar'
+    key: string
+  },
 ): Promise<void> {
   await announce(ctx, {
-    kind: 'receipt',
+    kind: input.kind,
     phone: input.phone,
     name: null,
     guestId: null,
     language: input.language,
-    values: { link: input.link },
-    dedupeKey: `receipt:${input.key}`,
+    values: { link: input.link, number: input.number ?? '', amount: input.amount ?? '' },
+    dedupeKey: `${input.kind}:${input.key}`,
     expiresAt: new Date(ctx.now.getTime() + 24 * 60 * MINUTE),
   })
 }

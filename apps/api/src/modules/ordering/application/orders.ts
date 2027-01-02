@@ -6,7 +6,7 @@ import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
-import { getBranch, listNames } from '../../identity/index.ts'
+import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
@@ -132,7 +132,7 @@ export async function openOrder(
   // The one place where a new order begins, whoever asks: a waiter, a guest, a night's tab, a delivery app.
   if (!practice && !options.continuing) {
     await ctx.services.newOrder?.({
-      companyId: ctx.companyId,
+      tx: ctx.tx,
       branchId: ctx.branch,
       closingHour: branch.closingHour,
     })
@@ -184,6 +184,7 @@ export async function openOrder(
 }
 
 export async function openFromScreen(ctx: Ctx, input: z.output<typeof OpenOrderInput>): Promise<string> {
+  await assertSelling(ctx)
   const { order, opened } = await openOrder(ctx, input)
   if (!opened) await touched(ctx, order.id)
   return order.id

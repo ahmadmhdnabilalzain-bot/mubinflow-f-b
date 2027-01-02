@@ -621,7 +621,7 @@ export interface ComplianceIncident {
   number: number
   kind: 'food_poisoning' | 'allergic_reaction' | 'foreign_object' | 'injury' | 'complaint'
   happenedAt: string
-  summary: string
+  summary: string | null
   guestName: string | null
   guestPhone: string | null
   orderRef: string | null
@@ -633,6 +633,9 @@ export interface ComplianceIncident {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  summarySealed: string | null
+  guestPhoneSealed: string | null
+  factsSealed: string | null
 }
 
 export interface ComplianceIncidentNote {
@@ -640,7 +643,7 @@ export interface ComplianceIncidentNote {
   companyId: string
   branchId: string
   incidentId: string
-  text: string
+  text: string | null
   fileIds: Generated<string[]>
   byName: string
   at: string
@@ -648,6 +651,7 @@ export interface ComplianceIncidentNote {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  textSealed: string | null
 }
 
 export interface ComplianceItem {
@@ -1206,6 +1210,23 @@ export interface GuestsJoinLink {
   rowNode: string | null
 }
 
+export interface GuestsJoinRequest {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  channels: string[]
+  language: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsLoyaltyBalance {
   id: string
   companyId: string
@@ -1384,6 +1405,7 @@ export interface IdentityAppUser {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sessionEpoch: Generated<number>
 }
 
 export interface IdentityApproval {
@@ -1488,6 +1510,33 @@ export interface IdentityLoginAttempt {
   companyId: string | null
   subject: string
   at: Generated<string>
+}
+
+export interface IdentityPasswordReset {
+  id: string
+  companyId: string
+  userId: string
+  tokenHash: string
+  passwordMarkHash: string
+  expiresAt: string
+  usedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityRecoveryCode {
+  id: string
+  companyId: string
+  userId: string
+  codeHash: string
+  usedAt: string | null
+  deletedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface IdentityRole {
@@ -2205,6 +2254,20 @@ export interface LedgerLoan {
   rowNode: string | null
 }
 
+export interface LedgerMonthTotal {
+  id: string
+  companyId: string
+  accountId: string
+  forBranchId: string | null
+  month: string
+  debitFils: number
+  creditFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerPayment {
   id: string
   companyId: string
@@ -2292,6 +2355,17 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface LibraryOptionGroup {
+  id: string
+  companyId: string
+  groupKey: string
+  groupId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LibraryPictureFile {
   id: string
   companyId: string
@@ -2321,6 +2395,7 @@ export interface NightlifeAdmission {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  idAge: number | null
 }
 
 export interface NightlifeBottle {
@@ -2548,6 +2623,9 @@ export interface NightlifeShishaSession {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositPaymentId: string | null
+  depositFils: Generated<number>
+  depositState: Generated<'none' | 'held' | 'returned' | 'kept'>
 }
 
 export interface NightlifeTab {
@@ -2598,6 +2676,24 @@ export interface NightlifeVipBooking {
   orderId: string | null
   shortfall: Generated<'none' | 'charged' | 'waived'>
   createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeWalkOutDebt {
+  id: string
+  companyId: string
+  branchId: string
+  tabId: string
+  name: string
+  suppliedOn: string
+  amountFils: number
+  vatFils: number
+  state: Generated<'owed' | 'written_off' | 'collected'>
+  writtenOffOn: string | null
+  toldOn: string | null
+  createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
@@ -2731,6 +2827,18 @@ export interface OperatorPlan {
   monthlyFils: number
   yearlyFils: number
   sort: number
+}
+
+export interface OperatorReminder {
+  id: string
+  companyId: string
+  code: string
+  onDate: string
+  stage: 'week' | 'day'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface OperatorReseller {
@@ -3170,6 +3278,18 @@ export interface OrderingVisitRating {
   branchId: string
   about: string
   at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingWebAddress {
+  id: string
+  companyId: string
+  branchId: string
+  host: string
+  verifiedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4136,6 +4256,7 @@ export interface PlatformSyncPeer {
   version: string | null
   lastError: string | null
   recoverId: string | null
+  pushedPosition: number | null
 }
 
 export interface PlatformSyncReference {
@@ -4522,6 +4643,7 @@ export interface ReservationsReservation {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositTerms: NullableJson
 }
 
 export interface ReservationsRules {
@@ -5663,6 +5785,7 @@ export interface DB {
   'guests.health': GuestsHealth
   'guests.invoiceFact': GuestsInvoiceFact
   'guests.joinLink': GuestsJoinLink
+  'guests.joinRequest': GuestsJoinRequest
   'guests.loyaltyBalance': GuestsLoyaltyBalance
   'guests.loyaltyEntry': GuestsLoyaltyEntry
   'guests.phone': GuestsPhone
@@ -5680,6 +5803,8 @@ export interface DB {
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
   'identity.loginAttempt': IdentityLoginAttempt
+  'identity.passwordReset': IdentityPasswordReset
+  'identity.recoveryCode': IdentityRecoveryCode
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
@@ -5721,12 +5846,14 @@ export interface DB {
   'ledger.instalment': LedgerInstalment
   'ledger.line': LedgerLine
   'ledger.loan': LedgerLoan
+  'ledger.monthTotal': LedgerMonthTotal
   'ledger.payment': LedgerPayment
   'ledger.periodLock': LedgerPeriodLock
   'ledger.receipt': LedgerReceipt
   'ledger.recurring': LedgerRecurring
   'ledger.reminder': LedgerReminder
   'ledger.settlement': LedgerSettlement
+  'library.optionGroup': LibraryOptionGroup
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
   'nightlife.bottle': NightlifeBottle
@@ -5745,6 +5872,7 @@ export interface DB {
   'nightlife.tab': NightlifeTab
   'nightlife.tablePrice': NightlifeTablePrice
   'nightlife.vipBooking': NightlifeVipBooking
+  'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport
   'operator.business': OperatorBusiness
   'operator.charge': OperatorCharge
@@ -5755,6 +5883,7 @@ export interface DB {
   'operator.notice': OperatorNotice
   'operator.pause': OperatorPause
   'operator.plan': OperatorPlan
+  'operator.reminder': OperatorReminder
   'operator.reseller': OperatorReseller
   'operator.resellerPrice': OperatorResellerPrice
   'operator.signingKey': OperatorSigningKey
@@ -5780,6 +5909,7 @@ export interface DB {
   'ordering.ticketLine': OrderingTicketLine
   'ordering.training': OrderingTraining
   'ordering.visitRating': OrderingVisitRating
+  'ordering.webAddress': OrderingWebAddress
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway

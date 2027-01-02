@@ -328,6 +328,8 @@
   "memo.payment_gift_card": "Gift card sold",
   "memo.payment_store_credit": "Guest credit added",
   "memo.payment_house_account": "Account paid",
+  "memo.credit_given": "Credit or gift card given away",
+  "memo.credit_written_off": "Unused credit or gift card written off",
   "memo.credit_note": "Credit note {number} for {invoice}",
   "memo.refund": "Refund to a guest",
   "memo.cash_float": "Float",
@@ -637,5 +639,6 @@
   "accounts.copy_failed": "The text could not be copied.",
   "memo.depreciation_back": "{name}: wear booked back",
   "memo.asset_credited": "{name}: credited by the supplier",
-  "assets.status_returned": "Returned"
+  "assets.status_returned": "Returned",
+  "memo.bad_debt": "Unpaid bill written off"
 }

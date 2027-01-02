@@ -17,3 +17,4 @@
 **/*.test.tsx
 !deploy/box
 **/test-support.ts
+**/test-authority.ts

@@ -137,6 +137,7 @@ function Take({
   const [otherTip, setOtherTip] = useState(false)
   const [tendered, setTendered] = useState<number | null>(null)
   const [ask, setAsk] = useState<Ask | null>(null)
+  const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const [paymentId, setPaymentId] = useState(newId)
 
@@ -344,6 +345,9 @@ function Take({
             <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'gift_card' })}>
               {t('method.gift_card')}
             </Button>
+            <Button size="lg" variant="secondary" onClick={() => setPassOpen(true)}>
+              {t('method.pass')}
+            </Button>
             {view.credit.length > 0 && (
               <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'store_credit' })}>
                 {t('method.store_credit')}
@@ -403,6 +407,7 @@ function Take({
         </div>
       )}
 
+      {passOpen && <UsePassDialog view={view} onClose={() => setPassOpen(false)} />}
       {ask && ask.method !== 'reward' && (
         <OtherMethod
           method={ask.method}
@@ -415,6 +420,61 @@ function Take({
         />
       )}
     </div>
+  )
+}
+
+/** A pass the guest holds, or the code of one: what it covers comes off the bill. */
+function UsePassDialog({ view, onClose }: { view: PayView; onClose: () => void }) {
+  const t = useT('payments')
+  const errorText = useErrorText('payments')
+  const toast = useToast()
+  const [code, setCode] = useState('')
+  const [paymentId, setPaymentId] = useState(newId)
+  const use = useAction(paymentsApi.usePass, { refreshes: REFRESH })
+  const take = (by: { code: string } | { accountId: string }) =>
+    use.mutate(
+      { params: { id: view.checkId }, body: { paymentId, ...by } },
+      {
+        onSuccess: (result) => {
+          setPaymentId(newId())
+          toast('done', t('pay.pass_used', { count: result.uses }))
+          onClose()
+        },
+        onError: (error) => toast('error', errorText(error)),
+      },
+    )
+  return (
+    <Dialog open onClose={onClose} title={t('method.pass')}>
+      <div className="grid gap-3">
+        {view.passes.map((pass) => (
+          <Button
+            key={pass.accountId}
+            size="lg"
+            busy={use.isPending}
+            onClick={() => take({ accountId: pass.accountId })}
+          >
+            {t('pay.use_pass', { name: pass.label ?? t('method.pass'), count: pass.usesLeft })}
+          </Button>
+        ))}
+        <TextField
+          label={t('pay.pass_code')}
+          value={code}
+          dir="ltr"
+          autoFocus
+          autoComplete="off"
+          onChange={(e) => setCode(e.target.value)}
+        />
+        <Button
+          size="lg"
+          variant="secondary"
+          busy={use.isPending}
+          disabled={code.trim().length < 4}
+          onClick={() => take({ code })}
+        >
+          {t('pay.use_code')}
+        </Button>
+      </div>
+    </Dialog>
   )
 }
 

@@ -34,7 +34,7 @@ COPY apps/web/src/shared/i18n/locales ./apps/web/src/shared/i18n/locales
 # The front door for https in a venue (compose service "https-venue").
 COPY deploy/box ./deploy/box
 COPY --from=screens /app/apps/web/dist ./apps/web/dist
-RUN install -d -o node -g node /data
+RUN install -d -o node -g node /data /certificates
 USER node
 VOLUME /data
 EXPOSE 4000

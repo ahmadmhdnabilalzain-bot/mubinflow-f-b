@@ -1,5 +1,7 @@
-import { guestOrderingApi as api } from '@mubinflow/contracts'
+import { guestOrderingApi as api, phoneOrderApi, webAddressApi } from '@mubinflow/contracts'
+import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
+import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
 import { payBill, paymentState } from '../application/guest/pay.ts'
@@ -17,11 +19,13 @@ import {
   saveGuestSettings,
 } from '../application/guest/staff.ts'
 import { guestState } from '../application/guest/state.ts'
+import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
+import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../application/web-address.ts'
 
 export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.scan, (ctx, { body }) => scan(ctx, body.code))
   implement.public(api.shopInfo, (ctx, { params }) => shopInfo(ctx, params.branchId))
-  implement.public(api.shopStart, (ctx, { params }) => shopStart(ctx, params.branchId))
+  implement.public(api.shopStart, (ctx, { params, query }) => shopStart(ctx, params.branchId, query.key))
   implement.public(api.receipt, (ctx, { params }) => receiptByLink(ctx, params.token))
   implement.public(api.rateReceipt, (ctx, { params, body }) => rateReceipt(ctx, params.token, body))
   implement(api.rate, (ctx, { body }) => rateVisit(ctx, body))
@@ -44,6 +48,20 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.saveShop, (ctx, { body }) => saveShop(ctx, body))
   implement(api.pauseShop, (ctx, { body }) => pauseShop(ctx, body.paused))
   implement(api.slowShop, (ctx, { body }) => slowShop(ctx, body.busy))
+  implement.public(phoneOrderApi.bill, (ctx, { params }) => billByLink(ctx, params.token))
+  implement.public(phoneOrderApi.openBill, (ctx, { params }) => openBill(ctx, params.token))
+  implement(phoneOrderApi.payBill, (ctx, { body }) => payOpenedBill(ctx, body))
+  implement(phoneOrderApi.checkPayment, (ctx, { body }) => checkOpenedBillPayment(ctx, body.paymentId))
+  implement(phoneOrderApi.facts, (ctx, { params }) => phoneFacts(ctx, params.id))
+  implement(phoneOrderApi.save, (ctx, { params, body }) => savePhoneOrder(ctx, params.id, body))
+  implement(phoneOrderApi.sendPayLink, (ctx, { params, body }) => sendPayLink(ctx, params.id, body))
+  implement.public(webAddressApi.allowed, async (ctx, { query }) => {
+    if ((await branchOfHost(ctx.services, query.domain)) === null) throw notFound('Address')
+    return { known: true }
+  })
+  implement(webAddressApi.get, webAddress)
+  implement(webAddressApi.save, (ctx, { body }) => saveWebAddress(ctx, body.host))
+  implement(webAddressApi.check, checkWebAddress)
   implement(api.desk, desk)
   implement(api.answerCall, (ctx, { params }) => answerCall(ctx, params.id))
 }
