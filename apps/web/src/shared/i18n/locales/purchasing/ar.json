@@ -187,5 +187,8 @@
   "audit.order_cancel": "ألغى طلب شراء",
   "audit.price_saved": "أضاف سعر مورد",
   "audit.settings_saved": "غيّر قواعد الشراء",
-  "audit.supplier_saved": "حفظ مورداً"
+  "audit.supplier_saved": "حفظ مورداً",
+  "bills.from_einvoice_title": "فاتورة من فاتورة إلكترونية",
+  "bills.from_einvoice": "من الفاتورة الإلكترونية لـ {name} بمبلغ {total}. راجع كل سطر وحدد غرضه.",
+  "bills.choose_supplier": "اختر المورد (الرقم الضريبي {trn})."
 }

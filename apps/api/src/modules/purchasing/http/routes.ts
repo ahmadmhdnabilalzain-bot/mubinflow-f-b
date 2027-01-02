@@ -1,6 +1,6 @@
 import { purchasingApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
-import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
+import { billDraft, creditBill, getBill, listBills, postBill } from '../application/bills.ts'
 import * as orders from '../application/orders.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import * as suppliers from '../application/suppliers.ts'
@@ -26,6 +26,7 @@ export function purchasingRoutes(implement: Implement): void {
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))
+  implement(api.billDraft, (ctx, { params }) => billDraft(ctx, params.id))
   implement(api.postBill, (ctx, { body }) => postBill(ctx, body))
   implement(api.creditBill, (ctx, { params, body }) => creditBill(ctx, params.id, body))
 }

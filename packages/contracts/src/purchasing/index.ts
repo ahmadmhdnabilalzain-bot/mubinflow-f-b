@@ -244,6 +244,8 @@ export const BillInput = z
     dueDate: IsoDate.nullish(),
     fileId: Id.nullish(),
     note: OptionalText,
+    /** The received e-invoice this bill was made from. */
+    einvoiceId: Id.nullish(),
     /** Stock lines without a delivery record are added to stock now. */
     receiveNow: z.boolean().default(false),
     lines: z.array(BillLineInput).min(1).max(200),
@@ -479,6 +481,25 @@ export const purchasingApi = {
     scope: 'branch',
     params: IdParams,
     response: BillDetail,
+  }),
+  billDraft: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/purchasing/bill-drafts/:id',
+    summary: 'A received e-invoice as the start of a supplier bill',
+    access: 'purchasing.bills',
+    params: IdParams,
+    response: z.object({
+      einvoiceId: Id,
+      /** Null when no supplier has this tax number or name: choose or add one. */
+      supplierId: Id.nullable(),
+      supplierName: z.string(),
+      supplierTrn: z.string().nullable(),
+      number: z.string(),
+      date: IsoDate,
+      totalFils: z.int(),
+      lines: z.array(z.object({ description: z.string(), netFils: z.int(), vatFils: z.int() })),
+    }),
   }),
   postBill: endpoint({
     method: 'POST',

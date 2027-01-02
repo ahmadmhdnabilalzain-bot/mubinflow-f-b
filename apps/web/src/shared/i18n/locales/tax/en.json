@@ -295,5 +295,7 @@
   "einvoice.problem_nothing_taxable": "A tax invoice needs at least one line with VAT or zero rate.",
   "buyer.licence": "Trade licence number",
   "buyer.licence_authority": "Who issued the licence",
-  "buyer.licence_hint": "Needed for e-invoices if the company has no tax number."
+  "buyer.licence_hint": "Needed for e-invoices if the company has no tax number.",
+  "einvoice.make_bill": "Make a bill",
+  "einvoice.billed": "In bills"
 }

@@ -187,5 +187,8 @@
   "audit.order_cancel": "Cancelled a purchase order",
   "audit.price_saved": "Added a supplier price",
   "audit.settings_saved": "Changed buying rules",
-  "audit.supplier_saved": "Saved a supplier"
+  "audit.supplier_saved": "Saved a supplier",
+  "bills.from_einvoice_title": "Bill from an e-invoice",
+  "bills.from_einvoice": "From {name}'s e-invoice, {total}. Check each line and say what it is for.",
+  "bills.choose_supplier": "Choose the supplier (tax number {trn})."
 }

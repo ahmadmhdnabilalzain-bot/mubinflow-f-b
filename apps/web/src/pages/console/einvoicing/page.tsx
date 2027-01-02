@@ -1,5 +1,6 @@
 import { type EInvoiceRecord, type EInvoiceSettings, type Readiness, taxApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
+import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -9,6 +10,7 @@ import {
   Card,
   EmptyState,
   ExportButton,
+  LinkButton,
   PageHeader,
   QueryView,
   SelectField,
@@ -270,6 +272,7 @@ function Incoming() {
   const t = useT('tax')
   const format = useFormat()
   const toast = useToast()
+  const { can } = useSession()
   const query = useApi(taxApi.listIncoming, { live: ['tax'] })
   const check = useAction(taxApi.checkIncoming, {
     refreshes: [taxApi.listIncoming],
@@ -311,6 +314,19 @@ function Incoming() {
                   header: t('invoices.total'),
                   align: 'end',
                   cell: (i) => format.money(i.totalFils),
+                },
+                {
+                  key: 'bill',
+                  header: '',
+                  align: 'end',
+                  cell: (i) =>
+                    i.status === 'used' ? (
+                      <Badge tone="good">{t('einvoice.billed')}</Badge>
+                    ) : can('purchasing.bills') ? (
+                      <LinkButton variant="secondary" size="sm" to={`/purchasing/bills?einvoice=${i.id}`}>
+                        {t('einvoice.make_bill')}
+                      </LinkButton>
+                    ) : null,
                 },
               ]}
             />

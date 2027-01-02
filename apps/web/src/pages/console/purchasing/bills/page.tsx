@@ -3,11 +3,13 @@ import {
   EXPENSE_ACCOUNTS,
   purchasingApi,
   type Receipt,
+  type ResponseOf,
   type SupplierBill,
 } from '@mubinflow/contracts'
 import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useSupplierName } from '@/entities/supplier'
 import { parseMoney } from '@/features/purchasing/lines'
@@ -42,6 +44,13 @@ export default function BillsPage() {
   const format = useFormat()
   const { can } = useSession()
   const bills = useApi(purchasingApi.bills, { live: ['purchasing'] })
+  const [search, setSearch] = useSearchParams()
+  // Opened from a received e-invoice.
+  const einvoiceId = search.get('einvoice')
+  const draft = useApi(purchasingApi.billDraft, {
+    params: { id: einvoiceId ?? '' },
+    enabled: einvoiceId !== null,
+  })
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   return (
@@ -116,6 +125,7 @@ export default function BillsPage() {
         }
       </QueryView>
       {adding && <NewBill onClose={() => setAdding(false)} />}
+      {draft.data && <NewBill draft={draft.data} onClose={() => setSearch({}, { replace: true })} />}
       {open && <OneBill id={open} onClose={() => setOpen(null)} />}
     </>
   )
@@ -152,7 +162,19 @@ const vatOf = (net: string) => {
   return fils === null ? '' : (Math.round(fils * 0.05) / 100).toFixed(2)
 }
 
-function NewBill({ onClose }: { onClose: () => void }) {
+type Draft = ResponseOf<typeof purchasingApi.billDraft>
+
+const fromDraft = (draft: Draft): Line[] =>
+  draft.lines.map((l) => ({
+    ...blank(),
+    account: 'other',
+    description: l.description,
+    net: (l.netFils / 100).toFixed(2),
+    vat: (l.vatFils / 100).toFixed(2),
+    vatTyped: true,
+  }))
+
+function NewBill({ onClose, draft }: { onClose: () => void; draft?: Draft }) {
   const t = useT('purchasing')
   const name = useLocalName()
   const format = useFormat()
@@ -162,13 +184,13 @@ function NewBill({ onClose }: { onClose: () => void }) {
   const suppliers = useApi(purchasingApi.suppliers)
   const buy = useApi(purchasingApi.ingredients)
   const receipts = useApi(purchasingApi.receipts)
-  const [supplierId, setSupplier] = useState('')
-  const [number, setNumber] = useState('')
-  const [date, setDate] = useState(() => localDate(new Date()))
+  const [supplierId, setSupplier] = useState(draft?.supplierId ?? '')
+  const [number, setNumber] = useState(draft?.number ?? '')
+  const [date, setDate] = useState(() => draft?.date ?? localDate(new Date()))
   const [file, setFile] = useState<File | null>(null)
   const [chosen, setChosen] = useState<string[]>([])
   const [receiveNow, setReceiveNow] = useState(false)
-  const [lines, setLines] = useState<Line[]>([blank()])
+  const [lines, setLines] = useState<Line[]>(() => (draft ? fromDraft(draft) : [blank()]))
   const save = useAction(purchasingApi.postBill, {
     refreshes: [purchasingApi.bills, purchasingApi.receipts],
     onDone: () => {
@@ -230,14 +252,24 @@ function NewBill({ onClose }: { onClose: () => void }) {
   const submit = async () => {
     let fileId: string | null = null
     if (file) fileId = (await uploadFile(file, { origin: 'document' })).id
-    save.mutate({ body: { supplierId, number, date, fileId, receiveNow, lines: ready } })
+    save.mutate({
+      body: {
+        supplierId,
+        number,
+        date,
+        fileId,
+        receiveNow,
+        lines: ready,
+        einvoiceId: draft?.einvoiceId ?? null,
+      },
+    })
   }
   return (
     <Dialog
       open
       onClose={onClose}
       kind="panel"
-      title={t('bills.add')}
+      title={t(draft ? 'bills.from_einvoice_title' : 'bills.add')}
       footer={
         <Button
           busy={save.isPending}
@@ -254,13 +286,19 @@ function NewBill({ onClose }: { onClose: () => void }) {
             {errorText(save.error)}
           </p>
         )}
+        {draft && (
+          <p className="rounded-card bg-info-soft p-3">
+            {t('bills.from_einvoice', { name: draft.supplierName, total: format.money(draft.totalFils) })}
+            {draft.supplierId ? '' : ` ${t('bills.choose_supplier', { trn: draft.supplierTrn ?? '' })}`}
+          </p>
+        )}
         <SelectField
           label={t('suppliers.one')}
           value={supplierId}
           onChange={(e) => {
             setSupplier(e.target.value)
             setChosen([])
-            setLines([blank()])
+            if (!draft) setLines([blank()])
           }}
           placeholder={t('choose')}
           options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: name(s) }))}

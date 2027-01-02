@@ -6,6 +6,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { getCompany } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
+import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
 import { billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
 import { receive } from './receipts.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
@@ -120,6 +121,8 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     takenInReceipt = receipt.id
     for (const [i, line] of toReceive.entries()) takenIn.set(line, receipt.lineIds[i] ?? '')
   }
+  // Refused when somebody already made a bill of it, which also takes back everything above.
+  if (input.einvoiceId) await markIncomingUsed(ctx, input.einvoiceId, id)
   await ctx.tx
     .insertInto('purchasing.billLine')
     .values(
@@ -384,4 +387,29 @@ export async function onSupplierPaid(ctx: Ctx, event: EventPayload<'ledger.suppl
       .execute()
   }
   await ctx.live('purchasing', { branchId: null })
+}
+
+/** What a received e-invoice says, ready to be checked and saved as a bill. */
+export async function billDraft(ctx: Ctx, einvoiceId: string) {
+  const invoice = (await incomingEInvoices(ctx, { status: 'new' })).find((i) => i.id === einvoiceId)
+  if (!invoice) throw notFound('E-invoice')
+  const suppliers = await ctx.tx.selectFrom('purchasing.supplier').select(['id', 'name', 'trn']).execute()
+  const name = invoice.supplierName.trim().toLowerCase()
+  const supplier =
+    suppliers.find((s) => s.trn && s.trn === invoice.supplierTrn) ??
+    suppliers.find((s) => s.name.trim().toLowerCase() === name)
+  const given = (invoice.data as { lines?: { description: string; netFils: number; vatFils: number }[] })
+    .lines
+  return {
+    einvoiceId,
+    supplierId: supplier?.id ?? null,
+    supplierName: invoice.supplierName,
+    supplierTrn: invoice.supplierTrn,
+    number: invoice.number,
+    date: invoice.date,
+    totalFils: invoice.totalFils,
+    lines: given?.length
+      ? given
+      : [{ description: invoice.number, netFils: invoice.netFils, vatFils: invoice.vatFils }],
+  }
 }
