@@ -770,3 +770,53 @@ describe('importing a team', () => {
     await expect(send([row({ name: 'Zed' })], waiter)).rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('late, absent and commission', () => {
+  it('marks who came late and who did not come, and pays commission on what each sold', async () => {
+    t.clock.set('2027-03-01T05:00:00Z')
+    const company = await t.company()
+    const late = await member(company, 'Lara', { commissionBp: 250 })
+    const gone = await member(company, 'Noor')
+    for (const staffId of [late.staffId, gone.staffId]) {
+      await company.owner.call(peopleApi.saveShift, {
+        params: { id: newId() },
+        body: { staffId, day: '2027-03-01', from: '09:00', to: '17:00', job: 'waiter' },
+      })
+    }
+    await company.owner.call(peopleApi.publishWeek, { body: { week: '2027-03-01' } })
+    // 09:25 in Dubai, fifteen minutes past what is let go.
+    t.clock.set('2027-03-01T05:25:00Z')
+    const till = await onTill(company, late.client.userId)
+    await till.call(peopleApi.clock, { body: { kind: 'in', location: null } })
+    t.clock.set('2027-03-01T13:00:00Z')
+    const again = await onTill(company, late.client.userId)
+    await again.call(peopleApi.clock, { body: { kind: 'out', location: null } })
+    const { rows } = await company.owner.call(peopleApi.attendance, {
+      query: { from: '2027-03-01', to: '2027-03-01' },
+    })
+    expect(rows.map((r) => [r.name, r.status, r.lateMinutes])).toEqual([
+      ['Lara', 'late', 25],
+      ['Noor', 'absent', 0],
+    ])
+
+    await t.as(company, (ctx) =>
+      noteSale(ctx, {
+        id: newId(),
+        branchId: company.branchId,
+        staffId: late.client.userId,
+        businessDay: '2027-03-01',
+        totals: { netFils: 200_000, serviceChargeFils: 0 },
+        payments: [],
+      } as unknown as Parameters<typeof noteSale>[1]),
+    )
+    // A missed day is counted once it has passed.
+    t.clock.set('2027-03-02T08:00:00Z')
+    const draft = await company.owner.call(peopleApi.preparePayroll, { body: { month: '2027-03' } })
+    const commission = (staffId: string) =>
+      draft.lines.find((l) => l.staffId === staffId)?.earnings.find((i) => i.kind === 'commission')
+        ?.amountFils
+    // Two and a half percent of AED 2,000.
+    expect([commission(late.staffId), commission(gone.staffId)]).toEqual([5_000, undefined])
+    expect(draft.warnings).toContainEqual({ staffId: gone.staffId, code: 'absent_days', days: 1 })
+  })
+})
