@@ -14,10 +14,11 @@ import type { Updateable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { blockedGuests, guestByPhone } from '../../guests/index.ts'
 import { nightOn } from '../../nightlife/index.ts'
 import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
-import { takesOnline } from '../../payments/index.ts'
+import { takesOnline, undoBookingFee } from '../../payments/index.ts'
 import {
   amountsDue,
   chooseTables,
@@ -578,6 +579,13 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     if ((same as Record<string, string>)[input.action] === row.status) return toReservation(row)
     throw conflict('wrong_step', 'This cannot be done with this reservation now')
   }
+  if (status === 'no_show' && row.status === 'booked') {
+    // Nobody has failed to come before the time they were to come, and the few minutes the venue allows.
+    const from = Date.parse(row.startsAt) + (await loadRules(ctx)).graceMinutes * MINUTE
+    if (ctx.now.getTime() < from) {
+      throw invalid('no_show_early', 'It is too early to record that they did not come')
+    }
+  }
   const now = ctx.now.toISOString()
   const values: Changes = { status }
   const booked = row.source !== 'walk_in'
@@ -629,6 +637,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     values.guestId = await newProfileFor(ctx, row)
   }
   const after = await update(ctx, id, values)
+  if (input.action === 'restore' && (await runsThisBranch(ctx))) await undoBookingFee(ctx, id)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
   if (input.action === 'cancel' || input.action === 'no_show') {
     // A booking let go because it was not paid for is not one the venue called off.

@@ -21,6 +21,7 @@ export {
   payBookingDeposit,
   settleBookingMoney,
   takesOnline,
+  undoBookingFee,
 } from './application/booking-money.ts'
 export { openShiftCount } from './application/busy.ts'
 export {

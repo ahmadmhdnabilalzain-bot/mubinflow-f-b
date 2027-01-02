@@ -603,5 +603,7 @@
   "errors.phone_code_wrong": "الرمز غير صحيح. اطلب رمزاً جديداً",
   "errors.code_too_often": "أُرسلت عدة رموز. حاول لاحقاً",
   "errors.codes_unavailable": "لا يمكننا إرسال الرسائل بعد. يرجى الاتصال بنا",
-  "errors.phone_invalid": "هذا ليس رقم هاتف"
+  "errors.phone_invalid": "هذا ليس رقم هاتف",
+  "errors.no_show_early": "الوقت مبكر: انتظر حتى يحين موعد الحجز وتنقضي مهلة التأخير.",
+  "errors.cancel_changed": "تغيّر المبلغ الذي يعود إليك منذ أن فتحت هذه النافذة. اقرأه مرة أخرى ثم أكّد."
 }

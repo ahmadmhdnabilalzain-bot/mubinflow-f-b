@@ -257,6 +257,21 @@ async function aheadRefundState(ctx: Ctx, row: Row): Promise<GuestBooking['refun
   return invoiceId ? refundOfInvoice(ctx, invoiceId) : null
 }
 
+/** The page may have stood open past the last free moment: then the guest is asked again with today's figures. */
+async function stillAsShown(ctx: Ctx, row: Row, shown: NonNullable<BodyOf<typeof reservationsApi.myCancel>>) {
+  if (row.status !== 'booked') return
+  const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
+  const now = cancellation(row, paid, ctx.now)
+  const food = guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0
+  if (
+    now.cancelKeptFils !== shown.keptFils ||
+    now.cancelBackFils !== shown.backFils ||
+    food !== shown.aheadBackFils
+  ) {
+    throw conflict('cancel_changed', 'What a cancellation gives back has changed. Please look again')
+  }
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
   const branch = await getBranch(ctx)
@@ -736,11 +751,16 @@ export async function myOrderTime(
   })
 }
 
-export async function myCancel(ctx: PublicCtx, token: string) {
+export async function myCancel(
+  ctx: PublicCtx,
+  token: string,
+  shown?: BodyOf<typeof reservationsApi.myCancel>,
+) {
   return onMine(ctx, token, async (c, row) => {
     if (row.status !== 'cancelled') {
       // Leaving the queue is always free.
       if (row.status !== 'waiting' && row.status !== 'ready') await mustBeChangeable(c, row)
+      if (shown?.keptFils !== undefined) await stillAsShown(c, row, shown)
       await setStatus(c, row.id, { action: 'cancel' })
     }
     return guestView(c, await getRow(c, row.id))

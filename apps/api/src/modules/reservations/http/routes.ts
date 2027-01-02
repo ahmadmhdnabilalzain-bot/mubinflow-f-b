@@ -92,7 +92,7 @@ export function reservationsRoutes(implement: Implement): void {
   implement.public(api.onlineWait, (ctx, { params, body }) => onlineWait(ctx, params.branchId, body))
   implement.public(api.onlineFull, (ctx, { params, query }) => onlineFull(ctx, params.branchId, query))
   implement.public(api.onlineWant, (ctx, { params, body }) => onlineWant(ctx, params.branchId, body))
-  implement.public(api.myCancel, (ctx, { params }) => myCancel(ctx, params.token))
+    implement.public(api.myCancel, (ctx, { params, body }) => myCancel(ctx, params.token, body))
   implement.public(api.myDeposit, (ctx, { params }) => myDeposit(ctx, params.token))
   implement.public(api.myWallet, (ctx, { params }) => myWallet(ctx, params.token))
 }
