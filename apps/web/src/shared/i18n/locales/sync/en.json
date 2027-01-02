@@ -82,5 +82,10 @@
   "own.none": "Nothing",
   "own.alone": "This server works on its own, without the cloud.",
   "own.last": "Last contact",
-  "audit.backup_restored": "Backup put back"
+  "audit.backup_restored": "Backup put back",
+  "own.forgotten": "The cloud does not know this server any more. Get a new code in the cloud and connect it again. Nothing on this computer is lost.",
+  "own.reconnect": "Connect again",
+  "audit.records_recovered": "A venue sent back its records",
+  "errors.venue_older": "Update this server first. Then the cloud can take its records back.",
+  "errors.not_asked": "The cloud did not ask for these records."
 }

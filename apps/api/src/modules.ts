@@ -17,6 +17,7 @@ import { reservationsModule } from './modules/reservations/index.ts'
 import { stockModule } from './modules/stock/index.ts'
 import { syncModule } from './modules/sync/index.ts'
 import { taxModule } from './modules/tax/index.ts'
+import { upkeepModule } from './modules/upkeep/index.ts'
 import type { AppModule } from './platform/module.ts'
 
 export const modules: AppModule[] = [
@@ -39,4 +40,5 @@ export const modules: AppModule[] = [
   insightsModule,
   operatorModule,
   syncModule,
+  upkeepModule,
 ]

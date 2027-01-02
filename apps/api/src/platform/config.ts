@@ -26,6 +26,8 @@ const Env = z.object({
   /** Venue servers: address of the cloud they sync with. */
   MF_CLOUD_URL: z.url().optional(),
   MF_WEB_DIR: z.string().optional(),
+  /** Where the backup and update tools say what happened. Unset: this server is looked after by somebody else. */
+  MF_STATUS_DIR: z.string().optional(),
   MF_LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
@@ -44,6 +46,7 @@ export interface Config {
   proxies: number
   cloudUrl: string | null
   webDir: string | null
+  statusDir: string | null
   logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
   scryptCost: number
 }
@@ -86,6 +89,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     proxies: env.MF_PROXIES ?? (env.MF_PUBLIC_URL.startsWith('https:') ? 1 : 0),
     cloudUrl: env.MF_CLOUD_URL?.replace(/\/$/, '') ?? null,
     webDir: env.MF_WEB_DIR ?? null,
+    statusDir: env.MF_STATUS_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,
     scryptCost: env.MF_SCRYPT_COST,
   }

@@ -18,6 +18,7 @@ import { BUILTIN_ROLES, type BuiltinRole, type PermissionDefs } from './shared/p
 import { stockPermissions } from './stock/permissions.ts'
 import { syncPermissions } from './sync/permissions.ts'
 import { taxPermissions } from './tax/permissions.ts'
+import { upkeepPermissions } from './upkeep/permissions.ts'
 
 export const PERMISSIONS = {
   ...identityPermissions,
@@ -39,6 +40,7 @@ export const PERMISSIONS = {
   ...insightsPermissions,
   ...operatorPermissions,
   ...syncPermissions,
+  ...upkeepPermissions,
 } satisfies PermissionDefs
 export type Permission = keyof typeof PERMISSIONS
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[]

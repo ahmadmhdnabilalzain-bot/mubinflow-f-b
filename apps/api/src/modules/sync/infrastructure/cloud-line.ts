@@ -13,7 +13,7 @@ import { readMigrations } from '../../../platform/migrate.ts'
 import { relayHeaders } from '../../../platform/relay.ts'
 import type { BranchGate, Services } from '../../../platform/services.ts'
 import { applyChanges } from './applier.ts'
-import { readChanges, settledThrough } from './change-log.ts'
+import { copyRows, readChanges, settledThrough } from './change-log.ts'
 import { CloudClient } from './cloud-client.ts'
 import { readMessage } from './line-message.ts'
 import { loadSyncTables, type SyncTables } from './tables.ts'
@@ -44,6 +44,7 @@ export function aboutThisServer(services: Services) {
     version: process.env.MF_VERSION ?? 'development',
     migrations: readMigrations().map((m) => m.name),
     clock: services.clock.now().toISOString(),
+    recovers: true,
   }
 }
 
@@ -68,6 +69,8 @@ export class CloudLine {
   /** When this server last stopped working because the cloud asked for the branch. */
   #releasingSince = Date.now()
   #outgoing: LiveMessage[] = []
+  /** The cloud said it does not know this server. */
+  #forgotten = false
   #copied: { tables: number; of: number } | null = null
 
   constructor(services: Services, http: FastifyInstance) {
@@ -150,9 +153,23 @@ export class CloudLine {
 
   /** Connects a fresh server with the code from the cloud. */
   async pair(cloudUrl: string, code: string) {
-    const answer = await new CloudClient(cloudUrl, null).pair({ ...aboutThisServer(this.#services), code })
+    // A server the cloud forgot keeps its records and its work: it says which branch it holds.
+    const before = this.#link
+    const holds = before ? { companyId: before.companyId, branchId: before.branchId } : undefined
+    const answer = await new CloudClient(cloudUrl, null).pair({
+      ...aboutThisServer(this.#services),
+      code,
+      ...(holds ? { holds } : {}),
+    })
     const { config, db, clock } = this.#services
     await withSystem(db, async (tx) => {
+      if (before) {
+        await tx
+          .updateTable('platform.syncPeer')
+          .set({ revokedAt: clock.now().toISOString() })
+          .where('id', '=', before.id)
+          .execute()
+      }
       await tx
         .insertInto('platform.syncPeer')
         .values({
@@ -164,7 +181,7 @@ export class CloudLine {
           name: 'Cloud',
           url: cloudUrl,
           tokenSealed: seal(answer.token, config.secretKey, answer.companyId),
-          state: 'copying',
+          state: before ? 'live' : 'copying',
           pairedAt: clock.now().toISOString(),
           ackedPosition: 0,
         })
@@ -173,6 +190,9 @@ export class CloudLine {
       const key = Buffer.from(answer.companyKey, 'base64url')
       await storeCompanyKey(tx, this.#services, answer.companyId, key)
     })
+    this.#socket?.terminate()
+    this.#forgotten = false
+    this.#failures = 0
     await this.load()
     return { companyName: answer.companyName, branchName: answer.branchName }
   }
@@ -226,6 +246,7 @@ export class CloudLine {
     await this.#copy(client)
     await this.#push(client)
     await this.#pull(client)
+    // After records were sent back to the cloud, the next round copies again before anything else.
     if (link.state === 'copying') await this.#goLive(client)
     const messages = this.#outgoing.splice(0)
     if (messages.length > 0) this.#tell({ t: 'live', messages })
@@ -247,6 +268,7 @@ export class CloudLine {
     lastSeenAt?: string
     lastError?: string | null
     copyCursor?: string | null
+    clockSkewMs?: number
   }) {
     return this.#as((ctx) =>
       ctx.tx
@@ -265,6 +287,7 @@ export class CloudLine {
   }
 
   async #noteError(error: Error): Promise<void> {
+    if (error instanceof AppError && error.code === 'unknown_server') this.#forgotten = true
     if (error instanceof AppError && error.code === 'released') {
       // The cloud runs this branch again. This server has nothing left to do.
       await this.#setState('replaced')
@@ -361,6 +384,7 @@ export class CloudLine {
       if (row.receivedPosition === null) return
       const page = await client.pull(row.receivedPosition)
       if (page.state === 'replaced') return this.#setState('replaced')
+      if (page.recover) return this.#recover(client, page.recover, page.state)
       if (this.#link?.state === 'releasing' && Date.now() - this.#releasingSince > RELEASE_MS) {
         await this.#setState('live')
       }
@@ -378,6 +402,36 @@ export class CloudLine {
       this.#download(files)
       if (!page.more && page.changes.length === 0) return
     }
+  }
+
+  /**
+   * The cloud lost records. Sends it everything held here that a branch's server holds, then takes a new copy of the
+   * cloud's. Interrupted, it starts again: sending a record twice changes nothing.
+   */
+  async #recover(client: CloudClient, recover: string, cloudState: LinkState): Promise<void> {
+    const tables = this.#tables
+    const link = this.#link
+    if (!tables || !link) return
+    let cursor: string | null = null
+    do {
+      const page: Awaited<ReturnType<typeof copyRows>> = await this.#as(({ tx }) =>
+        copyRows(tx, tables, link.branchId, cursor),
+      )
+      const { missingFiles } = await client.recover({ recover, changes: page.rows })
+      for (const id of missingFiles) await this.#upload(client, id)
+      cursor = page.next
+    } while (cursor)
+    await this.#as((ctx) =>
+      ctx.tx
+        .updateTable('platform.syncPeer')
+        .set({ receivedPosition: null, copyCursor: null, version: null })
+        .where('id', '=', link.id)
+        .execute(),
+    )
+    // The backup may be from before the cloud handed the branch over.
+    if (cloudState === 'copying' && link.state === 'live') await client.goLive()
+    await client.recovered(recover)
+    this.#again = true
   }
 
   /** Everything is here. The cloud hands the branch over, and work starts once its last changes have arrived. */
@@ -412,7 +466,9 @@ export class CloudLine {
   }
 
   async #connect(client: CloudClient): Promise<void> {
-    await client.hello(aboutThisServer(this.#services))
+    const { clock } = await client.hello(aboutThisServer(this.#services))
+    // A wrong clock puts wrong times on invoices. The health page says how far off it is.
+    if (clock) await this.#update({ clockSkewMs: this.#services.clock.now().getTime() - Date.parse(clock) })
     const recent = new Date(this.#services.clock.now().getTime() - 60 * 86_400_000).toISOString()
     const own = await this.#as(({ tx }) =>
       tx
@@ -563,7 +619,8 @@ export class CloudLine {
       copied: this.state === 'copying' ? this.#copied : null,
       lastError: row?.lastError ?? null,
       isVenueServer: true,
-      canLink: !row && !company,
+      canLink: (!row && !company) || this.#forgotten,
+      forgotten: this.#forgotten,
       cloudUrl: row?.url ?? config.cloudUrl,
     }
   }
