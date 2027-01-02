@@ -101,7 +101,8 @@ Decisions for the owner, and work for other packages.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
   PIN set in the cloud does not lift the day's lock on a venue server.
-- Rights held in one Branch are refused for what all Branches share, but some screens still show the button.
+- Rights held in one Branch are refused for what all Branches share. Pages that are wholly shared are hidden, others say so
+  at the top, but their buttons still show.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

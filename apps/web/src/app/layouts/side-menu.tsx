@@ -48,13 +48,14 @@ const inMenu = (route: PageRoute): route is MenuPage => route.nav !== undefined
 /** The pages a person may open. One group is unfolded at a time, so the list stays short. */
 function Pages() {
   const t = useT('common')
-  const { can } = useSession()
+  const { can, canForAll } = useSession()
   const { pathname } = useLocation()
   const [search, setSearch] = useState('')
   const atVenue = useVenueLink() !== null
   const visible = pageRoutes
     .filter(inMenu)
-    .filter((r) => (!r.permission || can(r.permission)) && !(atVenue && r.only === 'cloud'))
+    .filter((r) => !r.permission || (r.wholeCompany ? canForAll : can)(r.permission))
+    .filter((r) => !(atVenue && r.only === 'cloud'))
   const isAt = (r: MenuPage) => pathname === `/${r.path}` || pathname.startsWith(`/${r.path}/`)
   const here = visible.filter(isAt).sort((a, b) => b.path.length - a.path.length)[0]?.nav.group ?? null
   // What somebody unfolded stays so until they are on a page of another group.

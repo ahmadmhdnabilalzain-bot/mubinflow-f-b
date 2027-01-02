@@ -20,13 +20,18 @@ export async function getMe(ctx: Ctx): Promise<Me> {
         .where('id', '=', ctx.actor.deviceId)
         .executeTakeFirst()
     : undefined
-  const branches = (await listBranches(ctx)).filter((b) => reachesBranch(ctx.actor, b.id))
+  const all = await listBranches(ctx)
+  const branches = all.filter((b) => reachesBranch(ctx.actor, b.id))
+  const inEach = [...ctx.actor.byBranch.values()]
+    .flatMap((set) => [...set])
+    .filter((p) => all.every((b) => ctx.actor.byBranch.get(b.id)?.has(p)))
   return {
     user,
     company: await getCompany(ctx),
     branches: device ? branches.filter((b) => b.id === device.branchId) : branches,
     brands: await listBrands(ctx),
     permissions: [...ctx.actor.everywhere],
+    wholeCompany: [...new Set([...ctx.actor.everywhere, ...inEach])],
     branchPermissions: Object.fromEntries([...ctx.actor.byBranch].map(([id, set]) => [id, [...set]])),
     device: device ?? null,
     node: ctx.services.config.nodeKind,

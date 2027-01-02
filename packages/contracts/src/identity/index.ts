@@ -106,6 +106,8 @@ export const Me = z.object({
   brands: z.array(Brand),
   /** Permissions held in every branch. */
   permissions: z.array(z.string()),
+  /** Those that also cover what all branches share: held everywhere, or in each branch there is. */
+  wholeCompany: z.array(z.string()),
   /** Extra permissions per branch. */
   branchPermissions: z.record(Id, z.array(z.string())),
   device: z.object({ id: Id, name: z.string(), kind: z.string(), branchId: Id }).nullable(),
