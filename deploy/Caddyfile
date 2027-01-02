@@ -1,0 +1,18 @@
+# https for the system's own address, and for restaurants' own addresses that the system has checked.
+{
+	on_demand_tls {
+		# A certificate is fetched only for a name this says yes to, so that nobody can make us fetch any number of them.
+		ask http://app:4000/api/guest/domain-allowed
+	}
+}
+
+{$MF_DOMAIN:localhost} {
+	reverse_proxy app:4000
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy app:4000
+}

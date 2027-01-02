@@ -22,9 +22,10 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
   const alcohol = menu.items.some(isAlcohol) && place !== 'shop' && (await served('alcohol'))
   const shisha = menu.items.some((i) => i.type === 'shisha') && place !== 'shop' && (await served('shisha'))
 
-  const hidden = new Set(
-    place === 'shop' ? menu.items.filter((i) => isAlcohol(i) || i.type === 'shisha').map((i) => i.id) : [],
-  )
+  // An open-price item is a charge staff put on a bill, such as entry or a minimum spend: it is never offered.
+  const notForGuests = (i: SellableItem) =>
+    i.soldBy === 'open' || (place === 'shop' && (isAlcohol(i) || i.type === 'shisha'))
+  const hidden = new Set(menu.items.filter(notForGuests).map((i) => i.id))
   const items = menu.items
     .filter((i) => !hidden.has(i.id))
     .map((i): GuestItem => {
@@ -47,8 +48,8 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
         minAge: i.minAge,
         calories: i.calories,
         soldOut: i.soldOut,
-        // Weighed and open-priced things are agreed with a person.
-        askStaff: i.soldBy !== 'portion' ? 'by_weight' : notNow ? 'not_now' : null,
+        // Weighed things are agreed with a person.
+        askStaff: i.soldBy === 'weight' ? 'by_weight' : notNow ? 'not_now' : null,
         needsId: isAlcohol(i) || i.type === 'shisha' || i.minAge !== null,
         groups: i.groups.map((g) => ({
           id: g.id,

@@ -101,6 +101,10 @@ Nobody should open a port in the venue's router.
 
 A venue without a cloud is reached inside the venue only.
 
+## A restaurant's own web address
+
+On a machine installed with `--domain`, a restaurant can use its own name for its shop and booking page (Settings, Guest ordering). The certificate is fetched by itself once the name has passed the check. A machine installed before this needs the new `compose.yaml` and `Caddyfile` in its folder, then `docker compose up -d`.
+
 ## Safety
 
 - The app runs without administrator rights. On Linux its file system is read-only and it never knows the password of the database's owner.

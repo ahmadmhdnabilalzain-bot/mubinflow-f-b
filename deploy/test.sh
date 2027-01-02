@@ -4,7 +4,7 @@
 set -euo pipefail
 image=${1:?Name the image to test}
 work=$(mktemp -d)
-cp "$(dirname "${BASH_SOURCE[0]}")"/{compose.yaml,*.sh} "$work"
+cp "$(dirname "${BASH_SOURCE[0]}")"/{compose.yaml,Caddyfile,*.sh} "$work"
 cd "$work"
 export MF_PROJECT=mubinflow-test-$$
 port=${MF_TEST_PORT:-4180}

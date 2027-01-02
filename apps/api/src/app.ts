@@ -9,6 +9,7 @@ import websocket from '@fastify/websocket'
 import type { Endpoint } from '@mubinflow/contracts'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
+import { ownAddressPage } from './modules/ordering/index.ts'
 import { modules } from './modules.ts'
 import { compressJson } from './platform/compress.ts'
 import type { Config } from './platform/config.ts'
@@ -155,6 +156,14 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     { prefix: '/api' },
   )
 
+  // A restaurant's own web address opens its shop and booking page.
+  http.addHook('onRequest', async (request, reply) => {
+    if (request.method !== 'GET') return
+    const [path = ''] = request.url.split('?')
+    const page = await ownAddressPage(services, request.hostname, path)
+    if (page) return reply.redirect(page, 302)
+  })
+
   if (config.webDir && existsSync(config.webDir)) {
     await http.register(fastifyStatic, {
       root: path.resolve(config.webDir),
@@ -166,7 +175,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       },
     })
     // Guests get their own small app (apps/web/guest.html), everybody else the main one.
-    const guestPages = /^\/(t|order|receipt)\/|^\/kiosk(\?|$)/
+    const guestPages = /^\/(t|order|receipt|bill)\/|^\/kiosk(\?|$)/
     http.setNotFoundHandler((request, reply) =>
       request.method === 'GET'
         ? reply.sendFile(guestPages.test(request.url) ? 'guest.html' : 'index.html')

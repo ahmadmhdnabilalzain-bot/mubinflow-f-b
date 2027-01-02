@@ -37,6 +37,7 @@ import { ageAsked, useIdQuestion } from './id-question.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { MenuPane } from './menu-pane.tsx'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
+import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
 import { TicketPane } from './ticket-pane.tsx'
 
@@ -369,6 +370,15 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         <p role="status" className="bg-warn-soft px-4 py-2 font-medium">
           {t('order.awaiting_payment', { time: format.time(order.payBy) })}
         </p>
+      )}
+
+      {open && isAway(order) && (
+        <PhonePanel
+          order={order}
+          onAdd={(lines) => {
+            for (const line of lines) basket.add(line)
+          }}
+        />
       )}
 
       <div className="flex min-h-0 flex-1">

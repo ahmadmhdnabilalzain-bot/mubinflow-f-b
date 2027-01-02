@@ -2,6 +2,8 @@
 
 Checked on 2 January 2027 against `claude/stage-2` (commit 7edd9f8). Later in the night more branches were pushed; they were read in a second pass and show as `being built`, or as "On claude/…" in the last column. They were still moving, so their rows can be out of date. The operator's rows (7.24.7, 7.24.8, 7.24.13, 7.24.14, 7.25.6 to 7.25.8 and request 23) were read again on `claude/operator`. Proof was read; of the tests, only those on `claude/stage-2` at 7edd9f8 were run (lint clean, 794 unit and database tests and 78 browser tests passed). The report, with the ten gaps that matter most, is [build/reports/audit.md](build/reports/audit.md).
 
+Rows 7.7 and 7.8 were brought up to date after `claude/guest-rest`; their proof names that branch's tests.
+
 **States.** `done`: works from the screen to the database and a named test proves it. `partly`: some of it is there. `missing`: nothing usable. `being built`: on another branch, not joined yet.
 
 **`done` is not the project's "done".** `main` is at 89b3863, 123 commits behind the branch checked. Under `CLAUDE.md` nothing that is only on `claude/stage-2` counts as done until it is merged with every check green.
@@ -19,7 +21,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.4 Menu, pricing and images | 14 | 0 | 12 | 2 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 6 | 5 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 2 | 3 | 3 | 4 |
-| 7.7 QR ordering and payment at the table | 13 | 4 | 9 | 0 | 0 |
+| 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
 | 7.8 Own online ordering, kiosk and phone | 8 | 0 | 6 | 2 | 0 |
 | 7.9 Delivery aggregators | 9 | 0 | 0 | 0 | 9 |
 | 7.10 Own delivery and drivers | 5 | 0 | 0 | 1 | 4 |
@@ -38,12 +40,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
-| **Total** | 298 | 103 | 113 | 40 | 42 |
+| **Total** | 298 | 105 | 111 | 40 | 42 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 55 | 48 | 1 | 18 |
-| Should | 148 | 47 | 57 | 23 | 21 |
+| Must | 122 | 56 | 47 | 1 | 18 |
+| Should | 148 | 48 | 56 | 23 | 21 |
 | Differentiator | 28 | 1 | 8 | 16 | 3 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -169,30 +171,30 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.7.1 | M | QR per table, seat, room, sunbed; branded cards | partly | web:pages/print/table-cards; api:floor/application/qr.ts; floor.test.ts:103; e2e/floor.spec.ts:8; table kinds in 1150_floor_core.sql:26 | Card shows brand name only, no logo or colour although both are stored (web:features/identity/brand-dialog.tsx); rooms and sunbeds print as "Table X" |
+| 7.7.1 | M | QR per table, seat, room, sunbed; branded cards | partly | web:pages/print/table-cards; api:floor/application/qr.ts; floor.test.ts; e2e/floor.spec.ts; e2e/guest-rest.spec.ts (logo on cards) | Cards carry the logo but not the colour; rooms and sunbeds print as "Table X" |
 | 7.7.2 | M | Signed or rotating table token | partly | api:ordering/application/guest/visit.ts (`blockedBy`); guest.test.ts:284,295,342 | Token is static and unsigned. Protection (daily code, or staff opens table) is off by default. "Staff opens" lets a photo order while the table is occupied |
-| 7.7.3 | M | View, order, pay only or order-and-pay per area | partly | GuestMode `look/order/pay` (contracts/ordering/guest.ts:16); web:pages/console/guest-ordering; guest.test.ts:391,485 | No "pay only" mode |
-| 7.7.4 | M | No app; old phones; Arabic RTL | partly | guest: (own small entry); e2e/guest-ordering.spec.ts:34 (320 px, Arabic) | Tailwind 4 and `target: es2022` need about iOS 16.4 / Chrome 111; no fallback. "Old phone" test only shrinks the window |
+| 7.7.3 | M | View, order, pay only or order-and-pay per area | done | GuestMode `look/order/pay/pay_only`; web:pages/console/guest-ordering; guest.test.ts ("an area where guests only pay"); e2e/guest-rest.spec.ts (pay only, Arabic) | |
+| 7.7.4 | M | No app; old phones; Arabic RTL | partly | guest: (own small entry); e2e/guest-ordering.spec.ts (320 px, Arabic); e2e/guest-rest.spec.ts (Arabic journeys) | Tailwind 4 and `target: es2022` need about iOS 16.4 / Chrome 111; no fallback. "Old phone" test only shrinks the window |
 | 7.7.5 | M | Orders join the waiter's table bill | done | api:ordering/application/guest/send.ts; guest.test.ts:79,199; e2e/guest-ordering.spec.ts:34 | |
-| 7.7.6 | M | Split, tip, pay from phone; receipt by email or WhatsApp | partly | guest:bill.tsx (`Pay`); guest/pay.ts; guest.test.ts:443; e2e:208 | Receipt is a link on the page only; not sent by email or WhatsApp. Paying needs a gateway (only the practice one was tried in e2e) |
+| 7.7.6 | M | Split, tip, pay from phone; receipt by email or WhatsApp | partly | guest:bill.tsx; guest/pay.ts; guest/receipt.ts; apps/api/test/receipt-by-message.test.ts; e2e/guest-rest.spec.ts | Receipt goes by WhatsApp or text message, not by email. WhatsApp, SMS and payment companies never tried for real |
 | 7.7.7 | M | Waiter confirmation for first orders or alcohol | done | ordering/application/guest-orders.ts:119; web:pages/console/order-rules:86; `acceptGuestLines` in web:features/ordering/order-screen.tsx:181; guest.test.ts:214,228 | Alcohol always waits; the other switch holds all guest orders (no "first order only") |
-| 7.7.8 | M | No hidden diner fee; charges shown before payment | done | guest:checkout.tsx:100-110 (rates), bill.tsx (amounts); guest.test.ts:682 (delivery fee) | Send button shows goods total only; no test asserts the charge line is shown |
-| 7.7.9 | S | Group names; call waiter; feedback before public review | partly | guest.test.ts:102,403; e2e:34; web:pages/guest/rate | Ordering page never asks for feedback; no public-review link anywhere. Rating is only via a separate card |
+| 7.7.8 | M | No hidden diner fee; charges shown before payment | done | guest:checkout.tsx, charges.ts (the sum with charges); charges.test.ts; guest.test.ts (delivery fee) | |
+| 7.7.9 | S | Group names; call waiter; feedback before public review | partly | guest.test.ts ("the question on the phone"); guest:rate.tsx; e2e/guest-rest.spec.ts | Feedback is asked after the food; no link to a public review site anywhere |
 | 7.7.10 | S | Code survives table rename or move | partly | token is on the table row (floor/application/editing.ts:64, replaced only in qr.ts:35) | Works by design but no test renames or moves a table and rescans |
-| 7.7.11 | S | Recognition by phone code with allergies and favourites | partly | guest:known.tsx; guest/known.ts; guest.test.ts:499,529 | No favourites shown. On claude/stage-2 (7cddc8c): code goes by text message where connected (apps/api/test/guest-code.test.ts) |
-| 7.7.12 | S | Takeaway and pick-up QR | done | shop QR on web:pages/console/guest-ordering; guest.test.ts:656; e2e:103 | No print layout for that QR |
+| 7.7.11 | S | Recognition by phone code with allergies and favourites | done | guest:known.tsx, usual.tsx; guest/past.ts; domain/usual.test.ts; guest.test.ts ("a known guest and their usual"); e2e/guest-rest.spec.ts | |
+| 7.7.12 | S | Takeaway and pick-up QR | done | shop QR on web:pages/console/guest-ordering; guest.test.ts; e2e/guest-ordering.spec.ts | No print layout for that QR |
 | 7.7.13 | D | QR works on venue Wi-Fi without internet | partly | docs/modules/ordering.md ("answers by itself"); cards carry `guestUrl()` = cloud address (api:sync/index.ts:57) | A guest scanning a card reaches the cloud, which cannot reach the venue then; no local address or test for it |
 
 ## 7.8 Own online ordering, kiosk and phone
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.8.1 | M | Branded web ordering on own domain: pick-up, delivery, scheduled | partly | `/order/:branch`; guest/shop.ts, send.ts; guest.test.ts:638,656,706; e2e:103 | No own domain per restaurant; brand name only, no logo or colour. Pick-up, delivery and later time work |
-| 7.8.2 | M | Delivery zones by map, minimum, fees, lead time | partly | zones on web:pages/console/guest-ordering; guest.test.ts:682; e2e:103 | Zones are typed names the guest picks; no map or address check. One lead time for all zones |
-| 7.8.3 | S | WhatsApp ordering; Instagram and Google links | partly | menu link reply (api:inbox/application/conversation.ts:78); shop URL can be pasted anywhere | No ordering in WhatsApp (chat does bookings only); no test of the menu link |
-| 7.8.4 | S | Call-centre screen: caller ID, address history, branch routing | partly | web:widgets/incoming-call, features/inbox/caller-facts.tsx ("Take order"); inbox.test.ts:503; e2e/inbox.spec.ts:80 | No address history, no routing to another branch; phone systems never tried for real |
-| 7.8.5 | S | Self-order kiosk with accessible height and language | partly | `/kiosk` (guest/scan.ts `kioskStart`); guest.test.ts:756; e2e:177 | No accessible-height layout (only larger font); no card payment at the kiosk |
-| 7.8.6 | S | Pause or slow orders per channel | partly | shop pause (`pauseShop`), guest.test.ts:638; D: store open/busy/closed per delivery app (pretend app only) | No pause for table QR or kiosk (only "look" mode); no "slow" for own online orders |
+| 7.8.1 | M | Branded web ordering on own domain: pick-up, delivery, scheduled | partly | `/order/:branch`; guest/shop.ts, send.ts; application/web-address.ts; apps/api/test/own-web-address.test.ts; deploy/Caddyfile | Own address never tried with a real domain or certificate; links the system sends still use its own address |
+| 7.8.2 | M | Delivery zones by map, minimum, fees, lead time | partly | core `geo.ts` and test/geo.test.ts; guest.test.ts ("inside a circle or a drawn area"); web:pages/console/guest-ordering/area-shape.tsx; e2e/delivery-areas.spec.ts | Circles and outlines are drawn on a plain grid: no map, no address lookup (no map company account). One lead time for all areas |
+| 7.8.3 | S | WhatsApp ordering; Instagram and Google links | partly | inbox/application/order-chat.ts; apps/api/test/order-by-whatsapp.test.ts; shop URL can be pasted anywhere | WhatsApp ordering never tried with Meta; no Instagram or Google set-up |
+| 7.8.4 | S | Call-centre screen: caller ID, address history, branch routing | partly | web:features/ordering/phone-panel.tsx; application/phone.ts; ordering/phone.test.ts; e2e/phone-orders.spec.ts; e2e/inbox.spec.ts | No routing to another branch; phone systems never tried for real |
+| 7.8.5 | S | Self-order kiosk with accessible height and language | partly | `/kiosk` (guest/scan.ts); guest.test.ts; e2e/guest-ordering.spec.ts, guest-rest.spec.ts (Arabic) | No accessible-height layout (only larger font); no card payment at the kiosk |
+| 7.8.6 | S | Pause or slow orders per channel | partly | `pauseShop`, `slowShop`; guest.test.ts ("slows down when the kitchen is busy"); web:features/ordering/guest-desk.tsx | No pause for table QR or kiosk (only "look" mode) |
 | 7.8.7 | S | Branded app | missing | only the staff web manifest (apps/web/public) | No guest app |
 | 7.8.8 | D | Bag inserts and next-order offers | missing | web:pages/print/guest-cards has sign-up and rating cards only | No inserts or offers |
 
