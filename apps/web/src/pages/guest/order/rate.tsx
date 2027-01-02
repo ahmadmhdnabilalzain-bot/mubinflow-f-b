@@ -4,7 +4,14 @@ import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem } from './ui.tsx'
 
 /** "How was it?": stars, and a word if they like. A poor answer reaches the manager at once. */
-export function Rate({ onSend }: { onSend: (answer: GuestRating) => Promise<unknown> }) {
+export function Rate({
+  ask,
+  onSend,
+}: {
+  /** Still unanswered. The thanks stays after that has changed. */
+  ask: boolean
+  onSend: (answer: GuestRating) => Promise<unknown>
+}) {
   const x = useText()
   const [rating, setRating] = useState(0)
   const [comment, setComment] = useState('')
@@ -29,6 +36,7 @@ export function Rate({ onSend }: { onSend: (answer: GuestRating) => Promise<unkn
       </p>
     )
   }
+  if (!ask) return null
   return (
     <section className="grid gap-2 rounded-card border border-line bg-surface p-3 print:hidden">
       <h2 className="text-center text-lg font-semibold">{x.t('rate.title')}</h2>

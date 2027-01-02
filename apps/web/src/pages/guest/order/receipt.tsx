@@ -40,8 +40,9 @@ export function Receipt({ token }: { token: string }) {
         <p className="mt-2 font-semibold">
           {x.t(receipt.kind === 'receipt' ? 'receipt.receipt' : 'receipt.invoice')}
         </p>
+        {/* Each on its own, or a number in Latin letters and an Arabic date run into each other. */}
         <p className="text-sm num">
-          {receipt.number} · {x.dateTime(receipt.issuedAt)}
+          <bdi>{receipt.number}</bdi> · <bdi>{x.dateTime(receipt.issuedAt)}</bdi>
         </p>
       </div>
       <ul className="grid gap-1 border-y border-line py-3">
@@ -59,9 +60,15 @@ export function Receipt({ token }: { token: string }) {
         {sums.filter(([, v]) => v !== 0).map(([label, v]) => row(label, v))}
         {row(x.t('bill.total'), totals.totalFils, true)}
         {receipt.kind !== 'receipt' && row(x.t('bill.vat_of_it'), totals.vatFils)}
-        {receipt.payments.map((p, i) => row(`${x.t('bill.paid')} ${i + 1}`, p.amountFils + p.tipFils))}
+        {receipt.payments.map((p, i) =>
+          row(
+            // Numbered only where there are several.
+            receipt.payments.length > 1 ? `${x.t('bill.paid')} ${i + 1}` : x.t('bill.paid'),
+            p.amountFils + p.tipFils,
+          ),
+        )}
       </dl>
-      {receipt.canRate && <Rate onSend={(answer) => api.rateReceipt(token, answer)} />}
+      <Rate ask={receipt.canRate} onSend={(answer) => api.rateReceipt(token, answer)} />
       {receipt.canSend && <Send token={token} />}
       <div className="print:hidden">
         <Button look="secondary" wide onClick={() => print()}>

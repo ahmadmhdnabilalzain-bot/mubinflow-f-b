@@ -23,7 +23,12 @@ import {
 } from './visit.ts'
 
 /** The bill a guest sees: their table's, or their own. No staff names, no phone numbers, no reasons. */
-async function orderFor(ctx: Ctx, orderId: string, visit: Visit | undefined): Promise<GuestOrder> {
+async function orderFor(
+  ctx: Ctx,
+  orderId: string,
+  visit: Visit | undefined,
+  awaitingPayment: boolean,
+): Promise<GuestOrder> {
   const order = await orderView(ctx, orderId)
   const rows = await ctx.tx
     .selectFrom('ordering.orderLine')
@@ -50,7 +55,7 @@ async function orderFor(ctx: Ctx, orderId: string, visit: Visit | undefined): Pr
     note: mine.has(l.id) ? l.note : null,
     by: byGuest(l.id),
     mine: mine.has(l.id),
-    status: lineStatus(l.state, l.kitchen),
+    status: awaitingPayment && l.state === 'draft' ? ('unpaid' as const) : lineStatus(l.state, l.kitchen),
     amountFils: l.amountFils,
   }))
   // What staff refused is taken off the bill. Whoever asked for it is told.
@@ -164,7 +169,10 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       priceBasis: profile.priceBasis,
     },
     // Nothing of an order that was given up is on a bill any more.
-    order: mayShow && !notPaid ? await orderFor(ctx, orderId, visit) : null,
+    order:
+      mayShow && !notPaid
+        ? await orderFor(ctx, orderId, visit, payBy !== null && orderId === visit?.orderId)
+        : null,
     payBy,
     notPaid,
     // Asked once the bill is paid, which is when the visit is over.

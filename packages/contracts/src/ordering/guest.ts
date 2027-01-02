@@ -180,6 +180,8 @@ export const GuestMenu = z.object({
 export type GuestMenu = z.infer<typeof GuestMenu>
 
 export const GuestLineStatus = z.enum([
+  /** Not sent: the order goes to the kitchen once it is paid. */
+  'unpaid',
   'waiting',
   'received',
   'making',

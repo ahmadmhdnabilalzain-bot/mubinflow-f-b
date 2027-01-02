@@ -267,7 +267,7 @@ function Visit({
       )}
       {shop?.busy && !closed && <Note>{x.t('shop.busy', { count: shop.leadMinutes })}</Note>}
       {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
-      {state.mode === 'pay_only' && <Note>{x.t('pay_only')}</Note>}
+      {state.mode === 'pay_only' && state.visit === 'open' && <Note>{x.t('pay_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
       {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
       {state.payBy && state.order && (
@@ -288,7 +288,7 @@ function Visit({
           {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
         </div>
       )}
-      {!kiosk && state.canRate && <Rate onSend={(answer) => api.rate(answer).then(refresh)} />}
+      {!kiosk && <Rate ask={state.canRate} onSend={(answer) => api.rate(answer).then(refresh)} />}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
 
       {canOrder && tab === 'menu' && state.known && (

@@ -242,5 +242,6 @@
   "usual.liked": "You also liked",
   "usual.some_missing": "Some of it is not available today.",
   "shop.busy": "Our kitchen is busy. Please allow about {count} minutes.",
-  "error.slot_full": "We are full at that time. The next free time is {at}; tap again to take it."
+  "error.slot_full": "We are full at that time. The next free time is {at}; tap again to take it.",
+  "status.unpaid": "Waiting for payment"
 }
