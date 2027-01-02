@@ -83,8 +83,8 @@ export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_poste
 }
 
 export async function onSupplierCredit(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
-  const vatFils = await claimableVat(ctx, credit.vatFils)
-  await postDraft(ctx, rules.supplierCreditDraft({ ...credit, vatFils }))
+  const recoverableVatFils = await claimableVat(ctx, credit.recoverableVatFils ?? credit.vatFils)
+  await postDraft(ctx, rules.supplierCreditDraft({ ...credit, recoverableVatFils }))
   if (!credit.billId) return
   await ctx.tx
     .insertInto('ledger.settlement')

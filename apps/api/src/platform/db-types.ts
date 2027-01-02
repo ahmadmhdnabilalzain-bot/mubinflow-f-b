@@ -527,6 +527,7 @@ export interface ComplianceSentLine {
   branchId: string
   orderId: string
   lineId: string
+  part: Generated<number>
   menuItemId: string | null
   qty: number
   channel: string
@@ -2754,6 +2755,7 @@ export interface StockSaleLine {
   companyId: string
   branchId: string
   lineId: string
+  part: Generated<number>
   orderId: string
   menuItemId: string | null
   qty: number
@@ -2773,6 +2775,7 @@ export interface StockSaleVoid {
   companyId: string
   branchId: string
   lineId: string
+  part: Generated<number>
   eventId: string
   qty: number
   made: boolean

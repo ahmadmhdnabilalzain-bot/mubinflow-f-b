@@ -9,6 +9,7 @@
 - Receiving checks temperature and expiry, and can refuse packs. Stock takes the goods in from `purchasing.goods_received`.
 - The scan of a bill opens only for people who may see purchasing. Delivery photos are open to colleagues, because the venue needs them offline.
 - A bill is matched to what was received. `receiveNow` takes goods in with the bill. The same bill number cannot be entered twice.
+- VAT is claimed only when the supplier and the company both have a tax number. Otherwise it is part of what the goods cost (`costOfLine`), in stock, in the books and in the VAT return alike.
 - The ledger says what was paid (`ledger.supplier_paid`). A negative amount, such as a bounced cheque, reopens the bill.
 - Supplier licences that run out within a month are announced.
 

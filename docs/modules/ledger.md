@@ -7,6 +7,7 @@
 - Each source is posted once: unique on company, source type and source key. An invoice payment and `payments.captured` share the key.
 - A late event for a closed day is booked on the first open day. A person is refused.
 - Posting rules are pure functions in `domain/posting.ts`. `posting.test.ts` is the table an accountant reviews.
+- Goods are booked when they arrive, at the agreed price. Their bill clears exactly that amount; what it asks more or less changes the value of the stock. So "Goods received, bill not yet in" only ever holds goods that wait for a bill. Supplier credits lower the value of the stock too.
 - Equipment is paid from the bank and written off monthly. Cost is spread evenly, with no residual value.
 
 **With a server in the venue**
@@ -20,7 +21,7 @@
 - Selling or scrapping equipment needs a manual entry for the value left.
 - No loan schedule: enter instalments as repeating costs or expenses.
 - No screen listing what account customers owe.
-- Supplier bills arrive from purchasing; until it exists there is no way to enter a credit bill on screen.
+- Food cost is taken at the price the owner chose (last bill, average), goods come in at what was paid. The gap stays in the value of the stock until the books are set to what the stock is worth, for example at month end. That step does not exist yet.
 
 ## Payroll, VAT and closing
 

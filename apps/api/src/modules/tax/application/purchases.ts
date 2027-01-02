@@ -55,7 +55,7 @@ export async function purchaseFromCredit(
         .executeTakeFirst()
     : null
   // VAT that was never claimed is not given back.
-  const claimable = bill && bill.recoverableVatFils === 0 ? 0 : credit.vatFils
+  const claimable = bill && bill.recoverableVatFils === 0 ? 0 : (credit.recoverableVatFils ?? credit.vatFils)
   await record(ctx, {
     sourceType: 'supplier_credit',
     sourceId: credit.creditId,

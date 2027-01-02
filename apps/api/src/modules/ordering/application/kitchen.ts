@@ -46,8 +46,9 @@ export function soldItems(line: LineRow): SoldItem[] {
     list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
   return [
     { lineId: line.id, menuItemId: line.menuItemId, qty: line.qty, options: options(optionsOf(line)) },
-    ...partsOf(line).map((p) => ({
+    ...partsOf(line).map((p, i) => ({
       lineId: line.id,
+      part: i + 1,
       menuItemId: p.menuItemId,
       qty: line.qty,
       options: options(p.options),

@@ -24,6 +24,10 @@ const stockRow = async (id: string) =>
 
 beforeEach(async () => {
   company = await t.company()
+  // Only a company that is registered for VAT claims it back.
+  await company.owner.call(identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100123456700003', language: 'en' },
+  })
   supplier = crypto.randomUUID()
   await company.owner.call(api.saveSupplier, {
     params: { id: supplier },

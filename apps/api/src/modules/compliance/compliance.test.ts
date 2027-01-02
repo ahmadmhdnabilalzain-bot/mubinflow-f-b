@@ -1,4 +1,4 @@
-import { complianceApi, identityApi, type LogInput } from '@mubinflow/contracts'
+import { complianceApi, identityApi, type LogInput, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -348,10 +348,21 @@ describe('food safety checks', () => {
 })
 
 describe('traceability and recall', () => {
-  const ingredientId = newId()
   const supplierId = newId()
-  const receive = (c: TestCompany, receiptId: string, temperatureTenthC: number, code = 'LOT-7') =>
-    t.as(c, (ctx) =>
+  const chickenOf = new Map<string, string>()
+  const chicken = async (c: TestCompany) => {
+    const id = chickenOf.get(c.companyId) ?? newId()
+    if (chickenOf.has(c.companyId)) return id
+    chickenOf.set(c.companyId, id)
+    await c.owner.call(stockApi.saveIngredient, {
+      params: { id },
+      body: { name: 'Chicken breast', category: 'poultry', baseUnit: 'g', storage: 'chilled' },
+    })
+    return id
+  }
+  const receive = async (c: TestCompany, receiptId: string, temperatureTenthC: number, code = 'LOT-7') => {
+    const ingredientId = await chicken(c)
+    await t.as(c, (ctx) =>
       ctx.emit('purchasing.goods_received', {
         receiptId,
         supplierId,
@@ -371,6 +382,7 @@ describe('traceability and recall', () => {
         ],
       }),
     )
+  }
   const send = (c: TestCompany, orderId: string, lineId: string, businessDay: string) =>
     t.as(c, (ctx) =>
       ctx.emit('ordering.lines_sent', {

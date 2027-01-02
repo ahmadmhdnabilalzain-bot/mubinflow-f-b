@@ -83,7 +83,7 @@ export async function menuEngineering(
     from stock.sale_line s
     cross join lateral (
       select least(coalesce(sum(qty), 0), s.qty)::bigint as qty from stock.sale_void
-      where line_id = s.line_id and not made) v
+      where line_id = s.line_id and part = s.part and not made) v
     where s.branch_id = ${ctx.branch} and s.menu_item_id is not null
       and s.business_day between ${period.from} and ${period.to}
     group by s.menu_item_id`.execute(ctx.tx)

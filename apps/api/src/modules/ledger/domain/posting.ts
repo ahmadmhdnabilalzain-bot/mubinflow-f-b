@@ -299,16 +299,22 @@ const BILL_ACCOUNTS: readonly AccountKey[] = [
   'other_costs',
 ]
 
-/** What the bill's line says the money was for. "stock" clears the goods received before the bill came. */
+/** What the bill's line says the money was for. Goods belong to the value of the stock. */
 const billAccount = (key: string): AccountKey =>
-  key === 'stock' ? 'grni' : (BILL_ACCOUNTS.find((a) => a === key) ?? 'other_costs')
+  key === 'stock' ? 'inventory' : (BILL_ACCOUNTS.find((a) => a === key) ?? 'other_costs')
 
+/**
+ * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
+ * less, with the VAT that cannot be claimed, changes what the goods are worth.
+ */
 export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
   const about = { partyId: bill.supplierId }
-  // VAT that cannot be claimed back is part of what the purchase cost.
-  const lost = bill.vatFils - bill.recoverableVatFils
-  const first = bill.lines[0] ? billAccount(bill.lines[0].account) : 'other_costs'
-  const net = bill.lines.reduce((s, l) => s + l.netFils, 0)
+  const lines = bill.lines.flatMap((l) => {
+    const costFils = l.costFils ?? l.netFils
+    const arrivedFils = l.account === 'stock' ? (l.receivedFils ?? l.netFils) : 0
+    return [debit('grni', arrivedFils, about), debit(billAccount(l.account), costFils - arrivedFils, about)]
+  })
+  const booked = lines.reduce((s, l) => s + l.fils, 0)
   return {
     sourceType: 'bill',
     sourceKey: bill.billId,
@@ -316,18 +322,23 @@ export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
     memoKey: 'bill',
     memo: { number: bill.number, supplier: bill.supplierName },
     lines: [
-      ...bill.lines.map((l) => debit(billAccount(l.account), l.netFils, about)),
-      debit(first === 'grni' ? 'stock_differences' : first, lost),
+      ...lines,
       debit('vat_input', bill.recoverableVatFils),
       // Rounding on the supplier's paper.
-      debit('other_costs', bill.totalFils - net - bill.vatFils),
+      debit('other_costs', bill.totalFils - booked - bill.recoverableVatFils),
       credit('payables', bill.totalFils, about),
     ],
   }
 }
 
+/** Goods that went back, or a lower price agreed later: both make the stock worth less. */
 export function supplierCreditDraft(credit_: EventPayload<'purchasing.supplier_credit_posted'>): Draft {
   const about = { partyId: credit_.supplierId }
+  const claimedFils = credit_.recoverableVatFils ?? credit_.vatFils
+  const lines = (credit_.lines ?? [{ account: 'stock', costFils: credit_.totalFils - claimedFils }]).map(
+    (l) => credit(billAccount(l.account), l.costFils, about),
+  )
+  const booked = lines.reduce((s, l) => s - l.fils, 0)
   return {
     sourceType: 'supplier_credit',
     sourceKey: credit_.creditId,
@@ -336,9 +347,9 @@ export function supplierCreditDraft(credit_: EventPayload<'purchasing.supplier_c
     memo: {},
     lines: [
       debit('payables', credit_.totalFils, about),
-      credit('grni', credit_.netFils, about),
-      credit('vat_input', credit_.vatFils),
-      credit('other_costs', credit_.totalFils - credit_.netFils - credit_.vatFils),
+      ...lines,
+      credit('vat_input', claimedFils),
+      credit('other_costs', credit_.totalFils - booked - claimedFils),
     ],
   }
 }

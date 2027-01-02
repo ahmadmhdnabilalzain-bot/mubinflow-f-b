@@ -42,12 +42,15 @@ export const purchasingEvents = {
         description: z.string(),
         netFils: z.int(),
         vatFils: z.int(),
-        /** For stock lines: what was bought, how much (milli base units) and what it costs after claiming VAT. */
+        /** What the line costs after claiming VAT: the net amount, and the VAT that cannot be claimed. */
+        costFils: z.int().optional(),
+        /** For stock lines: what was bought and how much, in milli base units. */
         ingredientId: Id.optional(),
         qty: z.int().optional(),
-        costFils: z.int().optional(),
         /** The delivery these goods came with. */
         receiptId: Id.optional(),
+        /** What the delivery was worth when it arrived. The bill can ask for more or less. */
+        receivedFils: z.int().optional(),
       }),
     ),
     netFils: z.int(),
@@ -64,6 +67,10 @@ export const purchasingEvents = {
     netFils: z.int(),
     vatFils: z.int(),
     totalFils: z.int(),
+    /** The part of the VAT that was claimed with the bill and is now given back. */
+    recoverableVatFils: z.int().optional(),
+    /** What the credit is for. The cost includes VAT that was never claimed. */
+    lines: z.array(z.object({ account: z.string(), costFils: z.int() })).optional(),
     /** Goods that went back to the supplier, in milli base units. Leave the store room. */
     returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
   }),

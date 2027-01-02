@@ -9,7 +9,7 @@ export interface Calendar {
   first: string
   today: string
   now: Date
-  /** How many strangers come, compared with the usual. Tests need fewer. */
+  /** How many people come besides the regulars, compared with the usual. Tests need fewer. */
   crowd: number
 }
 
@@ -62,7 +62,7 @@ function visitors(
       if (comes && daysBetween(day, today) >= awaySince) {
         coming.push({ guest, size: party, arrives: arrival(venue, day), usual })
       }
-    } else if (dice.chance(0.04)) {
+    } else if (dice.chance(0.04 * crowd)) {
       coming.push({ guest, size: dice.between(1, 4), arrives: arrival(venue, day), usual: [] })
     }
   }
@@ -153,16 +153,18 @@ export async function playDays(
   const { dice } = venue
   // Regulars who stopped coming do not book either.
   const bookers = guests.filter((g) => !g.habit?.awaySince)
+  const booked = (day: string) => {
+    const full = busy(day) ? 10 : 5
+    return day === today ? full : Math.round(full * calendar.crowd)
+  }
   const story: Moment[] = []
   for (let day = first; day <= addDays(today, 9); day = addDays(day, 1)) {
-    const wanted = day > today ? 9 - daysBetween(today, day) : busy(day) ? 10 : 5
+    const wanted = day > today ? 9 - daysBetween(today, day) : booked(day)
     for (let i = 0; i < wanted; i++) {
       const ahead = day === first ? 0 : 1
-      const booked = at(addDays(day, -ahead), `${dice.between(10, 11)}:${dice.between(0, 59)}`)
+      const call = at(addDays(day, -ahead), `${dice.between(10, 11)}:${dice.between(0, 59)}`)
       // What is booked for next week was booked by now.
-      story.push(
-        ...booking(house, dice.pick(bookers), day, booked > now ? minutesAfter(now, -30 - i) : booked),
-      )
+      story.push(...booking(house, dice.pick(bookers), day, call > now ? minutesAfter(now, -30 - i) : call))
     }
     if (day > today) continue
     story.push(...visitors(house, guests, day, calendar))

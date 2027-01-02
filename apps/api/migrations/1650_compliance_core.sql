@@ -197,12 +197,14 @@ create table compliance.sent_line (
   branch_id uuid not null,
   order_id uuid not null,
   line_id uuid not null,
+  -- A set is stored as itself (0) and each dish in it, counted from 1.
+  part integer not null default 0,
   menu_item_id uuid,
   qty bigint not null,
   channel text not null,
   business_day date not null,
   sent_at timestamptz not null,
-  unique (company_id, line_id)
+  unique (company_id, line_id, part)
 );
 select platform.register_table('compliance.sent_line', 'up', true);
 create index on compliance.sent_line (company_id, branch_id, business_day);

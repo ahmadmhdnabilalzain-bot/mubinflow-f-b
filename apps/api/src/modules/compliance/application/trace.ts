@@ -487,6 +487,7 @@ export async function noteSentLines(ctx: Ctx, payload: EventPayload<'ordering.li
         branchId,
         orderId: payload.orderId,
         lineId: line.lineId,
+        part: line.part ?? 0,
         menuItemId: line.menuItemId,
         qty: line.qty,
         channel: payload.channel,
@@ -494,6 +495,6 @@ export async function noteSentLines(ctx: Ctx, payload: EventPayload<'ordering.li
         sentAt,
       })),
     )
-    .onConflict((c) => c.columns(['companyId', 'lineId']).doNothing())
+    .onConflict((c) => c.columns(['companyId', 'lineId', 'part']).doNothing())
     .execute()
 }

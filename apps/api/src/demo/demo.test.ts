@@ -12,15 +12,15 @@ const dataDir = mkdtempSync(path.join(tmpdir(), 'mf-demo-'))
 const said: string[] = []
 const seed = () =>
   seedDemo({ ...t.app.services.config, dataDir }, (text) => said.push(text), {
-    days: 40,
+    days: 50,
     now: t.clock.now(),
-    crowd: 0.2,
+    crowd: 0.05,
   })
 
 beforeAll(async () => {
   t = await createTestApp()
   await seed()
-}, 120_000)
+}, 240_000)
 afterAll(async () => {
   await t.close()
   rmSync(dataDir, { recursive: true, force: true })

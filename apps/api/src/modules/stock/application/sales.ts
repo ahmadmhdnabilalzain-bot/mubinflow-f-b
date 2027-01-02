@@ -10,25 +10,31 @@ import { loadBook } from './book.ts'
 import { type Move, post } from './movements.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
 
+/** The dish within a set that a line or a stored row is about. 0 is the item itself. */
+const partOf = (line: { part?: number | undefined }) => line.part ?? 0
+const keyOf = (line: { lineId: string; part?: number | undefined }) => `${line.lineId}/${partOf(line)}`
+/** Two dishes of one set can use the same ingredient, so their movements are told apart. */
+const lineKeyOf = (part: number) => (part === 0 ? '' : `part ${part}`)
+
 /** Lines went to the kitchen: their ingredients leave stock and their cost is fixed for good. */
 export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_sent'>): Promise<void> {
-  for (const line of [...event.lines].sort((a, b) => a.lineId.localeCompare(b.lineId))) {
-    await ctx.lock(`stock.line:${line.lineId}`)
+  for (const lineId of [...new Set(event.lines.map((l) => l.lineId))].sort()) {
+    await ctx.lock(`stock.line:${lineId}`)
   }
   const done = new Set(
     (
       await ctx.tx
         .selectFrom('stock.saleLine')
-        .select('lineId')
+        .select(['lineId', 'part'])
         .where(
           'lineId',
           'in',
           event.lines.map((l) => l.lineId),
         )
         .execute()
-    ).map((r) => r.lineId),
+    ).map(keyOf),
   )
-  const fresh = event.lines.filter((l) => !done.has(l.lineId))
+  const fresh = event.lines.filter((l) => !done.has(keyOf(l)))
   if (fresh.length === 0) return
   const book = await loadBook(ctx)
   const byWeight = new Set(
@@ -38,7 +44,7 @@ export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_
   )
   const voidedEarly = await ctx.tx
     .selectFrom('stock.saleVoid')
-    .select(['lineId', 'qty'])
+    .select(['lineId', 'part', 'qty'])
     .where(
       'lineId',
       'in',
@@ -52,7 +58,7 @@ export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_
   for (const line of fresh) {
     const qty = Math.max(
       0,
-      line.qty - voidedEarly.filter((v) => v.lineId === line.lineId).reduce((s, v) => s + v.qty, 0),
+      line.qty - voidedEarly.filter((v) => keyOf(v) === keyOf(line)).reduce((s, v) => s + v.qty, 0),
     )
     const usable = usableQuantities(book, {
       menuItemId: line.menuItemId,
@@ -70,7 +76,14 @@ export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_
         const value = costOf(gross, cost)
         micro += value
         incomplete ||= missing.length > 0
-        moves.push({ ingredientId, qty: -gross, kind: 'sale', sourceId: line.lineId, valueMicro: -value })
+        moves.push({
+          ingredientId,
+          qty: -gross,
+          kind: 'sale',
+          sourceId: line.lineId,
+          lineKey: lineKeyOf(partOf(line)),
+          valueMicro: -value,
+        })
       }
       costFils = microToFils(micro)
       costed.push({ lineId: line.lineId, menuItemId: line.menuItemId, costFils, incomplete })
@@ -82,6 +95,7 @@ export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_
         companyId: ctx.companyId,
         branchId: ctx.branch,
         lineId: line.lineId,
+        part: partOf(line),
         orderId: event.orderId,
         menuItemId: line.menuItemId,
         qty: line.qty,
@@ -111,6 +125,7 @@ export async function onLineVoided(
   eventId: string,
 ): Promise<void> {
   const { lineId, qty } = event.line
+  const part = partOf(event.line)
   await ctx.lock(`stock.line:${lineId}`)
   const seen = await ctx.tx
     .selectFrom('stock.saleVoid')
@@ -122,11 +137,13 @@ export async function onLineVoided(
     .selectFrom('stock.saleLine')
     .select(['qty', 'costFils'])
     .where('lineId', '=', lineId)
+    .where('part', '=', part)
     .executeTakeFirst()
   const earlier = await ctx.tx
     .selectFrom('stock.saleVoid')
     .select('qty')
     .where('lineId', '=', lineId)
+    .where('part', '=', part)
     .where('made', '=', false)
     .where('applied', '=', true)
     .execute()
@@ -137,6 +154,7 @@ export async function onLineVoided(
       companyId: ctx.companyId,
       branchId: ctx.branch,
       lineId,
+      part,
       eventId,
       qty,
       made: event.made,
@@ -150,6 +168,7 @@ export async function onLineVoided(
     .select(['ingredientId', 'placeId', 'batchId', 'qty', 'valueMicro'])
     .where('sourceId', '=', lineId)
     .where('kind', '=', 'sale')
+    .where('lineKey', '=', lineKeyOf(part))
     .execute()
   await post(
     ctx,

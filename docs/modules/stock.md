@@ -5,7 +5,7 @@
 ## How it works
 
 - Stock only changes by adding rows to `stock.movement`. `stock.level` is a total filled by a trigger. Mistakes are corrected with new movements.
-- Selling deducts when lines are sent to the kitchen (`ordering.lines_sent`). The cost of each line is frozen in `stock.sale_line`.
+- Selling deducts when lines are sent to the kitchen (`ordering.lines_sent`). The cost of each line is frozen in `stock.sale_line`. A set menu is announced as itself (part 0) and each dish in it (part 1 and up), all with the same line id.
 - A recipe is saved as a new version. The current one is the highest (version, id).
 - The owner chooses how a dish is costed: last bill, average of the last bills, or a moving weighted average. A delivery without a bill is costed at the delivery price.
 - `allergensOf(ctx, menuItemIds)` gives the allergens from a dish's own recipe. A dish without a recipe is left out. Options are not included.

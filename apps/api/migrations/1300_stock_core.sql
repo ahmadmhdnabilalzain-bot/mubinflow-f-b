@@ -181,6 +181,8 @@ create table stock.sale_line (
   company_id uuid not null,
   branch_id uuid not null,
   line_id uuid not null,
+  -- A set is stored as itself (0) and each dish in it, counted from 1.
+  part integer not null default 0,
   order_id uuid not null,
   menu_item_id uuid,
   qty bigint not null,
@@ -189,7 +191,7 @@ create table stock.sale_line (
   cost_fils bigint not null,
   incomplete boolean not null default false,
   has_recipe boolean not null,
-  unique (line_id)
+  unique (line_id, part)
 );
 select platform.register_table('stock.sale_line', 'up', true);
 create index on stock.sale_line (branch_id, business_day);
@@ -199,6 +201,7 @@ create table stock.sale_void (
   company_id uuid not null,
   branch_id uuid not null,
   line_id uuid not null,
+  part integer not null default 0,
   event_id uuid not null,
   qty bigint not null,
   made boolean not null,

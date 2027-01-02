@@ -26,11 +26,18 @@ export function billStatus(totalFils: number, paidFils: number, creditedFils: nu
   return paidFils > 0 ? ('part_paid' as const) : ('open' as const)
 }
 
-/** VAT can be claimed only on a tax invoice from a registered supplier, and not on every kind of expense. */
-export function billTotals(
-  lines: readonly { netFils: number; vatFils: number; claimVat: boolean }[],
-  supplierRegistered: boolean,
-) {
+interface Billed {
+  netFils: number
+  vatFils: number
+  claimVat: boolean
+}
+
+/** What a line really costs: VAT that cannot be claimed back is part of it. */
+export const costOfLine = (line: Billed, registered: boolean) =>
+  line.netFils + (registered && line.claimVat ? 0 : line.vatFils)
+
+/** VAT can be claimed only between two registered businesses, and not on every kind of expense. */
+export function billTotals(lines: readonly Billed[], registered: boolean) {
   const sum = (pick: (l: (typeof lines)[number]) => number) => lines.reduce((s, l) => s + pick(l), 0)
   const netFils = sum((l) => l.netFils)
   const vatFils = sum((l) => l.vatFils)
@@ -38,6 +45,6 @@ export function billTotals(
     netFils,
     vatFils,
     totalFils: netFils + vatFils,
-    recoverableVatFils: supplierRegistered ? sum((l) => (l.claimVat ? l.vatFils : 0)) : 0,
+    recoverableVatFils: registered ? sum((l) => (l.claimVat ? l.vatFils : 0)) : 0,
   }
 }

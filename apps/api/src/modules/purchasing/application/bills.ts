@@ -4,8 +4,9 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
+import { getCompany } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
-import { billKey, billStatus, billTotals, compare, qtyOf } from '../domain/amounts.ts'
+import { billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
 import { receive } from './receipts.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
 
@@ -47,6 +48,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
               'l.packName',
               'l.packQty',
               'l.packs',
+              'l.valueFils',
               'b.id as billed',
               'r.id as receiptId',
             ])
@@ -69,7 +71,9 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   // the cloud. Delivery and waste photos are left open, the venue needs those offline.
   if (input.fileId) await protectFile(ctx, input.fileId, 'purchasing.view')
 
-  const totals = billTotals(input.lines, Boolean(supplier.trn))
+  // VAT comes back only when both the supplier and this company are registered for it.
+  const registered = Boolean(supplier.trn && (await getCompany(ctx)).trn)
+  const totals = billTotals(input.lines, registered)
   const id = ctx.newId()
   const dueDate = input.dueDate ?? addDays(input.date, supplier.termsDays)
   await ctx.tx
@@ -156,25 +160,19 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     dueDate,
     lines: input.lines.map((l) => {
       const stock = l.account === 'stock' && l.ingredientId && l.qty
-      const claimable = Boolean(supplier.trn) && l.claimVat
-      const receiptId = l.receiptLineId
-        ? received.get(l.receiptLineId)?.receiptId
+      const from = l.receiptLineId ? received.get(l.receiptLineId) : undefined
+      const delivery = from
+        ? { receiptId: from.receiptId, receivedFils: from.valueFils }
         : takenIn.has(l)
-          ? takenInReceipt
-          : undefined
+          ? { receiptId: takenInReceipt, receivedFils: l.netFils }
+          : {}
       return {
         account: l.account,
         description: l.description,
         netFils: l.netFils,
         vatFils: l.vatFils,
-        ...(stock
-          ? {
-              ingredientId: l.ingredientId ?? undefined,
-              qty: l.qty ?? undefined,
-              costFils: l.netFils + (claimable ? 0 : l.vatFils),
-              ...(receiptId ? { receiptId } : {}),
-            }
-          : {}),
+        costFils: costOfLine(l, registered),
+        ...(stock ? { ingredientId: l.ingredientId ?? undefined, qty: l.qty ?? undefined, ...delivery } : {}),
       }
     }),
     ...totals,
@@ -292,9 +290,12 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     .execute()
   const lines = input.lines.filter((l) => l.netFils > 0 || l.vatFils > 0 || l.returnedQty > 0)
   if (lines.length === 0) throw invalid('credit_empty', 'Enter what is credited')
+  const credited: { account: string; netFils: number; vatFils: number; claimVat: boolean }[] = []
   for (const line of lines) {
     const billed = bill.lines.find((l) => l.id === line.billLineId)
     if (!billed) throw notFound('Bill line')
+    const { netFils, vatFils } = line
+    credited.push({ account: billed.account, claimVat: billed.claimVat, netFils, vatFils })
     const earlier = before.filter((b) => b.billLineId === line.billLineId)
     const total = (pick: (b: (typeof earlier)[number]) => number) => earlier.reduce((s, b) => s + pick(b), 0)
     if (
@@ -305,8 +306,9 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
       throw invalid('credit_too_much', 'The credit is more than what was billed')
     }
   }
-  const netFils = lines.reduce((s, l) => s + l.netFils, 0)
-  const vatFils = lines.reduce((s, l) => s + l.vatFils, 0)
+  // VAT that was never claimed with the bill is not given back either.
+  const claimed = bill.recoverableVatFils > 0
+  const { recoverableVatFils, ...totals } = billTotals(credited, claimed)
   const id = ctx.newId()
   await ctx.tx
     .insertInto('purchasing.credit')
@@ -318,9 +320,7 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
       number: input.number,
       date: input.date,
       reason: input.reason,
-      netFils,
-      vatFils,
-      totalFils: netFils + vatFils,
+      ...totals,
     })
     .execute()
   await ctx.tx
@@ -336,9 +336,9 @@ export async function creditBill(ctx: Ctx, billId: string, input: z.output<typeo
     billId,
     supplierId: bill.supplierId,
     date: input.date,
-    netFils,
-    vatFils,
-    totalFils: netFils + vatFils,
+    ...totals,
+    recoverableVatFils,
+    lines: credited.map((l) => ({ account: l.account, costFils: costOfLine(l, claimed) })),
     returned,
   })
   await ctx.audit('purchasing.credit_posted', {
