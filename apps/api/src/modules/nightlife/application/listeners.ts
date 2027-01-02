@@ -1,113 +1,97 @@
-import type { Ctx } from "../../../platform/context.ts";
-import { getBranch } from "../../identity/index.ts";
-import { orderView } from "../../ordering/index.ts";
-import { remainingSpend } from "../domain/rules.ts";
-import { releaseTabHold } from "./tabs.ts";
+import type { Ctx } from '../../../platform/context.ts'
+import { getBranch } from '../../identity/index.ts'
+import { orderView } from '../../ordering/index.ts'
+import { remainingSpend } from '../domain/rules.ts'
+import { releaseTabHold } from './tabs.ts'
 
-const NIGHT_VENUES = new Set(["bar", "nightclub", "lounge", "shisha"]);
+const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
 
 /** Keeps the night's takings for the profit of a night. Credit notes count the other way. */
 export async function noteDocument(
   ctx: Ctx,
-  document: {
-    id: string;
-    businessDay: string;
-    totals: { netFils: number; serviceChargeFils: number };
-  },
+  document: { id: string; businessDay: string; totals: { netFils: number; serviceChargeFils: number } },
   sign: 1 | -1,
 ): Promise<void> {
-  const branch = await getBranch(ctx, ctx.branch);
-  if (!branch.venueTypes.some((v) => NIGHT_VENUES.has(v))) return;
+  const branch = await getBranch(ctx, ctx.branch)
+  if (!branch.venueTypes.some((v) => NIGHT_VENUES.has(v))) return
   await ctx.tx
-    .insertInto("nightlife.nightSale")
+    .insertInto('nightlife.nightSale')
     .values({
       id: ctx.newId(),
       companyId: ctx.companyId,
       branchId: ctx.branch,
       businessDate: document.businessDay,
       documentId: document.id,
-      netFils:
-        sign * (document.totals.netFils + document.totals.serviceChargeFils),
+      netFils: sign * (document.totals.netFils + document.totals.serviceChargeFils),
     })
     // The same event may arrive twice.
-    .onConflict((c) => c.columns(["companyId", "documentId"]).doNothing())
-    .execute();
+    .onConflict((c) => c.columns(['companyId', 'documentId']).doNothing())
+    .execute()
 }
 
 /** A cover or ticket bill is paid once every part of it is, or is gone when the bill was cancelled. */
-async function noteDoorBill(
-  ctx: Ctx,
-  orderId: string,
-  paid: boolean,
-): Promise<void> {
+async function noteDoorBill(ctx: Ctx, orderId: string, paid: boolean): Promise<void> {
   const bill = await ctx.tx
-    .selectFrom("nightlife.doorBill")
-    .select(["id", "eventId"])
-    .where("orderId", "=", orderId)
-    .where("paidAt", "is", null)
-    .executeTakeFirst();
-  if (!bill) return;
+    .selectFrom('nightlife.doorBill')
+    .select(['id', 'eventId'])
+    .where('orderId', '=', orderId)
+    .where('paidAt', 'is', null)
+    .executeTakeFirst()
+  if (!bill) return
   if (paid) {
     await ctx.tx
-      .updateTable("nightlife.doorBill")
+      .updateTable('nightlife.doorBill')
       .set({ paidAt: ctx.now.toISOString() })
-      .where("id", "=", bill.id)
-      .execute();
+      .where('id', '=', bill.id)
+      .execute()
   } else {
-    await ctx.tx
-      .deleteFrom("nightlife.doorBill")
-      .where("id", "=", bill.id)
-      .execute();
+    await ctx.tx.deleteFrom('nightlife.doorBill').where('id', '=', bill.id).execute()
   }
-  await ctx.live("nightlife", { id: bill.eventId });
+  await ctx.live('nightlife', { id: bill.eventId })
 }
 
 /** The party left: their tab is done with, the card is let go and the table booking is over. */
-export async function noteOrderOver(
-  ctx: Ctx,
-  orderId: string,
-  paid: boolean,
-): Promise<void> {
-  await noteDoorBill(ctx, orderId, paid);
+export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): Promise<void> {
+  await noteDoorBill(ctx, orderId, paid)
   const tab = await ctx.tx
-    .selectFrom("nightlife.tab")
-    .select(["id", "status"])
-    .where("orderId", "=", orderId)
-    .where("status", "<>", "closed")
-    .executeTakeFirst();
+    .selectFrom('nightlife.tab')
+    .select(['id', 'status'])
+    .where('orderId', '=', orderId)
+    .where('status', '<>', 'closed')
+    .executeTakeFirst()
   if (tab) {
-    await releaseTabHold(ctx, tab.id);
+    await releaseTabHold(ctx, tab.id)
     await ctx.tx
-      .updateTable("nightlife.tab")
+      .updateTable('nightlife.tab')
       // A walk-out that was paid after all is no longer a loss.
-      .set({ status: "closed", ...(paid ? { walkoutFils: 0 } : {}) })
-      .where("id", "=", tab.id)
-      .execute();
-    await ctx.live("nightlife");
+      .set({ status: 'closed', ...(paid ? { walkoutFils: 0 } : {}) })
+      .where('id', '=', tab.id)
+      .execute()
+    await ctx.live('nightlife')
   }
   const booking = await ctx.tx
-    .selectFrom("nightlife.vipBooking")
+    .selectFrom('nightlife.vipBooking')
     .selectAll()
-    .where("orderId", "=", orderId)
-    .where("status", "=", "seated")
-    .executeTakeFirst();
-  if (!booking) return;
+    .where('orderId', '=', orderId)
+    .where('status', '=', 'seated')
+    .executeTakeFirst()
+  if (!booking) return
   await ctx.tx
-    .updateTable("nightlife.vipBooking")
-    .set({ status: "closed" })
-    .where("id", "=", booking.id)
-    .execute();
-  const view = await orderView(ctx, orderId);
-  const missing = remainingSpend(booking.minSpendFils, view.totals.totalFils);
-  if (missing > 0 && booking.shortfall === "none" && view.status === "closed") {
+    .updateTable('nightlife.vipBooking')
+    .set({ status: 'closed' })
+    .where('id', '=', booking.id)
+    .execute()
+  const view = await orderView(ctx, orderId)
+  const missing = remainingSpend(booking.minSpendFils, view.totals.totalFils)
+  if (missing > 0 && booking.shortfall === 'none' && view.status === 'closed') {
     await ctx.notify({
-      kind: "nightlife.shortfall",
-      severity: "warning",
-      permission: "nightlife.manage",
+      kind: 'nightlife.shortfall',
+      severity: 'warning',
+      permission: 'nightlife.manage',
       params: { name: booking.name, amountFils: missing },
-      link: "/pos/vip",
+      link: '/pos/vip',
       dedupeKey: `nightlife.shortfall:${booking.id}`,
-    });
+    })
   }
-  await ctx.live("nightlife", { id: booking.eventId });
+  await ctx.live('nightlife', { id: booking.eventId })
 }

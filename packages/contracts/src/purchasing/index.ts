@@ -1,23 +1,13 @@
-import { z } from "zod";
-import { endpoint } from "../shared/endpoint.ts";
-import {
-  Id,
-  IdParams,
-  IsoDate,
-  IsoDateTime,
-  Name,
-  Ok,
-  OptionalText,
-} from "../shared/fields.ts";
-import { BaseUnitCode, Pack, PlasticItem, Storage } from "../stock/index.ts";
+import { z } from 'zod'
+import { endpoint } from '../shared/endpoint.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
+import { BaseUnitCode, Pack, PlasticItem, Storage } from '../stock/index.ts'
 
 /** Public contract of the purchasing module: endpoints, schemas and types. */
 
-const Money = z.int().min(0).max(100_000_000_00);
-const Qty = z.int().min(0).max(1_000_000_000_000);
-const Trn = z
-  .string()
-  .regex(/^1\d{13}3$/, "15 digits, starting with 1 and ending with 3");
+const Money = z.int().min(0).max(100_000_000_00)
+const Qty = z.int().min(0).max(1_000_000_000_000)
+const Trn = z.string().regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
 
 export const SupplierInput = z.object({
   name: Name,
@@ -35,10 +25,10 @@ export const SupplierInput = z.object({
   phone: OptionalText,
   email: z.email().nullish(),
   /** The language orders are written in when they are sent to this supplier. */
-  orderLanguage: z.enum(["en", "ar"]).default("en"),
-  status: z.enum(["active", "archived"]).default("active"),
-});
-export type SupplierInput = z.input<typeof SupplierInput>;
+  orderLanguage: z.enum(['en', 'ar']).default('en'),
+  status: z.enum(['active', 'archived']).default('active'),
+})
+export type SupplierInput = z.input<typeof SupplierInput>
 export const Supplier = z.object({
   id: Id,
   name: z.string(),
@@ -53,10 +43,10 @@ export const Supplier = z.object({
   contactName: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
-  orderLanguage: z.enum(["en", "ar"]),
-  status: z.enum(["active", "archived"]),
-});
-export type Supplier = z.infer<typeof Supplier>;
+  orderLanguage: z.enum(['en', 'ar']),
+  status: z.enum(['active', 'archived']),
+})
+export type Supplier = z.infer<typeof Supplier>
 
 export const SupplierPrice = z.object({
   id: Id,
@@ -66,14 +56,14 @@ export const SupplierPrice = z.object({
   packQty: z.int(),
   priceFils: z.int(),
   validFrom: IsoDate,
-});
-export type SupplierPrice = z.infer<typeof SupplierPrice>;
+})
+export type SupplierPrice = z.infer<typeof SupplierPrice>
 export const PriceInput = z.object({
   ingredientId: Id,
   packName: Name,
   packQty: Qty.min(1),
   priceFils: Money,
-});
+})
 
 /** An ingredient as the buying screens need it. */
 export const BuyIngredient = z.object({
@@ -87,16 +77,16 @@ export const BuyIngredient = z.object({
   packs: z.array(Pack),
   /** Perishable: a recall must be able to find this delivery again. */
   traceable: z.boolean(),
-});
-export type BuyIngredient = z.infer<typeof BuyIngredient>;
+})
+export type BuyIngredient = z.infer<typeof BuyIngredient>
 
 /** Why something should not be bought. */
 export const PlasticWarning = z.object({
   ingredientId: Id,
   since: IsoDate,
-  scope: z.enum(["uae", "emirate"]),
+  scope: z.enum(['uae', 'emirate']),
   source: z.string(),
-});
+})
 
 export const PurchaseOrderLineInput = z.object({
   ingredientId: Id,
@@ -105,25 +95,25 @@ export const PurchaseOrderLineInput = z.object({
   /** Number of packs, in thousandths. */
   packs: Qty.min(1),
   priceFils: Money,
-});
+})
 export const OrderInput = z.object({
   supplierId: Id,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
   lines: z.array(PurchaseOrderLineInput).min(1).max(100),
-});
-export type OrderInput = z.input<typeof OrderInput>;
+})
+export type OrderInput = z.input<typeof OrderInput>
 
 export const OrderStatus = z.enum([
-  "awaiting_approval",
-  "approved",
-  "sent",
-  "partly_received",
-  "received",
-  "cancelled",
-]);
-export const SendChannel = z.enum(["email", "whatsapp"]);
-export type SendChannel = z.infer<typeof SendChannel>;
+  'awaiting_approval',
+  'approved',
+  'sent',
+  'partly_received',
+  'received',
+  'cancelled',
+])
+export const SendChannel = z.enum(['email', 'whatsapp'])
+export type SendChannel = z.infer<typeof SendChannel>
 
 /** One try at getting an order to the supplier, and what is known about it. */
 export const OrderSend = z.object({
@@ -131,30 +121,30 @@ export const OrderSend = z.object({
   channel: SendChannel,
   recipient: z.string(),
   /** delivered and read are known for WhatsApp only. */
-  status: z.enum(["queued", "sending", "sent", "delivered", "read", "failed"]),
+  status: z.enum(['queued', 'sending', 'sent', 'delivered', 'read', 'failed']),
   problem: z.string().nullable(),
   at: IsoDateTime,
   /** The supplier opened the link. Some mail programs open links by themselves. */
   openedAt: IsoDateTime.nullable(),
   /** The supplier pressed "We have this order". */
   confirmedAt: IsoDateTime.nullable(),
-});
-export type OrderSend = z.infer<typeof OrderSend>;
+})
+export type OrderSend = z.infer<typeof OrderSend>
 
 export const SendingSettings = z.object({
-  provider: z.enum(["http", "test"]),
-  url: z.string().trim().max(300).default(""),
-  fromAddress: z.union([z.email(), z.literal("")]).default(""),
-  fromName: z.string().trim().max(80).default(""),
+  provider: z.enum(['http', 'test']),
+  url: z.string().trim().max(300).default(''),
+  fromAddress: z.union([z.email(), z.literal('')]).default(''),
+  fromName: z.string().trim().max(80).default(''),
   /** Left empty, the saved one stays. */
-  token: z.string().max(300).default(""),
+  token: z.string().max(300).default(''),
   /** The WhatsApp text Meta approved for writing to a supplier first. Empty when there is none. */
-  whatsappTemplate: z.string().trim().max(120).default(""),
-});
-export type SendingSettings = z.input<typeof SendingSettings>;
+  whatsappTemplate: z.string().trim().max(120).default(''),
+})
+export type SendingSettings = z.input<typeof SendingSettings>
 
 export const SendingState = z.object({
-  provider: z.enum(["http", "test"]).nullable(),
+  provider: z.enum(['http', 'test']).nullable(),
   url: z.string(),
   fromAddress: z.string(),
   fromName: z.string(),
@@ -162,30 +152,23 @@ export const SendingState = z.object({
   whatsappTemplate: z.string(),
   /** The practice sender, which delivers nothing, is offered outside a live system. */
   testAvailable: z.boolean(),
-});
-export type SendingState = z.infer<typeof SendingState>;
+})
+export type SendingState = z.infer<typeof SendingState>
 
 export const ReaderSettings = z.object({
-  provider: z.enum(["claude", "test"]),
+  provider: z.enum(['claude', 'test']),
   /** Left empty, the saved one stays. */
-  apiKey: z.string().max(300).default(""),
-});
-export type ReaderSettings = z.input<typeof ReaderSettings>;
+  apiKey: z.string().max(300).default(''),
+})
+export type ReaderSettings = z.input<typeof ReaderSettings>
 export const ReaderState = z.object({
-  provider: z.enum(["claude", "test"]).nullable(),
+  provider: z.enum(['claude', 'test']).nullable(),
   hasKey: z.boolean(),
   testAvailable: z.boolean(),
-});
-export type ReaderState = z.infer<typeof ReaderState>;
+})
+export type ReaderState = z.infer<typeof ReaderState>
 
-export const DraftStatus = z.enum([
-  "waiting",
-  "reading",
-  "ready",
-  "failed",
-  "posted",
-  "discarded",
-]);
+export const DraftStatus = z.enum(['waiting', 'reading', 'ready', 'failed', 'posted', 'discarded'])
 export const BillDraftSummary = z.object({
   id: Id,
   status: DraftStatus,
@@ -193,8 +176,8 @@ export const BillDraftSummary = z.object({
   supplierName: z.string().nullable(),
   number: z.string().nullable(),
   createdAt: IsoDateTime,
-});
-export type BillDraftSummary = z.infer<typeof BillDraftSummary>;
+})
+export type BillDraftSummary = z.infer<typeof BillDraftSummary>
 
 /** What was read, joined to what is known. Money is in fils, quantities in milli base units. */
 export const BillDraft = BillDraftSummary.extend({
@@ -223,29 +206,27 @@ export const BillDraft = BillDraftSummary.extend({
       ingredientId: Id.nullable(),
       qty: z.int().nullable(),
       /** learned: chosen before for this wording. name: the ingredient is named in it. */
-      how: z.enum(["learned", "name", "none"]),
+      how: z.enum(['learned', 'name', 'none']),
       /** A delivery line of this supplier, not yet billed, for the same ingredient. */
       receiptLineId: Id.nullable(),
     }),
   ),
-});
-export type BillDraft = z.infer<typeof BillDraft>;
+})
+export type BillDraft = z.infer<typeof BillDraft>
 
 export const SupplierOrderView = z.object({
   number: z.int(),
   companyName: z.string(),
   branchName: z.string(),
   supplierName: z.string(),
-  language: z.enum(["en", "ar"]),
+  language: z.enum(['en', 'ar']),
   expectedOn: IsoDate.nullable(),
   note: z.string().nullable(),
   cancelled: z.boolean(),
   confirmedAt: IsoDateTime.nullable(),
-  lines: z.array(
-    z.object({ name: z.string(), packName: z.string(), packs: z.int() }),
-  ),
-});
-export type SupplierOrderView = z.infer<typeof SupplierOrderView>;
+  lines: z.array(z.object({ name: z.string(), packName: z.string(), packs: z.int() })),
+})
+export type SupplierOrderView = z.infer<typeof SupplierOrderView>
 
 export const PurchaseOrder = z.object({
   id: Id,
@@ -265,19 +246,13 @@ export const PurchaseOrder = z.object({
       ingredientNameAr: z.string().nullable(),
       receivedQty: z.int(),
       /** What arrived against this line in place of what was ordered. It counts towards the line. */
-      substitutes: z.array(
-        z.object({
-          name: z.string(),
-          nameAr: z.string().nullable(),
-          qty: z.int(),
-        }),
-      ),
+      substitutes: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
     }),
   ),
   /** Newest first. */
   sends: z.array(OrderSend),
-});
-export type PurchaseOrder = z.infer<typeof PurchaseOrder>;
+})
+export type PurchaseOrder = z.infer<typeof PurchaseOrder>
 
 export const StandingOrder = z.object({
   id: Id,
@@ -294,8 +269,8 @@ export const StandingOrder = z.object({
       packs: z.int(),
     }),
   ),
-});
-export type StandingOrder = z.infer<typeof StandingOrder>;
+})
+export type StandingOrder = z.infer<typeof StandingOrder>
 
 export const OrderSuggestion = z.object({
   supplier: Supplier.nullable(),
@@ -325,8 +300,8 @@ export const OrderSuggestion = z.object({
     }),
   ),
   totalFils: z.int(),
-});
-export type OrderSuggestion = z.infer<typeof OrderSuggestion>;
+})
+export type OrderSuggestion = z.infer<typeof OrderSuggestion>
 
 export const ReceiptLineInput = z.object({
   ingredientId: Id,
@@ -343,7 +318,7 @@ export const ReceiptLineInput = z.object({
   /** Packs sent back at the door. */
   refusedPacks: Qty.default(0),
   refuseReason: OptionalText,
-});
+})
 export const ReceiptInput = z.object({
   supplierId: Id,
   orderId: Id.nullish(),
@@ -352,8 +327,8 @@ export const ReceiptInput = z.object({
   photoFileId: Id.nullish(),
   note: OptionalText,
   lines: z.array(ReceiptLineInput).min(1).max(100),
-});
-export type ReceiptInput = z.input<typeof ReceiptInput>;
+})
+export type ReceiptInput = z.input<typeof ReceiptInput>
 
 export const ReceiptLine = z.object({
   id: Id,
@@ -373,7 +348,7 @@ export const ReceiptLine = z.object({
   /** The ordered ingredient, when something else came in its place. */
   insteadOf: z.string().nullable(),
   insteadOfAr: z.string().nullable(),
-});
+})
 export const Receipt = z.object({
   id: Id,
   number: z.int(),
@@ -387,23 +362,23 @@ export const Receipt = z.object({
   valueFils: z.int(),
   billed: z.boolean(),
   lines: z.array(ReceiptLine),
-});
-export type Receipt = z.infer<typeof Receipt>;
+})
+export type Receipt = z.infer<typeof Receipt>
 
 /** Accounts a bill line can go to. "stock" is for ingredients and packaging. */
 export const EXPENSE_ACCOUNTS = [
-  "stock",
-  "rent",
-  "utilities",
-  "cleaning",
-  "maintenance",
-  "equipment",
-  "marketing",
-  "licences",
-  "delivery",
-  "other",
-] as const;
-export const ExpenseAccount = z.enum(EXPENSE_ACCOUNTS);
+  'stock',
+  'rent',
+  'utilities',
+  'cleaning',
+  'maintenance',
+  'equipment',
+  'marketing',
+  'licences',
+  'delivery',
+  'other',
+] as const
+export const ExpenseAccount = z.enum(EXPENSE_ACCOUNTS)
 
 export const BillLineInput = z.object({
   account: ExpenseAccount,
@@ -420,7 +395,7 @@ export const BillLineInput = z.object({
   readLine: z.int().min(0).max(499).nullish(),
   /** Equipment only: how long it is used. Left out, five years. */
   writeOffMonths: z.int().min(1).max(120).nullish(),
-});
+})
 export const BillInput = z
   .object({
     supplierId: Id,
@@ -435,15 +410,11 @@ export const BillInput = z
     receiveNow: z.boolean().default(false),
     lines: z.array(BillLineInput).min(1).max(200),
   })
-  .refine(
-    (b) =>
-      b.lines.every((l) => l.account !== "stock" || (l.ingredientId && l.qty)),
-    {
-      path: ["lines"],
-      message: "Say which ingredient and how much",
-    },
-  );
-export type BillInput = z.input<typeof BillInput>;
+  .refine((b) => b.lines.every((l) => l.account !== 'stock' || (l.ingredientId && l.qty)), {
+    path: ['lines'],
+    message: 'Say which ingredient and how much',
+  })
+export type BillInput = z.input<typeof BillInput>
 
 export const SupplierBill = z.object({
   id: Id,
@@ -460,9 +431,9 @@ export const SupplierBill = z.object({
   recoverableVatFils: z.int(),
   paidFils: z.int(),
   creditedFils: z.int(),
-  status: z.enum(["open", "part_paid", "paid"]),
-});
-export type SupplierBill = z.infer<typeof SupplierBill>;
+  status: z.enum(['open', 'part_paid', 'paid']),
+})
+export type SupplierBill = z.infer<typeof SupplierBill>
 
 export const BillDetail = SupplierBill.extend({
   note: z.string().nullable(),
@@ -485,16 +456,10 @@ export const BillDetail = SupplierBill.extend({
     }),
   ),
   credits: z.array(
-    z.object({
-      id: Id,
-      number: z.string(),
-      date: IsoDate,
-      totalFils: z.int(),
-      reason: z.string(),
-    }),
+    z.object({ id: Id, number: z.string(), date: IsoDate, totalFils: z.int(), reason: z.string() }),
   ),
-});
-export type BillDetail = z.infer<typeof BillDetail>;
+})
+export type BillDetail = z.infer<typeof BillDetail>
 
 export const CreditInput = z.object({
   number: z.string().trim().min(1).max(60),
@@ -511,8 +476,8 @@ export const CreditInput = z.object({
       }),
     )
     .min(1),
-});
-export type CreditInput = z.input<typeof CreditInput>;
+})
+export type CreditInput = z.input<typeof CreditInput>
 
 export const BuyingSettings = z.object({
   /** Orders above this need approval. Null means never. */
@@ -522,12 +487,12 @@ export const BuyingSettings = z.object({
    * the difference is only shown.
    */
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().default(null),
-});
+})
 /** Only what is given changes. */
 export const BuyingSettingsChange = z.object({
   approvalAboveFils: Money.nullable().optional(),
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().optional(),
-});
+})
 
 export const SupplierImportRow = SupplierInput.pick({
   name: true,
@@ -540,329 +505,318 @@ export const SupplierImportRow = SupplierInput.pick({
 }).extend({
   // No default here: an empty cell must keep what is already known.
   termsDays: SupplierInput.shape.termsDays.unwrap().optional(),
-});
+})
 
-const view = "purchasing.view" as const;
+const view = 'purchasing.view' as const
 export const purchasingApi = {
   suppliers: endpoint({
-    method: "GET",
-    path: "/purchasing/suppliers",
-    summary: "Suppliers",
+    method: 'GET',
+    path: '/purchasing/suppliers',
+    summary: 'Suppliers',
     access: view,
     response: z.array(Supplier),
   }),
   saveSupplier: endpoint({
-    method: "PUT",
-    path: "/purchasing/suppliers/:id",
-    summary: "Add or change a supplier",
-    access: "purchasing.suppliers",
+    method: 'PUT',
+    path: '/purchasing/suppliers/:id',
+    summary: 'Add or change a supplier',
+    access: 'purchasing.suppliers',
     params: IdParams,
     body: SupplierInput,
     response: Supplier,
   }),
   importSuppliers: endpoint({
-    method: "POST",
-    path: "/purchasing/suppliers/import",
-    summary: "Import suppliers from a sheet",
-    access: "purchasing.suppliers",
+    method: 'POST',
+    path: '/purchasing/suppliers/import',
+    summary: 'Import suppliers from a sheet',
+    access: 'purchasing.suppliers',
     body: z.object({ rows: z.array(SupplierImportRow).min(1).max(1000) }),
     response: z.object({ created: z.int(), updated: z.int() }),
   }),
   prices: endpoint({
-    method: "GET",
-    path: "/purchasing/suppliers/:id/prices",
-    summary: "Price list of a supplier with its history",
+    method: 'GET',
+    path: '/purchasing/suppliers/:id/prices',
+    summary: 'Price list of a supplier with its history',
     access: view,
     params: IdParams,
     response: z.array(SupplierPrice),
   }),
   savePrice: endpoint({
-    method: "POST",
-    path: "/purchasing/suppliers/:id/prices",
-    summary: "Add a price",
-    access: "purchasing.suppliers",
+    method: 'POST',
+    path: '/purchasing/suppliers/:id/prices',
+    summary: 'Add a price',
+    access: 'purchasing.suppliers',
     params: IdParams,
     body: PriceInput,
     response: Ok,
   }),
   ingredients: endpoint({
-    method: "GET",
-    path: "/purchasing/ingredients",
-    summary: "What can be bought",
+    method: 'GET',
+    path: '/purchasing/ingredients',
+    summary: 'What can be bought',
     access: view,
-    scope: "branch",
-    response: z.object({
-      ingredients: z.array(BuyIngredient),
-      banned: z.array(PlasticWarning),
-    }),
+    scope: 'branch',
+    response: z.object({ ingredients: z.array(BuyIngredient), banned: z.array(PlasticWarning) }),
   }),
 
   suggestions: endpoint({
-    method: "GET",
-    path: "/purchasing/suggestions",
-    summary: "What to order, by supplier",
+    method: 'GET',
+    path: '/purchasing/suggestions',
+    summary: 'What to order, by supplier',
     access: view,
-    scope: "branch",
+    scope: 'branch',
     response: z.array(OrderSuggestion),
   }),
   orders: endpoint({
-    method: "GET",
-    path: "/purchasing/orders",
-    summary: "Purchase orders of this branch",
+    method: 'GET',
+    path: '/purchasing/orders',
+    summary: 'Purchase orders of this branch',
     access: view,
-    scope: "branch",
+    scope: 'branch',
     response: z.array(PurchaseOrder),
   }),
   order: endpoint({
-    method: "GET",
-    path: "/purchasing/orders/:id",
-    summary: "One purchase order",
+    method: 'GET',
+    path: '/purchasing/orders/:id',
+    summary: 'One purchase order',
     access: view,
-    scope: "branch",
+    scope: 'branch',
     params: IdParams,
-    response: PurchaseOrder.extend({
-      supplier: Supplier,
-      branchName: z.string(),
-      companyName: z.string(),
-    }),
+    response: PurchaseOrder.extend({ supplier: Supplier, branchName: z.string(), companyName: z.string() }),
   }),
   createOrder: endpoint({
-    method: "POST",
-    path: "/purchasing/orders",
-    summary: "Make a purchase order",
-    access: "purchasing.order",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/orders',
+    summary: 'Make a purchase order',
+    access: 'purchasing.order',
+    scope: 'branch',
     body: OrderInput,
     response: PurchaseOrder,
   }),
   moveOrder: endpoint({
-    method: "POST",
-    path: "/purchasing/orders/:id",
-    summary: "Approve, mark as sent, or cancel",
-    access: "purchasing.order",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/orders/:id',
+    summary: 'Approve, mark as sent, or cancel',
+    access: 'purchasing.order',
+    scope: 'branch',
     params: IdParams,
     /** close: nothing more is coming of an order that arrived only in part. */
-    body: z.object({ action: z.enum(["approve", "sent", "cancel", "close"]) }),
+    body: z.object({ action: z.enum(['approve', 'sent', 'cancel', 'close']) }),
     response: PurchaseOrder,
   }),
   standingOrders: endpoint({
-    method: "GET",
-    path: "/purchasing/standing-orders",
-    summary: "Orders that repeat by themselves",
+    method: 'GET',
+    path: '/purchasing/standing-orders',
+    summary: 'Orders that repeat by themselves',
     access: view,
-    scope: "branch",
+    scope: 'branch',
     response: z.array(StandingOrder),
   }),
   repeatOrder: endpoint({
-    method: "POST",
-    path: "/purchasing/orders/:id/repeat",
-    summary: "Make this order again on chosen weekdays",
-    access: "purchasing.order",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/orders/:id/repeat',
+    summary: 'Make this order again on chosen weekdays',
+    access: 'purchasing.order',
+    scope: 'branch',
     params: IdParams,
     body: z.object({ weekdays: z.array(z.int().min(0).max(6)).min(1).max(7) }),
     response: Ok,
   }),
   stopStandingOrder: endpoint({
-    method: "POST",
-    path: "/purchasing/standing-orders/:id/stop",
-    summary: "Stop an order from repeating",
-    access: "purchasing.order",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/standing-orders/:id/stop',
+    summary: 'Stop an order from repeating',
+    access: 'purchasing.order',
+    scope: 'branch',
     params: IdParams,
     response: Ok,
   }),
   sendOrder: endpoint({
-    method: "POST",
-    path: "/purchasing/orders/:id/send",
-    summary: "Send an order to the supplier by email or WhatsApp",
-    access: "purchasing.order",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/orders/:id/send',
+    summary: 'Send an order to the supplier by email or WhatsApp',
+    access: 'purchasing.order',
+    scope: 'branch',
     params: IdParams,
     body: z.object({ channel: SendChannel }),
     response: PurchaseOrder,
   }),
   channels: endpoint({
-    method: "GET",
-    path: "/purchasing/channels",
-    summary: "Which ways of sending this branch has",
+    method: 'GET',
+    path: '/purchasing/channels',
+    summary: 'Which ways of sending this branch has',
     access: view,
-    scope: "branch",
-    response: z.object({
-      email: z.boolean(),
-      whatsapp: z.boolean(),
-      reader: z.boolean(),
-    }),
+    scope: 'branch',
+    response: z.object({ email: z.boolean(), whatsapp: z.boolean(), reader: z.boolean() }),
   }),
   sending: endpoint({
-    method: "GET",
-    path: "/purchasing/sending",
-    summary: "How orders are sent",
-    access: "purchasing.approve_order",
-    only: "cloud",
+    method: 'GET',
+    path: '/purchasing/sending',
+    summary: 'How orders are sent',
+    access: 'purchasing.approve_order',
+    only: 'cloud',
     response: SendingState,
   }),
   saveSending: endpoint({
-    method: "PUT",
-    path: "/purchasing/sending",
-    summary: "Change how orders are sent",
+    method: 'PUT',
+    path: '/purchasing/sending',
+    summary: 'Change how orders are sent',
     // A key of the company, and where it is sent.
-    access: "identity.manage_company",
+    access: 'identity.manage_company',
     wholeCompany: true,
-    only: "cloud",
+    only: 'cloud',
     body: SendingSettings,
     response: SendingState,
   }),
   reader: endpoint({
-    method: "GET",
-    path: "/purchasing/reader",
-    summary: "How bills are read",
-    access: "purchasing.approve_order",
-    only: "cloud",
+    method: 'GET',
+    path: '/purchasing/reader',
+    summary: 'How bills are read',
+    access: 'purchasing.approve_order',
+    only: 'cloud',
     response: ReaderState,
   }),
   saveReader: endpoint({
-    method: "PUT",
-    path: "/purchasing/reader",
-    summary: "Change how bills are read",
+    method: 'PUT',
+    path: '/purchasing/reader',
+    summary: 'Change how bills are read',
     // A key of the company, and where it is sent.
-    access: "identity.manage_company",
+    access: 'identity.manage_company',
     wholeCompany: true,
-    only: "cloud",
+    only: 'cloud',
     body: ReaderSettings,
     response: ReaderState,
   }),
   billDrafts: endpoint({
-    method: "GET",
-    path: "/purchasing/bill-drafts",
-    summary: "Bills being read or waiting to be checked",
-    access: "purchasing.bills",
-    scope: "branch",
+    method: 'GET',
+    path: '/purchasing/bill-drafts',
+    summary: 'Bills being read or waiting to be checked',
+    access: 'purchasing.bills',
+    scope: 'branch',
     response: z.array(BillDraftSummary),
   }),
   readBill: endpoint({
-    method: "POST",
-    path: "/purchasing/bill-drafts",
-    summary: "Read a picture or PDF of a bill",
-    access: "purchasing.bills",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/bill-drafts',
+    summary: 'Read a picture or PDF of a bill',
+    access: 'purchasing.bills',
+    scope: 'branch',
     body: z.object({ fileId: Id }),
     response: z.object({ id: Id }),
   }),
   billDraft: endpoint({
-    method: "GET",
-    path: "/purchasing/bill-drafts/:id",
-    summary: "What was read from one bill",
-    access: "purchasing.bills",
-    scope: "branch",
+    method: 'GET',
+    path: '/purchasing/bill-drafts/:id',
+    summary: 'What was read from one bill',
+    access: 'purchasing.bills',
+    scope: 'branch',
     params: IdParams,
     /** The supplier the person chose, when the bill did not say. */
     query: z.object({ supplierId: Id.optional() }),
     response: BillDraft,
   }),
   moveDraft: endpoint({
-    method: "POST",
-    path: "/purchasing/bill-drafts/:id",
-    summary: "Read again, or throw away",
-    access: "purchasing.bills",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/bill-drafts/:id',
+    summary: 'Read again, or throw away',
+    access: 'purchasing.bills',
+    scope: 'branch',
     params: IdParams,
-    body: z.object({ action: z.enum(["retry", "discard"]) }),
+    body: z.object({ action: z.enum(['retry', 'discard']) }),
     response: Ok,
   }),
 
   supplierOrder: endpoint({
-    method: "GET",
-    path: "/purchasing/public/orders/:token",
-    summary: "The order a supplier was sent",
-    access: "public",
+    method: 'GET',
+    path: '/purchasing/public/orders/:token',
+    summary: 'The order a supplier was sent',
+    access: 'public',
     limit: { max: 120, minutes: 1 },
     params: z.object({ token: z.string().max(200) }),
     response: SupplierOrderView,
   }),
   confirmOrder: endpoint({
-    method: "POST",
-    path: "/purchasing/public/orders/:token",
-    summary: "The supplier says the order has arrived",
-    access: "public",
+    method: 'POST',
+    path: '/purchasing/public/orders/:token',
+    summary: 'The supplier says the order has arrived',
+    access: 'public',
     limit: { max: 30, minutes: 1 },
     params: z.object({ token: z.string().max(200) }),
     response: SupplierOrderView,
   }),
 
   settings: endpoint({
-    method: "GET",
-    path: "/purchasing/settings",
-    summary: "Buying rules",
+    method: 'GET',
+    path: '/purchasing/settings',
+    summary: 'Buying rules',
     access: view,
     response: BuyingSettings,
   }),
   saveSettings: endpoint({
-    method: "PUT",
-    path: "/purchasing/settings",
-    summary: "Change buying rules",
-    access: "purchasing.approve_order",
+    method: 'PUT',
+    path: '/purchasing/settings',
+    summary: 'Change buying rules',
+    access: 'purchasing.approve_order',
     wholeCompany: true,
-    only: "cloud",
+    only: 'cloud',
     body: BuyingSettingsChange,
     response: BuyingSettings,
   }),
 
   receipts: endpoint({
-    method: "GET",
-    path: "/purchasing/receipts",
-    summary: "Deliveries received by this branch",
+    method: 'GET',
+    path: '/purchasing/receipts',
+    summary: 'Deliveries received by this branch',
     access: view,
-    scope: "branch",
+    scope: 'branch',
     response: z.array(Receipt),
   }),
   receive: endpoint({
-    method: "POST",
-    path: "/purchasing/receipts",
-    summary: "Record a delivery",
-    access: "purchasing.receive",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/receipts',
+    summary: 'Record a delivery',
+    access: 'purchasing.receive',
+    scope: 'branch',
     body: ReceiptInput,
     response: z.object({ id: Id, valueFils: z.int() }),
   }),
 
   bills: endpoint({
-    method: "GET",
-    path: "/purchasing/bills",
-    summary: "Supplier bills of this branch",
+    method: 'GET',
+    path: '/purchasing/bills',
+    summary: 'Supplier bills of this branch',
     access: view,
-    scope: "branch",
+    scope: 'branch',
     response: z.array(SupplierBill),
   }),
   bill: endpoint({
-    method: "GET",
-    path: "/purchasing/bills/:id",
-    summary: "One supplier bill",
+    method: 'GET',
+    path: '/purchasing/bills/:id',
+    summary: 'One supplier bill',
     access: view,
-    scope: "branch",
+    scope: 'branch',
     params: IdParams,
     response: BillDetail,
   }),
   postBill: endpoint({
-    method: "POST",
-    path: "/purchasing/bills",
-    summary: "Enter a supplier bill",
-    access: "purchasing.bills",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/bills',
+    summary: 'Enter a supplier bill',
+    access: 'purchasing.bills',
+    scope: 'branch',
     // A price above the order can need a manager's PIN.
     approval: true,
     body: BillInput,
     response: z.object({ id: Id }),
   }),
   creditBill: endpoint({
-    method: "POST",
-    path: "/purchasing/bills/:id/credits",
-    summary: "Record a credit from the supplier",
-    access: "purchasing.bills",
-    scope: "branch",
+    method: 'POST',
+    path: '/purchasing/bills/:id/credits',
+    summary: 'Record a credit from the supplier',
+    access: 'purchasing.bills',
+    scope: 'branch',
     params: IdParams,
     body: CreditInput,
     response: z.object({ id: Id }),
   }),
-};
+}

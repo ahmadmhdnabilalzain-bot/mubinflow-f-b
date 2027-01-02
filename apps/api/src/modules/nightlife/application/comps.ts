@@ -1,82 +1,64 @@
-import { randomInt } from "node:crypto";
-import type { CompInput, CompLeft } from "@mubinflow/contracts";
-import type { z } from "zod";
-import type { Ctx } from "../../../platform/context.ts";
-import { conflict, notFound } from "../../../platform/errors.ts";
-import { addDiscount, orderView } from "../../ordering/index.ts";
-import { readSettings, tradingDay } from "./shared.ts";
+import { randomInt } from 'node:crypto'
+import type { CompInput, CompLeft } from '@mubinflow/contracts'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, notFound } from '../../../platform/errors.ts'
+import { addDiscount, orderView } from '../../ordering/index.ts'
+import { readSettings, tradingDay } from './shared.ts'
 
 const mine = async (ctx: Ctx, day: string) =>
   ctx.tx
-    .selectFrom("nightlife.comp")
-    .select(["kind", "valueFils"])
-    .where("branchId", "=", ctx.branch)
-    .where("businessDate", "=", day)
-    .where("userId", "=", ctx.actor.id)
-    .execute();
+    .selectFrom('nightlife.comp')
+    .select(['kind', 'valueFils'])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDate', '=', day)
+    .where('userId', '=', ctx.actor.id)
+    .execute()
 
 export async function compLeft(ctx: Ctx): Promise<CompLeft> {
-  const settings = await readSettings(ctx);
-  const rows = await mine(ctx, await tradingDay(ctx));
+  const settings = await readSettings(ctx)
+  const rows = await mine(ctx, await tradingDay(ctx))
   return {
     limitFils: settings.compLimitFils,
-    usedFils: rows
-      .filter((r) => r.kind === "comp")
-      .reduce((s, r) => s + r.valueFils, 0),
+    usedFils: rows.filter((r) => r.kind === 'comp').reduce((s, r) => s + r.valueFils, 0),
     tokenLimit: settings.tokenLimit,
-    tokensUsed: rows.filter((r) => r.kind === "token").length,
-  };
+    tokensUsed: rows.filter((r) => r.kind === 'token').length,
+  }
 }
 
 /** Holds one person's limit while it is checked and used. */
-const lockLimit = (ctx: Ctx, day: string) =>
-  ctx.lock(`nightlife.comp:${ctx.actor.id}:${day}`);
+const lockLimit = (ctx: Ctx, day: string) => ctx.lock(`nightlife.comp:${ctx.actor.id}:${day}`)
 
 async function lineOn(ctx: Ctx, orderId: string, lineId: string) {
-  const view = await orderView(ctx, orderId);
-  const line = view.lines.find(
-    (l) => l.id === lineId && (l.state === "sent" || l.state === "draft"),
-  );
-  if (!line) throw notFound("Item");
-  if (line.amountFils === 0)
-    throw conflict("already_free", "This is already free");
-  return line;
+  const view = await orderView(ctx, orderId)
+  const line = view.lines.find((l) => l.id === lineId && (l.state === 'sent' || l.state === 'draft'))
+  if (!line) throw notFound('Item')
+  if (line.amountFils === 0) throw conflict('already_free', 'This is already free')
+  return line
 }
 
 const free = (ctx: Ctx, orderId: string, lineId: string, reason: string) =>
-  addDiscount(
-    ctx,
-    orderId,
-    { lineId, kind: "free", value: 0, reason },
-    { paidFor: true },
-  );
+  addDiscount(ctx, orderId, { lineId, kind: 'free', value: 0, reason }, { paidFor: true })
 
-export async function giveComp(
-  ctx: Ctx,
-  input: z.output<typeof CompInput>,
-): Promise<void> {
-  const day = await tradingDay(ctx);
-  await lockLimit(ctx, day);
-  const line = await lineOn(ctx, input.orderId, input.lineId);
-  const left = await compLeft(ctx);
+export async function giveComp(ctx: Ctx, input: z.output<typeof CompInput>): Promise<void> {
+  const day = await tradingDay(ctx)
+  await lockLimit(ctx, day)
+  const line = await lineOn(ctx, input.orderId, input.lineId)
+  const left = await compLeft(ctx)
   if (left.usedFils + line.amountFils > left.limitFils) {
-    throw conflict(
-      "comp_limit",
-      "This is more than what you may give away tonight",
-      {
-        leftFils: Math.max(0, left.limitFils - left.usedFils),
-      },
-    );
+    throw conflict('comp_limit', 'This is more than what you may give away tonight', {
+      leftFils: Math.max(0, left.limitFils - left.usedFils),
+    })
   }
-  await free(ctx, input.orderId, input.lineId, `Comp: ${input.note}`);
+  await free(ctx, input.orderId, input.lineId, `Comp: ${input.note}`)
   await ctx.tx
-    .insertInto("nightlife.comp")
+    .insertInto('nightlife.comp')
     .values({
       id: ctx.newId(),
       companyId: ctx.companyId,
       branchId: ctx.branch,
       businessDate: day,
-      kind: "comp",
+      kind: 'comp',
       orderId: input.orderId,
       lineId: input.lineId,
       valueFils: line.amountFils,
@@ -85,49 +67,37 @@ export async function giveComp(
       note: input.note,
       at: ctx.now.toISOString(),
     })
-    .execute();
-  await ctx.audit("nightlife.comp_given", {
-    entity: "order",
+    .execute()
+  await ctx.audit('nightlife.comp_given', {
+    entity: 'order',
     entityId: input.orderId,
-    details: {
-      name: line.name,
-      amountFils: line.amountFils,
-      reason: input.note,
-    },
-  });
-  await ctx.live("nightlife");
+    details: { name: line.name, amountFils: line.amountFils, reason: input.note },
+  })
+  await ctx.live('nightlife')
 }
 
-const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const code = () =>
-  Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const code = () => Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')
 
-export async function issueTokens(
-  ctx: Ctx,
-  input: { count: number; forName?: string | null | undefined },
-) {
-  const day = await tradingDay(ctx);
-  await lockLimit(ctx, day);
-  const left = await compLeft(ctx);
+export async function issueTokens(ctx: Ctx, input: { count: number; forName?: string | null | undefined }) {
+  const day = await tradingDay(ctx)
+  await lockLimit(ctx, day)
+  const left = await compLeft(ctx)
   if (left.tokensUsed + input.count > left.tokenLimit) {
-    throw conflict(
-      "token_limit",
-      "This is more tokens than you may give out tonight",
-      {
-        left: Math.max(0, left.tokenLimit - left.tokensUsed),
-      },
-    );
+    throw conflict('token_limit', 'This is more tokens than you may give out tonight', {
+      left: Math.max(0, left.tokenLimit - left.tokensUsed),
+    })
   }
-  const codes = Array.from({ length: input.count }, code);
+  const codes = Array.from({ length: input.count }, code)
   await ctx.tx
-    .insertInto("nightlife.comp")
+    .insertInto('nightlife.comp')
     .values(
       codes.map((tokenCode) => ({
         id: ctx.newId(),
         companyId: ctx.companyId,
         branchId: ctx.branch,
         businessDate: day,
-        kind: "token",
+        kind: 'token',
         userId: ctx.actor.id,
         userName: ctx.actor.name,
         tokenCode,
@@ -135,57 +105,48 @@ export async function issueTokens(
         at: ctx.now.toISOString(),
       })),
     )
-    .execute();
-  await ctx.audit("nightlife.tokens_issued", {
-    entity: "branch",
+    .execute()
+  await ctx.audit('nightlife.tokens_issued', {
+    entity: 'branch',
     entityId: ctx.branch,
     details: { count: input.count, name: input.forName ?? null },
-  });
-  await ctx.live("nightlife");
-  return { codes };
+  })
+  await ctx.live('nightlife')
+  return { codes }
 }
 
 /** A token is good for one drink on the night it was made. */
-export async function redeemToken(
-  ctx: Ctx,
-  input: { orderId: string; lineId: string; code: string },
-) {
+export async function redeemToken(ctx: Ctx, input: { orderId: string; lineId: string; code: string }) {
   const token = await ctx.tx
-    .selectFrom("nightlife.comp")
+    .selectFrom('nightlife.comp')
     .selectAll()
-    .where("branchId", "=", ctx.branch)
-    .where("kind", "=", "token")
-    .where("businessDate", "=", await tradingDay(ctx))
-    .where("tokenCode", "=", input.code.toUpperCase())
+    .where('branchId', '=', ctx.branch)
+    .where('kind', '=', 'token')
+    .where('businessDate', '=', await tradingDay(ctx))
+    .where('tokenCode', '=', input.code.toUpperCase())
     .forUpdate()
-    .executeTakeFirst();
-  if (!token) throw notFound("Token");
-  if (token.redeemedAt)
-    throw conflict("token_used", "This token was already used");
-  const line = await lineOn(ctx, input.orderId, input.lineId);
-  if (line.type !== "drink" && line.type !== "alcohol") {
-    throw conflict("token_for_drinks", "Drink tokens are for drinks");
+    .executeTakeFirst()
+  if (!token) throw notFound('Token')
+  if (token.redeemedAt) throw conflict('token_used', 'This token was already used')
+  const line = await lineOn(ctx, input.orderId, input.lineId)
+  if (line.type !== 'drink' && line.type !== 'alcohol') {
+    throw conflict('token_for_drinks', 'Drink tokens are for drinks')
   }
-  await free(
-    ctx,
-    input.orderId,
-    input.lineId,
-    `Drink token ${token.tokenCode}`,
-  );
+  await free(ctx, input.orderId, input.lineId, `Drink token ${token.tokenCode}`)
   await ctx.tx
-    .updateTable("nightlife.comp")
+    .updateTable('nightlife.comp')
     .set({
       orderId: input.orderId,
       lineId: input.lineId,
       valueFils: line.amountFils,
       redeemedAt: ctx.now.toISOString(),
     })
-    .where("id", "=", token.id)
-    .execute();
-  await ctx.audit("nightlife.token_used", {
-    entity: "order",
+    .where('id', '=', token.id)
+    .execute()
+  await ctx.audit('nightlife.token_used', {
+    entity: 'order',
     entityId: input.orderId,
     details: { name: line.name, amountFils: line.amountFils },
-  });
-  await ctx.live("nightlife");
+  })
+  await ctx.live('nightlife')
 }

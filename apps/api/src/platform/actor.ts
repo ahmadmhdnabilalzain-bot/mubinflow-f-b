@@ -1,4 +1,5 @@
 import { type Permission, SYSTEM_NAME } from '@mubinflow/contracts'
+import type { Tx } from './db.ts'
 
 /** Who is making a request. */
 export interface Actor {
@@ -37,6 +38,7 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'tax.manage_einvoicing',
   'insights.manage_alerts',
   'nightlife.reports',
+  'setup.import',
 ])
 
 /** Company setting: whoever holds an office right must sign in with two steps. */
@@ -108,4 +110,15 @@ export function can(actor: Actor, permission: Permission, branchId?: string | nu
 export function reachesBranch(actor: Actor, branchId: string): boolean {
   if (actor.kind === 'system' || actor.everywhere.size > 0 || actor.data.reachesAll === true) return true
   return actor.homeBranchId === branchId || actor.byBranch.has(branchId)
+}
+
+/** Held for all branches, or in each one there is: someone with every branch of a company has the whole of it. */
+export async function heldEverywhere(tx: Tx, actor: Actor, permission: Permission): Promise<boolean> {
+  if (actor.kind === 'system' || actor.everywhere.has(permission)) return true
+  const branches = await tx
+    .selectFrom('identity.branch')
+    .select('id')
+    .where('deletedAt', 'is', null)
+    .execute()
+  return branches.every((b) => actor.byBranch.get(b.id)?.has(permission))
 }
