@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
 import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
+import { noteReturned } from '../../ordering/index.ts'
 import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import { accountOf, gatewayFor } from './account.ts'
@@ -32,14 +33,15 @@ interface Source {
   valueAccountId: string | null
 }
 
-async function sourcesWhere(
+export async function sourcesWhere(
   ctx: Ctx,
   where: { checkId: string } | { paymentId: string } | { storedFor: string },
 ) {
   const { rows } = await sql<Source>`
     select p.id, p.method, p.purpose, p.amount_fils, p.tip_fils, p.reference_id, p.guest_id, p.staff_id,
       p.provider, p.provider_ref, p.value_account_id,
-      (p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0))::int as left_fils,
+      greatest(p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0) - coalesce(c.amount, 0), 0)::int
+        as left_fils,
       (p.tip_fils - coalesce(r.tip, 0) - coalesce(a.tip, 0))::int as left_tip_fils
     from payments.payment p
     left join lateral (
@@ -50,6 +52,11 @@ async function sourcesWhere(
       select sum(amount_fils) as amount, sum(tip_fils) as tip from payments.attempt
       where kind = 'refund' and reference = p.id::text and state = 'in_doubt'
     ) a on true
+    -- Money a card company has taken back, or is about to, is not given back a second time.
+    left join lateral (
+      select sum(amount_fils) as amount from payments.chargeback
+      where payment_id = p.id and state <> 'won'
+    ) c on true
     where p.branch_id = ${ctx.branch}
       and ${
         'checkId' in where
@@ -70,7 +77,7 @@ interface Part {
 }
 
 /** Which payments the money goes back to: the last one first. */
-function plan(sources: Source[], totalFils: number, tips: boolean): Part[] {
+export function plan(sources: Source[], totalFils: number, tips: boolean): Part[] {
   let left = totalFils
   const parts: Part[] = []
   for (const source of sources) {
@@ -171,6 +178,10 @@ async function writeRefund(
       at: ctx.now.toISOString(),
     })
     .execute()
+  // A re-opened bill counts it off what was paid.
+  if (!request.creditNoteId) {
+    await noteReturned(ctx, { paymentId: source.id, refundId: id, amountFils })
+  }
   await ctx.emit('payments.refunded', {
     refundId: id,
     reason: request.reason,
@@ -278,7 +289,7 @@ async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: stri
  * Gives the parts back, each the way it came. The payment company is asked last: once it has sent money, nothing
  * after it may undo what is written down.
  */
-async function give(ctx: Ctx, parts: Part[], request: Request) {
+export async function give(ctx: Ctx, parts: Part[], request: Request) {
   let cashFils = 0
   let code: string | null = null
   let inDoubt = false
@@ -317,7 +328,7 @@ async function give(ctx: Ctx, parts: Part[], request: Request) {
   return { cashFils, code, inDoubt }
 }
 
-async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
+export async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
   const rows = await ctx.tx
     .selectFrom('payments.refund')
     .select(['amountFils', 'tipFils', 'method', 'creditNoteId'])

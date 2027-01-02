@@ -1,4 +1,4 @@
-import { type OrderingSettings, orderingApi, type Reason } from '@mubinflow/contracts'
+import { catalogApi, type OrderingSettings, orderingApi, type Reason } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -10,6 +10,7 @@ import {
   Dialog,
   PageHeader,
   QueryView,
+  SelectField,
   TextField,
   Toggle,
   useErrorText,
@@ -85,12 +86,30 @@ function Limits({ current }: { current: OrderingSettings }) {
     lead: String(current.releaseLeadMinutes),
     serveWait: String(current.serveWaitMinutes),
     billWait: String(current.billWaitMinutes),
+    orderWait: String(current.orderWaitMinutes),
+    busy: String(current.busyTickets),
+    lock: String(current.lockAfterMinutes),
+    favourites: current.favouriteItemIds,
     accept: current.acceptGuestOrders,
     curbside: current.curbside,
     driveThru: current.driveThru,
+    recipeCards: current.recipeCards,
+    cookTogether: current.cookTogether,
+    packCheck: current.packCheck,
+    packExtras: current.packExtras,
   })
   const number = (
-    key: 'staff' | 'manager' | 'late' | 'table' | 'lead' | 'serveWait' | 'billWait',
+    key:
+      | 'staff'
+      | 'manager'
+      | 'late'
+      | 'table'
+      | 'lead'
+      | 'serveWait'
+      | 'billWait'
+      | 'orderWait'
+      | 'busy'
+      | 'lock',
     label: string,
     hint: string,
   ) => (
@@ -118,9 +137,17 @@ function Limits({ current }: { current: OrderingSettings }) {
               releaseLeadMinutes: Number(form.lead),
               serveWaitMinutes: Number(form.serveWait),
               billWaitMinutes: Number(form.billWait),
+              orderWaitMinutes: Number(form.orderWait),
+              busyTickets: Number(form.busy),
+              lockAfterMinutes: Number(form.lock),
+              favouriteItemIds: form.favourites,
               acceptGuestOrders: form.accept,
               curbside: form.curbside,
               driveThru: form.driveThru,
+              recipeCards: form.recipeCards,
+              cookTogether: form.cookTogether,
+              packCheck: form.packCheck,
+              packExtras: form.packExtras.filter((e) => e.name.trim()),
             },
           })
         }}
@@ -138,12 +165,79 @@ function Limits({ current }: { current: OrderingSettings }) {
           {number('lead', t('rules.lead'), t('rules.lead_hint'))}
           {number('serveWait', t('rules.serve_wait'), t('rules.serve_wait_hint'))}
           {number('billWait', t('rules.bill_wait'), t('rules.bill_wait_hint'))}
+          {number('orderWait', t('rules.order_wait'), t('rules.order_wait_hint'))}
+          {number('busy', t('rules.busy_tickets'), t('rules.busy_tickets_hint'))}
+          {number('lock', t('rules.lock_after'), t('rules.lock_after_hint'))}
         </div>
+        <Favourites chosen={form.favourites} onChange={(favourites) => setForm({ ...form, favourites })} />
         <Toggle
           label={t('rules.accept_guest')}
           checked={form.accept}
           onChange={(accept) => setForm({ ...form, accept })}
         />
+        <Toggle
+          label={t('rules.recipe_cards')}
+          checked={form.recipeCards}
+          onChange={(recipeCards) => setForm({ ...form, recipeCards })}
+        />
+        <Toggle
+          label={t('rules.cook_together')}
+          checked={form.cookTogether}
+          onChange={(cookTogether) => setForm({ ...form, cookTogether })}
+        />
+        <Toggle
+          label={t('rules.pack_check')}
+          checked={form.packCheck}
+          onChange={(packCheck) => setForm({ ...form, packCheck })}
+        />
+        {form.packCheck && (
+          <fieldset className="grid gap-3">
+            <legend className="mb-2 font-semibold">{t('rules.pack_extras')}</legend>
+            {form.packExtras.map((extra, i) => {
+              const change = (more: Partial<typeof extra>) =>
+                setForm({
+                  ...form,
+                  packExtras: form.packExtras.map((e, j) => (j === i ? { ...e, ...more } : e)),
+                })
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows are only added and removed at the end
+                <div key={i} className="grid gap-3 sm:grid-cols-2">
+                  <TextField
+                    label={t('stations.name')}
+                    value={extra.name}
+                    onChange={(e) => change({ name: e.target.value })}
+                  />
+                  <TextField
+                    label={t('stations.name_ar')}
+                    dir="rtl"
+                    value={extra.nameAr ?? ''}
+                    onChange={(e) => change({ nameAr: e.target.value || null })}
+                  />
+                </div>
+              )
+            })}
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={form.packExtras.length >= 12}
+                onClick={() =>
+                  setForm({ ...form, packExtras: [...form.packExtras, { name: '', nameAr: null }] })
+                }
+              >
+                {t('rules.pack_add')}
+              </Button>
+              <Button
+                variant="quiet"
+                size="sm"
+                disabled={form.packExtras.length === 0}
+                onClick={() => setForm({ ...form, packExtras: form.packExtras.slice(0, -1) })}
+              >
+                {t('rules.pack_remove')}
+              </Button>
+            </div>
+          </fieldset>
+        )}
         <Toggle
           label={t('rules.curbside')}
           checked={form.curbside}
@@ -161,6 +255,41 @@ function Limits({ current }: { current: OrderingSettings }) {
         </div>
       </form>
     </Card>
+  )
+}
+
+/** Dishes the order screen shows first. */
+function Favourites({ chosen, onChange }: { chosen: string[]; onChange: (ids: string[]) => void }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'waiter' } })
+  const items = new Map((menu.data?.items ?? []).map((i) => [i.id, i]))
+  if (items.size === 0) return null
+  return (
+    <div className="grid gap-2">
+      <SelectField
+        label={t('rules.favourites')}
+        hint={t('rules.favourites_hint')}
+        value=""
+        onChange={(e) => e.target.value && onChange([...chosen, e.target.value].slice(0, 24))}
+        options={[
+          { value: '', label: '' },
+          ...[...items.values()]
+            .filter((i) => !chosen.includes(i.id))
+            .map((i) => ({ value: i.id, label: localName(i) })),
+        ]}
+      />
+      <div className="flex flex-wrap gap-2">
+        {chosen.map((id) => {
+          const item = items.get(id)
+          return item ? (
+            <Button key={id} variant="secondary" onClick={() => onChange(chosen.filter((x) => x !== id))}>
+              {localName(item)} ×
+            </Button>
+          ) : null
+        })}
+      </div>
+    </div>
   )
 }
 

@@ -3,10 +3,12 @@ import {
   type HotelPackage,
   type HotelProvider,
   hotelApi,
+  ledgerApi,
   type RoomPosting,
 } from '@mubinflow/contracts'
 import { type Fils, newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
+import { useHasFeature } from '@/entities/account'
 import { useSession } from '@/entities/session'
 import { todayDate } from '@/features/segments/common.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -130,6 +132,36 @@ function Postings({ rows, day }: { rows: RoomPosting[]; day: string }) {
   )
 }
 
+/** Which account the hotel pays from: its statement and payments are with the other customer accounts. */
+function HotelAccount({ accountId }: { accountId: string | null }) {
+  const t = useT('segments')
+  const toast = useToast()
+  const errorText = useErrorText('segments')
+  const name = useLocalName()
+  const accounts = useApi(ledgerApi.houseAccountChoices, { live: ['ledger'] })
+  const save = useAction(hotelApi.saveSettings, {
+    refreshes: [hotelApi.settings],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  return (
+    <SelectField
+      label={t('hotel.account')}
+      hint={t('hotel.account_hint')}
+      value={accountId ?? ''}
+      onChange={(e) =>
+        save.mutate(
+          { body: { accountId: e.target.value || null } },
+          { onError: (err) => toast('error', errorText(err)) },
+        )
+      }
+      options={[
+        { value: '', label: t('hotel.account_none') },
+        ...(accounts.data ?? []).map((a) => ({ value: a.id, label: name(a) })),
+      ]}
+    />
+  )
+}
+
 function Settings() {
   const t = useT('segments')
   const toast = useToast()
@@ -144,6 +176,7 @@ function Settings() {
     onDone: () => toast('done', t('common:saved')),
   })
   const [editing, setEditing] = useState<HotelPackage | 'new' | null>(null)
+  const has = useHasFeature()
   if (!may) return null
   return (
     <>
@@ -166,6 +199,7 @@ function Settings() {
                   label: t(`hotel.provider.${p}`),
                 }))}
               />
+              {has('accounting') && <HotelAccount accountId={data.accountId} />}
               {data.missing.length > 0 && (
                 <p role="status" className="text-warn">
                   {t('hotel.missing', {

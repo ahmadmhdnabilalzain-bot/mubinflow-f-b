@@ -1,10 +1,12 @@
 import type {
   CashMovementKind,
   CloseShiftInput,
+  Currency,
   DrawerInput,
   OpenShiftInput,
   ShiftSummary,
 } from '@mubinflow/contracts'
+import { foreignValueFils } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -75,8 +77,9 @@ export function summaryOf(row: ShiftRow): ShiftSummary {
     counted: row.countedFils !== null,
     closedAt: row.closedAt,
     closedByName: row.closedByName,
-    expectedCashFils: closed ? row.expectedFils : null,
-    countedCashFils: closed ? row.countedFils : null,
+    // With the foreign notes at their value, so that the difference shown is the whole one.
+    expectedCashFils: closed ? (row.expectedFils ?? 0) + total(foreignOf(row), 'expectedFils') : null,
+    countedCashFils: closed ? (row.countedFils ?? 0) + total(foreignOf(row), 'countedFils') : null,
     differenceReason: row.differenceReason,
   }
 }
@@ -230,11 +233,34 @@ async function ownShift(ctx: Ctx, id: string): Promise<ShiftRow> {
   return shift
 }
 
-/** What the drawer of a shift should hold now. */
+/** The foreign notes a shift has taken, by currency. */
+export async function foreignTaken(ctx: Ctx, shiftId: string) {
+  const { rows } = await sql<{ currency: Currency; minor: number; fils: number }>`
+    select foreign_currency as currency, sum(foreign_minor)::int as minor, sum(foreign_fils)::int as fils
+    from payments.payment where shift_id = ${shiftId} and foreign_currency is not null
+    group by foreign_currency order by foreign_currency`.execute(ctx.tx)
+  return rows
+}
+
+/** One currency of a counted shift. */
+interface ForeignCount {
+  currency: Currency
+  expectedMinor: number
+  expectedFils: number
+  countedMinor: number
+  countedFils: number
+}
+
+const foreignOf = (row: ShiftRow) => (row.foreignCount ?? []) as ForeignCount[]
+const total = (list: readonly ForeignCount[], key: 'expectedFils' | 'countedFils') =>
+  list.reduce((s, c) => s + c[key], 0)
+
+/** What the drawer of a shift should hold in dirhams now. Foreign notes are counted apart. */
 export async function expectedCash(ctx: Ctx, shift: ShiftRow): Promise<number> {
   const { fils } = await sql<{ fils: number }>`
     select (
-      coalesce((select sum(amount_fils + tip_fils) from payments.payment
+      -- Foreign notes went in instead of dirhams; their change went out of them.
+      coalesce((select sum(amount_fils + tip_fils - coalesce(foreign_fils, 0)) from payments.payment
         where shift_id = ${shift.id} and method = 'cash'), 0)
       - coalesce((select sum(amount_fils + tip_fils) from payments.refund
         where shift_id = ${shift.id} and method = 'cash'), 0)
@@ -246,25 +272,64 @@ export async function expectedCash(ctx: Ctx, shift: ShiftRow): Promise<number> {
   return shift.openingFloatFils + fils
 }
 
-export async function countShift(ctx: Ctx, id: string, notes: { fils: number; count: number }[]) {
+/** Sets what was counted beside what was taken. Counted notes are worth what the same notes were taken for. */
+async function countForeign(
+  ctx: Ctx,
+  shiftId: string,
+  counted: readonly { currency: Currency; minor: number }[],
+): Promise<ForeignCount[]> {
+  const taken = await foreignTaken(ctx, shiftId)
+  const { currencies, coinFils } = await tillSettings(ctx)
+  const codes = [
+    ...new Set([...taken.map((x) => x.currency), ...counted.filter((c) => c.minor).map((c) => c.currency)]),
+  ]
+  return codes.map((currency) => {
+    const expected = taken.find((x) => x.currency === currency) ?? { minor: 0, fils: 0 }
+    const countedMinor = counted.filter((c) => c.currency === currency).reduce((s, c) => s + c.minor, 0)
+    const rate = currencies.find((c) => c.code === currency)?.rateMicros ?? 0
+    return {
+      currency,
+      expectedMinor: expected.minor,
+      expectedFils: expected.fils,
+      countedMinor,
+      countedFils: expected.minor
+        ? Math.round((countedMinor * expected.fils) / expected.minor)
+        : foreignValueFils(countedMinor, rate, coinFils),
+    }
+  })
+}
+
+export async function countShift(
+  ctx: Ctx,
+  id: string,
+  notes: { fils: number; count: number }[],
+  foreignNotes: { currency: Currency; minor: number }[],
+) {
   const shift = await ownShift(ctx, id)
   const countedFils = notes.reduce((sum, n) => sum + n.fils * n.count, 0)
   const expectedFils = await expectedCash(ctx, shift)
+  const foreign = await countForeign(ctx, id, foreignNotes)
   await ctx.tx
     .updateTable('payments.shift')
-    .set({ notes: JSON.stringify(notes), countedFils, expectedFils })
+    .set({ notes: JSON.stringify(notes), countedFils, expectedFils, foreignCount: JSON.stringify(foreign) })
     .where('id', '=', id)
     .execute()
   // Every count is logged: counting again until it fits shows.
   await ctx.audit('payments.drawer_counted', {
     entity: 'shift',
     entityId: id,
-    details: { countedFils, expectedFils, notes },
+    details: { countedFils, expectedFils, notes, foreign },
   })
   await ctx.live('payments', { id })
-  const differenceFils = countedFils - expectedFils
+  const foreignCountedFils = total(foreign, 'countedFils')
+  const differenceFils = countedFils - expectedFils + foreignCountedFils - total(foreign, 'expectedFils')
   const { explainAboveFils } = await tillSettings(ctx)
-  return { countedFils, differenceFils, needsReason: Math.abs(differenceFils) > explainAboveFils }
+  return {
+    countedFils,
+    foreignCountedFils,
+    differenceFils,
+    needsReason: Math.abs(differenceFils) > explainAboveFils,
+  }
 }
 
 export async function closeShift(
@@ -275,14 +340,22 @@ export async function closeShift(
   const shift = await ownShift(ctx, id)
   const { countedFils, expectedFils } = shift
   if (countedFils === null || expectedFils === null) throw conflict('count_first', 'Count the drawer first')
-  if ((await expectedCash(ctx, shift)) !== expectedFils) {
+  const foreign = foreignOf(shift)
+  const movedAbroad = (await foreignTaken(ctx, id)).some(
+    (x) => foreign.find((c) => c.currency === x.currency)?.expectedMinor !== x.minor,
+  )
+  if (movedAbroad || (await expectedCash(ctx, shift)) !== expectedFils) {
     throw conflict('count_again', 'Money moved since you counted. Count the drawer again')
   }
   if (input.toSafeFils > countedFils) {
     throw invalid('more_than_counted', 'That is more than was counted')
   }
   const { explainAboveFils } = await tillSettings(ctx)
-  const differenceFils = countedFils - expectedFils
+  const [expectedAll, countedAll] = [
+    expectedFils + total(foreign, 'expectedFils'),
+    countedFils + total(foreign, 'countedFils'),
+  ]
+  const differenceFils = countedAll - expectedAll
   const reason = input.reason || null
   if (Math.abs(differenceFils) > explainAboveFils && !reason) {
     throw invalid('reason_required', 'Say why the drawer is different', { differenceFils })
@@ -305,9 +378,12 @@ export async function closeShift(
     staffId: shift.userId,
     deviceId: ctx.actor.deviceId,
     businessDay: shift.businessDay,
-    expectedCashFils: expectedFils,
-    countedCashFils: countedFils,
+    expectedCashFils: expectedAll,
+    countedCashFils: countedAll,
   })
+  // Foreign notes never stay in the drawer: the next person starts with dirhams.
+  const abroad = total(foreign, 'countedFils')
+  if (abroad > 0) await cashMoved(ctx, shift, 'safe_drop', ctx.newId(), -abroad, 'Foreign notes to the safe')
   if (input.toSafeFils > 0) {
     await cashMoved(ctx, shift, 'safe_drop', ctx.newId(), -input.toSafeFils, 'Closing the shift')
   }

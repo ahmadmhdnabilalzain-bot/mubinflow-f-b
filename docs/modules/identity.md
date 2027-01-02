@@ -24,4 +24,4 @@ The rest of identity is the example module to copy (see `CLAUDE.md`). This page 
 
 ## Open
 
-- **No email sender exists.** `setPasswordResetSender` (identity `index.ts`) is where one plugs in. On a live server without one the page says email cannot be sent.
+- The link goes out through the company's own email account (`platform/mail`). A company without one gets nothing, and the page cannot say so without telling which addresses exist: it says "if". A server in a venue holds no email account, so links are asked for in the cloud.

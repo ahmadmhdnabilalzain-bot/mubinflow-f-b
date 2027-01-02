@@ -264,6 +264,10 @@
   "source.refund": "المبالغ المستردة",
   "source.cash_move": "حركة نقد الصناديق",
   "source.shift": "فروقات الصندوق",
+  "source.chargeback": "المبالغ المستردة من البطاقات",
+  "memo.chargeback_taken": "مبلغ استردته شركة البطاقات",
+  "memo.chargeback_won": "كُسب الاعتراض وأُعيد المبلغ",
+  "memo.chargeback_lost": "خُسر الاعتراض",
   "source.settlement": "تحويلات البطاقات والتطبيقات",
   "source.payroll_paid": "الرواتب",
   "source.advance": "سلف الموظفين",
@@ -655,7 +659,10 @@
   "pay.age.up_to_90": "متأخرة من 61 إلى 90 يومًا",
   "pay.age.over_90": "متأخرة أكثر من 90 يومًا",
   "notice.bills_due": "فواتير موردين للسداد: {count} (المتأخرة: {overdue})، {amount} درهم",
+  "statement.month": "الشهر",
   "memo.returnable_returned": "إرجاع عبوات",
   "memo.returnable_missing": "عبوات لم تُرجع",
-  "memo.returnable_settled": "استرداد عربون العبوات"
+  "memo.returnable_settled": "استرداد عربون العبوات",
+  "books.company_only_profit": "تُحفظ الأموال والديون للنشاط كله. يمكنك لكل شركة على حدة عرض الأرباح والخسائر.",
+  "books.all_companies": "جميع الشركات معاً"
 }

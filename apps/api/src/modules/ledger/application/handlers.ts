@@ -137,6 +137,10 @@ export async function onRefunded(ctx: Ctx, p: EventPayload<'payments.refunded'>)
   await post(ctx, rules.refundDraft(p))
   await refundCharge(ctx, p)
 }
+export const onChargeback = (ctx: Ctx, p: EventPayload<'payments.chargeback'>) => {
+  const draft = rules.chargebackDraft(p)
+  return draft.lines.length ? post(ctx, draft) : Promise.resolve()
+}
 export const onCashMoved = (ctx: Ctx, p: EventPayload<'payments.cash_moved'>) =>
   post(ctx, rules.cashMovedDraft(p))
 export const onShiftClosed = (ctx: Ctx, p: EventPayload<'payments.shift_closed'>) =>

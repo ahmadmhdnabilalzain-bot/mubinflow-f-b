@@ -5,6 +5,11 @@ import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/
 // The branch's day: it starts at 05:00 in the UAE, which is 01:00 UTC.
 const dayFrom = (days: number) =>
   new Date(Date.now() + (days * 24 - 1) * 3_600_000).toISOString().slice(0, 10)
+/** Set MF_LOOK to a folder to keep pictures of these journeys and look at them. */
+const look = async (page: Page, name: string) => {
+  if (process.env.MF_LOOK) await page.screenshot({ path: `${process.env.MF_LOOK}/${name}.png` })
+}
+
 const today = () => dayFrom(0)
 const tomorrow = () => dayFrom(1)
 
@@ -126,6 +131,39 @@ test('a guest pays the deposit on their own phone and the host sees it', async (
   await page.goto(`/host?date=${tomorrow()}`)
   await page.locator('[data-reservation="Mariam"]').getByText('Mariam').click()
   await expect(page.getByRole('dialog')).toContainText(/Deposit paid\s*AED\s100\.00/)
+})
+
+test('an owner connects the practice booking site and the host sees its booking, in Arabic too', async ({
+  page,
+}) => {
+  const { branchId } = await venue(page)
+  await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
+  await page.goto('/settings/bookings')
+  await page.getByLabel('Name of the site').fill('Table Finder')
+  await page.getByLabel('Type').selectOption('practice')
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByText('It is not shown again.', { exact: false })).toBeVisible()
+  const site = page.getByRole('region', { name: 'Table Finder' })
+  await expect(site).toContainText('/api/reservations/channel/')
+  await site.getByRole('button', { name: 'Make a practice booking' }).click()
+  await expect(page.getByText('A practice booking was made', { exact: false }).first()).toBeVisible()
+  await site.scrollIntoViewIfNeeded()
+  await look(page, 'en-desktop-booking-sites')
+  await expectGoodPage(page)
+
+  await page.goto(`/host?date=${tomorrow()}`)
+  await expect(page.locator('[data-reservation="Practice guest"]')).toContainText('Table Finder')
+  await page.goto('/reports/reservations')
+  await page.getByLabel('To').fill(tomorrow())
+  await expect(page.getByRole('row', { name: /Practice guest/ })).toContainText('Table Finder')
+
+  await useArabic(page)
+  await page.goto('/settings/bookings')
+  await expect(page.getByRole('heading', { name: 'مواقع الحجز' })).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('region', { name: 'Table Finder' }).scrollIntoViewIfNeeded()
+  await look(page, 'ar-phone-booking-sites')
+  await expectGoodPage(page)
 })
 
 test('a guest on the do-not-serve list is flagged at the host stand', async ({ page }) => {
