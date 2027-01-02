@@ -1,10 +1,9 @@
 import type { Readiness } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { requirement, requirementsFor } from '@mubinflow/uae-rules'
-import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
-import { getBranch, listBranches } from '../../identity/index.ts'
-import { listItems, readiness } from './items.ts'
+import { getBranch } from '../../identity/index.ts'
+import { listItems, readiness, visibleBranches } from './items.ts'
 import { profileOf, storedAnswers } from './setup.ts'
 import { own, type Text, today } from './shared.ts'
 
@@ -29,11 +28,7 @@ const RANK = { critical: 0, warning: 1, info: 2 } as const
 export async function complianceStatus(
   ctx: Ctx,
 ): Promise<{ ready: boolean; readiness: Readiness; attention: Attention[] }> {
-  const branchIds = ctx.branchId
-    ? [ctx.branchId]
-    : (await listBranches(ctx))
-        .filter((b) => b.status !== 'closed' && can(ctx.actor, 'compliance.view', b.id))
-        .map((b) => b.id)
+  const branchIds = ctx.branchId ? [ctx.branchId] : await visibleBranches(ctx)
   const items = await listItems(ctx, branchIds)
   const ready = await readiness(ctx, branchIds, items)
   const attention: Attention[] = []

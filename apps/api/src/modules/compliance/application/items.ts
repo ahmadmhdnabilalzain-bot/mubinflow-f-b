@@ -126,7 +126,7 @@ export async function readiness(ctx: Ctx, branchIds: string[], items: Compliance
 }
 
 /** Every open branch the person may see. A venue server holds only its own, so it lists only that. */
-async function visibleBranches(ctx: Ctx): Promise<string[]> {
+export async function visibleBranches(ctx: Ctx): Promise<string[]> {
   const venue = await followsCloud(ctx.services)
   const ids: string[] = []
   for (const branch of await listBranches(ctx)) {
