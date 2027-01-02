@@ -254,6 +254,24 @@ export const PurchaseOrder = z.object({
 })
 export type PurchaseOrder = z.infer<typeof PurchaseOrder>
 
+export const StandingOrder = z.object({
+  id: Id,
+  supplierId: Id,
+  supplierName: z.string(),
+  supplierNameAr: z.string().nullable(),
+  /** 0 is Sunday. */
+  weekdays: z.array(z.int().min(0).max(6)),
+  lines: z.array(
+    z.object({
+      ingredientName: z.string(),
+      ingredientNameAr: z.string().nullable(),
+      packName: z.string(),
+      packs: z.int(),
+    }),
+  ),
+})
+export type StandingOrder = z.infer<typeof StandingOrder>
+
 export const OrderSuggestion = z.object({
   supplier: Supplier.nullable(),
   lines: z.array(
@@ -585,6 +603,33 @@ export const purchasingApi = {
     /** close: nothing more is coming of an order that arrived only in part. */
     body: z.object({ action: z.enum(['approve', 'sent', 'cancel', 'close']) }),
     response: PurchaseOrder,
+  }),
+  standingOrders: endpoint({
+    method: 'GET',
+    path: '/purchasing/standing-orders',
+    summary: 'Orders that repeat by themselves',
+    access: view,
+    scope: 'branch',
+    response: z.array(StandingOrder),
+  }),
+  repeatOrder: endpoint({
+    method: 'POST',
+    path: '/purchasing/orders/:id/repeat',
+    summary: 'Make this order again on chosen weekdays',
+    access: 'purchasing.order',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ weekdays: z.array(z.int().min(0).max(6)).min(1).max(7) }),
+    response: Ok,
+  }),
+  stopStandingOrder: endpoint({
+    method: 'POST',
+    path: '/purchasing/standing-orders/:id/stop',
+    summary: 'Stop an order from repeating',
+    access: 'purchasing.order',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
   }),
   sendOrder: endpoint({
     method: 'POST',

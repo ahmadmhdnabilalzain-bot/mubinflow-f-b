@@ -67,7 +67,7 @@ export async function mailReady(ctx: Ctx): Promise<boolean> {
 /** What is needed to send, or null when nothing is connected. Only on the server that holds the account. */
 export async function openMail(
   ctx: Ctx,
-): Promise<{ sender: EmailSender; from: string; fromName: string } | null> {
+): Promise<{ sender: EmailSender; from: string; fromName: string; practice: boolean } | null> {
   const account = await mailAccount(ctx)
   if (!account || (account.provider === 'test' && !testMailAvailable(ctx))) return null
   const [token = ''] = await ctx.unseal(account.sealedToken ? [account.sealedToken] : [])
@@ -75,5 +75,6 @@ export async function openMail(
     sender: account.provider === 'test' ? testEmail : httpEmail({ url: account.url, token }),
     from: account.fromAddress,
     fromName: account.fromName,
+    practice: account.provider === 'test',
   }
 }

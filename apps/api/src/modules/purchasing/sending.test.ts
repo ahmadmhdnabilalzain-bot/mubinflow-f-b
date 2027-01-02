@@ -128,6 +128,48 @@ describe('sending an order by email', () => {
   })
 })
 
+/** Everything the database holds about the sends and the messages, as text. */
+const stored = () =>
+  t.as(company, async (ctx) =>
+    JSON.stringify([
+      await ctx.tx.selectFrom('purchasing.orderSend').selectAll().execute(),
+      await ctx.tx.selectFrom('inbox.message').selectAll().execute(),
+    ]),
+  )
+const keyIn = (text: string) => tokenIn(text).split('.')[1] ?? expect.fail('no key')
+
+describe('the secret in the link', () => {
+  it('is nowhere readable in the database, before or after an email leaves', async () => {
+    await useEmail()
+    await send('email')
+    const before = await stored()
+    await deliverOrderEmails(t.app.services)
+    const key = keyIn(testMail[0]?.text ?? '')
+    expect(before).not.toContain(key)
+    expect(await stored()).not.toContain(key)
+    await t.anonymous().call(api.supplierOrder, { params: { token: tokenIn(testMail[0]?.text ?? '') } })
+  })
+
+  it('is not in the inbox either, and still reaches the supplier by WhatsApp', async () => {
+    await company.owner.call(inboxApi.saveAccount, {
+      params: { branchId: company.branchId },
+      body: { channel: 'whatsapp', provider: 'test' },
+    })
+    await company.owner.call(api.saveSending, {
+      body: { provider: 'test', whatsappTemplate: 'supplier_order' },
+    })
+    await send('whatsapp')
+    await deliverOutbox(t.app.services)
+    const link = testOutbox[0]?.template?.values[3] ?? ''
+    expect(await stored()).not.toContain(keyIn(link))
+    await t.anonymous().call(api.supplierOrder, { params: { token: tokenIn(link) } })
+    // A message that holds a secret is not sent again from the inbox: sending the order again makes a new one.
+    const [thread] = (await company.owner.call(inboxApi.threads, { query: { show: 'all' } })).items
+    const conversation = await company.owner.call(inboxApi.thread, { params: { id: thread?.id ?? '' } })
+    expect(conversation.messages[0]?.body).toContain('/supplier-order/…')
+  })
+})
+
 describe('sending an order by WhatsApp', () => {
   it('goes through the inbox and takes its delivery state from there', async () => {
     await company.owner.call(inboxApi.saveAccount, {
