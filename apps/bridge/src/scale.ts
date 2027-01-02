@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { open } from 'node:fs/promises'
 import { promisify } from 'node:util'
+import { isPortAddress } from './address.ts'
 import { NotPrinted } from './printer.ts'
 import type { Connection } from './types.ts'
 
@@ -22,13 +23,14 @@ export function readWeight(line: string): number | null {
 }
 
 async function setUp(port: string): Promise<void> {
-  if (process.platform === 'win32')
-    await run('cmd', ['/c', 'mode', port, 'BAUD=9600', 'PARITY=n', 'DATA=8', 'STOP=1'])
+  // mode.com itself, never through cmd: a command line would read the address as commands.
+  if (process.platform === 'win32') await run('mode.com', [port, 'BAUD=9600', 'PARITY=n', 'DATA=8', 'STOP=1'])
   else await run('stty', [process.platform === 'darwin' ? '-f' : '-F', port, '9600', 'raw', '-echo'])
 }
 
 export async function weigh(connection: Connection, where: string): Promise<number> {
   if (connection === 'test') return 350
+  if (!isPortAddress(where)) throw new NotPrinted('This is not a port')
   await setUp(where).catch(() => {})
   const file = process.platform === 'win32' && /^COM\d+$/i.test(where) ? `\\\\.\\${where}` : where
   const handle = await open(file, 'r').catch((error: Error) => {

@@ -18,6 +18,8 @@ interface Session {
   selectBranch: (id: string) => void
   /** Checks a permission in the chosen branch. */
   can: (permission: Permission) => boolean
+  /** Holds it for what all branches share. */
+  canForAll: (permission: Permission) => boolean
 }
 const Context = createContext<Session | null>(null)
 
@@ -47,7 +49,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Session | null>(() => {
     if (!me || !branch) return null
     const held = new Set([...me.permissions, ...(me.branchPermissions[branch.id] ?? [])])
-    return { me, branch, selectBranch, can: (permission) => held.has(permission) }
+    const forAll = new Set(me.wholeCompany)
+    return {
+      me,
+      branch,
+      selectBranch,
+      can: (permission) => held.has(permission),
+      canForAll: (permission) => forAll.has(permission),
+    }
   }, [me, branch, selectBranch])
 
   if (value && branch?.id === currentBranchId())

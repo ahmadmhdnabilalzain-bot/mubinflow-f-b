@@ -2,6 +2,7 @@ import type { Allergen, GuestOrder, GuestState } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder } from '../../../guests/index.ts'
+import { getBranch } from '../../../identity/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
@@ -147,7 +148,8 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
   return {
     visit: at.over ? 'over' : 'open',
     mode,
-    blocked,
+    // Said before the guest chooses anything. What the table has already had can still be seen and paid.
+    blocked: (await getBranch(ctx)).status === 'active' ? blocked : 'branch_paused',
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
       data.place === 'table'

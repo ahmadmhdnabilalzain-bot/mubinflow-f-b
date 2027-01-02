@@ -284,6 +284,7 @@ function Visit({
       {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
       {state.mode === 'pay_only' && state.visit === 'open' && <Note>{x.t('pay_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
+      {state.blocked === 'branch_paused' && <Note>{x.t('blocked.branch_paused')}</Note>}
       {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
       {state.payBy && state.order && (
         <div role="status" className="grid gap-2 rounded-control bg-warn-soft p-3">

@@ -220,6 +220,14 @@ describe('ordering without staff', () => {
     })
   })
 
+  it('lets nobody flood the kitchen with the number of a regular', async () => {
+    await company.owner.call(guestOrderingApi.saveShop, { body: shop })
+    await regular(700)
+    const answers = []
+    for (let i = 0; i < 5; i++) answers.push(await code(order(await online(), number(700))))
+    expect(answers).toEqual(['ok', 'ok', 'ok', 'too_many_orders', 'too_many_orders'])
+  })
+
   it('never refuses because of the orders that staff accepted', async () => {
     await company.owner.call(guestOrderingApi.saveShop, { body: { ...shop, acceptFirst: true } })
     for (let i = 0; i < 90; i++) {

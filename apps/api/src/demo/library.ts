@@ -24,6 +24,8 @@ export async function takeFromLibrary(venue: DemoVenue): Promise<void> {
       sectionId: null,
       confirmed: true,
       recipes: true,
+      options: true,
+      groups: [],
       // Where it is unsure, the owner picked the first thing on the shelf that it could be.
       ingredients: ingredients.flatMap((i) =>
         i.match === 'unsure' ? [{ key: i.key, use: i.candidates[0]?.id ?? 'create' }] : [],

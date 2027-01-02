@@ -9,8 +9,9 @@ import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
+import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
-import type { Row } from '../infrastructure/mapping.ts'
+import { type Row, termsOf } from '../infrastructure/mapping.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import { loadRules } from './rules.ts'
@@ -86,6 +87,7 @@ export async function venue(ctx: PublicCtx, branchId: string): Promise<BookingVe
       maxParty: rules.onlineMaxParty,
       firstDate: first,
       lastDate: addDays(first, rules.maxDaysAhead),
+      deposits: rules.deposits,
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
     }
   })
@@ -124,8 +126,19 @@ export async function onlineTimes(
   return inBranch(ctx, companyId, branchId, (c) => freeTimes(c, query.date, query.partySize, ignore))
 }
 
+/** Cancelling now would cost the fee, so the booking may no longer be moved or shrunk away from it. */
+function feeIsDue(row: Row, now: Date): boolean {
+  const hours = termsOf(row)?.lateCancelHours
+  return (
+    row.noShowFeeFils > 0 &&
+    hours !== undefined &&
+    now.getTime() > Date.parse(row.startsAt) - hours * 3_600_000
+  )
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
+  const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
   return {
     branchId: row.branchId,
     at: row.startsAt,
@@ -135,7 +148,11 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     canChange:
       row.status === 'booked' && Date.parse(row.startsAt) - rules.noticeMinutes * MINUTE > ctx.now.getTime(),
     depositFils: row.depositFils,
+    depositPaidFils: paid,
+    canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
+    canMove: !feeIsDue(row, ctx.now),
+    lateCancelHours: row.noShowFeeFils > 0 ? (termsOf(row)?.lateCancelHours ?? null) : null,
   }
 }
 
@@ -203,7 +220,23 @@ async function onMine<T>(ctx: PublicCtx, link: string, work: (c: Ctx, row: Row) 
 }
 
 export async function myBooking(ctx: PublicCtx, token: string) {
-  return onMine(ctx, token, guestView)
+  return onMine(ctx, token, async (c, row) => {
+    // A guest coming back from the payment page: hear about it before answering.
+    await checkBookingPayments(c, row.id)
+    return guestView(c, row)
+  })
+}
+
+export async function myDeposit(ctx: PublicCtx, link: string) {
+  return onMine(ctx, link, async (c, row) => {
+    if (row.status !== 'booked') throw conflict('reservation_over', 'This reservation is over')
+    return payBookingDeposit(c, {
+      reservationId: row.id,
+      amountFils: row.depositFils,
+      returnPath: `/book/manage/${link}`,
+      language: row.language as 'en' | 'ar',
+    })
+  })
 }
 
 async function mustBeChangeable(ctx: Ctx, row: Row) {
@@ -225,6 +258,9 @@ export async function myChange(
       Date.parse(row.startsAt) === instant(input.date, minutesOnDay(rules, input.date, input.time)) &&
       slotsOn(rules, input.date).some((s) => s.time === input.time)
     if (!sameTime || row.partySize !== input.partySize) {
+      if (feeIsDue(row, c.now)) {
+        throw conflict('too_late_online', 'This booking can no longer be changed here. Please call us')
+      }
       await mustBeOffered(c, input.date, input.time, input.partySize, row.id)
       await change(c, row.id, input)
     }

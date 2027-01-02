@@ -9,6 +9,7 @@ import {
   sell,
   until,
 } from '../../../test/two-servers.ts'
+import { withCompany } from '../../platform/db.ts'
 
 let servers: Awaited<ReturnType<typeof createTwoServers>>
 beforeAll(async () => {
@@ -137,8 +138,8 @@ describe('random work on both servers while the cable comes and goes', () => {
     // The long job starts first and gets the lower transaction number, but writes the detail last.
     await cloud.as(company, async ({ tx }) => {
       await tx.updateTable('catalog.menu').set({ name: 'Long job' }).where('id', '=', menu.menuId).execute()
-      await cloud.as(company, (inner) =>
-        inner.tx
+      await withCompany(cloud.app.services.side, company.companyId, (other) =>
+        other
           .insertInto('catalog.item')
           .values({ ...row, id: itemId, brandId: menu.brandId, name: 'New', nameAr: 'جديد', priceFils: 1 })
           .execute(),

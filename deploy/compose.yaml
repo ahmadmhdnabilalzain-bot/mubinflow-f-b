@@ -58,8 +58,12 @@ services:
       # What the backup container reports; the app shows it to the owner.
       MF_STATUS_DIR: /status
       MF_PROXIES: ${MF_PROXIES:-}
+      # The certificate for phones, fetched from the cloud when it has a domain for venues.
+      MF_CERT_DIR: /certificates
+      MF_LAN_ADDRESS: ${MF_LAN_ADDRESS:-}
     volumes:
       - files:/data
+      - certificates-cloud:/certificates
       - ${MF_BACKUP_DIR:-./backups}/status:/status:ro
     ports: ["${MF_LISTEN:-80}:4000"]
     depends_on:
@@ -103,6 +107,16 @@ services:
     cap_add: [DAC_OVERRIDE]
     restart: unless-stopped
     command: [node, deploy/box/front-service.ts]
+    # The image's own check asks the app's port. This one asks the front door, and through it the app.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
     environment:
       MF_HTTPS_NAME: ${MF_HTTPS_NAME:-}
       MF_HTTPS_PROVIDER: ${MF_HTTPS_PROVIDER:-}
@@ -111,6 +125,7 @@ services:
     ports: ["${MF_HTTP_PORT:-80}:8080", "${MF_HTTPS_PORT:-443}:8443"]
     volumes:
       - certificates-venue:/state/certificates
+      - certificates-cloud:/cloud-certificate:ro
       - ${MF_BACKUP_DIR:-./backups}/status:/state/status
     depends_on:
       app: { condition: service_healthy }
@@ -135,4 +150,5 @@ volumes:
   files:
   certificates:
   certificates-venue:
+  certificates-cloud:
   copy-unused:

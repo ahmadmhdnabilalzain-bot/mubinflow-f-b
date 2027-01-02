@@ -13,9 +13,15 @@ export function nodeOf(release: string): string {
 
 const script = (release: string, name: string) => path.join(release, 'apps', 'api', 'src', name)
 
-export async function command(s: Settings, release: string, name: string, owner = false): Promise<string> {
+export async function command(
+  s: Settings,
+  release: string,
+  name: string,
+  owner = false,
+  args: readonly string[] = [],
+): Promise<string> {
   return must(
-    run(nodeOf(release), [script(release, 'cli.ts'), name], {
+    run(nodeOf(release), [script(release, 'cli.ts'), name, ...args], {
       env: appEnvironment(s, release, { owner }),
       cwd: release,
     }),

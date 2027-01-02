@@ -219,8 +219,7 @@
   "bill.company_name": "اسم الشركة",
   "bill.company_trn": "الرقم الضريبي",
   "bill.for": "إلى {name}",
-  "bill.trn": "الرقم الضريبي {trn}",
-  "bill.not_invoice": "حساب، وليس فاتورة ضريبية",
+  "bill.not_invoice": "حساب، وليس فاتورة ضريبية · فاتورة مبدئية · Pro-forma, not a tax invoice",
   "bill.copy": "نسخة",
   "bill.discount": "الخصم",
   "bill.service": "رسوم الخدمة",
@@ -666,5 +665,13 @@
   "practice.across": "تدريب",
   "practice.owner_told": "بعد بدء البيع يُبلَّغ المالك عند بدئه وبما تم خلاله.",
   "notice.practice_started": "بدأ {name} وضع التدريب في {where} حتى {until}.",
-  "notice.practice_ended": "انتهى تدريب {name} في {branch}. الطلبات التدريبية: {orders}، بمبلغ {total} درهم."
+  "notice.practice_ended": "انتهى تدريب {name} في {branch}. الطلبات التدريبية: {orders}، بمبلغ {total} درهم.",
+  "method.pass": "اشتراك مدفوع مسبقاً",
+  "guest.blocked": "لا تقدّم الخدمة: راجع المدير",
+  "errors.branch_paused": "هذا الفرع متوقف مؤقتاً ولا يبيع.",
+  "bill.company_address": "العنوان",
+  "bill.company_emirate": "الإمارة",
+  "bill.company_known": "شركات معروفة",
+  "bill.company_address_hint": "مطلوب للفواتير التي تتجاوز 10,000 درهم وللفوترة الإلكترونية.",
+  "errors.buyer_address_needed": "فاتورة الشركة التي تتجاوز 10,000 درهم تحتاج عنوان الشركة."
 }

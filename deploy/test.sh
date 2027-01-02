@@ -100,7 +100,13 @@ key=$(sed -n 's/^MF_SECRET_KEY=//p' .env)
 docker compose down -v >/dev/null 2>&1
 rm -f .env
 docker run --rm -v "$work:/work" postgres:16-bookworm rm -rf /work/backups
-./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install on the new computer'
+# The new computer has no internet: one file holds the program and the database, and nothing may be downloaded.
+docker save "$image" postgres:16-bookworm -o image.tar
+docker image rm "$image" postgres:16-bookworm >/dev/null || fail 'could not empty the computer of its programs'
+docker image inspect postgres:16-bookworm >/dev/null 2>&1 && fail 'the database program is still there'
+MF_PULL=never ./install.sh --address "$url" --port "$port" --image "$image" --copy "$work/usb" >/dev/null || fail 'install without internet'
+rm image.tar
+ok 'installs without internet from the one file'
 ./recover.sh "$work/usb" "$(printf 'a%.0s' $(seq 64))" >/dev/null 2>&1 && fail 'took a wrong recovery key'
 ./recover.sh "$work/usb" "$key" >/dev/null 2>recover.log || { cat recover.log >&2; fail 'recover'; }
 session=$(token)
@@ -133,4 +139,25 @@ docker save "$image-next" postgres:16-bookworm -o next.tar
 docker image rm "$image-next" >/dev/null 2>&1 || true
 [ -n "$(token)" ] || fail 'sign in after the update'
 ok 'updated, and the data is still there'
+echo 'https in a venue that works with a cloud'
+docker compose down -v >/dev/null 2>&1
+rm -f .env
+export MF_HTTPS_PORT=$((port + 1))
+./install.sh --address "$url" --port "$port" --image "$image" --cloud https://cloud.invalid >/dev/null || fail 'install with a cloud'
+curl -sS "$url/api/health" | has '"node":"venue"' || fail 'plain http stopped working'
+ok 'plain http goes on working through the front door'
+# What the app writes once the cloud has given it a certificate. Here one of our own stands in for it.
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 60 -subj /CN=v1.venues.example.com \
+  -addext subjectAltName=DNS:v1.venues.example.com -keyout k.pem -out c.pem 2>/dev/null
+pem() { awk '{printf "%s\\n", $0}' "$1"; }
+printf '{"name":"v1.venues.example.com","key":"%s","cert":"%s"}' "$(pem k.pem)" "$(pem c.pem)" |
+  docker compose exec -T app sh -c 'cat > /certificates/cloud-certificate.json' || fail 'the app cannot write certificates'
+for _ in $(seq 90); do
+  # Straight to the front door, also on a machine that sends https through a proxy.
+  answer=$(curl -sS --noproxy '*' --max-time 5 --cacert c.pem --resolve "v1.venues.example.com:$MF_HTTPS_PORT:127.0.0.1" \
+    "https://v1.venues.example.com:$MF_HTTPS_PORT/api/health" 2>/dev/null) && break
+  sleep 1
+done
+[[ ${answer:-} == *'"node":"venue"'* ]] || fail 'the front door did not take the certificate'
+ok 'phones get https as soon as the certificate is there'
 echo 'All good'

@@ -38,6 +38,10 @@ export interface PageRoute {
   group?: boolean
   /** Hides the page and its menu entry from people without it. */
   permission?: Permission
+  /** The whole page is about what all branches share: hidden from somebody who holds `permission` in one branch only. */
+  wholeCompany?: boolean
+  /** Some of the page changes what all branches share. Somebody with rights in one branch is told why it will not work. */
+  sharedEdit?: Permission
   /** Adds an entry to the side menu. The label is a text key such as "identity:people.title". */
   nav?: {
     group: NavGroup

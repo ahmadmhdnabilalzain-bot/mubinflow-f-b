@@ -247,6 +247,8 @@
   "shop.busy": "Our kitchen is busy. Please allow about {count} minutes.",
   "error.slot_full": "We are full at that time. The next free time is {at}; tap again to take it.",
   "status.unpaid": "Waiting for payment",
+  "blocked.branch_paused": "We are not taking orders at the moment. Please ask our staff.",
+  "error.branch_paused": "We are not taking orders at the moment.",
   "bill.page": "Your bill",
   "bill.paid_all": "This order is paid. Thank you.",
   "bill.cancelled": "This order was cancelled. Please call us if you already paid.",
@@ -259,5 +261,7 @@
   "error.location_needed": "Press “Use my location”, so that we can see we reach you.",
   "error.outside_area": "You are outside this delivery area.",
   "kiosk.counter": "You pay at the counter.",
-  "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid."
+  "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid.",
+  "photos": "Photos",
+  "photo_by": "Photo: {credit}"
 }

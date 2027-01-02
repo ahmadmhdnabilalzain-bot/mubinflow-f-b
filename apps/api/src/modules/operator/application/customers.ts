@@ -7,6 +7,7 @@ import type {
   PaymentInput,
   PlanPrice,
 } from '@mubinflow/contracts'
+import type { Database } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import type { Services } from '../../../platform/services.ts'
 import { createCompany, getCompany, listBranches, ownerOf } from '../../identity/index.ts'
@@ -147,25 +148,31 @@ export async function customer(staff: StaffCtx, id: string): Promise<CustomerDet
 export async function createCustomer(
   services: Services,
   input: NewCustomer,
+  /** services.side when the caller already holds a connection. */
+  pool: Database = services.db,
 ): Promise<{ id: string; branchId: string }> {
-  const { companyId, branchId } = await createCompany(services, {
-    companyName: input.companyName,
-    ownerName: input.ownerName,
-    email: input.email,
-    password: input.password,
-    language: input.language,
-    branch: {
-      name: input.branchName,
-      emirate: input.emirate,
-      zone: 'mainland',
-      venueTypes: [input.venueType],
-      insideHotel: false,
-      alcoholLicensed: false,
-      shishaLicensed: false,
-      closingHour: 5,
-      status: 'active',
+  const { companyId, branchId } = await createCompany(
+    services,
+    {
+      companyName: input.companyName,
+      ownerName: input.ownerName,
+      email: input.email,
+      password: input.password,
+      language: input.language,
+      branch: {
+        name: input.branchName,
+        emirate: input.emirate,
+        zone: 'mainland',
+        venueTypes: [input.venueType],
+        insideHotel: false,
+        alcoholLicensed: false,
+        shishaLicensed: false,
+        closingHour: 5,
+        status: 'active',
+      },
     },
-  })
+    pool,
+  )
   return { id: companyId, branchId }
 }
 
