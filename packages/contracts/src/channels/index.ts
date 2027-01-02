@@ -313,6 +313,7 @@ export const DifferenceKind = z.enum([
   'net_differs',
   'cancelled_charged',
   'paid_twice',
+  'listed_twice',
   'bank_differs',
 ])
 export type DifferenceKind = z.infer<typeof DifferenceKind>

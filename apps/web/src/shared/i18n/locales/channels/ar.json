@@ -196,6 +196,7 @@
   "diff.other_fee": "رسوم غير واردة في العقد",
   "diff.net_differs": "المدفوع أقل من مجموع البنود",
   "diff.cancelled_charged": "رسوم على طلب ملغى",
+  "diff.listed_twice": "ورد مرتين في هذا الملف: احتُسب مرة واحدة",
   "diff.paid_twice": "الطلب ظهر في كشف ثانٍ",
   "diff.bank_differs": "البنك استلم مبلغاً مختلفاً",
   "diff.state.open": "مفتوح",

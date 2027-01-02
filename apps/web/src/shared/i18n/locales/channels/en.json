@@ -196,6 +196,7 @@
   "diff.other_fee": "Charge not in the contract",
   "diff.net_differs": "Paid less than the lines add up to",
   "diff.cancelled_charged": "Charged for a cancelled order",
+  "diff.listed_twice": "Listed twice in this file: counted once",
   "diff.paid_twice": "Order on a second statement",
   "diff.bank_differs": "The bank received another amount",
   "diff.state.open": "Open",
