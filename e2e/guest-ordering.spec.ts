@@ -525,3 +525,18 @@ test('an answer lost on the way, and the page loaded anew, orders nothing twice'
   await expect(guest.getByRole('button', { name: /^See your order/ })).toHaveCount(0)
   expect(await dishes()).toBe(2)
 })
+
+test('a set meal says what it contains, and what each choice would add', async ({ page, browser }) => {
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  // The card in the menu: what is in it whatever is chosen. The main of this set is always the pizza.
+  await expect(dish(guest, 'Lunch set')).toContainText(/Contains: .*Milk/)
+  await dish(guest, 'Lunch set').click()
+  const line = dialog(guest).getByTestId('contains')
+  await expect(line).toContainText(/Contains: .*Gluten/)
+  await expect(line).toContainText(/Contains: .*Milk/)
+  await expect(dialog(guest).getByRole('button', { name: /^Latte/ })).toContainText('Contains: Milk')
+  await expect(dialog(guest).getByRole('button', { name: /^Mojito/ })).not.toContainText('Contains')
+  await expectGoodPage(guest)
+})
