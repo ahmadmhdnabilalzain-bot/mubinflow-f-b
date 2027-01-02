@@ -585,5 +585,12 @@
   "watch.were_late": "وصلت {late} من أصل {dated} توريدات بعد الموعد المطلوب.",
   "watch.had_refused": "اضطررنا إلى رفض بضاعة في {count} من بنود التوريد.",
   "watch.dearer": "ارتفعت أسعاركم بنسبة {percent}% في المتوسط.",
-  "watch.thanks": "هل يمكننا مناقشة ذلك؟ وشكراً."
+  "watch.thanks": "هل يمكننا مناقشة ذلك؟ وشكراً.",
+  "tonight.events": "تستهلك المناسبات المحجوزة {qty}.",
+  "tonight.season_more": "العطلة أو رمضان يزيدان {qty}.",
+  "tonight.season_less": "العطلة أو رمضان ينقصان {qty}.",
+  "tonight.ramadan": "رمضان",
+  "tonight.holidayPercent": "في العطل الرسمية يتغير الاستهلاك بنسبة (%)",
+  "tonight.ramadanPercent": "في رمضان يتغير الاستهلاك بنسبة (%)",
+  "tonight.percent_hint": "بالسالب إن كان أقل. 0 يبقيه كالمعتاد."
 }

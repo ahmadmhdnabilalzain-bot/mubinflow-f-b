@@ -17,7 +17,7 @@ import { getSupplier, listSuppliers } from './suppliers.ts'
 
 const SETTINGS_KEY = 'purchasing.settings'
 export const buyingSettings = (ctx: Ctx) =>
-  ctx.setting(SETTINGS_KEY, BuyingSettings, { approvalAboveFils: null, billAboveOrderPercent: null })
+  ctx.setting(SETTINGS_KEY, BuyingSettings, BuyingSettings.parse({ approvalAboveFils: null }))
 export async function saveBuyingSettings(ctx: Ctx, change: z.output<typeof BuyingSettingsChange>) {
   await ctx.lock('purchasing.settings')
   const before = await buyingSettings(ctx)
@@ -28,6 +28,8 @@ export async function saveBuyingSettings(ctx: Ctx, change: z.output<typeof Buyin
       change.billAboveOrderPercent === undefined
         ? before.billAboveOrderPercent
         : change.billAboveOrderPercent,
+    holidayPercent: change.holidayPercent ?? before.holidayPercent,
+    ramadanPercent: change.ramadanPercent ?? before.ramadanPercent,
   }
   await ctx.saveSetting(SETTINGS_KEY, next, null)
   await ctx.audit('purchasing.settings_saved', { details: next })

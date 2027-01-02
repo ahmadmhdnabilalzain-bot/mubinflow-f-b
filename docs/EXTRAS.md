@@ -39,7 +39,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E16 | Weight against recipe: which cook, shift or dish uses more meat than the recipe says | The biggest hidden loss | idea |
 | E17 | Count by walking: shelf order, voice or scale, only the twenty items that matter tonight | A count in ten minutes | building (supply-rest): built, not yet on main; a real scale and real speech never tried |
 | E18 | Supplier watch: short deliveries, late vans, prices creeping up, a score for each, with a ready message to the supplier | Stronger buying | building (supply-rest): built, not yet on main |
-| E19 | Order proposal that knows weather, Ramadan, holidays, bookings and events | Neither too much nor too little | idea |
+| E19 | Order proposal that knows weather, Ramadan, holidays, bookings and events | Neither too much nor too little | building (supply-rest): bookings, events, holidays and Ramadan; no weather |
 | E20 | Fridge alarm with money: what is inside, what it is worth, how long it holds, what to move first | Saves stock, proof for the inspector | idea |
 | E21 | Kitchen load balance: when grill is full, the guest's menu shows other dishes first and waits are longer there only | Calm service | idea |
 
