@@ -1,5 +1,5 @@
 import type { BodyOf, identityApi, Me } from '@mubinflow/contracts'
-import { reachesBranch } from '../../../platform/actor.ts'
+import { reachesBranch, runsTheOffice, TWO_STEP_SETTING } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { newTotpSecret, verifyTotp } from '../../../platform/crypto.ts'
 import { AppError } from '../../../platform/errors.ts'
@@ -10,7 +10,7 @@ const ok = { ok: true as const }
 export async function getMe(ctx: Ctx): Promise<Me> {
   const user = await ctx.tx
     .selectFrom('identity.appUser')
-    .select(['id', 'name', 'language', 'email'])
+    .select(['id', 'name', 'language', 'email', 'totpSecret'])
     .where('id', '=', ctx.actor.id)
     .executeTakeFirstOrThrow()
   const device = ctx.actor.deviceId
@@ -25,8 +25,11 @@ export async function getMe(ctx: Ctx): Promise<Me> {
   const inEach = [...ctx.actor.byBranch.values()]
     .flatMap((set) => [...set])
     .filter((p) => all.every((b) => ctx.actor.byBranch.get(b.id)?.has(p)))
+  const { totpSecret, ...about } = user
+  const suggest = !totpSecret && !ctx.actor.deviceId && runsTheOffice(ctx.actor)
   return {
-    user,
+    user: about,
+    twoStep: ctx.actor.data.twoStepDue ? ('required' as const) : suggest ? ('suggested' as const) : null,
     company: await getCompany(ctx),
     branches: device ? branches.filter((b) => b.id === device.branchId) : branches,
     brands: await listBrands(ctx),
@@ -36,6 +39,24 @@ export async function getMe(ctx: Ctx): Promise<Me> {
     device: device ?? null,
     node: ctx.services.config.nodeKind,
   }
+}
+
+export async function saveSecurity(ctx: Ctx, input: BodyOf<typeof identityApi.saveSecurity>) {
+  if (input.twoStepRequired) {
+    const me = await ctx.tx
+      .selectFrom('identity.appUser')
+      .select('totpSecret')
+      .where('id', '=', ctx.actor.id)
+      .executeTakeFirstOrThrow()
+    // Proof that it works, and that the person switching it on does not shut themselves out.
+    if (!me.totpSecret) {
+      throw new AppError(422, 'two_step_first', 'Set up two-step sign-in for yourself first')
+    }
+  }
+  await ctx.saveSetting(TWO_STEP_SETTING, input.twoStepRequired, null)
+  await ctx.audit('identity.security_changed', { entity: 'company', entityId: ctx.companyId, details: input })
+  await ctx.live('identity', { branchId: null })
+  return ok
 }
 
 export async function signOut(ctx: Ctx) {
@@ -93,6 +114,7 @@ export async function confirmTwoStep(ctx: Ctx, input: BodyOf<typeof identityApi.
     .set({ totpSecret: await ctx.seal(input.secret) })
     .where('id', '=', ctx.actor.id)
     .execute()
+  await ctx.live('identity', { branchId: null })
   await ctx.audit('identity.two_step_on', {
     entity: 'user',
     ...(ctx.actor.id ? { entityId: ctx.actor.id } : {}),

@@ -206,6 +206,9 @@ export function createImplement(
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
         if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
         // Before the input is looked at: somebody who may not do this learns nothing about what it takes.
+        if (permission && actor.data.twoStepDue) {
+          throw new AppError(403, 'two_step_required', 'Set up two-step sign-in first')
+        }
         if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
           throw forbidden(permission)
         const input = parseInput(endpoint, request)

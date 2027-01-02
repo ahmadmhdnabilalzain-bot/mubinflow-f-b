@@ -96,7 +96,8 @@ Decisions for the owner, and work for other packages.
 - The venue server holds the Company key, so it can read what is encrypted with it, including payment gateway keys.
 
 **Accounts**
-- Two-step sign-in is not required of owners and managers, although the architecture says it should be.
+- Two-step sign-in can be required for everybody with office rights (Settings, Company), and is off until somebody switches it
+  on. A lost phone then needs the same help as a lost password.
 - There is no password reset. An owner who forgets the password needs somebody with database access.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new

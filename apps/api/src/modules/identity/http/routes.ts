@@ -11,7 +11,7 @@ import {
   pinLogin,
   revokeDevice,
 } from '../application/devices.ts'
-import { confirmTwoStep, getMe, setLanguage, signOut, startTwoStep } from '../application/me.ts'
+import { confirmTwoStep, getMe, saveSecurity, setLanguage, signOut, startTwoStep } from '../application/me.ts'
 import { signIn } from '../application/sign-in.ts'
 import { signUp } from '../application/sign-up.ts'
 import { createUser, listRoles, listUsers, saveRole, updateUser } from '../application/users.ts'
@@ -28,6 +28,7 @@ export function identityRoutes(implement: Implement): void {
   implement(identityApi.confirmTwoStep, (ctx, { body }) => confirmTwoStep(ctx, body))
 
   implement(identityApi.updateCompany, (ctx, { body }) => updateCompany(ctx, body))
+  implement(identityApi.saveSecurity, (ctx, { body }) => saveSecurity(ctx, body))
   implement(identityApi.createBranch, (ctx, { body }) => createBranch(ctx, body))
   implement(identityApi.updateBranch, (ctx, { params, body }) => updateBranch(ctx, params.id, body))
   implement(identityApi.saveBrand, (ctx, { params, body }) => saveBrand(ctx, params.id, body))

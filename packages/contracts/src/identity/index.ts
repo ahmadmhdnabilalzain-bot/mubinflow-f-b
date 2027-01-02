@@ -96,6 +96,8 @@ export const Company = z.object({
   largeTaxpayer: z.boolean(),
   status: z.enum(['trial', 'active', 'suspended', 'closed']),
   setupCompletedAt: IsoDateTime.nullable(),
+  /** Owners, managers and others with office rights must use two-step sign-in. */
+  twoStepRequired: z.boolean(),
 })
 export type Company = z.infer<typeof Company>
 
@@ -112,6 +114,8 @@ export const Me = z.object({
   branchPermissions: z.record(Id, z.array(z.string())),
   device: z.object({ id: Id, name: z.string(), kind: z.string(), branchId: Id }).nullable(),
   node: z.enum(['cloud', 'venue']),
+  /** For somebody with office rights who has no two-step sign-in: must set it up, or should. */
+  twoStep: z.enum(['required', 'suggested']).nullable(),
 })
 export type Me = z.infer<typeof Me>
 
@@ -342,6 +346,15 @@ export const identityApi = {
     wholeCompany: true,
     body: CompanyInput,
     response: Company,
+  }),
+  saveSecurity: endpoint({
+    method: 'PUT',
+    path: '/identity/company/security',
+    summary: 'Require two-step sign-in for those who run the company',
+    access: 'identity.manage_company',
+    wholeCompany: true,
+    body: z.object({ twoStepRequired: z.boolean() }),
+    response: Ok,
   }),
   createBranch: endpoint({
     method: 'POST',
