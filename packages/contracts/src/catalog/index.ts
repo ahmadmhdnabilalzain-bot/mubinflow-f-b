@@ -293,7 +293,23 @@ export const catalogApi = {
     access: 'catalog.manage_menu',
     wholeCompany: true,
     body: z.object({ lang: MenuLanguage }),
-    response: z.object({ drafted: z.int() }),
+    /** With a language model the drafts come later: ask translationJob with the id. */
+    response: z.object({ drafted: z.int(), jobId: Id.optional() }),
+  }),
+  translationJob: endpoint({
+    method: 'GET',
+    path: '/catalog/translations/draft/:id',
+    summary: 'How far the drafting is',
+    access: 'catalog.manage_menu',
+    wholeCompany: true,
+    params: IdParams,
+    response: z.object({
+      status: z.enum(['waiting', 'working', 'done', 'failed']),
+      problem: z.string().nullable(),
+      drafted: z.int(),
+      /** Texts the answer left out, or that were not believable. */
+      refused: z.int(),
+    }),
   }),
   approveTranslations: endpoint({
     method: 'POST',

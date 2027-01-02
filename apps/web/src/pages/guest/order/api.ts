@@ -65,6 +65,7 @@ export const api = {
   menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
   send: (body: In<'send'>, key: string) => post<Out<'send'>>('/guest/orders', body, key),
+  allergies: (body: In<'allergies'>) => post<Out<'allergies'>>('/guest/allergies', body),
   checkOffer: (code: string) => post<Out<'checkOffer'>>('/guest/offer', { code }),
   tableCode: (code: string) => post<Out<'tableCode'>>('/guest/table-code', { code }),
   call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card') => post<Out<'call'>>('/guest/call', { kind }),

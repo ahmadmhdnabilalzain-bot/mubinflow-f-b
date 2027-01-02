@@ -2,3 +2,5 @@
 export { availability, book, cancel, change } from './application/booking.ts'
 export { bookedParties, guestsByDay } from './application/floor.ts'
 export { bookingPagePath, manageLink } from './application/public.ts'
+// For the connections page: where booking sites with their own interface stand.
+export { bookingSites } from './infrastructure/booking-sites.ts'

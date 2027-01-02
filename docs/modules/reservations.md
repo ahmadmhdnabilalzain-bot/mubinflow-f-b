@@ -90,3 +90,7 @@ Settings, Booking rules gives an `<iframe>` of `/book/<branch>`. Only that addre
 - A fee stays when staff cancel late; to waive it, give the fee's invoice back.
 - A real connection to Reserve with Google or a booking site (see above), telling a partner of changes made by staff, private events with quotations, a forecast of booking value, covers per waiter section.
 - Dragging tables on a real tablet and scanning a printed card with a phone were not tried.
+
+## Reserve with Google
+
+Google takes bookings only through approved partners (Actions Center). It is declared in `infrastructure/booking-sites.ts` and shown on the booking channels screen, with nothing to fill in. Nothing was built for it: the maker of the system has to be approved first.

@@ -119,7 +119,7 @@ export async function checkAddressAndName(address: string, resolve: Resolve = sy
 }
 
 export interface OutsideCall {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PUT'
   headers?: Record<string, string>
   body?: string | Buffer
   timeoutMs?: number

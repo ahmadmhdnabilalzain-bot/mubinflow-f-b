@@ -1,6 +1,7 @@
 import {
   APP_KEYS,
   type AppInput,
+  type ConnectorInfo,
   channelsApi,
   type DeliveryAppAccount,
   type DeliveryAppKey,
@@ -8,8 +9,9 @@ import {
 import { newId } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
+import { ConnectorFields } from '@/features/connectors/connector-fields'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Badge,
@@ -53,7 +55,7 @@ export function SetupTab() {
   )
   return (
     <QueryView query={apps}>
-      {({ apps, testAllowed }) => (
+      {({ apps, companies, testAllowed }) => (
         <div className="grid gap-4">
           {apps.length === 0 ? (
             <EmptyState title={t('none_apps')} body={t('none_apps_body')} action={add} />
@@ -72,11 +74,7 @@ export function SetupTab() {
                     key: 'mode',
                     header: t('setup.mode'),
                     cell: (a) =>
-                      a.archived ? (
-                        <Badge>{t('setup.archived')}</Badge>
-                      ) : (
-                        t(`setup.mode.${a.mode === 'test' ? 'test' : 'by_hand'}`)
-                      ),
+                      a.archived ? <Badge>{t('setup.archived')}</Badge> : t(`setup.mode.${a.mode}`),
                   },
                   {
                     key: 'test',
@@ -105,6 +103,7 @@ export function SetupTab() {
             <AppDialog
               app={editing === 'new' ? null : editing}
               testAllowed={testAllowed}
+              companies={companies}
               onClose={() => setEditing(null)}
             />
           )}
@@ -139,21 +138,27 @@ const basisPoints = (text: string) => Math.round(Number(text.replace(',', '.') |
 function AppDialog({
   app,
   testAllowed,
+  companies,
   onClose,
 }: {
   app: DeliveryAppAccount | null
   testAllowed: boolean
+  companies: ConnectorInfo[]
   onClose: () => void
 }) {
   const t = useT('channels')
   const format = useFormat()
   const toast = useToast()
   const errorText = useErrorText('channels')
+  const { lang } = useI18n()
   const [id] = useState(() => app?.id ?? newId())
   const from = app ?? START
   const [kind, setKind] = useState<DeliveryAppKey>(app?.app ?? 'talabat')
   const [name, setName] = useState(app?.name ?? NAMES.talabat)
   const [mode, setMode] = useState(app?.mode ?? 'by_hand')
+  const [connector, setConnector] = useState(app?.connector ?? 'deliverect')
+  const [fields, setFields] = useState(app?.values ?? {})
+  const through = companies.find((c) => c.id === connector)
   const [storeRef, setStoreRef] = useState(from.storeRef ?? '')
   // Not filled in for anybody: it is what their contract says.
   const [vatSeller, setVatSeller] = useState<'' | 'restaurant' | 'app'>(app?.vatSeller ?? '')
@@ -192,6 +197,7 @@ function AppDialog({
           app: kind,
           name,
           mode,
+          ...(mode === 'connected' ? { connector, fields } : {}),
           storeRef,
           vatSeller,
           appCompany: vatSeller === 'app' ? company : null,
@@ -211,7 +217,11 @@ function AppDialog({
       size="lg"
       title={app ? t('setup.edit', { name: app.name }) : t('add_app')}
       footer={
-        <Button disabled={!name.trim() || !vatSeller} busy={save.isPending} onClick={submit}>
+        <Button
+          disabled={!name.trim() || !vatSeller || (mode === 'connected' && Boolean(through?.partnerOnly))}
+          busy={save.isPending}
+          onClick={submit}
+        >
           {t('save')}
         </Button>
       }
@@ -230,18 +240,54 @@ function AppDialog({
         <TextField label={t('setup.name')} value={name} onChange={(e) => setName(e.target.value)} />
         <SelectField
           label={t('setup.mode')}
-          hint={t(
-            kind === 'noon' || kind === 'smiles' || kind === 'other'
-              ? 'setup.no_route'
-              : 'setup.not_connected',
+          hint={
+            mode === 'connected'
+              ? ''
+              : t(
+                  kind === 'noon' || kind === 'smiles' || kind === 'other'
+                    ? 'setup.no_route'
+                    : 'setup.not_connected',
+                )
+          }
+          value={mode}
+          onChange={(e) => setMode(e.target.value as DeliveryAppAccount['mode'])}
+          options={(['by_hand', 'connected', ...(testAllowed ? (['test'] as const) : [])] as const).map(
+            (m) => ({ value: m, label: t(`setup.mode.${m}`) }),
           )}
-          value={mode === 'test' ? 'test' : 'by_hand'}
-          onChange={(e) => setMode(e.target.value as 'by_hand' | 'test')}
-          options={(testAllowed ? (['by_hand', 'test'] as const) : (['by_hand'] as const)).map((m) => ({
-            value: m,
-            label: t(`setup.mode.${m}`),
-          }))}
         />
+        {mode === 'connected' && (
+          <div className="grid gap-3 sm:col-span-2">
+            <SelectField
+              label={t('setup.through')}
+              value={connector}
+              onChange={(e) => {
+                setConnector(e.target.value)
+                setFields(e.target.value === app?.connector ? app.values : {})
+              }}
+              options={companies.map((c) => ({ value: c.id, label: c.name[lang] }))}
+            />
+            {through?.partnerOnly ? (
+              <p className="text-sm text-ink-soft">{through.note?.[lang]}</p>
+            ) : (
+              through && (
+                <ConnectorFields
+                  company={through}
+                  values={fields}
+                  saved={connector === app?.connector ? app.saved : []}
+                  onChange={setFields}
+                />
+              )
+            )}
+            {app?.mode === 'connected' && app.webhookPath && (
+              <TextField
+                label={t('setup.webhook')}
+                readOnly
+                dir="ltr"
+                value={`${window.location.origin}${app.webhookPath}`}
+              />
+            )}
+          </div>
+        )}
         <TextField
           label={t('setup.store_ref')}
           value={storeRef}
