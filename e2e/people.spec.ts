@@ -474,6 +474,12 @@ test('the manager accepts suggested shifts, and nothing is planned before that',
     branchId: company.branchId,
   })
   await page.goto('/team/rota')
+  await expect(page.getByRole('button', { name: 'Suggest shifts' })).toBeEnabled()
+  // On a slow line the week on the screen is still the old one for a moment. Nothing may be planned into it.
+  await page.route('**/people/rota?**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000))
+    await route.continue()
+  })
   await page.getByRole('button', { name: 'Next week' }).click()
   await page.getByRole('button', { name: 'Suggest shifts' }).click()
   const panel = page.getByRole('dialog')
