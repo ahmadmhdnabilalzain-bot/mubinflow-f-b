@@ -23,6 +23,11 @@
 - One statement line matches one entry. A deposit that covers two separately recorded payouts cannot be matched to both.
 - A matched expense is cancelled only on confirmation, which opens the match.
 
+## Month end and reversals
+
+- The month is not ready until someone has said what was used and not billed yet (`accruals.ts`): booked on the month's last day against account 2030 and reversed on the next 1st, without VAT. The "Close the books" tab asks the same of the month its range ends in; the endpoint itself does not require it.
+- Every reversal goes through `reverse()`: an entry matched to the bank statement needs confirming and frees the line. Reversed entries and their reversals are offered to no statement line. Reversing an expense's entry cancels the expense.
+
 ## Customers who pay later
 
 - `ledger.house_account` and its charges, receipts and allocations. Payments calls `chargeHouseAccount` in the transaction that takes the money, under a lock, so the limit holds with two tills.

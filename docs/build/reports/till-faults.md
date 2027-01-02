@@ -154,3 +154,16 @@ Not covered: a guest picked at the counter (not the cup name) is still forgotten
 | audit 3, 9 (the rest) | The date fields of the ledger and venue-pack pages start on the business day | `trading-day.test.ts` |
 
 Audit 3 faults 10, 11, 25 and 26 are in stage-5 through commit `b0728db3`; audit 4 was run before it was joined.
+
+## Busy night at the till
+
+| Request | What changed | Proof |
+| --- | --- | --- |
+| The number of a split payment is lost on reload | Kept in the browser with the bill until the payment is done, like the line keys | `payment-number.test.ts` |
+| A price change reaches an open till | A basket begun before keeps the old price until the cashier has seen both and said so; sending and holding wait | `prices-told.test.ts`, `till-speed.spec.ts` two screens |
+| Speed for a cashier | This hour's sellers first (a switch), search by number and first letters in both languages, repeat the last round, a sale by keyboard or scanner. Taps and seconds are in `docs/modules/ordering.md` | `dish-search.test.ts`, `till-speed.spec.ts` |
+| A waiter's folded menu | Tables, Calls and Till stay above the scrolling list; Calls is a page with the number waiting | `waiter-menu.spec.ts` EN and AR, failed before |
+
+Fault of my own, found by the full browser run and fixed: typing anywhere on the order screen went to the dish search, so a scanned scale label no longer added its dish (`devices.spec.ts`, both label tests).
+
+"Bills" in the last request is the Till page, where bills wait for money. Seconds were measured by a script, so they show what the screens allow, not how fast a person is. No real scanner was used.

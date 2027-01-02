@@ -1,9 +1,10 @@
-import { catalogApi, floorApi, guestOrderingApi, type QrCard } from '@mubinflow/contracts'
+import { catalogApi, floorApi, guestOrderingApi, type QrCard, type TableCards } from '@mubinflow/contracts'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
-import { fileUrl, useApi } from '@/shared/api'
+import { CardWarning } from '@/features/ordering/card-warning.tsx'
+import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import ar from '@/shared/i18n/locales/floor/ar.json'
 import en from '@/shared/i18n/locales/floor/en.json'
@@ -22,6 +23,15 @@ type Size = keyof typeof SIZES
 export default function TableCardsPage() {
   const t = useT('floor')
   const cards = useApi(floorApi.qrCards)
+  // What each card may say follows the switches, so nothing is printed before they are known.
+  const offers = useApi(guestOrderingApi.tableCards)
+  const printed = useAction(guestOrderingApi.tableCardsPrinted, {
+    refreshes: [guestOrderingApi.tableCards],
+  })
+  const print = (chosen: readonly QrCard[]) => {
+    window.print()
+    printed.mutate({ body: { tableIds: chosen.map((c) => c.tableId) } })
+  }
   const [params] = useSearchParams()
   const [size, setSize] = useState<Size>('medium')
   const [picked, setPicked] = useState<string[] | null>(() =>
@@ -44,6 +54,7 @@ export default function TableCardsPage() {
                   </Link>
                 </div>
                 <p className="text-ink-soft">{t('print.help')}</p>
+                <CardWarning />
                 <div className="flex flex-wrap items-end gap-3">
                   <SelectField
                     label={t('print.size')}
@@ -59,9 +70,9 @@ export default function TableCardsPage() {
                   </Button>
                   <Button
                     size="lg"
-                    disabled={chosen.length === 0}
+                    disabled={chosen.length === 0 || !offers.data}
                     icon={<Printer className="size-5" aria-hidden />}
-                    onClick={() => window.print()}
+                    onClick={() => print(chosen)}
                   >
                     {t('print.button', { count: chosen.length })}
                   </Button>
@@ -76,7 +87,7 @@ export default function TableCardsPage() {
               {all.length === 0 ? (
                 <EmptyState title={t('print.empty')} body={t('setup.intro')} />
               ) : (
-                <Sheets cards={chosen} size={size} />
+                offers.data && <Sheets cards={chosen} size={size} offers={offers.data} />
               )}
             </>
           )
@@ -118,7 +129,7 @@ function NoInternet({ url, small }: { url: string; small: boolean }) {
   )
 }
 
-function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
+function Sheets({ cards, size, offers }: { cards: QrCard[]; size: Size; offers: TableCards }) {
   const t = useT('floor')
   const layout = SIZES[size]
   const perSheet = layout.columns * layout.rows
@@ -147,13 +158,23 @@ function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
           }}
         >
           {sheet.map((card) => (
-            <TableCard key={card.tableId} card={card} size={size} />
+            <TableCard
+              key={card.tableId}
+              card={card}
+              size={size}
+              says={words(offers.cards.find((o) => o.tableId === card.tableId))}
+            />
           ))}
         </div>
       ))}
     </section>
   )
 }
+
+/** The sentence of a card: no more than a phone at that table can do. */
+const words = (offer: { order: boolean; pay: boolean } | undefined) =>
+  offer?.order ? (offer.pay ? 'card.say' : 'card.say_order') : offer?.pay ? 'card.say_bill' : 'card.say_menu'
+type Words = ReturnType<typeof words>
 
 const fill = (text: string, name: string) => text.replace('{name}', name)
 
@@ -170,7 +191,7 @@ function CutMarks() {
 }
 
 /** One card, always in both languages: the guest decides which one to read. */
-function TableCard({ card, size }: { card: QrCard; size: Size }) {
+function TableCard({ card, size, says }: { card: QrCard; size: Size; says: Words }) {
   const { me, branch, can } = useSession()
   const guests = useApi(guestOrderingApi.getSettings, { enabled: can('ordering.setup') })
   const venueUrl = guests.data?.venueUrl
@@ -225,7 +246,7 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
             {fill(ar[`card.${card.kind}`], card.name)}
           </span>
         </p>
-        {small && <Say />}
+        {small && <Say says={says} />}
       </div>
       <svg
         viewBox={`0 0 ${modules} ${modules}`}
@@ -238,20 +259,20 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
         <rect width={modules} height={modules} fill="#fff" />
         <path d={path} fill="#000" />
       </svg>
-      {!small && <Say large={size === 'large'} />}
+      {!small && <Say says={says} large={size === 'large'} />}
       {venueUrl && <NoInternet url={onVenueWifi(venueUrl, card.url)} small={small} />}
     </article>
   )
 }
 
-function Say({ large = false }: { large?: boolean }) {
+function Say({ says, large = false }: { says: Words; large?: boolean }) {
   return (
     <div className={large ? 'text-[12pt]' : 'text-[8.5pt]'}>
       <p lang="en" dir="ltr">
-        {en['card.say']}
+        {en[says]}
       </p>
       <p lang="ar" dir="rtl">
-        {ar['card.say']}
+        {ar[says]}
       </p>
     </div>
   )

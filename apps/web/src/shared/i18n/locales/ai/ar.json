@@ -43,5 +43,6 @@
   "errors.too_long": "المحتوى كثير دفعة واحدة. أرسله على أجزاء",
   "errors.nothing_read": "لم يُعثر على أطباق. جرّب صورة أوضح",
   "errors.failed": "لم ينجح الأمر. حاول مجدداً",
-  "purpose.note_translate": "رسائل الفريق المترجمة"
+  "purpose.note_translate": "رسائل الفريق المترجمة",
+  "purpose.help_answer": "أسئلة المساعدة"
 }

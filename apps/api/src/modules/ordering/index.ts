@@ -1,6 +1,5 @@
 // Keeps promotion discounts in step with what is on each order.
-import { describeApprovals } from '../identity/index.ts'
-import { approvalSubject } from './application/approval-subjects.ts'
+import { describeOrderingApprovals } from './application/approval-subjects.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
@@ -24,9 +23,15 @@ import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 export {
+  type AheadAllows,
   type AheadOrderInput,
+  ageOfChoice,
+  aheadIdSeen,
   aheadMenu,
   aheadOrder,
+  aheadTiming,
+  aheadWaitsForId,
+  dropAheadLines,
   moveAheadOrder,
   payAheadOrder,
   placeAheadOrder,
@@ -43,6 +48,7 @@ export {
   orderProgress,
   placeAppOrder,
 } from './application/app-orders.ts'
+export { checkStake, orderStake } from './application/approval-subjects.ts'
 export { countAwaitingPayment } from './application/awaiting.ts'
 export {
   applyPayment,
@@ -53,6 +59,7 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
+export { payOrderBy } from './application/expiry.ts'
 export {
   coversByDay,
   type ExportedOrder,
@@ -107,7 +114,7 @@ export { leaveOffGuestMenus } from './infrastructure/guest-exclusions.ts'
 export { type MapService, setMapService } from './infrastructure/maps.ts'
 export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from './infrastructure/receipts.ts'
 
-describeApprovals(approvalSubject)
+describeOrderingApprovals()
 
 export const orderingModule: AppModule = {
   name: 'ordering',
