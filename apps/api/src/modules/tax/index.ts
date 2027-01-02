@@ -1,9 +1,56 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, on } from '../../platform/module.ts'
+import {
+  queueCreditNote,
+  queueInvoice,
+  receiveEInvoices,
+  sendDueEInvoices,
+} from './application/einvoicing.ts'
+import {
+  noteCashPayment,
+  purchaseFromBill,
+  purchaseFromCredit,
+  purchaseFromExpense,
+} from './application/purchases.ts'
+import { taxRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from tax. */
+export { issueCreditNote } from './application/credit-note.ts'
+export { creditNoteReceipt, markPrinted, receiptDocument } from './application/documents.ts'
+export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts'
 export { feeProfile } from './application/fee-profile.ts'
 export { issueInvoice } from './application/issue-invoice.ts'
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
+export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
 
-export const taxModule: AppModule = { name: 'tax' }
+export const taxModule: AppModule = {
+  name: 'tax',
+  routes: taxRoutes,
+  handlers: [
+    on('tax.invoice_issued', 'tax.queue_einvoice', queueInvoice),
+    on('tax.credit_note_issued', 'tax.queue_einvoice_credit', queueCreditNote),
+    on('purchasing.bill_posted', 'tax.purchase_from_bill', purchaseFromBill),
+    on('purchasing.supplier_credit_posted', 'tax.purchase_from_credit', purchaseFromCredit),
+    on('ledger.expense_recorded', 'tax.purchase_from_expense', purchaseFromExpense),
+    on('ledger.supplier_paid', 'tax.cash_paid_to_supplier', noteCashPayment),
+  ],
+  schedules: [
+    {
+      name: 'tax.send_einvoices',
+      every: { minutes: 1 },
+      // Only the cloud talks to the provider: a venue queues, and the row travels up.
+      each: 'company',
+      run: async (ctx) => {
+        await sendDueEInvoices(ctx)
+      },
+    },
+    {
+      name: 'tax.receive_einvoices',
+      every: { hour: true },
+      each: 'company',
+      run: async (ctx) => {
+        await receiveEInvoices(ctx)
+      },
+    },
+  ],
+}

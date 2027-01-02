@@ -584,11 +584,15 @@ export async function approvePayroll(ctx: Ctx, id: string, seenNetFils: number) 
     .execute()
   const branches = new Map<string | null, number>()
   let tipsFils = 0
+  let advancesRepaidFils = 0
+  let employeePensionFils = 0
+  const sumOf = (items: unknown, kind: string) =>
+    (items as PayItem[]).filter((i) => i.kind === kind).reduce((sum, i) => sum + i.amountFils, 0)
   for (const line of lines) {
     branches.set(line.costBranchId, (branches.get(line.costBranchId) ?? 0) + line.grossFils)
-    tipsFils += (line.earnings as PayItem[])
-      .filter((i) => i.kind === 'tips')
-      .reduce((sum, i) => sum + i.amountFils, 0)
+    tipsFils += sumOf(line.earnings, 'tips')
+    advancesRepaidFils += sumOf(line.deductions, 'advance')
+    employeePensionFils += sumOf(line.deductions, 'pension')
   }
   await ctx.emit('people.payroll_approved', {
     payrollId: id,
@@ -601,6 +605,8 @@ export async function approvePayroll(ctx: Ctx, id: string, seenNetFils: number) 
     byBranch: [...branches].map(([branchId, grossFils]) => ({ branchId, grossFils })),
     dueOn: row.dueOn,
     tipsFils,
+    advancesRepaidFils,
+    employeePensionFils,
   })
   await ctx.audit('people.payroll_approved', {
     entity: 'payroll',

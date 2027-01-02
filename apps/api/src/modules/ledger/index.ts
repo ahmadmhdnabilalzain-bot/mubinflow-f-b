@@ -1,4 +1,40 @@
-import type { AppModule } from '../../platform/module.ts'
+import { type AppModule, on } from '../../platform/module.ts'
+import { warnLowCash } from './application/forecast.ts'
+import * as h from './application/handlers.ts'
+import { recognise } from './application/recurring.ts'
+import { today } from './application/reports.ts'
+import { ledgerRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ledger. */
-export const ledgerModule: AppModule = { name: 'ledger' }
+export const ledgerModule: AppModule = {
+  name: 'ledger',
+  routes: ledgerRoutes,
+  handlers: [
+    on('tax.invoice_issued', 'ledger.invoice', h.onInvoice),
+    on('tax.credit_note_issued', 'ledger.credit_note', h.onCreditNote),
+    on('payments.captured', 'ledger.payment', h.onCaptured),
+    on('payments.refunded', 'ledger.refund', h.onRefunded),
+    on('payments.cash_moved', 'ledger.cash_moved', h.onCashMoved),
+    on('payments.shift_closed', 'ledger.shift_closed', h.onShiftClosed),
+    on('payments.settled', 'ledger.settlement', h.onSettlement),
+    on('stock.sale_costed', 'ledger.sale_cost', h.onSaleCost),
+    on('stock.value_changed', 'ledger.stock_value', h.onStockValue),
+    on('purchasing.goods_received', 'ledger.goods_received', h.onGoods),
+    on('purchasing.bill_posted', 'ledger.bill', h.onBill),
+    on('purchasing.supplier_credit_posted', 'ledger.supplier_credit', h.onSupplierCredit),
+    on('people.payroll_approved', 'ledger.payroll', h.onPayroll),
+    on('people.payroll_paid', 'ledger.payroll_paid', h.onPayrollPaid),
+    on('people.advance_paid', 'ledger.advance', h.onAdvance),
+    on('guests.points_changed', 'ledger.points', h.onPoints),
+  ],
+  schedules: [
+    {
+      name: 'ledger.repeating_costs',
+      every: { day: '00:05' },
+      // Bookkeeping of the whole company: the cloud's work, as twice-booked rent would be.
+      each: 'company',
+      run: async (ctx) => recognise(ctx, await today(ctx)),
+    },
+    { name: 'ledger.cash_warning', every: { day: '07:00' }, each: 'company', run: warnLowCash },
+  ],
+}

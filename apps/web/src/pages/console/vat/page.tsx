@@ -1,0 +1,224 @@
+import { taxApi, type VatBox, type VatDocument, type VatReturn } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { downloadText } from '@/features/tax/download'
+import { call, useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Badge,
+  Button,
+  Dialog,
+  ExportButton,
+  PageHeader,
+  PrintButton,
+  QueryView,
+  Stat,
+  Table,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+/** The last calendar quarter that is over. The dates can be changed to match the certificate. */
+function lastQuarter(today: string) {
+  const year = Number(today.slice(0, 4))
+  const quarter = Math.floor((Number(today.slice(5, 7)) - 1) / 3)
+  const start = new Date(Date.UTC(year, quarter * 3 - 3, 1))
+  const end = new Date(Date.UTC(year, quarter * 3, 0))
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) }
+}
+
+export default function VatPage() {
+  const t = useT('tax')
+  const [period, setPeriod] = useState(() => lastQuarter(localDate(new Date())))
+  const query = useApi(taxApi.vatReturn, { query: period, live: ['tax'], keepPrevious: true })
+  return (
+    <>
+      <PageHeader title={t('vat.title')} intro={t('vat.intro')} actions={<PrintButton />} />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:w-1/2" data-no-print>
+        <TextField
+          label={t('from')}
+          type="date"
+          value={period.from}
+          onChange={(e) => e.target.value && setPeriod({ ...period, from: e.target.value })}
+        />
+        <TextField
+          label={t('to')}
+          type="date"
+          value={period.to}
+          onChange={(e) => e.target.value && setPeriod({ ...period, to: e.target.value })}
+        />
+      </div>
+      <QueryView query={query}>{(data) => <Return data={data} />}</QueryView>
+    </>
+  )
+}
+
+function Return({ data }: { data: VatReturn }) {
+  const t = useT('tax')
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('tax')
+  const { can } = useSession()
+  const [box, setBox] = useState<VatBox | null>(null)
+  const [filing, setFiling] = useState(false)
+  const [reference, setReference] = useState('')
+  const [busy, setBusy] = useState(false)
+  const file = useAction(taxApi.fileVatReturn, {
+    refreshes: [taxApi.vatReturn],
+    onDone: () => {
+      setFiling(false)
+      toast('done', t('vat.filed_done'))
+    },
+  })
+  const net = data.boxes.find((b) => b.box === '14')?.vatFils ?? 0
+  const audit = async () => {
+    setBusy(true)
+    try {
+      const result = await call(taxApi.auditFile, { query: { from: data.from, to: data.to } })
+      downloadText(result.fileName, result.content)
+    } catch (error) {
+      toast('error', errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const documentColumns = [
+    { header: t('vat.box'), value: (d: VatDocument) => d.box },
+    { header: t('invoices.number'), value: (d: VatDocument) => d.number },
+    { header: t('invoices.date'), value: (d: VatDocument) => d.date, kind: 'date' as const },
+    { header: t('vat.party'), value: (d: VatDocument) => d.party },
+    { header: t('vat.amount'), value: (d: VatDocument) => d.amountFils, kind: 'money' as const },
+    { header: t('invoices.vat'), value: (d: VatDocument) => d.vatFils, kind: 'money' as const },
+  ]
+  const late = new Set(data.documents.filter((d) => d.late).map((d) => d.sourceId)).size
+  const shown = data.documents.filter((d) => d.box === box)
+  return (
+    <>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        <Stat
+          label={t(net >= 0 ? 'vat.to_pay' : 'vat.to_get_back')}
+          value={format.money(Math.abs(net))}
+          note={t('vat.due_on', { date: format.date(data.dueOn) })}
+        />
+        <Stat
+          label={t('vat.status')}
+          value={data.filed ? t('vat.filed') : t('vat.not_filed')}
+          {...(data.filed
+            ? { note: `${format.date(data.filed.at)} ${data.filed.reference ?? ''}` }
+            : { note: t('vat.portal') })}
+        />
+      </div>
+      {!data.filed && late > 0 && (
+        <p role="status" className="mb-4 rounded-card border border-line bg-surface p-3">
+          <Badge tone="warn">{t('vat.late_included', { count: late })}</Badge>
+        </p>
+      )}
+      {(data.arrivedAfterFiling ?? 0) > 0 && (
+        <p role="status" className="mb-4 rounded-card border border-line bg-surface p-3">
+          <Badge tone="warn">{t('vat.arrived_after', { count: data.arrivedAfterFiling ?? 0 })}</Badge>
+        </p>
+      )}
+      <div className="mb-4 flex flex-wrap gap-2" data-no-print>
+        <ExportButton
+          fileName={`vat-${data.from}-${data.to}`}
+          columns={documentColumns}
+          rows={data.documents}
+        />
+        {can('tax.file_returns') && (
+          <>
+            <Button variant="secondary" busy={busy} onClick={audit}>
+              {t('vat.audit_file')}
+            </Button>
+            {!data.filed && <Button onClick={() => setFiling(true)}>{t('vat.file')}</Button>}
+          </>
+        )}
+      </div>
+      <Table
+        caption={t('vat.title')}
+        rows={data.boxes}
+        rowKey={(b) => b.box}
+        onOpen={(b) => setBox(b.box)}
+        columns={[
+          {
+            key: 'box',
+            header: t('vat.box'),
+            cell: (b) => (
+              <span>
+                <span className="me-2 font-semibold">
+                  <bdi dir="ltr">{b.box}</bdi>
+                </span>
+                {t(`vat.box_${b.box}`)}
+                {b.adjustmentFils !== 0 && (
+                  <span className="ms-2">
+                    <Badge tone="warn">{t('vat.has_late')}</Badge>
+                  </span>
+                )}
+              </span>
+            ),
+          },
+          { key: 'amount', header: t('vat.amount'), align: 'end', cell: (b) => format.amount(b.amountFils) },
+          { key: 'vat', header: t('invoices.vat'), align: 'end', cell: (b) => format.amount(b.vatFils) },
+        ]}
+      />
+      <p className="mt-3 text-sm text-ink-soft">{t('vat.note')}</p>
+      {box && (
+        <Dialog open onClose={() => setBox(null)} kind="panel" title={`${box} ${t(`vat.box_${box}`)}`}>
+          {shown.length === 0 ? (
+            <p className="text-ink-soft">{t('vat.no_documents')}</p>
+          ) : (
+            <ul className="divide-y divide-line">
+              {shown.map((d) => (
+                <li key={`${d.sourceType}:${d.sourceId}`} className="grid gap-1 py-3">
+                  <span className="flex justify-between gap-3">
+                    <span>
+                      {t(`vat.source_${d.sourceType}`)} <span dir="ltr">{d.number}</span>
+                    </span>
+                    <span className="num">{format.money(d.amountFils)}</span>
+                  </span>
+                  <span className="flex justify-between gap-3 text-sm text-ink-soft">
+                    <span>
+                      {format.date(d.date)} {d.party}
+                    </span>
+                    <span className="num">
+                      {t('invoices.vat')} {format.amount(d.vatFils)}
+                    </span>
+                  </span>
+                  {d.late && <Badge tone="warn">{t('vat.late')}</Badge>}
+                  {d.blockedCash && <Badge tone="warn">{t('vat.blocked_cash')}</Badge>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Dialog>
+      )}
+      {filing && (
+        <Dialog
+          open
+          onClose={() => setFiling(false)}
+          title={t('vat.file_title')}
+          description={t('vat.file_body')}
+          footer={
+            <Button
+              busy={file.isPending}
+              onClick={() =>
+                file.mutate({ body: { from: data.from, to: data.to, reference: reference || null } })
+              }
+            >
+              {t('vat.file')}
+            </Button>
+          }
+        >
+          <TextField
+            label={t('vat.reference')}
+            value={reference}
+            onChange={(e) => setReference(e.target.value)}
+            error={file.error ? errorText(file.error) : undefined}
+          />
+        </Dialog>
+      )}
+    </>
+  )
+}

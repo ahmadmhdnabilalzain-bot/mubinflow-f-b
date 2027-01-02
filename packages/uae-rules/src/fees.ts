@@ -13,6 +13,8 @@ export interface FeeRule extends Dated {
   fileByDay?: number
   /** The owner has to confirm with the authority before it is charged. */
   ask: boolean
+  /** No rate was confirmed anywhere: the page must not fill one in. rateBp only records what was reported. */
+  noDefault?: boolean
 }
 
 /** Municipality and tourism fees on food and drinks. Details: docs/research/01, section 3. */
@@ -61,13 +63,14 @@ export const FEE_RULES: readonly FeeRule[] = [
     source: 'Sharjah Municipality hotel revenue guidelines',
     confidence: 'official',
   },
-  ...(['AJM', 'FUJ'] as const).map(
+  ...(['AJM', 'FUJ', 'UAQ'] as const).map(
     (emirate): FeeRule => ({
       key: `${emirate.toLowerCase()}_tourism_fee`,
       emirate,
       appliesTo: 'hotel',
-      rateBp: 1000,
+      rateBp: emirate === 'UAQ' ? 0 : 1000,
       ask: true,
+      noDefault: true,
       validFrom: '2014-01-01',
       source: 'Press and hotel rate pages only',
       confidence: 'unclear',

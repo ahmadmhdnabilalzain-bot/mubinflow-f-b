@@ -1,0 +1,88 @@
+import { type Permission, taxApi } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+import { forbidden } from '../../../platform/errors.ts'
+import type { Implement } from '../../../platform/http.ts'
+import { auditFile } from '../application/audit-file.ts'
+import { issueCreditNote } from '../application/credit-note.ts'
+import {
+  creditNoteReceipt,
+  getInvoice,
+  listInvoices,
+  markPrinted,
+  receiptDocument,
+} from '../application/documents.ts'
+import {
+  incomingEInvoices,
+  listEInvoices,
+  readiness,
+  receiveEInvoices,
+  retryEInvoice,
+  saveEInvoiceSettings,
+} from '../application/einvoicing.ts'
+import { feeSettings, saveFeeSettings } from '../application/fee-settings.ts'
+import { feeStatement } from '../application/fee-statement.ts'
+import { reissueInvoice } from '../application/reissue.ts'
+import { fileVatReturn, listVatReturns, vatReturn } from '../application/vat-return.ts'
+
+/** Returns of the whole company are not for someone who may only see one branch. */
+function wholeCompany(ctx: Ctx, permission: Permission): void {
+  if (ctx.actor.kind !== 'system' && !ctx.actor.everywhere.has(permission)) throw forbidden(permission)
+}
+
+export function taxRoutes(implement: Implement): void {
+  implement(taxApi.listInvoices, (ctx, { query }) => listInvoices(ctx, query))
+  implement(taxApi.getInvoice, (ctx, { params }) => getInvoice(ctx, params.id))
+  implement(taxApi.createCreditNote, (ctx, { body }) => issueCreditNote(ctx, body))
+  implement(taxApi.reissueInvoice, (ctx, { params, body }) => reissueInvoice(ctx, params.id, body.buyer))
+  implement(taxApi.invoiceDocument, (ctx, { params }) => receiptDocument(ctx, params.id))
+  implement(taxApi.creditNotePrint, (ctx, { params }) => creditNoteReceipt(ctx, params.id))
+  implement(taxApi.markPrinted, async (ctx, { params }) => {
+    await markPrinted(ctx, params.id)
+    return { ok: true as const }
+  })
+  implement(taxApi.feeSettings, (ctx) => feeSettings(ctx))
+  implement(taxApi.saveFeeSettings, (ctx, { body }) => saveFeeSettings(ctx, body))
+  implement(taxApi.feeStatement, (ctx, { query }) => feeStatement(ctx, query.month))
+
+  implement(taxApi.vatReturn, (ctx, { query }) => {
+    wholeCompany(ctx, 'tax.view')
+    return vatReturn(ctx, query)
+  })
+  implement(taxApi.listVatReturns, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return listVatReturns(ctx)
+  })
+  implement(taxApi.fileVatReturn, (ctx, { body }) => {
+    wholeCompany(ctx, 'tax.file_returns')
+    return fileVatReturn(ctx, body)
+  })
+  implement(taxApi.auditFile, (ctx, { query }) => {
+    wholeCompany(ctx, 'tax.file_returns')
+    return auditFile(ctx, query)
+  })
+
+  implement(taxApi.readiness, (ctx) => {
+    wholeCompany(ctx, 'tax.view')
+    return readiness(ctx)
+  })
+  implement(taxApi.saveEInvoiceSettings, (ctx, { body }) => {
+    wholeCompany(ctx, 'tax.manage_einvoicing')
+    return saveEInvoiceSettings(ctx, body)
+  })
+  implement(taxApi.listEInvoices, (ctx, { query }) => {
+    wholeCompany(ctx, 'tax.manage_einvoicing')
+    return listEInvoices(ctx, query)
+  })
+  implement(taxApi.retryEInvoice, (ctx, { params }) => {
+    wholeCompany(ctx, 'tax.manage_einvoicing')
+    return retryEInvoice(ctx, params.id)
+  })
+  implement(taxApi.listIncoming, (ctx) => {
+    wholeCompany(ctx, 'tax.manage_einvoicing')
+    return incomingEInvoices(ctx)
+  })
+  implement(taxApi.checkIncoming, async (ctx) => {
+    wholeCompany(ctx, 'tax.manage_einvoicing')
+    return { received: await receiveEInvoices(ctx) }
+  })
+}

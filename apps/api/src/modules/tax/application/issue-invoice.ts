@@ -1,17 +1,28 @@
 import { type InvoiceDocument, Sale, type SaleInput } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
+import { SIMPLIFIED_INVOICE_LIMIT } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { taxDocument } from '../domain/totals.ts'
+import type { Seller } from '../infrastructure/rows.ts'
 import { nextDocumentNumber } from './number-series.ts'
 
 /**
  * Turns a settled check into its legal document, in the same transaction that closes the check.
  * Payments must cover the total exactly: change is given before, tips are kept apart.
  */
-export async function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceDocument> {
+export function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceDocument> {
+  return writeInvoice(ctx, input, null)
+}
+
+/** replaces: the invoice this one corrects, which has just been credited in full. */
+export async function writeInvoice(
+  ctx: Ctx,
+  input: SaleInput,
+  replaces: { invoiceId: string; supplyDate: string } | null,
+): Promise<InvoiceDocument> {
   const sale = Sale.parse(input)
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
   const { lines, totals, vatBreakdown } = taxDocument(sale.lines, sale.feeProfile, sale.roundingFils)
@@ -19,6 +30,11 @@ export async function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceD
   if (paid !== totals.totalFils) {
     throw invalid('payment_mismatch', `Paid ${paid} fils for a bill of ${totals.totalFils} fils`)
   }
+  // A registered buyer above the limit must get a full invoice, which needs their address.
+  if (sale.buyer?.trn && !sale.buyer.address && totals.totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils) {
+    throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
+  }
+  const today = businessDay(ctx.now, branch.closingHour)
   const { lines: _lines, roundingFils: _rounding, ...about } = sale
   const document: InvoiceDocument = {
     ...about,
@@ -26,12 +42,13 @@ export async function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceD
     number: await nextDocumentNumber(ctx, 'invoice'),
     kind: !company.trn ? 'receipt' : sale.buyer ? 'full' : 'simplified',
     branchId: branch.id,
-    businessDay: businessDay(ctx.now, branch.closingHour),
+    businessDay: today,
     issuedAt: ctx.now.toISOString(),
     lines,
     totals,
+    replacesInvoiceId: replaces?.invoiceId ?? null,
   }
-  const seller = {
+  const seller: Seller = {
     name: company.name,
     legalName: company.legalName,
     legalNameAr: company.legalNameAr,
@@ -51,6 +68,7 @@ export async function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceD
       ...columns,
       ...t,
       companyId: ctx.companyId,
+      supplyDate: replaces?.supplyDate ?? today,
       buyer: buyer ? json(buyer) : null,
       seller: json(seller),
       feeProfile: json(feeProfile),
@@ -72,5 +90,6 @@ export async function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceD
     )
     .execute()
   await ctx.emit('tax.invoice_issued', document)
+  await ctx.live('tax', { id: document.id })
   return document
 }
