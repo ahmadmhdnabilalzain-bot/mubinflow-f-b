@@ -10,6 +10,7 @@ import type { Endpoint } from '@mubinflow/contracts'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { modules } from './modules.ts'
+import { compressJson } from './platform/compress.ts'
 import type { Config } from './platform/config.ts'
 import { createDatabase, withSystem } from './platform/db.ts'
 import { AppError } from './platform/errors.ts'
@@ -139,6 +140,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   })
   await http.register(
     async (api) => {
+      compressJson(api)
       platformRoutes(api, services)
       const implement = createImplement(api, services, registry)
       for (const module of modules) {

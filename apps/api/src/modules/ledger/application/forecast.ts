@@ -33,7 +33,8 @@ async function vatDue(ctx: Ctx, today: string, settings: LedgerSettings): Promis
     const { rows } = await sql<{ net: number }>`
       select coalesce(sum(l.credit_fils - l.debit_fils), 0)::bigint as net
         from ledger.line l join ledger.account a on a.id = l.account_id join ledger.entry e on e.id = l.entry_id
-       where a.key in ('vat_output', 'vat_input') and l.date between ${from}::date and ${to}::date
+       where l.company_id = ${ctx.companyId} and a.key in ('vat_output', 'vat_input')
+         and l.date between ${from}::date and ${to}::date
          and e.source_type not in ('manual', 'bank_line')`.execute(ctx.tx)
     return rows[0]?.net ?? 0
   }
@@ -78,6 +79,7 @@ async function wagesDue(ctx: Ctx, today: string): Promise<DatedAmount[]> {
     .innerJoin('ledger.line as l', 'l.entryId', 'e.id')
     .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
     .select(['e.spreadFrom', 'l.creditFils'])
+    .where('e.companyId', '=', ctx.companyId)
     .where('e.sourceType', '=', 'payroll')
     .where('a.key', '=', 'wages_payable')
     .orderBy('e.spreadFrom', 'desc')
@@ -102,7 +104,7 @@ async function salesByWeekday(ctx: Ctx, today: string): Promise<number[]> {
   const { rows } = await sql<{ date: string; fils: number }>`
     select l.date, sum(l.debit_fils - l.credit_fils)::bigint as fils
       from ledger.line l join ledger.account a on a.id = l.account_id join ledger.entry e on e.id = l.entry_id
-     where e.source_type in ('payment', 'refund')
+     where l.company_id = ${ctx.companyId} and e.source_type in ('payment', 'refund')
        and (a.money or a.key in ('card_clearing', 'online_clearing', 'aggregator_receivable'))
        and l.date >= ${from}::date and l.date < ${today}::date
      group by l.date`.execute(ctx.tx)

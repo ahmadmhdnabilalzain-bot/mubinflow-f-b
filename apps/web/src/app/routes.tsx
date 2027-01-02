@@ -1,17 +1,12 @@
 import { featureOfPage } from '@mubinflow/contracts'
 import { type ComponentType, lazy, type ReactNode, Suspense } from 'react'
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
+import { createBrowserRouter, matchPath, Navigate, type RouteObject } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { fitsVenue, type PageRoute } from '@/shared/lib/route'
 import { EmptyState, LinkButton, Loading } from '@/shared/ui'
-import { ConsoleLayout } from './layouts/console-layout.tsx'
-import { OperatorLayout } from './layouts/operator-layout.tsx'
-import { PosLayout } from './layouts/pos-layout.tsx'
-import { PrintLayout } from './layouts/print-layout.tsx'
-import { PublicLayout } from './layouts/public-layout.tsx'
 
 const files = import.meta.glob<PageRoute>('../pages/**/route.ts', { eager: true, import: 'default' })
 export const pageRoutes: PageRoute[] = Object.values(files)
@@ -96,12 +91,24 @@ function NotFound() {
   )
 }
 
+/** The frame around the pages of one area, fetched when a page of that area is first opened. */
+function area(name: PageRoute['area'], layout: () => Promise<ComponentType>): RouteObject {
+  return { lazy: { Component: layout }, HydrateFallback: Loading, children: inArea(name) }
+}
+
+// The frame and the page of the address opened are fetched side by side, not one after the other.
+pageRoutes
+  .find((route) => matchPath(`/${route.path}`, location.pathname))
+  ?.page()
+  // A failure shows when the page is rendered, which asks again.
+  .catch(() => undefined)
+
 export const router = createBrowserRouter([
-  { element: <ConsoleLayout />, children: inArea('console') },
-  { element: <PosLayout />, children: inArea('pos') },
-  { element: <PrintLayout />, children: inArea('print') },
-  { element: <PublicLayout />, children: inArea('public') },
+  area('console', async () => (await import('./layouts/console-layout.tsx')).ConsoleLayout),
+  area('pos', async () => (await import('./layouts/pos-layout.tsx')).PosLayout),
+  area('print', async () => (await import('./layouts/print-layout.tsx')).PrintLayout),
+  area('public', async () => (await import('./layouts/public-layout.tsx')).PublicLayout),
   ...inArea('guest'),
-  { element: <OperatorLayout />, children: inArea('operator') },
+  area('operator', async () => (await import('./layouts/operator-layout.tsx')).OperatorLayout),
   { path: '*', element: <NotFound /> },
 ])

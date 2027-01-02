@@ -58,7 +58,7 @@ async function openDay(ctx: Ctx, staffId: string) {
 async function mayBeElsewhere(ctx: Ctx, staff: StaffRow): Promise<boolean> {
   const others = staff.branchIds.filter((b) => b !== ctx.branch)
   if (others.length === 0) return false
-  if (await followsCloud(ctx.services)) return true
+  if (await followsCloud(ctx.services, ctx.tx)) return true
   return (await listBranches(ctx)).some((b) => others.includes(b.id) && b.runMode !== 'cloud')
 }
 
@@ -395,7 +395,7 @@ export async function requestCorrection(ctx: Ctx, input: CorrectionInput) {
   const planned = (await shiftsOf(ctx, input.day, input.day)).find((s) => s.staffId === me.id)
   let branchId = recorded?.branchId ?? planned?.branchId ?? me.homeBranchId ?? me.branchIds[0]
   // A venue server writes for its own branch only.
-  if (await followsCloud(ctx.services)) {
+  if (await followsCloud(ctx.services, ctx.tx)) {
     const mine = []
     for (const id of [branchId, ...me.branchIds]) {
       if (id && (await runsThisBranch(ctx.inBranch(id)))) mine.push(id)

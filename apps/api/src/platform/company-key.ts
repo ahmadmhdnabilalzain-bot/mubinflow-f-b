@@ -35,7 +35,7 @@ export async function storeCompanyKey(
 export async function companyKey(tx: Tx, services: Services, companyId: string): Promise<Buffer> {
   const known = await load(tx, services, companyId)
   if (known) return known
-  if (await followsCloud(services)) throw new Error('This server did not receive the key of the company')
+  if (await followsCloud(services, tx)) throw new Error('This server did not receive the key of the company')
   await storeCompanyKey(tx, services, companyId, randomBytes(32))
   // Somebody else may have been faster. What is stored counts.
   const stored = await load(tx, services, companyId)
