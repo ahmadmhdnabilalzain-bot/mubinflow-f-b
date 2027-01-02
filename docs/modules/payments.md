@@ -25,6 +25,13 @@
 
 - A payment link for a bill or a deposit also offers the venue's ways of paying later (Tabby, Tamara, Aani) where they are connected.
 
+## Plan months that are due (7.12.13)
+
+- Off until switched on (`/pos/subscriptions`, Asking for renewal), with the venue's grace days (usually 5).
+- The guest's own page (`/meal-plan/<token>`) is the payment link. It is sent three days before the month ends, again on the last day and halfway through the grace; daily job `payments.plan_months`.
+- Past the grace, a plan that was asked for waits (it is not one of the guest's pauses) and only paying takes it up again. Nothing is sent where the venue has no message channel, and then nothing is stopped either.
+- The money buys the next month's pass, booked as at the till, at the branch that sold the latest month. Paid at the till while the guest was paying, the online money goes back by itself.
+
 ## Treat a friend
 
 - A guest picks dishes on `/treat/<branch>`, is told the last day it can be used, pays, and sends the link. The friend sees a four-character code; staff take the money off the bill as a deposit (its line reads "Treat CODE · name · dishes").

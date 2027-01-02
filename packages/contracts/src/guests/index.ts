@@ -706,6 +706,10 @@ export const GuestSubscription = z.object({
   usesLeft: z.int(),
   /** The next month can be paid now. */
   due: z.boolean(),
+  /** Since when it waits for its money, the grace days being over. */
+  unpaidSince: IsoDate.nullable().optional(),
+  /** Messages sent about the month that is ending. */
+  reminded: z.int().optional(),
 })
 export type GuestSubscription = z.infer<typeof GuestSubscription>
 export const MySubscription = z.object({
@@ -716,8 +720,18 @@ export const MySubscription = z.object({
   status: SubscriptionStatus,
   periodEnd: IsoDate,
   usesLeft: z.int(),
+  /** It waits for its money: paying the next month is the way on. */
+  unpaid: z.boolean().optional(),
 })
 export type MySubscription = z.infer<typeof MySubscription>
+
+export const RenewalRules = z.object({
+  /** The guest is sent their own link when a month is due, and reminded twice. */
+  send: z.boolean(),
+  /** Days after the month's end before the plan waits for its money. */
+  graceDays: z.int().min(0).max(30),
+})
+export type RenewalRules = z.infer<typeof RenewalRules>
 
 export const PauseRules = z.object({
   /** A pause lasts at least this many days before it can be taken up again. */
@@ -1331,6 +1345,22 @@ export const guestsApi = {
     wholeCompany: true,
     params: IdParams,
     body: MealPlanInput,
+    response: Ok,
+  }),
+  renewalRules: endpoint({
+    method: 'GET',
+    path: '/guests/renewal-rules',
+    summary: 'Whether a due plan month is asked for by itself, and how long it may stay unpaid',
+    access: 'payments.take',
+    response: RenewalRules,
+  }),
+  saveRenewalRules: endpoint({
+    method: 'PUT',
+    path: '/guests/renewal-rules',
+    summary: 'Change how a due plan month is asked for',
+    access: 'guests.credit',
+    wholeCompany: true,
+    body: RenewalRules,
     response: Ok,
   }),
   pauseRules: endpoint({

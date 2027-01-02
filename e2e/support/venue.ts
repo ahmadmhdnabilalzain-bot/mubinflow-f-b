@@ -53,6 +53,20 @@ export async function dropBuyerAddress(
   }
 }
 
+/** As if the plan had been bought weeks ago: its month ends on the given day. */
+export async function endPlanMonth(company: { companyId: string; branchId: string }, periodEnd: string) {
+  const app = await buildApp(
+    loadConfig({ ...process.env, MF_DATABASE_URL: DATABASE, MF_LOG_LEVEL: 'silent' }),
+  )
+  try {
+    await runAs(app.services, { ...company, actor: SYSTEM_ACTOR }, (ctx) =>
+      ctx.tx.updateTable('guests.subscription').set({ periodEnd }).execute(),
+    )
+  } finally {
+    await app.close()
+  }
+}
+
 export async function stockVenue(company: { companyId: string; branchId: string }, url = DATABASE) {
   const app = await buildApp(loadConfig({ ...process.env, MF_DATABASE_URL: url, MF_LOG_LEVEL: 'silent' }))
   const direct = {

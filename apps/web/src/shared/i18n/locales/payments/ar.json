@@ -852,5 +852,20 @@
   "deposit.use_other_title": "استخدام عربون طرف آخر؟",
   "deposit.use_other": "استُلم هذا العربون من {name} وليس لهذه الفاتورة. استخدمه هنا فقط إذا كان صاحبه يدفع هذه الفاتورة.",
   "deposit.use_it": "استخدم عربونه",
-  "deposit.none_found": "لا يوجد عربون بهذا الاسم"
+  "deposit.none_found": "لا يوجد عربون بهذا الاسم",
+  "errors.subscription_unpaid": "الاشتراك بانتظار الدفع: ادفع الشهر القادم للمتابعة",
+  "meal.unpaid": "غير مدفوع",
+  "meal.not_paid": "لم يدفعوا بعد",
+  "meal.ended": "نهاية الشهر",
+  "meal.asked": "الرسائل المرسلة",
+  "meal.owes_zero": "ينتهي الشهر {date} · لم تُرسل رسائل",
+  "meal.owes_one": "ينتهي الشهر {date} · رسالة واحدة",
+  "meal.owes_two": "ينتهي الشهر {date} · رسالتان",
+  "meal.owes_few": "ينتهي الشهر {date} · {count} رسائل",
+  "meal.owes_many": "ينتهي الشهر {date} · {count} رسالة",
+  "meal.owes_other": "ينتهي الشهر {date} · {count} رسالة",
+  "meal.renewal_rules": "طلب التجديد",
+  "meal.renewal_intro": "عند قرب انتهاء الشهر يصل الضيف رابطه الخاص لدفعه، ثم تذكيران. لا تُحفظ أي بطاقة ولا يُخصم شيء تلقائياً.",
+  "meal.renewal_send": "إرسال الرابط والتذكيرات",
+  "meal.grace_days": "عدد الأيام بعد انتهاء الشهر قبل إيقاف الاشتراك"
 }

@@ -91,6 +91,8 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/pay-links',
   // A treat for a friend and a group's order, on the venue's own pages.
   '/public/treats',
+  // A guest pays the next month of their own plan.
+  '/public/meal-plans',
   '/public/rounds',
   // The venue's own front door for guests. What a plan leaves out is not offered on it.
   '/public-page',

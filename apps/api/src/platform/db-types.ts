@@ -2351,6 +2351,9 @@ export interface GuestsSubscription {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  lapsedOn: string | null
+  reminded: Generated<number>
+  remindedFor: string | null
 }
 
 export interface GuestsSubscriptionPause {
@@ -5406,6 +5409,20 @@ export interface PaymentsPayment {
   linkId: string | null
   cardScheme: string | null
   cardArea: string | null
+}
+
+export interface PaymentsPlanRenewal {
+  id: string
+  companyId: string
+  branchId: string
+  subscriptionId: string
+  afterDay: string
+  amountFils: number
+  paymentId: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface PaymentsReceipt {
@@ -9037,6 +9054,7 @@ export interface DB {
   'payments.owedRefund': PaymentsOwedRefund
   'payments.payLink': PaymentsPayLink
   'payments.payment': PaymentsPayment
+  'payments.planRenewal': PaymentsPlanRenewal
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
   'payments.reopenedInvoice': PaymentsReopenedInvoice

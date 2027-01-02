@@ -1624,6 +1624,36 @@ export const paymentsApi = {
     query: z.object({ payment: Id.optional() }),
     response: PayLinkPage,
   }),
+  /** A plan month paid by the guest from their own page. */
+  publicPlanDue: endpoint({
+    method: 'GET',
+    path: '/public/meal-plans/:token',
+    summary: 'Whether a plan month can be paid online now',
+    access: 'public',
+    limit: { max: 240, minutes: 10 },
+    secret: true,
+    params: z.object({ token: z.string().min(10).max(60) }),
+    query: z.object({ payment: Id.optional() }),
+    response: z.object({
+      priceFils: z.int(),
+      due: z.boolean(),
+      /** Online payment is set up at the branch that sold it. */
+      online: z.boolean(),
+      confirming: z.boolean(),
+      /** Paid another way meanwhile: this money is on its way back. */
+      returned: z.boolean().optional(),
+    }),
+  }),
+  publicPlanPay: endpoint({
+    method: 'POST',
+    path: '/public/meal-plans/:token/pay',
+    summary: 'Pay the next month of a plan',
+    access: 'public',
+    limit: { max: 20, minutes: 10 },
+    params: z.object({ token: z.string().min(10).max(60) }),
+    body: z.object({ language: Language }),
+    response: z.object({ payUrl: z.string() }),
+  }),
   publicPayLinkPay: endpoint({
     method: 'POST',
     path: '/public/pay-links/:token/pay',

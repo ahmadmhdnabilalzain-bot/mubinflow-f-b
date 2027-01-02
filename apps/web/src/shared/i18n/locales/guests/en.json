@@ -838,5 +838,10 @@
   "audit.family_changed": "Changed a family card",
   "audit.family_removed": "Removed a family card",
   "errors.family_consent_needed": "Information about a child is kept only if the parent agrees",
-  "errors.child_age": "A family card is for children under 18"
+  "errors.child_age": "A family card is for children under 18",
+  "meal.status_unpaid": "Waiting for payment",
+  "meal.pay_next": "Pay next month: {amount}",
+  "meal.confirming": "Checking your payment",
+  "meal.paid_twice": "This month was paid already, so this payment is being sent back the way you paid.",
+  "errors.subscription_unpaid": "It waits for its money: pay the next month to go on"
 }

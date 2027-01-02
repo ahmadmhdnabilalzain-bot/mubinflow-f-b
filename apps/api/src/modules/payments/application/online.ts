@@ -20,6 +20,7 @@ import { linkKey } from './address-key.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, QR_REFERENCE, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
+import { sendBackSecondMonth } from './plan-return.ts'
 import { sendBackSurplus } from './surplus.ts'
 
 /** The smallest card payment we send to a company. */
@@ -343,7 +344,8 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
       return
     }
     await received(own, await noteCard(own, attempt, news.card))
-    return sendBackSurplus(own, attempt.id)
+    await sendBackSurplus(own, attempt.id)
+    return sendBackSecondMonth(own, attempt.id)
   }
   if (news.state === 'failed') {
     if (attempt.state !== 'failed') await finish(own, attempt, 'failed')

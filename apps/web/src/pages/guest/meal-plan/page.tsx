@@ -1,8 +1,8 @@
-import { guestsApi } from '@mubinflow/contracts'
-import { useParams } from 'react-router'
+import { guestsApi, paymentsApi } from '@mubinflow/contracts'
+import { useParams, useSearchParams } from 'react-router'
 import { GuestPage } from '@/features/guests/guest-chrome'
 import { useAction, useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { AddToWallet, Button, QueryView, useErrorText } from '@/shared/ui'
 
@@ -29,14 +29,19 @@ export default function MealPlanPage() {
             <h1 className="text-2xl font-semibold">{name({ name: s.plan, nameAr: s.planAr })}</h1>
             <p>{s.name}</p>
             <p className="text-lg font-semibold">{t('meal.uses_left', { count: s.usesLeft })}</p>
-            <p>{t(`meal.status_${s.status}`, { date: format.date(s.periodEnd) })}</p>
+            <p>
+              {s.unpaid
+                ? t('meal.status_unpaid')
+                : t(`meal.status_${s.status}`, { date: format.date(s.periodEnd) })}
+            </p>
+            <PayNextMonth token={token} />
             {s.status !== 'ended' && <AddToWallet links={wallet.data} file="pass" />}
             {s.status === 'active' && (
               <Button size="lg" variant="secondary" busy={change.isPending} onClick={() => act('pause')}>
                 {t('meal.pause')}
               </Button>
             )}
-            {s.status === 'paused' && (
+            {s.status === 'paused' && !s.unpaid && (
               <Button size="lg" busy={change.isPending} onClick={() => act('resume')}>
                 {t('meal.resume')}
               </Button>
@@ -55,5 +60,47 @@ export default function MealPlanPage() {
         )}
       </QueryView>
     </GuestPage>
+  )
+}
+
+/** The next month, paid from the guest's own phone when it is due. */
+function PayNextMonth({ token }: { token: string }) {
+  const t = useT('guests')
+  const format = useFormat()
+  const errorText = useErrorText('guests')
+  const { lang } = useI18n()
+  const payment = useSearchParams()[0].get('payment') ?? undefined
+  const due = useApi(paymentsApi.publicPlanDue, {
+    params: { token },
+    query: payment ? { payment } : {},
+    ...(payment ? { every: 3_000 } : {}),
+  })
+  const pay = useAction(paymentsApi.publicPlanPay)
+  const s = due.data
+  if (!s) return null
+  return (
+    <>
+      {s.confirming && <p role="status">{t('meal.confirming')}</p>}
+      {s.returned && <p role="status">{t('meal.paid_twice')}</p>}
+      {s.due && s.online && !s.confirming && (
+        <Button
+          size="lg"
+          busy={pay.isPending}
+          onClick={() =>
+            pay.mutate(
+              { params: { token }, body: { language: lang } },
+              { onSuccess: (r) => window.location.assign(r.payUrl) },
+            )
+          }
+        >
+          {t('meal.pay_next', { amount: format.money(s.priceFils) })}
+        </Button>
+      )}
+      {pay.error && (
+        <p className="text-danger" role="alert">
+          {errorText(pay.error)}
+        </p>
+      )}
+    </>
   )
 }

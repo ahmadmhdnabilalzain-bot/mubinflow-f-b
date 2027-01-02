@@ -20,18 +20,25 @@ import {
   ChipGroup,
   Dialog,
   EmptyState,
+  ExportButton,
   MoneyField,
+  PrintButton,
   QueryView,
   ScreenBody,
   SelectField,
   TextField,
+  Toggle,
   useErrorText,
   useToast,
 } from '@/shared/ui'
 
 type Method = 'cash' | 'card' | 'bank_transfer'
 type Open =
-  { what: 'new' } | { what: 'plan' } | { what: 'rules' } | { what: 'renew' | 'link'; row: GuestSubscription }
+  | { what: 'new' }
+  | { what: 'plan' }
+  | { what: 'rules' }
+  | { what: 'renewal' }
+  | { what: 'renew' | 'link'; row: GuestSubscription }
 
 const refreshes = [guestsApi.subscriptions, guestsApi.mealPlans, paymentsApi.till]
 
@@ -64,10 +71,16 @@ export default function SubscriptionsPage() {
                 {t('meal.pause_rules')}
               </Button>
             )}
+            {can('guests.credit') && (
+              <Button size="lg" variant="quiet" onClick={() => setOpen({ what: 'renewal' })}>
+                {t('meal.renewal_rules')}
+              </Button>
+            )}
             <Button size="lg" onClick={() => setOpen({ what: 'new' })}>
               {t('meal.new')}
             </Button>
           </div>
+          <NotPaid rows={(list.data ?? []).filter((r) => r.due || r.unpaidSince)} />
           <QueryView query={list}>
             {(rows) =>
               rows.length === 0 ? (
@@ -83,7 +96,11 @@ export default function SubscriptionsPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h2 className="text-lg font-semibold">{row.guestName}</h2>
                         {row.due && <Badge tone="warn">{t('meal.due')}</Badge>}
-                        {row.status !== 'active' && <Badge>{t(`meal.status_${row.status}`)}</Badge>}
+                        {row.unpaidSince ? (
+                          <Badge tone="warn">{t('meal.unpaid')}</Badge>
+                        ) : (
+                          row.status !== 'active' && <Badge>{t(`meal.status_${row.status}`)}</Badge>
+                        )}
                       </div>
                       <p>
                         {name({ name: row.plan, nameAr: row.planAr })} ·{' '}
@@ -103,7 +120,7 @@ export default function SubscriptionsPage() {
                             {t('meal.pause')}
                           </Button>
                         )}
-                        {row.status === 'paused' && (
+                        {row.status === 'paused' && !row.unpaidSince && (
                           <Button size="lg" variant="secondary" onClick={() => act(row.id, 'resume')}>
                             {t('meal.resume')}
                           </Button>
@@ -129,6 +146,7 @@ export default function SubscriptionsPage() {
       {open?.what === 'renew' && <Renew row={open.row} onClose={close} />}
       {open?.what === 'plan' && <PlanForm onClose={close} />}
       {open?.what === 'rules' && <PauseRulesForm onClose={close} />}
+      {open?.what === 'renewal' && <RenewalRulesForm onClose={close} />}
       {open?.what === 'link' && <Link row={open.row} onClose={close} />}
     </div>
   )
@@ -383,6 +401,98 @@ function Link({ row, onClose }: { row: GuestSubscription; onClose: () => void })
         <a className="break-all text-sm underline" dir="ltr" href={url}>
           {url}
         </a>
+      </div>
+    </Dialog>
+  )
+}
+
+/** Who owes a month, on one list that can be taken on paper or into a sheet. */
+function NotPaid({ rows }: { rows: GuestSubscription[] }) {
+  const t = useT('payments')
+  const name = useLocalName()
+  const format = useFormat()
+  if (rows.length === 0) return null
+  return (
+    <section
+      className="grid gap-2 rounded-card border border-line bg-surface p-4"
+      aria-label={t('meal.not_paid')}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{t('meal.not_paid')}</h2>
+        <div className="flex gap-2">
+          <ExportButton
+            fileName={t('meal.not_paid')}
+            rows={rows}
+            columns={[
+              { header: t('meal.guest'), value: (r) => r.guestName },
+              { header: t('meal.plan'), value: (r) => name({ name: r.plan, nameAr: r.planAr }) },
+              { header: t('meal.price'), kind: 'money' as const, value: (r) => r.priceFils },
+              { header: t('meal.ended'), value: (r) => r.periodEnd },
+              { header: t('meal.asked'), value: (r) => r.reminded ?? 0 },
+            ]}
+          />
+          <PrintButton />
+        </div>
+      </div>
+      <ul className="grid gap-1">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-wrap justify-between gap-2">
+            <span>{r.guestName}</span>
+            <span className="text-ink-soft">
+              {t('meal.owes', {
+                date: format.date(r.periodEnd),
+                count: r.reminded ?? 0,
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function RenewalRulesForm({ onClose }: { onClose: () => void }) {
+  const t = useT('payments')
+  const failed = useFailed()
+  const saved = useApi(guestsApi.renewalRules)
+  const [typed, setTyped] = useState<{ send?: boolean; graceDays?: string }>({})
+  const save = useAction(guestsApi.saveRenewalRules, {
+    refreshes: [guestsApi.renewalRules],
+    onDone: onClose,
+  })
+  const send = typed.send ?? saved.data?.send ?? false
+  const graceDays = typed.graceDays ?? String(saved.data?.graceDays ?? '')
+  return (
+    <Dialog
+      open
+      size="sm"
+      onClose={onClose}
+      title={t('meal.renewal_rules')}
+      footer={
+        <Button
+          size="lg"
+          busy={save.isPending}
+          disabled={graceDays === ''}
+          onClick={() => save.mutate({ body: { send, graceDays: Math.min(30, Number(graceDays)) } }, failed)}
+        >
+          {t('meal.save_rules')}
+        </Button>
+      }
+    >
+      <div className="grid gap-3">
+        <p className="text-ink-soft">{t('meal.renewal_intro')}</p>
+        <Toggle
+          label={t('meal.renewal_send')}
+          checked={send}
+          onChange={(v) => setTyped({ ...typed, send: v })}
+        />
+        <TextField
+          label={t('meal.grace_days')}
+          value={graceDays}
+          dir="ltr"
+          inputMode="numeric"
+          onChange={(e) => setTyped({ ...typed, graceDays: e.target.value.replace(/\D/g, '').slice(0, 2) })}
+        />
       </div>
     </Dialog>
   )

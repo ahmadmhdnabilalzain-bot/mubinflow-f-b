@@ -39,6 +39,7 @@ import { printMoneyReport, printValueReceipt } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
+import { payPlan, planDue } from '../application/plan-renewal.ts'
 import { printed, receipt, sales } from '../application/receipts.ts'
 import { refund, refundDeposit, refundPreview, refundValue, refundView } from '../application/refunds.ts'
 import { giveBackExcess, reopen, settle } from '../application/reopen.ts'
@@ -158,6 +159,8 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.showCode, (ctx, { params, body }) => showCode(ctx, params.id, body.phone))
   implement(treatsApi.settings, (ctx) => treatSettings(ctx))
   implement(treatsApi.save, (ctx, { body }) => saveTreatSettings(ctx, body))
+  implement.public(api.publicPlanDue, (ctx, { params, query }) => planDue(ctx, params.token, query.payment))
+  implement.public(api.publicPlanPay, (ctx, { params, body }) => payPlan(ctx, params.token, body.language))
   implement.public(treatsApi.page, (ctx, { params }) => treatPage(ctx, params.branchId))
   implement.public(treatsApi.buy, (ctx, { params, body }) => buyTreat(ctx, params.branchId, body))
   implement.public(treatsApi.bought, (ctx, { params }) => treatBought(ctx, params.branchId, params.id))

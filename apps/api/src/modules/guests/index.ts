@@ -38,9 +38,15 @@ export { findOrCreateGuest, guestByPhone, setAllergies } from './application/pro
 export { joinPath } from './application/public.ts'
 export { lookupGuests } from './application/queries.ts'
 export {
+  lapse,
   mealPlan,
   nextMonth,
+  noteAsked,
+  planByToken,
   planStake,
+  planStanding,
+  renewalRules,
+  renewalsDue,
   renewed,
   startSubscription,
   subscriptionStake,
@@ -61,6 +67,7 @@ export {
   takeBackGiftCard,
 } from './application/value.ts'
 export { expiryDay } from './domain/loyalty.ts'
+export { askDue, graceOver } from './domain/subscriptions.ts'
 // For the connections page: which review sites can be connected.
 export { reviewCompanies } from './infrastructure/reviews/registry.ts'
 

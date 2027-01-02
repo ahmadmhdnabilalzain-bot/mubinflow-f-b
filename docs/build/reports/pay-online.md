@@ -174,3 +174,10 @@ Two drivers changed: Checkout.com sends a 30-character reference (American Expre
 - Full run on 385a1f55 (stage-5 3e304101 merged in): typecheck and build pass; vitest 4185 passed, 3 failed, 1 skipped; browser 541 passed, 4 failed.
 - All seven failures also happen on stage-5 d2b36a4f, which has none of the three extras: guest-account (2, the account shows no bookings) and its browser journey (publicpage.spec:84, en and ar), two missing texts `errors.already_came_back` and `errors.note_needed` (ordering), food-law.spec:27, guest-weight (95,116 bytes, 88,000 allowed).
 - `deploy/test.sh` was not run on this code.
+
+## After the extras
+
+- Split part kept while its payer changes the tip (`179337095`).
+- 7.3.13: payment links offer pay later (`9b396e56c`). 7.8.5: kiosk card journey (`41881c0fa`).
+- 7.12.13: a due plan month is asked for by itself (migrations 3352, 3353). 7.11.4: card holds left unbuilt, reason in the checklist.
+- Full run on 97f4a8e0a: typecheck and build pass, vitest 4485 passed and 1 skipped, browser 16 failed. The failing specs were run on the stage-5 commit merged there and failed there too.

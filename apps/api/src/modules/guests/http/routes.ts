@@ -312,6 +312,11 @@ export function guestsRoutes(implement: Implement): void {
     return ok
   })
   implement(guestsApi.subscriptions, (ctx) => subscriptions.listSubscriptions(ctx))
+  implement(guestsApi.renewalRules, (ctx) => subscriptions.renewalRules(ctx))
+  implement(guestsApi.saveRenewalRules, async (ctx, { body }) => {
+    await subscriptions.saveRenewalRules(ctx, body)
+    return ok
+  })
   implement(guestsApi.pauseRules, (ctx) => subscriptions.pauseRules(ctx))
   implement(guestsApi.savePauseRules, async (ctx, { body }) => {
     await subscriptions.savePauseRules(ctx, body)

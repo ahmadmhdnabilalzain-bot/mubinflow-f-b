@@ -845,5 +845,10 @@
   "audit.family_changed": "غيّر بطاقة عائلة",
   "audit.family_removed": "حذف بطاقة عائلة",
   "errors.family_consent_needed": "لا تُحفظ معلومات الطفل إلا بموافقة ولي الأمر",
-  "errors.child_age": "بطاقة العائلة لمن هم دون 18 سنة"
+  "errors.child_age": "بطاقة العائلة لمن هم دون 18 سنة",
+  "meal.status_unpaid": "بانتظار الدفع",
+  "meal.pay_next": "ادفع الشهر القادم: {amount}",
+  "meal.confirming": "نتحقق من دفعتك",
+  "meal.paid_twice": "كان هذا الشهر مدفوعاً، لذا يُعاد هذا المبلغ بالطريقة التي دفعت بها.",
+  "errors.subscription_unpaid": "الاشتراك بانتظار الدفع: ادفع الشهر القادم للمتابعة"
 }

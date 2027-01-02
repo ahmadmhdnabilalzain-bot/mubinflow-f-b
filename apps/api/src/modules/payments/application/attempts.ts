@@ -6,6 +6,7 @@ import { partNotPaid } from '../../ordering/index.ts'
 import type { CardSeen } from '../infrastructure/card.ts'
 import { makeGiftCard } from './gift-online.ts'
 import { bookMoney, type Money, type Purpose, payCheck } from './money.ts'
+import { makePlanPass } from './plan-pass.ts'
 import { treatDetail } from './treat-detail.ts'
 
 /** Starts the reference of a payment made from the code of a bill: its receipt is printed at the till. */
@@ -89,7 +90,10 @@ export async function noteCard(
 export async function received(ctx: Ctx, attempt: AttemptRow): Promise<void> {
   const money = moneyOf(attempt)
   // The money is for the card that it buys, which is made now.
-  if (money.purpose === 'gift_card') money.referenceId = await makeGiftCard(ctx, attempt)
+  // A plan month paid from the guest's page arrives the same way, and becomes that month's pass.
+  if (money.purpose === 'gift_card') {
+    money.referenceId = (await makePlanPass(ctx, attempt)) ?? (await makeGiftCard(ctx, attempt))
+  }
   // The till shows which treat a deposit is.
   if (money.purpose === 'deposit' && money.referenceId) {
     money.detail ??= await treatDetail(ctx, money.referenceId)

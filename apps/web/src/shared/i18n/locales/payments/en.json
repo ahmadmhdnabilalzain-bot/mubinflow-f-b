@@ -852,5 +852,16 @@
   "deposit.use_other_title": "Use another party’s deposit?",
   "deposit.use_other": "This deposit was taken for {name}, not for this bill. Use it here only if they are paying this bill.",
   "deposit.use_it": "Use their deposit",
-  "deposit.none_found": "No deposit under that name"
+  "deposit.none_found": "No deposit under that name",
+  "errors.subscription_unpaid": "It waits for its money: pay the next month to go on",
+  "meal.unpaid": "Not paid",
+  "meal.not_paid": "Not paid yet",
+  "meal.ended": "Month ends",
+  "meal.asked": "Messages sent",
+  "meal.owes_one": "Month ends {date} · {count} message sent",
+  "meal.owes_other": "Month ends {date} · {count} messages sent",
+  "meal.renewal_rules": "Asking for renewal",
+  "meal.renewal_intro": "When a month is ending, the guest gets their own link to pay it, and two reminders. No card is kept and nothing is charged by itself.",
+  "meal.renewal_send": "Send the link and reminders",
+  "meal.grace_days": "Days after the month ends before the plan waits"
 }

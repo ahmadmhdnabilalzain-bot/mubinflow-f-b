@@ -5,8 +5,10 @@ import {
   type MealPlanInput,
   type MySubscription,
   PauseRules,
+  RenewalRules,
 } from '@mubinflow/contracts'
 import { addDays, localDate } from '@mubinflow/core'
+import { sql } from 'kysely'
 import type { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
@@ -110,7 +112,10 @@ export async function startSubscription(
 export async function nextMonth(ctx: Ctx, id: string) {
   const row = await lockSubscription(ctx, id)
   if (row.status === 'ended') throw conflict('subscription_ended', 'This subscription has ended')
-  if (row.status === 'paused') throw conflict('subscription_paused', 'Resume it before renewing')
+  // One that waits only for its money is renewed by paying: that is what it waits for.
+  if (row.status === 'paused' && !row.lapsedOn) {
+    throw conflict('subscription_paused', 'Resume it before renewing')
+  }
   const today = localDate(ctx.now)
   if (!renewable(row.periodEnd, today)) {
     throw conflict('renew_early', 'It can be renewed in the week before it ends')
@@ -131,7 +136,15 @@ export async function renewed(
 ): Promise<void> {
   await ctx.tx
     .updateTable('guests.subscription')
-    .set({ accountId, periodStart: period.start, periodEnd: period.end })
+    .set({
+      accountId,
+      periodStart: period.start,
+      periodEnd: period.end,
+      status: sql<'active' | 'ended'>`case when status = 'ended' then 'ended' else 'active' end`,
+      daysLeft: null,
+      lapsedOn: null,
+      reminded: 0,
+    })
     .where('id', '=', id)
     .execute()
   await setValueTerms(ctx, accountId, { expiresOn: period.end })
@@ -201,6 +214,9 @@ export async function changeSubscription(
   const today = localDate(ctx.now)
   const set = (change: object) =>
     ctx.tx.updateTable('guests.subscription').set(change).where('id', '=', id).execute()
+  if (row.lapsedOn && action !== 'end') {
+    throw conflict('subscription_unpaid', 'It waits for its money: pay the next month to go on')
+  }
   // Resumed first, so that what was paid for can still be used after it ends.
   if (row.status === 'paused' && action !== 'pause') {
     // Ending is for good, so it needs no wait: the days left can still be used.
@@ -218,7 +234,7 @@ export async function changeSubscription(
     // No day of it runs out while it waits.
     await setValueTerms(ctx, row.accountId, { paused: true, expiresOn: null })
   }
-  if (action === 'end') await set({ status: 'ended' })
+  if (action === 'end') await set({ status: 'ended', lapsedOn: null })
   await ctx.audit(`guests.subscription_${action}`, { entity: 'subscription', entityId: id })
   await ctx.live('guests', { branchId: null })
 }
@@ -242,19 +258,24 @@ export async function listSubscriptions(ctx: Ctx): Promise<GuestSubscription[]> 
       'p.name as plan',
       'p.nameAr as planAr',
       'p.priceFils',
+      's.lapsedOn',
+      's.reminded',
+      's.remindedFor',
     ])
     .orderBy('s.periodEnd')
     .limit(300)
     .execute()
   const today = localDate(ctx.now)
   const items: GuestSubscription[] = []
-  for (const { accountId, guestId, priceFils, status, ...row } of rows) {
+  for (const { accountId, guestId, priceFils, status, lapsedOn, reminded, remindedFor, ...row } of rows) {
     items.push({
       ...row,
+      unpaidSince: lapsedOn,
+      reminded: remindedFor === row.periodEnd ? reminded : 0,
       status: status as GuestSubscription['status'],
       priceFils: Number(priceFils),
       usesLeft: (await usesOn(ctx, guestId)).get(accountId) ?? 0,
-      due: status === 'active' && renewable(row.periodEnd, today),
+      due: lapsedOn !== null || (status === 'active' && renewable(row.periodEnd, today)),
     })
   }
   return items
@@ -290,6 +311,7 @@ export async function mySubscription(ctx: PublicCtx, token: string): Promise<MyS
       status: row.status as MySubscription['status'],
       periodEnd: row.periodEnd,
       usesLeft: (await usesOn(c, row.guestId)).get(row.accountId) ?? 0,
+      ...(row.lapsedOn ? { unpaid: true } : {}),
     }
   })
 }
@@ -322,3 +344,72 @@ export async function changeMySubscription(
   await inside(ctx, found.companyId, (c) => changeSubscription(c, found.id, action))
   return { ok: true as const }
 }
+
+const RENEWAL_KEY = 'guests.subscription_renewal'
+const USUAL_RENEWAL: RenewalRules = { send: false, graceDays: 5 }
+
+export const renewalRules = (ctx: Ctx) => ctx.setting(RENEWAL_KEY, RenewalRules, USUAL_RENEWAL)
+
+export async function saveRenewalRules(ctx: Ctx, input: RenewalRules) {
+  await ctx.saveSetting(RENEWAL_KEY, input, null)
+  await ctx.audit('guests.renewal_rules_saved', { details: { ...input } })
+}
+
+/** The plans whose month is ending or over and not yet paid for, with what has been said about it. */
+export async function renewalsDue(ctx: Ctx) {
+  const rows = await ctx.tx
+    .selectFrom('guests.subscription as s')
+    .innerJoin('guests.mealPlan as p', 'p.id', 's.planId')
+    .select(['s.id', 's.token', 's.guestId', 's.periodEnd', 's.reminded', 's.remindedFor', 'p.priceFils'])
+    .where('s.status', '=', 'active')
+    .where('s.periodEnd', '<=', addDays(localDate(ctx.now), 3))
+    .orderBy('s.periodEnd')
+    .execute()
+  return rows.map(({ remindedFor, reminded, priceFils, ...row }) => ({
+    ...row,
+    sent: remindedFor === row.periodEnd ? reminded : 0,
+    priceFils: Number(priceFils),
+  }))
+}
+
+export async function noteAsked(ctx: Ctx, id: string, periodEnd: string, sent: number): Promise<void> {
+  await ctx.tx
+    .updateTable('guests.subscription')
+    .set({ reminded: sent, remindedFor: periodEnd })
+    .where('id', '=', id)
+    .execute()
+  await ctx.live('guests', { branchId: null })
+}
+
+/** The grace days ran out: it waits, without counting as one of the guest's own pauses. */
+export async function lapse(ctx: Ctx, id: string): Promise<void> {
+  const row = await lockSubscription(ctx, id)
+  if (row.status !== 'active') return
+  await ctx.tx
+    .updateTable('guests.subscription')
+    .set({ status: 'paused', daysLeft: 0, lapsedOn: localDate(ctx.now) })
+    .where('id', '=', id)
+    .execute()
+  await ctx.audit('guests.subscription_unpaid', { entity: 'subscription', entityId: id })
+  await ctx.live('guests', { branchId: null })
+}
+
+/** Where one stands, for paying its next month online. */
+export async function planStanding(ctx: Ctx, id: string) {
+  const row = await lockSubscription(ctx, id)
+  const plan = (await listMealPlans(ctx)).find((p) => p.id === row.planId) as MealPlan
+  const today = localDate(ctx.now)
+  return {
+    plan,
+    guestId: row.guestId,
+    periodEnd: row.periodEnd,
+    due:
+      row.status !== 'ended' &&
+      (row.lapsedOn !== null || (row.status === 'active' && renewable(row.periodEnd, today))),
+    /** The month the next payment buys: from the day after this one, or from today where that has passed. */
+    next: periodOf(laterDay(addDays(row.periodEnd, 1), today), expiryDay),
+  }
+}
+
+/** Whose plan a guest's own link is. */
+export const planByToken = (ctx: PublicCtx, token: string) => byToken(ctx, token)

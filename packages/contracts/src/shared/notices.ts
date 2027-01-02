@@ -247,6 +247,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     ar: 'فرق في درج النقد',
   },
   'payments.in_doubt': { permission: 'payments.resolve', en: 'A payment in doubt', ar: 'دفعة غير مؤكدة' },
+  'payments.plan_paid_twice': {
+    permission: 'payments.refund',
+    en: 'A plan month paid twice, to give back by hand',
+    ar: 'شهر اشتراك دُفع مرتين ويجب رده يدوياً',
+  },
   'payments.treat_to_return': {
     permission: 'payments.refund',
     en: 'A treat to give back by hand',
