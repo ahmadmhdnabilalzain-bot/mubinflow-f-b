@@ -292,5 +292,9 @@
   "leftovers.body": "Offer what is left near closing at a lower price. Guests take and pay on their phone and collect it. Nothing is listed after its collection time, and alcohol and shisha are never offered.",
   "leftovers.first": "Switch it on, then offer a dish.",
   "contests.body": "Run a contest for your team on sales or on chosen dishes, with an end date and a prize you name. Places come from the invoices. Alcohol is never part of it.",
-  "contests.first": "Add a contest and name its prize."
+  "contests.first": "Add a contest and name its prize.",
+  "returns.body": "Dishes that came back this month, against the month before: by dish, reason, station, person and time of day. Food made again is in the waste book once; dishes taken off show under taken off bills.",
+  "returns.first": "Pick the month, then start with the dish at the top.",
+  "came-back.body": "Only dishes you served or cooked. Write your side; managers read it beside the record.",
+  "came-back.first": "Write what happened and tap Add my side."
 }

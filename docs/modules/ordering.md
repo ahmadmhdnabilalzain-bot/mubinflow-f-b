@@ -208,3 +208,19 @@ Off until switched on (`/leftovers`, menu). A manager offers a dish: a lower pri
 
 The portions are the number the manager counts: stock is consumed when sold, but the system does not know how many cooked portions are left, and it has no record of use-by times for cooked food, so that time is typed in. No refund rule beyond the ordinary ones; the page says none is given unless the venue cannot hand it over.
 
+
+## Mistakes and returns book (E60)
+
+"This came back" on a sent dish: the order screen (till and waiter phone), and the kitchen's "Done" list.
+
+- One endpoint records it and does what was chosen through the ordinary ways: **made again** is a new kitchen ticket
+  marked again and first in line, with no charge; **swapped** and **taken off** are the ordinary cancellation with its
+  approval; **nothing** only writes it down.
+- Stock: the first use of the ingredients is the sale. A dish made again books one waste entry (`returned_by_guest`).
+  A dish taken off is not booked again.
+- Foreign object and allergy open one incident in compliance, which tells the manager.
+- The note is sealed. Cook and waiter are named only on pages for `ordering.view_history`; the person concerned sees
+  their own at `/came-back` and adds their side.
+- The book is `/returns`: one month against the month before. "Shift" is the part of the day (morning, afternoon,
+  evening, night), not a rota shift. A dish without a recipe has no food cost and the page says so.
+- Open: a dish on a bill already paid can be made again or noted, not taken off (that is a refund, done at the till).

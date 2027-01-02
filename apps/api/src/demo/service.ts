@@ -1,4 +1,4 @@
-import { Allergen, type Channel, type Order, type OrderLineRequest, orderingApi } from '@mubinflow/contracts'
+import { Allergen, type Channel, type Order, type OrderLineRequest, orderingApi, returnsApi } from '@mubinflow/contracts'
 import { placeGuestOrder } from '../modules/ordering/index.ts'
 import { ApiError, type Client } from '../platform/local-client.ts'
 import type { Crew } from './crew.ts'
@@ -141,10 +141,27 @@ async function putRight({ venue: { dice }, crew }: House, party: Party, order: O
   const manager = () => crew.signIn(crew.pick('manager'))
   const [line] = order.lines.filter((l) => l.state === 'sent')
   if (order.lines.length > 2 && line && dice.chance(0.03)) {
-    return (await manager()).call(orderingApi.cancelLine, {
+    const reason = dice.pick(['Took too long', 'Not good enough'])
+    const client = await manager()
+    // Through the returns book, as a venue would, so that its page has a history to show.
+    await client.call(returnsApi.record, {
       params: { id: line.id },
-      body: { reason: dice.pick(['Took too long', 'Not good enough']), made: true },
+      body: {
+        problem: reason === 'Took too long' ? 'late' : dice.pick(['cold', 'not_liked', 'burnt_or_raw'] as const),
+        source: reason === 'Took too long' ? 'service' : dice.pick(['kitchen', 'taste', 'unknown'] as const),
+        outcome: 'removed',
+        reason,
+      },
     })
+    return client.call(orderingApi.order, { params })
+  }
+  if (line && dice.chance(0.015)) {
+    const client = await manager()
+    await client.call(returnsApi.record, {
+      params: { id: line.id },
+      body: { problem: dice.pick(['cold', 'wrong_dish'] as const), source: 'kitchen', outcome: 'remade' },
+    })
+    return client.call(orderingApi.order, { params })
   }
   if (!dice.chance(party.guest?.habit ? 0.1 : 0.02)) return order
   return (await manager()).call(orderingApi.addDiscount, {
