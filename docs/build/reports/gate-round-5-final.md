@@ -242,3 +242,9 @@ Set-up: Chromium, guest on phone, staff desktop, development mode, practice paym
 Not compared with origin/main (nothing rose to STOP). Not played: refund refused/in doubt at the payment company,
 manual "Give back" before a cancel, Arabic staff screens, venue server, cancel with a started kitchen ticket.
 Scripts: scratch g3w. My API process is stopped.
+
+---
+
+# Last replay, 96962569: GO
+
+The one case left: both cards declined (either order), the offer returns and the table pays 87.50 on one invoice. With one approved the offer stays off and 110.00 is taken, as agreed. waiting-money and deposits tests: 30 passed.

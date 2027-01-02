@@ -8,7 +8,7 @@ A fault closes when it was tried on the running product and did not happen. "fix
 
 | Rank | S | M | F | T |
 | --- | --- | --- | --- | --- |
-| Open or not yet tried | 0 | 6 | 80 | 25 |
+| Open or not yet tried | 0 | 5 | 80 | 25 |
 
 | # | Rank | Fault | Source | Owner | State | Test that proves it |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -112,7 +112,6 @@ A fault closes when it was tried on the running product and did not happen. "fix
 | 264 | F | Asking a manager again after a lost answer makes two requests; the first yes does nothing | gate, 43096ba0 | till-faults | open | - |
 | 265 | F | A manager can say yes to a price cut over the nightly limit, which the till then refuses | gate, 43096ba0 | till-faults | open | - |
 | 266 | F | A bar tab with no guest count cannot be moved to a per-person minimum table from the move dialog | gate, 43096ba0 | nightlife | open | - |
-| 270 | M | While a card payment waits, another till can make the bill free or cancel its line and the money lands nowhere; a tip is accepted on a payment given back; the give-back is in no shift Z report | a7 two tills | ordering-faults, till-faults | STOP on e09a0a2, narrowed: double pays gone; after half waits on a card, the added dish’s bill is paid and both cards are declined, the offer never comes back (110.00 for 87.50) | gate-round-5-final.md |
 | 272 | F | An offline venue takes online bookings in the cloud and is overbooked | a7 venue server | venue-booking | open: after this release | - |
 | 273 | M | Home and profit leave out an offline branch and still say the day is whole | a7 venue server | insights | open: after this release | - |
 | 274 | F | "Changed in two places" shows two bare numbers: no field, currency, source or choice | a7 venue server | sync | open: after this release | - |
@@ -130,6 +129,6 @@ Tried since: 1, 2, 3, 4, 5, 6, 7, 8, 22, 23, 24, 25, 27, 28, 29, 30, 31, 32, 33,
 
 Tried at the gate on 2ba0c666 and gone: 39, 255, 256, 257, 258, 259, 260, 262, 263, 268, 269, 271.
 
-Gone on e09a0a2: 267.
+Gone on e09a0a2: 267. Gone on 96962569: 270.
 
 Verified in earlier audits: 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 245, 246, 247, 248, 249, 250, 251.
