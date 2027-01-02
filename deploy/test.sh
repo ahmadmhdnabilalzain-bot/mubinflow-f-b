@@ -5,6 +5,8 @@ set -euo pipefail
 image=${1:?Name the image to test}
 work=$(mktemp -d)
 cp "$(dirname "${BASH_SOURCE[0]}")"/{compose.yaml,Caddyfile,*.sh} "$work"
+mkdir "$work/box"
+cp "$(dirname "${BASH_SOURCE[0]}")/box/totals.sql" "$work/box"
 cd "$work"
 export MF_PROJECT=mubinflow-test-$$
 port=${MF_TEST_PORT:-4180}
@@ -78,6 +80,24 @@ done
 [[ $health == *'"key":"backup","level":"ok"'* ]] || fail "the health page does not show the backup: $health"
 [[ $health == *'"key":"copy","level":"ok"'* ]] || fail 'the health page does not show the copy'
 ok 'the health page shows the backup, its test and the copy'
+said=$(./drill.sh "$name") || fail "the restore drill: $said"
+[[ $said == *PASSED* && $said == *'rows.identity.company'* && $said == *'ledger.debit_fils'* ]] || fail "the drill report: $said"
+grep -q '"kind":"drill","ok":true' backups/status/status.jsonl || fail 'no good drill in the status'
+docker compose exec -T backup bash -c 'ls /backups/drills/drill-*.txt' >/dev/null || fail 'no report was kept'
+[[ $(docker compose exec -T db psql -qtAU mubinflow postgres -c "select count(*) from pg_database where datname = 'mubinflow_drill'") == 0 ]] || fail 'the drill left its database behind'
+ok 'the restore drill put the backup back beside the running one and every total matched'
+# The same backup, with one figure changed in what was written down when it was made.
+forged=mubinflow-2000-01-01-000000-${name##*-}
+docker compose exec -T backup bash -c 'set -e
+  export MF_PASS="mubinflow-copy:$MF_SECRET_KEY"
+  c="openssl enc -aes-256-cbc -pbkdf2 -md sha256 -iter 100000 -pass env:MF_PASS"
+  cp "/backups/$1" "/backups/$2"
+  $c -d -in "/backups/$1.totals" | sed "s/^rows.identity.company|1$/rows.identity.company|2/" | $c -e -out "/backups/$2.totals"' _ "$name" "$forged"
+./drill.sh "$forged" >drill.log 2>&1 && fail 'the drill passed although a figure differs'
+grep -q 'rows.identity.company.*DIFFERS' drill.log || { cat drill.log >&2; fail 'the drill did not say what differs'; }
+docker compose exec -T backup rm "/backups/$forged" "/backups/$forged.totals"
+./drill.sh >/dev/null || fail 'the drill of the newest backup'
+ok 'a drill that finds a difference fails and says which'
 # An unplugged drive leaves an empty folder behind, without the mark that install.sh wrote on it.
 mv usb/.mubinflow-copy-here mark
 ./backup.sh >/dev/null

@@ -210,7 +210,10 @@ export const MoneyReport = z.object({
   advancesFils: z.int(),
   cash: z.object({
     floatFils: z.int(),
+    /** Cash for bills. */
     salesFils: z.int(),
+    /** Cash that is no sale yet: gift cards, passes, deposits and money paid on an account. */
+    aheadFils: z.int(),
     tipsFils: z.int(),
     refundsFils: z.int(),
     payInFils: z.int(),
@@ -344,6 +347,8 @@ export const PayView = z.object({
   waiterId: Id.nullable(),
   payments: z.array(CheckPayment),
   pending: z.array(Attempt),
+  /** Change of the last cash taken on this bill, still this cashier's to hand over. */
+  change: z.object({ paymentId: Id, fils: z.int() }).nullable(),
   deposits: z.array(Deposit),
   /** Passes of the guest on the bill that cover something on it. */
   passes: z.array(z.object({ accountId: Id, usesLeft: z.int(), label: z.string().nullable() })),
@@ -635,6 +640,8 @@ export const RefundView = z.object({
   givenBackFils: z.int(),
   /** Credited in the back office and not yet handed over. */
   owedFils: z.int(),
+  /** Cash of the last refund of this sale, still this cashier's to hand over. */
+  handOver: z.object({ requestId: Id, cashFils: z.int() }).nullable(),
 })
 export type RefundView = z.infer<typeof RefundView>
 
@@ -725,6 +732,8 @@ export const PayLinkPage = z.object({
   state: PayLinkState,
   /** The guest paid and the payment company has not confirmed it yet. */
   confirming: z.boolean(),
+  /** What the guest has just paid found no room on the bill and is on its way back. */
+  returned: z.boolean().optional(),
 })
 export type PayLinkPage = z.infer<typeof PayLinkPage>
 

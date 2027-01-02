@@ -138,6 +138,7 @@ export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
       branchId: ctx.branch,
       orderId: order.id,
       name,
+      wristband: input.wristband || null,
       openedAt: ctx.now.toISOString(),
     })
     .execute()

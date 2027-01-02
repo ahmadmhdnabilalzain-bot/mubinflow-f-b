@@ -54,6 +54,7 @@ import { suggestionsFor } from './suggest.ts'
 import { Suggestions } from './suggestions.tsx'
 import { TicketPane } from './ticket-pane.tsx'
 import { heldElsewhere, UnsentNote, useNoteUnsent } from './unsent.tsx'
+import { useLearned } from './use-learned.ts'
 
 type Sheet = BasketLine & { isNew: boolean }
 
@@ -141,8 +142,10 @@ export function OrderScreen({
         .map((option) => ({ group: g, option })),
     )
     .slice(0, 8)
+  const learned = useLearned(lastLine?.menuItemId)
   const offers = lastLine
     ? suggestionsFor(lastLine.menuItemId, items, {
+        learned,
         allergies,
         taken: [
           ...basket.lines.map((l) => l.menuItemId),

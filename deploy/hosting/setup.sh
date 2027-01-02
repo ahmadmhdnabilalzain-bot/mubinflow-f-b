@@ -29,6 +29,13 @@ for name in MF_S3_ENDPOINT MF_S3_REGION MF_S3_BUCKET MF_S3_ACCESS_KEY MF_S3_SECR
   [ -z "${!name:-}" ] || set_line "$name" "${!name}"
 done
 if grep -q '^MF_S3_ENDPOINT=.' .env; then profiles=https,ship; fi
+# Extra processes, for more than about 30 busy branches: one for each spare processor (docs/PERFORMANCE.md).
+[ -z "${MF_EXTRA_APPS:-}" ] || set_line MF_EXTRA_APPS "$MF_EXTRA_APPS"
+if grep -q '^MF_EXTRA_APPS=[1-9]' .env; then
+  set_line MF_HOSTING_CADDYFILE ./hosting/Caddyfile.processes
+else
+  set_line MF_HOSTING_CADDYFILE ./hosting/Caddyfile
+fi
 # On a replacement machine .env is brought along and install.sh has not run: the folder is still to be made.
 backups=$(sed -n 's/^MF_BACKUP_DIR=//p' .env)
 mkdir -p "$backups/status" && chmod 700 "$backups" 2>/dev/null || true

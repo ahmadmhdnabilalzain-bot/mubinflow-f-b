@@ -17,15 +17,7 @@ import {
   useToast,
 } from '@/shared/ui'
 import { PRICE_REFRESHES } from './price-refreshes.ts'
-import {
-  NOW,
-  onceOnly,
-  plannedArrived,
-  useSayReplaced,
-  type When,
-  WhenFields,
-  whenBody,
-} from './when-fields.tsx'
+import { NOW, useOnceOnly, useSayReplaced, type When, WhenFields, whenBody } from './when-fields.tsx'
 
 /** One change to several dishes, made now or on a day to come. */
 export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
@@ -43,6 +35,7 @@ export function ItemsEditDialog({ onClose }: { onClose: () => void }) {
   const [diets, setDiets] = useState<string[]>([])
   const [when, setWhen] = useState<When>(NOW)
   const sayReplaced = useSayReplaced()
+  const { onceOnly, plannedArrived } = useOnceOnly()
   const edit = useAction(catalogApi.editItems, {
     refreshes: PRICE_REFRESHES,
     onDone: ({ changed, planned, replaced }) => {

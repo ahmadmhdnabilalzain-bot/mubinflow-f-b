@@ -220,6 +220,9 @@ test('a guest corrects an allergy and is told what a cancellation gives back', a
 
   const allergies = guest.getByTestId('allergies')
   await allergies.getByRole('button', { name: 'Peanuts' }).click()
+  // Nothing about a person's health is kept before they agree to it.
+  await expect(allergies.getByRole('button', { name: 'Save allergies' })).toBeDisabled()
+  await allergies.getByRole('checkbox').check()
   await allergies.getByRole('button', { name: 'Save allergies' }).click()
   await expect(guest.getByText('The venue has your change').first()).toBeVisible()
   expect((await day(page, branchId)).reservations[0]?.allergies).toEqual(['peanuts'])

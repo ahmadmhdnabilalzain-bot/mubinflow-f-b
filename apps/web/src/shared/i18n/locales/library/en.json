@@ -118,5 +118,21 @@
   "photos.more": "Add more photos",
   "photos.see": "See your dishes",
   "audit.photos_added": "Added photos to dishes",
-  "review.new_menu": "A new menu: Main menu"
+  "review.new_menu": "A new menu: Main menu",
+  "describe.open": "Propose a description from the recipe",
+  "describe.style": "Writing style",
+  "describe.style.usual": "As usual for this venue",
+  "describe.style.cafeteria": "Cafeteria: very short",
+  "describe.style.casual": "Casual: one line",
+  "describe.style.cafe": "Café: what is in it",
+  "describe.style.emirati": "Emirati: keeps the Arabic name",
+  "describe.style.fine": "Fine dining: ingredients, no praise",
+  "describe.style.bar": "Bar: what is in the glass",
+  "describe.style.bakery": "Bakery: flavour and filling",
+  "describe.waiting": "Writing…",
+  "describe.use": "Use this description",
+  "describe.hint": "Made from this dish’s recipe only. Read it before using it; nothing changes until you save.",
+  "describe.failed": "No description came back. Try again.",
+  "errors.no_recipe": "Write the recipe first: the description is made from it alone.",
+  "audit.description_asked": "Asked for a proposed description"
 }

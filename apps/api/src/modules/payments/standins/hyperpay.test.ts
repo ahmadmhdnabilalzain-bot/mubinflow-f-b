@@ -106,7 +106,7 @@ describe('hyperpay', () => {
     for (const testMode of [true, false]) {
       const world = standin.open()
       const created = await connect(world.send, testMode).createPayment({
-        paymentId: 'p-1',
+        paymentId: 'payment-1',
         amountFils: 1005,
         tipFils: 0,
         description: 'Bill',
@@ -123,7 +123,7 @@ describe('hyperpay', () => {
       expect(form.get('testMode')).toBe(testMode ? 'EXTERNAL' : null)
       const host = testMode ? 'eu-test.oppwa.com' : 'eu-prod.oppwa.com'
       expect(request?.url.host).toBe(host)
-      expect(created).toMatchObject({ ref: 'p-1', page: { kind: 'widget', brands: 'VISA MASTER' } })
+      expect(created).toMatchObject({ ref: 'payment-1', page: { kind: 'widget', brands: 'VISA MASTER' } })
     }
   })
 })

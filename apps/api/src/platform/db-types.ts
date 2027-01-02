@@ -1057,6 +1057,7 @@ export interface ComplianceIncident {
   summarySealed: string | null
   guestPhoneSealed: string | null
   factsSealed: string | null
+  sourceId: string | null
 }
 
 export interface ComplianceIncidentNote {
@@ -1736,6 +1737,17 @@ export interface GuestsForgotten {
   rowNode: string | null
 }
 
+export interface GuestsFriendCode {
+  id: string
+  companyId: string
+  guestId: string
+  code: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsGuest {
   id: string
   companyId: string
@@ -1953,6 +1965,22 @@ export interface GuestsRedemption {
   cost: number
   status: 'active' | 'cancelled'
   at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsReferral {
+  id: string
+  companyId: string
+  friendId: string
+  referrerId: string
+  provenAt: string | null
+  rewardedAt: string | null
+  referrerFils: Generated<number>
+  friendFils: Generated<number>
+  rounds: Generated<number>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2607,6 +2635,23 @@ export interface InsightsBillPrint {
   rowNode: string | null
 }
 
+export interface InsightsContest {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  prize: string
+  metric: 'sales' | 'dishes'
+  itemIds: Generated<string[]>
+  startsOn: string
+  endsOn: string
+  createdByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsCost {
   id: string
   companyId: string
@@ -2678,6 +2723,19 @@ export interface InsightsIngredientPrice {
   billId: string
   date: string
   unitPriceMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsOutage {
+  id: string
+  companyId: string
+  branchId: string
+  menuItemId: string
+  fromAt: string
+  toAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3415,6 +3473,27 @@ export interface NightlifeBottle {
   rowNode: string | null
 }
 
+export interface NightlifeBottleRun {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  orderId: string
+  lineId: string
+  itemName: string
+  itemNameAr: string | null
+  state: Generated<'waiting' | 'taken' | 'delivered'>
+  madeAt: string
+  takenAt: string | null
+  takenByName: string | null
+  deliveredAt: string | null
+  deliveredByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifeCloak {
   id: string
   companyId: string
@@ -3650,6 +3729,7 @@ export interface NightlifeTab {
   holds: DefaultedJson
   keptDay: string | null
   keptReason: string | null
+  wristband: string | null
 }
 
 export interface NightlifeTablePrice {
@@ -3693,6 +3773,25 @@ export interface NightlifeTicketTier {
   priceFils: number
   places: number
   position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeValetTicket {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  number: number
+  plate: string
+  car: string | null
+  orderId: string | null
+  status: Generated<'parked' | 'asked' | 'ready' | 'returned'>
+  parkedAt: string
+  askedAt: string | null
+  returnedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4062,6 +4161,52 @@ export interface OrderingDiscount {
   rowNode: string | null
 }
 
+export interface OrderingDishReturn {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  lineId: string
+  qty: number
+  name: string
+  nameAr: string | null
+  problem: 'not_liked' | 'wrong_dish' | 'cold' | 'burnt_or_raw' | 'foreign_object' | 'allergy' | 'late' | 'wrong_table' | 'other'
+  source: 'kitchen' | 'service' | 'taste' | 'supplier' | 'unknown'
+  outcome: 'remade' | 'swapped' | 'removed' | 'nothing'
+  noteSealed: string | null
+  photoFileId: string | null
+  stationId: string | null
+  waiterId: string | null
+  waiterName: string | null
+  cookId: string | null
+  cookName: string | null
+  lostFils: Generated<number>
+  recordedBy: string | null
+  recordedByName: string
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingDishReturnNote {
+  id: string
+  companyId: string
+  branchId: string
+  returnId: string
+  textSealed: string | null
+  source: 'kitchen' | 'service' | 'taste' | 'supplier' | 'unknown' | null
+  byId: string | null
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -4401,6 +4546,8 @@ export interface OrderingTicket {
   allergySeen: Generated<string[]>
   allergySeenBy: string | null
   startedAt: string | null
+  again: Generated<boolean>
+  startedById: string | null
 }
 
 export interface OrderingTicketLine {
@@ -4420,6 +4567,7 @@ export interface OrderingTicketLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  againQty: number | null
 }
 
 export interface OrderingTraining {
@@ -6012,6 +6160,7 @@ export interface PurchasingOrder {
   rowVersion: Generated<number>
   rowNode: string | null
   sendingKey: string | null
+  sentByName: string | null
 }
 
 export interface PurchasingOrderLine {
@@ -6372,6 +6521,21 @@ export interface ReservationsOccupancy {
   rowNode: string | null
 }
 
+export interface ReservationsPhoneCode {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsReminder {
   id: string
   companyId: string
@@ -6441,6 +6605,8 @@ export interface ReservationsReservation {
   aheadRefund: 'due' | 'done' | null
   beforeRaise: NullableJson
   occasionDone: Generated<string[]>
+  madeFrom: string | null
+  phoneProven: Generated<boolean>
 }
 
 export interface ReservationsRules {
@@ -7844,7 +8010,7 @@ export interface UpkeepRun {
   id: string
   companyId: string
   branchId: string | null
-  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate'
+  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate' | 'drill'
   ok: boolean
   at: string
   detail: Generated<string>
@@ -7954,6 +8120,7 @@ export interface DB {
   'guests.expected': GuestsExpected
   'guests.feedback': GuestsFeedback
   'guests.forgotten': GuestsForgotten
+  'guests.friendCode': GuestsFriendCode
   'guests.guest': GuestsGuest
   'guests.habit': GuestsHabit
   'guests.health': GuestsHealth
@@ -7967,6 +8134,7 @@ export interface DB {
   'guests.presence': GuestsPresence
   'guests.processingActivity': GuestsProcessingActivity
   'guests.redemption': GuestsRedemption
+  'guests.referral': GuestsReferral
   'guests.reviewAccount': GuestsReviewAccount
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
@@ -8007,11 +8175,13 @@ export interface DB {
   'inbox.visit': InboxVisit
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
+  'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.outage': InsightsOutage
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
@@ -8055,6 +8225,7 @@ export interface DB {
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
   'nightlife.bottle': NightlifeBottle
+  'nightlife.bottleRun': NightlifeBottleRun
   'nightlife.cloak': NightlifeCloak
   'nightlife.coalRound': NightlifeCoalRound
   'nightlife.comp': NightlifeComp
@@ -8071,6 +8242,7 @@ export interface DB {
   'nightlife.tablePrice': NightlifeTablePrice
   'nightlife.terminalTask': NightlifeTerminalTask
   'nightlife.ticketTier': NightlifeTicketTier
+  'nightlife.valetTicket': NightlifeValetTicket
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport
@@ -8097,6 +8269,8 @@ export interface DB {
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount
+  'ordering.dishReturn': OrderingDishReturn
+  'ordering.dishReturnNote': OrderingDishReturnNote
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
@@ -8236,6 +8410,7 @@ export interface DB {
   'reservations.channelCall': ReservationsChannelCall
   'reservations.hold': ReservationsHold
   'reservations.occupancy': ReservationsOccupancy
+  'reservations.phoneCode': ReservationsPhoneCode
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules

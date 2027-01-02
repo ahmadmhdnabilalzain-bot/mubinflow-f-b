@@ -1,5 +1,4 @@
 import { taxApi } from '@mubinflow/contracts'
-import { vatRecordsKeptUntil } from '@mubinflow/uae-rules'
 import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -13,14 +12,14 @@ export function RecordsKept({ periodTo }: { periodTo: string }) {
   const toast = useToast()
   const errorText = useErrorText('tax')
   const { can } = useSession()
-  const claims = useApi(taxApi.refundClaims, { live: ['tax'] })
-  const save = useAction(taxApi.saveRefundClaim, { refreshes: [taxApi.refundClaims] })
-  if (!claims.data) return null
-  const open = claims.data.openFor.includes(periodTo)
+  const records = useApi(taxApi.periodRecords, { query: { periodTo }, live: ['tax'] })
+  const save = useAction(taxApi.saveRefundClaim, { refreshes: [taxApi.periodRecords] })
+  if (!records.data) return null
+  const { claimOpen: open, keptUntil } = records.data
   return (
     <Card title={t('records.title')}>
       <div className="grid gap-2">
-        <p>{t('records.until', { date: format.date(vatRecordsKeptUntil(periodTo, open)) })}</p>
+        <p>{t('records.until', { date: format.date(keptUntil) })}</p>
         <p className="text-sm text-ink-soft">{t('records.corporate')}</p>
         {can('tax.file_returns') && (
           <CheckboxField

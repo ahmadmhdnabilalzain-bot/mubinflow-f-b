@@ -82,4 +82,20 @@ describe('the public page', () => {
       { source: 'google', views: 1, choices: 0, bookings: 0 },
     ])
   })
+
+  it('offers the waiting list only where it is open, in the venue’s order, with its booking times', async () => {
+    await save({ content: { order: ['contact', 'choices'] } })
+    const rules = await company.owner.call(reservationsApi.getRules)
+    await company.owner.call(reservationsApi.saveRules, {
+      body: { ...rules, online: true, waitlistOnline: false },
+    })
+    expect((await show()).extras).not.toContain('waitlist')
+    await company.owner.call(reservationsApi.saveRules, {
+      body: { ...rules, online: true, waitlistOnline: true },
+    })
+    const page = await show()
+    expect(page.extras).toContain('waitlist')
+    expect(page.order.slice(0, 3)).toEqual(['contact', 'choices', 'more'])
+    expect(page.hours[0]).toMatchObject({ from: '12:00', to: '22:00' })
+  })
 })

@@ -20,6 +20,7 @@ import { linkKey } from './address-key.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, QR_REFERENCE, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
+import { sendBackSurplus } from './surplus.ts'
 
 /** The smallest card payment we send to a company. */
 const MINIMUM_ONLINE_FILS = 200
@@ -59,6 +60,8 @@ export interface OnlinePaymentStatus {
   state: OnlinePaymentState
   amountFils: number
   tipFils: number
+  /** The bill had no room for the money: it is on its way back to the guest. */
+  returned?: boolean
   /** Once the check is paid in full. */
   invoiceId?: string
   checkId?: string
@@ -149,6 +152,7 @@ export async function startOnlinePayment(
   let guestId: string | null = null
   let staffId: string | null = null
   let description = 'Payment'
+  let billFils: number | undefined
   if (purpose === 'check') {
     if (!input.checkId) throw invalid('check_required', 'Choose the bill to pay')
     await lockCheckMoney(ctx, input.checkId)
@@ -199,6 +203,7 @@ export async function startOnlinePayment(
     guestId = check.guestId
     staffId = check.waiterId
     description = `Bill ${check.orderNumber}`
+    billFils = check.totalFils
   } else {
     if (input.checkId) throw invalid('check_not_wanted', 'Only a payment for a bill names one')
     // The same person pressing Pay again gets the same page.
@@ -265,7 +270,8 @@ export async function startOnlinePayment(
       provider: account.provider,
       providerRef: created.ref,
       payUrl,
-      payPage: json({ back, ...('page' in created ? { page: created.page } : {}) }),
+      // What the bill came to when the page was opened: a page for another sum says that the bill changed.
+      payPage: json({ back, billFils, ...('page' in created ? { page: created.page } : {}) }),
       language,
       guestId,
       staffId,
@@ -319,7 +325,8 @@ export async function applyNews(ctx: Ctx, attemptId: string, news: GatewayStatus
       if (attempt.problem !== 'amount_differs') await finish(own, attempt, 'in_doubt', 'amount_differs')
       return
     }
-    return received(own, await noteCard(own, attempt, news.card))
+    await received(own, await noteCard(own, attempt, news.card))
+    return sendBackSurplus(own, attempt.id)
   }
   if (news.state === 'failed') {
     if (attempt.state !== 'failed') await finish(own, attempt, 'failed')
@@ -426,6 +433,7 @@ export async function onlinePayment(ctx: Ctx, paymentId: string): Promise<Online
     state: attempt.state as OnlinePaymentState,
     amountFils: attempt.amountFils,
     tipFils: attempt.tipFils,
+    ...(attempt.problem === 'given_back' || attempt.problem === 'giving_back' ? { returned: true } : {}),
     ...(invoiceId ? { invoiceId } : {}),
     ...(attempt.checkId ? { checkId: attempt.checkId } : {}),
   }

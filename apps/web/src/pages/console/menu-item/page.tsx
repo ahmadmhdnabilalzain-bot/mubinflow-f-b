@@ -19,6 +19,7 @@ import { GroupDialog } from '@/features/catalog/group-dialog'
 import { COMMON_TAGS, useMenuOptions, useTagLabel } from '@/features/catalog/options'
 import { PhonePreview } from '@/features/catalog/phone-preview'
 import { PictureField } from '@/features/catalog/picture-field'
+import { DescribeDish } from '@/features/library/describe'
 import { LibraryPicker } from '@/features/library/picker'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -551,6 +552,15 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
       <Fold title={t('part.description')}>
         <TextArea label={t('field.description')} dir="ltr" {...form.register('description')} />
         <TextArea label={t('field.descriptionAr')} dir="rtl" lang="ar" {...form.register('descriptionAr')} />
+        {itemId && (
+          <DescribeDish
+            itemId={itemId}
+            onUse={(text) => {
+              form.setValue('description', text.description, { shouldDirty: true })
+              form.setValue('descriptionAr', text.descriptionAr, { shouldDirty: true })
+            }}
+          />
+        )}
       </Fold>
       <Fold
         title={t('part.options')}

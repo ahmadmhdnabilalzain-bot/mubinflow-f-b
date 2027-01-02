@@ -61,6 +61,27 @@ export async function saleCostsFor(
   return { costs, returns: await returnsFor(ctx, filter) }
 }
 
+/** What the food of each of these lines cost when it was sent, for the whole line. Missing where no recipe says. */
+export async function costsOfLines(
+  ctx: Ctx,
+  lineIds: readonly string[],
+): Promise<Map<string, { qty: number; costFils: number }>> {
+  const costs = new Map<string, { qty: number; costFils: number }>()
+  if (lineIds.length === 0) return costs
+  const rows = await ctx.tx
+    .selectFrom('stock.saleLine')
+    .select(['lineId', 'qty', 'costFils'])
+    .where('lineId', 'in', [...lineIds])
+    .where('hasRecipe', '=', true)
+    .execute()
+  for (const row of rows) {
+    const known = costs.get(row.lineId)
+    // The dishes of a set are rows of their own, each for the same number of sets.
+    costs.set(row.lineId, { qty: row.qty, costFils: (known?.costFils ?? 0) + Number(row.costFils) })
+  }
+  return costs
+}
+
 /**
  * The cost share of each cancelled line, worked out as it was announced: from the frozen cost of the sale line, each
  * cancellation taking its part of what was left.

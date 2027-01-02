@@ -25,7 +25,7 @@ function rangeOf(preset: Exclude<Preset, 'custom'>, today: string) {
 }
 
 /** The one filter bar of every report: period, branch, and what to set it beside. */
-export function useReportFilter(permission = 'insights.view') {
+export function useReportFilter(permission = 'insights.view', { comparable = true } = {}) {
   const t = useT('insights')
   const localName = useLocalName()
   const { me, branch } = useSession()
@@ -103,14 +103,16 @@ export function useReportFilter(permission = 'insights.view') {
             />
           </div>
         )}
-        <div className="w-52">
-          <SelectField
-            label={t('filter.compare')}
-            value={compare}
-            onChange={(e) => setCompare(e.target.value as CompareWith)}
-            options={COMPARE_WITH.map((c) => ({ value: c, label: t(`compare.${c}`) }))}
-          />
-        </div>
+        {comparable && (
+          <div className="w-52">
+            <SelectField
+              label={t('filter.compare')}
+              value={compare}
+              onChange={(e) => setCompare(e.target.value as CompareWith)}
+              options={COMPARE_WITH.map((c) => ({ value: c, label: t(`compare.${c}`) }))}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

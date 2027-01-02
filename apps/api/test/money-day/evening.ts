@@ -2,7 +2,6 @@ import { devicesApi, identityApi, orderingApi, paymentsApi, phoneOrderApi } from
 import { vi } from 'vitest'
 import aani from '../../src/modules/payments/standins/aani.ts'
 import type { StandinWorld } from '../../src/modules/payments/standins/kit.ts'
-import tabby from '../../src/modules/payments/standins/tabby.ts'
 import { openBill } from '../guest-fixture.ts'
 import { Client } from '../harness.ts'
 import { payOnline } from '../payments-fixture.ts'
@@ -42,27 +41,24 @@ export async function busyEvening(venue: Venue, rng: Random): Promise<Evening> {
     return answer
   }) as typeof till.call
 
-  // Tabby and Aani as their stand-ins play them, over a line that is sometimes down.
-  const worlds: { tabby: StandinWorld; aani: StandinWorld } = { tabby: tabby.open(), aani: aani.open() }
+  // Aani as its stand-in plays it, beside the pay-later companies the day has already, over a line that is
+  // sometimes down.
+  if (!venue.world) throw new Error('A busy evening needs the pay-later companies of the day')
+  const worlds: { tabby: StandinWorld; aani: StandinWorld } = {
+    tabby: venue.world.worlds.tabby,
+    aani: aani.open(),
+  }
   const net = globalThis.fetch
   let lineDown = false
-  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+  vi.stubGlobal('fetch', (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
-    const world = url.startsWith('https://api.tabby.ai')
-      ? worlds.tabby
-      : url.includes('ngenius') || url.includes('/aani')
-        ? worlds.aani
-        : null
-    if (!world) return net(input, init)
-    if (lineDown) {
+    const isAani = url.includes('ngenius') || url.includes('/aani')
+    if (lineDown && (isAani || url.startsWith('https://api.tabby.ai'))) {
       dropped('payment company unreachable')
       throw new TypeError('fetch failed')
     }
-    return world.send(input as string, init)
-  })
-  await till.call(paymentsApi.saveGateway, {
-    body: { provider: 'tabby', testMode: true, fields: tabby.values },
-  })
+    return isAani ? worlds.aani.send(input as string, init) : net(input, init)
+  }) as typeof fetch)
   await till.call(paymentsApi.saveGateway, {
     body: { provider: 'aani', testMode: true, fields: aani.values },
   })
@@ -223,5 +219,5 @@ export async function busyEvening(venue: Venue, rng: Random): Promise<Evening> {
     [20, () => onTheMachine(day)],
     [20, () => byTheCode(day)],
   ]
-  return { drops, close: () => spy.mockRestore() }
+  return { drops, close: () => vi.unstubAllGlobals() }
 }
