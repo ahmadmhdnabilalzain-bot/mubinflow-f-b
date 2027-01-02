@@ -1,10 +1,15 @@
+import { provideDrills } from '../../platform/drills.ts'
 import type { AppModule } from '../../platform/module.ts'
+import { restoreDrills } from './application/drills.ts'
 import { startBeating } from './application/uptime.ts'
 import { watch } from './application/watch.ts'
 import { upkeepRoutes } from './http/routes.ts'
 
 export { addHealthCheck, type ExtraCheck } from '../../platform/health-checks.ts'
+
 /** The only file other modules may import from upkeep. */
+
+provideDrills(restoreDrills)
 
 export const upkeepModule: AppModule = {
   name: 'upkeep',

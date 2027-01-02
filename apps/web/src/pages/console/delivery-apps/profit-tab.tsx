@@ -6,6 +6,7 @@ import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { EmptyState, ExportButton, PrintButton, QueryView, Table, TextField } from '@/shared/ui'
 import { AdSpendCard } from './ads-card.tsx'
+import { DishProfit } from './dish-profit.tsx'
 
 export function ProfitTab() {
   const t = useT('channels')
@@ -102,6 +103,7 @@ export function ProfitTab() {
           )
         }
       </QueryView>
+      <DishProfit from={from} to={to} />
       <AdSpendCard from={from} to={to} />
     </div>
   )

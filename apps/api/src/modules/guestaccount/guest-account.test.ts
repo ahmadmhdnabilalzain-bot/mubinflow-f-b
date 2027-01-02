@@ -166,4 +166,23 @@ describe('a guest’s own account', () => {
     await say([], false)
     expect((await read(session)).allergies).toEqual([])
   })
+
+  it('fills in the booking page and shop of its own company only', async () => {
+    t.clock.advance({ hours: 2 })
+    const session = await signedIn('0503332255')
+    await guest().call(api.allergies, {
+      params: { slug },
+      body: { session, allergies: ['milk'], consent: true },
+    })
+    const at = (branchId: string, token = session) =>
+      guest().call(api.prefill, { params: { branchId }, body: { session: token } })
+    expect(await at(company.branchId)).toEqual({
+      name: 'Mona',
+      phone: '+971503332255',
+      allergies: ['milk'],
+    })
+    await expect(at(other.branchId)).rejects.toMatchObject({ status: 404 })
+    await expect(at(company.branchId, `${session}x`)).rejects.toMatchObject({ code: 'guest_signed_out' })
+    await expect(at(company.branchId, 'nonsense')).rejects.toMatchObject({ code: 'guest_signed_out' })
+  })
 })

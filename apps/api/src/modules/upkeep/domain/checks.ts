@@ -8,6 +8,8 @@ const DAY = 24 * HOUR
 export const BACKUP_STALE_MS = 25 * HOUR
 const RESTORE_TEST_STALE_MS = 3 * DAY
 const COPY_STALE_MS = 2 * DAY
+/** The drill is monthly: a week's grace for a computer that was off. */
+const DRILL_STALE_MS = 38 * DAY
 const VENUE_AWAY_BAD_MS = DAY
 const GB = 1024 ** 3
 
@@ -44,6 +46,16 @@ export function restoreTestCheck(runs: Runs = NONE, now: Date): HealthCheck {
   if (!last.ok) return check('restore_test', 'bad', 'failed', params)
   if (age(last.at, now) > RESTORE_TEST_STALE_MS) return check('restore_test', 'warn', 'old', params)
   return check('restore_test', 'ok', 'passed', params)
+}
+
+/** The monthly drill: the backup put back beside the running database and every total compared. */
+export function drillCheck(runs: Runs = NONE, now: Date): HealthCheck {
+  const { last, lastOkAt } = runs
+  if (!last) return check('drill', 'warn', 'never')
+  if (!last.ok) return check('drill', 'bad', 'failed', { when: last.at })
+  const params = { when: last.at }
+  if (age(lastOkAt, now) > DRILL_STALE_MS) return check('drill', 'warn', 'old', params)
+  return check('drill', 'ok', 'passed', params)
 }
 
 /** A copy away from the machine. With a cloud, the records are away already and the copy is an extra. */

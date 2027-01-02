@@ -5,10 +5,18 @@ import { route } from '../../../test/devices-fixture.ts'
 import { openBill } from '../../../test/guest-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
-import { counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import {
+  counterOrder,
+  giveTrn,
+  paidAtCompany,
+  payOnline,
+  useTestGateway,
+} from '../../../test/payments-fixture.ts'
 import tabby from './standins/tabby.ts'
 
 /** The code on a bill: a guest scans it and pays exactly that bill with the venue's own payment company. */
+
+import { onlinePayment } from './index.ts'
 
 let t: TestApp
 let company: TestCompany
@@ -158,15 +166,15 @@ describe('the code on a bill', () => {
     expect(grown).toBeGreaterThan(totalFils)
     await expect(shown(token)).resolves.toMatchObject({ openFils: grown })
 
-    // The old page still takes the old amount: it counts as a part of the bill.
-    await settle(old.payUrl)
+    // Our own page says that the bill changed. Money that arrives all the same counts as a part of it.
+    await paidAtCompany(t, company, old.paymentId)
     await expect(check(checkId)).resolves.toMatchObject({ status: 'open', openFils: grown - totalFils })
   })
 
-  it('never loses money paid late: a bill paid in cash meanwhile leaves it for staff to settle', async () => {
+  it('never keeps money paid late: a bill paid in cash meanwhile sends it back', async () => {
     const { checkId, totalFils } = await order()
     const guest = await scan(await codeOf(checkId))
-    const { paymentId, payUrl } = await guest.pay()
+    const { paymentId } = await guest.pay()
     // Staff stop the phone payment and take cash.
     await company.owner.call(paymentsApi.cancelOnline, { params: { id: paymentId } }).catch(() => undefined)
     await company.owner.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 0 } })
@@ -175,16 +183,10 @@ describe('the code on a bill', () => {
       body: { paymentId: newId(), method: 'cash', amountFils: totalFils, tipFils: 0 },
     })
     // The guest had already been on the company's page and the money arrives after all.
-    await t.as(company, (ctx) =>
-      ctx.tx
-        .updateTable('payments.testSession')
-        .set({ state: 'pending' })
-        .where('id', '=', paymentId)
-        .execute(),
-    )
-    await settle(payUrl)
-    const doubts = await company.owner.call(paymentsApi.doubts)
-    expect(doubts).toMatchObject([{ id: paymentId, received: true, problem: 'check_paid' }])
+    await paidAtCompany(t, company, paymentId)
+    // It goes back by itself: nothing is left for staff to settle.
+    expect(await company.owner.call(paymentsApi.doubts)).toEqual([])
+    expect(await t.as(company, (ctx) => onlinePayment(ctx, paymentId))).toMatchObject({ returned: true })
   })
 
   it('does not pay with a code from yesterday', async () => {

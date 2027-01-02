@@ -1,6 +1,6 @@
 import type { FreeSupplyInput, FreeSupplyReport } from '@mubinflow/contracts'
 import { addDays, localDate } from '@mubinflow/core'
-import { DEEMED_SUPPLY } from '@mubinflow/uae-rules'
+import { DEEMED_SUPPLY, vatRateOn } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
@@ -21,7 +21,7 @@ export async function freeSupplies(ctx: Ctx, entityId?: string | null): Promise<
     .execute()
   return {
     entries,
-    ...deemedSupply(entries),
+    ...deemedSupply(entries, vatRateOn(to)),
     perRecipientFils: DEEMED_SUPPLY.perRecipientFils,
     perYearVatFils: DEEMED_SUPPLY.perYearVatFils,
   }

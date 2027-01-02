@@ -12,12 +12,15 @@ export function PayLinkPage({ token }: { token: string }) {
   const [link, setLink] = useState<Page | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  // Kept once heard: the address is tidied and later answers no longer say it.
+  const [returned, setReturned] = useState(false)
   const load = useCallback(() => {
     const query = new URLSearchParams(location.search)
     // Back from the payment company: the server asks it before it answers. Not after they turned back.
     const payment = query.has('cancelled') ? null : query.get('payment')
     return api.payLink(token, payment).then((next) => {
       setLink(next)
+      if (next.returned) setReturned(true)
       if (payment && !next.confirming) history.replaceState(null, '', location.pathname)
     }, setError)
   }, [token])
@@ -58,6 +61,7 @@ export function PayLinkPage({ token }: { token: string }) {
       {payable && link.billOpenFils !== null && link.remainingFils < link.billOpenFils && (
         <Note>{x.t('paylink.part', { total: x.money(link.billOpenFils) })}</Note>
       )}
+      {returned && <Note>{x.t('payment.returned')}</Note>}
       {link.confirming ? (
         <p role="status">{x.t('paylink.confirming')}</p>
       ) : (

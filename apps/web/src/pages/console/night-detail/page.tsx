@@ -384,6 +384,7 @@ function Report({ event }: { event: NightEvent }) {
 }
 
 function Figures({ report }: { report: NightReport }) {
+  const localName = useLocalName()
   const t = useT('nightlife')
   const format = useFormat()
   const money = format.money
@@ -425,6 +426,32 @@ function Figures({ report }: { report: NightReport }) {
           {...(report.walkoutFils > 0 ? { tone: 'danger' as const } : {})}
         />
       </div>
+      {report.bottles.sold + report.bottles.missing.length > 0 && (
+        <p className="font-medium">
+          {t('report.bottles', { sold: report.bottles.sold, delivered: report.bottles.delivered })}
+        </p>
+      )}
+      {report.bottles.missing.length > 0 && (
+        <Table
+          caption={t('report.bottles_missing')}
+          rows={report.bottles.missing.map((m, i) => ({ ...m, key: String(i) }))}
+          rowKey={(m) => m.key}
+          columns={[
+            {
+              key: 'item',
+              header: t('report.bottle'),
+              cell: (m) => localName({ name: m.item, nameAr: m.itemAr }),
+            },
+            { key: 'where', header: t('report.bottle_for'), cell: (m) => m.where },
+            {
+              key: 'state',
+              header: t('report.bottle_state'),
+              cell: (m) => t(m.offBill ? 'runs.off_bill' : `runs.state.${m.state}`),
+            },
+            { key: 'by', header: t('report.bottle_by'), cell: (m) => m.takenBy ?? '' },
+          ]}
+        />
+      )}
       {report.openTabs.length > 0 && (
         <Table
           caption={t('report.open_tabs')}
@@ -445,6 +472,7 @@ function Figures({ report }: { report: NightReport }) {
           rowKey={(p) => p.name}
           columns={[
             { key: 'name', header: t('report.who'), cell: (p) => p.name },
+            { key: 'listed', header: t('report.listed'), cell: (p) => p.listed, align: 'end' },
             { key: 'guests', header: t('report.guests'), cell: (p) => p.guests, align: 'end' },
             { key: 'spend', header: t('report.spend'), cell: (p) => money(p.spendFils), align: 'end' },
             { key: 'earned', header: t('report.earned'), cell: (p) => money(p.commissionFils), align: 'end' },

@@ -241,9 +241,9 @@ for (const lang of ['en', 'ar'] as const) {
             all: 'جرد كل شيء',
             arrange: 'تغيير الترتيب',
             done: 'تم',
-            up: 'حرّك Rice إلى الأعلى',
+            up: 'نقل Rice إلى الأعلى',
             code: 'الباركود',
-            which: /أي صنف يحمل الرمز/,
+            which: /أي مكوّن يحمل الرمز/,
             waiting: /محفوظة على هذا الهاتف حتى يعود الاتصال: 1/,
             counted: '',
           }
@@ -537,4 +537,50 @@ test('waste saved again after a lost answer is booked once, and a changed one sa
   await expect(panel.getByText('This was already recorded')).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Save' })).toBeDisabled()
   expect(await api(page.request, stockApi.log, { branchId })).toHaveLength(1)
+})
+
+test('waste whose answer was lost is asked about when the form is opened anew', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: { rows: [{ name: 'Chicken', unit: 'kg', openingQty: 6 }] },
+  })
+  const record = async () => {
+    await page.getByRole('button', { name: 'Record waste' }).click()
+    const panel = page.getByRole('dialog')
+    await panel.getByLabel('What', { exact: true }).selectOption({ label: 'Chicken' })
+    await panel.getByLabel('How much', { exact: true }).fill('1')
+    await panel.getByLabel('Reason').selectOption('spoiled')
+    await panel.getByRole('button', { name: 'Save' }).click()
+    return panel
+  }
+  const booked = async () => (await api(page.request, stockApi.log, { branchId })).length
+  await page.goto('/stock/log')
+  await page.route('**/api/stock/usage', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await expect((await record()).getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/stock/usage')
+  await page.reload()
+
+  let panel = await record()
+  await expect(panel.getByText(/This was saved at .+ by .+: is this another one\?/)).toBeVisible()
+  expect(await booked()).toBe(1)
+  await expectGoodPage(page)
+  await panel.getByRole('button', { name: 'No, it is the same one' }).click()
+  await expect(panel).toBeHidden()
+  expect(await booked()).toBe(1)
+
+  // Its answer is known now, so a real second one is simply saved.
+  await record()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  expect(await booked()).toBe(2)
+
+  // Another screen's identical one: asked, and saved when said to be another.
+  await page.evaluate(() => localStorage.removeItem('mf.seen'))
+  panel = await record()
+  await panel.getByRole('button', { name: 'Yes, save another one' }).click()
+  await expect(panel).toBeHidden()
+  expect(await booked()).toBe(3)
 })

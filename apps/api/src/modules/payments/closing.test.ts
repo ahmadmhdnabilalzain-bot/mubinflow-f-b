@@ -149,3 +149,70 @@ describe('the day report while a drawer is still open', () => {
     expect(closed.cash.stillOpenFils).toBe(0)
   })
 })
+
+describe('what the till itself moves to the safe', () => {
+  it('stands on the report as its own figure, with no English words beside it (open fault 124)', async () => {
+    await openShift()
+    const { due } = await sell()
+    const shiftId = await closeShift(5_000, 20_000 + due)
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shiftId } })
+    expect(report.cash.closingDropFils).toBe(5_000)
+    // The till's own move is no movement somebody typed a reason for.
+    expect(report.movements.map((m) => [m.kind, m.reason])).toEqual([['float', '']])
+  })
+})
+
+describe('cash in the drawer that is no sale', () => {
+  it('is told apart from cash sales on the shift report (open fault 141)', async () => {
+    await openShift()
+    const { due } = await sell()
+    await manager.call(paymentsApi.sellValue, {
+      body: {
+        paymentId: id(),
+        kind: 'pass',
+        amountFils: 15_000,
+        uses: 10,
+        menuItemIds: [menu.items.latte],
+        method: 'cash',
+      },
+    })
+    const shift = (await manager.call(paymentsApi.till)).shift
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shift?.id ?? '' } })
+    expect(report.cash).toMatchObject({
+      salesFils: due,
+      aheadFils: 15_000,
+      expectedFils: 20_000 + due + 15_000,
+    })
+  })
+})
+
+describe('a card refund at the till', () => {
+  it('stands on the shift report, so that it agrees with the card machine', async () => {
+    await openShift()
+    const bill = await counterOrder(manager, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    const total = (await manager.call(paymentsApi.check, { params: { id: bill.checkId } })).openFils
+    const paymentId = id()
+    await manager.call(paymentsApi.startCard, {
+      params: { id: bill.checkId },
+      body: { paymentId, amountFils: total },
+    })
+    const paid = await manager.call(paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+    })
+    const invoiceId = paid.invoiceId ?? ''
+    const view = await manager.call(paymentsApi.refundView, { params: { id: invoiceId } })
+    await manager.call(paymentsApi.refund, {
+      params: { id: invoiceId },
+      body: {
+        refundId: id(),
+        lines: view.invoice.lines.map((l) => ({ lineId: l.lineId })),
+        reason: 'Wrong dish',
+        cardDone: true,
+      },
+    })
+    const shift = (await manager.call(paymentsApi.till)).shift
+    const report = await manager.call(paymentsApi.shiftReport, { params: { id: shift?.id ?? '' } })
+    expect(report.givenBack).toMatchObject([{ method: 'card', amountFils: total }])
+  })
+})

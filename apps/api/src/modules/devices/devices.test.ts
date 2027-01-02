@@ -7,6 +7,7 @@ import { seedTables } from '../../../test/floor-fixture.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { applyPayment } from '../ordering/index.ts'
+import { ticketRows } from './domain/documents.ts'
 import {
   askTerminalPayment,
   cancelTerminalPayment,
@@ -717,5 +718,33 @@ describe('practising', () => {
     expect(pages()).toEqual([0, 0, 0, 0])
     expect(await ticketJobs(opened.id)).toEqual([])
     await trainee.call(orderingApi.stopPractice, { body: {} })
+  })
+})
+
+describe('kitchen paper for a dish made again', () => {
+  const head = {
+    orderNumber: 7,
+    tableNames: ['T1'],
+    channel: 'waiter' as const,
+    brand: null,
+    customerName: null,
+    covers: null,
+    waiterName: null,
+    stationName: null,
+    stationNameAr: null,
+    course: 0,
+    rush: true,
+    allergies: [],
+    note: null,
+    at: '2027-01-01T08:00:00Z',
+  }
+  const banners = (again: boolean) =>
+    ticketRows({ ...head, again }, [], { kind: 'new' }, (key) => ({ en: key, ar: key })).flatMap((row) =>
+      row.type === 'banner' ? [row.text] : [],
+    )
+
+  it('says so at the top', () => {
+    expect(banners(true).join()).toContain('paper.again')
+    expect(banners(false).join()).not.toContain('paper.again')
   })
 })

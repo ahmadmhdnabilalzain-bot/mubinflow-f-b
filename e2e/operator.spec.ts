@@ -1,3 +1,4 @@
+import { appendFileSync, mkdirSync } from 'node:fs'
 import { devicesApi, identityApi, supportAccessApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { endFreeDays, newSeller, SELLER_PASSWORD, signInToConsole } from './support/seller.ts'
@@ -287,4 +288,22 @@ test('support asks to print a test page, and nothing happens until the venue all
       ).map((j) => j.title),
     )
     .toContain('Grill printer')
+})
+
+test('the console shows when this cloud’s backup last passed a restore drill', async ({ page }) => {
+  // What the backup tools of this installation write (playwright.config.ts: MF_STATUS_DIR).
+  const folder = `.data/e2e-status-${process.env.MF_E2E_PORT ?? '4900'}`
+  mkdirSync(folder, { recursive: true })
+  appendFileSync(
+    `${folder}/drill.jsonl`,
+    `${JSON.stringify({ id: crypto.randomUUID(), kind: 'drill', ok: true, at: new Date().toISOString() })}\n`,
+  )
+  await signInToConsole(page, await newSeller())
+  const drills = page.getByRole('region', { name: 'Restore drills' })
+  await expect(drills).toContainText('This cloud:')
+  await expect(drills).toContainText('Passed')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'العربية' }).click()
+  await expect(page.getByRole('region', { name: 'تمارين الاستعادة' })).toContainText('نجح')
+  await expectGoodPage(page)
 })

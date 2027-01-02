@@ -1,6 +1,6 @@
 import type { Channel, FeeSettings, FeeSettingsInput, FeeSettingsRow } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
-import { feeFor, serviceChargeNeedsWarning, VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { feeFor, serviceChargeNeedsWarning, vatRateOn } from '@mubinflow/uae-rules'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
@@ -25,12 +25,15 @@ export async function feeSettings(ctx: Ctx): Promise<FeeSettings> {
     vatOnFee: r.vatOnFee,
     priceBasis: r.priceBasis,
     note: r.note,
+    reliefFrom: r.reliefFrom,
+    reliefTo: r.reliefTo,
+    freeFoodAllowanceBp: r.freeFoodAllowanceBp,
   }))
   const rule = feeFor(branch, today)
   return {
     today,
     vatRegistered: !!entity.trn,
-    vatBp: entity.trn ? VAT_RATE_BP : 0,
+    vatBp: entity.trn ? vatRateOn(today) : 0,
     history,
     current: history.find((r) => r.validFrom <= today) ?? null,
     suggestion: rule
@@ -39,6 +42,7 @@ export async function feeSettings(ctx: Ctx): Promise<FeeSettings> {
           rateBp: rule.noDefault ? null : rule.rateBp,
           confidence: rule.confidence,
           source: rule.source,
+          authority: rule.authority,
         }
       : null,
     serviceChargeWarning: serviceChargeNeedsWarning(branch),
@@ -57,7 +61,13 @@ export async function saveFeeSettings(ctx: Ctx, input: FeeSettingsInput): Promis
   if (input.serviceChargeBp > 0 && serviceChargeNeedsWarning(branch) && !input.acceptServiceChargeWarning) {
     throw invalid('service_charge_warning', 'Confirm the warning about service charges first')
   }
+  if (input.reliefTo && (!input.reliefFrom || input.reliefTo < input.reliefFrom)) {
+    throw invalid('bad_period', 'The relief ends before it starts')
+  }
   const values = {
+    reliefFrom: input.reliefFrom ?? null,
+    reliefTo: input.reliefTo ?? null,
+    freeFoodAllowanceBp: input.freeFoodAllowanceBp ?? null,
     serviceChargeBp: input.serviceChargeBp,
     serviceChargeChannels: input.serviceChargeChannels,
     municipalityFeeBp: input.municipalityFeeBp,

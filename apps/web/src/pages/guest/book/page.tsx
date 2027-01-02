@@ -13,6 +13,7 @@ import { MessageCircle } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { rememberBooking, useGuestDetails } from '@/entities/guest-visit'
+import { signedInGuest } from '@/entities/guest-visit/prefill'
 import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { BookingCalendar } from '@/features/reservations/calendar'
 import { BookingExtras, keepPicks, keptPicks, type Picks } from '@/features/reservations/extras'
@@ -128,6 +129,16 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [allergies, setAllergies] = useState<Allergen[]>([])
   const [allergyConsent, setAllergyConsent] = useState(false)
   const [requestKey] = useState(() => unansweredKey(branchId))
+  // Signed in: allergies said once are already ticked, with the yes given for keeping them.
+  useEffect(() => {
+    signedInGuest(branchId).then((guest) => {
+      if (!guest) return
+      setForm((f) => ({ name: f.name || guest.name, phone: f.phone || guest.phone }))
+      if (guest.allergies.length === 0) return
+      setAllergies((mine) => (mine.length ? mine : guest.allergies))
+      setAllergyConsent(true)
+    })
+  }, [branchId])
   // Asked only when the venue's rules say so: the server answers a booking with "enter the code".
   const [code, setCode] = useState<string>()
   const sendCode = useAction(reservationsApi.onlinePhoneCode)

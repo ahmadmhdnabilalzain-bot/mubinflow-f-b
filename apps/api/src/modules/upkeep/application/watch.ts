@@ -2,7 +2,14 @@ import type { HealthCheck } from '@mubinflow/contracts'
 import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { linkedBranch, venueServers } from '../../sync/index.ts'
-import { BACKUP_STALE_MS, backupCheck, copyCheck, restoreTestCheck, updateCheck } from '../domain/checks.ts'
+import {
+  BACKUP_STALE_MS,
+  backupCheck,
+  copyCheck,
+  drillCheck,
+  restoreTestCheck,
+  updateCheck,
+} from '../domain/checks.ts'
 import { latestRuns, storeRuns } from '../infrastructure/runs.ts'
 import { readStatusLines } from '../infrastructure/status-files.ts'
 
@@ -13,6 +20,7 @@ const ALERTS: Record<string, string> = {
   'backup.failed_always': 'backup_failed',
   'backup.failed': 'backup_failed',
   'restore_test.failed': 'restore_failed',
+  'drill.failed': 'restore_failed',
   'copy.failed': 'copy_failed',
   'update.taken_back': 'update_failed',
 }
@@ -50,6 +58,7 @@ async function watchOwn(ctx: Ctx, directory: string): Promise<void> {
   const checks: HealthCheck[] = [
     backupCheck(runs.backup, ctx.now),
     restoreTestCheck(runs.restore_test, ctx.now),
+    drillCheck(runs.drill, ctx.now),
     copyCheck(runs.copy, ctx.now, link !== null),
     updateCheck(runs.update),
   ]

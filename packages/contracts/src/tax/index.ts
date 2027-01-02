@@ -299,6 +299,11 @@ export const FeeSettingsInput = z.object({
   /** The owner read the warning that a service charge may not be allowed here. */
   acceptServiceChargeWarning: z.boolean().default(false),
   note: z.string().trim().max(500).nullish(),
+  /** Days on which the fee is not charged, as the authority granted. No last day: until changed. */
+  reliefFrom: IsoDate.nullish(),
+  reliefTo: IsoDate.nullish(),
+  /** Sharjah hotels: free food above this share of the year's sales bears the fee. Unanswered: nothing worked out. */
+  freeFoodAllowanceBp: z.int().min(0).max(10_000).nullish(),
 })
 export type FeeSettingsInput = z.infer<typeof FeeSettingsInput>
 
@@ -311,6 +316,9 @@ export const FeeSettingsRow = z.object({
   vatOnFee: z.boolean(),
   priceBasis: z.enum(['all_inclusive', 'vat_inclusive', 'exclusive']),
   note: z.string().nullable(),
+  reliefFrom: IsoDate.nullable(),
+  reliefTo: IsoDate.nullable(),
+  freeFoodAllowanceBp: z.int().nullable(),
 })
 export type FeeSettingsRow = z.infer<typeof FeeSettingsRow>
 
@@ -328,6 +336,7 @@ export const FeeSettings = z.object({
       rateBp: z.int().nullable(),
       confidence: z.enum(['official', 'reported', 'unclear']),
       source: z.string(),
+      authority: z.object({ name: z.string(), nameAr: z.string() }),
     })
     .nullable(),
   serviceChargeWarning: z.boolean(),
@@ -446,11 +455,22 @@ export const VatReturn = z.object({
 })
 export type VatReturn = z.infer<typeof VatReturn>
 
+/** Records of a period are kept longer while a refund claim for it is undecided. */
+export const RefundClaims = z.object({ openFor: z.array(IsoDate) })
+export type RefundClaims = z.infer<typeof RefundClaims>
+export const PeriodRecords = z.object({ claimOpen: z.boolean(), keptUntil: IsoDate })
+export type PeriodRecords = z.infer<typeof PeriodRecords>
+
 export const TaxChoices = z.object({
   /** Whether output VAT is charged on a bill paid wholly as a staff meal. Unanswered: it is. */
   staffMealVat: z.enum(['unasked', 'charge', 'none']),
   /** When a booking deposit gets its tax invoice. Unanswered: when it is used. */
   depositInvoice: z.enum(['unasked', 'at_use', 'at_receipt']),
+  /**
+   * A set sold at one price whose parts are taxed differently. Cabinet Decision 149 of 2026 taxes an inseparable
+   * composite supply as one; how it reads for a set menu is not settled. Unanswered: as the set itself is marked.
+   */
+  compositeSupply: z.enum(['unasked', 'as_marked', 'main_part']).default('unasked'),
 })
 export type TaxChoices = z.infer<typeof TaxChoices>
 
@@ -557,6 +577,17 @@ export const FeeStatement = z.object({
   /** Which rule the fee comes from, for the authority's name. */
   ruleKey: z.string().nullable(),
   fileBy: IsoDate.nullable(),
+  authority: z.object({ name: z.string(), nameAr: z.string() }).nullable(),
+  /** Sharjah hotels: what was given away this year, at menu prices less VAT, against the limit. */
+  freeFood: z
+    .object({
+      valueFils: z.int(),
+      salesFils: z.int(),
+      allowanceBp: z.int().nullable(),
+      excessFils: z.int().nullable(),
+      feeFils: z.int().nullable(),
+    })
+    .nullable(),
   days: z.array(
     z.object({
       day: IsoDate,
@@ -849,6 +880,25 @@ export const taxApi = {
     body: VatPeriodInput,
     response: VatPeriod,
   }),
+  periodRecords: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/period-records',
+    summary: 'How long the records of a VAT period are kept, and whether a refund claim for it is undecided',
+    access: 'tax.view',
+    query: z.object({ periodTo: IsoDate }),
+    response: PeriodRecords,
+  }),
+  saveRefundClaim: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/refund-claims',
+    summary: 'Mark a period’s refund claim as undecided, or as decided',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: z.object({ periodTo: IsoDate, open: z.boolean() }),
+    response: PeriodRecords,
+  }),
   vatHealth: endpoint({
     only: 'cloud',
     method: 'GET',
@@ -929,6 +979,24 @@ export const taxApi = {
     wholeCompany: true,
     params: IdParams,
     response: EInvoiceRecord,
+  }),
+  missingEInvoices: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/e-invoices/missing',
+    summary: 'Purchases with VAT claimed and no e-invoice from the supplier',
+    access: 'tax.view',
+    wholeCompany: true,
+    response: z.array(
+      z.object({
+        date: IsoDate,
+        supplier: z.string().nullable(),
+        number: z.string(),
+        vatFils: z.int(),
+        /** Every VAT-registered supplier had to send one by then; before, only the large ones. */
+        certain: z.boolean(),
+      }),
+    ),
   }),
   listIncoming: endpoint({
     only: 'cloud',

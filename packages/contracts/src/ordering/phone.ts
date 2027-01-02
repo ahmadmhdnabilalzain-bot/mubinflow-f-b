@@ -167,6 +167,10 @@ export const phoneOrderApi = {
     scope: 'branch',
     limit: { max: 600, minutes: 10 },
     body: z.object({ paymentId: Id }),
-    response: z.object({ state: z.enum(['waiting', 'paid', 'failed', 'in_doubt']) }),
+    response: z.object({
+      state: z.enum(['waiting', 'paid', 'failed', 'in_doubt']),
+      /** The bill had no room for the money: it is on its way back. */
+      returned: z.boolean().optional(),
+    }),
   }),
 }

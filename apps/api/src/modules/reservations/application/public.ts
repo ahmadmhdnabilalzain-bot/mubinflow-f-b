@@ -334,7 +334,7 @@ async function bookingExtras(ctx: Ctx, rules: BookingRules): Promise<BookingVenu
 }
 
 /** The queue is open while the venue takes parties today: from half an hour before the first arrival to the last. */
-async function waitlistOpen(ctx: Ctx): Promise<boolean> {
+export async function waitlistOpen(ctx: Ctx): Promise<boolean> {
   const rules = await loadRules(ctx)
   if (!rules.online || !rules.waitlistOnline || (await getBranch(ctx)).status !== 'active') return false
   const now = ctx.now.getTime()
@@ -557,7 +557,7 @@ export async function myWallet(ctx: PublicCtx, link: string) {
       color: where.brand.color,
       fields: [
         { key: 'when', label: ar ? 'الموعد' : 'When', value: date },
-        { key: 'people', label: ar ? 'الأشخاص' : 'Guests', value: String(booking.partySize) },
+        { key: 'people', label: ar ? 'الضيوف' : 'Guests', value: String(booking.partySize) },
         { key: 'name', label: ar ? 'الاسم' : 'Name', value: booking.name },
       ],
     },

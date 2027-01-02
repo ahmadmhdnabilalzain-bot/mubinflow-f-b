@@ -8,7 +8,7 @@ import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
+import { useSending } from '@/shared/lib/sending-key.ts'
 import {
   Button,
   Dialog,
@@ -192,11 +192,11 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
   const action = useOrderAction(onClose)
   const remove = useAction(orderingApi.removeLine, action)
   // Pressed again after the answer got lost, it is the same cancelling and not a second dish.
-  const sending = `cancel:${line.id}`
+  const sending = useSending()
   const cancel = useAction(orderingApi.cancelLine, {
     ...action,
     onDone: () => {
-      sendingDone(sending)
+      sending.done()
       action.onDone()
     },
   })
@@ -251,7 +251,7 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
                   ...(qty < count ? { qty: qty * 1000 } : {}),
                 }
                 cancel.mutate(
-                  { params: { id: line.id }, body, requestKey: sendingKey(sending, body) },
+                  { params: { id: line.id }, body, requestKey: sending.key({ id: line.id, ...body }) },
                   { onError: action.onError },
                 )
               }}

@@ -2,6 +2,8 @@ import {
   BookingRules,
   bakeryApi,
   catalogApi,
+  DEMO_KINDS,
+  type DemoKind,
   floorApi,
   guestsApi,
   hotelApi,
@@ -25,18 +27,7 @@ import { at, DEMO_LOGIN, type DemoVenue, StoryClock } from './venue.ts'
  * Small demo businesses of other kinds than the restaurant of index.ts, to show each venue what the product does for
  * it. Each is its own company with its own sign-in, so any of them can live beside the others.
  */
-export const DEMO_KINDS = [
-  'restaurant',
-  'cafeteria',
-  'cafe',
-  'fine_dining',
-  'bar',
-  'nightclub',
-  'hotel',
-  'bakery',
-  'cloud_kitchen',
-] as const
-export type DemoKind = (typeof DEMO_KINDS)[number]
+export { DEMO_KINDS, type DemoKind }
 export type SmallKind = Exclude<DemoKind, 'restaurant'>
 
 export const demoLogin = (kind: SmallKind) => ({

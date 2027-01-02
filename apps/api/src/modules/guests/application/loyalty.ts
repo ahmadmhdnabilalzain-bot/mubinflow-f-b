@@ -27,6 +27,10 @@ export const DEFAULT_LOYALTY: LoyaltySettings = {
   birthdayPoints: 0,
   tiers: [],
   cashbackBp: 0,
+  referralReferrerFils: 0,
+  referralFriendFils: 0,
+  referralMinBillFils: 0,
+  referralMonthlyMax: 5,
 }
 const KEY = 'guests.loyalty'
 

@@ -1,7 +1,7 @@
-import type { Allergen, GuestAccount } from '@mubinflow/contracts'
+import type { Allergen, GuestAccount, GuestPrefill } from '@mubinflow/contracts'
 import { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { AppError, conflict, invalid } from '../../../platform/errors.ts'
+import { conflict, invalid } from '../../../platform/errors.ts'
 import {
   eraseGuest,
   exportPerson,
@@ -15,12 +15,12 @@ import {
 } from '../../guests/index.ts'
 import { listBranches } from '../../identity/index.ts'
 import { receiptToken } from '../../ordering/index.ts'
-import { bookingsOfGuests } from '../../reservations/index.ts'
+import { bookingsOfGuests, forgetUnlinkedBookings } from '../../reservations/index.ts'
 import { invoicesOfGuests } from '../../tax/index.ts'
+import { signedOut } from './errors.ts'
 import { phoneHash, secretHash } from './sign-in.ts'
 
 const SHOWN = 50
-const over = () => new AppError(401, 'guest_signed_out', 'Sign in again')
 
 /**
  * The sign-in behind a token, with the profile it stands for today. A number taken off the profile, such as a lost one,
@@ -31,12 +31,12 @@ async function signedIn(ctx: Ctx, token: string) {
   const row = z.uuid().safeParse(id).success
     ? await ctx.tx.selectFrom('guestaccount.session').selectAll().where('id', '=', id).executeTakeFirst()
     : undefined
-  if (!row || row.revokedAt || Date.parse(row.expiresAt) <= ctx.now.getTime()) throw over()
-  if (row.secretHash !== (await secretHash(ctx, secret))) throw over()
+  if (!row || row.revokedAt || Date.parse(row.expiresAt) <= ctx.now.getTime()) throw signedOut()
+  if (row.secretHash !== (await secretHash(ctx, secret))) throw signedOut()
   const [number = ''] = await ctx.unseal([row.phoneSealed])
   const now = await guestContact(ctx, { phone: number })
   const was = await guestContact(ctx, { id: row.guestId })
-  if (!now || !was || now.id !== was.id) throw over()
+  if (!now || !was || now.id !== was.id) throw signedOut()
   return { guest: now, phone: number, phoneHash: await phoneHash(ctx, number), sessionId: row.id }
 }
 
@@ -58,7 +58,7 @@ export async function readAccount(ctx: Ctx, token: string): Promise<GuestAccount
     name: guest.name,
     phone,
     language: guest.language,
-    allergies: ((await guestForOrder(ctx, guest.id))?.allergies ?? []).map((a) => a.allergen as Allergen),
+    allergies: await allergiesOf(ctx, guest.id),
     loyalty: await loyaltyFor(ctx, guest.id),
     bookings,
     receipts,
@@ -117,6 +117,7 @@ export async function eraseData(ctx: Ctx, token: string): Promise<{ ok: true }> 
     throw conflict('money_left', 'There is still money or a pass on your account')
   }
   await eraseGuest(ctx, guest.id)
+  await forgetUnlinkedBookings(ctx, phone)
   // Both hold the number itself, sealed.
   for (const table of ['guestaccount.session', 'guestaccount.code'] as const) {
     await ctx.tx.deleteFrom(table).where('phoneHash', '=', hash).execute()
@@ -141,4 +142,12 @@ export async function saveAllergies(
     source: 'account',
   })
   return { ok: true }
+}
+
+const allergiesOf = async (ctx: Ctx, guestId: string) =>
+  ((await guestForOrder(ctx, guestId))?.allergies ?? []).map((a) => a.allergen as Allergen)
+
+export async function readPrefill(ctx: Ctx, token: string): Promise<GuestPrefill> {
+  const { guest, phone } = await signedIn(ctx, token)
+  return { name: guest.name, phone, allergies: await allergiesOf(ctx, guest.id) }
 }
