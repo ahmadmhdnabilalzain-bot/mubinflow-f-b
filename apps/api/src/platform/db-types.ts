@@ -6577,6 +6577,17 @@ export interface SegmentsPopup {
   rowNode: string | null
 }
 
+export interface SegmentsPrivatePage {
+  id: string
+  companyId: string
+  branchId: string
+  isOpen: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsQuote {
   id: string
   companyId: string
@@ -7995,6 +8006,7 @@ export interface DB {
   'segments.mealMovement': SegmentsMealMovement
   'segments.package': SegmentsPackage
   'segments.popup': SegmentsPopup
+  'segments.privatePage': SegmentsPrivatePage
   'segments.quote': SegmentsQuote
   'segments.quoteSend': SegmentsQuoteSend
   'segments.rollout': SegmentsRollout

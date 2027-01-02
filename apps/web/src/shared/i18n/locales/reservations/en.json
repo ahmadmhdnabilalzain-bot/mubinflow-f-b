@@ -542,5 +542,6 @@
   "tonight.blocked": "On the do-not-serve list. Tell the manager.",
   "tonight.allergy": "Allergy: {names}",
   "tonight.avoids": "Avoids: {names}",
-  "tonight.complaint": "Unhappy on {day} ({rating} of 5):"
+  "tonight.complaint": "Unhappy on {day} ({rating} of 5):",
+  "guest.private": "A large group or a private event?"
 }

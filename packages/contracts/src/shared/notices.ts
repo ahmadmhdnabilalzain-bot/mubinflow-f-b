@@ -262,6 +262,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A guest changed their allergies',
     ar: 'ضيف غيّر الحساسية',
   },
+  'segments.private_request': {
+    permission: 'segments.catering',
+    en: 'A guest asks for a private event',
+    ar: 'ضيف يطلب مناسبة خاصة',
+  },
+  'segments.event_paid_online': {
+    permission: 'segments.catering',
+    en: 'A client paid for an event online',
+    ar: 'عميل دفع لمناسبة عبر الإنترنت',
+  },
   'reservations.occasion': {
     permission: 'reservations.manage',
     en: 'A guest booked for an occasion',

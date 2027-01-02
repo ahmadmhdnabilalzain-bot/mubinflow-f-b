@@ -52,5 +52,6 @@
   "area.devices": "Printers and screens",
   "area.people": "Team",
   "area.sync": "Venue servers",
-  "area.catalog": "Menu"
+  "area.catalog": "Menu",
+  "area.segments": "Events and venue packs"
 }

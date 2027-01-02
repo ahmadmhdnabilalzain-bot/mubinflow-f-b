@@ -4,6 +4,7 @@ import {
   type GuestBooking,
   type Occasion,
   OnlineBookInput,
+  privateRequestApi,
   reservationsApi,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
@@ -72,6 +73,7 @@ export default function BookPage() {
             {[pick(v.branchName, v.branchNameAr), pick(v.address, v.addressAr)].filter(Boolean).join(' · ')}
           </bdi>
         </p>
+        <PrivateLink branchId={branchId} />
         {v.waitlist && (
           <Link
             to={`/book/${branchId}/wait`}
@@ -344,5 +346,20 @@ function Booked({ booking, token }: { booking: GuestBooking; token: string }) {
         {t(Object.values(keptPicks(token)).some((qty) => qty > 0) ? 'guest.add_extras' : 'guest.manage')}
       </Link>
     </div>
+  )
+}
+
+/** Shown only where the venue takes requests for a room or the whole place. */
+function PrivateLink({ branchId }: { branchId: string }) {
+  const t = useT('reservations')
+  const page = useApi(privateRequestApi.page, { params: { branchId } })
+  if (!page.data?.open) return null
+  return (
+    <Link
+      to={`/events/${branchId}`}
+      className="mb-4 inline-flex min-h-12 w-full items-center justify-center rounded-control border border-line font-medium"
+    >
+      {t('guest.private')}
+    </Link>
   )
 }
