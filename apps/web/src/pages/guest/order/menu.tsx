@@ -1,5 +1,6 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
 import {
+  bySubgroup,
   dishNotes,
   drinkLine,
   feeSentence,
@@ -10,7 +11,7 @@ import {
   type SignChoice,
   signsOf,
 } from '@mubinflow/core'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { contained, containsText } from './allergens.ts'
 import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
@@ -43,6 +44,8 @@ export function Menu({
   const note = (x.lang === 'ar' ? menu.style?.noteAr : menu.style?.noteEn) || menu.style?.noteEn
   const today = menu.today ?? ''
   const both = menu.style?.bothLanguages ?? false
+  // Approved names in the venue's third language, written beside the others.
+  const thirds = menu.translations?.[menu.style?.thirdLanguage ?? ''] ?? {}
   const highlight =
     (x.lang === 'ar' ? menu.style?.highlightAr : menu.style?.highlightEn) || menu.style?.highlightEn
   // The service charge and the municipality fee have sentences of their own, above the menu.
@@ -81,13 +84,13 @@ export function Menu({
         const note = (x.lang === 'ar' ? section.noteAr : section.note) || section.note
         const grid =
           section.layout === 'grid' ? priceGrid(own.map((i) => ({ id: i.id, sizes: sizesOf(i) }))) : null
-        const inGrid = own.filter((i) => grid?.rows.has(i.id))
         const dish = (item: GuestItem, big = false) => (
           <Dish
             items={items}
             item={item}
             big={big}
             both={both}
+            third={thirds[item.id]?.name}
             today={today}
             ask={said.get(item.id) === 'ask'}
             price={price}
@@ -110,6 +113,7 @@ export function Menu({
             <h2 className="pt-2 text-xl font-bold">
               {x.name(section)}
               {both && <Other item={section} />}
+              <Third name={thirds[section.id]?.name} />
             </h2>
             {note && <p className="text-sm text-ink-soft">{note}</p>}
             {section.adds && (
@@ -133,66 +137,78 @@ export function Menu({
                 </figcaption>
               </figure>
             )}
-            {grid && (
-              <table className="mt-2 w-full border-collapse text-sm">
-                <thead>
-                  <tr className="border-b border-ink">
-                    <td />
-                    {grid.columns.map((c) => (
-                      <th key={c.name} scope="col" className="px-1 py-1 text-end font-semibold">
-                        {x.name(c)}
-                      </th>
-                    ))}
-                    {basket && <td />}
-                  </tr>
-                </thead>
-                <tbody>
-                  {inGrid.map((item) => (
-                    <tr key={item.id} className="border-b border-line">
-                      <th scope="row" className="text-start font-medium">
-                        <button
-                          type="button"
-                          className="min-h-11 w-full text-start"
-                          onClick={() => onPick(item)}
+            {bySubgroup(own, section.subgroups).map((part) => (
+              <Fragment key={part.heading?.name ?? ''}>
+                {part.heading && <h3 className="pt-3 font-bold">{x.name(asNamed(part.heading))}</h3>}
+                {grid && part.dishes.some((i) => grid.rows.has(i.id)) && (
+                  <table className="mt-2 w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-ink">
+                        <td />
+                        {grid.columns.map((c) => (
+                          <th key={c.name} scope="col" className="px-1 py-1 text-end font-semibold">
+                            {x.name(c)}
+                          </th>
+                        ))}
+                        {basket && <td />}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {part.dishes
+                        .filter((i) => grid.rows.has(i.id))
+                        .map((item) => (
+                          <tr key={item.id} className="border-b border-line">
+                            <th scope="row" className="text-start font-medium">
+                              <button
+                                type="button"
+                                className="min-h-11 w-full text-start"
+                                onClick={() => onPick(item)}
+                              >
+                                {item.dishNumber && <span className="me-1.5">{item.dishNumber}.</span>}
+                                {x.name(item)}
+                                {both && <Other item={item} />}
+                                <Third name={thirds[item.id]?.name} />
+                              </button>
+                            </th>
+                            {grid.rows.get(item.id)?.map((fils, at) => (
+                              <td
+                                key={grid.columns[at]?.name}
+                                className="whitespace-nowrap px-1 text-end num"
+                              >
+                                {fils === null ? '' : price(fils)}
+                              </td>
+                            ))}
+                            {basket && <td>{orderable(item) && <Add item={item} basket={basket} />}</td>}
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                )}
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {part.dishes
+                    .filter((i) => !grid?.rows.has(i.id))
+                    .sort(
+                      (a, b) =>
+                        Number(b.id === section.featuredItemId) - Number(a.id === section.featuredItemId),
+                    )
+                    .map((item) => {
+                      const big = item.id === section.featuredItemId
+                      return (
+                        <li
+                          key={item.id}
+                          className={cx(
+                            'rounded-card border border-line bg-surface',
+                            big && 'border-2 sm:col-span-2',
+                            item.soldOut && 'bg-sunken',
+                          )}
                         >
-                          {item.dishNumber && <span className="me-1.5">{item.dishNumber}.</span>}
-                          {x.name(item)}
-                          {both && <Other item={item} />}
-                        </button>
-                      </th>
-                      {grid.rows.get(item.id)?.map((fils, at) => (
-                        <td key={grid.columns[at]?.name} className="whitespace-nowrap px-1 text-end num">
-                          {fils === null ? '' : price(fils)}
-                        </td>
-                      ))}
-                      {basket && <td>{orderable(item) && <Add item={item} basket={basket} />}</td>}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-              {own
-                .filter((i) => !grid?.rows.has(i.id))
-                .sort(
-                  (a, b) => Number(b.id === section.featuredItemId) - Number(a.id === section.featuredItemId),
-                )
-                .map((item) => {
-                  const big = item.id === section.featuredItemId
-                  return (
-                    <li
-                      key={item.id}
-                      className={cx(
-                        'rounded-card border border-line bg-surface',
-                        big && 'border-2 sm:col-span-2',
-                        item.soldOut && 'bg-sunken',
-                      )}
-                    >
-                      {dish(item, big)}
-                    </li>
-                  )
-                })}
-            </ul>
+                          {dish(item, big)}
+                        </li>
+                      )
+                    })}
+                </ul>
+              </Fragment>
+            ))}
           </section>
         )
       })}
@@ -237,6 +253,7 @@ function Dish({
   signs,
   big,
   both,
+  third,
   logo,
   today,
   onPick,
@@ -248,6 +265,7 @@ function Dish({
   /** The one dish of its section shown large. */
   big: boolean
   both: boolean
+  third: string | undefined
   today: string
   item: GuestItem
   items: ReadonlyMap<string, GuestItem>
@@ -288,6 +306,7 @@ function Dish({
               </bdi>
             )}
             {both && <Other item={item} />}
+            <Third name={third} />
           </span>
           {drinkLine(item, x.lang) && (
             <span className="text-sm text-ink-soft">{drinkLine(item, x.lang)}</span>
@@ -478,3 +497,11 @@ function Other({ item }: { item: { name: string; nameAr: string | null } }) {
   const other = x.lang === 'ar' ? item.name : item.nameAr
   return other ? <bdi className="block font-medium text-ink-soft">{other}</bdi> : null
 }
+
+const asNamed = (heading: { name: string; nameAr?: string | null | undefined }) => ({
+  name: heading.name,
+  nameAr: heading.nameAr ?? null,
+})
+
+const Third = ({ name }: { name: string | undefined }) =>
+  name ? <bdi className="block text-sm font-medium text-ink-soft">{name}</bdi> : null

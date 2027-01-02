@@ -1,4 +1,4 @@
-import { catalogApi, type MenuStyle } from '@mubinflow/contracts'
+import { catalogApi, MENU_LANGUAGES, type MenuStyle } from '@mubinflow/contracts'
 import {
   DEFAULT_LETTERS,
   LAW_SIGNS,
@@ -150,6 +150,16 @@ function Form({ saved }: { saved: MenuStyle }) {
           maxLength={200}
           value={style.highlightAr ?? ''}
           onChange={(e) => setStyle({ ...style, highlightAr: e.target.value })}
+        />
+        <SelectField
+          label={t('style.third')}
+          hint={t('style.third_hint')}
+          placeholder={t('facts.none')}
+          options={Object.entries(MENU_LANGUAGES).map(([value, label]) => ({ value, label }))}
+          value={style.thirdLanguage ?? ''}
+          onChange={(e) =>
+            setStyle({ ...style, thirdLanguage: (e.target.value || null) as MenuStyle['thirdLanguage'] })
+          }
         />
         <CheckboxField
           label={t('style.both')}

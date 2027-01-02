@@ -1,8 +1,9 @@
 import { orderingApi, type SellableItem, type SellableMenu } from '@mubinflow/contracts'
+import { dishNotes, localDate } from '@mubinflow/core'
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { EmptyState } from '@/shared/ui'
@@ -30,6 +31,8 @@ export function MenuPane({
   const t = useT('ordering')
   const localName = useLocalName()
   const format = useFormat()
+  const { lang } = useI18n()
+  const today = localDate(new Date())
   const popular = useApi(orderingApi.popularItems)
   const settings = useApi(orderingApi.settings)
   const [search, setSearch] = useState('')
@@ -146,7 +149,14 @@ export function MenuPane({
                 </span>
                 <span className="text-sm text-ink-soft num">
                   {item.soldOut
-                    ? t('menu.sold_out')
+                    ? item.notYet
+                      ? // It did not run out: say from when it is served.
+                        dishNotes(
+                          { servedFrom: item.servedFrom, availableFrom: item.availableFrom },
+                          today,
+                          lang,
+                        ).join(' · ')
+                      : t('menu.sold_out')
                     : item.soldBy === 'open'
                       ? t('menu.open_price')
                       : item.priced === false

@@ -1,5 +1,6 @@
-import type { ShownSectionStyle } from '@mubinflow/contracts'
+import type { ShownSectionStyle, Subgroup } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { blankToNull } from './shared.ts'
 
@@ -11,11 +12,14 @@ export interface SectionStyleRow {
   addGroupId: string | null
   pictureFileId: string | null
   featuredItemId: string | null
+  subgroups: unknown
 }
 
 export type StyleInput = {
-  [K in keyof SectionStyleRow]?: (K extends 'layout' ? string : SectionStyleRow[K]) | undefined
-}
+  [K in Exclude<keyof SectionStyleRow, 'subgroups'>]?:
+    | (K extends 'layout' ? string : SectionStyleRow[K])
+    | undefined
+} & { subgroups?: Subgroup[] | undefined }
 
 export const styleOf = (row: SectionStyleRow) => ({
   note: row.note,
@@ -24,6 +28,7 @@ export const styleOf = (row: SectionStyleRow) => ({
   addGroupId: row.addGroupId,
   pictureFileId: row.pictureFileId,
   featuredItemId: row.featuredItemId,
+  subgroups: row.subgroups as Subgroup[],
 })
 
 /** What to write: a field left out stays as it is. */
@@ -35,6 +40,7 @@ export function styleColumns(input: StyleInput) {
     ...(input.addGroupId === undefined ? {} : { addGroupId: input.addGroupId }),
     ...(input.pictureFileId === undefined ? {} : { pictureFileId: input.pictureFileId }),
     ...(input.featuredItemId === undefined ? {} : { featuredItemId: input.featuredItemId }),
+    ...(input.subgroups === undefined ? {} : { subgroups: json(input.subgroups) }),
   }
 }
 
@@ -86,6 +92,7 @@ export async function shownStyles(
           ...(told.length > 0 ? { adds: told } : {}),
           ...(s.pictureFileId ? { pictureFileId: s.pictureFileId } : {}),
           ...(s.featuredItemId ? { featuredItemId: s.featuredItemId } : {}),
+          ...((s.subgroups as Subgroup[]).length > 0 ? { subgroups: s.subgroups as Subgroup[] } : {}),
         },
       ]
     }),

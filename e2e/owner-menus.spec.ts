@@ -251,3 +251,82 @@ for (const lang of ['en', 'ar'] as const) {
     expect(menu.status).toBe('live')
   })
 }
+
+test('a heading inside a section and a third language show on the phone and on paper, and the till says from when', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  await api(page.request, guestOrderingApi.saveShop, { body: { enabled: true }, branchId: company.branchId })
+  await api(page.request, catalogApi.saveTranslationSettings, { body: { languages: ['ru'] } })
+  const menuId = await build(
+    page,
+    {
+      key: 'headings',
+      sections: [
+        {
+          name: 'Starters',
+          nameAr: 'المقبلات',
+          dishes: [
+            { name: 'Lentil soup', nameAr: 'شوربة العدس', price: 1_800 },
+            { name: 'Cold vine leaves', nameAr: 'ورق عنب بارد', price: 2_200 },
+            {
+              name: 'Night grill',
+              nameAr: 'مشاوي الليل',
+              price: 6_000,
+              facts: { availableFrom: 'SEPTEMBER' },
+            },
+          ],
+        },
+      ],
+      says: { en: [], ar: [] },
+    },
+    company.branchId,
+  )
+  const menu = await api(page.request, catalogApi.getMenu, { params: { id: menuId } })
+  const soup = menu.sections[0]?.items.find((i) => i.name === 'Lentil soup')?.id ?? ''
+  await api(page.request, catalogApi.saveTranslations, {
+    body: { lang: 'ru', origin: 'typed', rows: [{ kind: 'item', id: soup, name: 'Чечевичный суп' }] },
+  })
+  await api(page.request, catalogApi.approveTranslations, {
+    body: { lang: 'ru', rows: [{ kind: 'item', id: soup, name: 'Чечевичный суп' }] },
+  })
+  await api(page.request, catalogApi.saveMenuStyle, {
+    body: { price: 'decimals', signs: [], noteEn: '', noteAr: '', thirdLanguage: 'ru' },
+    branchId: company.branchId,
+  })
+
+  // The owner adds the heading in the section's own dialog.
+  await page.goto(`/menu/menus/${menuId}`)
+  await page.getByRole('button', { name: 'Rename Starters' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Add a heading' }).click()
+  await dialog.getByLabel('Heading', { exact: true }).fill('Cold ones')
+  await dialog.getByLabel('Heading in Arabic').fill('الباردة')
+  await dialog.getByRole('checkbox', { name: 'Cold vine leaves' }).check()
+  await expectGoodPage(page)
+  await dialog.getByRole('button', { name: 'Save section' }).click()
+  await expect(dialog).toBeHidden()
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const guest = await context.newPage()
+  await guest.goto(`/order/${company.branchId}`)
+  await expect(guest.getByRole('heading', { level: 3, name: 'Cold ones' })).toBeVisible()
+  await expect(guest.getByRole('button', { name: /^Lentil soup/ })).toContainText('Чечевичный суп')
+  await expectGoodPage(guest)
+  await context.close()
+
+  await page.goto(`/print/menu/${menuId}`)
+  await expect(page.getByRole('heading', { level: 3, name: /Cold ones/ })).toContainText('الباردة')
+  await expect(page.getByRole('main')).toContainText('Чечевичный суп')
+  await expectGoodPage(page)
+
+  await page.goto('/pos')
+  await page
+    .getByRole('button', { name: /^Takeaway|^New takeaway|^Counter/ })
+    .first()
+    .click()
+  const tile = page.getByRole('button', { name: /^Night grill/ })
+  await expect(tile).toContainText('From 1 September')
+  await expect(tile).toBeDisabled()
+})

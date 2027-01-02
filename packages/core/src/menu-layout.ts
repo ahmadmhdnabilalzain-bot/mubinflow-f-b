@@ -237,3 +237,26 @@ export function scheduleWords(schedule: Served | null | undefined, today: string
     .filter(Boolean)
     .join(' · ')
 }
+
+export interface Subgroup {
+  name: string
+  nameAr?: string | null | undefined
+  itemIds: readonly string[]
+}
+
+/** A section's dishes under their headings: those under none come first, and an empty heading is not written. */
+export function bySubgroup<T extends { id: string }>(
+  dishes: readonly T[],
+  subgroups: readonly Subgroup[] = [],
+): { heading: Subgroup | null; dishes: T[] }[] {
+  const placed = new Set(subgroups.flatMap((g) => g.itemIds))
+  const taken = new Set<string>()
+  const parts = subgroups.map((heading) => {
+    const own = dishes.filter((d) => heading.itemIds.includes(d.id) && !taken.has(d.id))
+    for (const dish of own) taken.add(dish.id)
+    return { heading: heading as Subgroup | null, dishes: own }
+  })
+  return [{ heading: null, dishes: dishes.filter((d) => !placed.has(d.id)) }, ...parts].filter(
+    (p) => p.dishes.length > 0,
+  )
+}

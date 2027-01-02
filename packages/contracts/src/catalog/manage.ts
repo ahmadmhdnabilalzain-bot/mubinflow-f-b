@@ -12,6 +12,7 @@ import {
 } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
 import { WeeklySchedule } from '../shared/schedule.ts'
+import { MenuLanguage } from './translations.ts'
 
 /** Shapes for running the menu: what owners create and change. */
 
@@ -128,10 +129,22 @@ export const ShownSectionStyle = z.object({
   adds: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() })).optional(),
   pictureFileId: Id.optional(),
   featuredItemId: Id.optional(),
+  subgroups: z
+    .array(z.object({ name: z.string(), nameAr: z.string().nullish(), itemIds: z.array(Id) }))
+    .optional(),
 })
 export type ShownSectionStyle = z.infer<typeof ShownSectionStyle>
 
+export const Subgroup = z.object({
+  name: z.string().trim().min(1).max(60),
+  nameAr: z.string().trim().max(60).nullish(),
+  itemIds: z.array(Id).max(200),
+})
+export type Subgroup = z.infer<typeof Subgroup>
+
 const sectionStyle = {
+  /** Headings inside the section. */
+  subgroups: z.array(Subgroup).max(12).optional(),
   /** A line under the title. */
   note: z.string().trim().max(200).nullish(),
   noteAr: z.string().trim().max(200).nullish(),
@@ -782,6 +795,8 @@ export const MenuStyle = z.object({
   /** One sentence set apart at the top of the menu. */
   highlightEn: z.string().trim().max(200).optional(),
   highlightAr: z.string().trim().max(200).optional(),
+  /** A further language written beside the names, from the approved translations. */
+  thirdLanguage: MenuLanguage.nullish(),
   /** Phones show English and Arabic together, as paper does. */
   bothLanguages: z.boolean().optional(),
 })
@@ -824,6 +839,7 @@ export const PrintableMenu = z.object({
       id: Id,
       name: z.string(),
       nameAr: z.string().nullable(),
+      third: z.string().optional(),
       /** Dishes with pork are listed apart from the rest. */
       pork: z.boolean(),
       items: z.array(
@@ -834,6 +850,8 @@ export const PrintableMenu = z.object({
             .array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() }))
             .optional(),
           imageFileId: Id.nullable().optional(),
+          /** The name in the venue's third language, when one is chosen and approved. */
+          third: z.string().optional(),
           id: Id,
           name: z.string(),
           nameAr: z.string().nullable(),

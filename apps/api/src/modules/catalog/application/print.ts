@@ -13,6 +13,7 @@ import { menuStyle } from './menu-style.ts'
 import { marked } from './recipe-marks.ts'
 import { shownStyles } from './section-style.ts'
 import { today } from './shared.ts'
+import { approvedTranslations } from './translations.ts'
 
 /**
  * A menu as it is printed for one branch: usual prices of that branch, without timed offers, and dishes with
@@ -85,6 +86,14 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     (s) => s.itemId,
   )
   const styles = await shownStyles(ctx, sections)
+  const style = await menuStyle(ctx)
+  // Names in the venue's third language, where somebody has approved them.
+  const translated = style.thirdLanguage
+    ? ((await approvedTranslations(ctx, [...sections.map((s) => s.id), ...items.map((i) => i.id)]))[
+        style.thirdLanguage
+      ] ?? {})
+    : {}
+  const third = (id: string) => (translated[id] ? { third: translated[id].name } : {})
   const day = today(ctx)
 
   const dish = (item: (typeof items)[number]) => {
@@ -106,6 +115,7 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     }))
     return {
       ...shownFacts(item, day),
+      ...third(item.id),
       ...(extras.length > 0 ? { extras } : {}),
       ...(item.imageFileId ? { imageFileId: item.imageFileId } : {}),
       id: item.id,
@@ -137,6 +147,7 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     sections
       .map((s) => ({
         ...styles.get(s.id),
+        ...third(s.id),
         id: s.id,
         name: s.name,
         nameAr: s.nameAr,
@@ -163,7 +174,7 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     brandName: brand?.name ?? '',
     brandNameAr: brand?.nameAr ?? null,
     logoFileId: brand?.logoFileId ?? null,
-    style: await menuStyle(ctx),
+    style,
     dailyKcal: items.some((i) => i.calories !== null) ? DAILY_KCAL : null,
     sections: [...part(false), ...part(true)],
   }

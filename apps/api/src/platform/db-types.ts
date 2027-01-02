@@ -398,6 +398,7 @@ export interface CatalogSection {
   addGroupId: string | null
   pictureFileId: string | null
   featuredItemId: string | null
+  subgroups: DefaultedJson
 }
 
 export interface CatalogSectionItem {

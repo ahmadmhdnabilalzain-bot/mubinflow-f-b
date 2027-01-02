@@ -1,5 +1,6 @@
 import { catalogApi, englishName, type MenuDetail } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
+import { SubgroupsField } from '@/features/catalog/subgroups-field'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, Dialog, ImageUpload, SelectField, TextField, useErrorText } from '@/shared/ui'
@@ -33,6 +34,7 @@ export function SectionDialog({
     addGroupId: section?.addGroupId ?? null,
     pictureFileId: section?.pictureFileId ?? null,
     featuredItemId: section?.featuredItemId ?? null,
+    subgroups: section?.subgroups ?? [],
   })
   const set = (part: Partial<typeof form>) => setForm({ ...form, ...part })
   const create = useAction(catalogApi.createSection, { refreshes, onDone: onClose })
@@ -42,8 +44,10 @@ export function SectionDialog({
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
     if (!named) return
-    if (section) update.mutate({ params: { id: section.id }, body: form })
-    else create.mutate({ params: { id: menuId }, body: form })
+    // A heading nobody named is not kept.
+    const body = { ...form, subgroups: form.subgroups.filter((g) => g.name.trim()) }
+    if (section) update.mutate({ params: { id: section.id }, body })
+    else create.mutate({ params: { id: menuId }, body })
   }
   return (
     <Dialog
@@ -117,6 +121,13 @@ export function SectionDialog({
             options={section.items.map((i) => ({ value: i.id, label: localName(i) }))}
             value={form.featuredItemId ?? ''}
             onChange={(e) => set({ featuredItemId: e.target.value || null })}
+          />
+        )}
+        {section && section.items.length > 0 && (
+          <SubgroupsField
+            items={section.items}
+            value={form.subgroups}
+            onChange={(subgroups) => set({ subgroups })}
           />
         )}
         <div className="grid gap-1">

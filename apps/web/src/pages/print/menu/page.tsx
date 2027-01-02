@@ -1,5 +1,6 @@
 import { catalogApi, type MenuStyle, type PrintableMenu } from '@mubinflow/contracts'
 import {
+  bySubgroup,
   dishNotes,
   drinkLine,
   feeSentence,
@@ -11,6 +12,7 @@ import {
   scheduleWords,
   signsOf,
 } from '@mubinflow/core'
+import { Fragment } from 'react'
 import { useParams } from 'react-router'
 import { fileUrl, useApi } from '@/shared/api'
 import ar from '@/shared/i18n/locales/catalog/ar.json'
@@ -169,16 +171,18 @@ function Section({
     section.layout === 'grid'
       ? priceGrid(section.items.map((d) => ({ id: d.id, sizes: d.marketPrice ? [] : d.sizes })))
       : null
-  const inGrid = section.items.filter((d) => grid?.rows.has(d.id))
-  const rest = section.items
-    .filter((d) => !grid?.rows.has(d.id))
-    .sort((a, b) => Number(b.id === section.featuredItemId) - Number(a.id === section.featuredItemId))
+  /** The dish shown big comes first among those under its heading. */
+  const inOrder = (dishes: readonly Dish[]) =>
+    [...dishes].sort(
+      (a, b) => Number(b.id === section.featuredItemId) - Number(a.id === section.featuredItemId),
+    )
   return (
     <section
       className={`grid gap-3 ${section.layout === 'framed' ? 'border-4 border-double border-black p-3' : ''}`}
     >
       <h2 className="border-b border-black pb-1 text-xl font-semibold">
         <Both en={section.name} ar={section.nameAr} />
+        {section.third && <bdi className="block text-base font-normal">{section.third}</bdi>}
         {section.pork && <Both {...text('mark.pork')} className="text-base font-bold" />}
       </h2>
       {(section.note || section.noteAr) && <Both en={section.note ?? ''} ar={section.noteAr ?? null} />}
@@ -207,54 +211,68 @@ function Section({
           </figcaption>
         </figure>
       )}
-      {grid && (
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b border-black text-sm">
-              <td />
-              {grid.columns.map((c) => (
-                <th key={c.name} scope="col" className="px-2 text-center">
-                  <bdi className="block" lang="en">
-                    {c.name}
-                  </bdi>
-                  {c.nameAr && (
-                    <bdi className="block" lang="ar">
-                      {c.nameAr}
-                    </bdi>
-                  )}
-                </th>
-              ))}
-              <td />
-            </tr>
-          </thead>
-          <tbody>
-            {inGrid.map((dish) => (
-              <tr key={dish.id} className="break-inside-avoid border-b border-black/30">
-                <th scope="row" className="text-start font-semibold" lang="en" dir="ltr">
-                  {dish.dishNumber && `${dish.dishNumber}. `}
-                  {dish.name}
-                </th>
-                {grid.rows.get(dish.id)?.map((fils, at) => (
-                  <td key={grid.columns[at]?.name} className="px-2 text-center num" dir="ltr">
-                    {fils === null ? '' : priceOf(dish, fils, style)}
-                  </td>
-                ))}
-                <td className="text-end font-semibold" lang="ar" dir="rtl">
-                  {dish.nameAr}
-                </td>
-              </tr>
+      {bySubgroup(section.items, section.subgroups).map((part) => (
+        <Fragment key={part.heading?.name ?? ''}>
+          {part.heading && (
+            <h3 className="font-semibold">
+              <Both en={part.heading.name} ar={part.heading.nameAr ?? null} />
+            </h3>
+          )}
+          {grid && part.dishes.some((d) => grid.rows.has(d.id)) && (
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="border-b border-black text-sm">
+                  <td />
+                  {grid.columns.map((c) => (
+                    <th key={c.name} scope="col" className="px-2 text-center">
+                      <bdi className="block" lang="en">
+                        {c.name}
+                      </bdi>
+                      {c.nameAr && (
+                        <bdi className="block" lang="ar">
+                          {c.nameAr}
+                        </bdi>
+                      )}
+                    </th>
+                  ))}
+                  <td />
+                </tr>
+              </thead>
+              <tbody>
+                {part.dishes
+                  .filter((d) => grid.rows.has(d.id))
+                  .map((dish) => (
+                    <tr key={dish.id} className="break-inside-avoid border-b border-black/30">
+                      <th scope="row" className="text-start font-semibold" lang="en" dir="ltr">
+                        {dish.dishNumber && `${dish.dishNumber}. `}
+                        {dish.name}
+                        {dish.third && <bdi className="block text-sm font-normal">{dish.third}</bdi>}
+                      </th>
+                      {grid.rows.get(dish.id)?.map((fils, at) => (
+                        <td key={grid.columns[at]?.name} className="px-2 text-center num" dir="ltr">
+                          {fils === null ? '' : priceOf(dish, fils, style)}
+                        </td>
+                      ))}
+                      <td className="text-end font-semibold" lang="ar" dir="rtl">
+                        {dish.nameAr}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          )}
+          {inOrder(part.dishes)
+            .filter((d) => !grid?.rows.has(d.id))
+            .map((dish) => (
+              <DishLine
+                key={dish.id}
+                dish={dish}
+                style={style}
+                today={today}
+                big={dish.id === section.featuredItemId}
+              />
             ))}
-          </tbody>
-        </table>
-      )}
-      {rest.map((dish) => (
-        <DishLine
-          key={dish.id}
-          dish={dish}
-          style={style}
-          today={today}
-          big={dish.id === section.featuredItemId}
-        />
+        </Fragment>
       ))}
     </section>
   )
@@ -313,6 +331,7 @@ function DishLine({
           )}
         </span>
       </div>
+      {dish.third && <bdi className="block text-sm">{dish.third}</bdi>}
       {(drink.en || drink.ar) && <Both en={drink.en} ar={drink.ar} className="text-sm" />}
       {(dish.description || dish.descriptionAr) && (
         <Both en={dish.description ?? ''} ar={dish.descriptionAr} className="text-sm" />

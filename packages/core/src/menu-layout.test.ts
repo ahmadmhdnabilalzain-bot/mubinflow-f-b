@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { clockWords, dayWords, drinkLine, feeSentence, notServedYet, priceGrid } from './menu-layout.ts'
+import {
+  bySubgroup,
+  clockWords,
+  dayWords,
+  drinkLine,
+  feeSentence,
+  notServedYet,
+  priceGrid,
+} from './menu-layout.ts'
 
 const size = (name: string, priceFils: number) => ({ name, nameAr: null, priceFils })
 
@@ -67,5 +75,20 @@ describe('served from', () => {
     expect(notServedYet({ availableFrom: '2027-09-01' }, now)).toBe(true)
     expect(notServedYet({ availableFrom: '2027-01-02' }, now)).toBe(false)
     expect(notServedYet({}, now)).toBe(false)
+  })
+})
+
+describe('headings inside a section', () => {
+  it('lists what is under none first, each dish once, and skips an empty heading', () => {
+    const dishes = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    const parts = bySubgroup(dishes, [
+      { name: 'Hot', itemIds: ['c', 'b'] },
+      { name: 'Twice', itemIds: ['b'] },
+      { name: 'Gone', itemIds: ['x'] },
+    ])
+    expect(parts.map((p) => [p.heading?.name ?? null, p.dishes.map((d) => d.id)])).toEqual([
+      [null, ['a']],
+      ['Hot', ['b', 'c']],
+    ])
   })
 })

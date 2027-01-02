@@ -998,5 +998,13 @@
   "picture_export.square": "Square, for a post",
   "picture_export.tall": "Tall, for a story",
   "picture_export.save": "Save this picture",
-  "picture_export.empty": "This menu has no dishes yet."
+  "picture_export.empty": "This menu has no dishes yet.",
+  "sections.subgroups": "Headings inside the section",
+  "sections.subgroups_hint": "Such as “Hot” and “Cold” under Starters. Dishes under no heading come first.",
+  "sections.subgroup_name": "Heading",
+  "sections.subgroup_name_ar": "Heading in Arabic",
+  "sections.subgroup_add": "Add a heading",
+  "sections.subgroup_remove": "Remove this heading",
+  "style.third": "A third language beside the names",
+  "style.third_hint": "Shows the names you approved under Translations, on phones and paper"
 }

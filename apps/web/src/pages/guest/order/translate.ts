@@ -13,6 +13,8 @@ export function translateMenu(menu: GuestMenu, lang: string): GuestMenu {
   })
   return {
     ...menu,
+    // The page is in one further language now: none is written beside it.
+    ...(menu.style ? { style: { ...menu.style, thirdLanguage: null } } : {}),
     sections: menu.sections.map(named),
     items: menu.items.map((item) => ({
       ...named(item),

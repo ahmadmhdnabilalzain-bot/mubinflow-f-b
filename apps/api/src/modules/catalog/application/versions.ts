@@ -20,7 +20,15 @@ async function snapshotOf(ctx: Ctx, menuId: string): Promise<MenuSnapshot> {
       id: s.id,
       name: s.name,
       nameAr: s.nameAr,
-      style: styleColumns(s),
+      style: {
+        note: s.note,
+        noteAr: s.noteAr,
+        layout: s.layout,
+        addGroupId: s.addGroupId,
+        pictureFileId: s.pictureFileId,
+        featuredItemId: s.featuredItemId,
+        subgroups: s.subgroups,
+      },
       items: s.items.map((i) => ({ id: i.id, name: i.name, nameAr: i.nameAr, priceFils: i.priceFils })),
     })),
   }
@@ -122,7 +130,12 @@ export async function restoreVersion(ctx: Ctx, menuId: string, versionId: string
     await gone.execute()
     for (const [position, section] of was.sections.entries()) {
       // A version kept before sections had a style leaves the style as it is.
-      const values = { name: section.name, nameAr: section.nameAr, position, ...section.style }
+      const values = {
+        name: section.name,
+        nameAr: section.nameAr,
+        position,
+        ...styleColumns(section.style ?? {}),
+      }
       await tx
         .insertInto('catalog.section')
         .values({ id: section.id, companyId, menuId, ...values })

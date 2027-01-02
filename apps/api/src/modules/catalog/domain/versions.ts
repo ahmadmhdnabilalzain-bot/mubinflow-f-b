@@ -19,6 +19,7 @@ export interface MenuSnapshot {
       addGroupId?: string | null
       pictureFileId?: string | null
       featuredItemId?: string | null
+      subgroups?: { name: string; nameAr?: string | null | undefined; itemIds: string[] }[]
     }
     items: { id: string; name: string; nameAr: string | null; priceFils: number }[]
   }[]

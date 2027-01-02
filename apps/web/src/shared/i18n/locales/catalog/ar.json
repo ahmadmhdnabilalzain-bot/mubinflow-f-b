@@ -1004,5 +1004,13 @@
   "picture_export.square": "مربعة، للمنشور",
   "picture_export.tall": "طولية، للقصة",
   "picture_export.save": "احفظ هذه الصورة",
-  "picture_export.empty": "لا أطباق في هذه القائمة بعد."
+  "picture_export.empty": "لا أطباق في هذه القائمة بعد.",
+  "sections.subgroups": "عناوين فرعية داخل القسم",
+  "sections.subgroups_hint": "مثل «ساخنة» و«باردة» تحت المقبلات. تظهر الأطباق التي بلا عنوان أولاً.",
+  "sections.subgroup_name": "العنوان",
+  "sections.subgroup_name_ar": "العنوان بالعربية",
+  "sections.subgroup_add": "أضف عنواناً",
+  "sections.subgroup_remove": "احذف هذا العنوان",
+  "style.third": "لغة ثالثة بجانب الأسماء",
+  "style.third_hint": "تعرض الأسماء التي اعتمدتها في الترجمات، على الهاتف والورق"
 }

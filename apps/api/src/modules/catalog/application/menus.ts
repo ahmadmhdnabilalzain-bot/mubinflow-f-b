@@ -88,6 +88,7 @@ export async function getMenu(ctx: Ctx, id: string): Promise<MenuDetail> {
       'addGroupId',
       'pictureFileId',
       'featuredItemId',
+      'subgroups',
     ])
     .where('menuId', '=', id)
     .orderBy('position')
@@ -217,7 +218,7 @@ export async function copyMenu(ctx: Ctx, id: string): Promise<{ id: string }> {
         name: section.name,
         nameAr: section.nameAr,
         position: section.position,
-        ...styleColumns(section as SectionStyleRow),
+        ...styleColumns(styleOf(section as SectionStyleRow)),
       })
       .execute()
     const placed = await ctx.tx
