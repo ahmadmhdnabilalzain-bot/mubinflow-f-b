@@ -580,5 +580,6 @@
   "cold.readings": "Readings, for the inspector",
   "notice.cold_risk": "{unit} is too warm. Stock worth AED {amount} is at risk: see what to move first.",
   "audit.unit_place_saved": "Said which storage place a fridge or freezer is",
-  "log.already": "This was already recorded, as you sent it the first time:"
+  "log.already": "This was already recorded, as you sent it the first time:",
+  "errors.alcohol_handler_age": "Someone aged {age} or over has to handle {name}."
 }

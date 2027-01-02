@@ -604,5 +604,6 @@
   "errors.banned_single_use": "{name} is a banned single-use item here. Only someone who may approve orders can go on, and has to write why.",
   "audit.banned_goods_accepted": "Took in a banned single-use item",
   "banned.override": "Why is a banned item bought all the same?",
-  "banned.blocked": "This order or delivery has a banned single-use item. Someone who may approve orders has to allow it."
+  "banned.blocked": "This order or delivery has a banned single-use item. Someone who may approve orders has to allow it.",
+  "errors.alcohol_handler_age": "Someone aged {age} or over has to handle {name}."
 }

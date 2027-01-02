@@ -6,7 +6,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { hasFile, protectFile } from '../../../platform/files.ts'
 import { getBranch } from '../../identity/index.ts'
-import { assertStorable, ingredientIndex } from '../../stock/index.ts'
+import { assertStorable, ingredientIndex, refuseUnderAgeAlcohol } from '../../stock/index.ts'
 import { priceOfPacks, qtyOf } from '../domain/amounts.ts'
 import { needsBatch, ownBatchCode } from '../domain/batches.ts'
 import { bannedGoods } from './banned.ts'
@@ -80,6 +80,13 @@ export async function receive(
     ctx,
     input.lines.map((l) => l.ingredientId),
   )
+  // Taking a delivery in at the door is handling it; typing its bill later is not.
+  if (options.checkTemperature) {
+    await refuseUnderAgeAlcohol(
+      ctx,
+      input.lines.map((l) => l.ingredientId),
+    )
+  }
   const day = localDate(ctx.now)
   const { emirate } = await getBranch(ctx)
   // A delivery checked at the door. A bill typed later records what already happened.
