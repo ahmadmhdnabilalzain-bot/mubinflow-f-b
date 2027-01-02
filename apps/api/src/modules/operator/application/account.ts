@@ -2,6 +2,7 @@ import { type AccountState, featuresOf, PLAN_FEATURES, type PlanFeature } from '
 import { businessDay } from '@mubinflow/core'
 import { type Tx, withCompany } from '../../../platform/db.ts'
 import type { Services } from '../../../platform/services.ts'
+import { isDemoCompany } from '../../identity/index.ts'
 import { type AccountFacts, type Standing, standingOn } from '../domain/account.ts'
 import { licensed } from './licence.ts'
 import { sellerCompanies } from './sellers.ts'
@@ -23,6 +24,8 @@ async function known(tx: Tx): Promise<Known | null> {
   if (!subscription) return null
   // The seller does not sell to itself, whatever order its business was set up in.
   if ((await sellerCompanies(tx)).includes(subscription.companyId)) return null
+  // A demo is nobody's customer: nothing is ever held back from it.
+  if (await isDemoCompany(tx)) return null
   const closure = await tx.selectFrom('operator.closure').select('closeOn').executeTakeFirst()
   const unpaid = await tx
     .selectFrom('operator.charge')

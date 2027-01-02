@@ -8,6 +8,7 @@ import type {
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { signedInGuest } from '@/entities/guest-visit/prefill'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
 import { AppBar } from './app-bar.tsx'
@@ -356,6 +357,17 @@ function Visit({
 
   // What they left off the menu. Gone with the page, and at a kiosk with the next person.
   const [wants, setWants] = useState<Wants>(NOTHING)
+  // A guest signed in with this venue said their allergies once: the order carries them and the menu leaves those
+  // dishes off. Never on a kiosk, which belongs to whoever stands at it.
+  const branchId = visit.branchId
+  useEffect(() => {
+    if (visit.place === 'kiosk') return
+    signedInGuest(branchId).then((guest) => {
+      if (!guest?.allergies.length) return
+      setMine((now) => (now.length ? now : guest.allergies))
+      setWants((now) => (now.without.length ? now : { ...now, without: guest.allergies }))
+    })
+  }, [branchId, visit.place])
 
   const reset = useCallback(() => {
     setWants(NOTHING)

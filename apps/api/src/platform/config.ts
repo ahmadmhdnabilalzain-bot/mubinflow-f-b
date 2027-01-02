@@ -71,6 +71,8 @@ const Env = z.object({
   MF_AI_SELLER_LIMIT_FILS: z.coerce.number().int().min(0).optional(),
   /** For browser tests and demos: answers are made up here and nothing is sent. Ignored in production. */
   MF_AI_PRACTICE: z.enum(['0', '1']).default('0'),
+  /** This installation holds demo venues only: they may be made from the console and rebuilt at night. */
+  MF_DEMO: z.enum(['0', '1']).default('0'),
   /** A file that stands for every picture where practice is on. */
   MF_AI_PRACTICE_PICTURE: z.string().optional(),
   /**
@@ -114,6 +116,7 @@ export interface Config {
   certDir: string | null
   logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
   scryptCost: number
+  demoSite: boolean
   ai: {
     keys: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
     models: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
@@ -208,6 +211,7 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     certDir: env.MF_CERT_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,
     scryptCost: env.MF_SCRYPT_COST,
+    demoSite: env.MF_DEMO === '1',
     wallet: walletKeys(env),
     ai: {
       keys: Object.fromEntries(

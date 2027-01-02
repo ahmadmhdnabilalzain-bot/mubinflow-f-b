@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import {
   catalogApi,
+  devicesApi,
   floorApi,
   guestsApi,
   identityApi,
@@ -9,6 +11,7 @@ import {
   taxApi,
 } from '@mubinflow/contracts'
 import type { Locator, Page } from '@playwright/test'
+import { bridgeFor } from './support/bridge.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { dropBuyerAddress, stockVenue } from './support/venue.ts'
 
@@ -1493,3 +1496,62 @@ test('money put in the drawer is counted once when the answer is lost and the bu
   })
   expect(counted.differenceFils).toBe(0)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the till sends the amount to a card machine, and a lost answer needs a reason (${lang})`, async ({
+    page,
+    baseURL,
+  }) => {
+    const { company, menu, tables } = await venue(page)
+    const branchId = company.branchId
+    await api(page.request, devicesApi.addPeripheral, {
+      branchId,
+      body: { kind: 'terminal', name: 'Front', connection: 'test', provider: 'test', routes: [] },
+    })
+    const { settings } = await api(page.request, paymentsApi.till, { branchId })
+    await api(page.request, paymentsApi.saveTillSettings, {
+      branchId,
+      body: { ...settings, terminal: 'connected' },
+    })
+    const { pairingCode } = await api(page.request, identityApi.createDevice, {
+      body: { name: 'Back office PC', kind: 'bridge' },
+      branchId,
+    })
+    const bridge = await bridgeFor(baseURL ?? '', pairingCode)
+    await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    if (lang === 'ar') await useArabic(page)
+    const words = JSON.parse(
+      readFileSync(`apps/web/src/shared/i18n/locales/payments/${lang}.json`, 'utf8'),
+    ) as Record<string, string>
+    const say = (key: string) => words[key] as string
+    const card = page.getByRole('button', { name: new RegExp(`^${say('method.card')} ·`) })
+    const part = page.getByLabel(say('pay.other_amount'))
+
+    await page.goto('/pos/till')
+    await page.getByRole('button', { name: /T1/ }).first().click()
+
+    // The test machine gives no answer for an amount ending in 13 fils.
+    await part.fill('10.13')
+    await part.press('Tab')
+    await card.click()
+    await expect(page.getByText(say('doubt.title.card'))).toBeVisible()
+    await expectGoodPage(page)
+    await button(page, say('doubt.card_taken')).click()
+    const why = page.getByRole('dialog')
+    const record = why.getByRole('button', { name: say('doubt.card_taken') })
+    await expect(record).toBeDisabled()
+    await why.getByLabel(say('doubt.why')).fill('The slip says approved')
+    await record.click()
+    await expect(page.getByText(say('doubt.title.card'))).toBeHidden()
+    await expect(page.getByText(say('pay.unconfirmed'))).toBeVisible()
+
+    // The rest is approved: the bill is paid without anybody saying so.
+    await card.click()
+    await expect(page.getByRole('heading', { name: say('pay.paid') })).toBeVisible()
+    await bridge.stop()
+  })
+}

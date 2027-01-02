@@ -125,3 +125,10 @@ Settings, Booking rules gives an `<iframe>` of `/book/<branch>`. Only that addre
 ## Reserve with Google
 
 Google takes bookings only through approved partners (Actions Center). It is declared in `infrastructure/booking-sites.ts` and shown on the booking channels screen, with nothing to fill in. Nothing was built for it: the maker of the system has to be approved first.
+
+## Numbers nobody has proven
+
+An online booking asks for a code sent to the mobile when the venue's rule says so (never, when a night fills fast,
+always) and after three bookings without one from one address in a day. A booking without a code joins no guest
+profile. When the party is here, a number with no profile gets one; a number somebody already holds stays off the
+booking until staff add that guest, so that nobody is offered another person's passes, credit or points.

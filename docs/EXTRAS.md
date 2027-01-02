@@ -50,8 +50,8 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E22 | Profit live: what was earned tonight after food, wages and rent, while it is still tonight | Act before closing | done: the owner’s home (`/`), "Net profit today" and what it is made of |
 | E23 | Will I have enough money: cash for the next 8 weeks with wages, rent cheques, VAT and suppliers, with a warning early | Cheques bounce otherwise | done: `/money/cash-flow` (13 weeks; warns of a cheque the money will not cover) |
 | E24 | Every dirham from the payment company and the delivery apps checked against our own sales, and the claim letter written | Money found | done: `/money/fee-check` (claim letters for payment companies and delivery apps; never tried on a real statement) |
-| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | idea |
-| E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | idea |
+| E25 | Lost-sales meter: what was not sold because a dish was out, the kitchen too slow or no table was free | Shows what to fix | building (insights): built, waits for merge |
+| E26 | What if I open at 7, add a branch, raise wages: answered from the venue's own numbers | Plans, not guesses | building (insights): built, waits for merge |
 | E27 | Bank file: a loan-ready report with sales, profit and cash, signed by the venue, for a bank or investor | Growth | done: `/money/month-end`, "Report for a bank" (`/print/bank-report`) |
 
 ## Staff

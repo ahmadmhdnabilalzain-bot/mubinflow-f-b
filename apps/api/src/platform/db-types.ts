@@ -1076,6 +1076,7 @@ export interface ComplianceIncident {
   summarySealed: string | null
   guestPhoneSealed: string | null
   factsSealed: string | null
+  sourceId: string | null
 }
 
 export interface ComplianceIncidentNote {
@@ -2747,6 +2748,19 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsOutage {
+  id: string
+  companyId: string
+  branchId: string
+  menuItemId: string
+  fromAt: string
+  toAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsReportSchedule {
   id: string
   companyId: string
@@ -4166,6 +4180,52 @@ export interface OrderingDiscount {
   rowNode: string | null
 }
 
+export interface OrderingDishReturn {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  lineId: string
+  qty: number
+  name: string
+  nameAr: string | null
+  problem: 'not_liked' | 'wrong_dish' | 'cold' | 'burnt_or_raw' | 'foreign_object' | 'allergy' | 'late' | 'wrong_table' | 'other'
+  source: 'kitchen' | 'service' | 'taste' | 'supplier' | 'unknown'
+  outcome: 'remade' | 'swapped' | 'removed' | 'nothing'
+  noteSealed: string | null
+  photoFileId: string | null
+  stationId: string | null
+  waiterId: string | null
+  waiterName: string | null
+  cookId: string | null
+  cookName: string | null
+  lostFils: Generated<number>
+  recordedBy: string | null
+  recordedByName: string
+  businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingDishReturnNote {
+  id: string
+  companyId: string
+  branchId: string
+  returnId: string
+  textSealed: string | null
+  source: 'kitchen' | 'service' | 'taste' | 'supplier' | 'unknown' | null
+  byId: string | null
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -4506,6 +4566,8 @@ export interface OrderingTicket {
   allergySeen: Generated<string[]>
   allergySeenBy: string | null
   startedAt: string | null
+  again: Generated<boolean>
+  startedById: string | null
 }
 
 export interface OrderingTicketLine {
@@ -4525,6 +4587,7 @@ export interface OrderingTicketLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  againQty: number | null
 }
 
 export interface OrderingTraining {
@@ -6478,6 +6541,21 @@ export interface ReservationsOccupancy {
   rowNode: string | null
 }
 
+export interface ReservationsPhoneCode {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsReminder {
   id: string
   companyId: string
@@ -6547,6 +6625,8 @@ export interface ReservationsReservation {
   aheadRefund: 'due' | 'done' | null
   beforeRaise: NullableJson
   occasionDone: Generated<string[]>
+  madeFrom: string | null
+  phoneProven: Generated<boolean>
 }
 
 export interface ReservationsRules {
@@ -8133,6 +8213,7 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.outage': InsightsOutage
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
@@ -8220,6 +8301,8 @@ export interface DB {
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount
+  'ordering.dishReturn': OrderingDishReturn
+  'ordering.dishReturnNote': OrderingDishReturnNote
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder
@@ -8359,6 +8442,7 @@ export interface DB {
   'reservations.channelCall': ReservationsChannelCall
   'reservations.hold': ReservationsHold
   'reservations.occupancy': ReservationsOccupancy
+  'reservations.phoneCode': ReservationsPhoneCode
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
