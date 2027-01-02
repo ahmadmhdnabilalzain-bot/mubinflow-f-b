@@ -133,6 +133,9 @@ const PORT =
 const PRINTER_NAME = /^[^-\p{Cc}][^\p{Cc}]*$/u
 
 async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promise<void> {
+  if (input.kind === 'terminal' && !(input.provider && makerNamed(input.provider))) {
+    throw invalid('provider_needed', 'Choose the card terminal')
+  }
   const service = input.kind === 'terminal' && makerNamed(input.provider ?? '')?.reach === 'cloud'
   if (input.connection === 'network' && !service && !HOST_PORT.test(input.address)) {
     throw invalid('printer_address', 'Write the address like 192.168.1.50 or 192.168.1.50:9100')
@@ -150,9 +153,6 @@ async function check(ctx: Ctx, input: PeripheralInput, id: string | null): Promi
   const practice = input.connection === 'test' || (input.kind === 'terminal' && input.provider === 'test')
   if (practice && ctx.services.config.env === 'production') {
     throw invalid('test_device', 'Practice devices only work on a practice server')
-  }
-  if (input.kind === 'terminal' && !(input.provider && makerNamed(input.provider))) {
-    throw invalid('provider_needed', 'Choose the card terminal')
   }
   if (input.bridgeId) {
     const bridge = await getDevice(ctx, input.bridgeId)

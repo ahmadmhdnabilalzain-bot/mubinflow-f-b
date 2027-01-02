@@ -4701,6 +4701,54 @@ export interface PeopleTick {
   rowNode: string | null
 }
 
+export interface PlatformAiJob {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: string
+  input: Json
+  status: 'waiting' | 'working' | 'done' | 'failed'
+  problem: string | null
+  result: NullableJson
+  claimedAt: string | null
+  madeBy: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+  usedAt: string | null
+}
+
+export interface PlatformAiKey {
+  id: string
+  companyId: string
+  provider: 'anthropic' | 'gemini' | 'openai' | 'fal'
+  sealedKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformAiUse {
+  id: string
+  companyId: string
+  at: string
+  month: string
+  purpose: string
+  provider: string
+  model: string
+  keySource: 'seller' | 'own'
+  inputTokens: number
+  outputTokens: number
+  images: Generated<number>
+  costMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PlatformAudit {
   id: string
   companyId: string
@@ -7167,6 +7215,9 @@ export interface DB {
   'people.staffTerms': PeopleStaffTerms
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
+  'platform.aiJob': PlatformAiJob
+  'platform.aiKey': PlatformAiKey
+  'platform.aiUse': PlatformAiUse
   'platform.audit': PlatformAudit
   'platform.changeLog': PlatformChangeLog
   'platform.cloudColumn': PlatformCloudColumn

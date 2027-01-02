@@ -1,11 +1,12 @@
 import { devicesApi, orderingApi, paymentsApi, phoneOrderApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { route } from '../../../test/devices-fixture.ts'
 import { openBill } from '../../../test/guest-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
+import tabby from './standins/tabby.ts'
 
 /** The code on a bill: a guest scans it and pays exactly that bill with the venue's own payment company. */
 
@@ -42,8 +43,9 @@ const shown = (token: string) => t.anonymous().call(phoneOrderApi.bill, { params
 const scan = async (token: string) => {
   const phone = await openBill(t, token)
   return {
-    pay: (body: { amountFils?: number; tipFils?: number; payer?: string } = {}) =>
-      phone.call(phoneOrderApi.payBill, { body: { tipFils: 0, language: 'en', ...body } }),
+    pay: (
+      body: { amountFils?: number; tipFils?: number; payer?: string; provider?: string; phone?: string } = {},
+    ) => phone.call(phoneOrderApi.payBill, { body: { tipFils: 0, language: 'en', ...body } }),
     state: (paymentId: string) => phone.call(phoneOrderApi.checkPayment, { body: { paymentId } }),
   }
 }
@@ -199,5 +201,53 @@ describe('the code on a bill', () => {
     await expect(company.owner.call(orderingApi.bill, { params: { id: checkId } })).resolves.toMatchObject({
       payUrl: null,
     })
+  })
+
+  it('offers pay later beside the card, and closes the bill when the venue own account says so', async () => {
+    const world = tabby.open()
+    const real = globalThis.fetch
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) =>
+        String(input).startsWith('https://api.tabby.ai')
+          ? world.send(input as string, init)
+          : real(input, init),
+      )
+    try {
+      const on = await company.owner.call(paymentsApi.saveGateway, {
+        body: { provider: 'tabby', fields: tabby.values },
+      })
+      // The card company stays on.
+      expect(on).toMatchObject({ provider: 'test', beside: [{ provider: 'tabby', missing: [] }] })
+      const { checkId, totalFils } = await order()
+      const token = await codeOf(checkId)
+      await expect(shown(token)).resolves.toMatchObject({ otherWays: [{ id: 'tabby', asksPhone: true }] })
+
+      const guest = await scan(token)
+      await expect(guest.pay({ provider: 'tabby' })).rejects.toMatchObject({ code: 'phone_needed' })
+      const { paymentId, payUrl } = await guest.pay({ provider: 'tabby', phone: '050 123 4567' })
+      expect(payUrl).toContain('checkout.tabby.example')
+      const ref = await t.as(company, (ctx) =>
+        ctx.tx
+          .selectFrom('payments.attempt')
+          .select('providerRef')
+          .where('id', '=', paymentId)
+          .executeTakeFirstOrThrow(),
+      )
+      world.pay(ref.providerRef ?? '')
+      t.clock.advance({ seconds: 5 })
+      await expect(guest.state(paymentId)).resolves.toEqual({ state: 'paid' })
+      await expect(check(checkId)).resolves.toMatchObject({
+        status: 'paid',
+        payments: [{ method: 'online', amountFils: totalFils }],
+      })
+
+      const off = await company.owner.call(paymentsApi.saveGateway, {
+        body: { provider: 'tabby', off: true },
+      })
+      expect(off).toMatchObject({ provider: 'test', beside: [] })
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

@@ -38,8 +38,7 @@ export function paymentWebhooks(app: FastifyInstance, services: Services): void 
     bodyLimit: 256 * 1024,
     handler: async (request) => {
       const { id } = Params.parse(request.params)
-      await receiveWebhook(services, id, callbackOf(request))
-      return { ok: true }
+      return receiveWebhook(services, id, callbackOf(request))
     },
   })
 

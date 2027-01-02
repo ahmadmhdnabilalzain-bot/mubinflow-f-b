@@ -6,7 +6,10 @@ import { picture } from './menu.tsx'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
 
+/** The chosen option ids of each group. One taken twice is in the list twice. */
 type Picked = Record<string, string[]>
+
+const times = (list: readonly string[], id: string) => list.filter((x) => x === id).length
 
 /** The usual choice is made already, so most dishes are one tap. */
 const defaults = (item: GuestItem): Picked => {
@@ -61,20 +64,47 @@ function Choices({
         </legend>
         <div className="flex flex-wrap gap-2">
           {group.options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={chosen.includes(option.id)}
-              disabled={option.soldOut}
-              onClick={() => toggle(option.id)}
-              className={cx(
-                'min-h-12 rounded-control border px-4 disabled:opacity-50',
-                chosen.includes(option.id) ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface',
+            <span key={option.id} className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={chosen.includes(option.id)}
+                disabled={option.soldOut}
+                onClick={() => toggle(option.id)}
+                className={cx(
+                  'min-h-12 rounded-control border px-4 disabled:opacity-50',
+                  chosen.includes(option.id)
+                    ? 'border-brand bg-brand text-on-brand'
+                    : 'border-line bg-surface',
+                )}
+              >
+                {x.name(option)}
+                {option.priceFils > 0 && <span className="num"> +{x.money(option.priceFils)}</span>}
+              </button>
+              {option.maxQty > 1 && chosen.includes(option.id) && (
+                <>
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('less_of', { name: x.name(option) })}
+                    onClick={() => {
+                      const next = [...chosen]
+                      next.splice(next.lastIndexOf(option.id), 1)
+                      onChange({ ...picked, [group.id]: next })
+                    }}
+                  >
+                    −
+                  </Button>
+                  <output className="num">{times(chosen, option.id)}</output>
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('more_of', { name: x.name(option) })}
+                    disabled={times(chosen, option.id) >= option.maxQty || chosen.length >= group.max}
+                    onClick={() => onChange({ ...picked, [group.id]: [...chosen, option.id] })}
+                  >
+                    +
+                  </Button>
+                </>
               )}
-            >
-              {x.name(option)}
-              {option.priceFils > 0 && <span className="num"> +{x.money(option.priceFils)}</span>}
-            </button>
+            </span>
           ))}
         </div>
       </fieldset>
@@ -86,9 +116,10 @@ const complete = (item: GuestItem, picked: Picked) =>
   asked(item, picked).every((g) => (picked[g.id]?.length ?? 0) >= g.min)
 /** Only what is still asked: an answer to a question that went away is not sent. */
 const optionsOf = (item: GuestItem | undefined, picked: Picked) =>
-  (item ? asked(item, picked) : []).flatMap((g) =>
-    (picked[g.id] ?? []).map((optionId) => ({ optionId, qty: 1 })),
-  )
+  (item ? asked(item, picked) : []).flatMap((g) => {
+    const list = picked[g.id] ?? []
+    return [...new Set(list)].map((optionId) => ({ optionId, qty: times(list, optionId) }))
+  })
 
 export function ItemSheet({
   menu,

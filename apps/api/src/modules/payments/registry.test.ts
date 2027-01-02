@@ -146,7 +146,7 @@ describe('what every company goes through', () => {
     )
     const page = await t.app.http.inject({ method: 'GET', url: `/api/payments/pay-page/${paymentId}` })
     expect(page.statusCode).toBe(200)
-    expect(page.headers['content-security-policy']).toContain('form-action https://company.example;')
+    expect(page.headers['content-security-policy']).toContain("default-src 'none'")
     expect(page.body).toContain('action="https://company.example/pay"')
     expect(page.body).toContain('value="&#60;1&#62;"')
 

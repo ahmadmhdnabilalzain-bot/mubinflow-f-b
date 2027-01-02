@@ -243,7 +243,7 @@ export async function checkConnection(ctx: Ctx, key: ConnectionKey, businessAcco
 export async function disconnect(ctx: Ctx, key: ConnectionKey): Promise<void> {
   if (key === 'payments') {
     ctx.require('payments.manage')
-    await saveGateway(ctx, { provider: null, testMode: false, fields: {} })
+    await saveGateway(ctx, { provider: null, testMode: false, off: false, fields: {} })
   } else if (key === 'whatsapp' || key === 'sms') {
     await removeAccount(ctx, ctx.branch, key)
   } else if (key === 'phone') {
