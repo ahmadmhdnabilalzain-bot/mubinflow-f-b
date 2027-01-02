@@ -11,6 +11,12 @@ export async function reverseEntry(ctx: Ctx, entryId: string, date: string, unma
     .select(['id', 'cancelled'])
     .where('entryId', '=', entryId)
     .executeTakeFirst()
-  if (expense && !expense.cancelled) await cancelExpense(ctx, expense.id, date, unmatch)
-  else await reverse(ctx, entryId, date, unmatch)
+  if (expense && !expense.cancelled) return cancelExpense(ctx, expense.id, date, unmatch)
+  // A partner's statement must not go on counting money whose entry was undone.
+  await ctx.tx
+    .updateTable('ledger.partnerPayment')
+    .set({ cancelled: true })
+    .where('entryId', '=', entryId)
+    .execute()
+  await reverse(ctx, entryId, date, unmatch)
 }

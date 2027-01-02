@@ -428,6 +428,7 @@ export const AdSpendInput = z.object({
 export const DRIVER_DOCUMENTS = [
   'licence',
   'rider_permit',
+  'rider_certificate',
   'registration',
   'insurance',
   'visa',
@@ -449,6 +450,10 @@ export const DriverInput = z.object({
   payPerHourFils: z.int().min(0).max(100_000).default(0),
   /** The day the rider agreed, this summer, to ride between 12:30 and 15:00. Empty: they did not. */
   middayConsentOn: IsoDate.nullish(),
+  /** The rider register. */
+  birthDate: IsoDate.nullish(),
+  vehicle: z.enum(['motorcycle', 'car', 'bicycle']).default('motorcycle'),
+  vehicleYear: z.int().min(1980).max(2100).nullish(),
 })
 export type DriverInput = z.input<typeof DriverInput>
 
@@ -473,7 +478,9 @@ export const Driver = z.object({
   expired: z.array(DriverDocument),
   expiringSoon: z.array(DriverDocument),
   /** Why no order may be given to this driver. */
-  blocked: z.enum(['licence', 'registration', 'permit_missing', 'permit_expired']).nullable(),
+  blocked: z
+    .enum(['licence', 'registration', 'permit_missing', 'permit_expired', 'vehicle_permit'])
+    .nullable(),
   /** Deliveries under way. */
   openDeliveries: z.int(),
   /** Cash the driver collected and has not handed in. */
@@ -484,8 +491,24 @@ export const Driver = z.object({
   payPerHourFils: z.int(),
   onDutySince: IsoDateTime.nullable(),
   middayConsentOn: IsoDate.nullable(),
+  birthDate: IsoDate.nullable(),
+  vehicle: z.enum(['motorcycle', 'car', 'bicycle']),
+  vehicleYear: z.int().nullable(),
+  /** What in the register does not fit the local rider guideline. A warning: nobody is stopped. */
+  warnings: z.array(z.enum(['rider_age', 'vehicle_age', 'no_certificate'])),
+  /** Uniform, no backpack, no passenger and the vehicle system were not confirmed today. */
+  kitCheckDue: z.boolean(),
 })
 export type Driver = z.infer<typeof Driver>
+
+/** Each is confirmed by looking, before the rider goes out. */
+export const KitCheckInput = z.object({
+  uniform: z.literal(true),
+  noBackpack: z.literal(true),
+  noPassenger: z.literal(true),
+  vehicleSystem: z.literal(true),
+})
+export type KitCheckInput = z.infer<typeof KitCheckInput>
 
 export const DeliveryState = z.enum(['waiting', 'assigned', 'out', 'delivered', 'failed'])
 export type DeliveryState = z.infer<typeof DeliveryState>
@@ -657,6 +680,8 @@ export const DeliveryBoard = z.object({
   proofRequired: z.boolean(),
   deliveries: z.array(Delivery),
   drivers: z.array(Driver),
+  /** Road rules for delivery riders in this emirate today. */
+  roadNotices: z.array(z.enum(['fast_lane', 'fast_roads'])),
   /** The driver the person looking is, when they are one. */
   me: Id.nullable(),
 })
@@ -1201,6 +1226,16 @@ export const channelsApi = {
     ...manage,
     params: IdParams,
     body: DriverInput,
+    response: Ok,
+  }),
+  kitCheck: endpoint({
+    method: 'POST',
+    path: '/channels/drivers/:id/kit-check',
+    summary: 'Confirm a rider’s uniform and that they carry no backpack or passenger',
+    access: 'channels.dispatch',
+    scope: 'branch',
+    params: IdParams,
+    body: KitCheckInput,
     response: Ok,
   }),
   driverRules: endpoint({

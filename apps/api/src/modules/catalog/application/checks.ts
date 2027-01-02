@@ -5,6 +5,7 @@ import { invalid } from '../../../platform/errors.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
 import { porkStatusOf, storedAnswers } from '../../compliance/index.ts'
 import { checkMenu, type ItemFacts, type MenuFacts } from '../domain/checks.ts'
+import { branchesHoldingHealthyRule } from './menu-style.ts'
 import { marked } from './recipe-marks.ts'
 import { openBranches, today } from './shared.ts'
 
@@ -42,7 +43,12 @@ async function menuFacts(
       tourismLicensed: (await storedAnswers(ctx, b.id))?.answers.tourism_licence,
     })),
   )
+  // Each branch writes its menus its own way. One that asks to be held to the rule is enough for a menu it sells.
+  const held = new Set(await branchesHoldingHealthyRule(ctx))
   return menus.map((menu) => ({
+    holdHealthyRule: branches.some(
+      (b) => held.has(b.id) && (!menu.branchIds || menu.branchIds.includes(b.id)),
+    ),
     id: menu.id,
     name: menu.name,
     nameAr: menu.nameAr,

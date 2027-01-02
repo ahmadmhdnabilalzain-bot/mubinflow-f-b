@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
+import { Emirate, Id, IdParams, IsoDate, IsoDateTime, Ok, VenueType } from '../shared/fields.ts'
 import { ReceiptDocument } from '../tax/index.ts'
 import { ADDON_CODES, PLAN_CODES, PLAN_FEATURES } from './features.ts'
 
@@ -36,6 +36,56 @@ export const AccountWarning = z.object({
 })
 
 export const NoticeKind = z.enum(['info', 'maintenance', 'incident'])
+/** What of a venue a changed rule can touch. Each has its screen. */
+export const RULE_AREAS = [
+  'charges',
+  'tax',
+  'invoices',
+  'alcohol',
+  'food_safety',
+  'licences',
+  'staff',
+  'payroll',
+  'privacy',
+  'bookings',
+] as const
+export const RuleArea = z.enum(RULE_AREAS)
+export type RuleArea = z.infer<typeof RuleArea>
+
+const ruleFields = {
+  titleEn: z.string().trim().min(3).max(120),
+  titleAr: z.string().trim().min(3).max(120),
+  /** What changes, in plain words. */
+  bodyEn: z.string().trim().min(3).max(2_000),
+  bodyAr: z.string().trim().min(3).max(2_000),
+  /** The official text, and the day it was published. */
+  sourceUrl: z.string().trim().max(500),
+  sourceDate: IsoDate,
+  startsOn: IsoDate,
+  /** Empty: all of them. */
+  emirates: z.array(Emirate).max(7).default([]),
+  venueTypes: z.array(VenueType).max(40).default([]),
+  areas: z.array(RuleArea).max(RULE_AREAS.length).default([]),
+}
+export const RuleChangeInput = z.object(ruleFields)
+export type RuleChangeInput = z.input<typeof RuleChangeInput>
+const rule = { ...ruleFields, id: Id, publishedAt: IsoDateTime, withdrawnAt: IsoDateTime.nullable() }
+export const RuleChange = z.object({ ...rule, readBy: z.int() })
+export type RuleChange = z.infer<typeof RuleChange>
+export const MyRule = z.object({
+  ...rule,
+  branches: z.array(
+    z.object({
+      branchId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      readBy: z.string().nullable(),
+      readAt: IsoDateTime.nullable(),
+    }),
+  ),
+})
+export type MyRule = z.infer<typeof MyRule>
+
 export const Notice = z.object({
   id: Id,
   kind: NoticeKind,
@@ -285,13 +335,35 @@ export const statusApi = {
     access: 'public',
     limit: { max: 120, minutes: 5 },
     response: z.object({
-      checks: z.array(z.object({ name: z.enum(['service', 'database', 'background']), ok: z.boolean() })),
+      checks: z.array(
+        z.object({ name: z.enum(['service', 'database', 'background', 'backups']), ok: z.boolean() }),
+      ),
       notices: z.array(Notice),
+      /** Problems of the last 30 days that are over, newest first. */
+      past: z.array(Notice),
     }),
   }),
 }
 
 export const subscriptionApi = {
+  rulesForMe: endpoint({
+    method: 'GET',
+    path: '/operator/rules-for-me',
+    summary: 'Changed rules that concern a branch of this company',
+    access: 'identity.manage_company',
+    only: 'cloud',
+    response: z.array(MyRule),
+  }),
+  confirmRule: endpoint({
+    method: 'POST',
+    path: '/operator/rules-for-me/:id/read',
+    summary: 'Say that a branch has read a changed rule',
+    access: 'identity.manage_company',
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ branchId: Id }),
+    response: Ok,
+  }),
   accountState: endpoint({
     method: 'GET',
     path: '/operator/account',

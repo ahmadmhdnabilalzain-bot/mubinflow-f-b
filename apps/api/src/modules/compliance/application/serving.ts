@@ -9,7 +9,14 @@ import {
   ServingSettings,
 } from '@mubinflow/contracts'
 import { businessDay, isOn, localDate } from '@mubinflow/core'
-import { type PorkStatus, porkStatus, ramadanAsks, SERVING } from '@mubinflow/uae-rules'
+import {
+  displayFrom,
+  type PorkStatus,
+  porkStatus,
+  RAMADAN_DISPLAY,
+  ramadanAsks,
+  SERVING,
+} from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { currentBranch } from './shared.ts'
 
@@ -77,8 +84,10 @@ export async function mayServe(
   const settings = await settingsOf(ctx)
   if (kind === 'alcohol') {
     if (settings.dryDays.includes(businessDay(at, branch.closingHour))) return no('dry_day')
-    const { alcoholFrom: from, alcoholTo: to } = settings
-    if ((from || to) && !isOn({ from, to }, at)) return no('outside_hours')
+    const window = alcoholHours(settings, businessDay(at, branch.closingHour))
+    if ((window.from || window.to) && !isOn(window, at)) return no('outside_hours')
+    const food = { from: settings.foodFrom, to: settings.foodTo }
+    if (branch.emirate === 'AUH' && (food.from || food.to) && !isOn(food, at)) return no('no_food')
   } else {
     const cafe = branch.venueTypes.some((v) => v === 'cafe' || v === 'shisha')
     if (cafe && !settings.shishaSpecialHours) {
@@ -90,6 +99,23 @@ export async function mayServe(
     if ((from || to) && !isOn({ from, to }, at)) return no('outside_hours')
   }
   return { allowed: true, reason: null, minAge }
+}
+
+/** The licence's hours on a trading day: the weekday's own where it has them, and an extension granted for the date. */
+function alcoholHours(settings: ServingSettings, day: string): { from: string | null; to: string | null } {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay()
+  const own = settings.alcoholWeek.find((w) => w.day === weekday)
+  const usual = own ?? { from: settings.alcoholFrom, to: settings.alcoholTo }
+  const later = settings.alcoholExtensions.find((e) => e.date === day)
+  return { from: usual.from, to: later && usual.to ? later.until : usual.to }
+}
+
+/** Whether the confirmed circular closes this Dubai nightclub on a date. */
+export async function nightclubClosed(ctx: Ctx, date: string): Promise<boolean> {
+  const branch = await currentBranch(ctx)
+  if (!ramadanAsks(branch.emirate).includes('nightclubs_closed')) return false
+  if (!branch.venueTypes.includes('nightclub')) return false
+  return !!(await ramadanAt(ctx, new Date(`${date}T12:00:00+04:00`)))?.nightclubsClosed
 }
 
 /** Whether the owner says the liquor licence covers only the areas marked for it. */
@@ -115,11 +141,20 @@ export async function idChecks(ctx: Ctx, period?: { from: string; to: string }):
   }))
 }
 
+async function displayTime(ctx: Ctx): Promise<string | null> {
+  const branch = await currentBranch(ctx)
+  if (!RAMADAN_DISPLAY.emirates.includes(branch.emirate)) return null
+  const { iftarAt } = (await settingsOf(ctx)).ramadan ?? {}
+  return iftarAt ? displayFrom(iftarAt) : null
+}
+
 export async function serving(ctx: Ctx) {
   return {
     alcohol: await mayServe(ctx, { kind: 'alcohol' }),
     shisha: await mayServe(ctx, { kind: 'shisha' }),
     settings: await settingsOf(ctx),
+    displayFrom: await displayTime(ctx),
+    displayCaseCm: RAMADAN_DISPLAY.caseHeightCm,
     checks: await idChecks(ctx),
   }
 }

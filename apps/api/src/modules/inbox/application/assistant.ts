@@ -30,6 +30,7 @@ import { VOICE } from '../domain/voice-texts.ts'
 import { voiceCompanies, voiceCompany } from '../infrastructure/voice/registry.ts'
 import type { CallTurn, VoiceReply } from '../infrastructure/voice/service.ts'
 import { venueName } from './outbox.ts'
+import { inboxSettings } from './settings.ts'
 import { ensureThread } from './threads.ts'
 
 const addressOf = (services: Services, id: string) => `${services.guestUrl()}/api/inbox/voice/${id}`
@@ -175,10 +176,17 @@ export async function answerTurn(ctx: Ctx, turn: CallTurn, handover: string): Pr
   if (fresh) {
     await keep(ctx, id, 'language', { language: 'ar', misses: 0 })
     const venue = async (language: 'en' | 'ar') => venueName(ctx, language)
+    const recorded = (await inboxSettings(ctx)).keepRecordings
     return {
       lines: [
         { language: 'ar', text: fillMessage(VOICE.greetingAr, { venue: await venue('ar') }) },
         { language: 'en', text: fillMessage(VOICE.greetingEn, { venue: await venue('en') }) },
+        ...(recorded
+          ? [
+              { language: 'ar' as const, text: VOICE.recordingAr },
+              { language: 'en' as const, text: VOICE.recordingEn },
+            ]
+          : []),
       ],
       next: { do: 'listen', language: 'ar' },
     }

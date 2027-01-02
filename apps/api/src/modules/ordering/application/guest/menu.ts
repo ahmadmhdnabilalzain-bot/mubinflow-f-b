@@ -17,16 +17,27 @@ const isAlcohol = (i: SellableItem) => i.containsAlcohol || i.type === 'alcohol'
  * The menu as a guest may order it: nothing about costs, stations or stock counts. Alcohol and shisha are left off
  * the online shop, and shown as not served now outside the hours and days they may be.
  */
-export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Promise<GuestMenu> {
+export async function menuFor(
+  ctx: Ctx,
+  place: GuestPlace,
+  brandId?: string,
+  /** The venue said yes to drink somewhere else than here, as when it is ordered ahead with a booking. */
+  drinkAllowed = false,
+): Promise<GuestMenu> {
   const channel = CHANNEL_OF[place]
   const menu = await sellableMenu(ctx, { channel, brandId })
   const served = async (kind: 'alcohol' | 'shisha') => (await mayServe(ctx, { kind, channel })).allowed
-  const alcohol = menu.items.some(isAlcohol) && place !== 'shop' && (await served('alcohol'))
+  // Until the owner lets guests order drink by themselves, their own menu does not show it: a public menu is
+  // advertising. Outside the hours it is shown as not served now.
+  const asked =
+    menu.items.some(isAlcohol) && place !== 'shop' ? await mayServe(ctx, { kind: 'alcohol', channel }) : null
+  const alcohol = !!asked?.allowed
+  const hideAlcohol = place === 'shop' || (asked?.reason === 'not_self_order' && !drinkAllowed)
   const shisha = menu.items.some((i) => i.type === 'shisha') && place !== 'shop' && (await served('shisha'))
 
   // An open-price item is a charge staff put on a bill, such as entry or a minimum spend: it is never offered.
   const notForGuests = (i: SellableItem) =>
-    i.soldBy === 'open' || (place === 'shop' && (isAlcohol(i) || i.type === 'shisha'))
+    i.soldBy === 'open' || (hideAlcohol && isAlcohol(i)) || (place === 'shop' && i.type === 'shisha')
   // A sunbed or a day pass is sold by booking a place: ordered here it would be charged and no place kept.
   const booked = await offGuestMenus(ctx)
   const hidden = new Set(menu.items.filter((i) => booked.has(i.id) || notForGuests(i)).map((i) => i.id))
@@ -60,8 +71,11 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         diets: i.diets,
         containsAlcohol: i.containsAlcohol,
         containsPork: i.containsPork,
+        ...(i.forChildren ? { forChildren: true } : {}),
         minAge: i.minAge,
         calories: i.calories,
+        ...(i.healthyApproved ? { healthyApproved: true } : {}),
+        ...(i.nutriMark ? { nutriMark: i.nutriMark } : {}),
         soldOut: i.soldOut,
         // Weighed things are agreed with a person.
         askStaff:

@@ -3,6 +3,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
+import { closedBills } from '../../ordering/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
 
@@ -66,6 +67,57 @@ export async function depositLeftFor(ctx: Ctx, orderId: string): Promise<number>
   return held.reduce((sum, d) => sum + d.leftFils, 0)
 }
 
+type DepositSubjects = (
+  ctx: Ctx,
+  referenceIds: readonly string[],
+) => Promise<ReadonlyMap<string, { who: string; forAt: string }>>
+
+const describers = new Map<string, DepositSubjects>()
+
+/** A module that takes deposits says here whose a reference is and for when, for whoever looks at the list. */
+export function describeDeposits(name: string, subjects: DepositSubjects): void {
+  describers.set(name, subjects)
+}
+
+/**
+ * The deposits as staff see them: whose they are, and which are left over from a bill that is paid, whether it was
+ * used on it or forgotten.
+ */
+export async function depositList(
+  ctx: Ctx,
+  open: readonly DepositLeft[],
+  about: Parameters<typeof depositView>[1] = {},
+): Promise<Deposit[]> {
+  if (open.length === 0) return []
+  const references = open.flatMap((d) => (d.referenceId ? [d.referenceId] : []))
+  const subjects = new Map(
+    (await Promise.all([...describers.values()].map((find) => find(ctx, references)))).flatMap((m) => [...m]),
+  )
+  const uses = await ctx.tx
+    .selectFrom('payments.payment')
+    .select(['valueAccountId', 'orderId'])
+    .where('method', '=', 'deposit')
+    .where(
+      'valueAccountId',
+      'in',
+      open.map((d) => d.id),
+    )
+    .execute()
+  const billsOf = (d: DepositLeft) => [
+    ...(d.referenceId ? [d.referenceId] : []),
+    ...uses.flatMap((u) => (u.valueAccountId === d.id && u.orderId ? [u.orderId] : [])),
+  ]
+  const closed = await closedBills(ctx, open.flatMap(billsOf))
+  return open.map((d) => ({
+    ...depositView(d, about),
+    ...subjects.get(d.referenceId ?? ''),
+    toReturn: billsOf(d).some((id) => closed.has(id)),
+  }))
+}
+
+export const depositsToReturn = async (ctx: Ctx): Promise<number> =>
+  (await depositList(ctx, await openDeposits(ctx))).filter((d) => d.toReturn).length
+
 export const depositView = (
   d: DepositLeft,
   about: {
@@ -80,6 +132,9 @@ export const depositView = (
   takenAt: d.takenAt,
   method: d.method as PaymentMethod,
   detail: d.detail,
+  who: null,
+  forAt: null,
+  toReturn: false,
   matches:
     (d.referenceId !== null && (d.referenceId === about.reservationId || d.referenceId === about.orderId)) ||
     (d.guestId !== null && d.guestId === about.guestId) ||

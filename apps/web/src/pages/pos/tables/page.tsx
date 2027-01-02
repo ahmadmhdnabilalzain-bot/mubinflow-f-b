@@ -11,8 +11,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useMyTables } from '@/entities/floor'
 import { minutesSince, useDueText, useNow } from '@/entities/order'
+import { Arrivals } from '@/features/ordering/arrivals.tsx'
 import { Chip } from '@/features/ordering/choice-chip.tsx'
 import { GuestDesk } from '@/features/ordering/guest-desk.tsx'
+import { RunnerIftarBar } from '@/features/ordering/iftar.tsx'
 import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { usePractising } from '@/features/ordering/practice-banner.tsx'
 import { UnsentNote } from '@/features/ordering/unsent.tsx'
@@ -71,6 +73,24 @@ export default function TablesPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('nav.tables')} />
+      <RunnerIftarBar />
+      <Arrivals
+        items={
+          board.data && tables.data
+            ? orders
+                .filter((o) => o.state === 'food_ready')
+                .map((o) => ({
+                  id: o.id,
+                  name:
+                    tables.data
+                      .filter((x) => o.tableIds.includes(x.id))
+                      .map((x) => x.name)
+                      .join(' + ') || `#${o.number}`,
+                }))
+            : undefined
+        }
+        say={(names) => t('arrivals.ready', { names })}
+      />
       <ScreenBody className="p-3 sm:p-4">
         <GuestDesk />
         <div className="mb-4 flex flex-wrap gap-2">
@@ -309,6 +329,8 @@ function CustomerDialog({
   const [form, setForm] = useState({ customerName: '', phone: '', address: '', time: '', car: '' })
   const open = useAction(orderingApi.openOrder, {
     refreshes: [orderingApi.board],
+    // A second press before the button greys out must not start a second order.
+    once: true,
     onDone: (order) => navigate(`/pos/order/${order.id}`),
   })
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>

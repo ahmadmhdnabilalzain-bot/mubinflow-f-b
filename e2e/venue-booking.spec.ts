@@ -291,7 +291,7 @@ test('a booked guest orders ahead, pays, and the kitchen holds it for the time',
   await guest.getByRole('link', { name: 'Change or cancel' }).click()
 
   await guest.getByRole('button', { name: 'Order food and drinks' }).click()
-  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.getByRole('button', { name: 'Add Margherita' }).click()
   await guest.getByRole('button', { name: 'Regular' }).click()
   await expect(guest.getByTestId('refund-rule')).toContainText('not refunded')
   const pay = guest.getByRole('button', { name: /^Pay AED/ })
@@ -337,7 +337,7 @@ test('the host sends back what cannot be served, and the guest is told', async (
   await guest.getByRole('button', { name: 'Book my table' }).click()
   await guest.getByRole('link', { name: 'Change or cancel' }).click()
   await guest.getByRole('button', { name: 'Order food and drinks' }).click()
-  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.getByRole('button', { name: 'Add Margherita' }).click()
   await guest.getByRole('button', { name: 'Regular' }).click()
   await guest.getByText('I have read this and agree').click()
   await guest.getByRole('button', { name: /^Pay AED/ }).click()
@@ -356,6 +356,12 @@ test('the host sends back what cannot be served, and the guest is told', async (
 
   await guest.reload()
   await expect(guest.getByText('No more dough tonight')).toBeVisible()
+  // What the payment company has done, not a promise.
+  await expect(guest.getByTestId('refund')).toContainText('was sent back on', { timeout: 30_000 })
+  await expectGoodPage(guest)
+  await guest.evaluate(() => localStorage.setItem('mf.lang', 'ar'))
+  await guest.reload()
+  await expect(guest.getByTestId('refund')).toContainText('أُعيد مبلغ')
   await guest.close()
 })
 
@@ -580,4 +586,78 @@ test('a guest at the door joins the queue from their phone and sees the table is
   await expect(guest.getByTestId('queue')).toContainText('Your table is ready', { timeout: 20_000 })
   await expectGoodPage(guest)
   await guest.close()
+})
+
+test('a cancel window left open past the last free moment asks again with the new figure', async ({
+  page,
+}) => {
+  const company = await signUp(page)
+  const { branchId } = company
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 1, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true }),
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.getByLabel('Name').fill('Salem')
+  await page.getByLabel('Phone').fill('0501230013')
+  await page.getByRole('button', { name: 'Book my table' }).click()
+  // The only table: the time is gone from the list, and the guest must still be told that it is theirs.
+  await expect(page.getByText('Your table is booked')).toBeVisible()
+  await page.getByRole('link', { name: 'Change or cancel' }).click()
+  await page.getByRole('button', { name: 'Cancel booking' }).click()
+  // The server's answer to an old promise, whatever made it old.
+  await page.route('**/reservations/manage/*/cancel', (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: { code: 'cancel_changed', message: 'changed' } }),
+    }),
+  )
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(page.getByRole('dialog')).toContainText('has changed since you opened this')
+  await expectGoodPage(page)
+})
+
+// A venue with its own server cannot be cut off here (two-servers.test does that), so the server's answer is shaped.
+test('a guest whose booking is a request is told by when, and what to do if it cannot be had', async ({
+  page,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
+  await page.goto('/settings/bookings')
+  await expect(page.getByLabel('Online bookings while the venue')).toBeVisible()
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.getByLabel('Name').fill('Reem')
+  await page.getByLabel('Phone').fill('0501230014')
+  await page.getByRole('button', { name: 'Book my table' }).click()
+  await expect(page.getByText('Your table is booked')).toBeVisible()
+  let shaped: Record<string, unknown> = { confirmBy: new Date(Date.now() + 15 * 60_000).toISOString() }
+  await page.route('**/reservations/manage/*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...(await response.json()), ...shaped } })
+  })
+  await page.getByRole('link', { name: 'Change or cancel' }).click()
+  await expect(page.getByTestId('request')).toContainText('We will confirm by')
+  await expectGoodPage(page)
+  shaped = { status: 'cancelled', declined: true }
+  await page.reload()
+  await expect(page.getByTestId('declined')).toContainText('could not confirm')
+  await expect(page.getByRole('link', { name: 'See other free times' })).toHaveAttribute('href', /party=2/)
+  await expectGoodPage(page)
+  await page.evaluate(() => localStorage.setItem('mf.lang', 'ar'))
+  await page.reload()
+  await expect(page.getByTestId('declined')).toContainText('تعذّر')
+  await expectGoodPage(page)
 })

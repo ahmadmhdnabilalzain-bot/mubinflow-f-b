@@ -53,6 +53,7 @@ What is encrypted by the product: passwords and other secrets in the database, e
 - **Windows:** Settings, Privacy and security, Device encryption; or search for "Manage BitLocker" and turn it on for the drive (Windows Pro). Keep BitLocker's recovery key somewhere else than this computer.
 - **Linux in a venue:** choose full-disk encryption (LUKS) when installing the system. It cannot be added later without reinstalling. Somebody must then type the passphrase after a power cut, or set up unlocking by the computer's TPM.
 - **At a host (cloud or rented server):** turn on volume encryption for the disk that holds `/var/lib/docker`, then set `MF_DISK_ENCRYPTED=yes` in `.env` and run `./install.sh`. The server cannot see this from inside, so it takes your word.
+- **Where the data is:** UAE law expects personal data to stay in the UAE by default. Set `MF_DATA_REGION` in `.env` to the two-letter country of the server (`AE`). Settings, Personal data shows it, and warns when it is missing or different.
 
 Settings, Health warns until the disk is found or said to be encrypted.
 
@@ -107,6 +108,8 @@ Everything comes along: people and their passwords, the menu, sales, invoices wi
 Not carried: who is signed in, keys of other software that calls the API (make new ones), the venue's own web address for guests (choose it again), and what was typed and not sent.
 
 ## A computer that broke
+
+One page with pictures, for the person in the venue: `docs/guides/venue-server-replacement.md` (Arabic: `.ar.md`).
 
 - **With the cloud** (nothing is restored, the cloud has everything): install the new computer with the cloud address left empty, then in the cloud choose Settings, Venue servers, Move to the cloud, "The computer is lost or broken", connect a server, and type the code on the new computer. Invoices go on with a new prefix.
 - **Without a cloud:** install the new computer and give the copy folder and the recovery key: in the Windows installer, or on Linux `./install.sh` and then `./recover.sh /mnt/usb <recovery key>`.

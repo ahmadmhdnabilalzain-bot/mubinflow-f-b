@@ -60,6 +60,17 @@ describe('the assistant on the telephone', () => {
     })
   })
 
+  it('says a call is recorded where recordings are kept, and not otherwise', async () => {
+    expect((await turn({})).body).not.toContain('This call is recorded')
+    await company.owner.call(inboxApi.saveSettings, {
+      body: { ...(await company.owner.call(inboxApi.settings)), keepRecordings: true },
+    })
+    sid += 1
+    const hello = await turn({})
+    expect(hello.body).toContain('This call is recorded')
+    expect(hello.body).toContain('هذه المكالمة مسجلة')
+  })
+
   it('says it is a machine, then takes a booking by day, people, time and yes', async () => {
     const hello = await turn({})
     expect(hello.body).toContain('automated assistant, not a person')

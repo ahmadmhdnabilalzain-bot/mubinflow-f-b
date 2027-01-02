@@ -165,6 +165,34 @@ function Overview({ data }: { data: TeamOverview }) {
           />
         )}
       </div>
+      {data.establishments.some((e) => e.rule !== 'none') && (
+        <Card title={t('staff.establishments')}>
+          <ul className="grid gap-2">
+            {data.establishments.map((e) => (
+              <li key={e.id}>
+                <strong>{localName(e)}</strong>
+                <span className="block text-sm">
+                  {t('staff.establishment_counts', { staff: e.headcount, emiratis: e.emiratis })}
+                  {e.needed !== null && ` · ${t('staff.emiratisNeeded', { count: e.needed })}`}
+                </span>
+                {e.fineFils > 0 && (
+                  <span className="block text-sm font-medium text-danger">
+                    {t(e.finePer === 'month' ? 'staff.fine_month' : 'staff.fine_year', {
+                      count: e.shortfall,
+                      amount: format.money(e.fineFils),
+                    })}
+                  </span>
+                )}
+                {e.publishedFor !== null && (
+                  <span className="block text-xs text-ink-soft">
+                    {t('staff.published_for', { year: String(e.publishedFor) })}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title={t('staff.waiting')}>
         {waiting === 0 ? (
           <p className="text-ink-soft">{t('staff.nothing')}</p>

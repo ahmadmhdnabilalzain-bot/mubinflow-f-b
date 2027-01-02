@@ -24,6 +24,7 @@ import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { vehiclePermitCheck } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { expectedCost } from '../../stock/index.ts'
@@ -31,7 +32,7 @@ import { type Offer, ranked, serves } from '../domain/courier-choice.ts'
 import { dispatchBlock, middayBlocked } from '../domain/rules.ts'
 import type { Courier, CourierStatus, CourierTrip } from '../infrastructure/couriers.ts'
 import { courierFor, courierSummary, saveCourierConnection } from './courier-connections.ts'
-import { driverRules } from './drivers.ts'
+import { driverRules, minutesBetween, transitRule } from './drivers.ts'
 import { stableId } from './shared.ts'
 
 type JobRow = Selectable<DB['channels.courierJob']>
@@ -408,6 +409,26 @@ const DELIVERY_OF: Record<CourierJobState, 'waiting' | 'assigned' | 'out' | 'del
   failed: 'failed',
 }
 
+/** Another company's rider is held to the same time on the road as our own: recorded when the food was out too long. */
+async function noteSlowCourier(ctx: Ctx, job: JobRow, status: CourierStatus, state: 'delivered' | 'failed') {
+  const row = await ctx.tx
+    .selectFrom('channels.delivery')
+    .select(['id', 'outAt'])
+    .where('branchId', '=', ctx.branch)
+    .where('orderId', '=', job.orderId)
+    .executeTakeFirst()
+  if (!row?.outAt) return
+  const until = (state === 'delivered' ? status.proof?.at : undefined) ?? ctx.now.toISOString()
+  const minutes = minutesBetween(row.outAt, Date.parse(until))
+  if (!(await transitRule(ctx, false))(minutes)) return
+  await ctx.emit('channels.delivery_overtime', {
+    deliveryId: row.id,
+    orderNumber: job.orderNumber,
+    minutes,
+    driverName: status.rider?.name ?? '',
+  })
+}
+
 /** Asks each courier where its rider is, and writes down what changed. */
 async function follow(ctx: Ctx, job: JobRow): Promise<void> {
   const row = await ctx.tx
@@ -433,6 +454,7 @@ async function follow(ctx: Ctx, job: JobRow): Promise<void> {
     .where('id', '=', job.id)
     .execute()
   const state = DELIVERY_OF[status.state]
+  if (state === 'delivered' || state === 'failed') await noteSlowCourier(ctx, job, status, state)
   await ctx.tx
     .updateTable('channels.delivery')
     .set({
@@ -464,7 +486,7 @@ async function follow(ctx: Ctx, job: JobRow): Promise<void> {
 async function driverFree(ctx: Ctx): Promise<boolean> {
   const drivers = await ctx.tx
     .selectFrom('channels.driver')
-    .select(['id', 'expires', 'middayConsentOn'])
+    .select(['id', 'expires', 'plate', 'middayConsentOn'])
     .where('branchId', '=', ctx.branch)
     .where('active', '=', true)
     .execute()
@@ -483,12 +505,14 @@ async function driverFree(ctx: Ctx): Promise<boolean> {
     .execute()
   const atWork = new Set(duty.filter((d) => d.endedAt === null).map((d) => d.driverId))
   const { permitNeeded, middayBan } = await driverRules(ctx)
+  const unpermitted = await vehiclePermitCheck(ctx)
   return drivers.some(
     (d) =>
       (duty.length === 0 || atWork.has(d.id)) &&
       !busy.some((b) => b.driverId === d.id) &&
       // Somebody who may not be sent out is not a free driver: a courier is called instead.
       dispatchBlock(d.expires as Record<string, string>, day, permitNeeded) === null &&
+      !unpermitted(d.plate) &&
       !middayBlocked(ctx.now, d.middayConsentOn, middayBan),
   )
 }

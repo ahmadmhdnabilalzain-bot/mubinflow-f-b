@@ -1,6 +1,7 @@
 import {
   CASHBACK_REWARD,
   devicesApi,
+  fairSplitApi,
   ledgerApi,
   orderingApi,
   type PayView,
@@ -21,6 +22,8 @@ import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
+import { DepositChoice } from '@/features/payments/deposit-choice.tsx'
+import { FairSplitDialog } from '@/features/payments/fair-split-dialog.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { HeldDeposit } from '@/features/payments/held-deposit.tsx'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
@@ -210,6 +213,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
       <h2 className="text-2xl font-semibold">{t('pay.paid')}</h2>
       {view.practice && <p className="font-semibold">{t('pay.practice_done')}</p>}
       <Change view={view} done={done} />
+      <DepositLeftOver view={view} />
       <p className="text-ink-soft">
         {format.money(view.totalFils)}
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
@@ -247,6 +251,22 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
           {t('pay.back')}
         </LinkButton>
       </div>
+    </div>
+  )
+}
+
+/** The bill took less than was held for it: the rest is the guest's, and somebody has to hand it over. */
+function DepositLeftOver({ view }: { view: PayView }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const fils = view.deposits.filter((d) => d.matches && d.toReturn).reduce((sum, d) => sum + d.leftFils, 0)
+  if (fils <= 0) return null
+  return (
+    <div className="grid w-full gap-2 rounded-card border-2 border-warn bg-warn-soft p-3" role="alert">
+      <p className="text-lg font-semibold">{t('deposit.left_over', { amount: format.money(fils) })}</p>
+      <LinkButton to="/pos/deposits" size="lg">
+        {t('deposit.give_back')}
+      </LinkButton>
     </div>
   )
 }
@@ -338,6 +358,15 @@ function Take({
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const number = usePaymentNumber(view.checkId, shownOn(view))
+  // Whose share of a fair split is being taken: said before the money, so that a lost answer loses nothing.
+  const [fair, setFair] = useState(false)
+  const [person, setPerson] = useState<{ id: string; dueFils: number } | null>(null)
+  const whose = useAction(fairSplitApi.whose)
+  const sayWhose = async (paymentId: string) => {
+    if (person && person.dueFils === part) {
+      await whose.mutateAsync({ params: { id: view.checkId }, body: { personId: person.id, paymentId } })
+    }
+  }
 
   const pay = useAction(paymentsApi.pay, { refreshes: REFRESH })
   const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
@@ -360,11 +389,13 @@ function Take({
   const take = async (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => {
     try {
       number.keep()
+      await sayWhose(number.id)
       const result = await pay.mutateAsync({
         params: { id: view.checkId },
         body: { ...input, paymentId: number.id, tipFils },
       })
       number.done()
+      setPerson(null)
       setTyped(null)
       setTip(0)
       setTendered(null)
@@ -376,9 +407,14 @@ function Take({
     }
   }
   const cash = (received: number) => take({ method: 'cash', amountFils: cashPart, tenderedFils: received })
-  const startCard = () => {
+  const startCard = async () => {
     const paymentId = number.id
     number.keep()
+    try {
+      await sayWhose(paymentId)
+    } catch (error) {
+      return onError(error)
+    }
     card.mutate(
       { params: { id: view.checkId }, body: { paymentId, amountFils: part, tipFils } },
       {
@@ -386,6 +422,7 @@ function Take({
         onSuccess: (result) => {
           if (connected && result.state === 'waiting') send.mutate({ params: { id: paymentId } }, { onError })
           number.done()
+          setPerson(null)
           setTyped(null)
           setTip(0)
         },
@@ -528,6 +565,9 @@ function Take({
               <div className="w-40">
                 <MoneyField label={t('pay.other_amount')} value={typed} onChange={setTyped} />
               </div>
+              <Button size="lg" variant="secondary" onClick={() => setFair(true)}>
+                {t('fair.open')}
+              </Button>
             </div>
           </fieldset>
           <fieldset className="grid gap-2">
@@ -686,6 +726,17 @@ function Take({
             setTip(tip)
           }}
           onClose={() => setAsking(false)}
+        />
+      )}
+      {fair && (
+        <FairSplitDialog
+          checkId={view.checkId}
+          onClose={() => setFair(false)}
+          onTake={(id, dueFils) => {
+            setPerson({ id, dueFils })
+            setTyped(dueFils)
+            setFair(false)
+          }}
         />
       )}
       {scan && <PayQrDialog checkId={view.checkId} onClose={() => setScan(false)} />}
@@ -855,15 +906,12 @@ function OtherMethod({
         {method === 'deposit' && (
           <>
             {tipFils > 0 && <p role="alert">{t('errors.no_tip_from_deposit')}</p>}
-            {view.deposits.map((deposit) => (
-              <div key={deposit.id} className="grid gap-1">
-                <p>
-                  {deposit.detail ?? t('pay.deposit_of_booking')} ·{' '}
-                  <span className="num">{format.money(deposit.leftFils)}</span>
-                </p>
-                {button(Math.min(part, deposit.leftFils), { depositId: deposit.id }, undefined, tipFils > 0)}
-              </div>
-            ))}
+            <DepositChoice
+              deposits={view.deposits}
+              render={(deposit) =>
+                button(Math.min(part, deposit.leftFils), { depositId: deposit.id }, undefined, tipFils > 0)
+              }
+            />
           </>
         )}
         {method === 'house_account' && !choose && !accounts.isLoading && (

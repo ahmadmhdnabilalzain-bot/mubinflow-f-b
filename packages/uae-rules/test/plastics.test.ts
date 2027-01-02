@@ -20,4 +20,15 @@ describe('single-use bans', () => {
     // Not written down: somebody has to look.
     expect(banned('DXB', null)).toBe(57)
   })
+
+  it('bans in Dubai from 2025 what the rest of the country bans from 2026, and containers a year later', () => {
+    for (const item of ['stirrer', 'table_cover', 'foam_box', 'straw', 'cotton_bud'] as const) {
+      expect(plasticBan(item, 'DXB', '2024-12-31')).toBeUndefined()
+      expect(plasticBan(item, 'DXB', '2025-01-01')).toMatchObject({ emirate: 'DXB' })
+    }
+    expect(plasticBan('straw', 'AUH', '2025-01-01')).toBeUndefined()
+    expect(plasticBan('container', 'DXB', '2025-12-31')).toBeUndefined()
+    expect(plasticBan('container', 'DXB', '2026-01-01')).toBeDefined()
+    expect(plasticBan('container', 'AUH', '2027-01-01')).toBeUndefined()
+  })
 })

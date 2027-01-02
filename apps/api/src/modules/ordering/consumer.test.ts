@@ -3,12 +3,14 @@ import {
   floorApi,
   guestOrderingApi,
   identityApi,
+  orderingApi,
   reservationsApi,
   taxApi,
 } from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { counterOrder } from '../../../test/payments-fixture.ts'
 
 let t: TestApp
 let company: TestCompany
@@ -28,7 +30,7 @@ it('tells a guest the minimum charge, the service charge, the licence and the sh
       validFrom: '2027-01-04',
       serviceChargeBp: 1_000,
       serviceChargeChannels: [],
-      municipalityFeeBp: 0,
+      municipalityFeeBp: 700,
       priceBasis: 'all_inclusive',
       feeOnServiceCharge: false,
       vatOnFee: false,
@@ -60,7 +62,25 @@ it('tells a guest the minimum charge, the service charge, the licence and the sh
   const booking = await guest.call(reservationsApi.venue, { params: { branchId: company.branchId } })
   expect(booking.minimumChargeFils).toBe(5_000)
   const printed = await company.owner.call(catalogApi.printableMenu, { params: { id: menu.menuId } })
-  expect(printed).toMatchObject({ serviceChargeBp: 1_000, minimumChargeFils: 5_000 })
+  expect(printed).toMatchObject({
+    serviceChargeBp: 1_000,
+    minimumChargeFils: 5_000,
+    municipalityFeeBp: 700,
+    feeInPrices: true,
+  })
+
+  // The bill says the minimum charge too.
+  const { checkId } = await counterOrder(company.owner, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+  await company.owner.call(orderingApi.printBill, { params: { id: checkId } })
+  const bill = await company.owner.call(orderingApi.bill, { params: { id: checkId } })
+  expect(bill.minimumChargeFils).toBe(5_000)
+
+  // The bag a guest may tick is whatever item the owner chose.
+  await company.owner.call(guestOrderingApi.saveConsumerNotice, {
+    body: { minimumChargeFils: 5_000, bagItemId: menu.items.latte },
+  })
+  const withBag = await guest.call(guestOrderingApi.shopInfo, { params: { branchId: company.branchId } })
+  expect(withBag.notice.bagItemId).toBe(menu.items.latte)
 
   // Only somebody who sets up ordering may write what guests are told.
   const waiter = await t.person(company, 'waiter')

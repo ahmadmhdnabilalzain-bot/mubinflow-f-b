@@ -1,0 +1,104 @@
+From f0d7c1078a5669d6c959a8fc471b4d442094b843 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 17:00:28 +0000
+Subject: [PATCH 5/7] Fault 269: no no-show before the booked time and the
+ venue's grace
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmpy9n2X3nh4yycEvz4M
+---
+ .../reservations/application/booking.ts       |  7 ++++++
+ .../src/modules/reservations/deposits.test.ts | 22 +++++++++++++++++++
+ .../modules/reservations/reservations.test.ts |  2 ++
+ .../shared/i18n/locales/reservations/ar.json  |  3 ++-
+ .../shared/i18n/locales/reservations/en.json  |  3 ++-
+ 5 files changed, 35 insertions(+), 2 deletions(-)
+
+diff --git a/apps/api/src/modules/reservations/application/booking.ts b/apps/api/src/modules/reservations/application/booking.ts
+index 26e20ecf..ea12f017 100644
+--- a/apps/api/src/modules/reservations/application/booking.ts
++++ b/apps/api/src/modules/reservations/application/booking.ts
+@@ -544,6 +544,13 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
+     if ((same as Record<string, string>)[input.action] === row.status) return toReservation(row)
+     throw conflict('wrong_step', 'This cannot be done with this reservation now')
+   }
++  if (status === 'no_show' && row.status === 'booked') {
++    // Nobody has failed to come before the time they were to come, and the few minutes the venue allows.
++    const from = Date.parse(row.startsAt) + (await loadRules(ctx)).graceMinutes * MINUTE
++    if (ctx.now.getTime() < from) {
++      throw invalid('no_show_early', 'It is too early to record that they did not come')
++    }
++  }
+   const now = ctx.now.toISOString()
+   const values: Changes = { status }
+   const booked = row.source !== 'walk_in'
+diff --git a/apps/api/src/modules/reservations/deposits.test.ts b/apps/api/src/modules/reservations/deposits.test.ts
+index d38b46ec..b45fe34b 100644
+--- a/apps/api/src/modules/reservations/deposits.test.ts
++++ b/apps/api/src/modules/reservations/deposits.test.ts
+@@ -251,3 +251,25 @@ describe('the fee the guest agreed to', () => {
+     expect(page.deposits).toMatchObject([RULE])
+   })
+ })
++
++describe('bringing back, cancelling and no-shows are as they were promised', () => {
++  /** Saturday 20:00 in Dubai is 16:00 UTC. */
++  const START = '2027-01-03T16:00:00Z'
++  const act = async (v: Awaited<ReturnType<typeof venue>>, action: 'no_show' | 'restore') => {
++    await v.company.owner.call(api.setStatus, { params: { id: await v.id() }, body: { action } })
++    await t.drainEvents()
++  }
++
++  it('records no no-show before the booked time and the grace after it', async () => {
++    const v = await venue()
++    const { token } = await v.book()
++    await v.pay(token)
++    t.clock.set('2027-01-03T15:00:00Z')
++    await expect(act(v, 'no_show')).rejects.toMatchObject({ code: 'no_show_early' })
++    t.clock.set(new Date(Date.parse(START) + 14 * 60_000).toISOString())
++    await expect(act(v, 'no_show')).rejects.toMatchObject({ code: 'no_show_early' })
++    t.clock.set(new Date(Date.parse(START) + 15 * 60_000).toISOString())
++    await act(v, 'no_show')
++    expect(await v.mine(token)).toMatchObject({ status: 'no_show' })
++  })
++})
+diff --git a/apps/api/src/modules/reservations/reservations.test.ts b/apps/api/src/modules/reservations/reservations.test.ts
+index 8c763604..fc33437f 100644
+--- a/apps/api/src/modules/reservations/reservations.test.ts
++++ b/apps/api/src/modules/reservations/reservations.test.ts
+@@ -254,6 +254,8 @@ describe('the day at the door', () => {
+     const a = await v.owner.call(api.book, { body: party({ date: TODAY, time: '13:00' }) })
+     const b = await v.owner.call(api.book, { body: party({ date: TODAY, time: '13:00', source: 'staff' }) })
+     await v.owner.call(api.setStatus, { params: { id: a.id }, body: { action: 'seat' } })
++    // A no-show is only one once the booked time and its grace have passed.
++    t.clock.set('2027-01-01T09:20:00Z')
+     await v.owner.call(api.setStatus, { params: { id: b.id }, body: { action: 'no_show' } })
+     await v.owner.call(api.walkIn, { body: { partySize: 3 } })
+     // Somebody on the waiting list is not a booking.
+diff --git a/apps/web/src/shared/i18n/locales/reservations/ar.json b/apps/web/src/shared/i18n/locales/reservations/ar.json
+index 94c073f0..20b2d017 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/ar.json
++++ b/apps/web/src/shared/i18n/locales/reservations/ar.json
+@@ -508,5 +508,6 @@
+   "audit.raise_lapsed": "ألغى تعديلاً غير مدفوع على الحجز",
+   "refund.sending": "مبلغ {amount} في طريقه إليك.",
+   "refund.sent": "أُعيد مبلغ {amount} بتاريخ {date}. قد يستغرق ظهوره في حسابك البنكي أيامًا.",
+-  "refund.problem": "تعذّرت إعادة مبلغ {amount} تلقائيًا. أُبلغ المطعم وسيتولى الأمر."
++  "refund.problem": "تعذّرت إعادة مبلغ {amount} تلقائيًا. أُبلغ المطعم وسيتولى الأمر.",
++  "errors.no_show_early": "الوقت مبكر: انتظر حتى يحين موعد الحجز وتنقضي مهلة التأخير."
+ }
+diff --git a/apps/web/src/shared/i18n/locales/reservations/en.json b/apps/web/src/shared/i18n/locales/reservations/en.json
+index 3c54cdfb..6b59abb8 100644
+--- a/apps/web/src/shared/i18n/locales/reservations/en.json
++++ b/apps/web/src/shared/i18n/locales/reservations/en.json
+@@ -478,5 +478,6 @@
+   "audit.raise_lapsed": "let an unpaid change to a booking lapse",
+   "refund.sending": "{amount} is on its way back to you.",
+   "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
+-  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it."
++  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
++  "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed."
+ }
+-- 
+2.43.0
+

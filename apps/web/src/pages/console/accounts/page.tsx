@@ -17,7 +17,7 @@ export default function AccountsPage() {
   const [branchId, setBranchId] = useState(useStartBranch())
   const dated = ['pl', 'balance', 'trial', 'flow'].includes(tab)
   const statement = (kind: 'pl' | 'balance' | 'trial' | 'flow') => (
-    <Statement kind={kind} from={from} to={to} branchId={branchId} />
+    <Statement kind={kind} from={from} to={to} branchId={branchId} drill />
   )
   return (
     <>

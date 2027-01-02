@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from '@mubinflow/core'
+import { addDays, addMonths, daysBetween } from '@mubinflow/core'
 
 /** Rota and clock arithmetic in UAE time. A "minute of day" counts from midnight of the day a shift started. */
 
@@ -54,11 +54,6 @@ export function monthEnd(month: string): string {
   const [y, m] = month.split('-').map(Number) as [number, number]
   return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
 }
-export function addMonths(date: string, months: number): string {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
-  const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10)
-}
 export const previousMonth = (month: string): string => addMonths(`${month}-01`, -1).slice(0, 7)
 export const nextMonth = (month: string): string => addMonths(`${month}-01`, 1).slice(0, 7)
 
@@ -74,3 +69,5 @@ export function monthsServed(start: string, on: string): number {
 }
 
 export const ageOn = (birthDate: string, day: string): number => Math.floor(monthsServed(birthDate, day) / 12)
+
+export { addMonths }

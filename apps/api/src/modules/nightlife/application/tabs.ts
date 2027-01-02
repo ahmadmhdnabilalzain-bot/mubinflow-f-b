@@ -161,12 +161,34 @@ export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
   return { id, orderId: order.id }
 }
 
+/** The open tab, other than this one, that already has this code of the card terminal on it. */
+async function codeOnAnotherTab(ctx: Ctx, tabId: string, ref: string): Promise<string | null> {
+  const others = await ctx.tx
+    .selectFrom('nightlife.tab')
+    .select(['name', 'holds', 'holdRef', 'holdFils'])
+    .where('branchId', '=', ctx.branch)
+    .where('status', '=', 'open')
+    .where('holdState', '=', 'held')
+    .where('id', '<>', tabId)
+    .execute()
+  const same = (other: string) => other.trim().toLowerCase() === ref.trim().toLowerCase()
+  return others.find((tab) => holdsOf(tab).some((h) => same(h.ref)))?.name ?? null
+}
+
 /** Holds a card for a tab, or holds more on the one already there. */
 export async function holdCard(ctx: Ctx, id: string, input: z.output<typeof HoldChange>): Promise<void> {
   const tab = await lockTab(ctx, id)
   stillOpen(tab)
   const { holdProvider } = await readSettings(ctx)
   const hold = cardHold(ctx.services, holdProvider)
+  // A code typed twice is most often one authorisation entered on two tabs: then one release frees both.
+  if (hold.name === 'manual' && input.approvalCode && !input.sameCodeMeant) {
+    await ctx.lock(`nightlife.hold_codes:${ctx.branch}`)
+    const name = await codeOnAnotherTab(ctx, id, input.approvalCode)
+    if (name !== null) {
+      throw conflict('hold_code_in_use', `This code is already on the open tab of ${name}`, { name })
+    }
+  }
   const authorised = await hold.authorise({
     amountFils: input.amountFils,
     approvalCode: input.approvalCode || null,
@@ -216,6 +238,8 @@ export async function releaseTabHold(ctx: Ctx, id: string): Promise<TerminalTask
   const { holdProvider } = await readSettings(ctx)
   const byHand: TerminalTask[] = []
   for (const one of holdsOf(tab)) {
+    // Another open tab stands on the same authorisation: letting it go now would take its cover away.
+    if (tab.holdProvider === 'manual' && (await codeOnAnotherTab(ctx, id, one.ref)) !== null) continue
     await cardHold(ctx.services, holdProvider).release(one.ref)
     if (tab.holdProvider === 'manual') {
       byHand.push(await tellByHand(ctx, 'release', id, tab.name, one))
@@ -321,6 +345,7 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
       const fils = Math.min(one.amountFils, left)
       const typed = tab.holdProvider === 'manual'
       if (fils === 0) {
+        if (tab.holdProvider === 'manual' && (await codeOnAnotherTab(ctx, id, one.ref)) !== null) continue
         await hold.release(one.ref)
         if (typed) byHand.push(await tellByHand(ctx, 'release', id, tab.name, one))
       } else {
