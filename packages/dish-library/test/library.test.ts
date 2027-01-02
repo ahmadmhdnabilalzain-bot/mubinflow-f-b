@@ -32,6 +32,13 @@ describe('every ingredient of the library', () => {
     }
   })
 
+  it('has a name of its own, so that the store room cannot take one for another', () => {
+    const names = INGREDIENTS.map((i) => i.name.toLowerCase())
+    expect(names.filter((n, at) => names.indexOf(n) !== at)).toEqual([])
+    const arabic = INGREDIENTS.map((i) => i.nameAr)
+    expect(arabic.filter((n, at) => arabic.indexOf(n) !== at)).toEqual([])
+  })
+
   it('is used by at least one dish', () => {
     const used = new Set(DISHES.flatMap((d) => d.recipe.map((l) => l.ingredient)))
     // Kept for venues to be matched against, not in a starter recipe.

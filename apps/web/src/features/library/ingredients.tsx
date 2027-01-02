@@ -8,8 +8,16 @@ export interface Answer {
   gramsPerPiece: string
 }
 
-export const firstAnswer = (i: LibraryIngredientPlan): Answer => ({
-  use: i.match === 'sure' ? (i.candidates[0]?.id ?? 'create') : i.match === 'new' ? 'create' : '',
+export const firstAnswer = (i: LibraryIngredientPlan, canCreate: boolean): Answer => ({
+  // Someone who may not add ingredients leaves out what the store room does not have.
+  use:
+    i.match === 'sure'
+      ? (i.candidates[0]?.id ?? '')
+      : i.match === 'new'
+        ? canCreate
+          ? 'create'
+          : 'leave'
+        : '',
   gramsPerPiece: i.gramsPerPiece === null ? '' : String(i.gramsPerPiece),
 })
 
@@ -20,9 +28,10 @@ const needsWeight = (plan: LibraryIngredientPlan, own: LibraryOwnIngredient | un
 export function toChoices(
   plans: readonly LibraryIngredientPlan[],
   answers: Record<string, Answer>,
+  canCreate: boolean,
 ): LibraryChoice[] {
   return plans.map((p) => {
-    const answer = answers[p.key] ?? firstAnswer(p)
+    const answer = answers[p.key] ?? firstAnswer(p, canCreate)
     const grams = Number(answer.gramsPerPiece)
     return { key: p.key, use: answer.use, gramsPerPiece: grams > 0 ? grams : null }
   })
@@ -46,7 +55,7 @@ export function IngredientQuestions({
   const localName = useLocalName()
   const byName = [...own].sort((a, b) => localName(a).localeCompare(localName(b)))
   const row = (plan: LibraryIngredientPlan) => {
-    const answer = answers[plan.key] ?? firstAnswer(plan)
+    const answer = answers[plan.key] ?? firstAnswer(plan, canCreate)
     const picked = own.find((o) => o.id === answer.use)
     const likely = plan.candidates.map((c) => c.id)
     const option = (o: LibraryOwnIngredient) => ({

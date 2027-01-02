@@ -265,6 +265,11 @@ describe('joining recipes to the store room', () => {
     expect(result.incompleteRecipes).toEqual([])
     const names = (await company.owner.call(stockApi.list)).map((i) => i.name)
     expect(names).toContain('Eggs (pc)')
+    // The next dish with eggs takes that one instead of trying to make it again.
+    const again = await company.owner.call(libraryApi.add, {
+      body: addition(brandId, null, ['shakshuka'], { ingredients: [{ key: 'egg', use: 'create' }] }),
+    })
+    expect(again.incompleteRecipes).toEqual([])
   })
 })
 

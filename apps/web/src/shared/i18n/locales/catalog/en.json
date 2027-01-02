@@ -77,7 +77,7 @@
   "field.pork": "Contains pork",
   "field.alcohol": "Contains alcohol",
   "field.confirmed": "I have checked allergens, pork and alcohol",
-  "field.confirmed_hint": "Needed before guests can see it, also when there are none.",
+  "field.confirmed_hint": "Needed before guests can see it, also when there are none. Check the calories too: figures from the dish library are estimates.",
   "field.description": "Description (English)",
   "field.descriptionAr": "Description (Arabic)",
   "field.diets": "Labels guests can filter by",

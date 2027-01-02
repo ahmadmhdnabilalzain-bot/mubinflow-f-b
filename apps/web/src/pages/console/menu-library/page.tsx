@@ -165,10 +165,12 @@ function Review({
 
   const unpriced = priced ? dishes.filter((d) => entry(d).price === null).length : 0
   const unanswered = recipes
-    ? plan.ingredients.filter((i) => !(answers[i.key] ?? firstAnswer(i)).use).length
+    ? plan.ingredients.filter((i) => !(answers[i.key] ?? firstAnswer(i, plan.canCreateIngredients)).use)
+        .length
     : 0
   const mustConfirm = menu?.status === 'live' && !confirmed
-  const blocked = unpriced > 0 || unanswered > 0 || mustConfirm || dishes.length === 0
+  // Until the menus are here, nobody knows where the dishes would go.
+  const blocked = !menus.data || unpriced > 0 || unanswered > 0 || mustConfirm || dishes.length === 0
 
   const submit = () =>
     add.mutate({
@@ -178,7 +180,7 @@ function Review({
         sectionId: menu && sectionId ? sectionId : null,
         confirmed,
         recipes,
-        ingredients: recipes ? toChoices(plan.ingredients, answers) : [],
+        ingredients: recipes ? toChoices(plan.ingredients, answers, plan.canCreateIngredients) : [],
         dishes: dishes.map((d) => ({
           key: d.key,
           priceFils: entry(d).price ?? 0,

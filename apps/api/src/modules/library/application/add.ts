@@ -46,15 +46,19 @@ async function chooseIngredients(ctx: Ctx, dishes: readonly LibraryDish[], input
       chosen.set(key, { own: pick, gramsPerPiece })
       continue
     }
-    // Somebody may have typed the same name in meanwhile, or the store room counts it another way.
-    const same = own.find((o) => o.name.toLowerCase() === of.name.toLowerCase())
-    if (same && same.baseUnit === of.unit) {
-      chosen.set(key, { own: same, gramsPerPiece })
+    // Somebody may have typed the same name in meanwhile, or the store room counts it another way. Then the new one
+    // carries its unit in its name, and is the one taken the next time.
+    const named = (name: string) => own.find((o) => o.name.toLowerCase() === name.toLowerCase())
+    const withUnit = `${of.name} (${of.unit})`
+    const plain = named(of.name)
+    const held = [plain, named(withUnit)].find((o) => o?.baseUnit === of.unit)
+    if (held) {
+      chosen.set(key, { own: held, gramsPerPiece })
       continue
     }
     ctx.require('stock.manage')
     const id = ctx.newId()
-    const name = same ? `${of.name} (${of.unit})` : of.name
+    const name = plain ? withUnit : of.name
     await saveIngredient(ctx, id, {
       name,
       nameAr: of.nameAr,
