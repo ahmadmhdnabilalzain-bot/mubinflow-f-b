@@ -25,10 +25,10 @@ function describe(
   return { title: item ? name(item) : '', details: [...options(item, line.input.options), ...parts] }
 }
 
-const localNow = (minutes: number) => {
-  const at = new Date(Date.now() + minutes * 60_000)
-  return new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-}
+/** A moment as the phone's own date and time box writes it. */
+const localTime = (at: Date) =>
+  new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+const localNow = (minutes: number) => localTime(new Date(Date.now() + minutes * 60_000))
 
 /** Pick-up or delivery, when, and for whom. Only the online shop asks. */
 function useFulfilment(shop: GuestShopInfo | null) {
@@ -126,6 +126,10 @@ export function Cart({
     } catch (e) {
       setError(e)
       setBusy(false)
+      // The next time with room is put in the box, so that one more tap takes it.
+      const full = e as { code?: string; details?: { at?: string } }
+      if (full.code === 'slot_full' && full.details?.at)
+        fulfilment.setLater(localTime(new Date(full.details.at)))
     }
   }
   const allergy = (error as { code?: string } | null)?.code === 'allergy'

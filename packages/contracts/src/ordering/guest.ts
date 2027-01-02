@@ -61,6 +61,9 @@ export const ShopSettings = z.object({
   /** Paid online before the kitchen starts, for each way of getting the food. */
   payFirstPickup: z.boolean().default(false),
   payFirstDelivery: z.boolean().default(false),
+  /** While the kitchen is busy: how much longer an order takes, and how many are taken for a quarter of an hour. */
+  busyExtraMinutes: z.int().min(0).max(240).default(20),
+  busyPerQuarter: z.int().min(1).max(100).default(4),
   /** The largest order taken without a phone call. */
   maxOrderFils: z.int().min(1_000).max(100_000_000).default(150_000),
   /** A picture across the top of the shop. Uploaded as a public file, like a menu picture. */
@@ -68,7 +71,7 @@ export const ShopSettings = z.object({
 })
 export type ShopSettings = z.infer<typeof ShopSettings>
 
-export const ShopState = ShopSettings.extend({ paused: z.boolean(), url: z.string() })
+export const ShopState = ShopSettings.extend({ paused: z.boolean(), busy: z.boolean(), url: z.string() })
 export type ShopState = z.infer<typeof ShopState>
 
 /** What a guest's page is for, answered when the code is scanned or the shop is opened. */
@@ -97,7 +100,9 @@ export const GuestShopInfo = z.object({
   pickup: z.boolean(),
   delivery: z.boolean(),
   zones: z.array(ShopZone),
+  /** Longer while the kitchen is busy. */
   leadMinutes: z.int(),
+  busy: z.boolean(),
   openFrom: z.string().nullable(),
   openTo: z.string().nullable(),
   payFirst: z.object({ pickup: z.boolean(), delivery: z.boolean() }),
@@ -597,6 +602,14 @@ export const guestOrderingApi = {
     body: z.object({ paused: z.boolean() }),
     response: Ok,
   }),
+  slowShop: endpoint({
+    method: 'PUT',
+    path: '/ordering/shop/busy',
+    summary: 'Slow the online shop down, or back to normal',
+    ...staff,
+    body: z.object({ busy: z.boolean() }),
+    response: Ok,
+  }),
   desk: endpoint({
     method: 'GET',
     path: '/ordering/guest-desk',
@@ -605,7 +618,7 @@ export const guestOrderingApi = {
     response: z.object({
       calls: z.array(GuestCall),
       todayCode: z.string().nullable(),
-      shop: z.enum(['off', 'open', 'paused']),
+      shop: z.enum(['off', 'open', 'busy', 'paused']),
     }),
   }),
   answerCall: endpoint({

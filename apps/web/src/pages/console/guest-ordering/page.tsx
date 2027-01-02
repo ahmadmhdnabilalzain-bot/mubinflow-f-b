@@ -138,7 +138,7 @@ function Shop({ current }: { current: ShopState }) {
   const t = useT('ordering')
   const toast = useToast()
   const errorText = useErrorText('ordering')
-  const { paused, url, ...saved } = current
+  const { paused, busy, url, ...saved } = current
   const [form, setForm] = useState<ShopSettings>(saved)
   const set = (change: Partial<ShopSettings>) => setForm({ ...form, ...change })
   const save = useAction(guestOrderingApi.saveShop, {
@@ -146,6 +146,7 @@ function Shop({ current }: { current: ShopState }) {
     onDone: () => toast('done', t('common:saved')),
   })
   const pause = useAction(guestOrderingApi.pauseShop, { refreshes: [guestOrderingApi.getShop] })
+  const slow = useAction(guestOrderingApi.slowShop, { refreshes: [guestOrderingApi.getShop] })
   const zone = (index: number, change: Partial<ShopZone>) =>
     set({ zones: form.zones.map((z, i) => (i === index ? { ...z, ...change } : z)) })
   const number = (value: string) => Number(value.replace(/\D/g, '').slice(0, 3))
@@ -154,13 +155,24 @@ function Shop({ current }: { current: ShopState }) {
       title={t('guests.shop')}
       actions={
         current.enabled && (
-          <Button
-            variant="secondary"
-            busy={pause.isPending}
-            onClick={() => pause.mutate({ body: { paused: !paused } })}
-          >
-            {t(paused ? 'guests.resume' : 'guests.pause')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {!paused && (
+              <Button
+                variant="secondary"
+                busy={slow.isPending}
+                onClick={() => slow.mutate({ body: { busy: !busy } })}
+              >
+                {t(busy ? 'guests.normal' : 'guests.slow')}
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              busy={pause.isPending}
+              onClick={() => pause.mutate({ body: { paused: !paused } })}
+            >
+              {t(paused ? 'guests.resume' : 'guests.pause')}
+            </Button>
+          </div>
         )
       }
     >
@@ -184,7 +196,9 @@ function Shop({ current }: { current: ShopState }) {
               alt={t('guests.shop_code')}
             />
             <div>
-              <p className="font-medium">{t(paused ? 'guests.shop_paused' : 'guests.shop_open')}</p>
+              <p className="font-medium">
+                {t(paused ? 'guests.shop_paused' : busy ? 'guests.shop_busy' : 'guests.shop_open')}
+              </p>
               <a className="text-brand underline" href={url} target="_blank" rel="noreferrer" dir="ltr">
                 {url}
               </a>
@@ -297,6 +311,23 @@ function Shop({ current }: { current: ShopState }) {
                 onChange={(payFirstDelivery) => set({ payFirstDelivery })}
               />
             )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                label={t('guests.busy_extra')}
+                hint={t('guests.busy_hint')}
+                inputMode="numeric"
+                dir="ltr"
+                value={String(form.busyExtraMinutes)}
+                onChange={(e) => set({ busyExtraMinutes: number(e.target.value) })}
+              />
+              <TextField
+                label={t('guests.busy_per_quarter')}
+                inputMode="numeric"
+                dir="ltr"
+                value={String(form.busyPerQuarter || '')}
+                onChange={(e) => set({ busyPerQuarter: number(e.target.value) })}
+              />
+            </div>
             <Toggle
               label={t('guests.accept_first')}
               checked={form.acceptFirst}

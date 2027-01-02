@@ -771,6 +771,8 @@ describe('the online shop', () => {
     coverFileId: null,
     payFirstPickup: false,
     payFirstDelivery: false,
+    busyExtraMinutes: 20,
+    busyPerQuarter: 2,
   }
   const save = (change: Partial<ShopSettings> = {}) =>
     company.owner.call(api.saveShop, { body: { ...shop, ...change } })
@@ -926,6 +928,29 @@ describe('the online shop', () => {
       )
       expect((await tickets()).map((x) => x.state)).toEqual(['new'])
     })
+  })
+
+  it('slows down when the kitchen is busy: longer times and fewer orders a quarter of an hour', async () => {
+    await save()
+    await company.owner.call(api.slowShop, { body: { busy: true } })
+    const info = await t.anonymous().call(api.shopInfo, { params: { branchId: company.branchId } })
+    expect(info).toMatchObject({ busy: true, leadMinutes: 60, closed: null })
+    const guest = await visitor()
+    // 45 minutes ahead was fine before; a busy kitchen needs an hour.
+    await expect(
+      send(guest, [latte()], { fulfilment: { ...pickup, at: '2027-01-01T08:45:00Z' } }),
+    ).rejects.toMatchObject({ code: 'too_soon' })
+    const other = (number: string) => ({ ...pickup, phone: number, at: '2027-01-01T10:02:00Z' })
+    await send(guest, [latte()], { fulfilment: other('0503333301') })
+    await send(await visitor(), [latte()], { fulfilment: other('0503333302') })
+    await expect(send(await visitor(), [latte()], { fulfilment: other('0503333303') })).rejects.toMatchObject(
+      { code: 'slot_full', details: { at: '2027-01-01T10:15:00.000Z' } },
+    )
+    await send(await visitor(), [latte()], {
+      fulfilment: { ...pickup, phone: '0503333303', at: '2027-01-01T10:15:00Z' },
+    })
+    await company.owner.call(api.slowShop, { body: { busy: false } })
+    await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
   })
 
   it('does not exist until it is switched on, and stops when paused', async () => {

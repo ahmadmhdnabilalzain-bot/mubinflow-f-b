@@ -517,5 +517,15 @@
   "errors.messages_unavailable": "لا يمكن إرسال رسائل من هذا الفرع.",
   "errors.receipt_too_often": "أُرسل هذا الإيصال عدة مرات من قبل.",
   "errors.already_rated": "تم تقييم هذه الزيارة من قبل.",
-  "errors.not_rated_yet": "تُقيَّم الزيارة بعد دفعها."
+  "errors.not_rated_yet": "تُقيَّم الزيارة بعد دفعها.",
+  "desk.online_busy": "الطلبات الإلكترونية مُبطّأة",
+  "desk.slow_online": "المطبخ مزدحم: أبطئوا الطلبات الإلكترونية",
+  "desk.normal_online": "أعيدوا الطلبات الإلكترونية إلى وضعها",
+  "guests.slow": "المطبخ مزدحم",
+  "guests.normal": "العودة إلى الوضع المعتاد",
+  "guests.shop_busy": "مُبطّأ: أوقات أطول وطلبات أقل",
+  "guests.busy_extra": "دقائق إضافية عند الازدحام",
+  "guests.busy_per_quarter": "الطلبات لكل ربع ساعة عند الازدحام",
+  "guests.busy_hint": "تُستخدم عند الضغط على «المطبخ مزدحم».",
+  "errors.slot_full": "المطبخ ممتلئ في ذلك الوقت. اختاروا وقتاً آخر."
 }

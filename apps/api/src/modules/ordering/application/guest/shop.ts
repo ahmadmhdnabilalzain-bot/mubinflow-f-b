@@ -8,29 +8,37 @@ import { invalid, notFound } from '../../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../../platform/http.ts'
 import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
-import { openAt } from '../../domain/guest.ts'
+import { openAt, pace } from '../../domain/guest.ts'
 import { startVisit } from './visit.ts'
 
 const shopRow = (ctx: Ctx) =>
   ctx.tx
     .selectFrom('ordering.shop')
-    .select(['settings', 'paused'])
+    .select(['settings', 'paused', 'busy'])
     .where('branchId', '=', ctx.branch)
     .executeTakeFirst()
 
-export async function shopSettings(ctx: Ctx): Promise<ShopSettings & { paused: boolean }> {
+export async function shopSettings(ctx: Ctx): Promise<ShopSettings & { paused: boolean; busy: boolean }> {
   const row = await shopRow(ctx)
-  return { ...ShopSettings.parse(row?.settings ?? {}), paused: row?.paused ?? false }
+  return {
+    ...ShopSettings.parse(row?.settings ?? {}),
+    paused: row?.paused ?? false,
+    busy: row?.busy ?? false,
+  }
 }
 
 export async function shopState(ctx: Ctx): Promise<ShopState> {
   return { ...(await shopSettings(ctx)), url: `${ctx.services.guestUrl()}/order/${ctx.branch}` }
 }
 
-async function store(ctx: Ctx, change: { settings?: ShopSettings; paused?: boolean }): Promise<void> {
+async function store(
+  ctx: Ctx,
+  change: { settings?: ShopSettings; paused?: boolean; busy?: boolean },
+): Promise<void> {
   const columns = {
     ...(change.settings ? { settings: json(change.settings) } : {}),
     ...(change.paused === undefined ? {} : { paused: change.paused }),
+    ...(change.busy === undefined ? {} : { busy: change.busy }),
   }
   await ctx.tx
     .insertInto('ordering.shop')
@@ -40,6 +48,7 @@ async function store(ctx: Ctx, change: { settings?: ShopSettings; paused?: boole
       branchId: ctx.branch,
       settings: json(change.settings ?? ShopSettings.parse({})),
       paused: change.paused ?? false,
+      busy: change.busy ?? false,
     })
     .onConflict((c) => c.column('branchId').doUpdateSet(columns))
     .execute()
@@ -70,6 +79,16 @@ export async function saveShop(ctx: Ctx, settings: ShopSettings): Promise<{ ok: 
 export async function pauseShop(ctx: Ctx, paused: boolean): Promise<{ ok: true }> {
   await store(ctx, { paused })
   await ctx.audit(paused ? 'ordering.shop_paused' : 'ordering.shop_resumed', {
+    entity: 'branch',
+    entityId: ctx.branch,
+  })
+  return { ok: true }
+}
+
+/** Slows the shop down instead of stopping it. */
+export async function slowShop(ctx: Ctx, busy: boolean): Promise<{ ok: true }> {
+  await store(ctx, { busy })
+  await ctx.audit(busy ? 'ordering.shop_slowed' : 'ordering.shop_normal', {
     entity: 'branch',
     entityId: ctx.branch,
   })
@@ -120,7 +139,8 @@ export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInf
       pickup: shop.pickup,
       delivery: shop.delivery,
       zones: shop.delivery ? shop.zones : [],
-      leadMinutes: shop.leadMinutes,
+      leadMinutes: pace(shop, shop.busy).leadMinutes,
+      busy: shop.busy,
       openFrom: shop.openFrom,
       openTo: shop.openTo,
       payFirst: { pickup: shop.payFirstPickup, delivery: shop.payFirstDelivery },

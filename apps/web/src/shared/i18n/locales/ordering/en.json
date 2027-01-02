@@ -517,5 +517,15 @@
   "errors.messages_unavailable": "No messages can be sent from this branch.",
   "errors.receipt_too_often": "This receipt was sent several times already.",
   "errors.already_rated": "This visit was rated already.",
-  "errors.not_rated_yet": "A visit is rated once it is paid."
+  "errors.not_rated_yet": "A visit is rated once it is paid.",
+  "desk.online_busy": "Online orders are slowed down",
+  "desk.slow_online": "Kitchen busy: slow online orders",
+  "desk.normal_online": "Online orders back to normal",
+  "guests.slow": "Kitchen is busy",
+  "guests.normal": "Back to normal",
+  "guests.shop_busy": "Slowed down: longer times and fewer orders",
+  "guests.busy_extra": "Extra minutes when busy",
+  "guests.busy_per_quarter": "Orders per quarter of an hour when busy",
+  "guests.busy_hint": "Used when someone presses “Kitchen is busy”.",
+  "errors.slot_full": "The kitchen is full at that time. Choose another."
 }

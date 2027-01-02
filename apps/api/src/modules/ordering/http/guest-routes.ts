@@ -6,7 +6,7 @@ import { payBill, paymentState } from '../application/guest/pay.ts'
 import { rateReceipt, receiptByLink, sendReceiptByLink } from '../application/guest/receipt.ts'
 import { kioskStart, scan } from '../application/guest/scan.ts'
 import { sendGuestOrder } from '../application/guest/send.ts'
-import { pauseShop, saveShop, shopInfo, shopStart, shopState } from '../application/guest/shop.ts'
+import { pauseShop, saveShop, shopInfo, shopStart, shopState, slowShop } from '../application/guest/shop.ts'
 import {
   answerCall,
   callStaff,
@@ -43,6 +43,7 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.getShop, shopState)
   implement(api.saveShop, (ctx, { body }) => saveShop(ctx, body))
   implement(api.pauseShop, (ctx, { body }) => pauseShop(ctx, body.paused))
+  implement(api.slowShop, (ctx, { body }) => slowShop(ctx, body.busy))
   implement(api.desk, desk)
   implement(api.answerCall, (ctx, { params }) => answerCall(ctx, params.id))
 }

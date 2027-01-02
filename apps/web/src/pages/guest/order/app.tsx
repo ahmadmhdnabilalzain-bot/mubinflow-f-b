@@ -265,6 +265,7 @@ function Visit({
       {closed && (
         <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
       )}
+      {shop?.busy && !closed && <Note>{x.t('shop.busy', { count: shop.leadMinutes })}</Note>}
       {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
       {state.mode === 'pay_only' && <Note>{x.t('pay_only')}</Note>}
       {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}

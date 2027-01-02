@@ -144,7 +144,13 @@ export async function desk(ctx: Ctx) {
       }),
     ),
     todayCode: settings.tableCheck === 'daily_code' ? await todayCode(ctx) : null,
-    shop: !shop.enabled ? ('off' as const) : shop.paused ? ('paused' as const) : ('open' as const),
+    shop: !shop.enabled
+      ? ('off' as const)
+      : shop.paused
+        ? ('paused' as const)
+        : shop.busy
+          ? ('busy' as const)
+          : ('open' as const),
   }
 }
 
