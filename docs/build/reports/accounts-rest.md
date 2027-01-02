@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/accounts-rest`, with `claude/stage-2` at `01e52dd` merged in. The last commit of the branch is the one that holds this report.
+`claude/accounts-rest`, with `claude/stage-2` at `29b48ad` merged in. The last commit of the branch is the one that holds this report.
 
 ## 2. What a user can now do
 
@@ -10,25 +10,33 @@
 - Keep equipment: buy, write off monthly, sell with a tax invoice and VAT in the return, or throw away. Keep loans with their instalments. Pay a licence for the year at once and have it spread.
 - Close a month from one list of what is missing, see what arrived late, print the month for the accountant.
 - Turn a received supplier e-invoice into a supplier bill.
+- At the till: a company bill asks for the address before money is taken, known companies are filled in by name or tax number, and an account can pay what it owes into the shift.
 - Export the audit file in the FAF layout. Print a pro-forma bill that says it is not a tax invoice.
 
 ## 3. Proof
 
-Run on `f118a0a`, the last commit that changes code. The commit after it only adds this report.
+Run on `a36e085`, the last commit that changes code. The commit after it only changes this report.
 
 ```
-pnpm lint        Checked 1011 files in 711ms. No fixes applied.
+pnpm lint        Checked 1016 files in 773ms. No fixes applied.
 pnpm typecheck   exit 0
-pnpm db:types    Database is up to date, no diff
-npx vitest run   Test Files  94 passed (94)
-                      Tests  833 passed (833)
+pnpm db:types    exit 0, no diff
+npx vitest run   Test Files  95 passed (95)
+                      Tests  836 passed (836)
 pnpm build       ✓ built in 990ms
-pnpm e2e --trace off   80 passed (5.4m)
+pnpm e2e --trace off   81 passed (5.4m)
 ```
 
 Screens were looked at with demo data in English and Arabic, desktop and phone: customer accounts, account panel, statement, month end, month report, bank, equipment, loans, repeating costs.
 
 E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, and a broken one failed. This was run by hand from a scratch folder, not in CI (`docs/modules/tax.md`).
+
+## Added after the first report, asked for by the lead
+
+- **D2** (company address at the till): fixed. Money was never lost: cash rolled back, and a card was charged and held "in doubt" until the address was given. Now it is refused before the card is charged. A bill that grows past AED 10,000 while the card is at the terminal still ends in doubt, and can be applied after the address is added.
+- **D3** (Arabic option names): invoices already carried them; only the print did not show them. Browser test failed without the fix and passes with it.
+- **Payout before its payments**: `payments.settled` has an optional `method`. Chosen over waiting, so handlers need no order and no retries.
+- **Account money at the till**: `/pos/accounts`, `POST /payments/house-accounts/:id/collect`.
 
 ## 4. Not done
 
@@ -38,6 +46,7 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 | Audit file and VAT return against the published layout | No official page could be opened. Built from a second-hand copy of the 2017 layout. A tax agent must confirm |
 | Real e-invoice provider | Never tried against a real service: none is chosen |
 | Reverse charge and imports (VAT boxes 3, 6, 7, 10, 15, tourist refunds) | Not recorded anywhere yet |
+| Receipt or undo for account money at the till | Not built. A wrong collection is entered again as an older invoice and paid out of the drawer |
 | Reminders sent by the system | A person sends them by WhatsApp, mail or copied text, and it is noted |
 | `demo.test.ts` under a minute | It took 76 to 78 seconds on this machine both without and with my demo additions |
 
@@ -56,11 +65,12 @@ Exported for others:
 
 - `ledger`: `chargeHouseAccount(ctx, { accountId?, paymentId, amountFils, number, date })`, `auditJournal(ctx, { from, to })`.
 
-Migrations: `1404`, `1405` (tax), `1454`, `1455` (ledger). No new dependencies.
+Migrations: `1404`, `1405` (tax), `1454`, `1455`, `1456` (ledger). No new dependencies.
+
+Added with the lead's faults: `ordering` `CheckForPayment.buyerNeedsAddress` and the company form in `bill-dialog.tsx`; `GET /tax/buyers`; `payments.collectAccount`; `pages/pos/accounts` and its button on `pages/pos/till`; `ledger` exports `collectFromAccount(ctx, {accountId, paymentId, amountFils, date})` and `houseAccountCompanies(ctx, search)`; migration `1456`.
 
 ## 6. For the lead
 
-- **`claude/guest-money`** changes `pos/pay/page.tsx`, the locales of `ledger`, `payments`, `tax`, `ordering` and `contracts/tax`. Expect conflicts there. It books gift card money, so I did not touch audit item B3.
+- **`claude/guest-money`** changes `pos/till/page.tsx`, `pos/pay/page.tsx`, the locales of `ledger`, `payments`, `tax`, `ordering` and `contracts/tax`. Expect conflicts there. It books gift card money, so I did not touch audit item B3.
 - **`claude/setup`** adds a subscriber of `guests.credit_changed` in `ledger/index.ts` and a posting rule beside mine. Keep both.
-- **Audit item D2** (the till's company form has no address) is ordering's. Without it the buyer must be corrected afterwards for an e-invoice.
 - Decide with a tax agent: the audit file layout, and whether e-invoice credit reasons A and C are enough.
