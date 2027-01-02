@@ -622,5 +622,8 @@
   "promo.used": "Given",
   "promo.empty": "No offers on the order yet",
   "promo.empty_body": "Buy one get one, a brunch with its drinks, or a coupon code.",
-  "validation.code_needed": "Give the code people type"
+  "validation.code_needed": "Give the code people type",
+  "import.paste": "Or paste the menu as text",
+  "import.paste_hint": "Copy it out of a PDF, or point a phone camera at the printed menu and copy the words. One dish per line with its price at the end.",
+  "import.read_text": "Read this text"
 }

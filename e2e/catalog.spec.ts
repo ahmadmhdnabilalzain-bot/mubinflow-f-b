@@ -316,3 +316,16 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a menu pasted as text is read into rows and checked like a file', async ({ page }) => {
+  await signUp(page)
+  await makeMenu(page)
+  await page.goto('/menu/items/import')
+  await page
+    .getByLabel('Or paste the menu as text')
+    .fill('SOUPS\nLentil soup شوربة عدس ...... AED 22\nTomato soup 19.50')
+  await page.getByRole('button', { name: 'Read this text' }).click()
+  await page.getByRole('button', { name: 'Check the rows' }).click()
+  await expect(page.getByRole('row', { name: /Lentil soup.*22\.00/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Tomato soup.*19\.50/ })).toBeVisible()
+})
