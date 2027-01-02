@@ -166,7 +166,7 @@ test('a recalled batch is blocked, kept out of the kitchen and thrown away', asy
   await panel.getByLabel('What was done').selectOption({ label: 'Thrown away' })
   await panel.getByLabel('Quantity (kg)').fill('4.5')
   await panel.getByRole('button', { name: 'Record action' }).click()
-  await expect(panel.getByText(/Thrown away · 4\.5 kg/)).toBeVisible()
+  await expect(panel.getByText(/Thrown away · 4\.5\skg/)).toBeVisible()
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('row', { name: /LOT-7.*Blocked/ })).toBeVisible()
 

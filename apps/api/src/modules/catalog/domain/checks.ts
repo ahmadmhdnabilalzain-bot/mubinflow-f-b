@@ -1,4 +1,4 @@
-import type { CheckProblem, Emirate } from '@mubinflow/contracts'
+import type { Allergen, CheckProblem, Diet, Emirate } from '@mubinflow/contracts'
 import { type MenuRequirement, menuRules, startsLater } from '@mubinflow/uae-rules'
 
 export interface BranchFacts {
@@ -21,6 +21,7 @@ export interface ItemFacts extends Named {
   description: string | null
   descriptionAr: string | null
   imageFileId: string | null
+  allergens: readonly string[]
   allergensConfirmed: boolean
   containsAlcohol: boolean
   containsPork: boolean
@@ -44,6 +45,21 @@ export interface MenuFacts extends Named {
 
 const ARABIC = /\p{Script=Arabic}/u
 const hasArabic = (text: string | null) => text !== null && ARABIC.test(text)
+
+const SEAFOOD: readonly Allergen[] = ['fish', 'crustaceans', 'molluscs']
+/** A dish with one of these may not be called that. Somebody with an allergy trusts the word on the menu. */
+const RULED_OUT: Partial<Record<Diet, readonly Allergen[]>> = {
+  gluten_free: ['gluten'],
+  dairy_free: ['milk'],
+  vegetarian: SEAFOOD,
+  vegan: [...SEAFOOD, 'milk', 'eggs'],
+}
+const MEATLESS: readonly string[] = ['vegetarian', 'vegan'] satisfies Diet[]
+
+function claimsTooMuch(item: ItemFacts): boolean {
+  if (item.containsPork && item.diets.some((d) => MEATLESS.includes(d))) return true
+  return item.diets.some((d) => RULED_OUT[d as Diet]?.some((a) => item.allergens.includes(a)))
+}
 
 function problem(
   kind: CheckProblem['kind'],
@@ -77,6 +93,7 @@ export function checkItem(item: ItemFacts, branches: readonly BranchFacts[], day
   if (rules.has('allergens_marked') && !item.allergensConfirmed) {
     add('allergens_not_checked', severity('allergens_marked'))
   }
+  if (claimsTooMuch(item)) add('diet_contradicts_allergens')
   if (item.calories === null) {
     if (rules.has('calories')) add('missing_calories', severity('calories'))
     else {

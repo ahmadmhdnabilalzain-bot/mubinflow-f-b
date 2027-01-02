@@ -79,6 +79,16 @@ it('keeps its store room and its safety book in order', async () => {
   expect(tasks.filter((t) => t.dueAt === null && t.status === 'missed').map((t) => t.title.en)).toEqual([])
 })
 
+it('warns guests about everything its recipes contain', async () => {
+  const huda = await owner()
+  const dishes = await huda.call(stockApi.dishes)
+  const silent = dishes
+    .filter((d) => d.unmarkedAllergens.length > 0)
+    .map((d) => `${d.name}: ${d.unmarkedAllergens.join(', ')}`)
+  expect(dishes.length).toBeGreaterThan(20)
+  expect(silent).toEqual([])
+})
+
 it('does nothing the second time', async () => {
   await seed()
   expect(said.at(-1)).toBe('The demo company is already there')
