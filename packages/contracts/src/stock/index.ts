@@ -392,6 +392,8 @@ export const DishCost = z.object({
   unmarkedAllergens: z.array(Allergen),
   costFils: z.int(),
   incomplete: z.boolean(),
+  /** Partly from example prices: nothing of it has been bought yet. */
+  example: z.boolean().optional(),
   costBp: z.int().nullable(),
   marginFils: z.int().nullable(),
   /** Menu price with VAT that would reach the target cost percent. */

@@ -53,6 +53,8 @@ Allergens, diets and warnings never come from a service: they are a fixed list o
 - **How a branch writes its menu** (setting `catalog.menu_style`, card on Menus): price format, letter signs with one legend, a note at the foot. Alcohol and pork cannot be switched off (`packages/core/src/menu-style.ts`).
 - Descriptions can be proposed from the recipe in a style for the kind of venue (library module). Starter menus are written that way (setup module).
 
+- A new venue's starter menu comes with library recipes and **example purchase prices** (`stock.example_price`, `dish-library/src/example-prices.ts`), so each dish shows a cost at once, marked as an example. Only the screen of dish costs reads them; the first real price of an ingredient replaces its example.
+
 Not built: brunch with several package tiers or a second child age band (segments' buffet holds one adult and one child price), and a change of shisha head from the session board (a dish in the starter menu covers ringing it up).
 
 ## Pictures made by a computer

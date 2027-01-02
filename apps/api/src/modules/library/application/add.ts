@@ -27,11 +27,13 @@ type Addition = z.output<typeof LibraryAddition>
  * The venue's ingredient for each one the recipes call for: the person's answer, else the sure match, else a new one.
  * Where it is unsure and nobody answered, nothing is guessed.
  */
-async function chooseIngredients(
+export async function chooseIngredients(
   ctx: Ctx,
   dishes: readonly LibraryDish[],
   groups: readonly LibraryGroup[],
-  input: Addition,
+  input: Pick<Addition, 'ingredients'>,
+  /** Where nobody can be asked, something similar is not taken and a new ingredient is made. */
+  unsure: 'ask' | 'create' = 'ask',
 ) {
   const own = await ownIngredients(ctx)
   const answers = new Map(input.ingredients.map((c) => [c.key, c]))
@@ -43,7 +45,7 @@ async function chooseIngredients(
     const found = matchIngredient(of, own)
     let use = answer?.use
     if (!use) {
-      if (found.kind === 'unsure') {
+      if (found.kind === 'unsure' && unsure === 'ask') {
         throw invalid('library_choose_ingredient', `Say which ingredient is ${of.name}`, { about: of.name })
       }
       use = found.kind === 'sure' ? (found.candidates[0]?.id ?? 'leave') : 'create'

@@ -116,3 +116,9 @@ Not done: no label printer was tried; timing lines up one ticket, not two statio
 Fixed on the way: a per-kg price unmarked on the phone, weighed lines printed as bare grams, a set step of several dishes impossible from a phone. Built: market price, per 100 g, minimum number, per person, boxes with repeats, happy-hour exclusions, sizes side by side, per-branch price format, signs, legend and note, description styles with a proposal from the recipe, starter menus with descriptions. Migrations 3170 and 3171.
 
 Not done: brunch package tiers and child bands; shisha head change on the session board; the menu board does not use the branch's writing style. The Arabic of starter-menu descriptions and signs needs a native reader.
+
+## 11. Follow-on: library gaps, example food cost, pork marks
+
+31 dishes and drinks added from the study's venue lists (`dishes/uae-menus.ts`); starter menus now carry recipes and show food cost at once (migration 3172); library ingredients from pork are marked so recipe marks catch them.
+
+**Not proven:** the example purchase prices are estimates I wrote, not researched with any supplier; they are labelled so on screen and never reach accounts or sale cost. The new recipes are typical ones, not checked by a chef. Boxes and whole cakes are not in the library (it holds one portion).

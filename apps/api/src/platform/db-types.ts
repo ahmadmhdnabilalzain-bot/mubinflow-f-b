@@ -7142,6 +7142,18 @@ export interface StockDecision {
   rowNode: string | null
 }
 
+export interface StockExamplePrice {
+  id: string
+  companyId: string
+  ingredientId: string
+  netFils: number
+  qty: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockIngredient {
   id: string
   companyId: string
@@ -8263,6 +8275,7 @@ export interface DB {
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision
+  'stock.examplePrice': StockExamplePrice
   'stock.ingredient': StockIngredient
   'stock.level': StockLevel
   'stock.log': StockLog

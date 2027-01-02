@@ -24,6 +24,7 @@ useRecipeMarks(dishMarks)
 /** The only file other modules may import from stock. */
 export { assertStorable } from './application/apart.ts'
 export { type DishRecipe, recipeAsOrdered } from './application/cards.ts'
+export { setExamplePrice } from './application/example-prices.ts'
 export { type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
 export {
   consignedUsedWorth,

@@ -2,6 +2,7 @@
 
 export { type DishFacts, dietsAllowed, factsOf } from './derive.ts'
 export { DISHES, libraryDish } from './dishes.ts'
+export { examplePriceOf } from './example-prices.ts'
 export { INGREDIENTS, ingredientOf } from './ingredients.ts'
 export { type IngredientMatch, inOwnUnit, matchIngredient, type OwnIngredient } from './match.ts'
 export { groupsOf, type LibraryGroup, type LibraryOption } from './options.ts'
