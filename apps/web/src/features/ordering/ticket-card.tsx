@@ -1,7 +1,14 @@
 import type { Ticket } from '@mubinflow/contracts'
 import { Check, TriangleAlert, Zap } from 'lucide-react'
-import { minutesSince, useDueText, useFoodWords, useOptionsText, useQtyText } from '@/entities/order'
-import { useLocalName, useT } from '@/shared/i18n'
+import {
+  minutesSince,
+  useDueText,
+  useFoodWords,
+  useOptionsText,
+  useOtherOptionsText,
+  useQtyText,
+} from '@/entities/order'
+import { useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 
 /** One ticket on the kitchen screen, readable at arm's length. The whole bottom button moves it on. */
@@ -26,6 +33,8 @@ export function TicketCard({
   const dueText = useDueText()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
+  const otherName = useOtherName()
+  const otherOptions = useOtherOptionsText()
   const late = Boolean(ticket.dueBy && ticket.state !== 'held' && Date.parse(ticket.dueBy) < now)
   const where = ticket.tableNames.length
     ? ticket.tableNames.join(' + ')
@@ -122,8 +131,18 @@ export function TicketCard({
               <span className="text-2xl font-semibold num">{qtyText(line)}</span>
               <span className={cx('min-w-0 flex-1', line.cancelled && 'line-through')}>
                 <span className="block text-xl font-semibold">{localName(line)}</span>
+                {otherName(line) && (
+                  <span className="block text-lg" dir="auto">
+                    {otherName(line)}
+                  </span>
+                )}
                 {line.options.length > 0 && (
                   <span className="block text-lg">{optionsText(line.options)}</span>
+                )}
+                {otherOptions(line.options) && (
+                  <span className="block text-base text-ink-soft" dir="auto">
+                    {otherOptions(line.options)}
+                  </span>
                 )}
                 {line.leaveOut.length > 0 && (
                   <span className="block text-lg font-semibold">

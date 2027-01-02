@@ -261,5 +261,6 @@
   "kiosk.counter": "الدفع عند الكاونتر.",
   "kiosk.counter_first": "الدفع عند الكاونتر. نبدأ التحضير بعد الدفع.",
   "photos": "الصور",
-  "photo_by": "الصورة: {credit}"
+  "photo_by": "الصورة: {credit}",
+  "diet.halal": "حلال"
 }

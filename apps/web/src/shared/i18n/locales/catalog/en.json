@@ -591,5 +591,6 @@
   "several.planned_zero": "Planned for {count} dishes",
   "several.planned_two": "Planned for {count} dishes",
   "several.planned_few": "Planned for {count} dishes",
-  "several.planned_many": "Planned for {count} dishes"
+  "several.planned_many": "Planned for {count} dishes",
+  "diet.halal": "Halal"
 }

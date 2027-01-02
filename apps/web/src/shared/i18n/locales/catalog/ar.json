@@ -591,5 +591,6 @@
   "several.planned_other": "جُدول لـ {count} صنف",
   "several.waiting": "تغييرات بانتظار موعدها",
   "several.failed": "تعذّر تنفيذه. راجع القائمة وحاول مجددًا.",
-  "several.cancel": "لا تنفّذه"
+  "several.cancel": "لا تنفّذه",
+  "diet.halal": "حلال"
 }

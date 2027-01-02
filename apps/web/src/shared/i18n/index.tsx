@@ -153,6 +153,21 @@ export function useLocalName() {
 }
 
 /**
+ * The same name in the other language, for paper and kitchen screens that carry both. Null when there is none
+ * or it is the same word.
+ */
+export function useOtherName() {
+  const { lang } = useI18n()
+  return useCallback(
+    (item: { name: string; nameAr?: string | null | undefined }) => {
+      if (!item.nameAr || item.nameAr === item.name) return null
+      return lang === 'ar' ? item.name : item.nameAr
+    },
+    [lang],
+  )
+}
+
+/**
  * For a staff member's own screens. Their choice among nine languages, remembered on this device for them, holds
  * while such a screen is open and no longer.
  */
