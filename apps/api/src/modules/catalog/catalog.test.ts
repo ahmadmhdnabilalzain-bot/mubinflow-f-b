@@ -273,7 +273,8 @@ describe('items, prices and who may change them', () => {
     const latte = async () => (await sellable()).items.find((i) => i.id === seeded.items.latte)?.priceFils
     expect(await latte()).toBe(2_500)
     t.clock.set('2027-01-01T18:00:00+04:00')
-    expect(await latte()).toBe(1_000)
+    // Half of what the guest would otherwise pay in this branch, not half of the company's price.
+    expect(await latte()).toBe(1_250)
     await company.owner.call(catalogApi.archivePriceRule, { params: { id: happy } })
     expect(await latte()).toBe(2_500)
   })
