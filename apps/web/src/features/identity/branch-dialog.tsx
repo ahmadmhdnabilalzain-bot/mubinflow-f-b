@@ -1,4 +1,4 @@
-import { type Branch, BranchInput, identityApi } from '@mubinflow/contracts'
+import { type Branch, BranchInput, englishName, identityApi } from '@mubinflow/contracts'
 import { Controller } from 'react-hook-form'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -21,7 +21,9 @@ export function BranchDialog({ branch, onClose }: { branch: Branch | null; onClo
   const form = useZodForm(
     BranchInput,
     'identity',
-    branch ? { ...branch, email: branch.email } : { name: '', venueTypes: [], closingHour: 5 },
+    branch
+      ? { ...branch, name: englishName(branch), email: branch.email }
+      : { name: '', venueTypes: [], closingHour: 5 },
   )
   const { errors } = form.formState
   const error = create.error ?? update.error

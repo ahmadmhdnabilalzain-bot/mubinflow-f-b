@@ -400,7 +400,7 @@
   "decide.in_use_flag": "Status",
   "decide.status.active": "In use",
   "decide.status.archived": "Not in use",
-  "decide.join_into_one": "Join into one",
+  "decide.join_into_single": "Join into one",
   "decide.join_title": "Join two ingredients",
   "decide.join_body": "For the same thing under two names, such as Mozzarella and Mozzarella cheese. This cannot be undone.",
   "decide.keep": "Keep",

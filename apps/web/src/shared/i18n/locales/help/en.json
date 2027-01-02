@@ -1,4 +1,6 @@
 {
+  "settings/ai.body": "A language model reads photographed menus and bills and drafts menu languages. Choose the provider, who pays and the most to spend in a month. A person checks everything before it is used.",
+  "settings/ai.first": "Choose a provider, press Save, and check that it says Ready.",
   "settings/emergency.body": "What to do when a till is stolen, a key gets out or somebody leaves on bad terms. Each step says where it is done.",
   "settings/emergency.first": "Print the page and keep it by the manager’s desk.",
   "button": "Help with this page",
@@ -259,6 +261,8 @@
   "private-events.first": "Add your next inquiry.",
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
   "settings/connections.first": "Open the first one that needs attention.",
-  "settings/ai.body": "A language model reads photographed menus and bills and drafts translations, and a person checks everything before it is used. Choose the provider, who pays, and the most to spend in a month.",
-  "settings/ai.first": "Choose whether it is included or uses your own key."
+  "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "guide.first": "Press Start here",
+  "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
+  "pos/guide.first": "Press Start here"
 }

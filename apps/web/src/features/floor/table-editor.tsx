@@ -2,11 +2,12 @@ import {
   floorApi,
   type Placement,
   type PlanTable,
+  TableFeature,
   TableInput,
   TableKind,
   TableShape,
 } from '@mubinflow/contracts'
-import { Printer, QrCode, Trash2 } from 'lucide-react'
+import { Copy, Printer, QrCode, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { useAction } from '@/shared/api'
@@ -28,12 +29,14 @@ export function TableEditor({
   tables,
   areas,
   onPlace,
+  onCopy,
   onRemoved,
 }: {
   table: PlanTable
   tables: PlanTable[]
   areas: { id: string; name: string; nameAr: string | null }[]
   onPlace: (id: string, placement: Placement) => void
+  onCopy: () => void
   onRemoved: () => void
 }) {
   const t = useT('floor')
@@ -47,6 +50,7 @@ export function TableEditor({
     kind: table.kind,
     areaId: table.areaId,
     combinesWith: table.combinesWith,
+    features: table.features,
   })
   const [problem, setProblem] = useState<string>()
   const [ask, setAsk] = useState<'remove' | 'code' | null>(null)
@@ -123,6 +127,12 @@ export function TableEditor({
             {t('table.turn_right')}
           </Button>
         </div>
+        <ChipGroup
+          label={t('table.features')}
+          value={form.features}
+          onChange={(features) => setForm({ ...form, features: TableFeature.array().parse(features) })}
+          options={TableFeature.options.map((f) => ({ value: f, label: t(`feature.${f}`) }))}
+        />
         {joinable.length > 0 && (
           <ChipGroup
             label={t('table.joins')}
@@ -141,6 +151,9 @@ export function TableEditor({
         </Button>
       </form>
       <div className="mt-5 grid gap-2 border-t border-line pt-4">
+        <Button variant="secondary" icon={<Copy className="size-4" aria-hidden />} onClick={onCopy}>
+          {t('table.copy')}
+        </Button>
         <Link
           to={`/print/table-cards?table=${table.id}`}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-line font-medium hover:bg-sunken"

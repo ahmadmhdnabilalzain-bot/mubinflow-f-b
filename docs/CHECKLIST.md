@@ -19,7 +19,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1 POS and order taking | 17 | 15 | 2 | 0 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 14 | 2 | 0 | 0 |
-| 7.4 Menu, pricing and images | 14 | 10 | 4 | 0 | 0 |
+| 7.4 Menu, pricing and images | 14 | 11 | 3 | 0 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 10 | 1 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 11 | 2 | 0 | 0 |
@@ -31,7 +31,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 14 | 1 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
-| 7.16 Purchasing and suppliers | 13 | 10 | 3 | 0 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 11 | 2 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 9 | 0 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 12 | 2 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
@@ -40,14 +40,14 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 14 | 1 | 1 | 0 |
-| 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
-| **Total** | 298 | 250 | 46 | 2 | 0 |
+| 7.25 Onboarding, migration and commercial | 9 | 8 | 1 | 0 | 0 |
+| **Total** | 298 | 253 | 43 | 2 | 0 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 106 | 16 | 0 | 0 |
-| Should | 148 | 123 | 24 | 1 | 0 |
-| Differentiator | 28 | 21 | 6 | 1 | 0 |
+| Should | 148 | 125 | 22 | 1 | 0 |
+| Differentiator | 28 | 22 | 5 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -132,8 +132,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | done | catalog domain/promotions.test.ts; apps/api/test/offer-to-bill.test.ts; e2e/ordering.spec.ts "an offer on the order" | Caps are counted per server |
 | 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; api:library (511 dishes); library/pictures.test.ts "puts a photo fetched later...", "tells guests who took a photo..."; channels/orders.test.ts "gets no drawing from the dish library..."; e2e/library.spec.ts | No photo in the library: waits for the photo hosts to be reachable |
 | 7.4.12 | D | AI illustration, blocked from apps | partly | Menu, Pictures by computer (off until switched on): one picture per dish without a photo, private until a person approves the one looked at, marked on the guest page, never sent to delivery apps; catalog/made-pictures.test.ts; channels/orders.test.ts; e2e/made-pictures.spec.ts | No service that makes pictures is connected: it needs an account. A stand-in that writes "PRACTICE PICTURE" works outside production and is refused there |
-| 7.4.13 | D | Menu import from photo, PDF, spreadsheet | partly | console/menu-import: spreadsheet, or text pasted from a PDF or a phone photo; core menu-text.test.ts; e2e/catalog.spec.ts | Reading a PDF or photo file itself waits for a text-recognition service |
-| 7.4.14 | D | AI translation with approval, extra languages | partly | Menu, Menu languages: Russian, Hindi, Urdu, Tagalog and Chinese names and descriptions, typed, imported or drafted, shown to guests only after a person approves and only while the English is unchanged; allergens and warnings from a fixed list with the English beside it; catalog/translations.test.ts; guest translate.test.ts; e2e/translations.spec.ts | No real translating service is connected (practice stand-in, refused in production). Page texts around the menu stay English. The fixed list was not checked by native speakers. Combo step names are not translated |
+| 7.4.13 | D | Menu import from photo, PDF, spreadsheet | done | console/menu-import: spreadsheet, pasted text, or a photo or PDF read by the company's language model and added dish by dish once a person has ticked it; api:catalog/menu-reading.test.ts; e2e/ai.spec.ts, catalog.spec.ts | No call has reached a real provider, so how well real menus are read is not known |
+| 7.4.14 | D | AI translation with approval, extra languages | partly | Menu, Menu languages: Russian, Hindi, Urdu, Tagalog and Chinese names and descriptions, typed, imported or drafted by the company's language model, shown to guests only after a person approves and only while the English is unchanged; allergens and warnings from a fixed list with the English beside it; catalog/translations.test.ts, translations-model.test.ts; guest translate.test.ts; e2e/translations.spec.ts, ai.spec.ts | No call has reached a real provider. Page texts around the menu stay English. The fixed list was not checked by native speakers. Combo step names are not translated |
 
 ## 7.5 Controls, approvals and cash
 
@@ -203,8 +203,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.9.1 | M | All apps' orders into one queue, KDS and stock | partly | pos/apps (channels/orders.ts); orders.test.ts:54,77; test/app-to-books.test.ts:166; e2e/channels.spec.ts:36 | No real app can send an order: only the pretend app and typing by hand. Deliveroo reader is guessed and off |
-| 7.9.2 | M | Menu, price, photo, availability push; open, close, busy | partly | delivery-apps menu and setup tabs (sendMenu, setStore); two-servers.test.ts:72,83 | Pushes reach the pretend app only; by-hand apps get an Excel export |
+| 7.9.1 | M | All apps' orders into one queue, KDS and stock | partly | pos/apps (channels/orders.ts); orders.test.ts:54,77; test/app-to-books.test.ts:166; e2e/channels.spec.ts:36; Deliverect: channels/delivery-companies.test.ts, app-checks.test.ts "connecting an app through a middleman" | Deliverect is built and never tried with a real account. The apps themselves give their interfaces to partners only, or publish none |
+| 7.9.2 | M | Menu, price, photo, availability push; open, close, busy | partly | delivery-apps menu and setup tabs (sendMenu, setStore); two-servers.test.ts:72,83; channels/delivery-companies.test.ts | Through Deliverect: sold out, open, closed and busy; never tried for real. No menu, price or photo is pushed. By-hand apps get an Excel export |
 | 7.9.3 | M | Auto-accept with limits, loud alert, escalation | partly | auto-accept holds a wrong price; unanswered orders are raised, then raised again with a message; api:channels/app-checks.test.ts, orders.test.ts; e2e/channels.spec.ts | Waits for delivery-app accounts (only the practice app calls) and, for the message, a WhatsApp account. A browser plays the chime only after the screen was tapped |
 | 7.9.4 | M | Per-platform mark-up and item mapping report | done | delivery-apps menu tab: own price per item, mark-up, unmatched names, and the matched names with their dishes, with Excel; api:channels/app-checks.test.ts | - |
 | 7.9.5 | S | Payout reconciliation | done | delivery-apps/payouts-tab.tsx; domain/statement.test.ts; test/app-to-books.test.ts:80,105; e2e/channels.spec.ts:92 | File import only; never tried on a real statement |
@@ -220,7 +220,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.10.1 | S | Driver app, assignment, batching, status, proof of delivery | done | pos/my-deliveries, console/drivers; leave with several; name or picture as proof; drivers.test "gives change out of a drawer..."; e2e/channels.spec.ts "a driver works from their own phone..." | A web page on the phone, not an app from a store; no live position |
 | 7.10.2 | S | Cash float and settlement per driver | done | change given from a drawer and counted back with the cash; drivers.test.ts "gives an order to a driver..." and "gives change out of a drawer..."; e2e/channels.spec.ts | - |
 | 7.10.3 | S | Tracking link; zones; pay per trip or hour | done | guest/track; shop zones and fees; pay per trip and hour (drivers.test "gives change out of a drawer...") | Pay is a report for payroll, not booked. Live map position needs the phone to share it |
-| 7.10.4 | S | Third-party courier dispatch | partly | console/drivers "Courier companies"; api:channels/couriers.test.ts; e2e/channels "a courier company is added, priced and booked" | Practice courier only, refused on a live system. A real one waits for an account with that company and its official documents |
+| 7.10.4 | S | Third-party courier dispatch | partly | console/drivers "Courier companies"; api:channels/couriers.test.ts, courier-companies.test.ts; e2e/channels "a courier company is added, priced and booked" | Quiqup and Carriyo built, never tried with a real account; the price is the one typed from the contract. Jeebly, Lyve, Careem and noon offer no public interface |
 | 7.10.5 | S | Vehicle, licence, permit expiry | done | licence, registration, permit, insurance, visa, health card; drivers.test "keeps a driver with a lapsed permit at home", "warns about papers..." | The vehicle is its plate; vehicles shared between drivers are not listed |
 
 ## 7.11 Reservations, waitlist and events
@@ -232,7 +232,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11.3 | M | Waitlist with quoted time | done | pos/host; reservations.test.ts:168; availability.test.ts:110; e2e:23 | |
 | 7.11.4 | S | Deposits, card hold, no-show and late-cancel fees | partly | reservations/deposits.test "is paid by the guest on their own page", "goes onto the bill", "is kept from the deposit of a party that did not come", "cannot be dodged"; test/booking-to-books.test; e2e/reservations | Waits for a payment company that allows card holds: a fee is kept from a deposit already paid |
 | 7.11.5 | S | Table combinations, turn-time, pacing per 15 min | done | reservations/domain/availability.ts; availability.test.ts:66,75,83; reservations.test.ts:81 | |
-| 7.11.6 | S | Reserve with Google and other channels | partly | api:reservations/application/channels.ts, channels.test.ts, two-servers.test.ts; e2e/reservations.spec.ts | Own signed interface and a practice channel only. No real service connected or tried; Google needs its own adapter and a partner account; partners are not told of changes staff make |
+| 7.11.6 | S | Reserve with Google and other channels | partly | api:reservations/application/channels.ts, channels.test.ts, two-servers.test.ts; e2e/reservations.spec.ts | Own signed interface and a practice channel only. Google takes only approved partners: declared, nothing built. No real service connected; partners are not told of changes staff make |
 | 7.11.7 | S | Private events: enquiry to final invoice | done | private-events (every venue, with a room or area held) and catering; private-events.test; catering.test; quote-send.test; e2e/segments.spec.ts "a restaurant lets its private room..." | The table diary does not block the held area |
 | 7.11.8 | S | Occasion notes passed to service team | done | booking form; pos/host; the order's note carries occasion, notes and allergies to the waiter, kitchen screen and paper; api:test/booking-to-kitchen.test.ts | - |
 | 7.11.9 | D | Booking value forecast for prep and rota | done | Bookings are valued at the usual spend per guest in the forecast, catering events at their agreed price, and feed the prep list and missing shifts (api:insights/application/forecast.ts, prep.ts) | Catering guests do not raise the rota: events have no time of day |
@@ -328,9 +328,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.5 | M | Payables ageing and due reminders | done | /money/pay-suppliers age groups; daily reminder `ledger.bills_due`; core/ageing.test, ledger.test "reminds of bills due soon or late" | - |
 | 7.16.6 | S | Send orders by WhatsApp/email/PDF; standing orders | done | Send by email or WhatsApp, supplier confirms by link; purchasing/sending.test, e2e/purchasing; /print/purchase-order; standing orders: purchasing.test "makes the same order again", e2e/purchasing | Real email service and WhatsApp template never tried. |
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - |
-| 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; PDF text read on our own server; purchasing/reading.test, pdf-text.test; e2e/purchasing "photographs a bill" | A photo or scan is typed beside the picture unless a reading key is set; the Claude API was never tried. |
+| 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; PDF text read on our own server, otherwise the company's language model; purchasing/reading.test, reading-model.test, pdf-text.test; e2e/purchasing "photographs a bill" | A photo or scan is typed beside the picture unless a model is switched on; no call has reached a real provider. |
 | 7.16.9 | S | Compare quotes; preferred and backup supplier | done | /purchasing/prices with "Buy from"; purchasing.test "preferred supplier"; e2e/purchasing | |
-| 7.16.10 | S | Rebates, free goods, consignment | partly | Free packs, consignment, rebates; purchasing.test "free goods, consignment and rebates"; apps/api/test/rebate-to-books.test.ts; ledger/domain/posting.test.ts "rebates, free goods and consignment"; e2e/purchasing | No accrual for used, unbilled consignment |
+| 7.16.10 | S | Rebates, free goods, consignment | done | Free packs, /purchasing/consignment, /purchasing/rebates; rebates booked (rebate-to-books.test); used, unbilled consignment accrued nightly in account 2015 (consignment-to-books.test); e2e/purchasing | The accrual is at the agreed price without VAT |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
 | 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers", Make a bill, into the same draft bill as a photo; purchasing/einvoice-bill.test "starts a bill with its supplier and lines, and is billed once", "joins an e-invoice to the bill typed from paper..." | Test provider only; no test takes an e-invoice into stock; a person says which line is which ingredient the first time |
 | 7.16.13 | D | Supplier portal and price benchmark | partly | /supplier/:token (link per supplier, can be withdrawn), /purchasing/from-suppliers; purchasing/portal.test.ts; e2e/purchasing "a supplier answers from their own page" | No price benchmark between customers, on purpose: it would share their data. Cloud only. On claude/supply-rest. |
@@ -472,7 +472,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.25.2 | M | Import menu, modifiers, recipes, suppliers, guests, gift cards, points, opening stock | done | web:pages/console/setup-imports; setup.test (each kind, sizes and extras, staff files and pay, undo); e2e/setup.spec.ts | |
 | 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Loyverse item and Foodics product headings match by themselves (features/setup/columns.test.ts, docs/research/05-importers.md); Excel/CSV with column matching | No public description reachable for Sapaad or Petpooja, or for any customer, stock or supplier file of the four. No real export file tried |
 | 7.25.4 | S | Parallel run and go-live checklist | done | go-live checks and daily totals beside the old till (pages/console/setup, setup-old-till); setup.test; e2e/setup.spec.ts | |
-| 7.25.5 | S | In-app training, videos, practice mode | partly | practise mode (7.1.13); short help on every page of the menu in English and Arabic (features/help; e2e/help.spec.ts) | No videos (left out on purpose) |
+| 7.25.5 | S | In-app training, videos, practice mode | done | Practise mode (7.1.13), help on every menu page, and a ten-step guide for owner, cashier, waiter, cook and accountant that stays beside each page it opens (web:features/guides; steps.test.ts; e2e/guides.spec.ts) | No videos (left out on purpose) |
 | 7.25.6 | S | Support with published response times | done | Response times set under Our business and shown on Settings, Subscription: operator/promises.test "are shown to the seller’s customers"; e2e/operator; support access (support.test) | The times are the seller’s to choose; nothing measures whether they are kept |
 | 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
 | 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |

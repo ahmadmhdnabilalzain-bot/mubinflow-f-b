@@ -428,3 +428,45 @@ test('an extra can be taken twice on the guest’s phone', async ({ page, browse
   })
   expect(order.lines[0]?.options.find((o) => o.name === 'Extra cheese')?.qty).toBe(2)
 })
+
+test('an allergy said after ordering reaches the kitchen screen, and the phone only then says so', async ({
+  page,
+  browser,
+}) => {
+  const { company, tables, address } = await venue(page)
+  const guest = await phone(browser, [])
+  await guest.goto(address(tables.T1))
+  await dish(guest, 'Latte').click()
+  await dialog(guest).getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await dialog(guest)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  // The cook has the ticket in front of them and has seen nothing to warn of.
+  await page.goto('/pos/kitchen')
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: /I saw the allergy/ })).toHaveCount(0)
+
+  const tell = async (allergen: string) => {
+    await guest.getByRole('button', { name: /^(I have an allergy|Allergic to:)/ }).click()
+    await dialog(guest).getByRole('button', { name: allergen, exact: true }).click()
+    const consent = dialog(guest).getByRole('checkbox')
+    if (!(await consent.isChecked())) await consent.check()
+    await dialog(guest).getByRole('button', { name: 'Done' }).click()
+  }
+  // No connection: it is not said to be told, and they are asked to speak up.
+  await guest.route('**/api/guest/allergies', (route) => route.abort())
+  await tell('Milk')
+  await expect(guest.getByText('This has not reached the kitchen. Please tell our staff now.')).toBeVisible()
+  await expect(guest.getByText('Our kitchen and staff have been told.')).toHaveCount(0)
+  await expectGoodPage(guest)
+
+  await guest.unroute('**/api/guest/allergies')
+  await guest.getByRole('button', { name: 'Send it again' }).click()
+  await expect(guest.getByText('Our kitchen and staff have been told.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /I saw the allergy/ })).toBeVisible()
+  await expect(page.getByRole('article')).toContainText('milk')
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  expect(orders).toHaveLength(1)
+})

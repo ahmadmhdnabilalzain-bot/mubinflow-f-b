@@ -1,4 +1,4 @@
-import { catalogApi, MenuInput, type MenuSummary } from '@mubinflow/contracts'
+import { catalogApi, englishName, MenuInput, type MenuSummary } from '@mubinflow/contracts'
 import { Controller } from 'react-hook-form'
 import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
@@ -49,7 +49,7 @@ export function MenuDialog({
   })
   const form = useZodForm(MenuInput, 'catalog', {
     brandId: menu?.brandId ?? me.brands[0]?.id ?? '',
-    name: menu?.name ?? '',
+    name: menu ? englishName(menu) : '',
     nameAr: menu?.nameAr ?? '',
     channels: menu?.channels ?? [],
     branchIds: menu?.branchIds ?? null,

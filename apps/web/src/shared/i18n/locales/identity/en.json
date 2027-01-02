@@ -196,6 +196,7 @@
   "account.recovery": "Recovery codes",
   "account.recovery_body": "Each code gets you in once when your phone or password is gone. Print them and keep them somewhere safe.",
   "account.codes_left": "{count} codes left",
+  "account.codes_left_one": "{count} code left",
   "account.codes_make": "Make new codes",
   "account.codes_keep": "Print these now and keep them safe. They are not shown again.",
   "people.two_step_on": "Two-step sign-in is on.",

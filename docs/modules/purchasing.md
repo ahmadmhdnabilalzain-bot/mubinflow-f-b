@@ -23,6 +23,10 @@
 - The ledger says what was paid (`ledger.supplier_paid`). A negative amount, such as a bounced cheque, reopens the bill.
 - Supplier licences that run out within a month are announced.
 
+Whoever may receive but not buy, such as a cook, sees no price on the receiving screen (`/purchasing/receiving`).
+Their delivery is valued at what was ordered, else the supplier's price, else what it last cost; the bill puts it
+right. A price their screen sends is not taken.
+
 ## With a server in the venue
 
 - Ordering, receiving and bills work at the venue without a connection. An order sent at the venue leaves when the cloud has it.
@@ -47,7 +51,7 @@
 
 **Free goods.** A delivery line takes free packs; the money paid is spread over everything that arrived, in stock value, cost and the bill that follows.
 
-**Consignment** (`/purchasing/consignment`). A consigned line is counted in stock but booked at nothing. Our own goods count as used first; what the shelf holds less than what is outstanding is "used", put down to the supplier who delivered first, and billed from that page at the agreed price. Unused goods can be given back. Stock value is (on hand - theirs), so it matches the books: used and unbilled counts against it until the bill comes. No accrual is booked for that.
+**Consignment** (`/purchasing/consignment`). A consigned line is counted in stock but booked at nothing. Our own goods count as used first; what the shelf holds less than what is outstanding is "used", put down to the supplier who delivered first, and billed from that page at the agreed price. Unused goods can be given back. Stock value is (on hand - theirs), so it matches the books: used and unbilled counts against it until the bill comes. The nightly stock match books it as owed at the agreed price (account 2015), and the bill takes it back.
 
 **Rebates** (`/purchasing/rebates`, cloud). A share of goods bought (bills less credits) in the agreement's days, from a minimum on. Received amounts are recorded by credit note or money and announced as `purchasing.rebate_received`; booking it is the ledger's.
 **Preferred and backup supplier** (chosen on `/purchasing/prices`, `purchasing.preference`). The preferred supplier comes first in suggestions, tonight's order and requests, whatever the price; the backup when the preferred one has no price or is switched off; otherwise the cheapest.
