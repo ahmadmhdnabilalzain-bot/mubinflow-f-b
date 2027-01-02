@@ -1,6 +1,7 @@
-import { taxApi, type VatBox, type VatDocument, type VatReturn } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { ledgerApi, taxApi, type VatBox, type VatDocument, type VatReturn } from '@mubinflow/contracts'
+import { type Fils, localDate } from '@mubinflow/core'
 import { useState } from 'react'
+import { useHasFeature } from '@/entities/account'
 import { EntitySelect, useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
 import { BetweenCompanies, TaxGroupCard } from '@/features/tax/companies'
@@ -13,6 +14,7 @@ import {
   Button,
   Dialog,
   ExportButton,
+  MoneyField,
   PageHeader,
   PrintButton,
   QueryView,
@@ -69,6 +71,105 @@ export default function VatPage() {
         </div>
       )}
     </>
+  )
+}
+
+/** The money of a filed return: recorded once, so that the books stop showing the VAT as owed. */
+function Payment({ data, net }: { data: VatReturn; net: number }) {
+  const t = useT('tax')
+  const { can } = useSession()
+  const has = useHasFeature()
+  if (!has('accounting') || !can('ledger.view')) return null
+  return <PaymentOfBooks data={data} net={net} mayRecord={can('ledger.manage')} label={t('vat.payment')} />
+}
+
+function PaymentOfBooks({
+  data,
+  net,
+  mayRecord,
+  label,
+}: {
+  data: VatReturn
+  net: number
+  mayRecord: boolean
+  label: string
+}) {
+  const t = useT('tax')
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('tax')
+  const { me } = useSession()
+  const payments = useApi(ledgerApi.vatPayments, { live: ['ledger'] })
+  const [open, setOpen] = useState(false)
+  const [date, setDate] = useState(() => localDate(new Date()))
+  const [amount, setAmount] = useState<Fils | null>(Math.abs(net) as Fils)
+  const record = useAction(ledgerApi.recordVatPayment, {
+    refreshes: [ledgerApi.vatPayments],
+    onDone: () => {
+      setOpen(false)
+      toast('done', t('common:saved'))
+    },
+  })
+  // The company itself goes unnamed, as on its documents.
+  const entityId = data.business && data.business.id !== me.company.id ? data.business.id : undefined
+  const done = payments.data?.find((p) => p.periodTo === data.to && (p.entityId ?? undefined) === entityId)
+  if (!payments.data) return null
+  if (done) {
+    return (
+      <p role="status" className="mb-4">
+        {t(done.amountFils >= 0 ? 'vat.paid_on' : 'vat.refunded_on', {
+          date: format.date(done.date),
+          amount: format.money(Math.abs(done.amountFils)),
+        })}
+      </p>
+    )
+  }
+  if (!mayRecord || net === 0) return null
+  const claimedFils = data.boxes.find((b) => b.box === '13')?.vatFils ?? 0
+  return (
+    <div className="mb-4" data-no-print>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {label}
+      </Button>
+      {open && (
+        <Dialog
+          open
+          onClose={() => setOpen(false)}
+          title={label}
+          description={t(net >= 0 ? 'vat.payment_body' : 'vat.refund_body')}
+          footer={
+            <Button
+              busy={record.isPending}
+              disabled={amount === null}
+              onClick={() =>
+                record.mutate(
+                  {
+                    body: {
+                      periodTo: data.to,
+                      entityId,
+                      date,
+                      amountFils: net >= 0 ? (amount ?? 0) : -(amount ?? 0),
+                      claimedFils,
+                    },
+                  },
+                  { onError: (err) => toast('error', errorText(err)) },
+                )
+              }
+            >
+              {label}
+            </Button>
+          }
+        >
+          <TextField
+            label={t('vat.payment_date')}
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+          <MoneyField label={t('vat.payment_amount')} value={amount} onChange={setAmount} />
+        </Dialog>
+      )}
+    </div>
   )
 }
 
@@ -146,6 +247,7 @@ function Return({ data }: { data: VatReturn }) {
           <Badge tone="warn">{t('vat.arrived_after', { count: data.arrivedAfterFiling ?? 0 })}</Badge>
         </p>
       )}
+      {data.filed && <Payment data={data} net={net} />}
       <div className="mb-4 flex flex-wrap gap-2" data-no-print>
         <ExportButton
           fileName={`vat-${data.business?.trn ?? ''}-${data.from}-${data.to}`.replace('--', '-')}

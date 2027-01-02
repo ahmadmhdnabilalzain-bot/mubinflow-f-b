@@ -507,6 +507,27 @@ export const OpeningChargeInput = z.object({
   amountFils: z.int().positive(),
 })
 
+export const VatPaymentInput = z.object({
+  /** The last day of the filed return's period. */
+  periodTo: IsoDate,
+  /** Left out for the company itself. */
+  entityId: Id.optional(),
+  date: IsoDate,
+  /** Paid to the tax office; below zero: given back. */
+  amountFils: z.int(),
+  /** The VAT the return claimed back, which comes off what was claimed. */
+  claimedFils: z.int(),
+})
+export type VatPaymentInput = z.infer<typeof VatPaymentInput>
+
+export const VatPayment = z.object({
+  entityId: Id.nullable(),
+  periodTo: IsoDate,
+  date: IsoDate,
+  amountFils: z.int(),
+})
+export type VatPayment = z.infer<typeof VatPayment>
+
 export const LOAN_METHODS = ['equal_payments', 'equal_principal'] as const
 
 export const LoanInput = z.object({
@@ -1056,6 +1077,24 @@ export const ledgerApi = {
     access: 'ledger.view',
     params: IdParams,
     response: AssetSale,
+  }),
+  vatPayments: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/vat-payments',
+    summary: 'Which filed returns have been paid or refunded',
+    access: 'ledger.view',
+    response: z.array(VatPayment),
+  }),
+  recordVatPayment: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/vat-payments',
+    summary: 'Record that the VAT of a return was paid or given back',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: VatPaymentInput,
+    response: Ok,
   }),
   listLoans: endpoint({
     only: 'cloud',

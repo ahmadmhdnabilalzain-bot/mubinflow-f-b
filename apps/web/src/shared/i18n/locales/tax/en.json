@@ -332,5 +332,15 @@
   "invoices.service": "Service charge",
   "invoices.fee": "Municipality fee",
   "invoices.rounding": "Cash rounding",
-  "errors.einvoice_other_company": "This e-invoice is for another of your companies. Open a branch of that company to enter it."
+  "errors.einvoice_other_company": "This e-invoice is for another of your companies. Open a branch of that company to enter it.",
+  "vat.payment": "Record the payment",
+  "vat.payment_date": "Date it left or reached the bank",
+  "vat.payment_amount": "Amount",
+  "vat.payment_body": "The VAT you paid for this period. The books then stop showing it as owed.",
+  "vat.refund_body": "The VAT the tax office gave back for this period.",
+  "vat.paid_on": "Paid on {date}: {amount}",
+  "vat.refunded_on": "Given back on {date}: {amount}",
+  "errors.vat_paid_already": "The payment of this return is already recorded.",
+  "errors.future_date": "The date is in the future.",
+  "errors.period_closed": "The books are closed for this date."
 }

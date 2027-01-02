@@ -127,3 +127,29 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('an owner files a return and records the money that came back', async ({ page }) => {
+  await signUp(page)
+  await register(page)
+  // Something bought last quarter, with VAT to get back.
+  const now = new Date()
+  const lastQuarterEnd = new Date(Date.UTC(now.getUTCFullYear(), Math.floor(now.getUTCMonth() / 3) * 3, 0))
+  const accounts = await api(page.request, ledgerApi.accounts)
+  await api(page.request, ledgerApi.addExpense, {
+    body: {
+      date: lastQuarterEnd.toISOString().slice(0, 10),
+      accountId: accounts.find((a) => a.key === 'cleaning')?.id ?? '',
+      grossFils: 10_500,
+      vatFils: 500,
+      paidFrom: 'bank',
+      branchId: null,
+    },
+  })
+  await page.goto('/money/vat')
+  await page.getByRole('button', { name: 'Mark as filed' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark as filed' }).click()
+  await page.getByRole('button', { name: 'Record the payment' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Record the payment' }).click()
+  await expect(page.getByText('Given back on')).toBeVisible()
+  await expectGoodPage(page)
+})

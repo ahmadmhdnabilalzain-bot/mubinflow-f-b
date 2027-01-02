@@ -660,5 +660,8 @@
   "books.company_only_profit": "Money and debts are kept for the business as a whole. For one company you can see its profit and loss.",
   "books.all_companies": "All companies together",
   "memo.rebate": "Rebate from {supplier}",
-  "statement.company": "Company"
+  "statement.company": "Company",
+  "memo.vat_payment": "VAT of the return to {date}",
+  "source.vat_payment": "VAT paid or refunded",
+  "errors.vat_paid_already": "The payment of this return is already recorded."
 }

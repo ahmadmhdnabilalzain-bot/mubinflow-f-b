@@ -60,6 +60,8 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 - Room charges made before the hotel's account was chosen are shown and can be put on it.
 - The VAT page says that box 2 and the questions after box 14 ("box 15") are for a tax agent. The official guide could not be opened.
 
+- Audit 3, round two: the VAT page's note was already corrected (31); a filed return's payment or refund is recorded on it (32); goods taken in with a late bill are booked on the bill's date (33).
+
 ## 4. Not done
 
 | Item                                                        | Why                                                                                                                                                                                                                     |
