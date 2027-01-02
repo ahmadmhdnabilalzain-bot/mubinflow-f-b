@@ -30,6 +30,10 @@ Needs: 64-bit Linux, 4 GB of memory, 40 GB of disk, [Docker](https://docs.docker
 
 After restoring, invoices go on with a new prefix such as `B1R2701312205-`. Sales made after the backup may have used the next numbers, and a number may never be used twice.
 
+## A restaurant's own web address
+
+On a machine installed with `--domain`, a restaurant can use its own name for its shop and booking page (Settings, Guest ordering). The certificate is fetched by itself once the name has passed the check. A machine installed before this needs the new `compose.yaml` and `Caddyfile` in its folder, then `docker compose up -d`.
+
 ## Safety
 
 - The app runs without root rights, on a read-only file system, and does not know the password of the database's owner. Only the update step does.

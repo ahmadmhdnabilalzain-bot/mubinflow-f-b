@@ -8,6 +8,7 @@ import {
   type ShopSettings,
   type ShopState,
   type ShopZone,
+  webAddressApi,
 } from '@mubinflow/contracts'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -43,6 +44,7 @@ export default function GuestOrderingPage() {
       <div className="grid gap-6">
         <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
         <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>
+        <OwnAddress />
         <Card title={t('guests.kiosk')}>
           <p>{t('guests.kiosk_how')}</p>
           <p className="mt-2 font-medium num" dir="ltr">
@@ -431,5 +433,85 @@ function BranchPlace({
       </Button>
       <p className="text-sm text-ink-soft sm:col-span-3">{t('guests.here_hint')}</p>
     </div>
+  )
+}
+
+/** Their own name for the shop and the booking page. Set in the cloud, which is where guests arrive. */
+function OwnAddress() {
+  const t = useT('ordering')
+  const errorText = useErrorText('ordering')
+  const current = useApi(webAddressApi.get)
+  const [typed, setTyped] = useState<string | null>(null)
+  const refreshes = [webAddressApi.get]
+  const save = useAction(webAddressApi.save, { refreshes, onDone: () => setTyped(null) })
+  const check = useAction(webAddressApi.check, { refreshes })
+  const data = check.data ?? current.data
+  if (!data) return null
+  const error = save.error ?? check.error
+  const found = check.data?.found
+  return (
+    <Card title={t('web.title')}>
+      <div className="grid gap-3">
+        <p className="text-ink-soft">{t('web.intro')}</p>
+        {error && (
+          <p role="alert" className="text-danger">
+            {errorText(error)}
+          </p>
+        )}
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            check.reset()
+            save.mutate({ body: { host: typed?.trim() || null } })
+          }}
+        >
+          <TextField
+            label={t('web.host')}
+            dir="ltr"
+            value={typed ?? data.host ?? ''}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <Button type="submit" busy={save.isPending} disabled={typed === null}>
+            {t('web.save')}
+          </Button>
+          {data.host && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                check.reset()
+                save.mutate({ body: { host: null } })
+              }}
+            >
+              {t('web.remove')}
+            </Button>
+          )}
+        </form>
+        {data.host && data.proof && (
+          <>
+            <p className="font-medium">{t('web.records')}</p>
+            <ul className="grid gap-1 break-all rounded-control bg-sunken p-3 text-sm">
+              <li>{t('web.cname', { host: data.host, target: data.target })}</li>
+              <li>{t('web.txt', { name: data.proof.name, value: data.proof.value })}</li>
+            </ul>
+            <div>
+              <Button variant="secondary" busy={check.isPending} onClick={() => check.mutate({})}>
+                {t('web.check')}
+              </Button>
+            </div>
+            <p role="status" className="font-medium">
+              {data.verified ? t('web.works', { host: data.host }) : t('web.wait')}
+            </p>
+            {found && (
+              <ul className="text-sm">
+                <li>{t(found.owned ? 'web.owned_yes' : 'web.owned_no')}</li>
+                <li>{t(found.pointsHere ? 'web.points_yes' : 'web.points_no')}</li>
+                {data.verified && <li>{t(found.secure ? 'web.secure_yes' : 'web.secure_no')}</li>}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
+    </Card>
   )
 }

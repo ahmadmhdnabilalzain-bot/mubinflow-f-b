@@ -1,4 +1,5 @@
-import { guestOrderingApi as api, phoneOrderApi } from '@mubinflow/contracts'
+import { guestOrderingApi as api, phoneOrderApi, webAddressApi } from '@mubinflow/contracts'
+import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
@@ -19,6 +20,7 @@ import {
 } from '../application/guest/staff.ts'
 import { guestState } from '../application/guest/state.ts'
 import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
+import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../application/web-address.ts'
 
 export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.scan, (ctx, { body }) => scan(ctx, body.code))
@@ -53,6 +55,13 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(phoneOrderApi.facts, (ctx, { params }) => phoneFacts(ctx, params.id))
   implement(phoneOrderApi.save, (ctx, { params, body }) => savePhoneOrder(ctx, params.id, body))
   implement(phoneOrderApi.sendPayLink, (ctx, { params, body }) => sendPayLink(ctx, params.id, body))
+  implement.public(webAddressApi.allowed, async (ctx, { query }) => {
+    if ((await branchOfHost(ctx.services, query.domain)) === null) throw notFound('Address')
+    return { known: true }
+  })
+  implement(webAddressApi.get, webAddress)
+  implement(webAddressApi.save, (ctx, { body }) => saveWebAddress(ctx, body.host))
+  implement(webAddressApi.check, checkWebAddress)
   implement(api.desk, desk)
   implement(api.answerCall, (ctx, { params }) => answerCall(ctx, params.id))
 }

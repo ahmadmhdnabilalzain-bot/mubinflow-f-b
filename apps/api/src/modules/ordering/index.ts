@@ -36,7 +36,9 @@ export {
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { orderView } from './application/view.ts'
+export { branchOfHost, ownAddressPage } from './application/web-address.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
+export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'
 export { type MapService, setMapService } from './infrastructure/maps.ts'
 export {
   type GuestLinkMessage,

@@ -2490,6 +2490,18 @@ export interface OrderingVisitRating {
   rowNode: string | null
 }
 
+export interface OrderingWebAddress {
+  id: string
+  companyId: string
+  branchId: string
+  host: string
+  verifiedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsAttempt {
   id: string
   companyId: string
@@ -4328,6 +4340,7 @@ export interface DB {
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
   'ordering.visitRating': OrderingVisitRating
+  'ordering.webAddress': OrderingWebAddress
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway

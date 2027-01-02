@@ -20,6 +20,7 @@ import { Buyer, InvoiceLine, InvoiceTotals, PaymentMethod } from '../tax/index.t
 
 export * from './guest.ts'
 export * from './phone.ts'
+export * from './web-address.ts'
 
 /** 0 goes out as soon as it is sent; 1 starters, 2 mains, 3 desserts can be held and fired. */
 export const Course = z.int().min(0).max(3)

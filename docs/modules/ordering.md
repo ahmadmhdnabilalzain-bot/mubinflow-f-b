@@ -50,6 +50,10 @@ Switched on under Settings, Calls and messages. "Order" gets the shop's link; it
 
 An area is a name, a circle around the branch, or an outline the owner draws on a square with the branch in the middle (`core/geo.ts`, `covers`). For a circle or an outline the guest's phone gives its position; it is checked and not kept, and the first area that holds it is chosen. Staff taking a phone order pick the area themselves. There is no map: no account with a map company exists. To add one, implement `MapService.locate(address, near)` (`setMapService`) so that a typed address works without the phone's position, and put map tiles under the drawing. That needs an account with geocoding for UAE addresses, a server key, a browser key for tiles, and the company's terms on storing positions.
 
+### A restaurant's own web address
+
+Settings, Guest ordering, in the cloud. The owner enters a name, adds a CNAME to our host and a TXT record that shows the name is theirs, and presses "Check now". It works while both are true: `/` and `/menu` open the shop, `/book` the booking page. **Certificate:** with `install.sh --domain`, the bundled Caddy (`deploy/Caddyfile`) fetches one on the first visit, only for names `/api/guest/domain-allowed` says yes to. Behind any other web server a certificate for the name has to be installed there. Links the system sends (receipts, bills) still use the system's own address. Not tried with a real domain.
+
 ### A photographed table code
 
 Sending never waits for a waiter, so by default nothing stops a photo of a code except: the session is short and ends with the bill, each phone and table has limits, the card's code can be replaced, and staff are told when a phone orders at a table nobody had opened. The owner can add one of two checks: staff open the table first, or a four-digit code of the day on the table (5 wrong tries per page, 40 per table per day). Location checks were left out: indoors they fail and guests refuse them.
