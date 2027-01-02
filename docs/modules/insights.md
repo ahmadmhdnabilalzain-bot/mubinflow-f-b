@@ -48,6 +48,11 @@
 - Figures from the books open in the books: the profit page as before, now with older entries added up, and each line of the profit and loss statement.
 - Not opened: percentages and averages (their parts are), the share of card fees and commission in the profit reports, prime cost and full net profit (worked out from the books day by day), the balance sheet and trial balance, the boxes of the VAT return (the tax report lists the same bills).
 
+## Break-even clock (E78)
+
+- Part of tonight's profit: the sales that cover the day's whole wages and running costs (`breakEven`), when they were reached, and before that when to expect it: the rest of the day as the same weekday usually sells over eight weeks (`domain/clock.ts`), to the five minutes. Under two earlier days no time is given. Before the first sale the share of each dirham left for costs is that of the last four weeks of the books.
+- Shown to whoever sees profit (`ledger.view`, cloud).
+
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
 `ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.

@@ -319,7 +319,17 @@ export const OwnerHome = z.object({
       feesFils: z.int(),
       feesEstimated: z.boolean(),
       /** The sales that cover the whole day's wages and running costs. Null before anything is sold at a margin. */
-      breakEven: z.object({ salesFils: z.int(), reachedAt: z.string().nullable() }).nullable(),
+      /** The sales that cover the day's whole wages and running costs, and when: the break-even clock. */
+      breakEven: z
+        .object({
+          salesFils: z.int(),
+          reachedAt: z.string().nullable(),
+          /** When it should be reached, from the same day of the week before. Null: not known, or not on such a day. */
+          expectedAt: z.string().nullable(),
+          /** How many earlier days of this weekday the expectation rests on. Under two it is not made. */
+          usualDays: z.int(),
+        })
+        .nullable(),
       /** One thing worth doing tonight. Only said: nothing is done by itself. */
       hint: z.object({ job: z.string(), at: z.string(), savesFils: z.int() }).nullable(),
     })

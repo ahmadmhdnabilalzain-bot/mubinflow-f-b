@@ -158,7 +158,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E77 | Three things today: only the three actions worth most dirhams this morning, each with its button | An owner has five minutes | done (claude/x-decisions) |
-| E78 | Break-even clock: at what time today the day has paid for itself | Everyone understands it | idea |
+| E78 | Break-even clock: at what time today the day has paid for itself | Everyone understands it | done (claude/x-decisions) |
 | E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | idea |
 | E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | idea |
 | E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | idea |

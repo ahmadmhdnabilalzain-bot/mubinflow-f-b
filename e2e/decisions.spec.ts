@@ -97,3 +97,16 @@ test('a total on a report opens into the bills behind it, and a bill into what w
   await expect(page.getByRole('dialog').getByTestId('why-total')).toBeVisible()
   await expectGoodPage(page)
 })
+
+test('the break-even clock says where the day stands, in both languages', async ({ page }) => {
+  await tradedVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const clock = page.getByTestId('clock')
+  await expect(clock).toContainText('Break-even clock')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.goto('/')
+  await expect(clock).toContainText('ساعة تغطية التكاليف')
+  await expectGoodPage(page)
+})

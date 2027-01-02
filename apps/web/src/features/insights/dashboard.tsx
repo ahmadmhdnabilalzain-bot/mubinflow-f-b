@@ -10,7 +10,7 @@ import { cx } from '@/shared/lib/cx'
 import { Card, ChipGroup, EmptyState, LinkButton, QueryView, SelectField, Stat } from '@/shared/ui'
 import { BarList, ColumnChart } from './charts.tsx'
 import { changeBp } from './format.ts'
-import { ActAndAsk, ProfitSoFar, Staff, Tonight, Yesterday } from './home-cards.tsx'
+import { ActAndAsk, BreakEvenClock, ProfitSoFar, Staff, Tonight, Yesterday } from './home-cards.tsx'
 import { ThreeThings } from './three-things.tsx'
 import { WhyButton } from './why.tsx'
 
@@ -113,6 +113,7 @@ function Today({ home, branchId }: { home: OwnerHome; branchId: string }) {
         </p>
       </section>
 
+      <BreakEvenClock home={home} />
       <ProfitSoFar home={home} />
 
       {home.attention.length > 0 && <Attention items={home.attention} />}

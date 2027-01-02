@@ -4,8 +4,10 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { dayTakings, profitNowFigures } from '../../ledger/index.ts'
 import { branchWagesTonight } from '../../people/index.ts'
+import { clockText, expectedMinute, LEAST_DAYS } from '../domain/clock.ts'
 import { shareOfDay, usualLastHour } from '../domain/so-far.ts'
 import { readFees } from './fees.ts'
+import { salesBetween } from './totals.ts'
 
 interface Tonight {
   branchIds: string[]
@@ -81,11 +83,32 @@ export async function tonightsProfit(ctx: Ctx, input: Tonight): Promise<NonNulla
 
   // A whole day of wages and running costs is what sales have to cover.
   const dayCosts = (clocked.any ? clocked.whole : books.staffFils) + books.otherFils - taken.bookedFeesFils
-  const margin = books.salesFils - books.foodFils - feesFils
+  // Of each dirham sold, what is left for those costs. Before the first sale it is what the last four weeks left.
+  const margin =
+    books.salesFils > 0
+      ? { salesFils: books.salesFils, leftFils: books.salesFils - books.foodFils - feesFils }
+      : await usualMargin(ctx, input)
   let breakEven: NonNullable<OwnerHome['profit']>['breakEven'] = null
-  if (books.salesFils > 0 && margin > 0 && dayCosts > 0) {
-    const needed = Math.ceil((dayCosts * books.salesFils) / margin)
-    breakEven = { salesFils: needed, reachedAt: await reachedAt(ctx, branchIds, day, needed) }
+  if (margin.salesFils > 0 && margin.leftFils > 0 && dayCosts > 0) {
+    const needed = Math.ceil((dayCosts * margin.salesFils) / margin.leftFils)
+    const reachedAtTime = await reachedAt(ctx, branchIds, day, needed)
+    const usual = await usualDay(ctx, branchIds, day)
+    const sold = (await salesBetween(ctx, { from: day, to: day, branchIds })).netFils
+    const expected =
+      reachedAtTime === null && usual.days >= LEAST_DAYS
+        ? expectedMinute(
+            usual.hours,
+            closingHour,
+            { hour: local.getUTCHours(), minute: local.getUTCMinutes() },
+            needed - sold,
+          )
+        : null
+    breakEven = {
+      salesFils: needed,
+      reachedAt: reachedAtTime,
+      expectedAt: expected === null ? null : clockText(expected),
+      usualDays: usual.days,
+    }
   }
 
   return {
@@ -103,6 +126,37 @@ export async function tonightsProfit(ctx: Ctx, input: Tonight): Promise<NonNulla
     breakEven,
     hint,
   }
+}
+
+/** What was left of the sales after ingredients and fees over the four weeks before the day, from the books. */
+async function usualMargin(ctx: Ctx, input: Tonight): Promise<{ salesFils: number; leftFils: number }> {
+  let salesFils = 0
+  let leftFils = 0
+  for (const branchId of input.ledgerBranches) {
+    const range = {
+      from: addDays(input.day, -28),
+      to: addDays(input.day, -1),
+      ...(branchId ? { branchId } : {}),
+    }
+    const figures = await profitNowFigures(ctx, range)
+    salesFils += figures.salesFils
+    leftFils += figures.salesFils - figures.foodFils - (await dayTakings(ctx, range)).bookedFeesFils
+  }
+  return { salesFils, leftFils }
+}
+
+/** What each hour brings on this day of the week, over the last eight of them that traded. */
+async function usualDay(ctx: Ctx, branchIds: string[], day: string) {
+  const days = Array.from({ length: 8 }, (_, i) => addDays(day, -7 * (i + 1)))
+  const { rows } = await sql<{ hour: number; net: string; days: string }>`
+    with traded as (
+      select s.business_day, s.hour, s.net_fils from insights.sale s
+      where s.business_day = any(${days}::date[]) and s.branch_id = any(${branchIds}::uuid[]) and s.order_id is not null
+    )
+    select hour, sum(net_fils) as net, (select count(distinct business_day) from traded) as days
+    from traded group by hour`.execute(ctx.tx)
+  const count = Number(rows[0]?.days ?? 0)
+  return { days: count, hours: rows.map((r) => ({ hour: r.hour, usualFils: Number(r.net) / count })) }
 }
 
 /** The hours of the day that usually sell, over the last four weeks. */

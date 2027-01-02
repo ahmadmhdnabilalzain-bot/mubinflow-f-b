@@ -633,5 +633,14 @@
   "why.together_two": "Together, {count} bills",
   "why.together_few": "Together, {count} bills",
   "why.together_many": "Together, {count} bills",
-  "why.together_other": "Together, {count} bills"
+  "why.together_other": "Together, {count} bills",
+  "clock.title": "Break-even clock",
+  "clock.reached": "The day has paid for itself.",
+  "clock.expected_one": "It should pay for itself about then, going by one such day.",
+  "clock.expected_two": "It should pay for itself about then, going by the last {count} such weekdays.",
+  "clock.expected_few": "It should pay for itself about then, going by the last {count} such weekdays.",
+  "clock.expected_many": "It should pay for itself about then, going by the last {count} such weekdays.",
+  "clock.expected_other": "It should pay for itself about then, going by the last {count} such weekdays.",
+  "clock.unknown": "Not enough earlier days like this one to say when.",
+  "clock.unlikely": "A usual day like this would not pay for itself."
 }
