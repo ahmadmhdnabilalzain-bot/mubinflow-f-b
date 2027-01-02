@@ -443,5 +443,9 @@
   "ask.assumed": "You named no days, so these are the last seven.",
   "ask.period": "{from} to {to}",
   "ask.all_branches": "All branches",
-  "ask.open": "Open the report"
+  "ask.open": "Open the report",
+  "notice.discount_cluster": "{name} has given {count} discounts today.",
+  "alerts.discount_cluster": "Many discounts by one person",
+  "alerts.discount_cluster_hint": "When one person gives this many discounts in one day.",
+  "alerts.discount_cluster_figure": "From discount number"
 }

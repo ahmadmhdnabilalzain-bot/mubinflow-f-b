@@ -22,6 +22,10 @@ export const PhoneOrderFacts = z.object({
   usual: GuestUsual.nullable(),
   /** Online payment is set up and a message can reach a phone. */
   canSendLink: z.boolean(),
+  /** Areas other branches bring food to, so that a caller from there is taken by the right one. */
+  elsewhere: z.array(
+    z.object({ branchName: z.string(), branchNameAr: z.string().nullable(), zones: z.array(z.string()) }),
+  ),
 })
 export type PhoneOrderFacts = z.infer<typeof PhoneOrderFacts>
 

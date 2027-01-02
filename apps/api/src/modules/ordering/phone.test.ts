@@ -1,4 +1,10 @@
-import { guestsApi, orderingApi, phoneOrderApi, guestOrderingApi as shopApi } from '@mubinflow/contracts'
+import {
+  guestsApi,
+  identityApi,
+  orderingApi,
+  phoneOrderApi,
+  guestOrderingApi as shopApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { openBill } from '../../../test/guest-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -83,6 +89,20 @@ describe('an order taken on the phone', () => {
     await save(order.id, { kind: 'pickup', zone: null, address: null })
     expect((await read(order.id)).totals.totalFils).toBe(2_000)
     expect(await facts(order.id)).toMatchObject({ leadMinutes: 40, delivery: true, canSendLink: true })
+  })
+
+  it('says which other branch brings food where this one does not', async () => {
+    const other = await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Downtown', emirate: 'DXB', venueTypes: ['restaurant'] },
+    })
+    await company.owner.call(shopApi.saveShop, {
+      branchId: other.id,
+      body: { delivery: true, zones: [{ name: 'Business Bay', feeFils: 1_000, minOrderFils: 0 }] },
+    })
+    const order = await call()
+    expect((await facts(order.id)).elsewhere).toEqual([
+      { branchName: 'Downtown', branchNameAr: null, zones: ['Business Bay'] },
+    ])
   })
 
   it('is a delivery also when the dishes were taken before the address', async () => {

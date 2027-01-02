@@ -196,6 +196,11 @@ async function loadItems(
         .execute()
     ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
   )
+  const made = new Set(
+    (await tx.selectFrom('catalog.picture').select('fileId').where('origin', '=', 'ai').execute()).map(
+      (p) => p.fileId,
+    ),
+  )
   const stateOf = await availabilityNow(ctx)
   const upsellRules = new Map(
     (await tx.selectFrom('catalog.upsell').select(['targetId', 'itemIds']).execute()).map((r) => [
@@ -271,6 +276,7 @@ async function loadItems(
       prepArea: row.prepArea as PrepArea,
       imageFileId: row.imageFileId,
       pictureCredit: pictures.get(row.imageFileId ?? '') ?? null,
+      ...(row.imageFileId && made.has(row.imageFileId) ? { pictureMade: true } : {}),
       allergens: [...new Set([...(row.allergens as Allergen[]), ...(swapped.get(row.id) ?? [])])],
       substituteAllergens: (swapped.get(row.id) ?? []).filter((a) => !row.allergens.includes(a)),
       diets: row.diets as Diet[],
