@@ -127,7 +127,6 @@
   "payment.receipt": "Open the receipt",
   "receipt.invoice": "Tax Invoice",
   "receipt.receipt": "Receipt",
-  "receipt.trn": "TRN {trn}",
   "receipt.print": "Print or save",
   "known.open": "Been here before? Bring your allergies and wishes",
   "known.title": "Your details",
@@ -304,5 +303,14 @@
   "menu_language": "Menu language",
   "picture_made": "Picture made by a computer, not a photo of this dish",
   "picture_made_short": "Computer picture",
-  "offer.off_amount": "{amount} comes off your bill."
+  "offer.off_amount": "{amount} comes off your bill.",
+  "receipt.trn_label": "TRN",
+  "receipt.licence": "Trade licence",
+  "receipt.phone": "Phone",
+  "receipt.supply_date": "Date of supply",
+  "receipt.buyer": "Customer",
+  "receipt.address": "Customer address",
+  "receipt.buyer_trn": "Customer TRN",
+  "receipt.net": "Total before VAT",
+  "receipt.vat_at": "VAT {rate}%"
 }
