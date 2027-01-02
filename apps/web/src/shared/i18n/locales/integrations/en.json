@@ -69,5 +69,8 @@
   "errors.too_many_keys": "Stop a key that is no longer used first",
   "errors.too_many_webhooks": "Remove an address that is no longer used first",
   "errors.past_date": "Choose a time that is still to come",
-  "errors.address_refused": "This web address is not allowed. It must start with https:// and be on the internet."
+  "errors.address_refused": "This web address is not allowed. It must start with https:// and be on the internet.",
+  "errors.choice_unknown": "A choice does not belong to its dish",
+  "errors.days_too_many": "Ask for at most 31 days, the first one first",
+  "errors.sold_out": "This is sold out"
 }

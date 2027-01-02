@@ -69,5 +69,8 @@
   "errors.too_many_keys": "أوقف أولًا مفتاحًا لم يعد مستخدمًا",
   "errors.too_many_webhooks": "أزل أولًا عنوانًا لم يعد مستخدمًا",
   "errors.past_date": "اختر وقتًا لم يمضِ بعد",
-  "errors.address_refused": "هذا العنوان غير مسموح. يجب أن يبدأ بـ \u2066https://\u2069 وأن يكون على الإنترنت."
+  "errors.address_refused": "هذا العنوان غير مسموح. يجب أن يبدأ بـ \u2066https://\u2069 وأن يكون على الإنترنت.",
+  "errors.choice_unknown": "أحد الاختيارات لا يخص طبقه",
+  "errors.days_too_many": "اطلب 31 يومًا على الأكثر، بدءًا من الأقدم",
+  "errors.sold_out": "نفد هذا الصنف"
 }

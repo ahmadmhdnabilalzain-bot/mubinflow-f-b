@@ -162,5 +162,7 @@
   "my.body": "Your own shifts, hours, leave and payslips are here, with the tasks of today. You can ask to swap or take a shift.",
   "my.first": "Check today’s shift.",
   "safety.body": "Do the food safety checks that are due, record them and report incidents. Missed checks stay visible until done.",
-  "safety.first": "Do what is listed as due now."
+  "safety.first": "Do what is listed as due now.",
+  "settings/integrations.body": "Give your website, accounting or other software a key, and choose what it may do. Webhooks tell it when something happens. Stop a key the moment you no longer trust whoever holds it.",
+  "settings/integrations.first": "Write what the key is for, tick what it may do and press Make a key."
 }
