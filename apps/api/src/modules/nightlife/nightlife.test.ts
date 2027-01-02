@@ -365,6 +365,73 @@ describe('VIP tables', () => {
     const { invoices } = { invoices: (await c.owner.call(taxApi.listInvoices, { query: {} })).items }
     expect(invoices).toHaveLength(1)
   })
+
+  /** A party of four with a minimum of AED 1,200 who have had one bottle at AED 800 and been charged the rest. */
+  async function chargedTable() {
+    const c = await club()
+    const id = await openNight(c)
+    const table = c.tables[0] as string
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id },
+      body: { prices: [{ tableId: table, minSpendFils: 30_000, perPerson: true }] },
+    })
+    const booking = await c.owner.call(nightlifeApi.bookTable, {
+      body: { eventId: id, tableId: table, name: 'Khalid', covers: 4 },
+    })
+    const { orderId } = await c.owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
+    await idChecked(c.owner, orderId)
+    const bottle = () =>
+      c.owner.call(orderingApi.addLines, {
+        params: { id: orderId },
+        body: { lines: [{ menuItemId: c.menu.items.bottle, qty: 1_000 }], send: true },
+      })
+    const order = () => c.owner.call(orderingApi.order, { params: { id: orderId } })
+    const row = async () => (await c.owner.call(nightlifeApi.vipBoard, {})).tables[0]?.booking
+    const charge = () =>
+      c.owner.call(nightlifeApi.shortfall, { params: { id: booking.id }, body: { action: 'charge' } })
+    const cancelLine = async (menuItemId: string) => {
+      const line = (await order()).lines.find((l) => l.menuItemId === menuItemId && l.state === 'sent')
+      await c.owner.call(orderingApi.cancelLine, {
+        params: { id: line?.id as string },
+        body: { reason: 'Mistake', made: false },
+      })
+    }
+    await bottle()
+    await charge()
+    const topUpItem = (await order()).lines.find((l) => l.menuItemId !== c.menu.items.bottle)?.menuItemId
+    return { c, orderId, bottle, order, row, charge, cancelLine, topUpItem: topUpItem as string }
+  }
+
+  it('lets the top-up follow what is really spent until the bill is closed', async () => {
+    const v = await chargedTable()
+    expect((await v.order()).totals.totalFils).toBe(120_000)
+
+    // More is ordered: the top-up goes, and the guest pays for what they had, not more.
+    await v.bottle()
+    expect((await v.order()).totals.totalFils).toBe(160_000)
+    expect(await v.row()).toMatchObject({ spentFils: 160_000, remainingFils: 0, shortfall: 'none' })
+
+    // A bottle is taken back: the top-up is owed again.
+    await v.cancelLine(v.c.menu.items.bottle)
+    expect((await v.order()).totals.totalFils).toBe(120_000)
+    expect(await v.row()).toMatchObject({ remainingFils: 0, shortfall: 'charged' })
+  })
+
+  it('can charge a cancelled top-up again, and says so when the party leaves without it', async () => {
+    const v = await chargedTable()
+    await v.cancelLine(v.topUpItem)
+    expect(await v.row()).toMatchObject({ remainingFils: 40_000, shortfall: 'none' })
+    await v.charge()
+    expect((await v.order()).totals.totalFils).toBe(120_000)
+    await v.cancelLine(v.topUpItem)
+    const order = await v.order()
+    await payByCard(v.c.owner, v.orderId, order.checks[0]?.id as string)
+    await t.drainEvents()
+    const notices = await t.as(v.c.company, (ctx) =>
+      ctx.tx.selectFrom('platform.notification').select('kind').execute(),
+    )
+    expect(notices.map((n) => n.kind)).toContain('nightlife.shortfall')
+  })
 })
 
 describe('bottle service', () => {
@@ -779,6 +846,44 @@ describe('comps and tokens', () => {
     ).rejects.toMatchObject({ status: 403 })
     const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
     expect(order.openFils).toBe(5_500)
+  })
+
+  it('gives entry credit back when what it paid for is given free or taken back', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const first = await admit(c.company, id, { people: 2, wristband: 'W7' })
+    const door = await orderOf(c.company, first.checkId as string)
+    await payByCard(c.owner, door.id, first.checkId as string)
+    await t.drainEvents()
+    const manager = await t.person(c.company, 'manager', { branchId: c.company.branchId })
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'W7' } })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    await c.owner.call(nightlifeApi.repeatRound, { params: { id: tab.id } })
+    await c.owner.call(nightlifeApi.useCredit, { params: { id: tab.orderId }, body: { wristband: 'W7' } })
+    const order = () => c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    const left = async () =>
+      (await c.owner.call(nightlifeApi.credit, { query: { wristband: 'W7' } })).leftFils
+    const lines = (await order()).lines
+
+    await manager.call(nightlifeApi.giveComp, {
+      body: { orderId: tab.orderId, lineId: lines[0]?.id as string, note: 'Birthday' },
+    })
+    // The whole drink was given away, and the guest has their credit for it back.
+    expect(await manager.call(nightlifeApi.compLeft)).toMatchObject({ usedFils: 5_500 })
+    expect(await left()).toBe(6_500)
+    expect((await order()).openFils).toBe(0)
+
+    // A drink that is cancelled gives its credit back too.
+    await c.owner.call(orderingApi.cancelLine, {
+      params: { id: lines[1]?.id as string },
+      body: { reason: 'Mistake', made: false },
+    })
+    expect(await left()).toBe(12_000)
+    expect((await order()).openFils).toBe(0)
   })
 })
 

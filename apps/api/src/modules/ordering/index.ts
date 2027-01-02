@@ -36,11 +36,12 @@ export {
   ticketIdsOfLines,
   ticketsForPrint,
 } from './application/kitchen.ts'
-export { removeLine } from './application/lines.ts'
+export { removeLine, setPrice } from './application/lines.ts'
 
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceStatus } from './application/practice.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
+export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { orderView } from './application/view.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'

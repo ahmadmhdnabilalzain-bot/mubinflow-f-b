@@ -169,6 +169,7 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await expect(t1).toContainText(/AED\s1,000\.00\sto\sgo/)
   await expectGoodPage(page)
   await t1.getByRole('button', { name: 'Charge the shortfall' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to the bill' }).click()
   await expect(t1).toContainText('Minimum reached')
   await expect(t1).toContainText('Shortfall charged')
 

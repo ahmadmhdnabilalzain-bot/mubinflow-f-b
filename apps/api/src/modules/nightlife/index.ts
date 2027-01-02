@@ -1,4 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { onOrderChanged } from '../ordering/index.ts'
+import { followOrder } from './application/follow.ts'
 import { noteDocument, noteOrderOver } from './application/listeners.ts'
 import { remindCoal } from './application/shisha.ts'
 import { nightlifeRoutes } from './http/routes.ts'
@@ -7,6 +9,9 @@ import { nightlifeRoutes } from './http/routes.ts'
 export { saveSettings as saveNightSettings } from './application/settings.ts'
 export { readSettings as readNightSettings } from './application/shared.ts'
 export { type CardHold, setCardHold } from './infrastructure/card-hold.ts'
+
+// A top-up and entry credit on a bill follow what happens to the rest of it.
+onOrderChanged('nightlife.follow_order', followOrder)
 
 export const nightlifeModule: AppModule = {
   name: 'nightlife',

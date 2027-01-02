@@ -118,6 +118,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
   const errorText = useErrorText('nightlife')
   const toast = useToast()
   const [booking, setBooking] = useState(false)
+  const [asking, setAsking] = useState(false)
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const seat = useAction(nightlifeApi.seatBooking, {
     refreshes: REFRESH,
@@ -181,10 +182,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
             </LinkButton>
             {b.remainingFils > 0 && b.shortfall === 'none' && (
               <>
-                <Button
-                  size="lg"
-                  onClick={() => short.mutate({ params: { id: b.id }, body: { action: 'charge' } }, failed)}
-                >
+                <Button size="lg" onClick={() => setAsking(true)}>
                   {t('vip.charge')}
                 </Button>
                 <Button
@@ -199,6 +197,30 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
           </>
         )}
       </div>
+      {asking && b && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setAsking(false)}
+          title={t('vip.charge_ask', { amount: format.money(b.remainingFils) })}
+          footer={
+            <Button
+              size="lg"
+              busy={short.isPending}
+              onClick={() =>
+                short.mutate(
+                  { params: { id: b.id }, body: { action: 'charge' } },
+                  { ...failed, onSettled: () => setAsking(false) },
+                )
+              }
+            >
+              {t('vip.charge_add')}
+            </Button>
+          }
+        >
+          <p>{t('vip.charge_note')}</p>
+        </Dialog>
+      )}
       {booking && <Book eventId={eventId} tableId={table.tableId} onClose={() => setBooking(false)} />}
     </div>
   )

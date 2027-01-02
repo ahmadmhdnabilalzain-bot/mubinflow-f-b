@@ -6,6 +6,7 @@ import { listTables } from '../../floor/index.ts'
 import { openOrder, orderView } from '../../ordering/index.ts'
 import { minimumSpend, remainingSpend, shortfallPrice } from '../domain/rules.ts'
 import { viewEvents } from './events.ts'
+import { creditOnOrder, topUpLines } from './follow.ts'
 import { addOpenPrice, eventRow, readSettings, tonight, tradingDay } from './shared.ts'
 
 /** The night to look at: the one asked for, else tonight's, else the next one coming. */
@@ -23,8 +24,11 @@ async function chosenEvent(ctx: Ctx, eventId: string | undefined) {
     .executeTakeFirst()
 }
 
-const spentOn = async (ctx: Ctx, orderId: string | null) =>
-  orderId ? (await orderView(ctx, orderId)).totals.totalFils : 0
+/** What a table has spent: its bill, and the entry credit that paid part of it. */
+export const spentOn = async (ctx: Ctx, orderId: string | null) =>
+  orderId
+    ? (await orderView(ctx, orderId)).totals.totalFils + (await creditOnOrder(ctx, orderId)).totalFils
+    : 0
 
 export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<VipBoard> {
   const rule = (await readSettings(ctx)).shortfallRule
@@ -44,6 +48,15 @@ export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<V
     .where('b.eventId', '=', row.id)
     .where('b.status', '<>', 'cancelled')
     .execute()
+  const { shortfallItemId } = await readSettings(ctx)
+  /** A top-up that shrank to nothing is not shown as charged. */
+  const shown = async (booking: { shortfall: string; orderId: string | null; status: string }) => {
+    if (booking.shortfall !== 'charged' || booking.status !== 'seated' || !booking.orderId) {
+      return booking.shortfall
+    }
+    const lines = topUpLines(await orderView(ctx, booking.orderId), shortfallItemId)
+    return lines.some((l) => l.unitPriceFils > 0) ? 'charged' : 'none'
+  }
   const tables: VipTable[] = []
   for (const table of await listTables(ctx)) {
     const price = prices.find((p) => p.tableId === table.id)
@@ -67,7 +80,7 @@ export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<V
             minSpendFils: booking.minSpendFils,
             spentFils,
             remainingFils: remainingSpend(booking.minSpendFils, spentFils),
-            shortfall: booking.shortfall as 'none' | 'charged' | 'waived',
+            shortfall: (await shown(booking)) as 'none' | 'charged' | 'waived',
           }
         : null,
     })
@@ -211,7 +224,7 @@ export async function shortfall(ctx: Ctx, id: string, action: 'charge' | 'waive'
     throw conflict('booking_over', 'This booking is over')
   }
   const view = await orderView(ctx, booking.orderId)
-  const remaining = remainingSpend(booking.minSpendFils, view.totals.totalFils)
+  const remaining = remainingSpend(booking.minSpendFils, await spentOn(ctx, booking.orderId))
   if (remaining === 0) throw conflict('minimum_reached', 'The minimum is already reached')
   const settings = await readSettings(ctx)
   if (action === 'waive') {
