@@ -23,6 +23,16 @@ Branch `claude/venue-booking`, migrations 3100 to 3105.
 | `bash deploy/test.sh` | All good |
 | Races | 6 holds and 6 bookings of one table at once: one wins. A venue server offline: two guests end at two tables |
 
+### After order-ahead
+
+| Check | Code | Result |
+| --- | --- | --- |
+| `pnpm fix`, `typecheck`, `build` | f89df3b2 | Clean |
+| `pnpm test` | f89df3b2 | 459 files, 3,554 tests passed |
+| `pnpm e2e`, whole suite | f454b45e, one merge of stage-5 earlier | 363 of 364. The one was a payment-link journey that still typed a date; stage-5 had already corrected it |
+| pay-links, venue-booking, reservations journeys | f89df3b2 | 20 of 20. The whole suite was not run again |
+| `bash deploy/test.sh` | bdd7ec54, before order-ahead and migration 3105 | All good. Not run again |
+
 ## Audit of the guest's page (lead, 2 January)
 
 Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. Booking and order-ahead are one thing: see below.
