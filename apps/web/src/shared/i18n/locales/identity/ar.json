@@ -145,8 +145,6 @@
   "activity.what": "ماذا",
   "activity.approved": "بموافقة {name}",
   "activity.empty": "لا يوجد نشاط مسجل بعد",
-  "audit.refused_by_phone": "رفض من الهاتف",
-  "audit.approved_by_phone": "موافقة من الهاتف",
   "audit.company_created": "أنشأ الشركة",
   "audit.company_updated": "عدّل بيانات الشركة",
   "audit.branch_created": "أضاف فرعاً",
@@ -165,7 +163,6 @@
   "account.two_step_scan": "امسح هذا الرمز بتطبيق المصادقة ثم اكتب الرقم الذي يظهر.",
   "account.two_step_key": "أو اكتب هذا المفتاح",
   "account.two_step_done": "الدخول بخطوتين مفعّل",
-  "errors.approval_lapsed": "تمت الإجابة مسبقاً أو انتهت المهلة.",
   "errors.wrong_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "errors.wrong_code": "هذا الرمز غير صحيح أو انتهت صلاحيته.",
   "errors.wrong_pin": "الرمز السري غير صحيح.",
@@ -211,7 +208,6 @@
   "account.codes_keep": "اطبعها الآن واحفظها. لن تظهر مرة أخرى.",
   "people.two_step_on": "الدخول بخطوتين مفعّل.",
   "people.two_step_reset": "إيقافه (هاتف مفقود)",
-  "notice.approval_wanted": "{name} يطلب موافقتك",
   "notice.password_was_reset": "تم تغيير كلمة مرور {name} عبر الاسترداد.",
   "audit.password_reset_asked": "طلب رابط كلمة المرور",
   "audit.password_reset": "تغيير كلمة المرور عبر الاسترداد",
@@ -260,10 +256,5 @@
   "audit.card_removed": "سحب بطاقة دخول",
   "devices.restart": "إعادة تشغيل الشاشة",
   "devices.restarted": "أُرسل إلى الشاشة طلب إعادة التحميل.",
-  "audit.screen_restarted": "أعاد تشغيل شاشة",
-  "approvals.no": "رفض",
-  "approvals.yes": "موافقة",
-  "approvals.asks": "{name} يطلب: {what}",
-  "approvals.none": "لا شيء بانتظارك",
-  "approvals.title": "الموافقات"
+  "audit.screen_restarted": "أعاد تشغيل شاشة"
 }

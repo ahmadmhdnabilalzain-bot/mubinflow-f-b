@@ -13,7 +13,7 @@ import { attempt, clearFailures, forgive } from './guard.ts'
 const PAIRING_MINUTES = 15
 const DEVICE_YEARS = 5
 export const PIN_SESSION_HOURS = 16
-export const APPROVAL_SECONDS = 120
+const APPROVAL_SECONDS = 120
 
 export async function listDevices(ctx: Ctx) {
   const rows = await ctx.tx

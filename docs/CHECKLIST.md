@@ -141,7 +141,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
 | 7.5.1 | M | Permissions to actions and amounts | done | web:features/identity/role-dialog.tsx; identity.test.ts 103, 115; o.test 409; refund and pay-out limits on console/money-till, api:payments/limits.test.ts | |
-| 7.5.2 | M | Void/discount/comp/refund/price override approval by PIN, card, push | done | manager PIN at the till, or asked of the manager's phone (web:app/approval-provider.tsx, pages/console/approvals); price change with approval (ordering/floor-service.test.ts); api:identity/remote-approval.test.ts; e2e/payments "approves a till action from their own phone" | Card approval waits for reader hardware. The phone must reach the same server as the till |
+| 7.5.2 | M | Void/discount/comp/refund/price override approval by PIN, card, push | partly | web:app/approval-provider.tsx; identity.test.ts 181; o.test 337, 409; till.test 335 | PIN only. No card, no remote push, no price override at all |
 | 7.5.3 | M | Mandatory reasons; void vs waste | done | order-dialogs ReasonField, MadeField; o.test 337, 868; api:stock/stock.test.ts 191 | |
 | 7.5.4 | M | Shift, float, paid-in/out, safe drop | done | web:pages/pos/shift; till.test 203, 258; e2e payments 32 | |
 | 7.5.5 | M | Blind cash close | done | shift.ts (expected hidden until closed); till.test 203; e2e payments 32 | Recount allowed after seeing the difference (logged) |

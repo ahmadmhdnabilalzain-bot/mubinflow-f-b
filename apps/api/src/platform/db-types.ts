@@ -1625,23 +1625,6 @@ export interface IdentityApproval {
   rowNode: string | null
 }
 
-export interface IdentityApprovalRequest {
-  id: string
-  companyId: string
-  branchId: string | null
-  permission: string
-  requestedBy: string
-  requestedName: string
-  state: 'waiting' | 'approved' | 'refused' | 'taken'
-  approverId: string | null
-  approverName: string | null
-  expiresAt: string
-  createdAt: Generated<string>
-  updatedAt: Generated<string>
-  rowVersion: Generated<number>
-  rowNode: string | null
-}
-
 export interface IdentityBranch {
   id: string
   companyId: string
@@ -6614,7 +6597,6 @@ export interface DB {
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
-  'identity.approvalRequest': IdentityApprovalRequest
   'identity.branch': IdentityBranch
   'identity.branchEntity': IdentityBranchEntity
   'identity.brand': IdentityBrand
