@@ -145,6 +145,11 @@ export const TillSettings = z.object({
   explainAboveFils: Fils,
   /** manual: the cashier keys the amount into a stand-alone terminal. connected: the till sends it. */
   terminal: z.enum(['manual', 'connected']),
+  /**
+   * While a venue server is cut off, the balance of a gift card or credit may be old: one card pays at most this
+   * until the line is back. 0: none at all.
+   */
+  offlineCardFils: Fils.default(20_000),
   /** Money back on one bill above this needs a manager. 0 sets no limit. */
   refundLimitFils: Fils.default(50_000),
   /** Money given back onto a gift card that has run out is good for this many months from that day. */
@@ -363,6 +368,8 @@ export const PayView = z.object({
   deposits: z.array(Deposit),
   /** Passes of the guest on the bill that cover something on it. */
   passes: z.array(z.object({ accountId: Id, usesLeft: z.int(), label: z.string().nullable() })),
+  /** Set while this venue is cut off from the cloud: the most one gift card or credit may pay until it is back. */
+  offlineCardFils: z.int().nullable(),
   /** Store credit of the guest on the bill. */
   credit: z.array(z.object({ accountId: Id, balanceFils: z.int(), label: z.string().nullable() })),
   loyalty: z

@@ -10,6 +10,7 @@ const STANDARD: TillSettings = {
   coinFils: 25,
   explainAboveFils: 100,
   terminal: 'manual',
+  offlineCardFils: 20_000,
   refundLimitFils: 50_000,
   refundedCardMonths: 12,
   payOutLimitFils: 20_000,

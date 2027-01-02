@@ -852,5 +852,9 @@
   "deposit.use_other_title": "Use another party’s deposit?",
   "deposit.use_other": "This deposit was taken for {name}, not for this bill. Use it here only if they are paying this bill.",
   "deposit.use_it": "Use their deposit",
-  "deposit.none_found": "No deposit under that name"
+  "deposit.none_found": "No deposit under that name",
+  "pay.line_down": "The line is down, so this balance may be older. Until it is back one card may pay up to {amount}.",
+  "till_settings.offline_card": "Most one card may pay while cut off",
+  "till_settings.offline_card_hint": "Gift cards and store credit on a venue server without internet. 0 takes none.",
+  "errors.offline_card_limit": "The line is down: this card may not pay that much until it is back."
 }
