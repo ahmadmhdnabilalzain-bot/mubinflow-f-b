@@ -197,6 +197,8 @@ export type Deposit = z.infer<typeof Deposit>
 
 export const PayView = z.object({
   checkId: Id,
+  /** A practice bill: paying it takes no money. */
+  practice: z.boolean(),
   orderId: Id,
   orderNumber: z.int(),
   checkNumber: z.int(),

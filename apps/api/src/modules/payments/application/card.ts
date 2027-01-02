@@ -1,7 +1,7 @@
 import type { Attempt } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { checkForPayment } from '../../ordering/index.ts'
+import { applyPayment, checkForPayment } from '../../ordering/index.ts'
 import { cardTerminal } from '../infrastructure/terminal.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney } from './money.ts'
@@ -37,6 +37,12 @@ export async function startCard(
   input: { paymentId: string; amountFils: number; tipFils: number; tipFor?: string | null | undefined },
 ): Promise<CardResult> {
   await lockCheckMoney(ctx, checkId)
+  // A practice bill never reaches the terminal, and nothing is written down about it here.
+  const practised = await checkForPayment(ctx, checkId)
+  if (practised?.practice) {
+    const done = await applyPayment(ctx, checkId, { ...input, method: 'card' })
+    return { id: input.paymentId, state: 'paid', openFils: done.openFils, invoiceId: null }
+  }
   const before = await attemptRow(ctx, input.paymentId)
   if (before) {
     if (before.checkId !== checkId || before.amountFils !== input.amountFils) {

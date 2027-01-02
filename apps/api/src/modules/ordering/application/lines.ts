@@ -22,6 +22,7 @@ import {
 } from '../../catalog/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
+import { announce } from './practice.ts'
 import { checkServing } from './serving.ts'
 import { about, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
 import {
@@ -237,16 +238,11 @@ export async function insertLines(
     fromGuest,
   }))
   await ctx.tx.insertInto('ordering.orderLine').values(rows).execute()
-  // Together, so that countdown rows are always locked in the same order.
-  await takePortions(
-    ctx,
-    (
-      await linesById(
-        ctx,
-        rows.map((r) => r.id),
-      )
-    ).map(portionsOf),
-  )
+  // Together, so that countdown rows are always locked in the same order. Practice sells none of the last portions.
+  if (!order.practice) {
+    const ids = rows.map((r) => r.id)
+    await takePortions(ctx, (await linesById(ctx, ids)).map(portionsOf))
+  }
   await ensureRestCheck(ctx, order.id)
   await logAllergyConfirmations(ctx, order, lines, loggedBy)
   return rows.map((r) => r.id)
@@ -291,13 +287,13 @@ export async function changeLine(ctx: Ctx, lineId: string, input: OrderLineReque
   assertUnpaid(state, [lineId])
   const parsed = OrderLineInput.parse(input)
   // Given back first, so that changing the last portion does not find it sold out.
-  await giveBack(ctx, [line])
+  if (!order.practice) await giveBack(ctx, [line])
   const { lines } = await priceLines(ctx, order, [parsed])
   const [priced] = lines
   if (!priced) throw invalid('not_sold_here', 'This item is not sold here')
   await resetSplit(ctx, state)
   await ctx.tx.updateTable('ordering.orderLine').set(columns(priced)).where('id', '=', lineId).execute()
-  await takePortions(ctx, (await linesById(ctx, [lineId])).map(portionsOf))
+  if (!order.practice) await takePortions(ctx, (await linesById(ctx, [lineId])).map(portionsOf))
   await logAllergyConfirmations(ctx, order, lines, ctx.actor.name)
   await markChanged(ctx, order)
   await touched(ctx, order.id)
@@ -311,7 +307,7 @@ export async function removeLine(ctx: Ctx, lineId: string): Promise<string> {
   assertUnpaid(state, [lineId])
   await resetSplit(ctx, state)
   await ctx.tx.updateTable('ordering.orderLine').set({ state: 'removed' }).where('id', '=', lineId).execute()
-  await giveBack(ctx, [line])
+  if (!order.practice) await giveBack(ctx, [line])
   await markChanged(ctx, order)
   await touched(ctx, order.id)
   return order.id
@@ -411,7 +407,7 @@ export async function voidSent(
       )
       .execute()
   }
-  if (!input.made) await giveBack(ctx, lines)
+  if (!input.made && !order.practice) await giveBack(ctx, lines)
   const tables = await tableIdsOf(ctx, order.id)
   const changed = await markChanged(ctx, order)
   for (const line of lines) {
@@ -422,7 +418,7 @@ export async function voidSent(
         rules.find((r) => r.lineId === line.id),
       )
     for (const [i, item] of soldItems(line).entries()) {
-      await ctx.emit('ordering.line_voided', {
+      await announce(ctx, order, 'ordering.line_voided', {
         ...about(order, tables),
         line: item,
         made: input.made,

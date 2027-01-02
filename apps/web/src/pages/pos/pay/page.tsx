@@ -72,6 +72,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
   return (
     <div className="mx-auto grid max-w-md justify-items-center gap-4 py-8 text-center" role="status">
       <h2 className="text-2xl font-semibold">{t('pay.paid')}</h2>
+      {view.practice && <p className="font-semibold">{t('pay.practice_done')}</p>}
       {done && done.changeFils > 0 && (
         <p className="text-5xl font-bold">
           <span className="block text-lg font-medium">{t('pay.change')}</span>
@@ -173,8 +174,8 @@ function Take({
       { params: { id: view.checkId }, body: { paymentId, amountFils: part, tipFils } },
       {
         onError,
-        onSuccess: () => {
-          if (connected) send.mutate({ params: { id: paymentId } }, { onError })
+        onSuccess: (result) => {
+          if (connected && result.state === 'waiting') send.mutate({ params: { id: paymentId } }, { onError })
           setPaymentId(newId())
           setTyped(null)
           setTip(0)

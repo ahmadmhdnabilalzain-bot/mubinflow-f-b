@@ -7,6 +7,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { taxDocument } from '../../tax/index.ts'
 import { type DiscountRule, openShares, type Share } from '../domain/money.ts'
+import { assertSameMode } from './practice.ts'
 
 export type OrderRow = Selectable<DB['ordering.guestOrder']>
 export type LineRow = Selectable<DB['ordering.orderLine']>
@@ -113,6 +114,7 @@ export async function lockOpenOrder(ctx: Ctx, orderId: string): Promise<OrderRow
   await assertInCharge(ctx)
   const order = await lockOrder(ctx, orderId)
   if (order.status !== 'open') throw conflict('order_closed', 'This order is already closed')
+  await assertSameMode(ctx, order)
   return order
 }
 

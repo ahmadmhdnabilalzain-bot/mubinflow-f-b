@@ -1,6 +1,7 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
+import { clearPracticeOrders } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
@@ -16,6 +17,7 @@ export {
 export { addDiscount, removeDiscount } from './application/discounts.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { requestBill } from './application/orders.ts'
+export { practiceStatus } from './application/practice.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 
@@ -34,5 +36,7 @@ export const orderingModule: AppModule = {
   ],
   schedules: [
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
+    // Training shifts that ran out leave their orders behind.
+    { name: 'ordering.clear_practice', every: { minutes: 15 }, each: 'branch', run: clearPracticeOrders },
   ],
 }

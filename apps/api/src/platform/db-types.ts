@@ -1691,6 +1691,7 @@ export interface OrderingGuestOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  practice: Generated<boolean>
 }
 
 export interface OrderingGuestVisit {
@@ -1856,6 +1857,22 @@ export interface OrderingTicketLine {
   options: DefaultedJson
   readyAt: string | null
   cancelledAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OrderingTraining {
+  id: string
+  companyId: string
+  branchId: string
+  userId: string
+  userName: string
+  startedBy: string
+  startedAt: string
+  endsAt: string
+  endedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3664,6 +3681,7 @@ export interface DB {
   'ordering.station': OrderingStation
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
+  'ordering.training': OrderingTraining
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway

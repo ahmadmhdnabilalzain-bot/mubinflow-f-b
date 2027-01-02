@@ -110,6 +110,8 @@ export async function standing(ctx: Ctx, visit: Visit | undefined): Promise<Stan
     .select(['o.id', 'o.status', 't.releasedAt'])
     .where('t.branchId', '=', ctx.branch)
     .where('t.tableId', '=', data.tableId)
+    // A waiter practising on this table is none of the guest's business.
+    .where('o.practice', '=', false)
     .where((eb) => eb.or([eb('t.releasedAt', 'is', null), eb('t.releasedAt', '>=', data.startedAt)]))
     .execute()
   // A party paid and left after this phone scanned: it was their phone, or it is a stale page.
