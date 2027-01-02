@@ -1,3 +1,4 @@
+import type { ConnectorInfo } from '@mubinflow/contracts'
 import {
   type InboxSettings,
   inboxApi,
@@ -8,8 +9,9 @@ import {
 import { useState } from 'react'
 import { useVenueLink } from '@/entities/server'
 import { useSession } from '@/entities/session'
+import { ConnectorFields } from '@/features/connectors/connector-fields'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import {
   Badge,
   Button,
@@ -56,13 +58,14 @@ function Accounts() {
   const accounts = useApi(inboxApi.accounts, { params: { branchId: branch.id }, live: LIVE })
   return (
     <QueryView query={accounts}>
-      {({ items, testAvailable }) => (
+      {({ items, testAvailable, smsCompanies }) => (
         <>
           {(['whatsapp', 'sms'] as const).map((channel) => (
             <AccountCard
               key={channel}
               channel={channel}
               testAvailable={testAvailable}
+              companies={channel === 'sms' ? smsCompanies : []}
               account={items.find((a) => a.channel === channel) ?? null}
             />
           ))}
@@ -76,10 +79,13 @@ function AccountCard({
   channel,
   account,
   testAvailable,
+  companies,
 }: {
   channel: MessagingChannel
   account: MessagingAccount | null
   testAvailable: boolean
+  /** The companies that can carry this channel, with what each asks for. */
+  companies: ConnectorInfo[]
 }) {
   const t = useT('inbox')
   const { branch } = useSession()
@@ -95,6 +101,8 @@ function AccountCard({
   const [senderId, setSenderId] = useState(account?.senderId ?? '')
   const [accessToken, setAccessToken] = useState('')
   const [appSecret, setAppSecret] = useState('')
+  const [fields, setFields] = useState<Record<string, string>>(account?.values ?? {})
+  const { lang } = useI18n()
   const [invalid, setInvalid] = useState(false)
   const [removing, setRemoving] = useState(false)
   const refreshes = [inboxApi.accounts, inboxApi.settings]
@@ -103,6 +111,12 @@ function AccountCard({
     onDone: () => {
       setAccessToken('')
       setAppSecret('')
+      // Typed secrets leave the screen once they are saved.
+      setFields((typed) =>
+        Object.fromEntries(
+          Object.entries(typed).filter(([key]) => !company?.fields.find((f) => f.key === key)?.secret),
+        ),
+      )
       toast('done', t('common:saved'))
     },
   })
@@ -116,12 +130,15 @@ function AccountCard({
       senderId,
       accessToken,
       appSecret,
+      // "Another gateway" keeps its address and token where they always were.
+      ...(channel === 'sms' && provider !== 'http' ? { fields } : {}),
     })
     setInvalid(!parsed.success)
     if (parsed.success) save.mutate({ params: { branchId: branch.id }, body: parsed.data })
   }
   const secretHint = (has: boolean | undefined) => (has ? t('account.kept') : '')
   const real = provider !== 'test'
+  const company = companies.find((c) => c.id === provider)
   return (
     <Card
       title={t(`account.${channel}`)}
@@ -145,7 +162,11 @@ function AccountCard({
         <p className="text-ink-soft">{t(`account.${channel}_intro`)}</p>
         {account && account.missing.length > 0 && (
           <p role="status" className="rounded-control bg-warn-soft px-3 py-2 text-warn">
-            {t('account.missing', { what: account.missing.map((m) => t(`account.field.${m}`)).join(', ') })}
+            {t('account.missing', {
+              what: account.missing
+                .map((m) => company?.fields.find((f) => f.key === m)?.label[lang] ?? t(`account.field.${m}`))
+                .join(', '),
+            })}
           </p>
         )}
         <SelectField
@@ -153,9 +174,9 @@ function AccountCard({
           value={provider}
           onChange={(e) => setProvider(e.target.value)}
           options={[
-            channel === 'whatsapp'
-              ? { value: 'meta', label: t('account.meta') }
-              : { value: 'http', label: t('account.http') },
+            ...(channel === 'whatsapp'
+              ? [{ value: 'meta', label: t('account.meta') }]
+              : companies.map((c) => ({ value: c.id, label: c.name[lang] }))),
             ...(testAvailable ? [{ value: 'test', label: t('account.test') }] : []),
           ]}
           hint={real ? '' : t('account.test_hint')}
@@ -188,6 +209,14 @@ function AccountCard({
             />
           </>
         )}
+        {company && provider !== 'http' && (
+          <ConnectorFields
+            company={company}
+            values={fields}
+            saved={account?.provider === provider ? account.saved : []}
+            onChange={setFields}
+          />
+        )}
         {channel === 'sms' && (
           <>
             <TextField
@@ -198,7 +227,7 @@ function AccountCard({
               value={senderId}
               onChange={(e) => setSenderId(e.target.value)}
             />
-            {real && (
+            {provider === 'http' && (
               <>
                 <TextField
                   label={t('account.field.url')}
