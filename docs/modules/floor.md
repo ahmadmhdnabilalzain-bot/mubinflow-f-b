@@ -12,6 +12,11 @@ Areas, tables, waiter sections and QR cards (`modules/floor`, screens `/floor`, 
 - Starting shapes by venue type are plain data (`features/floor/templates.ts`). They draw the room, not the tables.
 - A table can be marked step-free, with a view, by the bar, or booked by phone only. The booking page filters by these.
 
+## Pictures
+
+- Several per venue, area and table, sorted, with words in both languages; one can be marked "the view from this table". A photo with recognisable people is refused without their consent.
+- Made pictures of a room come only from an image model behind `RoomPictureMaker` (`setRoomPictureMaker`). It gets the venue's photos and the layout in words. The result is private until approved and marked as an illustration everywhere. **No service is connected**: when one is, it asks `platform/ai` (`grantFor(ctx, 'fal')`, `recordUse`) and must be called outside the request's transaction.
+
 ## Open
 
 - A combination of tables cannot be drawn as one.
