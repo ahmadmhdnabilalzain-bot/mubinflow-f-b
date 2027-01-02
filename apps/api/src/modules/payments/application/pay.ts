@@ -6,7 +6,7 @@ import { openDrawer, printReceipt } from '../../devices/index.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
 import { mayWorkAt } from '../../identity/index.ts'
 import { chargeHouseAccount } from '../../ledger/index.ts'
-import { applyPayment, type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
+import { applyPayment, type CheckForPayment, checkForPayment, isPractising } from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
@@ -30,6 +30,10 @@ export async function requireTipPerson(ctx: Ctx, userId: string | null | undefin
 
 export async function takable(ctx: Ctx, checkId: string, amountFils: number): Promise<CheckForPayment> {
   if (amountFils <= 0) throw invalid('bad_amount', 'The amount must be more than nothing')
+  // Every payment of a real bill comes through here, and somebody practising takes none.
+  if (await isPractising(ctx)) {
+    throw conflict('practice_only', 'You are practising. Real orders cannot be changed')
+  }
   const check = await foundCheck(ctx, checkId)
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
   // Before a card is charged: the invoice could not be issued after.

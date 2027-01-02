@@ -674,5 +674,6 @@
   "bill.company_emirate": "Emirate",
   "bill.company_known": "Known companies",
   "bill.company_address_hint": "Needed for bills over AED 10,000 and for e-invoices.",
-  "errors.buyer_address_needed": "A company bill over AED 10,000 needs the company address."
+  "errors.buyer_address_needed": "A company bill over AED 10,000 needs the company address.",
+  "practice.no_money": "Gift cards, deposits, shifts, the cash drawer and real bills are refused until you end practising."
 }

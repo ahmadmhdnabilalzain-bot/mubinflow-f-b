@@ -1,4 +1,12 @@
-import { floorApi, identityApi, nightlifeApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import {
+  floorApi,
+  guestsApi,
+  identityApi,
+  nightlifeApi,
+  orderingApi,
+  paymentsApi,
+  taxApi,
+} from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -185,6 +193,56 @@ describe('a training shift', () => {
     expect((await waiter.call(orderingApi.order, { params: { id: left.id } })).status).toBe('cancelled')
     await t.drainEvents()
     expect((await traces(company)).stock).toBe(0)
+  })
+})
+
+describe('money and value on a screen that practises', () => {
+  it('refuses cards, deposits, shifts, the drawer and a real bill with one sentence', async () => {
+    const company = await t.company()
+    const menu = await seedMenu(t, company)
+    const owner = company.owner
+    const real = await counterOrder(owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    const due = await owner.call(paymentsApi.check, { params: { id: real.checkId } })
+    await owner.call(orderingApi.startPractice, { body: {} })
+    const before = await traces(company)
+
+    const tries = [
+      () => owner.call(paymentsApi.openShift, { body: { drawer: 'Front', floatFils: 10_000 } }),
+      () => owner.call(paymentsApi.drawer, { body: { kind: 'pay_in', amountFils: 500, reason: 'Change' } }),
+      () =>
+        owner.call(paymentsApi.sellValue, {
+          body: { paymentId: id(), kind: 'gift_card', amountFils: 10_000, method: 'cash' },
+        }),
+      () => owner.call(guestsApi.issueValue, { body: { kind: 'gift_card', amount: 5_000 } }),
+    ]
+    for (const attempt of tries) await expect(attempt()).rejects.toThrow('practice_not_here')
+    const pay = {
+      paymentId: id(),
+      method: 'cash' as const,
+      amountFils: due.cashDueFils,
+      tenderedFils: 20_000,
+    }
+    await expect(owner.call(paymentsApi.pay, { params: { id: real.checkId }, body: pay })).rejects.toThrow(
+      'practice_only',
+    )
+    expect(await traces(company)).toEqual(before)
+  })
+
+  it('leaves nothing on the kitchen screen once practice ends, though the practice bill was paid', async () => {
+    const { menu, owner } = await venue()
+    const order = await counterOrder(owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    const due = await owner.call(paymentsApi.check, { params: { id: order.checkId } })
+    const pay = {
+      paymentId: id(),
+      method: 'cash' as const,
+      amountFils: due.cashDueFils,
+      tenderedFils: 20_000,
+    }
+    await owner.call(paymentsApi.pay, { params: { id: order.checkId }, body: pay })
+    const kitchen = () => owner.call(orderingApi.kitchen, { query: {} })
+    expect((await kitchen()).tickets).toHaveLength(1)
+    await owner.call(orderingApi.stopPractice, { body: {} })
+    expect((await kitchen()).tickets).toEqual([])
   })
 })
 

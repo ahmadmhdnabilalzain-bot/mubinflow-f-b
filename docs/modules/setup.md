@@ -22,6 +22,9 @@ one (`/setup/old-till`) and practise mode (`/pos/practice`).
 - **Once the venue sells** (it went live, or an invoice exists) practise mode is a way to sell and keep the cash, so:
   it lasts 2 hours, the owner is told when it starts (who, where, until when) and again when it ends (how many
   practice orders, for how much), and a practice bill says PRACTICE large across it, with no tax number and no QR.
+- A screen that practises touches no real money or value: card and pass sales, deposits, shifts, the drawer,
+  refunds and paying a real bill are refused, with the banner's "End" beside it.
+- When a shift ends, its orders leave the tables and the kitchen, paid or not.
 - Table QR, shop, kiosk and delivery apps never practise. Nightlife and the segment packs are look-only
   (`lookOnlyWhilePractising`), except weigh-and-sell, which only makes an order.
 - An order opened during it is marked `practice` for good. **It is stopped at these places and nowhere else:** `announce()`
