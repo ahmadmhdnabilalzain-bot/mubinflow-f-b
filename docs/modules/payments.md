@@ -71,7 +71,7 @@ The pay screen shows all the bills of the table in a row, each with what is left
 
 ## Tap to Pay on a waiter's phone
 
-No acquirer has a public way for a web app to start a tap on its phone app and check the result by our reference (`docs/research/07-tap-to-pay.md`, read 2027-01-02; most documentation hosts were blocked, so much of it is from search summaries). Network International, Magnati and NEOPAY publish no link or interface for their phone apps. Nomod has a link with the amount, but documents nothing that ties the charge back to our number. Adyen has an app-to-app interface that needs a contract and is not documented for web apps.
+No acquirer has a public way for a web app to start a tap on its phone app and check the result by our reference (`docs/research/11-tap-to-pay.md`, read 2027-01-02; most documentation hosts were blocked, so much of it is from search summaries). Network International, Magnati and NEOPAY publish no link or interface for their phone apps. Nomod has a link with the amount, but documents nothing that ties the charge back to our number. Adyen has an app-to-app interface that needs a contract and is not documented for web apps.
 
 So nothing is built that pretends. The waiter types the amount into the bank's own app on the phone and says what it showed, as with a stand-alone machine.
 
