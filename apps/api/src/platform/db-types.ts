@@ -2587,6 +2587,7 @@ export interface PlatformFile {
   rowVersion: Generated<number>
   rowNode: string | null
   permission: string | null
+  uploadedBy: string | null
 }
 
 export interface PlatformIdempotency {

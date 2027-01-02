@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { can } from './actor.ts'
 import type { LiveMessage } from './context.ts'
 import { withSystem } from './db.ts'
-import { invalid, notFound, unauthenticated } from './errors.ts'
+import { forbidden, invalid, notFound, unauthenticated } from './errors.ts'
 import { DOCUMENT_TYPES, MAX_UPLOAD_BYTES, saveFile } from './files.ts'
 import { identify, runAs } from './http.ts'
 import type { Services } from './services.ts'
@@ -15,6 +15,9 @@ const UploadQuery = z.object({
   public: z.enum(['true', 'false']).default('false'),
   attribution: z.string().max(500).optional(),
 })
+/** Who puts up pictures that guests see: dishes, and the logo. */
+const PUBLISHERS: [Permission, ...Permission[]] = ['catalog.manage_menu', 'identity.manage_company']
+
 const FileParams = z.object({ id: z.uuid() })
 
 /** Health, files and live updates: the parts that are not JSON requests and answers. */
@@ -26,12 +29,22 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
     return { ok: true, node: node.kind, time: services.clock.now().toISOString() }
   })
 
-  api.post('/files', { bodyLimit: MAX_UPLOAD_BYTES + 100_000 }, async (request) => {
+  const uploads = { rateLimit: { max: 300, timeWindow: 10 * 60_000 } }
+  api.post('/files', { bodyLimit: MAX_UPLOAD_BYTES + 100_000, config: uploads }, async (request) => {
     const who = await identify(services, request)
     if (!who) throw unauthenticated()
     const query = UploadQuery.parse(request.query)
     const part = await request.file({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } })
     if (!part) throw invalid('file_missing', 'No file was sent')
+    const publish = query.public === 'true'
+    if (publish) {
+      // Anybody on the internet can open a published file, so it is a picture that guests see, put there by somebody who
+      // looks after those.
+      if (!PUBLISHERS.some((p) => can(who.actor, p))) throw forbidden(PUBLISHERS[0])
+      if (!part.mimetype.startsWith('image/')) {
+        throw invalid('file_type', 'Only pictures can be published')
+      }
+    }
     const data = await part.toBuffer()
     return runAs(services, who, (ctx) =>
       saveFile(ctx, {
@@ -40,7 +53,7 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
         name: part.filename,
         origin: query.origin,
         attribution: query.attribution ?? null,
-        isPublic: query.public === 'true',
+        isPublic: publish,
       }),
     )
   })

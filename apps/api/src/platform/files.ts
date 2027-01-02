@@ -121,6 +121,7 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
       origin: input.origin,
       attribution: input.attribution ?? null,
       isPublic: input.isPublic,
+      uploadedBy: ctx.actor.id,
     })
     .execute()
   return { id, mime }
@@ -128,7 +129,8 @@ export async function saveFile(ctx: Ctx, input: SaveFileInput): Promise<{ id: st
 
 /**
  * Lets only people with this permission open a file. Call it when a record takes in an uploaded file that is nobody else's
- * business. A file that belongs to another kind of record already is refused.
+ * business. A file that belongs to another kind of record already is refused. So is a published picture, and a file
+ * somebody else uploaded: otherwise naming its id on one's own sick note would take it away from everybody else.
  */
 export async function protectFile(ctx: Ctx, id: string, permission: Permission): Promise<void> {
   const file = await ctx.tx
@@ -136,6 +138,11 @@ export async function protectFile(ctx: Ctx, id: string, permission: Permission):
     .set({ permission, isPublic: false })
     .where('id', '=', id)
     .where((eb) => eb.or([eb('permission', 'is', null), eb('permission', '=', permission)]))
+    .where('isPublic', '=', false)
+    // Records of the system itself, such as media from a messaging provider, have no uploader.
+    .$if(ctx.actor.kind !== 'system', (q) =>
+      q.where((eb) => eb.or([eb('uploadedBy', 'is', null), eb('uploadedBy', '=', ctx.actor.id)])),
+    )
     .returning('id')
     .executeTakeFirst()
   if (!file) throw notFound('File')

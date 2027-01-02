@@ -7,7 +7,7 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import websocket from '@fastify/websocket'
 import type { Endpoint } from '@mubinflow/contracts'
-import Fastify, { type FastifyInstance } from 'fastify'
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'
 import { ZodError } from 'zod'
 import { modules } from './modules.ts'
 import type { Config } from './platform/config.ts'
@@ -16,6 +16,7 @@ import { AppError } from './platform/errors.ts'
 import { FileStore } from './platform/files.ts'
 import { createImplement, openApi } from './platform/http.ts'
 import { LiveHub } from './platform/live.ts'
+import { safeUrl } from './platform/log-safe.ts'
 import { platformRoutes } from './platform/routes.ts'
 import type { Clock, Services } from './platform/services.ts'
 import { Worker } from './platform/worker.ts'
@@ -38,7 +39,17 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     logger:
       config.logLevel === 'silent'
         ? false
-        : { level: config.logLevel, redact: ['req.headers.authorization', 'req.headers.cookie'] },
+        : {
+            level: config.logLevel,
+            redact: ['req.headers.authorization', 'req.headers.cookie'],
+            serializers: {
+              req: (request: FastifyRequest) => ({
+                method: request.method,
+                url: safeUrl(request.url),
+                remoteAddress: request.ip,
+              }),
+            },
+          },
     trustProxy: (_address, hop) => hop < config.proxies,
     bodyLimit: 2 * 1024 * 1024,
     genReqId: () => crypto.randomUUID(),

@@ -1,5 +1,5 @@
 import type { ExportFormat } from '@mubinflow/contracts'
-import { formatAed } from '@mubinflow/core'
+import { csvRow, formatAed } from '@mubinflow/core'
 
 export interface ExportLine {
   entry: string
@@ -9,11 +9,6 @@ export interface ExportLine {
   description: string
   debitFils: number
   creditFils: number
-}
-
-const cell = (value: string) => {
-  const safe = /^[=+@\t]|^-(?!\d)/.test(value) ? `'${value}` : value
-  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
 }
 
 const dmy = (date: string) => date.split('-').reverse().join('/')
@@ -76,7 +71,7 @@ const FORMATS: Record<ExportFormat, [string, (l: ExportLine) => string][]> = {
 export function exportCsv(format: ExportFormat, lines: readonly ExportLine[]): string {
   const columns = FORMATS[format]
   return [
-    columns.map(([name]) => cell(name)).join(','),
-    ...lines.map((l) => columns.map(([, value]) => cell(value(l))).join(',')),
+    csvRow(columns.map(([name]) => name)),
+    ...lines.map((l) => csvRow(columns.map(([, value]) => value(l)))),
   ].join('\r\n')
 }
