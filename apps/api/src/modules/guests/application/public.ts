@@ -9,7 +9,9 @@ import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
 import { addFeedback } from './feedback.ts'
 import { askToConfirm, confirmAsked } from './join-codes.ts'
+import { loyaltySettings } from './loyalty.ts'
 import { createGuest, guestByPhone, lockPhones, readPhones, resolveGuest } from './profiles.ts'
+import { friendCode, noteInvited, noteProven, referralsOn } from './referrals.ts'
 import { memberCard } from './wallet.ts'
 
 /** The addresses behind the QR on receipts and table cards. Made the first time someone asks for them. */
@@ -75,6 +77,13 @@ export async function joinInfo(ctx: PublicCtx, code: string) {
       branch: branch.name,
       branchAr: branch.nameAr,
       brand: { logoFileId: brand?.logoFileId ?? null, color: brand?.color ?? null },
+      referral: (await referralsOn(inside))
+        ? await loyaltySettings(inside).then((s) => ({
+            referrerFils: s.referralReferrerFils,
+            friendFils: s.referralFriendFils,
+            minBillFils: s.referralMinBillFils,
+          }))
+        : null,
     }
   })
 }
@@ -95,6 +104,7 @@ export async function join(ctx: PublicCtx, code: string, input: BodyOf<typeof gu
         { name: input.name, phones: [number], language: input.language, tags: [], avoids: [] },
         'sign_up_page',
       )
+      if (input.friend) await noteInvited(inside, id, input.friend)
       // Kept as asked, not given: nobody has shown yet that the number is theirs.
       for (const channel of input.channels) {
         await recordConsent(inside, id, {
@@ -106,7 +116,8 @@ export async function join(ctx: PublicCtx, code: string, input: BodyOf<typeof gu
         })
       }
     }
-    if (input.channels.length === 0) return { ok: true as const }
+    // A code proves the number: for consent to offers, and where friends are rewarded.
+    if (input.channels.length === 0 && !(await referralsOn(inside))) return { ok: true as const }
     const asked = await askToConfirm(inside, { number, channels: input.channels, language: input.language })
     return { ok: true as const, ...asked }
   })
@@ -119,7 +130,11 @@ export async function confirmJoin(ctx: PublicCtx, code: string, input: BodyOf<ty
     const proven = await confirmAsked(inside, number, input.code)
     if (!proven) return { confirmed: false }
     // Only now, with the phone in their hand, may the page show the number that is theirs.
-    return { confirmed: true, wallet: await memberCard(inside, proven.guest, proven.language) }
+    await noteProven(inside, proven.guest.id)
+    const friendUrl = (await referralsOn(inside))
+      ? `${inside.services.guestUrl()}/join/${code}?friend=${await friendCode(inside, proven.guest.id)}`
+      : undefined
+    return { confirmed: true, wallet: await memberCard(inside, proven.guest, proven.language), friendUrl }
   })
 }
 
