@@ -5,10 +5,12 @@ import { archiveGroup, listGroups, saveGroup } from '../application/groups.ts'
 import { importItems } from '../application/import.ts'
 import { itemIndex } from '../application/item-index.ts'
 import { copyItem, createItem, getItem, itemRows, setItemStatus, updateItem } from '../application/items.ts'
+import * as itemsEdit from '../application/items-edit.ts'
 import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
+import * as versions from '../application/versions.ts'
 
 export function catalogRoutes(implement: Implement): void {
   implement(api.itemIndex, itemIndex)
@@ -20,6 +22,14 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.updateMenu, (ctx, { params, body }) => menus.updateMenu(ctx, params.id, body))
   implement(api.copyMenu, (ctx, { params }) => menus.copyMenu(ctx, params.id))
   implement(api.publishMenu, (ctx, { params }) => menus.publishMenu(ctx, params.id))
+  implement(api.menuChanges, (ctx, { params }) => versions.menuChanges(ctx, params.id))
+  implement(api.menuVersions, (ctx, { params }) => versions.listVersions(ctx, params.id))
+  implement(api.restoreVersion, (ctx, { params }) =>
+    versions.restoreVersion(ctx, params.id, params.versionId),
+  )
+  implement(api.editItems, (ctx, { body }) => itemsEdit.editItems(ctx, body))
+  implement(api.plannedChanges, (ctx) => itemsEdit.listPlanned(ctx))
+  implement(api.cancelPlanned, (ctx, { params }) => itemsEdit.cancelPlanned(ctx, params.id))
   implement(api.unpublishMenu, (ctx, { params }) => menus.setMenuStatus(ctx, params.id, 'draft'))
   implement(api.archiveMenu, (ctx, { params }) => menus.setMenuStatus(ctx, params.id, 'archived'))
   implement(api.reorderMenus, (ctx, { body }) => menus.reorderMenus(ctx, body.ids))

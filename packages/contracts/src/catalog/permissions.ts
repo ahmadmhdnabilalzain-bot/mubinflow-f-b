@@ -8,6 +8,11 @@ export const catalogPermissions = {
     roles: ['manager', 'accountant'],
   },
   'catalog.manage_menu': { en: 'Change the menu', ar: 'تعديل القائمة', roles: ['manager'] },
+  'catalog.publish_menu': {
+    en: 'Put menus in front of guests',
+    ar: 'نشر القوائم للضيوف',
+    roles: ['manager'],
+  },
   'catalog.manage_prices': {
     en: 'Change prices and offers',
     ar: 'تعديل الأسعار والعروض',

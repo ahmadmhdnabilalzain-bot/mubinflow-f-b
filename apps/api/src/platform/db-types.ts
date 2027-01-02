@@ -113,6 +113,19 @@ export interface CatalogMenu {
   rowNode: string | null
 }
 
+export interface CatalogMenuVersion {
+  id: string
+  companyId: string
+  menuId: string
+  at: string
+  byName: string
+  snapshot: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogOption {
   id: string
   companyId: string
@@ -156,6 +169,22 @@ export interface CatalogPicture {
   fileId: string
   origin: 'own' | 'licensed' | 'ai'
   credit: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogPlannedChange {
+  id: string
+  companyId: string
+  onDate: string
+  itemIds: string[]
+  changes: Json
+  byName: string
+  status: Generated<'waiting' | 'done' | 'cancelled' | 'failed'>
+  problem: string | null
+  appliedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5783,9 +5812,11 @@ export interface DB {
   'catalog.item': CatalogItem
   'catalog.itemOptionGroup': CatalogItemOptionGroup
   'catalog.menu': CatalogMenu
+  'catalog.menuVersion': CatalogMenuVersion
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
   'catalog.picture': CatalogPicture
+  'catalog.plannedChange': CatalogPlannedChange
   'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule
   'catalog.section': CatalogSection
