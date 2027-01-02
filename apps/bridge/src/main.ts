@@ -9,13 +9,15 @@ const USAGE = `MubinFlow bridge: connects printers, the card terminal and the sc
 
   Connect once:  node src/main.ts --server http://192.168.1.10:4000 --code 12345678
   Then run:      node src/main.ts
-  Options:       --data <folder>  where the connection is kept (default ~/.mubinflow-bridge)`
+  Options:       --data <folder>  where the connection is kept (default ~/.mubinflow-bridge)
+                 --connect-only   connect and stop, as the installers do`
 
 const { values } = parseArgs({
   options: {
     server: { type: 'string' },
     code: { type: 'string' },
     data: { type: 'string' },
+    'connect-only': { type: 'boolean' },
     help: { type: 'boolean' },
   },
 })
@@ -30,12 +32,19 @@ if (values.help || (!values.code && !existsSync(file))) {
 if (values.code) {
   if (!values.server) throw new Error('Give the address too: --server http://...')
   const server = values.server.replace(/\/$/, '')
-  const { token, name } = await pair(server, values.code)
+  const { token, name } = await pair(server, values.code).catch((error: Error) => {
+    // A person is reading this: one line, not where in the program it happened.
+    process.stderr.write(
+      `${error.message === 'fetch failed' ? `Nothing answers at ${server}` : error.message}\n`,
+    )
+    process.exit(1)
+  })
   mkdirSync(dir, { recursive: true })
   writeFileSync(file, JSON.stringify({ server, token }), { mode: 0o600 })
   chmodSync(file, 0o600)
-  say(`Connected as "${name}". Keep this program running.`)
+  say(`Connected as "${name}".`)
 }
+if (values['connect-only']) process.exit(0)
 
 const connection = JSON.parse(readFileSync(file, 'utf8')) as { server: string; token: string }
 const bridge = new Bridge({
