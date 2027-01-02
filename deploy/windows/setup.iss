@@ -26,7 +26,8 @@ WizardStyle=modern
 SetupLogging=yes
 
 [Files]
-Source: "{#Source}\release\*"; DestDir: "{app}\versions\{#Version}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; A version is never changed once it is there: run again, for example to add a backup drive, it is the one in use.
+Source: "{#Source}\release\*"; DestDir: "{app}\versions\{#Version}"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs
 ; The database programs are in use while the service runs, and stay as first installed.
 Source: "{#Source}\pgsql\*"; DestDir: "{app}\pgsql"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs
 Source: "install.ps1"; DestDir: "{app}"; Flags: ignoreversion
