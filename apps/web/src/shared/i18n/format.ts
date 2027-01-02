@@ -5,6 +5,12 @@ import { useI18n, useT } from './index.tsx'
 
 const ZONE = 'Asia/Dubai'
 
+/** A day as the server sends it. */
+export const DAY = /^\d{4}-\d{2}-\d{2}$/
+
+/** A month as the server sends it. */
+export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
+
 /** Formatting for screens. Western digits in both languages, as UAE receipts use. */
 export function useFormat() {
   const { lang, locale } = useI18n()
@@ -20,6 +26,7 @@ export function useFormat() {
       timeStyle: 'short',
       timeZone: ZONE,
     })
+    const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: ZONE })
     // In Arabic a number that follows an English name would be drawn into it. This mark keeps them apart.
     const apart = (text: string) => (lang === 'ar' ? '\u200f' : '') + text
     // An amount and its unit stay on one line, and a minus does not turn the unit to the other side.
@@ -33,6 +40,8 @@ export function useFormat() {
       number: (n: number) => number.format(n),
       percent: (bp: number) => percent.format(bp / 10_000),
       date: (iso: string) => apart(date.format(asDate(iso))),
+      /** "March 2027", from "2027-03". */
+      month: (ym: string) => apart(month.format(asDate(`${ym}-01`))),
       time: (iso: string) => apart(time.format(asDate(iso))),
       dateTime: (iso: string) => apart(dateTime.format(asDate(iso))),
       qty: (qty: QtyMilli, base: BaseUnit) => {

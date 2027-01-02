@@ -294,6 +294,8 @@
   "journal.difference": "الفرق بين المدين والدائن {amount}",
   "journal.post": "ترحيل القيد",
   "journal.reverse": "عكس القيد",
+  "journal.reverse_ask": "قيد جديد بهذا التاريخ يلغي أثر هذا القيد، ويبقى القيدان في دفتر اليومية.",
+  "journal.reverse_date": "تاريخ قيد العكس",
   "journal.reversed": "معكوس",
   "journal.newer": "الأحدث",
   "journal.older": "الأقدم",

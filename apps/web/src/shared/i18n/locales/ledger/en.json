@@ -287,6 +287,8 @@
   "journal.difference": "Debits and credits differ by {amount}",
   "journal.post": "Post entry",
   "journal.reverse": "Reverse this entry",
+  "journal.reverse_ask": "A new entry on this day takes this one back. Both stay in the journal.",
+  "journal.reverse_date": "Date of the reversal",
   "journal.reversed": "Reversed",
   "journal.newer": "Newer",
   "journal.older": "Older",

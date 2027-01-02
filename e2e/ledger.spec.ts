@@ -225,3 +225,21 @@ test('the budget says that its sales row holds the service charge', async ({ pag
   // Reports call the smaller figure without it "net sales": one word must not mean both.
   await expect(page.getByText('Sales and service charge').first()).toBeVisible()
 })
+
+test('reversing a journal entry asks first, and is dated as the entry unless changed', async ({ page }) => {
+  await ready(page)
+  await page.goto('/money/accounts')
+  await page.getByRole('tab', { name: 'Journal' }).click()
+  const { items } = await api(page.request, ledgerApi.journal)
+  await page.getByRole('row', { name: /Sale / }).first().click()
+  const dialog = page.getByRole('dialog').first()
+  await dialog.getByRole('button', { name: 'Reverse this entry' }).click()
+  const ask = page.getByRole('dialog').filter({ has: page.getByLabel('Date of the reversal') })
+  await expect(ask.getByLabel('Date of the reversal')).not.toHaveValue('')
+  // Nothing is posted until it is answered.
+  expect((await api(page.request, ledgerApi.journal)).items).toHaveLength(items.length)
+  await ask.getByRole('button', { name: 'Reverse this entry' }).click()
+  await expect
+    .poll(async () => (await api(page.request, ledgerApi.journal)).items.length)
+    .toBe(items.length + 1)
+})

@@ -910,3 +910,35 @@ for (const lang of ['en', 'ar'] as const) {
     await expect.poll(totals).toEqual([2_000, 2_250, 2_250])
   })
 }
+
+test('equal dishes are told apart when a bill is split, and each seat’s bill says its seat', async ({
+  page,
+}) => {
+  const company = await signUp(page, { alcoholLicensed: true })
+  const { menu, tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: {
+      lines: [1, 2, 2].map((seat) => ({ menuItemId: menu.items.latte, qty: 1_000, seat })),
+      send: true,
+    },
+    branchId,
+  })
+  await page.goto(`/pos/order/${opened.id}`)
+  await page.getByRole('button', { name: 'Bill', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'By item', exact: true }).click()
+  const dishes = dialog.getByRole('group', { name: 'Separate bill 1' }).getByRole('button')
+  const names = await dishes.allInnerTexts()
+  expect(new Set(names).size).toBe(3)
+  expect(names[0]).toContain('Seat 1')
+  expect(names[0]).toContain('AED')
+  await dialog.getByRole('button', { name: 'By seat', exact: true }).click()
+  await expect(dialog.getByRole('heading', { name: /· Seat 1$/ })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: /· Seat 2$/ })).toBeVisible()
+})

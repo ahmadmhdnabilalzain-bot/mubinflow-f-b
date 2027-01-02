@@ -1,7 +1,7 @@
 import { floorApi, PartyInput, reservationsApi, WaitlistInput } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import { Button, ChipGroup, Dialog, TextField, useErrorText, useToast } from '@/shared/ui'
 import { DetailsFields, detailsBody, NO_DETAILS } from './details-fields.tsx'
 import { PartySize } from './party-size.tsx'
@@ -9,13 +9,14 @@ import { PartySize } from './party-size.tsx'
 /** A party at the door: seat them now, or give them an honest wait. */
 export function WalkInDialog({ occupied, onClose }: { occupied: string[]; onClose: () => void }) {
   const t = useT('reservations')
+  const { lang } = useI18n()
   const errorText = useErrorText('reservations')
   const toast = useToast()
   const [party, setParty] = useState(2)
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [tableIds, setTableIds] = useState<string[]>([])
-  const [details, setDetails] = useState(NO_DETAILS)
+  const [details, setDetails] = useState(() => ({ ...NO_DETAILS, language: lang }))
   const [problem, setProblem] = useState<string>()
   const tables = useApi(floorApi.listTables)
   const quote = useApi(reservationsApi.waitQuote, {
