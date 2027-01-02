@@ -3,6 +3,25 @@ import { addDays, newId } from '@mubinflow/core'
 import type { House, Moment } from './service.ts'
 import { at } from './venue.ts'
 
+interface Owed {
+  accountId: string
+  number: string
+  daysAgo: number
+  fils: number
+}
+
+/** How the bank words a movement on its statement. */
+const BANK_TEXT: Record<string, string> = {
+  settlement: 'Card acquirer payout',
+  supplier_payment: 'Outgoing transfer to supplier',
+  payroll_paid: 'WPS salary transfer',
+  transfer: 'Cash deposit',
+  expense: 'Bill payment',
+  loan: 'Loan drawdown',
+  loan_payment: 'Loan instalment',
+  cheque_clear: 'Cheque paid',
+}
+
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay()
 const monthBefore = (day: string) => addDays(`${day.slice(0, 7)}-01`, -1).slice(0, 7)
 
@@ -13,6 +32,7 @@ export class Office {
   readonly #today: string
   #accounts: Account[] = []
   #transfers = 0
+  readonly #owed: Owed[] = []
 
   private constructor(house: House, first: string, today: string) {
     this.#house = house
@@ -23,6 +43,8 @@ export class Office {
   static async open(house: House, first: string, today: string): Promise<Office> {
     const office = new Office(house, first, today)
     await office.#openBooks()
+    await office.#borrow()
+    await office.#openAccounts()
     await office.#collectLicences()
     await office.#setUpChecks()
     return office
@@ -92,6 +114,144 @@ export class Office {
     })
   }
 
+  /** The bank lent part of the fit-out. */
+  async #borrow(): Promise<void> {
+    await this.#owner.call(ledgerApi.addLoan, {
+      body: {
+        lender: 'Creek Bank fit-out loan',
+        takenOn: this.#first,
+        principalFils: 18_000_000,
+        rateBp: 650,
+        months: 36,
+        firstDue: addDays(this.#first, 30),
+      },
+    })
+  }
+
+  /** Two offices that lunch here and pay at the end of the month. One is late. */
+  async #openAccounts(): Promise<void> {
+    const accounts = [
+      {
+        name: 'Harbour Architects',
+        nameAr: 'هاربور للهندسة',
+        trn: '100200300400503',
+        bills: [
+          { daysAgo: 46, fils: 184_500 },
+          { daysAgo: 12, fils: 212_000 },
+        ],
+      },
+      {
+        name: 'Creek Media',
+        nameAr: 'كريك ميديا',
+        trn: '100600700800903',
+        bills: [
+          { daysAgo: 38, fils: 96_250 },
+          { daysAgo: 5, fils: 41_200 },
+        ],
+      },
+    ]
+    for (const [i, a] of accounts.entries()) {
+      const id = newId()
+      await this.#owner.call(ledgerApi.saveHouseAccount, {
+        params: { id },
+        body: {
+          name: a.name,
+          nameAr: a.nameAr,
+          trn: a.trn,
+          address: 'Dubai Marina',
+          phone: `+97150555010${i}`,
+          limitFils: 1_500_000,
+          termsDays: 30,
+        },
+      })
+      for (const [n, bill] of a.bills.entries()) {
+        this.#owed.push({ accountId: id, number: `INV-${i + 1}0${n + 1}`, ...bill })
+      }
+    }
+  }
+
+  /** What an office signed for, on the day it did. */
+  async #signFor(bill: Owed, day: string): Promise<void> {
+    await this.#owner.call(ledgerApi.addOpeningCharge, {
+      params: { id: bill.accountId },
+      body: { number: bill.number, date: day, amountFils: bill.fils },
+    })
+  }
+
+  /** One of the offices pays the older of its bills. */
+  async #officePays(day: string): Promise<void> {
+    const [account] = (await this.#owner.call(ledgerApi.houseAccounts)).filter(
+      (a) => a.name === 'Creek Media',
+    )
+    if (!account || account.owedFils < 96_250) return
+    await this.#owner.call(ledgerApi.receiveFromAccount, {
+      params: { id: account.id },
+      body: { date: day, method: 'bank', amountFils: 96_250, reference: 'TRF-55810' },
+    })
+  }
+
+  /** The takings in the safe go to the bank. */
+  async #bankTheCash(day: string): Promise<void> {
+    const money = await this.#owner.call(ledgerApi.money)
+    const safe = money.find((m) => m.key === 'cash_safe')?.balanceFils ?? 0
+    // Notes only, and some stays for floats.
+    const amountFils = Math.floor((safe - 200_000) / 10_000) * 10_000
+    if (amountFils <= 0) return
+    await this.#owner.call(ledgerApi.transfer, {
+      body: {
+        date: day,
+        fromAccountId: this.#account('cash_safe'),
+        toAccountId: this.#account('bank'),
+        amountFils,
+        branchId: this.#house.venue.branchId,
+        note: 'Cash deposit at the bank',
+      },
+    })
+  }
+
+  async #payLoan(day: string): Promise<void> {
+    for (const loan of await this.#owner.call(ledgerApi.listLoans)) {
+      const due = loan.instalments.find((i) => !i.paidOn && i.dueDate <= day)
+      if (due)
+        await this.#owner.call(ledgerApi.payInstalment, { params: { id: due.id }, body: { date: day } })
+    }
+  }
+
+  /**
+   * The bank's statement of the last four weeks: what the books know, the charges they do not, and most of it
+   * already matched so that a few lines are left to do.
+   */
+  async #importStatement(day: string): Promise<void> {
+    const bank = this.#account('bank')
+    const { items } = await this.#owner.call(ledgerApi.journal, {
+      query: { from: addDays(day, -28), limit: 200 },
+    })
+    const rows = items.flatMap((entry) =>
+      entry.lines
+        .filter((l) => l.accountId === bank)
+        .map((l) => ({
+          date: entry.date,
+          description: BANK_TEXT[entry.sourceType] ?? 'Transfer',
+          reference: null,
+          amountFils: l.debitFils - l.creditFils,
+        })),
+    )
+    rows.push({ date: day, description: 'Monthly account charges', reference: null, amountFils: -5_250 })
+    await this.#owner.call(ledgerApi.importBank, { body: { rows } })
+    const { lines } = await this.#owner.call(ledgerApi.bank)
+    const taken = new Set<string>()
+    for (const [i, line] of lines.entries()) {
+      // Every sixth is left for the person looking.
+      const found = line.suggestions.find((s) => s.kind === 'entry' && !taken.has(s.id))
+      if (!found || i % 6 === 0) continue
+      taken.add(found.id)
+      await this.#owner.call(ledgerApi.matchBankLine, {
+        params: { id: line.id },
+        body: { kind: 'entry', targetId: found.id },
+      })
+    }
+  }
+
   /** Every paper the branch needs: most are in order, some run out soon, one has, one is not there yet. */
   async #collectLicences(): Promise<void> {
     const { questions } = await this.#owner.call(complianceApi.overview)
@@ -140,6 +300,19 @@ export class Office {
       story.push({ when: at(day, '13:00'), happens: () => this.#payWages(day) })
     }
     if (date === '08') story.push({ when: at(day, '12:30'), happens: () => this.#payMonthlyBills(day) })
+    if (weekday(day) === 0) story.push({ when: at(day, '11:40'), happens: () => this.#bankTheCash(day) })
+    story.push({ when: at(day, '11:20'), happens: () => this.#payLoan(day) })
+    for (const bill of this.#owed) {
+      if (day === addDays(this.#today, -bill.daysAgo)) {
+        story.push({ when: at(day, '14:10'), happens: () => this.#signFor(bill, day) })
+      }
+    }
+    if (day === addDays(this.#today, -9)) {
+      story.push({ when: at(day, '14:40'), happens: () => this.#officePays(day) })
+    }
+    if (day === addDays(this.#today, -1)) {
+      story.push({ when: at(day, '16:30'), happens: () => this.#importStatement(day) })
+    }
     if (weekday(day) === 4) story.push({ when: at(day, '15:00'), happens: () => this.#paySuppliers(day) })
     if (weekday(day) === 1) story.push({ when: at(day, '12:50'), happens: () => this.#clearCheques(day) })
     if (weekday(day) === 6) story.push({ when: at(day, '12:20'), happens: () => this.#payFromTheTin(day) })
