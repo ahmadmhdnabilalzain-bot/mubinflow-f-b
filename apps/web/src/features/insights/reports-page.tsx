@@ -16,6 +16,7 @@ import { PlansView } from './plans-view.tsx'
 import { PrepView } from './prep-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
+import { TrialsView } from './trials-view.tsx'
 import { WhatIfView } from './what-if-view.tsx'
 
 const GROUPS = {
@@ -23,7 +24,7 @@ const GROUPS = {
   menu: ['items', 'sections', 'brands', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
   ahead: ['ask', 'forecast', 'dishes', 'prep', 'lost', 'what_if', 'plans', 'actions', 'summaries'],
-  better: ['changes'],
+  better: ['changes', 'trials'],
 } as const
 
 /** Pages of their own beside the table reports. */
@@ -88,6 +89,8 @@ export function ReportsPage() {
         <SummariesView />
       ) : current === 'changes' ? (
         <ChangesView />
+      ) : current === 'trials' ? (
+        <TrialsView />
       ) : (
         <ReportView key={current} kind={current as ReportKind} />
       )}

@@ -2757,6 +2757,25 @@ export interface InsightsOutage {
   rowNode: string | null
 }
 
+export interface InsightsPriceTrial {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  oldFils: number
+  newFils: number
+  startsOn: string
+  endsOn: string
+  ruleId: string
+  stoppedOn: string | null
+  kept: Generated<boolean>
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsReportSchedule {
   id: string
   companyId: string
@@ -8219,6 +8238,7 @@ export interface DB {
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
   'insights.outage': InsightsOutage
+  'insights.priceTrial': InsightsPriceTrial
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine

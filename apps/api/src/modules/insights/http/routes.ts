@@ -21,6 +21,7 @@ import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../a
 import { dismiss, raisePrice, suggestedActions, takeOff } from '../application/suggestions.ts'
 import { summaries } from '../application/summary.ts'
 import { putOffToday, todayThree } from '../application/three.ts'
+import { keepTrial, priceTrials, startTrial, stopTrial } from '../application/trials.ts'
 import { heartbeat } from '../application/watch.ts'
 import { whatIf } from '../application/what-if.ts'
 import { why, whyBill } from '../application/why.ts'
@@ -44,6 +45,19 @@ export function insightsRoutes(implement: Implement): void {
   })
   implement(insightsApi.removeChange, async (ctx, { params }) => {
     await removeChange(ctx, params.id)
+    return ok
+  })
+  implement(insightsApi.priceTrials, (ctx) => priceTrials(ctx))
+  implement(insightsApi.startPriceTrial, async (ctx, { params, body }) => {
+    await startTrial(ctx, params.id, body)
+    return ok
+  })
+  implement(insightsApi.stopPriceTrial, async (ctx, { params }) => {
+    await stopTrial(ctx, params.id)
+    return ok
+  })
+  implement(insightsApi.keepPriceTrial, async (ctx, { params }) => {
+    await keepTrial(ctx, params.id)
     return ok
   })
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))

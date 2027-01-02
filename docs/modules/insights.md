@@ -59,6 +59,12 @@
 - Judged 30 days after: the 28 days after beside the 28 before, trading days only (`domain/compare.ts`). The movement of the other branches, or for a dish the other dishes, is taken out. "Cannot tell" under 7 days a side or when the difference is within chance.
 - Opening hours and shifts are not noticed by themselves: they are noted by hand.
 
+## Try a price (E79)
+
+- `/reports/trials`: a fixed price rule of the menu for one dish and one branch, from tomorrow for 14 trading days, so the old price returns by itself, on any server. Only by the people who may change prices; one trial per dish and branch at a time.
+- The answer compares the dish's money a trading day (after ingredients where every sale has a known cost) with the four weeks before, against the same dish in the other branches, or else the other dishes. Portions per 100 bills and guests are shown. "Cannot tell" when under 20 portions sold, under 7 trading days, or within chance.
+- "Keep" takes the end date off the rule; "stop" ends it.
+
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
 `ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.

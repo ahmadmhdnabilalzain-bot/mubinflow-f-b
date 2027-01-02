@@ -267,7 +267,7 @@ export const ChangeNoteInput = z.object({
 export type ChangeNoteInput = z.infer<typeof ChangeNoteInput>
 
 export const Verdict = z.enum(['up', 'down', 'same', 'unclear'])
-export const UnclearBecause = z.enum(['few_days', 'noisy', 'nothing_before'])
+export const UnclearBecause = z.enum(['few_days', 'noisy', 'nothing_before', 'few_sales'])
 
 /** One change to the business and what the figures did after it. */
 export const ChangeReview = z.object({
@@ -308,6 +308,57 @@ export const ChangeReview = z.object({
     .nullable(),
 })
 export type ChangeReview = z.infer<typeof ChangeReview>
+
+export const PriceTrialInput = z.object({
+  itemId: Id,
+  branchId: Id,
+  /** The price to try, with VAT, as on the menu. */
+  priceFils: z.int().min(1).max(100_000_000),
+})
+export type PriceTrialInput = z.infer<typeof PriceTrialInput>
+
+const TrialSide = z.object({
+  /** Trading days counted. */
+  days: z.int(),
+  /** Portions of the dish, in thousandths. */
+  qty: z.int(),
+  /** Bills and guests of the branch in those days. */
+  bills: z.int(),
+  guests: z.int(),
+  /** Portions in every hundred bills, in thousandths: did people stop ordering it? */
+  qtyPer100Bills: z.int(),
+  /** The dish's money a trading day: after ingredients when their cost is known, else its sales before VAT. */
+  perDayFils: z.int(),
+})
+
+export const PriceTrial = z.object({
+  id: Id,
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  branchId: Id,
+  oldFils: z.int(),
+  newFils: z.int(),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+  state: z.enum(['waiting', 'running', 'ended', 'stopped', 'kept']),
+  /** The four weeks before, and the days of the trial so far. */
+  before: TrialSide,
+  during: TrialSide,
+  /** Whether the money is after ingredients, or only sales. */
+  afterCost: z.boolean(),
+  /** The answer, once the two weeks are over. */
+  answer: z
+    .object({
+      verdict: Verdict,
+      because: UnclearBecause.nullable(),
+      changeBp: z.int().nullable(),
+      against: z.enum(['other_branches', 'other_dishes']),
+      againstBp: z.int(),
+    })
+    .nullable(),
+})
+export type PriceTrial = z.infer<typeof PriceTrial>
 
 export const TODAY_KINDS = [
   'raise_price',
@@ -999,6 +1050,41 @@ export const insightsApi = {
     path: '/insights/changes/:id',
     summary: 'Take a noted change off the list',
     access: 'insights.plan',
+    params: IdParams,
+    response: Ok,
+  }),
+  priceTrials: endpoint({
+    method: 'GET',
+    path: '/insights/price-trials',
+    summary: 'Prices being tried or tried, and what came of them',
+    access: 'insights.view',
+    response: z.array(PriceTrial),
+  }),
+  startPriceTrial: endpoint({
+    method: 'PUT',
+    path: '/insights/price-trials/:id',
+    summary: 'Try another price for one dish in one branch for two weeks, from tomorrow',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    params: IdParams,
+    body: PriceTrialInput,
+    response: Ok,
+  }),
+  stopPriceTrial: endpoint({
+    method: 'POST',
+    path: '/insights/price-trials/:id/stop',
+    summary: 'End a price trial now: the old price returns',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
+  keepPriceTrial: endpoint({
+    method: 'POST',
+    path: '/insights/price-trials/:id/keep',
+    summary: 'Keep the tried price in that branch',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
     params: IdParams,
     response: Ok,
   }),
