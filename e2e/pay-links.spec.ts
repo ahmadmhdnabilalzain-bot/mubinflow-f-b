@@ -7,6 +7,7 @@ import {
   reservationsApi,
 } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
+import { pickDay } from './support/booking.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
 
@@ -133,7 +134,7 @@ test('a booking deposit is paid by a link the host sends', async ({ page, browse
   // The guest books and leaves without paying.
   const phone = await (await browser.newContext({ viewport: PHONE })).newPage()
   await phone.goto(`/book/${branchId}`)
-  await phone.getByLabel('Date').fill(tomorrow())
+  await pickDay(phone, tomorrow())
   await phone.getByRole('button', { name: '20:00', exact: true }).click()
   await phone.getByLabel('Name').fill('Mariam')
   await phone.getByLabel('Phone').fill('0501239999')
