@@ -137,6 +137,17 @@ it('says why a file could not be read, and can try again or throw it away', asyn
   expect(await company.owner.call(api.billDrafts)).toMatchObject([{ status: 'waiting', problem: null }])
   await company.owner.call(api.moveDraft, { params: { id }, body: { action: 'discard' } })
   expect(await company.owner.call(api.billDrafts)).toEqual([])
+  await expect(
+    company.owner.call(api.postBill, {
+      body: {
+        supplierId: supplier,
+        number: 'X',
+        date: '2027-01-01',
+        draftId: id,
+        lines: [{ account: 'other', description: 'x', netFils: 100, vatFils: 0 }],
+      },
+    }),
+  ).rejects.toMatchObject({ code: 'draft_not_ready' })
 })
 
 it('is for people who enter bills, in their own branch, and keeps the key secret', async () => {

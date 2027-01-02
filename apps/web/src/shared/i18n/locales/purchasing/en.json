@@ -288,5 +288,6 @@
   "bills.below_order": "{amount} less than the order",
   "receive.see_photo": "Photo",
   "errors.already_expired": "{name} is past its date. Refuse it, or write in the note why you accept it.",
-  "audit.order_close": "Closed an order that arrived in part"
+  "audit.order_close": "Closed an order that arrived in part",
+  "errors.draft_not_ready": "This bill has not been read, or was thrown away."
 }

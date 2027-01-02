@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
+import { moveJoinedStock } from './application/decisions.ts'
 
 /** What was changed on both servers while they were apart, and two ingredients that turn out to be one. */
 
@@ -150,4 +151,38 @@ it('joins two ingredients added on both sides, moving stock, price lists and rec
     const rows = await venue.call(api.list)
     return rows.find((r) => r.id === cloudRice)?.onHandQty === 10 * KILO
   })
+}, 60_000)
+
+it('moves joined stock once, also when the news arrives twice at the same moment', async () => {
+  const keep = newId()
+  const other = newId()
+  for (const [id, name] of [
+    [keep, 'Sugar'],
+    [other, 'Caster sugar'],
+  ] as const) {
+    await owner().call(api.saveIngredient, { params: { id }, body: { name, category: 'dry', baseUnit: 'g' } })
+  }
+  await until('the venue to know both', async () => {
+    const ids = (await venue.call(api.list)).map((r) => r.id)
+    return ids.includes(keep) && ids.includes(other)
+  })
+  await venue.call(api.importRows, { body: { rows: [{ name: 'Caster sugar', unit: 'kg', openingQty: 4 }] } })
+  await servers.settled()
+  // Marked as joined on the venue by hand, then both handlers of the news run together.
+  await servers.venue.as(servers.company, (ctx) =>
+    ctx.tx.updateTable('stock.ingredient').set({ mergedInto: keep }).where('id', '=', other).execute(),
+  )
+  await Promise.all([
+    servers.venue.as(servers.company, moveJoinedStock),
+    servers.venue.as(servers.company, moveJoinedStock),
+  ])
+  const levels = await servers.venue.as(servers.company, (ctx) =>
+    ctx.tx
+      .selectFrom('stock.level')
+      .select(['ingredientId', 'qty'])
+      .where('ingredientId', 'in', [keep, other])
+      .execute(),
+  )
+  const held = (id: string) => levels.filter((l) => l.ingredientId === id).reduce((s, l) => s + l.qty, 0)
+  expect([held(keep), held(other)]).toEqual([4 * KILO, 0])
 }, 60_000)

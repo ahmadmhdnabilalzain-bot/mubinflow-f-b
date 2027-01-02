@@ -254,6 +254,8 @@ export async function useDraft(
   const row = await draftsOf(ctx).where('id', '=', draftId).forUpdate().executeTakeFirst()
   if (!row) throw notFound('Draft')
   if (row.status === 'posted') throw conflict('draft_used', 'This bill was already saved')
+  if (row.status !== 'ready')
+    throw conflict('draft_not_ready', 'This bill has not been read, or was thrown away')
   await ctx.tx
     .updateTable('purchasing.billDraft')
     .set({ status: 'posted', billId: bill.id })

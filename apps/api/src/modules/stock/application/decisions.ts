@@ -284,6 +284,8 @@ async function keepLevels(ctx: Ctx, fromId: string, toId: string) {
 export async function moveJoinedStock(ctx: Ctx): Promise<void> {
   const here = await branchesRunHere(ctx)
   if (here.length === 0) return
+  // Before the levels are read: two that found the same stock would both move it.
+  await ctx.lock('stock.join')
   const rows = await ctx.tx
     .selectFrom('stock.level as l')
     .innerJoin('stock.ingredient as i', 'i.id', 'l.ingredientId')
