@@ -94,7 +94,8 @@ export const api = {
   allergies: (body: In<'allergies'>) => post<Out<'allergies'>>('/guest/allergies', body),
   checkOffer: (code: string) => post<Out<'checkOffer'>>('/guest/offer', { code }),
   tableCode: (code: string) => post<Out<'tableCode'>>('/guest/table-code', { code }),
-  call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card') => post<Out<'call'>>('/guest/call', { kind }),
+  call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card' | 'manager') =>
+    post<Out<'call'>>('/guest/call', { kind }),
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),

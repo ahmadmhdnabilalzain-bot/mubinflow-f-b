@@ -400,5 +400,7 @@
   "filter.without": "بدون",
   "filter.title": "تصفية القائمة",
   "filter.on": "تصفية ({n})",
-  "filter.open": "تصفية"
+  "filter.open": "تصفية",
+  "call.manager": "غير راضٍ؟ أبلغ المدير بهدوء",
+  "called.manager": "أبلغنا المدير وسيأتي إليك."
 }

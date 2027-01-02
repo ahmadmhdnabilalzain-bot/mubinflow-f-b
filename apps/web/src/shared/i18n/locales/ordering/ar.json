@@ -1062,5 +1062,8 @@
   "returns.mine_empty_hint": "لم يرجع شيء يخصك مؤخرًا.",
   "returns.my_side": "ما حدث من جهتك",
   "returns.add_side": "إضافة روايتي",
-  "returns.cost_unknown": "الأطباق التي لا وصفة لها لا تدخل في تكلفة الطعام."
+  "returns.cost_unknown": "الأطباق التي لا وصفة لها لا تدخل في تكلفة الطعام.",
+  "notice.guest_unhappy": "الطاولة {table} غير راضية وتطلب المدير",
+  "guests.call_manager": "يمكن للضيف غير الراضي أن يستدعي المدير بهدوء",
+  "desk.manager": "الطاولة {table} غير راضية: توجه إليها"
 }

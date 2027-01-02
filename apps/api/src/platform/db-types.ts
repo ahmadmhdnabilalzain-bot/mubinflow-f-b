@@ -4272,7 +4272,7 @@ export interface OrderingGuestCall {
   visitId: string
   tableId: string
   orderId: string | null
-  kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card'
+  kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card' | 'manager'
   at: string
   doneAt: string | null
   doneBy: string | null
