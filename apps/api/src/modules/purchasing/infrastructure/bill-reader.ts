@@ -1,27 +1,9 @@
 /** Reads a supplier's bill from a picture, a PDF or text. What it returns is a draft for a person to check, never a fact. */
+import { parseBillRows } from '../domain/bill-text.ts'
+import type { ReadBill, ReadLine } from '../domain/reading.ts'
+import { pdfRows } from './pdf-text.ts'
 
-export interface ReadLine {
-  /** As printed. */
-  text: string
-  /** In the unit printed, such as 10 for "10 kg". */
-  quantity: number | null
-  unit: string | null
-  /** Money in dirhams as printed, without VAT. */
-  netAed: number | null
-  vatAed: number | null
-}
-
-export interface ReadBill {
-  supplierName: string | null
-  supplierTrn: string | null
-  number: string | null
-  /** YYYY-MM-DD. */
-  date: string | null
-  netAed: number | null
-  vatAed: number | null
-  totalAed: number | null
-  lines: ReadLine[]
-}
+export type { ReadBill, ReadLine }
 
 export interface BillDocument {
   data: Buffer
@@ -228,4 +210,12 @@ export function parsePractice(source: string): ReadBill {
  */
 export const practiceReader: BillReader = {
   read: async ({ data, mime }) => parsePractice(TEXT.test(mime) ? data.toString('utf8') : SAMPLE),
+}
+
+/**
+ * What is read here, without any service: the text layer of a PDF. A photo or a scan has none, so the person types the
+ * lines beside the picture.
+ */
+export const fileReader: BillReader = {
+  read: async ({ data, mime }) => parseBillRows(mime === 'application/pdf' ? pdfRows(data) : []),
 }

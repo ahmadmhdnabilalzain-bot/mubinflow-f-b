@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { purchasingApi as api, identityApi, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
+import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { saveFile } from '../../platform/files.ts'
@@ -165,4 +167,49 @@ it('is for people who enter bills, in their own branch, and keeps the key secret
   await expect(other.owner.call(api.billDraft, { params: { id } })).rejects.toMatchObject({ status: 404 })
   await other.owner.call(api.saveReader, { body: { provider: 'test' } })
   await expect(other.owner.call(api.readBill, { body: { fileId } })).rejects.toMatchObject({ status: 404 })
+})
+
+it('without a reading service fills a draft from the text of a PDF, and opens a photo to type from', async () => {
+  const pdf = await t.as(company, (ctx) =>
+    saveFile(ctx, {
+      data: readFileSync(new URL('./fixtures/bill-en.pdf', import.meta.url)),
+      mime: 'application/pdf',
+      origin: 'document',
+      isPublic: false,
+    }),
+  )
+  const { id } = await company.owner.call(api.readBill, { body: { fileId: pdf.id } })
+  await readWaitingBills(t.app.services)
+  const draft = await company.owner.call(api.billDraft, { params: { id }, query: {} })
+  expect(draft).toMatchObject({
+    status: 'ready',
+    fromFile: true,
+    practice: false,
+    supplierId: supplier,
+    number: 'EP-2291',
+    date: '2027-01-03',
+    printed: { netFils: 20_000, vatFils: 1_000, totalFils: 21_000 },
+    lines: [
+      { text: 'Fresh chicken breast 2.5KG', ingredientId: chicken, netFils: 18_000, vatFils: 900 },
+      { text: 'Delivery charge', ingredientId: null, netFils: 2_000 },
+    ],
+  })
+
+  const photo = await t.as(company, async (ctx) =>
+    saveFile(ctx, {
+      data: await sharp({ create: { width: 8, height: 8, channels: 3, background: '#fff' } })
+        .png()
+        .toBuffer(),
+      mime: 'image/png',
+      origin: 'document',
+      isPublic: false,
+    }),
+  )
+  const typed = await company.owner.call(api.readBill, { body: { fileId: photo.id } })
+  await readWaitingBills(t.app.services)
+  expect(await company.owner.call(api.billDraft, { params: { id: typed.id }, query: {} })).toMatchObject({
+    status: 'ready',
+    fromFile: true,
+    lines: [],
+  })
 })

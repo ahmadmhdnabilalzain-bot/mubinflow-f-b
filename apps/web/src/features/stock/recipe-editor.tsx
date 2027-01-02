@@ -5,7 +5,7 @@ import {
   type RecipeLine,
   stockApi,
 } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -19,6 +19,7 @@ import {
   QueryView,
   SelectField,
   TextArea,
+  TextField,
   Toggle,
   useErrorText,
   useToast,
@@ -40,7 +41,7 @@ export function RecipeEditor({ kind, id }: Props) {
         <QueryView query={choices}>
           {({ ingredients }) => (
             <Form
-              key={`${kind}:${id}:${detail.version}`}
+              key={`${kind}:${id}:${detail.version}:${detail.versions[0]?.version ?? 0}`}
               kind={kind}
               id={id}
               detail={detail}
@@ -84,15 +85,23 @@ function Form({
   const [scale, setScale] = useState(String(detail.scaleBp / 100))
   const [method, setMethod] = useState(detail.method ?? '')
   const [tried, setTried] = useState(false)
+  // Empty: from today.
+  const [from, setFrom] = useState('')
   const save = useAction(stockApi.saveRecipe, {
     refreshes: [stockApi.recipe, stockApi.dishes, stockApi.list, stockApi.detail],
     onDone: () => toast('done', t('recipe.saved')),
+  })
+  const withdraw = useAction(stockApi.withdrawRecipe, {
+    refreshes: [stockApi.recipe, stockApi.dishes],
   })
   const share = new Map(detail.shares.map((s) => [s.ingredientId, s]))
   const set = (key: string, change: Partial<Row>) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...change } : r)))
   const complete = rows.every((r) => r.ingredientId && (r.mode === 'remove' || r.qty))
   const prep = kind === 'prep' ? byId.get(id) : undefined
+  const unitsOf = (mode: Row['mode']) =>
+    rows.flatMap((r) => (r.mode === mode ? (byId.get(r.ingredientId)?.baseUnit ?? []) : []))
+  const swaps = kind === 'option' && unitsOf('remove').some((unit) => unitsOf('add').includes(unit))
 
   const submit = () => {
     setTried(true)
@@ -103,6 +112,7 @@ function Form({
         outputQty,
         scaleBp: Math.round(Number(scale || '100') * 100),
         method: method.trim() || null,
+        effectiveFrom: from || null,
         lines: rows.map((r) => ({
           ingredientId: r.ingredientId,
           qty: r.qty ?? 0,
@@ -119,9 +129,9 @@ function Form({
 
   return (
     <div className="grid gap-4">
-      {save.error && (
+      {(save.error ?? withdraw.error) && (
         <p role="alert" className="text-danger">
-          {errorText(save.error)}
+          {errorText(save.error ?? withdraw.error)}
         </p>
       )}
       {prep && (
@@ -216,6 +226,7 @@ function Form({
           )
         })}
       </ul>
+      {swaps && <p className="text-sm text-ink-soft">{t('recipe.swap_hint')}</p>}
       {editable && (
         <Button
           variant="secondary"
@@ -231,6 +242,29 @@ function Form({
           {t('recipe.add_line')}
         </Button>
       )}
+      {editable && (
+        <TextField
+          type="date"
+          label={t('recipe.from')}
+          hint={t('recipe.from_hint')}
+          min={localDate(new Date())}
+          value={from}
+          onChange={(e) => setFrom(e.target.value)}
+        />
+      )}
+      <Versions
+        detail={detail}
+        name={(ingredientId) => {
+          const found = byId.get(ingredientId)
+          return found ? name(found) : ''
+        }}
+        units={(ingredientId) => byId.get(ingredientId)?.baseUnit ?? 'g'}
+        cancel={
+          editable
+            ? (effectiveFrom) => withdraw.mutate({ params: { kind, id }, body: { effectiveFrom } })
+            : undefined
+        }
+      />
       {detail.costFils !== null && detail.version > 0 && kind !== 'option' && (
         <p className="text-lg font-semibold">
           {t(kind === 'prep' ? 'recipe.batch_cost' : 'recipe.cost', {
@@ -263,5 +297,57 @@ function Form({
         </Button>
       )}
     </div>
+  )
+}
+
+/** Changes waiting for their day, and what the recipe was before. */
+function Versions({
+  detail,
+  name,
+  units,
+  cancel,
+}: {
+  detail: RecipeDetail
+  name: (ingredientId: string) => string
+  units: (ingredientId: string) => 'g' | 'ml' | 'pc'
+  cancel: ((effectiveFrom: string) => void) | undefined
+}) {
+  const t = useT('stock')
+  const format = useFormat()
+  const others = detail.versions.filter((v) => v.status !== 'current')
+  if (others.length === 0) return null
+  return (
+    <details>
+      <summary className="cursor-pointer font-medium">
+        {t('recipe.versions', { count: others.length })}
+      </summary>
+      <ul className="mt-2 grid gap-2">
+        {others.map((v) => (
+          <li key={v.version} className="grid gap-1 rounded-card border border-line p-3 text-sm">
+            <span className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium">
+                {t(v.status === 'scheduled' ? 'recipe.starts' : 'recipe.was', {
+                  date: format.date(v.effectiveFrom ?? v.savedAt),
+                })}
+              </span>
+              {v.status === 'scheduled' && cancel && (
+                <Button size="sm" variant="quiet" onClick={() => cancel(v.effectiveFrom ?? '')}>
+                  {t('recipe.cancel_change')}
+                </Button>
+              )}
+            </span>
+            <span className="text-ink-soft">
+              {v.lines
+                .map((l) =>
+                  l.mode === 'remove'
+                    ? `− ${name(l.ingredientId)}`
+                    : `${name(l.ingredientId)} ${format.qty(l.qty, units(l.ingredientId))}`,
+                )
+                .join(' · ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }

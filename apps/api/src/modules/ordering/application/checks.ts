@@ -1,13 +1,14 @@
 import {
   type Bill,
   type Buyer,
+  type Check,
   type InvoiceDocument,
   PaymentMethod,
   type SalePayment,
   type SplitInput,
 } from '@mubinflow/contracts'
 import { allocate } from '@mubinflow/core'
-import { SIMPLIFIED_INVOICE_LIMIT } from '@mubinflow/uae-rules'
+import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
@@ -15,6 +16,7 @@ import { getBranch, getCompany } from '../../identity/index.ts'
 import { issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { sendLines } from './kitchen.ts'
+import { billLines } from './lines-of-check.ts'
 import { release } from './orders.ts'
 import { announce, assertSameMode } from './practice.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
@@ -115,7 +117,6 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
 /** What payments needs to know about a check to take money for it. Reads only. */
 export interface CheckForPayment {
   /** Money must not be taken until the buyer's address is added. */
-  buyerNeedsAddress: boolean
   checkId: string
   orderId: string
   orderNumber: number
@@ -135,13 +136,10 @@ export interface CheckForPayment {
   tableNames: string[]
   invoiceId: string | null
   invoiceNumber: string | null
-  lines: {
-    lineId: string
-    menuItemId: string | null
-    qty: number
-    grossFils: number
-    discountFils: number
-  }[]
+  lines: (Check['lines'][number] & { menuItemId: string | null })[]
+  buyer: Buyer | null
+  /** The invoice could not be made as things stand, so no money may be taken yet. */
+  buyerAddressMissing: boolean
 }
 
 /** One check of this branch, or nothing when it does not exist or was split again. */
@@ -158,14 +156,15 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
   const check = state.checks.find((c) => c.row.id === checkId)
   if (!check) return null
   const names = await tableNames(ctx)
+  const buyer = check.row.buyer as Buyer | null
   return {
     checkId,
+    buyer,
+    buyerAddressMissing: !found.practice && needsBuyerAddress(buyer, check.totals.totalFils),
     orderId: found.id,
     orderNumber: found.number,
     checkNumber: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
-    // A registered company above the limit gets a full invoice, which cannot be issued without their address.
-    buyerNeedsAddress: needsAddress(check.row.buyer as Buyer | null, check.totals.totalFils),
     rest: check.row.rest,
     totalFils: check.totals.totalFils,
     openFils: found.status === 'cancelled' ? 0 : check.openFils,
@@ -178,18 +177,9 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     tableNames: names(state.tableIds),
     invoiceId: check.row.invoiceId,
     invoiceNumber: check.row.invoiceNumber,
-    lines: check.lines.map((l) => ({
-      lineId: l.lineId,
-      menuItemId: l.menuItemId,
-      qty: l.qty,
-      grossFils: l.grossFils,
-      discountFils: l.discountFils,
-    })),
+    lines: billLines(state, check).map((l, i) => ({ ...l, menuItemId: check.lines[i]?.menuItemId ?? null })),
   }
 }
-
-const needsAddress = (buyer: Buyer | null, totalFils: number) =>
-  !!buyer?.trn && !buyer.address && totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils
 
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
 async function lockCheck(ctx: Ctx, checkId: string, use: 'read' | 'write' = 'write') {
@@ -216,6 +206,9 @@ const openCheck = (check: CheckState) => {
 export async function setBuyer(ctx: Ctx, checkId: string, buyer: Buyer | null): Promise<string> {
   const { order, check } = await lockCheck(ctx, checkId)
   openCheck(check)
+  if (needsBuyerAddress(buyer, check.totals.totalFils)) {
+    throw invalid('buyer_address_needed', 'An invoice over AED 10,000 needs the buyer address')
+  }
   await ctx.tx
     .updateTable('ordering.guestCheck')
     .set({ buyer: buyer ? json(buyer) : null })

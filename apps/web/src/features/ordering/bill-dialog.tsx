@@ -1,24 +1,15 @@
-import { type Buyer, type Check, EMIRATES, type Order, orderingApi, taxApi } from '@mubinflow/contracts'
+import { type Check, type Order, orderingApi } from '@mubinflow/contracts'
 import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
-import { useAction, useApi } from '@/shared/api'
+import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import {
-  Badge,
-  Button,
-  Dialog,
-  LinkButton,
-  MoneyField,
-  SelectField,
-  TextField,
-  useErrorText,
-  useToast,
-} from '@/shared/ui'
+import { Badge, Button, Dialog, LinkButton, MoneyField, useErrorText, useToast } from '@/shared/ui'
 import { Chip, Stepper } from './choice-chip.tsx'
+import { CompanyForm } from './company-form.tsx'
 
 type Mode = 'none' | 'seat' | 'even' | 'items' | 'amount'
 const REFRESH = [orderingApi.order, orderingApi.board]
@@ -177,26 +168,8 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
     refreshes: REFRESH,
     onDone: () => navigate(`/print/bill/${check.id}`),
   })
-  const buyer = useAction(orderingApi.setBuyer, { refreshes: REFRESH })
   const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
   const [company, setCompany] = useState(false)
-  const [name, setName] = useState(check.buyer?.name ?? '')
-  const [trn, setTrn] = useState(check.buyer?.trn ?? '')
-  const [address, setAddress] = useState(check.buyer?.address ?? '')
-  const [emirate, setEmirate] = useState(check.buyer?.emirate ?? '')
-  // A company dealt with before is found by what is typed into either of the first two fields.
-  const search = (trn.trim().length >= 4 ? trn : name).trim()
-  const known = useApi(taxApi.knownBuyers, {
-    query: { search },
-    enabled: company && search.length >= 2,
-    keepPrevious: true,
-  })
-  const fill = (found: Buyer) => {
-    setName(found.name)
-    setTrn(found.trn ?? '')
-    setAddress(found.address ?? '')
-    setEmirate(found.emirate ?? '')
-  }
   return (
     <li className="grid content-start gap-2 rounded-card border border-line p-3">
       <div className="flex items-center justify-between gap-2">
@@ -255,63 +228,7 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
           {t('bill.company')}
         </Button>
       )}
-      {company && (
-        <div className="grid gap-2">
-          <TextField label={t('bill.company_name')} value={name} onChange={(e) => setName(e.target.value)} />
-          <TextField
-            label={t('bill.company_trn')}
-            dir="ltr"
-            inputMode="numeric"
-            value={trn}
-            onChange={(e) => setTrn(e.target.value)}
-          />
-          {known.data?.some((k) => k.name !== name || (k.address ?? '') !== address) && (
-            <fieldset className="grid gap-1">
-              <legend className="mb-1 text-sm font-medium">{t('bill.company_known')}</legend>
-              {known.data.map((k) => (
-                <Button key={k.trn ?? k.name} size="lg" variant="secondary" onClick={() => fill(k)}>
-                  {k.name}
-                  {k.trn && <span className="num" dir="ltr">{` · ${k.trn}`}</span>}
-                </Button>
-              ))}
-            </fieldset>
-          )}
-          <TextField
-            label={t('bill.company_address')}
-            hint={t('bill.company_address_hint')}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-          />
-          <SelectField
-            label={t('bill.company_emirate')}
-            value={emirate}
-            onChange={(e) => setEmirate(e.target.value)}
-            options={[
-              { value: '', label: '—' },
-              ...EMIRATES.map((e) => ({ value: e, label: t(`common:emirate.${e}`) })),
-            ]}
-          />
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() =>
-              buyer.mutate(
-                {
-                  params: { id: check.id },
-                  body: {
-                    buyer: name
-                      ? { name, trn: trn || null, address: address || null, emirate: emirate || null }
-                      : null,
-                  },
-                },
-                { onError, onSuccess: () => setCompany(false) },
-              )
-            }
-          >
-            {t('common:save')}
-          </Button>
-        </div>
-      )}
+      {company && <CompanyForm checkId={check.id} buyer={check.buyer} onSaved={() => setCompany(false)} />}
     </li>
   )
 }

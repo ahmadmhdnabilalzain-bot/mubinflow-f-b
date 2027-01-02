@@ -3,6 +3,7 @@ import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
 import { remainingSpend } from '../domain/rules.ts'
 import { releaseTabHold } from './tabs.ts'
+import { spentOn } from './vip.ts'
 
 const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
 
@@ -77,8 +78,8 @@ export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): P
     .where('id', '=', booking.id)
     .execute()
   const view = await orderView(ctx, orderId)
-  const missing = remainingSpend(booking.minSpendFils, view.totals.totalFils)
-  if (missing > 0 && booking.shortfall === 'none' && view.status === 'closed') {
+  const missing = remainingSpend(booking.minSpendFils, await spentOn(ctx, orderId))
+  if (missing > 0 && booking.shortfall !== 'waived' && view.status === 'closed') {
     await ctx.notify({
       kind: 'nightlife.shortfall',
       severity: 'warning',

@@ -2,11 +2,11 @@ import { EVENTS, type EventName, type EventPayload, type Permission } from '@mub
 import { newId } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
-import { type Actor, can } from './actor.ts'
+import { type Actor, can, heldEverywhere } from './actor.ts'
 import { companyKey, keyedHash } from './company-key.ts'
 import { seal, unseal } from './crypto.ts'
 import { json, type Tx } from './db.ts'
-import { forbidden, invalid } from './errors.ts'
+import { allBranchesNeeded, forbidden, invalid } from './errors.ts'
 import type { Services } from './services.ts'
 
 export interface LiveMessage {
@@ -112,6 +112,12 @@ export class Ctx {
 
   require(permission: Permission): void {
     if (!this.can(permission)) throw forbidden(permission)
+  }
+
+  /** For work on what all branches share, when only some of what an endpoint does is that. */
+  async requireEverywhere(permission: Permission): Promise<void> {
+    this.require(permission)
+    if (!(await heldEverywhere(this.tx, this.actor, permission))) throw allBranchesNeeded(permission)
   }
 
   /** Encrypts what nobody should read in the database, such as allergies or bank details. */

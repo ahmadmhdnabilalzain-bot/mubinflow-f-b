@@ -185,5 +185,6 @@
   "photos.done_other": "حُفظت {count} صورة",
   "photos.more": "إضافة صور أخرى",
   "photos.see": "عرض أطباقك",
-  "audit.photos_added": "أضاف صورًا للأطباق"
+  "audit.photos_added": "أضاف صورًا للأطباق",
+  "review.new_menu": "قائمة جديدة: القائمة الرئيسية"
 }

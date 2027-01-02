@@ -52,7 +52,7 @@ export async function resolveLines(
   const part = (menuItemId: string, chosen: LineRequest['options']): ResolvedPart => {
     const item = byId.get(menuItemId)
     if (!item) throw new SelectionError('not_sold_here', menuItemId)
-    if (item.soldOut) throw new SelectionError('sold_out', item.name)
+    if (item.soldOut) throw new SelectionError('sold_out', item.name, { aboutAr: item.nameAr, left: 0 })
     const picked = checkOptions(item.groups, chosen)
     return {
       item,
@@ -81,7 +81,7 @@ export async function resolveLines(
         throw new SelectionError('whole_portions_only', item.name)
       }
       if (item.remaining !== null && request.qty > item.remaining * 1_000) {
-        throw new SelectionError('sold_out', item.name)
+        throw new SelectionError('sold_out', item.name, { aboutAr: item.nameAr, left: item.remaining })
       }
       if (item.soldBy === 'open' && request.openPriceFils === undefined) {
         throw new SelectionError('price_needed', item.name)
@@ -114,6 +114,7 @@ export async function resolveLines(
     if (error instanceof SelectionError) {
       throw new AppError(409, error.problem, `${error.about}: ${error.problem.replaceAll('_', ' ')}`, {
         about: error.about,
+        ...error.short,
       })
     }
     throw error

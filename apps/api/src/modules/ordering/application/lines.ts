@@ -502,6 +502,8 @@ export async function voidSent(
   order: OrderRow,
   lines: readonly LineRow[],
   input: { reason: string; made: boolean },
+  /** The sent line a part was split off from, when only part of it is cancelled. */
+  sentAsLineId?: string,
 ): Promise<void> {
   if (lines.length === 0) return
   const state = await loadState(ctx, order)
@@ -559,6 +561,7 @@ export async function voidSent(
       await announce(ctx, order, 'ordering.line_voided', {
         ...about(order, tables),
         line: item,
+        ...(sentAsLineId ? { sentAsLineId } : {}),
         made: input.made,
         reason: input.reason,
         valueFils: i === 0 ? value : 0,
@@ -602,7 +605,7 @@ export async function cancelLine(
   }
   await resetSplit(ctx, state)
   const target = input.qty !== undefined && input.qty < line.qty ? await splitOff(ctx, line, input.qty) : line
-  await voidSent(ctx, order, [target], input)
+  await voidSent(ctx, order, [target], input, target === line ? undefined : line.id)
   await touched(ctx, order.id)
   return order.id
 }
@@ -646,6 +649,7 @@ export async function repeatLastVisit(ctx: Ctx, order: OrderRow, confirmAllergy:
         .select('o.id')
         .where('o.branchId', '=', ctx.branch)
         .where('o.guestId', '=', order.guestId)
+        .where('o.practice', '=', false)
         .where('o.id', '!=', order.id)
         .where('l.state', '=', 'sent')
         .where('l.sentAt', 'is not', null)
