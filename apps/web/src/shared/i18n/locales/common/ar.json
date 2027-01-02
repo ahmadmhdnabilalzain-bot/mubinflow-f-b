@@ -77,6 +77,7 @@
   "errors.other_branch": "يعمل هذا الخادم لفرعه فقط. افتح الفرع الآخر من السحابة.",
   "errors.cloud_only": "يتم ذلك من السحابة. افتح MubinFlow من عنوان السحابة.",
   "validation.required": "هذا الحقل مطلوب.",
+  "validation.name_needed": "اكتب الاسم بالعربية أو بالإنجليزية.",
   "validation.choose_one": "اختر واحداً على الأقل.",
   "validation.min_length_one": "حرف واحد على الأقل.",
   "validation.min_length_two": "حرفان على الأقل.",

@@ -1,4 +1,4 @@
-import { catalogApi, type MenuDetail, type SectionItem } from '@mubinflow/contracts'
+import { catalogApi, englishName, type MenuDetail, type SectionItem } from '@mubinflow/contracts'
 import { BookImage, ChevronLeft, Pencil, Plus, Printer, Settings, Trash2, X } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -315,14 +315,15 @@ function SectionDialog({
 }) {
   const t = useT('catalog')
   const errorText = useErrorText('catalog')
-  const [name, setName] = useState(section?.name ?? '')
+  const [name, setName] = useState(section ? englishName(section) : '')
   const [nameAr, setNameAr] = useState(section?.nameAr ?? '')
   const create = useAction(catalogApi.createSection, { refreshes, onDone: onClose })
   const update = useAction(catalogApi.updateSection, { refreshes, onDone: onClose })
   const error = create.error ?? update.error
+  const named = Boolean(name.trim() || nameAr.trim())
   const submit = (e?: FormEvent) => {
     e?.preventDefault()
-    if (!name.trim()) return
+    if (!named) return
     const body = { name, nameAr }
     if (section) update.mutate({ params: { id: section.id }, body })
     else create.mutate({ params: { id: menuId }, body })
@@ -338,11 +339,7 @@ function SectionDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('common:cancel')}
           </Button>
-          <Button
-            disabled={!name.trim()}
-            busy={create.isPending || update.isPending}
-            onClick={() => submit()}
-          >
+          <Button disabled={!named} busy={create.isPending || update.isPending} onClick={() => submit()}>
             {t('sections.save')}
           </Button>
         </>

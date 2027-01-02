@@ -1,7 +1,17 @@
 import { z } from 'zod'
 import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
+import {
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  inEitherLanguage,
+  Name,
+  NameInEitherLanguage,
+  Ok,
+  OptionalText,
+} from '../shared/fields.ts'
 import { BaseUnitCode, Pack, PlasticItem, Storage } from '../stock/index.ts'
 
 /** Public contract of the purchasing module: endpoints, schemas and types. */
@@ -10,8 +20,8 @@ const Money = z.int().min(0).max(100_000_000_00)
 const Qty = z.int().min(0).max(1_000_000_000_000)
 const Trn = z.string().regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
 
-export const SupplierInput = z.object({
-  name: Name,
+const supplierShape = {
+  name: NameInEitherLanguage,
   nameAr: OptionalText,
   trn: Trn.nullish(),
   licenceNo: OptionalText,
@@ -28,7 +38,8 @@ export const SupplierInput = z.object({
   /** The language orders are written in when they are sent to this supplier. */
   orderLanguage: z.enum(['en', 'ar']).default('en'),
   status: z.enum(['active', 'archived']).default('active'),
-})
+}
+export const SupplierInput = inEitherLanguage(z.object(supplierShape))
 export type SupplierInput = z.input<typeof SupplierInput>
 export const Supplier = z.object({
   id: Id,
@@ -818,18 +829,23 @@ export const BuyingSettingsChange = z.object({
   billAboveOrderPercent: z.int().min(0).max(1_000).nullable().optional(),
 })
 
-export const SupplierImportRow = SupplierInput.pick({
-  name: true,
-  nameAr: true,
-  trn: true,
-  licenceNo: true,
-  contactName: true,
-  phone: true,
-  email: true,
-}).extend({
-  // No default here: an empty cell must keep what is already known.
-  termsDays: SupplierInput.shape.termsDays.unwrap().optional(),
-})
+export const SupplierImportRow = z
+  .object(supplierShape)
+  .pick({
+    name: true,
+    nameAr: true,
+    trn: true,
+    licenceNo: true,
+    contactName: true,
+    phone: true,
+    email: true,
+  })
+  .extend({
+    // No default here: an empty cell must keep what is already known.
+    termsDays: supplierShape.termsDays.unwrap().optional(),
+  })
+  // The English name is not filled in here: a row with the Arabic one alone must not replace a known English name.
+  .refine((r) => r.name !== '' || Boolean(r.nameAr), { path: ['name'], message: 'name_needed' })
 
 const view = 'purchasing.view' as const
 /* Containers that go back to the supplier, with the deposit that comes back with them. */
