@@ -5,6 +5,7 @@ import { catalogApi, identityApi, libraryApi } from '@mubinflow/contracts'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { saveFile } from '../../platform/files.ts'
 import { fetched, freshenPictures } from './application/pictures.ts'
 
 /** Which dishes have had a photo fetched, as pictures.json would say after the script has run. */
@@ -117,4 +118,64 @@ it('tells guests who took a photo whose licence asks for it', async () => {
   await company.owner.call(catalogApi.publishMenu, { params: { id: menuId } })
   const menu = await company.owner.call(catalogApi.sellableMenu, { query: { channel: 'waiter' } })
   expect(menu.items.map((i) => [i.name, i.pictureCredit])).toEqual([['Hummus', 'A Cook, CC BY 4.0']])
+})
+
+const upload = (owner: TestCompany, more: { isPublic?: boolean; width?: number; shade?: string } = {}) =>
+  t.as(owner, async (ctx) => {
+    const data = await sharp({
+      create: { width: more.width ?? 1_600, height: 900, channels: 3, background: more.shade ?? '#303030' },
+    })
+      .png()
+      .toBuffer()
+    const saved = await saveFile(ctx, {
+      data,
+      mime: 'image/png',
+      origin: 'own_photo',
+      isPublic: more.isPublic ?? true,
+    })
+    return saved.id
+  })
+
+const sizeAndShade = async (fileId: string) => {
+  const image = sharp(await t.app.services.files.read(fileId))
+  const { width, height } = await image.metadata()
+  const { channels } = await image.stats()
+  return { width, height, shade: Math.round(channels[0]?.mean ?? 0) }
+}
+
+it('crops a photo square and lifts a dim one, keeping the original', async () => {
+  const fileId = await upload(company)
+  const prepared = await company.owner.call(libraryApi.preparePhoto, { body: { fileId } })
+  const after = await sizeAndShade(prepared.fileId)
+  expect([after.width, after.height]).toEqual([900, 900])
+  expect(after.shade).toBeGreaterThan(52)
+  expect(await sizeAndShade(fileId)).toMatchObject({ width: 1_600, height: 900 })
+})
+
+it('makes no public copy of a private file or of another company’s', async () => {
+  const secret = await upload(company, { isPublic: false })
+  await expect(
+    company.owner.call(libraryApi.preparePhoto, { body: { fileId: secret } }),
+  ).rejects.toMatchObject({ status: 404 })
+  const other = await t.company()
+  await expect(
+    company.owner.call(libraryApi.preparePhoto, { body: { fileId: await upload(other) } }),
+  ).rejects.toMatchObject({ status: 404 })
+})
+
+it('gives several items their photos at once, by file name', async () => {
+  const all = await items()
+  const matches = await company.owner.call(libraryApi.matchPhotos, {
+    body: { brandId, names: ['HUMMUS.jpg', 'فلافل.jpg', 'IMG_1.jpg'] },
+  })
+  expect(matches.map((m) => m.itemId)).toEqual([all.Hummus?.id, all.Falafel?.id, null])
+  const fileId = await upload(company, { shade: '#a06040' })
+  await company.owner.call(libraryApi.applyPhotos, {
+    body: { photos: [{ itemId: all.Falafel?.id ?? '', fileId }] },
+  })
+  const after = await items()
+  expect(after.Falafel?.picture).toMatchObject({ origin: 'own' })
+  expect(after.Falafel?.picture?.fileId).not.toBe(all.Falafel?.picture?.fileId)
+  // A drawing job afterwards leaves the owner's photo alone.
+  expect(await run()).toBe(0)
 })

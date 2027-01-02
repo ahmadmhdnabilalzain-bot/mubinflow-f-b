@@ -159,7 +159,38 @@ export const LibraryPrefill = LibraryDishDetail.extend({
 })
 export type LibraryPrefill = z.infer<typeof LibraryPrefill>
 
+const photoCount = 100
+
 export const libraryApi = {
+  preparePhoto: endpoint({
+    method: 'POST',
+    path: '/library/photos/prepare',
+    summary: 'A square, slightly brighter copy of a photo, cropped to the plate',
+    access: 'catalog.manage_menu',
+    body: z.object({ fileId: Id }),
+    response: z.object({ fileId: Id }),
+  }),
+  matchPhotos: endpoint({
+    method: 'POST',
+    path: '/library/photos/match',
+    summary: 'Which item each photo is of, going by its file name',
+    access: 'catalog.manage_menu',
+    body: z.object({ brandId: Id, names: z.array(z.string().max(200)).min(1).max(photoCount) }),
+    response: z.array(z.object({ name: z.string(), itemId: Id.nullable() })),
+  }),
+  applyPhotos: endpoint({
+    method: 'POST',
+    path: '/library/photos/apply',
+    summary: 'Give several items their photo at once',
+    access: 'catalog.manage_menu',
+    body: z.object({
+      photos: z
+        .array(z.object({ itemId: Id, fileId: Id }))
+        .min(1)
+        .max(photoCount),
+    }),
+    response: z.object({ applied: z.int() }),
+  }),
   search: endpoint({
     method: 'GET',
     path: '/library/dishes',

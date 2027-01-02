@@ -1,4 +1,4 @@
-import { catalogApi, identityApi, stockApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi, libraryApi, stockApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
@@ -103,6 +103,75 @@ test('a dish being typed in can be filled from the library, keeping its price', 
   expect(item?.picture).not.toBeNull()
 })
 
+/** A plain picture as a camera would send it, made in the browser. */
+const photo = async (page: Page) =>
+  Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 1200
+      canvas.height = 800
+      const draw = canvas.getContext('2d') as CanvasRenderingContext2D
+      draw.fillStyle = '#403020'
+      draw.fillRect(0, 0, 1200, 800)
+      draw.fillStyle = '#e0a040'
+      draw.beginPath()
+      draw.arc(400, 400, 250, 0, Math.PI * 2)
+      draw.fill()
+      return canvas.toDataURL('image/jpeg').split(',')[1] ?? ''
+    }),
+    'base64',
+  )
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+  test('an owner adds their own photos: one from the camera, several at once by file name', async ({
+    page,
+  }) => {
+    await signUp(page)
+    const { brandId } = await makeMenu(page)
+    await api(page.request, libraryApi.add, {
+      body: {
+        brandId,
+        menuId: null,
+        sectionId: null,
+        confirmed: true,
+        recipes: false,
+        ingredients: [],
+        options: false,
+        groups: [],
+        dishes: [
+          { key: 'hummus', priceFils: 2_000 },
+          { key: 'falafel', priceFils: 1_800 },
+        ],
+      },
+    })
+    const items = async () =>
+      Object.fromEntries((await api(page.request, catalogApi.listItems)).map((i) => [i.name, i]))
+    const before = await items()
+
+    await page.goto(`/menu/items/${before.Hummus?.id}`)
+    const image = { mimeType: 'image/jpeg', buffer: await photo(page) }
+    await page.locator('input[capture]').setInputFiles({ name: 'IMG_1.jpg', ...image })
+    // Cropped and brightened; the one as taken can be had back.
+    await expect(page.getByRole('button', { name: 'Use the photo as taken' })).toBeVisible()
+    await page.getByRole('button', { name: 'Save item' }).click()
+    await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
+    expect((await items()).Hummus?.picture?.fileId).not.toBe(before.Hummus?.picture?.fileId)
+
+    await page.goto('/menu/items')
+    await page.getByRole('link', { name: 'Add photos' }).click()
+    await page.getByLabel('Choose photos').setInputFiles([
+      { name: 'falafel.jpg', ...image },
+      { name: 'IMG_2.jpg', ...image },
+    ])
+    await expect(page.getByLabel('Dish for falafel.jpg')).toHaveValue(before.Falafel?.id ?? '')
+    await expect(page.getByText('1 photo needs a dish chosen')).toBeVisible()
+    await page.getByRole('button', { name: 'Save 1 photo' }).click()
+    await expect(page.getByText('1 photo saved')).toBeVisible()
+    expect((await items()).Falafel?.picture?.fileId).not.toBe(before.Falafel?.picture?.fileId)
+  })
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`the library screens are accessible and fit a phone (${lang})`, async ({ page }) => {
     test.slow()
@@ -133,6 +202,14 @@ for (const lang of ['en', 'ar'] as const) {
         .getByRole('button', { name: ar ? 'اختيار من مكتبة الأطباق' : 'Pick from the dish library' })
         .click()
       await expect(page.getByRole('dialog').getByRole('listitem').first()).toBeVisible()
+      await expectGoodPage(page)
+
+      await page.goto('/menu/photos')
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await page
+        .getByLabel(ar ? 'اختيار الصور' : 'Choose photos')
+        .setInputFiles({ name: 'kunafa.jpg', mimeType: 'image/jpeg', buffer: await photo(page) })
+      await expect(page.locator('select').last()).toBeVisible()
       await expectGoodPage(page)
     }
   })

@@ -6,5 +6,5 @@ export { type IngredientMatch, inOwnUnit, matchIngredient, type OwnIngredient } 
 export { groupsOf, type LibraryGroup, type LibraryOption } from './options.ts'
 export { type DishPicture, drawingOf, type FetchedPicture, pictureOf } from './pictures.ts'
 export { type SearchFilter, searchDishes } from './search.ts'
-export { normalize } from './text.ts'
+export { nameFit, normalize, words } from './text.ts'
 export * from './types.ts'
