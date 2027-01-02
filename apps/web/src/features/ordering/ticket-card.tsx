@@ -67,6 +67,12 @@ export function TicketCard({
               ` · ${localName({ name: ticket.stationName, nameAr: ticket.stationNameAr })}`}
             {ticket.waiterName && ` · ${ticket.waiterName}`}
           </p>
+          {ticket.handover && (
+            <p className="font-semibold">
+              {t(`handover.${ticket.handover}`)}
+              {ticket.car && ` · ${ticket.car}`}
+            </p>
+          )}
           {ticket.dueAt && <p className="font-semibold">{dueText(ticket.dueAt)}</p>}
         </div>
         <div className="text-end">

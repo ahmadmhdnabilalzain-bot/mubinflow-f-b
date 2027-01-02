@@ -72,6 +72,7 @@ export async function update(
   }
   rmSync(next, { force: true })
   if (works) {
+    write(folders(s.home).previous, old)
     setCurrent(s, wanted)
     writeStatus(status, 'update', true, `installed:${versionOf(wanted)}`)
     return 'installed'

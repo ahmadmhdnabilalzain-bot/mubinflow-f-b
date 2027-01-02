@@ -6,6 +6,7 @@ import { useSession } from '@/entities/session'
 import { columnLabel, guessColumns } from '@/features/catalog/columns'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
 import { readSheetFile } from '@/shared/lib/spreadsheet'
 import { Badge, Button, Card, PageHeader, SelectField, Table, useErrorText } from '@/shared/ui'
 
@@ -13,6 +14,7 @@ type Columns = Partial<Record<ImportField, number>>
 
 export default function MenuImportPage() {
   const t = useT('catalog')
+  const format = useFormat()
   const { lang } = useI18n()
   const localName = useLocalName()
   const errorText = useErrorText('catalog')
@@ -165,6 +167,12 @@ export default function MenuImportPage() {
               columns={[
                 { key: 'row', header: t('import.row'), cell: (r) => r.row + 1 },
                 { key: 'name', header: t('field.item'), cell: (r) => r.name },
+                {
+                  key: 'price',
+                  header: t('import.price'),
+                  align: 'end',
+                  cell: (r) => (r.priceFils === undefined ? '' : format.money(r.priceFils)),
+                },
                 {
                   key: 'action',
                   header: t('import.what'),

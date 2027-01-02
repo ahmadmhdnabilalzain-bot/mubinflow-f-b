@@ -78,6 +78,7 @@ export default function ImportsPage() {
 function FileSteps({ kind }: { kind: ImportKind }) {
   const t = useT('setup')
   const localName = useLocalName()
+  const { lang } = useI18n()
   const errorText = useErrorText('setup')
   const fileId = useId()
   const columns = IMPORT_COLUMNS[kind]
@@ -89,13 +90,20 @@ function FileSteps({ kind }: { kind: ImportKind }) {
   const [broken, setBroken] = useState(false)
   const [menuId, setMenuId] = useState('')
   const [consent, setConsent] = useState(false)
+  const [checked, setChecked] = useState(false)
   const run = useAction(setupApi.runImport, { refreshes: [setupApi.listImports, setupApi.status] })
 
   const headings = sheet?.[0] ?? []
-  const rows = (sheet?.slice(1) ?? []).map((row) =>
-    Object.fromEntries(Object.entries(matches).map(([key, i]) => [key, row[i] ?? ''])),
-  )
+  const liveMenu = kind === 'menu' && menus.data?.find((m) => m.id === menuId)?.status === 'live'
+  // A live menu takes a new dish only when somebody has said its allergens are right.
+  const confirmed: Record<string, string> = liveMenu && checked ? { allergensConfirmed: 'yes' } : {}
+  const rows = (sheet?.slice(1) ?? []).map((row) => ({
+    ...Object.fromEntries(Object.entries(matches).map(([key, i]) => [key, row[i] ?? ''])),
+    ...confirmed,
+  }))
   const tooMany = rows.length > 2000
+  const used = new Set(Object.values(matches))
+  const unused = headings.filter((h, i) => h.trim() && !used.has(i))
   const missing = columns.filter((c) => c.required && matches[c.key] === undefined)
   const send = (apply: boolean) =>
     run.mutate({
@@ -176,6 +184,11 @@ function FileSteps({ kind }: { kind: ImportKind }) {
               />
             ))}
           </div>
+          {unused.length > 0 && (
+            <p className="mt-3 text-warn" role="status">
+              {t('import.unused', { columns: unused.join(lang === 'ar' ? '، ' : ', ') })}
+            </p>
+          )}
           {kind === 'menu' && (
             <SelectField
               className="mt-4 max-w-md"
@@ -191,6 +204,19 @@ function FileSteps({ kind }: { kind: ImportKind }) {
                 run.reset()
               }}
             />
+          )}
+          {liveMenu && (
+            <div className="mt-4 grid gap-2">
+              <p className="text-ink-soft">{t('import.live_menu')}</p>
+              <CheckboxField
+                label={t('import.checked')}
+                checked={checked}
+                onChange={(next) => {
+                  setChecked(next)
+                  run.reset()
+                }}
+              />
+            </div>
           )}
           {kind === 'guests' && matches.marketing !== undefined && (
             <div className="mt-4">
@@ -246,6 +272,7 @@ function Results({ rows, labels }: { rows: ImportRowResult[]; labels: Record<str
     lookup('setup', `errors.${code}`) ??
     lookup('common', `errors.${code}`) ??
     t('problem.not_valid')
+  const format = useFormat()
   return (
     <Table
       caption={t('import.results')}
@@ -255,6 +282,16 @@ function Results({ rows, labels }: { rows: ImportRowResult[]; labels: Record<str
       columns={[
         { key: 'row', header: t('import.row'), cell: (r) => r.row },
         { key: 'name', header: t('column.name'), cell: (r) => r.name },
+        ...(rows.some((r) => r.priceFils !== undefined)
+          ? [
+              {
+                key: 'price',
+                header: t('column.price'),
+                align: 'end' as const,
+                cell: (r: ImportRowResult) => (r.priceFils === undefined ? '' : format.money(r.priceFils)),
+              },
+            ]
+          : []),
         {
           key: 'action',
           header: t('import.outcome'),
