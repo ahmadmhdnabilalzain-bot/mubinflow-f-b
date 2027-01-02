@@ -1148,16 +1148,6 @@ export interface IdentityLoginAttempt {
   at: Generated<string>
 }
 
-export interface IdentityOperatorUser {
-  id: string
-  email: string
-  name: string
-  passwordHash: string
-  totpSecret: string | null
-  disabledAt: string | null
-  createdAt: Generated<string>
-}
-
 export interface IdentityRole {
   id: string
   companyId: string
@@ -1566,6 +1556,28 @@ export interface LedgerSettlement {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+}
+
+export interface OperatorLog {
+  id: string
+  at: string
+  staffId: string | null
+  staffName: string
+  action: string
+  aboutCompanyId: string | null
+  details: DefaultedJson
+}
+
+export interface OperatorStaff {
+  id: string
+  email: string
+  name: string
+  passwordHash: string
+  totpSecret: string | null
+  disabledAt: string | null
+  createdAt: Generated<string>
+  role: Generated<'owner' | 'sales' | 'support'>
+  totpLastStep: number | null
 }
 
 export interface OrderingCheckItem {
@@ -3624,7 +3636,6 @@ export interface DB {
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
   'identity.loginAttempt': IdentityLoginAttempt
-  'identity.operatorUser': IdentityOperatorUser
   'identity.role': IdentityRole
   'identity.userRole': IdentityUserRole
   'inbox.account': InboxAccount
@@ -3650,6 +3661,8 @@ export interface DB {
   'ledger.periodLock': LedgerPeriodLock
   'ledger.recurring': LedgerRecurring
   'ledger.settlement': LedgerSettlement
+  'operator.log': OperatorLog
+  'operator.staff': OperatorStaff
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount

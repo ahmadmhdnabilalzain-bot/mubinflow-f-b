@@ -50,6 +50,16 @@ const commands: Record<string, () => Promise<void>> = {
     if (venues.length)
       say(`These venue servers went on working after the backup. Connect them again: ${venues.join(', ')}`)
   },
+  'operator-owner': async () => {
+    const [email, ...name] = process.argv.slice(3)
+    if (!email?.includes('@') || name.length === 0)
+      throw new Error('Give an email and a name: operator-owner a@b.ae Sara')
+    const { createOperatorOwner } = await import('./operator-account.ts')
+    say(
+      `Sign in at /operator/login with ${email} and this password: ${await createOperatorOwner(config, email, name.join(' '))}`,
+    )
+    say('Change it after signing in. Two-step sign-in is set up at the first sign-in.')
+  },
   seed: async () => {
     await runMigrate()
     const { seedDemo } = await import('./demo/index.ts')

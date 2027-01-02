@@ -124,12 +124,19 @@ async function loadActor(tx: Tx, session: StoredSession): Promise<Actor | null> 
   }
   if (session.kind === 'operator') {
     const operator = await tx
-      .selectFrom('identity.operatorUser')
-      .select('name')
+      .selectFrom('operator.staff')
+      .select(['name', 'role'])
       .where('id', '=', session.subjectId)
       .where('disabledAt', 'is', null)
       .executeTakeFirst()
-    return operator ? { ...base, kind: 'operator', name: operator.name } : null
+    return operator
+      ? {
+          ...base,
+          kind: 'operator',
+          name: operator.name,
+          data: { ...session.data, staffRole: operator.role },
+        }
+      : null
   }
 
   const deviceId = session.kind === 'device' ? session.subjectId : session.deviceId
