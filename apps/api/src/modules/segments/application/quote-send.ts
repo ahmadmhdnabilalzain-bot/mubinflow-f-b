@@ -1,9 +1,10 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import type { CateringDetail, ClientQuote, QuoteLine } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
 import { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
+import { hashToken } from '../../../platform/crypto.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
@@ -136,7 +137,8 @@ export async function sendQuote(
       channel: input.channel,
       recipient,
       language: input.language,
-      linkKey: key,
+      linkHash: hashToken(key),
+      sealedKey: input.channel === 'email' ? await ctx.seal(key) : null,
       messageId,
       at: ctx.now.toISOString(),
       sentBy: ctx.actor.name,
@@ -162,7 +164,7 @@ export async function sendQueuedQuotes(ctx: Ctx): Promise<void> {
       's.branchId',
       's.recipient',
       's.language',
-      's.linkKey',
+      's.sealedKey',
       'e.clientName',
       'e.number',
       'e.id as eventId',
@@ -177,7 +179,8 @@ export async function sendQueuedQuotes(ctx: Ctx): Promise<void> {
   for (const row of due) {
     const c = ctx.inBranch(row.branchId)
     const company = (await getCompany(c)).name
-    const link = linkOf(c, row.id, row.linkKey)
+    const [key = ''] = await ctx.unseal(row.sealedKey ? [row.sealedKey] : [])
+    const link = linkOf(c, row.id, key)
     const ar = row.language === 'ar'
     let problem: string | null = null
     try {
@@ -195,7 +198,7 @@ export async function sendQueuedQuotes(ctx: Ctx): Promise<void> {
     }
     await ctx.tx
       .updateTable('segments.quoteSend')
-      .set({ status: problem ? 'failed' : 'sent', problem })
+      .set({ status: problem ? 'failed' : 'sent', problem, sealedKey: null })
       .where('id', '=', row.id)
       .execute()
     await ctx.live('segments', { id: row.eventId, branchId: row.branchId })
@@ -214,13 +217,12 @@ async function forClient<T>(
     ? await withSystem(ctx.services.db, (tx) =>
         tx
           .selectFrom('segments.quoteSend')
-          .select(['companyId', 'branchId', 'eventId', 'version', 'linkKey'])
+          .select(['companyId', 'branchId', 'eventId', 'version', 'linkHash'])
           .where('id', '=', id)
           .executeTakeFirst(),
       )
     : undefined
-  const [expected, actual] = [Buffer.from(row?.linkKey ?? ''), Buffer.from(key)]
-  if (row?.branchId !== branchId || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+  if (row?.branchId !== branchId || row.linkHash !== hashToken(key)) {
     throw notFound('Quotation')
   }
   const actor = { ...SYSTEM_ACTOR, kind: 'guest' as const, name: 'Client' }

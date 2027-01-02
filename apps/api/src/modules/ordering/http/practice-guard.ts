@@ -24,6 +24,6 @@ export const lookOnlyWhilePractising = (
             return handler(ctx, input)
           },
     )
-  // Guests' own addresses (implement.public and the like) are not a screen of the venue, and stay as they are.
-  return Object.assign(guarded, implement) as Implement
+  // Guests on public pages never practise.
+  return Object.assign(guarded, { public: implement.public }) as Implement
 }

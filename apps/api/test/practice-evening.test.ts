@@ -13,6 +13,7 @@ import { withSystem } from '../src/platform/db.ts'
 import { addPrinter, route, startBridge } from './devices-fixture.ts'
 import { seedTables } from './floor-fixture.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from './harness.ts'
+import { idChecked } from './id-checked.ts'
 import { type SeededMenu, seedMenu } from './menu-fixture.ts'
 import { giveTrn } from './payments-fixture.ts'
 
@@ -117,11 +118,7 @@ describe('a practice evening', () => {
     const order = await trainee.call(orderingApi.openOrder, {
       body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
     })
-    // The mojito has alcohol in it, so the till asks for an ID, as on a real evening.
-    await trainee.call(orderingApi.idCheck, {
-      params: { id: order.id },
-      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
-    })
+    await idChecked(trainee, order.id)
     const sent = await trainee.call(orderingApi.addLines, {
       params: { id: order.id },
       body: {
