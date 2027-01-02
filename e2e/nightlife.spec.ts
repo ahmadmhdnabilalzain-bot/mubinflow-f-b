@@ -124,6 +124,11 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
       branchId,
     })
   }
+  // Closing the till shows what those already inside have not paid.
+  await page.goto('/pos/shift')
+  await expect(page.getByRole('alert')).toContainText(/Cover not paid: AED/)
+  await expectGoodPage(page)
+  await page.goto('/pos/door')
   await pay(checkId, board.unpaid[0]?.amountFils as number)
   await expect(page.getByText('Bills to pay')).toHaveCount(0)
 
@@ -159,6 +164,10 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await t1.getByRole('button', { name: 'Keep this table' }).click()
   await page.getByRole('dialog').getByLabel('Name').fill('Khalid')
   await page.getByRole('dialog').getByRole('button', { name: 'Keep this table' }).click()
+  await t1.getByRole('button', { name: 'Take a deposit' }).click()
+  await page.getByRole('dialog').getByLabel('Deposit', { exact: true }).fill('200')
+  await page.getByRole('dialog').getByRole('button', { name: 'Take a deposit' }).click()
+  await expect(t1).toContainText(/Deposit held: AED\s200\.00/)
   await t1.getByRole('button', { name: 'They have arrived' }).click()
   await expect(page).toHaveURL(/\/pos\/order\//)
   await expect(page.getByRole('meter')).toBeVisible()
@@ -183,6 +192,9 @@ test('a night at a club: planned, the door, the bar, a VIP table, shisha and the
   await start.getByLabel(/18 or older/).check()
   await start.getByRole('button', { name: 'Start session' }).click()
   await expect(page.getByText('Seats used: 3 of 8')).toBeVisible()
+  const pipe = page.locator('[data-session="T2"]')
+  await pipe.getByLabel('Bill').selectOption({ index: 1 })
+  await expect(pipe).toContainText(/shisha not added yet/)
   await page.locator('[data-session="T2"]').getByRole('button', { name: 'Coal brought' }).click()
   await expect(page.locator('[data-session="T2"]')).toContainText('Coal rounds: 1')
   await expectGoodPage(page)

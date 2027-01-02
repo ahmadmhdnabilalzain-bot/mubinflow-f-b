@@ -1,6 +1,7 @@
 import { orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { UnpaidCovers } from '@/features/nightlife/unpaid-covers.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -32,6 +33,7 @@ export default function ShiftPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           {closed && <Closed shift={closed} />}
+          <UnpaidCovers />
           <QueryView query={till}>
             {(data) =>
               data.shift ? (

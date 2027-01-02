@@ -425,7 +425,7 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     .execute()
   const unpaid = await ctx.tx
     .selectFrom('nightlife.doorBill')
-    .select(['checkId', 'name', 'amountFils'])
+    .select(['checkId', 'name', 'amountFils', 'kind'])
     .where('eventId', '=', row.id)
     .where('paidAt', 'is', null)
     .orderBy('createdAt')
@@ -435,7 +435,7 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     businessDay,
     entries: (await listEntries(ctx, row.id)).filter((e) => e.status === 'listed'),
     refused: refused.reduce((s, r) => s + r.people, 0),
-    unpaid,
+    unpaid: unpaid.map(({ kind, ...u }) => ({ ...u, letIn: kind === 'cover' })),
     minAge: event?.minAge ?? null,
   }
 }

@@ -1046,6 +1046,104 @@ describe('the dishes charges are sold as', () => {
   })
 })
 
+describe('what a night must not lose sight of', () => {
+  it('shows covers not paid for people who were let in', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const first = await admit(c.company, id, { people: 3, wristband: 'U1' })
+    const report = () => c.owner.call(nightlifeApi.report, { params: { id } })
+    expect(await report()).toMatchObject({ unpaidCoverFils: 30_000, unpaidCoverPeople: 3 })
+    const bill = await orderOf(c.company, first.checkId as string)
+    await payByCard(c.owner, bill.id, first.checkId as string)
+    await t.drainEvents()
+    expect(await report()).toMatchObject({ unpaidCoverFils: 0, unpaidCoverPeople: 0 })
+  })
+
+  it('ties a VIP deposit to its booking, so the table’s bill offers it first', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const table = c.tables[0] as string
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id },
+      body: { prices: [{ tableId: table, minSpendFils: 100_000, perPerson: false }] },
+    })
+    const booking = await c.owner.call(nightlifeApi.bookTable, {
+      body: { eventId: id, tableId: table, name: 'Khalid', covers: 4 },
+    })
+    const deposit = { paymentId: crypto.randomUUID(), method: 'card' as const, amountFils: 50_000 }
+    await c.owner.call(nightlifeApi.bookingDeposit, { params: { id: booking.id }, body: deposit })
+    // A second tap takes nothing more, and a booking holds one deposit.
+    await c.owner.call(nightlifeApi.bookingDeposit, { params: { id: booking.id }, body: deposit })
+    await expect(
+      c.owner.call(nightlifeApi.bookingDeposit, {
+        params: { id: booking.id },
+        body: { ...deposit, paymentId: crypto.randomUUID() },
+      }),
+    ).rejects.toMatchObject({ code: 'deposit_already' })
+    const row = async () => (await c.owner.call(nightlifeApi.vipBoard, {})).tables[0]?.booking
+    expect(await row()).toMatchObject({ depositFils: 50_000, depositLeftFils: 50_000 })
+
+    const { orderId } = await c.owner.call(nightlifeApi.seatBooking, { params: { id: booking.id } })
+    await idChecked(c.owner, orderId)
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: orderId },
+      body: { lines: [{ menuItemId: c.menu.items.bottle, qty: 1_000 }], send: true },
+    })
+    const order = await c.owner.call(orderingApi.order, { params: { id: orderId } })
+    const checkId = order.checks[0]?.id as string
+    const view = await c.owner.call(paymentsApi.check, { params: { id: checkId } })
+    expect(view.deposits).toMatchObject([{ id: deposit.paymentId, matches: true }])
+    await c.owner.call(paymentsApi.pay, {
+      params: { id: checkId },
+      body: {
+        paymentId: crypto.randomUUID(),
+        method: 'deposit',
+        depositId: deposit.paymentId,
+        amountFils: 50_000,
+        tipFils: 0,
+      },
+    })
+    expect(await row()).toMatchObject({ depositFils: 50_000, depositLeftFils: 0 })
+  })
+
+  it('shows whether a shisha session is on its bill, and says so when it ends unbilled', async () => {
+    const c = await club()
+    await openNight(c)
+    const { orderId } = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Pipe' } })
+    await idChecked(c.owner, orderId)
+    const start = (label: string, more: Record<string, unknown> = {}) =>
+      c.owner.call(nightlifeApi.startShisha, {
+        body: { label, flavour: 'Mint', seats: 1, ageChecked: true, ...more },
+      })
+    const session = async (label: string) =>
+      (await c.owner.call(nightlifeApi.shishaBoard)).sessions.find((s) => s.label === label)
+    const { id } = await start('S1', { orderId })
+    // The second pipe goes out a minute after the first.
+    t.clock.set('2027-01-01T18:01:00Z')
+    const loose = await start('S2')
+    expect(await session('S1')).toMatchObject({ orderId, billing: 'not_billed' })
+    expect(await session('S2')).toMatchObject({ orderId: null, billing: 'no_order' })
+    await c.owner.call(nightlifeApi.shishaOrder, { params: { id: loose.id }, body: { orderId } })
+
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: orderId },
+      body: { lines: [{ menuItemId: c.menu.items.shisha, qty: 1_000 }], send: true },
+    })
+    // One pipe on the bill covers the first session on it, not the second.
+    expect(await session('S1')).toMatchObject({ billing: 'billed' })
+    expect(await session('S2')).toMatchObject({ billing: 'not_billed' })
+
+    await c.owner.call(nightlifeApi.endShisha, { params: { id }, body: {} })
+    await c.owner.call(nightlifeApi.endShisha, { params: { id: loose.id }, body: {} })
+    const notices = await t.as(c.company, (ctx) =>
+      ctx.tx.selectFrom('platform.notification').select(['kind', 'params']).execute(),
+    )
+    expect(notices.filter((n) => n.kind === 'nightlife.shisha_unbilled')).toMatchObject([
+      { params: { name: 'S2' } },
+    ])
+  })
+})
+
 describe('who may see what', () => {
   it('keeps nights to their company and branch, and reports to those who may', async () => {
     const mine = await club()

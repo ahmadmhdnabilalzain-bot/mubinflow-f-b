@@ -4,6 +4,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listTables } from '../../floor/index.ts'
 import { openOrder, orderView } from '../../ordering/index.ts'
+import { openDeposits, takeDeposit } from '../../payments/index.ts'
 import { minimumSpend, remainingSpend, shortfallPrice } from '../domain/rules.ts'
 import { viewEvents } from './events.ts'
 import { creditOnOrder, topUpLines } from './follow.ts'
@@ -63,6 +64,7 @@ export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<V
     if (!price) continue
     const booking = bookings.find((b) => b.tableId === table.id)
     const spentFils = booking ? await spentOn(ctx, booking.orderId) : 0
+    const [held] = booking?.depositPaymentId ? await openDeposits(ctx, booking.depositPaymentId) : []
     tables.push({
       tableId: table.id,
       name: table.name,
@@ -77,6 +79,8 @@ export async function vipBoard(ctx: Ctx, eventId: string | undefined): Promise<V
             promoter: booking.promoterName,
             status: booking.status as 'booked' | 'seated' | 'closed',
             orderId: booking.orderId,
+            depositFils: Number(booking.depositFils),
+            depositLeftFils: held?.leftFils ?? 0,
             minSpendFils: booking.minSpendFils,
             spentFils,
             remainingFils: remainingSpend(booking.minSpendFils, spentFils),
@@ -184,6 +188,44 @@ async function lockBooking(ctx: Ctx, id: string) {
     .executeTakeFirst()
   if (!row) throw notFound('Booking')
   return row
+}
+
+export async function takeBookingDeposit(
+  ctx: Ctx,
+  id: string,
+  input: { paymentId: string; method: 'cash' | 'card' | 'bank_transfer'; amountFils: number },
+): Promise<void> {
+  ctx.require('payments.take')
+  const booking = await lockBooking(ctx, id)
+  if (booking.depositPaymentId === input.paymentId) return
+  if (booking.status !== 'booked' && booking.status !== 'seated') {
+    throw conflict('booking_over', 'This booking is over')
+  }
+  if (booking.depositPaymentId) throw conflict('deposit_already', 'This booking already has a deposit')
+  const table = (await listTables(ctx)).find((t) => t.id === booking.tableId)
+  await takeDeposit(ctx, {
+    ...input,
+    detail: `VIP ${table?.name ?? ''} ${booking.name}`.slice(0, 120),
+    // The booking is what the deposit is for: see the module's index.
+    reservationId: booking.id,
+  })
+  await ctx.tx
+    .updateTable('nightlife.vipBooking')
+    .set({ depositPaymentId: input.paymentId, depositFils: input.amountFils })
+    .where('id', '=', id)
+    .execute()
+  await ctx.live('nightlife', { id: booking.eventId })
+}
+
+/** The bookings a table's bill belongs to: their deposits are offered on it. */
+export async function bookingsOfOrder(ctx: Ctx, orderId: string): Promise<string[]> {
+  const rows = await ctx.tx
+    .selectFrom('nightlife.vipBooking')
+    .select('id')
+    .where('orderId', '=', orderId)
+    .where('branchId', '=', ctx.branch)
+    .execute()
+  return rows.map((r) => r.id)
 }
 
 export async function seatBooking(ctx: Ctx, id: string): Promise<string> {

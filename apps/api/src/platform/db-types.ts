@@ -2445,6 +2445,8 @@ export interface NightlifeVipBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositPaymentId: string | null
+  depositFils: Generated<number>
 }
 
 export interface NightlifeWalkOutDebt {
