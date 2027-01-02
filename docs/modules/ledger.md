@@ -16,6 +16,13 @@
 - A change of the tax number mid-agreement: months still to come share what the cheques really leave, so nothing stays "paid in advance".
 - Loans: interest is a twelfth of the yearly rate on what is owed. What the bank really charged can be typed over it.
 
+## Bank statement
+
+- Statements are imported as files. There is no live feed from the bank: that needs an account with a licensed open-finance provider, which this product does not have.
+- Card and delivery-app payouts are recorded in their own modules (`payments`, `channels`); the books post them to the bank, and the statement line is matched to that entry. Where the line names the company that paid, its payout is suggested first. Incoming money that fits nothing, while payouts are still on the way, points to the two payout pages.
+- One statement line matches one entry. A deposit that covers two separately recorded payouts cannot be matched to both.
+- A matched expense is cancelled only on confirmation, which opens the match.
+
 ## Customers who pay later
 
 - `ledger.house_account` and its charges, receipts and allocations. Payments calls `chargeHouseAccount` in the transaction that takes the money, under a lock, so the limit holds with two tills.

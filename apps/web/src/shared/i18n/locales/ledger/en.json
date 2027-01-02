@@ -716,5 +716,8 @@
   "year.now": "Today the books have {amount} for this year.",
   "year.changes": "Changed after closing",
   "year.change_by": "{who}, {when}",
-  "year.change_system": "The system or a venue’s server"
+  "year.change_system": "The system or a venue’s server",
+  "bank.maybe_payout": "Is this a payout? Record it first, then match it here.",
+  "bank.payout_card": "Card payouts",
+  "bank.payout_app": "Delivery app payouts"
 }

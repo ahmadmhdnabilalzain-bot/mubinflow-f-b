@@ -310,6 +310,8 @@ export const BankLine = BankRow.extend({
   reference: z.string().nullable(),
   matched: z.boolean(),
   suggestions: z.array(Suggestion),
+  /** Money that came in and fits nothing in the books, while a card company or delivery app still owes money. */
+  maybePayout: z.boolean(),
 })
 export type BankLine = z.infer<typeof BankLine>
 

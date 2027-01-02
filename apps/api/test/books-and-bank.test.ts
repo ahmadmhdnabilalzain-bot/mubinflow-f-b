@@ -60,3 +60,67 @@ it('has an account for costs that are owed before their bill comes', async () =>
   const { accounts } = await ready()
   expect(accounts.find((a) => a.key === 'accruals')).toMatchObject({ code: '2030', type: 'liability' })
 })
+
+it('puts the payout of the company the statement names first', async () => {
+  const company = await ready()
+  const paid = (provider: string) =>
+    t.as(company, (ctx) =>
+      ctx.emit('payments.settled', {
+        settlementId: crypto.randomUUID(),
+        provider,
+        date: '2027-01-01',
+        grossFils: 10_000,
+        feeFils: 200,
+        feeVatFils: 0,
+        netFils: 9_800,
+        paymentIds: [],
+        method: 'card',
+      }),
+    )
+  await paid('Magnati')
+  await paid('Telr')
+  await paid('Network')
+  await t.drainEvents()
+  await company.owner.call(ledgerApi.importBank, {
+    body: { rows: [{ date: '2027-01-02', description: 'TRF TELR SETTLEMENT', amountFils: 9_800 }] },
+  })
+  const line = (await company.owner.call(ledgerApi.bank)).lines[0]
+  expect(line?.suggestions[0]?.memo).toMatchObject({ provider: 'Telr' })
+})
+
+it('points to the payout that still has to be recorded when money comes in that the books do not know', async () => {
+  const company = await ready()
+  await company.owner.call(ledgerApi.importBank, {
+    body: {
+      rows: [
+        { date: '2027-01-02', description: 'CARD SETTLEMENT', amountFils: 9_800 },
+        { date: '2027-01-02', description: 'Charges', amountFils: -100 },
+      ],
+    },
+  })
+  const waiting = async () =>
+    (await company.owner.call(ledgerApi.bank)).lines.map((l) => [l.amountFils, l.maybePayout])
+  // No card money is on its way: nothing to point to.
+  expect(await waiting()).toEqual(expect.arrayContaining([[9_800, false]]))
+  await t.as(company, (ctx) =>
+    ctx.emit('payments.captured', {
+      paymentId: crypto.randomUUID(),
+      purpose: 'check',
+      referenceId: crypto.randomUUID(),
+      method: 'card',
+      amountFils: 10_000,
+      tipFils: 0,
+      guestId: null,
+      staffId: null,
+      shiftId: null,
+      businessDay: '2027-01-01',
+    }),
+  )
+  await t.drainEvents()
+  expect(await waiting()).toEqual(
+    expect.arrayContaining([
+      [9_800, true],
+      [-100, false],
+    ]),
+  )
+})

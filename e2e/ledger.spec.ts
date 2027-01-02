@@ -64,6 +64,8 @@ test('a bank statement is imported and matched, rent is added and cash flow warn
     .setInputFiles({ name: 'statement.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   await page.getByRole('button', { name: 'Add 1 line' }).click()
   await expect(page.getByText('Bank charges')).toBeVisible()
+  // Money going out is never taken for a payout.
+  await expect(page.getByText(/Is this a payout/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Record it' }).click()
   await page.getByLabel('What was it paid for?').selectOption({ label: 'Card and payment fees' })
   await page.getByRole('button', { name: 'Record and match' }).click()

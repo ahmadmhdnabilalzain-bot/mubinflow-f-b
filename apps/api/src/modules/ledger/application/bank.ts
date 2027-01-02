@@ -70,7 +70,8 @@ export async function bank(ctx: Ctx): Promise<Bank> {
         memoKey: m.memoKey,
         memo: m.memo as Suggestion['memo'],
         amountFils: m.debitFils - m.creditFils,
-        hint: null as string | null,
+        // A statement usually names who paid: their payout comes first among equal amounts.
+        hint: typeof m.memo === 'object' && m.memo && 'provider' in m.memo ? String(m.memo.provider) : null,
       })),
     ...cheques.map((c) => ({
       kind: 'cheque' as const,
@@ -84,18 +85,23 @@ export async function bank(ctx: Ctx): Promise<Bank> {
   ]
   const booksFils = movements.reduce((s, m) => s + m.debitFils - m.creditFils, 0)
   const since = lines.at(-1)?.date
+  const onTheWay = (await onTheWayFils(ctx)) > 0
   // A cancelled entry and its reversal cancel out: neither will ever show on a statement.
   const alone = movements.filter((m) => !m.bankLineId && since && m.date >= since)
   return {
-    lines: lines.map((l) => ({
-      id: l.id,
-      date: l.date,
-      description: l.description,
-      reference: l.reference,
-      amountFils: l.amountFils,
-      matched: !!l.matchedLineId,
-      suggestions: l.matchedLineId ? [] : suggest(l, candidates).map(({ hint: _, ...s }) => s),
-    })),
+    lines: lines.map((l) => {
+      const suggestions = l.matchedLineId ? [] : suggest(l, candidates).map(({ hint: _, ...s }) => s)
+      return {
+        id: l.id,
+        date: l.date,
+        description: l.description,
+        reference: l.reference,
+        amountFils: l.amountFils,
+        matched: !!l.matchedLineId,
+        suggestions,
+        maybePayout: onTheWay && !l.matchedLineId && l.amountFils > 0 && suggestions.length === 0,
+      }
+    }),
     booksFils,
     notOnStatementFils: alone.reduce((s, m) => s + m.debitFils - m.creditFils, 0),
     notOnStatement: alone
@@ -109,6 +115,17 @@ export async function bank(ctx: Ctx): Promise<Bank> {
       })),
     notInBooksFils: lines.filter((l) => !l.matchedLineId).reduce((s, l) => s + l.amountFils, 0),
   }
+}
+
+/** Card, online and delivery-app money that is taken and not yet paid out. */
+async function onTheWayFils(ctx: Ctx): Promise<number> {
+  const ids = await accountIds(ctx)
+  const { fils } = await ctx.tx
+    .selectFrom('ledger.line')
+    .select((eb) => eb.fn.sum<string>(eb('debitFils', '-', eb.ref('creditFils'))).as('fils'))
+    .where('accountId', 'in', [ids.card_clearing, ids.online_clearing, ids.aggregator_receivable])
+    .executeTakeFirstOrThrow()
+  return Number(fils ?? 0)
 }
 
 async function lockedLine(ctx: Ctx, id: string) {

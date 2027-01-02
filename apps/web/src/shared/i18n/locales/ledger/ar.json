@@ -735,5 +735,8 @@
   "year.now": "الدفاتر اليوم تُظهر {amount} لهذه السنة.",
   "year.changes": "تغيّر بعد الإقفال",
   "year.change_by": "{who}، {when}",
-  "year.change_system": "النظام أو خادم أحد الفروع"
+  "year.change_system": "النظام أو خادم أحد الفروع",
+  "bank.maybe_payout": "هل هذه دفعة تحويل؟ سجّلها أولاً ثم طابقها هنا.",
+  "bank.payout_card": "تحويلات البطاقات",
+  "bank.payout_app": "تحويلات تطبيقات التوصيل"
 }

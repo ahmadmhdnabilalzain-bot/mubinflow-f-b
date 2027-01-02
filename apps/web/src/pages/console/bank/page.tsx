@@ -1,6 +1,7 @@
 import { type Account, type Bank, type BankLine, ledgerApi } from '@mubinflow/contracts'
 import { Upload } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { bankRows, guessColumns, type Mapping } from '@/features/ledger/bank-file'
 import { useMemoText } from '@/features/ledger/common'
@@ -230,6 +231,18 @@ function Line({ line, memo }: { line: BankLine; memo: ReturnType<typeof useMemoT
           </>
         )}
       </div>
+      {line.maybePayout && (
+        <p className="text-sm text-ink-soft" data-no-print>
+          {t('bank.maybe_payout')}{' '}
+          <Link className="underline" to="/money/payouts">
+            {t('bank.payout_card')}
+          </Link>
+          {' · '}
+          <Link className="underline" to="/delivery-apps">
+            {t('bank.payout_app')}
+          </Link>
+        </p>
+      )}
       {recording && <Record line={line} onClose={() => setRecording(false)} />}
     </li>
   )
