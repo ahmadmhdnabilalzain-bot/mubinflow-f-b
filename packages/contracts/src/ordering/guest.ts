@@ -161,6 +161,8 @@ export const GuestItem = z.object({
   /** No VAT is charged on it, so that the basket can name the sum the bill will ask. */
   noVat: z.boolean(),
   imageFileId: Id.nullable(),
+  /** Shown with the picture when its licence asks for it. */
+  pictureCredit: z.string().nullable(),
   allergens: z.array(Allergen),
   diets: z.array(Diet),
   containsAlcohol: z.boolean(),

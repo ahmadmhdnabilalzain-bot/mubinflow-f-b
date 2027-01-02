@@ -258,5 +258,7 @@
   "error.location_needed": "Press “Use my location”, so that we can see we reach you.",
   "error.outside_area": "You are outside this delivery area.",
   "kiosk.counter": "You pay at the counter.",
-  "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid."
+  "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid.",
+  "photos": "Photos",
+  "photo_by": "Photo: {credit}"
 }
