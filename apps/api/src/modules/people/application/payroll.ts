@@ -358,11 +358,14 @@ export async function preparePayroll(ctx: Ctx, month: string): Promise<Payroll> 
   }
 
   // Hours of a locked month that arrived since, branch by branch. They count in this month's sharing.
+  // A branch without a pool this month keeps its late hours for a later one.
+  const pooledNow = await pooledBranches(ctx, month, settings)
   const lateShares = new Map<string, Record<string, number>>()
   const carried = new Map<string, Record<string, number>>()
   for (const closed of earlier) {
     for (const line of closed.lines) {
-      const known = line.branchMinutes as Record<string, number>
+      const known = line.branchMinutes as Record<string, number> | null
+      if (!known) continue
       const now = minutesByBranch(
         closed.facts.work.filter((w) => w.staffId === line.staffId),
         closed.month,
@@ -370,6 +373,7 @@ export async function preparePayroll(ctx: Ctx, month: string): Promise<Payroll> 
       const done = settled.filter((c) => c.month === closed.month && c.staffId === line.staffId)
       const byBranch: Record<string, number> = {}
       for (const branch of closed.pooled) {
+        if (!pooledNow.has(branch)) continue
         const before = (known[branch] ?? 0) + done.reduce((sum, c) => sum + (c.byBranch?.[branch] ?? 0), 0)
         const minutes = (now[branch] ?? 0) - before
         if (minutes !== 0) byBranch[branch] = minutes

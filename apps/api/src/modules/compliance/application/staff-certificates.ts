@@ -15,6 +15,9 @@ import { today } from './shared.ts'
 /** Who a record from the staff file says it came from. It is also how such a record is recognised. */
 const FROM_STAFF_FILE = 'Staff file · ملف الموظف'
 
+/** Why the product itself set an entry aside. Only this reason is undone by itself. */
+const NOT_ON_FILE = 'Not in the staff files under this name'
+
 /** Rules each course satisfies. Which of them a branch has depends on its emirate. */
 const COURSE_RULES: Record<string, string[]> = {
   basic_food_safety: ['basic_training_dxb', 'efst_auh', 'ghp_shj'],
@@ -104,6 +107,19 @@ async function addRecord(
   }
 }
 
+/** Two courses may satisfy one rule: only the one that lasts longest counts for a person. */
+function longestPerRule(certificates: readonly StaffCertificate[]): [string, StaffCertificate][] {
+  const best = new Map<string, [string, StaffCertificate]>()
+  for (const c of certificates) {
+    for (const key of rulesOf(c)) {
+      const id = `${key}/${c.name}`
+      const held = best.get(id)?.[1]
+      if (!held || (c.expiresOn ?? '9999') > (held.expiresOn ?? '9999')) best.set(id, [key, c])
+    }
+  }
+  return [...best.values()]
+}
+
 /** A newer certificate replaces what is there. A correction only replaces what came from the staff file. */
 async function note(ctx: Ctx, branchId: string, item: Item, rule: Requirement, c: StaffCertificate) {
   // A paper that runs out needs its end date.
@@ -142,13 +158,21 @@ export async function followStaffCertificates(ctx: Ctx, branchId: string): Promi
     const rule = requirement(key)
     if (rule && wanted.has(key) && rule.holder === 'branch') inCharge.push(rule)
   }
-  for (const c of certificates.current) {
-    for (const key of rulesOf(c)) {
-      const rule = requirement(key)
-      if (!rule || !wanted.has(key) || rule.holder !== 'staff') continue
-      const item = await ensureItem(ctx, branchId, items, rule, c.name)
-      changed = (await note(ctx, branchId, item, rule, c)) || changed
+  for (const [key, c] of longestPerRule(certificates.current)) {
+    const rule = requirement(key)
+    if (!rule || !wanted.has(key) || rule.holder !== 'staff') continue
+    const item = await ensureItem(ctx, branchId, items, rule, c.name)
+    // Back in the branch, or back under the old name.
+    if (item.dismissedReason === NOT_ON_FILE) {
+      await ctx.tx
+        .updateTable('compliance.item')
+        .set({ dismissedReason: null })
+        .where('id', '=', item.id)
+        .execute()
+      item.dismissedReason = null
+      changed = true
     }
+    changed = (await note(ctx, branchId, item, rule, c)) || changed
   }
   for (const rule of inCharge) {
     const certified = certificates.current
@@ -179,7 +203,7 @@ export async function followStaffCertificates(ctx: Ctx, branchId: string): Promi
     if (!working.has(item.holderName)) {
       await ctx.tx
         .updateTable('compliance.item')
-        .set({ dismissedReason: 'Not in the staff files under this name' })
+        .set({ dismissedReason: NOT_ON_FILE })
         .where('id', '=', item.id)
         .execute()
     } else if ((latest.expiresOn ?? '9999') >= today(ctx)) {

@@ -1,7 +1,7 @@
-import { complianceApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
+import { complianceApi, identityApi, peopleApi, type StaffInput } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
+import { Client, createTestApp, type TestApp, type TestCompany } from './harness.ts'
 
 /** A certificate typed once in the staff file, followed to the branch's inspection list and back out again. */
 
@@ -111,6 +111,54 @@ it('puts health cards and training on the branch list without typing them again'
   expect((await items('pic_dxb'))[0]).toMatchObject({ state: 'expired' })
   const huds = (await items('basic_training_dxb')).find((i) => i.holderName === 'Huda')
   expect(huds?.dismissedReason).toBe('Not in the staff files under this name')
+})
+
+it('takes the longest of two courses for one rule, corrects a date and brings an entry back', async () => {
+  const branch = await company.owner.call(identityApi.createBranch, {
+    body: { name: 'Sharjah', emirate: 'SHJ', venueTypes: ['cafe'] },
+  })
+  await t.drainEvents()
+  const shj = new Client(t.app, { token: company.owner.token, branchId: branch.id })
+  const mine = async () =>
+    (await shj.call(complianceApi.overview)).items.filter((i) => i.holderName === 'Salma')
+  const salma = newId()
+  const save = async (branchId: string) => {
+    t.clock.advance({ minutes: 5 })
+    await company.owner.call(peopleApi.saveStaff, {
+      params: { id: salma },
+      body: {
+        name: 'Salma',
+        job: 'cook',
+        homeBranchId: branchId,
+        branchIds: [branchId],
+        startDate: '2026-01-01',
+      } as StaffInput,
+    })
+    await t.drainEvents()
+  }
+  await save(branch.id)
+  const course = async (kind: 'good_hygiene' | 'basic_food_safety', expiresOn: string) => {
+    t.clock.advance({ minutes: 5 })
+    await company.owner.call(peopleApi.recordTraining, {
+      body: { course: kind, completedOn: '2027-01-15', expiresOn, staffIds: [salma] },
+    })
+    await t.drainEvents()
+  }
+  await course('good_hygiene', '2029-01-15')
+  await course('basic_food_safety', '2027-06-01')
+  expect(await mine()).toMatchObject([{ ruleKey: 'ghp_shj', expiresOn: '2029-01-15' }])
+
+  // The same course recorded again puts its date right and stays one record.
+  await course('good_hygiene', '2030-01-15')
+  expect(await mine()).toMatchObject([{ expiresOn: '2030-01-15' }])
+  const training = await company.owner.call(peopleApi.trainingOverview)
+  expect(training.staff.find((s) => s.id === salma)?.trainings).toHaveLength(2)
+
+  // Moved away and back: the entry is set aside and then returns.
+  await save(company.branchId)
+  expect((await mine())[0]?.dismissedReason).toBeTruthy()
+  await save(branch.id)
+  expect((await mine())[0]).toMatchObject({ dismissedReason: null, expiresOn: '2030-01-15' })
 })
 
 it('keeps the training page to the people who may see the team', async () => {

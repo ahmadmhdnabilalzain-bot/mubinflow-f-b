@@ -64,10 +64,11 @@ export async function overview(ctx: Ctx): Promise<TrainingOverview> {
 
 export async function record(ctx: Ctx, input: TrainingInput) {
   if (input.completedOn > localDate(ctx.now)) throw invalid('date_ahead', 'This date has not come yet')
-  const staffIds = [...new Set(input.staffIds)]
+  // Sorted, so that two people saving at once cannot wait for each other.
+  const staffIds = [...new Set(input.staffIds)].sort()
   for (const staffId of staffIds) {
     const person = await requireStaff(ctx, staffId, 'people.manage_staff')
-    // Recorded twice, such as by a double click, is one record.
+    await ctx.lock(`people.staff:${staffId}`)
     const same = await ctx.tx
       .selectFrom('people.document')
       .select('id')
@@ -77,7 +78,20 @@ export async function record(ctx: Ctx, input: TrainingInput) {
       .where('issuedOn', '=', input.completedOn)
       .where('removedAt', 'is', null)
       .executeTakeFirst()
-    if (same) continue
+    // Recorded again, such as by a double click or to put a date right: it stays one record.
+    if (same) {
+      await ctx.tx
+        .updateTable('people.document')
+        .set({ expiresOn: input.expiresOn, ...(input.provider ? { provider: input.provider } : {}) })
+        .where('id', '=', same.id)
+        .execute()
+      await ctx.audit('people.training_recorded', {
+        entity: 'staff',
+        entityId: staffId,
+        details: { name: person.name, course: input.course },
+      })
+      continue
+    }
     await ctx.tx
       .insertInto('people.document')
       .values({
