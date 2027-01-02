@@ -33,7 +33,12 @@ it('names the brand on the kitchen ticket and keeps each brand’s sales apart',
   for (const sale of [own, other]) {
     await co.owner.call(paymentsApi.pay, {
       params: { id: sale.checkId },
-      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: sale.totalFils, tenderedFils: sale.totalFils },
+      body: {
+        paymentId: crypto.randomUUID(),
+        method: 'cash',
+        amountFils: sale.totalFils,
+        tenderedFils: sale.totalFils,
+      },
     })
   }
   await t.drainEvents()
