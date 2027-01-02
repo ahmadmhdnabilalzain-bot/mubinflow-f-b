@@ -55,8 +55,12 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     .filter((d) => d.matches || d.detail !== null)
     .sort((a, b) => Number(b.matches) - Number(a.matches))
     .slice(0, 20)
+  const held = check.guestId ? await listValue(ctx, check.guestId) : []
+  const passes = held
+    .filter((a) => a.kind === 'pass' && a.balance > 0)
+    .map((a) => ({ accountId: a.id, usesLeft: a.balance, label: a.label }))
   const credit = check.guestId
-    ? (await listValue(ctx, check.guestId))
+    ? held
         .filter((a) => a.kind === 'store_credit' && a.balance > 0)
         .map((a) => ({ accountId: a.id, balanceFils: a.balance, label: a.label }))
     : []
@@ -86,6 +90,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     })),
     pending,
     deposits,
+    passes,
     credit,
     loyalty: loyalty && {
       points: loyalty.points,

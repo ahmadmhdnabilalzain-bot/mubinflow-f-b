@@ -194,7 +194,8 @@ async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | n
   const { code } = await issue(
     ctx,
     {
-      kind: source.method as 'gift_card' | 'store_credit',
+      // Part of what a pass paid cannot go back as uses: it goes back as money on a card.
+      kind: source.method === 'pass' ? 'gift_card' : (source.method as 'gift_card' | 'store_credit'),
       amount: whole,
       paidFils: whole,
       guestId: account.guestId,

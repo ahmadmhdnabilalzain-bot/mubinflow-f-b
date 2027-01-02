@@ -356,5 +356,17 @@
   "cards.give_back": "Give back",
   "cards.give_back_note": "What is still on the card is taken off and returned the way it was paid.",
   "cards.none": "No cards sold yet",
-  "cards.none_hint": "Sell the first one above. The money goes into your shift."
+  "cards.none_hint": "Sell the first one above. The money goes into your shift.",
+  "method.pass": "Prepaid pass",
+  "errors.pass_item_missing": "Nothing on this bill is covered by the pass",
+  "errors.pass_before_split": "Use the pass before splitting the bill",
+  "errors.uses_needed": "Say how many times it can be used",
+  "cards.kind.pass": "Prepaid pass",
+  "cards.price": "Price",
+  "cards.uses": "Number of uses",
+  "cards.items": "Items the pass pays for",
+  "pay.use_pass": "Use {name} ({count} left)",
+  "pay.use_code": "Use this pass",
+  "pay.pass_used": "{count} used from the pass",
+  "pay.pass_code": "Pass code"
 }

@@ -282,5 +282,6 @@
   "vat.late_included": "{count} documents from a period already filed are included here.",
   "vat.arrived_after": "{count} documents dated in this period arrived after it was filed. They are in the next return.",
   "buyer.emirate": "Emirate of the company",
-  "buyer.emirate_none": "Not known"
+  "buyer.emirate_none": "Not known",
+  "doc.method_pass": "Prepaid pass"
 }

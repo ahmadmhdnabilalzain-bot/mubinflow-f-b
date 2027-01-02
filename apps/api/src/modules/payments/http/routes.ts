@@ -6,6 +6,7 @@ import { activeAccount, gatewaySettings, saveGateway } from '../application/acco
 import { cardResult, sendToTerminal, startCard } from '../application/card.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
 import { printed, receipt, sales } from '../application/receipts.ts'
@@ -45,6 +46,7 @@ export function paymentsRoutes(implement: Implement): void {
 
   implement(api.check, (ctx, { params }) => payView(ctx, params.id))
   implement(api.pay, (ctx, { params, body }) => takePayment(ctx, params.id, body))
+  implement(api.usePass, (ctx, { params, body }) => usePass(ctx, params.id, body))
   implement(api.startCard, (ctx, { params, body }) => startCard(ctx, params.id, body))
   implement(api.sendToTerminal, (ctx, { params }) => sendToTerminal(ctx, params.id))
   implement(api.cardResult, (ctx, { params, body }) => cardResult(ctx, params.id, body.result, body.detail))

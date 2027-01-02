@@ -198,7 +198,7 @@ export async function cancelValue(
 
 export async function balance(ctx: Ctx, by: { code: string } | { accountId: string }) {
   const account = await lockedAccount(ctx, by)
-  const { balance: left } = await totals(ctx, account.id)
+  const { balance: left, owedFils } = await totals(ctx, account.id)
   const expired = account.expiresOn !== null && account.expiresOn < localDate(ctx.now)
   return {
     accountId: account.id,
@@ -209,6 +209,8 @@ export async function balance(ctx: Ctx, by: { code: string } | { accountId: stri
     expiresOn: account.expiresOn,
     expired,
     balance: expired ? 0 : left,
+    /** What is still owed on it: for a pass, what the uses left were paid for. */
+    owedFils: expired ? 0 : owedFils,
   }
 }
 
@@ -218,7 +220,12 @@ export async function balance(ctx: Ctx, by: { code: string } | { accountId: stri
  */
 export async function spend(
   ctx: Ctx,
-  input: ({ code: string } | { accountId: string }) & { amount: number; sourceId: string },
+  input: ({ code: string } | { accountId: string }) & {
+    amount: number
+    sourceId: string
+    /** For a pass used on something cheaper than a use was sold for: only this much stops being owed. */
+    valueFils?: number
+  },
 ): Promise<{ accountId: string; balance: number; valueFils: number }> {
   const account = await lockedAccount(ctx, input)
   const sourceKey = `spend:${input.sourceId}:${account.id}`
@@ -236,8 +243,18 @@ export async function spend(
   if (input.amount > before.balance) {
     throw invalid('balance_too_low', 'There is not enough left on it', { balance: before.balance })
   }
-  const valueFils = Math.round((before.owedFils * input.amount) / before.balance)
+  const share = Math.round((before.owedFils * input.amount) / before.balance)
+  const valueFils = Math.min(input.valueFils ?? share, share)
   await addValue(ctx, account, { kind: 'spend', amount: -input.amount, valueFils: -valueFils, sourceKey })
+  // The last use of a pass: what it was paid for and never bought is not owed for ever.
+  if (input.amount === before.balance && before.owedFils > valueFils) {
+    await addValue(ctx, account, {
+      kind: 'expire',
+      amount: 0,
+      valueFils: valueFils - before.owedFils,
+      sourceKey: `remainder:${input.sourceId}:${account.id}`,
+    })
+  }
   return { accountId: account.id, balance: before.balance - input.amount, valueFils }
 }
 

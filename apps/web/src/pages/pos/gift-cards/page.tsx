@@ -1,6 +1,7 @@
 import { paymentsApi, type ValueSale } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { useState } from 'react'
+import { ItemChoice } from '@/features/guests/item-choice'
 import { GuestSearch } from '@/features/guests/parts'
 import { openCashDrawer } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -21,7 +22,7 @@ import {
 
 const REFRESH = [paymentsApi.valueSales, paymentsApi.till]
 const METHODS = ['cash', 'card', 'bank_transfer'] as const
-const KINDS = ['gift_card', 'store_credit'] as const
+const KINDS = ['gift_card', 'store_credit', 'pass'] as const
 
 /** Sells gift cards and paid credit: the money first, then the code for the buyer. */
 export default function GiftCardsPage() {
@@ -85,6 +86,8 @@ function Sell() {
   const [method, setMethod] = useState<(typeof METHODS)[number]>('cash')
   const [guest, setGuest] = useState<{ id: string; name: string } | null>(null)
   const [expiresOn, setExpiresOn] = useState('')
+  const [uses, setUses] = useState('10')
+  const [items, setItems] = useState<string[]>([])
   const [paymentId, setPaymentId] = useState(newId)
   const sell = useAction(paymentsApi.sellValue, {
     refreshes: REFRESH,
@@ -96,10 +99,12 @@ function Sell() {
     setAmount(null)
     setGuest(null)
     setExpiresOn('')
+    setItems([])
     setPaymentId(newId())
     sell.reset()
   }
   const needsGuest = kind === 'store_credit' && !guest
+  const passUnfinished = kind === 'pass' && (Number(uses) < 1 || items.length === 0)
   return (
     <>
       <form
@@ -115,6 +120,7 @@ function Sell() {
                 method,
                 guestId: guest?.id ?? null,
                 expiresOn: expiresOn || null,
+                ...(kind === 'pass' ? { uses: Number(uses), menuItemIds: items } : {}),
               },
             },
             { onError: (e) => toast('error', errorText(e)) },
@@ -128,7 +134,23 @@ function Sell() {
           onChange={(e) => setKind(e.target.value as typeof kind)}
           options={KINDS.map((k) => ({ value: k, label: t(`cards.kind.${k}`) }))}
         />
-        <MoneyField label={t('drawer.amount')} value={amount} onChange={setAmount} />
+        <MoneyField
+          label={t(kind === 'pass' ? 'cards.price' : 'drawer.amount')}
+          value={amount}
+          onChange={setAmount}
+        />
+        {kind === 'pass' && (
+          <>
+            <TextField
+              label={t('cards.uses')}
+              inputMode="numeric"
+              dir="ltr"
+              value={uses}
+              onChange={(e) => setUses(e.target.value.replace(/\D/g, ''))}
+            />
+            <ItemChoice label={t('cards.items')} value={items} onChange={setItems} />
+          </>
+        )}
         <SelectField
           label={t('deposit.method')}
           value={method}
@@ -154,7 +176,12 @@ function Sell() {
           value={expiresOn}
           onChange={(e) => setExpiresOn(e.target.value)}
         />
-        <Button type="submit" size="lg" busy={sell.isPending} disabled={!amount || needsGuest}>
+        <Button
+          type="submit"
+          size="lg"
+          busy={sell.isPending}
+          disabled={!amount || needsGuest || passUnfinished}
+        >
           {t('cards.take', { amount: format.money(amount ?? 0) })}
         </Button>
       </form>

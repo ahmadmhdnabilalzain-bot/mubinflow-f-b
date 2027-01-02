@@ -214,6 +214,8 @@ export const PayView = z.object({
   payments: z.array(CheckPayment),
   pending: z.array(Attempt),
   deposits: z.array(Deposit),
+  /** Passes of the guest on the bill that cover something on it. */
+  passes: z.array(z.object({ accountId: Id, usesLeft: z.int(), label: z.string().nullable() })),
   /** Store credit of the guest on the bill. */
   credit: z.array(z.object({ accountId: Id, balanceFils: z.int(), label: z.string().nullable() })),
   loyalty: z
@@ -227,6 +229,23 @@ export const PayView = z.object({
   invoiceNumber: z.string().nullable(),
 })
 export type PayView = z.infer<typeof PayView>
+
+export const UsePass = z.object({
+  /** Made by the till, once for each use: sent again, nothing more is used. */
+  paymentId: Id,
+  code: z.string().trim().max(40).nullish(),
+  /** One of the guest's passes, as offered on the pay screen. */
+  accountId: Id.nullish(),
+})
+
+export const PassResult = z.object({
+  uses: z.int(),
+  /** What the pass paid of the bill. */
+  paidFils: z.int(),
+  openFils: z.int(),
+  invoiceId: Id.nullable(),
+})
+export type PassResult = z.infer<typeof PassResult>
 
 export const TakePayment = z.object({
   /** Made by the till, once for each payment: sent again, the money is not taken again. */
@@ -273,8 +292,12 @@ export const AttemptResult = z.object({
 export const SellValueInput = z.object({
   /** Made by the till, once for each sale: sent again, no money is taken and the same code is shown. */
   paymentId: Id,
-  kind: z.enum(['gift_card', 'store_credit']),
-  /** What is paid, which is also what is on it. */
+  /** A pass needs a manager: it sets a price for the uses. */
+  kind: z.enum(['gift_card', 'store_credit', 'pass']),
+  /** For a pass: how many times it can be used, and on what. */
+  uses: z.int().min(1).max(1000).nullish(),
+  menuItemIds: z.array(Id).max(200).default([]),
+  /** What is paid. For a card or credit, also what is on it. */
   amountFils: Fils.min(100),
   method: z.enum(['cash', 'card', 'bank_transfer']),
   guestId: Id.nullish(),
@@ -299,7 +322,7 @@ export const ValueSale = z.object({
   amountFils: z.int(),
   /** What is still on it and can be given back. */
   leftFils: z.int(),
-  kind: z.enum(['gift_card', 'store_credit']),
+  kind: z.enum(['gift_card', 'store_credit', 'pass']),
   codeEnd: z.string(),
   guestName: z.string().nullable(),
   by: z.string().nullable(),
@@ -482,6 +505,16 @@ export const paymentsApi = {
     params: IdParams,
     body: TakePayment,
     response: PayResult,
+  }),
+  usePass: endpoint({
+    method: 'POST',
+    path: '/payments/checks/:id/pass',
+    summary: 'Use a prepaid pass for what it covers on a bill',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: UsePass,
+    response: PassResult,
   }),
   startCard: endpoint({
     method: 'POST',

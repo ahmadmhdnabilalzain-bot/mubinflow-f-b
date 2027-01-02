@@ -500,5 +500,6 @@
   "desk.pause_online": "Pause online orders",
   "desk.resume_online": "Take online orders again",
   "errors.mobile_needed": "Enter a mobile number.",
-  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed."
+  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed.",
+  "method.pass": "Prepaid pass"
 }

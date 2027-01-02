@@ -124,6 +124,32 @@ test('a cashier sells a gift card into the shift and the code opens it', async (
   await expect(page.getByRole('list', { name: 'Sold lately' })).toContainText(/150\.00\sleft/)
 })
 
+test('a pass is sold and used on a bill at the till', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos/shift')
+  await page.getByLabel('Cash in the drawer to start with').fill('200')
+  await button(page, 'Open shift').click()
+  await expect(page.getByRole('heading', { name: /Shift 1/ })).toBeVisible()
+
+  await page.goto('/pos/gift-cards')
+  await page.getByLabel('What is sold').selectOption('pass')
+  await page.getByLabel('Price').fill('60')
+  await page.getByLabel('Number of uses').fill('5')
+  await page.getByRole('checkbox', { name: 'Latte' }).check()
+  await page.getByRole('button', { name: /^Take AED\s60\.00$/ }).click()
+  const dialog = page.getByRole('dialog')
+  const code = (await dialog.getByTestId('code').innerText()).trim()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Latte').click()
+  await button(page, 'Take payment').click()
+  await button(page, 'Prepaid pass').click()
+  await dialog.getByLabel('Pass code').fill(code)
+  await dialog.getByRole('button', { name: 'Use this pass' }).click()
+  await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`till screens are accessible and fit a phone (${lang})`, async ({ page }) => {
     const { company, menu, tables } = await venue(page)

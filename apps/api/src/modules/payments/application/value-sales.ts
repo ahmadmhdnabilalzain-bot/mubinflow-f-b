@@ -6,6 +6,10 @@ import { codeForSale, issue, listValue } from '../../guests/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
 
+/** A pass is booked with the gift cards: both are money for something later. */
+const purposeOf = (kind: 'gift_card' | 'store_credit' | 'pass') =>
+  kind === 'store_credit' ? 'store_credit' : 'gift_card'
+
 const lockSale = (ctx: Ctx, paymentId: string) => ctx.lock(`payments.value_sale:${paymentId}`)
 
 /** Takes the money for a gift card or for credit, and makes it. Sent again, it answers the same. */
@@ -14,10 +18,15 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
   const code = await codeForSale(ctx, input.paymentId)
   const before = await findPayment(ctx, input.paymentId)
   if (before) {
-    if (before.purpose !== input.kind || before.amountFils !== input.amountFils) {
+    if (before.purpose !== purposeOf(input.kind) || before.amountFils !== input.amountFils) {
       throw invalid('payment_reused', 'This payment number was used for something else')
     }
     return { paymentId: input.paymentId, accountId: before.referenceId, code }
+  }
+  if (input.kind === 'pass') {
+    // Whoever sells a pass says what ten coffees cost, so it takes the right to give credit.
+    await ctx.allow('guests.credit')
+    if (!input.uses) throw invalid('uses_needed', 'Say how many times it can be used')
   }
   // A transfer is money the till never sees.
   if (input.method === 'bank_transfer') await ctx.allow('payments.on_account')
@@ -26,8 +35,9 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
     ctx,
     {
       kind: input.kind,
-      amount: input.amountFils,
+      amount: input.kind === 'pass' ? (input.uses as number) : input.amountFils,
       paidFils: input.amountFils,
+      menuItemIds: input.menuItemIds,
       guestId: input.guestId,
       label: input.label,
       expiresOn: input.expiresOn,
@@ -36,7 +46,7 @@ export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>
   )
   await bookMoney(ctx, {
     paymentId: input.paymentId,
-    purpose: input.kind,
+    purpose: purposeOf(input.kind),
     method: input.method,
     amountFils: input.amountFils,
     tipFils: 0,
@@ -67,7 +77,7 @@ export async function valueSales(ctx: Ctx): Promise<ValueSale[]> {
   const accounts = new Map((await listValue(ctx)).map((a) => [a.id, a]))
   return sales.flatMap((s) => {
     const account = accounts.get(s.referenceId)
-    if (!account || account.kind === 'pass') return []
+    if (!account) return []
     return [
       {
         paymentId: s.id,

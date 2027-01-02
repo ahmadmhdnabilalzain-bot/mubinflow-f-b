@@ -54,6 +54,7 @@ export const METHOD_ACCOUNT: Record<string, AccountKey> = {
   aggregator: 'aggregator_receivable',
   // Using a gift card, deposit or credit settles a debt to the guest.
   gift_card: 'gift_cards',
+  pass: 'gift_cards',
   deposit: 'deposits',
   store_credit: 'store_credit',
   house_account: 'house_receivable',

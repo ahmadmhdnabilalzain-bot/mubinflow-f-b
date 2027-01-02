@@ -356,5 +356,17 @@
   "cards.give_back": "إرجاع",
   "cards.give_back_note": "يُخصم المتبقي من البطاقة ويُعاد بطريقة الدفع نفسها.",
   "cards.none": "لم تُبَع أي بطاقة بعد",
-  "cards.none_hint": "بِع أول بطاقة من الأعلى. يدخل المبلغ في ورديتك."
+  "cards.none_hint": "بِع أول بطاقة من الأعلى. يدخل المبلغ في ورديتك.",
+  "method.pass": "اشتراك مدفوع مسبقاً",
+  "errors.pass_item_missing": "لا يشمل الاشتراك أي صنف في هذه الفاتورة",
+  "errors.pass_before_split": "استخدم الاشتراك قبل تقسيم الفاتورة",
+  "errors.uses_needed": "حدّد عدد مرات الاستخدام",
+  "cards.kind.pass": "اشتراك مدفوع مسبقاً",
+  "cards.price": "السعر",
+  "cards.uses": "عدد مرات الاستخدام",
+  "cards.items": "الأصناف المشمولة",
+  "pay.use_pass": "استخدام {name} (متبقٍّ {count})",
+  "pay.use_code": "استخدام هذا الاشتراك",
+  "pay.pass_used": "استُخدمت {count} من الاشتراك",
+  "pay.pass_code": "رمز الاشتراك"
 }
