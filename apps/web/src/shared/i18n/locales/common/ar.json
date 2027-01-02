@@ -151,5 +151,8 @@
   "approval.gone": "لم يرد أحد في الوقت المناسب.",
   "errors.history_limit": "لا يمكنك الرجوع إلى هذا التاريخ البعيد.",
   "errors.nothing_owed": "لا يوجد مبلغ مستحق لم تصدر به فاتورة.",
-  "venue.store": "مستودع"
+  "venue.store": "مستودع",
+  "paper_head.trn": "رقم التسجيل الضريبي: {trn}",
+  "paper_head.period": "الفترة: من {from} إلى {to}",
+  "paper_head.printed": "طُبع في {date}"
 }

@@ -16,6 +16,9 @@ export interface Job {
   attemptId: string | null
   amountFils: number | null
   buzzer?: number | null
+  /** What the venue typed in for a card machine, opened: sent only to its own bridge. */
+  fields?: Record<string, string>
+  testMode?: boolean
 }
 
 export interface Result {

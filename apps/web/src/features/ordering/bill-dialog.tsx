@@ -4,12 +4,13 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
-import { useAction } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Badge, Button, Dialog, LinkButton, useErrorText, useToast } from '@/shared/ui'
 import { ChargeRows } from './charge-rows.tsx'
 import { CompanyForm } from './company-form.tsx'
+import { PayQrDialog } from './pay-qr.tsx'
 import { SplitBill } from './split-bill.tsx'
 
 const REFRESH = [orderingApi.order, orderingApi.board]
@@ -66,6 +67,10 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
   })
   const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
   const [company, setCompany] = useState(false)
+  const [scan, setScan] = useState(false)
+  const payable = check.status === 'open' && check.totals.totalFils > 0
+  // Only where the venue's payment company is connected is there a code to show.
+  const qr = useApi(orderingApi.payQr, { params: { id: check.id }, enabled: payable, live: ['payments'] })
   return (
     <li className="grid content-start gap-2 rounded-card border border-line p-3">
       <div className="flex items-center justify-between gap-2">
@@ -111,6 +116,12 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
       >
         {check.billPrints > 0 ? t('bill.print_again') : t('bill.print')}
       </Button>
+      {payable && qr.data?.url && (
+        <Button size="lg" variant="secondary" onClick={() => setScan(true)}>
+          {t('qr.show')}
+        </Button>
+      )}
+      {scan && <PayQrDialog checkId={check.id} onClose={() => setScan(false)} />}
       {check.status === 'open' && check.totals.totalFils === 0 && (
         <Button
           size="lg"

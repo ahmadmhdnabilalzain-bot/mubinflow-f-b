@@ -3,7 +3,7 @@ import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
-import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
+import { activeAccount, checkGateway, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
 import { bankDeposits, confirmDeposit } from '../application/bank-deposits.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
@@ -68,6 +68,7 @@ export function paymentsRoutes(register: Implement): void {
 
   implement(api.gateway, (ctx) => gatewaySettings(ctx))
   implement(api.saveGateway, (ctx, { body }) => saveGateway(ctx, body))
+  implement(api.checkGateway, (ctx) => checkGateway(ctx))
 
   implement(api.till, async (ctx) => {
     const shift = await myShift(ctx)

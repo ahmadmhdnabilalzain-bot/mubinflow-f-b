@@ -2,7 +2,19 @@
 
 ## Third round: checklist 7.23 and 7.24, the rows that need no hardware
 
-PROOF_HERE
+All on `ba2e1abd` (`claude/installer` with `claude/stage-5` merged as it stood at that commit); this report is the commit after it.
+
+```
+pnpm lint                     Checked 2243 files. No fixes applied.
+pnpm typecheck                no errors
+pnpm db:types                 no diff
+npx vitest run                Test Files  363 passed (363)    Tests  2766 passed (2766)
+pnpm build                    ✓ built
+pnpm e2e                      292 passed (17.2m)
+MF_E2E_DEVICES=1 pnpm e2e     2 passed   (handheld journey: Android phone, Android tablet)
+MF_E2E_WEBKIT=1  handheld     3 passed   (Safari, iPhone, iPad)
+deploy/test.sh                All good
+```
 
 | Asked | State |
 | --- | --- |
@@ -20,7 +32,7 @@ PROOF_HERE
 - A dropdown with a long option made settings pages scroll sideways in Safari.
 - The printed guest bill put charge rows inside a description list (screen readers).
 - A device's "last used" is never recorded (I show no such line; **not fixed**, the screens list falls back to the pairing time).
-- From the merged base: `print/equipment` had no plan, two guest errors had no text, one Arabic expectation in `payments.spec` was stale.
+- From the merged base: `print/equipment` had no plan and two guest errors had no text.
 
 **On WebKit:** the first full run had 216 of 241 passing. After the fixes, what still fails there are limits of the test tool (offline reload, clipboard permission, Chrome-only touch and PDF calls, request interception on service-worker pages), one colour check taken mid-animation, and journeys I did not finish diagnosing (a lost password, the two-step lead-in, alerts settings, a few that failed only under load). That full suite was **not** run again on WebKit after merging the latest base. On narrow screens several desktop journeys fail because they look for the side panel; waiters there also have no sound-off button in the header.
 

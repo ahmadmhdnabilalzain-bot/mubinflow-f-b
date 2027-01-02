@@ -298,11 +298,12 @@ export async function settleCheque(
   const entryId = await writeEntry(
     ctx,
     {
-      sourceType: `cheque_${action}`,
+      // Money sent from the bank reads as a payment in the journal, not as a cheque somebody will look for.
+      sourceType: cheque.transfer ? 'recurring_pay' : `cheque_${action}`,
       sourceKey: id,
       date,
-      memoKey: `cheque_${action}`,
-      memo: { party: cheque.party, number: cheque.number ?? '' },
+      memoKey: cheque.transfer ? 'recurring_paid' : `cheque_${action}`,
+      memo: cheque.transfer ? { name: cheque.party } : { party: cheque.party, number: cheque.number ?? '' },
       branchId: cheque.branchId,
       lines,
     },
@@ -365,7 +366,7 @@ export async function settleCheque(
       bills: settled.map((s) => ({ billId: s.billId, amountFils: -s.amountFils })),
     })
   }
-  await ctx.audit(`ledger.cheque_${action}`, {
+  await ctx.audit(cheque.transfer ? 'ledger.cost_paid' : `ledger.cheque_${action}`, {
     entity: 'cheque',
     entityId: id,
     details: { party: cheque.party, amountFils: amount },
