@@ -573,5 +573,8 @@
   "errors.subscription_ended": "This subscription has ended",
   "errors.subscription_paused": "Resume it before renewing",
   "errors.subscription_lapsed": "This month is over: renew it first",
-  "errors.renew_early": "It can be renewed in the week before it ends"
+  "errors.renew_early": "It can be renewed in the week before it ends",
+  "errors.pause_too_short": "A pause lasts at least {days} days",
+  "errors.pause_same_day": "It went on today: it can pause again tomorrow",
+  "errors.pause_limit": "It has paused as often as it can this year"
 }

@@ -580,5 +580,8 @@
   "errors.subscription_ended": "انتهى هذا الاشتراك",
   "errors.subscription_paused": "استأنف الاشتراك قبل تجديده",
   "errors.subscription_lapsed": "انتهى هذا الشهر: جدّده أولاً",
-  "errors.renew_early": "يمكن التجديد خلال الأسبوع الأخير"
+  "errors.renew_early": "يمكن التجديد خلال الأسبوع الأخير",
+  "errors.pause_too_short": "أقل مدة للإيقاف المؤقت {days} أيام",
+  "errors.pause_same_day": "استؤنف اليوم، ويمكن إيقافه مؤقتاً من جديد غداً",
+  "errors.pause_limit": "بلغ الحد المسموح لمرات الإيقاف المؤقت هذا العام"
 }

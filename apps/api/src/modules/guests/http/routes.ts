@@ -181,6 +181,11 @@ export function guestsRoutes(implement: Implement): void {
     return ok
   })
   implement(guestsApi.subscriptions, (ctx) => subscriptions.listSubscriptions(ctx))
+  implement(guestsApi.pauseRules, (ctx) => subscriptions.pauseRules(ctx))
+  implement(guestsApi.savePauseRules, async (ctx, { body }) => {
+    await subscriptions.savePauseRules(ctx, body)
+    return ok
+  })
   lookOnlyWhilePractising(implement)(guestsApi.setSubscription, async (ctx, { params, body }) => {
     await subscriptions.changeSubscription(ctx, params.id, body.action)
     return ok

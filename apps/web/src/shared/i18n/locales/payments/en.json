@@ -756,5 +756,12 @@
   "tip_prompt.ask": "Ask the guest",
   "tip_prompt.title": "Show this to the guest",
   "tip_prompt.question": "Thank you for coming. Would you like to leave a tip for our team?",
-  "tip_prompt.no": "No, thank you"
+  "tip_prompt.no": "No, thank you",
+  "errors.pause_too_short": "A pause lasts at least {days} days",
+  "errors.pause_same_day": "It went on today: it can pause again tomorrow",
+  "errors.pause_limit": "It has paused as often as it can this year",
+  "meal.save_rules": "Save rules",
+  "meal.pause_rules": "Pause rules",
+  "meal.pause_min_days": "Shortest pause, in days",
+  "meal.pause_per_year": "Pauses in twelve months"
 }

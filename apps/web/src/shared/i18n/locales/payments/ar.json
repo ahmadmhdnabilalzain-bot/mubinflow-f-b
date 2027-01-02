@@ -756,5 +756,12 @@
   "tip_prompt.ask": "اسأل الضيف",
   "tip_prompt.title": "اعرض هذا على الضيف",
   "tip_prompt.question": "شكراً لزيارتكم. هل تودّون ترك إكرامية لفريقنا؟",
-  "tip_prompt.no": "لا، شكراً"
+  "tip_prompt.no": "لا، شكراً",
+  "errors.pause_too_short": "أقل مدة للإيقاف المؤقت {days} أيام",
+  "errors.pause_same_day": "استؤنف اليوم، ويمكن إيقافه مؤقتاً من جديد غداً",
+  "errors.pause_limit": "بلغ الحد المسموح لمرات الإيقاف المؤقت هذا العام",
+  "meal.save_rules": "حفظ القواعد",
+  "meal.pause_rules": "قواعد الإيقاف المؤقت",
+  "meal.pause_min_days": "أقصر مدة للإيقاف، بالأيام",
+  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً"
 }
