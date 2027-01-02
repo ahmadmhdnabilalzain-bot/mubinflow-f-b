@@ -38,6 +38,17 @@ Reports, Next-order offers; off until switched on, for each channel by itself. O
 
 The number is not proven, so somebody could use a friend's. A code works at the branch that gave it.
 
+## Iftar at Maghrib (E49)
+
+Off until switched on (Settings, Order rules). A guest who orders ahead of a booking that spans Maghrib is offered "Maghrib (iftar)", chosen by default. The food is to be ready a set number of minutes earlier (5 unless changed), so that it is on the table as the fast is broken; its ticket goes to the kitchen the usual notice before that, or longer for a slow dish, and counts as late once it is not ready in time.
+
+- Maghrib is the sunset of the branch's place, worked out without a connection (`core/sun.ts`): the place typed on the card, else the one told to the online shop, else the middle of the emirate's main town. **An official time typed in for a day wins**, and moves food not yet started.
+- Offered in Ramadan by the astronomical estimate (two days' grace before), and on any day with an official time typed in.
+- The kitchen and table screens show a countdown from three hours before; `/pos/iftar` lists the tables, what is ready first, with "On the table". `ordering.guest_order.at_maghrib` marks the order; a guest who chooses another time takes the mark off.
+- The online shop's limit of orders a quarter of an hour does not hold for Maghrib: everybody wants the same minute.
+- For the Ramadan switch (E34): `saveIftar`, `readIftar` and `iftarAt` are exported from the module.
+- Open: only orders paid ahead with a booking. Walk-ins and the online shop's pick-up are not offered it. Calculated times were checked against published tables for Dubai only, to two minutes.
+
 ## Guests' phones
 
 | Part | Rule |

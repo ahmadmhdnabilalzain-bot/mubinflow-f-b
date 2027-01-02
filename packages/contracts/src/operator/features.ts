@@ -250,6 +250,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'print/subscription-invoice/:id',
   'print/table-cards',
   'reset-password',
+  'pos/iftar',
   'settings/activity',
   'settings/ai',
   'settings/charges',

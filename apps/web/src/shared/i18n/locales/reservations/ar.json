@@ -461,7 +461,7 @@
   "ahead.more": "زد من {name}",
   "ahead.at_table": "ما لا تجده هنا يُطلب على طاولتك.",
   "ahead.ready_at": "جهّزوه عند",
-  "ahead.at_maghrib": "أذان المغرب، {time}: عند الإفطار",
+  "ahead.at_maghrib": "المغرب {time} (الإفطار)",
   "ahead.no_refund": "ما تدفعه الآن لا يُسترد.",
   "ahead.refund_until": "يُعاد إليك المبلغ إذا ألغيت قبل الموعد بـ {hours} ساعة على الأقل.",
   "ahead.venue_cancels": "وإذا ألغى المكان أو تعذّر تقديم صنف، يُعاد إليك ثمنه.",

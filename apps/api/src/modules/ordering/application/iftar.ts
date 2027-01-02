@@ -51,9 +51,14 @@ function firstDayShown(today: string): string {
 export async function iftarSetup(ctx: Ctx): Promise<IftarSetup> {
   const settings = await readIftar(ctx)
   const { place, from } = await placeOf(ctx, settings)
-  const first = firstDayShown(localDate(ctx.now))
-  const days = Array.from({ length: 35 }, (_, i) => {
-    const date = addDays(first, i)
+  const today = localDate(ctx.now)
+  const first = firstDayShown(today)
+  // The coming week, to try it out, and the fasting days.
+  const dates = new Set([
+    ...Array.from({ length: 7 }, (_, i) => addDays(today, i)),
+    ...Array.from({ length: 35 }, (_, i) => addDays(first, i)),
+  ])
+  const days = [...dates].sort().map((date) => {
     const worked = maghribOf(date, place, {})
     return {
       date,
@@ -129,7 +134,20 @@ export async function retimeIftar(ctx: Ctx): Promise<void> {
 /** Today's countdown: every order that is to be on the table as the fast is broken. */
 export async function iftarBoard(ctx: Ctx): Promise<IftarBoard> {
   const settings = await readIftar(ctx)
-  const date = localDate(ctx.now)
+  // The Maghrib being counted down: that of the next order waiting for one, else today's.
+  const next = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select('dueAt')
+    .where('branchId', '=', ctx.branch)
+    .where('atMaghrib', '=', true)
+    .where('status', '<>', 'cancelled')
+    .where('practice', '=', false)
+    .where('dueAt', '>', new Date(ctx.now.getTime() - 30 * 60_000).toISOString())
+    .where('dueAt', '<', new Date(ctx.now.getTime() + 12 * 3_600_000).toISOString())
+    .orderBy('dueAt')
+    .limit(1)
+    .executeTakeFirst()
+  const date = localDate(next?.dueAt ? new Date(next.dueAt) : ctx.now)
   const { place } = await placeOf(ctx, settings)
   const maghrib = maghribOf(date, place, settings.official)
   const orders = await ctx.tx
