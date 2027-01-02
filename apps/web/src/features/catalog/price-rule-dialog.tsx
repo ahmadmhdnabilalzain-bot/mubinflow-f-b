@@ -36,7 +36,7 @@ export function PriceRuleDialog({ rule, onClose }: { rule: PriceRuleRow | null; 
   const areas = plan.data?.areas ?? []
   const [groups, setGroups] = useState(() => rule?.guestTags.join(', ') ?? '')
   const [id] = useState(() => rule?.id ?? newId())
-  const refreshes = [catalogApi.listPriceRules]
+  const refreshes = [catalogApi.listPriceRules, catalogApi.priceHistory]
   const save = useAction(catalogApi.savePriceRule, {
     refreshes,
     onDone: () => {

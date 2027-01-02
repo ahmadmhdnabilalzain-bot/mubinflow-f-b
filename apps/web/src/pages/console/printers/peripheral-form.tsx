@@ -257,7 +257,10 @@ export function PeripheralForm({
             value={form.tillId ?? ''}
             placeholder={t('field.any_till')}
             onChange={(e) => set({ tillId: e.target.value || null })}
-            options={tills}
+            options={
+              // A card machine may also stand at a kiosk tablet.
+              terminal ? [...tills, ...hardware.screens.map((d) => ({ value: d.id, label: d.name }))] : tills
+            }
           />
         )}
         {printer && (

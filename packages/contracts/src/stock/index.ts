@@ -558,6 +558,8 @@ export const WasteReason = z.enum(WASTE_REASONS)
 
 export const UsageInput = z
   .object({
+    /** Made by the screen once per form and kept until an answer comes. */
+    sendingKey: Id.nullish(),
     kind: z.enum(['waste', 'staff_meal']),
     ingredientId: Id.nullish(),
     menuItemId: Id.nullish(),
@@ -573,6 +575,7 @@ export const UsageInput = z
 export type UsageInput = z.input<typeof UsageInput>
 
 export const ProductionInput = z.object({
+  sendingKey: Id.nullish(),
   ingredientId: Id,
   /** What the ingredients were measured for. */
   plannedQty: PositiveQty,
@@ -580,6 +583,19 @@ export const ProductionInput = z.object({
   actualQty: PositiveQty.nullish(),
   placeId: Id.nullish(),
   expiresOn: IsoDate.nullish(),
+})
+
+/** `already` is set when this form had been saved before: what is there. */
+export const Recorded = z.object({
+  ok: z.literal(true),
+  already: z
+    .object({
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      baseUnit: BaseUnitCode.nullable(),
+    })
+    .optional(),
 })
 
 export const LogEntry = z.object({
@@ -1120,7 +1136,7 @@ export const stockApi = {
     access: 'stock.waste',
     scope: 'branch',
     body: UsageInput,
-    response: Ok,
+    response: Recorded,
   }),
   produce: endpoint({
     method: 'POST',
@@ -1129,7 +1145,7 @@ export const stockApi = {
     access: 'stock.waste',
     scope: 'branch',
     body: ProductionInput,
-    response: Ok,
+    response: Recorded,
   }),
   /** Things that can be chosen when recording, without any cost information. */
   choices: endpoint({

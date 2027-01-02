@@ -17,6 +17,7 @@ import { createDatabase, withSystem } from './platform/db.ts'
 import { AppError } from './platform/errors.ts'
 import { FileStore } from './platform/files.ts'
 import { createImplement, openApi } from './platform/http.ts'
+import { inlineScriptHashes } from './platform/inline-scripts.ts'
 import { LiveHub } from './platform/live.ts'
 import { safeUrl } from './platform/log-safe.ts'
 import { noteError } from './platform/recent-errors.ts'
@@ -90,6 +91,7 @@ export async function buildApp(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", ...inlineScriptHashes(path.join(config.webDir ?? '', 'guest.html'))],
         imgSrc: ["'self'", 'data:', 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: ["'self'", 'ws:', 'wss:'],

@@ -760,5 +760,8 @@
   "tip_prompt.title": "Show this to the guest",
   "tip_prompt.question": "Thank you for coming. Would you like to leave a tip for our team?",
   "tip_prompt.no": "No, thank you",
-  "report.on_account": "On account, not yet paid"
+  "report.on_account": "On account, not yet paid",
+  "errors.ask_staff": "Ask a member of staff before paying again",
+  "errors.nothing_to_pay": "There is nothing to pay",
+  "tip_prompt.thanks": "Thank you"
 }

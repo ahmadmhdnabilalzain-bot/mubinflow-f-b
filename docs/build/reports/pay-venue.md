@@ -6,6 +6,17 @@
 2. A registry of card machine makers with Adyen, Stripe Terminal and Tap Payments, one contract test for all, and asking the machine after a lost answer (`docs/modules/devices.md`).
 3. Tabby, Tamara and Aani as drivers beside the venue's card company, on the registry of claude/pay-online.
 
+## Money and self-service gaps of the second sweep (asked by the lead)
+
+| Gap | Already there? | What is built here |
+| --- | --- | --- |
+| Paying at a self-service screen (kiosk) | No: pay at the counter only | The code of the bill after ordering; the order goes to the kitchen when paid |
+| Kiosk with a card machine | No | "Pay by card here" on a tablet that has its own machine. Tried only with the practice machine |
+| Customer display with tip and QR | QR: yes (this branch). Tip: no | The guest's screen asks about a tip in both languages and the answer lands on the till |
+| Split by seat on a handheld | Yes: the bill window splits by seat on a phone | Nothing |
+| Offline card slips taken in later | With a server in the venue, cards are recorded without internet. Without one, the till records them after reconnecting, as an ordinary card payment | Nothing |
+| Cash machine or recycler | No | Not built: no maker publishes an interface of its own that may be used without a contract, and dirham support is unconfirmed (`docs/research/12-cash-recyclers.md`). Ask UAE suppliers of Glory, Cashmatic or Cashlogy for both |
+
 ## Never tried against the real service
 
 Every card machine maker, Tabby, Tamara and Aani. No live call was made. Each driver says `confirmed: false` and the owner sees "not yet tried".
