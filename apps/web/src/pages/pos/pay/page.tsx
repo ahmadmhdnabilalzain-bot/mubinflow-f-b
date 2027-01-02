@@ -862,6 +862,11 @@ function OtherMethod({
   return (
     <Dialog open onClose={onClose} title={t(`method.${method}`)}>
       <div className="grid gap-3">
+        {(method === 'gift_card' || method === 'store_credit') && view.offlineCardFils !== null && (
+          <p role="status" className="rounded-control bg-warn-soft p-3 text-warn">
+            {t('pay.line_down', { amount: format.money(view.offlineCardFils) })}
+          </p>
+        )}
         {method === 'gift_card' && (
           <>
             <TextField

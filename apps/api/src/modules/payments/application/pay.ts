@@ -17,6 +17,7 @@ import { depositList, lockDeposit, openDeposits, referencesOf } from './deposits
 import { attemptViews } from './doubts.ts'
 import { changeToHand } from './hand-over.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
+import { assertOfflineRoom, offlineCardLimit } from './offline-card.ts'
 import { appliedReward } from './rewards.ts'
 import { tillSettings } from './settings.ts'
 import { myShift, requireShift } from './shift.ts'
@@ -129,6 +130,7 @@ export async function payView(ctx: Ctx, checkId: string): Promise<PayView> {
     // Nothing of a guest's is offered on a practice bill: it is all real.
     deposits: check.practice ? [] : deposits,
     passes: check.practice ? [] : passes,
+    offlineCardFils: check.practice ? null : await offlineCardLimit(ctx),
     credit: check.practice ? [] : credit,
     loyalty:
       check.practice || !loyalty
@@ -178,6 +180,7 @@ async function takeFromValue(ctx: Ctx, input: Input): Promise<string | null> {
   if (!by) throw invalid('code_required', 'Enter the code')
   const account = await balance(ctx, by)
   if (account.kind !== input.method) throw invalid('wrong_kind', 'This code is for something else')
+  await assertOfflineRoom(ctx, account.accountId, whole)
   await spend(ctx, { accountId: account.accountId, amount: whole, sourceId: input.paymentId })
   return account.accountId
 }

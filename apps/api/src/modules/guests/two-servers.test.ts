@@ -261,7 +261,7 @@ describe('guests with a server in the venue', () => {
         .where('kind', '=', 'guests.overspent_card')
         .execute(),
     )
-    expect((short?.params as { amountFils?: number }).amountFils).toBeGreaterThan(0)
+    expect((short?.params as { amountFils?: number } | undefined)?.amountFils).toBeGreaterThan(0)
     for (const t of [servers.cloud, servers.venue]) {
       expect(await stored(t, 'platform.syncWaiting')).toEqual([])
     }
