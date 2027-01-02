@@ -276,5 +276,7 @@
   "pos/weigh.body": "Sell food by weight, with the price worked out from the scale or typed grams. Items must be set to sold by weight in the menu.",
   "pos/weigh.first": "Choose the item and put it on the scale.",
   "weigh.body": "Weigh what goes on a plate now and then. The manager sees where portions run large.",
-  "weigh.first": "Weigh one portion at the pass."
+  "weigh.first": "Weigh one portion at the pass.",
+  "pos/calls.body": "Every table that waits for you: calls, requests for the bill and orders sent from a guest’s phone. Tap Done when you have been to the table.",
+  "pos/calls.first": "Start with the top of the list."
 }
