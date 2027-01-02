@@ -299,6 +299,7 @@
   "receive.instead_of": "Instead of {name}. Choose what came, and check the pack and price.",
   "orders.came_instead": "{name} came instead",
   "errors.substitute_unit": "{name} is not measured the same way as what was ordered.",
+  "errors.key_again": "Type the key again for the new address",
   "standing.repeat": "Repeat this order",
   "standing.intro": "It is made early on the days you choose. You still send it.",
   "standing.days": "On these days",

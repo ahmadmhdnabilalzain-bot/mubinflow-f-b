@@ -32,10 +32,13 @@ export class SelectionError extends Error {
   readonly problem: Problem
   /** Names what is wrong, for the person. */
   readonly about: string
-  constructor(problem: Problem, about: string) {
+  /** For a dish that ran short: its Arabic name and how many are left. */
+  readonly short: { aboutAr: string | null; left: number } | undefined
+  constructor(problem: Problem, about: string, short?: { aboutAr: string | null; left: number }) {
     super(`${problem}: ${about}`)
     this.problem = problem
     this.about = about
+    this.short = short
   }
 }
 

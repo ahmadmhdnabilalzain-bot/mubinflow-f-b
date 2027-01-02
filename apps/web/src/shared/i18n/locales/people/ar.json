@@ -756,5 +756,10 @@
   "suggest.planned_other": "خُططت {count} مناوبة. انشرها عندما تكون جاهزًا.",
   "audit.rota_suggestion_accepted": "اعتُمدت مناوبات مقترحة",
   "perf.perBill": "متوسط الفاتورة",
-  "audit.staff_import_undone": "أُلغي ملف موظف مستورد"
+  "audit.staff_import_undone": "أُلغي ملف موظف مستورد",
+  "my.papers": "مستندات أوشكت على الانتهاء",
+  "my.papersHint": "أبلغ مديرك ليتم تجديدها.",
+  "my.runsOut": "تنتهي في {date}",
+  "my.ranOut": "انتهت في {date}",
+  "my.language": "اللغة"
 }

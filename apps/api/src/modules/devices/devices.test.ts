@@ -621,3 +621,79 @@ describe('a cancellation that overtakes its ticket', () => {
     expect(await ticketJobs(sent.id)).toHaveLength(1)
   })
 })
+
+describe('allergies and the due time on kitchen paper', () => {
+  const newest = async (orderId: string) => (await ticketJobs(orderId)).at(-1)
+  const tell = (orderId: string) =>
+    waiter.call(orderingApi.updateOrder, { params: { id: orderId }, body: { allergies: ['tree_nuts'] } })
+
+  it('says on the first print when a pre-order is wanted, and for whom to take care', async () => {
+    t.clock.set('2027-01-05T12:00:00+04:00')
+    const till = await t.person(company, 'waiter', { name: 'Noor' })
+    const opened = await till.call(orderingApi.openOrder, {
+      body: { channel: 'phone', customerName: 'Mona', dueAt: '2027-01-05T12:05:00+04:00' },
+    })
+    await till.call(orderingApi.updateOrder, {
+      params: { id: opened.id },
+      body: { allergies: ['tree_nuts'] },
+    })
+    await till.call(orderingApi.addLines, {
+      params: { id: opened.id },
+      body: { lines: [line(menu.items.margherita)], send: true },
+    })
+    await t.drainEvents()
+    const paper = textOf((await newest(opened.id)) as never)
+    expect(paper).toContain('ALLERGY: nuts')
+    expect(paper).toMatch(/Wanted at \/ مطلوب في\u200e?: 5 Jan 2027, 12:05/)
+    waiter = await t.person(company, 'waiter', { name: 'Sara' })
+  })
+
+  it('prints a warning for dishes already on paper when the allergy is told later, once', async () => {
+    const sent = await order(tables.T4, [line(menu.items.margherita), line(menu.items.latte)])
+    await printed()
+    await tell(sent.id)
+    await printed()
+    await tell(sent.id)
+    await printed()
+    const warnings = (await ticketJobs(sent.id)).filter((j) => textOf(j as never).includes('ALLERGY TOLD'))
+    // One for the hot kitchen and one for the bar.
+    expect(warnings).toHaveLength(2)
+    expect(textOf(warnings[0] as never)).toContain('ALLERGY: nuts')
+    expect(textOf(warnings[0] as never)).not.toContain('CANCEL')
+  })
+
+  it('prints a reprint with what is known now', async () => {
+    const sent = await order(tables.T5, [line(menu.items.margherita)])
+    await printed()
+    const [first] = await ticketJobs(sent.id)
+    await tell(sent.id)
+    await printed()
+    const { jobIds } = await company.owner.call(devicesApi.retryJob, {
+      params: { id: first?.id ?? '' },
+      body: {},
+    })
+    const copy = (await jobs()).find((j) => j.id === jobIds[0])
+    expect(copy?.copy).toBe(true)
+    expect(textOf(copy as never)).toContain('ALLERGY: nuts')
+    expect(textOf(copy as never)).toContain('1 × Margherita')
+  })
+})
+
+describe('practising', () => {
+  it('puts nothing on kitchen paper', async () => {
+    const trainee = await t.person(company, 'manager', { name: 'Trainee' })
+    await trainee.call(orderingApi.startPractice, { body: {} })
+    const opened = await trainee.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T6] },
+    })
+    await trainee.call(orderingApi.addLines, {
+      params: { id: opened.id },
+      body: { lines: [line(menu.items.margherita)], send: true },
+    })
+    await trainee.call(orderingApi.updateOrder, { params: { id: opened.id }, body: { allergies: ['milk'] } })
+    await printed()
+    expect(pages()).toEqual([0, 0, 0, 0])
+    expect(await ticketJobs(opened.id)).toEqual([])
+    await trainee.call(orderingApi.stopPractice, { body: {} })
+  })
+})

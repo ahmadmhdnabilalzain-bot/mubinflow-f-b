@@ -16,9 +16,8 @@ export default function PrintJobPage() {
       <div className="mb-4 flex justify-between gap-2 print:hidden">
         <Button
           variant="secondary"
-          size="lg"
           onClick={() => navigate(-1)}
-          icon={<ArrowLeft className="size-5 rtl:-scale-x-100" aria-hidden />}
+          icon={<ArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />}
         >
           {t('common:back')}
         </Button>

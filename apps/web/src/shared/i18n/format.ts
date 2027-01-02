@@ -7,10 +7,9 @@ const ZONE = 'Asia/Dubai'
 
 /** Formatting for screens. Western digits in both languages, as UAE receipts use. */
 export function useFormat() {
-  const { lang } = useI18n()
+  const { lang, locale } = useI18n()
   const t = useT('common')
   return useMemo(() => {
-    const locale = lang === 'ar' ? 'ar-AE-u-nu-latn' : 'en-AE'
     const amount = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
     const percent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
@@ -41,5 +40,5 @@ export function useFormat() {
         return together(t('qty', { value: number.format(value), unit: t(`unit.${unit}`) }))
       },
     }
-  }, [lang, t])
+  }, [lang, locale, t])
 }

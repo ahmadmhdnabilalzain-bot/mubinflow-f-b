@@ -1,7 +1,8 @@
 import { z } from 'zod'
+import { Check } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
-import { PaymentMethod, ReceiptDocument } from '../tax/index.ts'
+import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
 
 /** Public contract of the payments module: endpoints, schemas and types. */
 
@@ -180,6 +181,9 @@ export const Attempt = z.object({
   checkId: Id.nullable(),
   /** How much of the received money the bill could still take. */
   openFils: z.int().nullable(),
+  /** The company on the bill, and whether its address must be added before the bill can be invoiced. */
+  buyer: Buyer.nullable(),
+  buyerAddressMissing: z.boolean(),
 })
 export type Attempt = z.infer<typeof Attempt>
 
@@ -204,6 +208,12 @@ export const PayView = z.object({
   checkNumber: z.int(),
   tableNames: z.array(z.string()),
   status: z.enum(['open', 'paid']),
+  /** What is on this bill. */
+  lines: Check.shape.lines,
+  /** The company the invoice is for. */
+  buyer: Buyer.nullable(),
+  /** Over AED 10,000 a company's address is needed first: no money can be taken until it is given. */
+  buyerAddressMissing: z.boolean(),
   totalFils: z.int(),
   openFils: z.int(),
   /** Being paid right now by a card or a guest's phone. */
@@ -750,6 +760,16 @@ export const paymentsApi = {
     approval: true,
     params: IdParams,
     response: ShiftReport,
+  }),
+  printReport: endpoint({
+    method: 'POST',
+    path: '/payments/report-print',
+    summary: 'Put an X, Z or day report on the receipt printer',
+    access: 'payments.view',
+    scope: 'branch',
+    approval: true,
+    body: z.union([z.object({ shiftId: Id }), z.object({ day: IsoDate })]),
+    response: z.object({ jobIds: z.array(Id) }),
   }),
   dayReport: endpoint({
     method: 'GET',

@@ -2679,6 +2679,8 @@ export interface NightlifeVipBooking {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  depositPaymentId: string | null
+  depositFils: Generated<number>
 }
 
 export interface NightlifeWalkOutDebt {
@@ -3270,6 +3272,21 @@ export interface OrderingTraining {
   screenId: string | null
   screenName: string | null
   live: Generated<boolean>
+}
+
+export interface OrderingUnsentBasket {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  holder: string
+  holderName: string
+  items: number
+  notedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface OrderingVisitRating {
@@ -4831,6 +4848,7 @@ export interface SegmentsEventInvoice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  returnedFils: Generated<number>
 }
 
 export interface SegmentsEventItem {
@@ -5939,6 +5957,7 @@ export interface DB {
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
   'ordering.training': OrderingTraining
+  'ordering.unsentBasket': OrderingUnsentBasket
   'ordering.visitRating': OrderingVisitRating
   'ordering.webAddress': OrderingWebAddress
   'payments.attempt': PaymentsAttempt
