@@ -9,6 +9,7 @@ import {
 } from './application/reminders.ts'
 import { peopleRoutes } from './http/routes.ts'
 
+export { type StaffToday, staffToday } from './application/attendance.ts'
 /** The only file other modules may import from people. */
 export { holidaysOf } from './application/common.ts'
 export { takeBackImportedStaff } from './application/import.ts'

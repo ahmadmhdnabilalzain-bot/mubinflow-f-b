@@ -72,5 +72,12 @@
   "errors.address_refused": "This web address is not allowed. It must start with https:// and be on the internet.",
   "errors.choice_unknown": "A choice does not belong to its dish",
   "errors.days_too_many": "Ask for at most 31 days, the first one first",
-  "errors.sold_out": "This is sold out"
+  "errors.sold_out": "This is sold out",
+  "assistant.title": "Your own AI assistant",
+  "assistant.intro": "Ask your own AI assistant about this restaurant. It uses the open standard MCP.",
+  "assistant.step_key": "Make a key above. Tick only what it should read.",
+  "assistant.step_address": "In your assistant, add an MCP server with the address below and the key as the bearer token.",
+  "assistant.step_ask": "Ask it, for example: which dishes are sold out?",
+  "assistant.address": "Address for the assistant",
+  "assistant.limits": "It changes something only if you tick a right that changes. It never sees more than the person who made the key. Every question is in the activity log. Your assistant’s maker receives what it reads."
 }

@@ -2,7 +2,7 @@ import { type FeeStatement, taxApi } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { useState } from 'react'
 import { useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   EmptyState,
@@ -21,6 +21,7 @@ const lastMonth = (today: string) =>
 export default function FeeStatementPage() {
   const t = useT('tax')
   const format = useFormat()
+  const localName = useLocalName()
   const [month, setMonth] = useState(() => lastMonth(localDate(new Date())))
   const query = useApi(taxApi.feeStatement, { query: { month }, live: ['tax'], keepPrevious: true })
   type Day = FeeStatement['days'][number]
@@ -58,7 +59,8 @@ export default function FeeStatementPage() {
           ) : (
             <>
               <p className="mb-3 font-medium">
-                {data.branchName}, {t(`common:emirate.${data.emirate}`)}, <span dir="ltr">{data.month}</span>
+                {localName({ name: data.branchName, nameAr: data.branchNameAr })},{' '}
+                {t(`common:emirate.${data.emirate}`)}, {format.month(data.month)}
               </p>
               <div className="mb-4 grid gap-3 sm:grid-cols-3">
                 <Stat

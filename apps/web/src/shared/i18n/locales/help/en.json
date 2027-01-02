@@ -1,6 +1,6 @@
 {
-  "settings/ai.body": "A language model reads photographed menus and bills and drafts menu languages. Choose the provider, who pays and the most to spend in a month. A person checks everything before it is used.",
-  "settings/ai.first": "Choose a provider, press Save, and check that it says Ready.",
+  "settings/ai.body": "The language and image models the system may use, with your own keys, and how much they may cost each month. Nothing is sent to a model until a key is saved.",
+  "settings/ai.first": "Choose a company and save its key.",
   "settings/emergency.body": "What to do when a till is stolen, a key gets out or somebody leaves on bad terms. Each step says where it is done.",
   "settings/emergency.first": "Print the page and keep it by the manager’s desk.",
   "button": "Help with this page",
@@ -161,7 +161,7 @@
   "pos/packing.first": "Check each bag before you close it.",
   "pos/riders.body": "See which riders are waiting and which bags are theirs, and hand them over quickly. Bags show here only after they are closed at packing.",
   "pos/riders.first": "Open packing to close the bags first.",
-  "sold-out.body": "Mark a dish sold out so nobody can order it, or count down the last portions. What you switch off by hand stays off until you turn it on again.",
+  "sold-out.body": "Mark a dish sold out, or count down the last portions. What you switch off by hand stays off. The menu can also follow the stock by itself.",
   "sold-out.first": "Tap a dish that has run out.",
   "my.body": "Your own shifts, hours, leave and payslips are here, with the tasks of today. You can ask to swap or take a shift.",
   "my.first": "Check today’s shift.",
@@ -264,5 +264,7 @@
   "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
   "guide.first": "Press Start here",
   "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
-  "pos/guide.first": "Press Start here"
+  "pos/guide.first": "Press Start here",
+  "money/fee-check.body": "Write down the fee each company agreed to. Payouts that kept more and money that has not arrived are listed, with a letter ready to send.",
+  "money/fee-check.first": "Add the fee from your agreement."
 }

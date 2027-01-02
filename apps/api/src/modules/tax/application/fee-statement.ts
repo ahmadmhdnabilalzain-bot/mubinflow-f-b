@@ -38,6 +38,7 @@ export async function feeStatement(ctx: Ctx, month: string): Promise<FeeStatemen
   return {
     month,
     branchName: branch.name,
+    branchNameAr: branch.nameAr,
     emirate: branch.emirate,
     ruleKey: rule?.key ?? null,
     fileBy: rule?.fileByDay ? `${next}-${String(rule.fileByDay).padStart(2, '0')}` : null,

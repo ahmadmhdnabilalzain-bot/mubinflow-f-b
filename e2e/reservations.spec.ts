@@ -308,3 +308,32 @@ for (const lang of ['en', 'ar'] as const) {
     expect(await page.evaluate(() => document.documentElement.dir)).toBe(lang === 'ar' ? 'rtl' : 'ltr')
   })
 }
+
+test('a booking whose answer got lost is not made twice after loading anew', async ({ page, browser }) => {
+  const { branchId } = await venue(page)
+  await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  const fill = async () => {
+    await guest.getByLabel('Date').fill(tomorrow())
+    await guest.getByRole('button', { name: '20:00', exact: true }).click()
+    await guest.getByLabel('Name').fill('Mariam')
+    await guest.getByLabel('Phone').fill('0501239999')
+    await guest.getByRole('button', { name: 'Book my table' }).click()
+  }
+  await guest.goto(`/book/${branchId}`)
+  // The venue takes the booking, and the phone never hears of it.
+  await guest.route('**/api/reservations/public/*', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+  await fill()
+  const booked = async () => (await day(page, branchId, tomorrow())).reservations.length
+  await expect.poll(booked).toBe(1)
+  await guest.unrouteAll({ behavior: 'wait' })
+  await guest.reload()
+  await fill()
+  await expect(guest.getByRole('link', { name: 'Change or cancel' })).toBeVisible()
+  expect(await booked()).toBe(1)
+  await guest.close()
+})

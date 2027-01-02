@@ -147,6 +147,7 @@ export function BulkPrices() {
       </Card>
       {shown && preview.data && (
         <div className="grid gap-3">
+          <p className="text-ink-soft">{t('bulk.not_these')}</p>
           {preview.data.length === 0 ? (
             <p>{t('bulk.nothing')}</p>
           ) : (

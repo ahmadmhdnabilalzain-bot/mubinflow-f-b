@@ -20,6 +20,8 @@ export interface Money {
   pass?: boolean
   /** This is the tip from the slip of that card payment, added afterwards. */
   tipsPaymentId?: string
+  /** The payment link it was paid through. */
+  linkId?: string
   checkId?: string | null
   /** For money that is not for a bill: the reservation, card or account it belongs to. */
   referenceId?: string | null
@@ -111,6 +113,7 @@ export async function bookMoney(
       foreignFils: money.foreign?.fils ?? null,
       invoiceId: about.invoiceId ?? null,
       tipsPaymentId: money.tipsPaymentId ?? null,
+      linkId: money.linkId ?? null,
     })
     .execute()
   await ctx.emit('payments.captured', {

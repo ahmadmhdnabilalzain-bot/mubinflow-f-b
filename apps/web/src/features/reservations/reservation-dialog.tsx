@@ -6,6 +6,8 @@ import {
   type StatusAction,
 } from '@mubinflow/contracts'
 import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -224,6 +226,7 @@ export function ReservationDialog({
 function AskForDeposit({ reservation: r }: { reservation: Reservation }) {
   const t = useT('reservations')
   const toast = useToast()
+  const { can } = useSession()
   const link = useApi(reservationsApi.guestLink, { params: { id: r.id } })
   const till = `/pos/deposits?reservation=${r.id}&name=${encodeURIComponent(r.name)}`
   return (
@@ -244,6 +247,11 @@ function AskForDeposit({ reservation: r }: { reservation: Reservation }) {
             {link.data.url}
           </p>
         </>
+      )}
+      {can('payments.take') && (
+        <PayLinkButton
+          target={{ purpose: 'deposit', referenceId: r.id, amountFils: r.depositFils - r.depositPaidFils }}
+        />
       )}
       <LinkButton to={till} size="lg" variant="secondary">
         {t('deposit_at_till')}
