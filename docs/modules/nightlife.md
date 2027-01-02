@@ -36,6 +36,9 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 
 - **Valet** (`/pos/valet`): a car gets a number and a plate, and the guest a link (`/car/<branch>/<token>`, shown as a code) with "Bring my car". The door staff are told. A car can be tied to a bill, where the till sees it and can ask for it. The guest's bill page does not link to it yet, and parking is not charged.
 
+- **Crowd:** the licence's number in Night settings caps every night; the door warns managers at nine tenths and shows when the open bills name more people than were counted in.
+- **Promoters:** listed, came and spent (VIP tables, cover charges, bills on or paid with their guests' wristbands). Bills opened without a wristband cannot be traced.
+
 ## Decisions
 
 - Entry age comes from `doorAge` in uae-rules: 21 everywhere. Ras Al Khaimah's reported 18 only when the owner ticks it.

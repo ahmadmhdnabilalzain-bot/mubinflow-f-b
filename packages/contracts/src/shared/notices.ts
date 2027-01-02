@@ -345,6 +345,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A guest asks for their car',
     ar: 'ضيف يطلب سيارته',
   },
+  'nightlife.crowd': {
+    permission: 'nightlife.manage',
+    en: 'The venue is nearly full',
+    ar: 'المكان يقترب من الامتلاء',
+  },
   'nightlife.walkout': {
     permission: 'nightlife.manage',
     en: 'A table left without paying',

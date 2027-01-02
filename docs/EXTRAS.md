@@ -76,9 +76,9 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
-| E36 | Promoter truth: who really brought guests and what those spent, commission worked out | No arguments | partly there |
+| E36 | Promoter truth: who really brought guests and what those spent, commission worked out | No arguments | done |
 | E37 | Bottle on the way: from the bar to the table, each hand-over scanned, measured against the stock | Stops theft | idea |
-| E38 | Crowd and licence count: people inside against the allowed number, from door and bills | Safety and licence | partly there |
+| E38 | Crowd and licence count: people inside against the allowed number, from door and bills | Safety and licence | done |
 
 ## Running it
 

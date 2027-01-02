@@ -3485,6 +3485,7 @@ export interface NightlifeTab {
   holds: DefaultedJson
   keptDay: string | null
   keptReason: string | null
+  wristband: string | null
 }
 
 export interface NightlifeTablePrice {

@@ -533,5 +533,11 @@
   "valet.guest.ready": "Your car is at the door",
   "valet.guest.returned": "Your car has been given back",
   "errors.car_gone": "This car has been given back",
-  "notice.car_asked": "Car {number} ({plate}) is asked for"
+  "notice.car_asked": "Car {number} ({plate}) is asked for",
+  "door.bills_show": "Bills show {people} people: count the door again",
+  "settings.licence": "Licence",
+  "settings.licensed_inside": "People allowed inside",
+  "settings.licensed_hint": "As your licence says. The door stops at this number. 0 leaves only each night’s own number.",
+  "report.listed": "Listed",
+  "notice.crowd": "{inside} of {allowed} inside"
 }

@@ -445,6 +445,7 @@ function Figures({ report }: { report: NightReport }) {
           rowKey={(p) => p.name}
           columns={[
             { key: 'name', header: t('report.who'), cell: (p) => p.name },
+            { key: 'listed', header: t('report.listed'), cell: (p) => p.listed, align: 'end' },
             { key: 'guests', header: t('report.guests'), cell: (p) => p.guests, align: 'end' },
             { key: 'spend', header: t('report.spend'), cell: (p) => money(p.spendFils), align: 'end' },
             { key: 'earned', header: t('report.earned'), cell: (p) => money(p.commissionFils), align: 'end' },

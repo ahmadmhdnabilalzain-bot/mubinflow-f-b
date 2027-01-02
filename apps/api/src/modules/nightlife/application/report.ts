@@ -3,8 +3,9 @@ import { businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
-import { commission, firstEntries } from '../domain/rules.ts'
+import { firstEntries } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
+import { promoterRows } from './promoters.ts'
 import { eventRow } from './shared.ts'
 
 export async function nightReport(ctx: Ctx, eventId: string): Promise<NightReport> {
@@ -74,40 +75,7 @@ export async function nightReport(ctx: Ctx, eventId: string): Promise<NightRepor
     .selectAll()
     .where('branchId', '=', ctx.branch)
     .execute()
-  const arrived = await ctx.tx
-    .selectFrom('nightlife.admission as a')
-    .innerJoin('nightlife.listEntry as e', 'e.id', 'a.entryId')
-    .select(['e.promoterId', 'a.people'])
-    .where('a.eventId', '=', eventId)
-    .where('a.direction', '=', 'in')
-    .where('a.reentry', '=', false)
-    .execute()
-  const bookings = await ctx.tx
-    .selectFrom('nightlife.vipBooking')
-    .select(['promoterId', 'orderId'])
-    .where('eventId', '=', eventId)
-    .where('orderId', 'is not', null)
-    .where('promoterId', 'is not', null)
-    .execute()
-  const spent = new Map<string, number>()
-  for (const booking of bookings) {
-    const { totals } = await orderView(ctx, booking.orderId as string)
-    const id = booking.promoterId as string
-    spent.set(id, (spent.get(id) ?? 0) + totals.netFils + totals.serviceChargeFils)
-  }
-  const earned = promoters
-    .map((p) => {
-      const guests = sum(arrived.filter((a) => a.promoterId === p.id).map((a) => a.people))
-      const spendFils = spent.get(p.id) ?? 0
-      return {
-        name: p.name,
-        kind: p.kind as 'promoter' | 'host',
-        guests,
-        spendFils,
-        commissionFils: commission(p, guests, spendFils),
-      }
-    })
-    .filter((p) => p.guests > 0 || p.spendFils > 0)
+  const earned = await promoterRows(ctx, row.id, day, promoters, closingHour)
 
   const takings = sum(sales.map((s) => s.netFils))
   const commissionFils = sum(earned.map((e) => e.commissionFils))

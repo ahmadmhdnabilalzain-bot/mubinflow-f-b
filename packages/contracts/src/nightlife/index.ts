@@ -43,6 +43,8 @@ export const NightSettings = z.object({
    * sources, so off unless chosen.
    */
   walkOutVatRelief: z.boolean().default(false),
+  /** People the licence allows inside at once. Zero: only each night's own number holds. */
+  licensedInside: z.int().min(0).max(100_000).default(0),
   /** manual: staff run the pre-authorisation on their own terminal and type the approval code. */
   holdProvider: z.enum(['manual', 'test']).default('manual'),
 })
@@ -194,6 +196,10 @@ export const DoorBoard = z.object({
   businessDay: IsoDate,
   entries: z.array(ListEntry),
   refused: z.int(),
+  /** The most that may be inside: the night's number, or the licence's when that is lower. */
+  allowed: z.int(),
+  /** People on the bills still open, to hold beside what the door counted. */
+  coversOnBills: z.int(),
   /** Cover and ticket bills still to be paid. */
   unpaid: z.array(
     z.object({
@@ -510,6 +516,8 @@ export const NightReport = z.object({
     z.object({
       name: z.string(),
       kind: z.enum(['promoter', 'host']),
+      /** People on their list, and how many of them came. */
+      listed: z.int(),
       guests: z.int(),
       spendFils: Money,
       commissionFils: Money,

@@ -55,7 +55,13 @@ function Form({ view }: { view: NightSettingsView }) {
     ...priced.map((i) => ({ value: i.id, label: localName(i) })),
   ]
   const number = (
-    key: 'tokenLimit' | 'shishaSeats' | 'coalEveryMinutes' | 'sessionMinutes' | 'bottleDays',
+    key:
+      | 'tokenLimit'
+      | 'shishaSeats'
+      | 'coalEveryMinutes'
+      | 'sessionMinutes'
+      | 'bottleDays'
+      | 'licensedInside',
     label: string,
   ) => (
     <TextField
@@ -161,6 +167,12 @@ function Form({ view }: { view: NightSettingsView }) {
             onChange={(v) => set({ tokenMaxFils: v ?? 0 })}
           />
           <p className="text-sm text-ink-soft">{t('comp.not_towards_minimum')}</p>
+        </div>
+      </Card>
+      <Card title={t('settings.licence')}>
+        <div className="grid gap-1">
+          {number('licensedInside', t('settings.licensed_inside'))}
+          <p className="text-sm text-ink-soft">{t('settings.licensed_hint')}</p>
         </div>
       </Card>
       <Card title={t('settings.shisha')}>

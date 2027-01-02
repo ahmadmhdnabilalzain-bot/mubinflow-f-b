@@ -548,5 +548,11 @@
   "valet.guest.ready": "سيارتك عند الباب",
   "valet.guest.returned": "سُلّمت سيارتك",
   "errors.car_gone": "سُلّمت هذه السيارة",
-  "notice.car_asked": "سيارة {number} ({plate}) مطلوبة"
+  "notice.car_asked": "سيارة {number} ({plate}) مطلوبة",
+  "door.bills_show": "عدد الأشخاص على الحسابات: {people}. أعد العدّ عند الباب",
+  "settings.licence": "الرخصة",
+  "settings.licensed_inside": "العدد المسموح بالداخل",
+  "settings.licensed_hint": "كما في رخصتك. يتوقف الباب عند هذا العدد. الصفر يُبقي عدد كل ليلة فقط.",
+  "report.listed": "في القائمة",
+  "notice.crowd": "{inside} من {allowed} بالداخل"
 }

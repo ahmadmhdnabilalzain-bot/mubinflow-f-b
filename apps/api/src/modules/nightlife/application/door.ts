@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addIdCheck } from '../../compliance/index.ts'
-import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
+import { addDiscount, cancelOrder, openCovers, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
 import { creditReason, drinksFils } from './follow.ts'
@@ -21,6 +21,25 @@ import {
 import { carryDoorId } from './wristband.ts'
 
 type Admit = z.output<typeof AdmitInput>
+
+/** The night's number, or the licence's when that is lower. */
+export async function allowedInside(ctx: Ctx, capacity: number): Promise<number> {
+  const { licensedInside } = await readSettings(ctx)
+  return licensedInside > 0 ? Math.min(capacity, licensedInside) : capacity
+}
+
+/** Told once a night, when nine places of ten are taken. */
+async function warnIfNearlyFull(ctx: Ctx, eventId: string, inside: number, allowed: number): Promise<void> {
+  if (inside * 10 < allowed * 9) return
+  await ctx.notify({
+    kind: 'nightlife.crowd',
+    severity: 'warning',
+    permission: 'nightlife.manage',
+    params: { inside, allowed },
+    link: '/pos/door',
+    dedupeKey: `nightlife.crowd:${eventId}`,
+  })
+}
 
 /** One door at a time for one night, so that capacity and wristbands hold with several phones. */
 const lockDoor = (ctx: Ctx, eventId: string) => ctx.lock(`nightlife.door:${eventId}`)
@@ -231,7 +250,13 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
     .where('a.eventId', '=', eventId)
     .executeTakeFirst()
   // The same tap sent twice.
-  if (done) return { inside, capacity: event.capacity, checkId: done.checkId, creditFils: done.creditFils }
+  if (done)
+    return {
+      inside,
+      capacity: await allowedInside(ctx, event.capacity),
+      checkId: done.checkId,
+      creditFils: done.creditFils,
+    }
 
   const wristband = input.wristband || null
   const moves = wristband ? await wristbandMoves(ctx, eventId, wristband) : []
@@ -253,8 +278,9 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
     }
   }
   const entry = await entryFor(ctx, eventId, input)
-  if (!fits(inside, input.people, event.capacity)) {
-    throw conflict('at_capacity', 'The venue is full', { inside, capacity: event.capacity })
+  const allowed = await allowedInside(ctx, event.capacity)
+  if (!fits(inside, input.people, allowed)) {
+    throw conflict('at_capacity', 'The venue is full', { inside, capacity: allowed })
   }
 
   const charge =
@@ -318,10 +344,11 @@ export async function admit(ctx: Ctx, eventId: string, input: Admit) {
       orderRef: null,
     })
   }
+  await warnIfNearlyFull(ctx, eventId, inside + input.people, allowed)
   await ctx.live('nightlife', { id: eventId })
   return {
     inside: inside + input.people,
-    capacity: event.capacity,
+    capacity: allowed,
     checkId: bill?.checkId ?? null,
     creditFils: credit,
   }
@@ -425,7 +452,18 @@ export async function refuse(
 export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
   const row = await tonight(ctx)
   const businessDay = await tradingDay(ctx)
-  if (!row) return { event: null, businessDay, entries: [], refused: 0, unpaid: [], minAge: null }
+  if (!row) {
+    return {
+      event: null,
+      businessDay,
+      entries: [],
+      refused: 0,
+      allowed: 0,
+      coversOnBills: 0,
+      unpaid: [],
+      minAge: null,
+    }
+  }
   const [event] = await viewEvents(ctx, [row])
   const refused = await ctx.tx
     .selectFrom('nightlife.refusal')
@@ -447,6 +485,8 @@ export async function doorBoard(ctx: Ctx): Promise<DoorBoard> {
     businessDay,
     entries: (await listEntries(ctx, row.id)).filter((e) => e.status === 'listed'),
     refused: refused.reduce((s, r) => s + r.people, 0),
+    allowed: await allowedInside(ctx, row.capacity),
+    coversOnBills: await openCovers(ctx),
     unpaid: unpaid.map(({ kind, ...u }) => ({ ...u, letIn: kind === 'cover' })),
     minAge: event?.minAge ?? null,
   }
