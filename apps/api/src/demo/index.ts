@@ -40,7 +40,8 @@ export async function seedDemo(
       databaseUrl: withoutWaiting(config.databaseUrl),
       logLevel: config.logLevel === 'silent' ? 'silent' : 'error',
     },
-    { clock },
+    // The story runs the same few statements hundreds of thousands of times.
+    { clock, prepareStatements: true },
   )
   try {
     await app.http.ready()
