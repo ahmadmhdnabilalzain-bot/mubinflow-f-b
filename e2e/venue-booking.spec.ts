@@ -257,6 +257,10 @@ test('booking needs only a name and a mobile, each table says its facts, and Wha
   await page.getByLabel('Phone').fill('0501230002')
   await page.getByRole('button', { name: 'Book my table' }).click()
   await expect(page.getByText('Your table is booked')).toBeVisible()
+  // This browser knows the guest now.
+  await page.goto(`/book/${branchId}`)
+  await expect(page.getByLabel('Name')).toHaveValue('Noor')
+  await expect(page.getByLabel('Phone')).toHaveValue('0501230002')
 })
 
 test('a booked guest orders ahead, pays, and the kitchen holds it for the time', async ({

@@ -33,6 +33,10 @@ Branch `claude/venue-booking`, migrations 3100 to 3106.
 | pay-links, venue-booking, reservations journeys | f89df3b2 | 20 of 20. The whole suite was not run again |
 | `bash deploy/test.sh` | bdd7ec54, before order-ahead and migration 3105 | All good. Not run again |
 
+### After the rest of order-ahead (c2339132)
+
+Typecheck and build clean. Unit and database tests: 3,624 passed, 2 failed, 1 skipped. Browser: 389 of 393. `deploy/test.sh`: all good, with migrations up to 3106. After merging the next stage-5 the 4 browser and 2 unit failures all passed (67 of 67 journeys of those files and mine; 41 of 41).
+
 ## Audit of the guest's page (lead, 2 January)
 
 Done with a failing test first: money paid stays visible after a move; cancelling says what is kept and what comes back; the guest sees and corrects the allergy and the staff are told. Booking and order-ahead are one thing: see below.
@@ -64,7 +68,7 @@ For a lawyer: alcohol paid ahead. For a tax agent: the tax invoice is issued whe
 | What | Why |
 | --- | --- |
 | Made pictures of the room | No image model is connected. `platform/ai` has keys, limits and cost but no picture call; nothing was built beside it |
-| Guest's own account | guest-rest has pushed no port; the booking takes name, mobile and e-mail |
+| Guest's own account | guest-rest owns it. `/book` fills in name and mobile it remembers and tells it about each booking (`entities/guest-visit`) |
 | Picking a table by WhatsApp or a booking site | They get the best free table |
 | Restyle | The look is the visual phase's |
 | Real photos, real payment, real tablet and phone | Nothing of these was tried |

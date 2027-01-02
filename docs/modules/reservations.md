@@ -92,7 +92,7 @@ Settings, Booking rules gives an `<iframe>` of `/book/<branch>`. Only that addre
 
 ## Open
 
-- No account port from guest-rest yet: the booking takes name, mobile and e-mail itself.
+- The guest's account is guest-rest's: `/book` uses `entities/guest-visit` to fill in and remember.
 - Booking partners and WhatsApp cannot pick a table; they get the best free one and no age question.
 - A party seated from the VIP screen instead of the host screen keeps its booking as "booked".
 
