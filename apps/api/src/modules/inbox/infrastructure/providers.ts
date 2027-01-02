@@ -76,14 +76,6 @@ export function metaBody(m: Outgoing): Record<string, unknown> {
   return { ...base, type: 'text', text: { preview_url: true, body: m.text } }
 }
 
-function parsed(text: string): Record<string, unknown> {
-  try {
-    return (JSON.parse(text) ?? {}) as Record<string, unknown>
-  } catch {
-    return {}
-  }
-}
-
 async function answer(response: Response): Promise<Record<string, unknown>> {
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) {
@@ -127,31 +119,6 @@ export function metaWhatsApp(
         data: file.body,
         mime: String(about.mime_type ?? file.headers['content-type'] ?? 'application/octet-stream'),
       }
-    },
-  }
-}
-
-/**
- * An SMS gateway reached over https: POST {from, to, text} with a bearer token, answering {id}. UAE providers each have
- * their own shape, so a named one is a few lines added here once its account exists.
- */
-export function httpSms(
-  account: { url: string; accessToken: string },
-  outside: typeof callOutside = callOutside,
-): Provider {
-  return {
-    send: async (message) => {
-      // The restaurant typed this address in.
-      const response = await outside(account.url, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${account.accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ from: message.sender, to: message.to, text: message.text }),
-      })
-      const data = parsed(response.body.toString())
-      if (response.status < 200 || response.status >= 300) {
-        throw new SendError(String(response.status), 'The SMS provider refused the message')
-      }
-      return { providerId: String(data.id ?? data.messageId ?? crypto.randomUUID()) }
     },
   }
 }

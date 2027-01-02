@@ -7,7 +7,7 @@ import {
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { mailAccount, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
+import { mailAccount, mailMissing, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
 import { listApps } from '../../channels/index.ts'
 import { hardware, removePeripheral, testPeripheral } from '../../devices/index.ts'
 import { checkWhatsApp, listAccounts, listLines, removeAccount, removeLine } from '../../inbox/index.ts'
@@ -135,7 +135,7 @@ const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<Stat
     const account = await mailAccount(ctx)
     if (!account) return none()
     const practice = account.provider === 'test'
-    const missing = !practice && !(account.url && account.fromAddress && account.sealedToken)
+    const missing = mailMissing(account)
     return {
       state: stateFrom(missing, !practice && checked),
       notes: practice ? ['practice_only'] : [],

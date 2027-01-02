@@ -31,7 +31,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.13 Bars, lounges and nightclubs | 18 | 17 | 1 | 0 | 0 |
 | 7.14 Inventory | 15 | 14 | 1 | 0 | 0 |
 | 7.15 Recipes, costing and menu engineering | 13 | 13 | 0 | 0 | 0 |
-| 7.16 Purchasing and suppliers | 13 | 10 | 3 | 0 | 0 |
+| 7.16 Purchasing and suppliers | 13 | 11 | 2 | 0 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 9 | 0 | 0 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 12 | 2 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
@@ -40,13 +40,13 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 14 | 1 | 1 | 0 |
-| 7.25 Onboarding, migration and commercial | 9 | 7 | 2 | 0 | 0 |
-| **Total** | 298 | 250 | 46 | 2 | 0 |
+| 7.25 Onboarding, migration and commercial | 9 | 8 | 1 | 0 | 0 |
+| **Total** | 298 | 252 | 44 | 2 | 0 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 106 | 16 | 0 | 0 |
-| Should | 148 | 123 | 24 | 1 | 0 |
+| Should | 148 | 125 | 22 | 1 | 0 |
 | Differentiator | 28 | 21 | 6 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -330,7 +330,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.7 | S | Receiving checks: temperature, expiry, photo | done | purchasing.test (temperature, "asks why goods past their date were taken"); e2e/purchasing "a delivery photo can be seen again" | - |
 | 7.16.8 | S | Bill capture by photo with line matching | done | /purchasing/bills/read; PDF text read on our own server; purchasing/reading.test, pdf-text.test; e2e/purchasing "photographs a bill" | A photo or scan is typed beside the picture unless a reading key is set; the Claude API was never tried. |
 | 7.16.9 | S | Compare quotes; preferred and backup supplier | done | /purchasing/prices with "Buy from"; purchasing.test "preferred supplier"; e2e/purchasing | |
-| 7.16.10 | S | Rebates, free goods, consignment | partly | Free packs, consignment, rebates; purchasing.test "free goods, consignment and rebates"; apps/api/test/rebate-to-books.test.ts; ledger/domain/posting.test.ts "rebates, free goods and consignment"; e2e/purchasing | No accrual for used, unbilled consignment |
+| 7.16.10 | S | Rebates, free goods, consignment | done | Free packs, /purchasing/consignment, /purchasing/rebates; rebates booked (rebate-to-books.test); used, unbilled consignment accrued nightly in account 2015 (consignment-to-books.test); e2e/purchasing | The accrual is at the agreed price without VAT |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
 | 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers", Make a bill, into the same draft bill as a photo; purchasing/einvoice-bill.test "starts a bill with its supplier and lines, and is billed once", "joins an e-invoice to the bill typed from paper..." | Test provider only; no test takes an e-invoice into stock; a person says which line is which ingredient the first time |
 | 7.16.13 | D | Supplier portal and price benchmark | partly | /supplier/:token (link per supplier, can be withdrawn), /purchasing/from-suppliers; purchasing/portal.test.ts; e2e/purchasing "a supplier answers from their own page" | No price benchmark between customers, on purpose: it would share their data. Cloud only. On claude/supply-rest. |
@@ -472,7 +472,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.25.2 | M | Import menu, modifiers, recipes, suppliers, guests, gift cards, points, opening stock | done | web:pages/console/setup-imports; setup.test (each kind, sizes and extras, staff files and pay, undo); e2e/setup.spec.ts | |
 | 7.25.3 | S | Importers for Foodics, Sapaad, Loyverse, Petpooja, Excel | partly | Loyverse item and Foodics product headings match by themselves (features/setup/columns.test.ts, docs/research/05-importers.md); Excel/CSV with column matching | No public description reachable for Sapaad or Petpooja, or for any customer, stock or supplier file of the four. No real export file tried |
 | 7.25.4 | S | Parallel run and go-live checklist | done | go-live checks and daily totals beside the old till (pages/console/setup, setup-old-till); setup.test; e2e/setup.spec.ts | |
-| 7.25.5 | S | In-app training, videos, practice mode | partly | practise mode (7.1.13); short help on every page of the menu in English and Arabic (features/help; e2e/help.spec.ts) | No videos (left out on purpose) |
+| 7.25.5 | S | In-app training, videos, practice mode | done | Practise mode (7.1.13), help on every menu page, and a ten-step guide for owner, cashier, waiter, cook and accountant that stays beside each page it opens (web:features/guides; steps.test.ts; e2e/guides.spec.ts) | No videos (left out on purpose) |
 | 7.25.6 | S | Support with published response times | done | Response times set under Our business and shown on Settings, Subscription: operator/promises.test "are shown to the seller’s customers"; e2e/operator; support access (support.test) | The times are the seller’s to choose; nothing measures whether they are kept |
 | 7.25.7 | S | Trial without card; clear exit terms | done | operator: trial without card, plan and exit on Settings, Subscription; subscriptions.test "warns, then limits the office between services, then stops only new orders"; leaving.test "gives time to change one’s mind"; e2e/operator.spec.ts | The exit terms are the text on the screen, not a contract |
 | 7.25.8 | S | Seasonal pause | done | operator: "Pause for the season"; subscriptions.test "stops new orders from its first day and ends the moment the owner says"; limits.test "gets nothing from a pause ended the same morning..." | No browser journey for the pause itself |
