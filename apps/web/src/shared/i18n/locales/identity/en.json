@@ -178,7 +178,7 @@
   "forgot.sent": "If that address has an account, a link is on its way. It works for 30 minutes.",
   "forgot.no_email": "This system cannot send email yet. Use a recovery code below, or ask an owner or manager to set a new password for you.",
   "forgot.code_title": "With a recovery code",
-  "forgot.code_body": "Use one of the codes you saved when you turned on two-step sign-in. No email needed.",
+  "forgot.code_body": "Use one of the recovery codes you saved (made when two-step sign-in was turned on, or under My account). No email needed.",
   "forgot.code": "Recovery code",
   "forgot.new_password": "New password",
   "forgot.use_code": "Set the new password",

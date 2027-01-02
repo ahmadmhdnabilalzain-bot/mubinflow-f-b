@@ -10,12 +10,14 @@ export default function AccountPage() {
   return (
     <>
       <PageHeader title={t('account.title')} />
-      <Card title={t('account.two_step')} className="max-w-xl">
-        <TwoStep />
-      </Card>
-      <Card title={t('account.recovery')} className="max-w-xl">
-        <Recovery />
-      </Card>
+      <div className="grid justify-items-start gap-4">
+        <Card title={t('account.two_step')} className="w-full max-w-xl">
+          <TwoStep />
+        </Card>
+        <Card title={t('account.recovery')} className="w-full max-w-xl">
+          <Recovery />
+        </Card>
+      </div>
     </>
   )
 }
