@@ -864,8 +864,8 @@ for (const lang of ['en', 'ar'] as const) {
             person: (n: number) => `يدفع الشخص ${n}، %`,
             pays: (n: number) => `يدفع الشخص ${n}`,
             more: 'شخص آخر',
-            anotherBill: 'فاتورة أخرى',
-            separate: (n: number) => `فاتورة منفصلة ${n}`,
+            anotherBill: 'حساب آخر',
+            separate: (n: number) => `حساب منفصل ${n}`,
             pizza: /مارغريتا/,
           }
     if (lang === 'ar') await useArabic(page)
