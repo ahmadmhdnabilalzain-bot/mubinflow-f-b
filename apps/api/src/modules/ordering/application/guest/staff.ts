@@ -5,7 +5,7 @@ import { listTables } from '../../../floor/index.ts'
 import { LIMITS } from '../../domain/guest.ts'
 import { requestBill } from '../orders.ts'
 import { assertInCharge } from '../state.ts'
-import { type Answer, recordRating, visitOver } from './rating.ts'
+import { type Answer, recordRating, visitNames, visitOver } from './rating.ts'
 import { shopSettings } from './shop.ts'
 import {
   assertNotOver,
@@ -119,7 +119,7 @@ export async function rateVisit(ctx: Ctx, answer: Answer): Promise<{ ok: true }>
   if (!visit.orderId || !(await visitOver(ctx, visit.orderId))) {
     throw conflict('not_rated_yet', 'Tell us once you have had your food')
   }
-  return recordRating(ctx, visit.id, answer, {
+  return recordRating(ctx, await visitNames(ctx, visit), answer, {
     guestId: visit.guestId,
     invoiceId: null,
     source: 'table_order',

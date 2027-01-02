@@ -308,6 +308,9 @@ export function Cart({
           />
         )}
         {payFirst && <p className="font-medium">{x.t('pay_first.note')}</p>}
+        {kiosk && (
+          <p className="font-medium">{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</p>
+        )}
         {charges.length > 0 && <p className="text-sm text-ink-soft">{charges.join(' · ')}</p>}
       </div>
     </Sheet>

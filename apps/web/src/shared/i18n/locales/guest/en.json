@@ -254,5 +254,7 @@
   "way.reached": "We deliver to you: {area}.",
   "way.not_reached": "You seem to be outside our areas. Call us, or collect your order.",
   "error.location_needed": "Press “Use my location”, so that we can see we reach you.",
-  "error.outside_area": "You are outside this delivery area."
+  "error.outside_area": "You are outside this delivery area.",
+  "kiosk.counter": "You pay at the counter.",
+  "kiosk.counter_first": "You pay at the counter. We start making your food once it is paid."
 }

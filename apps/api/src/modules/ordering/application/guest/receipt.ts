@@ -8,7 +8,7 @@ import { canReceiveCode, LIMITS } from '../../domain/guest.ts'
 import { guestLinkSender } from '../../infrastructure/receipts.ts'
 import { guestBrand, lookOf } from './brand.ts'
 import { linkToken, withLink } from './links.ts'
-import { type Answer, notRatedYet, recordRating, visitOver } from './rating.ts'
+import { type Answer, notRatedYet, receiptNames, recordRating, visitOver } from './rating.ts'
 
 export const receiptToken = (ctx: Ctx, invoiceId: string): Promise<string> =>
   linkToken(ctx, 'receipt', invoiceId)
@@ -27,7 +27,9 @@ export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestRecei
       ...document,
       brand: lookOf(brand),
       canSend: (await guestLinkSender(inside, 'receipt')) !== null,
-      canRate: (await hadTheirFood(inside, invoiceId)) && (await notRatedYet(inside, invoiceId)),
+      canRate:
+        (await hadTheirFood(inside, invoiceId)) &&
+        (await notRatedYet(inside, await receiptNames(inside, invoiceId))),
     }
   })
 }
@@ -104,7 +106,7 @@ export function rateReceipt(ctx: PublicCtx, token: string, answer: Answer): Prom
       .select('o.guestId')
       .where('c.invoiceId', '=', invoiceId)
       .executeTakeFirst()
-    return recordRating(inside, invoiceId, answer, {
+    return recordRating(inside, await receiptNames(inside, invoiceId), answer, {
       guestId: order?.guestId ?? null,
       invoiceId,
       source: 'receipt',

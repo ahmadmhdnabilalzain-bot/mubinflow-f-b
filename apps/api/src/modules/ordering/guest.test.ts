@@ -302,6 +302,43 @@ describe("the restaurant's look", () => {
   })
 })
 
+describe('one rating per visit', () => {
+  const paidOnPhone = async () => {
+    await useTestGateway(company)
+    await settings({ defaultMode: 'pay' })
+    const guest = await phone()
+    await send(guest)
+    const started = await guest.call(api.pay, { body: { pay: { what: 'all' }, tipFils: 0, language: 'en' } })
+    await payOnline(t, started.payUrl)
+    await t.drainEvents()
+    const paid = await guest.call(api.payment, { params: { id: started.paymentId } })
+    return { guest, token: paid.receiptToken ?? '' }
+  }
+  const onReceipt = (token: string) =>
+    t.anonymous().call(api.rateReceipt, { params: { token }, body: { rating: 4 } })
+  const onReceiptAsks = async (token: string) =>
+    (await t.anonymous().call(api.receipt, { params: { token } })).canRate
+  const all = async () => (await company.owner.call(guestsApi.feedback, { query: { show: 'all' } })).items
+
+  it('rated at the table is not asked again on the receipt', async () => {
+    const { guest, token } = await paidOnPhone()
+    await guest.call(api.rate, { body: { rating: 5 } })
+    expect(await onReceiptAsks(token)).toBe(false)
+    await expect(onReceipt(token)).rejects.toMatchObject({ code: 'already_rated' })
+    expect(await all()).toHaveLength(1)
+  })
+
+  it('rated on the receipt is not asked again at the table', async () => {
+    const { guest, token } = await paidOnPhone()
+    await onReceipt(token)
+    expect((await state(guest)).canRate).toBe(false)
+    await expect(guest.call(api.rate, { body: { rating: 5 } })).rejects.toMatchObject({
+      code: 'already_rated',
+    })
+    expect(await all()).toHaveLength(1)
+  })
+})
+
 describe('a company with more than one brand', () => {
   /** The first brand stays, and everything on the menu belongs to a second one. */
   const secondBrandSells = async () => {

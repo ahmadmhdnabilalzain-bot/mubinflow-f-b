@@ -290,6 +290,8 @@ export const GuestState = z.object({
   order: GuestOrder.nullable(),
   /** The order waits for payment until this moment, and the kitchen has not seen it. */
   payBy: IsoDateTime.nullable(),
+  /** At a kiosk: nothing is made until it is paid at the counter. */
+  counterFirst: z.boolean(),
   /** The order was not paid in time and was not made. */
   notPaid: z.boolean(),
   /** The visit is paid for and has not been rated: ask how it was. */
