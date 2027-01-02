@@ -77,7 +77,7 @@
   "money/expenses.first": "Record today’s expense or set up the rent.",
   "money/pay-suppliers.body": "See what is due to suppliers and when. Pay several bills of one supplier at once, by cash, transfer or cheque.",
   "money/pay-suppliers.first": "Choose the bills that are due and record the payment.",
-  "money/till.body": "Set how cash is rounded, when a drawer difference needs a reason, and how card and online payments work. Card and online amounts are never rounded.",
+  "money/till.body": "Set how cash is rounded, when a drawer difference needs a reason, and how card and online payments work. Card and online amounts are never rounded. To take money online, choose your payment company, enter the keys from your own account with it, save and press Check connection. Guests pay straight into that account.",
   "money/till.first": "Choose your card terminal.",
   "money/payments.body": "Every payment and refund of this branch is listed, with how it was paid, the tips and who took it. Filter by date or way of paying.",
   "money/payments.first": "Choose the dates you want to check.",
@@ -260,5 +260,7 @@
   "guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
   "guide.first": "Press Start here",
   "pos/guide.body": "Ten things to learn first, for your job. Choose a step and its page opens with the step beside it.",
-  "pos/guide.first": "Press Start here"
+  "pos/guide.first": "Press Start here",
+  "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
+  "settings/connections.first": "Open the first one that needs attention."
 }

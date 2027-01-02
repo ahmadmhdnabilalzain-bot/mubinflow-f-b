@@ -18,6 +18,12 @@ export function guardReopen(name: string, guard: ReopenGuard): void {
   reopenGuards.set(name, guard)
 }
 
+/** Refuses what must not change a bill that another module keeps something against. */
+export async function assertBillFree(ctx: Ctx, orderId: string | null): Promise<void> {
+  if (!orderId) return
+  for (const guard of reopenGuards.values()) await guard(ctx, orderId)
+}
+
 /**
  * Opens the bill of an invoice again. The invoice stays as it was: a credit note takes all of it back now, and
  * closing the bill issues a new one. The money taken stays on the bill.

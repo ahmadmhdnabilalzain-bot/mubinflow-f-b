@@ -6,7 +6,7 @@ import { getDevice } from '../../identity/index.ts'
 import { markPrinted } from '../../tax/index.ts'
 import { drawerOnly, page } from '../domain/escpos.ts'
 import { render } from '../infrastructure/render.ts'
-import { type PeripheralRow, rowsOfBranch } from './hardware.ts'
+import { openedFields, type PeripheralRow, rowsOfBranch } from './hardware.ts'
 import { type Doc, type JobRow, jobRow, rowsToPrint } from './jobs.ts'
 import { answered } from './terminal.ts'
 
@@ -82,6 +82,9 @@ export async function claimJobs(ctx: Ctx): Promise<{ jobs: BridgeJob[] }> {
       attemptId: job.kind.startsWith('terminal_') ? job.refId : null,
       amountFils: job.amountFils,
       buzzer: job.kind === 'page' ? ((job.doc as Doc | null)?.buzzer ?? null) : null,
+      ...(job.kind.startsWith('terminal_')
+        ? { fields: await openedFields(ctx, device), testMode: device.testMode }
+        : {}),
     })
   }
   if (rows.length) {

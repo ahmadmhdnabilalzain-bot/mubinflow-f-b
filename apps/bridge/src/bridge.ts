@@ -117,7 +117,11 @@ export class Bridge {
     try {
       if (job.kind === 'weigh') return { result: 'done', grams: await weigh(job.connection, job.address) }
       if (job.kind.startsWith('terminal_')) {
-        const terminal = terminalFor(job.provider, this.#terminal)
+        const terminal = terminalFor(
+          job.provider,
+          { address: job.address, values: job.fields ?? {}, testMode: job.testMode ?? false },
+          this.#terminal,
+        )
         const reference = job.attemptId ?? ''
         if (job.kind === 'terminal_sale') return await terminal.sale(reference, job.amountFils ?? 0)
         if (job.kind === 'terminal_cancel') return await terminal.cancel(reference)

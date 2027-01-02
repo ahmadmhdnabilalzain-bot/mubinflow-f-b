@@ -1,0 +1,269 @@
+import {
+  CONNECTION_KEYS,
+  type ConnectionKey,
+  type VenueConnection,
+  type VenueConnectionState,
+} from '@mubinflow/contracts'
+import { sql } from 'kysely'
+import type { Ctx } from '../../../platform/context.ts'
+import { invalid } from '../../../platform/errors.ts'
+import { mailAccount, openMail, removeMailAccount } from '../../../platform/mail/account.ts'
+import { listApps } from '../../channels/index.ts'
+import { hardware, removePeripheral, testPeripheral } from '../../devices/index.ts'
+import { checkWhatsApp, listAccounts, listLines, removeAccount, removeLine } from '../../inbox/index.ts'
+import { gatewaySettings, saveGateway } from '../../payments/index.ts'
+
+/**
+ * Every account a venue brings, gathered in one place. Each module keeps its own forms and rules: this only reads how
+ * each stands, asks the other side where there is something harmless to ask, and takes an account out.
+ */
+
+/** What saving each account writes in the activity log, for "who connected it, and when". */
+const SAVED_AS: Partial<Record<ConnectionKey, { action: string; channel?: string }>> = {
+  payments: { action: 'payments.gateway_saved' },
+  card_terminal: { action: 'devices.added' },
+  printer: { action: 'devices.added' },
+  whatsapp: { action: 'inbox.account_saved', channel: 'whatsapp' },
+  sms: { action: 'inbox.account_saved', channel: 'sms' },
+  phone: { action: 'inbox.line_added' },
+  delivery_apps: { action: 'channels.app_saved' },
+}
+
+type State = Pick<VenueConnection, 'state' | 'notes' | 'name'> &
+  Partial<Pick<VenueConnection, 'canCheck' | 'canDisconnect' | 'webhookUrl' | 'verifyToken'>>
+
+const none = (notes: string[] = []): State => ({ state: 'not_connected', notes, name: null })
+
+const stateFrom = (missing: boolean, tried: boolean): VenueConnectionState =>
+  missing ? 'needs_attention' : tried ? 'connected' : 'untried'
+
+async function savedBy(ctx: Ctx, key: ConnectionKey) {
+  const saved = SAVED_AS[key]
+  if (!saved) return { connectedBy: null, connectedAt: null }
+  let query = ctx.tx
+    .selectFrom('platform.audit')
+    .select(['actorName', 'at'])
+    .where('action', '=', saved.action)
+    .orderBy('id', 'desc')
+    .limit(1)
+  if (saved.channel) query = query.where(sql<boolean>`details->>'channel' = ${saved.channel}`)
+  const row = await query.executeTakeFirst()
+  return { connectedBy: row?.actorName ?? null, connectedAt: row?.at ?? null }
+}
+
+const checksOf = async (ctx: Ctx) =>
+  new Map(
+    (
+      await ctx.tx
+        .selectFrom('setup.connectionCheck')
+        .select(['key', 'ok', 'problem', 'at', 'byName'])
+        .where('branchId', '=', ctx.branch)
+        .execute()
+    ).map((c) => [c.key, { ok: c.ok, problem: c.problem, at: c.at, by: c.byName }]),
+  )
+
+async function peripherals(ctx: Ctx, kind: 'printer' | 'terminal'): Promise<State> {
+  const found = (await hardware(ctx)).peripherals.filter((p) => p.kind === kind)
+  if (found.length === 0) return none()
+  const real = found.filter((p) => p.connection !== 'test')
+  return {
+    state: stateFrom(
+      found.some((p) => p.status !== null && ['cover_open', 'no_paper', 'offline'].includes(p.status)),
+      real.some((p) => p.lastPrintedAt !== null),
+    ),
+    notes: real.length === 0 ? ['practice_only'] : [],
+    name: found.map((p) => p.name).join(', '),
+    canCheck: true,
+    canDisconnect: true,
+  }
+}
+
+async function messaging(ctx: Ctx, channel: 'whatsapp' | 'sms', checked: boolean): Promise<State> {
+  const account = (await listAccounts(ctx, ctx.branch)).items.find((a) => a.channel === channel)
+  if (!account) return { ...none(), canCheck: false }
+  const practice = account.provider === 'test'
+  return {
+    state: stateFrom(account.missing.length > 0, !practice && checked),
+    notes: [...account.missing.map((m) => `missing_${m}`), ...(practice ? ['practice_only'] : [])],
+    name: account.phoneNumberId || account.senderId || account.provider,
+    canCheck: channel === 'whatsapp' && !practice && account.missing.length === 0,
+    canDisconnect: true,
+    webhookUrl: account.webhookUrl,
+    verifyToken: account.verifyToken,
+  }
+}
+
+/** One reading of each, from the module that keeps it. A kind without a real service yet says so. */
+const READ: Record<ConnectionKey, (ctx: Ctx, checkedOk: boolean) => Promise<State>> = {
+  async payments(ctx, checked) {
+    const settings = await gatewaySettings(ctx)
+    if (!settings.provider) return none()
+    return {
+      state: stateFrom(settings.missing.length > 0, !settings.testMode && checked),
+      notes: [
+        ...(settings.testMode ? ['test_mode'] : []),
+        ...(settings.missing.length ? ['missing_keys'] : []),
+      ],
+      name: settings.provider,
+      canDisconnect: true,
+      webhookUrl: settings.webhookUrl,
+    }
+  },
+  card_terminal: (ctx) => peripherals(ctx, 'terminal'),
+  printer: (ctx) => peripherals(ctx, 'printer'),
+  whatsapp: (ctx, checked) => messaging(ctx, 'whatsapp', checked),
+  sms: (ctx, checked) => messaging(ctx, 'sms', checked),
+  async phone(ctx) {
+    const lines = await listLines(ctx)
+    if (lines.length === 0) return none()
+    return {
+      state: lines.some((l) => l.lastHeardAt) ? 'connected' : 'untried',
+      notes: lines.some((l) => l.lastHeardAt) ? [] : ['no_call_yet'],
+      name: lines.map((l) => l.name).join(', '),
+      canDisconnect: true,
+      webhookUrl: lines[0]?.url ?? null,
+    }
+  },
+  async delivery_apps(ctx) {
+    const { apps } = await listApps(ctx)
+    const joined = apps.filter((a) => a.mode === 'connected')
+    const typed = apps.filter((a) => a.mode !== 'connected')
+    if (joined.length === 0) return none(typed.length ? ['by_hand'] : [])
+    return { state: 'untried', notes: [], name: joined.map((a) => a.name).join(', ') }
+  },
+  async email(ctx, checked) {
+    const account = await mailAccount(ctx)
+    if (!account) return none()
+    const practice = account.provider === 'test'
+    const missing = !practice && !(account.url && account.fromAddress && account.sealedToken)
+    return {
+      state: stateFrom(missing, !practice && checked),
+      notes: practice ? ['practice_only'] : [],
+      name: account.fromAddress,
+      canCheck: !missing,
+      canDisconnect: true,
+    }
+  },
+  einvoice: async () => none(['no_provider_yet']),
+  pictures: async () => none(['not_possible_yet']),
+}
+
+export async function connections(ctx: Ctx): Promise<VenueConnection[]> {
+  const checks = await checksOf(ctx)
+  const list: VenueConnection[] = []
+  for (const key of CONNECTION_KEYS) {
+    const checked = checks.get(key) ?? null
+    const read = await READ[key](ctx, checked?.ok === true)
+    // An answer that said no stays on show until somebody asks again and is told yes.
+    const state = read.state !== 'not_connected' && checked && !checked.ok ? 'needs_attention' : read.state
+    list.push({
+      key,
+      canCheck: false,
+      canDisconnect: false,
+      webhookUrl: null,
+      verifyToken: null,
+      templates: [],
+      ...read,
+      state,
+      checked,
+      ...(read.state === 'not_connected'
+        ? { connectedBy: null, connectedAt: null }
+        : await savedBy(ctx, key)),
+    })
+  }
+  return list
+}
+
+/** Whether anything of the venue's own is filled in, for the setup guide. */
+export async function hasConnection(ctx: Ctx): Promise<boolean> {
+  for (const key of CONNECTION_KEYS) {
+    if (key !== 'printer' && (await READ[key](ctx, false)).state !== 'not_connected') return true
+  }
+  return false
+}
+
+async function note(ctx: Ctx, key: ConnectionKey, ok: boolean, problem: string | null) {
+  const set = { ok, problem, at: ctx.now.toISOString(), byName: ctx.actor.name }
+  await ctx.tx
+    .insertInto('setup.connectionCheck')
+    .values({
+      id: sql<string>`platform.stable_id(${ctx.companyId}::text, ${ctx.branch}::text, 'setup.connection', ${key}::text)`,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      key,
+      ...set,
+    })
+    .onConflict((c) => c.columns(['branchId', 'key']).doUpdateSet(set))
+    .execute()
+  await ctx.audit('setup.connection_checked', { details: { key, ok } })
+  await ctx.live('setup')
+}
+
+/** Asks for real. A kind with nothing harmless to ask is refused rather than said to work. */
+export async function checkConnection(ctx: Ctx, key: ConnectionKey, businessAccountId: string | null) {
+  if (key === 'whatsapp') {
+    ctx.require('inbox.settings')
+    const answer = await checkWhatsApp(ctx, ctx.branch, businessAccountId)
+    if (answer.problem === 'nothing') throw invalid('nothing_to_ask', 'Fill the account in first')
+    return note(ctx, key, answer.ok, answer.problem)
+  }
+  if (key === 'printer' || key === 'card_terminal') {
+    const kind = key === 'printer' ? 'printer' : 'terminal'
+    const found = (await hardware(ctx)).peripherals.filter((p) => p.kind === kind)
+    if (found.length === 0) throw invalid('nothing_to_ask', 'Fill the account in first')
+    // The answer comes on paper or on the device itself, so nothing is recorded as proven here.
+    for (const device of found) await testPeripheral(ctx, device.id)
+    return
+  }
+  if (key === 'email') {
+    const mail = await openMail(ctx)
+    const me = await ctx.tx
+      .selectFrom('identity.appUser')
+      .select('email')
+      .where('id', '=', ctx.actor.id ?? '')
+      .executeTakeFirst()
+    if (!mail || !me?.email) throw invalid('nothing_to_ask', 'Fill the account in first')
+    const ok = await mail.sender
+      .send({
+        to: me.email,
+        from: mail.from,
+        fromName: mail.fromName,
+        subject: 'MubinFlow',
+        text: 'This message shows that your email account works.',
+      })
+      .then(
+        () => true,
+        () => false,
+      )
+    return note(ctx, key, ok, ok ? null : 'keys')
+  }
+  throw invalid('nothing_to_ask', 'There is nothing harmless to ask this one')
+}
+
+export async function disconnect(ctx: Ctx, key: ConnectionKey): Promise<void> {
+  if (key === 'payments') {
+    ctx.require('payments.manage')
+    await saveGateway(ctx, { provider: null, testMode: false, fields: {} })
+  } else if (key === 'whatsapp' || key === 'sms') {
+    await removeAccount(ctx, ctx.branch, key)
+  } else if (key === 'phone') {
+    ctx.require('inbox.settings')
+    for (const line of await listLines(ctx)) await removeLine(ctx, line.id)
+  } else if (key === 'printer' || key === 'card_terminal') {
+    ctx.require('devices.manage')
+    const kind = key === 'printer' ? 'printer' : 'terminal'
+    for (const device of (await hardware(ctx)).peripherals.filter((p) => p.kind === kind)) {
+      await removePeripheral(ctx, device.id)
+    }
+  } else if (key === 'email') {
+    ctx.require('identity.manage_company')
+    await removeMailAccount(ctx)
+  } else throw invalid('nothing_to_disconnect', 'Nothing is connected here')
+  await ctx.tx
+    .deleteFrom('setup.connectionCheck')
+    .where('branchId', '=', ctx.branch)
+    .where('key', '=', key)
+    .execute()
+  await ctx.audit('setup.disconnected', { details: { key } })
+  await ctx.live('setup')
+}
