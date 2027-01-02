@@ -1,7 +1,8 @@
 import { type EventName, type EventPayload, identityApi, ledgerApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { saveFile } from '../../platform/files.ts'
 import { feeProfile, issueCreditNote, issueInvoice } from '../tax/index.ts'
 
 let t: TestApp
@@ -419,5 +420,64 @@ describe('equipment', () => {
     expect(await company.owner.call(ledgerApi.listRecurring)).toMatchObject([
       { name: 'Oven', monthlyFils: 20_000, nextPayment: null },
     ])
+  })
+})
+
+describe('what people and photos bring', () => {
+  it('books a payroll with tips and a leaver so that it balances and counts nothing twice', async () => {
+    const company = await registered()
+    await emit(company, 'people.payroll_approved', {
+      payrollId: ids(),
+      month: '2027-01',
+      grossFils: 1_000_000,
+      deductionsFils: 50_000,
+      netFils: 950_000,
+      gratuityFils: -80_000,
+      employerPensionFils: 10_000,
+      byBranch: [{ branchId: company.branchId, grossFils: 1_000_000 }],
+      dueOn: '2027-02-01',
+      tipsFils: 60_000,
+    })
+    await t.drainEvents()
+    const books = await balance(company)
+    expect(books.of('6000')).toBe(940_000)
+    expect(books.of('2400')).toBe(60_000)
+    expect(books.of('6010')).toBe(-80_000)
+    expect(books.of('2110')).toBe(80_000)
+    expect(books.of('2100')).toBe(-950_000)
+    // Staff cost of the month: gross less tips, plus the change in the provision, plus pension.
+    expect(books.of('6000') + books.of('6010') + books.of('6020')).toBe(1_000_000 - 60_000 - 80_000 + 10_000)
+  })
+
+  it('shows the photo of a bill only to those who record expenses', async () => {
+    const company = await registered()
+    const { id: fileId } = await t.as(company, (ctx) =>
+      saveFile(ctx, {
+        data: Buffer.from('bill'),
+        mime: 'application/pdf',
+        origin: 'document',
+        isPublic: false,
+      }),
+    )
+    const accounts = await company.owner.call(ledgerApi.accounts)
+    await company.owner.call(ledgerApi.addExpense, {
+      body: {
+        date: '2027-01-01',
+        accountId: accounts.find((a) => a.code === '6140')?.id as string,
+        grossFils: 1_000,
+        paidFrom: 'bank',
+        branchId: company.branchId,
+        fileId,
+      },
+    })
+    const open = async (client: Client) =>
+      (
+        await t.app.http.inject({
+          url: `/api/files/${fileId}`,
+          headers: { authorization: `Bearer ${client.token}` },
+        })
+      ).statusCode
+    expect(await open(await t.person(company, 'waiter'))).toBe(404)
+    expect(await open(await t.person(company, 'accountant'))).toBe(200)
   })
 })

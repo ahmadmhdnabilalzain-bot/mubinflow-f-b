@@ -1,6 +1,7 @@
 import type { Expense, ExpenseInput } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { protectFile } from '../../../platform/files.ts'
 import { followsCloud, runsThisBranch } from '../../../platform/responsibility.ts'
 import { accountIds, listAccounts, within } from './accounts.ts'
 import { reverse, writeEntry } from './journal.ts'
@@ -54,6 +55,8 @@ export async function addExpense(ctx: Ctx, input: ExpenseInput): Promise<Expense
   if (account.type !== 'expense' && account.key !== 'equipment') {
     throw invalid('not_expense', 'Choose a kind of cost')
   }
+  // A photo of a bill is nobody else's business.
+  if (input.fileId) await protectFile(ctx, input.fileId, 'ledger.record_expenses')
   const ids = await accountIds(ctx)
   const id = ctx.newId()
   const netFils = input.grossFils - input.vatFils

@@ -1,4 +1,4 @@
-import { ledgerApi, type OpenBill, type PayInput, type SupplierPayment } from '@mubinflow/contracts'
+import { ledgerApi, type OpenBill, type SupplierPayInput, type SupplierPayment } from '@mubinflow/contracts'
 import { addDays, type Fils } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useAction, useApi } from '@/shared/api'
@@ -151,7 +151,7 @@ function Pay({
   const [amounts, setAmounts] = useState<Record<string, Fils | null>>(() =>
     Object.fromEntries(bills.map((b) => [b.id, b.openFils])),
   )
-  const [method, setMethod] = useState<PayInput['method']>('bank')
+  const [method, setMethod] = useState<SupplierPayInput['method']>('bank')
   const [date, setDate] = useState(todayDate)
   const [reference, setReference] = useState('')
   const [chequeDate, setChequeDate] = useState(todayDate)
@@ -204,7 +204,7 @@ function Pay({
         <ChipGroup
           label={t('pay.method')}
           value={[method]}
-          onChange={(v) => setMethod((v.find((x) => x !== method) as PayInput['method']) ?? method)}
+          onChange={(v) => setMethod((v.find((x) => x !== method) as SupplierPayInput['method']) ?? method)}
           options={(['bank', 'cheque', 'cash'] as const).map((m) => ({
             value: m,
             label: t(`pay.method_${m}`),

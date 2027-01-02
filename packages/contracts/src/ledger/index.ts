@@ -246,7 +246,7 @@ export const OpenBill = z.object({
 })
 export type OpenBill = z.infer<typeof OpenBill>
 
-export const PayInput = z.object({
+export const SupplierPayInput = z.object({
   date: IsoDate,
   method: z.enum(['bank', 'cash', 'cheque']),
   /** Cheque number or transfer reference. */
@@ -259,7 +259,7 @@ export const PayInput = z.object({
     .min(1)
     .max(100),
 })
-export type PayInput = z.infer<typeof PayInput>
+export type SupplierPayInput = z.infer<typeof SupplierPayInput>
 
 export const SupplierPayment = z.object({
   id: Id,
@@ -593,7 +593,7 @@ export const ledgerApi = {
     path: '/ledger/payments',
     summary: 'Pay one supplier for one or more bills',
     access: 'ledger.pay_suppliers',
-    body: PayInput,
+    body: SupplierPayInput,
     response: SupplierPayment,
   }),
   getPayment: endpoint({

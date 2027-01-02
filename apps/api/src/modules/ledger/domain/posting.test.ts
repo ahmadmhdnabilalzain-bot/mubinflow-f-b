@@ -292,6 +292,28 @@ const EXAMPLES: [string, Draft, string[]][] = [
     ],
   ],
   [
+    'wages with tips passed on and a leaver whose end-of-service pay used more provision than was earned',
+    payrollDraft({
+      payrollId: id(9),
+      month: '2027-01',
+      grossFils: 1_000_000,
+      deductionsFils: 0,
+      netFils: 1_000_000,
+      gratuityFils: -80_000,
+      employerPensionFils: 0,
+      byBranch: [],
+      dueOn: '2027-02-01',
+      tipsFils: 60_000,
+    }),
+    [
+      'salaries 940000',
+      'tips_payable 60000',
+      '-gratuity_cost 80000',
+      '-wages_payable 1000000',
+      'gratuity 80000',
+    ],
+  ],
+  [
     'wages paid',
     payrollPaidDraft({ payrollId: id(9), paidOn: '2027-02-01', netFils: 850_000 }),
     ['wages_payable 850000', '-bank 850000'],

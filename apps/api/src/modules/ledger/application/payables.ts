@@ -1,4 +1,4 @@
-import type { OpenBill, PayInput, ReceivedChequeInput, SupplierPayment } from '@mubinflow/contracts'
+import type { OpenBill, ReceivedChequeInput, SupplierPayInput, SupplierPayment } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -33,7 +33,7 @@ export async function unpaidBills(ctx: Ctx): Promise<OpenBill[]> {
 }
 
 /** Pays one supplier for several bills at once, never more than is open, also when two people pay together. */
-export async function pay(ctx: Ctx, input: PayInput): Promise<SupplierPayment> {
+export async function pay(ctx: Ctx, input: SupplierPayInput): Promise<SupplierPayment> {
   within(ctx, 'ledger.pay_suppliers', null)
   await ctx.lock('ledger.payables')
   if (input.method === 'cheque' && (!input.chequeDate || !input.reference)) {
