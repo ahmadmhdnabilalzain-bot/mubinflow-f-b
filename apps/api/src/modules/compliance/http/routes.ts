@@ -31,7 +31,14 @@ import {
   updateItem,
 } from '../application/items.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
-import { batchDetail, blockBatch, listBatches, recallAction, traceDay } from '../application/trace.ts'
+import {
+  batchContacts,
+  batchDetail,
+  blockBatch,
+  listBatches,
+  recallAction,
+  traceDay,
+} from '../application/trace.ts'
 import { addVisit, closeViolation, listVisits } from '../application/visits.ts'
 
 const ok = { ok: true as const }
@@ -69,6 +76,7 @@ export function complianceRoutes(implement: Implement): void {
 
   implement(complianceApi.batches, (ctx, { query }) => listBatches(ctx, query))
   implement(complianceApi.batch, (ctx, { params }) => batchDetail(ctx, params.id))
+  implement(complianceApi.batchContacts, (ctx, { params }) => batchContacts(ctx, params.id))
   implement(complianceApi.traceDay, (ctx, { query }) => traceDay(ctx, query.day))
   implement(complianceApi.blockBatch, (ctx, { params, body }) => blockBatch(ctx, params.id, body.reason))
   implement(complianceApi.recallAction, (ctx, { params, body }) => recallAction(ctx, params.id, body))

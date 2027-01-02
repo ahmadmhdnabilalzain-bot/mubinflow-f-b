@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
 import { Allergen } from '../shared/food.ts'
@@ -27,6 +28,8 @@ export const AppRules = z.object({
   autoMaxCooking: z.int().min(1).max(500),
   /** A note may name an allergy, so a person reads it first. */
   autoHoldNotes: z.boolean(),
+  /** An order whose prices are not the app menu's waits for a person. */
+  autoHoldPrices: z.boolean().default(true),
   /** A manager is told when an order was not answered for this long. */
   alertAfterMinutes: z.int().min(1).max(60),
   /** An order that reaches the till this long after the guest placed it is not cooked without asking. */
@@ -60,6 +63,10 @@ export const AppInput = z.object({
   mode: AppMode,
   /** The app's own number for this outlet. */
   storeRef: OptionalText,
+  /** With mode "connected": which company's interface the orders come through. */
+  connector: z.string().max(40).nullish(),
+  /** What that company asks for. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   vatSeller: VatSeller,
   /** The app company, when the invoice is made out to it. */
   appCompany: z
@@ -83,6 +90,10 @@ export const DeliveryAppAccount = z.object({
   name: z.string(),
   mode: AppMode,
   storeRef: z.string().nullable(),
+  connector: z.string().nullable(),
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
   vatSeller: VatSeller,
   appCompany: z.object({ name: z.string(), trn: z.string(), address: z.string() }).nullable(),
   rules: AppRules,
@@ -198,6 +209,8 @@ export const AppMenu = z.object({
   items: z.array(AppMenuItem),
   /** Names the app has sent that are no dish of ours yet. */
   unmatched: z.array(z.object({ externalId: z.string(), name: z.string() })),
+  /** Names of the app that somebody has said the dish of. */
+  matches: z.array(z.object({ externalId: z.string(), name: z.string(), menuItemId: Id, dish: z.string() })),
   sentAt: IsoDateTime.nullable(),
 })
 export type AppMenu = z.infer<typeof AppMenu>
@@ -353,21 +366,43 @@ export const ProfitRow = z.object({
   commissionFils: z.int(),
   packagingFils: z.int(),
   foodFils: z.int(),
+  /** Advertising bought from the app in these days. */
+  adsFils: z.int(),
   profitFils: z.int(),
   /** Some dishes have no full recipe, so the food cost is too low. */
   costIncomplete: z.boolean(),
 })
 export type ProfitRow = z.infer<typeof ProfitRow>
 
+export const AdSpend = z.object({
+  id: Id,
+  appId: Id,
+  appName: z.string(),
+  day: IsoDate,
+  /** Without VAT. Negative on an entry that takes another back. */
+  amountFils: z.int(),
+  note: z.string(),
+  /** It takes another entry back, or was taken back itself. */
+  settled: z.boolean(),
+})
+export type AdSpend = z.infer<typeof AdSpend>
+
+export const AdSpendInput = z.object({
+  appId: Id,
+  day: IsoDate,
+  amountFils: z.int().min(1).max(100_000_000),
+  note: z.string().trim().max(200).default(''),
+})
+
 // Own drivers
 
 export const DRIVER_DOCUMENTS = [
   'licence',
+  'rider_permit',
   'registration',
   'insurance',
   'visa',
   'health_card',
-  'permit',
 ] as const
 export const DriverDocument = z.enum(DRIVER_DOCUMENTS)
 export type DriverDocument = z.infer<typeof DriverDocument>
@@ -386,6 +421,12 @@ export const DriverInput = z.object({
 })
 export type DriverInput = z.input<typeof DriverInput>
 
+export const DriverRules = z.object({
+  /** Riders on motorcycles need a permit. A fleet of cars switches this off. */
+  permitNeeded: z.boolean(),
+})
+export type DriverRules = z.infer<typeof DriverRules>
+
 export const Driver = z.object({
   id: Id,
   name: z.string(),
@@ -396,6 +437,8 @@ export const Driver = z.object({
   active: z.boolean(),
   expired: z.array(DriverDocument),
   expiringSoon: z.array(DriverDocument),
+  /** Why no order may be given to this driver. */
+  blocked: z.enum(['licence', 'registration', 'permit_missing', 'permit_expired']).nullable(),
   /** Deliveries under way. */
   openDeliveries: z.int(),
   /** Cash the driver collected and has not handed in. */
@@ -411,10 +454,13 @@ export type Driver = z.infer<typeof Driver>
 export const DeliveryState = z.enum(['waiting', 'assigned', 'out', 'delivered', 'failed'])
 export type DeliveryState = z.infer<typeof DeliveryState>
 
-export const CourierProvider = z.enum(['practice'])
+/** 'practice', or a company of the courier registry. */
+export const CourierProvider = z.string().max(40)
 export type CourierProvider = z.infer<typeof CourierProvider>
 
 export const CourierAccountInput = z.object({
+  /** What the company asks for. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   name: z.string().trim().min(1).max(60),
   provider: CourierProvider,
   /** Called by itself when no driver of our own is free. */
@@ -423,6 +469,9 @@ export const CourierAccountInput = z.object({
 })
 export type CourierAccountInput = z.input<typeof CourierAccountInput>
 export const CourierAccount = z.object({
+  values: ConnectorValues,
+  /** The secrets already saved, by name. */
+  saved: z.array(z.string()),
   id: Id,
   name: z.string(),
   provider: CourierProvider,
@@ -569,7 +618,44 @@ const view = { ...branch, access: 'channels.view' } as const
 const money = { access: 'channels.money', only: 'cloud' } as const
 const OrderResult = z.object({ order: AppOrder })
 
+export const ComplaintState = z.enum(['open', 'sent', 'won', 'lost'])
+export type ComplaintState = z.infer<typeof ComplaintState>
+export const ComplaintInput = z.object({
+  appId: Id,
+  /** The number on the app's tablet. */
+  code: z.string().trim().min(1).max(40),
+  what: z.string().trim().min(3).max(500),
+  amountFils: z.int().min(0).max(100_000_000),
+  fileId: Id.nullable(),
+  state: ComplaintState,
+})
+export const Complaint = ComplaintInput.extend({
+  id: Id,
+  appName: z.string(),
+  loggedBy: z.string(),
+  loggedAt: IsoDateTime,
+})
+export type Complaint = z.infer<typeof Complaint>
+
 export const channelsApi = {
+  complaints: endpoint({
+    method: 'GET',
+    path: '/channels/complaints',
+    summary: 'Complaints about app orders',
+    ...branch,
+    access: 'channels.work_orders',
+    response: z.array(Complaint),
+  }),
+  saveComplaint: endpoint({
+    method: 'PUT',
+    path: '/channels/complaints/:id',
+    summary: 'Log a complaint, or say how it went',
+    ...branch,
+    access: 'channels.work_orders',
+    params: IdParams,
+    body: ComplaintInput,
+    response: Ok,
+  }),
   apps: endpoint({
     method: 'GET',
     path: '/channels/apps',
@@ -577,6 +663,7 @@ export const channelsApi = {
     ...view,
     response: z.object({
       apps: z.array(DeliveryAppAccount),
+      companies: z.array(ConnectorInfo),
       kinds: z.array(AppKind),
       testAllowed: z.boolean(),
     }),
@@ -785,6 +872,37 @@ export const channelsApi = {
     params: IdParams,
     response: Ok,
   }),
+  adSpend: endpoint({
+    method: 'GET',
+    path: '/channels/ads',
+    summary: 'Advertising bought from delivery apps',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: z.array(AdSpend),
+  }),
+  addAdSpend: endpoint({
+    method: 'PUT',
+    path: '/channels/ads/:id',
+    summary: 'Write down advertising bought from an app',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
+    params: IdParams,
+    body: AdSpendInput,
+    response: Ok,
+  }),
+  reverseAdSpend: endpoint({
+    method: 'POST',
+    path: '/channels/ads/:id/reverse',
+    summary: 'Take back an advertising entry made by mistake',
+    access: 'channels.money',
+    only: 'cloud',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
   profit: endpoint({
     method: 'GET',
     path: '/channels/profit',
@@ -827,6 +945,14 @@ export const channelsApi = {
       proofFileId: Id.nullish(),
     }),
     response: Ok,
+  }),
+  courierCompanies: endpoint({
+    method: 'GET',
+    path: '/channels/courier-companies',
+    summary: 'The courier companies that can be chosen, and what each asks for',
+    ...branch,
+    access: 'channels.manage',
+    response: z.array(ConnectorInfo),
   }),
   couriers: endpoint({
     method: 'GET',
@@ -959,6 +1085,21 @@ export const channelsApi = {
     ...manage,
     params: IdParams,
     body: DriverInput,
+    response: Ok,
+  }),
+  driverRules: endpoint({
+    method: 'GET',
+    path: '/channels/driver-rules',
+    summary: 'What a driver of this branch must have before being sent out',
+    ...manage,
+    response: DriverRules,
+  }),
+  saveDriverRules: endpoint({
+    method: 'PUT',
+    path: '/channels/driver-rules',
+    summary: 'Say whether drivers of this branch need a rider permit',
+    ...manage,
+    body: DriverRules,
     response: Ok,
   }),
   driverUsers: endpoint({

@@ -21,8 +21,9 @@ import {
   weigh,
 } from '../application/printing.ts'
 import { receiptChoices, saveReceiptChoice } from '../application/receipt-choice.ts'
+import { saveScaleLabels, scaleLabels } from '../application/scale-labels.ts'
 import { scanned } from '../application/scan.ts'
-import { replaceable, takeOverHardware } from '../application/take-over.ts'
+import { replaceable, takeOverDevice } from '../application/take-over.ts'
 
 export function devicesRoutes(implement: Implement): void {
   implement(api.hardware, (ctx) => hardware(ctx))
@@ -50,6 +51,8 @@ export function devicesRoutes(implement: Implement): void {
   implement(api.retryJob, (ctx, { params, body }) => printAgain(ctx, params.id, body.printerId))
   implement(api.dismissJob, (ctx, { params }) => dismissJob(ctx, params.id))
   implement(api.weigh, (ctx, { body }) => weigh(ctx, body.tillId))
+  implement(api.scaleLabels, (ctx) => scaleLabels(ctx))
+  implement(api.saveScaleLabels, (ctx, { body }) => saveScaleLabels(ctx, body))
   implement(api.scanned, (ctx, { params }) => scanned(ctx, params.code))
 
   implement(api.showOnDisplay, (ctx, { params, body }) => showOnDisplay(ctx, params.till, body))
@@ -57,7 +60,7 @@ export function devicesRoutes(implement: Implement): void {
   implement(api.displayTills, (ctx) => displayTills(ctx))
 
   implement(api.replaceable, (ctx) => replaceable(ctx))
-  implement(api.takeOverHardware, (ctx, { body }) => takeOverHardware(ctx, body.deviceId))
+  implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body.deviceId))
 
   implement(api.buzzers, (ctx) => buzzers(ctx))
   implement(api.giveBuzzer, (ctx, { params, body }) => giveBuzzer(ctx, params.id, body.number))

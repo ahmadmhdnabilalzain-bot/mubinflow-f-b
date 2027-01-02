@@ -28,6 +28,12 @@ import {
 
 export type ItemValues = z.output<typeof ItemInput>
 
+/** Each section once, in both languages. */
+function sectionNamesOf(placements: readonly { name: string; nameAr: string | null }[]) {
+  const once = [...new Map(placements.map((p) => [p.name, p.nameAr || p.name]))]
+  return { sectionNames: once.map(([name]) => name), sectionNamesAr: once.map(([, nameAr]) => nameAr) }
+}
+
 /** Items with their picture and the sections they are in. Without ids: every item of the company. */
 export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemRow[]> {
   const { tx } = ctx
@@ -43,7 +49,7 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     .selectFrom('catalog.sectionItem as p')
     .innerJoin('catalog.section as s', 's.id', 'p.sectionId')
     .innerJoin('catalog.menu as m', 'm.id', 's.menuId')
-    .select(['p.itemId', 's.name'])
+    .select(['p.itemId', 's.name', 's.nameAr'])
     .where('m.status', '!=', 'archived')
     .orderBy('m.position')
     .orderBy('s.position')
@@ -81,7 +87,7 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     sku: row.sku,
     notInBranches: row.notInBranches,
     status: row.status,
-    sectionNames: [...new Set((sectionsOf.get(row.id) ?? []).map((p) => p.name))],
+    ...sectionNamesOf(sectionsOf.get(row.id) ?? []),
   }))
 }
 
@@ -130,7 +136,7 @@ export async function getItem(ctx: Ctx, id: string): Promise<ItemDetail> {
     .where('m.status', '!=', 'archived')
     .orderBy('m.position')
     .execute()
-  const { sectionNames: _, ...item } = row
+  const { sectionNames: _, sectionNamesAr: __, ...item } = row
   return {
     ...item,
     version,
@@ -149,28 +155,27 @@ export async function getItem(ctx: Ctx, id: string): Promise<ItemDetail> {
   }
 }
 
-/** Items copied from the dish library that still show one of its drawings. A venue's own picture is not among them. */
-export async function drawnItems(ctx: Ctx): Promise<{ id: string; libraryKey: string; fileId: string }[]> {
+/** Items copied from the dish library that have no picture. */
+export async function bareLibraryItems(ctx: Ctx): Promise<{ id: string; libraryKey: string }[]> {
   const rows = await ctx.tx
-    .selectFrom('catalog.item as i')
-    .innerJoin('platform.file as f', 'f.id', 'i.imageFileId')
-    .select(['i.id', 'i.libraryKey', 'i.imageFileId'])
-    .where('i.status', '=', 'active')
-    .where('i.libraryKey', 'is not', null)
-    .where('f.origin', '=', 'library_illustration')
+    .selectFrom('catalog.item')
+    .select(['id', 'libraryKey'])
+    .where('status', '=', 'active')
+    .where('libraryKey', 'is not', null)
+    .where('imageFileId', 'is', null)
     .execute()
-  return rows.map((r) => ({ id: r.id, libraryKey: r.libraryKey as string, fileId: r.imageFileId as string }))
+  return rows.map((r) => ({ id: r.id, libraryKey: r.libraryKey as string }))
 }
 
 /**
- * Gives an item another picture. With replacing, only while it still shows that file, so that a picture a person put
- * there meanwhile stays.
+ * Gives an item another picture. With replacing, only while it still shows that file (or, for null, still none), so that a
+ * picture a person put there meanwhile stays.
  */
 export async function setItemPicture(
   ctx: Ctx,
   id: string,
   picture: NonNullable<ItemValues['picture']>,
-  replacing?: string,
+  replacing?: string | null,
 ): Promise<boolean> {
   await lockMenus(ctx)
   const item = await ctx.tx
@@ -180,7 +185,7 @@ export async function setItemPicture(
     .forUpdate()
     .executeTakeFirst()
   if (!item) throw notFound('Item')
-  if (replacing && item.imageFileId !== replacing) return false
+  if (replacing !== undefined && item.imageFileId !== replacing) return false
   await savePicture(ctx, picture)
   await ctx.tx.updateTable('catalog.item').set({ imageFileId: picture.fileId }).where('id', '=', id).execute()
   await menuChanged(ctx, id)
@@ -407,6 +412,9 @@ export async function writeItem(
       ? [{ itemId: id, itemName: input.name, oldFils: before?.priceFils ?? null, newFils: input.priceFils }]
       : []
   await recordPrices(ctx, source, price)
+  if (before && input.allergens.some((a) => !before.allergens.includes(a))) {
+    await ctx.emit('catalog.allergens_changed', { itemIds: [id] })
+  }
   await ctx.audit(before ? 'catalog.item_changed' : 'catalog.item_created', {
     entity: 'item',
     entityId: id,

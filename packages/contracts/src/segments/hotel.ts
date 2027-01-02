@@ -104,6 +104,9 @@ export const PackageChargeInput = z.object({
 export const RoomPosting = z.object({
   id: Id,
   kind: z.enum(['charge', 'reversal', 'package']),
+  /** The business day it happened, and the invoice it belongs to: what the hotel needs to check it. */
+  day: IsoDate,
+  invoiceNumber: z.string().nullable(),
   room: z.string(),
   guestName: z.string(),
   amountFils: z.int(),

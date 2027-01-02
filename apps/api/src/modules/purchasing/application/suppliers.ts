@@ -14,6 +14,8 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { needsBatch } from '../domain/batches.ts'
+import { endSupplierLink } from './links.ts'
+import { preferences } from './preferences.ts'
 
 const toSupplier = (r: Record<string, unknown>) => r as unknown as Supplier
 
@@ -63,6 +65,7 @@ export async function saveSupplier(
     .values({ id, companyId: ctx.companyId, ...values })
     .onConflict((c) => c.column('id').doUpdateSet(values))
     .execute()
+  if (input.status === 'archived') await endSupplierLink(ctx, id)
   await ctx.audit('purchasing.supplier_saved', {
     entity: 'supplier',
     entityId: id,
@@ -74,7 +77,9 @@ export async function saveSupplier(
 
 export async function importSuppliers(ctx: Ctx, rows: Record<string, unknown>[]) {
   const existing = new Map(
-    (await listSuppliers(ctx)).filter((s) => s.status === 'active').map((s) => [s.name.toLowerCase(), s]),
+    (await listSuppliers(ctx))
+      .filter((s) => s.status === 'active')
+      .flatMap((s) => [s.nameAr, s.name].flatMap((name) => (name ? [[name.toLowerCase(), s] as const] : []))),
   )
   const result = { created: 0, updated: 0 }
   for (const row of rows) {
@@ -169,8 +174,15 @@ export async function priceComparison(ctx: Ctx): Promise<PriceComparison[]> {
       },
     ]
   })
-  const spread = (c: PriceComparison) => c.offers.at(-1)?.overBp ?? 0
-  return out.sort((a, b) => spread(b) - spread(a) || a.name.localeCompare(b.name))
+  const chosen = await preferences(ctx, [...ingredients.keys()])
+  const spread = (c: (typeof out)[number]) => c.offers.at(-1)?.overBp ?? 0
+  return out
+    .sort((a, b) => spread(b) - spread(a) || a.name.localeCompare(b.name))
+    .map((c) => ({
+      ...c,
+      preferredId: chosen.get(c.ingredientId)?.preferredId ?? null,
+      backupId: chosen.get(c.ingredientId)?.backupId ?? null,
+    }))
 }
 
 export async function addPrice(

@@ -115,7 +115,7 @@ export async function callStaff(
 }
 
 /** How was it? Asked of a phone whose bill was paid. */
-export async function rateVisit(ctx: Ctx, answer: Answer): Promise<{ ok: true }> {
+export async function rateVisit(ctx: Ctx, answer: Answer): Promise<{ ok: true; reviewUrl: string | null }> {
   await assertInCharge(ctx)
   const visit = await lockVisit(ctx)
   if (!visit.orderId || !(await visitOver(ctx, visit.orderId))) {

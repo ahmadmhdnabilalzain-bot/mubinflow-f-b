@@ -81,7 +81,8 @@ describe('the booking page', () => {
   })
 })
 
-describe('ordering without staff', () => {
+// Some place 80 to 150 orders, which is over 1,000 requests: a slow computer needs more than the usual limit.
+describe('ordering without staff', { timeout: 60_000 }, () => {
   let company: TestCompany
   let menu: SeededMenu
   let tables: Awaited<ReturnType<typeof seedTables>>

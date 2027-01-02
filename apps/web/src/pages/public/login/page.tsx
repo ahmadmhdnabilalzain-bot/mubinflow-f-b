@@ -1,7 +1,8 @@
 import { identityApi, syncApi } from '@mubinflow/contracts'
+import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { rememberDevice } from '@/entities/session'
+import { heldAfterSignIn, rememberDevice, screenAfterEmailSignIn } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, SelectField, TextField, useErrorText } from '@/shared/ui'
@@ -10,6 +11,7 @@ export default function LoginPage() {
   const t = useT('identity')
   const errorText = useErrorText('identity')
   const navigate = useNavigate()
+  const client = useQueryClient()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
@@ -24,7 +26,9 @@ export default function LoginPage() {
       } else if (result.next === 'code') setNeedsCode(true)
       else {
         rememberDevice(null)
-        navigate('/')
+        // Nobody else's answers are kept from before this sign-in.
+        client.clear()
+        void heldAfterSignIn().then((held) => navigate(screenAfterEmailSignIn(held)))
       }
     },
   })

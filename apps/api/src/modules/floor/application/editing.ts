@@ -1,6 +1,14 @@
 import { randomBytes } from 'node:crypto'
-import type { AreaInput, BodyOf, floorApi, QuickSetupInput, TableInput } from '@mubinflow/contracts'
+import {
+  type AreaInput,
+  type BodyOf,
+  type floorApi,
+  type QuickSetupInput,
+  Room,
+  type TableInput,
+} from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { defaultShape, nextNames, placeInRows } from '../domain/layout.ts'
 import { getFloorPlan, listPlanTables } from './tables.ts'
@@ -101,6 +109,7 @@ export async function quickSetup(ctx: Ctx, input: QuickSetupInput) {
           nameAr: wanted.nameAr ?? null,
           smoking: wanted.smoking,
           outdoor: wanted.outdoor,
+          licensed: wanted.licensed,
           position: await nextPosition(ctx),
         })
         .returning('id')
@@ -122,6 +131,7 @@ export async function saveArea(ctx: Ctx, id: string, input: AreaInput) {
     nameAr: input.nameAr ?? null,
     smoking: input.smoking,
     outdoor: input.outdoor,
+    licensed: input.licensed,
   }
   // Insert if new, then change: an id that belongs to another branch or company is reported as missing.
   await ctx.tx
@@ -141,12 +151,64 @@ export async function saveArea(ctx: Ctx, id: string, input: AreaInput) {
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)
-    .returning(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'position'])
+    .returning(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'licensed', 'position', 'room', 'roomVersion'])
     .executeTakeFirst()
   if (!row) throw notFound('Area')
   await ctx.audit('floor.area_saved', { entity: 'area', entityId: id, details: values })
   await changed(ctx, id)
-  return row
+  return { ...row, room: Room.parse(row.room) }
+}
+
+/**
+ * The room is saved whole. A save made from an older copy is refused, so that the work of the person who saved first
+ * is not lost without a word.
+ */
+export async function saveRoom(ctx: Ctx, id: string, input: BodyOf<typeof floorApi.saveRoom>) {
+  await lockFloor(ctx)
+  const area = await areaOf(ctx, id)
+  if (area.roomVersion !== input.version) {
+    throw conflict('room_changed', 'Somebody else changed this room. Reload the page')
+  }
+  const version = area.roomVersion + 1
+  await ctx.tx
+    .updateTable('floor.area')
+    .set({ room: json(input.room), roomVersion: version })
+    .where('id', '=', id)
+    .execute()
+  await ctx.audit('floor.room_saved', { entity: 'area', entityId: id, details: { name: area.name } })
+  await changed(ctx, id)
+  return { version }
+}
+
+export async function copyTable(ctx: Ctx, id: string) {
+  await lockFloor(ctx)
+  const from = await planTable(ctx, id)
+  const [name] = nextNames(await usedNames(ctx), from.kind, 1)
+  const made = ctx.newId()
+  await ctx.tx
+    .insertInto('floor.diningTable')
+    .values({
+      id: made,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      areaId: from.areaId,
+      name: name as string,
+      seats: from.seats,
+      minSeats: from.minSeats,
+      kind: from.kind,
+      features: from.features,
+      qrToken: newTableCode(),
+      shape: from.shape,
+      x: Math.min(5000, from.x + 50),
+      y: Math.min(5000, from.y + 50),
+      width: from.width,
+      height: from.height,
+      rotation: from.rotation,
+    })
+    .execute()
+  await ctx.audit('floor.table_added', { entity: 'table', entityId: made })
+  await changed(ctx, made)
+  return planTable(ctx, made)
 }
 
 /** Takes tables out of use everywhere they are named. Rows stay, because old orders point to them. */

@@ -2,36 +2,13 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. Code and proof are at `1e33bb60`, which includes `claude/stage-4` up to `73bc8a60`. The commit after it changes only this report.
+`claude/nightlife`. Code and proof are at `db92c1a3`, which includes `claude/stage-5` up to `af1b592b`. The commit after it changes only this report.
 
-## Third audit (passed on by the audit session)
+## Fifth round
 
-Code and proof for this part are at `a13f0ddd` (includes `claude/stage-4` up to `73bc8a60`).
-
-1. A drink token is one drink priced up to a limit in Night settings (AED 100 to start), never a bottle, a package or a line of several.
-2. The door asks for the wristband number where the cover carries drink credit.
-3. The night's Excel has cover, free drinks, walk-outs and what each promoter earned.
-
-```
-pnpm lint 1891 files, no fixes · typecheck 0 · db:types no diff
-npx vitest run   Test Files  264 passed (264)   Tests  2332 passed (2332)
-pnpm build       exit 0
-pnpm e2e         200 passed (11.9m)
-```
-
-`deploy/test.sh` was not run again for this part; it passed on `1e33bb60`. The first two faults had tests that failed first; the Excel change has no test of its own.
-
-`/purchasing/returnables` has no help text: help is only written for top-level pages, and nested ones show raw keys behind the "?" (the audit's finding, owned by help).
-
-## Third round (lead's list)
-
-- **A free drink and the minimum:** staff are told where the comp is given and in Night settings that it does not count towards a table's minimum spend.
-- **7.13:** 17 done, 1 partly. Done now: a bottle package calls the floor to bring it out; the age prompt row was already met by the order screen's ID question. Every card approval code is kept with its amount, and a walk-out takes from each. 7.13.2 stays partly: connecting a card terminal needs an outside account.
-- **7.14.13 Returnables:** `/purchasing/returnables`. Containers per supplier, held per branch. The deposit is a bill line "Container deposits" (an asset, not a cost). Giving back makes a claim on the supplier, taken off a bill or received into the bank or safe. A count writes off what is missing. A reminder comes for what stayed too long. Place agreed with supply-rest before building.
-
-## Second audit, "Day 2" (previous round)
-
-Both money faults fixed, each with a test that failed first: the minimum-spend top-up follows the bill until it is paid, and a comp after entry credit records the full drink and returns the credit. Also: unpaid covers on the shift screen and night report, VIP deposit on its booking, shisha session tied to its bill.
+- **7.20.9 done.** Floor areas can be marked as covered by the liquor licence; where the owner says so, alcohol goes to those tables only, also when a bill moves. Store rooms can be kept for pork or alcohol: the wrong room is refused and pork is not received before there is one. A menu section mixing pork with other dishes is an error, not a warning.
+- **7.12.13 partly.** Coffee and meal plans: sold and renewed at the till, paused and ended by the guest from their own link, each month a prepaid pass. A month does not charge itself (needs a payment company that keeps the card) and cannot be paid online.
+- **VAT:** your note said "VAT at payment as for passes". Passes put VAT on the invoice at each use, not when the money is taken, and subscriptions follow the passes. If payment was meant, that is a change to passes too.
 
 ## 2. What a user can now do
 
@@ -52,22 +29,23 @@ Asked for after the first report, all done:
 7. **ID at the door** can be required (off by default).
 8. **`docs/CHECKLIST.md`:** 7.13 rows and counts updated (15 done, 3 partly).
 
-## 3. Proof (on `1e33bb60`)
+## 3. Proof (on `db92c1a3`)
 
 ```
-pnpm lint        Checked 1891 files in 1353ms. No fixes applied.
+pnpm lint        Checked 2298 files in 1655ms. No fixes applied.
 pnpm typecheck   exit 0
 pnpm db:types    no diff (git status clean)
-npx vitest run   Test Files  264 passed (264)   Tests  2330 passed (2330)
+npx vitest run   Test Files  1 failed | 379 passed (380)   Tests  3 failed | 2842 passed (2845)
 pnpm build       exit 0
-pnpm e2e         200 passed (11.8m)
-deploy/test.sh   All good (install, backup, lost computer, new computer, update, update by itself)
+pnpm e2e         311 passed (18.2m)
+deploy/test.sh   All good (24 checks ok)
 ```
 
-The image was built here with `--network host` and the session proxy's certificate as the `ca` build secret.
+**The three failures** are `apps/api/test/money-days.test.ts` (seeds 7, 10, 11). The same three fail on a clean checkout of `stage-5` at `af1b592b`, without this branch. On `stage-5` at `441dd3db` the file passes (21 of 21); that commit is not merged here.
 
 ## 4. Not done
 
+- **Guests:** no subscriptions; no outside reviews; a guest is on an order, not on one seat; their card needs a barcode reader, not a camera. Campaign email was tried only with the practice sender.
 - **Returnables:** a supplier credit note entered on the bill screen against the deposit line would book the same money twice (use "Deposit paid back"). Containers are not scanned or numbered one by one. On a phone the table scrolls sideways to its buttons.
 - **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code.
 - **Bottle presentation** (sparklers, calling staff) is not built.
@@ -77,6 +55,20 @@ The image was built here with `--network host` and the session proxy's certifica
 - Tickets are sold by staff only; nothing prints tickets or tokens.
 
 ## 5. Changes outside the module
+
+Fifth round:
+
+- `floor`: `area.licensed`, `tablesOutsideLicence`. `compliance`: `alcoholLicensedAreasOnly`, export `alcoholOnlyInLicensedArea`. `ordering`: the area check on add, send, move. `catalog`: `pork_not_apart` is an error.
+- `stock`: `ingredient.containsPork`, `place.keeps`, export `assertStorable`; `purchasing` receiving and transfers ask it.
+- `guests`: meal plans and subscriptions. `payments`: `subscribe`, `renewSubscription`, `sellValue(..., { priced })`. Pages `pos/subscriptions`, `meal-plan/:token`.
+- Migrations `2258`, `2259`, `1563`, `2121`. Security lists: the subscription link token; `meal-plan` links are masked in logs.
+
+Fourth round:
+
+- `guests`: recovery offers, cashback (`CASHBACK_REWARD`, `redeem(..., upToFils)`, `loyalty.cashbackFils`), segment `blocked`, campaign email (`application/email-campaigns.ts`, export `deliverCampaignEmails`, started with the server; `dueMessages` now gives phone messages only unless asked for `app` or `email`). Migrations `1560` to `1562`.
+- `payments`: `PayView.loyalty.rewards[].amountFils`; a reward passes what is open on the bill.
+- `features/ordering`: `find-guest.tsx`, `order-action.ts`, the "Guest" button and guest cards on the order screen. `pages/print/guest-cards` prints one guest's card.
+- `purchasing/application/bills.ts`: a credit on a deposit line is checked against recorded containers. `docs/PLAN.md`: the VAT question on deposits.
 
 Third round:
 

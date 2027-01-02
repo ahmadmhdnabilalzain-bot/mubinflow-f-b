@@ -1,12 +1,16 @@
 import type { MovementKind } from '@mubinflow/contracts'
 import { businessDay, costOf, readableQty, type UnitCostMicro } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
+import { invalid } from '../../../platform/errors.ts'
 import { blockedStock } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { crossings, takeFefo } from '../domain/stock.ts'
-import { type LoadedBook, loadBook } from './book.ts'
+import { rightRoom, roomsOf } from './apart.ts'
+import { costingSettings, type LoadedBook, loadBook } from './book.ts'
+import { ingredientIndex } from './ingredients.ts'
 import { mergedInto } from './merged.ts'
+import { levelsChanged } from './portions.ts'
 
 export interface Move {
   ingredientId: string
@@ -66,6 +70,18 @@ export async function onHand(ctx: Ctx, ingredientId: string, placeId?: string): 
   return Number((await query.executeTakeFirst())?.qty ?? 0)
 }
 
+/** Where the company asks for it, nothing is taken by hand that the books say is not there. */
+export async function requireInStock(ctx: Ctx, wanted: readonly { ingredientId: string; qty: number }[]) {
+  if ((await costingSettings(ctx)).belowZero === 'allow') return
+  const short: string[] = []
+  for (const { ingredientId, qty } of wanted) {
+    if (qty > (await onHand(ctx, ingredientId))) short.push(ingredientId)
+  }
+  if (short.length === 0) return
+  const names = (await ingredientIndex(ctx, short)).map((i) => i.name).join(', ')
+  throw invalid('below_zero', `There is not that much in stock: ${names}. Count it first`, { names })
+}
+
 /** What of an ingredient may be used now, and what is on the shelf but blocked by food safety. */
 export async function usable(
   ctx: Ctx,
@@ -116,12 +132,25 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
     ).map((r) => [r.ingredientId, r.placeId]),
   )
   const fallback = await defaultPlace(ctx)
+  const rooms = await roomsOf(ctx)
+  const kinds = new Map(
+    (
+      await ctx.tx
+        .selectFrom('stock.ingredient')
+        .select(['id', 'containsPork', 'category'])
+        .where('id', 'in', ids)
+        .execute()
+    ).map((i) => [i.id, i]),
+  )
   const before = new Map<string, number>()
   const blocked = await blockedStock(ctx)
   for (const id of ids) before.set(id, (await usable(ctx, id, blocked)).qty)
 
   for (const move of real) {
-    const placeId = move.placeId ?? usual.get(move.ingredientId) ?? fallback
+    const item = kinds.get(move.ingredientId)
+    const planned = usual.get(move.ingredientId) ?? fallback
+    // What comes in with no room named goes where it may be kept.
+    const placeId = move.placeId ?? (item && move.qty > 0 ? rightRoom(rooms, item, planned) : planned)
     let takes: { batchId: string | null; placeId: string; qty: number }[]
     if (move.qty > 0 || move.batchId !== undefined) {
       takes = [{ batchId: move.batchId ?? null, placeId, qty: move.qty }]
@@ -166,6 +195,7 @@ export async function post(ctx: Ctx, moves: Move[], day?: string): Promise<void>
     }
   }
   await alertCrossings(ctx, before, blocked)
+  await levelsChanged(ctx, ids)
   await ctx.live('stock')
 }
 

@@ -3,6 +3,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { runsThisBranch } from '../../../../platform/responsibility.ts'
 import { guestForOrder, loyaltyFor } from '../../../guests/index.ts'
 import { getBranch } from '../../../identity/index.ts'
+import { venueLink } from '../../../sync/index.ts'
 import { feeProfile } from '../../../tax/index.ts'
 import { lineStatus, paysByPhone } from '../../domain/guest.ts'
 import { guestCodeSender } from '../../infrastructure/codes.ts'
@@ -11,6 +12,7 @@ import { CHANNEL_OF } from './menu.ts'
 import { guestTaste } from './past.ts'
 import { notRatedYet, visitNames, visitOver } from './rating.ts'
 import { receiptToken } from './receipt.ts'
+import { takenKeys } from './resend.ts'
 import { shopSettings } from './shop.ts'
 import {
   blockedBy,
@@ -23,6 +25,12 @@ import {
   type Visit,
   visitData,
 } from './visit.ts'
+
+/** A venue's own server with its line down cannot reach the payment gateway: no button that would only fail. */
+async function cutOff(ctx: Ctx): Promise<boolean> {
+  const link = await venueLink(ctx.services, ctx)
+  return link.isVenueServer && !link.online
+}
 
 /** The bill a guest sees: their table's, or their own. No staff names, no phone numbers, no reasons. */
 async function orderFor(
@@ -167,9 +175,10 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
           : blocked,
     callWaiter: data.place === 'table' && settings.callWaiter,
     canPayOnline:
-      data.place === 'table'
+      !(await cutOff(ctx)) &&
+      (data.place === 'table'
         ? paysByPhone(mode)
-        : data.place === 'shop' && (payBy !== null || (await shopSettings(ctx)).onlinePayment),
+        : data.place === 'shop' && (payBy !== null || (await shopSettings(ctx)).onlinePayment)),
     name: visit?.name ?? null,
     known: known
       ? {
@@ -203,6 +212,7 @@ export async function guestState(ctx: Ctx): Promise<GuestState> {
       visit?.orderId != null &&
       (await visitOver(ctx, visit.orderId)) &&
       (await notRatedYet(ctx, await visitNames(ctx, visit))),
+    taken: visit ? await takenKeys(ctx, visit) : [],
     receipts: visit?.orderId ? await receiptsOf(ctx, visit.orderId) : [],
   }
 }

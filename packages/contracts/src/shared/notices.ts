@@ -111,6 +111,21 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Something was asked to be bought',
     ar: 'طلب شراء جديد',
   },
+  'catalog.stock_out': {
+    permission: 'catalog.mark_sold_out',
+    en: 'Off the menu, out of stock',
+    ar: 'أصناف خرجت من القائمة لنفادها',
+  },
+  'catalog.stock_ask': {
+    permission: 'catalog.mark_sold_out',
+    en: 'Take these off the menu?',
+    ar: 'هل تُزال هذه الأصناف من القائمة؟',
+  },
+  'catalog.stock_count': {
+    permission: 'catalog.mark_sold_out',
+    en: 'A stock figure needs counting',
+    ar: 'رصيد مخزون يحتاج إلى جرد',
+  },
   'purchasing.supplier_sent': {
     permission: 'purchasing.order',
     en: 'A supplier sent something',
@@ -151,6 +166,21 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'An e-invoice was refused',
     ar: 'رُفضت فاتورة إلكترونية',
   },
+  'payments.deposit_unconfirmed': {
+    permission: 'payments.settle',
+    en: 'A bank deposit without its slip',
+    ar: 'إيداع بنكي بلا قسيمة',
+  },
+  'payments.deposit_differs': {
+    permission: 'payments.settle',
+    en: 'The bank got another amount',
+    ar: 'المبلغ المودع مختلف',
+  },
+  'channels.order_escalated': {
+    permission: 'channels.manage',
+    en: 'A delivery order is still unanswered',
+    ar: 'طلب توصيل ما زال دون رد',
+  },
   'payments.cash_difference': {
     permission: 'payments.shifts',
     en: 'A drawer does not add up',
@@ -186,6 +216,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'ordering.take_orders',
     en: 'A table is waiting for its bill',
     ar: 'طاولة تنتظر فاتورتها',
+  },
+  'ordering.guest_allergy': {
+    permission: 'ordering.take_orders',
+    en: 'A guest told of an allergy',
+    ar: 'ضيف أبلغ عن حساسية',
+  },
+  'ordering.guest_allergy_served': {
+    permission: 'ordering.take_orders',
+    en: 'A guest told of an allergy after food was served',
+    ar: 'ضيف أبلغ عن حساسية بعد تقديم الطعام',
   },
   'ordering.guest_seated': {
     permission: 'ordering.take_orders',

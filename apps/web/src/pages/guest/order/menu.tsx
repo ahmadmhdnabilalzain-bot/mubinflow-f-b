@@ -1,8 +1,11 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
+import { contained, containsText } from './allergens.ts'
 import { useText } from './text.ts'
 import { cx } from './ui.tsx'
 
-export const picture = (id: string, width: 160 | 640) => `/api/files/${id}?w=${width}`
+/** Each place has its shape: the list a square, the dish's own sheet a wide one. */
+export const picture = (id: string, width: 160 | 640) =>
+  `/api/files/${id}?w=${width}&crop=${width === 160 ? 'square' : 'wide'}`
 
 export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestItem) => void }) {
   const x = useText()
@@ -34,7 +37,7 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
               const item = items.get(id)
               return item ? (
                 <li key={id}>
-                  <Dish item={item} onPick={() => onPick(item)} />
+                  <Dish items={items} item={item} onPick={() => onPick(item)} />
                 </li>
               ) : null
             })}
@@ -57,9 +60,18 @@ export function Menu({ menu, onPick }: { menu: GuestMenu; onPick: (item: GuestIt
   )
 }
 
-function Dish({ item, onPick }: { item: GuestItem; onPick: () => void }) {
+function Dish({
+  item,
+  items,
+  onPick,
+}: {
+  item: GuestItem
+  items: ReadonlyMap<string, GuestItem>
+  onPick: () => void
+}) {
   const x = useText()
   const description = (x.lang === 'ar' && item.descriptionAr) || item.description
+  const contains = containsText(x, contained(item, items))
   return (
     <button
       type="button"
@@ -72,13 +84,7 @@ function Dish({ item, onPick }: { item: GuestItem; onPick: () => void }) {
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-semibold">{x.name(item)}</span>
         {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
-        {item.allergens.length > 0 && (
-          <span className="text-sm text-ink-soft">
-            {x.t('contains', {
-              list: item.allergens.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-            })}
-          </span>
-        )}
+        {contains && <span className="text-sm text-ink-soft">{contains}</span>}
         <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
           <span className="font-semibold num">{x.money(item.priceFils)}</span>
           {item.usualPriceFils !== null && (

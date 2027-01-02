@@ -388,7 +388,7 @@
   "marketing.rules": "Sending rules",
   "marketing.none": "No campaigns yet",
   "marketing.none_body": "Write to those who have not come for a while, or wish happy birthday.",
-  "marketing.sending_note": "Sending from the system comes later. Download the list to send it yourself.",
+  "marketing.sending_note": "Campaigns are sent from here once WhatsApp, SMS or email is connected. Otherwise download the list and send it yourself.",
   "marketing.download": "Download list",
   "marketing.stop": "Stop campaign",
   "marketing.status.scheduled": "Scheduled",
@@ -562,5 +562,16 @@
   "card.print_own": "Print their card",
   "loyalty.cashback": "Cashback (% of each bill)",
   "loyalty.owed_cashback": "Owed as cashback",
-  "points.cashback": "Cashback"
+  "points.cashback": "Cashback",
+  "meal.uses_left": "{count} left this month",
+  "meal.status_active": "Paid until {date}",
+  "meal.status_paused": "Paused. No day of it runs out.",
+  "meal.status_ended": "Ended. What is left can be used until {date}.",
+  "meal.pause": "Pause",
+  "meal.resume": "Resume",
+  "meal.end": "End my subscription",
+  "errors.subscription_ended": "This subscription has ended",
+  "errors.subscription_paused": "Resume it before renewing",
+  "errors.subscription_lapsed": "This month is over: renew it first",
+  "errors.renew_early": "It can be renewed in the week before it ends"
 }

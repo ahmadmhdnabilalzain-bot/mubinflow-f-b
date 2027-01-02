@@ -19,6 +19,19 @@ export function readWeightBarcode(code: string): { plu: string; grams: number } 
   return { plu: String(Number(code.slice(2, 7))), grams: Number(code.slice(7, 12)) }
 }
 
+/**
+ * A scale label that carries the price: prefix, five digits of the item's number, five of the price in fils, check
+ * digit. Only for the prefixes the venue says its scale uses for this.
+ */
+export function readPriceBarcode(
+  code: string,
+  prefixes: readonly string[],
+): { plu: string; priceFils: number } | null {
+  if (!/^2\d{12}$/.test(code) || !prefixes.includes(code.slice(0, 2))) return null
+  if (checkDigit(code.slice(0, 12)) !== Number(code[12])) return null
+  return { plu: String(Number(code.slice(2, 7))), priceFils: Number(code.slice(7, 12)) }
+}
+
 const LEFT = [
   '0001101',
   '0011001',

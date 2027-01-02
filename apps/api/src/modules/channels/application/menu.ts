@@ -58,10 +58,10 @@ export async function buildMenu(ctx: Ctx, app: Account): Promise<BuiltMenu> {
       ((item.type === 'shisha' || item.prepArea === 'shisha') && !serves.shisha)
     const problems: AppMenuItem['problems'] = []
     if (!item.nameAr) problems.push('no_arabic_name')
-    // A drawing from the dish library is not a photo of the dish. A licensed photo that asks for a credit cannot be
+    // A licensed photo that asks for a credit cannot be
     // given to an app, which has nowhere to show one.
     const credit = picture ? creditToShow(picture.origin, picture.credit) : null
-    if (!picture || picture.drawing) problems.push('no_picture')
+    if (!picture) problems.push('no_picture')
     else if (picture.origin === 'ai') problems.push('ai_picture')
     else if (credit) problems.push('picture_needs_credit')
     if (price === 0) problems.push('no_price')
@@ -112,8 +112,7 @@ export async function buildMenu(ctx: Ctx, app: Account): Promise<BuiltMenu> {
         notAllowed,
         soldOut: item.soldOut || item.remaining === 0,
         // Nothing made by AI, drawn by us or owing a credit is given to an app.
-        pictureFileId:
-          picture && !picture.drawing && picture.origin !== 'ai' && !credit ? picture.fileId : null,
+        pictureFileId: picture && picture.origin !== 'ai' && !credit ? picture.fileId : null,
         allergens: item.allergens,
         problems,
         options,
@@ -185,6 +184,14 @@ export async function menuView(ctx: Ctx, appId: string): Promise<AppMenu> {
     .where('menuItemId', 'is', null)
     .orderBy('externalName')
     .execute()
+  const matched = await ctx.tx
+    .selectFrom('channels.itemMatch')
+    .select(['externalId', 'externalName', 'menuItemId'])
+    .where('appId', '=', appId)
+    .where('menuItemId', 'is not', null)
+    .orderBy('externalName')
+    .execute()
+  const dishes = new Map(items.map((i) => [i.menuItemId, i.name]))
   const seen = await ctx.tx
     .selectFrom('channels.appSeen')
     .select('menuSentAt')
@@ -193,6 +200,13 @@ export async function menuView(ctx: Ctx, appId: string): Promise<AppMenu> {
   return {
     items: items.map(({ item: _item, ...rest }) => rest),
     unmatched: unmatched.map((u) => ({ externalId: u.externalId, name: u.externalName })),
+    // A match to something no longer on the menu says nothing any more.
+    matches: matched.flatMap((u) => {
+      const dish = dishes.get(u.menuItemId as string)
+      return dish
+        ? [{ externalId: u.externalId, name: u.externalName, menuItemId: u.menuItemId as string, dish }]
+        : []
+    }),
     sentAt: seen?.menuSentAt ?? null,
   }
 }
@@ -243,7 +257,7 @@ export async function sendMenu(ctx: Ctx, appId: string): Promise<void> {
       nameAr: i.nameAr,
       section: i.section,
       priceFils: i.priceFils,
-      picture: i.pictureFileId ? `${site}/api/files/${i.pictureFileId}` : null,
+      picture: i.pictureFileId ? `${site}/api/files/${i.pictureFileId}?w=1280&crop=app` : null,
       allergens: i.allergens,
       soldOut: i.soldOut,
       options: i.options.map((o) => ({

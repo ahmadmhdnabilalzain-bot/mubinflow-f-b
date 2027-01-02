@@ -21,7 +21,7 @@ const Reservation = z.object({
 /** Events this module announces. Names start with "reservations.". The inbox sends the messages. */
 export const reservationsEvents = {
   'reservations.booked': Reservation,
-  'reservations.changed': Reservation,
+  'reservations.changed': Reservation.extend({ message: z.string().optional() }),
   'reservations.cancelled': Reservation.extend({ reason: z.string().nullable() }),
   'reservations.reminder_due': Reservation,
   'reservations.arrived': Reservation.extend({

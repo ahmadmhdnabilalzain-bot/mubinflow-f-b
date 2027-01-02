@@ -1,11 +1,21 @@
-import type { FloorPlanData, FloorTable, PlanTable } from '@mubinflow/contracts'
+import { type FloorPlanData, type FloorTable, type PlanTable, Room } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 
 function tableQuery(ctx: Ctx) {
   return ctx.tx
     .selectFrom('floor.diningTable as t')
     .innerJoin('floor.area as a', 'a.id', 't.areaId')
-    .select(['t.id', 't.branchId', 't.areaId', 't.name', 't.seats', 't.minSeats', 't.kind', 't.combinesWith'])
+    .select([
+      't.id',
+      't.branchId',
+      't.areaId',
+      't.name',
+      't.seats',
+      't.minSeats',
+      't.kind',
+      't.combinesWith',
+      't.features',
+    ])
     .select(['a.name as areaName', 'a.nameAr as areaNameAr', 'a.smoking'])
     .where('t.branchId', '=', ctx.branch)
     .where('t.archivedAt', 'is', null)
@@ -17,7 +27,11 @@ function tableQuery(ctx: Ctx) {
 /** Tables of the current branch that are in use, in the order of their area and name. */
 export async function listTables(ctx: Ctx): Promise<FloorTable[]> {
   const rows = await tableQuery(ctx).execute()
-  return rows.map((r) => ({ ...r, kind: r.kind as FloorTable['kind'] }))
+  return rows.map((r) => ({
+    ...r,
+    kind: r.kind as FloorTable['kind'],
+    features: r.features as FloorTable['features'],
+  }))
 }
 
 export async function listPlanTables(ctx: Ctx): Promise<PlanTable[]> {
@@ -27,6 +41,7 @@ export async function listPlanTables(ctx: Ctx): Promise<PlanTable[]> {
   return rows.map((r) => ({
     ...r,
     kind: r.kind as PlanTable['kind'],
+    features: r.features as PlanTable['features'],
     shape: r.shape as PlanTable['shape'],
   }))
 }
@@ -35,11 +50,27 @@ export async function listPlanTables(ctx: Ctx): Promise<PlanTable[]> {
 export async function getFloorPlan(ctx: Ctx): Promise<FloorPlanData> {
   const areas = await ctx.tx
     .selectFrom('floor.area')
-    .select(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'position'])
+    .select(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'licensed', 'position', 'room', 'roomVersion'])
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)
     .orderBy('position')
     .orderBy('id')
     .execute()
-  return { areas, tables: await listPlanTables(ctx) }
+  return {
+    areas: areas.map((a) => ({ ...a, room: Room.parse(a.room) })),
+    tables: await listPlanTables(ctx),
+  }
+}
+
+/** The names of those of these tables that the liquor licence does not cover. */
+export async function tablesOutsideLicence(ctx: Ctx, tableIds: readonly string[]): Promise<string[]> {
+  if (tableIds.length === 0) return []
+  const rows = await ctx.tx
+    .selectFrom('floor.diningTable as t')
+    .innerJoin('floor.area as a', 'a.id', 't.areaId')
+    .select('t.name')
+    .where('t.id', 'in', [...tableIds])
+    .where('a.licensed', '=', false)
+    .execute()
+  return rows.map((r) => r.name)
 }

@@ -1,4 +1,4 @@
-import { identityApi, orderingApi } from '@mubinflow/contracts'
+import { floorApi, identityApi, orderingApi } from '@mubinflow/contracts'
 import { totpCode } from '../apps/api/src/platform/crypto.ts'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 
@@ -203,7 +203,7 @@ test('a company that requires two-step sign-in leads a manager through setting i
     await expect(manager.getByText('Your company requires two-step sign-in.')).toBeVisible()
   }
   await expectGoodPage(manager)
-  await manager.getByRole('button', { name: 'Turn on' }).click()
+  await manager.getByRole('button', { name: 'Turn on', exact: true }).click()
   const secret = (await manager.locator('code').innerText()).trim()
   await manager.getByLabel('Code from your phone').fill(totpCode(secret, new Date()))
   await manager.getByRole('button', { name: 'Confirm' }).click()
@@ -316,3 +316,38 @@ for (const lang of ['en', 'ar'] as const) {
     expect(omar?.reportDays).toBe(30)
   })
 }
+
+test('a waiter, a cashier and a cook who sign in with e-mail land on their work screen', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  // A venue with tables: without one the waiter's screen is the counter.
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Inside', count: 1, seats: 4 }] },
+    branchId: company.branchId,
+  })
+  for (const [role, landing] of [
+    ['waiter', /\/pos$/],
+    ['cashier', /\/pos\/till$/],
+    ['kitchen', /\/pos\/kitchen$/],
+  ] as const) {
+    const email = `${role}-${crypto.randomUUID().slice(-12)}@example.com`
+    await api(page.request, identityApi.createUser, {
+      body: {
+        name: role,
+        email,
+        password: 'correct horse battery',
+        roles: [{ branchId: null, builtinRole: role, roleId: null }],
+      },
+    })
+    const theirs = await (await browser.newContext()).newPage()
+    await theirs.goto('/login')
+    await theirs.getByLabel('Email').fill(email)
+    await theirs.getByLabel('Password').fill('correct horse battery')
+    await theirs.getByRole('button', { name: 'Sign in' }).click()
+    await expect(theirs, role).toHaveURL(landing)
+    await expect(theirs.getByRole('heading').first()).toBeVisible()
+    await theirs.context().close()
+  }
+})

@@ -283,7 +283,38 @@ describe('receiving', () => {
       nextName: 'Dear Foods',
       nextNameAr: null,
       nextMorePercent: 33,
+      chosen: null,
     })
+  })
+
+  it('suggests the preferred supplier whatever the price, and the backup when they have none', async () => {
+    await company.owner.call(stockApi.saveLevel, { params: { id: chicken }, body: { reorderQty: 5_000_000 } })
+    const [dear, other] = [crypto.randomUUID(), crypto.randomUUID()]
+    await company.owner.call(api.saveSupplier, { params: { id: dear }, body: { name: 'Dear Foods' } })
+    await company.owner.call(api.saveSupplier, { params: { id: other }, body: { name: 'Third Foods' } })
+    const price = (id: string, priceFils: number) =>
+      company.owner.call(api.savePrice, {
+        params: { id },
+        body: { ingredientId: chicken, ...box, priceFils },
+      })
+    await price(supplier, 18_000)
+    await price(dear, 24_000)
+    const choose = (preferredId: string | null, backupId: string | null) =>
+      company.owner.call(api.savePreference, { params: { id: chicken }, body: { preferredId, backupId } })
+    const picked = async () => {
+      const [group] = await company.owner.call(api.suggestions)
+      return { name: group?.supplier?.name, chosen: group?.lines[0]?.why?.chosen }
+    }
+    await choose(dear, null)
+    expect(await picked()).toEqual({ name: 'Dear Foods', chosen: 'preferred' })
+    // The preferred one never quoted it: the backup stands in, and without either the price decides.
+    await choose(other, dear)
+    expect(await picked()).toEqual({ name: 'Dear Foods', chosen: 'backup' })
+    await choose(null, null)
+    expect(await picked()).toEqual({ name: 'Emirates Poultry', chosen: null })
+    await expect(choose(dear, dear)).rejects.toMatchObject({ code: 'same_supplier_twice' })
+    const [row] = await company.owner.call(api.priceComparison)
+    expect(row).toMatchObject({ preferredId: null, backupId: null })
   })
 
   it('insists on a temperature, and on a reason for warm or refused goods', async () => {
@@ -854,5 +885,55 @@ describe('free goods, consignment and rebates', () => {
     await expect(take(6_000)).rejects.toMatchObject({ code: 'rebate_more' })
     await take(2_000)
     expect(await owner.call(api.rebates)).toMatchObject([{ receivedFils: 2_000, owedFils: 3_000 }])
+  })
+})
+
+describe('a cook receives a delivery', () => {
+  it('sees what was ordered without any price, and the delivery is valued as ordered', async () => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    const cook = await t.person(company, 'kitchen')
+    const seen = await cook.call(api.receiving)
+    expect(seen.prices).toBe(false)
+    expect(seen.suppliers.map((s) => s.name)).toEqual(['Emirates Poultry'])
+    expect(seen.ingredients.map((i) => i.name)).toContain('Chicken')
+    const [waiting] = seen.orders
+    expect(waiting?.lines.map((l) => l.priceFils)).toEqual([null])
+    expect(JSON.stringify(seen)).not.toMatch(/18000|36000/)
+
+    const done = await cook.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        // Whatever the cook's screen sends as a price is not taken.
+        lines: [received({ orderLineId: waiting?.lines[0]?.id, priceFils: 1 })],
+      },
+    })
+    expect(done.valueFils).toBeNull()
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept).toMatchObject({ valueFils: 36_000, lines: [{ priceFils: 18_000 }] })
+    const [earlier] = (await cook.call(api.receiving)).receipts
+    expect(earlier?.valueFils).toBeNull()
+    expect((await company.owner.call(api.receiving)).receipts[0]?.valueFils).toBe(36_000)
+  })
+
+  it('values goods that came without an order at the supplier’s price', async () => {
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    const cook = await t.person(company, 'kitchen')
+    const { priceFils: _, ...unpriced } = received()
+    await cook.call(api.receive, { body: { supplierId: supplier, lines: [unpriced] } })
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept).toMatchObject({ valueFils: 36_000 })
+  })
+
+  it('still needs a price from somebody who sees prices', async () => {
+    const { priceFils: _, ...unpriced } = received()
+    await expect(
+      company.owner.call(api.receive, { body: { supplierId: supplier, lines: [unpriced] } }),
+    ).rejects.toMatchObject({ code: 'price_needed' })
   })
 })

@@ -1,6 +1,8 @@
 import { guestOrderingApi as api, phoneOrderApi, webAddressApi } from '@mubinflow/contracts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
+import { couponByCode } from '../../catalog/index.ts'
+import { sayAllergies } from '../application/guest/allergies.ts'
 import { askForOffers, stopOffers } from '../application/guest/app.ts'
 import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
@@ -42,7 +44,10 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.menu, guestMenu)
   implement(api.state, guestState)
   implement(api.send, (ctx, { body }) => sendGuestOrder(ctx, body))
+  implement(api.allergies, (ctx, { body }) => sayAllergies(ctx, body))
   implement(api.checkOffer, async (ctx, { body }) => {
+    const coupon = await couponByCode(ctx, body.code)
+    if (coupon) return { ...coupon, minOrderFils: 0 }
     const { percentBp, minOrderFils } = await usableCode(ctx, body.code)
     return { percentBp, minOrderFils }
   })

@@ -7,9 +7,10 @@ import { hasFile, protectFile } from '../../../platform/files.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { takeFefo } from '../domain/stock.ts'
+import { assertRoom } from './apart.ts'
 import type { LoadedBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
-import { lockStock, type Move, post, today } from './movements.ts'
+import { lockStock, type Move, post, requireInStock, today } from './movements.ts'
 import { bookInUse } from './substitutes.ts'
 
 function consume(
@@ -47,6 +48,10 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
     if (!usable) throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
     parts = fromStock(book, usable)
   }
+  await requireInStock(
+    ctx,
+    [...parts].map(([ingredientId, qty]) => ({ ingredientId, qty })),
+  )
   const id = ctx.newId()
   const day = await today(ctx)
   const { moves, micro } = consume(book, parts, {
@@ -120,9 +125,14 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
       .filter((l) => l.mode === 'add')
       .map((l) => [l.ingredientId, Math.round((l.qty * input.plannedQty) / recipe.outputQty)]),
   )
+  const inputs = fromStock(book, parts)
+  await requireInStock(
+    ctx,
+    [...inputs].map(([ingredientId, qty]) => ({ ingredientId, qty })),
+  )
   const id = ctx.newId()
   const day = await today(ctx)
-  const { moves, micro } = consume(book, fromStock(book, parts), { kind: 'production_out', sourceId: id })
+  const { moves, micro } = consume(book, inputs, { kind: 'production_out', sourceId: id })
   await post(ctx, moves, day)
   const actual = input.actualQty ?? input.plannedQty
   const value = costOf(actual, book.unit(item.id).cost)
@@ -236,6 +246,7 @@ export async function movePlace(
   if (input.fromPlaceId === input.toPlaceId) throw invalid('same_place', 'Choose another store room')
   await requirePlace(ctx, input.fromPlaceId)
   await requirePlace(ctx, input.toPlaceId)
+  await assertRoom(ctx, input.ingredientId, input.toPlaceId)
   await lockStock(ctx, [input.ingredientId])
   const levels = await ctx.tx
     .selectFrom('stock.level as l')

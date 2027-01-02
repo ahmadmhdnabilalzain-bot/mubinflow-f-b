@@ -19,6 +19,7 @@ import {
 } from '@/shared/ui'
 import { Channels } from './channels.tsx'
 import { Periods } from './periods.tsx'
+import { SpendRules } from './spend-rules.tsx'
 
 export default function BookingRulesPage() {
   const t = useT('reservations')
@@ -330,6 +331,7 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
           </div>
         </div>
       </Card>
+      <SpendRules rules={rules} onChange={set} />
       <Card title={t('rules.deposits')}>
         <p className="mb-3 text-ink-soft">{t('rules.deposits_hint')}</p>
         <div className="grid gap-4">
@@ -367,7 +369,7 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
               </div>
             </div>
           ))}
-          {rules.deposits.length > 0 && (
+          {(rules.deposits.length > 0 || rules.spend.length > 0) && (
             <CheckboxField
               label={t('rules.fee_vat')}
               checked={rules.feeVat}

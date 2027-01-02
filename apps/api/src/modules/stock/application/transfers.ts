@@ -4,9 +4,10 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
+import { assertStorable } from './apart.ts'
 import { loadBook } from './book.ts'
 import { ingredientIndex } from './ingredients.ts'
-import { post, today } from './movements.ts'
+import { post, requireInStock, today } from './movements.ts'
 
 type Lines = { ingredientId: string; qty: number }[]
 
@@ -70,8 +71,20 @@ export async function listTransfers(ctx: Ctx): Promise<Transfer[]> {
   }))
 }
 
+/**
+ * A store room is part of the same house as the outlet: what leaves it has arrived, without anybody confirming.
+ * Only the server that runs the outlet writes the outlet's side. Elsewhere it happens when the rows get there.
+ */
+async function receiveFromStore(ctx: Ctx, transfer: Moving): Promise<void> {
+  const to = ctx.inBranch(transfer.toBranchId)
+  if (!(await runsThisBranch(to))) return
+  if (!(await getBranch(ctx, transfer.fromBranchId)).venueTypes.includes('store')) return
+  await moveTransfer(to, transfer.id, 'receive', [])
+}
+
 /** Takes goods out of this branch, at today's cost, and records what left. */
 async function dispatch(ctx: Ctx, transferId: string, toBranchId: string, lines: Lines) {
+  await requireInStock(ctx, lines)
   const book = await loadBook(ctx)
   const day = await today(ctx)
   let micro = 0
@@ -114,8 +127,10 @@ async function dispatch(ctx: Ctx, transferId: string, toBranchId: string, lines:
       businessDay: day,
     })
   }
-  // A branch with its own server raises this there, when the transfer arrives.
-  if (await runsThisBranch(ctx.inBranch(toBranchId))) {
+  // A branch with its own server raises this there, when the transfer arrives. From a store room nothing is to be
+  // confirmed, so there is nothing to tell.
+  const fromStore = (await getBranch(ctx)).venueTypes.includes('store')
+  if (!fromStore && (await runsThisBranch(ctx.inBranch(toBranchId)))) {
     await announceSent(ctx, { id: transferId, toBranchId }, (await getBranch(ctx)).name)
   }
 }
@@ -159,8 +174,10 @@ export async function createTransfer(
       note: input.note ?? null,
     })
     .execute()
-  if (sending) await dispatch(ctx, id, input.otherBranchId, lines)
-  else {
+  if (sending) {
+    await dispatch(ctx, id, input.otherBranchId, lines)
+    await receiveFromStore(ctx, { id, fromBranchId: ctx.branch, toBranchId: input.otherBranchId })
+  } else {
     await ctx.tx
       .insertInto('stock.transferLine')
       .values(
@@ -303,7 +320,8 @@ export async function onTransfersArrived(ctx: Ctx, event: EventPayload<'sync.row
     if (sends && status === 'cancelled') await takeBack(from, transfer.id, lines)
     // A venue may not write alerts of another branch, so the receiving side raises its own.
     if (receives && status === 'sent') {
-      await announceSent(ctx, transfer, (await getBranch(from)).name)
+      if ((await getBranch(from)).venueTypes.includes('store')) await receiveFromStore(ctx, transfer)
+      else await announceSent(ctx, transfer, (await getBranch(from)).name)
     }
     await ctx.live('stock', { branchId: null })
   }
@@ -411,6 +429,7 @@ export async function moveTransfer(
     await checkLines(ctx, sending)
     await dispatch(ctx, id, transfer.toBranchId, sending)
     await set('sent')
+    await receiveFromStore(ctx, transfer)
   } else if (action === 'receive') {
     if (transfer.status !== 'sent' || transfer.toBranchId !== ctx.branch) {
       throw conflict('transfer_state', 'This transfer cannot be received here')
@@ -429,6 +448,10 @@ export async function moveTransfer(
       line,
       qty: given.find((g) => g.ingredientId === line.ingredientId)?.qty ?? line.sentQty ?? 0,
     }))
+    await assertStorable(
+      ctx,
+      arrived.filter((a) => a.qty > 0).map((a) => a.line.ingredientId),
+    )
     for (const { line, qty } of arrived) {
       await ctx.tx
         .updateTable('stock.transferLine')

@@ -1,6 +1,12 @@
 import path from 'node:path'
 import { z } from 'zod'
 
+const AiModels = z.partialRecord(z.enum(['anthropic', 'gemini', 'openai', 'fal']), z.string())
+const AiPrices = z.record(
+  z.string(),
+  z.object({ input: z.number().min(0), output: z.number().min(0), image: z.number().min(0).optional() }),
+)
+
 const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   MF_PORT: z.coerce.number().int().default(4000),
@@ -25,6 +31,8 @@ const Env = z.object({
   MF_PROXIES: z.coerce.number().int().min(0).max(10).optional(),
   /** Venue servers: address of the cloud they sync with. */
   MF_CLOUD_URL: z.url().optional(),
+  /** Whether the disk that holds the database is encrypted, as the installer found it or the host says. */
+  MF_DISK_ENCRYPTED: z.enum(['yes', 'no']).optional(),
   MF_WEB_DIR: z.string().optional(),
   /**
    * Cloud: a domain of yours under which venue servers get a name and a certificate, and a Cloudflare token that may
@@ -46,6 +54,23 @@ const Env = z.object({
    * server keeps the first one it is told.
    */
   MF_LICENCE_PUBLIC_KEY: z.string().optional(),
+  /** The seller's keys for language and image models, for companies that do not bring their own. */
+  MF_AI_ANTHROPIC_KEY: z.string().optional(),
+  MF_AI_GEMINI_KEY: z.string().optional(),
+  MF_AI_OPENAI_KEY: z.string().optional(),
+  MF_AI_FAL_KEY: z.string().optional(),
+  /** The model each provider is asked for unless a company names another, as {"gemini":"model-name"}. */
+  MF_AI_MODELS: z.string().optional(),
+  /** The same for pictures, as {"gemini":"image-model-name"}. */
+  MF_AI_IMAGE_MODELS: z.string().optional(),
+  /** What each model costs in US dollars, as {"model-name":{"input":1,"output":5,"image":0.04}} per million tokens. */
+  MF_AI_PRICES: z.string().optional(),
+  /** The most one company may spend in a month on the seller's keys. */
+  MF_AI_SELLER_LIMIT_FILS: z.coerce.number().int().min(0).optional(),
+  /** For browser tests and demos: answers are made up here and nothing is sent. Ignored in production. */
+  MF_AI_PRACTICE: z.enum(['0', '1']).default('0'),
+  /** A file that stands for every picture where practice is on. */
+  MF_AI_PRACTICE_PICTURE: z.string().optional(),
   /** Password hashing cost. Lowered in tests only. */
   MF_SCRYPT_COST: z.coerce.number().int().default(32_768),
 })
@@ -64,12 +89,23 @@ export interface Config {
   cloudUrl: string | null
   webDir: string | null
   statusDir: string | null
+  /** null: nobody knows. */
+  diskEncrypted: boolean | null
   venueDomain: string | null
   venueDnsToken: string | null
   acmeDirectory: string | null
   certDir: string | null
   logLevel: 'silent' | 'error' | 'warn' | 'info' | 'debug'
   scryptCost: number
+  ai: {
+    keys: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
+    models: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
+    imageModels: Partial<Record<'anthropic' | 'gemini' | 'openai' | 'fal', string>>
+    prices: Record<string, { input: number; output: number; image?: number | undefined }>
+    sellerLimitFils: number | null
+    practice: boolean
+    practicePicture: string | null
+  }
   licencePublicKey: string | null
 }
 
@@ -112,12 +148,31 @@ export function loadConfig(given: Record<string, string | undefined> = process.e
     cloudUrl: env.MF_CLOUD_URL?.replace(/\/$/, '') ?? null,
     webDir: env.MF_WEB_DIR ?? null,
     statusDir: env.MF_STATUS_DIR ?? null,
+    diskEncrypted: env.MF_DISK_ENCRYPTED ? env.MF_DISK_ENCRYPTED === 'yes' : null,
     venueDomain: env.MF_VENUE_DOMAIN ?? null,
     venueDnsToken: env.MF_VENUE_DNS_TOKEN ?? null,
     acmeDirectory: env.MF_ACME_DIRECTORY ?? null,
     certDir: env.MF_CERT_DIR ?? null,
     logLevel: env.MF_LOG_LEVEL,
     scryptCost: env.MF_SCRYPT_COST,
+    ai: {
+      keys: Object.fromEntries(
+        (
+          [
+            ['anthropic', env.MF_AI_ANTHROPIC_KEY],
+            ['gemini', env.MF_AI_GEMINI_KEY],
+            ['openai', env.MF_AI_OPENAI_KEY],
+            ['fal', env.MF_AI_FAL_KEY],
+          ] as const
+        ).filter(([, key]) => key),
+      ),
+      models: AiModels.parse(JSON.parse(env.MF_AI_MODELS ?? '{}')),
+      imageModels: AiModels.parse(JSON.parse(env.MF_AI_IMAGE_MODELS ?? '{}')),
+      prices: AiPrices.parse(JSON.parse(env.MF_AI_PRICES ?? '{}')),
+      sellerLimitFils: env.MF_AI_SELLER_LIMIT_FILS ?? null,
+      practice: env.MF_AI_PRACTICE === '1' && env.NODE_ENV !== 'production',
+      practicePicture: env.MF_AI_PRACTICE_PICTURE || null,
+    },
     licencePublicKey: env.MF_LICENCE_PUBLIC_KEY ?? null,
   }
 }

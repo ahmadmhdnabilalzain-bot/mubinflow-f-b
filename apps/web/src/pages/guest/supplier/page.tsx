@@ -25,9 +25,16 @@ type Order = SupplierPortal['orders'][number]
 export default function SupplierPortalPage() {
   const { token = '' } = useParams()
   const portal = useApi(purchasingApi.portal, { params: { token } })
+  const t = useT('purchasing')
   return (
     <GuestPage>
-      <QueryView query={portal}>{(data) => <Portal token={token} data={data} />}</QueryView>
+      {portal.error && (portal.error as { code?: string }).code === 'link_ended' ? (
+        <p role="status" className="text-center text-lg font-medium">
+          {t('errors.link_ended')}
+        </p>
+      ) : (
+        <QueryView query={portal}>{(data) => <Portal token={token} data={data} />}</QueryView>
+      )}
     </GuestPage>
   )
 }
@@ -81,7 +88,7 @@ function OrderCard({ token, order }: { token: string; order: Order }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{t('supplier_page.title', { number: order.number })}</h2>
-        <Badge>{t(`order_status.${order.status}`)}</Badge>
+        <Badge>{t(`portal.order.${order.status}`)}</Badge>
       </div>
       <p className="text-sm text-ink-soft">
         {order.branchName}
@@ -336,7 +343,10 @@ function Sent({ sent }: { sent: SupplierPortal['sent'] }) {
       <h2 className="font-semibold">{t('portal.sent_title')}</h2>
       <ul className="grid gap-2">
         {sent.map((s) => (
-          <li key={s.id} className="flex flex-wrap justify-between gap-2 border-b border-line pb-2">
+          <li
+            key={s.id}
+            className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-2"
+          >
             <span>
               {t(`portal.kind.${s.kind}`)}
               {s.reference && <bdi> {s.reference}</bdi>}

@@ -490,16 +490,39 @@ function Places({ onClose }: { onClose: () => void }) {
   const t = useT('stock')
   const places = useApi(stockApi.places)
   const [text, setText] = useState('')
+  const toast = useToast()
+  const errorText = useErrorText('stock')
   const save = useAction(stockApi.savePlace, { refreshes: [stockApi.places], onDone: () => setText('') })
+  const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const add = () =>
-    text.trim() && save.mutate({ params: { id: newId() }, body: { name: text.trim(), nameAr: null } })
+    text.trim() && save.mutate({ params: { id: newId() }, body: { name: text.trim(), nameAr: null } }, failed)
   const name = useLocalName()
   return (
     <Dialog open onClose={onClose} title={t('places.title')} description={t('places.intro')}>
       <ul className="mb-4 grid gap-1">
         {places.data?.map((p) => (
-          <li key={p.id} className="rounded-control bg-sunken px-3 py-2">
-            {name(p)}
+          <li
+            key={p.id}
+            className="flex flex-wrap items-end justify-between gap-2 rounded-control bg-sunken px-3 py-2"
+          >
+            <span>{name(p)}</span>
+            <SelectField
+              label={t('places.keeps')}
+              value={p.keeps}
+              onChange={(e) =>
+                save.mutate(
+                  {
+                    params: { id: p.id },
+                    body: { name: p.name, nameAr: p.nameAr, keeps: e.target.value as typeof p.keeps },
+                  },
+                  failed,
+                )
+              }
+              options={(['any', 'pork', 'alcohol'] as const).map((k) => ({
+                value: k,
+                label: t(`places.keeps_${k}`),
+              }))}
+            />
           </li>
         ))}
       </ul>
@@ -622,6 +645,8 @@ const CATEGORIES = [
   'alcohol',
   'shisha',
   'packaging',
+  'smallware',
+  'uniform',
   'cleaning',
   'other',
 ]

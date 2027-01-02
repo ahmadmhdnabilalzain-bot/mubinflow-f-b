@@ -1,11 +1,15 @@
 import type { Ctx } from '../../platform/context.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { checkBack } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
 import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
+/** The only file other modules may import from payments. */
+export { gatewaySettings, otherWays, saveGateway } from './application/account.ts'
+export { QR_REFERENCE } from './application/attempts.ts'
 export {
   bookingMoney,
   checkBookingPayments,
@@ -13,11 +17,17 @@ export {
   settleBookingMoney,
   takesOnline,
 } from './application/booking-money.ts'
-/** The only file other modules may import from payments. */
 export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
 export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
-export { type BillRefund, billRefundsFor, openDrawers, paymentsOfDays } from './application/export.ts'
+export {
+  type AddedTip,
+  addedTipsFor,
+  type BillRefund,
+  billRefundsFor,
+  openDrawers,
+  paymentsOfDays,
+} from './application/export.ts'
 export {
   type AccountPayment,
   payFromAccount,
@@ -55,5 +65,8 @@ export const paymentsModule: AppModule = {
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
   ],
-  schedules: [{ name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments }],
+  schedules: [
+    { name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments },
+    { name: 'payments.deposit_slips', every: { day: '10:00' }, each: 'branch', run: remindDeposits },
+  ],
 }

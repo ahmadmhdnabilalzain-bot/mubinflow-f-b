@@ -131,10 +131,6 @@ test('an owner builds a menu, is told what is missing and publishes it', async (
   await expect(page.getByText('Someone else changed this')).toHaveCount(0)
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'Publish' }).click()
-  // What guests will see is listed before it is published.
-  const publishing = page.getByRole('dialog', { name: 'Publish this menu' })
-  await expect(publishing.getByRole('listitem').filter({ hasText: 'Chicken machboos' })).toBeVisible()
-  await publishing.getByRole('button', { name: 'Publish' }).click()
   await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
 
   const popup = page.waitForEvent('popup')
@@ -176,6 +172,7 @@ test('a manager runs a happy hour and raises prices after seeing them', async ({
   await page.getByRole('tab', { name: 'Change many prices' }).click()
   await page.getByLabel('Percent').fill('10')
   await page.getByRole('button', { name: 'Show new prices' }).click()
+  await expect(page.getByText('stay as they are')).toBeVisible()
   await expect(page.getByRole('row', { name: /Grilled hammour.*78\.00.*85\.75/ })).toBeVisible()
   await page.getByRole('button', { name: 'Change 3 prices' }).click()
   await expect(page.getByText('3 prices changed', { exact: true })).toBeVisible()
@@ -215,6 +212,13 @@ test('several dishes change at once, and the menu goes back to how it was publis
   await page.getByRole('dialog').last().getByRole('button', { name: 'Go back to this' }).click()
   await expect(page.getByText('The menu is back as it was').first()).toBeVisible()
   await expect(page.getByText('AED 78.00')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Back to draft' }).click()
+  await page.getByRole('button', { name: 'Publish' }).click()
+  const publishing = page.getByRole('dialog', { name: 'Publish this menu' })
+  await expect(publishing).toContainText('Nothing has changed.')
+  await publishing.getByRole('button', { name: 'Publish' }).click()
+  await expect(page.getByText('Published', { exact: true }).first()).toBeVisible()
 })
 
 test('a list from Excel is checked row by row before it is saved', async ({ page }) => {
@@ -284,6 +288,37 @@ test('a manager adds a picture, extras and a set menu, and changes the order of 
     .toBe('Grilled hammour')
 })
 
+test('a restaurant that writes in Arabic adds a dish without inventing an English name', async ({ page }) => {
+  await signUp(page)
+  await makeMenu(page)
+  await useArabic(page)
+  await page.goto('/menu/items/new')
+  await page.getByLabel('الاسم (بالعربية)').fill('كبسة لحم')
+  await page.getByLabel('السعر (درهم)').fill('60')
+  await page.getByRole('button', { name: 'حفظ الصنف' }).click()
+  await expect(page.getByRole('heading', { name: 'كبسة لحم' })).toBeVisible()
+
+  // Opened again, the English box is empty and can be filled whenever somebody knows it.
+  await page.reload()
+  await expect(page.getByLabel('الاسم (بالعربية)')).toHaveValue('كبسة لحم')
+  await expect(page.getByLabel('الاسم (بالإنجليزية)')).toHaveValue('')
+  await page.getByLabel('الاسم (بالإنجليزية)').fill('Lamb kabsa')
+  await page.getByRole('button', { name: 'حفظ الصنف' }).click()
+  await expect(page.getByText('تم الحفظ', { exact: true }).first()).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('الاسم (بالإنجليزية)')).toHaveValue('Lamb kabsa')
+
+  // Where Arabic exists, an Arabic screen shows it: the menu sections and the company's own name.
+  await page.goto('/menu/items')
+  await expect(page.getByRole('row', { name: /هامور مشوي/ })).toContainText('الأطباق الرئيسية')
+  const { company } = await api(page.request, identityApi.me)
+  await api(page.request, identityApi.updateCompany, {
+    body: { ...company, legalNameAr: 'شركة مائدة الزعفران', tradeLicenceNo: company.tradeLicenceNo },
+  })
+  await page.goto('/')
+  await expect(page.getByText('شركة مائدة الزعفران').first()).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`every menu screen is accessible and fits a phone (${lang})`, async ({ page }) => {
     test.slow()
@@ -316,3 +351,16 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a menu pasted as text is read into rows and checked like a file', async ({ page }) => {
+  await signUp(page)
+  await makeMenu(page)
+  await page.goto('/menu/items/import')
+  await page
+    .getByLabel('Or paste the menu as text')
+    .fill('SOUPS\nLentil soup شوربة عدس ...... AED 22\nTomato soup 19.50')
+  await page.getByRole('button', { name: 'Read this text' }).click()
+  await page.getByRole('button', { name: 'Check the rows' }).click()
+  await expect(page.getByRole('row', { name: /Lentil soup.*22\.00/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Tomato soup.*19\.50/ })).toBeVisible()
+})

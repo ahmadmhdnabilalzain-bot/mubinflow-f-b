@@ -33,6 +33,8 @@ test('an owner sets the charges, finds an invoice, prints it, refunds it and pre
     page.waitForEvent('popup'),
     panel.getByRole('link', { name: 'Print on A4' }).click(),
   ])
+  // The paper reads left to right whatever the screen's language, or its English stops move to the front.
+  await expect(sheet.locator('main')).toHaveAttribute('dir', 'ltr')
   await expect(sheet.getByRole('heading', { level: 1 })).toContainText('Tax Invoice')
   await expect(sheet.getByRole('heading', { level: 1 })).toContainText('فاتورة ضريبية')
   await expect(sheet.getByText('100000000000003')).toBeVisible()
@@ -164,5 +166,17 @@ test('an owner files a return and records the money that came back', async ({ pa
   await page.getByRole('button', { name: 'Record the payment' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Record the payment' }).click()
   await expect(page.getByText('Given back on')).toBeVisible()
+  // On paper the return says whose it is and for which days.
+  await page.emulateMedia({ media: 'print' })
+  // Once: the heading every screen prints makes way for the return's own.
+  await expect(page.getByText('Palm Kitchen LLC').filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByText('TRN: 100000000000003').filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByText(/^Period: \d.* to /)).toBeVisible()
+  await page.emulateMedia({ media: 'screen' })
+  await expect(page.getByText(/^Period: /)).toBeHidden()
+  // Every other screen prints the heading too.
+  await page.goto('/money/invoices')
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByText('Palm Kitchen LLC').filter({ visible: true })).toHaveCount(1)
   await expectGoodPage(page)
 })

@@ -1,4 +1,4 @@
-import { cateringApi } from '@mubinflow/contracts'
+import { cateringApi, privateEventsApi } from '@mubinflow/contracts'
 import { useParams, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useApi } from '@/shared/api'
@@ -12,8 +12,10 @@ export default function QuoteSheet() {
   const format = useFormat()
   const { me, branch } = useSession()
   const { id = '' } = useParams()
-  const version = Number(useSearchParams()[0].get('version'))
-  const event = useApi(cateringApi.event, { params: { id } })
+  const [search] = useSearchParams()
+  const version = Number(search.get('version'))
+  const api = search.get('at') === 'venue' ? privateEventsApi : cateringApi
+  const event = useApi(api.event, { params: { id } })
   return (
     <main className="mx-auto max-w-2xl p-6">
       <QueryView query={event}>
@@ -28,7 +30,8 @@ export default function QuoteSheet() {
                     {t('quote.title', { number: e.number, version: q.version })}
                   </h1>
                   <p>
-                    {me.company.name} <span className="text-ink-soft">{name(branch)}</span>
+                    {name({ name: me.company.name, nameAr: me.company.legalNameAr })}{' '}
+                    <span className="text-ink-soft">{name(branch)}</span>
                   </p>
                   <p className="text-ink-soft">{format.date(q.createdAt)}</p>
                 </div>

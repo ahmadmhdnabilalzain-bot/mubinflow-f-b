@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 09:10 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 11:20 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -9,8 +9,9 @@
 | 0 Foundation | On `main` |
 | 1 Core | On `main` since pull request 4 |
 | 2 Front line | On `main` since pull request 6 (07:38 UTC): till, table QR ordering, phone and WhatsApp, printers, nightlife, owner reports, guest pages, security, allergies and ID |
-| 3 Ready to sell | Pull request 7 (`claude/stage-4`), head 00f45969. Everything green there except **the Windows installer**. Being corrected on `claude/windows-fix` (draft pull request 8, never to be merged by itself: its commits go into 7). Found and corrected so far: port 80 taken by another program, and the package left out the texts and the dish library. The next round is joined in `claude/stage-5` |
-| 4 Pilot | Needs a venue, a hosting place and the accounts listed below |
+| 3 Ready to sell | **On `main`** since 09:49 (pull request 7). Round 4 followed at 10:57 (pull request 9), 242 of 298 checklist points done. The joined next round stands at 252 done, 44 partly, 2 missing |
+| 4 Look | After every function is proven: theme, components, pictures, every screen again |
+| 5 Pilot | Needs a venue, a hosting place and the accounts listed below |
 
 What is there and what is missing, point by point: [CHECKLIST.md](CHECKLIST.md). Faults found by the audit: [build/reports/audit.md](build/reports/audit.md).
 
@@ -20,18 +21,19 @@ Nothing is hosted anywhere yet. No customer uses the system.
 
 | Branch | What it holds | State |
 | --- | --- | --- |
-| `main` | Always what may be deployed | Stages 0 to 2, at dfe15128. Every check green |
+| `main` | Always what may be deployed | Stages 0 to 3 and round 4, at 1fc896ac. Types, unit, install and both Windows checks green on it, browser tests still running at 11:20 |
 | `claude/stage-3`, `claude/stage-3-orders` | Merged with pull request 6 | Finished |
-| `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Pull request 7. Push only to correct it, that starts its checks over |
-| `claude/stage-5` | Stage 4 plus the next round of everybody. **New work starts from it** | At 752784a6: 2,616 of 2,620 unit and database tests and 254 of 256 browser tests; the 6 failures are corrected. Full run on f326be52 going on |
-| `claude/windows-fix` | Stage 4 plus the corrections of the Windows installer | Draft pull request 8 |
-| The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults` (each after `claude/`) | Their next round, each from stage 5 | Being built |
+| `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
+| `claude/round-4` | Merged with pull request 9 | Finished |
+| `claude/urgent` | Security corrections alone, pull request 10. The double order after a lost answer (`claude/urgent-guest`, ordering-faults) follows as soon as it is pushed | Checks running |
+| `claude/stage-5` | `main` plus the next round of everybody. **New work starts from it** | Went on after round 4 was taken |
+| The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults`, `pay-online`, `pay-venue`, `venue-booking` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
 
 ## Joining the next round
 
-Each session merges `claude/stage-5` into its own branch, settles clashes there and runs everything. The lead joins only branches that fit. Only `people-rest` is still to come (19 files clash; the session is settling them).
+Each session merges `claude/stage-5` into its own branch, settles clashes there and runs everything. The lead joins only branches that fit. Nothing waits.
 
 Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside belongs to exactly one session:
 
@@ -39,18 +41,46 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 |---|---|
 | ordering-faults | 7.7.1, 7.7.2, 7.7.4, 7.7.9, 7.7.10, 7.7.13, 7.9.3, 7.9.4, 7.9.6 |
 | till-faults | audit 3 faults 9, 10, 11, 25, 26; 7.3.1, 7.3.7, 7.3.11, 7.3.13 |
-| dishes | 7.4.2, 7.4.7, 7.15.6, 7.15.12, 7.20.1 |
-| people-rest | the rest of 7.4, 7.20.2, 7.20.5 |
-| operator | 7.18.6, 7.24.5, 7.24.13, 7.24.14, 7.25.6 |
-| setup | 7.14.9, 7.14.14, 7.23.9, 7.25.3; the first hour of an owner, in Arabic on a phone |
-| insights | 7.1.17, 7.9.7, 7.18.10 |
-| supply-rest | 7.14.10, 7.14.11, 7.16.9, 7.16.10 |
-| segments | 7.11.7, 7.17.8, 7.22.7 |
+| dishes | Arabic wording; then pictures made by image models only, drawn ones removed |
+| pay-online (new) | A registry of payment companies and a driver for each one used in the UAE |
+| pay-venue (new) | QR for one bill, card machines, Aani, Tabby, Tamara |
+| people-rest | AI services: one place for keys, limits, cost; reading menus and bills; translation |
+| operator | Real connectors for delivery apps, SMS, e-mail, couriers, Reserve with Google |
+| setup | 7.14.9, 7.14.14, 7.23.9, 7.25.3; the first hour of an owner, in Arabic on a phone; one page for all connections of a venue |
+| insights | Done; splits one long browser journey, then what an owner still misses |
+| supply-rest | 7.14.10, 7.14.11, 7.16.9, 7.16.10; supplier links that end |
+| segments | Every rule of UAE authorities in `docs/research` against the product |
 | nightlife | 7.12.13, 7.20.9 |
 | installer | 7.23.1 (Safari), 7.24.16, 7.24.1, 7.24.10 |
-| accounts-rest | audit 3 faults 12, 31, 32, 33; VAT boxes 2 and 15 |
-| guest-money | audit 3 faults 17, 28, 35 |
-| security, speed, audit, guest-rest | review, load, a month of use, what is left of 7.8 and 7.11 |
+| accounts-rest | Payments and VAT with several legal companies; a month of such a group |
+| guest-money | Random venue days from a seed: every figure of money agrees everywhere |
+| guest-rest | Cause of the three unsteady two-server tests; then the guest's own account with one sign-in |
+| venue-booking (new) | Layout editor with pictures, choosing the table on it, minimum spend paid online |
+| speed | Load on today's code: 30 branches, a year of data |
+| audit | Four people who never saw the system: waiter, guest, accountant, bar owner |
+| security | Guests who are staff earn nothing; review of what joins |
+
+### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above
+
+| Session | Extras, in this order |
+| --- | --- |
+| guest-rest | Public link and guest account (now), then E3 |
+| venue-booking | Waiting list from the phone, set menu or cake with the booking, E1, E2, E9, E8 |
+| ordering-faults | Allergy and diet filter, learning suggestions, feedback request, E6, E21, E7, E4, E5 |
+| supply-rest | Menu follows the stock (now), E15, E16, E17, E18, E19 |
+| accounts-rest | E23, E35, E27 |
+| insights | E22, E25, E11, E26 |
+| people-rest | E30, E29, E28, E31 |
+| segments | Calories from recipes, healthy-menu rule, kitchen camera notices, event form, E33, E32, E34, E14 |
+| nightlife | Online tickets, valet (E10), E36, E37, E38 |
+| guest-money | Wallet cards, bring a friend, E12, E13 |
+| installer | E20 |
+| operator | Google reviews, phone assistant, E39 |
+| setup | Own AI assistant on the data (MCP), E40 |
+| pay-online | Card schemes and payout check, E24 |
+| pay-venue | Card by tap on the waiter's phone |
+
+Gaps against competitors (`docs/research/06-second-sweep.md`) stand before the extras.
 
 ## Rules agreed with the owner of the project
 
@@ -58,12 +88,15 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 - A venue must keep working without a connection. First customers are all venue types. Counter: a Windows touch PC or what is there.
 - Guests order from the table code without waiting for staff. Acceptance by staff is an option, off except where an ID check is needed.
 - Bookings by phone and WhatsApp are part of the system.
+- Every venue brings its own accounts: payment company, WhatsApp number, delivery apps. The guest's money goes straight to the venue's own merchant account; MubinFlow never holds it. Every payment company that UAE restaurants use must be offered, paying online above all, also by a QR for one bill.
+- No picture is drawn by code. Pictures come from an image model (fal.ai, Nano Banana), a real photo or the venue's own upload.
+- **Visuals are a phase of their own, last**, once the lead has confirmed that every function is built and proven: one theme, at the standard of Apple or Stripe. Today's look is a placeholder. Until then sessions correct only real faults of a screen (cut text, overflow, wrong words) and do no restyling.
 - Sub-sessions run on Sonnet 5.6, at most 20. The lead checks them every ten minutes and updates this file every hour.
 
 ## Known and open
 
 - `stock/two-servers.test.ts`, "moves stock from the cloud kitchen to the venue and back", failed once in a full run. It passed 4 full runs and over 200 repeats since. The cause is not known. If it fails again, the error now says what each server knew.
-- Money faults found by the second audit are corrected in `claude/stage-4`. Until that is on `main`, `main` charges the minimum spend early and does not take it back, takes the card for a company bill over AED 10,000 before the address is known, and says a refund in the office returned the money when it did not.
+- Money faults found by the second audit are corrected on `main`.
 - Restoring a cloud server while venues keep sending: no records were lost in the repeats, the failing test did not wait long enough. The gap that was left, when the step after restoring is forgotten, is closed in `claude/stage-4` (migration 2552).
 - `inbox/two-servers.test.ts` failed once on GitHub: a booking confirmation showed as waiting after it had been sent. It did not happen again in about 50 reconnects here, so the cause is not proven. The search found a real fault beside it: a record written in the same instant that an older version of it arrives was overwritten. Corrected with a test (migration 0008). The inbox test now looks for a second send and says what each server knew.
 - A use case that holds a database connection must never ask for a second one (`platform/db.ts`). Tests refuse it since 06:00; seven places did it, and could have stopped a busy server.

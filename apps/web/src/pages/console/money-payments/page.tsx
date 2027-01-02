@@ -1,6 +1,7 @@
 import { PAYMENT_METHODS, type PaymentRow, paymentsApi } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { businessDay } from '@mubinflow/core'
 import { useState } from 'react'
+import { useSession } from '@/entities/session'
 import { OwedRefunds } from '@/features/payments/owed-refunds.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -21,7 +22,9 @@ import {
 export default function PaymentsPage() {
   const t = useT('payments')
   const format = useFormat()
-  const today = localDate(new Date())
+  // After midnight the day that is closing is still yesterday.
+  const { branch } = useSession()
+  const today = businessDay(new Date(), branch.closingHour)
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(today)
   const [method, setMethod] = useState<'' | (typeof PAYMENT_METHODS)[number]>('')
@@ -46,7 +49,7 @@ export default function PaymentsPage() {
               fileName={`payments-${from}-${to}`}
               rows={rows}
               columns={[
-                { header: t('list.when'), value: (r) => format.dateTime(r.takenAt) },
+                { header: t('list.when'), kind: 'datetime', value: (r) => r.takenAt },
                 { header: t('list.what'), value: kind },
                 { header: t('list.how'), value: (r) => t(`method.${r.method}`) },
                 { header: t('list.about'), value: about },

@@ -2,6 +2,7 @@ import type { PaymentRow, Payout, PayoutInput } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
+import { listValue } from '../../guests/index.ts'
 
 interface Filter {
   branchId?: string
@@ -19,15 +20,17 @@ export async function moneyRows(ctx: Ctx, filter: Filter): Promise<PaymentRow[]>
     ${filter.to ? sql`and m.business_day <= ${filter.to}` : sql``}
     ${filter.method ? sql`and m.method = ${filter.method}` : sql``}
     ${filter.unsettled ? sql`and i.id is null and m.method in ('card', 'online')` : sql``}`
-  const { rows } = await sql<PaymentRow>`
-    select m.id, m.kind, m.at as taken_at, m.business_day, m.purpose, m.method, m.amount_fils, m.tip_fils,
+  const { rows } = await sql<PaymentRow & { referenceId: string }>`
+    select m.id, m.kind, m.at as taken_at, m.business_day, m.purpose, m.reference_id, m.method, m.amount_fils, m.tip_fils,
       r.number as invoice_number, m.by, m.detail, (i.id is not null) as settled
     from (
-      select id, branch_id, 'payment' as kind, taken_at as at, business_day, purpose, method, amount_fils,
+      select id, branch_id, 'payment' as kind, taken_at as at, business_day, purpose, reference_id, method,
+        amount_fils,
         tip_fils, check_id, taken_by_name as by, detail
       from payments.payment
       union all
-      select f.id, f.branch_id, 'refund', f.at, f.business_day, f.purpose, f.method, f.amount_fils, f.tip_fils,
+      select f.id, f.branch_id, 'refund', f.at, f.business_day, f.purpose, f.reference_id, f.method,
+        f.amount_fils + f.rounding_fils, f.tip_fils,
         p.check_id, f.staff_name, f.reason
       from payments.refund f join payments.payment p on p.id = f.payment_id
     ) m
@@ -38,7 +41,13 @@ export async function moneyRows(ctx: Ctx, filter: Filter): Promise<PaymentRow[]>
     where true ${where}
     order by m.at desc, m.id desc
   `.execute(ctx.tx)
-  return rows
+  // A pass is booked with the gift cards. Only the card itself says which of the two was sold.
+  const passes = rows.some((r) => r.purpose === 'gift_card')
+    ? new Set((await listValue(ctx)).filter((a) => a.kind === 'pass').map((a) => a.id))
+    : new Set<string>()
+  return rows.map(({ referenceId, ...row }) =>
+    row.purpose === 'gift_card' && passes.has(referenceId) ? { ...row, purpose: 'pass' } : row,
+  )
 }
 
 export async function payouts(ctx: Ctx): Promise<Payout[]> {

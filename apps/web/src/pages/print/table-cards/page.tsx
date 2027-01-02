@@ -1,4 +1,4 @@
-import { catalogApi, floorApi, type QrCard } from '@mubinflow/contracts'
+import { catalogApi, floorApi, guestOrderingApi, type QrCard } from '@mubinflow/contracts'
 import { ArrowLeft, Printer } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -8,8 +8,8 @@ import { useT } from '@/shared/i18n'
 import ar from '@/shared/i18n/locales/floor/ar.json'
 import en from '@/shared/i18n/locales/floor/en.json'
 import { cx } from '@/shared/lib/cx'
+import { qrDrawing } from '@/shared/lib/qr.ts'
 import { Button, ChipGroup, EmptyState, QueryView, SelectField } from '@/shared/ui'
-import { qrDrawing } from './qr.ts'
 
 /** Card sizes on A4. Millimetres; the gap between cards holds the cut marks. */
 const SIZES = {
@@ -86,6 +86,38 @@ export default function TableCardsPage() {
   )
 }
 
+/** The same table on the venue's own computer, for a guest with its Wi-Fi and no internet. */
+const onVenueWifi = (venueUrl: string, url: string) => venueUrl.replace(/\/$/, '') + new URL(url).pathname
+
+function NoInternet({ url, small }: { url: string; small: boolean }) {
+  const { size, path } = qrDrawing(url)
+  const width = small ? '16mm' : '22mm'
+  return (
+    <div data-venue-code className={cx('flex items-center gap-[2mm]', small && 'order-3')}>
+      <svg
+        viewBox={`0 0 ${size} ${size}`}
+        role="img"
+        aria-label={url}
+        shapeRendering="crispEdges"
+        style={{ width, height: width }}
+      >
+        <rect width={size} height={size} fill="#fff" />
+        <path d={path} fill="#000" />
+      </svg>
+      {!small && (
+        <div className="text-[7.5pt] text-start">
+          <p lang="en" dir="ltr">
+            {en['card.no_internet']}
+          </p>
+          <p lang="ar" dir="rtl">
+            {ar['card.no_internet']}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
   const t = useT('floor')
   const layout = SIZES[size]
@@ -105,7 +137,7 @@ function Sheets({ cards, size }: { cards: QrCard[]; size: Size }) {
         <div
           key={sheet[0]?.tableId}
           // On a phone the whole sheet is shown small; paper is never scaled.
-          className="mx-auto mb-4 grid content-center justify-center border border-line bg-white max-sm:[zoom:0.45] print:[zoom:1] print:m-0 print:break-after-page print:border-0"
+          className="mx-auto mb-4 grid content-center justify-center border border-line bg-white max-sm:[zoom:0.45] print:[zoom:1] print:m-0 print:break-after-page print:border-0 print:last:break-after-auto"
           style={{
             width: '210mm',
             height: '296mm',
@@ -139,7 +171,9 @@ function CutMarks() {
 
 /** One card, always in both languages: the guest decides which one to read. */
 function TableCard({ card, size }: { card: QrCard; size: Size }) {
-  const { me, branch } = useSession()
+  const { me, branch, can } = useSession()
+  const guests = useApi(guestOrderingApi.getSettings, { enabled: can('ordering.setup') })
+  const venueUrl = guests.data?.venueUrl
   // A company can run several brands: the card carries the one whose menu a phone at this table will see.
   const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'table_qr' } })
   const brand = me.brands.find((b) => b.id === menu.data?.menus[0]?.brandId) ?? me.brands[0]
@@ -157,6 +191,15 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
       )}
     >
       <CutMarks />
+      {/* The brand's colour, as a band: the words and the code stay black on white, so any phone reads them. */}
+      {brand?.color && (
+        <span
+          data-brand-band
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-[2.5mm] [print-color-adjust:exact]"
+          style={{ backgroundColor: brand.color }}
+        />
+      )}
       <div className={cx('grid justify-items-center gap-[1mm]', small && 'order-2 flex-1')}>
         {brand?.logoFileId && (
           <img
@@ -175,11 +218,11 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
         )}
         <p className={cx('font-semibold', small ? 'text-[10pt]' : 'text-[13pt]')}>
           <span lang="en" dir="ltr">
-            {fill(en['card.table'], card.name)}
+            {fill(en[`card.${card.kind}`], card.name)}
           </span>
           {' · '}
           <span lang="ar" dir="rtl">
-            {fill(ar['card.table'], card.name)}
+            {fill(ar[`card.${card.kind}`], card.name)}
           </span>
         </p>
         {small && <Say />}
@@ -196,6 +239,7 @@ function TableCard({ card, size }: { card: QrCard; size: Size }) {
         <path d={path} fill="#000" />
       </svg>
       {!small && <Say large={size === 'large'} />}
+      {venueUrl && <NoInternet url={onVenueWifi(venueUrl, card.url)} small={small} />}
     </article>
   )
 }

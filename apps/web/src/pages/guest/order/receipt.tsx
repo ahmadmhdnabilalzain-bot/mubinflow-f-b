@@ -1,8 +1,9 @@
 import type { GuestReceipt } from '@mubinflow/contracts'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from './api.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { ChargeRows } from './charge-rows.tsx'
+import { tipFils } from './charges.ts'
 import { Rate } from './rate.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, Field, Problem } from './ui.tsx'
@@ -12,11 +13,22 @@ export function Receipt({ token }: { token: string }) {
   const x = useText()
   const [receipt, setReceipt] = useState<GuestReceipt | null>(null)
   const [error, setError] = useState<unknown>(null)
-  useEffect(() => {
+  const load = useCallback(() => {
+    setError(null)
     api.receipt(token).then(setReceipt, setError)
   }, [token])
+  useEffect(load, [load])
   useBrand(receipt?.brand)
-  if (error) return <Problem>{problemText(x, error)}</Problem>
+  if (error) {
+    return (
+      <div className="grid gap-3 py-4">
+        <Problem>{problemText(x, error)}</Problem>
+        <Button look="secondary" wide onClick={load}>
+          {x.t('again')}
+        </Button>
+      </div>
+    )
+  }
   if (!receipt) return <p className="py-8 text-center">{x.t('loading')}</p>
   const { seller, totals } = receipt
   const row = (label: string, value: number, strong = false) => (
@@ -60,9 +72,10 @@ export function Receipt({ token }: { token: string }) {
           row(
             // Numbered only where there are several.
             receipt.payments.length > 1 ? `${x.t('bill.paid')} ${i + 1}` : x.t('bill.paid'),
-            p.amountFils + p.tipFils,
+            p.amountFils,
           ),
         )}
+        {tipFils(receipt.payments) > 0 && row(x.t('receipt.tip'), tipFils(receipt.payments))}
       </dl>
       <Rate ask={receipt.canRate} onSend={(answer) => api.rateReceipt(token, answer)} />
       {receipt.canSend && <Send token={token} />}

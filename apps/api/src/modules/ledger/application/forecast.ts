@@ -24,6 +24,15 @@ export async function saveLedgerSettings(ctx: Ctx, input: LedgerSettings): Promi
   return input
 }
 
+/** The VAT period, chosen where the return is made: a company files it whether or not it keeps its books here. */
+export async function saveFilingPeriod(
+  ctx: Ctx,
+  period: Pick<LedgerSettings, 'vatPeriodMonths' | 'vatFirstMonth'>,
+): Promise<void> {
+  await ctx.saveSetting('ledger.settings', { ...(await ledgerSettings(ctx)), ...period }, null)
+  await ctx.audit('ledger.settings_changed', { details: { ...period } })
+}
+
 /** How far back the usual pattern is taken from. */
 const HISTORY_DAYS = 56
 
@@ -162,6 +171,7 @@ export async function cashForecast(
             date: c.date,
             amountFils: -c.amountFils,
             kind: c.purpose === 'recurring' ? 'rent' : 'cheques_out',
+            cheque: c.party,
           },
     )
   }
@@ -228,6 +238,19 @@ export async function cashForecast(
 /** Runs daily: says so before the money runs short, once per week it would happen in. */
 export async function warnLowCash(ctx: Ctx): Promise<void> {
   const result = await cashForecast(ctx)
+  // The cheque itself is named first: a bounced one costs more than a thin week.
+  const [first] = result.uncovered
+  if (first) {
+    await ctx.notify({
+      kind: 'ledger.cheque_uncovered',
+      severity: 'critical',
+      params: { party: first.party, date: first.date },
+      link: '/money/cash-flow',
+      permission: 'ledger.view',
+      branchId: null,
+      dedupeKey: `cheque_uncovered:${first.date}:${first.party}`,
+    })
+  }
   if (!result.warningWeek) return
   await ctx.notify({
     kind: 'ledger.cash_low',

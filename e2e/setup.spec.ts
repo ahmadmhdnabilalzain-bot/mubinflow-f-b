@@ -1,5 +1,6 @@
 import { orderingApi, setupApi, taxApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { seedSales } from './support/seed.ts'
 
 test('a new café answers the guide, takes the sample menu and goes live', async ({ page }) => {
   await signUp(page, { venueTypes: ['cafe'] })
@@ -130,5 +131,61 @@ test('the equipment page says what this venue needs, in both languages', async (
   await page.setViewportSize({ width: 390, height: 844 })
   await page.reload()
   await expect(page.getByRole('heading', { name: 'المعدات والكهرباء والإنترنت' })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('a bar without the licence ticked is told why its sample has no drinks with alcohol', async ({
+  page,
+}) => {
+  await signUp(page, { venueTypes: ['bar'] })
+  await page.goto('/setup')
+  await page.locator('#step-menu').click()
+  await expect(page.getByText('not marked as licensed for alcohol', { exact: false })).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('a first cash sale: the shift is opened from the bill and comes back to it', async ({ page }) => {
+  const { branchId } = await signUp(page, { venueTypes: ['cafe'] })
+  await api(page.request, setupApi.takeSample, { branchId })
+  await api(page.request, setupApi.publishSample, { branchId })
+  await page.goto('/pos/counter')
+  await page.getByRole('button', { name: /^Espresso/ }).click()
+  await page.getByRole('button', { name: 'Take payment' }).click()
+  // A café has no rooms to charge.
+  await expect(page.getByRole('button', { name: 'Bank transfer' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Charge to room' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open shift' }).click()
+  await page.getByRole('button', { name: 'Open shift' }).click()
+  await expect(page).toHaveURL(/\/pos\/pay\//)
+  await page.getByRole('button', { name: 'Exact amount' }).click()
+  await expect(page.getByRole('link', { name: 'Back to the till' })).toBeVisible()
+})
+
+test('the old till’s own report is brought in and every difference is shown', async ({ page }) => {
+  seedSales(await signUp(page))
+  await page.goto('/setup/old-till')
+  await page
+    .getByRole('button', { name: /Old till total for/ })
+    .first()
+    .click()
+  await page.getByRole('link', { name: 'Show every difference' }).click()
+  await page.getByLabel('Report of items sold').setInputFiles({
+    name: 'items.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Item name,Items sold,Gross sales\nMixed grill,2,240.00\nAdas soup,2,50.00\n'),
+  })
+  await expect(page.getByText('2 lines read')).toBeVisible()
+  await page.getByRole('button', { name: 'Save and compare' }).click()
+  await expect(page.getByText('3 of 4 dishes differ.')).toBeVisible()
+  await page.getByLabel('“Adas soup” is which dish here?').selectOption('Lentil soup')
+  await expect(page.getByText('“Adas soup” is which dish here?')).toHaveCount(0)
+  await expect(page.getByText('1 of 3 dishes differ.')).toBeVisible()
+  await expect(page.getByLabel('Total of the day')).toHaveValue('290.00')
+  await expectGoodPage(page)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'صنفاً صنفاً' })).toBeVisible()
   await expectGoodPage(page)
 })

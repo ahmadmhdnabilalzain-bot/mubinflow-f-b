@@ -433,6 +433,7 @@
   "canteen.no_bills": "Nothing to bill for this month.",
   "canteen.record_payment": "Record payment",
   "canteen.meals": "{count} meals",
+  "canteen.meals_one": "{count} meal",
   "canteen.meals_header": "Meals",
   "canteen.code": "Staff or member number",
   "canteen.kind": "Who pays",
@@ -589,6 +590,7 @@
   "head.remove": "Remove",
   "head.set_manager": "Make area manager",
   "head.manager_hint": "This person becomes manager of {count} branches. Their other roles stay.",
+  "head.manager_hint_one": "This person becomes manager of {count} branch. Their other roles stay.",
   "head.manager_set": "Area manager set",
   "head.person": "Person",
   "head.plan_prices": "Plan new prices",
@@ -650,5 +652,11 @@
   "hotel.excluded": "Dishes the package does not cover: {count}",
   "hotel.children": "Children among them",
   "errors.package_covers_nothing": "The package covers nothing on this bill",
-  "errors.package_hours": "The package is not good at this hour"
+  "errors.package_hours": "The package is not good at this hour",
+  "hotel.invoice": "Invoice",
+  "private.title": "Private events",
+  "private.intro": "Parties and functions in your own rooms: inquiry, quotation, deposit and final invoice.",
+  "private.area": "Room or area held",
+  "private.end": "Until",
+  "errors.area_taken": "Another event has this room then"
 }

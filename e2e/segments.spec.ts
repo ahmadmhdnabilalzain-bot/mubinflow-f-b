@@ -1,4 +1,5 @@
 import {
+  floorApi,
   hotelApi,
   identityApi,
   inboxApi,
@@ -530,7 +531,7 @@ for (const lang of ['en', 'ar'] as const) {
             latte: /^لاتيه/,
             cup: 'الاسم على الكوب',
             find: 'البحث عن ضيف',
-            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            search: 'الهاتف أو الاسم أو رقم الضيف الدائم',
             name: 'الاسم',
             phone: 'الهاتف',
             save: 'إضافة هذا الضيف',
@@ -560,3 +561,34 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+test('a restaurant lets its private room and invoices the party', async ({ page }) => {
+  const { company } = await venue(page, ['restaurant'])
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Private room', count: 2, seats: 8 }] },
+    branchId: company.branchId,
+  })
+  await page.goto('/')
+  await openFromMenu(page, 'Sell', 'Private events')
+  await button(page, 'New inquiry').first().click()
+  await page.getByLabel('Occasion').fill('Engagement')
+  await page.getByLabel('How many people').fill('16')
+  await page.getByLabel('Client', { exact: true }).fill('Salem family')
+  await page.getByLabel('Room or area held').selectOption({ label: 'Private room' })
+  await button(page, 'Save').click()
+  await expect(page.getByRole('heading', { name: 'Engagement' })).toBeVisible()
+  await button(page, 'Make quotation').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Description').fill('Set dinner')
+  await dialog.getByLabel('Price per person').fill('150')
+  await button(page, 'Save quotation').click()
+  await button(page, 'Client accepted').click()
+  await button(page, 'Take money').click()
+  await button(page, /^Take AED/).click()
+  await expect(page.getByText(/Invoiced AED/)).toBeVisible()
+  const url = new URL(page.url()).pathname
+  await page.getByRole('link', { name: 'Print', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Quotation 1, version 1' })).toBeVisible()
+  await goodEverywhere(page, url, { en: 'Engagement', ar: 'Engagement' })
+  await page.screenshot({ path: '.data/shots/private-event-ar.png', fullPage: true })
+})

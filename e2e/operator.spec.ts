@@ -11,6 +11,7 @@ const business = async (seller: import('@playwright/test').Page) => {
   await seller.getByLabel('Tax registration number').fill('100123456700003')
   await seller.getByLabel('Address').fill('Office 12, Business Bay')
   await seller.getByLabel('Support phone').fill('+971 4 000 0000')
+  await seller.getByLabel('Hours to answer something urgent').fill('2')
   await seller.getByRole('button', { name: 'Save' }).click()
   await expect(seller.getByText('Saved').first()).toBeVisible()
 }
@@ -38,6 +39,7 @@ test('a customer is signed up, takes a plan, is invoiced and pays', async ({ pag
     .click()
   await page.getByRole('button', { name: /Take this plan:\sAED\s199\.00/ }).click()
   await expect(page.getByText('Your plan is saved.').first()).toBeVisible()
+  await expect(page.getByText('Urgent problems are answered within 2 hours.')).toBeVisible()
   // What the plan does not include leaves the menu, and its pages say so.
   await expect(
     page.getByRole('navigation', { name: 'Menu' }).getByRole('button', { name: 'Guests' }),
@@ -181,6 +183,15 @@ test('the seller adds a reseller, who signs in to a console under its own name',
   await page.getByLabel('First password').fill(SELLER_PASSWORD)
   await page.getByRole('dialog').getByRole('button', { name: 'Add reseller' }).click()
   await expect(page.getByRole('row', { name: new RegExp(firm) })).toBeVisible()
+  await page
+    .getByRole('row', { name: new RegExp(firm) })
+    .getByRole('button', { name: 'Account' })
+    .click()
+  const account = page.getByRole('dialog')
+  await expect(account.getByText('No share is agreed, so nothing is owed.')).toBeVisible()
+  await account.getByLabel(/Share it pays/).fill('60')
+  await account.getByRole('button', { name: 'Save the share' }).click()
+  await expect(account.getByText('No share is agreed')).toHaveCount(0)
 
   const reseller = await (await browser.newContext()).newPage()
   await signInToConsole(reseller, theirs)

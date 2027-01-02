@@ -1,5 +1,6 @@
 import { type Answer, insightsApi } from '@mubinflow/contracts'
 import { type FormEvent, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -10,8 +11,10 @@ const EXAMPLES = ['yesterday', 'best', 'vat'] as const
 /** A question in words, in either language, answered from the reports. */
 export function AskView() {
   const t = useT('insights')
-  const [text, setText] = useState('')
-  const [question, setQuestion] = useState('')
+  // The question box on the home page hands its question over in the address.
+  const [search] = useSearchParams()
+  const [text, setText] = useState(() => search.get('q') ?? '')
+  const [question, setQuestion] = useState(() => search.get('q')?.trim() ?? '')
   const query = useApi(insightsApi.ask, { query: { q: question }, enabled: question.length >= 2 })
   const submit = (event: FormEvent) => {
     event.preventDefault()

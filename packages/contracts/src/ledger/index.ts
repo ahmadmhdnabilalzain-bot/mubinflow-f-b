@@ -71,7 +71,7 @@ export const Figures = z.object({
 })
 export type Figures = z.infer<typeof Figures>
 
-export const PROFIT_PERIODS = ['today', 'week', 'month'] as const
+export const PROFIT_PERIODS = ['today', 'week', 'month', 'last_month'] as const
 export const ProfitNow = z.object({
   periods: z.array(
     z.object({
@@ -482,6 +482,8 @@ export type AccountStatement = z.infer<typeof AccountStatement>
 
 export const AccountReceiptInput = z
   .object({
+    /** The company that was paid, where there are several. Left out: the first. */
+    entityId: Id.optional(),
     date: IsoDate,
     method: z.enum(['bank', 'cash', 'cheque']),
     amountFils: z.int().positive(),
@@ -646,6 +648,8 @@ export const CashForecast = z.object({
   ),
   /** The first week that ends below the limit. */
   warningWeek: IsoDate.nullable(),
+  /** Cheques handed over that fall when the money is gone. */
+  uncovered: z.array(z.object({ date: IsoDate, party: z.string(), amountFils: z.int() })),
 })
 export type CashForecast = z.infer<typeof CashForecast>
 
@@ -694,6 +698,16 @@ export type ExportFormat = z.infer<typeof ExportFormat>
 
 const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const Range = z.object({ from: IsoDate, to: IsoDate, branchId: Id.optional() })
+
+export const BankReport = z.object({
+  /** The first and last day of the twelve full months. */
+  from: IsoDate,
+  to: IsoDate,
+  months: z.array(z.object({ month: Month, incomeFils: z.int(), costFils: z.int(), moneyFils: z.int() })),
+  /** Still to repay on loans today, without interest. */
+  loansFils: z.int(),
+})
+export type BankReport = z.infer<typeof BankReport>
 
 export const ledgerApi = {
   profitNow: endpoint({
@@ -1221,6 +1235,14 @@ export const ledgerApi = {
     response: Ok,
   }),
 
+  bankReport: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/bank-report',
+    summary: 'Twelve months of income, costs and money, for a bank or an investor',
+    access: 'ledger.view',
+    response: BankReport,
+  }),
   monthEnd: endpoint({
     only: 'cloud',
     method: 'GET',

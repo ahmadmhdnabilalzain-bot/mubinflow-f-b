@@ -47,7 +47,7 @@ export default function ServingPage() {
               fileName={t('serving.log')}
               rows={serving.data?.checks ?? []}
               columns={[
-                { header: t('records.when'), value: (c) => format.dateTime(c.at) },
+                { header: t('records.when'), kind: 'datetime', value: (c) => c.at },
                 { header: t('id.for'), value: (c) => t(`serve.${c.kind}`) },
                 { header: t('records.result'), value: (c) => t(`id.outcome.${c.outcome}`) },
                 { header: t('id.document'), value: (c) => t(`id.doc.${c.document}`) },
@@ -168,6 +168,12 @@ function Settings({ settings }: { settings: ServingSettings }) {
               label={t('serving.alcohol_areas')}
               value={values.alcoholAreas}
               onChange={(e) => setValues({ ...values, alcoholAreas: e.target.value })}
+            />
+            <Toggle
+              label={t('serving.licensed_only')}
+              hint={t('serving.licensed_only_hint')}
+              checked={values.alcoholLicensedAreasOnly}
+              onChange={(on) => setValues({ ...values, alcoholLicensedAreasOnly: on })}
             />
             <fieldset className="grid gap-2">
               <legend className="mb-1 text-sm font-medium">{t('serving.dry_days')}</legend>

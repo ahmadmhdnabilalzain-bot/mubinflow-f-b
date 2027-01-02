@@ -6,7 +6,7 @@ import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { useApi } from '@/shared/api'
 import { useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, PrintButton, QueryView } from '@/shared/ui'
+import { Button, PrintButton, QrCode, QueryView } from '@/shared/ui'
 
 /**
  * The pro-forma bill a guest sees before paying. It must not pass for a tax invoice, which is issued when they pay: no
@@ -108,12 +108,20 @@ function Sheet({ bill }: { bill: Bill }) {
           </li>
         ))}
       </ul>
-      <dl className="grid gap-1 border-t border-black pt-2">
+      <div className="grid gap-1 border-t border-black pt-2">
         <ChargeRows linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={totals} />
-        {row(t('bill.total'), totals.totalFils, true)}
-        {totals.vatFils > 0 && row(t('charge.vat_of_it'), totals.vatFils)}
-        {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
-      </dl>
+        <dl className="grid gap-1">
+          {row(t('bill.total'), totals.totalFils, true)}
+          {totals.vatFils > 0 && row(t('charge.vat_of_it'), totals.vatFils)}
+          {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
+        </dl>
+      </div>
+      {bill.payUrl && (
+        <div className="grid justify-items-center gap-1 border-t border-black pt-2 text-center">
+          <p className="font-bold">{t('qr.print')}</p>
+          <QrCode value={bill.payUrl} className="w-40" />
+        </div>
+      )}
       <p className="text-center">{t('bill.thanks')}</p>
     </article>
   )

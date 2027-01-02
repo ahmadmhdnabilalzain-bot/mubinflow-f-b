@@ -77,13 +77,17 @@ export async function menuEngineering(
   }>`
     select s.menu_item_id,
            sum(s.qty - v.qty) as qty,
-           sum(s.cost_fils - round(s.cost_fils::numeric * v.qty / nullif(s.qty, 0))) as cost,
-           bool_or(s.incomplete) as incomplete,
+           sum(s.cost_fils - round(s.cost_fils::numeric * v.qty / nullif(s.qty, 0))
+             + round(r.micro / 10000.0)) as cost,
+           bool_or(s.incomplete and r.rows = 0) as incomplete,
            bool_or(s.has_recipe) as has_recipe
     from stock.sale_line s
     cross join lateral (
       select least(coalesce(sum(qty), 0), s.qty)::bigint as qty from stock.sale_void
       where line_id = s.line_id and part = s.part and not made) v
+    cross join lateral (
+      select coalesce(sum(delta_micro), 0) as micro, count(*) as rows from stock.recost
+      where line_id = s.line_id and part = s.part) r
     where s.branch_id = ${ctx.branch} and s.menu_item_id is not null
       and s.business_day between ${period.from} and ${period.to}
     group by s.menu_item_id`.execute(ctx.tx)

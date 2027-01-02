@@ -1,17 +1,30 @@
-import type { Fils } from '@mubinflow/core'
+import { type Fils, UAE_OFFSET_MINUTES } from '@mubinflow/core'
 
 export interface SheetColumn<T> {
   header: string
-  /** Money stays in fils here and becomes a dirham number with two decimals in the file. */
-  kind?: 'text' | 'number' | 'money' | 'date'
+  /**
+   * Money stays in fils here and becomes a dirham number with two decimals in the file. Dates and moments are given as
+   * the server sends them, so that Excel can sort and filter them: never as words already written for the screen.
+   */
+  kind?: 'text' | 'number' | 'money' | 'date' | 'datetime' | 'time'
   value: (row: T) => string | number | null | undefined
   width?: number
 }
+
+const MOMENTS = { date: 'yyyy-mm-dd', datetime: 'yyyy-mm-dd hh:mm', time: 'hh:mm' } as const
+
+/** Excel has no time zones: a moment is written as the clock in the UAE showed it. */
+const inTheUae = (value: string) => new Date(Date.parse(value) + UAE_OFFSET_MINUTES * 60_000)
 
 /** Saves rows as an Excel file. The library is only loaded when someone exports. */
 export async function saveSheet<T>(fileName: string, columns: SheetColumn<T>[], rows: T[]): Promise<void> {
   const { default: write } = await import('write-excel-file/browser')
   await write<T>(rows, {
+    // The library's worker is made from a blob, which the page's content policy refuses: the export never ended.
+    // Spread, because the library reads it but its types do not name it.
+    ...{ worker: false },
+    // An Arabic sheet reads from the right, like the screen it came from.
+    rightToLeft: document.documentElement.dir === 'rtl',
     columns: columns.map((c) => ({
       header: { value: c.header, fontWeight: 'bold' as const },
       width: c.width ?? (c.kind === 'text' || !c.kind ? 28 : 14),
@@ -19,7 +32,13 @@ export async function saveSheet<T>(fileName: string, columns: SheetColumn<T>[], 
         const value = c.value(row)
         if (value === null || value === undefined) return null
         if (c.kind === 'money') return { value: (value as Fils) / 100, type: Number, format: '#,##0.00' }
-        if (c.kind === 'date') return { value: new Date(value), type: Date, format: 'yyyy-mm-dd' }
+        if (c.kind === 'date' || c.kind === 'datetime' || c.kind === 'time') {
+          if (value === '') return null
+          // A plain day has no time of day to move.
+          const moment =
+            c.kind === 'date' && String(value).length === 10 ? new Date(value) : inTheUae(String(value))
+          return { value: moment, type: Date, format: MOMENTS[c.kind] }
+        }
         return value
       },
     })),

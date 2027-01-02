@@ -1,13 +1,14 @@
 import type { EventPayload } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
-import { billRefundsFor } from '../../payments/index.ts'
+import { addedTipsFor, billRefundsFor } from '../../payments/index.ts'
 import { saleCostsFor } from '../../stock/index.ts'
 import { documentsFor } from '../../tax/index.ts'
-import { recordCosts, recordCreditNote, recordInvoice, recordRefunds } from './facts.ts'
-import { watchMargins } from './signals.ts'
+import { recordAddedTips, recordCosts, recordCreditNote, recordInvoice, recordRefunds } from './facts.ts'
+import { watchGuestCluster, watchMargins } from './signals.ts'
 
 export async function onInvoice(ctx: Ctx, invoice: EventPayload<'tax.invoice_issued'>) {
   await watchMargins(ctx, await recordInvoice(ctx, invoice))
+  await watchGuestCluster(ctx, invoice)
 }
 
 export const onCreditNote = (ctx: Ctx, note: EventPayload<'tax.credit_note_issued'>) =>
@@ -46,6 +47,10 @@ export async function onRefunded(ctx: Ctx, refund: EventPayload<'payments.refund
   await recordRefunds(ctx, [{ ...refund, branchId: ctx.branch }])
 }
 
+export async function onCaptured(ctx: Ctx, payment: EventPayload<'payments.captured'>) {
+  if (payment.tipOf) await recordAddedTips(ctx, [{ ...payment, branchId: ctx.branch }])
+}
+
 /** Documents that another server wrote arrive as rows, not as events. */
 export async function onRowsArrived(ctx: Ctx, table: string, ids: string[]): Promise<void> {
   switch (table) {
@@ -77,5 +82,8 @@ export async function onRowsArrived(ctx: Ctx, table: string, ids: string[]): Pro
     }
     case 'payments.refund':
       await recordRefunds(ctx, await billRefundsFor(ctx, { ids }))
+      return
+    case 'payments.payment':
+      await recordAddedTips(ctx, await addedTipsFor(ctx, { ids }))
   }
 }

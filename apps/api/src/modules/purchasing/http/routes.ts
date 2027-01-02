@@ -6,8 +6,10 @@ import * as consigned from '../application/consignment.ts'
 import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
 import * as portal from '../application/portal.ts'
+import { savePreference } from '../application/preferences.ts'
 import * as rebates from '../application/rebates.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
+import { receivingBoard } from '../application/receiving.ts'
 import * as requests from '../application/requests.ts'
 import * as returnables from '../application/returnables.ts'
 import * as sending from '../application/sending.ts'
@@ -37,6 +39,7 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.addRebate, (ctx, { body }) => rebates.addRebate(ctx, body))
   implement(api.endRebate, (ctx, { params, body }) => rebates.endRebate(ctx, params.id, body.toDate))
   implement(api.receiveRebate, (ctx, { params, body }) => rebates.receiveRebate(ctx, params.id, body))
+  implement(api.savePreference, (ctx, { params, body }) => savePreference(ctx, params.id, body))
   implement(api.supplierLink, (ctx, { params }) => portal.supplierLink(ctx, params.id))
   implement(api.makeSupplierLink, (ctx, { params }) => portal.makeSupplierLink(ctx, params.id))
   implement(api.revokeSupplierLink, (ctx, { params }) => portal.revokeSupplierLink(ctx, params.id))
@@ -99,7 +102,11 @@ export function purchasingRoutes(implement: Implement): void {
   })
 
   implement(api.receipts, (ctx) => listReceipts(ctx))
-  implement(api.receive, (ctx, { body }) => receive(ctx, body))
+  implement(api.receiving, (ctx) => receivingBoard(ctx))
+  implement(api.receive, async (ctx, { body }) => {
+    const done = await receive(ctx, body)
+    return { ...done, valueFils: ctx.can('purchasing.view') ? done.valueFils : null }
+  })
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))

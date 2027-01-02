@@ -19,7 +19,7 @@ Needs Windows 10 (1809) or 11 or Server 2019, 64-bit, 4 GB of memory, 40 GB of d
 2. Double click it. It asks, all optional: the cloud address, a folder for the copy away from the computer (a USB drive), a name for phones (below), and, for a replacement computer, where the copy is and the old recovery key.
 3. It ends by showing the **recovery key**. Write it down and keep it away from the computer.
 
-The installer carries its own Node and PostgreSQL. It makes a scheduled task `MubinFlow` that starts with the computer, before anybody signs in, as the restricted account *Network Service*. It stops the computer from sleeping and lets the local network reach ports 80 and 443. Records are in `C:\ProgramData\MubinFlow`; uninstalling keeps them. The Start menu has "Back up now" and "Put a backup back".
+The installer carries its own Node and PostgreSQL. It makes a scheduled task `MubinFlow` that starts with the computer, before anybody signs in, as the restricted account *Network Service*. It stops the computer from sleeping and lets the local network reach ports 80 and 443. If another program on the computer already uses one of them, the installer takes a free one (8080, 8443, …) and shows the address with it. Records are in `C:\ProgramData\MubinFlow`; uninstalling keeps them. The Start menu has "Back up now" and "Put a backup back".
 
 **Why this and not Docker on Windows.** Docker needs WSL, which needs virtualisation switched on in the computer's firmware, starts only after somebody signs in unless set up by hand, and Docker Desktop needs a paid licence for larger companies. A shop owner cannot repair any of that. A service with its own Node and PostgreSQL has none of these parts. The price is that the Windows version has its own supervisor (`deploy/box`), which is tested on Linux against a real PostgreSQL and on a Windows runner by the workflow.
 
@@ -42,6 +42,18 @@ Printers on another computer use the bridge's own installer (`deploy/windows/bri
 
 Print the sheet **now**: Settings, Health, "If this computer breaks", in English or Arabic. Write the recovery key and where the copy is on it by hand, and keep it away from the computer.
 
+## Encryption
+
+What is encrypted by the product: passwords and other secrets in the database, every backup (on this computer and the copy away from it), and the connection where https is used.
+
+**The database itself is not.** Anybody who takes the computer or its disk can read it, so encrypt the disk under it:
+
+- **Windows:** Settings, Privacy and security, Device encryption; or search for "Manage BitLocker" and turn it on for the drive (Windows Pro). Keep BitLocker's recovery key somewhere else than this computer.
+- **Linux in a venue:** choose full-disk encryption (LUKS) when installing the system. It cannot be added later without reinstalling. Somebody must then type the passphrase after a power cut, or set up unlocking by the computer's TPM.
+- **At a host (cloud or rented server):** turn on volume encryption for the disk that holds `/var/lib/docker`, then set `MF_DISK_ENCRYPTED=yes` in `.env` and run `./install.sh`. The server cannot see this from inside, so it takes your word.
+
+Settings, Health warns until the disk is found or said to be encrypted.
+
 ## Every day
 
 | To do | Linux | Windows |
@@ -52,7 +64,7 @@ Print the sheet **now**: Settings, Health, "If this computer breaks", in English
 | The owner is locked out: no password, no phone, no recovery codes | `docker compose exec app node apps/api/src/cli.ts recover <email>` | `node deploy\box\cli.ts unlock --home C:\ProgramData\MubinFlow <email>` from the program folder |
 | What is wrong | Settings, Health. `docker compose ps`, `docker compose logs --tail 100` | Settings, Health. `C:\ProgramData\MubinFlow\logs` |
 
-Every night the backup is also **put back into a second database** to prove it can be, and copied, encrypted, to the copy folder. Settings, Health shows each result. The owner is told in the app when a backup or copy fails, or when there has been no good backup for a day. A venue's results travel to the cloud, which also raises the alarm when a venue has been silent for a day.
+Every night the backup is also **put back into a second database** to prove it can be, and copied, encrypted, to the copy folder. Backups are encrypted on this computer too; one made by an earlier version stays as it was until it is deleted by age. Settings, Health shows each result. The owner is told in the app when a backup or copy fails, or when there has been no good backup for a day. A venue's results travel to the cloud, which also raises the alarm when a venue has been silent for a day.
 
 The copy is in `mubinflow-copy/` in that folder, in the format of `openssl enc -aes-256-cbc -pbkdf2`. On Linux, plug a drive back in and restart the computer, so that the backup container sees it again.
 

@@ -1,8 +1,9 @@
 import { floorApi } from '@mubinflow/contracts'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { nextNames, placeInRows } from './domain/layout.ts'
-import { tableByQrToken } from './index.ts'
+import { guestPictures, setRoomPictureMaker, tableByQrToken } from './index.ts'
 
 let t: TestApp
 beforeAll(async () => {
@@ -70,6 +71,31 @@ describe('setting up a floor', () => {
     const after = await company.owner.call(floorApi.getPlan)
     expect(after.tables.find((x) => x.id === a.id)?.combinesWith).toEqual([])
     expect(after.tables).toHaveLength(17)
+  })
+
+  it('keeps a table’s code when it is renamed and moved to another area, and tells what kind it is', async () => {
+    const company = await venue()
+    const plan = await company.owner.call(floorApi.getPlan)
+    const [table] = plan.tables
+    const outside = plan.areas.at(-1)
+    if (!table || !outside) throw new Error('no floor')
+    const before = (await company.owner.call(floorApi.qrCards)).find((c) => c.tableId === table.id)
+    await company.owner.call(floorApi.saveTable, {
+      params: { id: table.id },
+      body: { areaId: outside.id, name: 'Window', seats: 6, minSeats: 1, kind: 'room', combinesWith: [] },
+    })
+    await company.owner.call(floorApi.saveLayout, {
+      body: {
+        tables: [{ id: table.id, x: 900, y: 600, width: 120, height: 120, rotation: 45, shape: 'round' }],
+      },
+    })
+    const after = (await company.owner.call(floorApi.qrCards)).find((c) => c.tableId === table.id)
+    expect(after).toMatchObject({ url: before?.url, name: 'Window', kind: 'room' })
+    // The card printed before the change still leads to the same table, under its new name.
+    expect(await tableByQrToken(t.app, codeOf(before?.url ?? ''))).toMatchObject({
+      tableId: table.id,
+      tableName: 'Window',
+    })
   })
 
   it('needs the permission, and never reaches another branch or company', async () => {
@@ -174,5 +200,181 @@ describe('waiter sections', () => {
         body: { ...next, userId: stranger.userId },
       }),
     ).rejects.toMatchObject({ status: 404 })
+  })
+})
+
+describe('the room', () => {
+  const wall = {
+    id: crypto.randomUUID(),
+    kind: 'wall' as const,
+    x: 0,
+    y: 0,
+    width: 800,
+    height: 20,
+    rotation: 0,
+  }
+  const room = { width: 800, height: 600, elements: [wall], backdrop: null }
+
+  it('keeps what is drawn, and refuses a save made from an older copy', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const id = hall?.id ?? ''
+    expect(hall?.room).toEqual({ width: null, height: null, elements: [], backdrop: null })
+    const saved = await company.owner.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } })
+    expect(saved.version).toBe(1)
+    await expect(
+      company.owner.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } }),
+    ).rejects.toMatchObject({ code: 'room_changed' })
+    // Changing the name of the area leaves the room as it is.
+    await company.owner.call(floorApi.saveArea, {
+      params: { id },
+      body: { name: 'Main hall', smoking: false, outdoor: false, licensed: false },
+    })
+    const [after] = (await company.owner.call(floorApi.getPlan)).areas
+    expect(after).toMatchObject({ name: 'Main hall', room, roomVersion: 1 })
+  })
+
+  it('lets only one of two people who draw at the same moment win', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const save = () =>
+      company.owner.call(floorApi.saveRoom, { params: { id: hall?.id ?? '' }, body: { room, version: 0 } })
+    const results = await Promise.allSettled([save(), save(), save()])
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
+  })
+
+  it('copies a table with its seats and features under the next free number, beside it', async () => {
+    const company = await venue()
+    const [first] = (await company.owner.call(floorApi.getPlan)).tables
+    if (!first) throw new Error('no table')
+    await company.owner.call(floorApi.saveTable, {
+      params: { id: first.id },
+      body: { ...first, combinesWith: [], features: ['view', 'accessible'] },
+    })
+    const copy = await company.owner.call(floorApi.copyTable, { params: { id: first.id } })
+    expect(copy).toMatchObject({
+      name: '19',
+      seats: first.seats,
+      areaId: first.areaId,
+      features: ['view', 'accessible'],
+      x: first.x + 50,
+    })
+    expect((await company.owner.call(floorApi.qrCards)).map((c) => c.url)).toHaveLength(19)
+  })
+
+  it('is closed to another company and to somebody who may not change the floor', async () => {
+    const company = await venue()
+    const rival = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const [table] = (await company.owner.call(floorApi.getPlan)).tables
+    const id = hall?.id ?? ''
+    await expect(
+      rival.owner.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } }),
+    ).rejects.toMatchObject({ status: 404 })
+    await expect(
+      rival.owner.call(floorApi.copyTable, { params: { id: table?.id ?? '' } }),
+    ).rejects.toMatchObject({ status: 404 })
+    const waiter = await t.person(company, 'waiter')
+    await expect(
+      waiter.call(floorApi.saveRoom, { params: { id }, body: { room, version: 0 } }),
+    ).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('pictures', () => {
+  const png = async () =>
+    sharp({ create: { width: 40, height: 30, channels: 3, background: '#aa5522' } })
+      .png()
+      .toBuffer()
+  const upload = async (company: TestCompany, publish: boolean) => {
+    const boundary = 'x-boundary'
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\ncontent-disposition: form-data; name="file"; filename="p.png"\r\ncontent-type: image/png\r\n\r\n`,
+      ),
+      await png(),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ])
+    const answer = await t.app.http.inject({
+      method: 'POST',
+      url: `/api/files?public=${publish}`,
+      headers: {
+        authorization: `Bearer ${company.owner.token}`,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: body,
+    })
+    return answer.json().id as string
+  }
+  const words = { altEn: 'The hall', altAr: 'الصالة الرئيسية', view: false, showsPeople: false }
+
+  it('adds, sorts and removes pictures, and asks for consent when people are on them', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const add = async (altEn: string, more: Partial<Parameters<typeof base>[0]> = {}) =>
+      company.owner.call(floorApi.addPicture, {
+        body: {
+          ...words,
+          ...more,
+          altEn,
+          subject: 'area',
+          subjectId: hall?.id,
+          fileId: await upload(company, true),
+        },
+      })
+    const base = (x: typeof words) => x
+    await expect(add('People', { showsPeople: true })).rejects.toMatchObject({ code: 'consent_needed' })
+    const one = await add('First')
+    const two = await add('Second', { showsPeople: true, consent: true } as never)
+    await company.owner.call(floorApi.sortPictures, { body: { ids: [two.id, one.id] } })
+    const list = async () => (await company.owner.call(floorApi.pictures)).pictures.map((p) => p.altEn)
+    expect(await list()).toEqual(['Second', 'First'])
+    await company.owner.call(floorApi.removePicture, { params: { id: two.id } })
+    expect(await list()).toEqual(['First'])
+  })
+
+  it('takes no private file, no file of another company and no picture for a table that is not there', async () => {
+    const company = await venue()
+    const rival = await venue()
+    const add = (fileId: string, subjectId?: string) =>
+      company.owner.call(floorApi.addPicture, {
+        body: { ...words, subject: subjectId ? 'table' : 'venue', subjectId, fileId },
+      })
+    await expect(add(await upload(company, false))).rejects.toMatchObject({ code: 'picture_missing' })
+    await expect(add(await upload(rival, true))).rejects.toMatchObject({ code: 'picture_missing' })
+    const [table] = (await rival.owner.call(floorApi.getPlan)).tables
+    await expect(add(await upload(company, true), table?.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('keeps a made picture private until it is approved, and needs a model and a real photo to make one', async () => {
+    const company = await venue()
+    const [hall] = (await company.owner.call(floorApi.getPlan)).areas
+    const id = hall?.id ?? ''
+    const make = () => company.owner.call(floorApi.makeAreaPicture, { params: { id } })
+    await expect(make()).rejects.toMatchObject({ code: 'no_image_maker' })
+    const seen: string[] = []
+    setRoomPictureMaker({
+      make: async ({ photos, layout }) => {
+        seen.push(`${photos.length} ${layout}`)
+        return { data: await png(), mime: 'image/png' }
+      },
+    })
+    try {
+      await expect(make()).rejects.toMatchObject({ code: 'needs_photo' })
+      await company.owner.call(floorApi.addPicture, {
+        body: { ...words, subject: 'area', subjectId: id, fileId: await upload(company, true) },
+      })
+      const made = await make()
+      expect(made).toMatchObject({ source: 'made', status: 'waiting' })
+      expect(seen[0]).toMatch(/^1 An indoor dining area.*12 tables/)
+      const anonymous = await t.app.http.inject(`/api/files/${made.fileId}`)
+      expect(anonymous.statusCode).toBe(404)
+      expect(await t.as(company, (ctx) => guestPictures(ctx.inBranch(company.branchId)))).toHaveLength(1)
+      const shown = await company.owner.call(floorApi.approvePicture, { params: { id: made.id } })
+      expect((await t.app.http.inject(`/api/files/${shown.fileId}`)).statusCode).toBe(200)
+      expect(await t.as(company, (ctx) => guestPictures(ctx.inBranch(company.branchId)))).toHaveLength(2)
+    } finally {
+      setRoomPictureMaker(null)
+    }
   })
 })

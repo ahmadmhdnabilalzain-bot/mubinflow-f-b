@@ -1,9 +1,11 @@
 import type { AppModule } from '../../platform/module.ts'
 import { on } from '../../platform/module.ts'
-import { endExpired, noteStock } from './application/availability.ts'
+import { endExpired } from './application/availability.ts'
 import { applyDueChanges } from './application/items-edit.ts'
+import { noteStock } from './application/stock-follow.ts'
 import { catalogRoutes } from './http/routes.ts'
 
+export { allergensNow, type OrderedDish } from './application/allergens-now.ts'
 /** The only file other modules may import from catalog. */
 export {
   type PortionLine,
@@ -16,10 +18,20 @@ export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
 export { importItems } from './application/import.ts'
 export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
-export { drawnItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
+export { bareLibraryItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
+export { pictureService } from './application/made-pictures.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
 export { archivePriceRule, savePriceRule } from './application/prices.ts'
+export {
+  addOrderCode,
+  couponByCode,
+  type OfferDiscount,
+  type OfferLine,
+  offerDiscountIds,
+  offersFor,
+  recordUses,
+} from './application/promotions.ts'
 export {
   type ResolvedLine,
   type ResolvedOption,
@@ -28,20 +40,19 @@ export {
 } from './application/resolve-lines.ts'
 export { sellableMenu } from './application/sellable-menu.ts'
 export { setStockAllergens } from './application/stock-allergens.ts'
+export { followsStock } from './application/stock-follow.ts'
 export { approvedTranslations } from './application/translations.ts'
+export { type HouseStyle, picturePrompt, STYLE_VERSION } from './domain/house-style.ts'
 export { type LineRequest, lineAmount } from './domain/selection.ts'
-export { type ImageMaker, setImageMaker } from './infrastructure/image-maker.ts'
+export { makePictures, type PictureProvider, setImageFetch } from './infrastructure/image-maker.ts'
 export { setTranslator, type Translator } from './infrastructure/translator.ts'
 
 export const catalogModule: AppModule = {
   name: 'catalog',
   routes: catalogRoutes,
   handlers: [
-    on('stock.depleted', 'catalog.sold_out_without_stock', (ctx, payload, event) =>
-      noteStock(ctx, payload, true, event.occurredAt),
-    ),
-    on('stock.replenished', 'catalog.back_with_stock', (ctx, payload, event) =>
-      noteStock(ctx, payload, false, event.occurredAt),
+    on('stock.portions_changed', 'catalog.follow_stock', (ctx, payload, event) =>
+      noteStock(ctx, payload.dishes, event.occurredAt),
     ),
   ],
   schedules: [

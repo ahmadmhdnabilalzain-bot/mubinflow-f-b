@@ -1,5 +1,48 @@
 # Installing and keeping a venue's own server healthy
 
+## Third round: checklist 7.23 and 7.24, the rows that need no hardware
+
+All on `ba2e1abd` (`claude/installer` with `claude/stage-5` merged as it stood at that commit); this report is the commit after it.
+
+```
+pnpm lint                     Checked 2243 files. No fixes applied.
+pnpm typecheck                no errors
+pnpm db:types                 no diff
+npx vitest run                Test Files  363 passed (363)    Tests  2766 passed (2766)
+pnpm build                    ✓ built
+pnpm e2e                      292 passed (17.2m)
+MF_E2E_DEVICES=1 pnpm e2e     2 passed   (handheld journey: Android phone, Android tablet)
+MF_E2E_WEBKIT=1  handheld     3 passed   (Safari, iPhone, iPad)
+deploy/test.sh                All good
+```
+
+| Asked | State |
+| --- | --- |
+| What GitHub's Windows machine proved | Written in `docs/modules/upkeep.md` |
+| 7.24.16 spare till in under a minute | Done. "Take over a broken till": unsent baskets (also the counter sale), printers, drawer, card terminal, scale. Timed by the browser journey, about 3 s of clicks; not timed with a person |
+| 7.24.1 still open offline | Row rewritten: needs a server in the venue; https for offline reload, not tried with a real authority |
+| 7.24.10 stand-alone venue to the cloud | Done. `move-out` on its server, `move-in` on the cloud, one encrypted file (`docs/INSTALL.md`). Server commands, not a screen |
+| 7.23.6 cards, buzzers, caller ID box | Built, **none tried on hardware**. A card session has floor-staff rights only, so a manager's act still needs the PIN. The buzzer transmitter protocol (a number as a line of text) is my assumption |
+| 7.23.7 remote help | Screen restart, file for support without names, test print (was there). Support still only looks |
+| 7.24.13 uptime measured | Done: counted by the server, shown on `/status`. No target stated |
+| 7.23.1 WebKit, phone, tablet | Partly. WebKit taken from Microsoft's Playwright image. `MF_E2E_WEBKIT=1` or `MF_E2E_DEVICES=1 pnpm e2e` |
+
+**Faults found and fixed on the way**
+- On an iPhone-width screen in WebKit the order screen's Send button was pushed off the side.
+- A dropdown with a long option made settings pages scroll sideways in Safari.
+- The printed guest bill put charge rows inside a description list (screen readers).
+- A device's "last used" is never recorded (I show no such line; **not fixed**, the screens list falls back to the pairing time).
+- From the merged base: `print/equipment` had no plan and two guest errors had no text.
+
+**On WebKit:** the first full run had 216 of 241 passing. After the fixes, what still fails there are limits of the test tool (offline reload, clipboard permission, Chrome-only touch and PDF calls, request interception on service-worker pages), one colour check taken mid-animation, and journeys I did not finish diagnosing (a lost password, the two-step lead-in, alerts settings, a few that failed only under load). That full suite was **not** run again on WebKit after merging the latest base. On narrow screens several desktop journeys fail because they look for the side panel; waiters there also have no sound-off button in the header.
+
+**Changes outside my folder:** identity (cards: `listCards`, `addCard`, `removeCard`, `cardLogin`; `restartScreen`; `requireMayTakeOver`; card sessions in `platform/session.ts`), ordering (`noteCounterUnsent`, `unsentByDevice`, `takeOverUnsent`; unsent lines kept on the server), devices (take-over, buzzers, support-bundle rows), inbox (phone system `box`), sync (`readCompany`, `writeCompany`), upkeep (`addBundleSection`), bridge (`pager.ts`, `caller-id.ts`), shared `field.tsx`, order-screen footer, print bill. Migrations 2193, 2194, 2202, 2301, 2553: numbers 2191-2199 run before the devices tables exist, so the buzzer one is 2301.
+
+**For the lead**
+- Decide whether support should be able to press restart and test print itself; today the product promises that support changes nothing.
+- CI runs only desktop Chromium. Adding the device run costs about a minute; WebKit needs `playwright install webkit` there.
+- The kept basket contents now lie on the venue's server until sent (never synced).
+
 ## After the first report: the lead's requests on `claude/stage-4`
 
 Proof for this round, all on `19c11bf9` (`claude/installer` with `claude/stage-4` merged up to `3db96ef5`):

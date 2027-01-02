@@ -26,7 +26,10 @@ interface Account {
   expiresOn: string | null
   label: string | null
   menuItemIds: string[]
+  /** Held by a card company that is taking the money back. */
   held: boolean
+  /** A subscription's month that waits. */
+  paused: boolean
 }
 
 async function addValue(
@@ -84,7 +87,7 @@ async function totals(ctx: Ctx, accountId: string): Promise<{ balance: number; o
 async function lockedAccount(ctx: Ctx, by: { code: string } | { accountId: string }): Promise<Account> {
   let query = ctx.tx
     .selectFrom('guests.valueAccount')
-    .select(['id', 'kind', 'guestId', 'expiresOn', 'label', 'menuItemIds', 'held'])
+    .select(['id', 'kind', 'guestId', 'expiresOn', 'label', 'menuItemIds', 'held', 'paused'])
     .where('companyId', '=', ctx.companyId)
   query =
     'code' in by
@@ -199,6 +202,7 @@ async function createAccount(
     expiresOn: value.expiresOn ?? null,
     label: value.label || null,
     held: false,
+    paused: false,
     menuItemIds: value.menuItemIds,
   }
   await ctx.tx
@@ -228,6 +232,15 @@ async function createAccount(
     details: { kind: value.kind, amount: value.amount, reason: value.reason ?? null },
   })
   return { id: account.id, code }
+}
+
+/** A subscription's month: when it runs out, and whether it waits while paused. */
+export async function setValueTerms(
+  ctx: Ctx,
+  accountId: string,
+  terms: { paused?: boolean; expiresOn?: string | null },
+): Promise<void> {
+  await ctx.tx.updateTable('guests.valueAccount').set(terms).where('id', '=', accountId).execute()
 }
 
 /** Stops a card being spent, or lets it be again, while a card company takes its money back. */
@@ -275,7 +288,7 @@ export async function balance(ctx: Ctx, by: { code: string } | { accountId: stri
     menuItemIds: account.menuItemIds,
     expiresOn: account.expiresOn,
     expired,
-    balance: expired || account.held ? 0 : left,
+    balance: expired || account.held || account.paused ? 0 : left,
     /** What is still owed on it: for a pass, what the uses left were paid for. */
     owedFils: expired ? 0 : owedFils,
   }
@@ -304,7 +317,7 @@ export async function spend(
     .executeTakeFirst()
   if (done) return { accountId: account.id, balance: before.balance, valueFils: -done.valueFils }
   if (!Number.isInteger(input.amount) || input.amount <= 0) throw invalid('amount_invalid', 'Give an amount')
-  if (account.held) throw invalid('card_on_hold', 'This card is on hold')
+  if (account.held || account.paused) throw invalid('card_on_hold', 'This card is on hold')
   if (account.expiresOn !== null && account.expiresOn < localDate(ctx.now)) {
     throw invalid('code_expired', 'This has expired')
   }

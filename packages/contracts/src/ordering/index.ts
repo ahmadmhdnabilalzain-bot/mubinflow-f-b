@@ -303,6 +303,8 @@ export const OrderSummary = z.object({
   channel: Channel,
   practice: z.boolean(),
   tableIds: z.array(Id),
+  /** Where paid food goes: the tables the order had, once its bill is closed. Empty while it is open. */
+  servedTables: z.array(z.string()),
   covers: z.int().nullable(),
   handover: Handover.nullable(),
   car: z.string().nullable(),
@@ -336,6 +338,8 @@ export const SplitInput = z.discriminatedUnion('by', [
   z.object({ by: z.literal('even'), ways: z.int().min(2).max(50) }),
   /** What each person pays, adding up to what is still open. */
   z.object({ by: z.literal('amount'), amounts: z.array(z.int().min(1)).min(2).max(50) }),
+  /** What share of what is still open each person pays, in whole percent, together 100. */
+  z.object({ by: z.literal('percent'), percents: z.array(z.int().min(1).max(99)).min(2).max(20) }),
   /** Lines per check. A line listed on several checks is shared between them. The rest stays together. */
   z.object({ by: z.literal('items'), checks: z.array(z.array(Id).min(1).max(300)).min(1).max(50) }),
 ])
@@ -367,8 +371,21 @@ export const Bill = z.object({
   lines: z.array(InvoiceLine),
   totals: InvoiceTotals,
   paidFils: z.int(),
+  /** What the code on this bill opens for paying it from the guest's phone. Null: no code. */
+  payUrl: z.string().nullable().default(null),
 })
 export type Bill = z.infer<typeof Bill>
+
+/** The code a guest scans to pay one bill with the venue's own payment company. */
+export const PayQr = z.object({
+  url: z.string().nullable(),
+  openFils: z.int(),
+  /** When the code stops working. */
+  until: IsoDateTime.optional(),
+  /** Why there is no code. */
+  why: z.enum(['off', 'paid', 'practice']).optional(),
+})
+export type PayQr = z.infer<typeof PayQr>
 
 export const Station = z.object({
   id: Id,
@@ -877,6 +894,15 @@ export const orderingApi = {
     body: z.object({ confirmAllergy: z.boolean().default(false) }),
     response: Order,
   }),
+  addCode: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/code',
+    summary: 'Type a coupon code on an order',
+    ...take,
+    params: IdParams,
+    body: z.object({ code: z.string().trim().min(4).max(20) }),
+    response: Order,
+  }),
   addDiscount: endpoint({
     method: 'POST',
     path: '/ordering/orders/:id/discounts',
@@ -1007,6 +1033,14 @@ export const orderingApi = {
     ...take,
     params: IdParams,
     response: Bill,
+  }),
+  payQr: endpoint({
+    method: 'GET',
+    path: '/ordering/checks/:id/pay-qr',
+    summary: 'The code that pays this bill from a phone',
+    ...take,
+    params: IdParams,
+    response: PayQr,
   }),
   setBuyer: endpoint({
     method: 'PUT',

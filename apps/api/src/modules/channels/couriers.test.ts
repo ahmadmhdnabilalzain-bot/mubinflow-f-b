@@ -4,8 +4,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { registerForVat, seedApp } from '../../../test/channels-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { courierFor } from './application/courier-connections.ts'
 import { watchCouriers } from './application/couriers.ts'
-import { courierOf } from './infrastructure/couriers.ts'
 
 /** Couriers of other companies (7.10.4), tried with the practice courier. */
 
@@ -137,7 +137,7 @@ describe('a courier of another company', () => {
     const driver = newId()
     await company.owner.call(channelsApi.saveDriver, {
       params: { id: driver },
-      body: { name: 'Bilal', expires: {} },
+      body: { name: 'Bilal', expires: { rider_permit: '2027-06-01' } },
     })
     const first = await order()
     await watch()
@@ -156,7 +156,7 @@ describe('a courier of another company', () => {
     const driver = newId()
     await company.owner.call(channelsApi.saveDriver, {
       params: { id: driver },
-      body: { name: 'Sami', expires: {} },
+      body: { name: 'Sami', expires: { rider_permit: '2027-06-01' } },
     })
     await company.owner.call(channelsApi.duty, { params: { id: driver }, body: { on: true } })
     await company.owner.call(channelsApi.duty, { params: { id: driver }, body: { on: false } })
@@ -201,8 +201,52 @@ describe('a courier of another company', () => {
 })
 
 describe('the practice courier', () => {
-  it('is refused on a live system', () => {
-    expect(courierOf({ env: 'production' }, 'practice')).toBeNull()
-    expect(courierOf({ env: 'test' }, 'practice')).not.toBeNull()
+  it('is refused on a live system', async () => {
+    const config = t.app.services.config
+    const env = config.env
+    const practice = () => t.as(company, (ctx) => courierFor(ctx, { id: courier, provider: 'practice' }))
+    expect(await practice()).not.toBeNull()
+    config.env = 'production'
+    try {
+      expect(await practice()).toBeNull()
+    } finally {
+      config.env = env
+    }
+  })
+})
+
+describe('a courier company of the restaurant’s own', () => {
+  const save = (id: string, provider: string, fields: Record<string, string>) =>
+    company.owner.call(channelsApi.saveCourier, {
+      params: { id },
+      body: { name: 'Riders', provider, fields, auto: false, active: false },
+    })
+
+  it('asks for everything and keeps the secret sealed on this server', async () => {
+    const id = newId()
+    const fields = {
+      clientId: 'id',
+      clientSecret: 'secret-token',
+      pickupName: 'Counter',
+      pickupPhone: '+971500000001',
+      fee: '15.00',
+    }
+    await expect(save(id, 'jeebly', {})).rejects.toMatchObject({ code: 'courier_partner_only' })
+    await expect(save(id, 'quiqup', { clientId: 'id' })).rejects.toMatchObject({
+      code: 'connection_incomplete',
+    })
+    await save(id, 'quiqup', fields)
+    const list = await company.owner.call(channelsApi.couriers)
+    expect(list.find((c) => c.id === id)).toMatchObject({
+      usable: true,
+      saved: ['clientSecret'],
+      values: { environment: 'production', city: 'Dubai', fee: '15.00' },
+    })
+    const rows = await t.as(company, (ctx) =>
+      ctx.tx.selectFrom('channels.courierConnection').selectAll().execute(),
+    )
+    expect(JSON.stringify([list, rows])).not.toContain('secret-token')
+    const companies = await company.owner.call(channelsApi.courierCompanies)
+    expect(companies.map((c) => c.id)).toContain('carriyo')
   })
 })

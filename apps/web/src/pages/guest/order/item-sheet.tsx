@@ -1,12 +1,16 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
 import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
+import { contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
 
+/** The chosen option ids of each group. One taken twice is in the list twice. */
 type Picked = Record<string, string[]>
+
+const times = (list: readonly string[], id: string) => list.filter((x) => x === id).length
 
 /** The usual choice is made already, so most dishes are one tap. */
 const defaults = (item: GuestItem): Picked => {
@@ -61,20 +65,47 @@ function Choices({
         </legend>
         <div className="flex flex-wrap gap-2">
           {group.options.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={chosen.includes(option.id)}
-              disabled={option.soldOut}
-              onClick={() => toggle(option.id)}
-              className={cx(
-                'min-h-12 rounded-control border px-4 disabled:opacity-50',
-                chosen.includes(option.id) ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface',
+            <span key={option.id} className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={chosen.includes(option.id)}
+                disabled={option.soldOut}
+                onClick={() => toggle(option.id)}
+                className={cx(
+                  'min-h-12 rounded-control border px-4 disabled:opacity-50',
+                  chosen.includes(option.id)
+                    ? 'border-brand bg-brand text-on-brand'
+                    : 'border-line bg-surface',
+                )}
+              >
+                {x.name(option)}
+                {option.priceFils > 0 && <span className="num"> +{x.money(option.priceFils)}</span>}
+              </button>
+              {option.maxQty > 1 && chosen.includes(option.id) && (
+                <>
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('less_of', { name: x.name(option) })}
+                    onClick={() => {
+                      const next = [...chosen]
+                      next.splice(next.lastIndexOf(option.id), 1)
+                      onChange({ ...picked, [group.id]: next })
+                    }}
+                  >
+                    −
+                  </Button>
+                  <output className="num">{times(chosen, option.id)}</output>
+                  <Button
+                    look="secondary"
+                    aria-label={x.t('more_of', { name: x.name(option) })}
+                    disabled={times(chosen, option.id) >= option.maxQty || chosen.length >= group.max}
+                    onClick={() => onChange({ ...picked, [group.id]: [...chosen, option.id] })}
+                  >
+                    +
+                  </Button>
+                </>
               )}
-            >
-              {x.name(option)}
-              {option.priceFils > 0 && <span className="num"> +{x.money(option.priceFils)}</span>}
-            </button>
+            </span>
           ))}
         </div>
       </fieldset>
@@ -86,9 +117,10 @@ const complete = (item: GuestItem, picked: Picked) =>
   asked(item, picked).every((g) => (picked[g.id]?.length ?? 0) >= g.min)
 /** Only what is still asked: an answer to a question that went away is not sent. */
 const optionsOf = (item: GuestItem | undefined, picked: Picked) =>
-  (item ? asked(item, picked) : []).flatMap((g) =>
-    (picked[g.id] ?? []).map((optionId) => ({ optionId, qty: 1 })),
-  )
+  (item ? asked(item, picked) : []).flatMap((g) => {
+    const list = picked[g.id] ?? []
+    return [...new Set(list)].map((optionId) => ({ optionId, qty: times(list, optionId) }))
+  })
 
 export function ItemSheet({
   menu,
@@ -158,13 +190,28 @@ export function ItemSheet({
       onClose={onClose}
       footer={
         orderable ? (
-          <Button
-            wide
-            disabled={!ready}
-            onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
-          >
-            {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
-          </Button>
+          <div className="grid gap-2">
+            {conflicts.length > 0 && (
+              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-1 size-5"
+                />
+                {x.t('allergy_agree', {
+                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
+                })}
+              </label>
+            )}
+            <Button
+              wide
+              disabled={!ready}
+              onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
+            >
+              {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
+            </Button>
+          </div>
         ) : (
           <p className="text-center font-semibold">
             {item.soldOut ? x.t('sold_out') : item.askStaff ? x.t(`ask.${item.askStaff}`) : x.t('ask.order')}
@@ -198,12 +245,9 @@ export function ItemSheet({
             })}
           </p>
         )}
-        <p className="text-sm text-ink-soft">
+        <p className="text-sm text-ink-soft" data-testid="contains">
           {[
-            item.allergens.length > 0 &&
-              x.t('contains', {
-                list: item.allergens.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-              }),
+            containsText(x, contained(item, items, inside.slice(1))),
             ...item.diets.map((d) => x.t(`diet.${d}`)),
             item.containsAlcohol && x.t('alcohol'),
             item.containsPork && x.t('pork'),
@@ -243,6 +287,7 @@ export function ItemSheet({
                         >
                           {x.name(option)}
                           {c.surchargeFils > 0 && <span className="num"> +{x.money(c.surchargeFils)}</span>}
+                          <span className="block text-sm">{containsText(x, contained(option, items))}</span>
                         </button>
                       ) : null
                     })}
@@ -288,19 +333,6 @@ export function ItemSheet({
                 +
               </Button>
             </div>
-            {conflicts.length > 0 && (
-              <label className="flex items-start gap-3 rounded-control bg-danger-soft p-3 font-semibold text-danger">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-1 size-5"
-                />
-                {x.t('allergy_agree', {
-                  list: conflicts.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-                })}
-              </label>
-            )}
           </>
         )}
       </div>

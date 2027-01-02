@@ -3,6 +3,7 @@ import type {
   guestOrderingApi as Api,
   BodyInput,
   Endpoint,
+  PayLinkPage,
   phoneOrderApi as Phone,
   ResponseOf,
 } from '@mubinflow/contracts'
@@ -65,12 +66,19 @@ export const api = {
   menu: () => request<Out<'menu'>>('GET', '/guest/menu'),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
   send: (body: In<'send'>, key: string) => post<Out<'send'>>('/guest/orders', body, key),
+  allergies: (body: In<'allergies'>) => post<Out<'allergies'>>('/guest/allergies', body),
   checkOffer: (code: string) => post<Out<'checkOffer'>>('/guest/offer', { code }),
   tableCode: (code: string) => post<Out<'tableCode'>>('/guest/table-code', { code }),
   call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card') => post<Out<'call'>>('/guest/call', { kind }),
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),
+  payLink: (token: string, payment: string | null) =>
+    get<PayLinkPage>(
+      `/public/pay-links/${encodeURIComponent(token)}${payment ? `?payment=${encodeURIComponent(payment)}` : ''}`,
+    ),
+  payLinkPay: (token: string, language: 'en' | 'ar') =>
+    post<{ payUrl: string }>(`/public/pay-links/${encodeURIComponent(token)}/pay`, { language }),
   bill: (token: string) => get<ResponseOf<typeof Phone.bill>>(`/guest/bill/${encodeURIComponent(token)}`),
   openBill: (token: string) =>
     post<ResponseOf<typeof Phone.openBill>>(`/guest/bill/${encodeURIComponent(token)}/open`),

@@ -7,6 +7,7 @@ import { loadBook } from './book.ts'
 import { ingredientIndex, listPlaces, recentUse, requirePlace } from './ingredients.ts'
 import { mergedInto } from './merged.ts'
 import { defaultPlace, lockStock, type Move, onHand, post, today } from './movements.ts'
+import { levelsChanged } from './portions.ts'
 
 const DAILY_ITEMS = 8
 
@@ -188,6 +189,8 @@ async function countLines(
         nameAr: i.nameAr,
         baseUnit: i.baseUnit,
         bottleQty: i.bottleQty,
+        bottleFullG: i.bottleFullG,
+        bottleTareG: i.bottleTareG,
         packs: i.packs,
         countedQty: r.countedQty,
         countedBy: r.countedByName,
@@ -380,6 +383,11 @@ export async function closeCount(ctx: Ctx, id: string, action: 'approve' | 'reop
       await ctx.emit('stock.value_changed', { sourceId: id, kind: 'count', valueFils, businessDay: day })
     }
     await ctx.tx.updateTable('stock.count').set({ status: 'approved' }).where('id', '=', id).execute()
+    // Also where the count agreed with the books: what was said against stock is settled.
+    await levelsChanged(
+      ctx,
+      lines.map((l) => l.ingredientId),
+    )
     await ctx.audit('stock.counted', {
       entity: 'count',
       entityId: id,

@@ -13,6 +13,7 @@ import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import {
   Button,
+  CheckboxField,
   ChipGroup,
   Dialog,
   IconButton,
@@ -53,8 +54,11 @@ export function IngredientForm({
     storage: ingredient?.storage ?? ('ambient' as Ingredient['storage']),
     shelfLifeDays: ingredient?.shelfLifeDays ? String(ingredient.shelfLifeDays) : '',
     bottleQty: ingredient?.bottleQty ?? null,
+    bottleFullG: ingredient?.bottleFullG ?? null,
+    bottleTareG: ingredient?.bottleTareG ?? null,
     plasticItem: ingredient?.plasticItem ?? null,
     recycled: ingredient?.recycled ?? false,
+    containsPork: ingredient?.containsPork ?? false,
     status: ingredient?.status ?? ('active' as Ingredient['status']),
     packs: (ingredient?.packs ?? []).map((p) => ({ ...p, key: p.id, qty: p.qty as number | null })),
   })
@@ -226,6 +230,11 @@ export function IngredientForm({
           onChange={(allergens) => set({ allergens })}
           options={ALLERGENS.map((a) => ({ value: a, label: t(`allergen.${a}`) }))}
         />
+        <CheckboxField
+          label={t('ingredient.pork')}
+          checked={form.containsPork}
+          onChange={(containsPork) => set({ containsPork })}
+        />
         {form.category === 'alcohol' && (
           <QtyField
             label={t('ingredient.bottle')}
@@ -233,6 +242,20 @@ export function IngredientForm({
             units={units(measure)}
             onChange={(bottleQty) => set({ bottleQty })}
           />
+        )}
+        {form.category === 'alcohol' && form.bottleQty !== null && (
+          <div className="grid grid-cols-2 gap-3">
+            {(['bottleFullG', 'bottleTareG'] as const).map((key) => (
+              <TextField
+                key={key}
+                label={t(`ingredient.${key}`)}
+                inputMode="numeric"
+                dir="ltr"
+                value={form[key] ?? ''}
+                onChange={(e) => set({ [key]: Number(e.target.value.replace(/\D/g, '')) || null })}
+              />
+            ))}
+          </div>
         )}
         {form.category === 'packaging' && (
           <>

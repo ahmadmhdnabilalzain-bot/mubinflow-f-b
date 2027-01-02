@@ -305,6 +305,8 @@ test('cash at the counter prints the receipt and opens the drawer', async ({ pag
 
   await page.getByRole('button', { name: 'Print receipt', exact: true }).click()
   await expect(page.getByText('Sent to the receipt printer', { exact: true })).toBeVisible()
+  // The kitchen's ticket, the receipt and the copy, once each.
+  await expect.poll(() => printer.pages.filter((p) => readPage(p).width > 0).length).toBe(3)
 
   // The X report on the same printer.
   await page.goto('/pos/shift')
@@ -366,7 +368,8 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   const noted = dead.waitForResponse((r) => r.url().endsWith('/api/ordering/unsent/counter'))
   await item(dead, 'Latte').click()
   await noted
-  await dead.context().close()
+  // The screen goes dark. It is switched on again further down.
+  await dead.goto('about:blank')
 
   // From here the clock runs: a tablet out of the drawer, connected with a code, signed in and selling.
   const started = Date.now()
@@ -410,6 +413,11 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   await send(spare).click()
   await expect(item(spare, 'T2')).toContainText('Ordered')
 
+  // The broken till comes back to life: it is no longer connected and asks to be paired.
+  await dead.goto('/device')
+  await expect(dead.getByLabel('Pairing code')).toBeVisible()
+  await dead.context().close()
+
   await useArabic(spare)
   await spare.goto('/pos/take-over')
   await expect(spare.getByRole('heading', { name: 'استلام جهاز متعطل' })).toBeVisible()
@@ -451,5 +459,34 @@ test('a guest takes a buzzer at the counter and it is rung when the order is rea
   await useArabic(page)
   await page.goto('/pos/counter')
   await expect(page.getByLabel('رقم جهاز التنبيه')).toBeVisible()
+  await expectGoodPage(page)
+})
+
+test('a label with the price in it sells at that price, once the venue says which labels carry one', async ({
+  page,
+}) => {
+  const { company, menu } = await venue(page)
+  await giveBarcode(company, menu.items.steak, '42')
+  await page.goto('/settings/printers')
+  const prefixes = page.getByLabel('Labels with a price start with')
+  await prefixes.fill('21')
+  await expect(page.getByText('Two digits from 20 to 29, but not 21')).toBeVisible()
+  await prefixes.fill('22')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await expectGoodPage(page)
+
+  // 22, item 00042, AED 12.40 and a check digit, as a scanner types it.
+  await page.goto('/pos')
+  await item(page, 'T4').click()
+  await expect(page.getByRole('heading', { name: /T4/ })).toBeVisible()
+  await page.keyboard.type('2200042012407')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('complementary')).toContainText('Steak')
+  await expect(page.getByRole('complementary')).toContainText('12.40')
+
+  await useArabic(page)
+  await page.goto('/settings/printers')
+  await expect(page.getByLabel('ملصقات السعر تبدأ بـ')).toHaveValue('22')
   await expectGoodPage(page)
 })

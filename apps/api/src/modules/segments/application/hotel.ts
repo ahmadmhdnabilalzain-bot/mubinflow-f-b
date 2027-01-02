@@ -184,10 +184,10 @@ export async function savePackage(ctx: Ctx, id: string, input: z.output<typeof H
   return { ok: true as const }
 }
 
-function assertInHours(ctx: Ctx, pack: { fromTime: string | null; toTime: string | null }): void {
+function assertInHours(at: Date, pack: { fromTime: string | null; toTime: string | null }): void {
   const { fromTime: from, toTime: to } = pack
   if (!from || !to) return
-  const now = new Date(ctx.now.getTime() + UAE_OFFSET_MINUTES * 60_000).toISOString().slice(11, 16)
+  const now = new Date(at.getTime() + UAE_OFFSET_MINUTES * 60_000).toISOString().slice(11, 16)
   // A window that runs past midnight is two pieces.
   const inside = from <= to ? now >= from && now < to : now >= from || now < to
   if (!inside) throw conflict('package_hours', `The package is good from ${from} to ${to}`, { from, to })
@@ -209,17 +209,12 @@ async function coveredOf(
     .reduce((s, l) => s + l.amountFils, 0)
   if (all === 0) return 0
   // What the package already paid on this bill counts against the covered part.
-  const paidByPackage = await ctx.tx
-    .selectFrom('segments.roomPosting')
-    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
-    .where('checkId', '=', check.checkId)
-    .where('kind', '=', 'package')
-    .executeTakeFirstOrThrow()
-  const covered = Math.round((check.totalFils * (all - left)) / all) - paidByPackage.fils
+  const covered =
+    Math.round((check.totalFils * (all - left)) / all) - (await paidByPackage(ctx, check.checkId))
   return Math.max(0, Math.min(covered, check.openFils))
 }
 
-async function usedToday(ctx: Ctx, room: string): Promise<number> {
+async function usedOn(ctx: Ctx, room: string, day: string): Promise<number> {
   const row = await ctx.tx
     .selectFrom('segments.roomPosting')
     .select(
@@ -229,7 +224,7 @@ async function usedToday(ctx: Ctx, room: string): Promise<number> {
     )
     .where('branchId', '=', ctx.branch)
     .where('room', '=', room)
-    .where('businessDay', '=', await tradingDay(ctx))
+    .where('allowanceDay', '=', day)
     .where('packageCode', 'is not', null)
     .executeTakeFirstOrThrow()
   return row.fils
@@ -258,7 +253,7 @@ export async function lookUpRoom(ctx: Ctx, room: string): Promise<RoomLookup> {
     ? packageUse({
         perPersonFils: pack.perPersonFils,
         persons: stay?.persons ?? 1,
-        usedFils: await usedToday(ctx, room),
+        usedFils: await usedOn(ctx, room, await tradingDay(ctx)),
         openFils: 0,
       }).leftFils
     : null
@@ -282,6 +277,8 @@ interface NewPosting {
   amountFils: number
   /** Never to be sent. */
   dropped?: boolean
+  /** The day whose package allowance this counts against. Today when not given. */
+  allowanceDay?: string | null
 }
 
 /** What the till never collects is owed by the hotel: it goes on the hotel's account, where one is chosen. */
@@ -303,13 +300,15 @@ export async function addPosting(ctx: Ctx, posting: NewPosting): Promise<void> {
   // Only a room charge, and what is given back of one, concerns the room.
   const send = (await systemOf(ctx)) !== null && posting.packageCode === null
   const { dropped, ...row } = posting
+  const today = await tradingDay(ctx)
   const added = await ctx.tx
     .insertInto('segments.roomPosting')
     .values({
       ...row,
+      allowanceDay: row.allowanceDay ?? today,
       companyId: ctx.companyId,
       branchId: ctx.branch,
-      businessDay: await tradingDay(ctx),
+      businessDay: today,
       at: ctx.now.toISOString(),
       state: dropped ? 'dropped' : send ? 'waiting' : 'by_hand',
     })
@@ -378,7 +377,9 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
   await ctx.allow('payments.on_account')
   const { stay, pack } = await lookUp(ctx, input.room)
   if (!stay || !pack) throw invalid('no_package', 'This stay has no package that covers this outlet')
-  assertInHours(ctx, pack)
+  // A meal belongs to the day it was ordered, also when the bill is settled the next morning.
+  const meal = await orderView(ctx, check.orderId)
+  assertInHours(new Date(meal.openedAt), pack)
   const covered = await coveredOf(ctx, check, pack.excludedItemIds)
   if (covered === 0) throw conflict('package_covers_nothing', 'The package covers nothing on this bill')
   const { useFils } = packageUse({
@@ -386,10 +387,14 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
     persons: stay.persons,
     children: input.children,
     childFils: pack.childFils,
-    usedFils: await usedToday(ctx, input.room),
+    usedFils: await usedOn(ctx, input.room, meal.businessDay),
     openFils: check.openFils,
     coveredFils: covered,
-    limitPerBillFils: pack.limitPerBillFils,
+    // The limit is for the bill, not for one go at it.
+    limitPerBillFils:
+      pack.limitPerBillFils == null
+        ? null
+        : Math.max(0, pack.limitPerBillFils - (await paidByPackage(ctx, checkId))),
   })
   if (useFils === 0) throw conflict('package_used', 'The package is already used up for today')
   const result = await payFromAccount(ctx, checkId, {
@@ -409,6 +414,7 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
     checkId,
     paymentId: input.paymentId,
     amountFils: useFils,
+    allowanceDay: meal.businessDay,
   })
   await ctx.audit('segments.package_used', {
     entity: 'payment',
@@ -418,16 +424,36 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
   return { usedFils: useFils, openFils: result.openFils, invoiceId: result.invoiceId }
 }
 
+/** What packages have already paid on one bill. */
+async function paidByPackage(ctx: Ctx, checkId: string): Promise<number> {
+  const rows = await ctx.tx
+    .selectFrom('segments.roomPosting')
+    .select('amountFils')
+    .where('checkId', '=', checkId)
+    .where('kind', '=', 'package')
+    .execute()
+  return rows.reduce((sum, r) => sum + Number(r.amountFils), 0)
+}
+
 export async function listPostings(ctx: Ctx, day: string | undefined): Promise<RoomPosting[]> {
   await requireVenue(ctx, HOTEL)
-  return ctx.tx
+  const rows = await ctx.tx
     .selectFrom('segments.roomPosting')
     .select(['id', 'kind', 'room', 'guestName', 'amountFils', 'at', 'state', 'reference', 'problem'])
+    .select(['businessDay as day', 'checkId'])
     .select((eb) => eb('packageCode', 'is not', null).as('packageBilled'))
     .where('branchId', '=', ctx.branch)
     .where('businessDay', '=', day ?? (await tradingDay(ctx)))
     .orderBy('at', 'desc')
-    .execute() as Promise<RoomPosting[]>
+    .execute()
+  const invoices = new Map<string, string | null>()
+  for (const id of new Set(rows.map((r) => r.checkId))) {
+    invoices.set(id, (await checkForPayment(ctx, id))?.invoiceNumber ?? null)
+  }
+  return rows.map(({ checkId, ...row }) => ({
+    ...row,
+    invoiceNumber: invoices.get(checkId) ?? null,
+  })) as RoomPosting[]
 }
 
 /** Runs after the charge is saved, so the hotel is never charged for something this system then forgot. */
@@ -533,6 +559,8 @@ export async function onRefund(
     paymentId: refund.refundId,
     amountFils: refund.amountFils + refund.tipFils,
     dropped: neverTaken,
+    // Money given back returns to the allowance it was taken from.
+    allowanceDay: original.allowanceDay,
   })
   if (!neverTaken) return
   const back = await ctx.tx

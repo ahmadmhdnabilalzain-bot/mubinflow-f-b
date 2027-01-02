@@ -101,6 +101,7 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 ### Decisions
 
+- A first-time guest can state allergies on their phone, with their consent. They count like a waiter's entry. Unless the venue remembers the guest, they are taken off the order a day after it closes (`stated_allergies`), not at payment: a table that pays first is closed while its food is made.
 - A screen that staff share signs out when left, never the kitchen screen. A table's own leave-by time (from its booking or from staff) counts before the venue's long-stay minutes.
 - A full kitchen (a set number of tickets) slows online and pick-up promises like the "busy" tap, without changing that tap.
 - A deposit for an order is a payments deposit whose reference is the order, so the pay screen offers it first. Cancelling the order does not give it back: a person does, on `/pos/deposits`, as a venue may keep it.
@@ -131,6 +132,10 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 ## Testing
 
 `ordering.test.ts`, `allergies.test.ts`, `preorders.test.ts`, `id-check.test.ts`, `floor-service.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
+
+- An answer to "send" can be lost. Every basket line has its own key, so a basket that comes again, also from a
+  page loaded anew, is never made twice: all of it there gets the first answer, part of it is refused for the guest
+  to look at (`already_sent`). The phone drops from its basket what `state.taken` says has arrived.
 
 ## Open
 

@@ -1,9 +1,10 @@
-import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
+import type { Allergen, GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
 import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api.ts'
 import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
-import { payable, vatIsAdded } from './charges.ts'
+import { notices, payable } from './charges.ts'
+import { useOnline } from './offline.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Problem, Sheet } from './ui.tsx'
 
@@ -19,7 +20,7 @@ function describe(
       const found = allGroups(dish?.groups ?? [])
         .flatMap((g) => g.options)
         .find((o) => o.id === p.optionId)
-      return found ? [name(found)] : []
+      return found ? [(p.qty ?? 1) > 1 ? `${p.qty}× ${name(found)}` : name(found)] : []
     })
   const parts = (line.input.choices ?? []).flatMap((c) => {
     const dish = items.get(c.menuItemId)
@@ -91,8 +92,10 @@ export function Cart({
   state,
   shop,
   kiosk,
+  allergies,
   onChange,
   onSent,
+  onPartly,
   onClose,
 }: {
   menu: GuestMenu
@@ -100,8 +103,12 @@ export function Cart({
   state: GuestState
   shop: GuestShopInfo | null
   kiosk: boolean
+  /** Told on this phone for this visit, with their yes. */
+  allergies: readonly Allergen[]
   onChange: (cart: Chosen[]) => void
   onSent: (sent: { orderNumber: number; waiting: boolean; payBy: string | null }) => void
+  /** Part of the basket had arrived already: ask what is left. */
+  onPartly: () => void
   onClose: () => void
 }) {
   const x = useText()
@@ -112,7 +119,12 @@ export function Cart({
   const fulfilment = useFulfilment(shop)
   const [code, setCode] = useState('')
   // What the server says the code is worth. Typing something else asks again.
-  const [offer, setOffer] = useState<{ code: string; percentBp: number; minOrderFils: number } | null>(null)
+  const [offer, setOffer] = useState<{
+    code: string
+    percentBp: number
+    minOrderFils: number
+    amountFils?: number | null | undefined
+  } | null>(null)
   const applyCode = async () => {
     setError(null)
     setOffer(null)
@@ -122,31 +134,34 @@ export function Cart({
       setError(e)
     }
   }
+  const online = useOnline()
+  useEffect(() => {
+    if (online) setError((e: unknown) => ((e as { code?: string } | null)?.code === 'network' ? null : e))
+  }, [online])
   // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
   const key = useRef({ body: '', key: '' })
   // What the server compares with, so that a changed price is shown before it is sent.
   const goods = cartTotal(menu, cart) + fulfilment.fee
   const total = payable(cartLines(menu, cart), state.charges, fulfilment.fee)
   const payFirst = shop?.payFirst[fulfilment.kind] ?? false
-  const { serviceChargeBp, municipalityFeeBp, vatBp, priceBasis } = state.charges
-  const charges = [
-    serviceChargeBp > 0 && x.t('charge.service', { percent: serviceChargeBp / 100 }),
-    municipalityFeeBp > 0 && x.t('charge.municipality', { percent: municipalityFeeBp / 100 }),
-    vatBp > 0 &&
-      x.t(vatIsAdded(priceBasis) ? 'charge.vat_added' : 'charge.vat_included', { percent: vatBp / 100 }),
-  ].filter(Boolean)
+  const charges = notices(state.charges).map(([key, values]) => x.t(key, values))
 
   const send = async (confirmAllergy = false) => {
     setBusy(true)
     setError(null)
     const way = fulfilment.value()
     const body = {
-      lines: cart.map((l) => (confirmAllergy ? { ...l.input, confirmAllergy: true } : l.input)),
+      lines: cart.map((l) => ({
+        ...l.input,
+        key: l.key,
+        ...(confirmAllergy ? { confirmAllergy: true } : {}),
+      })),
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(name.trim() && !shop ? { name: name.trim() } : {}),
       ...(way ? { fulfilment: way } : {}),
       ...(shop && code.trim() ? { offerCode: code.trim() } : {}),
       expectedFils: goods,
+      ...(allergies.length ? { allergies: [...allergies], allergyConsent: true as const } : {}),
     }
     const text = JSON.stringify(body)
     if (key.current.body !== text) key.current = { body: text, key: newId() }
@@ -155,6 +170,7 @@ export function Cart({
     } catch (e) {
       setError(e)
       setBusy(false)
+      if ((e as { code?: string }).code === 'already_sent') onPartly()
       // The next time with room is put in the box, so that one more tap takes it.
       const full = e as { code?: string; details?: { at?: string } }
       if (full.code === 'slot_full' && full.details?.at)
@@ -337,7 +353,9 @@ export function Cart({
             </div>
             {offer && offer.code === code.trim() && (
               <p role="status" className="text-sm font-medium">
-                {x.t('offer.off', { percent: offer.percentBp / 100 })}
+                {offer.amountFils
+                  ? x.t('offer.off_amount', { amount: x.money(offer.amountFils) })
+                  : x.t('offer.off', { percent: offer.percentBp / 100 })}
                 {offer.minOrderFils > 0 && ` ${x.t('offer.min', { amount: x.money(offer.minOrderFils) })}`}
               </p>
             )}
