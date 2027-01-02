@@ -4040,6 +4040,7 @@ export interface PaymentsAttempt {
   payPage: NullableJson
   cardScheme: string | null
   cardArea: string | null
+  followUntil: string | null
 }
 
 export interface PaymentsCashMovement {
