@@ -73,6 +73,7 @@ export default function SafetyRecordsPage() {
           { key: 'records', label: t('records.tab'), content: <RecordsTab /> },
           { key: 'equipment', label: t('equipment.tab'), content: <EquipmentTab /> },
           { key: 'plans', label: t('plans.tab'), content: <PlansTab /> },
+          { key: 'oil', label: t('oil.tab'), content: <OilTab /> },
           ...chemicals,
         ]}
       />
@@ -947,5 +948,120 @@ function ChemicalDialog({ chemical, onClose }: { chemical: Chemical | null; onCl
         )}
       </form>
     </Dialog>
+  )
+}
+
+/** Used cooking oil handed to a licensed collector, as the municipality asks to see it. */
+function OilTab() {
+  const t = useT('compliance')
+  const format = useFormat()
+  const errorText = useErrorText('compliance')
+  const { can } = useSession()
+  const collections = useApi(complianceApi.oilCollections, { live: ['compliance'] })
+  const [onDate, setOnDate] = useState(() => dubaiToday())
+  const [litres, setLitres] = useState('')
+  const [manifestNo, setManifest] = useState('')
+  const [collector, setCollector] = useState('')
+  const [fileIds, setFileIds] = useState<string[]>([])
+  const add = useAction(complianceApi.addOilCollection, {
+    refreshes: [complianceApi.oilCollections],
+    onDone: () => {
+      setLitres('')
+      setManifest('')
+      setFileIds([])
+    },
+  })
+  const milli = Math.round(Number(litres.replace(',', '.')) * 1000)
+  const amount = (value: number) => t('oil.litres_value', { litres: value / 1000 })
+  return (
+    <div className="grid gap-4">
+      {can('compliance.record') && (
+        <Card title={t('oil.add')}>
+          <form
+            className="grid gap-3 print:hidden sm:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              add.mutate({
+                body: { collectedOn: onDate, litresMilli: milli, manifestNo, collector, fileIds },
+              })
+            }}
+          >
+            <TextField
+              type="date"
+              label={t('oil.date')}
+              value={onDate}
+              max={dubaiToday()}
+              onChange={(e) => setOnDate(e.target.value)}
+            />
+            <TextField
+              label={t('oil.litres')}
+              inputMode="decimal"
+              dir="ltr"
+              value={litres}
+              onChange={(e) => setLitres(e.target.value)}
+            />
+            <TextField
+              label={t('oil.manifest')}
+              value={manifestNo}
+              onChange={(e) => setManifest(e.target.value)}
+            />
+            <TextField
+              label={t('oil.collector')}
+              value={collector}
+              onChange={(e) => setCollector(e.target.value)}
+            />
+            <FilePicker label={t('files.photo')} value={fileIds} onChange={setFileIds} />
+            {add.error && (
+              <p role="alert" className="text-danger">
+                {errorText(add.error)}
+              </p>
+            )}
+            <div className="sm:col-span-2">
+              <Button
+                type="submit"
+                busy={add.isPending}
+                disabled={!(milli > 0) || !manifestNo.trim() || !collector.trim()}
+              >
+                {t('oil.save')}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+      <div className="flex gap-2">
+        <ExportButton
+          fileName={t('oil.tab')}
+          rows={collections.data ?? []}
+          columns={[
+            { header: t('oil.date'), value: (c) => format.date(c.collectedOn) },
+            { header: t('oil.litres'), value: (c) => c.litresMilli / 1000 },
+            { header: t('oil.manifest'), value: (c) => c.manifestNo },
+            { header: t('oil.collector'), value: (c) => c.collector },
+            { header: t('records.person'), value: (c) => c.recordedByName },
+          ]}
+        />
+        <PrintButton />
+      </div>
+      <QueryView query={collections}>
+        {(rows) =>
+          rows.length === 0 ? (
+            <EmptyState title={t('oil.empty')} body={t('oil.empty_body')} />
+          ) : (
+            <Table
+              caption={t('oil.tab')}
+              rows={rows}
+              rowKey={(c) => c.id}
+              columns={[
+                { key: 'date', header: t('oil.date'), cell: (c) => format.date(c.collectedOn) },
+                { key: 'litres', header: t('oil.litres'), cell: (c) => amount(c.litresMilli) },
+                { key: 'manifest', header: t('oil.manifest'), cell: (c) => c.manifestNo },
+                { key: 'collector', header: t('oil.collector'), cell: (c) => c.collector },
+                { key: 'who', header: t('records.person'), optional: true, cell: (c) => c.recordedByName },
+              ]}
+            />
+          )
+        }
+      </QueryView>
+    </div>
   )
 }

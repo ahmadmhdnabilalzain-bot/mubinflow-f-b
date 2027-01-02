@@ -32,6 +32,7 @@ import {
   setStep,
   updateItem,
 } from '../application/items.ts'
+import { addOilCollection, oilCollections } from '../application/oil.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
 import {
   batchContacts,
@@ -93,6 +94,8 @@ export function complianceRoutes(implement: Implement): void {
     return ok
   })
 
+  implement(complianceApi.oilCollections, (ctx) => oilCollections(ctx))
+  implement(complianceApi.addOilCollection, (ctx, { body }) => addOilCollection(ctx, body))
   implement(complianceApi.visits, (ctx) => listVisits(ctx))
   implement(complianceApi.addVisit, (ctx, { body }) => addVisit(ctx, body))
   implement(complianceApi.closeViolation, (ctx, { params, body }) => closeViolation(ctx, params.id, body))

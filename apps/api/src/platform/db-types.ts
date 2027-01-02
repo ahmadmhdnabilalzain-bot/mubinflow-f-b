@@ -961,6 +961,24 @@ export interface ComplianceItemRecord {
   rowNode: string | null
 }
 
+export interface ComplianceOilCollection {
+  id: string
+  companyId: string
+  branchId: string
+  collectedOn: string
+  litresMilli: number
+  manifestNo: string
+  collector: string
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceOrderGuest {
   id: string
   companyId: string
@@ -6890,6 +6908,7 @@ export interface DB {
   'compliance.incidentNote': ComplianceIncidentNote
   'compliance.item': ComplianceItem
   'compliance.itemRecord': ComplianceItemRecord
+  'compliance.oilCollection': ComplianceOilCollection
   'compliance.orderGuest': ComplianceOrderGuest
   'compliance.profile': ComplianceProfile
   'compliance.recall': ComplianceRecall

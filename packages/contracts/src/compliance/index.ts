@@ -708,7 +708,30 @@ export const Serving = z.object({
 
 // ----- Inspection mode -----
 
+export const OilCollectionInput = z.object({
+  collectedOn: IsoDate,
+  /** In thousandths of a litre. */
+  litresMilli: z.int().min(1).max(100_000_000),
+  manifestNo: Name,
+  collector: Name,
+  note: OptionalText,
+  fileIds: Files,
+})
+export type OilCollectionInput = z.input<typeof OilCollectionInput>
+export const OilCollection = z.object({
+  id: Id,
+  collectedOn: IsoDate,
+  litresMilli: z.int(),
+  manifestNo: z.string(),
+  collector: z.string(),
+  note: z.string().nullable(),
+  fileIds: z.array(Id),
+  recordedByName: z.string(),
+})
+export type OilCollection = z.infer<typeof OilCollection>
+
 export const Inspection = z.object({
+  oilCollections: z.array(OilCollection),
   from: IsoDate,
   to: IsoDate,
   generatedAt: IsoDateTime,
@@ -1063,6 +1086,23 @@ export const complianceApi = {
     response: Ok,
   }),
 
+  oilCollections: endpoint({
+    method: 'GET',
+    path: '/compliance/oil-collections',
+    summary: 'Used cooking oil handed to a licensed collector',
+    access: View,
+    ...branch,
+    response: z.array(OilCollection),
+  }),
+  addOilCollection: endpoint({
+    method: 'POST',
+    path: '/compliance/oil-collections',
+    summary: 'Record a collection of used cooking oil',
+    access: Record_,
+    ...branch,
+    body: OilCollectionInput,
+    response: z.object({ id: Id }),
+  }),
   visits: endpoint({
     method: 'GET',
     path: '/compliance/visits',

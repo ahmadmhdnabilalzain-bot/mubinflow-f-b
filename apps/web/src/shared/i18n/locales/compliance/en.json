@@ -569,5 +569,21 @@
   "ramadan.closed_from": "No dine-in from",
   "ramadan.closed_to": "No dine-in until",
   "ramadan.closed_hint": "By day. Takeaway and delivery then need the daytime permit on file.",
-  "ramadan.ask": "Ramadan starts around {date}. Confirm its rules below."
+  "ramadan.ask": "Ramadan starts around {date}. Confirm its rules below.",
+  "oil.tab": "Used cooking oil",
+  "oil.add": "Record a collection",
+  "oil.date": "Collected on",
+  "oil.litres": "Litres",
+  "oil.litres_value": "{litres} L",
+  "oil.manifest": "Manifest number",
+  "oil.collector": "Collector",
+  "oil.save": "Save collection",
+  "oil.empty": "No collections recorded",
+  "oil.empty_body": "Write down each time the licensed collector takes the used oil.",
+  "errors.date_ahead": "That day has not come yet.",
+  "sign.pork": "Pork products only",
+  "sign.shisha": "No shisha under 18",
+  "sign.unknown": "There is no such sign",
+  "sign.print": "Print the sign",
+  "topic.oil": "Used cooking oil"
 }

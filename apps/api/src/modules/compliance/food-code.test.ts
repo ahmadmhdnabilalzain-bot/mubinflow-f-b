@@ -125,3 +125,21 @@ describe('chilled prepared food', () => {
     expect(await make({ expiresOn: '2027-01-03' })).toEqual({ ok: true })
   })
 })
+
+describe('used cooking oil and water tanks', () => {
+  it('keeps each collection for the inspector, and asks for a monthly tank inspection', async () => {
+    const c = await fresh()
+    const collect = (collectedOn: string) =>
+      c.owner.call(complianceApi.addOilCollection, {
+        body: { collectedOn, litresMilli: 45_000, manifestNo: 'M-77', collector: 'Green Oil LLC' },
+      })
+    await expect(collect('2027-01-02')).rejects.toMatchObject({ code: 'date_ahead' })
+    await collect('2027-01-01')
+    const pack = await c.owner.call(complianceApi.inspection, {
+      query: { from: '2027-01-01', to: '2027-01-01' },
+    })
+    expect(pack.oilCollections).toMatchObject([{ litresMilli: 45_000, manifestNo: 'M-77' }])
+    const plans = await c.owner.call(complianceApi.plans)
+    expect(plans.find((p) => p.kind === 'water_tank_inspection')).toMatchObject({ everyDays: 30 })
+  })
+})
