@@ -952,5 +952,11 @@
   "cards.pay_off": "Paying by phone is chosen, but online payment is off: phones do not offer it.",
   "cards.print": "Print cards",
   "cards.outdated": "Print the cards of these tables again: {tables}. What they say is no longer true.",
-  "cards.title": "Table cards"
+  "cards.title": "Table cards",
+  "errors.minimum_portions": "This dish is taken a few at a time. Raise the quantity.",
+  "menu.market_price": "Market price",
+  "menu.per_100g": "/ 100 g",
+  "menu.per_person": "per person",
+  "sheet.at_least": "At least {min}",
+  "sheet.per_100g": "{price} per 100 g"
 }

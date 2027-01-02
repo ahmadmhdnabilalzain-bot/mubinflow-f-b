@@ -1,3 +1,4 @@
+import { MENU_SIGNS, PRICE_STYLES } from '@mubinflow/core'
 import { z } from 'zod'
 import {
   Channel,
@@ -76,6 +77,13 @@ const itemShape = {
   soldBy: SoldBy,
   /** Per portion, or per kilogram when sold by weight. Includes VAT. */
   priceFils: Price,
+  /** How a price by weight is shown and typed. priceFils is per kilogram either way. */
+  priceUnit: z.enum(['kg', '100g']).optional(),
+  /** Portions that have to be taken together. */
+  minQty: z.int().min(1).max(50).optional(),
+  perPerson: z.boolean().optional(),
+  /** Set for the day; until then the till types it and guests are told to ask. */
+  marketPrice: z.boolean().optional(),
   vatCategory: VatCategory,
   prepArea: PrepArea,
   picture: Picture.nullable(),
@@ -284,6 +292,8 @@ const ruleShape = {
   nameAr: OptionalName,
   itemIds: z.array(Id),
   sectionIds: z.array(Id),
+  /** Left out, whatever else the rule covers. */
+  excludeItemIds: z.array(Id).max(500).optional(),
   itemTypes: z.array(ItemType),
   branchIds: z.array(Id).min(1).nullable(),
   channels: z.array(Channel),
@@ -623,11 +633,23 @@ export const ImportResult = z.object({
 })
 export type ImportResult = z.infer<typeof ImportResult>
 
+/** How this branch writes its menu. The signs the law wants show whether they are listed here or not. */
+export const MenuStyle = z.object({
+  price: z.enum(PRICE_STYLES),
+  signs: z
+    .array(z.object({ sign: z.enum(MENU_SIGNS), letter: z.string().trim().min(1).max(3) }))
+    .max(MENU_SIGNS.length),
+  noteEn: z.string().trim().max(300),
+  noteAr: z.string().trim().max(300),
+})
+export type MenuStyle = z.infer<typeof MenuStyle>
+
 export const PrintableMenu = z.object({
   /** Charged on top at this branch when eating in: 0 when none. */
   serviceChargeBp: z.int(),
   /** Per guest. Null: there is none. */
   minimumChargeFils: z.int().nullable(),
+  style: MenuStyle.optional(),
   name: z.string(),
   nameAr: z.string().nullable(),
   brandName: z.string(),
@@ -651,6 +673,10 @@ export const PrintableMenu = z.object({
           descriptionAr: z.string().nullable(),
           soldBy: SoldBy,
           priceFils: z.int(),
+          priceUnit: z.enum(['kg', '100g']).optional(),
+          marketPrice: z.boolean().optional(),
+          minQty: z.int().optional(),
+          perPerson: z.boolean().optional(),
           /** Sizes with their full price, when the item has sizes. */
           sizes: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() })),
           allergens: z.array(Allergen),

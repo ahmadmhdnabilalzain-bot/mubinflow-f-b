@@ -1,5 +1,5 @@
-import { catalogApi, type PrintableMenu } from '@mubinflow/contracts'
-import { formatAed } from '@mubinflow/core'
+import { catalogApi, type MenuStyle, type PrintableMenu } from '@mubinflow/contracts'
+import { formatAed, legendOf, menuPrice, signsOf } from '@mubinflow/core'
 import { useParams } from 'react-router'
 import { fileUrl, useApi } from '@/shared/api'
 import ar from '@/shared/i18n/locales/catalog/ar.json'
@@ -89,10 +89,11 @@ function Sheet({ menu }: { menu: PrintableMenu }) {
             {section.pork && <Both {...text('mark.pork')} className="text-base font-bold" />}
           </h2>
           {section.items.map((dish) => (
-            <DishLine key={dish.id} dish={dish} />
+            <DishLine key={dish.id} dish={dish} style={menu.style} />
           ))}
         </section>
       ))}
+      <Foot menu={menu} />
       {menu.dailyKcal && (
         <footer className="border-t border-black pt-2 text-sm">
           <Both {...text('print.daily', menu.dailyKcal)} />
@@ -102,7 +103,8 @@ function Sheet({ menu }: { menu: PrintableMenu }) {
   )
 }
 
-function DishLine({ dish }: { dish: Dish }) {
+function DishLine({ dish, style }: { dish: Dish; style: MenuStyle | undefined }) {
+  const signs = signsOf(dish, style?.signs ?? [])
   const marks = [
     ...(dish.containsPork ? ['mark.pork'] : []),
     ...(dish.containsAlcohol ? ['mark.alcohol'] : []),
@@ -111,12 +113,21 @@ function DishLine({ dish }: { dish: Dish }) {
     keys.map((k) => table[k] ?? k).join(join)
   const allergens = dish.allergens.map((a) => `allergen.${a}`)
   const diets = dish.diets.map((d) => `diet.${d}`)
-  const price = (fils: number) => `AED ${formatAed(fils)}${dish.soldBy === 'weight' ? ' / kg' : ''}`
+  // Paper outlives the day, so a market price is named and no figure printed.
+  const per100 = dish.soldBy === 'weight' && dish.priceUnit === '100g'
+  const unit = per100 ? ' / 100 g' : dish.soldBy === 'weight' ? ' / kg' : ''
+  const price = (fils: number) =>
+    dish.marketPrice
+      ? 'Market price · سعر السوق'
+      : `${menuPrice(per100 ? Math.round(fils / 10) : fils, style?.price ?? 'decimals')}${unit}`
   return (
     <article className="break-inside-avoid">
       <div className="flex items-start justify-between gap-4 font-semibold">
         <span lang="en" dir="ltr" className="flex-1">
           {dish.name}
+          {signs.length > 0 && (
+            <span className="ms-2 text-sm">{signs.map((s) => `(${s.letter})`).join(' ')}</span>
+          )}
         </span>
         <span dir="ltr" className="num">
           {dish.sizes.length === 0 && dish.soldBy !== 'open' ? price(dish.priceFils) : ''}
@@ -145,6 +156,17 @@ function DishLine({ dish }: { dish: Dish }) {
           </span>
         </p>
       ))}
+      {(dish.perPerson || (dish.minQty ?? 1) > 1) && (
+        <Both
+          en={[dish.perPerson ? 'Per person' : '', (dish.minQty ?? 1) > 1 ? `At least ${dish.minQty}` : '']
+            .filter(Boolean)
+            .join(' · ')}
+          ar={[dish.perPerson ? 'للشخص' : '', (dish.minQty ?? 1) > 1 ? `الحد الأدنى: ${dish.minQty}` : '']
+            .filter(Boolean)
+            .join(' · ')}
+          className="text-sm"
+        />
+      )}
       {marks.length > 0 && (
         <Both en={words(marks, EN, ' · ')} ar={words(marks, AR, ' · ')} className="text-sm font-bold" />
       )}
@@ -159,5 +181,23 @@ function DishLine({ dish }: { dish: Dish }) {
         <Both en={words(diets, EN, ', ')} ar={words(diets, AR, '، ')} className="text-sm" />
       )}
     </article>
+  )
+}
+
+/** One legend for the whole menu and the venue's own note. */
+function Foot({ menu }: { menu: PrintableMenu }) {
+  const legend = legendOf(
+    menu.sections.flatMap((s) => s.items),
+    menu.style?.signs ?? [],
+  )
+  const { noteEn = '', noteAr = '' } = menu.style ?? {}
+  if (legend.length === 0 && !noteEn && !noteAr) return null
+  const say = (table: Record<string, string>) =>
+    legend.map((s) => `(${s.letter}) ${table[`style.sign.${s.sign}`] ?? s.sign}`).join(' · ')
+  return (
+    <footer className="border-t border-black pt-2 text-sm">
+      {legend.length > 0 && <Both en={say(EN)} ar={say(AR)} />}
+      {(noteEn || noteAr) && <Both en={noteEn} ar={noteAr} />}
+    </footer>
   )
 }

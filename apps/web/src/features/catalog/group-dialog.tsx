@@ -250,7 +250,8 @@ export function GroupDialog({
                       })}
                     />
                   )}
-                  {kind === 'extra' && (
+                  {/* A box of six lets one flavour be taken twice. */}
+                  {(kind === 'extra' || kind === 'choice') && (
                     <TextField
                       label={t('groups.max_qty')}
                       type="number"

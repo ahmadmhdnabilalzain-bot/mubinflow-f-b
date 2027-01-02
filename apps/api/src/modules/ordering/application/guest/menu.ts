@@ -1,7 +1,7 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
 import { DAILY_KCAL } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../../platform/context.ts'
-import { approvedTranslations, sellableMenu } from '../../../catalog/index.ts'
+import { approvedTranslations, menuStyle, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
 import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
 import { visitData } from './visit.ts'
@@ -42,6 +42,12 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         descriptionAr: i.descriptionAr,
         type: i.type,
         priceFils: i.priceFils,
+        soldBy: i.soldBy,
+        priceUnit: i.priceUnit,
+        minQty: i.minQty,
+        perPerson: i.perPerson,
+        marketPrice: i.marketPrice,
+        priced: i.priced,
         usualPriceFils: i.usualPriceFils,
         noVat: i.vatCategory !== 'S',
         imageFileId: i.imageFileId,
@@ -56,7 +62,8 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
         calories: i.calories,
         soldOut: i.soldOut,
         // Weighed things are agreed with a person.
-        askStaff: i.soldBy === 'weight' ? 'by_weight' : notNow ? 'not_now' : null,
+        askStaff:
+          i.priced === false ? 'market' : i.soldBy === 'weight' ? 'by_weight' : notNow ? 'not_now' : null,
         needsId: isAlcohol(i) || i.type === 'shisha' || i.minAge !== null,
         groups: i.groups.map((g) => ({
           id: g.id,
@@ -83,6 +90,7 @@ export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Pr
     ...items.flatMap((i) => [i.id, ...i.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])]),
   ])
   return {
+    style: await menuStyle(ctx),
     sections,
     items,
     ...(items.some((i) => i.calories !== null) ? { dailyKcal: DAILY_KCAL } : {}),

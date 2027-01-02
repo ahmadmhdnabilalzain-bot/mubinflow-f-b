@@ -79,3 +79,30 @@ for (const lang of ['en', 'ar'] as const) {
     await context.close()
   })
 }
+
+test('a venue chooses how its menu is written, and the phone follows', async ({ page, browser }) => {
+  const company = await signUp(page)
+  await stockVenue(company)
+  await api(page.request, guestOrderingApi.saveShop, { body: { enabled: true }, branchId: company.branchId })
+  await page.goto('/menu/menus')
+  const card = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'How your menus are written' }) })
+  await card.getByLabel('How prices are written').selectOption('number')
+  await expect(card.getByLabel('Contains pork (always shown, by law)')).toBeDisabled()
+  await card.getByLabel('Letter for Contains alcohol').fill('AL')
+  await card.getByLabel('Note at the foot (English)').fill('Please tell us about allergies.')
+  await card.getByRole('button', { name: 'Save how menus are written' }).click()
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
+  await expectGoodPage(page)
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const guest = await context.newPage()
+  await guest.goto(`/order/${company.branchId}`)
+  const latte = guest.getByRole('button', { name: /^Latte/ })
+  await expect(latte).toContainText('20')
+  await expect(latte).not.toContainText('AED 20')
+  await expect(guest.getByText('Please tell us about allergies.')).toBeVisible()
+  await expectGoodPage(guest)
+  await context.close()
+})

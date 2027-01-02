@@ -9,7 +9,7 @@ import type {
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { creditToShow } from '@mubinflow/contracts'
-import { endsAt, localDate } from '@mubinflow/core'
+import { businessDay, endsAt, localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
@@ -260,18 +260,38 @@ async function loadItems(
   const choicesOf = groupBy(choices, 'stepId')
 
   const swapped = await stockAllergens(ctx)
+  const marketIds = rows.filter((r) => r.marketPrice).map((r) => r.id)
+  const today = new Map(
+    marketIds.length === 0
+      ? []
+      : (
+          await tx
+            .selectFrom('catalog.dayPrice')
+            .select(['itemId', 'priceFils'])
+            .where('branchId', '=', branch.id)
+            .where('businessDay', '=', businessDay(ctx.now, branch.closingHour))
+            .where('itemId', 'in', marketIds)
+            .execute()
+        ).map((p) => [p.itemId, p.priceFils]),
+  )
   const built = rows.map((row) => {
     const type = row.type as ItemType
-    const now = priceNow(
-      {
-        id: row.id,
-        type,
-        priceFils: row.priceFils,
-        sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
-      },
-      rules,
-      where,
-    )
+    // A market price is the price of the day: a happy hour or a percentage comes off it like off any other. A rule
+    // that names a figure of its own does not replace it, and a price nobody has set has nothing to take off.
+    const usual = row.marketPrice ? today.get(row.id) : row.priceFils
+    const now =
+      usual === undefined
+        ? { priceFils: 0, rule: null }
+        : priceNow(
+            {
+              id: row.id,
+              type,
+              priceFils: usual,
+              sectionIds: (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+            },
+            row.marketPrice ? rules.filter((r) => r.kind !== 'fixed') : rules,
+            where,
+          )
     return {
       id: row.id,
       brandId: row.brandId,
@@ -282,7 +302,12 @@ async function loadItems(
       type,
       soldBy: row.soldBy as SellableItem['soldBy'],
       priceFils: now.priceFils,
-      usualPriceFils: now.priceFils < row.priceFils ? row.priceFils : null,
+      usualPriceFils: usual !== undefined && now.priceFils < usual ? usual : null,
+      priceUnit: row.priceUnit as 'kg' | '100g',
+      minQty: row.minQty,
+      perPerson: row.perPerson,
+      marketPrice: row.marketPrice,
+      priced: !row.marketPrice || today.has(row.id),
       offer: offerOf(now.rule, where.at),
       vatCategory: row.vatCategory as SellableItem['vatCategory'],
       prepArea: row.prepArea as PrepArea,

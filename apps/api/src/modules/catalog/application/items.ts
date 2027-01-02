@@ -65,6 +65,10 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     type: row.type as ItemType,
     soldBy: row.soldBy as SoldBy,
     priceFils: row.priceFils,
+    priceUnit: row.priceUnit as ItemRow['priceUnit'],
+    minQty: row.minQty,
+    perPerson: row.perPerson,
+    marketPrice: row.marketPrice,
     vatCategory: row.vatCategory as ItemRow['vatCategory'],
     prepArea: row.prepArea as PrepArea,
     picture: row.imageFileId
@@ -336,6 +340,11 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
   type: input.type,
   soldBy: input.soldBy,
   priceFils: input.priceFils,
+  priceUnit: input.priceUnit ?? 'kg',
+  // By weight and open amounts are not counted in portions.
+  minQty: input.soldBy === 'portion' ? (input.minQty ?? 1) : 1,
+  perPerson: input.perPerson ?? false,
+  marketPrice: input.soldBy !== 'open' && (input.marketPrice ?? false),
   vatCategory: input.vatCategory,
   prepArea: input.prepArea,
   imageFileId: input.picture?.fileId ?? null,

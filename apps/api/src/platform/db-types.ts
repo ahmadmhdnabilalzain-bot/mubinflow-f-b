@@ -76,6 +76,19 @@ export interface CatalogComboStep {
   rowNode: string | null
 }
 
+export interface CatalogDayPrice {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  businessDay: string
+  priceFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogItem {
   id: string
   companyId: string
@@ -109,6 +122,10 @@ export interface CatalogItem {
   rowNode: string | null
   notInBranches: Generated<string[]>
   calorieMethod: string | null
+  priceUnit: Generated<'kg' | '100g'>
+  minQty: Generated<number>
+  perPerson: Generated<boolean>
+  marketPrice: Generated<boolean>
 }
 
 export interface CatalogItemOptionGroup {
@@ -292,6 +309,7 @@ export interface CatalogPriceRule {
   rowNode: string | null
   areaIds: string[] | null
   guestTags: Generated<string[]>
+  excludeItemIds: Generated<string[]>
 }
 
 export interface CatalogPromotion {
@@ -7723,6 +7741,7 @@ export interface DB {
   'catalog.branchItem': CatalogBranchItem
   'catalog.comboChoice': CatalogComboChoice
   'catalog.comboStep': CatalogComboStep
+  'catalog.dayPrice': CatalogDayPrice
   'catalog.item': CatalogItem
   'catalog.itemOptionGroup': CatalogItemOptionGroup
   'catalog.menu': CatalogMenu

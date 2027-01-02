@@ -8,6 +8,7 @@ import { getBranch, listBrands } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { type PriceRule, priceNow } from '../domain/pricing.ts'
 import { branchChanges } from './branch-menu.ts'
+import { menuStyle } from './menu-style.ts'
 import { marked } from './recipe-marks.ts'
 import { today } from './shared.ts'
 
@@ -88,6 +89,10 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
       description: item.description,
       descriptionAr: item.descriptionAr,
       soldBy: item.soldBy as SoldBy,
+      priceUnit: item.priceUnit as 'kg' | '100g',
+      marketPrice: item.marketPrice,
+      minQty: item.minQty,
+      perPerson: item.perPerson,
       priceFils,
       sizes: (sizesOf.get(item.id) ?? []).map((s) => ({
         name: s.name,
@@ -119,6 +124,7 @@ export async function printableMenu(ctx: Ctx, menuId: string): Promise<Printable
     brandName: brand?.name ?? '',
     brandNameAr: brand?.nameAr ?? null,
     logoFileId: brand?.logoFileId ?? null,
+    style: await menuStyle(ctx),
     dailyKcal: items.some((i) => i.calories !== null) ? DAILY_KCAL : null,
     sections: [...part(false), ...part(true)],
   }

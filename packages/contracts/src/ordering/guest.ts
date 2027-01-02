@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { MenuStyle } from '../catalog/manage.ts'
 import { ConsumerNotice } from '../shared/consumer.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { GuestBrand, Id, IdParams, IsoDateTime, Language, Ok } from '../shared/fields.ts'
@@ -205,6 +206,12 @@ export const GuestItem = z.object({
   descriptionAr: z.string().nullable(),
   type: ItemType,
   priceFils: z.int(),
+  priceUnit: z.enum(['kg', '100g']).optional(),
+  minQty: z.int().optional(),
+  perPerson: z.boolean().optional(),
+  marketPrice: z.boolean().optional(),
+  priced: z.boolean().optional(),
+  soldBy: z.enum(['portion', 'weight', 'open']).optional(),
   usualPriceFils: z.int().nullable(),
   /** No VAT is charged on it, so that the basket can name the sum the bill will ask. */
   noVat: z.boolean(),
@@ -223,7 +230,7 @@ export const GuestItem = z.object({
   calories: z.int().nullable(),
   soldOut: z.boolean(),
   /** Why it cannot be ordered here although it is on the menu. */
-  askStaff: z.enum(['by_weight', 'not_now']).nullable(),
+  askStaff: z.enum(['by_weight', 'not_now', 'market']).nullable(),
   /** Staff check an ID before it is made. */
   needsId: z.boolean(),
   groups: z.array(GuestGroup),
@@ -241,6 +248,7 @@ export const GuestItem = z.object({
 export type GuestItem = z.infer<typeof GuestItem>
 
 export const GuestMenu = z.object({
+  style: MenuStyle.optional(),
   /** Approved names and descriptions in further languages, by language and then by the id of what they name. */
   translations: z
     .record(
