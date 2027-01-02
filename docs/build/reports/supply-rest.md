@@ -37,6 +37,8 @@ $ bash deploy/test.sh            24 ok, "All good"
 
 Each has a test that fails without the correction and a browser journey. Migrations 1314, 1361, 1362; optional `sendingKey` on the four requests. Also fixed on the way: the delivery note typed at receiving was never sent, a substitute kept the box price as the price of a kilo, and a menu that does not follow stock now costs an order no stock queries.
 
+Proof on `3556026b`, the code as merged with `stage-5`: lint and types clean; vitest 3677 passed, 1 skipped; full browser run 410 passed; deploy test "All good".
+
 ## Extras E15 to E19
 
 Built, each with unit and browser tests: today's use (`/stock/today`), spot weighing (`/portion-check`), counting tonight by voice, the supplier watch (`/purchasing/watch`), events and holidays in tonight's order. E16 first overwrote the bakery's weighing page; `b70e94c2` gives it back.
