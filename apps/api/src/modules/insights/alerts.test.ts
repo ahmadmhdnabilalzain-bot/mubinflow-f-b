@@ -260,3 +260,40 @@ describe('the forecast', () => {
     expect(friday.lastWeek).toHaveLength(7)
   })
 })
+
+describe('fraud signals on bills', () => {
+  it('says when one bill is printed again and again, once for that bill', async () => {
+    const { checkId } = await counterOrder(company.owner, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+    const print = () => company.owner.call(orderingApi.printBill, { params: { id: checkId } })
+    await print()
+    await print()
+    await t.drainEvents()
+    expect(await notices('insights.reprints')).toHaveLength(0)
+    await print()
+    await t.drainEvents()
+    await print()
+    await t.drainEvents()
+    const said = await notices('insights.reprints')
+    expect(said).toHaveLength(1)
+    expect(said[0]?.params).toMatchObject({ count: 3 })
+  })
+
+  it('says when one person gives many discounts in a day', async () => {
+    const give = async () => {
+      const { order } = await counterOrder(company.owner, [{ menuItemId: menu.items.latte, qty: 1_000 }])
+      await company.owner.call(orderingApi.addDiscount, {
+        params: { id: order.id },
+        body: { kind: 'percent', value: 500, reason: 'Friend' },
+      })
+    }
+    for (let i = 0; i < 4; i++) await give()
+    await t.drainEvents()
+    expect(await notices('insights.discount_cluster')).toHaveLength(0)
+    await give()
+    await give()
+    await t.drainEvents()
+    const said = await notices('insights.discount_cluster')
+    expect(said).toHaveLength(1)
+    expect(said[0]?.params).toMatchObject({ count: 5 })
+  })
+})

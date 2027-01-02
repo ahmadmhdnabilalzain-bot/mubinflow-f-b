@@ -148,6 +148,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'menu/items/:itemId',
   'menu/items/import',
   'menu/library',
+  'menu/made-pictures',
   'menu/menus',
   'menu/menus/:id',
   'menu/options',
