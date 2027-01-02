@@ -77,7 +77,9 @@ describe('every dish of the library', () => {
       const of = ingredientOf(line.ingredient)
       expect(line.qty, `${key}: ${line.ingredient}`).toBeGreaterThan(0)
       // Grams and millilitres of one portion; pieces stay small.
-      expect(line.qty, `${key}: ${line.ingredient}`).toBeLessThanOrEqual(of.unit === 'pc' ? 6 : 600)
+      expect(line.qty, `${key}: ${line.ingredient}`).toBeLessThanOrEqual(
+        of.unit === 'pc' ? 6 : of.category === 'alcohol' ? 750 : 600,
+      )
     }
     const used = d.recipe.map((l) => l.ingredient)
     expect(new Set(used).size, `${key} lists an ingredient twice`).toBe(used.length)

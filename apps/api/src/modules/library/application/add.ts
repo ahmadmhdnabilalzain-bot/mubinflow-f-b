@@ -9,6 +9,7 @@ import {
   matchIngredient,
   pictureOf,
 } from '@mubinflow/dish-library'
+import { SERVING } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
@@ -16,6 +17,7 @@ import { addLibraryItem, libraryItems, lockMenus } from '../../catalog/index.ts'
 import { saveIngredient, saveRecipe } from '../../stock/index.ts'
 import { type Chosen, COURSE_SECTIONS, ingredientsOf, optionRecipe, recipeFor } from '../domain/plan.ts'
 import { dishOf, ownIngredients } from './dishes.ts'
+import { type Licences, licencesOf, requireLicence, withoutLicence } from './licences.ts'
 import { ensureGroups } from './options.ts'
 import { pictureFile } from './pictures.ts'
 
@@ -85,6 +87,7 @@ async function chooseIngredients(
 
 async function itemValues(
   ctx: Ctx,
+  licences: Licences,
   dish: LibraryDish,
   wanted: Addition['dishes'][number],
   input: Addition,
@@ -111,12 +114,13 @@ async function itemValues(
     tags: facts.tags,
     containsAlcohol: facts.containsAlcohol,
     containsPork: facts.containsPork,
-    minAge: null,
+    // Alcohol gets its age from catalog. Either way the guest's phone then asks for ID.
+    minAge: facts.type === 'shisha' ? SERVING.shisha.minAge : null,
     calories: wanted.calories ?? facts.calories,
     prepMinutes: dish.prepMinutes,
     barcode: null,
     sku: null,
-    notInBranches: [],
+    notInBranches: withoutLicence(licences, dish),
     groupIds,
     comboSteps: [],
   })
@@ -130,6 +134,8 @@ export async function addDishes(ctx: Ctx, input: Addition): Promise<LibraryAdded
   const fresh = wanted.filter((d) => !onMenu.has(d.key)).map((w) => ({ wanted: w, dish: dishOf(w.key) }))
 
   const dishes = fresh.map((f) => f.dish)
+  await requireLicence(ctx, dishes)
+  const licences = await licencesOf(ctx)
   const groups = input.options
     ? await ensureGroups(ctx, dishes, input.groups)
     : { ids: new Map<string, string>(), made: [] }
@@ -160,7 +166,7 @@ export async function addDishes(ctx: Ctx, input: Addition): Promise<LibraryAdded
         ? { menuId: input.menuId, sectionId: input.sectionId }
         : { menuId: input.menuId, ...section }
     const groupIds = groupsOf(dish).flatMap((g) => groups.ids.get(g.key) ?? [])
-    const values = await itemValues(ctx, dish, w, input, groupIds)
+    const values = await itemValues(ctx, licences, dish, w, input, groupIds)
     const itemId = await addLibraryItem(ctx, dish.key, values, place)
     result.added.push({ key: dish.key, itemId })
     if (!recipes) continue

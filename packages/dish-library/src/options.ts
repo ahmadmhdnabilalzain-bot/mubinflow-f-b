@@ -111,6 +111,11 @@ const PIZZA_SIZE = size('size-pizza', [
   ['family', 'Family', 'عائلي', 3_000, 19_000],
 ])
 
+const SPIRIT_SIZE = size('size-spirit', [
+  ['single', 'Single', 'مفرد', 0, 10_000],
+  ['double', 'Double', 'دبل', 2_500, 20_000],
+])
+
 const milk = (key: string, onlyMilk: boolean): LibraryGroup => {
   const instead = (id: string, name: string, nameAr: string) =>
     option(id, name, nameAr, {
@@ -231,6 +236,7 @@ export function groupsOf(dish: LibraryDish): LibraryGroup[] {
   const drink = dish.course === 'hot_drink' || dish.course === 'cold_drink'
 
   if (dish.course === 'shisha') return [SHISHA_HEAD, SHISHA_EXTRAS]
+  if (has(/-measure$/)) return [SPIRIT_SIZE]
   if (drink && uses.has('coffee_beans')) {
     if (has(/^(espresso|double-espresso|cortado)$/)) return [BLACK_COFFEE_EXTRAS]
     if (!uses.has('milk')) return [COFFEE_SIZE, BLACK_COFFEE_EXTRAS]

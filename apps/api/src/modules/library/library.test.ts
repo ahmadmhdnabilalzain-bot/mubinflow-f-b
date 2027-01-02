@@ -434,3 +434,41 @@ describe('sizes, extras and things to leave out', () => {
     expect(await groupsOfItem(company, none.added[0]?.itemId ?? '')).toEqual([])
   })
 })
+
+describe('alcohol and shisha', () => {
+  const find = async (company: TestCompany, brandId: string, q: string) =>
+    (await company.owner.call(libraryApi.search, { query: { brandId, q } })).dishes.map((d) => d.key)
+
+  it('are neither shown nor added where no branch is licensed', async () => {
+    const { company, brandId } = await venue()
+    expect(await find(company, brandId, 'mojito')).toEqual(expect.arrayContaining(['virgin-mojito']))
+    expect(await find(company, brandId, 'mojito')).not.toContain('mojito')
+    expect(await find(company, brandId, 'shisha')).toEqual([])
+    for (const key of ['mojito', 'shisha-mint']) {
+      await expect(
+        company.owner.call(libraryApi.add, { body: addition(brandId, null, ['hummus', key]) }),
+      ).rejects.toMatchObject({ code: 'library_no_licence' })
+      await expect(company.owner.call(libraryApi.prefill, { body: { brandId, key } })).rejects.toMatchObject({
+        code: 'library_no_licence',
+      })
+    }
+    expect(await company.owner.call(catalogApi.listItems)).toEqual([])
+  })
+
+  it('are sold only in the licensed branches, to grown-ups', async () => {
+    const company = await t.company({ alcoholLicensed: true, shishaLicensed: true })
+    const brandId = (await company.owner.call(identityApi.me)).brands[0]?.id ?? ''
+    const { id: dry } = await company.owner.call(identityApi.createBranch, {
+      body: { name: 'Mall kiosk', emirate: 'DXB', venueTypes: ['cafe'] },
+    })
+    expect(await find(company, brandId, 'mojito')).toContain('mojito')
+    await company.owner.call(libraryApi.add, {
+      body: addition(brandId, null, ['mojito', 'shisha-mint', 'hummus'], { recipes: false }),
+    })
+    const items = await company.owner.call(catalogApi.listItems)
+    const byName = Object.fromEntries(items.map((i) => [i.name, i]))
+    expect(byName.Mojito).toMatchObject({ type: 'alcohol', minAge: 21, notInBranches: [dry] })
+    expect(byName['Mint shisha']).toMatchObject({ type: 'shisha', minAge: 18, notInBranches: [dry] })
+    expect(byName.Hummus).toMatchObject({ minAge: null, notInBranches: [] })
+  })
+})
