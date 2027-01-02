@@ -122,6 +122,23 @@ describe('figures with a server in the venue', () => {
     )
   })
 
+  it('takes a change noted at the venue to the office, and the office’s down to the venue', async () => {
+    const here = newId()
+    const there = newId()
+    const note = { kind: 'hours' as const, title: 'Open from 8', day: DAY }
+    await venue.call(insightsApi.noteChange, {
+      params: { id: here },
+      body: { ...note, branchId: servers.company.branchId },
+    })
+    await office.call(insightsApi.noteChange, { params: { id: there }, body: { ...note, branchId: null } })
+    await servers.settled()
+    const ids = async (who: Client) =>
+      (await who.call(insightsApi.changes, { query: {} })).map((c) => c.noteId).sort()
+    await until('both to have both', async () => (await ids(office)).length === 2)
+    await until('the venue too', async () => (await ids(venue)).length === 2)
+    expect(await ids(venue)).toEqual([here, there].sort())
+  })
+
   it('is told by the cloud when the venue server stops calling', async () => {
     await servers.unplug()
     servers.cloud.clock.advance({ minutes: 30 })

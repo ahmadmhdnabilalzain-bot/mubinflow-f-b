@@ -5,6 +5,7 @@ import { alertSettings, saveAlertRule } from '../application/alerts.ts'
 import { ask } from '../application/ask.ts'
 import { branchCauses } from '../application/branches.ts'
 import { cameraSettings, camerasHere, openCameras, saveCameraSettings } from '../application/cameras.ts'
+import { changeReviews, noteChange, removeChange } from '../application/changes.ts'
 import { contests, myContests, removeContest, saveContest } from '../application/contests.ts'
 import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
@@ -36,6 +37,15 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.report, (ctx, { params, query }) => report(ctx, params.report, query))
   implement(insightsApi.why, (ctx, { query }) => why(ctx, query))
   implement(insightsApi.whyBill, (ctx, { params }) => whyBill(ctx, params.id))
+  implement(insightsApi.changes, (ctx, { query }) => changeReviews(ctx, query.branchId))
+  implement(insightsApi.noteChange, async (ctx, { params, body }) => {
+    await noteChange(ctx, params.id, body)
+    return ok
+  })
+  implement(insightsApi.removeChange, async (ctx, { params }) => {
+    await removeChange(ctx, params.id)
+    return ok
+  })
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))

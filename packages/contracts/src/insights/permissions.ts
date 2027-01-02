@@ -27,4 +27,9 @@ export const insightsPermissions = {
     ar: 'إدارة مسابقات المبيعات للموظفين',
     roles: ['manager'],
   },
+  'insights.plan': {
+    en: 'Note changes, try prices and write down what is on in town',
+    ar: 'تدوين التغييرات وتجربة الأسعار وتسجيل فعاليات المدينة',
+    roles: ['manager'],
+  },
 } satisfies PermissionDefs

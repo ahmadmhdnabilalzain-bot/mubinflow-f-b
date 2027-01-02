@@ -53,6 +53,12 @@
 - Part of tonight's profit: the sales that cover the day's whole wages and running costs (`breakEven`), when they were reached, and before that when to expect it: the rest of the day as the same weekday usually sells over eight weeks (`domain/clock.ts`), to the five minutes. Under two earlier days no time is given. Before the first sale the share of each dirham left for costs is that of the last four weeks of the books.
 - Shown to whoever sees profit (`ledger.view`, cloud).
 
+## Before and after (E80)
+
+- `/reports/changes`: price changes (the menu's own history; more than five in a day are one change), people joining and leaving (only for whoever sees the staff list) and changes noted by hand (`insights.change_note`, right `insights.plan`).
+- Judged 30 days after: the 28 days after beside the 28 before, trading days only (`domain/compare.ts`). The movement of the other branches, or for a dish the other dishes, is taken out. "Cannot tell" under 7 days a side or when the difference is within chance.
+- Opening hours and shifts are not noticed by themselves: they are noted by hand.
+
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
 `ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.

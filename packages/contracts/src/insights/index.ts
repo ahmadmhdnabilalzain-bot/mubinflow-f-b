@@ -254,6 +254,61 @@ export const BestSeller = z.object({
 })
 export type BestSeller = z.infer<typeof BestSeller>
 
+export const CHANGE_NOTE_KINDS = ['menu', 'hours', 'staff', 'other'] as const
+
+export const ChangeNoteInput = z.object({
+  kind: z.enum(CHANGE_NOTE_KINDS),
+  title: z.string().trim().min(2).max(120),
+  /** The first day things were different. */
+  day: IsoDate,
+  /** Null: every branch. */
+  branchId: Id.nullable(),
+})
+export type ChangeNoteInput = z.infer<typeof ChangeNoteInput>
+
+export const Verdict = z.enum(['up', 'down', 'same', 'unclear'])
+export const UnclearBecause = z.enum(['few_days', 'noisy', 'nothing_before'])
+
+/** One change to the business and what the figures did after it. */
+export const ChangeReview = z.object({
+  id: z.string(),
+  day: IsoDate,
+  kind: z.enum(['price', 'prices', 'joined', 'left', ...CHANGE_NOTE_KINDS]),
+  /** The dish, the person or what was noted. */
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  branchId: Id.nullable(),
+  fromFils: z.int().nullable(),
+  toFils: z.int().nullable(),
+  /** How many dishes, for many prices changed at once. */
+  count: z.int(),
+  /** Set for a change noted by hand, which can be taken off the list. */
+  noteId: Id.nullable(),
+  /** The day it can be judged: 30 days after. */
+  judgedOn: IsoDate,
+  /** Null until then. */
+  result: z
+    .object({
+      /** What was compared, per trading day. */
+      measure: z.enum(['dish_money', 'dish_sales', 'sales']),
+      verdict: Verdict,
+      because: UnclearBecause.nullable(),
+      beforePerDayFils: z.int(),
+      afterPerDayFils: z.int(),
+      changeBp: z.int().nullable(),
+      /** Portions a day, in thousandths, for a dish. */
+      beforeQty: z.int().nullable(),
+      afterQty: z.int().nullable(),
+      /** What was taken out of the change: how the other branches, or the other dishes, moved meanwhile. */
+      against: z.enum(['other_branches', 'other_dishes', 'nothing']),
+      againstBp: z.int(),
+      /** Other changes in the same weeks, which may share the credit or the blame. */
+      others: z.int(),
+    })
+    .nullable(),
+})
+export type ChangeReview = z.infer<typeof ChangeReview>
+
 export const TODAY_KINDS = [
   'raise_price',
   'take_off',
@@ -921,6 +976,31 @@ export const insightsApi = {
     access: 'insights.view',
     params: IdParams,
     response: WhyBill,
+  }),
+  changes: endpoint({
+    method: 'GET',
+    path: '/insights/changes',
+    summary: 'Changes of the last half year and what the figures did after each',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: z.array(ChangeReview),
+  }),
+  noteChange: endpoint({
+    method: 'PUT',
+    path: '/insights/changes/:id',
+    summary: 'Write down a change the system cannot see, such as new opening hours',
+    access: 'insights.plan',
+    params: IdParams,
+    body: ChangeNoteInput,
+    response: Ok,
+  }),
+  removeChange: endpoint({
+    method: 'DELETE',
+    path: '/insights/changes/:id',
+    summary: 'Take a noted change off the list',
+    access: 'insights.plan',
+    params: IdParams,
+    response: Ok,
   }),
   forecast: endpoint({
     method: 'GET',

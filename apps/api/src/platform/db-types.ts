@@ -2635,6 +2635,21 @@ export interface InsightsBillPrint {
   rowNode: string | null
 }
 
+export interface InsightsChangeNote {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'menu' | 'hours' | 'staff' | 'other'
+  title: string
+  day: string
+  byName: string
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsContest {
   id: string
   companyId: string
@@ -8196,6 +8211,7 @@ export interface DB {
   'inbox.visit': InboxVisit
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
+  'insights.changeNote': InsightsChangeNote
   'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary
