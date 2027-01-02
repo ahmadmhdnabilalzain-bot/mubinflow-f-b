@@ -21,6 +21,7 @@ import {
   TextField,
   useErrorText,
 } from '@/shared/ui'
+import { SomethingMissing } from './missing'
 
 const refreshes = [stockApi.substitutes, stockApi.list]
 
@@ -45,6 +46,9 @@ export default function SubstitutesPage() {
           </>
         }
       />
+      <div className="mb-4 max-w-2xl">
+        <SomethingMissing />
+      </div>
       <QueryView query={list}>
         {(rules) =>
           rules.length === 0 ? (

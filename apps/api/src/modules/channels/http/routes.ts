@@ -8,6 +8,7 @@ import { runAs } from '../../../platform/http.ts'
 import { addAdSpend, adSpend, reverseAdSpend } from '../application/ads.ts'
 import { complaints, saveComplaint } from '../application/complaints.ts'
 import * as couriers from '../application/couriers.ts'
+import { dishProfit } from '../application/dish-profit.ts'
 import * as work from '../application/driver-work.ts'
 import * as drivers from '../application/drivers.ts'
 import { menuView, sendMenu, setMenuItem } from '../application/menu.ts'
@@ -82,6 +83,7 @@ export function channelsRoutes(implement: Implement): void {
     return { ok: true as const }
   })
   implement(api.profit, (ctx, { query }) => payouts.profit(ctx, query))
+  implement(api.dishProfit, (ctx, { query }) => dishProfit(ctx, query))
 
   implement(api.complaints, (ctx) => complaints(ctx))
   implement(api.saveComplaint, async (ctx, { params, body }) => {

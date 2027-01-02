@@ -37,7 +37,7 @@ const standin: Standin = {
         ...(c.status === 'captured' ? { payment_method: { type: 'CREDIT VISA', origin: 'UAE card' } } : {}),
       })),
     })
-    const notValid = (message: string): StandinAnswer => ({
+    const refuse = (message: string): StandinAnswer => ({
       status: 422,
       body: { messages: [message], error_code: 'VALIDATION_FAILED' },
     })
@@ -48,11 +48,11 @@ const standin: Standin = {
       if (path === '/me') return { body: { identifier: 'MB-STANDIN' } }
       if (method === 'POST' && path === '/links') {
         const { title, description = '', amount, amount_currency: currency = 'AED' } = sent
-        if (typeof title !== 'string' || title.length < 1 || title.length > 75) return notValid('title')
-        if (typeof description !== 'string' || description.length > 75) return notValid('description')
-        if (!isAmount(amount, LEAST_LINK)) return notValid('amount')
-        if (!CURRENCIES.includes(String(currency))) return notValid('amount_currency')
-        if (!isAddress(sent.return_url) || !isAddress(sent.failure_return_url)) return notValid('return_url')
+        if (typeof title !== 'string' || title.length < 1 || title.length > 75) return refuse('title')
+        if (typeof description !== 'string' || description.length > 75) return refuse('description')
+        if (!isAmount(amount, LEAST_LINK)) return refuse('amount')
+        if (!CURRENCIES.includes(String(currency))) return refuse('amount_currency')
+        if (!isAddress(sent.return_url) || !isAddress(sent.failure_return_url)) return refuse('return_url')
         const link: Link = {
           id: `MB-LINK-${links.size + 1}`,
           fils: parseAed(String(sent.amount)),
@@ -76,10 +76,10 @@ const standin: Standin = {
       if (key && usedKeys.has(key)) {
         return { status: 409, body: { error_code: 'IDEMPOTENCY_KEY_NOT_UNIQUE' } }
       }
-      if (!isAmount(sent.amount, LEAST_REFUND)) return notValid('amount')
+      if (!isAmount(sent.amount, LEAST_REFUND)) return refuse('amount')
       const amount = parseAed(String(sent.amount))
       const captured = link.charges.some((c) => c.id === id && c.status === 'captured')
-      if (!captured || link.refunded + amount > link.fils) return notValid('Can not refund this payment')
+      if (!captured || link.refunded + amount > link.fils) return refuse('Can not refund this payment')
       link.refunded += amount
       if (key) usedKeys.add(key)
       return { body: { refund_status: 'processing', refund_amount: sent.amount } }

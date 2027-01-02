@@ -1,12 +1,22 @@
 import type { ReservationStatus } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
+import { WITHOUT_THE_PERSON } from './forgotten.ts'
 
-/** A guest's bookings in every branch, newest first, each with the token of the guest's own page. */
-export async function bookingsOfGuests(ctx: Ctx, guestIds: string[], limit: number) {
+/**
+ * A guest's bookings in every branch, newest first, each with the token of the guest's own page.
+ * provenPhone: a number the guest has shown to be theirs. Bookings typed with it before that joined no profile;
+ * they are listed, and still join none.
+ */
+export async function bookingsOfGuests(ctx: Ctx, guestIds: string[], limit: number, provenPhone: string) {
   const rows = await ctx.tx
     .selectFrom('reservations.reservation')
     .select(['id', 'linkKey', 'branchId', 'startsAt', 'partySize', 'status'])
-    .where('guestId', 'in', guestIds)
+    .where((eb) =>
+      eb.or([
+        eb('guestId', 'in', guestIds),
+        eb.and([eb('guestId', 'is', null), eb('phone', '=', provenPhone)]),
+      ]),
+    )
     .orderBy('startsAt', 'desc')
     .limit(limit)
     .execute()
@@ -17,4 +27,14 @@ export async function bookingsOfGuests(ctx: Ctx, guestIds: string[], limit: numb
     partySize: r.partySize,
     status: r.status as ReservationStatus,
   }))
+}
+
+/** For a guest who has their data deleted: the person goes from the bookings no profile holds, too. */
+export async function forgetUnlinkedBookings(ctx: Ctx, provenPhone: string): Promise<void> {
+  await ctx.tx
+    .updateTable('reservations.reservation')
+    .set(WITHOUT_THE_PERSON)
+    .where('guestId', 'is', null)
+    .where('phone', '=', provenPhone)
+    .execute()
 }

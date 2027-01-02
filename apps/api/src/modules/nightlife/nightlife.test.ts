@@ -936,6 +936,18 @@ describe('the ID question on a night', () => {
     await expect(sell()).rejects.toMatchObject({ code: 'id_check' })
     await idChecked(c.owner, tab.orderId)
     await sell()
+
+    // "The same again", and a package added on the order's own screen, are carried out like the first.
+    await c.owner.call(nightlifeApi.repeatRound, { params: { id: tab.id } })
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: tab.orderId },
+      body: { lines: [{ menuItemId: packageId, qty: 2_000 }], send: true },
+    })
+    const runs = await c.owner.call(nightlifeApi.bottleRuns)
+    expect(runs).toHaveLength(3)
+    const event = await c.owner.call(nightlifeApi.events)
+    const report = await c.owner.call(nightlifeApi.report, { params: { id: event[0]?.id as string } })
+    expect(report.bottles.sold).toBe(4)
   })
 })
 

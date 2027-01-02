@@ -461,3 +461,55 @@ describe('a walk-out on a hold typed by hand', () => {
     expect((await detailOf(c))[0]?.detail ?? '').not.toMatch(/unconfirmed/)
   })
 })
+
+describe('a tab moved to a table with a minimum for each guest', () => {
+  it('asks how many they are, and holds them to it', async () => {
+    const c = await club()
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id: c.eventId },
+      body: { prices: [{ tableId: c.table, minSpendFils: 25_000, perPerson: true }] },
+    })
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Samir' } })
+    const move = (covers?: number) =>
+      c.owner.call(nightlifeApi.moveTab, {
+        params: { id: tab.id },
+        body: { tableId: c.table, ...(covers ? { covers } : {}) },
+      })
+    await expect(move()).rejects.toMatchObject({ code: 'covers_needed' })
+    await move(4)
+    expect(await c.owner.call(nightlifeApi.tillMinimum, { params: { id: tab.orderId } })).toMatchObject({
+      minSpendFils: 100_000,
+    })
+  })
+})
+
+describe('a party that paid a deposit and walked out', () => {
+  it('owes what is left after it: what the venue already holds is used first', async () => {
+    const c = await club()
+    await c.owner.call(nightlifeApi.saveTablePrices, {
+      params: { id: c.eventId },
+      body: { prices: [{ tableId: c.table, minSpendFils: 50_000, perPerson: false }] },
+    })
+    const booking = await c.owner.call(nightlifeApi.bookTable, {
+      body: { eventId: c.eventId, tableId: c.table, name: 'Layla', covers: 4 },
+    })
+    await c.owner.call(nightlifeApi.bookingDeposit, {
+      params: { id: booking.id },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: 20_000 },
+    })
+    const tab = await c.owner.call(nightlifeApi.openTab, {
+      body: { name: 'Layla', tableId: c.table, card: { amountFils: 30_000, approvalCode: 'D1' } },
+    })
+    await idChecked(c.owner, tab.orderId)
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.bottle },
+    })
+    expect((await c.owner.call(nightlifeApi.tabs))[0]).toMatchObject({ depositFils: 20_000 })
+
+    // AED 800: 200 from the deposit, 300 from the card, 300 owed.
+    const out = await c.owner.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} })
+    expect(out).toMatchObject({ capturedFils: 30_000, outstandingFils: 30_000 })
+    expect(await c.owner.call(paymentsApi.deposits)).toEqual([])
+  })
+})
