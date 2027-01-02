@@ -145,6 +145,8 @@ export const TillSettings = z.object({
   terminal: z.enum(['manual', 'connected']),
   /** Money back on one bill above this needs a manager. 0 sets no limit. */
   refundLimitFils: Fils.default(50_000),
+  /** Money given back onto a gift card that has run out is good for this many months from that day. */
+  refundedCardMonths: z.int().min(6).max(120).default(12),
   /** A pay-out from the drawer above this needs a manager. 0 sets no limit. */
   payOutLimitFils: Fils.default(20_000),
   /** None: only dirhams are taken. */
@@ -660,6 +662,8 @@ export const RefundResult = z.object({
   code: z.string().nullable(),
   /** The payment company did not answer: somebody has to check. */
   inDoubt: z.boolean(),
+  /** A card that had run out and can be spent again, and until when. */
+  cardReopened: z.object({ codeEnd: z.string(), until: IsoDate }).nullable().default(null),
 })
 export type RefundResult = z.infer<typeof RefundResult>
 

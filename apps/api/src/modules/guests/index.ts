@@ -47,9 +47,12 @@ export {
   holdValue,
   issue,
   listValue,
+  reopenValue,
+  returnable,
   spend,
   takeBackGiftCard,
 } from './application/value.ts'
+export { expiryDay } from './domain/loyalty.ts'
 
 export const guestsModule: AppModule = {
   name: 'guests',

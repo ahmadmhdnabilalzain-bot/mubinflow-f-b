@@ -94,6 +94,16 @@ function Till({ settings }: { settings: TillSettings }) {
           value={form.payOutLimitFils}
           onChange={(value) => setForm({ ...form, payOutLimitFils: value ?? 0 })}
         />
+        <TextField
+          label={t('till_settings.card_months')}
+          hint={t('till_settings.card_months_hint')}
+          inputMode="numeric"
+          dir="ltr"
+          value={String(form.refundedCardMonths)}
+          onChange={(e) =>
+            setForm({ ...form, refundedCardMonths: Number(e.target.value.replace(/\D/g, '')) })
+          }
+        />
         <SelectField
           label={t('settings.terminal')}
           value={form.terminal}
