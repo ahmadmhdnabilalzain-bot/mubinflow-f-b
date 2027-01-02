@@ -774,6 +774,24 @@ describe('a known guest', () => {
     expect(line?.options.map((o) => o.name)).toContain('No onion')
   })
 
+  it('sees their points once the phone is proven, where the venue gives any', async () => {
+    const { id } = await company.owner.call(guestsApi.create, {
+      body: { name: 'Layla Hassan', phones: ['0501234567'], language: 'en', tags: [], avoids: [] },
+    })
+    const guest = await phone()
+    await prove(guest)
+    expect((await state(guest)).known?.card).toBeNull()
+    await company.owner.call(guestsApi.saveReward, {
+      params: { id: crypto.randomUUID() },
+      body: { name: 'Dessert', paysWith: 'points', cost: 100, gives: 'amount', amountFils: 2_000 },
+    })
+    await company.owner.call(guestsApi.adjustLoyalty, {
+      params: { id },
+      body: { amount: 40, reason: 'Opening' },
+    })
+    expect((await state(guest)).known?.card).toMatchObject({ points: 40 })
+  })
+
   it('cannot be guessed, and nobody can be flooded with messages', async () => {
     const guest = await phone()
     const { testCode = '' } = await guest.call(api.phoneCode, {

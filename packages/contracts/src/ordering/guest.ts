@@ -305,6 +305,16 @@ export const GuestState = z.object({
       usual: GuestUsual.nullable(),
       /** Other dishes they have had more than once. */
       liked: z.array(Id),
+      /** Their loyalty card, where the venue runs points or stamps. */
+      card: z
+        .object({
+          points: z.int(),
+          pointsValueFils: z.int(),
+          stamps: z.array(
+            z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+          ),
+        })
+        .nullable(),
     })
     .nullable(),
   canKnow: z.boolean(),
