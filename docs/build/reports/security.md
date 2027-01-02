@@ -29,7 +29,7 @@ npx vitest run  Test Files  89 passed (89)
 pnpm build      ✓ built in 761ms
 ```
 
-On the commit before the last two merges, which changed only `docs/HANDOVER.md`:
+On 0ad90a1, the commit before the last merge, which changed only `docs/HANDOVER.md`:
 
 ```
 pnpm e2e        78 passed (4.9m)
