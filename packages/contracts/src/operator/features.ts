@@ -301,6 +301,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['print/queue-code', 'reservations'],
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
+  ['contests', 'reports'],
   ['settings/alerts', 'reports'],
   ['guests', 'guests'],
   ['find-guest', 'guests'],

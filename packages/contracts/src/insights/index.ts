@@ -519,7 +519,129 @@ export const Answer = z.object({
 })
 export type Answer = z.infer<typeof Answer>
 
+export const CameraSettings = z.object({
+  /** One line for each camera. The address holds [start], [end], [start_unix], [end_unix], [date] or [time]. */
+  cameras: z
+    .array(z.object({ name: z.string().trim().min(1).max(40), pattern: z.string().trim().min(8).max(500) }))
+    .max(12),
+  minutesBefore: z.int().min(0).max(30),
+  minutesAfter: z.int().min(0).max(30),
+})
+export type CameraSettings = z.infer<typeof CameraSettings>
+
+export const CameraEvent = z.object({
+  about: z.enum(['void', 'refund', 'drawer', 'difference']),
+  ref: Id,
+  /** For a drawer opening or a cash difference, which the till's screens name themselves. */
+  branchId: Id.optional(),
+  at: IsoDateTime.optional(),
+})
+export type CameraEvent = z.infer<typeof CameraEvent>
+
+export const ContestInput = z.object({
+  name: z.string().trim().min(2).max(80),
+  prize: z.string().trim().min(2).max(120),
+  /** sales: money sold without VAT. dishes: portions of the chosen dishes. Alcohol counts in neither. */
+  metric: z.enum(['sales', 'dishes']),
+  itemIds: z.array(Id).max(100).default([]),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+})
+export type ContestInput = z.input<typeof ContestInput>
+
+const Place = z.object({ place: z.int(), name: z.string(), nameAr: z.string().nullable() })
+const contestFields = {
+  id: Id,
+  name: z.string(),
+  prize: z.string(),
+  metric: z.enum(['sales', 'dishes']),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+  state: z.enum(['coming', 'running', 'over']),
+}
+export const Contest = z.object({
+  ...contestFields,
+  itemIds: z.array(Id),
+  standings: z.array(Place.extend({ userId: Id, score: z.number() })),
+})
+export type Contest = z.infer<typeof Contest>
+export const MyContest = z.object({
+  ...contestFields,
+  mine: z.object({ place: z.int(), score: z.number() }).nullable(),
+  /** Null: a colleague's money, which only the manager sees. */
+  places: z.array(Place.extend({ score: z.number().nullable() })),
+})
+export type MyContest = z.infer<typeof MyContest>
+
 export const insightsApi = {
+  contests: endpoint({
+    method: 'GET',
+    path: '/insights/contests',
+    summary: 'The staff contests of this branch and their standings',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    response: z.array(Contest),
+  }),
+  saveContest: endpoint({
+    method: 'PUT',
+    path: '/insights/contests/:id',
+    summary: 'Start or change a staff contest',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    params: IdParams,
+    body: ContestInput,
+    response: Ok,
+  }),
+  removeContest: endpoint({
+    method: 'DELETE',
+    path: '/insights/contests/:id',
+    summary: 'Remove a staff contest',
+    access: 'insights.manage_contests',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  myContests: endpoint({
+    method: 'GET',
+    path: '/insights/my-contests',
+    summary: 'The contests I am in, and my place',
+    access: 'session',
+    scope: 'branch',
+    response: z.array(MyContest),
+  }),
+  cameraSettings: endpoint({
+    method: 'GET',
+    path: '/insights/cameras',
+    summary: 'The camera addresses of this branch',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    response: CameraSettings,
+  }),
+  saveCameraSettings: endpoint({
+    method: 'PUT',
+    path: '/insights/cameras',
+    summary: 'Write the camera addresses of this branch',
+    access: 'identity.manage_company',
+    scope: 'branch',
+    body: CameraSettings,
+    response: Ok,
+  }),
+  camerasHere: endpoint({
+    method: 'GET',
+    path: '/insights/cameras/count',
+    summary: 'Whether this branch has cameras to open',
+    access: 'insights.cameras',
+    scope: 'branch',
+    response: z.object({ count: z.int() }),
+  }),
+  openCameras: endpoint({
+    method: 'POST',
+    path: '/insights/cameras/open',
+    summary: 'Links into the cameras at the minute of an event, written in the log',
+    access: 'insights.cameras',
+    body: CameraEvent,
+    response: z.object({ links: z.array(z.object({ name: z.string(), url: z.string() })) }),
+  }),
   schedules: endpoint({
     method: 'GET',
     path: '/insights/schedules',
