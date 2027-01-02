@@ -114,6 +114,7 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
     'forecast',
     'dishes',
     'prep',
+    'what_if',
     'summaries',
   ]) {
     await page.goto(`/reports/${kind}`)

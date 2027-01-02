@@ -8,12 +8,13 @@ import { ForecastView } from './forecast-view.tsx'
 import { PrepView } from './prep-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
+import { WhatIfView } from './what-if-view.tsx'
 
 const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
   money: ['methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['forecast', 'dishes', 'prep', 'summaries'],
+  ahead: ['forecast', 'dishes', 'prep', 'what_if', 'summaries'],
 } as const
 
 const PROFIT = ['profit_dishes', 'profit_channels']
@@ -26,7 +27,8 @@ export function ReportsPage() {
   const navigate = useNavigate()
   const { can, me } = useSession()
   const hidden = (key: string) =>
-    (PROFIT.includes(key) && !can('stock.view_cost')) || (key === 'branches' && me.branches.length < 2)
+    ([...PROFIT, 'what_if'].includes(key) && !can('stock.view_cost')) ||
+    (key === 'branches' && me.branches.length < 2)
   const known = (GROUPS.ahead as readonly string[]).includes(report) || isReport(report)
   const current = known && !hidden(report) ? report : 'days'
   return (
@@ -50,6 +52,8 @@ export function ReportsPage() {
         <DemandView />
       ) : current === 'prep' ? (
         <PrepView />
+      ) : current === 'what_if' ? (
+        <WhatIfView />
       ) : current === 'summaries' ? (
         <SummariesView />
       ) : (

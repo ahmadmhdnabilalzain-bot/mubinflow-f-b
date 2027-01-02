@@ -12,6 +12,7 @@ import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
 import { summaries } from '../application/summary.ts'
 import { heartbeat } from '../application/watch.ts'
+import { whatIf } from '../application/what-if.ts'
 
 const ok = { ok: true as const }
 
@@ -21,6 +22,7 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))
+  implement(insightsApi.whatIf, (ctx, { query }) => whatIf(ctx, query))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)
     return summaries(

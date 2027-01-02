@@ -3,6 +3,7 @@ import {
   floorApi,
   insightsApi,
   paymentsApi,
+  purchasingApi,
   reservationsApi,
   stockApi,
 } from '@mubinflow/contracts'
@@ -12,6 +13,7 @@ import { seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
 
 const id = () => crypto.randomUUID()
+const supplier = crypto.randomUUID()
 const NEXT_FRIDAY = '2027-01-29'
 
 let t: TestApp
@@ -139,6 +141,52 @@ describe('dishes to expect', () => {
     ])
     expect(plan.bookedGuests).toBe(dishes.bookedGuests)
     expect(plan.staff?.peakGuests).toBeGreaterThan(0)
+  })
+
+  it('works out what a dearer ingredient, a smaller portion or a new price would do', async () => {
+    t.clock.set('2027-01-30T10:00:00Z')
+    const whatIf = (query: object) => co.owner.call(insightsApi.whatIf, { query })
+    const now = await whatIf({})
+    // Five Fridays are not a week of trading.
+    expect(now).toMatchObject({ tradingDays: 4, enough: false, needed: 7, total: { changeFils: 0 } })
+    const pizza = now.dishes[0]
+    expect(pizza).toMatchObject({ id: menu.items.margherita })
+    const flour = now.ingredients.find((i) => i.name === 'Pizza flour')
+    // Never bought: no cost is made up for it.
+    expect(pizza).toMatchObject({ incomplete: true, costFils: 0 })
+    await co.owner.call(purchasingApi.saveSupplier, {
+      params: { id: supplier },
+      body: { name: 'Gulf Foods' },
+    })
+    await co.owner.call(purchasingApi.postBill, {
+      body: {
+        supplierId: supplier,
+        number: 'F-1',
+        date: '2027-01-30',
+        receiveNow: true,
+        lines: [
+          {
+            account: 'stock',
+            description: 'Flour',
+            ingredientId: flour?.id as string,
+            qty: 10_000_000,
+            netFils: 4_000,
+            vatFils: 0,
+          },
+        ],
+      },
+    })
+    await t.drainEvents()
+    // 250 g at 4 dirhams the kilogram is 100 fils a pizza.
+    const dearer = await whatIf({ ingredientId: flour?.id, ingredientBp: 5_000 })
+    expect(dearer.dishes[0]).toMatchObject({ costFils: 100, costIfFils: 150 })
+    expect(dearer.total.changeFils).toBe(-50 * ((pizza?.qty ?? 0) / 1_000))
+    const smaller = await whatIf({ portionId: menu.items.margherita, portionBp: -2_000 })
+    expect(smaller.dishes[0]).toMatchObject({ costIfFils: 80 })
+    const raised = await whatIf({ priceBp: 1_000 })
+    expect(raised.total.changeFils).toBe(Math.round(raised.total.salesFils * 0.1))
+    // Looking changes nothing.
+    expect((await whatIf({})).dishes[0]).toMatchObject({ costFils: 100, costIfFils: 100 })
   })
 
   it('is not shown to a waiter', async () => {

@@ -282,6 +282,62 @@ export const PrepPlan = z.object({
 })
 export type PrepPlan = z.infer<typeof PrepPlan>
 
+/** A change in basis points: 1000 is ten percent up, -1000 ten percent down. */
+const ChangeBp = z.coerce.number().int().min(-9_000).max(30_000)
+
+/** Each change is a thing and how much. A price change without a dish is for all of them. */
+export const MarginWhatIfQuery = z.object({
+  branchId: Id.optional(),
+  /** A supplier's price for one ingredient. */
+  ingredientId: Id.optional(),
+  ingredientBp: ChangeBp.optional(),
+  /** How much goes into one dish. */
+  portionId: Id.optional(),
+  portionBp: ChangeBp.optional(),
+  /** What guests pay. */
+  priceId: Id.optional(),
+  priceBp: ChangeBp.optional(),
+})
+
+const Choice = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
+
+export const WhatIfResult = z.object({
+  /** The past days the quantities are taken from. */
+  days: z.int(),
+  tradingDays: z.int(),
+  /** False when too few days traded to stand for a month. */
+  enough: z.boolean(),
+  needed: z.int(),
+  ingredients: z.array(Choice),
+  /** Dishes that sold and have a recipe: those the figures can be worked out for. */
+  dishes: z.array(
+    Choice.extend({
+      /** Milli portions sold in the days. */
+      qty: z.int(),
+      /** One portion without VAT, what it sold for on average, and what it cost. */
+      priceFils: z.int(),
+      priceIfFils: z.int(),
+      costFils: z.int(),
+      costIfFils: z.int(),
+      marginBp: z.int(),
+      marginIfBp: z.int(),
+      /** What the change is worth over the days, if as many are sold. */
+      changeFils: z.int(),
+      incomplete: z.boolean(),
+    }),
+  ),
+  total: z.object({
+    salesFils: z.int(),
+    salesIfFils: z.int(),
+    costFils: z.int(),
+    costIfFils: z.int(),
+    changeFils: z.int(),
+  }),
+  /** Dishes that sold but have no recipe, so they are left out. */
+  withoutRecipe: z.int(),
+})
+export type WhatIfResult = z.infer<typeof WhatIfResult>
+
 export const insightsApi = {
   schedules: endpoint({
     method: 'GET',
@@ -354,6 +410,14 @@ export const insightsApi = {
     access: 'insights.view',
     query: BranchQuery.extend({ date: z.iso.date().optional() }),
     response: PrepPlan,
+  }),
+  whatIf: endpoint({
+    method: 'GET',
+    path: '/insights/what-if',
+    summary: 'What a change of supplier price, portion or menu price would do to margin and profit',
+    access: 'stock.view_cost',
+    query: MarginWhatIfQuery,
+    response: WhatIfResult,
   }),
   summaries: endpoint({
     method: 'GET',
