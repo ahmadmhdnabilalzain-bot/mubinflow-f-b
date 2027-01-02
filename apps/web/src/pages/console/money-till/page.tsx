@@ -69,6 +69,18 @@ function Till({ settings }: { settings: TillSettings }) {
           value={form.explainAboveFils}
           onChange={(value) => setForm({ ...form, explainAboveFils: value ?? 0 })}
         />
+        <MoneyField
+          label={t('settings.refund_limit')}
+          hint={t('settings.limit_hint')}
+          value={form.refundLimitFils}
+          onChange={(value) => setForm({ ...form, refundLimitFils: value ?? 0 })}
+        />
+        <MoneyField
+          label={t('settings.payout_limit')}
+          hint={t('settings.limit_hint')}
+          value={form.payOutLimitFils}
+          onChange={(value) => setForm({ ...form, payOutLimitFils: value ?? 0 })}
+        />
         <SelectField
           label={t('settings.terminal')}
           value={form.terminal}

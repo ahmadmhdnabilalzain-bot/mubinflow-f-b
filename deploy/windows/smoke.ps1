@@ -35,6 +35,10 @@ foreach ($kind in 'backup', 'restore_test') {
 }
 if ((Get-ScheduledTask MubinFlow).Principal.UserId -notmatch 'NETWORK SERVICE|S-1-5-20') { throw 'The service runs as the wrong account' }
 
+$env:PGPASSWORD = ((Get-Content (Join-Path $data 'settings.env')) -match '^MF_ADMIN_PASSWORD=') -replace '^MF_ADMIN_PASSWORD=', ''
+$provider = & (Join-Path $app 'pgsql\bin\psql.exe') -h 127.0.0.1 -p 5433 -U mubinflow -d mubinflow -tAc 'select datlocprovider from pg_database where datname = current_database()'
+if ($provider -ne 'i') { throw "The database does not sort with ICU: $provider" }
+
 # Again, as an update would: the records stay.
 Install
 Wait-Healthy | Out-Null

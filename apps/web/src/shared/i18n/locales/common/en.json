@@ -126,5 +126,7 @@
   "errors.sign_in_needed": "Sign in as yourself first.",
   "errors.address_refused": "This web address is not allowed.",
   "errors.test_sender_off": "The practice sender is not available on a live system.",
-  "branch_paused": "This branch is paused: nothing new can be sold. Open bills can still be paid."
+  "branch_paused": "This branch is paused: nothing new can be sold. Open bills can still be paid.",
+  "errors.name_taken": "Somebody here already has this name. Add a family name or an initial.",
+  "errors.pin_taken": "Choose another PIN."
 }

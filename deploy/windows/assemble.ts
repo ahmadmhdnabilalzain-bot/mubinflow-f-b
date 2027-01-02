@@ -76,6 +76,8 @@ const PARTS = [
   'packages/uae-rules',
   'scripts/load-env.ts',
   'deploy/box',
+  'apps/bridge/package.json',
+  'apps/bridge/src',
 ]
 
 const leftOut = (file: string) =>

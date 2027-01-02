@@ -1,4 +1,6 @@
 {
+  "paper.drive_thru": "DRIVE-THRU",
+  "paper.curbside": "CURBSIDE",
   "paper.allergy_told": "ALLERGY TOLD",
   "paper.due": "Wanted at",
   "paper.new_order": "NEW ORDER",

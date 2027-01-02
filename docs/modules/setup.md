@@ -12,6 +12,7 @@ one (`/setup/old-till`) and practise mode (`/pos/practice`).
 | Sample menu | Per venue type, no alcohol or shisha without the licence. Saved as a draft through the menu import. Publishing confirms the allergens listed on the screen. Thrown away as a whole. |
 | Imports | Menu with sizes, choices and extras, suppliers, ingredients with opening stock, recipes, guests, gift cards, points, staff with their staff files and pay. Checking runs the same code and rolls it back. Each row stands alone, except a dish's recipe: all its rows or none. |
 | Undo | `setup.import_change` keeps what was made or changed. What was used since (stock moved, card spent, points spent, guest visited, recipe edited) stays and is named. |
+| Adding people | The guide and the staff import refuse a name or PIN somebody else has (`assertTellApart`), because approvals go by PIN. The People page does not yet. |
 | Go live | Refused while something needed is missing or somebody is practising. |
 
 ## Practise mode (lives in `ordering`)
@@ -22,6 +23,9 @@ one (`/setup/old-till`) and practise mode (`/pos/practice`).
 - **Once the venue sells** (it went live, or an invoice exists) practise mode is a way to sell and keep the cash, so:
   it lasts 2 hours, the owner is told when it starts (who, where, until when) and again when it ends (how many
   practice orders, for how much), and a practice bill says PRACTICE large across it, with no tax number and no QR.
+- A screen that practises touches no real money or value: card and pass sales, deposits, shifts, the drawer,
+  refunds and paying a real bill are refused, with the banner's "End" beside it.
+- When a shift ends, its orders leave the tables and the kitchen, paid or not.
 - Table QR, shop, kiosk and delivery apps never practise. Nightlife and the segment packs are look-only
   (`lookOnlyWhilePractising`), except weigh-and-sell, which only makes an order.
 - An order opened during it is marked `practice` for good. **It is stopped at these places and nowhere else:** `announce()`
