@@ -43,6 +43,7 @@ export const ledgerModule: AppModule = {
     on('sync.rows_arrived', 'ledger.account_charges_arrived', (ctx, { table, ids }) =>
       chargesArrived(ctx, table, ids),
     ),
+    on('nightlife.debt_written_off', 'ledger.bad_debt', h.onBadDebt),
     on('guests.credit_changed', 'ledger.opening_credit', h.onOpeningCredit),
   ],
   schedules: [

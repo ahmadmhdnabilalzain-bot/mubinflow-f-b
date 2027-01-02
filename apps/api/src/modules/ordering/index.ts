@@ -25,7 +25,6 @@ export {
   checkForPayment,
   type PaymentOptions,
   type PaymentResult,
-  settleShort,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
 export { lateTickets, openOrders } from './application/export.ts'
@@ -38,6 +37,7 @@ export {
   shopLink,
 } from './application/guest/chat-order.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export { carryIdCheck } from './application/id-check.ts'
 export {
   listStations,
   type PrintedLine,
@@ -45,6 +45,8 @@ export {
   ticketIdsOfLines,
   ticketsForPrint,
 } from './application/kitchen.ts'
+export { removeLine } from './application/lines.ts'
+
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceStatus } from './application/practice.ts'
 export { addLines, repeatAndSend } from './application/send.ts'

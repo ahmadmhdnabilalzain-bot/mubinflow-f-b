@@ -645,5 +645,6 @@
   "accounts.copy_failed": "تعذّر نسخ النص.",
   "memo.depreciation_back": "{name}: عكس إهلاك",
   "memo.asset_credited": "{name}: إشعار دائن من المورد",
-  "assets.status_returned": "أُعيدت للمورد"
+  "assets.status_returned": "أُعيدت للمورد",
+  "memo.bad_debt": "شطب فاتورة غير مدفوعة"
 }

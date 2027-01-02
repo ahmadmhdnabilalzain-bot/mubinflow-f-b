@@ -639,5 +639,6 @@
   "accounts.copy_failed": "The text could not be copied.",
   "memo.depreciation_back": "{name}: wear booked back",
   "memo.asset_credited": "{name}: credited by the supplier",
-  "assets.status_returned": "Returned"
+  "assets.status_returned": "Returned",
+  "memo.bad_debt": "Unpaid bill written off"
 }

@@ -33,6 +33,10 @@ export async function onCreditNote(ctx: Ctx, note: EventPayload<'tax.credit_note
   await postDraft(ctx, rules.creditNoteDraft(note, brandOf))
 }
 
+export async function onBadDebt(ctx: Ctx, debt: EventPayload<'nightlife.debt_written_off'>) {
+  await postDraft(ctx, rules.badDebtDraft(debt))
+}
+
 export async function onSaleCost(ctx: Ctx, cost: EventPayload<'stock.sale_costed'>) {
   const brandOf = await brands(
     ctx,
