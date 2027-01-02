@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { type FairLine, type FairPerson, fairShares, sharersOf } from './fair-split.ts'
+import {
+  type FairLine,
+  type FairPerson,
+  fairShares,
+  removePerson,
+  sharersOf,
+  toggleSharer,
+} from './fair-split.ts'
 
 const person = (id: string, over: Partial<FairPerson> = {}): FairPerson => ({
   id,
@@ -88,5 +95,25 @@ describe('a fair split', () => {
 
   it('needs somebody who pays', () => {
     expect(() => fairShares({ lines: [], people: [person('a', { child: true })], totalFils: 0 })).toThrow()
+  })
+})
+
+describe('changing who had what', () => {
+  const dish = line('mezze', 6_000)
+  const plan = { people: table, sharing: {} as Record<string, string[]> }
+
+  it('takes a person off a dish, and gives it back to all when nobody is left', () => {
+    const one = toggleSharer(plan, dish, 'omar')
+    expect(one.sharing).toEqual({ mezze: ['sara'] })
+    expect(toggleSharer(one, dish, 'sara').sharing).toEqual({})
+    expect(toggleSharer(one, dish, 'omar').sharing).toEqual({ mezze: ['sara', 'omar'] })
+  })
+
+  it('removes a person from the table and their lines, but never the last who pays', () => {
+    const named = toggleSharer(plan, dish, 'omar')
+    const without = removePerson(named, 'sara')
+    expect(without.people.map((p) => p.id)).toEqual(['omar', 'lina'])
+    expect(without.sharing).toEqual({})
+    expect(removePerson(without, 'omar')).toBe(without)
   })
 })

@@ -8,6 +8,7 @@ const files = {
   bill: () => import('./bill.tsx'),
   checkout: () => import('./checkout.tsx'),
   item: () => import('./item-sheet.tsx'),
+  fair: () => import('./fair-sheet.tsx'),
 }
 
 /** A line that drops is asked again: a screen that failed once would stay broken until the page was loaded anew. */
@@ -34,6 +35,7 @@ export const Bill = later(async () => (await files.bill()).Bill)
 export const Pay = later(async () => (await files.bill()).Pay)
 export const Cart = later(async () => (await files.checkout()).Cart)
 export const ItemSheet = later(async () => (await files.item()).ItemSheet)
+export const FairSheet = later(async () => (await files.fair()).FairSheet)
 
 export const fetchScreens = () => {
   for (const load of Object.values(files)) patiently<unknown>(load)

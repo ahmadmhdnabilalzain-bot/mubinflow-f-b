@@ -86,3 +86,38 @@ export function fairShares(input: {
     dueFils: dueOf.get(p.id) ?? 0,
   }))
 }
+
+export interface FairPlanShape<P extends FairPerson> {
+  people: P[]
+  sharing: Record<string, string[]>
+}
+
+/**
+ * Says that a person had a line, or did not. Taking the last one off puts the line back to the rule for it, so that a
+ * dish is never left to nobody.
+ */
+export function toggleSharer<P extends FairPerson>(
+  plan: FairPlanShape<P>,
+  line: FairLine,
+  personId: string,
+): FairPlanShape<P> {
+  const now = sharersOf(line, plan.people, plan.sharing[line.id])
+  const next = now.includes(personId) ? now.filter((id) => id !== personId) : [...now, personId]
+  const { [line.id]: _before, ...others } = plan.sharing
+  return { ...plan, sharing: next.length ? { ...others, [line.id]: next } : others }
+}
+
+/** Takes a person off the table, and off every line. The last adult stays: somebody has to pay. */
+export function removePerson<P extends FairPerson>(
+  plan: FairPlanShape<P>,
+  personId: string,
+): FairPlanShape<P> {
+  const people = plan.people.filter((p) => p.id !== personId)
+  if (!people.some((p) => !p.child)) return plan
+  const sharing = Object.fromEntries(
+    Object.entries(plan.sharing)
+      .map(([line, ids]) => [line, ids.filter((id) => id !== personId)] as const)
+      .filter(([, ids]) => ids.length > 0),
+  )
+  return { people, sharing }
+}

@@ -3,6 +3,8 @@ import type {
   guestOrderingApi as Api,
   BodyInput,
   Endpoint,
+  FairPlan,
+  FairSplit,
   PayLinkPage,
   phoneOrderApi as Phone,
   ResponseOf,
@@ -87,6 +89,8 @@ export const api = {
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
   kioskBill: () => get<Out<'kioskBill'>>('/guest/kiosk/bill'),
   kioskCard: () => post<Out<'kioskCard'>>('/guest/kiosk/card'),
+  fairSplit: () => get<FairSplit>('/guest/bill-split'),
+  saveFairSplit: async (plan: FairPlan) => (await request<FairSplit>('PUT', '/guest/bill-split', plan)).data,
   menu: (brand: string | null) =>
     request<Out<'menu'>>('GET', `/guest/menu${brand ? `?brand=${encodeURIComponent(brand)}` : ''}`),
   state: () => request<Out<'state'>>('GET', '/guest/state'),

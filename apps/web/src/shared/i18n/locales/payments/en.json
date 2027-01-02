@@ -819,5 +819,16 @@
   "treat.days": "Days a treat can be used",
   "treat.link": "The page to share",
   "treat.saved": "Saved",
-  "errors.not_sold_here": "This is not sold here. Refresh the page and choose again."
+  "errors.not_sold_here": "This is not sold here. Refresh the page and choose again.",
+  "fair.open": "Split fairly",
+  "fair.title": "Fair split",
+  "fair.person": "Person {number}",
+  "fair.remove": "Remove",
+  "fair.drinks": "Drinks alcohol",
+  "fair.child": "Child",
+  "fair.paid": "Paid {amount}",
+  "fair.take": "Take {amount}",
+  "fair.add": "Add a person",
+  "fair.confirm": "This is the table",
+  "fair.who_had": "Who had what?"
 }

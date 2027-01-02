@@ -968,5 +968,7 @@
   "errors.surplus_unpaid": "Pay for what you already chose first.",
   "audit.surplus_offered": "Offered a leftover",
   "audit.surplus_closed": "Withdrew a leftover offer",
-  "audit.surplus_switched": "Switched leftovers on or off"
+  "audit.surplus_switched": "Switched leftovers on or off",
+  "errors.split_changed": "The split was changed. Look at it once more.",
+  "errors.share_paid": "This share is already paid."
 }
