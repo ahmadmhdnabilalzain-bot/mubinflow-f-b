@@ -60,12 +60,14 @@ export function platformRoutes(api: FastifyInstance, services: Services): void {
 
   api.get('/files/:id', async (request, reply) => {
     const { id } = FileParams.parse(request.params)
-    const { w, crop } = z
+    const asked = z
       .object({
         w: z.coerce.number().int().min(16).max(4000).optional(),
         crop: z.enum(['square', 'wide', 'app']).optional(),
       })
-      .parse(request.query)
+      .safeParse(request.query)
+    if (!asked.success) throw invalid('invalid_input', 'This size or shape does not exist')
+    const { w, crop } = asked.data
     const file = await withSystem(services.db, (tx) =>
       tx
         .selectFrom('platform.file')
