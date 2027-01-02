@@ -109,7 +109,7 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2">
-      <section aria-label={t('door.inside')} className="grid gap-3">
+      <section aria-label={t('door.inside')} className="grid content-start gap-3">
         <div className="rounded-card border border-line bg-surface p-4" role="status">
           <p className="font-medium">{localName(night)}</p>
           <p className="flex items-baseline gap-2">

@@ -354,5 +354,9 @@
   "errors.serve_outside_hours": "خارج الساعات المرخصة",
   "errors.serve_dry_day": "لا يُقدَّم اليوم",
   "errors.serve_not_in_delivery": "لا يُقدَّم خارج المنشأة",
-  "errors.check_changed": "قُسمت الفاتورة مجدداً. راجعها مرة أخرى"
+  "errors.check_changed": "قُسمت الفاتورة مجدداً. راجعها مرة أخرى",
+  "settings.add_item": "أضف هذا الصنف إلى القائمة",
+  "events.status": "الحالة",
+  "events.tab_nights": "الليالي",
+  "errors.credit_for_drinks": "رصيد الدخول للمشروبات فقط"
 }

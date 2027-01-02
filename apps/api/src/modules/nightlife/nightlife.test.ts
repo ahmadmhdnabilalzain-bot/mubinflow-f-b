@@ -200,6 +200,38 @@ describe('the door', () => {
     expect(order.openFils).toBe(0)
   })
 
+  it('keeps entry credit to drinks', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const first = await admit(c.company, id, { people: 1, wristband: 'F1' })
+    const bill = await orderOf(c.company, first.checkId as string)
+    await payByCard(c.owner, bill.id, first.checkId as string)
+    await t.drainEvents()
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'F1' } })
+    await c.owner.call(orderingApi.addLines, {
+      params: { id: tab.orderId },
+      body: {
+        lines: [
+          {
+            menuItemId: c.menu.items.margherita,
+            qty: 1_000,
+            options: [{ optionId: c.menu.options.Regular ?? '' }],
+          },
+        ],
+        send: true,
+      },
+    })
+    const spend = () =>
+      c.owner.call(nightlifeApi.useCredit, { params: { id: tab.orderId }, body: { wristband: 'F1' } })
+    await expect(spend()).rejects.toMatchObject({ code: 'credit_for_drinks' })
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    // AED 55 of drink, AED 60 of credit: the drink is paid, the pizza is not, AED 5 stays on the wristband.
+    expect(await spend()).toEqual({ usedFils: 5_500, leftFils: 500 })
+  })
+
   it('sells entry tickets that get in only once paid', async () => {
     const c = await club()
     const planned = await c.owner.call(nightlifeApi.createEvent, { body: eventBody({ ticketed: true }) })
@@ -229,6 +261,14 @@ describe('the door', () => {
     await t.drainEvents()
     const inside = await admit(c.company, id, { entryId: ticket.id, people: 2, wristband: 'T1' })
     expect(inside).toMatchObject({ checkId: null, creditFils: 12_000 })
+
+    // A ticket nobody paid for takes its bill with it when it is cancelled.
+    const second = await c.owner.call(nightlifeApi.addEntry, {
+      params: { id },
+      body: { kind: 'ticket', name: 'Changed mind', plusOnes: 0 },
+    })
+    await c.owner.call(nightlifeApi.cancelEntry, { params: { id: second.id } })
+    expect((await c.owner.call(nightlifeApi.doorBoard)).unpaid).toEqual([])
   })
 })
 
@@ -343,6 +383,23 @@ describe('bar tabs', () => {
     const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
     expect(order).toMatchObject({ status: 'closed', paidFils: 30_000, openFils: 0 })
     expect(order.totals.totalFils).toBe(30_000)
+    expect(await c.owner.call(nightlifeApi.tabs)).toEqual([])
+  })
+
+  it('forgets a walk-out that is paid after all', async () => {
+    const c = await club()
+    const id = await openNight(c)
+    const tab = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Came back' } })
+    await c.owner.call(nightlifeApi.addDrink, {
+      params: { id: tab.id },
+      body: { menuItemId: c.menu.items.mojito },
+    })
+    await c.owner.call(nightlifeApi.walkOut, { params: { id: tab.id }, body: {} })
+    expect((await c.owner.call(nightlifeApi.report, { params: { id } })).walkoutFils).toBe(5_500)
+    const order = await c.owner.call(orderingApi.order, { params: { id: tab.orderId } })
+    await payByCard(c.owner, tab.orderId, order.checks[0]?.id as string)
+    await t.drainEvents()
+    expect((await c.owner.call(nightlifeApi.report, { params: { id } })).walkoutFils).toBe(0)
     expect(await c.owner.call(nightlifeApi.tabs)).toEqual([])
   })
 

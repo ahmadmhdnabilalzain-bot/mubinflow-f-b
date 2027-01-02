@@ -33,7 +33,7 @@ export default function NightsPage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { key: 'nights', label: t('nav.night'), content: <Nights /> },
+          { key: 'nights', label: t('events.tab_nights'), content: <Nights /> },
           { key: 'promoters', label: t('promoters.title'), content: <Promoters /> },
         ]}
       />
@@ -90,7 +90,7 @@ function Nights() {
                   { key: 'date', header: t('events.date'), cell: (e) => format.date(e.date) },
                   {
                     key: 'status',
-                    header: t('events.published'),
+                    header: t('events.status'),
                     cell: (e) => <Badge tone={STATUS_TONE[e.status]}>{t(`events.${e.status}`)}</Badge>,
                   },
                   {

@@ -354,5 +354,9 @@
   "errors.serve_outside_hours": "Outside the licensed hours",
   "errors.serve_dry_day": "Not served today",
   "errors.serve_not_in_delivery": "Not outside the premises",
-  "errors.check_changed": "The bill was split again. Look at it once more"
+  "errors.check_changed": "The bill was split again. Look at it once more",
+  "settings.add_item": "Add such a dish to the menu",
+  "events.status": "Status",
+  "events.tab_nights": "Nights",
+  "errors.credit_for_drinks": "Entry credit is for drinks"
 }

@@ -278,7 +278,6 @@ export const WalkOutInput = z.object({
 
 export const ShishaStart = z.object({
   label: Name,
-  orderId: Id.nullish(),
   flavour: Name,
   seats: z.int().min(1).max(30),
   /** Everyone smoking was seen to be 18 or older. */
@@ -517,6 +516,7 @@ export const nightlifeApi = {
     summary: 'Take a guest off the list',
     access: 'nightlife.door',
     ...branch,
+    approval: true,
     params: IdParams,
     response: Ok,
   }),

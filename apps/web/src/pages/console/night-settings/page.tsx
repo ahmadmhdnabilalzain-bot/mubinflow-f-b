@@ -93,7 +93,7 @@ function Form({ view }: { view: NightSettingsView }) {
           {menu.data && priced.length === 0 && (
             <div>
               <LinkButton variant="secondary" to="/menu/items">
-                {t('settings.no_item')}
+                {t('settings.add_item')}
               </LinkButton>
             </div>
           )}

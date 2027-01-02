@@ -206,6 +206,7 @@ function OpenTab({ tab }: { tab: Tab }) {
   const repeat = useAction(nightlifeApi.repeatRound, act)
   const release = useAction(nightlifeApi.releaseHold, act)
   const open = tab.status === 'open'
+  const toPay = order.data?.checks.find((c) => c.status === 'open')
   const lines = (order.data?.lines ?? []).filter((l) => l.state === 'sent' || l.state === 'draft')
   const params = { id: tab.id }
 
@@ -231,7 +232,7 @@ function OpenTab({ tab }: { tab: Tab }) {
                 {t('bar.move')}
               </Button>
               <Button size="lg" variant="secondary" onClick={() => setAsk('hold')}>
-                {t('bar.top_up')}
+                {tab.holdState === 'held' ? t('bar.top_up') : t('bar.card')}
               </Button>
               {tab.holdState === 'held' && (
                 <Button size="lg" variant="secondary" onClick={() => release.mutate({ params }, failed)}>
@@ -244,8 +245,8 @@ function OpenTab({ tab }: { tab: Tab }) {
               <LinkButton size="lg" variant="secondary" to={`/pos/order/${tab.orderId}`}>
                 {t('bar.order')}
               </LinkButton>
-              {order.data?.checks[0] && can('payments.take') && (
-                <LinkButton size="lg" to={`/pos/pay/${order.data.checks[0].id}`}>
+              {toPay && can('payments.take') && (
+                <LinkButton size="lg" to={`/pos/pay/${toPay.id}`}>
                   {t('bar.pay')}
                 </LinkButton>
               )}
@@ -258,11 +259,8 @@ function OpenTab({ tab }: { tab: Tab }) {
           )}
           {tab.status === 'walked_out' && (
             <>
-              {order.data?.checks.find((c) => c.status === 'open') && can('payments.take') && (
-                <LinkButton
-                  size="lg"
-                  to={`/pos/pay/${order.data.checks.find((c) => c.status === 'open')?.id}`}
-                >
+              {toPay && can('payments.take') && (
+                <LinkButton size="lg" to={`/pos/pay/${toPay.id}`}>
                   {t('bar.pay')}
                 </LinkButton>
               )}
@@ -404,7 +402,7 @@ function Hold({ tab, onClose }: { tab: Tab; onClose: () => void }) {
     <Dialog
       open
       onClose={onClose}
-      title={t('bar.top_up')}
+      title={tab.holdState === 'held' ? t('bar.top_up') : t('bar.card')}
       footer={
         <Button
           size="lg"

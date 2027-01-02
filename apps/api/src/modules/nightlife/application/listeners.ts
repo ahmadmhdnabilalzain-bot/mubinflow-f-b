@@ -1,4 +1,3 @@
-import type { EventPayload } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
@@ -30,19 +29,30 @@ export async function noteDocument(
     .execute()
 }
 
-export async function notePaid(ctx: Ctx, payload: EventPayload<'ordering.check_closed'>): Promise<void> {
-  const paid = await ctx.tx
-    .updateTable('nightlife.doorBill')
-    .set({ paidAt: ctx.now.toISOString() })
-    .where('checkId', '=', payload.checkId)
+/** A cover or ticket bill is paid once every part of it is, or is gone when the bill was cancelled. */
+async function noteDoorBill(ctx: Ctx, orderId: string, paid: boolean): Promise<void> {
+  const bill = await ctx.tx
+    .selectFrom('nightlife.doorBill')
+    .select(['id', 'eventId'])
+    .where('orderId', '=', orderId)
     .where('paidAt', 'is', null)
-    .returning('eventId')
     .executeTakeFirst()
-  if (paid) await ctx.live('nightlife', { id: paid.eventId })
+  if (!bill) return
+  if (paid) {
+    await ctx.tx
+      .updateTable('nightlife.doorBill')
+      .set({ paidAt: ctx.now.toISOString() })
+      .where('id', '=', bill.id)
+      .execute()
+  } else {
+    await ctx.tx.deleteFrom('nightlife.doorBill').where('id', '=', bill.id).execute()
+  }
+  await ctx.live('nightlife', { id: bill.eventId })
 }
 
 /** The party left: their tab is done with, the card is let go and the table booking is over. */
-export async function noteOrderOver(ctx: Ctx, orderId: string): Promise<void> {
+export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): Promise<void> {
+  await noteDoorBill(ctx, orderId, paid)
   const tab = await ctx.tx
     .selectFrom('nightlife.tab')
     .select(['id', 'status'])
@@ -51,7 +61,12 @@ export async function noteOrderOver(ctx: Ctx, orderId: string): Promise<void> {
     .executeTakeFirst()
   if (tab) {
     await releaseTabHold(ctx, tab.id)
-    await ctx.tx.updateTable('nightlife.tab').set({ status: 'closed' }).where('id', '=', tab.id).execute()
+    await ctx.tx
+      .updateTable('nightlife.tab')
+      // A walk-out that was paid after all is no longer a loss.
+      .set({ status: 'closed', ...(paid ? { walkoutFils: 0 } : {}) })
+      .where('id', '=', tab.id)
+      .execute()
     await ctx.live('nightlife')
   }
   const booking = await ctx.tx

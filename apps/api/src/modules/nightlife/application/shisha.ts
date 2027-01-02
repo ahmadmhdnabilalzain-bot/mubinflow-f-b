@@ -81,7 +81,6 @@ export async function startShisha(ctx: Ctx, input: z.output<typeof ShishaStart>)
       companyId: ctx.companyId,
       branchId: ctx.branch,
       label: input.label,
-      orderId: input.orderId ?? null,
       flavour: input.flavour,
       seats: input.seats,
       startedAt: ctx.now.toISOString(),

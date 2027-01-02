@@ -3,7 +3,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { addIdCheck } from '../../compliance/index.ts'
-import { addDiscount, orderView } from '../../ordering/index.ts'
+import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
 import { movementsOf, viewEvents } from './events.ts'
 import { type EventRow, eventRow, openBill, openCheckOf, tonight, tradingDay } from './shared.ts'
@@ -129,6 +129,7 @@ export async function addEntry(
   return { id, checkId }
 }
 
+/** Somebody comes off the list. A ticket nobody paid for takes its bill with it. */
 export async function cancelEntry(ctx: Ctx, id: string): Promise<void> {
   const entry = await ctx.tx
     .updateTable('nightlife.listEntry')
@@ -138,6 +139,17 @@ export async function cancelEntry(ctx: Ctx, id: string): Promise<void> {
     .returning(['eventId', 'name'])
     .executeTakeFirst()
   if (!entry) throw notFound('Guest')
+  const unpaid = await ctx.tx
+    .selectFrom('nightlife.doorBill')
+    .select(['id', 'orderId'])
+    .where('entryId', '=', id)
+    .where('kind', '=', 'ticket')
+    .where('paidAt', 'is', null)
+    .executeTakeFirst()
+  if (unpaid) {
+    await cancelOrder(ctx, unpaid.orderId, { reason: 'Ticket cancelled', made: false })
+    await ctx.tx.deleteFrom('nightlife.doorBill').where('id', '=', unpaid.id).execute()
+  }
   await ctx.audit('nightlife.unlisted', {
     entity: 'event',
     entityId: entry.eventId,
@@ -339,6 +351,15 @@ export async function refuse(
   },
 ): Promise<void> {
   await openNight(ctx, eventId)
+  if (input.entryId) {
+    const known = await ctx.tx
+      .selectFrom('nightlife.listEntry')
+      .select('id')
+      .where('id', '=', input.entryId)
+      .where('eventId', '=', eventId)
+      .executeTakeFirst()
+    if (!known) throw notFound('Guest')
+  }
   await ctx.tx
     .insertInto('nightlife.refusal')
     .values({
@@ -441,7 +462,14 @@ export async function useCredit(ctx: Ctx, orderId: string, wristband: string) {
   if (before && before.kind !== 'amount') {
     throw conflict('discount_in_the_way', 'Remove the discount on the whole order first')
   }
-  const used = Math.min(leftFils, view.openFils)
+  // The credit is for drinks: food and anything else on the bill is paid as usual.
+  const drinks = view.lines
+    .filter(
+      (l) => (l.state === 'sent' || l.state === 'draft') && (l.type === 'drink' || l.type === 'alcohol'),
+    )
+    .reduce((sum, l) => sum + l.amountFils, 0)
+  const used = Math.min(leftFils, view.openFils, drinks - (before?.value ?? 0))
+  if (used <= 0) throw conflict('credit_for_drinks', 'Entry credit is for drinks')
   await addDiscount(
     ctx,
     orderId,
