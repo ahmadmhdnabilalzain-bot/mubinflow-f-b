@@ -21,7 +21,15 @@ export {
 } from './application/loyalty.ts'
 export { findOrCreateGuest } from './application/profiles.ts'
 export { lookupGuests } from './application/queries.ts'
-export { balance, giveBack, issue, listValue, spend } from './application/value.ts'
+export {
+  balance,
+  cancelValue,
+  codeForSale,
+  giveBack,
+  issue,
+  listValue,
+  spend,
+} from './application/value.ts'
 
 export const guestsModule: AppModule = {
   name: 'guests',

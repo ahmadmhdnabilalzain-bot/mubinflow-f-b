@@ -269,6 +269,43 @@ export const AttemptResult = z.object({
   invoiceId: Id.nullable(),
 })
 
+/** Money for something used later: a gift card, or credit put on a guest's account. */
+export const SellValueInput = z.object({
+  /** Made by the till, once for each sale: sent again, no money is taken and the same code is shown. */
+  paymentId: Id,
+  kind: z.enum(['gift_card', 'store_credit']),
+  /** What is paid, which is also what is on it. */
+  amountFils: Fils.min(100),
+  method: z.enum(['cash', 'card', 'bank_transfer']),
+  guestId: Id.nullish(),
+  label: Note.nullish(),
+  expiresOn: IsoDate.nullish(),
+  /** Card slip number or transfer reference. */
+  detail: Note.nullish(),
+})
+export type SellValueInput = z.input<typeof SellValueInput>
+
+export const SoldValue = z.object({
+  paymentId: Id,
+  accountId: Id,
+  /** Shown to whoever bought it. It is not stored. */
+  code: z.string(),
+})
+
+export const ValueSale = z.object({
+  paymentId: Id,
+  takenAt: IsoDateTime,
+  method: PaymentMethod,
+  amountFils: z.int(),
+  /** What is still on it and can be given back. */
+  leftFils: z.int(),
+  kind: z.enum(['gift_card', 'store_credit']),
+  codeEnd: z.string(),
+  guestName: z.string().nullable(),
+  by: z.string().nullable(),
+})
+export type ValueSale = z.infer<typeof ValueSale>
+
 export const Denomination = z.object({
   fils: z.int().min(1).max(100_000),
   count: z.int().min(0).max(100_000),
@@ -563,6 +600,36 @@ export const paymentsApi = {
     method: 'POST',
     path: '/payments/deposits/:id/refund',
     summary: 'Give a deposit back',
+    access: 'payments.refund',
+    scope: 'branch',
+    approval: true,
+    params: IdParams,
+    body: z.object({ refundId: Id, reason: Reason, cardDone: z.boolean().default(false) }),
+    response: Ok,
+  }),
+  sellValue: endpoint({
+    method: 'POST',
+    path: '/payments/value-sales',
+    summary: 'Sell a gift card or put paid credit on a guest. The code is shown to the buyer',
+    access: 'payments.take',
+    scope: 'branch',
+    approval: true,
+    secret: true,
+    body: SellValueInput,
+    response: SoldValue,
+  }),
+  valueSales: endpoint({
+    method: 'GET',
+    path: '/payments/value-sales',
+    summary: 'Gift cards and credit sold here lately',
+    access: 'payments.take',
+    scope: 'branch',
+    response: z.array(ValueSale),
+  }),
+  refundValue: endpoint({
+    method: 'POST',
+    path: '/payments/value-sales/:id/refund',
+    summary: 'Give back the money for what is still on a sold card',
     access: 'payments.refund',
     scope: 'branch',
     approval: true,

@@ -106,6 +106,24 @@ test('a table pays in parts, a card in doubt is settled, and money goes back', a
   await expect(page.getByText('Everything on this invoice was given back.')).toBeVisible()
 })
 
+test('a cashier sells a gift card into the shift and the code opens it', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos/shift')
+  await page.getByLabel('Cash in the drawer to start with').fill('200')
+  await button(page, 'Open shift').click()
+  await expect(page.getByRole('heading', { name: /Shift 1/ })).toBeVisible()
+
+  await page.goto('/pos/till')
+  await page.getByRole('link', { name: 'Gift cards' }).click()
+  await page.getByLabel('Amount').fill('150')
+  await page.getByRole('button', { name: /^Take AED\s150\.00$/ }).click()
+  const dialog = page.getByRole('dialog')
+  const code = (await dialog.getByTestId('code').innerText()).trim()
+  expect(code).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('list', { name: 'Sold lately' })).toContainText(/150\.00\sleft/)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`till screens are accessible and fit a phone (${lang})`, async ({ page }) => {
     const { company, menu, tables } = await venue(page)
@@ -140,6 +158,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/pos/doubts',
       '/pos/sales',
       '/pos/deposits',
+      '/pos/gift-cards',
       '/money/payments',
       '/money/shifts',
       '/money/payouts',

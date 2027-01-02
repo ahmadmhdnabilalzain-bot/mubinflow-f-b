@@ -461,6 +461,31 @@ export function pointsDraft(
   }
 }
 
+/**
+ * Gift cards, passes and credit that change without money moving: given away, run out or corrected. Selling,
+ * spending and refunding are booked with the money (see paymentDraft), so they give nothing here.
+ */
+export function creditChangeDraft(
+  change: EventPayload<'guests.credit_changed'>,
+  eventId: string,
+  date: string,
+): Draft | null {
+  // Balances brought over from another system are booked as opening balances, not here.
+  if (change.opening || change.valueFils === 0) return null
+  const given = change.reason === 'issue' && change.given === true
+  const writtenOff = change.reason === 'expire' || change.reason === 'adjust'
+  if (!given && !writtenOff) return null
+  const owed = change.kind === 'store_credit' ? 'store_credit' : 'gift_cards'
+  return {
+    sourceType: 'stored_value',
+    sourceKey: eventId,
+    date,
+    memoKey: given ? 'credit_given' : 'credit_written_off',
+    memo: {},
+    lines: [debit(given ? 'given_away' : 'other_income', change.valueFils), credit(owed, change.valueFils)],
+  }
+}
+
 /** Adds up lines of the same account and drops empty ones. */
 export function tidy(lines: readonly DraftLine[]): DraftLine[] {
   const merged = new Map<string, DraftLine>()

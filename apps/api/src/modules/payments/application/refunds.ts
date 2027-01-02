@@ -2,7 +2,7 @@ import type { PaymentMethod, RefundPreview, RefundResult, RefundView } from '@mu
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { balance, giveBack, issue } from '../../guests/index.ts'
+import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
 import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import { accountOf, gatewayFor } from './account.ts'
@@ -191,13 +191,17 @@ async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | n
     return null
   }
   const account = await balance(ctx, { accountId: source.valueAccountId })
-  const { code } = await issue(ctx, {
-    kind: source.method as 'gift_card' | 'store_credit',
-    amount: whole,
-    paidFils: whole,
-    guestId: account.guestId,
-    reason,
-  })
+  const { code } = await issue(
+    ctx,
+    {
+      kind: source.method as 'gift_card' | 'store_credit',
+      amount: whole,
+      paidFils: whole,
+      guestId: account.guestId,
+      reason,
+    },
+    { origin: 'refund' },
+  )
   return code
 }
 
@@ -365,6 +369,29 @@ export async function refundDeposit(
   const [source] = await sourcesWhere(ctx, { paymentId: depositId })
   if (!deposit || !source || source.purpose !== 'deposit') throw notFound('Deposit')
   const amountFils = Math.min(deposit.leftFils, source.leftFils)
+  if (amountFils <= 0) throw conflict('nothing_left', 'Nothing is left to give back')
+  await give(ctx, [{ source, amountFils, tipFils: 0 }], {
+    requestId: input.refundId,
+    reason: input.reason,
+    creditNoteId: null,
+    cardDone: input.cardDone,
+  })
+}
+
+/** A gift card or credit sale undone: what is still on it comes off, and that money goes back the way it came. */
+export async function refundValue(
+  ctx: Ctx,
+  paymentId: string,
+  input: { refundId: string; reason: string; cardDone: boolean },
+): Promise<void> {
+  await ctx.lock(`payments.value_sale:${paymentId}`)
+  if (await done(ctx, input.refundId)) return
+  const [source] = await sourcesWhere(ctx, { paymentId })
+  if (!source || (source.purpose !== 'gift_card' && source.purpose !== 'store_credit')) {
+    throw notFound('Payment')
+  }
+  const { valueFils } = await cancelValue(ctx, { accountId: source.referenceId, sourceId: input.refundId })
+  const amountFils = Math.min(valueFils, source.leftFils)
   if (amountFils <= 0) throw conflict('nothing_left', 'Nothing is left to give back')
   await give(ctx, [{ source, amountFils, tipFils: 0 }], {
     requestId: input.refundId,

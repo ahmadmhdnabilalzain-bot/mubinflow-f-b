@@ -9,7 +9,7 @@ import { attemptViews, cancelOnline, countDoubts, resolve } from '../application
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
 import { printed, receipt, sales } from '../application/receipts.ts'
-import { refund, refundDeposit, refundPreview, refundView } from '../application/refunds.ts'
+import { refund, refundDeposit, refundPreview, refundValue, refundView } from '../application/refunds.ts'
 import { dayReport, listShifts, shiftReport } from '../application/reports.ts'
 import { addReward, removeReward } from '../application/rewards.ts'
 import { saveTillSettings, tillSettings } from '../application/settings.ts'
@@ -22,6 +22,7 @@ import {
   summaryOf,
   useDrawer,
 } from '../application/shift.ts'
+import { sellValue, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(implement: Implement): void {
   const api = paymentsApi
@@ -85,6 +86,12 @@ export function paymentsRoutes(implement: Implement): void {
     return ok
   })
 
+  implement(api.sellValue, (ctx, { body }) => sellValue(ctx, body))
+  implement(api.valueSales, (ctx) => valueSales(ctx))
+  implement(api.refundValue, async (ctx, { params, body }) => {
+    await refundValue(ctx, params.id, body)
+    return ok
+  })
   implement(api.openShift, (ctx, { body }) => openShift(ctx, body))
   implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes))
   implement(api.closeShift, (ctx, { params, body }) => closeShift(ctx, params.id, body))

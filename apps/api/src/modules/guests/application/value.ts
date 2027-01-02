@@ -31,7 +31,17 @@ interface Account {
 async function addValue(
   ctx: Ctx,
   account: Account,
-  entry: { kind: Reason; amount: number; valueFils: number; sourceKey: string; reason?: string | null },
+  {
+    given,
+    ...entry
+  }: {
+    kind: Reason
+    amount: number
+    valueFils: number
+    sourceKey: string
+    reason?: string | null
+    given?: boolean
+  },
 ): Promise<void> {
   await ctx.tx
     .insertInto('guests.valueEntry')
@@ -50,6 +60,7 @@ async function addValue(
     kind: account.kind,
     reason: entry.kind,
     valueFils: entry.valueFils,
+    ...(given ? { given } : {}),
   })
   await ctx.live('guests', { branchId: null })
 }
@@ -80,8 +91,34 @@ async function lockedAccount(ctx: Ctx, by: { code: string } | { accountId: strin
   return row as Account
 }
 
+/**
+ * How the card came to be. given: nobody paid, a cost of the business. sold: money was taken at the till, and the
+ * payment books it. refund: money going back onto a new card, booked by the refund.
+ */
+export type ValueOrigin = 'given' | 'sold' | 'refund'
+
+/** 16 symbols out of a secret number, the same every time for the same text. */
+const codeFrom = (digest: string) =>
+  (digest.replace(/[^0-9a-f]/gi, '').match(/.{2}/g) ?? [])
+    .slice(0, 16)
+    .map((byte) => ALPHABET[Number.parseInt(byte, 16) % ALPHABET.length])
+    .join('')
+    .replace(/(.{4})(?=.)/g, '$1-')
+
+/**
+ * The code of the card that one payment bought. A till that lost the answer asks again and gets the same code,
+ * though it is stored nowhere. Only a server with the company's key can work it out.
+ */
+export const codeForSale = async (ctx: Ctx, paymentId: string): Promise<string> =>
+  codeFrom(await ctx.keyedHash(`guests.sale:${paymentId}`))
+
 /** Creates a gift card, pass or store credit. The code is returned once and never stored readable. */
-export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; code: string }> {
+export async function issue(
+  ctx: Ctx,
+  input: IssueValue,
+  from: { origin?: ValueOrigin; code?: string } = {},
+): Promise<{ id: string; code: string }> {
+  const origin = from.origin ?? 'given'
   const value = IssueValue.parse(input)
   const guestId = value.guestId ? (await requireGuest(ctx, value.guestId)).id : null
   if (value.kind === 'store_credit' && !guestId)
@@ -95,7 +132,7 @@ export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; 
   const paidFils = value.paidFils ?? (value.kind === 'gift_card' ? value.amount : 0)
   // A pass is owed as what was paid for it; money cards as their face value.
   const owed = value.kind === 'pass' ? paidFils : value.amount
-  const code = newCode()
+  const code = from.code ?? newCode()
   const account: Account = {
     id: ctx.newId(),
     kind: value.kind,
@@ -122,6 +159,7 @@ export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; 
     valueFils: owed,
     sourceKey: `issue:${account.id}`,
     reason: value.reason ?? null,
+    given: origin === 'given',
   })
   await ctx.audit('guests.value_issued', {
     entity: 'value_account',
@@ -129,6 +167,33 @@ export async function issue(ctx: Ctx, input: IssueValue): Promise<{ id: string; 
     details: { kind: value.kind, amount: value.amount, reason: value.reason ?? null },
   })
   return { id: account.id, code }
+}
+
+/**
+ * Empties a card whose sale is being undone and says what was still owed on it. The money going back books it.
+ * sourceId is the refund: the same one again changes nothing.
+ */
+export async function cancelValue(
+  ctx: Ctx,
+  input: { accountId: string; sourceId: string },
+): Promise<{ valueFils: number }> {
+  const account = await lockedAccount(ctx, { accountId: input.accountId })
+  const sourceKey = `cancel:${input.sourceId}:${account.id}`
+  const done = await ctx.tx
+    .selectFrom('guests.valueEntry')
+    .select('valueFils')
+    .where('sourceKey', '=', sourceKey)
+    .executeTakeFirst()
+  if (done) return { valueFils: -done.valueFils }
+  const left = await totals(ctx, account.id)
+  if (left.balance <= 0) return { valueFils: 0 }
+  await addValue(ctx, account, {
+    kind: 'refund',
+    amount: -left.balance,
+    valueFils: -left.owedFils,
+    sourceKey,
+  })
+  return { valueFils: left.owedFils }
 }
 
 export async function balance(ctx: Ctx, by: { code: string } | { accountId: string }) {
@@ -250,7 +315,8 @@ export async function expireValue(ctx: Ctx): Promise<void> {
       kind: 'expire',
       amount: -left.balance,
       valueFils: -left.owedFils,
-      sourceKey: `expire:${id}`,
+      // With the day: money put back on a card that had run out is written off again.
+      sourceKey: `expire:${id}:${localDate(ctx.now)}`,
     })
   }
 }

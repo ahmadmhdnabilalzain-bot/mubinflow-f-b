@@ -130,7 +130,6 @@ function Issue({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<(typeof KINDS)[number]>('gift_card')
   const [fils, setFils] = useState<number | null>(null)
   const [uses, setUses] = useState('10')
-  const [paid, setPaid] = useState<number | null>(null)
   const [items, setItems] = useState<string[]>([])
   const [guest, setGuest] = useState<{ id: string; name: string } | null>(null)
   const [label, setLabel] = useState('')
@@ -172,7 +171,6 @@ function Issue({ onClose }: { onClose: () => void }) {
                 body: {
                   kind,
                   amount,
-                  paidFils: kind === 'pass' ? paid : null,
                   menuItemIds: kind === 'pass' ? items : [],
                   guestId: guest?.id ?? null,
                   label: label || null,
@@ -202,7 +200,6 @@ function Issue({ onClose }: { onClose: () => void }) {
               value={uses}
               onChange={(e) => setUses(e.target.value.replace(/\D/g, ''))}
             />
-            <MoneyField label={t('credit.paid')} value={paid} onChange={setPaid} />
             <ItemChoice label={t('credit.items')} value={items} onChange={setItems} />
           </>
         ) : (
