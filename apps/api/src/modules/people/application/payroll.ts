@@ -82,13 +82,18 @@ const minutesIn = (worked: readonly WorkedDay[], month: string) =>
     .flatMap((w) => w.segments)
     .reduce((sum, [from, to]) => sum + to - from, 0)
 
-function minutesByBranch(
-  worked: readonly { branchId: string; day: string; workedMinutes: number }[],
-  month: string,
-): Record<string, number> {
+/** A person's day as far as sharing a branch's money needs it. */
+interface BranchDay {
+  staffId: string
+  day: string
+  byBranch: Record<string, number>
+}
+
+function minutesByBranch(worked: readonly BranchDay[], month: string): Record<string, number> {
   const out: Record<string, number> = {}
   for (const w of worked) {
-    if (w.day.startsWith(month)) out[w.branchId] = (out[w.branchId] ?? 0) + w.workedMinutes
+    if (!w.day.startsWith(month)) continue
+    for (const [branch, minutes] of Object.entries(w.byBranch)) out[branch] = (out[branch] ?? 0) + minutes
   }
   return out
 }
@@ -153,7 +158,7 @@ export async function monthFacts(ctx: Ctx, month: string, settings: PayrollSetti
   }
   const work = [...byStaffDay.values()].map((list) => {
     const first = list[0] as (typeof list)[number]
-    return { staffId: first.staffId, branchId: first.branchId, day: first.day, ...workOfDay(first.day, list) }
+    return { staffId: first.staffId, day: first.day, ...workOfDay(first.day, list) }
   })
   const leave = await approvedLeave(ctx)
   const pay = await rates(ctx)
@@ -196,7 +201,7 @@ export function branchPool(
   branch: string,
   month: string,
   staff: readonly StaffRow[],
-  work: readonly { staffId: string; branchId: string; day: string; workedMinutes: number }[],
+  work: readonly BranchDay[],
   settings: PayrollSettings,
   late: ReadonlyMap<string, Record<string, number>> = new Map(),
 ) {
@@ -213,8 +218,8 @@ export function branchPool(
     minutes: Math.max(
       0,
       work
-        .filter((w) => w.staffId === s.id && w.branchId === branch && w.day.startsWith(month))
-        .reduce((sum, w) => sum + w.workedMinutes, 0) + (late.get(s.id)?.[branch] ?? 0),
+        .filter((w) => w.staffId === s.id && w.day.startsWith(month))
+        .reduce((sum, w) => sum + (w.byBranch[branch] ?? 0), 0) + (late.get(s.id)?.[branch] ?? 0),
     ),
   }))
   return { collected, charge, tipPool, sharers }
@@ -225,7 +230,7 @@ async function pools(
   ctx: Ctx,
   month: string,
   staff: StaffRow[],
-  work: { staffId: string; branchId: string; day: string; workedMinutes: number }[],
+  work: readonly BranchDay[],
   settings: PayrollSettings,
   /** Per person and branch: hours of a locked month that arrived late and count here. */
   late: ReadonlyMap<string, Record<string, number>>,
