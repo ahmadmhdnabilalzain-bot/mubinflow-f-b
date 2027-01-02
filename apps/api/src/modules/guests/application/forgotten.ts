@@ -17,7 +17,7 @@ export async function remember(
       what,
       intoId,
     })
-    .onConflict((c) => c.columns(['companyId', 'guestId', 'what']).doNothing())
+    .onConflict((c) => c.doNothing())
     .returning('id')
     .executeTakeFirst()
   return added !== undefined

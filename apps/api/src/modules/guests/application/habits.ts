@@ -172,7 +172,7 @@ export async function recordInvoice(ctx: Ctx, invoice: InvoiceDocument): Promise
       lines: json(lines),
       terms: json(terms),
     })
-    .onConflict((c) => c.columns(['companyId', 'invoiceId']).doNothing())
+    .onConflict((c) => c.doNothing())
     .execute()
   await settleInvoice(ctx, invoice.id)
   await recalculate(ctx, guest.id)
@@ -190,7 +190,7 @@ export async function recordCreditNote(ctx: Ctx, note: CreditNoteDocument): Prom
       totalFils: note.totals.totalFils,
       lines: json(note.lines.map((l) => ({ lineId: l.lineId, qty: l.qty }))),
     })
-    .onConflict((c) => c.columns(['companyId', 'creditNoteId']).doNothing())
+    .onConflict((c) => c.doNothing())
     .execute()
   const fact = await ctx.tx
     .selectFrom('guests.invoiceFact')

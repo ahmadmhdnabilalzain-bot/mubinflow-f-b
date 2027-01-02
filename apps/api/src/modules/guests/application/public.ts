@@ -23,7 +23,7 @@ export async function joinLinks(ctx: Ctx) {
         branchId: branch.id,
         code,
       })
-      .onConflict((c) => c.column('branchId').doNothing())
+      .onConflict((c) => c.doNothing())
       .execute()
   }
   const links = await ctx.tx

@@ -123,7 +123,7 @@ export async function addEntry(ctx: Ctx, entry: NewEntry): Promise<boolean> {
       at: ctx.now.toISOString(),
       byName: ctx.actor.kind === 'system' ? null : ctx.actor.name,
     })
-    .onConflict((c) => c.columns(['companyId', 'sourceKey']).doNothing())
+    .onConflict((c) => c.doNothing())
     .returning('id')
     .executeTakeFirst()
   if (!added) return false

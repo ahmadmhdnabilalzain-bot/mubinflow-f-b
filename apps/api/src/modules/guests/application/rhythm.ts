@@ -54,7 +54,7 @@ export async function findMissingRegulars(ctx: Ctx): Promise<number> {
         daysSince: silence.daysSince,
         usualDays: silence.usualDays,
       })
-      .onConflict((c) => c.columns(['companyId', 'guestId', 'lastVisit']).doNothing())
+      .onConflict((c) => c.doNothing())
       .returning('id')
       .executeTakeFirst()
     if (!added) continue
