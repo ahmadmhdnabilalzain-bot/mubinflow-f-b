@@ -538,5 +538,7 @@
   "shisha.zone": "Zone",
   "shisha.zone_used": "{name}: {used} of {seats} seats",
   "settings.zones": "Seat limit per zone (one a line: name, seats)",
-  "settings.zones_hint": "As the permit gives them, for example: Terrace, 12. Leave empty for one limit."
+  "settings.zones_hint": "As the permit gives them, for example: Terrace, 12. Leave empty for one limit.",
+  "audit.performer_added": "Performer recorded",
+  "audit.performer_removed": "Performer removed"
 }

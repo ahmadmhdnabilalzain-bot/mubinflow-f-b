@@ -553,5 +553,7 @@
   "shisha.zone": "المنطقة",
   "shisha.zone_used": "{name}: {used} من {seats} مقعداً",
   "settings.zones": "حد المقاعد لكل منطقة (سطر لكل منطقة: الاسم، العدد)",
-  "settings.zones_hint": "كما وردت في التصريح، مثلاً: الشرفة، 12. اتركه فارغاً لحد واحد."
+  "settings.zones_hint": "كما وردت في التصريح، مثلاً: الشرفة، 12. اتركه فارغاً لحد واحد.",
+  "audit.performer_added": "تم تسجيل فنان",
+  "audit.performer_removed": "تمت إزالة فنان"
 }
