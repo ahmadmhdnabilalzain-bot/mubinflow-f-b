@@ -95,7 +95,12 @@ export interface NewOrder {
  * Opens an order, or returns the one already open on the table: two waiters tapping the same table at the same
  * moment get one order.
  */
-export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: OrderRow; opened: boolean }> {
+export async function openOrder(
+  ctx: Ctx,
+  input: NewOrder,
+  /** continuing: for items that are already being served and move to another table. Never refused. */
+  options: { continuing?: boolean } = {},
+): Promise<{ order: OrderRow; opened: boolean }> {
   await assertInCharge(ctx)
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
@@ -124,6 +129,14 @@ export async function openOrder(ctx: Ctx, input: NewOrder): Promise<{ order: Ord
     }
   }
   const branch = await getBranch(ctx, ctx.branch)
+  // The one place where a new order begins, whoever asks: a waiter, a guest, a night's tab, a delivery app.
+  if (!practice && !options.continuing) {
+    await ctx.services.newOrder?.({
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      closingHour: branch.closingHour,
+    })
+  }
   const day = businessDay(ctx.now, branch.closingHour)
   const id = ctx.newId()
   const now = ctx.now.toISOString()
@@ -343,7 +356,11 @@ export async function moveLines(
       .where('id', '=', orderId)
       .executeTakeFirst()
     if (!source) throw notFound('Order')
-    const target = await openOrder(ctx, { channel: source.channel as Channel, tableIds: [input.toTableId] })
+    const target = await openOrder(
+      ctx,
+      { channel: source.channel as Channel, tableIds: [input.toTableId] },
+      { continuing: true },
+    )
     toId = target.order.id
   }
   if (!toId) throw invalid('target_needed', 'Say where the items go')

@@ -21,6 +21,12 @@ The console of the business that sells the system, and what a Company sees of it
 1. `node apps/api/src/cli.ts operator-owner you@company.ae Name` on the cloud prints a first password. From then on new companies start on a trial. An installation with no seller account never limits anything.
 2. Sign in at `/operator/login`, set up two-step sign-in, then fill in "Our business" and choose the sign-in under "Our books". That makes the seller a Company of its own: its invoices, VAT return and ledger are the product's.
 
+## Resellers
+
+The seller adds a reseller with its first owner (`/operator/resellers`). A reseller is the same console under its own name, limited to the customers it signed up: every customer action goes through one lookup in `application/customers.ts`. It has its own people, price list, support contact and, once it fills in "Our business", its own books: its customers are invoiced from its own company, under its own tax number. Trial length, the price of a pause, messages to everybody and the licence key stay the seller's. Ending a reseller closes its accounts and moves its customers to the seller.
+
+What a reseller owes the seller is not modelled: no wholesale price and no invoice to resellers. A reseller can price or give trials as it likes.
+
 ## What an account allows
 
 Changes apply when a business day starts, never during service, and are announced ahead.
@@ -37,7 +43,9 @@ Changes apply when a business day starts, never during service, and are announce
 
 ## Decisions
 
-- Selling, menu, tables, payments, tax and the company are in every plan. What else a plan includes is in `contracts/src/operator/features.ts`; prices are in `operator.plan`.
+- `contracts/src/operator/features.ts` puts every endpoint and page in one of two lists: a feature, or every plan. `plan-lists.test.ts` fails when a new one is in neither.
+  Every plan: selling, menu, tables, payments, tax, devices, setup, the owner's home and the system's own pages. Start adds stock and food safety; Restaurant adds bookings, guests, phone, staff, reports and buffets; Complete adds accounting, payroll and delivery. Nightlife, delivery, hotel, catering, bakery, café/canteen and groups can be added to any plan, and are charged at the branches of that kind (once if there is none). Prices are in `operator.plan`.
+- A new order is refused in one place, `services.newOrder`, asked by `openOrder`. Every way of selling that opens an order is covered; moving items to a free table is not a new order.
 - A subscription keeps the price agreed. Invoices are in advance. A branch added mid-period is charged from the next one; a change of plan is settled by the day on the next invoice; a closed branch is charged while it still sold since the last one, and opens no new orders.
 - Payment is by transfer, cheque, cash or a link sent by hand, and is recorded by the seller. No card details anywhere.
 - The seller's tables are visible only to work across companies (row-level security). Invoice and note of the charge are written in one transaction.
@@ -51,6 +59,7 @@ Changes apply when a business day starts, never during service, and are announce
 - Closing leaves staff files, supplier contacts, messages of unknown numbers and connection secrets in the database.
 - The export is built in memory: fine for one restaurant's years, not for a large group with many photos.
 - One cloud process is assumed for the status page's figures, as for sync.
-- A server without any cloud is not limited until a licence file is loaded on it.
+- A server without any cloud is not limited until a licence file is loaded on it. Until then every screen says it has no licence; selling never stops for that.
 - No card or online payment of the subscription, no reminder by email.
 - With a plan without guests, the till's guest search says it is not included instead of hiding.
+- Catering events that are invoiced without an order are not stopped on a stopped account.
