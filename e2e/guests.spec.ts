@@ -51,7 +51,11 @@ test('a guest signs up from the table card, rates the visit and the manager answ
   await phone.getByLabel('Mobile number').fill('0501234567')
   await phone.getByRole('checkbox').click()
   await phone.getByRole('button', { name: 'Get my number' }).click()
-  await expect(phone.getByRole('heading', { name: 'Thank you' })).toBeVisible()
+  // Offers only count once the code sent to the number is entered.
+  await expect(phone.getByRole('heading', { name: 'Enter the code' })).toBeVisible()
+  await phone.getByLabel('Six-digit code').fill('000000')
+  await phone.getByRole('button', { name: 'Confirm' }).click()
+  await expect(phone.getByText('This code is not right or has run out.')).toBeVisible()
   // The page never says the number: the till does, once the guest gives their phone number.
   const { items } = await api(page.request, guestsApi.list, { query: {} })
   const number = items.find((g) => g.name === 'Noor')?.regularNumber

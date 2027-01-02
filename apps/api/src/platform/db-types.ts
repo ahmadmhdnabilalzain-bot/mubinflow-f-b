@@ -864,6 +864,23 @@ export interface GuestsJoinLink {
   rowNode: string | null
 }
 
+export interface GuestsJoinRequest {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  channels: string[]
+  language: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsLoyaltyBalance {
   id: string
   companyId: string
@@ -3609,6 +3626,7 @@ export interface DB {
   'guests.health': GuestsHealth
   'guests.invoiceFact': GuestsInvoiceFact
   'guests.joinLink': GuestsJoinLink
+  'guests.joinRequest': GuestsJoinRequest
   'guests.loyaltyBalance': GuestsLoyaltyBalance
   'guests.loyaltyEntry': GuestsLoyaltyEntry
   'guests.phone': GuestsPhone

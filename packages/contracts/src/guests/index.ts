@@ -956,7 +956,25 @@ export const guestsApi = {
       /** Left empty by people, filled in by robots. */
       website: short(100).default(''),
     }),
-    response: Ok,
+    /** confirm: a code was sent, and offers only count once it is entered. It says nothing about the number. */
+    response: Ok.extend({ confirm: z.boolean().optional(), testCode: z.string().optional() }),
+  }),
+  confirmJoin: endpoint({
+    method: 'POST',
+    path: '/guest/join/:code/confirm',
+    summary: 'A guest enters the code sent to their number, and agrees to offers with that',
+    access: 'public',
+    limit: { max: 40, minutes: 60 },
+    secret: true,
+    params: z.object({ code: short(20) }),
+    body: z.object({
+      phone: Phone,
+      code: z
+        .string()
+        .trim()
+        .regex(/^\d{6}$/),
+    }),
+    response: z.object({ confirmed: z.boolean() }),
   }),
   guestFeedback: endpoint({
     method: 'POST',

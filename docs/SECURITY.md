@@ -104,7 +104,8 @@ Decisions for the owner, and work for other packages.
 - Rights held in one Branch are refused for what all Branches share, but some screens still show the button.
 
 **Guests**
-- Joining by a code records marketing consent for a number nobody proved to be theirs. Confirm by message before marketing to it.
+- The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the
+  consent stays asked.
 - The phone number of an online order is not proven unless the guest enters a code. Orders from unproven numbers are limited,
   so a determined stranger can make staff look at made-up orders, and with 60 waiting unanswered nobody unproven can order
   until staff answer. Somebody who knows a regular's number is treated as that regular. A stranger can also block the code
