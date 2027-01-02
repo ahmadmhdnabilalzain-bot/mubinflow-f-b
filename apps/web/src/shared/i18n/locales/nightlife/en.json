@@ -503,6 +503,6 @@
   "terminal.title": "On the card terminal",
   "terminal.take": "Take {amount} (code {code})",
   "terminal.release": "Release {amount} (code {code})",
-  "terminal.done": "I have done it",
+  "terminal.done": "Done on the terminal",
   "bar.close_empty": "Close the empty tab"
 }
