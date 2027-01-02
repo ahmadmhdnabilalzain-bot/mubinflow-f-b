@@ -318,5 +318,7 @@
   "money/partners.body": "Each partner’s share of the profit, taken from the books month by month. Money paid out or put in is booked here, once.",
   "money/partners.first": "Add the first partner and their share",
   "money/my-share.body": "Your own statement as a partner. It shows the profit of the business, your part and what was paid to you.",
-  "money/my-share.first": "Choose a month to read its statement"
+  "money/my-share.first": "Choose a month to read its statement",
+  "lost.body": "What guests left behind, kept with a photo, the place and the time. For something at a table you see who sat there and can ask them from your own WhatsApp. Close the record when it is given back.",
+  "lost.first": "Write down the next thing somebody forgets."
 }

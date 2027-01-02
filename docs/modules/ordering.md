@@ -79,6 +79,10 @@ Off until switched on (Settings, Order rules). A guest who orders ahead of a boo
 - **Guide price in a tourist's currency (E52).** Off until switched on (Guest ordering). US dollars at the official peg (`USD_PEG`, `packages/uae-rules`, from a secondary source); other rates are typed with their source and date and hidden after 31 days. Shown beside the menu price and under a dish; the bill, the buttons and every payment stay in dirhams. No rate service is connected. The till's rates for foreign notes are a different figure (what the venue pays for them) and are not used.
 - **Not happy (E50).** At a table, a quiet button under the bill sends a call of kind `manager`. Only those with `ordering.answer_unhappy` (managers and the owner) are told, see it on Calls and can close it; it also goes to their phone where notices are connected. Off per branch under Settings, Guest ordering. A table code or "staff open first" applies to it as to the bill.
 
+### Lost and found (E54)
+
+`/lost` (Sell group). What was found, a photo, the table or place; the time and the person are noted. For a table, "Who sat there?" lists that business day's orders on it, with name and number from the order, the guest's profile or the booking (needs `guests.find`). "Ask on WhatsApp" opens the staff member's own WhatsApp with the words written and records who asked: the system sends nothing. Closed as given back or got rid of, once. The photo is private (`ordering.take_orders`). A table that was moved or joined is looked up by the tables its order has now. No reminder or disposal deadline.
+
 ### Orders taken on the phone
 
 The incoming-call window and the inbox open an order in the caller's name. Beside the menu, staff set pick-up or delivery, the area (its fee becomes a line), the address (past ones offered) and the time, see the promised time and add the usual with one tap. "Send a pay link" texts a link to `/bill/<token>`; with "cook only once paid" it is a pay-first order. Opening the link starts a short guest session, so that the cloud passes the payment to a venue's own server.

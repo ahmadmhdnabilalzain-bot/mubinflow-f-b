@@ -4427,6 +4427,30 @@ export interface OrderingFairSplit {
   rowNode: string | null
 }
 
+export interface OrderingFoundItem {
+  id: string
+  companyId: string
+  branchId: string
+  what: string
+  foundAt: string
+  businessDay: string
+  foundBy: string
+  tableId: string | null
+  place: string | null
+  photoFileId: string | null
+  status: Generated<'kept' | 'returned' | 'disposed'>
+  askedAt: string | null
+  askedBy: string | null
+  askedOrderId: string | null
+  note: string | null
+  closedAt: string | null
+  closedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingGuestCall {
   id: string
   companyId: string
@@ -8670,6 +8694,7 @@ export interface DB {
   'ordering.dishReturnNote': OrderingDishReturnNote
   'ordering.fairPayment': OrderingFairPayment
   'ordering.fairSplit': OrderingFairSplit
+  'ordering.foundItem': OrderingFoundItem
   'ordering.guestCall': OrderingGuestCall
   'ordering.guestCheck': OrderingGuestCheck
   'ordering.guestOrder': OrderingGuestOrder

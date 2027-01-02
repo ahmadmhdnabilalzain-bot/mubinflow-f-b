@@ -342,3 +342,53 @@ test('a tourist sees a guide price in their own currency, with where the rate is
   await expectGoodPage(arabic.page)
   expect([...guest.errors, ...arabic.errors]).toEqual([])
 })
+
+test('something left behind is written down with a photo, and who sat there is asked', async ({
+  page,
+  browser,
+}) => {
+  const { tables, address } = await venue(page)
+  // A guest orders at the table, so that there is somebody to ask.
+  const guest = await phone(browser)
+  await guest.page.goto(address(tables.T1))
+  await dish(guest.page, 'Latte').click()
+  await dialog(guest.page).getByRole('button', { name: /^Add/ }).click()
+  await guest.page.getByRole('button', { name: /^See your order/ }).click()
+  await dialog(guest.page)
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.page.getByText(/Order \d+ is with the kitchen/)).toBeVisible()
+
+  await page.goto('/lost')
+  await expect(page.getByText('Nothing is being kept')).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Found something' }).click()
+  await page.getByLabel('What is it?').fill('Black wallet')
+  await page.getByLabel('Which table?').selectOption({ label: 'T1' })
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'wallet.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  })
+  await expect(page.getByRole('img', { name: 'Photo taken' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Write it down' }).click()
+  await expect(page.getByRole('img', { name: 'Black wallet' })).toBeVisible()
+  await page.getByRole('button', { name: 'Who sat there?' }).click()
+  await expect(page.getByText('No number is known.')).toBeVisible()
+  await page.setViewportSize(PHONE)
+  await expectGoodPage(page)
+  await page.getByLabel('To whom, or what was done').fill('To the guest')
+  await page.getByRole('button', { name: 'Given back' }).click()
+  await expect(page.getByText('Nothing is being kept')).toBeVisible()
+  await page.getByRole('tab', { name: 'Gone' }).click()
+  await expect(page.getByText(/Given back · To the guest/)).toBeVisible()
+
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'وجدت غرضاً' })).toBeVisible()
+  await expectGoodPage(page)
+})

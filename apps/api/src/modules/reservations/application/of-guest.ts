@@ -55,3 +55,17 @@ export async function forgetUnlinkedBookings(ctx: Ctx, provenPhone: string): Pro
     .where('phone', '=', provenPhone)
     .execute()
 }
+
+/** Who a booking says it was, for something they left at the table. Null once they are forgotten. */
+export async function bookingContact(
+  ctx: Ctx,
+  id: string,
+): Promise<{ name: string; phone: string | null; language: 'en' | 'ar' } | null> {
+  const row = await ctx.tx
+    .selectFrom('reservations.reservation')
+    .select(['name', 'phone', 'language'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (!row || row.name === '—') return null
+  return { name: row.name, phone: row.phone, language: row.language as 'en' | 'ar' }
+}
