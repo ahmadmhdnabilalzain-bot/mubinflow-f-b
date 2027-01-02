@@ -16,6 +16,7 @@ export interface RememberedBooking {
 const DETAILS = 'mf.guest.details'
 const BOOKINGS = 'mf.guest.bookings'
 const KEPT = 20
+const ARRIVAL = 'mf.guest.arrival'
 
 /** Some in-app browsers refuse storage. The page then simply remembers nothing. */
 function read<T>(key: string): T | null {
@@ -41,8 +42,40 @@ export function useGuestDetails(): GuestDetails | null {
 
 export const rememberedBookings = (): RememberedBooking[] => read<RememberedBooking[]>(BOOKINGS) ?? []
 
+interface Arrival {
+  slug: string
+  branchId: string
+  source: string
+}
+
+/** Notes which public page and link the guest came by, until the tab is closed. */
+export function arrivedBy(arrival: Arrival): void {
+  try {
+    sessionStorage.setItem(ARRIVAL, JSON.stringify(arrival))
+  } catch {
+    // Not counted, and nothing else changes.
+  }
+}
+
+/** Counts a booking for the link that brought the guest here. Counting never stands in their way. */
+function countBooked(branchId: string): void {
+  try {
+    const arrival = JSON.parse(sessionStorage.getItem(ARRIVAL) ?? 'null') as Arrival | null
+    if (arrival?.branchId !== branchId) return
+    void fetch(`/api/public-page/${encodeURIComponent(arrival.slug)}/visit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ source: arrival.source, step: 'booked' }),
+      keepalive: true,
+    }).catch(() => undefined)
+  } catch {
+    // Storage refused: not counted.
+  }
+}
+
 /** Call after a booking made in this browser. */
 export function rememberBooking(branchId: string, manageToken: string, details: GuestDetails): void {
+  countBooked(branchId)
   write(DETAILS, { name: details.name, phone: details.phone })
   const others = rememberedBookings().filter((b) => b.manageToken !== manageToken)
   write(BOOKINGS, [{ branchId, manageToken }, ...others].slice(0, KEPT))

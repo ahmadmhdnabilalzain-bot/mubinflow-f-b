@@ -274,3 +274,10 @@ export async function giftWallet(ctx: PublicCtx, branchId: string, id: string): 
     ctx.now,
   )
 }
+
+/** Whether guests can buy a gift card on this branch's page now. */
+export const giftCardsOffered = (ctx: Ctx): Promise<boolean> =>
+  openPage(ctx).then(
+    () => true,
+    () => false,
+  )

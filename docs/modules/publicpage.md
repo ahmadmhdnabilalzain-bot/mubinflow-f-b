@@ -12,6 +12,8 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 - Alcohol and shisha are left off the shop's menu by the server (`ordering/application/guest/menu.ts`).
 
 - A shared link shows the venue's name, words and picture: the server writes them into the page's head (`domain/head.ts`).
+- Waiting list, tickets, gift cards, private events and leftovers show where that module says its own page is open (no switches of the page's own). Booking times are the reservation sittings. Up to six pictures; the venue orders the parts.
+- A booking made after arriving on the page counts as `booked` for that link.
 - On the venue's own web address (Settings, Guest ordering), `/` opens the public page once one is published.
 
 ## Search engines
@@ -36,6 +38,4 @@ One address per branch, `/v/<name>`, for the Instagram page, Google and print. A
 
 - E3: warnings before a code (an unproved number shows nothing).
 - Account: birthday, preferences, addresses, passes and gift cards, e-mail sign-in.
-- Gift cards, tickets, waiting list and event requests on the page; opening hours on it, pictures beyond the cover, order of the parts.
-- `booked` is not counted yet: the booking page has to report it.
 - The sitemap and the structured data use the system's address, the canonical link the venue's own once proved.

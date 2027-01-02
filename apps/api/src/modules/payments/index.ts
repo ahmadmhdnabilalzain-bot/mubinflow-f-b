@@ -46,6 +46,7 @@ export {
   receiveForAccount,
   receivePayment,
 } from './application/from-account.ts'
+export { giftCardsOffered } from './application/gift-online.ts'
 export { checkKeys } from './application/key-check.ts'
 export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
