@@ -58,6 +58,18 @@ export default function BookPage() {
   )
 }
 
+const storedKey = (branchId: string) => `mf.guest.booking:${branchId}`
+
+/**
+ * One key per booking, kept until the venue has answered: sent again after the answer got lost, also from a page
+ * loaded anew, it is the same booking and not a second one.
+ */
+function unansweredKey(branchId: string): string {
+  const key = sessionStorage.getItem(storedKey(branchId)) ?? newId()
+  sessionStorage.setItem(storedKey(branchId), key)
+  return key
+}
+
 function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }) {
   const t = useT('reservations')
   const format = useFormat()
@@ -70,7 +82,7 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
   const [allergies, setAllergies] = useState<Allergen[]>([])
-  const [requestKey] = useState(newId)
+  const [requestKey] = useState(() => unansweredKey(branchId))
   const [problem, setProblem] = useState<string>()
   const book = useAction(reservationsApi.onlineBook, { refreshes: [reservationsApi.onlineTimes] })
   if (book.data) {
@@ -121,7 +133,12 @@ function BookForm({ branchId, venue }: { branchId: string; venue: BookingVenue }
         ? undefined
         : t(wrong === 'time' ? 'check.time' : wrong === 'phone' ? 'check.phone' : 'check.name'),
     )
-    if (body.success) book.mutate({ body: body.data, params: { branchId } })
+    if (body.success) {
+      book.mutate(
+        { body: body.data, params: { branchId } },
+        { onSuccess: () => sessionStorage.removeItem(storedKey(branchId)) },
+      )
+    }
   }
   return (
     <form onSubmit={submit} className="grid gap-5">
