@@ -26,6 +26,13 @@ pnpm build       ✓ built in 1.14s
 pnpm e2e         81 passed (5.6m)
 ```
 
+CI runs only on `main` and on pull requests, so this branch has no check runs. Its other two steps were run here on the same code:
+
+```
+pnpm audit --prod --audit-level high   2 vulnerabilities found: 1 low, 1 moderate (none high, no dependency added)
+bash deploy/test.sh mubinflow:test     ok: updated, and the data is still there / All good
+```
+
 - **Ties to the books:** `apps/api/test/till-to-reports.test.ts` compares the reports with the ledger (sales, card money, ingredient cost) and with the VAT return, to the fils. On the seeded demo (1,616 invoices) sales were 37,438,360 fils in tax and in insights, and ingredient cost 6,045,668 fils in the ledger and in insights.
 - **Two servers:** an evening sold with the line cut gives the same reports in the cloud, and each alert once.
 - **Speed**, `MF_SCALE_LINES=1000000 npx vitest run apps/api/src/modules/insights/scale.test.ts`, on this container:
