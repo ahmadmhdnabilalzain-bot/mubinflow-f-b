@@ -255,6 +255,47 @@ export type Place = z.infer<typeof Place>
 /** Left out, what the room is for stays as it was. */
 export const PlaceInput = z.object({ name: Name, nameAr: OptionalText, keeps: Keeps.optional() })
 
+export const ColdUnit = z.object({
+  equipmentId: Id,
+  name: z.string(),
+  kind: z.enum(['fridge', 'freezer']),
+  tempTenthC: z.int(),
+  limitTenthC: z.int().nullable(),
+  /** The first of the bad readings in a row. */
+  warmSince: IsoDateTime,
+  lastGoodAt: IsoDateTime.nullable(),
+  /** When chilled food is to be thrown away. Null where the law gives no time, as for a freezer. */
+  throwOutAt: IsoDateTime.nullable(),
+  /** The stock place this unit is, when somebody said so. Else the items are all that is stored this way. */
+  placeId: Id.nullable(),
+  /** Most worth saving first. Money only for those who see costs. */
+  items: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: z.enum(['g', 'ml', 'pc']),
+      qty: z.int(),
+      valueFils: z.int().nullable(),
+      expiresOn: IsoDate.nullable(),
+      expired: z.boolean(),
+    }),
+  ),
+  valueFils: z.int().nullable(),
+  readings: z.array(
+    z.object({
+      at: IsoDateTime,
+      tempTenthC: z.int(),
+      ok: z.boolean(),
+      byName: z.string(),
+      correctiveAction: z.string().nullable(),
+    }),
+  ),
+})
+export type ColdUnit = z.infer<typeof ColdUnit>
+export const ColdReport = z.object({ units: z.array(ColdUnit), places: z.array(Place) })
+export type ColdReport = z.infer<typeof ColdReport>
+
 export const LevelInput = z.object({
   reorderQty: Qty.nullable(),
   placeId: Id.nullish(),
@@ -805,6 +846,24 @@ export const stockApi = {
     access: view,
     scope: 'branch',
     response: z.array(Place),
+  }),
+  cold: endpoint({
+    method: 'GET',
+    path: '/stock/cold',
+    summary: 'Fridges and freezers that are too warm: what is inside, what it is worth, what to move first',
+    access: view,
+    scope: 'branch',
+    response: ColdReport,
+  }),
+  setUnitPlace: endpoint({
+    method: 'PUT',
+    path: '/stock/cold/:id',
+    summary: 'Say which storage place a fridge or freezer is',
+    access: 'stock.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ placeId: Id.nullable() }),
+    response: Ok,
   }),
   savePlace: endpoint({
     method: 'PUT',

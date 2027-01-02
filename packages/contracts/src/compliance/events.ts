@@ -12,6 +12,8 @@ const Blocked = z.object({
 
 /** Events this module announces. Names start with "compliance.". */
 export const complianceEvents = {
+  /** A reading of a fridge or freezer was outside its limit. Stock says what is at risk. */
+  'compliance.unit_too_warm': z.object({ equipmentId: Id }),
   /** A supplier batch must not be used in this branch until it is released. */
   'compliance.batch_blocked': Blocked.extend({ reason: z.string() }),
   'compliance.batch_released': Blocked,
