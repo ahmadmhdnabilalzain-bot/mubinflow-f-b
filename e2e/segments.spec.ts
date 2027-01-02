@@ -1,4 +1,4 @@
-import { hotelApi, identityApi, orderingApi, type VenueType } from '@mubinflow/contracts'
+import { hotelApi, identityApi, orderingApi, paymentsApi, type VenueType } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -123,4 +123,35 @@ test('a caterer quotes an inquiry, takes a deposit and gets its invoice', async 
   await goodEverywhere(page, url, { en: 'Wedding', ar: 'Wedding' })
   await page.goto('/catering')
   await expect(page.getByRole('row', { name: /Wedding/ })).toBeVisible()
+})
+
+test('a bakery takes a cake order with a deposit, and sells sweets by weight', async ({ page }) => {
+  const { company, menu } = await venue(page, ['bakery'])
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+  await page.goto('/bakery')
+  await button(page, 'New order').first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name', { exact: true }).fill('Mariam')
+  await dialog.getByLabel('Add an item').selectOption(menu.items.margherita)
+  await dialog.getByLabel('Design and wishes').fill('Gold writing')
+  await dialog.getByLabel('Deposit', { exact: true }).fill('20')
+  await button(page, 'Save order').click()
+  await expect(page.getByText('Order 1 · Mariam')).toBeVisible()
+  await expect(page.getByText('About AED\u00a045.00 · deposit AED\u00a020.00')).toBeVisible()
+  await page.getByRole('tab', { name: 'To make' }).click()
+  await expect(page.getByText('1 × Margherita')).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/pos/weigh')
+  await button(page, /^Steak by weight/).click()
+  await page.getByLabel('Weight in grams').fill('250')
+  await button(page, 'Add').click()
+  await expectGoodPage(page)
+  await button(page, 'Take payment').click()
+  await expect(page).toHaveURL(/\/pos\/pay\//)
+  await expect(page.getByText('80.00').first()).toBeVisible()
+  await goodEverywhere(page, '/bakery', { en: 'Advance orders', ar: 'الطلبات المسبقة' })
 })

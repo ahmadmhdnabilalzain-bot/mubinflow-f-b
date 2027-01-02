@@ -3023,6 +3023,29 @@ export interface ReservationsRules {
   rowNode: string | null
 }
 
+export interface SegmentsCakeOrder {
+  id: string
+  companyId: string
+  branchId: string
+  number: number
+  status: Generated<'ordered' | 'ready' | 'collected' | 'cancelled'>
+  dueDay: string
+  dueTime: string | null
+  name: string
+  phone: string | null
+  lines: Json
+  designNote: string | null
+  photoFileId: string | null
+  depositFils: Generated<number>
+  depositPaymentId: string | null
+  orderId: string | null
+  checkId: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface SegmentsEvent {
   id: string
   companyId: string
@@ -3887,6 +3910,7 @@ export interface DB {
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules
+  'segments.cakeOrder': SegmentsCakeOrder
   'segments.event': SegmentsEvent
   'segments.eventInvoice': SegmentsEventInvoice
   'segments.eventItem': SegmentsEventItem

@@ -7,5 +7,10 @@ export async function onCheckClosed(ctx: Ctx, event: { orderId: string; checkId:
     .set({ paid: true })
     .where('checkId', '=', event.checkId)
     .execute()
+  await ctx.tx
+    .updateTable('segments.cakeOrder')
+    .set({ status: 'collected' })
+    .where('checkId', '=', event.checkId)
+    .execute()
   await ctx.live('segments', { id: event.orderId })
 }

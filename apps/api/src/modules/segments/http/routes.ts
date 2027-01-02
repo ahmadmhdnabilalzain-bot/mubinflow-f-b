@@ -1,5 +1,6 @@
-import { cateringApi, hotelApi } from '@mubinflow/contracts'
+import { bakeryApi, cateringApi, hotelApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import * as bakery from '../application/bakery.ts'
 import * as beach from '../application/beach.ts'
 import * as catering from '../application/catering.ts'
 import * as hotel from '../application/hotel.ts'
@@ -37,4 +38,15 @@ export function segmentsRoutes(implement: Implement): void {
   implement(cateringApi.removeItem, (ctx, { params }) =>
     catering.removePlanItem(ctx, params.eventId, params.id),
   )
+
+  implement(bakeryApi.orders, (ctx, { query }) => bakery.listOrders(ctx, query.which))
+  implement(bakeryApi.takeOrder, (ctx, { params, body }) => bakery.takeCakeOrder(ctx, params.id, body))
+  implement(bakeryApi.setStatus, (ctx, { params, body }) => bakery.setCakeStatus(ctx, params.id, body))
+  implement(bakeryApi.collect, (ctx, { params }) => bakery.collect(ctx, params.id))
+  implement(bakeryApi.production, (ctx, { query }) => bakery.production(ctx, query.day))
+  implement(bakeryApi.weighAndSell, (ctx, { body }) => bakery.weighAndSell(ctx, body))
+  implement(bakeryApi.scale, (ctx) => bakery.readScale(ctx))
+  implement(bakeryApi.saveScale, (ctx, { body }) => bakery.saveScale(ctx, body))
+  implement(bakeryApi.markdown, (ctx) => bakery.readMarkdown(ctx))
+  implement(bakeryApi.saveMarkdown, (ctx, { body }) => bakery.saveMarkdown(ctx, body))
 }
