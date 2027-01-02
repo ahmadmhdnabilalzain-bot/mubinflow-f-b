@@ -10,7 +10,7 @@ import { placeGuestOrder } from '../guest-orders.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
-import { judgeUnproven, openForNumber, vouchedFor } from './unproven.ts'
+import { judgeUnproven, openForNumber, refuseIfManyUnpaid, vouchedFor } from './unproven.ts'
 import {
   assertNotOver,
   blockedBy,
@@ -139,6 +139,7 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   const unproven = !(await vouchedFor(ctx, visit, phone))
   // What is paid first cannot fill the kitchen with made-up orders. Money is the proof, so nothing is held or counted.
   const held = unproven && !payFirst && (await judgeUnproven(ctx, shop)).hold
+  if (unproven && payFirst) await refuseIfManyUnpaid(ctx)
   const hold = shop.acceptFirst || held || (payFirst && unproven)
   const base = { name, phone, dueAt: at, settings: shop, payFirst, unproven: unproven && !payFirst, hold }
   if (kind === 'pickup') return { ...base, address: null, fee: null, minOrderFils: 0 }

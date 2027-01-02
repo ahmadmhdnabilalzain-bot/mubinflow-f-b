@@ -54,6 +54,22 @@ export async function openForNumber(ctx: Ctx, phone: string): Promise<number> {
   return count
 }
 
+/**
+ * Orders waiting for their money. They take countdown portions and places in the kitchen's day until they are given up,
+ * so somebody unproven is turned away once very many wait.
+ */
+export async function refuseIfManyUnpaid(ctx: Ctx): Promise<void> {
+  await ctx.lock(`ordering.shop_orders:${ctx.branch}`)
+  const { count } = await untouched(ctx)
+    .where('o.channel', '=', 'web')
+    .where('o.status', '=', 'open')
+    .where('o.payBy', '>', ctx.now.toISOString())
+    .executeTakeFirstOrThrow()
+  if (count >= LIMITS.unpaidWaiting) {
+    throw conflict('shop_busy', 'We cannot take more orders online just now. Please call us')
+  }
+}
+
 const ago = (ctx: Ctx, hours: number) => new Date(ctx.now.getTime() - hours * 3_600_000).toISOString()
 
 /**
