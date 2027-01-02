@@ -2683,6 +2683,18 @@ export interface LedgerAccrualAnswer {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  branchId: string | null
+  turn: number | null
+}
+
+export interface LedgerAccrualTakenBack {
+  id: string
+  companyId: string
+  answerId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface LedgerAllocation {
@@ -7587,6 +7599,7 @@ export interface DB {
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
   'ledger.accrualAnswer': LedgerAccrualAnswer
+  'ledger.accrualTakenBack': LedgerAccrualTakenBack
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
   'ledger.assetCredit': LedgerAssetCredit
