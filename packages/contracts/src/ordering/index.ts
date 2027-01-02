@@ -200,6 +200,17 @@ export const Check = z.object({
 })
 export type Check = z.infer<typeof Check>
 
+/** Items a device holds for an order and has not sent. Only whose and how many: they stay on that device. */
+export const Unsent = z.object({ holder: Id, by: z.string(), items: z.int(), at: IsoDateTime })
+export type Unsent = z.infer<typeof Unsent>
+
+export const UnsentInput = z.object({
+  /** Made once by each browser, to tell its own note from others'. */
+  holder: Id,
+  items: z.int().min(0).max(999),
+})
+export type UnsentInput = z.infer<typeof UnsentInput>
+
 export const Order = z.object({
   id: Id,
   number: z.int(),
@@ -235,6 +246,8 @@ export const Order = z.object({
   totals: InvoiceTotals,
   paidFils: z.int(),
   openFils: z.int(),
+  /** Baskets not yet sent, on any device. */
+  unsent: z.array(Unsent),
 })
 export type Order = z.infer<typeof Order>
 
@@ -260,6 +273,7 @@ export const OrderSummary = z.object({
   dueAt: IsoDateTime.nullable(),
   totalFils: z.int(),
   payBy: IsoDateTime.nullable(),
+  unsent: z.array(Unsent),
 })
 export type OrderSummary = z.infer<typeof OrderSummary>
 
@@ -499,6 +513,15 @@ export const orderingApi = {
       /** Tables whose party paid and left, and that nobody has cleared yet. */
       toClear: z.array(Id),
     }),
+  }),
+  noteUnsent: endpoint({
+    method: 'PUT',
+    path: '/ordering/orders/:id/unsent',
+    summary: 'Say how many items this device holds and has not sent',
+    ...take,
+    params: IdParams,
+    body: UnsentInput,
+    response: Ok,
   }),
   popularItems: endpoint({
     method: 'GET',

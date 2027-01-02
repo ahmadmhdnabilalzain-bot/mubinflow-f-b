@@ -3004,6 +3004,21 @@ export interface OrderingTraining {
   live: Generated<boolean>
 }
 
+export interface OrderingUnsentBasket {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  holder: string
+  holderName: string
+  items: number
+  notedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OrderingVisitRating {
   id: string
   companyId: string
@@ -5586,6 +5601,7 @@ export interface DB {
   'ordering.ticket': OrderingTicket
   'ordering.ticketLine': OrderingTicketLine
   'ordering.training': OrderingTraining
+  'ordering.unsentBasket': OrderingUnsentBasket
   'ordering.visitRating': OrderingVisitRating
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement

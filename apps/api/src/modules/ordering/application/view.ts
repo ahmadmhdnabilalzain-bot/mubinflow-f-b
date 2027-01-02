@@ -15,6 +15,7 @@ import {
   partsOf,
   sumTotals,
 } from './state.ts'
+import { unsentOf } from './unsent.ts'
 
 /** What the kitchen has done with each line of an order. */
 async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, KitchenState | null>> {
@@ -150,6 +151,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     closedAt: row.closedAt,
     billAskedAt: row.billAskedAt,
     payBy: row.status === 'open' ? row.payBy : null,
+    unsent: row.status === 'open' ? ((await unsentOf(ctx, [orderId])).get(orderId) ?? []) : [],
     changedAfterBill: row.changedAfterBill,
     idCheckedAge: row.idCheckedAge,
     lines,

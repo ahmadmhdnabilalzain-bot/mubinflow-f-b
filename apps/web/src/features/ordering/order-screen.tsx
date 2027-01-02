@@ -40,6 +40,7 @@ import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { PosHeader } from './pos-header.tsx'
 import { useRefusalText } from './refusal.ts'
 import { TicketPane } from './ticket-pane.tsx'
+import { heldElsewhere, UnsentNote, useNoteUnsent } from './unsent.tsx'
 
 type Sheet = BasketLine & { isNew: boolean }
 
@@ -94,6 +95,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   useEffect(() => basket.setLines((all) => stillToSend(all, order.lines)), [order.lines, basket.setLines])
 
   const id = useIdQuestion(order)
+  const nothingHeld = useNoteUnsent(order.id, order.unsent, basket.lines, items)
   const put = (next: BasketLine) => id.ensure(ageAsked([next], items), () => setLast(basket.add(next)))
   /** Adds at once, unless the guest is allergic to something in it. */
   const addChecked = (item: SellableItem, next: BasketLine) => {
@@ -149,6 +151,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
   const sent = () => {
     basket.clear()
+    nothingHeld()
     setLast(null)
     setHold([])
     setRush(false)
@@ -324,6 +327,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         <p className="flex items-center gap-2 bg-danger-soft px-4 py-2 font-semibold text-danger">
           <TriangleAlert className="size-5 shrink-0" aria-hidden />
           {t('allergy.table', { allergens: words.allergens(allergies) })}
+        </p>
+      )}
+      {heldElsewhere(order.unsent).length > 0 && (
+        <p role="status" className="bg-warn-soft px-4 py-1 font-semibold">
+          <UnsentNote unsent={order.unsent} className="flex items-center gap-2" />
         </p>
       )}
       {order.dueAt && <p className="border-b border-line px-4 py-1 font-semibold">{dueText(order.dueAt)}</p>}

@@ -28,6 +28,7 @@ import {
   resetSplit,
   sumTotals,
 } from './state.ts'
+import { unsentOf } from './unsent.ts'
 
 async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return
@@ -609,6 +610,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         .execute()
     : []
   const { lateAfterMinutes, tableMinutes } = await readSettings(ctx)
+  const unsent = await unsentOf(ctx, ids)
   const now = ctx.now.toISOString()
   return {
     toClear: await tablesToClear(ctx),
@@ -618,6 +620,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
       return {
         id: order.id,
         number: order.number,
+        unsent: order.status === 'open' ? (unsent.get(order.id) ?? []) : [],
         channel: order.channel as Channel,
         practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],
