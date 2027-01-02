@@ -589,5 +589,19 @@
   "audit.raise_lapsed": "ألغى تعديلاً غير مدفوع على الحجز",
   "refund.sending": "مبلغ {amount} في طريقه إليك.",
   "refund.sent": "أُعيد مبلغ {amount} بتاريخ {date}. قد يستغرق ظهوره في حسابك البنكي أيامًا.",
-  "refund.problem": "تعذّرت إعادة مبلغ {amount} تلقائيًا. أُبلغ المطعم وسيتولى الأمر."
+  "refund.problem": "تعذّرت إعادة مبلغ {amount} تلقائيًا. أُبلغ المطعم وسيتولى الأمر.",
+  "rules.confirm_phone": "طلب رمز يُرسل إلى الجوال",
+  "rules.confirm_phone_hint": "يحتاج إلى واتساب أو الرسائل النصية. دون رمز لا يُربط الحجز بملف ضيف حتى تصل المجموعة.",
+  "rules.confirm_never": "لا يُطلب",
+  "rules.confirm_busy": "عندما تمتلئ ليلة بسرعة غير معتادة",
+  "rules.confirm_always": "لكل حجز إلكتروني",
+  "rules.busy_per_hour": "عدد حجوزات الليلة الواحدة في ساعة الذي يعدّ سريعاً",
+  "guest.code": "الرمز المرسل إلى جوالك",
+  "guest.code_hint": "ستة أرقام، ثم احجز مرة أخرى.",
+  "guest.code_again": "إرسال الرمز من جديد",
+  "errors.phone_code_needed": "أدخل الرمز الذي نرسله إلى جوالك ثم احجز مرة أخرى",
+  "errors.phone_code_wrong": "الرمز غير صحيح. اطلب رمزاً جديداً",
+  "errors.code_too_often": "أُرسلت عدة رموز. حاول لاحقاً",
+  "errors.codes_unavailable": "لا يمكننا إرسال الرسائل بعد. يرجى الاتصال بنا",
+  "errors.phone_invalid": "هذا ليس رقم هاتف"
 }

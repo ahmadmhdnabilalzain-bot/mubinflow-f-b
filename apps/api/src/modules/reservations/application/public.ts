@@ -34,6 +34,7 @@ import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } 
 import { addToWaitlist, availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import { offeredOccasions, tellOccasion } from './occasion.ts'
+import { addressHash, assertMayBookUnproven, checkBookingCode, sendBookingCode } from './phone-proof.ts'
 import {
   ageNeeded,
   guestPlan,
@@ -349,7 +350,7 @@ async function bookingExtras(ctx: Ctx, rules: BookingRules): Promise<BookingVenu
 }
 
 /** The queue is open while the venue takes parties today: from half an hour before the first arrival to the last. */
-async function waitlistOpen(ctx: Ctx): Promise<boolean> {
+export async function waitlistOpen(ctx: Ctx): Promise<boolean> {
   const rules = await loadRules(ctx)
   if (!rules.online || !rules.waitlistOnline || (await getBranch(ctx)).status !== 'active') return false
   const now = ctx.now.getTime()
@@ -407,14 +408,11 @@ export async function onlineWait(
     if (Number(count) >= MOST_WAITING) {
       throw conflict('waitlist_full', 'The waiting list is full. Please ask the host')
     }
-    const made = await addToWaitlist(c, {
-      ...details,
-      phone,
-      highChairs: 0,
-      seating: 'any',
-      smoking: false,
-      marketingConsent: false,
-    })
+    const made = await addToWaitlist(
+      c,
+      { ...details, phone, highChairs: 0, seating: 'any', smoking: false, marketingConsent: false },
+      { proven: false, madeFrom: await addressHash(c, ctx.request.ip) },
+    )
     await c.tx.updateTable('reservations.reservation').set({ requestKey }).where('id', '=', made.id).execute()
     if (details.allergies.length > 0) {
       await c.audit('reservations.health_consent', {
@@ -446,15 +444,39 @@ async function waitingBefore(ctx: Ctx, row: Row): Promise<number> {
   return Number(count)
 }
 
+export async function onlinePhoneCode(
+  ctx: PublicCtx,
+  branchId: string,
+  input: BodyOf<typeof reservationsApi.onlinePhoneCode>,
+) {
+  const companyId = await companyOf(ctx, branchId)
+  return inBranch(ctx, companyId, branchId, (c) => sendBookingCode(c, input))
+}
+
 export async function onlineBook(
   ctx: PublicCtx,
   branchId: string,
   input: BodyOf<typeof reservationsApi.onlineBook>,
 ) {
   const companyId = await companyOf(ctx, branchId)
+  const { phoneCode } = input
+  // In a transaction of its own: a wrong code stays counted when the booking is refused for it.
+  const proven = phoneCode
+    ? await inBranch(ctx, companyId, branchId, (c) => checkBookingCode(c, input.phone, phoneCode))
+    : false
+  if (phoneCode && !proven) throw invalid('phone_code_wrong', 'This code is not right. Ask for a new one')
   return inBranch(ctx, companyId, branchId, async (c) => {
     await lockBook(c)
-    const { requestKey, tableId, holdKey, confirmedAge, email, allergyConsent, ...details } = input
+    const {
+      requestKey,
+      tableId,
+      holdKey,
+      confirmedAge,
+      email,
+      allergyConsent,
+      phoneCode: _code,
+      ...details
+    } = input
     if (details.allergies.length > 0 && !allergyConsent) {
       throw invalid('allergy_consent_needed', 'Agree that your allergies may be kept, or take them out')
     }
@@ -473,6 +495,8 @@ export async function onlineBook(
     // One number however it is written, or "+971 50..." and "050..." would each have a limit of their own.
     const phone = normalisePhone(input.phone) ?? input.phone
     await limitPerPhone(c, phone, 'web')
+    const madeFrom = await addressHash(c, ctx.request.ip)
+    if (!proven) await assertMayBookUnproven(c, rules, input.date, madeFrom)
     const made = await book(
       c,
       {
@@ -491,6 +515,7 @@ export async function onlineBook(
         ageConfirmed: confirmedAge,
         payWithinMinutes: rules.holdMinutes,
         email,
+        phone: { proven, madeFrom },
       },
     )
     if (details.allergies.length > 0) {

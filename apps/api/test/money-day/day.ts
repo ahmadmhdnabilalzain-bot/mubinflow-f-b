@@ -152,20 +152,26 @@ export async function playDays(
       const kind = rng.pick(['percent', 'amount', 'free'] as const)
       const line = kind === 'free' || rng.chance(0.4) ? rng.pick(sent()) : null
       note(`${kind} discount on order ${full.number}`)
-      await till.call(orderingApi.addDiscount, {
-        params: { id: opened.id },
-        body: {
-          lineId: line?.id ?? null,
-          kind,
-          value:
-            kind === 'percent'
-              ? rng.pick([500, 1_000, 5_000])
-              : kind === 'amount'
-                ? rng.pick([25, 300, 700])
-                : 0,
-          reason: 'Regular guest',
-        },
-      })
+      await till
+        .call(orderingApi.addDiscount, {
+          params: { id: opened.id },
+          body: {
+            lineId: line?.id ?? null,
+            kind,
+            value:
+              kind === 'percent'
+                ? rng.pick([500, 1_000, 5_000])
+                : kind === 'amount'
+                  ? rng.pick([25, 300, 700])
+                  : 0,
+            reason: 'Regular guest',
+          },
+        })
+        // A long evening can use up what may be given away in a night: the till says no, and the bill stands.
+        .catch((error: { code: string }) => {
+          if (error.code !== 'comp_limit') throw error
+          note('no more may be given away tonight')
+        })
       full = await read(opened.id)
     }
     if (rng.chance(0.2) && full.checks.length === 1 && (full.checks[0]?.openFils ?? 0) > 500) {

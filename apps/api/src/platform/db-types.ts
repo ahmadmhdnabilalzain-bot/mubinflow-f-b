@@ -2728,6 +2728,19 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsOutage {
+  id: string
+  companyId: string
+  branchId: string
+  menuItemId: string
+  fromAt: string
+  toAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsReportSchedule {
   id: string
   companyId: string
@@ -6460,6 +6473,21 @@ export interface ReservationsOccupancy {
   rowNode: string | null
 }
 
+export interface ReservationsPhoneCode {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  codeHash: string
+  sentAt: string
+  tries: Generated<number>
+  confirmedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ReservationsReminder {
   id: string
   companyId: string
@@ -6529,6 +6557,11 @@ export interface ReservationsReservation {
   aheadRefund: 'due' | 'done' | null
   occasionDone: Generated<string[]>
   beforeRaise: NullableJson
+  confirmBy: string | null
+  blind: Generated<boolean>
+  declined: Generated<boolean>
+  madeFrom: string | null
+  phoneProven: Generated<boolean>
 }
 
 export interface ReservationsRules {
@@ -8103,6 +8136,7 @@ export interface DB {
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.outage': InsightsOutage
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
@@ -8329,6 +8363,7 @@ export interface DB {
   'reservations.channelCall': ReservationsChannelCall
   'reservations.hold': ReservationsHold
   'reservations.occupancy': ReservationsOccupancy
+  'reservations.phoneCode': ReservationsPhoneCode
   'reservations.reminder': ReservationsReminder
   'reservations.reservation': ReservationsReservation
   'reservations.rules': ReservationsRules

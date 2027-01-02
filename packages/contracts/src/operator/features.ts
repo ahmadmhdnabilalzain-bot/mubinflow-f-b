@@ -77,6 +77,7 @@ export function featuresOf(plan: PlanCode, addons: readonly AddonCode[]): PlanFe
 export const EVERY_PLAN_API: readonly string[] = [
   // The venue's own address for guests is part of every plan. What it offers follows the booking and shop features.
   '/my',
+  '/my-at',
   '/public-page',
   '/public-page-settings',
   '/identity',
@@ -203,6 +204,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'operator',
   'operator/business',
   'operator/customers/:id',
+  'operator/demos',
   'operator/invoices',
   'operator/login',
   'operator/messages',

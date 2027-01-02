@@ -153,6 +153,10 @@ export const BookingRules = z.object({
   offerBetter: z.boolean().default(false),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
+  /** When an online booking needs a code sent to the mobile: never, when a night fills fast, or always. */
+  confirmPhone: z.enum(['never', 'busy', 'always']).default('busy'),
+  /** This many online bookings for one night within an hour is unusually fast. */
+  busyPerHour: z.int().min(1).max(500).default(15),
   periods: z
     .array(MealPeriod)
     .max(12)
@@ -534,6 +538,8 @@ export const OnlineBookInput = z.object({
   occasion: Occasion.nullish(),
   /** Made up by the page, so that tapping twice books once. */
   requestKey: z.uuid(),
+  /** The code sent to the mobile, where one is asked. */
+  phoneCode: z.string().trim().max(10).optional(),
   /** The table picked on the plan. Left out, the best free one is given. */
   tableId: Id.optional(),
   /** What the hold of the picked table answered with. */
@@ -988,6 +994,17 @@ export const reservationsApi = {
       holdKey: z.string().max(100).optional(),
     }),
     response: z.object({ holdKey: z.string(), expiresAt: IsoDateTime }),
+  }),
+  onlinePhoneCode: endpoint({
+    method: 'POST',
+    path: '/reservations/public/:branchId/phone-code',
+    summary: 'Send a code to the mobile of a guest who is booking',
+    access: 'public',
+    limit: { max: 10, minutes: 60 },
+    secret: true,
+    params: BranchParams,
+    body: z.object({ phone: Phone, language: Language }),
+    response: z.object({ ok: z.literal(true), testCode: z.string().optional() }),
   }),
   onlineBook: endpoint({
     method: 'POST',

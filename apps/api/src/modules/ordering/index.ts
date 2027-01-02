@@ -82,7 +82,6 @@ export { linkToken, withLink } from './application/guest/links.ts'
 export { menuFor } from './application/guest/menu.ts'
 export { receiptToken } from './application/guest/receipt.ts'
 export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
-/** The only file other modules may import from ordering. */
 export { shopLocation, shopWays } from './application/guest/shop.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { historyDetail } from './application/history.ts'
@@ -95,6 +94,7 @@ export {
   ticketsForPrint,
 } from './application/kitchen.ts'
 export { removeLine, setPrice } from './application/lines.ts'
+export { abandonedAfterWaiting } from './application/lost.ts'
 export {
   addSettleGuard,
   assertMaySettle,
@@ -109,6 +109,8 @@ export { noteReturned, reopenCheck, settleReopened } from './application/reopen.
 export { addLines, repeatAndSend } from './application/send.ts'
 export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
+/** The only file other modules may import from ordering. */
+export { leftoversOffered } from './application/surplus.ts'
 export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
 export { branchesWithOwnAddress, branchOfHost, guestBase, ownAddressPage } from './application/web-address.ts'

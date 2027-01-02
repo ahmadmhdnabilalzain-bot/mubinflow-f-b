@@ -1,6 +1,6 @@
 # Handover
 
-**State of 2 January 2027, 16:15 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
+**State of 2 January 2027, 17:16 UTC.** Updated every hour by the lead session. Whoever takes over starts here, then reads `CLAUDE.md` and `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -26,8 +26,8 @@ Nothing is hosted anywhere yet. No customer uses the system.
 | `claude/stage-4` | Setup, plans, venue server, all venue types, dish library, faults of audits 1 and 2 | Merged with pull request 7. Finished |
 | `claude/round-4` | Merged with pull request 9 | Finished |
 | `claude/urgent`, `claude/urgent-guest` | Gift card payment numbers, subscription and approval corrections; nothing ordered or booked twice after a lost answer | Merged with pull requests 10 and 11. Finished |
-| `claude/round-5` | The next release, pull request 12, not merged. 8955f914 passed 427 of 427 browser journeys and 3725 of 3726 unit tests (the one is corrected). Audit's gate (`docs/build/reports/gate-round-5.md` on `claude/audit`) and security said stop. In since: 26, 39, 44, 256, 262, security's three, pay-venue's two | Waits for 255 (supply-rest, not pushed yet), 257, 258, 263 (venue-booking), 259, 260 (till-faults). Fixes come as single commits or as patches in `docs/build/release-patches/` of a session's branch; the lead applies them in worktree `winfix`. Then freeze, checks, audit, security, pay-venue's random evenings, merge |
-| `claude/stage-5` | The round after the release: law rules with the alcohol licence, menu patterns, guest sign-in, waiting list, private events, leftovers, profit tonight, outside accountant, team chat and hiring, courier choice, Google reviews. **New work starts from it** | Everything pushed until 16:10 is joined. Full run on it next |
+| `claude/round-5` | The next release, pull request 12, not merged. 8955f914 passed 427 of 427 browser journeys. Since then every fault that the audit's gate, security and the sessions named is in, except 270 | At bce11300; waits for **270** (till-faults: a card waiting at the machine while another till makes the bill free or cancels). Then freeze: full run in worktree `lead-base`, container test, audit and security on what came after 8955f914, every check green, merge. pay-venue's 200 random evenings on 5220126d: every money figure agreed |
+| `claude/stage-5` | The round after the release: law rules with the alcohol licence, menu patterns, guest sign-in, waiting list, private events, leftovers, profit tonight, outside accountant, staff languages, valet, lost sales and what-if plans, demo venues, bring a friend, restore drill. **New work starts from it** | Everything pushed until 17:10 is being joined. Full run on b3e7fd11: 3935 unit tests passed, 1 failed (two servers: corrected by waking only the modules concerned, `onArrival`); 493 browser journeys passed, 9 failed: receipt words (corrected), guest page 94 KB against 88 (guest-rest), six page walks and one booking journey that ran out of 30 seconds on a busy machine, **to be run again alone** |
 | The branches of each package: `audit`, `insights`, `nightlife`, `setup`, `operator`, `installer`, `dishes`, `segments`, `people-rest`, `supply-rest`, `accounts-rest`, `speed`, `security`, `guest-rest`, `ordering-faults`, `guest-money`, `till-faults`, `pay-online`, `pay-venue`, `venue-booking` (each after `claude/`) | Their next round, each from stage 5 | Being built |
 
 Each leaves its report in `docs/build/reports`. A merged migration is never edited again.
@@ -40,26 +40,26 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 
 | Session | Rows |
 |---|---|
-| ordering-faults | Allergen and diet filter done. Now: suggestions from what is bought together, review after paying, E6, E21, E7, E4 |
-| till-faults | **For the release:** 259, 260. Then the pay screen that opens scrolled, 264, 265, its queue |
-| dishes | Joined. Goes on with menu patterns |
-| pay-online | Done: card scheme, what a branch may change, page and QR per brand. Next: search data of the public page |
-| pay-venue | Done: splitting at the table. Now: gaps of `docs/research/06-second-sweep.md` about taking money and self-service |
-| people-rest | Staff screens in six more languages, accessibility (3260-3269) |
-| operator | Done: connections, delivery window. Now: Google reviews; then phone assistant, E39 |
-| setup | Demo venues of every kind, guided tour, set-up walked with a clock (3240-3249) |
-| insights | Lost-sales report pushed but not good yet, not joined. Then E26 |
-| supply-rest | Done for the release: 32, 35, 36, 39. Then E15 to E19 |
-| segments | Joined. Now the rows still "Partly" in `law-check.md` except money, gap 4, E33, E32, E34 (3300-3319) |
-| nightlife | Release fault done. Now valet E10, then E36 to E38 |
+| ordering-faults | Suggestions joined. Now the mistakes and returns book (E60, 3340-3349), then review after paying, E6, E21, E7, E4 |
+| till-faults | **For the release:** 270. Then the pay screen that opens scrolled, 264, 265, its queue |
+| dishes | Joined. Now what the product owner's 13 menus need (`docs/research/08-menus-sent-by-owner.md`, 3330-3339), then library prices and costs |
+| pay-online | Old payment pages take no money (261) joined; stand-ins refuse what the real companies refuse |
+| pay-venue | 200 random evenings done. Now its gaps of `docs/research/06-second-sweep.md` |
+| people-rest | Staff languages joined (machine-made, a native speaker must read them). Going on with its queue (3260-3269) |
+| operator | Joined: courier choice. Now camera link, contests (3280-3289) |
+| setup | Demo venues, tours, licence question joined. Now all nine demo venues at 90 days |
+| insights | E25 and E26 joined, full proof of E26 running. Now: totals say which branch is missing while its server is offline |
+| supply-rest | Release faults done. Now "Changed in two places" in words with a choice (274), random weeks for stock (1364-1369) |
+| segments | Retention joined. Now inspection reports readable with tasks (E89), report shelf (E91), E32, E33, rows still "Partly" (3300-3319) |
+| nightlife | Valet, licence at the door, promoter figures, bottle way joined. Now random nights, 266 |
 | installer | Update without a stop, monthly restore drill, dead-server guide, status page (3250-3259) |
-| accounts-rest | Joined: E22, outside accountant. Now the tax rows of `law-check.md`, E14 (3290-3299) |
-| guest-money | Release fault 256 done. Money-days with order ahead and minimum spend; then bring a friend, E12, E13 |
-| guest-rest | Joined: own data download and deletion, link preview, own domain. Now E3, one allergy card |
-| venue-booking | **For the release:** 257, 258, 263 (money back by itself when the venue cancels). Joined: E1, E2, E8, E9, leftovers, private events |
-| speed | Venue offline p95: pay 956 ms, guest order 1001 ms; target 400. Tracing one payment |
-| audit | Playing what was not played: two tills on one bill, venue offline, gift cards. Then the last gate |
-| security | Its three release faults are in. Now limits against made-up numbers; then the last gate |
+| accounts-rest | E14 and tax rows joined, next ones running (3290-3299) |
+| guest-money | Release fault 271 done. Bring a friend built, being joined. Now E12, E13 |
+| guest-rest | E3 joined. Now page weight, then a plus button on every dish |
+| venue-booking | All its release faults are in. Now booking while the venue server is offline: a request, confirmed when the line is back (272) |
+| speed | Venue offline p95: pay 451 ms, guest order 446, add lines 351 (target 400). Now shared kitchen reads, then 30 branches |
+| audit | Waits for the freeze: last gate on 39, 255-260, 263, 267-271 |
+| security | Unproved numbers never join a profile: being joined. Then the last gate |
 
 ### Queue: the extras (`docs/EXTRAS.md`), given out as each session finishes its row above
 
@@ -80,6 +80,8 @@ Every open row of `docs/CHECKLIST.md` that does not wait for somebody outside be
 | setup | Own AI assistant on the data (MCP), E40 |
 | pay-online | Card schemes and payout check, E24 |
 | pay-venue | Card by tap on the waiter's phone |
+
+The list of own extras is one hundred since 17:05 (E41 to E100 are ideas, given out by worth, not yet assigned except E60, E76, E89, E91).
 
 Gaps against competitors (`docs/research/06-second-sweep.md`) stand before the extras.
 

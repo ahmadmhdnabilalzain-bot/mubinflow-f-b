@@ -23,6 +23,15 @@ const WhatsApp = z
   .max(30)
   .regex(/^\+?[0-9 ()-]*$/)
 
+/** The parts of the page the venue can put in its own order. */
+export const PagePart = z.enum(['choices', 'more', 'about', 'pictures', 'hours', 'contact'])
+export type PagePart = z.infer<typeof PagePart>
+export const PAGE_PARTS: readonly PagePart[] = PagePart.options
+
+/** What else a venue may offer. Each shows where the venue switched that feature on. */
+export const PageExtra = z.enum(['waitlist', 'tickets', 'gift_card', 'private_event', 'leftovers'])
+export type PageExtra = z.infer<typeof PageExtra>
+
 export const PageContent = z.object({
   headlineEn: Text(80).default(''),
   headlineAr: Text(80).default(''),
@@ -36,6 +45,9 @@ export const PageContent = z.object({
   /** "Chat with us". Empty: no button. */
   whatsapp: WhatsApp.default(''),
   call: z.boolean().default(true),
+  pictureFileIds: z.array(Id).max(6).default([]),
+  /** Parts left out of this list follow in the usual order. */
+  order: z.array(PagePart).max(12).default([]),
 })
 export type PageContent = z.infer<typeof PageContent>
 
@@ -79,6 +91,21 @@ export const PublicPage = z.object({
   pickup: z.boolean(),
   whatsapp: z.string().nullable(),
   phone: z.string().nullable(),
+  extras: z.array(PageExtra),
+  pictureFileIds: z.array(Id),
+  /** Every part once, in the venue's order. */
+  order: z.array(PagePart),
+  /** The sittings guests can book. Empty where tables cannot be booked online. */
+  hours: z.array(
+    z.object({
+      name: z.string(),
+      nameAr: z.string(),
+      /** 0 is Sunday. Empty: every day. */
+      days: z.array(z.int()),
+      from: z.string(),
+      to: z.string(),
+    }),
+  ),
 })
 export type PublicPage = z.infer<typeof PublicPage>
 
