@@ -56,7 +56,7 @@
 
 **Cook this today** (`/stock/today`). Batches that expire within two days and the dishes that use them, with a special price: a fifth off, never under twice the cost, never above the usual price. "Offer it today" makes a price rule for this branch that ends tonight.
 
-**Spot weighing** (`/pos/weigh`, `/stock/portions`). The kitchen weighs an ingredient on a plate and says who cooked; the recipe's figure is read on the server. The report is by cook and by dish over four weeks, and the cost is the average difference times every plate sold: an estimate from a sample, not a measurement. Nothing is weighed by itself, and shifts are not told apart.
+**Spot weighing** (`/portion-check`, `/stock/portions`). The kitchen weighs an ingredient on a plate and says who cooked; the recipe's figure is read on the server. The report is by cook and by dish over four weeks, and the cost is the average difference times every plate sold: an estimate from a sample, not a measurement. Nothing is weighed by itself, and shifts are not told apart.
 
 ## Recipe book
 
