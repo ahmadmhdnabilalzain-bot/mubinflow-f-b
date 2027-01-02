@@ -38,6 +38,7 @@ import { nextStatus } from '../domain/status.ts'
 import { linkGuest } from '../infrastructure/guests.ts'
 import { lateHours, type Row, spendOf, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
 import { endAhead } from './ahead.ts'
+import { NOT_PAID } from './expiry.ts'
 import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
 import { loadRules } from './rules.ts'
 import { dueAfter, dueColumns, keepMinimum, price } from './terms.ts'
@@ -306,7 +307,7 @@ export async function change(
   ctx: Ctx,
   id: string,
   input: ChangeInput,
-  options: { force?: boolean; holdKey?: string | undefined; chosenByGuest?: boolean } = {},
+  options: { force?: boolean; holdKey?: string | undefined; chosenByGuest?: boolean; byGuest?: boolean } = {},
 ): Promise<Reservation> {
   await lockBook(ctx)
   const force = options.force ?? false
@@ -390,6 +391,15 @@ export async function change(
     ...(options.chosenByGuest === undefined ? {} : { chosenByGuest: options.chosenByGuest }),
     ...(timeChanged ? { lateMinutes: null, timeGivenAt: ctx.now.toISOString() } : {}),
     ...(force ? { overbooked: true } : {}),
+    // The venue moved it or changed it: what stands now is what counts, for the refund rule too.
+    ...(options.byGuest
+      ? {}
+      : {
+          beforeRaise: null,
+          ...(timeChanged && row.aheadRule
+            ? { aheadRule: JSON.stringify({ ...(row.aheadRule as object), startsAt: new Date(start) }) }
+            : {}),
+        }),
   }
   const after = await update(ctx, id, values)
   await keepMinimum(ctx, after)
@@ -584,7 +594,8 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   const after = await update(ctx, id, values)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
   if (input.action === 'cancel' || input.action === 'no_show') {
-    await endAhead(ctx, row, input.action, input.waiveFee === true)
+    // A booking let go because it was not paid for is not one the venue called off.
+    await endAhead(ctx, row, input.action, input.waiveFee === true && input.reason !== NOT_PAID)
   }
 
   // Seated from the waiting list, or given a table only now, is the first time an order can be opened.

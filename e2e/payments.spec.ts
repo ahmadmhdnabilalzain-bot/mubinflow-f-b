@@ -1461,3 +1461,35 @@ test('a gift card order whose answer got lost is the same order after loading an
   await expect.poll(() => sent.length).toBe(2)
   expect(sent[1]).toBe(sent[0])
 })
+
+test('money put in the drawer is counted once when the answer is lost and the button is tapped again', async ({
+  page,
+}) => {
+  const { company } = await venue(page)
+  const shift = await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos/shift')
+  // The server does it, and the till never hears.
+  await page.route('**/api/payments/drawer', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await button(page, 'Pay in').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Amount').fill('50')
+  await dialog.getByLabel('Reason').fill('Change from the safe')
+  await dialog.getByRole('button', { name: 'Pay in' }).click()
+  await expect(page.getByText('No connection to the server').first()).toBeVisible()
+  await page.unrouteAll({ behavior: 'wait' })
+  await dialog.getByRole('button', { name: 'Pay in' }).click()
+  await expect(dialog).toBeHidden()
+
+  const counted = await api(page.request, paymentsApi.countShift, {
+    params: { id: shift.id },
+    body: { notes: [{ fils: 5_000, count: 5 }] },
+    branchId: company.branchId,
+  })
+  expect(counted.differenceFils).toBe(0)
+})

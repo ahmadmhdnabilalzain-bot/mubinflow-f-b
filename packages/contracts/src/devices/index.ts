@@ -272,6 +272,8 @@ export const DisplaySnapshot = z.object({
   totalFils: Fils.default(0),
   /** With mode pay: the address the guest scans to pay from their phone. */
   payUrl: z.string().max(500).optional(),
+  /** With mode tip: which asking this is. An answer counts only for the asking it was given to. */
+  ask: z.string().max(40).optional(),
   /** With mode tip: what the guest chose on their screen. */
   tipFils: Fils.optional(),
 })

@@ -1,6 +1,11 @@
 import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
+import { moveAheadOrder } from '../../ordering/index.ts'
 import { bookingMoney, checkBookingPayments } from '../../payments/index.ts'
-import { lockBook, setStatus } from './booking.ts'
+import { toEvent } from '../infrastructure/mapping.ts'
+import { getRow, lockBook, setStatus } from './booking.ts'
+import { holdings } from './floor.ts'
+import { keepMinimum } from './terms.ts'
 
 /** Why a booking ended that nobody cancelled. */
 export const NOT_PAID = 'Not paid in time'
@@ -19,7 +24,60 @@ export async function keepPaid(ctx: Ctx, id: string): Promise<void> {
   if (!row?.payBy) return
   const paid = (await bookingMoney(ctx, [id])).get(id) ?? 0
   if (paid < Number(row.depositFils)) return
-  await ctx.tx.updateTable('reservations.reservation').set({ payBy: null }).where('id', '=', id).execute()
+  await ctx.tx
+    .updateTable('reservations.reservation')
+    .set({ payBy: null, beforeRaise: null })
+    .where('id', '=', id)
+    .execute()
+  await ctx.live('reservations', { id })
+}
+
+interface Kept {
+  businessDay: string
+  startsAt: string
+  durationMinutes: number
+  partySize: number
+  tableIds: string[]
+  depositFils: number
+  noShowFeeFils: number
+  minSpendFils: number
+  depositTerms: unknown
+  spendTerms: unknown
+}
+
+/**
+ * A raise that was not paid lapses: the booking is what it was, and what was paid for it stays as it was. Where the
+ * table they had has gone to somebody since, they stay where they are and only the deadline goes.
+ */
+async function putBack(ctx: Ctx, id: string): Promise<void> {
+  await lockBook(ctx)
+  const row = await getRow(ctx, id)
+  const { depositTerms, spendTerms, ...was } = row.beforeRaise as unknown as Kept
+  const start = Date.parse(was.startsAt)
+  const end = start + was.durationMinutes * 60_000
+  const taken = (await holdings(ctx, start, end, id)).some(
+    (other) => other.start < end && start < other.end && other.tableIds.some((t) => was.tableIds.includes(t)),
+  )
+  const after = await ctx.tx
+    .updateTable('reservations.reservation')
+    .set({
+      payBy: null,
+      beforeRaise: null,
+      ...(taken || start <= ctx.now.getTime()
+        ? {}
+        : {
+            ...was,
+            depositTerms: depositTerms ? json(depositTerms) : null,
+            spendTerms: spendTerms ? json(spendTerms) : null,
+          }),
+    })
+    .where('id', '=', id)
+    .returningAll()
+    .executeTakeFirstOrThrow()
+  await keepMinimum(ctx, after)
+  if (after.aheadOrderId) await moveAheadOrder(ctx, after.aheadOrderId, after.startsAt)
+  await ctx.audit('reservations.raise_lapsed', { entity: 'reservation', entityId: id })
+  await ctx.emit('reservations.changed', toEvent(after))
   await ctx.live('reservations', { id })
 }
 
@@ -40,10 +98,12 @@ export async function letUnpaidGo(ctx: Ctx): Promise<void> {
     await keepPaid(branch, id)
     const row = await branch.tx
       .selectFrom('reservations.reservation')
-      .select(['status', 'payBy'])
+      .select(['status', 'payBy', 'beforeRaise'])
       .where('id', '=', id)
       .executeTakeFirstOrThrow()
-    if (row.status === 'booked' && row.payBy) {
+    if (row.status === 'booked' && row.payBy && row.beforeRaise) {
+      await putBack(branch, id)
+    } else if (row.status === 'booked' && row.payBy) {
       await setStatus(branch, id, { action: 'cancel', reason: NOT_PAID, waiveFee: true })
     }
   }

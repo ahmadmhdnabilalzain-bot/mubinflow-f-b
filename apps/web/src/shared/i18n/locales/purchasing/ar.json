@@ -561,7 +561,7 @@
   "orders.banned_unknown": "تحقق من السماكة: الأكياس الأقل من {microns} ميكرون محظورة منذ {date} ({source}). اكتب السماكة على الصنف.",
   "orders.cancel_ask": "سيُلغى الطلب نهائيًا. أبلغ المورّد إن كان الطلب قد أُرسل إليه.",
   "suppliers.empty_ask": "يضيف المدير المورّدين الذين تشترون منهم.",
-  "errors.price_needed": "أدخل سعر كل صنف وصل.",
+  "errors.price_needed": "أدخل سعر كل صنف وصل. وإن كان مجانياً فسجّله ضمن العبوات المجانية.",
   "orders.why.cheapest_one": "الأرخص لدى مورّد واحد. يطلب {next} أكثر بنسبة {percent}%.",
   "orders.why.cheapest_two": "الأرخص بين مورّدَين. يطلب {next} أكثر بنسبة {percent}%.",
   "orders.why.cheapest_few": "الأرخص بين {count} مورّدين. يطلب {next} أكثر بنسبة {percent}%.",

@@ -75,6 +75,10 @@ export function planCredit(input: {
   }
 
   const full = invoiceLines.every((l) => (parts.get(l.lineId)?.qty ?? 0) === left(l))
+  // Whether anything that cost money stays uncredited. A free dish left over does not.
+  const paidFor = invoiceLines.some(
+    (l) => l.amountFils - done(l.lineId).amountFils - (parts.get(l.lineId)?.amountFils ?? 0) !== 0,
+  )
 
   // Everything credited after this note, taxed like the invoice.
   const cumulative: SaleLine[] = invoiceLines.flatMap((line) => {
@@ -97,8 +101,8 @@ export function planCredit(input: {
     serviceChargeFils: rest((t) => t.serviceChargeFils),
     municipalityFeeFils: rest((t) => t.municipalityFeeFils),
     vatFils: rest((t) => t.vatFils),
-    // Cash rounding is given back only with the last part.
-    roundingFils: full ? rest((t) => t.roundingFils) : 0,
+    // Cash rounding is given back only with the last part that cost anything.
+    roundingFils: paidFor ? 0 : input.invoiceTotals.roundingFils - sum((t) => t.roundingFils),
     totalFils: 0,
   }
   totals.totalFils =
