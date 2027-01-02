@@ -954,6 +954,8 @@ test('cancelling again after the answer got lost takes off one dish, not two', a
   await page.goto(`/pos/order/${opened.id}`)
   for (const _ of [1, 2, 3]) await menuItem(page, 'Latte').click()
   await send(page).click()
+  // Sent and answered before the order is opened again, or the basket still holds the dishes.
+  await expect(page).toHaveURL(/\/pos$/)
   await page.goto(`/pos/order/${opened.id}`)
   await page.getByRole('button', { name: /^Order \(/ }).click()
   await page.getByRole('complementary').getByRole('button', { name: /Latte/ }).click()
