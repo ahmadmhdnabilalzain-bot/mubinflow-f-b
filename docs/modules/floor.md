@@ -1,0 +1,17 @@
+# Floor plan
+
+Areas, tables, waiter sections and QR cards (`modules/floor`, screens `/floor`, `/waiter-sections`).
+
+## The room
+
+- Each area is one room or floor: size, walls, windows, doors, bar, stage, pool, stairs, toilets, plants, and a drawing or photo laid underneath to trace (private, guests never see it). It is data on `floor.area.room`; `widgets/floor-plan` is the only component that draws it (`element-shape.tsx` holds the look of each thing).
+- The plan is a picture of a real room: never mirrored in Arabic.
+- Move, turn, resize by mouse, finger or keyboard (arrows move, Shift and arrows resize, R turns, Delete removes, Ctrl/Command with D copies, Z undo, Y redo). Snaps to 10 cm and 15 degrees.
+- A room is saved whole, with a version. A save made from an older copy is refused (`room_changed`).
+- Undo covers moving, sizing and turning, things put in or taken out, starting shapes and copies. Removing a table is confirmed first and cannot be undone: its QR code ends.
+- Starting shapes by venue type are plain data (`features/floor/templates.ts`). They draw the room, not the tables.
+- A table can be marked step-free, with a view, by the bar, or booked by phone only. The booking page filters by these.
+
+## Open
+
+- A combination of tables cannot be drawn as one.

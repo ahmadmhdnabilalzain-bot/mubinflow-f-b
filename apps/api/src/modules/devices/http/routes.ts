@@ -23,7 +23,7 @@ import {
 import { receiptChoices, saveReceiptChoice } from '../application/receipt-choice.ts'
 import { saveScaleLabels, scaleLabels } from '../application/scale-labels.ts'
 import { scanned } from '../application/scan.ts'
-import { replaceable, takeOverHardware } from '../application/take-over.ts'
+import { replaceable, takeOverDevice } from '../application/take-over.ts'
 
 export function devicesRoutes(implement: Implement): void {
   implement(api.hardware, (ctx) => hardware(ctx))
@@ -60,7 +60,7 @@ export function devicesRoutes(implement: Implement): void {
   implement(api.displayTills, (ctx) => displayTills(ctx))
 
   implement(api.replaceable, (ctx) => replaceable(ctx))
-  implement(api.takeOverHardware, (ctx, { body }) => takeOverHardware(ctx, body.deviceId))
+  implement(api.takeOverDevice, (ctx, { body }) => takeOverDevice(ctx, body.deviceId))
 
   implement(api.buzzers, (ctx) => buzzers(ctx))
   implement(api.giveBuzzer, (ctx, { params, body }) => giveBuzzer(ctx, params.id, body.number))

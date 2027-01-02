@@ -219,7 +219,6 @@
   "send.problem.provider": "رفضته الخدمة. تحقق من العنوان وأعد الإرسال.",
   "sending.title": "إرسال الطلبات",
   "sending.provider": "خدمة البريد",
-  "sending.real": "خدمة البريد الخاصة بي",
   "sending.practice": "تجريبي، لا يُرسل شيء",
   "sending.url": "عنوان خدمة البريد",
   "sending.url_hint": "تستقبل كل رسالة كطلب POST مع مفتاح الدخول.",

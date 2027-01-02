@@ -368,7 +368,8 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   const noted = dead.waitForResponse((r) => r.url().endsWith('/api/ordering/unsent/counter'))
   await item(dead, 'Latte').click()
   await noted
-  await dead.context().close()
+  // The screen goes dark. It is switched on again further down.
+  await dead.goto('about:blank')
 
   // From here the clock runs: a tablet out of the drawer, connected with a code, signed in and selling.
   const started = Date.now()
@@ -411,6 +412,11 @@ test('a spare till carries on from one that broke, in under a minute', async ({ 
   await item(spare, 'T2').click()
   await send(spare).click()
   await expect(item(spare, 'T2')).toContainText('Ordered')
+
+  // The broken till comes back to life: it is no longer connected and asks to be paired.
+  await dead.goto('/device')
+  await expect(dead.getByLabel('Pairing code')).toBeVisible()
+  await dead.context().close()
 
   await useArabic(spare)
   await spare.goto('/pos/take-over')

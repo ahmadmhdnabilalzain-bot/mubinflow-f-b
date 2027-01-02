@@ -60,6 +60,7 @@ export const METHOD_ACCOUNT: Record<string, AccountKey> = {
   house_account: 'house_receivable',
   room_charge: 'house_receivable',
   staff_meal: 'staff_meals',
+  owner: 'owner_drawings',
   bank_transfer: 'bank',
   other: 'cash_other',
 }
@@ -372,6 +373,18 @@ export function stockWorthDraft(gap: { branchId: string; day: string; fils: numb
     memoKey: 'stock_worth',
     memo: {},
     lines: [debit('inventory', gap.fils), credit('stock_revaluation', gap.fils)],
+  }
+}
+
+/** Goods left on consignment and used are owed for before their bill comes. The bill takes it back the same way. */
+export function consignmentAccrualDraft(change: { branchId: string; day: string; fils: number }): Draft {
+  return {
+    sourceType: 'consignment_used',
+    sourceKey: `${change.branchId}:${change.day}`,
+    date: change.day,
+    memoKey: 'consignment_used',
+    memo: {},
+    lines: [debit('inventory', change.fils), credit('consignment_used', change.fils)],
   }
 }
 

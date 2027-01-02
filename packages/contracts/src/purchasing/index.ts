@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ConnectorInfo, ConnectorValues } from '../shared/connectors.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok, OptionalText } from '../shared/fields.ts'
 import { BaseUnitCode, Pack, PlasticItem, Storage } from '../stock/index.ts'
@@ -320,7 +321,10 @@ export const OrderSend = z.object({
 export type OrderSend = z.infer<typeof OrderSend>
 
 export const SendingSettings = z.object({
-  provider: z.enum(['http', 'test']),
+  /** One of the companies listed in the state, or 'test'. */
+  provider: z.string().max(40),
+  /** What that company asks for. "http" uses url and token below instead. A secret left empty stays. */
+  fields: ConnectorValues.default({}),
   url: z.string().trim().max(300).default(''),
   fromAddress: z.union([z.email(), z.literal('')]).default(''),
   fromName: z.string().trim().max(80).default(''),
@@ -332,7 +336,11 @@ export const SendingSettings = z.object({
 export type SendingSettings = z.input<typeof SendingSettings>
 
 export const SendingState = z.object({
-  provider: z.enum(['http', 'test']).nullable(),
+  provider: z.string().nullable(),
+  values: ConnectorValues,
+  /** The secrets already saved, by name. They are never sent back. */
+  saved: z.array(z.string()),
+  companies: z.array(ConnectorInfo),
   url: z.string(),
   fromAddress: z.string(),
   fromName: z.string(),

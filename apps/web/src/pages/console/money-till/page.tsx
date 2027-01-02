@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { DecimalField } from '@/features/payments/foreign.tsx'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import {
   Button,
   Card,
@@ -29,7 +29,14 @@ export default function TillSettingsPage() {
       <div className="grid max-w-2xl gap-5">
         <QueryView query={till}>{(data) => <Till settings={data.settings} />}</QueryView>
         {can('payments.manage') && (
-          <QueryView query={gateway}>{(data) => <Online settings={data} />}</QueryView>
+          <QueryView query={gateway}>
+            {(data) => (
+              <>
+                <Online settings={data} />
+                <Beside settings={data} />
+              </>
+            )}
+          </QueryView>
         )}
         {can('payments.manage') && <GiftPageCard />}
       </div>
@@ -154,34 +161,38 @@ function Online({ settings }: { settings: GatewaySettings }) {
   const t = useT('payments')
   const toast = useToast()
   const errorText = useErrorText('payments')
+  const { lang } = useI18n()
+  const words = (text: { en: string; ar: string }) => text[lang]
   const [provider, setProvider] = useState(settings.provider ?? '')
   const [testMode, setTestMode] = useState(settings.testMode)
-  const [secretKey, setSecretKey] = useState('')
-  const [webhookSecret, setWebhookSecret] = useState('')
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const company = settings.companies.find((entry) => entry.id === provider)
+  // What is stored belongs to the company that is on, not to one just picked from the list.
+  const current = provider === settings.provider
+  const shownValue = (key: string) => typed[key] ?? (current ? (settings.values[key] ?? '') : '')
   const save = useAction(paymentsApi.saveGateway, {
     refreshes: [paymentsApi.gateway, paymentsApi.till],
     onDone: () => {
-      setSecretKey('')
-      setWebhookSecret('')
+      setTyped({})
       toast('done', t('settings.saved'))
     },
   })
-  const real = provider === 'ziina' || provider === 'stripe'
+  const check = useAction(paymentsApi.checkGateway)
   return (
     <Card title={t('settings.online')}>
       <form
         className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault()
+          check.reset()
+          const fields = Object.fromEntries(
+            (company?.fields ?? []).map((field) => [
+              field.key,
+              field.secret ? (typed[field.key] ?? '') : shownValue(field.key),
+            ]),
+          )
           save.mutate(
-            {
-              body: {
-                provider: (provider || null) as GatewaySettings['provider'],
-                testMode,
-                ...(secretKey ? { secretKey } : {}),
-                ...(webhookSecret ? { webhookSecret } : {}),
-              },
-            },
+            { body: { provider: provider || null, testMode, fields } },
             { onError: (e) => toast('error', errorText(e)) },
           )
         }}
@@ -190,51 +201,194 @@ function Online({ settings }: { settings: GatewaySettings }) {
         <SelectField
           label={t('settings.provider')}
           value={provider}
-          onChange={(e) => setProvider(e.target.value)}
+          onChange={(e) => {
+            setProvider(e.target.value)
+            setTyped({})
+            check.reset()
+          }}
           placeholder={t('settings.off')}
-          options={[
-            { value: 'ziina', label: 'Ziina' },
-            { value: 'stripe', label: 'Stripe' },
-            ...(settings.testAvailable ? [{ value: 'test', label: t('settings.practice') }] : []),
-          ]}
+          options={settings.companies
+            .filter((entry) => entry.kind === 'card')
+            .map((entry) => ({ value: entry.id, label: words(entry.name) }))}
         />
-        {real && (
-          <>
-            <TextField
-              label={t('settings.secret_key')}
-              hint={settings.keyHint ? t('settings.saved_key', { hint: settings.keyHint }) : undefined}
-              type="password"
-              dir="ltr"
-              autoComplete="off"
-              value={secretKey}
-              onChange={(e) => setSecretKey(e.target.value)}
-            />
-            <TextField
-              label={t('settings.webhook_secret')}
-              hint={settings.hasWebhookSecret ? t('settings.secret_saved') : undefined}
-              type="password"
-              dir="ltr"
-              autoComplete="off"
-              value={webhookSecret}
-              onChange={(e) => setWebhookSecret(e.target.value)}
-            />
-            <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
-          </>
+        {company && !company.confirmed && (
+          <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
         )}
-        {settings.webhookUrl && (
+        {company?.fields.map((field) => {
+          const stored = current && settings.saved.includes(field.key)
+          const hint = [
+            field.hint && words(field.hint),
+            stored &&
+              (settings.keyHint && field.need === 'pay'
+                ? t('settings.saved_key', { hint: settings.keyHint })
+                : t('settings.secret_saved')),
+          ]
+            .filter(Boolean)
+            .join(' · ')
+          const label = words(field.label)
+          const change = (value: string) => setTyped({ ...typed, [field.key]: value })
+          return field.options ? (
+            <SelectField
+              key={`${company.id}.${field.key}`}
+              label={label}
+              hint={hint || undefined}
+              value={shownValue(field.key)}
+              onChange={(e) => change(e.target.value)}
+              placeholder={t('settings.currency_choose')}
+              options={field.options.map((option) => ({ value: option.value, label: words(option.label) }))}
+            />
+          ) : (
+            <TextField
+              key={`${company.id}.${field.key}`}
+              label={label}
+              hint={hint || undefined}
+              type={field.secret ? 'password' : 'text'}
+              dir="ltr"
+              autoComplete="off"
+              value={shownValue(field.key)}
+              onChange={(e) => change(e.target.value)}
+            />
+          )
+        })}
+        {company && company.fields.length > 0 && (
+          <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
+        )}
+        {current && settings.webhookUrl && company?.can.webhookByHand && (
           <p className="text-sm">
             {t('settings.webhook_url')} <bdi className="break-all font-mono">{settings.webhookUrl}</bdi>
           </p>
         )}
-        {settings.missing.map((part) => (
-          <p key={part} className="rounded-control bg-warn-soft p-2 text-warn">
-            {t(`settings.missing.${part}`)}
+        {current &&
+          settings.missing.map((key) => {
+            const field = company?.fields.find((entry) => entry.key === key)
+            return (
+              field && (
+                <p key={key} className="rounded-control bg-warn-soft p-2 text-warn">
+                  {t(`settings.missing.${field.need === 'callback' ? 'callback' : 'pay'}`, {
+                    field: words(field.label),
+                  })}
+                </p>
+              )
+            )
+          })}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" busy={save.isPending}>
+            {t('common:save')}
+          </Button>
+          {current && settings.provider && (
+            <Button
+              variant="secondary"
+              busy={check.isPending}
+              onClick={() => check.mutate({}, { onError: (e) => toast('error', errorText(e)) })}
+            >
+              {t('settings.check')}
+            </Button>
+          )}
+        </div>
+        {check.data && (
+          <p
+            role="status"
+            className={`rounded-control p-2 ${check.data.ok ? 'bg-good-soft text-good' : 'bg-warn-soft text-warn'}`}
+          >
+            {t(`settings.check_${check.data.ok ? 'ok' : check.data.problem}`)}
           </p>
-        ))}
-        <Button type="submit" className="justify-self-start" busy={save.isPending}>
-          {t('common:save')}
-        </Button>
+        )}
       </form>
     </Card>
+  )
+}
+
+/** Ways to pay that stand beside the card company, each switched on by itself. */
+function Beside({ settings }: { settings: GatewaySettings }) {
+  const t = useT('payments')
+  return (
+    <Card title={t('settings.beside')}>
+      <p className="text-ink-soft">{t('settings.beside_intro')}</p>
+      <div className="grid gap-3">
+        {settings.companies
+          .filter((company) => company.kind !== 'card')
+          .map((company) => (
+            <OneBeside
+              key={company.id}
+              company={company}
+              on={settings.beside.find((entry) => entry.provider === company.id)}
+            />
+          ))}
+      </div>
+    </Card>
+  )
+}
+
+function OneBeside({
+  company,
+  on,
+}: {
+  company: GatewaySettings['companies'][number]
+  on: GatewaySettings['beside'][number] | undefined
+}) {
+  const t = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const { lang } = useI18n()
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const [testMode, setTestMode] = useState(on?.testMode ?? false)
+  const save = useAction(paymentsApi.saveGateway, {
+    refreshes: [paymentsApi.gateway],
+    onDone: () => {
+      setTyped({})
+      toast('done', t('settings.saved'))
+    },
+  })
+  const onError = (e: unknown) => toast('error', errorText(e))
+  const value = (key: string) => typed[key] ?? on?.values[key] ?? ''
+  return (
+    <details className="rounded-control border border-line p-3" data-way={company.id}>
+      <summary className="min-h-10 cursor-pointer font-semibold">
+        {company.name[lang]}
+        {on && <span className="ms-2 text-good">{t('settings.on')}</span>}
+      </summary>
+      <form
+        className="mt-2 grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          const fields = Object.fromEntries(company.fields.map((field) => [field.key, value(field.key)]))
+          save.mutate({ body: { provider: company.id, testMode, fields } }, { onError })
+        }}
+      >
+        {!company.confirmed && (
+          <p className="rounded-control bg-warn-soft p-2 text-warn">{t('settings.not_tried')}</p>
+        )}
+        {company.fields.map((field) => (
+          <TextField
+            key={field.key}
+            label={field.label[lang]}
+            hint={
+              [field.hint?.[lang], on?.saved.includes(field.key) && t('settings.secret_saved')]
+                .filter(Boolean)
+                .join(' · ') || undefined
+            }
+            type={field.secret ? 'password' : 'text'}
+            dir="ltr"
+            autoComplete="off"
+            value={value(field.key)}
+            onChange={(e) => setTyped({ ...typed, [field.key]: e.target.value })}
+          />
+        ))}
+        <CheckboxField label={t('settings.test_mode')} checked={testMode} onChange={setTestMode} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" busy={save.isPending}>
+            {t('common:save')}
+          </Button>
+          {on && (
+            <Button
+              variant="secondary"
+              onClick={() => save.mutate({ body: { provider: company.id, off: true } }, { onError })}
+            >
+              {t('settings.switch_off')}
+            </Button>
+          )}
+        </div>
+      </form>
+    </details>
   )
 }

@@ -1,4 +1,5 @@
 // Keeps promotion discounts in step with what is on each order.
+import { forgetStatedAllergies } from './application/stated-allergies.ts'
 import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import {
@@ -113,6 +114,12 @@ export const orderingModule: AppModule = {
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
   ],
   schedules: [
+    {
+      name: 'ordering.forget_stated_allergies',
+      every: { minutes: 60 },
+      each: 'branch',
+      run: forgetStatedAllergies,
+    },
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
     { name: 'ordering.waiting_tables', every: { minutes: 1 }, each: 'branch', run: alertWaitingTables },
     // Training shifts that ran out leave their orders behind.

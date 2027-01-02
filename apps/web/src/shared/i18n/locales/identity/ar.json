@@ -163,6 +163,7 @@
   "account.two_step_scan": "امسح هذا الرمز بتطبيق المصادقة ثم اكتب الرقم الذي يظهر.",
   "account.two_step_key": "أو اكتب هذا المفتاح",
   "account.two_step_done": "التحقق بخطوتين مفعّل",
+  "errors.approval_action": "لا يمكن الموافقة على هذا من الهاتف",
   "errors.wrong_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
   "errors.wrong_code": "هذا الرمز غير صحيح أو انتهت صلاحيته.",
   "errors.wrong_pin": "الرمز السري غير صحيح.",
@@ -203,12 +204,6 @@
   "reset.save": "حفظ كلمة المرور",
   "account.recovery": "رموز الاسترداد",
   "account.recovery_body": "كل رمز يدخلك مرة واحدة إن فقدت هاتفك أو كلمة مرورك. اطبعها واحفظها في مكان آمن.",
-  "account.codes_left_zero": "لم يبقَ أي رمز",
-  "account.codes_left_one": "متبقٍّ رمز واحد",
-  "account.codes_left_two": "متبقٍّ رمزان",
-  "account.codes_left_few": "متبقٍّ {count} رموز",
-  "account.codes_left_many": "متبقٍّ {count} رمزًا",
-  "account.codes_left_other": "متبقٍّ {count} رمز",
   "account.codes_make": "إنشاء رموز جديدة",
   "account.codes_keep": "اطبعها الآن واحفظها. لن تظهر مرة أخرى.",
   "people.two_step_on": "التحقق بخطوتين مفعّل.",
@@ -274,5 +269,11 @@
   "errors.approval_gone": "تم الرد على هذا الطلب أو مضى عليه وقت طويل.",
   "people.report_days": "أقصى مدة يمكنه الرجوع إليها (بالأيام)",
   "people.report_days_hint": "اتركه فارغًا بلا حد. يسري على القوائم والتقارير المؤرخة.",
-  "errors.history_limit": "لا يمكنك الرجوع إلى هذا التاريخ البعيد."
+  "errors.history_limit": "لا يمكنك الرجوع إلى هذا التاريخ البعيد.",
+  "account.codes_left_zero": "لم يبقَ أي رمز",
+  "account.codes_left_one": "متبقٍّ رمز واحد",
+  "account.codes_left_two": "متبقٍّ رمزان",
+  "account.codes_left_few": "متبقٍّ {count} رموز",
+  "account.codes_left_many": "متبقٍّ {count} رمزًا",
+  "account.codes_left_other": "متبقٍّ {count} رمز"
 }

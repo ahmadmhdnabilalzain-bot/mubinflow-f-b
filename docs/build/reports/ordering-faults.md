@@ -23,6 +23,34 @@ two in three here. Somebody should find out why.
 Here, on the final code: lint, types and build clean, `pnpm db:types` no diff; `npx vitest run` 1956 passed, 5 failed;
 `pnpm e2e` 150 passed, 8 failed. Every failure is one listed above.
 
+## Fourth package, on `claude/stage-5`
+
+- **7.5:** given way to the other session's work. My two 7.5 commits were reverted; on top of their deposit slips there
+  is a reminder for a deposit with no slip and the slip's amount held against the drawer's.
+- **Table cards and phones (7.7):** cards say room or sunbed and carry the brand colour; a test renames and moves a
+  table; a waiter can be asked to confirm the first order of a free table; the venue's review page after our own
+  question; a second code on the card for venue Wi-Fi without internet; guest pages built for Chrome 90 and Safari 15.4.
+- **Delivery apps (7.9):** a wrong price is not accepted by itself; an unanswered order is raised again with a message;
+  matched names with their dishes; complaints with pictures.
+
+Still "partly": 7.7.4 (no real old phone here to try it on) and 7.9.3 (delivery-app and WhatsApp accounts). For the
+lead to decide: "A waiter confirms the first order" is not the usual setting. I would make it so; it changes how running
+venues behave and what 11 existing tests expect.
+
+Proof on b76e021e (newest `claude/stage-5` merged):
+
+```
+pnpm lint, pnpm typecheck   clean
+pnpm db:types               no diff
+npx vitest run              Test Files 373 passed (373), Tests 2803 passed (2803)
+pnpm build                  built
+pnpm e2e                    4 failed, all others passed
+bash deploy/test.sh         All good
+```
+
+The four browser failures were one fault of mine, a group of alerts without a name. After the fix: web tests 150 passed,
+`e2e/identity.spec.ts` and `e2e/insights.spec.ts` 20 passed. The whole browser suite was not run again after that text.
+
 ## Third package, on `claude/stage-5`
 
 - **Checklist 7.1, 7.2, 7.6:** every "partly" row of mine is finished or names what it waits for: save a table's order

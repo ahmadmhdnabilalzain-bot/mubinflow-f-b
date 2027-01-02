@@ -28,7 +28,7 @@
   "profit.better_month": "{amount} better than the same days last month.",
   "profit.worse_month": "{amount} worse than the same days last month.",
   "profit.staff_estimated": "Wages for these days are estimated from your last payroll.",
-  "profit.group_sales": "Sales",
+  "profit.group_sales": "Sales and service charge",
   "profit.group_food": "Food and drink cost",
   "profit.group_staff": "Staff",
   "profit.group_other": "Other costs",
@@ -664,5 +664,7 @@
   "memo.vat_payment": "VAT of the return to {date}",
   "source.vat_payment": "VAT paid or refunded",
   "errors.vat_paid_already": "The payment of this return is already recorded.",
-  "accounts.paid_to": "Paid to"
+  "accounts.paid_to": "Paid to",
+  "audit.cost_paid": "paid a cost from the bank",
+  "memo.consignment_used": "Consignment goods used and not yet billed"
 }

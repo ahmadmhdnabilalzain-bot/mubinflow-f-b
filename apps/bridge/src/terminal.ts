@@ -1,52 +1,15 @@
 import { NotPrinted } from './printer.ts'
+import { testTerminal } from './terminals/makers/test.ts'
+import { makerNamed } from './terminals/registry.ts'
+import type { MachineSetup, Terminal, TerminalDeps } from './terminals/types.ts'
 import type { Result } from './types.ts'
 
-/** A card terminal. `reference` is the payment's own number: asking twice about it must not charge twice. */
-export interface Terminal {
-  sale(reference: string, amountFils: number): Promise<Result>
-  cancel(reference: string): Promise<Result>
-  inquire(reference: string): Promise<Result>
-}
+export type { Terminal } from './terminals/types.ts'
+export { testTerminal }
 
 /**
- * For trying out without a terminal: an amount ending in 13 fils gets no answer, one ending in 51 is declined, anything
- * else is approved after a moment in which it can be cancelled. The same rules as the built-in one of the till.
- */
-export function testTerminal(waitMs = 1_500): Terminal {
-  const known = new Map<string, Result>()
-  const waiting = new Map<string, () => void>()
-  return {
-    sale(reference, amountFils) {
-      return new Promise((resolve) => {
-        const end = (result: Result) => {
-          clearTimeout(timer)
-          waiting.delete(reference)
-          known.set(reference, result)
-          resolve(result)
-        }
-        const timer = setTimeout(() => {
-          if (amountFils % 100 === 13) end({ result: 'unsure', error: 'no_answer' })
-          else if (amountFils % 100 === 51) end({ result: 'declined' })
-          else end({ result: 'approved', slip: `TEST-${reference.slice(-6)}` })
-        }, waitMs)
-        waiting.set(reference, () => end({ result: 'cancelled' }))
-      })
-    },
-    async cancel(reference) {
-      waiting.get(reference)?.()
-      return { result: 'done' }
-    },
-    async inquire(reference) {
-      const before = known.get(reference)
-      // "unsure" again when the terminal itself does not know.
-      return before && before.result !== 'unsure' ? before : { result: reference ? 'unsure' : 'done' }
-    },
-  }
-}
-
-/**
- * What N-Genius (Network International) calls the state of a payment, as its online API documents it. Prepared for their
- * terminal, whose own protocol is given out under contract and has not been seen: check this mapping against it.
+ * What N-Genius (Network International) calls the state of a payment, as its online API documents it. Their terminal's
+ * own protocol is given out under contract and has not been seen: nothing is sent to one.
  */
 export function ngeniusResult(state: string, reference?: string): Result {
   switch (state.toUpperCase()) {
@@ -67,13 +30,45 @@ export function ngeniusResult(state: string, reference?: string): Result {
 }
 
 const NOT_CONNECTED =
-  'The N-Genius terminal is not connected yet: it needs the interface from Network International'
+  'The N-Genius terminal is not connected: it needs the interface from Network International'
 
-export function terminalFor(provider: string | null, test: Terminal): Terminal {
-  if (provider === 'test') return test
-  // Nothing is sent, so nothing is charged.
-  const refuse = async (): Promise<Result> => {
-    throw new NotPrinted(NOT_CONNECTED)
+/** A machine of no known kind: nothing is sent, so nothing is charged. */
+const unknown = (provider: string | null): Terminal => {
+  const refuse = async (): Promise<never> => {
+    throw new NotPrinted(
+      provider === 'ngenius'
+        ? NOT_CONNECTED
+        : `This bridge cannot reach a card machine of kind ${provider}. Update the bridge`,
+    )
   }
   return { sale: refuse, cancel: refuse, inquire: refuse }
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+const known = new Map<string, Terminal>()
+
+/** The driver for one machine as the server describes it. `test` is the practice machine, which remembers. */
+export function terminalFor(
+  provider: string | null,
+  setup: MachineSetup,
+  test: Terminal,
+  /** Where this bridge keeps what it must remember, and its server. */
+  here?: { notes: TerminalDeps['notes']; server: string },
+): Terminal {
+  if (provider === 'test') return test
+  const maker = provider ? makerNamed(provider) : undefined
+  if (!maker) return unknown(provider)
+  const key = JSON.stringify([provider, setup, here?.server])
+  const before = known.get(key)
+  if (before) return before
+  const forgetful = new Map<string, string>()
+  const made = maker.connect(setup, {
+    fetch,
+    sleep,
+    notes: here?.notes ?? { get: (k) => forgetful.get(k), set: (k, v) => void forgetful.set(k, v) },
+    server: here?.server ?? '',
+  })
+  known.set(key, made)
+  return made
 }

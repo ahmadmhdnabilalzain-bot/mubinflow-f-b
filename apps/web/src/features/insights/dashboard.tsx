@@ -68,12 +68,12 @@ function Today({ home }: { home: OwnerHome }) {
       <section className="rounded-card border border-line bg-surface p-5" data-testid="today">
         <p className="text-ink-soft">{t('home.sales_today')}</p>
         <p className="mt-1 text-4xl font-semibold num">{format.money(home.salesFils)}</p>
-        <p className="mt-2 flex flex-wrap items-center gap-1 text-sm">
+        <p className="mt-2 flex items-start gap-1 text-sm">
           {change !== null &&
             (change >= 0 ? (
-              <ArrowUpRight className="size-4" aria-hidden />
+              <ArrowUpRight className="size-4 shrink-0" aria-hidden />
             ) : (
-              <ArrowDownRight className="size-4" aria-hidden />
+              <ArrowDownRight className="size-4 shrink-0" aria-hidden />
             ))}
           <span>
             {change === null

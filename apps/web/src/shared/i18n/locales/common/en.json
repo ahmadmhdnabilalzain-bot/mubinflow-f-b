@@ -141,5 +141,11 @@
   "approval.gone": "Nobody answered in time.",
   "errors.history_limit": "You cannot look that far back.",
   "errors.nothing_owed": "Nothing is owed that has not been invoiced.",
-  "venue.store": "Store room"
+  "venue.store": "Store room",
+  "errors.unknown_company": "There is no company of this name.",
+  "connector.untried": "Not yet tried with a real account. Send a test and check it arrives.",
+  "connector.kept": "One is saved. Leave empty to keep it.",
+  "paper_head.trn": "TRN: {trn}",
+  "paper_head.period": "Period: {from} to {to}",
+  "paper_head.printed": "Printed on {date}"
 }
