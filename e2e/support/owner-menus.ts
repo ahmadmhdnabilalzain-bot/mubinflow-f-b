@@ -125,8 +125,8 @@ export const OWNER_MENUS: OwnerMenu[] = [
       },
     ],
     says: {
-      en: ['(N)', 'Raw or undercooked', 'may raise the risk of illness', '7% municipality fee'],
-      ar: ['نيّئ أو غير مطهو تماماً', 'رسم البلدية 7%'],
+      en: ['(N)', 'Raw or undercooked', 'may raise the risk of illness', 'municipality fee', '7%'],
+      ar: ['نيّئ أو غير مطهو تماماً', 'رسوم البلدية', '7%'],
     },
   },
   {
