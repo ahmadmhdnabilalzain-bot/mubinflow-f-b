@@ -1,6 +1,6 @@
 import { type BuiltinRole, PERMISSION_KEYS, type Permission, permissionsOf } from '@mubinflow/contracts'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { type Actor, HIDDEN_FROM_SUPPORT, PASSWORD_ONLY } from './actor.ts'
+import { type Actor, HIDDEN_FROM_SUPPORT, PASSWORD_ONLY, runsTheOffice, TWO_STEP_SETTING } from './actor.ts'
 import { hashToken, newToken } from './crypto.ts'
 import { type Database, json, type Tx, withSystem } from './db.ts'
 import { relayedSession } from './relay.ts'
@@ -22,6 +22,15 @@ export interface NewSession {
 
 export async function createSession(tx: Tx, input: NewSession): Promise<string> {
   const token = newToken()
+  // A person's sessions can all be ended at once by moving their number on.
+  const epoch =
+    input.kind === 'user'
+      ? await tx
+          .selectFrom('identity.appUser')
+          .select('sessionEpoch')
+          .where('id', '=', input.subjectId)
+          .executeTakeFirst()
+      : undefined
   await tx
     .insertInto('platform.session')
     .values({
@@ -31,7 +40,7 @@ export async function createSession(tx: Tx, input: NewSession): Promise<string> 
       subjectId: input.subjectId,
       deviceId: input.deviceId ?? null,
       tokenHash: hashToken(token),
-      data: json(input.data ?? {}),
+      data: json({ ...input.data, ...(epoch ? { epoch: epoch.sessionEpoch } : {}) }),
       expiresAt: input.expiresAt.toISOString(),
     })
     .execute()
@@ -186,12 +195,13 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
   const user = await tx
     .selectFrom('identity.appUser as u')
     .innerJoin('identity.company as c', 'c.id', 'u.companyId')
-    .select(['u.name', 'c.status'])
+    .select(['u.name', 'u.sessionEpoch', 'u.totpSecret', 'u.companyId', 'c.status'])
     .where('u.id', '=', session.subjectId)
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
     .executeTakeFirst()
   if (!user || user.status === 'closed') return null
+  if (Number(session.data.epoch ?? 0) < user.sessionEpoch) return null
   let granted = await permissionsOfUser(tx, session.subjectId)
   // A session with a device was opened with a PIN.
   if (deviceId) {
@@ -201,7 +211,31 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
       byBranch: new Map([...granted.byBranch].map(([id, set]) => [id, floor(set)])),
     }
   }
-  return { ...base, ...granted, kind: 'user', name: user.name, homeBranchId: device?.branchId ?? null }
+  const person = { ...base, kind: 'user' as const, name: user.name, homeBranchId: device?.branchId ?? null }
+  // Until it is set up, the session can do what any signed-in person can: enough to set it up.
+  if (
+    !deviceId &&
+    !user.totpSecret &&
+    runsTheOffice(granted) &&
+    (await twoStepRequired(tx, user.companyId))
+  ) {
+    // Which branches are theirs stays, or the screens would have none to show, the one to set it up on included.
+    const data = { ...person.data, twoStepDue: true, reachesAll: granted.everywhere.size > 0 }
+    const byBranch = new Map([...granted.byBranch.keys()].map((id) => [id, new Set<Permission>()]))
+    return { ...person, data, everywhere: new Set<Permission>(), byBranch }
+  }
+  return { ...person, ...granted }
+}
+
+async function twoStepRequired(tx: Tx, companyId: string): Promise<boolean> {
+  const row = await tx
+    .selectFrom('platform.setting')
+    .select('value')
+    .where('companyId', '=', companyId)
+    .where('branchId', 'is', null)
+    .where('key', '=', TWO_STEP_SETTING)
+    .executeTakeFirst()
+  return row?.value === true
 }
 
 /** What a person may do: in every branch, and in single branches. */

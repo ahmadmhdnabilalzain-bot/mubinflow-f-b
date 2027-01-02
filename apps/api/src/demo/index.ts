@@ -15,6 +15,7 @@ import { writeMenu } from './menu.ts'
 import { holdTonight } from './nightlife.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
+import { addPrinters } from './printers.ts'
 import { writeUpTheWeek } from './reports.ts'
 import { openConsole } from './seller.ts'
 import { finishSetup } from './setup.ts'
@@ -40,7 +41,8 @@ export async function seedDemo(
       databaseUrl: withoutWaiting(config.databaseUrl),
       logLevel: config.logLevel === 'silent' ? 'silent' : 'error',
     },
-    { clock },
+    // The story runs the same few statements hundreds of thousands of times.
+    { clock, prepareStatements: true },
   )
   try {
     await app.http.ready()
@@ -88,6 +90,10 @@ export async function seedDemo(
     await openDeliveries(venue, today, now)
     await venue.settle()
     await writeUpTheWeek(venue, today)
+    // Before the clock goes back to now: what it set off is due a minute later.
+    await venue.settle()
+    // Only from here on, so that the weeks behind do not fill the print queue.
+    await addPrinters(venue)
     await holdTonight(venue, now)
     await venue.settle()
     await finishSetup(venue)

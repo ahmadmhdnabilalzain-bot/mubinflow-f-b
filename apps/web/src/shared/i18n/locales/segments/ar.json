@@ -565,5 +565,7 @@
   "client.state.accepted": "قبلتم عرض السعر. سنتواصل معكم بخصوص العربون.",
   "client.state.replaced": "يوجد عرض سعر أحدث. اطلبوا منا رابطه.",
   "client.state.expired": "انتهت صلاحية عرض السعر. اطلبوا منا عرضاً جديداً.",
-  "client.state.closed": "هذا العرض مغلق."
+  "client.state.closed": "هذا العرض مغلق.",
+  "errors.too_many_unpaid": "هناك حجوزات كثيرة بانتظار الدفع. يرجى المحاولة بعد قليل.",
+  "errors.billed_to_hotel": "يُحتسب هذا على الفندق وليس على الغرفة"
 }

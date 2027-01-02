@@ -22,6 +22,7 @@ import {
   returnPortions,
   takePortions,
 } from '../../catalog/index.ts'
+import { assertSelling } from '../../identity/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { soldItems } from './kitchen.ts'
 import { announce } from './practice.ts'
@@ -254,6 +255,7 @@ export async function insertLines(
   loggedBy = addedBy,
   fromGuest = false,
 ): Promise<string[]> {
+  await assertSelling(ctx)
   const { count } = await ctx.tx
     .selectFrom('ordering.orderLine')
     .select((eb) => eb.fn.countAll<number>().as('count'))
@@ -370,6 +372,7 @@ export async function changeLine(ctx: Ctx, lineId: string, input: OrderLineReque
   const state = await loadState(ctx, order)
   assertUnpaid(state, [lineId])
   const parsed = OrderLineInput.parse(input)
+  if (parsed.qty > line.qty) await assertSelling(ctx)
   // Given back first, so that changing the last portion does not find it sold out.
   if (!order.practice) await giveBack(ctx, [line])
   const { lines } = await priceLines(ctx, order, [parsed])

@@ -4,6 +4,7 @@ import { notFound } from '../../../platform/errors.ts'
 import { depositLeftFor } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
+import { billLines } from './lines-of-check.ts'
 import { guestOf, tableNames } from './shared.ts'
 import {
   billable,
@@ -14,7 +15,9 @@ import {
   optionsOf,
   partsOf,
   sumTotals,
+  visibleChecksOf,
 } from './state.ts'
+import { unsentOf } from './unsent.ts'
 
 /** What the kitchen has done with each line of an order. */
 async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, KitchenState | null>> {
@@ -34,23 +37,12 @@ async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, Kit
 }
 
 function checkView(state: OrderState, check: OrderState['checks'][number]): Check {
-  const byId = new Map(state.lines.map((l) => [l.id, l]))
   return {
     id: check.row.id,
     number: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
     rest: check.row.rest,
-    lines: check.lines.map((l) => ({
-      lineId: l.lineId,
-      name: l.name,
-      nameAr: l.nameAr,
-      qty: l.qty,
-      soldBy: (byId.get(l.lineId)?.soldBy ?? 'portion') as Check['lines'][number]['soldBy'],
-      grossFils: l.grossFils,
-      discountFils: l.discountFils,
-      amountFils: l.amountFils,
-      options: l.options,
-    })),
+    lines: billLines(state, check),
     totals: check.totals,
     paidFils: check.paidFils,
     openFils: check.openFils,
@@ -59,12 +51,6 @@ function checkView(state: OrderState, check: OrderState['checks'][number]): Chec
     invoiceId: check.row.invoiceId,
     invoiceNumber: check.row.invoiceNumber,
   }
-}
-
-/** Checks worth showing: those with something on them, or the only one there is. */
-export function visibleChecks(state: OrderState): OrderState['checks'] {
-  const full = state.checks.filter((c) => c.shares.length > 0 || c.paidFils > 0 || c.row.status === 'paid')
-  return full.length > 0 ? full : state.checks.slice(0, 1)
 }
 
 export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
@@ -82,7 +68,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const kitchen = await kitchenStates(ctx, orderId)
   const allergies = knownAllergies(row, guest?.allergies.map((a) => a.allergen) ?? [])
   const rules = discountRules(state.discounts)
-  const checks = visibleChecks(state)
+  const checks = visibleChecksOf(state)
   const totals = sumTotals(checks)
 
   const amountOf = new Map<string, { discount: number; amount: number }>()
@@ -158,13 +144,15 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     dueAt: row.dueAt,
     note: row.note,
     allergies: row.allergies as Allergen[],
-    guest: guest && { ...guest, blocked: ctx.can('ordering.view_history') && guest.blocked },
+    // Whoever is about to serve must know. The reason stays with the profile.
+    guest,
     waiterId: row.waiterId,
     waiterName: row.waiterName,
     openedAt: row.openedAt,
     closedAt: row.closedAt,
     billAskedAt: row.billAskedAt,
     payBy: row.status === 'open' ? row.payBy : null,
+    unsent: row.status === 'open' ? ((await unsentOf(ctx, [orderId])).get(orderId) ?? []) : [],
     changedAfterBill: row.changedAfterBill,
     idCheckedAge: row.idCheckedAge,
     depositFils,

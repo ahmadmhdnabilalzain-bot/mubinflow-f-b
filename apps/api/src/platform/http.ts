@@ -1,11 +1,11 @@
 import type { BodyOf, Endpoint, ParamsOf, Permission, QueryOf, ResponseInput } from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { type Actor, CLOSED_TO_SUPPORT, can, isSupport, reachesBranch } from './actor.ts'
+import { type Actor, CLOSED_TO_SUPPORT, can, heldEverywhere, isSupport, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
-import { json, type Tx, withCompany, withSystem } from './db.ts'
-import { AppError, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import { type Database, json, type Tx, withCompany, withSystem } from './db.ts'
+import { AppError, allBranchesNeeded, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
 import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
@@ -85,11 +85,13 @@ const NOT_NOTED = ['/api/identity/me', '/api/identity/notifications', '/api/oper
 /** Support only reads, and every read is written down first. Signing out is theirs to do. */
 async function supportMay(services: Services, request: FastifyRequest, actor: Actor, companyId: string) {
   const path = request.url.split('?')[0] ?? ''
-  if (path === '/api/identity/logout') return
+  if (request.routeOptions.url === '/api/identity/logout') return
   if (request.method !== 'GET') {
     throw new AppError(403, 'support_read_only', 'Support can look, and cannot change anything')
   }
-  if (CLOSED_TO_SUPPORT.includes(path.slice('/api'.length))) throw forbidden('support')
+  // By the route that matched, not by what was typed: the server reads "%69ncidents" as "incidents".
+  if (CLOSED_TO_SUPPORT.includes((request.routeOptions.url ?? '').slice('/api'.length)))
+    throw forbidden('support')
   if (!NOT_NOTED.includes(path))
     await services.supportLog?.({ companyId, actor, path: path.slice('/api'.length) })
 }
@@ -130,17 +132,6 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   )
   if (!branch || !reachesBranch(actor, id)) throw notFound('Branch')
   return branch
-}
-
-/** Held for all branches, or in each one there is: someone with every branch of a company has the whole of it. */
-async function heldEverywhere(tx: Tx, actor: Actor, permission: Permission): Promise<boolean> {
-  if (actor.kind === 'system' || actor.everywhere.has(permission)) return true
-  const branches = await tx
-    .selectFrom('identity.branch')
-    .select('id')
-    .where('deletedAt', 'is', null)
-    .execute()
-  return branches.every((b) => actor.byBranch.get(b.id)?.has(permission))
 }
 
 async function gateBranch(services: Services, endpoint: AnyEndpoint, branchId: string) {
@@ -243,6 +234,9 @@ export function createImplement(
         )
           return reply
         // Before the input is looked at: somebody who may not do this learns nothing about what it takes.
+        if (permission && actor.data.twoStepDue) {
+          throw new AppError(403, 'two_step_required', 'Set up two-step sign-in first')
+        }
         if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
           throw forbidden(permission)
         const input = parseInput(endpoint, request)
@@ -258,7 +252,7 @@ export function createImplement(
             if (!approvedBy) throw forbidden(permission)
           }
           if (permission && endpoint.wholeCompany && !(await heldEverywhere(tx, actor, permission))) {
-            throw forbidden(permission)
+            throw allBranchesNeeded(permission)
           }
           if (repeatable) {
             // Claiming the key first makes a second copy of the same request wait, then get the first answer.
@@ -336,8 +330,10 @@ export function runAs<T>(
   services: Services,
   who: { companyId: string; branchId?: string | null; actor: Actor },
   work: (ctx: Ctx) => Promise<T>,
+  /** services.side when the caller already holds a connection. */
+  pool: Database = services.db,
 ): Promise<T> {
-  return withCompany(services.db, who.companyId, (tx) =>
+  return withCompany(pool, who.companyId, (tx) =>
     work(
       new Ctx({
         tx,

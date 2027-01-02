@@ -7,8 +7,9 @@ import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Dialog, LinkButton, MoneyField, TextField, useErrorText, useToast } from '@/shared/ui'
+import { Badge, Button, Dialog, LinkButton, MoneyField, useErrorText, useToast } from '@/shared/ui'
 import { Chip, Stepper } from './choice-chip.tsx'
+import { CompanyForm } from './company-form.tsx'
 
 type Mode = 'none' | 'seat' | 'even' | 'items' | 'amount'
 const REFRESH = [orderingApi.order, orderingApi.board]
@@ -167,11 +168,8 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
     refreshes: REFRESH,
     onDone: () => navigate(`/print/bill/${check.id}`),
   })
-  const buyer = useAction(orderingApi.setBuyer, { refreshes: REFRESH })
   const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
   const [company, setCompany] = useState(false)
-  const [name, setName] = useState(check.buyer?.name ?? '')
-  const [trn, setTrn] = useState(check.buyer?.trn ?? '')
   return (
     <li className="grid content-start gap-2 rounded-card border border-line p-3">
       <div className="flex items-center justify-between gap-2">
@@ -230,30 +228,7 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
           {t('bill.company')}
         </Button>
       )}
-      {company && (
-        <div className="grid gap-2">
-          <TextField label={t('bill.company_name')} value={name} onChange={(e) => setName(e.target.value)} />
-          <TextField
-            label={t('bill.company_trn')}
-            dir="ltr"
-            inputMode="numeric"
-            value={trn}
-            onChange={(e) => setTrn(e.target.value)}
-          />
-          <Button
-            size="lg"
-            variant="secondary"
-            onClick={() =>
-              buyer.mutate(
-                { params: { id: check.id }, body: { buyer: name ? { name, trn: trn || null } : null } },
-                { onError, onSuccess: () => setCompany(false) },
-              )
-            }
-          >
-            {t('common:save')}
-          </Button>
-        </div>
-      )}
+      {company && <CompanyForm checkId={check.id} buyer={check.buyer} onSaved={() => setCompany(false)} />}
     </li>
   )
 }

@@ -1,6 +1,7 @@
 import { type Attempt, paymentsApi } from '@mubinflow/contracts'
 import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -38,13 +39,23 @@ export function AttemptCard({ attempt, connected }: { attempt: Attempt; connecte
         : attempt.method === 'card'
           ? 'card'
           : 'online'
+  // The money is here and only the company's address stands between it and the invoice.
+  const addressMissing = kind === 'received' && attempt.buyerAddressMissing
+  const explain =
+    kind === 'received' && (addressMissing || attempt.problem === 'buyer_address_needed')
+      ? addressMissing
+        ? 'doubt.explain.address'
+        : 'doubt.explain.address_added'
+      : (`doubt.explain.${kind}` as const)
   const choose = (decision: Decision, label: string) => ({ decision, label })
   const decisions =
     kind === 'refund'
       ? [choose('taken', t('doubt.refund_sent')), choose('refund', t('doubt.refund_again'))]
       : kind === 'received'
         ? [
-            ...((attempt.openFils ?? 0) >= attempt.amountFils ? [choose('apply', t('doubt.apply'))] : []),
+            ...((attempt.openFils ?? 0) >= attempt.amountFils && !addressMissing
+              ? [choose('apply', t('doubt.apply'))]
+              : []),
             choose('refund', t('doubt.give_back')),
           ]
         : kind === 'card'
@@ -68,9 +79,12 @@ export function AttemptCard({ attempt, connected }: { attempt: Attempt; connecte
         <span className="num">{total}</span>
       </p>
       <p>
-        {doubt ? t(`doubt.explain.${kind}`) : t(`waiting.explain.${attempt.method}`)}
+        {doubt ? t(explain) : t(`waiting.explain.${attempt.method}`)}
         {attempt.about ? ` (${t('doubt.bill', { bill: attempt.about })})` : ''}
       </p>
+      {doubt && addressMissing && attempt.checkId && (
+        <CompanyForm checkId={attempt.checkId} buyer={attempt.buyer} addressNeeded />
+      )}
       <div className="flex flex-wrap gap-2">
         {!doubt && attempt.method === 'card' && (
           <>

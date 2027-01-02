@@ -24,24 +24,17 @@ import {
   toRequest,
   useBasket,
 } from '@/features/ordering/basket.ts'
+import { BasketDetails } from '@/features/ordering/basket-details.tsx'
 import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
+import { useRefusalText } from '@/features/ordering/refusal.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import {
-  Button,
-  Dialog,
-  ErrorState,
-  IconButton,
-  Loading,
-  TextField,
-  useErrorText,
-  useToast,
-} from '@/shared/ui'
+import { Button, Dialog, ErrorState, IconButton, Loading, TextField, useToast } from '@/shared/ui'
 
 /** Tap, pay, next: the coffee bar. The order is made when the cashier asks for the money. */
 export default function CounterPage() {
@@ -68,7 +61,9 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const words = useFoodWords()
   const { can } = useSession()
   const toast = useToast()
-  const errorText = useErrorText('ordering')
+  const errorText = useRefusalText()
+  // Said in the basket, above the buttons, where it stays until the sale changes.
+  const [refusal, setRefusal] = useState<{ text: string; lines: BasketLine[] } | null>(null)
   const navigate = useNavigate()
   const basket = useBasket('counter')
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
@@ -133,7 +128,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
       // A held sale may be paid without being sent again, so the ID is asked for now.
       id.ensure(ageAsked(basket.lines, items), done, order.id)
     } catch (error) {
-      toast('error', errorText(error))
+      setRefusal({ text: errorText(error), lines: basket.lines })
     } finally {
       setBusy(false)
     }
@@ -169,7 +164,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
       if (id.ask(error, () => void pay(hits), opened.current ?? undefined)) return
-      if (!question.ask(error, (yes) => void pay(yes))) toast('error', errorText(error))
+      if (!question.ask(error, (yes) => void pay(yes)))
+        setRefusal({ text: errorText(error), lines: basket.lines })
     } finally {
       setBusy(false)
     }
@@ -199,7 +195,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
                     className="min-h-14 min-w-0 flex-1 text-start"
                     onClick={() => setSheet({ ...line, isNew: false })}
                   >
-                    <span className="block truncate font-medium">{localName(item)}</span>
+                    <span className="block font-medium">{localName(item)}</span>
+                    <BasketDetails line={line} items={items} allergies={allergies} showStandard />
                     <span className="text-sm text-ink-soft num">{format.amount(estimate(line, items))}</span>
                   </button>
                   <IconButton size="lg" label={ordering('sheet.less')} onClick={() => step(line, -1_000)}>
@@ -216,6 +213,11 @@ function Counter({ menu }: { menu: SellableMenu }) {
             })}
           </ul>
           <div className="grid gap-2 border-t border-line p-2">
+            {refusal?.lines === basket.lines && (
+              <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
+                {refusal.text}
+              </p>
+            )}
             <p className="flex justify-between px-1 text-xl font-semibold">
               <span>{t('counter.total')}</span>
               <span className="num">{format.money(total)}</span>

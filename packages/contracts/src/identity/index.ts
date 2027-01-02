@@ -96,6 +96,8 @@ export const Company = z.object({
   largeTaxpayer: z.boolean(),
   status: z.enum(['trial', 'active', 'suspended', 'closed']),
   setupCompletedAt: IsoDateTime.nullable(),
+  /** Owners, managers and others with office rights must use two-step sign-in. */
+  twoStepRequired: z.boolean(),
 })
 export type Company = z.infer<typeof Company>
 
@@ -106,10 +108,14 @@ export const Me = z.object({
   brands: z.array(Brand),
   /** Permissions held in every branch. */
   permissions: z.array(z.string()),
+  /** Those that also cover what all branches share: held everywhere, or in each branch there is. */
+  wholeCompany: z.array(z.string()),
   /** Extra permissions per branch. */
   branchPermissions: z.record(Id, z.array(z.string())),
   device: z.object({ id: Id, name: z.string(), kind: z.string(), branchId: Id }).nullable(),
   node: z.enum(['cloud', 'venue']),
+  /** For somebody with office rights who has no two-step sign-in: must set it up, or should. */
+  twoStep: z.enum(['required', 'suggested']).nullable(),
 })
 export type Me = z.infer<typeof Me>
 
@@ -128,6 +134,7 @@ export const User = z.object({
   status: z.enum(['active', 'disabled']),
   hasPassword: z.boolean(),
   hasPin: z.boolean(),
+  hasTwoStep: z.boolean(),
   roles: z.array(RoleRef),
 })
 export type User = z.infer<typeof User>
@@ -236,8 +243,8 @@ export const identityApi = {
     body: z.object({
       email: z.email(),
       password: z.string().min(1).max(200),
-      /** Six digits, when two-step sign-in is on. */
-      code: z.string().optional(),
+      /** When two-step sign-in is on: the six digits from the phone, or a recovery code. */
+      code: z.string().max(40).optional(),
       /** When the same email belongs to several companies. */
       companyId: Id.optional(),
     }),
@@ -285,6 +292,7 @@ export const identityApi = {
     path: '/identity/me/two-step',
     summary: 'Turn on two-step sign-in',
     access: 'session',
+    secret: true,
     body: z.object({
       secret: z.string(),
       code: z.string().regex(/^\d{6}$/),
@@ -294,6 +302,53 @@ export const identityApi = {
         .regex(/^\d{6}$/)
         .optional(),
     }),
+    response: Ok.extend({ recoveryCodes: z.array(z.string()) }),
+  }),
+  recoveryStatus: endpoint({
+    method: 'GET',
+    path: '/identity/me/recovery-codes',
+    summary: 'How many recovery codes I have left',
+    access: 'session',
+    response: z.object({ left: z.int() }),
+  }),
+  newRecoveryCodes: endpoint({
+    method: 'POST',
+    path: '/identity/me/recovery-codes',
+    summary: 'Make new recovery codes. The old ones stop working',
+    access: 'session',
+    secret: true,
+    body: z.object({ password: z.string().min(1).max(200) }),
+    response: z.object({ codes: z.array(z.string()) }),
+  }),
+  requestPasswordReset: endpoint({
+    method: 'POST',
+    path: '/identity/password-reset',
+    summary: 'Ask for a link to set a new password',
+    access: 'public',
+    secret: true,
+    limit: { max: 30, minutes: 15 },
+    body: z.object({ email: z.email() }),
+    /** none: this server cannot send email. Never says whether the address is known. */
+    response: Ok.extend({ channel: z.enum(['email', 'none']) }),
+  }),
+  resetPassword: endpoint({
+    method: 'PUT',
+    path: '/identity/password-reset',
+    summary: 'Set a new password with the link that was sent',
+    access: 'public',
+    secret: true,
+    limit: { max: 30, minutes: 15 },
+    body: z.object({ token: z.string().max(100), password: Password }),
+    response: Ok,
+  }),
+  recover: endpoint({
+    method: 'POST',
+    path: '/identity/recover',
+    summary: 'Set a new password with a recovery code, without email',
+    access: 'public',
+    secret: true,
+    limit: { max: 30, minutes: 15 },
+    body: z.object({ email: z.email(), recoveryCode: z.string().max(40), password: Password }),
     response: Ok,
   }),
 
@@ -341,6 +396,15 @@ export const identityApi = {
     body: CompanyInput,
     response: Company,
   }),
+  saveSecurity: endpoint({
+    method: 'PUT',
+    path: '/identity/company/security',
+    summary: 'Require two-step sign-in for those who run the company',
+    access: 'identity.manage_company',
+    wholeCompany: true,
+    body: z.object({ twoStepRequired: z.boolean() }),
+    response: Ok,
+  }),
   createBranch: endpoint({
     method: 'POST',
     path: '/identity/branches',
@@ -356,6 +420,7 @@ export const identityApi = {
     path: '/identity/branches/:id',
     summary: 'Change a branch',
     access: 'identity.manage_company',
+    wholeCompany: true,
     params: IdParams,
     body: BranchInput,
     response: Branch,
@@ -394,6 +459,14 @@ export const identityApi = {
     params: IdParams,
     body: UserInput,
     response: User,
+  }),
+  resetTwoStep: endpoint({
+    method: 'POST',
+    path: '/identity/users/:id/reset-two-step',
+    summary: 'Take the second step off somebody who lost their phone, and sign them out everywhere',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: Ok,
   }),
   listRoles: endpoint({
     method: 'GET',

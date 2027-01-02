@@ -1,4 +1,4 @@
-import { EXPENSE_ACCOUNTS, purchasingApi, type Receipt } from '@mubinflow/contracts'
+import { EXPENSE_ACCOUNTS, purchasingApi, type Receipt, type ResponseOf } from '@mubinflow/contracts'
 import { localDate, newId, type PrintedTotals, totalsGap } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -8,6 +8,7 @@ import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, IconButton, SelectField, TextField, Toggle, useErrorText, useToast } from '@/shared/ui'
+import { PriceWarning } from './price-warning.tsx'
 
 const WRITE_OFF_YEARS = [1, 3, 5, 10] as const
 
@@ -43,7 +44,7 @@ export const blankBillLine = (): BillFormLine => ({
   readLine: null,
 })
 /** 5% of the amount, as a starting point that can be changed to what the bill says. */
-const vatOf = (net: string) => {
+export const vatOf = (net: string) => {
   const fils = parseMoney(net)
   return fils === null ? '' : (Math.round(fils * 0.05) / 100).toFixed(2)
 }
@@ -58,11 +59,26 @@ export interface BillStart {
   printed: PrintedTotals
 }
 
+export type EInvoiceStart = ResponseOf<typeof purchasingApi.einvoiceDraft>
+
+const fromEInvoice = (draft: EInvoiceStart): BillFormLine[] =>
+  draft.lines.map((l) => ({
+    ...blankBillLine(),
+    account: 'other',
+    description: l.description,
+    net: (l.netFils / 100).toFixed(2),
+    vat: (l.vatFils / 100).toFixed(2),
+    vatTyped: true,
+  }))
+
 export function BillForm({
+  einvoice,
   initial,
   onSaved,
   onSupplier,
 }: {
+  /** A received e-invoice to start from. */
+  einvoice?: EInvoiceStart
   /** What was read from a picture, for a person to check. */
   initial?: BillStart
   onSaved: () => void
@@ -78,14 +94,18 @@ export function BillForm({
   const suppliers = useApi(purchasingApi.suppliers)
   const buy = useApi(purchasingApi.ingredients)
   const receipts = useApi(purchasingApi.receipts)
-  const [supplierId, setSupplier] = useState(initial?.supplierId ?? '')
-  const [number, setNumber] = useState(initial?.number ?? '')
-  const [date, setDate] = useState(() => initial?.date || localDate(new Date()))
+  const [supplierId, setSupplier] = useState(initial?.supplierId ?? einvoice?.supplierId ?? '')
+  const [number, setNumber] = useState(initial?.number ?? einvoice?.number ?? '')
+  const [date, setDate] = useState(() => initial?.date || einvoice?.date || localDate(new Date()))
   const [file, setFile] = useState<File | null>(null)
   // Deliveries already joined to a line show as ticked.
   const [picked, setChosen] = useState<string[]>([])
   const [receiveNow, setReceiveNow] = useState(false)
-  const [lines, setLines] = useState<BillFormLine[]>(initial?.lines ?? [blankBillLine()])
+  // The supplier charged no VAT and the business declares it.
+  const [reverseCharge, setReverseCharge] = useState<'' | 'goods_import' | 'services'>('')
+  const [lines, setLines] = useState<BillFormLine[]>(
+    () => initial?.lines ?? (einvoice ? fromEInvoice(einvoice) : [blankBillLine()]),
+  )
   const save = useAction(purchasingApi.postBill, {
     refreshes: [purchasingApi.bills, purchasingApi.receipts, purchasingApi.billDrafts],
     onDone: () => {
@@ -129,7 +149,7 @@ export function BillForm({
   }
   const ready = lines.flatMap((l) => {
     const netFils = parseMoney(l.net)
-    const vatFils = parseMoney(l.vat || '0')
+    const vatFils = reverseCharge ? 0 : parseMoney(l.vat || '0')
     const item = buy.data?.ingredients.find((x) => x.id === l.ingredientId)
     const description = l.description.trim() || item?.name || ''
     if (netFils === null || vatFils === null || !description) return []
@@ -154,7 +174,17 @@ export function BillForm({
     let fileId: string | null = null
     if (file) fileId = (await uploadFile(file, { origin: 'document' })).id
     save.mutate({
-      body: { supplierId, number, date, fileId, receiveNow, lines: ready, draftId: initial?.draftId ?? null },
+      body: {
+        supplierId,
+        number,
+        date,
+        fileId,
+        receiveNow,
+        lines: ready,
+        reverseCharge: reverseCharge || null,
+        draftId: initial?.draftId ?? null,
+        einvoiceId: einvoice?.einvoiceId ?? null,
+      },
     })
   }
   const gaps = initial ? totalsGap(ready, initial.printed) : []
@@ -165,6 +195,12 @@ export function BillForm({
           {errorText(save.error)}
         </p>
       )}
+      {einvoice && (
+        <p className="rounded-card bg-info-soft p-3">
+          {t('bills.from_einvoice', { name: einvoice.supplierName, total: format.money(einvoice.totalFils) })}
+          {einvoice.supplierId ? '' : ` ${t('bills.choose_supplier', { trn: einvoice.supplierTrn ?? '' })}`}
+        </p>
+      )}
       <SelectField
         label={t('suppliers.one')}
         value={supplierId}
@@ -172,7 +208,8 @@ export function BillForm({
           if (onSupplier) return onSupplier(e.target.value)
           setSupplier(e.target.value)
           setChosen([])
-          setLines([blankBillLine()])
+          // What an e-invoice says stays, whoever the supplier turns out to be.
+          if (!einvoice) setLines([blankBillLine()])
         }}
         placeholder={t('choose')}
         options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: name(s) }))}
@@ -191,6 +228,17 @@ export function BillForm({
           onChange={(e) => setDate(e.target.value)}
         />
       </div>
+      <SelectField
+        label={t('bills.vat_kind')}
+        hint={reverseCharge ? t('bills.vat_kind_hint') : undefined}
+        value={reverseCharge}
+        onChange={(e) => setReverseCharge(e.target.value as typeof reverseCharge)}
+        options={[
+          { value: '', label: t('bills.vat_on_bill') },
+          { value: 'goods_import', label: t('bills.vat_import') },
+          { value: 'services', label: t('bills.vat_services') },
+        ]}
+      />
       {!initial && (
         <label className="grid gap-1.5 text-sm font-medium">
           {t('bills.file')}
@@ -293,14 +341,19 @@ export function BillForm({
                   })
                 }
               />
-              <TextField
-                label={t('bills.vat')}
-                inputMode="decimal"
-                dir="ltr"
-                value={line.vat}
-                onChange={(e) => set(line.key, { vat: e.target.value, vatTyped: true })}
-              />
+              {!reverseCharge && (
+                <TextField
+                  label={t('bills.vat')}
+                  inputMode="decimal"
+                  dir="ltr"
+                  value={line.vat}
+                  onChange={(e) => set(line.key, { vat: e.target.value, vatTyped: true })}
+                />
+              )}
             </div>
+            {line.account === 'stock' && item && (
+              <PriceWarning ingredientId={item.id} baseUnit={item.baseUnit} qty={line.qty} net={line.net} />
+            )}
             <Toggle
               label={t('bills.claim_line')}
               checked={line.claimVat}

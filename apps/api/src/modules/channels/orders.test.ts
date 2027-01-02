@@ -1,4 +1,4 @@
-import { channelsApi, orderingApi } from '@mubinflow/contracts'
+import { channelsApi, libraryApi, orderingApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   appInput,
@@ -240,6 +240,57 @@ describe('who may do what', () => {
     )
     await failsWith(cashier.call(channelsApi.statements), 'forbidden')
     expect((await cashier.call(channelsApi.accept, { params: { id } })).order.state).toBe('accepted')
+  })
+
+  it('gets no drawing from the dish library and no photo that needs a credit', async () => {
+    const { brandId, menuId } = await t.as(company, async (ctx) =>
+      ctx.tx.selectFrom('catalog.menu').select(['brandId', 'id as menuId']).executeTakeFirstOrThrow(),
+    )
+    await company.owner.call(libraryApi.add, {
+      body: {
+        brandId,
+        menuId,
+        sectionId: null,
+        confirmed: true,
+        recipes: false,
+        ingredients: [],
+        options: false,
+        groups: [],
+        dishes: [
+          { key: 'hummus', priceFils: 2_800 },
+          { key: 'fattoush', priceFils: 3_200 },
+          { key: 'falafel', priceFils: 2_000 },
+        ],
+      },
+    })
+    // The owner photographed the falafel, and took a fattoush photo that asks for a credit.
+    await t.as(company, async (ctx) => {
+      for (const [name, origin, credit] of [
+        ['Falafel', 'own', null],
+        ['Fattoush', 'licensed', 'A Cook, CC BY 4.0'],
+      ] as const) {
+        const fileId = ctx.newId()
+        await ctx.tx
+          .insertInto('platform.file')
+          .values({ id: fileId, companyId: ctx.companyId, mime: 'image/webp', size: 1, isPublic: true })
+          .execute()
+        await ctx.tx
+          .insertInto('catalog.picture')
+          .values({ id: ctx.newId(), companyId: ctx.companyId, fileId, origin, credit })
+          .execute()
+        await ctx.tx
+          .updateTable('catalog.item')
+          .set({ imageFileId: fileId })
+          .where('name', '=', name)
+          .execute()
+      }
+    })
+    const view = await company.owner.call(channelsApi.menu, { params: { id: app.id } })
+    const of = (name: string) => view.items.find((i) => i.name === name)
+    expect(of('Hummus')).toMatchObject({ pictureFileId: null, problems: ['no_picture'] })
+    expect(of('Fattoush')).toMatchObject({ pictureFileId: null, problems: ['picture_needs_credit'] })
+    expect(of('Falafel')?.pictureFileId).not.toBeNull()
+    expect(of('Falafel')?.problems).toEqual([])
   })
 
   it('never puts alcohol on an app menu', async () => {

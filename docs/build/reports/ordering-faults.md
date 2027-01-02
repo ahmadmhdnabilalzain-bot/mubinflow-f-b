@@ -23,6 +23,27 @@ two in three here. Somebody should find out why.
 Here, on the final code: lint, types and build clean, `pnpm db:types` no diff; `npx vitest run` 1956 passed, 5 failed;
 `pnpm e2e` 150 passed, 8 failed. Every failure is one listed above.
 
+## Second package, points 3 to 7
+
+- **Waiting tables** (7.2.13): a table not served or not billed after the minutes in Order rules raises an alert and says
+  so on its tile.
+- **Refund and pay-out limits** (7.5.1): above the limit on the money settings page a manager approves. Refunds of one
+  bill are added up.
+- **Options** (7.1.3): an option can ask one more question (one level), and a chosen option can be "on the side", on the
+  till, the guest's phone, the kitchen screen and paper.
+- **Curbside and drive-thru** (7.1.1): switched on in Order rules. A takeaway or phone order with optional `handover` and
+  `car`, not a new channel, and "Car is here".
+- **Deposit on an order** (7.1.11): booked through payments with the order as its reference, shown on the order, offered
+  first on the pay screen.
+
+Not done: delivery apps send no answers to an inner question; guests cannot choose curbside or pay a deposit from their
+phone (they pay the whole bill); a cancelled order's deposit stays on `/pos/deposits` until a person gives it back.
+Also seen and not changed: a phone booking's allergy note does not reach the order (audit 2).
+
+Changes outside ordering: catalog (`follow_group_id`, migration 1205; follow-up groups in the sellable menu, sold-out
+board and group editor), payments (`takeDeposit` takes an optional `orderId`; `depositLeftFor` exported; limits), guest
+order pages (they ask the inner question), `packages/core/src/options.ts`, devices (a curbside line on paper).
+
 ## After the first report: merged with `claude/stage-3`
 
 **One more fault, reported by the lead, fixed:** cancelling part of a sent line gave nothing back to stock or cost of sales,

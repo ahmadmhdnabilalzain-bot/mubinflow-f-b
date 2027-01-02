@@ -64,6 +64,10 @@ describe('the machine', () => {
   it('counts the days of a certificate and notices a failed renewal', () => {
     const ends = (days: number) => new Date(now.getTime() + days * 86_400_000 + 1).toISOString()
     expect(certificateCheck(ran(true, 1, ends(60)), now).level).toBe('ok')
+    expect(certificateCheck(ran(true, 1, `${ends(60)} v1.venues.example.com`), now)).toMatchObject({
+      code: 'valid_at',
+      params: { name: 'v1.venues.example.com' },
+    })
     expect(certificateCheck(ran(true, 1, ends(5)), now)).toMatchObject({ level: 'warn', code: 'ending' })
     expect(certificateCheck(ran(true, 1, ends(-2)), now).code).toBe('ended')
     expect(certificateCheck(ran(false, 1, 'dns', 900), now).code).toBe('renewal_failed')

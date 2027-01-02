@@ -8,6 +8,7 @@ import { GatewayRefused, type GatewayStatus, GatewayUnreachable } from '../infra
 import { accountOf, activeAccount, gatewayFor } from './account.ts'
 import { type AttemptRow, attemptRow, finish, received } from './attempts.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
+import { assertInvoiceable } from './pay.ts'
 
 /** The smallest card payment gateways take. */
 const MINIMUM_ONLINE_FILS = 200
@@ -41,9 +42,43 @@ export interface OnlinePaymentStatus {
   tipFils: number
   /** Once the check is paid in full. */
   invoiceId?: string
+  checkId?: string
 }
 
 const withParam = (path: string, param: string) => `${path}${path.includes('?') ? '&' : '?'}${param}`
+
+/** The page already opened for this, when it still fits. One that no longer fits is closed. */
+async function samePage(
+  ctx: Ctx,
+  reference: string | null,
+  amountFils: number,
+  tipFils: number,
+  checkId: string | null,
+): Promise<{ paymentId: string; payUrl: string } | null> {
+  if (!reference) return null
+  const before = await ctx.tx
+    .selectFrom('payments.attempt')
+    .selectAll()
+    .where('checkId', checkId ? '=' : 'is', checkId)
+    .where('method', '=', 'online')
+    .where('reference', '=', reference)
+    .where('state', '=', 'waiting')
+    .orderBy('startedAt', 'desc')
+    .executeTakeFirst()
+  if (!before?.payUrl) return null
+  const page = { paymentId: before.id, payUrl: before.payUrl }
+  const same = before.amountFils === amountFils && before.tipFils === tipFils
+  if (same && before.expiresAt && before.expiresAt > ctx.now.toISOString()) return page
+  // Only the server in charge may close a page: closing it can find the money and write it down. Elsewhere it may
+  // have been paid already, so no second page is offered until that server has said.
+  if (!(await runsThisBranch(ctx))) {
+    throw conflict('payment_waiting', 'Your earlier payment is still being confirmed. Try again later')
+  }
+  // They changed their mind: the old page must not stay payable.
+  await giveUp(ctx, before)
+  // It had been paid after all: the money is written down, and nobody is asked to pay it twice.
+  return (await findPayment(ctx, before.id)) ? page : null
+}
 
 /**
  * Starts a payment on the restaurant's own gateway account and gives the page the guest pays on. Money only counts
@@ -63,8 +98,9 @@ export async function startOnlinePayment(
   if (!input.returnPath.startsWith('/') || input.returnPath.startsWith('//')) {
     throw invalid('bad_return_path', 'The way back must be a path of this system')
   }
-  // Only the server in charge of a branch can put money on its checks.
-  if (!(await runsThisBranch(ctx))) {
+  // Only the server in charge of a branch can put money on its checks. Money for later, such as a deposit, can be
+  // asked for in the cloud: the server in charge writes it down when it hears that it arrived.
+  if (purpose === 'check' && !(await runsThisBranch(ctx))) {
     throw conflict('branch_elsewhere', 'This branch takes its orders on its own server')
   }
   const account = await activeAccount(ctx)
@@ -82,27 +118,11 @@ export async function startOnlinePayment(
     if (!check) throw notFound('Check')
     if (check.practice) throw conflict('practice_no_online', 'A practice bill is not paid online')
     if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
+    assertInvoiceable(check)
 
     // The same person pressing Pay again.
-    const before = reference
-      ? await ctx.tx
-          .selectFrom('payments.attempt')
-          .selectAll()
-          .where('checkId', '=', input.checkId)
-          .where('method', '=', 'online')
-          .where('reference', '=', reference)
-          .where('state', '=', 'waiting')
-          .orderBy('startedAt', 'desc')
-          .executeTakeFirst()
-      : undefined
-    if (before?.payUrl) {
-      const same = before.amountFils === amountFils && before.tipFils === tipFils
-      if (same && before.expiresAt && before.expiresAt > ctx.now.toISOString()) {
-        return { paymentId: before.id, payUrl: before.payUrl }
-      }
-      // They changed their mind: the old page must not stay payable.
-      await giveUp(ctx, before)
-    }
+    const open = await samePage(ctx, reference, amountFils, tipFils, input.checkId)
+    if (open) return open
 
     const free = check.openFils - (await reservedFils(ctx, input.checkId))
     if (amountFils > free) {
@@ -118,8 +138,12 @@ export async function startOnlinePayment(
     guestId = check.guestId
     staffId = check.waiterId
     description = `Bill ${check.orderNumber}`
-  } else if (input.checkId) {
-    throw invalid('check_not_wanted', 'Only a payment for a bill names one')
+  } else {
+    if (input.checkId) throw invalid('check_not_wanted', 'Only a payment for a bill names one')
+    if (purpose === 'deposit') {
+      const open = await samePage(ctx, reference, amountFils, tipFils, null)
+      if (open) return open
+    }
   }
 
   const id = ctx.newId()
@@ -299,6 +323,7 @@ export async function onlinePayment(ctx: Ctx, paymentId: string): Promise<Online
     amountFils: attempt.amountFils,
     tipFils: attempt.tipFils,
     ...(invoiceId ? { invoiceId } : {}),
+    ...(attempt.checkId ? { checkId: attempt.checkId } : {}),
   }
 }
 

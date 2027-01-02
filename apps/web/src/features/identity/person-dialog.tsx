@@ -52,7 +52,11 @@ export function PersonDialog({
   })
   const held = useFieldArray({ control: form.control, name: 'roles' })
   const { errors } = form.formState
-  const error = create.error ?? update.error
+  const resetStep = useAction(identityApi.resetTwoStep, {
+    refreshes: [identityApi.listUsers],
+    onDone: done,
+  })
+  const error = create.error ?? update.error ?? resetStep.error
   const empty = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
   const submit = form.handleSubmit((body) =>
     person ? update.mutate({ params: { id: person.id }, body }) : create.mutate({ body }),
@@ -166,6 +170,19 @@ export function PersonDialog({
           autoComplete="new-password"
           {...form.register('password', { setValueAs: empty })}
         />
+        {person?.hasTwoStep && person.id !== me.user.id && (
+          <div className="grid gap-2 rounded-card border border-line p-3">
+            <p>{t('people.two_step_on')}</p>
+            <Button
+              variant="secondary"
+              className="justify-self-start"
+              busy={resetStep.isPending}
+              onClick={() => resetStep.mutate({ params: { id: person.id } })}
+            >
+              {t('people.two_step_reset')}
+            </Button>
+          </div>
+        )}
         <TextField label={t('people.phone')} type="tel" dir="ltr" {...form.register('phone')} />
         <SelectField
           label={t('people.language')}

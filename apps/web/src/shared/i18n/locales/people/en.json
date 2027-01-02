@@ -756,5 +756,10 @@
   "suggest.planned_other": "{count} shifts planned. Publish when ready.",
   "audit.rota_suggestion_accepted": "Suggested shifts planned",
   "perf.perBill": "Average bill",
-  "audit.staff_import_undone": "Imported staff file taken back"
+  "audit.staff_import_undone": "Imported staff file taken back",
+  "my.papers": "Papers running out",
+  "my.papersHint": "Tell your manager so that they are renewed.",
+  "my.runsOut": "Runs out on {date}",
+  "my.ranOut": "Ran out on {date}",
+  "my.language": "Language"
 }

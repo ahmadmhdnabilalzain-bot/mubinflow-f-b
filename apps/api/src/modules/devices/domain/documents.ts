@@ -11,6 +11,9 @@ const when = (iso: string) =>
     timeStyle: 'short',
     timeZone: 'Asia/Dubai',
   }).format(new Date(iso))
+/** A date with no time, written as the other dates on paper are. */
+const day = (date: string) =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(date))
 const clock = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Asia/Dubai' }).format(new Date(iso))
 const quantity = (thousandths: number) => String(thousandths / 1_000)
@@ -28,7 +31,7 @@ const both = (words: Words, key: string) => {
  * An invoice or credit note as the tax module describes it, in the order the printed page in the browser uses. Narrow
  * paper has no columns, so a full invoice says each line's unit price and VAT under it.
  */
-export function receiptRows(doc: ReceiptDocument, words: Words): Row[] {
+export function receiptRows(doc: ReceiptDocument, words: Words, link: string | null = null): Row[] {
   const { seller, buyer, totals, credit } = doc
   const label = (key: string, value: string, more: { bold?: boolean; size?: 2 } = {}) =>
     pair(both(words, key), value, more)
@@ -119,6 +122,14 @@ export function receiptRows(doc: ReceiptDocument, words: Words): Row[] {
     ...(doc.kind === 'receipt'
       ? []
       : [space, center(words('doc.currency_note').en), center(words('doc.currency_note').ar)]),
+    ...(link
+      ? [
+          space,
+          { type: 'qr', data: link } as const,
+          center(words('paper.own_receipt').en),
+          center(words('paper.own_receipt').ar),
+        ]
+      : []),
   ]
 }
 
@@ -289,7 +300,7 @@ export function labelRows(input: LabelInput, packedAt: string, words: Words): Ro
     label('paper.price_kg', `AED ${aed(input.pricePerKgFils)}`),
     pair(both(words, 'paper.price'), `AED ${aed(price)}`, { size: 2, bold: true }),
     label('paper.packed', when(packedAt)),
-    ...(input.useBy ? [label('paper.use_by', input.useBy)] : []),
+    ...(input.useBy ? [label('paper.use_by', day(input.useBy))] : []),
     ...(input.plu ? [{ type: 'barcode' as const, digits: weightBarcode(input.plu, input.grams) }] : []),
   ]
 }

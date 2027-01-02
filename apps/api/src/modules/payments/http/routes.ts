@@ -3,13 +3,16 @@ import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
+import { collectAccount } from '../application/accounts.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import { printMoneyReport } from '../application/paper.ts'
+import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
 import { printed, receipt, sales } from '../application/receipts.ts'
-import { refund, refundDeposit, refundPreview, refundView } from '../application/refunds.ts'
+import { refund, refundDeposit, refundPreview, refundValue, refundView } from '../application/refunds.ts'
 import { dayReport, listShifts, shiftReport } from '../application/reports.ts'
 import { addReward, removeReward } from '../application/rewards.ts'
 import { saveTillSettings, tillSettings } from '../application/settings.ts'
@@ -22,6 +25,7 @@ import {
   summaryOf,
   useDrawer,
 } from '../application/shift.ts'
+import { sellValue, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(implement: Implement): void {
   const api = paymentsApi
@@ -43,7 +47,12 @@ export function paymentsRoutes(implement: Implement): void {
   implement(api.saveTillSettings, (ctx, { body }) => saveTillSettings(ctx, body))
 
   implement(api.check, (ctx, { params }) => payView(ctx, params.id))
+  implement(api.collectAccount, async (ctx, { params, body }) => {
+    await collectAccount(ctx, params.id, body)
+    return { ok: true as const }
+  })
   implement(api.pay, (ctx, { params, body }) => takePayment(ctx, params.id, body))
+  implement(api.usePass, (ctx, { params, body }) => usePass(ctx, params.id, body))
   implement(api.startCard, (ctx, { params, body }) => startCard(ctx, params.id, body))
   implement(api.sendToTerminal, (ctx, { params }) => sendToTerminal(ctx, params.id))
   implement(api.cardResult, (ctx, { params, body }) =>
@@ -87,6 +96,12 @@ export function paymentsRoutes(implement: Implement): void {
     return ok
   })
 
+  implement(api.sellValue, (ctx, { body }) => sellValue(ctx, body))
+  implement(api.valueSales, (ctx) => valueSales(ctx))
+  implement(api.refundValue, async (ctx, { params, body }) => {
+    await refundValue(ctx, params.id, body)
+    return ok
+  })
   implement(api.openShift, (ctx, { body }) => openShift(ctx, body))
   implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes))
   implement(api.closeShift, (ctx, { params, body }) => closeShift(ctx, params.id, body))
@@ -96,6 +111,7 @@ export function paymentsRoutes(implement: Implement): void {
   })
   implement(api.shifts, (ctx, { query }) => listShifts(ctx, query.from, query.to))
   implement(api.shiftReport, (ctx, { params }) => shiftReport(ctx, params.id))
+  implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
 
   implement(api.list, (ctx, { query }) => moneyRows(ctx, { ...query, branchId: ctx.branch }))

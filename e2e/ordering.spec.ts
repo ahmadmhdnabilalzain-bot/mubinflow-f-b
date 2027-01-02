@@ -3,6 +3,7 @@ import {
   floorApi,
   type GroupInput,
   identityApi,
+  ledgerApi,
   orderingApi,
   paymentsApi,
 } from '@mubinflow/contracts'
@@ -40,7 +41,7 @@ async function staffScreen(owner: Page, browser: Browser, branchId: string) {
   await page.getByRole('button', { name: 'Sara' }).click()
   await page.keyboard.type('2468')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  await expect(page).toHaveURL(/\/pos$/)
   return page
 }
 
@@ -434,6 +435,15 @@ test('a free meal is closed on the pay screen', async ({ page }) => {
 
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
+  await api(page.request, ledgerApi.saveHouseAccount, {
+    params: { id: crypto.randomUUID() },
+    body: {
+      name: 'Gulf Trading LLC',
+      trn: '100000000000103',
+      address: 'Deira',
+      limitFils: null,
+    },
+  })
   await page.setViewportSize(PHONE)
   await page.goto('/pos')
   await table(page, 'T3').click()
@@ -447,6 +457,14 @@ test('the bill is split, shown and traced in the order history', async ({ page }
   await bill.getByRole('button', { name: 'Evenly' }).click()
   await bill.getByRole('button', { name: 'Split', exact: true }).click()
   await expect(bill.getByRole('heading', { name: 'Bill 3' })).toBeVisible()
+  // A company known already is filled in from a few letters of its name.
+  await bill.getByRole('button', { name: 'Invoice for a company' }).first().click()
+  await bill.getByLabel('Company name').fill('gulf')
+  await bill.getByRole('button', { name: /Gulf Trading LLC/ }).click()
+  await expect(bill.getByLabel('Address')).toHaveValue('Deira')
+  await bill.getByLabel('Emirate').selectOption('DXB')
+  await bill.getByRole('button', { name: 'Save' }).click()
+  await expect(bill.getByText('For Gulf Trading LLC')).toBeVisible()
   await bill.getByRole('button', { name: 'Show the bill' }).first().click()
   await expect(page.getByRole('heading', { name: 'Bill, not a tax invoice' })).toBeVisible()
   await expect(page.getByText('Total AED')).toBeVisible()
@@ -491,8 +509,8 @@ test('stations and reasons are set up, and takeaway numbers reach the pickup scr
   await screen.goto('/device')
   await screen.getByLabel('Pairing code').fill(pairingCode)
   await screen.getByRole('button', { name: 'Connect' }).click()
-  // Leaving before the answer is back would leave the screen unpaired.
-  await expect(screen.getByRole('button', { name: 'Connect' })).toHaveCount(0)
+  // Leaving the page earlier would break off the connecting.
+  await expect(screen.getByText('No till is connected yet')).toBeVisible()
   await screen.goto('/pickup')
   await expect(screen.getByRole('region', { name: 'Preparing' }).getByRole('listitem')).toHaveText(['1'])
   await page.goto('/pos/kitchen')
@@ -546,6 +564,41 @@ for (const lang of ['en', 'ar'] as const) {
         await expectGoodPage(page)
       }
     }
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`others are told of items typed and not sent, and nothing is lost (${lang})`, async ({
+    page,
+    browser,
+  }) => {
+    await venue(page)
+    // The other screen: signed in, with its own storage.
+    const context = await browser.newContext()
+    await context.addCookies(await page.context().cookies())
+    const other = await context.newPage()
+    if (lang === 'ar') await useArabic(other)
+    const note = lang === 'en' ? 'Huda: 2 items not sent' : 'Huda: صنفان لم يُرسلا'
+
+    await page.goto('/pos')
+    await table(page, 'T1').click()
+    await menuItem(page, 'Latte').click()
+    await menuItem(page, 'Latte').click()
+
+    await other.goto('/pos')
+    await expect(table(other, 'T1')).toContainText(note)
+    await expectGoodPage(other)
+    await table(other, 'T1').click()
+    await expect(other.getByRole('status').filter({ hasText: note })).toBeVisible()
+    await expectGoodPage(other)
+
+    // Still on the device it was typed on, which is not told about itself.
+    await page.reload()
+    await expect(page.getByRole('complementary')).toContainText('Latte')
+    await expect(page.getByText(/items? not sent,/)).toHaveCount(0)
+    await send(page).click()
+    await expect(other.getByRole('status').filter({ hasText: note })).toHaveCount(0)
+    await context.close()
   })
 }
 

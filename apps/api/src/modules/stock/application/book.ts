@@ -1,5 +1,5 @@
 import { type CostingMethodInput, CostingSettings } from '@mubinflow/contracts'
-import { costFromBills, type UnitCostMicro, unitCostFrom } from '@mubinflow/core'
+import { costFromBills, localDate, type UnitCostMicro, unitCostFrom } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { type Book, type IngredientFacts, type Recipe, unitCosts } from '../domain/recipes.ts'
@@ -10,9 +10,21 @@ export const DEFAULT_SETTINGS: CostingSettings = {
   method: { kind: 'average_of_last', bills: 3, weighting: 'weighted' },
   targetCostBp: 3_000,
   alertRiseBp: 500,
+  billRiseBp: 1_000,
 }
 
 export const costingSettings = (ctx: Ctx) => ctx.setting(SETTINGS_KEY, CostingSettings, DEFAULT_SETTINGS)
+
+/** Not called off: neither this row nor a later one for the same day says so. */
+export const standing = sql<boolean>`(not stock.recipe_version.withdrawn and not exists (
+  select 1 from stock.recipe_version w
+  where w.kind = stock.recipe_version.kind and w.target_id = stock.recipe_version.target_id and w.withdrawn
+    and w.effective_from = stock.recipe_version.effective_from and w.version > stock.recipe_version.version))`
+
+/** A recipe version that has started to apply. The latest to start is the recipe; one set for later waits. */
+export const inForce = (ctx: Ctx) =>
+  sql<boolean>`(stock.recipe_version.effective_from is null
+    or stock.recipe_version.effective_from <= ${localDate(ctx.now)}) and ${standing}`
 
 export interface LoadedBook extends Book {
   ingredients: Map<
@@ -38,8 +50,10 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
     .selectFrom('stock.recipeVersion')
     .distinctOn(['kind', 'targetId'])
     .select(['kind', 'targetId', 'version', 'outputQty', 'scaleBp', 'method', 'lines'])
+    .where(inForce(ctx))
     .orderBy('kind')
     .orderBy('targetId')
+    .orderBy('effectiveFrom', (order) => order.desc().nullsLast())
     .orderBy('version', 'desc')
     .orderBy('id', 'desc')
     .execute()
@@ -61,15 +75,24 @@ export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<L
       (a) => [a.ingredientId, a.unitCostMicro],
     ),
   )
-  // Goods that arrived but have no bill yet are costed at the delivery price.
+  // Goods that arrived but have no bill yet are costed at the delivery price. The last delivery is looked up for each
+  // ingredient by itself, through the index: there are far more movements than ingredients.
   const delivered = await ctx.tx
-    .selectFrom('stock.movement')
-    .distinctOn('ingredientId')
-    .select(['ingredientId', 'qty', 'valueMicro'])
-    .where('kind', '=', 'receipt')
-    .where('valueMicro', '>', 0)
-    .orderBy('ingredientId')
-    .orderBy('at', 'desc')
+    .selectFrom('stock.ingredient as i')
+    .innerJoinLateral(
+      (eb) =>
+        eb
+          .selectFrom('stock.movement as m')
+          .select(['m.qty', 'm.valueMicro'])
+          .whereRef('m.ingredientId', '=', 'i.id')
+          .where('m.kind', '=', 'receipt')
+          .where('m.valueMicro', '>', 0)
+          .orderBy('m.at', 'desc')
+          .limit(1)
+          .as('last'),
+      (join) => join.onTrue(),
+    )
+    .select(['i.id as ingredientId', 'last.qty', 'last.valueMicro'])
     .execute()
   const fromDelivery = new Map(
     delivered.map((d) => [d.ingredientId, unitCostFrom(Math.round(d.valueMicro / 10_000), d.qty)]),

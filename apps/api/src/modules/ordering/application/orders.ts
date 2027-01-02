@@ -13,7 +13,7 @@ import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
-import { getBranch, listNames } from '../../identity/index.ts'
+import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { dueBy } from '../domain/kitchen.ts'
 import { overdue } from '../domain/waiting.ts'
@@ -37,6 +37,7 @@ import {
   resetSplit,
   sumTotals,
 } from './state.ts'
+import { unsentOf } from './unsent.ts'
 import { screenInUse } from './waiting.ts'
 
 async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
@@ -146,7 +147,7 @@ export async function openOrder(
   // The one place where a new order begins, whoever asks: a waiter, a guest, a night's tab, a delivery app.
   if (!practice && !options.continuing) {
     await ctx.services.newOrder?.({
-      companyId: ctx.companyId,
+      tx: ctx.tx,
       branchId: ctx.branch,
       closingHour: branch.closingHour,
     })
@@ -200,6 +201,7 @@ export async function openOrder(
 }
 
 export async function openFromScreen(ctx: Ctx, input: z.output<typeof OpenOrderInput>): Promise<string> {
+  await assertSelling(ctx)
   const { order, opened } = await openOrder(ctx, input)
   if (!opened) await touched(ctx, order.id)
   return order.id
@@ -649,6 +651,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
   const settings = await readSettings(ctx)
   const { lateAfterMinutes, tableMinutes } = settings
   const limits = { ...settings, screenInUse: await screenInUse(ctx) }
+  const unsent = await unsentOf(ctx, ids)
   const now = ctx.now.toISOString()
   return {
     toClear: await tablesToClear(ctx),
@@ -658,6 +661,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
       return {
         id: order.id,
         number: order.number,
+        unsent: order.status === 'open' ? (unsent.get(order.id) ?? []) : [],
         channel: order.channel as Channel,
         practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],

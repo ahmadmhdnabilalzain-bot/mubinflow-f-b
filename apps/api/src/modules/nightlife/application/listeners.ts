@@ -3,6 +3,7 @@ import { getBranch } from '../../identity/index.ts'
 import { orderView } from '../../ordering/index.ts'
 import { remainingSpend } from '../domain/rules.ts'
 import { releaseTabHold } from './tabs.ts'
+import { spentOn } from './vip.ts'
 
 const NIGHT_VENUES = new Set(['bar', 'nightclub', 'lounge', 'shisha'])
 
@@ -57,16 +58,11 @@ export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): P
     .selectFrom('nightlife.tab')
     .select(['id', 'status'])
     .where('orderId', '=', orderId)
-    .where('status', '<>', 'closed')
+    .where('status', '=', 'open')
     .executeTakeFirst()
   if (tab) {
     await releaseTabHold(ctx, tab.id)
-    await ctx.tx
-      .updateTable('nightlife.tab')
-      // A walk-out that was paid after all is no longer a loss.
-      .set({ status: 'closed', ...(paid ? { walkoutFils: 0 } : {}) })
-      .where('id', '=', tab.id)
-      .execute()
+    await ctx.tx.updateTable('nightlife.tab').set({ status: 'closed' }).where('id', '=', tab.id).execute()
     await ctx.live('nightlife')
   }
   const booking = await ctx.tx
@@ -82,8 +78,8 @@ export async function noteOrderOver(ctx: Ctx, orderId: string, paid: boolean): P
     .where('id', '=', booking.id)
     .execute()
   const view = await orderView(ctx, orderId)
-  const missing = remainingSpend(booking.minSpendFils, view.totals.totalFils)
-  if (missing > 0 && booking.shortfall === 'none' && view.status === 'closed') {
+  const missing = remainingSpend(booking.minSpendFils, await spentOn(ctx, orderId))
+  if (missing > 0 && booking.shortfall !== 'waived' && view.status === 'closed') {
     await ctx.notify({
       kind: 'nightlife.shortfall',
       severity: 'warning',

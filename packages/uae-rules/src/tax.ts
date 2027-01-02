@@ -14,6 +14,17 @@ export const SIMPLIFIED_INVOICE_LIMIT: Dated & { limitFils: Fils } = {
   confidence: 'official',
 }
 
+/**
+ * A VAT-registered buyer of more than the limit gets a full invoice, which names their address. Nothing may be taken
+ * for a bill that could not then be invoiced.
+ */
+export function needsBuyerAddress(
+  buyer: { trn?: string | null | undefined; address?: string | null | undefined } | null | undefined,
+  totalFils: Fils,
+): boolean {
+  return !!buyer?.trn && !buyer.address && totalFils > SIMPLIFIED_INVOICE_LIMIT.limitFils
+}
+
 export const VAT_RETURN: Dated & { dueDays: number; invoiceWithinDays: number } = {
   dueDays: 28,
   invoiceWithinDays: 14,

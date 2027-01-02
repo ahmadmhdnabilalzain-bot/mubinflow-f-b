@@ -58,6 +58,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     ar: 'تقرير مجدول جاهز',
   },
   'stock.low': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
+  'stock.low_several': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
   'stock.low_list': { permission: 'stock.manage', en: 'What to order this morning', ar: 'قائمة الطلب صباحاً' },
   'stock.expiring': {
     permission: 'stock.manage',
@@ -73,6 +74,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'stock.view_cost',
     en: 'A dish costs more to make',
     ar: 'ارتفاع تكلفة طبق',
+  },
+  'stock.bill_dearer': {
+    permission: 'stock.view_cost',
+    en: 'A supplier bill is dearer than usual',
+    ar: 'فاتورة مورّد أغلى من المعتاد',
+  },
+  'stock.bill_dearer_dishes': {
+    permission: 'stock.view_cost',
+    en: 'A dearer bill puts dishes over their cost target',
+    ar: 'فاتورة أغلى تجعل أطباقاً تتجاوز تكلفتها المستهدفة',
   },
   'stock.transfer_requested': {
     permission: 'stock.transfer',
@@ -95,6 +106,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A purchase order to approve',
     ar: 'أمر شراء بانتظار الاعتماد',
   },
+  'purchasing.request_made': {
+    permission: 'purchasing.order',
+    en: 'Something was asked to be bought',
+    ar: 'طلب شراء جديد',
+  },
   'purchasing.order_confirmed': {
     permission: 'purchasing.order',
     en: 'A supplier confirmed an order',
@@ -104,6 +120,16 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'purchasing.suppliers',
     en: 'A supplier licence is expiring',
     ar: 'رخصة مورّد قاربت على الانتهاء',
+  },
+  'purchasing.standing_made': {
+    permission: 'purchasing.order',
+    en: 'A standing order was made',
+    ar: 'أُنشئ أمر شراء متكرر',
+  },
+  'ledger.bills_due': {
+    permission: 'ledger.pay_suppliers',
+    en: 'Supplier bills are due',
+    ar: 'فواتير موردين مستحقة',
   },
   'ledger.cash_low': {
     permission: 'ledger.view',

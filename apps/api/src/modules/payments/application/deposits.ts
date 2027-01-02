@@ -22,11 +22,7 @@ export interface DepositLeft {
  * Deposits with money not yet used: what was taken, less what paid a bill (unless that was refunded again) and
  * less what was given back.
  */
-export async function openDeposits(
-  ctx: Ctx,
-  depositId?: string,
-  referenceId?: string,
-): Promise<DepositLeft[]> {
+export async function openDeposits(ctx: Ctx, depositId?: string): Promise<DepositLeft[]> {
   const { rows } = await sql<DepositLeft>`
     select * from (
       select d.id, d.method, d.taken_at, d.detail, d.reference_id, d.guest_id,
@@ -41,7 +37,6 @@ export async function openDeposits(
       from payments.payment d
       where d.purpose = 'deposit' and d.branch_id = ${ctx.branch}
         ${depositId ? sql`and d.id = ${depositId}` : sql``}
-        ${referenceId ? sql`and d.reference_id = ${referenceId}` : sql``}
     ) x
     where left_fils > 0
     order by taken_at desc
@@ -49,13 +44,36 @@ export async function openDeposits(
   return rows
 }
 
-/** What is still held for one thing it was taken for, such as an order. */
-export const depositLeftFor = async (ctx: Ctx, referenceId: string): Promise<number> =>
-  (await openDeposits(ctx, undefined, referenceId)).reduce((sum, d) => sum + d.leftFils, 0)
+type DepositReferences = (ctx: Ctx, orderId: string) => Promise<readonly string[]>
+
+const referrers = new Map<string, DepositReferences>()
+
+/**
+ * A module that takes deposits for something of its own, such as a table for a night, says here which of its
+ * references belong to an order, so that the order's bill offers those deposits first.
+ */
+export function referToDeposits(name: string, references: DepositReferences): void {
+  referrers.set(name, references)
+}
+
+export const referencesOf = async (ctx: Ctx, orderId: string): Promise<string[]> =>
+  (await Promise.all([...referrers.values()].map((find) => find(ctx, orderId)))).flat()
+
+/** What is still held for one order, under its own number or under something another module took it for. */
+export async function depositLeftFor(ctx: Ctx, orderId: string): Promise<number> {
+  const own = new Set([orderId, ...(await referencesOf(ctx, orderId))])
+  const held = (await openDeposits(ctx)).filter((d) => own.has(d.referenceId))
+  return held.reduce((sum, d) => sum + d.leftFils, 0)
+}
 
 export const depositView = (
   d: DepositLeft,
-  about: { reservationId?: string | null; orderId?: string | null; guestId?: string | null } = {},
+  about: {
+    reservationId?: string | null
+    orderId?: string | null
+    guestId?: string | null
+    references?: readonly string[]
+  } = {},
 ): Deposit => ({
   id: d.id,
   leftFils: d.leftFils,
@@ -64,7 +82,8 @@ export const depositView = (
   detail: d.detail,
   matches:
     (d.referenceId !== null && (d.referenceId === about.reservationId || d.referenceId === about.orderId)) ||
-    (d.guestId !== null && d.guestId === about.guestId),
+    (d.guestId !== null && d.guestId === about.guestId) ||
+    (about.references?.includes(d.referenceId) ?? false),
 })
 
 export async function takeDeposit(

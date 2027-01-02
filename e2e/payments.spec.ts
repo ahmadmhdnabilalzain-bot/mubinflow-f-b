@@ -1,7 +1,7 @@
-import { identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
-import { stockVenue } from './support/venue.ts'
+import { dropBuyerAddress, stockVenue } from './support/venue.ts'
 
 const PHONE = { width: 390, height: 844 }
 
@@ -112,6 +112,50 @@ test('a table pays in parts, a card in doubt is settled, and money goes back', a
   await expect(page.getByText('Everything on this invoice was given back.')).toBeVisible()
 })
 
+test('a cashier sells a gift card into the shift and the code opens it', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos/shift')
+  await page.getByLabel('Cash in the drawer to start with').fill('200')
+  await button(page, 'Open shift').click()
+  await expect(page.getByRole('heading', { name: /Shift 1/ })).toBeVisible()
+
+  await page.goto('/pos/till')
+  await page.getByRole('link', { name: 'Gift cards' }).click()
+  await page.getByLabel('Amount').fill('150')
+  await page.getByRole('button', { name: /^Take AED\s150\.00$/ }).click()
+  const dialog = page.getByRole('dialog')
+  const code = (await dialog.getByTestId('code').innerText()).trim()
+  expect(code).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('list', { name: 'Sold lately' })).toContainText(/150\.00\sleft/)
+})
+
+test('a pass is sold and used on a bill at the till', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos/shift')
+  await page.getByLabel('Cash in the drawer to start with').fill('200')
+  await button(page, 'Open shift').click()
+  await expect(page.getByRole('heading', { name: /Shift 1/ })).toBeVisible()
+
+  await page.goto('/pos/gift-cards')
+  await page.getByLabel('What is sold').selectOption('pass')
+  await page.getByLabel('Price').fill('60')
+  await page.getByLabel('Number of uses').fill('5')
+  await page.getByRole('checkbox', { name: 'Latte' }).check()
+  await page.getByRole('button', { name: /^Take AED\s60\.00$/ }).click()
+  const dialog = page.getByRole('dialog')
+  const code = (await dialog.getByTestId('code').innerText()).trim()
+  await dialog.getByRole('button', { name: 'Done' }).click()
+
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Latte').click()
+  await button(page, 'Take payment').click()
+  await button(page, 'Prepaid pass').click()
+  await dialog.getByLabel('Pass code').fill(code)
+  await dialog.getByRole('button', { name: 'Use this pass' }).click()
+  await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`till screens are accessible and fit a phone (${lang})`, async ({ page }) => {
     const { company, menu, tables } = await venue(page)
@@ -146,6 +190,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/pos/doubts',
       '/pos/sales',
       '/pos/deposits',
+      '/pos/gift-cards',
       '/money/payments',
       '/money/shifts',
       '/money/payouts',
@@ -162,5 +207,226 @@ for (const lang of ['en', 'ar'] as const) {
         await expect(takeMoney).toBeInViewport({ ratio: 1 })
       }
     }
+  })
+}
+
+const COMPANY = { name: 'Gulf Events LLC', trn: '100000000000003' }
+const WORDS = {
+  en: {
+    needed: 'Company address needed',
+    address: 'Company address',
+    save: 'Save',
+    card: /^Card ·/,
+    exact: 'Exact amount',
+    stuck: 'Money received, on no bill',
+    apply: 'Put it on the bill',
+    none: 'Nothing to decide',
+  },
+  ar: {
+    needed: 'يلزم عنوان الشركة',
+    address: 'عنوان الشركة',
+    save: 'حفظ',
+    card: /^بطاقة ·/,
+    exact: 'المبلغ بالضبط',
+    stuck: 'مبلغ مستلم دون فاتورة',
+    apply: 'أضِفه إلى الفاتورة',
+    none: 'لا شيء يحتاج إلى قرار',
+  },
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a company bill over AED 10,000 asks for the address before any money (${lang})`, async ({ page }) => {
+    const words = WORDS[lang]
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    await api(page.request, orderingApi.setBuyer, {
+      params: { id: checkId },
+      body: { buyer: COMPANY },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.margherita, qty: 250_000 }], send: true },
+      branchId,
+    })
+
+    if (lang === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    await expect(page.getByRole('heading', { name: words.needed })).toBeVisible()
+    await expect(page.getByRole('button', { name: words.card })).toBeHidden()
+    await expect(page.getByRole('button', { name: words.exact, exact: true })).toBeHidden()
+    await expectGoodPage(page)
+    await page.getByRole('textbox', { name: words.address }).fill('Office 12, Al Quoz 3, Dubai')
+    await button(page, words.save).click()
+    await expect(page.getByRole('button', { name: words.card })).toBeVisible()
+
+    // A bill an older version let through: the card is charged and the money is on no bill.
+    const view = await api(page.request, paymentsApi.check, { params: { id: checkId }, branchId })
+    const paymentId = crypto.randomUUID()
+    await api(page.request, paymentsApi.startCard, {
+      params: { id: checkId },
+      body: { paymentId, amountFils: view.freeFils },
+      branchId,
+    })
+    await dropBuyerAddress(company, checkId, COMPANY)
+    await api(page.request, paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved' },
+      branchId,
+    })
+
+    await page.goto('/pos/doubts')
+    await expect(page.getByText(words.stuck)).toBeVisible()
+    await expect(button(page, words.apply)).toBeHidden()
+    await expectGoodPage(page)
+    await page.getByRole('textbox', { name: words.address }).fill('Office 12, Al Quoz 3, Dubai')
+    await button(page, words.save).click()
+    await button(page, words.apply).click()
+    await page.getByRole('dialog').getByRole('button', { name: words.apply }).click()
+    await expect(page.getByText(words.none)).toBeVisible()
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill with nothing to pay is closed from the pay screen (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.latte])
+    const checkId = order.checks[0]?.id ?? ''
+    await api(page.request, orderingApi.addDiscount, {
+      params: { id: order.id },
+      body: { kind: 'free', value: 0, reason: 'Loyal guest' },
+      branchId,
+    })
+
+    if (lang === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    const close = lang === 'en' ? 'Close, nothing to pay' : 'إغلاق، لا مبلغ للدفع'
+    await expect(button(page, close)).toBeVisible()
+    await expectGoodPage(page)
+    await button(page, close).click()
+    await expect(page.getByRole('heading', { name: lang === 'en' ? 'Paid' : 'تم الدفع' })).toBeVisible()
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the counter and the pay screen say what is in each drink (${lang})`, async ({ page }) => {
+    const { company } = await venue(page)
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId: company.branchId,
+    })
+    if (lang === 'ar') await useArabic(page)
+    const latte = lang === 'en' ? 'Latte' : 'لاتيه'
+    await page.goto('/pos/counter')
+    const basket = page.getByRole('region', { name: lang === 'en' ? 'This sale' : 'هذه العملية' })
+    await menuItem(page, latte).click()
+    await expect(basket.getByText('Full fat')).toBeVisible()
+    await basket.getByRole('button', { name: new RegExp(`^${latte}`) }).click()
+    await page.getByRole('dialog').getByRole('button', { name: /^Oat/ }).click()
+    await button(page, lang === 'en' ? 'Save' : 'حفظ').click()
+    await expect(basket.getByText('Oat')).toBeVisible()
+    await expectGoodPage(page)
+
+    await button(page, lang === 'en' ? 'Take payment' : 'استلام الدفع').click()
+    const items = page.getByRole('list', { name: lang === 'en' ? 'Items' : 'الأصناف' })
+    await expect(items).toContainText(latte)
+    await expect(items).toContainText('Oat')
+    await expectGoodPage(page)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`counted dishes show what is left and a refusal names the dish (${lang})`, async ({ page }) => {
+    const { company, menu } = await venue(page)
+    const { branchId } = company
+    if (lang === 'ar') await useArabic(page)
+    const words =
+      lang === 'en'
+        ? { dish: 'Latte', left: '3 left', one: '1 left', pay: 'Take payment', refused: 'Latte: only 1 left' }
+        : {
+            dish: 'لاتيه',
+            left: 'متبقٍ 3',
+            one: 'متبقٍ 1',
+            pay: 'استلام الدفع',
+            refused: 'لاتيه: المتبقي 1 فقط',
+          }
+    await page.goto('/pos/counter')
+    const tile = menuItem(page, words.dish).first()
+    await expect(tile).toBeVisible()
+    // The kitchen starts counting while the till is open.
+    await api(page.request, catalogApi.setAvailability, {
+      body: { itemId: menu.items.latte, action: 'count', remaining: 3, for: 'today' },
+      branchId,
+    })
+    await expect(tile).toContainText(words.left)
+    await tile.click()
+    await tile.click()
+    await expect(tile).toContainText(words.one)
+
+    // Another till sells two first.
+    const other = await api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: other.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 2_000 }], send: true },
+      branchId,
+    })
+    await button(page, words.pay).click()
+    const refusal = page.getByRole('alert').filter({ hasText: words.refused })
+    await expect(refusal).toBeVisible()
+    const [said, pay] = [await refusal.boundingBox(), await button(page, words.pay).boundingBox()]
+    expect(said && pay && said.y + said.height <= pay.y).toBe(true)
+    await expectGoodPage(page)
+
+    // The same words on a table's order, above its Send button.
+    const table = await api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId })
+    await page.goto(`/pos/order/${table.id}`)
+    await tile.click()
+    await api(page.request, orderingApi.addLines, {
+      params: { id: other.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+      branchId,
+    })
+    await page.getByRole('button', { name: lang === 'en' ? 'Send' : 'إرسال', exact: true }).click()
+    await expect(
+      page.getByRole('alert').filter({ hasText: lang === 'en' ? 'Latte has run out' : 'نفد: لاتيه' }),
+    ).toBeVisible()
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`closing a receipt goes back to the till (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.latte])
+    const checkId = order.checks[0]?.id ?? ''
+    if (lang === 'ar') await useArabic(page)
+    const words =
+      lang === 'en'
+        ? { exact: 'Exact amount', paid: 'Paid', print: 'Print receipt', close: 'Close' }
+        : { exact: 'المبلغ بالضبط', paid: 'تم الدفع', print: 'طباعة الإيصال', close: 'إغلاق' }
+    await page.goto(`/pos/pay/${checkId}`)
+    await button(page, words.exact).click()
+    await button(page, words.print).click()
+    await expect(page).toHaveURL(/\/print\/receipt\//)
+    const receipt = page.url()
+    await button(page, words.close).click()
+    await expect(page).toHaveURL(new RegExp(`/pos/pay/${checkId}$`))
+    await expect(page.getByRole('heading', { name: words.paid })).toBeVisible()
+
+    // Opened on its own, as after a reload on a screen with no Back button.
+    await page.goto(receipt)
+    await button(page, words.close).click()
+    await expect(page).toHaveURL(/\/pos\/till$/)
   })
 }

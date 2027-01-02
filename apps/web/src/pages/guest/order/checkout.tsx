@@ -1,5 +1,5 @@
 import type { GuestFulfilment, GuestMenu, GuestShopInfo, GuestState } from '@mubinflow/contracts'
-import { allGroups, newId } from '@mubinflow/core'
+import { allGroups, areaAt, hasShape, newId, type Point } from '@mubinflow/core'
 import { useRef, useState } from 'react'
 import { api } from './api.ts'
 import { type Chosen, cartLines, cartTotal, lineTotal } from './cart.ts'
@@ -46,6 +46,7 @@ function useFulfilment(shop: GuestShopInfo | null) {
     address: saved.address ?? '',
   })
   const [later, setLater] = useState('')
+  const [point, setPoint] = useState<GuestFulfilment['location']>(null)
   const fee = kind === 'delivery' ? (shop?.zones.find((z) => z.name === zone)?.feeFils ?? 0) : 0
   return {
     kind,
@@ -57,6 +58,13 @@ function useFulfilment(shop: GuestShopInfo | null) {
     later,
     setLater,
     fee,
+    point,
+    /** The area their position is in is chosen for them. */
+    locate(at: NonNullable<GuestFulfilment['location']>) {
+      setPoint(at)
+      const found = areaAt(shop?.zones ?? [], shop?.location ?? null, at)
+      if (found) setZone(found.name)
+    },
     value(): GuestFulfilment | undefined {
       if (!shop) return undefined
       localStorage.setItem('mf.guest.me', JSON.stringify(form))
@@ -65,7 +73,7 @@ function useFulfilment(shop: GuestShopInfo | null) {
         name: form.name.trim(),
         phone: form.phone.trim(),
         at: later ? new Date(later).toISOString() : null,
-        ...(kind === 'delivery' ? { zone, address: form.address.trim() } : {}),
+        ...(kind === 'delivery' ? { zone, address: form.address.trim(), location: point } : {}),
       }
     },
     ready:
@@ -263,6 +271,13 @@ export function Cart({
                     ))}
                   </select>
                 </label>
+                {shop.zones.some(hasShape) && (
+                  <WhereAmI
+                    shop={shop}
+                    point={fulfilment.point ?? null}
+                    onFound={(at) => fulfilment.locate(at)}
+                  />
+                )}
                 <Field
                   area
                   label={x.t('way.address')}
@@ -295,8 +310,50 @@ export function Cart({
           />
         )}
         {payFirst && <p className="font-medium">{x.t('pay_first.note')}</p>}
+        {kiosk && (
+          <p className="font-medium">{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</p>
+        )}
         {charges.length > 0 && <p className="text-sm text-ink-soft">{charges.join(' · ')}</p>}
       </div>
     </Sheet>
+  )
+}
+
+/** The phone's own position, to see which area it is in. Asked for only when pressed. */
+function WhereAmI({
+  shop,
+  point,
+  onFound,
+}: {
+  shop: GuestShopInfo
+  point: Point | null
+  onFound: (at: Point) => void
+}) {
+  const x = useText()
+  const [state, setState] = useState<'idle' | 'looking' | 'refused'>('idle')
+  const ask = () => {
+    setState('looking')
+    navigator.geolocation.getCurrentPosition(
+      (found) => {
+        setState('idle')
+        onFound({ lat: found.coords.latitude, lng: found.coords.longitude })
+      },
+      () => setState('refused'),
+      { enableHighAccuracy: true, timeout: 15_000 },
+    )
+  }
+  const reached = point && areaAt(shop.zones, shop.location, point)
+  return (
+    <div className="grid gap-1">
+      <Button look="secondary" wide disabled={state === 'looking'} onClick={ask}>
+        {x.t('way.locate')}
+      </Button>
+      {state === 'refused' && <Problem>{x.t('way.no_location')}</Problem>}
+      {point && (
+        <p role="status" className="text-sm font-medium">
+          {reached ? x.t('way.reached', { area: x.name(reached) }) : x.t('way.not_reached')}
+        </p>
+      )}
+    </div>
   )
 }
