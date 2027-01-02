@@ -191,7 +191,7 @@ export const PushRequest = z.object({
   to: Position,
   /** How far the sender has the cloud's changes. Tells real conflicts from changes that build on each other. */
   received: Position.nullable(),
-  changes: z.array(SyncChange).max(1_000),
+  changes: z.array(SyncChange).max(5_000),
 })
 export const PushResponse = z.object({
   /** How far the cloud has the venue's changes. Differs from `to` when it already had some of them. */

@@ -1,9 +1,13 @@
 import type { SyncChange } from '@mubinflow/contracts'
-import { sql } from 'kysely'
+import { type RawBuilder, sql } from 'kysely'
 import type { Database, Tx } from '../../../platform/db.ts'
 import type { SyncTables } from './tables.ts'
 
-export const PAGE = 500
+/**
+ * How many rows travel at once. A page grows so that it never ends inside a transaction: an invoice arrives with its
+ * lines or not at all. Only a job with more than `most` rows is cut, such as a large import.
+ */
+export const PAGE = { rows: 500, most: 2_000 }
 
 /**
  * The last entry of a company's change log for which everything before it is there too. Waits for work that was writing
@@ -33,6 +37,8 @@ export async function settledThrough(db: Database, companyId: string): Promise<n
 
 interface Logged {
   seq: number
+  /** The transaction that made it. */
+  txid: string | null
   branchId: string | null
   tableName: string
   rowId: string
@@ -40,6 +46,9 @@ interface Logged {
   rowVersion: number
   data: Record<string, unknown> | null
 }
+
+/** The changes meant for the other server after one place in the log and up to another. */
+type Read = (after: number, through: RawBuilder<unknown>, limit: number) => Promise<Logged[]>
 
 /**
  * The next page of changes another server needs, in the order they were written.
@@ -52,17 +61,22 @@ export async function readChanges(
   range: { after: number; through: number },
   to: { kind: 'cloud'; ownNode: string } | { kind: 'venue'; node: string; branchId: string },
 ): Promise<{ changes: SyncChange[]; position: number; more: boolean }> {
-  const { rows } = await sql<Logged>`
-    select seq, branch_id, table_name, row_id, op, row_version, data
-    from platform.change_log
-    where company_id = platform.company_id() and seq > ${range.after} and seq <= ${range.through}
-      and ${
-        to.kind === 'cloud'
-          ? sql`origin_node = ${to.ownNode}`
-          : sql`origin_node <> ${to.node} and (branch_id is null or branch_id = ${to.branchId})`
-      }
-    order by seq limit ${PAGE}`.execute(tx)
-  const more = rows.length === PAGE
+  const read: Read = (after, through, limit) =>
+    sql<Logged>`
+      select seq, txid::text as txid, branch_id, table_name, row_id, op, row_version, data
+      from platform.change_log
+      where company_id = platform.company_id() and seq > ${after} and seq <= ${range.through} and seq <= ${through}
+        and ${
+          to.kind === 'cloud'
+            ? sql`origin_node = ${to.ownNode}`
+            : sql`origin_node <> ${to.node} and (branch_id is null or branch_id = ${to.branchId})`
+        }
+      order by seq limit ${limit}`
+      .execute(tx)
+      .then((found) => found.rows)
+  const rows = await read(range.after, sql`${range.through}`, PAGE.rows)
+  const more = rows.length === PAGE.rows
+  if (more) rows.push(...(await restOfJobs(rows, read)))
   const wanted = to.kind === 'cloud' ? rows : await onlyFor(tx, tables, rows, to.branchId)
   return {
     changes: wanted.map((r) => ({
@@ -75,6 +89,28 @@ export async function readChanges(
     })),
     position: more ? (rows.at(-1)?.seq ?? range.after) : Math.max(range.after, range.through),
     more,
+  }
+}
+
+/**
+ * What follows a page until no transaction is cut in two. Transactions overlap in the log, so finishing one can bring in
+ * the start of another. Nothing when that leads too far: then the page ends where it is.
+ */
+async function restOfJobs(page: readonly Logged[], read: Read): Promise<Logged[]> {
+  const jobs = new Set(page.flatMap((r) => r.txid ?? []))
+  const rest: Logged[] = []
+  if (jobs.size === 0) return rest
+  for (;;) {
+    const next = await read(
+      (rest.at(-1) ?? page.at(-1))?.seq ?? 0,
+      sql`(select max(seq) from platform.change_log
+        where company_id = platform.company_id() and txid in (${sql.join([...jobs].map((id) => sql`${id}::xid8`))}))`,
+      PAGE.most,
+    )
+    if (next.length === 0) return rest
+    rest.push(...next)
+    if (page.length + rest.length > PAGE.most) return []
+    for (const { txid } of next) if (txid) jobs.add(txid)
   }
 }
 
@@ -117,7 +153,7 @@ export async function copyRows(
   while (index < tables.inOrder.length) {
     const table = tables.inOrder[index]
     if (!table) break
-    const room = PAGE - rows.length
+    const room = PAGE.rows - rows.length
     const page = (
       await sql<{ data: Record<string, unknown> }>`
         select to_jsonb(t) as data from ${sql.table(table.name)} as t
