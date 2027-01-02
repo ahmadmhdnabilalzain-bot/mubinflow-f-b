@@ -1,5 +1,4 @@
-import type { Allergen, SellableItem } from '@mubinflow/contracts'
-import { allGroups } from '@mubinflow/core'
+import type { Allergen } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { useI18n, useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -78,19 +77,4 @@ export function useDueText() {
 export const minutesSince = (iso: string, now: number) =>
   Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000))
 
-export interface Choice {
-  optionId: string
-  qty: number
-}
-
-/** Allergens of an item with the chosen options, the same way the server works them out. */
-export function allergensOf(item: SellableItem, chosen: readonly Choice[]): Allergen[] {
-  const ids = new Set(chosen.map((c) => c.optionId))
-  const picked = allGroups(item.groups)
-    .flatMap((g) => g.options)
-    .filter((o) => ids.has(o.id))
-  const removed = new Set(picked.flatMap((o) => o.removesAllergens))
-  return [
-    ...new Set([...item.allergens.filter((a) => !removed.has(a)), ...picked.flatMap((o) => o.addsAllergens)]),
-  ]
-}
+export { allergensOf, type Choice } from './allergens.ts'

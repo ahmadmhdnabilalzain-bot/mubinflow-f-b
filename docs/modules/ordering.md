@@ -134,5 +134,5 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - No training mode, upsell prompts or voice.
 - Taking payment for alcohol that was never sent does not ask for an ID again: the till asks when it is tapped.
 - An unsent basket stays on the device it was typed on. Others see whose it is and how many items (`ordering.unsent_basket`, not synced), not what is in it. A device that is lost or wiped leaves its note until the order ends.
-- A bill cannot be reopened after it is paid. Corrections belong to payments and tax.
+- A paid bill is opened again from payments (`docs/modules/payments.md`). The order's tables are not taken again.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

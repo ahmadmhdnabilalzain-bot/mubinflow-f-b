@@ -17,9 +17,9 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | Chapter | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| 7.1 POS and order taking | 17 | 13 | 2 | 2 | 0 |
+| 7.1 POS and order taking | 17 | 14 | 2 | 1 | 0 |
 | 7.2 Tables and floor service | 13 | 12 | 1 | 0 | 0 |
-| 7.3 Bills, payments and tips | 16 | 8 | 4 | 4 | 0 |
+| 7.3 Bills, payments and tips | 16 | 11 | 4 | 1 | 0 |
 | 7.4 Menu, pricing and images | 14 | 0 | 12 | 2 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 11 | 1 | 0 | 0 |
@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 1 | 8 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 6 | 7 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 180 | 100 | 16 | 2 |
+| **Total** | 298 | 184 | 100 | 12 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 84 | 36 | 1 | 1 |
-| Should | 148 | 83 | 56 | 8 | 1 |
+| Must | 122 | 85 | 36 | 0 | 1 |
+| Should | 148 | 86 | 56 | 5 | 1 |
 | Differentiator | 28 | 13 | 8 | 7 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -74,7 +74,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1.12 | S | Guest count and source | done | order-dialogs DetailsForm covers; channel on every order; o.test 766; guest.test.ts 656 | Covers not asked when seating |
 | 7.1.13 | S | Training mode | done | web:pages/pos/practice; ordering/practice.test.ts; test/practice-evening.test.ts; e2e/setup.spec.ts, e2e/opening.spec.ts | |
 | 7.1.14 | S | Fast user switch PIN, card, fingerprint | partly | pos-header "Switch person"; a shared screen signs out when left (Order rules; e2e/ordering "a left screen signs out"); identity.test.ts 152 | Card and fingerprint wait for reader hardware |
-| 7.1.15 | S | Upsell prompts | missing | - | Nothing |
+| 7.1.15 | S | Upsell prompts | done | catalog/upsells.test.ts; features/ordering/suggest.test.ts; e2e/payments.spec.ts; Menu, Suggestions | Till and order screen only, not the guest's phone. No sales figure for what was taken up |
 | 7.1.16 | S | Repeat round | done | order-dialogs "Repeat the last round"; o.test 636 | See fault 7 |
 | 7.1.17 | D | Voice or natural language entry | missing | - | Nothing |
 
@@ -104,7 +104,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.2 | M | Multiple tenders, part payments | done | web:pages/pos/pay; till.test 159; e2e/payments.spec.ts 73 | |
 | 7.3.3 | M | Cash, card, wallets, integrated terminal | partly | pos/pay; till.test; test/cash-to-drawer.test "pays the bill when the terminal approves, and prints the receipt" | Only a test terminal: the N-Genius driver refuses. Wallets only via a stand-alone terminal or hosted page, untested |
 | 7.3.4 | M | Refunds full, partial, by item, same method | done | web:pages/pos/refund; till.test 288-360; e2e payments 73 | Online refunds never run against a live gateway |
-| 7.3.5 | M | Re-open closed bill with audit | missing | docs/modules/ordering.md says it cannot | Only refund or credit note |
+| 7.3.5 | M | Re-open closed bill with audit | done | payments/reopen.test.ts; e2e/payments.spec.ts: a manager's right or PIN and a reason; credit note, then a new invoice | Not for delivery app bills, or a bill money was already given back from. Till only |
 | 7.3.6 | M | Pro-forma bill; reprints marked copy | done | web:pages/print/bill (no tax number, "not a tax invoice" in both languages); o.test 575; e2e ordering (split test) | Item names follow the screen language |
 | 7.3.7 | M | Tips on card and cash; adjust after authorisation | partly | pos/pay tip buttons; api:people/people.test.ts ~554 | No tip adjustment after the card is taken |
 | 7.3.8 | M | Full tax invoice with TRN, also after payment | done | bill-dialog "Invoice for a company"; web:features/tax/invoice-panel.tsx; tax.test.ts 112; e2e/tax.spec.ts 66 | After payment only from the back office, not the till. Over AED 10,000 the till takes the company address before any money (payments/company-bill.test.ts; e2e/payments.spec.ts) |
@@ -113,8 +113,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.11 | S | House accounts, corporate credit, staff meals, owner, room | partly | pos/pay room/house/staff meal; till.test 417. On claude/segments: pos/room and console/hotel (hotel.test); meal accounts with company statement (console/canteen; counter.test) | No owner account; the till's house-account tender is still a free-text name |
 | 7.3.12 | S | Deposits as liability | done | pos/deposits; till.test 376; api:ledger/domain/posting.test.ts 122 | |
 | 7.3.13 | S | WhatsApp payment links, Aani, BNPL | missing | - | Only guest QR/web online pay |
-| 7.3.14 | S | Multi-currency cash | missing | - | Nothing |
-| 7.3.15 | S | Chargeback log with evidence | missing | - | Nothing |
+| 7.3.14 | S | Multi-currency cash | done | payments/foreign.test.ts; e2e/payments.spec.ts; Money, Till | Owner's own rates, notes only, change in AED. Not for deposits, and refunds go back in AED. Not on the printed receipt |
+| 7.3.15 | S | Chargeback log with evidence | done | payments/chargeback.test.ts; e2e/payments.spec.ts; Money, Chargebacks | Typed in by a person: no feed from a card company. Disputed money cannot be refunded too |
 | 7.3.16 | D | Acquirer choice | done | stand-alone terminal of any bank (till.test 159-200); own Ziina/Stripe keys (gateways.test.ts) | Gateways never run live |
 
 ## 7.4 Menu, pricing and images

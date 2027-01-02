@@ -271,6 +271,18 @@ export interface CatalogStockBlock {
   rowNode: string | null
 }
 
+export interface CatalogUpsell {
+  id: string
+  companyId: string
+  targetId: string
+  targetKind: 'item' | 'section'
+  itemIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ChannelsApp {
   id: string
   companyId: string
@@ -3147,6 +3159,7 @@ export interface OrderingCheckPayment {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  returnsPaymentId: string | null
 }
 
 export interface OrderingDiscount {
@@ -3206,6 +3219,7 @@ export interface OrderingGuestCheck {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reopenedInvoiceId: string | null
 }
 
 export interface OrderingGuestOrder {
@@ -3609,6 +3623,28 @@ export interface PaymentsCashMovement {
   rowNode: string | null
 }
 
+export interface PaymentsChargeback {
+  id: string
+  companyId: string
+  branchId: string
+  paymentId: string
+  amountFils: number
+  feeFils: Generated<number>
+  receivedOn: string
+  answerBy: string | null
+  reason: string
+  moneyTaken: boolean
+  state: Generated<'open' | 'won' | 'lost'>
+  closedOn: string | null
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -3699,6 +3735,9 @@ export interface PaymentsPayment {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  foreignCurrency: string | null
+  foreignMinor: number | null
+  foreignFils: number | null
 }
 
 export interface PaymentsReceipt {
@@ -3735,6 +3774,17 @@ export interface PaymentsRefund {
   staffName: string | null
   approvedBy: string | null
   businessDay: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsReopenedInvoice {
+  id: string
+  companyId: string
+  branchId: string
   at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
@@ -3811,6 +3861,7 @@ export interface PaymentsShift {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  foreignCount: NullableJson
 }
 
 export interface PaymentsTestSession {
@@ -6199,6 +6250,7 @@ export interface DB {
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.upsell': CatalogUpsell
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
   'channels.appSeen': ChannelsAppSeen
@@ -6391,6 +6443,7 @@ export interface DB {
   'ordering.webAddress': OrderingWebAddress
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
+  'payments.chargeback': PaymentsChargeback
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.giftOrder': PaymentsGiftOrder
@@ -6398,6 +6451,7 @@ export interface DB {
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund
+  'payments.reopenedInvoice': PaymentsReopenedInvoice
   'payments.rewardUse': PaymentsRewardUse
   'payments.settlement': PaymentsSettlement
   'payments.settlementItem': PaymentsSettlementItem

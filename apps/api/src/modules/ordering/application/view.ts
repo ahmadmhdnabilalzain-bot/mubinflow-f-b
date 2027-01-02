@@ -42,6 +42,7 @@ function checkView(state: OrderState, check: OrderState['checks'][number]): Chec
     number: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
     rest: check.row.rest,
+    reopened: check.row.status === 'open' && check.row.reopenedInvoiceId !== null,
     lines: billLines(state, check),
     totals: check.totals,
     paidFils: check.paidFils,

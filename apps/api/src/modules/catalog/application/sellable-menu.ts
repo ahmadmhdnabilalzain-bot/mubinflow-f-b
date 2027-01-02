@@ -196,6 +196,17 @@ async function loadItems(
     ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
   )
   const stateOf = await availabilityNow(ctx)
+  const upsellRules = new Map(
+    (await tx.selectFrom('catalog.upsell').select(['targetId', 'itemIds']).execute()).map((r) => [
+      r.targetId,
+      r.itemIds,
+    ]),
+  )
+  /** The dish's own suggestions, else those of the categories it is listed in. Only what is sold here. */
+  const upsellsOf = (id: string, sectionIds: readonly string[]) =>
+    [...new Set(upsellRules.get(id) ?? sectionIds.flatMap((s) => upsellRules.get(s) ?? []))].filter(
+      (other) => other !== id && sold.has(other),
+    )
   const isOut = (id: string) => stateOf(id).status === 'sold_out'
   const sectionIdsOf = groupBy(placed, 'itemId')
   const linksOf = groupBy(links, 'itemId')
@@ -275,6 +286,10 @@ async function loadItems(
       barcode: row.barcode,
       soldOut: isOut(row.id),
       remaining: stateOf(row.id).remaining,
+      upsellIds: upsellsOf(
+        row.id,
+        (sectionIdsOf.get(row.id) ?? []).map((p) => p.sectionId),
+      ),
       groups: (linksOf.get(row.id) ?? []).map((g) => ({
         ...groupShape(g),
         options: (optionsOf.get(g.id) ?? []).map((o) => {

@@ -10,6 +10,7 @@ import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
+import { saveUpsell, upsells } from '../application/upsells.ts'
 import * as versions from '../application/versions.ts'
 
 export function catalogRoutes(implement: Implement): void {
@@ -34,6 +35,8 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.archiveMenu, (ctx, { params }) => menus.setMenuStatus(ctx, params.id, 'archived'))
   implement(api.reorderMenus, (ctx, { body }) => menus.reorderMenus(ctx, body.ids))
   implement(api.checkMenu, (ctx, { params }) => menus.checkOneMenu(ctx, params.id))
+  implement(api.upsells, (ctx) => upsells(ctx))
+  implement(api.saveUpsell, (ctx, { params, body }) => saveUpsell(ctx, params.id, body))
   implement(api.createSection, (ctx, { params, body }) => menus.createSection(ctx, params.id, body))
   implement(api.updateSection, (ctx, { params, body }) => menus.updateSection(ctx, params.id, body))
   implement(api.deleteSection, (ctx, { params }) => menus.deleteSection(ctx, params.id))

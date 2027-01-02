@@ -198,6 +198,8 @@ export const Check = z.object({
   status: z.enum(['open', 'paid']),
   /** True for the check that holds everything not split off. */
   rest: z.boolean(),
+  /** Opened again after it was closed, to be corrected. */
+  reopened: z.boolean(),
   lines: z.array(
     z.object({
       lineId: Id,
@@ -592,6 +594,22 @@ export const HistoryEntry = z.object({
   action: z.string(),
   details: z.record(z.string(), z.unknown()),
 })
+
+/** One order with everything that happened to it. */
+export const OrderHistoryDetail = z.object({
+  order: Order,
+  payments: z.array(
+    z.object({
+      checkId: Id,
+      method: PaymentMethod,
+      amountFils: z.int(),
+      tipFils: z.int(),
+      at: IsoDateTime,
+    }),
+  ),
+  log: z.array(HistoryEntry),
+})
+export type OrderHistoryDetail = z.infer<typeof OrderHistoryDetail>
 
 const LineParams = IdParams
 const branch = { scope: 'branch' } as const
@@ -1180,18 +1198,6 @@ export const orderingApi = {
     ...branch,
     access: 'ordering.view_history',
     params: IdParams,
-    response: z.object({
-      order: Order,
-      payments: z.array(
-        z.object({
-          checkId: Id,
-          method: PaymentMethod,
-          amountFils: z.int(),
-          tipFils: z.int(),
-          at: IsoDateTime,
-        }),
-      ),
-      log: z.array(HistoryEntry),
-    }),
+    response: OrderHistoryDetail,
   }),
 }
