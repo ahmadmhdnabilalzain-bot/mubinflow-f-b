@@ -37,12 +37,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.18 Accounting, cash flow and tax | 14 | 11 | 3 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
 | 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
-| 7.21 Reporting, alerts and AI | 11 | 10 | 0 | 1 | 0 |
+| 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 1 | 8 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 6 | 7 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 196 | 92 | 8 | 2 |
+| **Total** | 298 | 197 | 92 | 7 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -415,7 +415,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21.8 | S | Custom report builder; scheduled reports | done | A report built from one grouping, its columns and a channel, kept by name, beside the scheduled reports (api:insights/application/custom-reports.ts, web:reports/custom) | One grouping at a time; a saved report cannot be scheduled |
 | 7.21.9 | S | Sales forecast | done | /reports/forecast, with how far off it was last week; insights/domain/domain.test.ts, insights/alerts.test.ts; e2e/insights.spec.ts | On claude/insights |
 | 7.21.10 | D | Ask in Arabic or English | done | Questions in English or Arabic about known topics, periods, branches and dishes, answered with a report and its figures, and said when not understood (api:insights/domain/question.ts, web:reports/ask) | No language service yet: it plugs in behind QuestionReader |
-| 7.21.11 | D | Suggested actions with value, approved first | missing | only fixed advice per group on /stock/menu | All |
+| 7.21.11 | D | Suggested actions with value, approved first | done | Price rises (at most 15%) and dishes to take off, each with its value over four weeks, applied only when approved; Not now hides it for 30 days (api:insights/application/suggestions.ts, web:reports/actions) | Only menu prices and dishes: no actions on stock, staff or suppliers |
 
 ## 7.22 Segment packs
 

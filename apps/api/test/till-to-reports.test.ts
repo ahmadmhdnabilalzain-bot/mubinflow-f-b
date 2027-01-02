@@ -323,7 +323,7 @@ describe('every report ties to the books and the VAT return', () => {
     const items = await query('items')
     const dish = await ask('كم بعنا من Margherita اليوم؟')
     expect(dish).toMatchObject({ report: 'items', dish: { id: menu.items.margherita } })
-    expect(dish.figures.find((f) => f.key === 'net')?.value).toBe(column(items, 'net')['Margherita'])
+    expect(dish.figures.find((f) => f.key === 'net')?.value).toBe(column(items, 'net').Margherita)
 
     expect(await ask('Is the fridge broken?')).toMatchObject({ report: null, figures: [], top: [] })
     const waiter = await t.person(company, 'waiter', { branchId: company.branchId })
