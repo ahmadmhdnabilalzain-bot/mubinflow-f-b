@@ -627,5 +627,6 @@
   "book.language": "Language",
   "book.steps_in": "Steps in {language}",
   "book.save_steps": "Keep these steps",
-  "book.stale": "{language}: the recipe changed, write it again"
+  "book.stale": "{language}: the recipe changed, write it again",
+  "errors.alcohol_handler_age": "Someone aged {age} or over has to handle {name}."
 }

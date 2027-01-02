@@ -144,3 +144,9 @@ export async function markChanged(ctx: Ctx, order: OrderRow): Promise<{ afterBil
     .execute()
   return { afterBill: true }
 }
+
+/** The moment an order is wanted, when that is still ahead. */
+export const wantedLater = (ctx: Ctx, order: { dueAt: string | null }): Date | undefined => {
+  const due = order.dueAt ? new Date(order.dueAt) : undefined
+  return due && due > ctx.now ? due : undefined
+}

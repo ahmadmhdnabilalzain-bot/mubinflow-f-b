@@ -638,5 +638,6 @@
   "book.language": "اللغة",
   "book.steps_in": "الخطوات بلغة {language}",
   "book.save_steps": "احفظ هذه الخطوات",
-  "book.stale": "{language}: تغيّرت الوصفة، اكتبها من جديد"
+  "book.stale": "{language}: تغيّرت الوصفة، اكتبها من جديد",
+  "errors.alcohol_handler_age": "يجب أن يتعامل مع {name} شخص عمره {age} سنة أو أكثر."
 }

@@ -155,6 +155,9 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
             <p className="font-medium text-warn">{t('door.bills_show', { people: board.coversOnBills })}</p>
           )}
         </div>
+        {board.noNationalDress && (
+          <p className="rounded-control bg-warn-soft px-3 py-2 font-medium">{t('door.no_national_dress')}</p>
+        )}
         {board.minAge !== null && (
           <p className="rounded-card border border-line bg-warn-soft p-3 font-medium text-warn">
             {t('door.age', { age: board.minAge })}

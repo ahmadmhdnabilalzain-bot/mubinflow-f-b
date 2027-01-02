@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   Channel,
   Id,
+  IsoDate,
   IsoDateTime,
   inEitherLanguage,
   Name,
@@ -67,6 +68,9 @@ export type ComboStepInput = z.infer<typeof ComboStepInput>
 export const CalorieMethod = z.enum(['sehhi', 'laboratory', 'food_database', 'software', 'other'])
 export type CalorieMethod = z.infer<typeof CalorieMethod>
 
+export const NutriMark = z.enum(['a', 'b', 'c', 'd', 'e'])
+export type NutriMark = z.infer<typeof NutriMark>
+
 const itemShape = {
   brandId: Id,
   name: Name,
@@ -94,12 +98,17 @@ const itemShape = {
   tags: z.array(FoodTag).max(40),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),
-  /** On the children's picture menu, and cooked first. Left out keeps what was there. */
-  forChildren: z.boolean().optional(),
   minAge: z.int().min(1).max(99).nullable(),
   calories: z.int().min(0).max(20_000).nullable(),
   /** How the figure was worked out. */
   calorieMethod: CalorieMethod.nullish(),
+  /** The evidence behind the calorie figure: a lab report or the calculation. Left out keeps what was there. */
+  calorieEvidenceFileId: Id.nullish(),
+  /** On the children's picture menu, cooked first, and counted for the healthy share. Left out keeps what was there. */
+  forChildren: z.boolean().optional(),
+  /** The health authority's approval of this healthy option. Cleared when the recipe changes. */
+  healthyApproval: z.object({ on: IsoDate, reference: z.string().trim().max(60).default('') }).nullish(),
+  nutriMark: NutriMark.nullish(),
   prepMinutes: z.int().min(0).max(600).nullable(),
   barcode: z.string().trim().max(60).nullable(),
   sku: z.string().trim().max(60).nullable(),
@@ -674,12 +683,20 @@ export const MenuStyle = z.object({
     .max(MENU_SIGNS.length),
   noteEn: z.string().trim().max(300),
   noteAr: z.string().trim().max(300),
+  /** The healthy-choice logo the authority gave, printed beside approved dishes. */
+  healthyLogoFileId: Id.nullish(),
+  /** Refuse to publish a menu below Abu Dhabi's healthy minimums, instead of only warning. */
+  holdHealthyRule: z.boolean().optional(),
 })
 export type MenuStyle = z.infer<typeof MenuStyle>
 
 export const PrintableMenu = z.object({
   /** Charged on top at this branch when eating in: 0 when none. */
   serviceChargeBp: z.int(),
+  /** Municipality or tourism fee charged when eating in: 0 when none. */
+  municipalityFeeBp: z.int(),
+  /** Whether that fee is inside the printed prices already, or comes on top. */
+  feeInPrices: z.boolean(),
   /** Per guest. Null: there is none. */
   minimumChargeFils: z.int().nullable(),
   style: MenuStyle.optional(),
@@ -717,6 +734,8 @@ export const PrintableMenu = z.object({
           containsAlcohol: z.boolean(),
           containsPork: z.boolean(),
           calories: z.int().nullable(),
+          healthyApproved: z.boolean().optional(),
+          nutriMark: NutriMark.nullish(),
         }),
       ),
     }),

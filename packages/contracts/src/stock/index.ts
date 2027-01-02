@@ -852,6 +852,7 @@ export const stockApi = {
     path: '/stock/recipe-book/:id/steps/:language',
     summary: 'Write the steps of a dish in a cook’s language, one step a line. Empty takes them away',
     access: 'stock.recipes',
+    wholeCompany: true,
     params: z.object({ id: Id, language: CookLanguage }),
     body: z.object({ text: z.string().trim().max(4000) }),
     response: BookPage,

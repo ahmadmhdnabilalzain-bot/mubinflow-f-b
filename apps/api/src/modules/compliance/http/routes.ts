@@ -10,17 +10,20 @@ import {
   listEquipment,
   listLimits,
   listPlans,
+  positionRule,
   recordCheck,
   records,
   saveChemical,
   saveEquipment,
   saveLimit,
   savePlan,
+  savePositionRule,
   saveThawRule,
   thawRule,
   todayView,
 } from '../application/checks.ts'
 import { addFine, addFineStep, changeFine, finesBook } from '../application/fines.ts'
+import { haccpPlan, reviewHaccp, saveHaccpStep, startHaccp } from '../application/haccp.ts'
 import { guides, listIncidents, reportIncident, updateIncident } from '../application/incidents.ts'
 import { inspection } from '../application/inspection.ts'
 import {
@@ -35,7 +38,20 @@ import {
   updateItem,
 } from '../application/items.ts'
 import { addOilCollection, oilCollections } from '../application/oil.ts'
+import {
+  addCameraFlag,
+  addContractorVisit,
+  addIllness,
+  cameraFlags,
+  contractorVisits,
+  currentRating,
+  illnesses,
+  returnFromIllness,
+  saveCameraWarnAt,
+  saveRating,
+} from '../application/records-book.ts'
 import { addIdCheck, saveServing, serving } from '../application/serving.ts'
+import { addSortedWaste, sortedWaste } from '../application/sorting.ts'
 import {
   batchContacts,
   batchDetail,
@@ -78,7 +94,25 @@ export function complianceRoutes(implement: Implement): void {
   implement(complianceApi.limits, (ctx) => listLimits(ctx))
   implement(complianceApi.thawRule, (ctx) => thawRule(ctx))
   implement(complianceApi.saveThawRule, (ctx, { body }) => saveThawRule(ctx, body))
+  implement(complianceApi.positionRule, (ctx) => positionRule(ctx))
+  implement(complianceApi.savePositionRule, (ctx, { body }) => savePositionRule(ctx, body))
   implement(complianceApi.saveLimit, (ctx, { body }) => saveLimit(ctx, body))
+  implement(complianceApi.haccp, (ctx) => haccpPlan(ctx))
+  implement(complianceApi.startHaccp, (ctx, { body }) => startHaccp(ctx, body.language))
+  implement(complianceApi.saveHaccpStep, (ctx, { params, body }) => saveHaccpStep(ctx, params.id, body))
+  implement(complianceApi.reviewHaccp, (ctx, { body }) => reviewHaccp(ctx, body.note || null))
+  implement(complianceApi.contractorVisits, (ctx) => contractorVisits(ctx))
+  implement(complianceApi.addContractorVisit, (ctx, { body }) => addContractorVisit(ctx, body))
+  implement(complianceApi.illnesses, (ctx) => illnesses(ctx))
+  implement(complianceApi.addIllness, (ctx, { body }) => addIllness(ctx, body))
+  implement(complianceApi.returnFromIllness, (ctx, { params, body }) =>
+    returnFromIllness(ctx, params.id, body),
+  )
+  implement(complianceApi.cameraFlags, (ctx) => cameraFlags(ctx))
+  implement(complianceApi.addCameraFlag, (ctx, { body }) => addCameraFlag(ctx, body))
+  implement(complianceApi.saveCameraWarnAt, (ctx, { body }) => saveCameraWarnAt(ctx, body))
+  implement(complianceApi.rating, async (ctx) => ({ rating: await currentRating(ctx) }))
+  implement(complianceApi.saveRating, (ctx, { body }) => saveRating(ctx, body))
   implement(complianceApi.chemicals, (ctx) => listChemicals(ctx))
   implement(complianceApi.saveChemical, (ctx, { params, body }) => saveChemical(ctx, params.id, body))
 
@@ -99,6 +133,8 @@ export function complianceRoutes(implement: Implement): void {
 
   implement(complianceApi.oilCollections, (ctx) => oilCollections(ctx))
   implement(complianceApi.addOilCollection, (ctx, { body }) => addOilCollection(ctx, body))
+  implement(complianceApi.sortedWaste, (ctx, { query }) => sortedWaste(ctx, query))
+  implement(complianceApi.addSortedWaste, (ctx, { body }) => addSortedWaste(ctx, body))
   implement(complianceApi.alcoholReport, (ctx, { query }) => alcoholReport(ctx, query))
   implement(complianceApi.visits, (ctx) => listVisits(ctx))
   implement(complianceApi.addVisit, (ctx, { body }) => addVisit(ctx, body))

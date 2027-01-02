@@ -152,6 +152,10 @@ export function channelsRoutes(implement: Implement): void {
     await drivers.saveDriver(ctx, params.id, body)
     return done
   })
+  implement(api.kitCheck, async (ctx, { params }) => {
+    await drivers.kitCheck(ctx, params.id)
+    return done
+  })
   implement(api.driverRules, (ctx) => drivers.driverRules(ctx))
   implement(api.saveDriverRules, async (ctx, { body }) => {
     await drivers.saveDriverRules(ctx, body)

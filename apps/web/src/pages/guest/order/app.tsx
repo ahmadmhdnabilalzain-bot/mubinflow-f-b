@@ -566,6 +566,16 @@ function Visit({
               {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
             </p>
           )}
+          {state.charges.municipalityFeeBp > 0 && (
+            <p className="text-sm font-medium">
+              {x.t(
+                state.charges.priceBasis === 'all_inclusive'
+                  ? 'charge.municipality_note_included'
+                  : 'charge.municipality_note_added',
+                { percent: state.charges.municipalityFeeBp / 100 },
+              )}
+            </p>
+          )}
           {!!state.minimumChargeFils && (
             <p className="text-sm font-medium">
               {x.t('charge.minimum', { amount: x.money(state.minimumChargeFils) })}

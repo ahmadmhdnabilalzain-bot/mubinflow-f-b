@@ -6,6 +6,7 @@ import {
   ItemInput,
   type ItemType,
   type LibraryPrefill,
+  NutriMark,
   type OptionGroup,
   stockApi,
 } from '@mubinflow/contracts'
@@ -19,6 +20,7 @@ import { GroupDialog } from '@/features/catalog/group-dialog'
 import { COMMON_TAGS, useMenuOptions, useTagLabel } from '@/features/catalog/options'
 import { PhonePreview } from '@/features/catalog/phone-preview'
 import { PictureField } from '@/features/catalog/picture-field'
+import { FilePicker } from '@/features/compliance/common'
 import { DescribeDish } from '@/features/library/describe'
 import { LibraryPicker } from '@/features/library/picker'
 import { useAction, useApi } from '@/shared/api'
@@ -137,10 +139,13 @@ function Editor({
     tags: item?.tags ?? [],
     containsAlcohol: item?.containsAlcohol ?? false,
     containsPork: item?.containsPork ?? false,
-    forChildren: item?.forChildren ?? false,
     minAge: item?.minAge ?? null,
     calories: item?.calories ?? null,
     calorieMethod: item?.calorieMethod ?? null,
+    calorieEvidenceFileId: item?.calorieEvidenceFileId ?? null,
+    forChildren: item?.forChildren ?? false,
+    healthyApproval: item?.healthyApproval ?? null,
+    nutriMark: item?.nutriMark ?? null,
     prepMinutes: item?.prepMinutes ?? null,
     barcode: item?.barcode ?? null,
     sku: item?.sku ?? null,
@@ -271,6 +276,77 @@ function Preview({ groups }: { groups: OptionGroup[] }) {
         groups: (values.groupIds ?? []).flatMap((id) => groups.find((g) => g.id === id) ?? []),
       }}
     />
+  )
+}
+
+/** What the menu rules of Abu Dhabi and Dubai ask of a dish, beyond calories. */
+function MenuLawFields() {
+  const t = useT('catalog')
+  const form = useFormContext<Values>()
+  const diets = useWatch({ control: form.control, name: 'diets' })
+  const evidence = useWatch({ control: form.control, name: 'calorieEvidenceFileId' })
+  const approval = useWatch({ control: form.control, name: 'healthyApproval' })
+  const nutriMark = useWatch({ control: form.control, name: 'nutriMark' })
+  const set = { shouldDirty: true }
+  return (
+    <>
+      <FilePicker
+        label={t('field.calorieEvidence')}
+        value={evidence ? [evidence] : []}
+        onChange={(ids) => form.setValue('calorieEvidenceFileId', ids.at(-1) ?? null, set)}
+      />
+      <SelectField
+        label={t('field.nutriMark')}
+        value={nutriMark ?? ''}
+        onChange={(e) =>
+          form.setValue('nutriMark', e.target.value ? NutriMark.parse(e.target.value) : null, set)
+        }
+        options={[
+          { value: '', label: t('nutri.none') },
+          ...NutriMark.options.map((value) => ({ value, label: value.toUpperCase() })),
+        ]}
+      />
+      {diets?.includes('healthy') && (
+        <>
+          <TextField
+            type="date"
+            label={t('field.healthyApprovedOn')}
+            hint={t('field.healthyApprovedOn_hint')}
+            value={approval?.on ?? ''}
+            onChange={(e) =>
+              form.setValue(
+                'healthyApproval',
+                e.target.value ? { on: e.target.value, reference: approval?.reference ?? '' } : null,
+                set,
+              )
+            }
+          />
+          {approval && (
+            <TextField
+              label={t('field.healthyReference')}
+              value={approval.reference ?? ''}
+              onChange={(e) =>
+                form.setValue('healthyApproval', { ...approval, reference: e.target.value }, set)
+              }
+            />
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+/** Which of the allergens have to be declared, so nobody leaves one out thinking it is optional. */
+function AllergenLaw() {
+  const t = useT('catalog')
+  const rules = useApi(catalogApi.allergenRules)
+  if (!rules.data) return null
+  const list = (codes: readonly string[]) => codes.map((a) => t(`allergen.${a}`)).join(t('recipe.comma'))
+  return (
+    <p className="text-sm text-ink-soft">
+      {t('field.allergens_mandatory', { list: list(rules.data.mandatory) })}{' '}
+      {t('field.allergens_other', { list: list(rules.data.other) })}
+    </p>
   )
 }
 
@@ -455,6 +531,7 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
             )}
           />
         </div>
+        <AllergenLaw />
         <Controller
           control={form.control}
           name="allergensConfirmed"
@@ -678,6 +755,7 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
             options={CalorieMethod.options.map((m) => ({ value: m, label: t(`calorie_method.${m}`) }))}
             {...form.register('calorieMethod', { setValueAs: (v) => v || null })}
           />
+          <MenuLawFields />
           <TextField
             label={t('field.minAge')}
             hint={t('field.minAge_hint')}
