@@ -35,7 +35,12 @@ export async function addReward(ctx: Ctx, checkId: string, rewardId: string): Pr
     throw conflict('payment_in_progress', 'Somebody else is paying this bill right now')
   }
   if (await use(ctx, checkId)) throw conflict('reward_already', 'This bill already has a reward')
-  const redemption = await redeem(ctx, { guestId: check.guestId, rewardId, checkId })
+  const redemption = await redeem(ctx, {
+    guestId: check.guestId,
+    rewardId,
+    checkId,
+    upToFils: check.openFils,
+  })
 
   let lineId: string | null = null
   let value = Math.min(redemption.amountFils ?? 0, check.openFils)

@@ -558,5 +558,8 @@
   "errors.offer_made": "Something was already offered for this visit",
   "segment.blocked": "Do not serve",
   "card.own": "Card code",
-  "card.print_own": "Print their card"
+  "card.print_own": "Print their card",
+  "loyalty.cashback": "Cashback (% of each bill)",
+  "loyalty.owed_cashback": "Owed as cashback",
+  "points.cashback": "Cashback"
 }
