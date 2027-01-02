@@ -2,14 +2,13 @@ import { identityApi } from '@mubinflow/contracts'
 import { useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { rememberDevice, rememberedDevice } from '@/entities/session'
+import { heldAfterSignIn, rememberDevice, rememberedDevice, screenAfterSignIn } from '@/entities/session'
 import { useScanner } from '@/features/devices/use-scanner.ts'
 import { useNfcCard } from '@/features/identity/use-card.ts'
 import { rememberDeviceId, useRestart } from '@/features/identity/use-restart.ts'
-import { call, currentBranchId, useAction, useApi } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { Button, EmptyState, ErrorState, Loading, PinPad, TextField, useErrorText } from '@/shared/ui'
-import { screenAfterSignIn } from './screen.ts'
 
 /** A till, kitchen screen or waiter tablet: connected once with a code, then people sign in with a PIN. */
 export default function DevicePage() {
@@ -84,10 +83,7 @@ function StaffSignIn({ staff }: { staff: { id: string; name: string; nameAr: str
   const signedIn = async () => {
     client.clear()
     // Who they are decides it. Should asking fail, the home page asks again.
-    const me = await call(identityApi.me).catch(() => null)
-    const branch = me?.branches.find((b) => b.id === currentBranchId()) ?? me?.branches[0]
-    const held = new Set([...(me?.permissions ?? []), ...(me?.branchPermissions[branch?.id ?? ''] ?? [])])
-    navigate(screenAfterSignIn(rememberedDevice(), held))
+    navigate(screenAfterSignIn(rememberedDevice(), await heldAfterSignIn()))
   }
   const login = useAction(identityApi.pinLogin, { onDone: signedIn })
   const card = useAction(identityApi.cardLogin, { onDone: signedIn })
