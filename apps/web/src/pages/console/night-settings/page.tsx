@@ -1,0 +1,166 @@
+import { catalogApi, type NightSettings, type NightSettingsView, nightlifeApi } from '@mubinflow/contracts'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import {
+  Button,
+  Card,
+  CheckboxField,
+  LinkButton,
+  MoneyField,
+  PageHeader,
+  QueryView,
+  SelectField,
+  TextArea,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+export default function NightSettingsPage() {
+  const t = useT('nightlife')
+  const view = useApi(nightlifeApi.settings)
+  return (
+    <>
+      <PageHeader title={t('settings.title')} intro={t('settings.intro')} />
+      <QueryView query={view}>{(data) => <Form view={data} />}</QueryView>
+    </>
+  )
+}
+
+const digits = (v: string) => Number(v.replace(/\D/g, '') || 0)
+
+function Form({ view }: { view: NightSettingsView }) {
+  const t = useT('nightlife')
+  const localName = useLocalName()
+  const { branch } = useSession()
+  const toast = useToast()
+  const errorText = useErrorText('nightlife')
+  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' } })
+  const [settings, setSettings] = useState<NightSettings>(view.settings)
+  const [flavours, setFlavours] = useState(view.settings.flavours.join('\n'))
+  const set = (change: Partial<NightSettings>) => setSettings((s) => ({ ...s, ...change }))
+  const save = useAction(nightlifeApi.saveSettings, {
+    refreshes: [nightlifeApi.settings],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const priced = (menu.data?.items ?? []).filter((i) => i.soldBy === 'open')
+  const items = [
+    { value: '', label: t('settings.no_item') },
+    ...priced.map((i) => ({ value: i.id, label: localName(i) })),
+  ]
+  const number = (
+    key: 'tokenLimit' | 'shishaSeats' | 'coalEveryMinutes' | 'sessionMinutes' | 'bottleDays',
+    label: string,
+  ) => (
+    <TextField
+      label={label}
+      dir="ltr"
+      inputMode="numeric"
+      value={settings[key]}
+      onChange={(e) => set({ [key]: digits(e.target.value) })}
+    />
+  )
+  return (
+    <div className="grid max-w-2xl gap-5">
+      {view.dry && (
+        <p className="rounded-card border border-line bg-warn-soft p-3 text-warn">{t('settings.dry')}</p>
+      )}
+      {view.minAge !== null && <p className="font-medium">{t('settings.age', { age: view.minAge })}</p>}
+      {branch.emirate === 'RAK' && (
+        <CheckboxField
+          label={t('settings.rak')}
+          checked={settings.rakAge18}
+          onChange={(rakAge18) => set({ rakAge18 })}
+        />
+      )}
+      <Card title={t('settings.money')}>
+        <div className="grid gap-3">
+          <SelectField
+            label={t('settings.entry_item')}
+            hint={t('settings.item_hint')}
+            value={settings.entryItemId ?? ''}
+            onChange={(e) => set({ entryItemId: e.target.value || null })}
+            options={items}
+          />
+          <SelectField
+            label={t('settings.shortfall_item')}
+            value={settings.shortfallItemId ?? ''}
+            onChange={(e) => set({ shortfallItemId: e.target.value || null })}
+            options={items}
+          />
+          {menu.data && priced.length === 0 && (
+            <div>
+              <LinkButton variant="secondary" to="/menu/items">
+                {t('settings.no_item')}
+              </LinkButton>
+            </div>
+          )}
+          <SelectField
+            label={t('settings.rule')}
+            value={settings.shortfallRule}
+            onChange={(e) => set({ shortfallRule: e.target.value as NightSettings['shortfallRule'] })}
+            options={[
+              { value: 'charge', label: t('settings.rule.charge') },
+              { value: 'waive', label: t('settings.rule.waive') },
+            ]}
+          />
+          <SelectField
+            label={t('settings.hold')}
+            value={settings.holdProvider}
+            onChange={(e) => set({ holdProvider: e.target.value as NightSettings['holdProvider'] })}
+            options={[
+              { value: 'manual', label: t('settings.hold.manual') },
+              ...(view.testHoldAvailable ? [{ value: 'test', label: t('settings.hold.test') }] : []),
+            ]}
+          />
+        </div>
+      </Card>
+      <Card title={t('settings.comps')}>
+        <div className="grid gap-3">
+          <MoneyField
+            label={t('settings.comp_limit')}
+            value={settings.compLimitFils}
+            onChange={(v) => set({ compLimitFils: v ?? 0 })}
+          />
+          {number('tokenLimit', t('settings.tokens'))}
+        </div>
+      </Card>
+      <Card title={t('settings.shisha')}>
+        <div className="grid gap-3">
+          {number('shishaSeats', t('settings.seats'))}
+          {number('coalEveryMinutes', t('settings.coal'))}
+          {number('sessionMinutes', t('settings.session'))}
+          <TextArea
+            label={t('settings.flavours')}
+            value={flavours}
+            onChange={(e) => setFlavours(e.target.value)}
+          />
+        </div>
+      </Card>
+      <Card title={t('settings.other')}>{number('bottleDays', t('settings.bottle_days'))}</Card>
+      <div>
+        <Button
+          busy={save.isPending}
+          onClick={() =>
+            save.mutate(
+              {
+                body: {
+                  ...settings,
+                  flavours: flavours
+                    .split('\n')
+                    .map((f) => f.trim())
+                    .filter(Boolean),
+                },
+              },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('settings.save')}
+        </Button>
+      </div>
+    </div>
+  )
+}
