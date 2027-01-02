@@ -5,6 +5,7 @@ import { invalid } from '../../../platform/errors.ts'
 import { listChemicals, listEquipment, records } from './checks.ts'
 import { listIncidents } from './incidents.ts'
 import { listItems, readiness } from './items.ts'
+import { oilCollections } from './oil.ts'
 import { idChecks } from './serving.ts'
 import { listBatches } from './trace.ts'
 import { listVisits } from './visits.ts'
@@ -32,5 +33,6 @@ export async function inspection(ctx: Ctx, period: { from: string; to: string })
     batches: await listBatches(ctx, period),
     chemicals: await listChemicals(ctx),
     idChecks: await idChecks(ctx, period),
+    oilCollections: await oilCollections(ctx, period),
   }
 }

@@ -4,7 +4,7 @@ import { PosHeader } from '@/features/ordering/pos-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, LinkButton, QueryView, useErrorText, useToast } from '@/shared/ui'
+import { Button, LinkButton, QueryView, ScreenBody, useErrorText, useToast } from '@/shared/ui'
 
 /** Where a training shift starts and ends. A waiter presses start and a manager puts in their PIN. */
 export default function PracticePage() {
@@ -22,7 +22,7 @@ export default function PracticePage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('practice.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <QueryView query={status}>
           {(data) => (
             <div className="mx-auto grid max-w-xl gap-4">
@@ -88,7 +88,7 @@ export default function PracticePage() {
             </div>
           )}
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

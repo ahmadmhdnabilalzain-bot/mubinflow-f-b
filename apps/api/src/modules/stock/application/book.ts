@@ -30,7 +30,14 @@ export const inForce = (ctx: Ctx) =>
 export interface LoadedBook extends Book {
   ingredients: Map<
     string,
-    IngredientFacts & { name: string; nameAr: string | null; allergens: string[]; baseUnit: string }
+    IngredientFacts & {
+      name: string
+      nameAr: string | null
+      allergens: string[]
+      baseUnit: string
+      category: string
+      containsPork: boolean
+    }
   >
   recipes: Map<string, Recipe & { version: number; method: string | null }>
   /** Cost of one base unit from what was bought. Null when never bought. */
@@ -50,7 +57,18 @@ export async function loadBook(
   const used = method ?? (await costingSettings(ctx)).method
   const ingredients = await ctx.tx
     .selectFrom('stock.ingredient')
-    .select(['id', 'name', 'nameAr', 'kind', 'stocked', 'usableBp', 'category', 'allergens', 'baseUnit'])
+    .select([
+      'id',
+      'name',
+      'nameAr',
+      'kind',
+      'stocked',
+      'usableBp',
+      'category',
+      'allergens',
+      'baseUnit',
+      'containsPork',
+    ])
     .execute()
   const versions = await ctx.tx
     .selectFrom('stock.recipeVersion')

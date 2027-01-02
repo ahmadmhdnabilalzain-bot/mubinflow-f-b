@@ -24,6 +24,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Our e-invoices pass the PINT AE rules
+        run: pnpm check:einvoice
       - run: pnpm audit --prod --audit-level high
 
   test:

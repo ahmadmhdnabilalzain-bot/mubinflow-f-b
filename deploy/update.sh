@@ -46,7 +46,7 @@ sed -i "s|^MF_IMAGE=.*|MF_IMAGE=$new|" .env
 
 echo "The new version does not start. Going back to $old." >&2
 sed -i "s|^MF_IMAGE=.*|MF_IMAGE=$old|" .env
-docker compose stop app
+docker compose stop app more
 in_backup() { docker compose exec -T backup "$@"; }
 # Nothing was sold since the backup, so going back to it loses nothing.
 in_backup psql -qd postgres -c 'drop database mubinflow with (force)' \

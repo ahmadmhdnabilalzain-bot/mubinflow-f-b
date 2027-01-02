@@ -1,5 +1,6 @@
 import {
   type BuyIngredient,
+  type PlasticWarning,
   purchasingApi,
   type ReceivingBoard,
   type ReceivingOrder,
@@ -8,11 +9,13 @@ import { localDate, newId, priceAtPack } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
+import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
+import { PlasticBanWarning } from '@/features/purchasing/plastic-warning'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
+import { markSeen, seenKeys, useSending } from '@/shared/lib/sending-key.ts'
 import {
   AlreadySaved,
   Badge,
@@ -23,6 +26,7 @@ import {
   MoneyField,
   PageHeader,
   QueryView,
+  SavedLately,
   SelectField,
   TextField,
   Toggle,
@@ -179,8 +183,9 @@ function Delivery({
   const [reference, setReference] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [note, setNote] = useState('')
+  const [licenceReason, setLicenceReason] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
-  const sending = `receive:${order?.id ?? 'no-order'}`
+  const sending = useSending()
   const [changed, setChanged] = useState(false)
   /** Saved the first time, and the form was changed since: say what is there. */
   const [kept, setKept] = useState<{ number: number; lines: string[] } | null>(null)
@@ -192,9 +197,12 @@ function Delivery({
       purchasingApi.suggestions,
     ],
     onDone: ({ already }) => {
-      sendingDone(sending)
+      sending.answered()
       if (already && changed) return setKept(already)
-      toast('done', t('receive.done'))
+      toast(
+        'done',
+        already ? t('common:saved_before', { time: format.dateTime(already.at) }) : t('receive.done'),
+      )
       onDone()
     },
   })
@@ -213,7 +221,7 @@ function Delivery({
         packName: l.packName,
         packQty: l.packQty,
         packs,
-        priceFils: board.prices ? (l.priceFils ?? 0) : null,
+        priceFils: board.prices ? l.priceFils : null,
         batchCode: l.batchCode || null,
         expiresOn: l.expiresOn || null,
         temperatureTenthC: degrees === null || !Number.isFinite(degrees) ? null : Math.round(degrees * 10),
@@ -244,7 +252,7 @@ function Delivery({
       received: format.money(now),
       difference: `${now > was ? '+' : '−'}${format.money(Math.abs(now - was))}`,
     })
-  const submit = async () => {
+  const submit = async (another = false) => {
     setAsking(false)
     let photoFileId: string | null = null
     if (photo) photoFileId = (await uploadFile(photo, { origin: 'document' })).id
@@ -253,12 +261,15 @@ function Delivery({
       orderId: order?.id ?? null,
       reference: reference || null,
       note: note || null,
+      licenceOverride: licenceReason || null,
       lines: ready,
     }
-    const form = formKey(sending, said)
+    const form = sending.form(said)
     setChanged(form.changed)
     setKept(null)
-    save.mutate({ body: { ...said, sendingKey: form.key, photoFileId } })
+    save.mutate({
+      body: { ...said, sendingKey: form.key, seenKeys: seenKeys(), another, photoFileId },
+    })
   }
   return (
     <div className="grid gap-4">
@@ -270,12 +281,19 @@ function Delivery({
         placeholder={t('choose')}
         options={board.suppliers.map((s) => ({ value: s.id, label: name(s) }))}
       />
+      <LicenceWarning
+        supplierId={supplierId}
+        reason={licenceReason}
+        onReason={setLicenceReason}
+        lapsedSuppliers={board.lapsedSuppliers}
+      />
       {lines.map((line) => (
         <DeliveryLine
           key={line.key}
           line={line}
           ingredients={board.ingredients}
           prices={board.prices}
+          ban={board.banned.find((b) => b.ingredientId === line.ingredientId)}
           fromOrder={line.orderLineId !== null}
           priceNote={unlike.filter((u) => u.key === line.key).map(compared)[0]}
           onChange={(change) => set(line.key, change)}
@@ -306,7 +324,16 @@ function Delivery({
           onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
         />
       </label>
-      {save.error && (
+      <SavedLately
+        error={save.error}
+        busy={save.isPending}
+        onAnother={() => submit(true)}
+        onSame={(key) => {
+          markSeen(key)
+          onDone()
+        }}
+      />
+      {save.error && save.error.code !== 'saved_lately' && (
         <p role="alert" className="text-danger">
           {errorText(save.error)}
         </p>
@@ -323,7 +350,7 @@ function Delivery({
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}
-        onConfirm={submit}
+        onConfirm={() => submit()}
         title={t('receive.price_differs')}
         body={t('receive.price_differs_body')}
         action={t('receive.price_confirm')}
@@ -349,6 +376,7 @@ function Delivery({
 function DeliveryLine({
   line,
   ingredients,
+  ban,
   prices,
   fromOrder: ordered,
   priceNote,
@@ -357,6 +385,7 @@ function DeliveryLine({
 }: {
   line: Line
   ingredients: BuyIngredient[]
+  ban: PlasticWarning | undefined
   prices: boolean
   fromOrder: boolean
   /** Ordered and typed price side by side, when they differ. */
@@ -518,6 +547,7 @@ function DeliveryLine({
               )}
             </div>
           )}
+          {ban && <PlasticBanWarning ban={ban} />}
           {refused && (
             <TextField
               label={t('receive.reason')}

@@ -137,6 +137,14 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
   page loaded anew, is never made twice: all of it there gets the first answer, part of it is refused for the guest
   to look at (`already_sent`). The phone drops from its basket what `state.taken` says has arrived.
 
+- The guest's menu can be filtered by allergen and by diet. A dish is called free of an allergen only where the
+  dish and every question that adds food to it are marked as checked (`catalog.option_group.allergens_checked`);
+  otherwise it says "ask us". Diets, halal among them, are only what the venue states.
+
+- Suggestions: the owner's own rules first, then what this branch's orders of the last 90 days show is bought
+  together (`domain/together.ts`), worked out each night. The same checks apply to both: sold out, already ordered,
+  allergies. The guest's phone shows no suggestions yet.
+
 ## Open
 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.
@@ -193,3 +201,10 @@ Without seats, splitting by dish is done with "By item": one tap a dish and one 
 With more than 12 pages the side menu folds into groups. A route marked `nav.pinned` stays at the top, outside its group: Tables, Calls and Till (where the bills wait for money). Calls (`pos/calls`) lists the tables that called and the orders sent from guests' phones, with their number beside the menu entry; `useWaiting` counts for both that number and the till screens' bell.
 
 The dish search takes whatever is typed on the screen, so it is marked `data-scans`: a scale label or a guest's card scanned on the order screen still reaches the scanner's handler, which clears what it typed there.
+
+## Leftovers near closing
+
+Off until switched on (`/leftovers`, menu). A manager offers a dish: a lower price, a number of portions, a collect-by time and the use-by time read off the food safety label; collecting can never be after use-by, and nothing is listed after it. Guests open `/leftovers/<branch>` (the venue shares the address), pick, give name and mobile and pay at once; it becomes an ordinary web pick-up order at the offer's price, so the kitchen, the stock (recipe use) and the tax invoice work as for any order. Unpaid orders free their portions after 10 minutes. A dish whose choices have a usual answer is sold with it. Never alcohol, shisha, anything with an age to it, set menus or food by weight.
+
+The portions are the number the manager counts: stock is consumed when sold, but the system does not know how many cooked portions are left, and it has no record of use-by times for cooked food, so that time is typed in. No refund rule beyond the ordinary ones; the page says none is given unless the venue cannot hand it over.
+

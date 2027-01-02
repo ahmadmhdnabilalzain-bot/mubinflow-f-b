@@ -1,12 +1,14 @@
+import { type Emirate, ServingSettings } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
+import { ramadanAsks, ramadanToConfirm } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { entityAt, listBranches, listLegalEntities } from '../../identity/index.ts'
 import { reminderFor } from '../domain/calendar.ts'
-import { records } from './checks.ts'
+import { openTimers, records } from './checks.ts'
 import { listItems } from './items.ts'
 import { setUpCompliance, storedAnswers } from './setup.ts'
-import { currentBranch, today } from './shared.ts'
+import { currentBranch, PENALTY_PARAMS, today } from './shared.ts'
 import { followStaffCertificates } from './staff-certificates.ts'
 
 /**
@@ -57,6 +59,8 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
       }
     }
 
+    await askForRamadan(ctx, branch.id, branch.emirate)
+
     const violations = await ctx.tx
       .selectFrom('compliance.violation')
       .select(['id', 'text'])
@@ -99,6 +103,7 @@ export async function followBranches(ctx: Ctx, branchIds: readonly string[]): Pr
  */
 export async function warnMissedChecks(ctx: Ctx): Promise<void> {
   const branch = await currentBranch(ctx)
+  await warnOverdueFood(ctx, branch.id)
   const day = businessDay(ctx.now, branch.closingHour)
   const { missed } = await records(ctx, { from: addDays(day, -1), to: day })
   const latest = missed[0]?.dueAt
@@ -112,5 +117,44 @@ export async function warnMissedChecks(ctx: Ctx): Promise<void> {
     link: '/compliance/safety',
     permission: 'compliance.manage',
     dedupeKey: `compliance.missed:${branch.id}:${latest}`,
+  })
+}
+
+/** Food past its time out of temperature, or past its time to be cooked after thawing. */
+async function warnOverdueFood(ctx: Ctx, branchId: string): Promise<void> {
+  for (const timer of await openTimers(ctx, branchId)) {
+    if (Date.parse(timer.discardBy) > ctx.now.getTime()) continue
+    await ctx.notify({
+      kind: 'compliance.food_overdue',
+      severity: 'critical',
+      params: { food: timer.food, ...PENALTY_PARAMS },
+      link: '/compliance/safety',
+      permission: 'compliance.record',
+      branchId,
+      dedupeKey: `compliance.food_overdue:${timer.logId}`,
+    })
+  }
+}
+
+/** Asks, ahead of Ramadan, for the dates and hours of this year's circular. */
+async function askForRamadan(ctx: Ctx, branchId: string, emirate: Emirate): Promise<void> {
+  const season = ramadanToConfirm(today(ctx))
+  if (!season || ramadanAsks(emirate).length === 0) return
+  const row = await ctx.tx
+    .selectFrom('platform.setting')
+    .select('value')
+    .where('key', '=', 'compliance.serving')
+    .where('branchId', '=', branchId)
+    .executeTakeFirst()
+  const saved = ServingSettings.safeParse(row?.value ?? {}).data?.ramadan
+  if (saved && saved.to >= season.validFrom) return
+  await ctx.notify({
+    kind: 'compliance.ramadan_confirm',
+    severity: 'warning',
+    params: { from: season.validFrom },
+    link: '/compliance/alcohol',
+    permission: 'compliance.manage',
+    branchId,
+    dedupeKey: `compliance.ramadan:${branchId}:${season.validFrom}`,
   })
 }

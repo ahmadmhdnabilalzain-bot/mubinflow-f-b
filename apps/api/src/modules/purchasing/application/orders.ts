@@ -5,9 +5,12 @@ import {
   type OrderSuggestion,
   type PurchaseOrder,
 } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import { supplierLicence } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict, notFound } from '../../../platform/errors.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { askIfSaved, mayRepeat, savedSince } from '../../../platform/sent-again.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
@@ -116,6 +119,43 @@ export async function getOrder(ctx: Ctx, id: string) {
   }
 }
 
+/** What an order asks for in one line, to tell whether another is equal. */
+const goodsOf = (lines: readonly { ingredientId: string; packName: string; packs: number }[]) =>
+  lines
+    .map((l) => [l.ingredientId, l.packName, l.packs].join(' '))
+    .sort()
+    .join()
+
+/** Asks when an equal order of the last minutes is news to the screen that sends. */
+async function askAboutEqual(ctx: Ctx, input: z.output<typeof OrderInput>) {
+  if (!mayRepeat(input)) return
+  const recent = await ctx.tx
+    .selectFrom('purchasing.order')
+    .select(['id', 'sendingKey', 'createdAt as at', 'sentByName as by'])
+    .where('branchId', '=', ctx.branch)
+    .where('supplierId', '=', input.supplierId)
+    .where('status', '!=', 'cancelled')
+    .where('createdAt', '>=', savedSince(ctx))
+    .orderBy('createdAt', 'desc')
+    .execute()
+  if (recent.length === 0) return
+  const lines = await ctx.tx
+    .selectFrom('purchasing.orderLine')
+    .select(['orderId', 'ingredientId', 'packName', 'packs'])
+    .where(
+      'orderId',
+      'in',
+      recent.map((r) => r.id),
+    )
+    .execute()
+  const linesOf = Map.groupBy(lines, (l) => l.orderId)
+  const goods = goodsOf(input.lines)
+  askIfSaved(
+    input,
+    recent.filter((r) => goodsOf(linesOf.get(r.id) ?? []) === goods),
+  )
+}
+
 export async function createOrder(
   ctx: Ctx,
   input: z.output<typeof OrderInput>,
@@ -130,6 +170,7 @@ export async function createOrder(
       .executeTakeFirst()
     const [first] = saved ? await listOrders(ctx, saved.id) : []
     if (first) return { ...first, again: true }
+    await askAboutEqual(ctx, input)
   }
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
@@ -142,10 +183,18 @@ export async function createOrder(
   )
   const totalFils = input.lines.reduce((s, l) => s + priceOfPacks(l.priceFils, l.packs), 0)
   const { approvalAboveFils } = await buyingSettings(ctx)
+  const { emirate } = await getBranch(ctx)
+  const licence = supplierLicence(supplier.licenceExpiresOn, emirate, localDate(ctx.now))
+  const mayApprove = !unattended && ctx.can('purchasing.approve_order')
+  // Where a lapsed licence blocks, only somebody who may approve orders buys anyway, and says why.
+  if (licence.blocks && mayApprove && !input.licenceOverride) {
+    throw invalid('supplier_licence_lapsed', `The licence of ${supplier.name} has run out`, {
+      name: supplier.name,
+    })
+  }
   const waits =
-    approvalAboveFils !== null &&
-    totalFils > approvalAboveFils &&
-    (unattended || !ctx.can('purchasing.approve_order'))
+    (licence.blocks && !mayApprove) ||
+    (approvalAboveFils !== null && totalFils > approvalAboveFils && !mayApprove)
   const id = ctx.newId()
   const number = await ctx.nextNumber('purchasing.order')
   await ctx.tx
@@ -162,6 +211,7 @@ export async function createOrder(
       note: input.note ?? null,
       totalFils,
       sendingKey: input.sendingKey ?? null,
+      sentByName: input.sendingKey ? ctx.actor.name : null,
     })
     .execute()
   await ctx.tx
@@ -194,7 +244,11 @@ export async function createOrder(
   await ctx.audit('purchasing.order_created', {
     entity: 'order',
     entityId: id,
-    details: { number, totalFils },
+    details: {
+      number,
+      totalFils,
+      ...(licence.lapsed ? { licenceLapsed: true, reason: input.licenceOverride ?? null } : {}),
+    },
   })
   await ctx.live('purchasing')
   const [order] = await listOrders(ctx, id)

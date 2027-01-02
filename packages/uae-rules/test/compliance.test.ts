@@ -131,3 +131,9 @@ describe('limits and schedules', () => {
     expect(cleaningTasksFor(['cafe']).map((c) => c.key)).not.toContain('bar')
   })
 })
+
+it('shows the online seller duty to a business that takes orders online without riders of its own', () => {
+  const duty = (online_orders: boolean) => keys({ answers: { online_orders } }).includes('online_disclosure')
+  expect(duty(true)).toBe(true)
+  expect(duty(false)).toBe(false)
+})

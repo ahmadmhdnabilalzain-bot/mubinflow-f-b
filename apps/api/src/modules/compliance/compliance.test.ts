@@ -1,4 +1,4 @@
-import { complianceApi, identityApi, type LogInput, stockApi } from '@mubinflow/contracts'
+import { type Channel, complianceApi, identityApi, type LogInput, stockApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
@@ -15,9 +15,12 @@ afterAll(() => t.close())
 const at = (time: string, day = '2027-01-01') =>
   t.clock.set(new Date(`${day}T${time}:00+04:00`).toISOString())
 
-async function fresh(branch: Parameters<TestApp['company']>[0] = {}) {
+async function fresh(
+  branch: Parameters<TestApp['company']>[0] = {},
+  options: Parameters<TestApp['company']>[1] = {},
+) {
   at('09:00')
-  const company = await t.company(branch)
+  const company = await t.company(branch, options)
   await t.drainEvents()
   return company
 }
@@ -36,7 +39,7 @@ const log = (c: TestCompany, body: LogInput) => c.owner.call(complianceApi.recor
 
 describe('the list of licences', () => {
   it('is made for a new branch and stays the same when made again', async () => {
-    const c = await fresh({ alcoholLicensed: true })
+    const c = await fresh({ alcoholLicensed: true }, { licenceOnFile: false })
     const first = await overview(c)
     expect(first.setUp).toBe(false)
     expect(first.readiness.ready).toBe(false)
@@ -543,7 +546,7 @@ describe('incidents and inspections', () => {
 })
 
 describe('alcohol, shisha and events', () => {
-  const may = (c: TestCompany, kind: 'alcohol' | 'shisha', time: string, channel?: 'own_delivery') =>
+  const may = (c: TestCompany, kind: 'alcohol' | 'shisha', time: string, channel?: Channel) =>
     t.as(c, (ctx) => mayServe(ctx, { kind, at: new Date(`${time}+04:00`), channel }))
 
   it('never allows them in Sharjah or without a licence', async () => {
@@ -553,8 +556,29 @@ describe('alcohol, shisha and events', () => {
     expect(await may(dry, 'alcohol', '2027-01-01T20:00:00')).toMatchObject({ reason: 'not_licensed' })
   })
 
+  it('sells no alcohol without the licence on file, and asks before guests order it themselves', async () => {
+    const c = await fresh({ venueTypes: ['bar'], alcoholLicensed: true }, { licenceOnFile: false })
+    const at_ = '2027-01-01T20:00:00'
+    expect(await may(c, 'alcohol', at_)).toMatchObject({ allowed: false, reason: 'licence_missing' })
+    await t.recordAlcoholLicence(c)
+    expect(await may(c, 'alcohol', at_)).toMatchObject({ allowed: true })
+    for (const channel of ['table_qr', 'kiosk'] as const) {
+      expect(await may(c, 'alcohol', at_, channel)).toMatchObject({ reason: 'not_self_order' })
+    }
+    for (const channel of ['phone', 'web', 'takeaway', 'own_delivery', 'aggregator'] as const) {
+      expect(await may(c, 'alcohol', at_, channel)).toMatchObject({ reason: 'not_in_delivery' })
+    }
+    await c.owner.call(complianceApi.saveServing, {
+      body: { alcoholSelfOrder: 'allow', alcoholPickup: 'allow' },
+    })
+    expect(await may(c, 'alcohol', at_, 'table_qr')).toMatchObject({ allowed: true })
+    // Never for delivery, whatever was answered.
+    expect(await may(c, 'alcohol', at_, 'own_delivery')).toMatchObject({ reason: 'not_in_delivery' })
+  })
+
   it('keeps to the licence: its hours past midnight, dry days and its expiry date', async () => {
-    const c = await fresh({ venueTypes: ['bar'], alcoholLicensed: true })
+    const c = await fresh({ venueTypes: ['bar'], alcoholLicensed: true }, { licenceOnFile: false })
+    await t.recordAlcoholLicence(c, '2027-01-10')
     expect(await may(c, 'alcohol', '2027-01-01T11:00:00')).toEqual({
       allowed: true,
       reason: null,
@@ -570,10 +594,8 @@ describe('alcohol, shisha and events', () => {
     expect(await may(c, 'alcohol', '2027-01-01T20:00:00', 'own_delivery')).toMatchObject({
       reason: 'not_in_delivery',
     })
-    const { id } = await itemOf(c, 'alcohol_licence_dxb')
-    await c.owner.call(complianceApi.addRecord, { params: { id }, body: { expiresOn: '2027-01-02' } })
-    expect(await at_('2027-01-02T20:00:00')).toBeNull()
-    expect(await at_('2027-01-03T20:00:00')).toBe('licence_expired')
+    expect(await at_('2027-01-10T20:00:00')).toBeNull()
+    expect(await at_('2027-01-11T20:00:00')).toBe('licence_expired')
   })
 
   it('closes a shisha café at midnight unless specially licensed', async () => {

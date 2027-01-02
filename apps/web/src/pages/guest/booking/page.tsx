@@ -1,4 +1,10 @@
-import { type Allergen, type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
+import {
+  type Allergen,
+  type BookingVenue,
+  CONSENT_WORDING,
+  type GuestBooking,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import { CalendarPlus, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
@@ -248,6 +254,8 @@ function Allergies({ token, saved }: { token: string; saved: Allergen[] }) {
   const errorText = useErrorText('reservations')
   const toast = useToast()
   const [value, setValue] = useState(saved)
+  const { lang } = useI18n()
+  const [agreed, setAgreed] = useState(false)
   const save = useAction(reservationsApi.myAllergies, {
     refreshes: [reservationsApi.myBooking],
     onDone: () => toast('done', t('guest.allergies_saved')),
@@ -262,11 +270,20 @@ function Allergies({ token, saved }: { token: string; saved: Allergen[] }) {
           {errorText(save.error)}
         </p>
       )}
+      {changed && value.length > 0 && (
+        <CheckboxField label={CONSENT_WORDING.allergy[lang]} checked={agreed} onChange={setAgreed} />
+      )}
       {changed && (
         <Button
           size="lg"
           busy={save.isPending}
-          onClick={() => save.mutate({ params: { token }, body: { allergies: value } })}
+          disabled={value.length > 0 && !agreed}
+          onClick={() =>
+            save.mutate({
+              params: { token },
+              body: { allergies: value, ...(value.length ? { allergyConsent: true as const } : {}) },
+            })
+          }
         >
           {t('guest.allergies_save')}
         </Button>

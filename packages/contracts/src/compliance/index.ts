@@ -153,6 +153,9 @@ export const CheckKindKey = z.enum([
   'grease_trap',
   'calibration',
   'allergen',
+  'holding',
+  'thawing',
+  'water_tank_inspection',
 ])
 export type CheckKindKey = z.infer<typeof CheckKindKey>
 export const EquipmentKindKey = z.enum([
@@ -183,6 +186,10 @@ export const LogInput = z.object({
   /** Cooling: the start, the reading after 2 hours, or the end. */
   stage: z.enum(['start', 'mid', 'end']).nullish(),
   roomTemperature: z.boolean().optional(),
+  /** Thawing: how. */
+  method: z.enum(['fridge', 'cold_water']).nullish(),
+  /** Cooling: the person says this is a newly cooked batch, not the food that was reheated. */
+  freshBatch: z.boolean().optional(),
   /** Reheating: how long it took. */
   minutes: z.int().min(0).max(1440).nullish(),
   storage: Storage.nullish(),
@@ -277,10 +284,24 @@ export const Today = z.object({
       roomTemperature: z.boolean(),
     }),
   ),
+  /** Food outside temperature control or thawing, with the time by which it is cooked or thrown away. */
+  timers: z.array(
+    z.object({
+      logId: Id,
+      kind: z.enum(['holding', 'thawing']),
+      food: z.string(),
+      storage: Storage.nullable(),
+      startedAt: IsoDateTime,
+      discardBy: IsoDateTime,
+    }),
+  ),
   equipment: z.array(z.object({ id: Id, kind: EquipmentKindKey, name: z.string() })),
   limits: z.record(z.string(), Limits),
   /** Name of every check, and whether it reads a temperature or a yes or no. */
-  kinds: z.record(z.string(), z.object({ name: Text, reads: z.enum(['temperature', 'pass', 'cooling']) })),
+  kinds: z.record(
+    z.string(),
+    z.object({ name: Text, reads: z.enum(['temperature', 'pass', 'cooling', 'timer']) }),
+  ),
   actions: z.record(z.string(), z.array(Text)),
 })
 export type Today = z.infer<typeof Today>
@@ -606,10 +627,12 @@ export type ServeKind = z.infer<typeof ServeKind>
 export const ServeReason = z.enum([
   'emirate_ban',
   'not_licensed',
+  'licence_missing',
   'licence_expired',
   'outside_hours',
   'dry_day',
   'not_in_delivery',
+  'not_self_order',
 ])
 export type ServeReason = z.infer<typeof ServeReason>
 
@@ -630,11 +653,28 @@ export const ServingSettings = z.object({
   alcoholAreas: z.string().max(500).default(''),
   /** Alcohol only at tables of areas marked as covered by the licence. */
   alcoholLicensedAreasOnly: z.boolean().default(false),
+  /** Orders by phone or from the website, collected by the guest. Unanswered means no. */
+  alcoholPickup: z.enum(['unasked', 'allow', 'block']).default('unasked'),
+  /** Guests ordering alcohol by themselves, by table QR code or kiosk. Unanswered means no. */
+  alcoholSelfOrder: z.enum(['unasked', 'allow', 'block']).default('unasked'),
   /** A special licence allows shisha outside 10:00 to midnight. */
   shishaSpecialHours: z.boolean().default(false),
   shishaFrom: Hhmm.nullable().default(null),
   shishaTo: Hhmm.nullable().default(null),
   shishaAreas: z.string().max(500).default(''),
+  /** This year's Ramadan as the circular announced it. Null: not confirmed, nothing is applied. */
+  ramadan: z
+    .object({
+      from: IsoDate,
+      to: IsoDate,
+      /** Dubai: no live music or DJ. */
+      noLiveMusic: z.boolean().default(false),
+      /** Sharjah: no dine-in between these hours (the fast), and takeaway only with the permit. */
+      dineInClosedFrom: Hhmm.nullable().default(null),
+      dineInClosedTo: Hhmm.nullable().default(null),
+    })
+    .nullable()
+    .default(null),
 })
 export type ServingSettings = z.infer<typeof ServingSettings>
 
@@ -674,7 +714,70 @@ export const Serving = z.object({
 
 // ----- Inspection mode -----
 
+export const OilCollectionInput = z.object({
+  collectedOn: IsoDate,
+  /** In thousandths of a litre. */
+  litresMilli: z.int().min(1).max(100_000_000),
+  manifestNo: Name,
+  collector: Name,
+  note: OptionalText,
+  fileIds: Files,
+})
+export type OilCollectionInput = z.input<typeof OilCollectionInput>
+export const OilCollection = z.object({
+  id: Id,
+  collectedOn: IsoDate,
+  litresMilli: z.int(),
+  manifestNo: z.string(),
+  collector: z.string(),
+  note: z.string().nullable(),
+  fileIds: z.array(Id),
+  recordedByName: z.string(),
+})
+export type OilCollection = z.infer<typeof OilCollection>
+
+export const AlcoholReport = z.object({
+  /** One row a line sold. Credit notes are their own rows with minus figures. Quantities in thousandths. */
+  sales: z.array(
+    z.object({
+      id: Id,
+      soldAt: IsoDateTime,
+      businessDay: IsoDate,
+      documentNumber: z.string(),
+      credit: z.boolean(),
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      netFils: z.int(),
+      vatFils: z.int(),
+    }),
+  ),
+  received: z.array(
+    z.object({
+      id: Id,
+      receivedOn: IsoDate,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      supplierName: z.string().nullable(),
+      qty: z.int(),
+      baseUnit: z.enum(['g', 'ml', 'pc']).nullable(),
+    }),
+  ),
+  /** In stock now, not at the end of the period. */
+  stock: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      baseUnit: z.enum(['g', 'ml', 'pc']),
+    }),
+  ),
+})
+export type AlcoholReport = z.infer<typeof AlcoholReport>
+
 export const Inspection = z.object({
+  oilCollections: z.array(OilCollection),
   from: IsoDate,
   to: IsoDate,
   generatedAt: IsoDateTime,
@@ -895,6 +998,28 @@ export const complianceApi = {
     body: Limits.extend({ kind: CheckKindKey }),
     response: Ok,
   }),
+  thawRule: endpoint({
+    method: 'GET',
+    path: '/compliance/thawing',
+    summary: 'Hours within which thawed food is cooked, and whether the venue confirmed them',
+    access: View,
+    ...branch,
+    response: z.object({
+      cookWithinHours: z.number(),
+      confirmed: z.boolean(),
+      source: z.string(),
+      confidence: z.enum(['official', 'reported', 'unclear']),
+    }),
+  }),
+  saveThawRule: endpoint({
+    method: 'PUT',
+    path: '/compliance/thawing',
+    summary: 'Set the hours for cooking thawed food',
+    access: Manage,
+    ...branch,
+    body: z.object({ cookWithinHours: z.int().min(1).max(168) }),
+    response: Ok,
+  }),
   chemicals: endpoint({
     method: 'GET',
     path: '/compliance/chemicals',
@@ -1007,6 +1132,32 @@ export const complianceApi = {
     response: Ok,
   }),
 
+  oilCollections: endpoint({
+    method: 'GET',
+    path: '/compliance/oil-collections',
+    summary: 'Used cooking oil handed to a licensed collector',
+    access: View,
+    ...branch,
+    response: z.array(OilCollection),
+  }),
+  addOilCollection: endpoint({
+    method: 'POST',
+    path: '/compliance/oil-collections',
+    summary: 'Record a collection of used cooking oil',
+    access: Record_,
+    ...branch,
+    body: OilCollectionInput,
+    response: z.object({ id: Id }),
+  }),
+  alcoholReport: endpoint({
+    method: 'GET',
+    path: '/compliance/alcohol-report',
+    summary: 'Alcohol sold, received and in stock, for the holder of the licence',
+    access: 'compliance.alcohol_report',
+    ...branch,
+    query: z.object({ from: IsoDate, to: IsoDate }),
+    response: AlcoholReport,
+  }),
   visits: endpoint({
     method: 'GET',
     path: '/compliance/visits',

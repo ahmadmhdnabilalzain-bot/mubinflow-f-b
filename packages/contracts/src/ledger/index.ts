@@ -44,6 +44,23 @@ export const JournalLine = z.object({
   creditFils: PositiveFils,
 })
 
+export const EntryQuestion = z.object({
+  id: Id,
+  entryId: Id,
+  entry: z.object({
+    date: IsoDate,
+    memoKey: z.string(),
+    memo: z.record(z.string(), z.union([z.string(), z.number()])),
+    note: z.string().nullable(),
+    totalFils: z.int(),
+  }),
+  question: z.string(),
+  askedBy: z.string().nullable(),
+  askedAt: IsoDateTime,
+  answers: z.array(z.object({ answer: z.string(), by: z.string().nullable(), at: IsoDateTime })),
+})
+export type EntryQuestion = z.infer<typeof EntryQuestion>
+
 export const JournalEntry = z.object({
   id: Id,
   date: IsoDate,
@@ -430,6 +447,53 @@ export const HouseAccountInput = z.object({
 })
 export type HouseAccountInput = z.input<typeof HouseAccountInput>
 
+export const AccountPersonInput = z.object({
+  name: Name,
+  /** The company's own name for the person, such as a staff number. */
+  reference: z.string().trim().max(60).nullish(),
+  /** For a calendar month. Null: no limit of their own. */
+  monthlyLimitFils: PositiveFils.nullable(),
+  active: z.boolean(),
+})
+export type AccountPersonInput = z.infer<typeof AccountPersonInput>
+
+export const AccountPerson = z.object({
+  id: Id,
+  name: z.string(),
+  reference: z.string().nullable(),
+  monthlyLimitFils: z.int().nullable(),
+  active: z.boolean(),
+})
+export type AccountPerson = z.infer<typeof AccountPerson>
+
+export const AccountMonth = z.object({
+  account: z.object({ name: z.string(), nameAr: z.string().nullable(), trn: z.string().nullable() }),
+  month: z.string(),
+  from: IsoDate,
+  to: IsoDate,
+  people: z.array(
+    z.object({
+      /** Null: signed before people were named. */
+      name: z.string().nullable(),
+      reference: z.string().nullable(),
+      count: z.int(),
+      amountFils: z.int(),
+      limitFils: z.int().nullable(),
+    }),
+  ),
+  lines: z.array(
+    z.object({
+      date: IsoDate,
+      invoiceNumber: z.string().nullable(),
+      number: z.string(),
+      person: z.string().nullable(),
+      amountFils: z.int(),
+    }),
+  ),
+  totalFils: z.int(),
+})
+export type AccountMonth = z.infer<typeof AccountMonth>
+
 export const Ages = z.object({
   notDueFils: z.int(),
   days30Fils: z.int(),
@@ -627,6 +691,8 @@ export const MonthEnd = z.object({
       info: z.boolean().optional(),
     }),
   ),
+  /** The branches that have answered about costs not billed yet. */
+  answeredBranches: z.array(Id.nullable()),
   closedThrough: IsoDate.nullable(),
   closed: z.boolean(),
   canClose: z.boolean(),
@@ -697,13 +763,30 @@ export const CorporateTax = z.object({
   profitFils: z.int(),
   addBackFils: z.int(),
   taxableFils: z.int(),
+  /** Of it, what a free zone person states as qualifying income: taxed at 0%. */
+  qualifyingFils: z.int(),
   smallBusinessRelief: z.boolean(),
   thresholdFils: z.int(),
   rateBp: z.int(),
   taxFils: z.int(),
   needsAudit: z.boolean(),
+  /** What the business answered about itself. Asked, never guessed. */
+  profile: z.lazy(() => CorporateTaxProfile).optional(),
 })
 export type CorporateTax = z.infer<typeof CorporateTax>
+
+const Asked = z.enum(['unasked', 'yes', 'no'])
+export const CorporateTaxProfile = z.object({
+  /** A Qualifying Free Zone Person gets no small business relief and needs audited accounts. */
+  freeZonePerson: Asked,
+  /** The companies file corporate tax as one tax group, which needs audited accounts. */
+  taxGroup: Asked,
+  /** Years whose return was marked as filed. */
+  filedYears: z.array(z.int()),
+  /** A free zone person's profit from qualifying activities, year by year. What qualifies is for their adviser. */
+  qualifying: z.array(z.object({ year: z.int(), profitFils: z.int().min(0) })).optional(),
+})
+export type CorporateTaxProfile = z.infer<typeof CorporateTaxProfile>
 
 export const BudgetRow = z.object({
   group: z.enum(['sales', 'food', 'staff', 'other']),
@@ -842,6 +925,36 @@ export const ledgerApi = {
       note: z.string().trim().min(2).max(300),
       lines: z.array(JournalLine).min(2).max(100),
     }),
+    response: Ok,
+  }),
+  entryQuestions: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/questions',
+    summary: 'Questions asked about entries of the books, with their answers',
+    access: 'ledger.view',
+    response: z.array(EntryQuestion),
+  }),
+  askAboutEntry: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/journal/:id/questions',
+    summary: 'Ask about one entry',
+    access: 'ledger.ask',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ question: z.string().trim().min(1).max(500) }),
+    response: Ok,
+  }),
+  answerQuestion: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/questions/:id/answer',
+    summary: 'Answer a question about an entry',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ answer: z.string().trim().min(1).max(1000) }),
     response: Ok,
   }),
   reverseEntry: endpoint({
@@ -1109,6 +1222,16 @@ export const ledgerApi = {
     body: LedgerSettings,
     response: LedgerSettings,
   }),
+  saveCorporateTaxProfile: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/ledger/corporate-tax/profile',
+    summary: 'Free zone and tax group answers, and the years already filed',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: CorporateTaxProfile,
+    response: CorporateTaxProfile,
+  }),
   corporateTax: endpoint({
     only: 'cloud',
     method: 'GET',
@@ -1150,7 +1273,7 @@ export const ledgerApi = {
     method: 'GET',
     path: '/ledger/export',
     summary: 'Journal for an outside accountant or their software',
-    access: 'ledger.manage',
+    access: 'ledger.view',
     query: z.object({ from: IsoDate, to: IsoDate, format: ExportFormat }),
     response: z.object({ fileName: z.string(), content: z.string(), entries: z.int() }),
   }),
@@ -1280,8 +1403,40 @@ export const ledgerApi = {
         owedFils: z.int(),
         /** Null: no limit. */
         availableFils: z.int().nullable(),
+        /** The account names who may sign: one of `people` has to be chosen. */
+        named: z.boolean(),
+        people: z.array(z.object({ id: Id, name: z.string(), leftFils: z.int().nullable() })),
       }),
     ),
+  }),
+  accountPeople: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts/:id/people',
+    summary: 'Who of a company may sign its bills',
+    access: 'ledger.receivables',
+    params: IdParams,
+    response: z.array(AccountPerson),
+  }),
+  saveAccountPerson: endpoint({
+    method: 'PUT',
+    path: '/ledger/house-accounts/:id/people/:personId',
+    summary: 'Name a person who may sign, with their limit for a month',
+    access: 'ledger.receivables',
+    wholeCompany: true,
+    params: z.object({ id: Id, personId: Id }),
+    body: AccountPersonInput,
+    response: Ok,
+  }),
+  accountMonth: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/house-accounts/:id/month',
+    summary: 'One month of an account for the company: who signed what',
+    access: 'ledger.receivables',
+    params: IdParams,
+    query: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
+    response: AccountMonth,
   }),
   saveHouseAccount: endpoint({
     only: 'cloud',
@@ -1361,6 +1516,17 @@ export const ledgerApi = {
         )
         .max(50),
     }),
+    // A second sending books nothing and gives back the first answer.
+    response: z.object({ id: Id, fils: z.int() }),
+  }),
+  takeBackAccruals: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/month-end/accruals/take-back',
+    summary: 'Take a month’s costs not billed yet back in full, and ask again',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    body: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
     response: Ok,
   }),
   monthEnd: endpoint({

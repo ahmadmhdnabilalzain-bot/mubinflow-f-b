@@ -4,7 +4,7 @@ import { businessDay } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { forbidden, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
-import { useDrawer } from '../../payments/index.ts'
+import { tipsOfOrders, useDrawer } from '../../payments/index.ts'
 import { payFor } from '../domain/rules.ts'
 
 /** The driver, to whoever dispatches or is that driver. */
@@ -96,7 +96,7 @@ export async function driverPay(ctx: Ctx, range: { from: string; to: string }): 
     .execute()
   const delivered = await ctx.tx
     .selectFrom('channels.delivery')
-    .select(['driverId', 'outAt', 'deliveredAt'])
+    .select(['driverId', 'outAt', 'deliveredAt', 'orderId'])
     .where('branchId', '=', ctx.branch)
     .where('state', '=', 'delivered')
     .where('deliveredAt', '>', from)
@@ -107,6 +107,10 @@ export async function driverPay(ctx: Ctx, range: { from: string; to: string }): 
     .where('branchId', '=', ctx.branch)
     .where('startedAt', '>', from)
     .execute()
+  const tips = await tipsOfOrders(
+    ctx,
+    delivered.map((d) => d.orderId),
+  )
   return drivers
     .map((driver) => {
       const own = delivered.filter((d) => d.driverId === driver.id && inRange(d.deliveredAt as string))
@@ -125,6 +129,7 @@ export async function driverPay(ctx: Ctx, range: { from: string; to: string }): 
         deliveries: own.length,
         minutes: Math.round(minutes),
         ...payFor(trips, Math.round(minutes), driver),
+        tipsFils: own.reduce((sum, d) => sum + (tips.get(d.orderId) ?? 0), 0),
       }
     })
     .filter((row) => row.deliveries > 0 || row.minutes > 0)

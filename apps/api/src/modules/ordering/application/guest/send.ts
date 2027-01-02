@@ -1,12 +1,13 @@
-import type {
-  Allergen,
-  BodyOf,
-  GuestMenu,
-  guestOrderingApi,
-  ShopSettings,
-  ShopZone,
+import {
+  type Allergen,
+  type BodyOf,
+  CONSENT_WORDING,
+  type GuestMenu,
+  type guestOrderingApi,
+  type ShopSettings,
+  type ShopZone,
 } from '@mubinflow/contracts'
-import { covers, hasShape, normalisePhone, type Point } from '@mubinflow/core'
+import { covers, hasShape, mentionsAllergy, normalisePhone, type Point } from '@mubinflow/core'
 import type { Ctx } from '../../../../platform/context.ts'
 import { json } from '../../../../platform/db.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
@@ -259,6 +260,11 @@ export async function sendGuestOrder(
   if (blocked === 'daily_code') throw conflict('table_code_needed', 'Enter the code on your table')
   await checkLimits(ctx, visit, input.lines.length)
   checkAgainstMenu(await menuFor(ctx, data.place), input.lines)
+  // An allergy tells something about health: it is kept only with its own yes.
+  const aboutHealth = [input.note, ...input.lines.map((l) => l.note)].some((n) => n && mentionsAllergy(n))
+  if (aboutHealth && !input.allergyConsent) {
+    throw invalid('allergy_consent_needed', 'Agree that your allergy may be kept, or take it out of the note')
+  }
 
   const shop = data.place === 'shop' ? await readShopOrder(ctx, visit, input.fulfilment) : null
   const known = visit.guestId ? await guestForOrder(ctx, visit.guestId) : null
@@ -289,6 +295,14 @@ export async function sendGuestOrder(
       ? { payBy: new Date(ctx.now.getTime() + LIMITS.payWithinMinutes * 60_000).toISOString() }
       : {}),
   })
+
+  if (aboutHealth) {
+    await ctx.audit('ordering.health_consent', {
+      entity: 'order',
+      entityId: placed.orderId,
+      details: { wording: CONSENT_WORDING.allergy.en },
+    })
+  }
 
   if (shop?.unproven) {
     await ctx.tx

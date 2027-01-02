@@ -3,7 +3,7 @@ import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
-import { EmptyState, LinkButton, QueryView } from '@/shared/ui'
+import { EmptyState, LinkButton, QueryView, ScreenBody } from '@/shared/ui'
 
 export default function DoubtsPage() {
   const t = useT('payments')
@@ -11,7 +11,7 @@ export default function DoubtsPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('doubt.page')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-3">
           <QueryView query={doubts}>
             {(list) =>
@@ -31,7 +31,7 @@ export default function DoubtsPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

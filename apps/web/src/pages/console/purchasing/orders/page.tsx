@@ -5,15 +5,17 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useSupplierName } from '@/entities/supplier'
+import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { useOrderMessage } from '@/features/purchasing/message'
+import { PlasticBanWarning } from '@/features/purchasing/plastic-warning'
 import { SendButtons, SendState } from '@/features/purchasing/send'
 import { SendingSettingsPanel } from '@/features/purchasing/sending-settings'
 import { RepeatButton, StandingOrders } from '@/features/purchasing/standing'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
+import { markSeen, seenKeys, useSending } from '@/shared/lib/sending-key.ts'
 import {
   AlreadySaved,
   Badge,
@@ -27,6 +29,7 @@ import {
   MoneyField,
   PageHeader,
   QueryView,
+  SavedLately,
   SelectField,
   TextField,
   useErrorText,
@@ -352,16 +355,18 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
   const [lines, setLines] = useState(draft.lines)
   const [expectedOn, setExpected] = useState('')
   const [note, setNote] = useState('')
-  const sending = `order:${draft.supplierId || 'new'}`
+  const [licenceReason, setLicenceReason] = useState('')
+  const sending = useSending()
   const [changed, setChanged] = useState(false)
   /** Saved the first time, and the form was changed since: say what is there. */
   const [kept, setKept] = useState<PurchaseOrder | null>(null)
   const save = useAction(purchasingApi.createOrder, {
     refreshes,
     onDone: (order) => {
-      sendingDone(sending)
+      sending.answered()
       if (order.again && changed) return setKept(order)
-      toast('done', order.status === 'awaiting_approval' ? t('orders.waiting') : t('common:saved'))
+      const done = order.status === 'awaiting_approval' ? t('orders.waiting') : t('common:saved')
+      toast('done', order.again ? t('common:saved_before', { time: format.dateTime(order.createdAt) }) : done)
       onClose()
     },
   })
@@ -379,6 +384,18 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
         ]
       : []
   })
+  const send = (another = false) => {
+    const said = {
+      supplierId,
+      expectedOn: expectedOn || null,
+      note: note || null,
+      licenceOverride: licenceReason || null,
+      lines: ready,
+    }
+    const form = sending.form(said)
+    setChanged(form.changed)
+    save.mutate({ body: { ...said, sendingKey: form.key, seenKeys: seenKeys(), another } })
+  }
   const banned = new Map(buy.data?.banned.map((b) => [b.ingredientId, b]))
   const add = () =>
     setLines([
@@ -395,12 +412,7 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
         <Button
           busy={save.isPending}
           disabled={!supplierId || ready.length === 0 || ready.length !== lines.length || kept !== null}
-          onClick={() => {
-            const said = { supplierId, expectedOn: expectedOn || null, note: note || null, lines: ready }
-            const form = formKey(sending, said)
-            setChanged(form.changed)
-            save.mutate({ body: { ...said, sendingKey: form.key } })
-          }}
+          onClick={() => send()}
         >
           {t('orders.save', {
             amount: format.money(ready.reduce((s, l) => s + Math.round((l.priceFils * l.packs) / 1_000), 0)),
@@ -409,7 +421,16 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
       }
     >
       <div className="grid gap-4">
-        {save.error && (
+        <SavedLately
+          error={save.error}
+          busy={save.isPending}
+          onAnother={() => send(true)}
+          onSame={(key) => {
+            markSeen(key)
+            onClose()
+          }}
+        />
+        {save.error && save.error.code !== 'saved_lately' && (
           <p role="alert" className="text-danger">
             {errorText(save.error)}
           </p>
@@ -431,6 +452,12 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
           options={(suppliers.data ?? [])
             .filter((s) => s.status === 'active')
             .map((s) => ({ value: s.id, label: name(s) }))}
+        />
+        <LicenceWarning
+          supplierId={supplierId}
+          reason={licenceReason}
+          onReason={setLicenceReason}
+          lapsedSuppliers={buy.data?.lapsedSuppliers ?? []}
         />
         {suppliers.data?.length === 0 && (
           <p className="text-ink-soft">
@@ -488,11 +515,7 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                   <Trash2 className="size-4.5" aria-hidden />
                 </IconButton>
               </div>
-              {ban && (
-                <p className="text-sm text-danger">
-                  {t('orders.banned', { date: format.date(ban.since), source: ban.source })}
-                </p>
-              )}
+              {ban && <PlasticBanWarning ban={ban} />}
               {item && (
                 <div className="grid gap-2 sm:grid-cols-3">
                   <SelectField

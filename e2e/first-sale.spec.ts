@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './support/fixtures.ts'
 
 /**
- * From the sign-up form to the first paid bill, for three kinds of venue, counting what the person taps and types.
+ * From the sign-up form to the first paid bill, for every kind of venue, counting what the person taps and types.
  * The estimate assumes the seconds below: nobody has been timed. The target is ten minutes without help.
  */
 const SECONDS = { tap: 6, field: 20, screen: 45 }
@@ -41,6 +41,8 @@ async function signUpByHand(page: Page, w: Walk, branch: string, venue: string, 
   await w.type(page.getByLabel('Email'), `walk-${crypto.randomUUID().slice(0, 8)}@example.com`)
   await w.type(page.getByLabel('Password'), 'correct horse battery')
   await w.tap(w.button('Create company'))
+  // Going to another page before the answer is back would leave the person signed out.
+  await expect(page).not.toHaveURL(/sign-up/)
 }
 
 /** The two things a sale needs: the charges looked at and a menu. */
@@ -75,21 +77,26 @@ function finish(name: string, { count }: Walk) {
   expect(minutes).toBeLessThan(10)
 }
 
-test('a cafeteria sells its first bill', async ({ page }) => {
-  const w = counter(page)
-  await signUpByHand(page, w, 'Deira', 'Café', false)
-  await getReady(w)
-  await sellOne(w)
-  finish('cafeteria', w)
-})
+/** The kinds of venue a stranger may pick at sign-up, and whether they serve alcohol. */
+const KINDS = [
+  { name: 'cafeteria', venue: 'Restaurant', licensed: false },
+  { name: 'café', venue: 'Café', licensed: false },
+  { name: 'fine dining', venue: 'Restaurant', licensed: true },
+  { name: 'bar', venue: 'Bar', licensed: true },
+  { name: 'nightclub', venue: 'Nightclub', licensed: true },
+  { name: 'bakery', venue: 'Bakery', licensed: false },
+  { name: 'cloud kitchen', venue: 'Cloud kitchen', licensed: false },
+]
 
-test('a nightclub sells its first bill', async ({ page }) => {
-  const w = counter(page)
-  await signUpByHand(page, w, 'Marina', 'Nightclub', true)
-  await getReady(w)
-  await sellOne(w)
-  finish('nightclub', w)
-})
+for (const kind of KINDS) {
+  test(`a ${kind.name} sells its first bill`, async ({ page }) => {
+    const w = counter(page)
+    await signUpByHand(page, w, 'Deira', kind.venue, kind.licensed)
+    await getReady(w)
+    await sellOne(w)
+    finish(kind.name, w)
+  })
+}
 
 test('a hotel with three outlets sells its first bill', async ({ page }) => {
   const w = counter(page)

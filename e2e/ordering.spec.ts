@@ -1,5 +1,6 @@
 import {
   catalogApi,
+  complianceApi,
   floorApi,
   type GroupInput,
   guestOrderingApi,
@@ -9,41 +10,16 @@ import {
   paymentsApi,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import type { Browser, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { PHONE, staffScreen } from './support/staff-screen.ts'
 import { stockVenue } from './support/venue.ts'
 
-const PHONE = { width: 390, height: 844 }
 type GroupBody = GroupInput
 
 async function venue(page: Page) {
   const company = await signUp(page, { alcoholLicensed: true })
   return { company, ...(await stockVenue(company)) }
-}
-
-/** A person with a PIN, signed in on a newly connected screen. */
-async function staffScreen(owner: Page, browser: Browser, branchId: string) {
-  for (const [name, builtinRole, pin] of [
-    ['Sara', 'waiter', '2468'],
-    ['Omar', 'manager', '9753'],
-  ] as const) {
-    await api(owner.request, identityApi.createUser, {
-      body: { name, pin, language: 'en', roles: [{ branchId, builtinRole, roleId: null }] },
-    })
-  }
-  const { pairingCode } = await api(owner.request, identityApi.createDevice, {
-    body: { name: 'Floor tablet', kind: 'waiter' },
-    branchId,
-  })
-  const page = await (await browser.newContext({ viewport: PHONE })).newPage()
-  await page.goto('/device')
-  await page.getByLabel('Pairing code').fill(pairingCode)
-  await page.getByRole('button', { name: 'Connect' }).click()
-  await page.getByRole('button', { name: 'Sara' }).click()
-  await page.keyboard.type('2468')
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/pos$/)
-  return page
 }
 
 const menuItem = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) })
@@ -368,6 +344,8 @@ test('a call from a table reaches every till screen, and a paid table waits to b
   await expect(table(page, 'T4')).toContainText('Free')
 
   // A guest orders a drink from their phone. It waits for a waiter, whatever screen they are on.
+  // The owner has said that guests may order alcohol themselves.
+  await api(page.request, complianceApi.saveServing, { body: { alcoholSelfOrder: 'allow' }, branchId })
   const cards = await api(page.request, floorApi.qrCards, { branchId })
   const guest = await (await browser.newContext({ viewport: PHONE })).newPage()
   await guest.goto(new URL(cards.find((c) => c.tableId === tables.T5)?.url ?? '').pathname)

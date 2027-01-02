@@ -35,7 +35,7 @@ const code = (work: Promise<unknown>) =>
 describe('the queue from a phone', () => {
   it('shows the host the party, and the guest their place, until the table is ready', async () => {
     const v = await venue()
-    const first = await v.join('0501111111', { allergies: ['milk'] })
+    const first = await v.join('0501111111', { allergies: ['milk'], allergyConsent: true })
     t.clock.set('2027-01-01T09:01:00Z')
     const second = await v.join('0502222222')
     expect(first.booking).toMatchObject({ status: 'waiting', waitAhead: 0 })

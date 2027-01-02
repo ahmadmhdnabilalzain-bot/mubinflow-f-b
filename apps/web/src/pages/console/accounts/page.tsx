@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { Chart, CloseBooks, CorporateTaxPaper, ExportBooks, Journal } from '@/features/ledger/books'
 import { BranchFilter, todayDate, useStartBranch } from '@/features/ledger/common'
+import { Questions } from '@/features/ledger/questions'
 import { Statement } from '@/features/ledger/statements'
 import { useT } from '@/shared/i18n'
 import { PageHeader, PrintButton, Tabs, TextField } from '@/shared/ui'
@@ -52,7 +53,8 @@ export default function AccountsPage() {
           { key: 'chart', label: t('books.chart'), content: <Chart /> },
           { key: 'tax', label: t('books.tax'), content: <CorporateTaxPaper /> },
           { key: 'close', label: t('books.close'), content: <CloseBooks /> },
-          ...(can('ledger.manage')
+          { key: 'questions', label: t('books.questions'), content: <Questions /> },
+          ...(can('ledger.view')
             ? [{ key: 'export', label: t('books.export'), content: <ExportBooks /> }]
             : []),
         ]}

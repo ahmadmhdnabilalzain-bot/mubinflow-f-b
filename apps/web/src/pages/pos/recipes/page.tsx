@@ -13,6 +13,7 @@ import {
   EmptyState,
   IconButton,
   QueryView,
+  ScreenBody,
   TextField,
   useErrorText,
   useToast,
@@ -29,7 +30,7 @@ export default function RecipeBookPage() {
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={t('book.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <QueryView query={book}>
           {(entries) =>
             entries.length === 0 ? (
@@ -77,7 +78,7 @@ export default function RecipeBookPage() {
             )
           }
         </QueryView>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

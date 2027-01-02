@@ -12,6 +12,7 @@ import {
   EmptyState,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -50,7 +51,7 @@ export default function DepositsPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('till.deposits')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           <form
             className="grid gap-3 rounded-card border border-line bg-surface p-4"
@@ -118,7 +119,7 @@ export default function DepositsPage() {
             }
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
       {back && <Return deposit={back} onClose={() => setBack(null)} />}
     </div>
   )

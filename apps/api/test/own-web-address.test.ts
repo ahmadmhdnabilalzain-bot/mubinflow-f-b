@@ -1,4 +1,4 @@
-import { guestOrderingApi, webAddressApi } from '@mubinflow/contracts'
+import { guestOrderingApi, publicPageApi, webAddressApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { setDomainProbe, shopLink } from '../src/modules/ordering/index.ts'
 import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
@@ -55,6 +55,14 @@ it('works only once it is theirs and points here, and then only for them', async
   expect((await visit('/book')).headers.location).toBe(`/book/${company.branchId}`)
   expect((await visit('/', 'somebody-else.example')).statusCode).not.toBe(302)
   expect((await visit('/api/health')).statusCode).toBe(200)
+
+  // With a public page, that is the front door. The menu and booking addresses stay as they were.
+  await company.owner.call(publicPageApi.save, {
+    params: { branchId: company.branchId },
+    body: { slug: 'palm-kitchen', published: true, content: {} },
+  })
+  expect((await visit('/')).headers.location).toBe('/v/palm-kitchen')
+  expect((await visit('/book')).headers.location).toBe(`/book/${company.branchId}`)
 
   // Somebody else cannot take it over: their proof is another value.
   await other.owner.call(webAddressApi.save, { body: { host } })

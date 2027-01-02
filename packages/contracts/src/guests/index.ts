@@ -339,6 +339,13 @@ export const LoyaltySettings = z.object({
   tiers: z.array(Tier).max(5),
   /** A share of what is paid, given back as money off a later bill. Zero: none. */
   cashbackBp: z.int().min(0).max(2_000).default(0),
+  /** Money off a later bill for bringing a friend: to the member, and to the friend. Both zero: off. */
+  referralReferrerFils: z.int().min(0).max(100_000).default(0),
+  referralFriendFils: z.int().min(0).max(100_000).default(0),
+  /** The smallest first bill of the friend that counts. */
+  referralMinBillFils: z.int().min(0).max(10_000_000).default(0),
+  /** How many friends one member is rewarded for in a month. */
+  referralMonthlyMax: z.int().min(1).max(100).default(5),
 })
 export type LoyaltySettings = z.infer<typeof LoyaltySettings>
 
@@ -358,6 +365,9 @@ export const RewardInput = z.object({
 export type RewardInput = z.input<typeof RewardInput>
 export const Reward = RewardInput.extend({ id: Id })
 export type Reward = z.infer<typeof Reward>
+
+export const ReferralSummary = z.object({ rewarded: z.int(), givenFils: z.int() })
+export type ReferralSummary = z.infer<typeof ReferralSummary>
 
 export const Liability = z.object({
   pointsCount: z.int(),
@@ -810,7 +820,13 @@ export const guestsApi = {
     path: '/guests/loyalty/setup',
     summary: 'The loyalty programme, its rewards and what is owed to guests',
     access: 'guests.loyalty',
-    response: z.object({ settings: LoyaltySettings, rewards: z.array(Reward), liability: Liability }),
+    response: z.object({
+      settings: LoyaltySettings,
+      rewards: z.array(Reward),
+      liability: Liability,
+      /** Friends brought and rewarded, and the money off given for them. */
+      referrals: ReferralSummary.default({ rewarded: 0, givenFils: 0 }),
+    }),
   }),
   saveLoyaltySettings: endpoint({
     method: 'PUT',
@@ -1180,6 +1196,11 @@ export const guestsApi = {
       branch: z.string(),
       branchAr: z.string().nullable(),
       brand: GuestBrand,
+      /** What bringing a friend gives, where the venue rewards that. */
+      referral: z
+        .object({ referrerFils: z.int(), friendFils: z.int(), minBillFils: z.int() })
+        .nullable()
+        .default(null),
     }),
   }),
   join: endpoint({
@@ -1197,6 +1218,8 @@ export const guestsApi = {
       channels: z.array(z.enum(['whatsapp', 'sms'])).default([]),
       /** Left empty by people, filled in by robots. */
       website: short(100).default(''),
+      /** From a member's own link. */
+      friend: short(40).optional(),
     }),
     /** confirm: a code was sent, and offers only count once it is entered. It says nothing about the number. */
     response: Ok.extend({ confirm: z.boolean().optional(), testCode: z.string().optional() }),
@@ -1217,7 +1240,12 @@ export const guestsApi = {
         .regex(/^\d{6}$/),
     }),
     /** The member card for the phone's wallet, once the number is proven. */
-    response: z.object({ confirmed: z.boolean(), wallet: WalletLinks.optional() }),
+    response: z.object({
+      confirmed: z.boolean(),
+      wallet: WalletLinks.optional(),
+      /** The member's own link to give a friend, where the venue rewards that. */
+      friendUrl: z.string().optional(),
+    }),
   }),
   guestFeedback: endpoint({
     method: 'POST',

@@ -158,6 +158,7 @@ export async function cancelExpense(ctx: Ctx, id: string, today: string, unmatch
   await ctx.emit('ledger.expense_recorded', {
     // The same from every server, so the VAT is given back once.
     sourceId: reversal,
+    cancelsSourceId: id,
     date: today,
     description: 'Cancelled expense',
     supplierName: expense.supplierName,

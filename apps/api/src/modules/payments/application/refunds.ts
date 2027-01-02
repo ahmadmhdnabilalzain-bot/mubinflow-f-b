@@ -11,14 +11,16 @@ import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, gatewayFor } from './account.ts'
 import { type AttemptRow, finish } from './attempts.ts'
+import { matchDepositInvoice } from './deposit-invoices.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
 import { creditFollower } from './followers.ts'
+import { refundToHand } from './hand-over.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney, today } from './money.ts'
 import { owedOnCheck } from './owed.ts'
 import { checkOfInvoice } from './receipts.ts'
 import { tillSettings } from './settings.ts'
-import { requireShift } from './shift.ts'
+import { myShift, requireShift } from './shift.ts'
 
 /** A payment with what of it can still go back. */
 interface Source {
@@ -133,6 +135,7 @@ export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundVie
     givenBackFils:
       sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0) - (await owedOnCheck(ctx, checkId)),
     owedFils: await owedOnCheck(ctx, checkId),
+    handOver: await refundToHand(ctx, checkId),
   }
 }
 
@@ -245,6 +248,10 @@ async function writeRefund(
     businessDay: day,
     ...(about.roundingFils ? { roundingFils: about.roundingFils } : {}),
   })
+  // An advance invoice follows the deposit the money left, or came back to.
+  const deposit =
+    source.purpose === 'deposit' ? source.id : source.method === 'deposit' ? source.valueAccountId : null
+  if (deposit) await matchDepositInvoice(ctx, deposit)
   await ctx.audit('payments.refunded', {
     entity: 'payment',
     entityId: source.id,
@@ -354,15 +361,19 @@ export async function give(ctx: Ctx, parts: Part[], request: Request) {
   for (const part of parts) {
     const { source, amountFils, tipFils } = part
     if (source.method === 'online') continue
+    // The shift of whoever hands it back, as for money taken: its report must agree with the card machine.
     let shiftId: string | null = null
     const roundingFils = part === inCash.at(-1) ? rounding : 0
     if (source.method === 'cash') {
       shiftId = (await requireShift(ctx)).id
       cashFils += amountFils + tipFils + roundingFils
-    } else if (source.method === 'card' && !request.cardDone) {
-      throw conflict('give_back_on_terminal', 'Give the money back on the card terminal first', {
-        amountFils: amountFils + tipFils,
-      })
+    } else {
+      if (source.method === 'card' && !request.cardDone) {
+        throw conflict('give_back_on_terminal', 'Give the money back on the card terminal first', {
+          amountFils: amountFils + tipFils,
+        })
+      }
+      shiftId = (await myShift(ctx))?.id ?? null
     }
     code = (await toValue(ctx, part, request.reason)) ?? code
     await writeRefund(ctx, part, request, { shiftId, roundingFils })

@@ -3,6 +3,7 @@ import {
   ACCOUNT_TYPES,
   type AccountGroup,
   type AccountType,
+  type CorporateTaxProfile,
   EXPORT_FORMATS,
   type ExportFormat,
   type JournalEntry,
@@ -36,6 +37,7 @@ import {
 import { Accruals } from './accruals.tsx'
 import { todayDate, useMemoText } from './common.tsx'
 import { downloadText } from './download.ts'
+import { AskAboutEntry } from './questions.tsx'
 import { FinancialYears } from './year-end.tsx'
 
 export function Journal() {
@@ -152,6 +154,7 @@ export function Journal() {
               </li>
             ))}
           </ul>
+          {can('ledger.ask') && <AskAboutEntry entryId={open.id} />}
         </Dialog>
       )}
       {open && backOn !== null && (
@@ -466,10 +469,12 @@ export function CorporateTaxPaper() {
               note={
                 data.smallBusinessRelief
                   ? t('tax.relief')
-                  : t('tax.rate', {
-                      threshold: format.money(data.thresholdFils),
-                      rate: format.percent(data.rateBp),
-                    })
+                  : data.profile?.freeZonePerson === 'yes'
+                    ? t('tax.rate_free_zone', { rate: format.percent(data.rateBp) })
+                    : t('tax.rate', {
+                        threshold: format.money(data.thresholdFils),
+                        rate: format.percent(data.rateBp),
+                      })
               }
             />
             <dl className="grid gap-1 rounded-card border border-line bg-surface p-5">
@@ -488,9 +493,55 @@ export function CorporateTaxPaper() {
               ))}
             </dl>
             {data.needsAudit && <p className="text-warn">{t('tax.audit')}</p>}
+            {data.profile && <CorporateTaxAnswers year={year} profile={data.profile} />}
           </>
         )}
       </QueryView>
+    </div>
+  )
+}
+
+const ASKED = ['unasked', 'yes', 'no'] as const
+
+/** What only the business knows about itself, and whether this year's return has been filed. */
+function CorporateTaxAnswers({ year, profile }: { year: number; profile: CorporateTaxProfile }) {
+  const t = useT('ledger')
+  const toast = useToast()
+  const errorText = useErrorText('ledger')
+  const { can } = useSession()
+  const save = useAction(ledgerApi.saveCorporateTaxProfile, {
+    refreshes: [ledgerApi.corporateTax],
+    onDone: () => toast('done', t('common:saved')),
+  })
+  const put = (change: Partial<CorporateTaxProfile>) =>
+    save.mutate({ body: { ...profile, ...change } }, { onError: (err) => toast('error', errorText(err)) })
+  const may = can('ledger.manage')
+  const filed = profile.filedYears.includes(year)
+  const over = year < Number(todayDate().slice(0, 4))
+  return (
+    <div className="grid gap-3">
+      {(['freeZonePerson', 'taxGroup'] as const).map((key) => (
+        <SelectField
+          key={key}
+          label={t(`tax.ask_${key}`)}
+          hint={t(`tax.ask_${key}_why`)}
+          value={profile[key]}
+          disabled={!may}
+          onChange={(e) => put({ [key]: e.target.value as (typeof ASKED)[number] })}
+          options={ASKED.map((a) => ({ value: a, label: t(`tax.answer_${a}`) }))}
+        />
+      ))}
+      {profile.freeZonePerson === 'yes' && (
+        <QualifyingIncome key={year} year={year} profile={profile} disabled={!may} put={put} />
+      )}
+      {filed && <p role="status">{t('tax.filed', { year })}</p>}
+      {may && over && !filed && (
+        <div>
+          <Button variant="secondary" onClick={() => put({ filedYears: [...profile.filedYears, year] })}>
+            {t('tax.mark_filed', { year })}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }
@@ -537,7 +588,13 @@ export function CloseBooks() {
               onChange={(e) => setThrough(e.target.value)}
             />
             {through && month.data && !month.data.closed && (
-              <Accruals key={month.data.month} month={month.data.month} to={month.data.to} done={asked} />
+              <Accruals
+                key={month.data.month}
+                month={month.data.month}
+                to={month.data.to}
+                done={asked}
+                answeredBranches={month.data.answeredBranches}
+              />
             )}
             <div>
               <Button disabled={!through || !asked} onClick={() => setAsking(true)}>
@@ -615,5 +672,49 @@ export function ExportBooks() {
         </Button>
       </div>
     </form>
+  )
+}
+
+/** The part of a free zone person's profit that their adviser says qualifies for 0%. */
+function QualifyingIncome({
+  year,
+  profile,
+  disabled,
+  put,
+}: {
+  year: number
+  profile: CorporateTaxProfile
+  disabled: boolean
+  put: (change: Partial<CorporateTaxProfile>) => void
+}) {
+  const t = useT('ledger')
+  const saved = profile.qualifying?.find((q) => q.year === year)?.profitFils ?? null
+  const [value, setValue] = useState<Fils | null>(saved as Fils | null)
+  return (
+    <div className="grid gap-2">
+      <MoneyField
+        label={t('tax.qualifying', { year })}
+        hint={t('tax.qualifying_why')}
+        value={value}
+        onChange={setValue}
+        disabled={disabled}
+      />
+      <div>
+        <Button
+          variant="secondary"
+          disabled={disabled || (value ?? 0) === (saved ?? 0) || (value ?? 0) < 0}
+          onClick={() =>
+            put({
+              qualifying: [
+                ...(profile.qualifying ?? []).filter((q) => q.year !== year),
+                { year, profitFils: value ?? 0 },
+              ],
+            })
+          }
+        >
+          {t('tax.qualifying_save')}
+        </Button>
+      </div>
+    </div>
   )
 }

@@ -45,3 +45,19 @@ One file declares one company: name, account fields, abilities, whether it was e
 To check with the first real Deliverect account: the order status numbers and path, the order's field names, how a snooze is ended, and which signature header they send. One connection takes the orders of every app Deliverect carries, so commission and payouts are those of that one account.
 
 Statement column names are offered as guesses on the first import. Commission counted on the price before or after the restaurant's discount is a setting.
+
+From 1 January 2027 an order goes only to a rider whose permit is in date (`domain/rules.ts` `dispatchBlock`). A licence or vehicle registration that has run out stops them too. A courier is called as if such a driver were not there. A branch whose drivers use cars switches that off on the drivers page.
+
+## Open
+
+- A real connection, with a sandbox account of each app, and pushing menus and availability to it.
+- The VAT return does not yet pick up the input VAT on commission that `payments.settled` books.
+- Driver location and route order: both need the phone to report where it is. Zones and delivery fees belong to the shop that takes the order.
+- Delivery of an app order by an own driver was tried only with typed orders and the test app.
+
+## Summer midday ban
+
+From 15 June to 15 September, 12:30 to 15:00, a rider gets no order unless the day they agreed to (this year) is on their file. A fleet of cars switches the rule off in the drivers page.
+## Choosing a courier
+
+Each courier account says which areas it goes to (words in the address; none means anywhere), its usual minutes and its place in the venue's order of preference. The venue's rule is cheapest, fastest or preferred (`domain/courier-choice.ts`). The dispatcher compares them and books one by hand, or "by rule", which asks the next when one refuses and never books dearer than the price shown. The automatic call uses the same rule among those allowed to be called by themselves. The trip's price goes into the order's profit as before. No courier gives a time to ask for, so the minutes are the venue's own.

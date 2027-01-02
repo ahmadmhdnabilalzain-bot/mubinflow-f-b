@@ -14,6 +14,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { entityAt, getCompany, listBranches, listLegalEntities } from '../../identity/index.ts'
+import { holidaysOf } from '../../people/index.ts'
 import { addBusinessDays, buildEInvoice, checkEInvoice, type EInvoiceData } from '../domain/einvoice.ts'
 import { einvoiceProvider } from '../infrastructure/einvoice-provider.ts'
 import { creditNoteDocument, loadCreditNotes, loadInvoice } from '../infrastructure/rows.ts'
@@ -62,6 +63,16 @@ async function buildFor(
   return { data, document, stored, problems: checkEInvoice(data) }
 }
 
+/**
+ * The holidays around a day. A year the company has not confirmed is only an estimate for the days that follow the
+ * moon: those count as working days, so that a deadline is never shown later than it is.
+ */
+async function publicHolidays(ctx: Ctx, from: string): Promise<Set<string>> {
+  const year = Number(from.slice(0, 4))
+  const years = [await holidaysOf(ctx, year), await holidaysOf(ctx, year + 1)]
+  return new Set(years.flatMap((y) => y.days.filter((d) => y.confirmed || !d.estimated).map((d) => d.date)))
+}
+
 const asProblems = (codes: string[]) => codes.map((code) => ({ code, detail: null }))
 
 /** Sales to a business go through the e-invoicing system. Walk-in guests are outside it. */
@@ -90,7 +101,11 @@ async function queue(
       problems: json(asProblems(problems)),
       data: json(data),
       nextAttemptAt: ctx.now.toISOString(),
-      dueBy: addBusinessDays(stored.supplyDate, EINVOICING.issueWithinBusinessDays),
+      dueBy: addBusinessDays(
+        stored.supplyDate,
+        EINVOICING.issueWithinBusinessDays,
+        await publicHolidays(ctx, stored.supplyDate),
+      ),
     })
     .onConflict((c) => c.columns(['companyId', 'documentType', 'documentId']).doNothing())
     .execute()
@@ -168,6 +183,39 @@ export async function sendDueEInvoices(ctx: Ctx): Promise<number> {
     .execute()
   for (const { id } of due) await send(ctx, id)
   return due.length
+}
+
+/**
+ * Runs daily: says which e-invoices are close to, or past, the 14 business days without having been sent. One
+ * message of each kind a day, as long as it stays true.
+ */
+export async function warnDueEInvoices(ctx: Ctx): Promise<void> {
+  const today = localDate(ctx.now)
+  const soon = addBusinessDays(today, 3, await publicHolidays(ctx, today))
+  const waiting = await ctx.tx
+    .selectFrom('tax.einvoice')
+    .select(['number', 'dueBy'])
+    .where('state', 'in', ['waiting', 'incomplete', 'rejected', 'failed'])
+    .where('dueBy', '<=', soon)
+    .orderBy('dueBy')
+    .orderBy('number')
+    .execute()
+  for (const [kind, list] of [
+    ['overdue', waiting.filter((r) => r.dueBy < today)],
+    ['due', waiting.filter((r) => r.dueBy >= today)],
+  ] as const) {
+    const first = list[0]
+    if (!first) continue
+    await ctx.notify({
+      kind: `tax.einvoice_${kind}`,
+      severity: kind === 'overdue' ? 'critical' : 'warning',
+      params: { number: first.number, count: list.length, date: first.dueBy },
+      link: '/money/e-invoicing',
+      permission: 'tax.manage_einvoicing',
+      branchId: null,
+      dedupeKey: `einvoice-${kind}:${today}`,
+    })
+  }
 }
 
 const recordOf = (row: {
@@ -354,4 +402,48 @@ export async function saveEInvoiceSettings(ctx: Ctx, input: EInvoiceSettings): P
   await ctx.saveSetting(SETTINGS_KEY, input, null)
   await ctx.audit('tax.einvoicing_changed', { details: { ...input } })
   return readiness(ctx)
+}
+
+/**
+ * Input VAT is safe only where the purchase came as the law says. From the day large suppliers must send e-invoices
+ * until the day all must, nobody can tell which applies to a supplier, so those are shown as open to doubt.
+ */
+export async function missingEInvoices(ctx: Ctx) {
+  const rows = await ctx.tx
+    .selectFrom('tax.purchase as p')
+    .select(['p.date', 'p.party', 'p.number', 'p.vatFils'])
+    .where('p.sourceType', 'in', ['bill', 'expense'])
+    .where('p.supplierTrn', 'is not', null)
+    .where('p.recoverableVatFils', '>', 0)
+    // Imports have no UAE e-invoice to wait for.
+    .where('p.reverseCharge', 'is', null)
+    .where('p.date', '>=', EINVOICING.large.liveBy)
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('tax.incomingEinvoice as i')
+            .select('i.id')
+            .where((eb) =>
+              eb.or([
+                eb('i.usedBy', '=', eb.ref('p.sourceId')),
+                eb.and([
+                  eb('i.supplierTrn', '=', eb.ref('p.supplierTrn')),
+                  eb('i.number', '=', eb.ref('p.number')),
+                ]),
+              ]),
+            ),
+        ),
+      ),
+    )
+    .orderBy('p.date', 'desc')
+    .orderBy('p.id', 'desc')
+    .limit(500)
+    .execute()
+  return rows.map((r) => ({
+    date: r.date,
+    supplier: r.party,
+    number: r.number,
+    vatFils: r.vatFils,
+    certain: r.date >= EINVOICING.others.liveBy,
+  }))
 }

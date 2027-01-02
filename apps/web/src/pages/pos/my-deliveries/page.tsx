@@ -5,7 +5,17 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { uploadFile, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Dialog, EmptyState, QueryView, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  QueryView,
+  ScreenBody,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 const REFRESH = [channelsApi.deliveries]
 
@@ -16,7 +26,7 @@ export default function MyDeliveriesPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('mine.title')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-lg gap-3">
           <QueryView query={board}>
             {(data) => {
@@ -27,7 +37,7 @@ export default function MyDeliveriesPage() {
             }}
           </QueryView>
         </div>
-      </div>
+      </ScreenBody>
     </div>
   )
 }

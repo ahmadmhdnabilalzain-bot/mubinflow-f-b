@@ -174,10 +174,14 @@ export async function guestPlan(ctx: Ctx, ask: Ask): Promise<GuestPlan> {
     time: slot.time,
     at: new Date(slot.at).toISOString(),
     holdMinutes: rules.holdMinutes,
+    offerBetter: rules.offerBetter,
     eventNight: night !== null,
     areas: floor.areas
       .filter((a) => used.has(a.id))
-      .map(({ id, name, nameAr, smoking, outdoor, room }) => ({
+      .map(({ id, name, nameAr, smoking, outdoor, sunFrom, sunTo, noise, room }) => ({
+        sunFrom,
+        sunTo,
+        noise,
         id,
         name,
         nameAr,
