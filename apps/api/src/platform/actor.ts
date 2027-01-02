@@ -91,6 +91,7 @@ export const CLOSED_TO_SUPPORT: readonly string[] = [
   // Whole books in one file are taking the data away.
   '/ledger/export',
   '/tax/audit-file',
+  '/devices/jobs/:id/picture',
 ]
 
 /** Without a branch this asks "anywhere at all", which fits company-wide screens. */

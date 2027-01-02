@@ -1,4 +1,5 @@
 import { devicesApi, identityApi, type PeripheralInput } from '@mubinflow/contracts'
+import { queue } from '../../src/modules/devices/application/jobs.ts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { isPortAddress, isPrinterName } from '../../../bridge/src/address.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../harness.ts'
@@ -82,6 +83,65 @@ describe('practice devices', () => {
       await expect(add({ connection: 'test', address: '' })).rejects.toMatchObject({ code: 'test_device' })
     } finally {
       t.app.services.config.env = 'test'
+    }
+  })
+})
+
+describe('the print queue', () => {
+  it('shows money papers only to those who handle money, and forgets no card payment', async () => {
+    const printer = await add({ kind: 'printer', connection: 'network', address: '192.168.1.40', name: 'Till' })
+    const job = (kind: 'receipt' | 'report' | 'ticket' | 'terminal_sale') =>
+      t.as(company, (ctx) =>
+        queue(ctx, { peripheralId: printer.id, kind, title: kind, doc: { rows: [{ type: 'space' }] } }),
+      )
+    const receipt = await job('receipt')
+    const report = await job('report')
+    const ticket = await job('ticket')
+    const sale = await job('terminal_sale')
+    const kitchen = await t.person(company, 'kitchen', { branchId: company.branchId })
+
+    const seen = await kitchen.call(devicesApi.jobs, { query: { show: 'recent' } })
+    expect(seen.map((j) => j.kind)).toEqual(['ticket'])
+    for (const id of [receipt, report]) {
+      for (const call of [devicesApi.job, devicesApi.jobPicture, devicesApi.dismissJob]) {
+        await expect(kitchen.call(call, { params: { id } })).rejects.toMatchObject({ status: 404 })
+      }
+      await expect(kitchen.call(devicesApi.retryJob, { params: { id }, body: {} })).rejects.toMatchObject({
+        status: 404,
+      })
+    }
+    await kitchen.call(devicesApi.job, { params: { id: ticket } })
+    await expect(company.owner.call(devicesApi.dismissJob, { params: { id: sale } })).rejects.toMatchObject({
+      status: 404,
+    })
+    expect((await company.owner.call(devicesApi.jobs, { query: { show: 'recent' } })).length).toBe(3)
+  })
+})
+
+describe('a device that nobody signs in on', () => {
+  const token = async (kind: 'bridge' | 'customer_display' | 'till') => {
+    const { pairingCode } = await company.owner.call(identityApi.createDevice, {
+      body: { name: kind, kind },
+      branchId: company.branchId,
+    })
+    return (await t.anonymous().call(identityApi.pairDevice, { body: { code: pairingCode } })).deviceToken
+  }
+
+  it('is not told who works here and takes nobody’s PIN', async () => {
+    const waiter = await t.person(company, 'waiter', { pin: '4826', branchId: company.branchId })
+    const signIn = async (deviceToken: string) =>
+      new Client(t.app, { deviceToken }).call(identityApi.pinLogin, {
+        body: { userId: waiter.userId, pin: '4826' },
+      })
+    const staff = async (deviceToken: string) =>
+      new Client(t.app, { deviceToken }).call(identityApi.deviceStaff)
+    const till = await token('till')
+    expect(await staff(till)).toContainEqual(expect.objectContaining({ id: waiter.userId }))
+    await signIn(till)
+    for (const kind of ['bridge', 'customer_display'] as const) {
+      const other = await token(kind)
+      expect(await staff(other)).toEqual([])
+      await expect(signIn(other)).rejects.toMatchObject({ code: 'wrong_pin' })
     }
   })
 })
