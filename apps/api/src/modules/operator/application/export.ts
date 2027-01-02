@@ -22,7 +22,8 @@ const NOT_RECORDS = new Set([
   'operator.licence',
 ])
 /** Keys and passwords open doors. They are not data, and a copy of them would be a risk. */
-const CREDENTIALS = /password|pin_hash|totp|token|secret|pairing_code|public_key|signature|code_hash/
+const CREDENTIALS =
+  /password|pin_hash|totp|token|secret|pairing_code|public_key|signature|code_hash|link_key|link_hash|_sealed/
 const SEALED = /^[A-Za-z0-9_-]{38,}$/
 
 export interface Sheet {

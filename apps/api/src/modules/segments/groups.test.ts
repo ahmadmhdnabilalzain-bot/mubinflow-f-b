@@ -109,18 +109,19 @@ describe('a franchise', () => {
       franchisee.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'Own menu', channels: [], branchIds: null, schedule: null },
       }),
-    ).rejects.toMatchObject({ code: 'menu_locked' })
+    ).rejects.toMatchObject({ code: 'forbidden' })
     await expect(franchisee.call(catalogApi.listMenus)).resolves.toBeTruthy()
     await expect(
       co.owner.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'New', channels: [], branchIds: null, schedule: null },
       }),
     ).resolves.toBeTruthy()
+    // A menu belongs to the brand: no manager of a single branch changes it.
     const elsewhere = await t.person(co, 'manager', { branchId: co.branchId })
     await expect(
       elsewhere.call(catalogApi.createMenu, {
         body: { brandId: menu.brandId, name: 'Own', channels: [], branchIds: null, schedule: null },
       }),
-    ).resolves.toBeTruthy()
+    ).rejects.toMatchObject({ code: 'forbidden' })
   })
 })
