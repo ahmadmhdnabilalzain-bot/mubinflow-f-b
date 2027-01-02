@@ -2,6 +2,7 @@ import { type AlertKind, type AlertRule, insightsApi } from '@mubinflow/contract
 import { addDays, localDate } from '@mubinflow/core'
 import { useState } from 'react'
 import { useVenueLink } from '@/entities/server'
+import { CameraSettingsCard } from '@/features/cameras/camera-settings'
 import { Schedules } from '@/features/insights/schedules'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -47,6 +48,7 @@ export default function AlertsPage() {
         )}
       </QueryView>
       {venue ? null : <Schedules />}
+      <CameraSettingsCard />
       <Rebuild />
     </>
   )

@@ -13,6 +13,7 @@ import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
 import { readSession, type SessionKind, tokenFrom } from './session.ts'
+import { sharing } from './share.ts'
 
 export interface RequestInput<E> {
   params: ParamsOf<E>
@@ -38,6 +39,13 @@ export interface Implement {
       input: RequestInput<E>,
       http: { request: FastifyRequest; reply: FastifyReply },
     ) => Promise<ResponseInput<E>>,
+    options?: {
+      /**
+       * For a read whose answer depends on the branch and the query only, never on who asks: those who ask at the
+       * same moment share it (share.ts). The permission is still checked for each of them.
+       */
+      sharedAnswer?: boolean
+    },
   ): void
   /** For endpoints with access 'public' or 'operator'. */
   public: <E extends AnyEndpoint>(
@@ -192,6 +200,7 @@ export function createImplement(
   registry: AnyEndpoint[],
 ): Implement {
   const send = (endpoint: AnyEndpoint, value: unknown) => endpoint.response.parse(value)
+  const share = sharing()
 
   const implement = (<E extends AnyEndpoint>(
     endpoint: E,
@@ -200,6 +209,7 @@ export function createImplement(
       input: RequestInput<E>,
       http: { request: FastifyRequest; reply: FastifyReply },
     ) => Promise<unknown>,
+    options: { sharedAnswer?: boolean } = {},
   ) => {
     registry.push(endpoint)
     const kind = KIND[endpoint.access] ?? 'user'
@@ -279,58 +289,62 @@ export function createImplement(
         const repeatable =
           endpoint.method !== 'GET' && !endpoint.secret && typeof key === 'string' && key.length <= 100
 
-        return withCompany(services.db, companyId, async (tx) => {
-          let approvedBy: string | null = null
-          if (permission && !can(actor, permission, branch?.id)) {
-            if (endpoint.approval)
-              approvedBy = await useApproval(tx, request, permission, branch?.id ?? null, now)
-            if (!approvedBy) throw forbidden(permission)
-          }
-          if (permission && endpoint.wholeCompany && !(await heldEverywhere(tx, actor, permission))) {
-            throw allBranchesNeeded(permission)
-          }
-          if (repeatable) {
-            // Claiming the key first makes a second copy of the same request wait, then get the first answer.
-            const claimed = await tx
-              .insertInto('platform.idempotency')
-              .values({ companyId, key, route: `${endpoint.method} ${endpoint.path}`, status: 0 })
-              .onConflict((c) => c.columns(['companyId', 'key']).doNothing())
-              .returning('id')
-              .executeTakeFirst()
-            if (!claimed) {
-              const before = await tx
-                .selectFrom('platform.idempotency')
-                .select(['route', 'response'])
-                .where('key', '=', key)
-                .executeTakeFirstOrThrow()
-              if (before.route !== `${endpoint.method} ${endpoint.path}`) {
-                throw invalid('key_reused', 'This request key was already used for something else')
-              }
-              return before.response
+        const answer = () =>
+          withCompany(services.db, companyId, async (tx) => {
+            let approvedBy: string | null = null
+            if (permission && !can(actor, permission, branch?.id)) {
+              if (endpoint.approval)
+                approvedBy = await useApproval(tx, request, permission, branch?.id ?? null, now)
+              if (!approvedBy) throw forbidden(permission)
             }
-          }
-          const ctx = new Ctx({
-            tx,
-            companyId,
-            branchId: branch?.id ?? null,
-            actor,
-            now,
-            services,
-            approvedBy,
-            redeem: endpoint.approval
-              ? (wanted) => useApproval(tx, request, wanted, branch?.id ?? null, now)
-              : null,
+            if (permission && endpoint.wholeCompany && !(await heldEverywhere(tx, actor, permission))) {
+              throw allBranchesNeeded(permission)
+            }
+            if (repeatable) {
+              // Claiming the key first makes a second copy of the same request wait, then get the first answer.
+              const claimed = await tx
+                .insertInto('platform.idempotency')
+                .values({ companyId, key, route: `${endpoint.method} ${endpoint.path}`, status: 0 })
+                .onConflict((c) => c.columns(['companyId', 'key']).doNothing())
+                .returning('id')
+                .executeTakeFirst()
+              if (!claimed) {
+                const before = await tx
+                  .selectFrom('platform.idempotency')
+                  .select(['route', 'response'])
+                  .where('key', '=', key)
+                  .executeTakeFirstOrThrow()
+                if (before.route !== `${endpoint.method} ${endpoint.path}`) {
+                  throw invalid('key_reused', 'This request key was already used for something else')
+                }
+                return before.response
+              }
+            }
+            const ctx = new Ctx({
+              tx,
+              companyId,
+              branchId: branch?.id ?? null,
+              actor,
+              now,
+              services,
+              approvedBy,
+              redeem: endpoint.approval
+                ? (wanted) => useApproval(tx, request, wanted, branch?.id ?? null, now)
+                : null,
+            })
+            const response = send(endpoint, await handler(ctx, input, { request, reply }))
+            if (repeatable) {
+              await tx
+                .updateTable('platform.idempotency')
+                .set({ status: 200, response: json(response) })
+                .where('key', '=', key)
+                .execute()
+            }
+            return response
           })
-          const response = send(endpoint, await handler(ctx, input, { request, reply }))
-          if (repeatable) {
-            await tx
-              .updateTable('platform.idempotency')
-              .set({ status: 200, response: json(response) })
-              .where('key', '=', key)
-              .execute()
-          }
-          return response
-        })
+        // Somebody who may not do this is answered on their own, with the refusal or the manager's approval.
+        if (!options.sharedAnswer || (permission && !can(actor, permission, branch?.id))) return answer()
+        return share(`${companyId} ${branch?.id} ${endpoint.path} ${JSON.stringify(input)}`, answer)
       },
     })
   }) as Implement

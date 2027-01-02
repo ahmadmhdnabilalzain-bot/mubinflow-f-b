@@ -68,7 +68,8 @@ export interface Services {
   log: Logger
   files: FileStore
   live: LiveHub
-  handlersFor(event: EventName): string[]
+  /** Who wants to hear of this. The table only matters for records that arrive from another server. */
+  handlersFor(event: EventName, table?: string): string[]
   /** Set by the sync module. */
   gate: BranchGate | null
   /** Set by the operator module. */

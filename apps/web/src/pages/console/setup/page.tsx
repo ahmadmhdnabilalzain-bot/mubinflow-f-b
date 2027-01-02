@@ -1,6 +1,7 @@
 import { type StepKey, setupApi } from '@mubinflow/contracts'
 import { useEffect, useState } from 'react'
 import { useSession } from '@/entities/session'
+import { AlcoholLicence } from '@/features/compliance/alcohol-licence.tsx'
 import { BusinessStep } from '@/features/setup/business-step.tsx'
 import { ChargesStep } from '@/features/setup/charges-step.tsx'
 import { FollowStockOffer } from '@/features/setup/follow-stock.tsx'
@@ -121,6 +122,7 @@ export default function SetupPage() {
                       })
                     : t('ready')}
               </p>
+              <AlcoholLicence />
               {/* The short way to the first bill: only what stands between the venue and a sale. */}
               {!data.liveAt && (
                 <div className="flex flex-wrap gap-2">

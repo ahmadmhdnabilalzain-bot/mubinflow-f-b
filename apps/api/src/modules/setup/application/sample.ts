@@ -62,6 +62,7 @@ export async function takeSample(ctx: Ctx): Promise<void> {
       allergens: d.allergens.join(', '),
       ...(d.sizes ? { sizes: d.sizes } : {}),
       ...(d.choice ? { choice: d.choice } : {}),
+      ...(d.description ? { description: d.description, descriptionAr: d.descriptionAr } : {}),
     })),
   })
   // A company that already sells dishes of these names would have them changed: say so and leave them alone.

@@ -14,7 +14,18 @@ interface Invoice {
 }
 
 const ok = (Data: unknown): StandinAnswer => ({ body: { IsSuccess: true, Message: '', Data } })
-const no: StandinAnswer = { status: 400, body: { IsSuccess: false, Message: 'Invalid data', Data: null } }
+/** The shape of an error is the library's. assumed: the HTTP status 400 that goes with it. */
+const refuse = (Name: string): StandinAnswer => ({
+  status: 400,
+  body: { IsSuccess: false, Message: 'Invalid data', ValidationErrors: [{ Name, Error: '' }], Data: null },
+})
+const no = refuse('Key')
+
+/** assumed: AED has two decimals (ISO 4217), and MyFatoorah refuses more. Null: refused. */
+const filsOf = (amount: unknown): number | null =>
+  typeof amount === 'number' && amount > 0 && /^\d+(\.\d{1,2})?$/.test(String(amount))
+    ? Math.round(amount * 100)
+    : null
 
 const standin: Standin = {
   values,
@@ -31,11 +42,19 @@ const standin: Standin = {
       const input = JSON.parse(body) as Record<string, unknown>
       if (url.pathname === '/v2/InitiatePayment') return ok({ PaymentMethods: [] })
       if (url.pathname === '/v2/SendPayment') {
-        if (!input.CustomerName || !input.NotificationOption || input.DisplayCurrencyIso !== 'AED') return no
+        // Required: CustomerName and an InvoiceValue above zero (docs), one of four NotificationOptions (library).
+        if (!input.CustomerName) return refuse('CustomerName')
+        if (!['LNK', 'SMS', 'EML', 'ALL'].includes(String(input.NotificationOption))) {
+          return refuse('NotificationOption')
+        }
+        // assumed: this UAE account is only ever asked for dirhams.
+        if (input.DisplayCurrencyIso !== 'AED') return refuse('DisplayCurrencyIso')
+        const fils = filsOf(input.InvoiceValue)
+        if (fils === null) return refuse('InvoiceValue')
         const invoice: Invoice = {
           id: 5000 + invoices.size,
           reference: String(input.CustomerReference),
-          amount: Math.round(Number(input.InvoiceValue) * 100),
+          amount: fils,
           status: 'Pending',
           expiry: String(input.ExpiryDate),
           refunded: 0,
@@ -44,6 +63,7 @@ const standin: Standin = {
         return ok({ InvoiceId: invoice.id, InvoiceURL: `https://demo.myfatoorah.com/pay/${invoice.id}` })
       }
       const invoice = invoices.get(String(input.Key))
+      // The library also takes "PaymentId" here; this stand-in only knows invoices by their id.
       if (!invoice || input.KeyType !== 'InvoiceId') return no
       if (url.pathname === '/v2/GetPaymentStatus') {
         const [day, time] = invoice.expiry.split('T')
@@ -61,8 +81,12 @@ const standin: Standin = {
         })
       }
       if (url.pathname === '/v2/MakeRefund') {
-        const fils = Math.round(Number(input.Amount) * 100)
-        if (invoice.status !== 'Paid' || invoice.refunded + fils > invoice.amount) return no
+        const fils = filsOf(input.Amount)
+        if (fils === null) return refuse('Amount')
+        // assumed: refunds are asked for in dirhams.
+        if (input.CurrencyIso !== 'AED') return refuse('CurrencyIso')
+        // No more than is left to give back (docs, Refunds). A repeat pays again: there is no idempotency key.
+        if (invoice.status !== 'Paid' || invoice.refunded + fils > invoice.amount) return refuse('Amount')
         invoice.refunded += fils
         return ok({ RefundId: 900 + invoice.refunded, RefundReference: '2027000001' })
       }

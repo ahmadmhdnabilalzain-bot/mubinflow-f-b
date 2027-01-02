@@ -30,7 +30,7 @@ async function explain(t: TestApp): Promise<Record<string, unknown[]>> {
         'select seq, txid::text, table_name, op, row_id, row_version, origin_node from platform.change_log order by seq desc limit 15',
       ),
       events: await rows(
-        "select status, attempts, last_error from platform.event_delivery where status <> 'done' limit 10",
+        "select e.type, d.handler, d.status, d.attempts, d.last_error from platform.event_delivery d join platform.event e on e.id = d.event_id where d.status <> 'done' limit 10",
       ),
       working: await rows(
         "select state, now() - xact_start as since, left(query, 90) as query from pg_stat_activity where datname = current_database() and state <> 'idle' and pid <> pg_backend_pid()",
@@ -124,8 +124,11 @@ export async function createTwoServers(
       }
       // Twice in a row: what one server did during the first look can be work for the other.
       const twice = async () => (await quiet()) && (await quiet())
-      await until('both servers to be in step', twice, ms).catch((error: Error) => {
-        throw new Error(`${error.message}, but the line says ${JSON.stringify(link)}`)
+      await until('both servers to be in step', twice, ms).catch(async (error: Error) => {
+        const [there, here] = [await explain(cloud), await explain(venue)]
+        throw new Error(
+          `${error.message}, but the line says ${JSON.stringify(link)}\nCloud: ${JSON.stringify(there)}\nVenue: ${JSON.stringify(here)}`,
+        )
       })
     },
     /** Waits until something holds on both sides, and says what each of them knows if it never does. */

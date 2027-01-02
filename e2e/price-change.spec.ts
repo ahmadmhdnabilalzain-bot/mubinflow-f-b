@@ -81,7 +81,7 @@ test('the price box reads right in Arabic', async ({ page }) => {
   await useArabic(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/menu/items')
-  await page.getByRole('button', { name: /غيّر سعر كرك/ }).click()
+  await page.getByRole('button', { name: /تغيير سعر كرك/ }).click()
   await expect(page.getByRole('dialog', { name: 'سعر كرك' })).toBeVisible()
   await expectGoodPage(page)
 })
@@ -132,5 +132,44 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByText(words.where).filter({ visible: true }).first()).toBeVisible()
     await expectGoodPage(page)
     await page.screenshot({ path: `.data/shots/price-history-${lang}.png`, fullPage: true })
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a second planned price for the same day takes the place of the first and says so (${lang})`, async ({
+    page,
+  }) => {
+    await signUp(page)
+    await oneDish(page)
+    if (lang === 'ar') await useArabic(page)
+    const words =
+      lang === 'en'
+        ? {
+            open: /Change the price of Karak tea/,
+            price: 'New price (AED)',
+            day: 'On this day',
+            plan: 'Plan the price',
+            says: /Karak tea: replaces AED\s6\.00 planned by/,
+          }
+        : {
+            open: /تغيير سعر كرك/,
+            price: 'السعر الجديد (درهم)',
+            day: 'في هذا اليوم',
+            plan: 'جدولة السعر',
+            says: /كرك: يحل محل السعر[^0-9]*6\.00/,
+          }
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/menu/items')
+    for (const price of ['6', '6.5']) {
+      await page.getByRole('button', { name: words.open }).click()
+      const box = page.getByRole('dialog')
+      await box.getByLabel(words.price).fill(price)
+      await box.getByLabel(words.day).fill('2099-01-02')
+      await box.getByRole('button', { name: words.plan }).click()
+      await expect(box).toHaveCount(0)
+    }
+    await expect(page.getByText(words.says).first()).toBeVisible()
+    await page.screenshot({ path: `.data/shots/replaced-${lang}.png` })
+    await expectGoodPage(page)
   })
 }

@@ -1,6 +1,6 @@
 /** PostgreSQL through its own programs: creating, starting, saving and putting back. */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { devNull } from 'node:os'
 import path from 'node:path'
 import { decryptFile, isEncrypted } from './copy.ts'
@@ -124,9 +124,62 @@ export const databaseExists = async (s: Settings, name = s.databaseName) =>
   (await query(s, `select count(*) from pg_database where datname = '${name}'`, 'postgres')) === '1'
 
 /** Saves the whole database into one file, and reads it back: a backup that cannot be read is none. */
-export async function dump(s: Settings, file: string): Promise<void> {
-  await pg(s, 'pg_dump', ['--format=custom', `--file=${file}`])
+export async function dump(s: Settings, file: string, snapshot?: string): Promise<void> {
+  const from = snapshot ? [`--snapshot=${snapshot}`] : []
+  await pg(s, 'pg_dump', ['--format=custom', ...from, `--file=${file}`])
   await pg(s, 'pg_restore', [`--file=${devNull}`, file])
+}
+
+/** What a database holds, one "name|figure" a line: totals.sql. */
+const TOTALS = () => readFileSync(path.join(import.meta.dirname, 'totals.sql'), 'utf8')
+
+export const totalsOf = async (s: Settings, database = s.databaseName): Promise<string> =>
+  query(s, TOTALS(), database)
+
+/** Saves the database, and returns its totals as they were at the very instant that was saved. */
+export async function dumpWithTotals(s: Settings, file: string): Promise<string> {
+  const psql = spawn(pgProgram(s, 'psql'), ['-qtA', '-v', 'ON_ERROR_STOP=1'], {
+    env: { ...process.env, ...asOwner(s, s.databaseName) },
+    stdio: ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  })
+  let out = ''
+  let error = ''
+  let heard = () => {}
+  psql.stdout.on('data', (chunk) => {
+    out += chunk
+    heard()
+  })
+  psql.stderr.on('data', (chunk) => {
+    error += chunk
+  })
+  const ended = new Promise<number>((resolve, reject) => {
+    psql.on('error', reject)
+    psql.on('close', (code) => resolve(code ?? 1))
+  })
+  const failed = () => new Error(`psql: ${error.trim() || 'ended early'}`)
+  try {
+    // One transaction stays open around the dump and the counting, so both see the same instant.
+    psql.stdin.write('begin isolation level repeatable read read only;\nselect pg_export_snapshot();\n')
+    await Promise.race([
+      new Promise<void>((resolve) => {
+        heard = () => {
+          if (out.includes('\n')) resolve()
+        }
+      }),
+      ended.then(() => {
+        throw failed()
+      }),
+    ])
+    const snapshot = out.split('\n')[0]?.trim() ?? ''
+    out = ''
+    await dump(s, file, snapshot)
+    psql.stdin.end(`${TOTALS()}\ncommit;\n`)
+    if ((await ended) !== 0) throw failed()
+    return out.replaceAll('\r', '').trim()
+  } finally {
+    psql.kill()
+  }
 }
 
 /** A database that sorts as the app's own does (apps/api/src/platform/migrate.ts), whatever the server was made with. */

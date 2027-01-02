@@ -1,4 +1,4 @@
-import { orderingApi } from '@mubinflow/contracts'
+import { orderingApi, returnsApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { addOrderCode } from '../../catalog/index.ts'
 import { recipeCard } from '../application/cards.ts'
@@ -48,11 +48,13 @@ import {
 import { finishPacking, packingOf, tickPacking } from '../application/packing.ts'
 import { payQr } from '../application/pay-qr.ts'
 import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
+import { addReturnNote, myReturns, recordReturn, returnsBook } from '../application/returns.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { markChanged, touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
+import { boughtTogetherHere } from '../application/together.ts'
 import { noteCounterUnsent, noteUnsent, unsentByDevice } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
@@ -68,7 +70,7 @@ export function orderingRoutes(implement: Implement): void {
     return stopPractice(ctx, body.userId)
   })
   implement(api.spendPerGuest, (ctx) => spendPerGuest(ctx))
-  implement(api.board, (ctx) => board(ctx))
+  implement(api.board, (ctx) => board(ctx), { sharedAnswer: true })
   implement(api.popularItems, (ctx) => popularItems(ctx))
   implement(api.openOrder, async (ctx, { body }) => orderView(ctx, await openFromScreen(ctx, body)))
   implement(api.order, (ctx, { params }) => orderView(ctx, params.id))
@@ -79,6 +81,14 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.attachGuest, async (ctx, { params, body }) => {
     await attachFound(ctx, params.id, body.guestId)
     return orderView(ctx, params.id)
+  })
+  implement(api.boughtTogether, boughtTogetherHere)
+  implement(returnsApi.record, (ctx, { params, body }) => recordReturn(ctx, params.id, body))
+  implement(returnsApi.book, (ctx, { query }) => returnsBook(ctx, query.month))
+  implement(returnsApi.mine, (ctx) => myReturns(ctx))
+  implement(returnsApi.add, async (ctx, { params, body }) => {
+    await addReturnNote(ctx, params.id, body)
+    return ok
   })
   implement(api.addLines, async (ctx, { params, body }) => {
     await addLines(ctx, params.id, body)
@@ -214,7 +224,7 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
 
-  implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId), { sharedAnswer: true })
   implement(api.offerSettings, (ctx) => offerSettings(ctx))
   implement(api.saveOffer, (ctx, { body }) => saveOffer(ctx, body))
   implement(api.offerReport, (ctx, { query }) => offerReport(ctx, query))

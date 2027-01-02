@@ -4,7 +4,7 @@
  */
 import type { AppTerms, DifferenceKind } from '@mubinflow/contracts'
 import { applyRate, type Fils, parseAed } from '@mubinflow/core'
-import { VAT_RATE_BP } from '@mubinflow/uae-rules'
+import { vatRateOn } from '@mubinflow/uae-rules'
 import { orderCode } from './rules.ts'
 
 /** Rounding that is nobody's fault. */
@@ -100,7 +100,8 @@ export interface Comparison {
   paidUp: string[]
 }
 
-const vatOn = (fils: Fils) => applyRate(fils, VAT_RATE_BP)
+/** The delivery app's VAT on its commission, at the rate of the order's day. */
+const vatOn = (fils: Fils, day: string) => applyRate(fils, vatRateOn(day))
 
 function compareOrder(
   row: Row,
@@ -111,7 +112,7 @@ function compareOrder(
   const expected = expectedCommission(terms, order)
   const overCommission = row.commissionFils - expected
   const feeFils = overCommission > TOLERANCE_FILS ? expected : row.commissionFils
-  const dueVat = vatOn(feeFils)
+  const dueVat = vatOn(feeFils, order.day)
   const overVat = row.commissionVatFils - dueVat
   const feeVatFils =
     Math.abs(overVat) > TOLERANCE_FILS ? Math.min(row.commissionVatFils, dueVat) : row.commissionVatFils
@@ -232,7 +233,10 @@ export function compare(
     for (const order of orders) {
       if (seen.has(order.id) || order.cancelled || order.settledFils !== 0) continue
       if (order.day < period.from || order.day > period.to) continue
-      const due = order.totalFils - expectedCommission(terms, order) - vatOn(expectedCommission(terms, order))
+      const due =
+        order.totalFils -
+        expectedCommission(terms, order) -
+        vatOn(expectedCommission(terms, order), order.day)
       findings.push({
         kind: 'missing',
         ref: order.code,

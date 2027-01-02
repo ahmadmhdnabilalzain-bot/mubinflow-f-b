@@ -32,6 +32,7 @@ import {
   PrintableMenu,
   PromotionInput,
   PromotionRow,
+  ReplacedPrice,
   SetAvailability,
   SoldBy,
   StockFollowRow,
@@ -205,6 +206,8 @@ export type SellableMenu = z.infer<typeof SellableMenu>
 
 /** A short list of everything on the menus, for pages of other modules that link to menu items. */
 export const IndexedItem = z.object({
+  /** Left out of staff contests, among other things. */
+  containsAlcohol: z.boolean(),
   id: Id,
   brandId: Id,
   name: z.string(),
@@ -532,7 +535,11 @@ export const catalogApi = {
     access: 'catalog.manage_menu',
     wholeCompany: true,
     body: ItemsEdit,
-    response: z.object({ changed: z.int(), planned: z.boolean() }),
+    response: z.object({
+      changed: z.int(),
+      planned: z.boolean(),
+      replaced: z.array(ReplacedPrice).default([]),
+    }),
   }),
   plannedChanges: endpoint({
     method: 'GET',

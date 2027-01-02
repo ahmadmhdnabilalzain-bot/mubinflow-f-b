@@ -587,7 +587,7 @@
   "sign.unknown": "There is no such sign",
   "sign.print": "Print the sign",
   "topic.oil": "Used cooking oil",
-  "alcohol.title": "Alcohol sales report",
+  "alcohol.title": "Your alcohol licence",
   "alcohol.intro": "Alcohol sold, received and in stock in this branch, for the holder of the licence.",
   "alcohol.document": "Invoice",
   "alcohol.item": "Drink",
@@ -720,5 +720,11 @@
   "camera.warn_at": "Warn me at this many in a day",
   "camera.many": "{count} flags today. An inspector may be alerted.",
   "camera.empty": "Nothing flagged",
-  "camera.empty_body": "Flags you record appear here."
+  "camera.empty_body": "Flags you record appear here.",
+  "alcohol.why": "You can sell food now. Drinks with alcohol cannot be sold until the licence is recorded here.",
+  "alcohol.expired": "The recorded licence has run out, so drinks with alcohol cannot be sold. Record the renewed one.",
+  "alcohol.number": "Licence number",
+  "alcohol.until": "Valid until",
+  "alcohol.record": "Record the licence",
+  "alcohol.recorded": "Recorded. Drinks can be sold."
 }

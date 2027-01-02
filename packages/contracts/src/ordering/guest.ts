@@ -710,6 +710,8 @@ export const guestOrderingApi = {
     params: IdParams,
     response: z.object({
       state: z.enum(['waiting', 'paid', 'failed', 'in_doubt']),
+      /** The bill had no room for the money: it is on its way back. */
+      returned: z.boolean().optional(),
       amountFils: z.int(),
       tipFils: z.int(),
       receiptToken: z.string().nullable(),

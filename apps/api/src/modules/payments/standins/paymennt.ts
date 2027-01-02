@@ -10,10 +10,15 @@ interface Checkout {
   refunded: number
 }
 
+/** assumed: dirhams only, and two decimals at most. The description asks for a currency code and a number. */
+const AMOUNT = /^\d+(\.\d{1,2})?$/
+const amountOk = (value: unknown) => AMOUNT.test(String(value)) && Number(value) > 0
+
 const standin: Standin = {
   values,
   open() {
     const checkouts = new Map<string, Checkout>()
+    const requestIds = new Set<string>()
     const ok = (c: Checkout): StandinAnswer => ({
       body: {
         success: true,
@@ -42,6 +47,17 @@ const standin: Standin = {
         const sent = JSON.parse(body) as Record<string, unknown>
         const needed = ['amount', 'currency', 'description', 'orderId', 'requestId']
         if (needed.some((name) => !sent[name])) return no()
+        if (sent.currency !== 'AED' || !amountOk(sent.amount)) return no()
+        // Its OpenAPI description: expiresIn 15 to 10080 minutes, language 2 or 3 letters.
+        const { expiresIn, language } = sent
+        if (expiresIn !== undefined) {
+          const minutes = Number(expiresIn)
+          if (!Number.isInteger(minutes) || minutes < 15 || minutes > 10_080) return no()
+        }
+        if (language !== undefined && !/^.{2,3}$/.test(String(language))) return no()
+        // The description calls requestId unique. That a repeat is refused is assumed:.
+        if (requestIds.has(String(sent.requestId))) return no()
+        requestIds.add(String(sent.requestId))
         const checkout: Checkout = {
           id: `chk_${checkouts.size + 1}`,
           fils: parseAed(String(sent.amount)),
@@ -58,9 +74,13 @@ const standin: Standin = {
         checkout.status = 'CANCELLED'
       }
       if (action === 'refund') {
-        const amount = parseAed(url.searchParams.get('amount') ?? '0')
+        // amount, currency and note are all required, and the amount is above zero.
+        const { amount: asked, currency, note } = Object.fromEntries(url.searchParams)
+        if (!amountOk(asked) || currency !== 'AED' || !note) return no()
+        const amount = parseAed(String(asked))
+        // assumed: only a paid checkout gives money back, and never more than it took.
         const paid = checkout.status === 'PAID' || checkout.status === 'PARTIALLY_REFUNDED'
-        if (!paid || !url.searchParams.get('note') || checkout.refunded + amount > checkout.fils) return no()
+        if (!paid || checkout.refunded + amount > checkout.fils) return no()
         checkout.refunded += amount
         checkout.status = checkout.refunded === checkout.fils ? 'REFUNDED' : 'PARTIALLY_REFUNDED'
       }

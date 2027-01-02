@@ -126,7 +126,7 @@
   "errors.selling_stopped": "New orders are stopped for this account. Open orders can be finished and paid. See Settings, Subscription.",
   "errors.support_read_only": "Support can look, and cannot change anything.",
   "plan.see": "See plans",
-  "errors.practice_not_here": "Not in practise mode. End practising first.",
+  "errors.practice_not_here": "Not in practice mode. End practising first.",
   "errors.unknown_alert": "There is no such alert.",
   "errors.sign_in_needed": "Sign in as yourself first.",
   "errors.address_refused": "This web address is not allowed.",
@@ -163,5 +163,9 @@
   "wallet.google": "Add to Google Wallet",
   "wallet.practice": "Practice card: no phone accepts it yet.",
   "already_saved_then": "What you changed since is not saved. Check what is there before saving more.",
-  "errors.tabs_tonight": "Tabs are still open tonight. Tick the box to close the drawer all the same"
+  "errors.tabs_tonight": "Tabs are still open tonight. Tick the box to close the drawer all the same",
+  "saved_lately": "This was saved at {time} by {by}: is this another one?",
+  "saved_lately_another": "Yes, save another one",
+  "saved_lately_same": "No, it is the same one",
+  "saved_before": "Already saved at {time}. Nothing was saved twice."
 }

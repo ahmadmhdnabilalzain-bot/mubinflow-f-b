@@ -22,7 +22,7 @@ export const COURSE_SECTIONS: Record<string, { name: string; nameAr: string }> =
   hot_drink: { name: 'Hot drinks', nameAr: 'المشروبات الساخنة' },
   cold_drink: { name: 'Cold drinks', nameAr: 'المشروبات الباردة' },
   juice: { name: 'Juices and shakes', nameAr: 'العصائر والميلك شيك' },
-  mocktail: { name: 'Mocktails', nameAr: 'المشروبات المنعشة' },
+  mocktail: { name: 'Mocktails', nameAr: 'الموكتيلات' },
   cocktail: { name: 'Bar', nameAr: 'البار' },
   shisha: { name: 'Shisha', nameAr: 'الشيشة' },
 }

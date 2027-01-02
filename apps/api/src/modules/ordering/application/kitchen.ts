@@ -108,6 +108,70 @@ async function porkDishes<T extends { menuItemId: string | null; optionIds: stri
 }
 
 /**
+ * A dish that came back is cooked a second time: new tickets where it was made, first in line, marked "again". The
+ * guest is charged nothing, so the line itself is left as it is.
+ */
+export async function remake(ctx: Ctx, order: OrderRow, line: LineRow, qty: number): Promise<void> {
+  await bringAllergensUpToDate(ctx, [line])
+  const made = await ctx.tx
+    .selectFrom('ordering.ticketLine as l')
+    .innerJoin('ordering.ticket as t', 't.id', 'l.ticketId')
+    .selectAll('l')
+    .select(['t.stationId', 't.course', 't.prepMinutes'])
+    .where('l.lineId', '=', line.id)
+    .where('l.cancelledAt', 'is', null)
+    .where('t.again', '=', false)
+    .orderBy('l.position')
+    .execute()
+  const now = ctx.now.toISOString()
+  const fired: string[] = []
+  for (const group of Map.groupBy(made, (d) => d.stationId).values()) {
+    const first = group[0]
+    if (!first) continue
+    const ticketId = ctx.newId()
+    await ctx.tx
+      .insertInto('ordering.ticket')
+      .values({
+        id: ticketId,
+        companyId: ctx.companyId,
+        branchId: ctx.branch,
+        orderId: order.id,
+        stationId: first.stationId,
+        course: first.course,
+        state: 'new',
+        rush: true,
+        again: true,
+        prepMinutes: first.prepMinutes,
+        sentAt: now,
+        firedAt: now,
+      })
+      .execute()
+    await ctx.tx
+      .insertInto('ordering.ticketLine')
+      .values(
+        group.map((d, position) => ({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: ctx.branch,
+          ticketId,
+          lineId: line.id,
+          position,
+          name: d.name,
+          nameAr: d.nameAr,
+          setName: d.setName,
+          options: json(d.options),
+          // Only as many as came back, which may be fewer than the line.
+          againQty: qty < line.qty ? qty : null,
+        })),
+      )
+      .execute()
+    fired.push(ticketId)
+  }
+  if (fired.length === 0) return
+  await announce(ctx, order, 'ordering.tickets_fired', { orderId: order.id, ticketIds: fired })
+}
+
+/**
  * Sends unsent lines to their stations, one ticket per station and course. Held courses wait to be fired;
  * a pre-order waits until it is time to cook it.
  */
@@ -331,6 +395,8 @@ async function refreshTickets(ctx: Ctx, ticketIds: readonly string[]): Promise<v
   await bringAllergensUpToDate(ctx, lines)
 }
 
+const actorId = (ctx: Ctx) => (ctx.actor.kind === 'user' ? ctx.actor.id : null)
+
 async function lockTicket(ctx: Ctx, ticketId: string) {
   await assertInCharge(ctx)
   const found = await ctx.tx
@@ -456,7 +522,9 @@ export async function bumpTicket(
     .updateTable('ordering.ticket')
     .set({
       state: to,
-      ...(to === 'preparing' ? { startedBy: ctx.actor.name, startedAt: ticket.startedAt ?? now } : {}),
+      ...(to === 'preparing'
+        ? { startedBy: ctx.actor.name, startedById: actorId(ctx), startedAt: ticket.startedAt ?? now }
+        : {}),
       ...(to === 'ready' ? { readyAt: now } : {}),
       ...(to === 'served' ? { servedAt: now } : {}),
     })
@@ -497,7 +565,13 @@ export async function bumpLine(ctx: Ctx, ticketLineId: string, ready: boolean): 
   const state = waiting ? 'preparing' : 'ready'
   await ctx.tx
     .updateTable('ordering.ticket')
-    .set({ state, readyAt: waiting ? null : (ticket.readyAt ?? now), startedAt: ticket.startedAt ?? now })
+    .set({
+      state,
+      readyAt: waiting ? null : (ticket.readyAt ?? now),
+      startedAt: ticket.startedAt ?? now,
+      // A dish ticked off without starting the ticket: whoever ticked it cooked it.
+      ...(ticket.startedAt ? {} : { startedBy: ctx.actor.name, startedById: actorId(ctx) }),
+    })
     .where('id', '=', ticket.id)
     .execute()
   if (ready) await announceReady(ctx, order, [found.lineId])
@@ -585,6 +659,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       't.readyAt',
       't.cancelledAt',
       't.position',
+      't.againQty',
       'l.menuItemId',
       'l.qty',
       'l.soldBy',
@@ -696,6 +771,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       state: ticket.state,
       dueAt: order.dueAt,
       rush: ticket.rush,
+      again: ticket.again,
       recalled: ticket.recalled,
       allergies: warnings,
       unseenAllergies: ticket.state === 'served' ? [] : unseen.filter((a) => !ticket.allergySeen.includes(a)),
@@ -712,7 +788,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
           id: l.id,
           name: l.name,
           nameAr: l.nameAr,
-          qty: l.qty,
+          qty: l.againQty ?? l.qty,
           soldBy: l.soldBy as TicketLine['soldBy'],
           options: l.options as TicketLine['options'],
           setName: l.setName,
@@ -812,6 +888,8 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
     tickets: open.toSorted(
       (a, b) =>
         Number(a.state === 'held') - Number(b.state === 'held') ||
+        // What is cooked a second time has a guest who has waited once already.
+        Number(b.again) - Number(a.again) ||
         Number(b.rush) - Number(a.rush) ||
         waitingSince(a).localeCompare(waitingSince(b)) ||
         a.orderNumber - b.orderNumber ||

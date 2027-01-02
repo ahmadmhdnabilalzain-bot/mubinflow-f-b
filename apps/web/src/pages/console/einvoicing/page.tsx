@@ -286,6 +286,7 @@ function Incoming() {
           {t('einvoice.check_now')}
         </Button>
       </div>
+      <Missing />
       <QueryView query={query}>
         {(items) =>
           items.length === 0 ? (
@@ -335,5 +336,43 @@ function Incoming() {
         }
       </QueryView>
     </div>
+  )
+}
+
+/** Purchases whose VAT was claimed although the supplier's e-invoice never came: to be asked for. */
+function Missing() {
+  const t = useT('tax')
+  const format = useFormat()
+  const missing = useApi(taxApi.missingEInvoices, { live: ['tax'] })
+  if (!missing.data?.length) return null
+  return (
+    <section className="grid min-w-0 gap-2 rounded-card border border-line bg-surface p-4">
+      <h2 className="font-semibold">{t('einvoice.no_supplier')}</h2>
+      <p className="text-sm text-ink-soft">{t('einvoice.no_supplier_why')}</p>
+      <Table
+        caption={t('einvoice.no_supplier')}
+        rows={missing.data}
+        rowKey={(m) => `${m.supplier}:${m.number}:${m.date}`}
+        columns={[
+          { key: 'supplier', header: t('einvoice.supplier'), cell: (m) => m.supplier },
+          {
+            key: 'number',
+            header: t('invoices.number'),
+            cell: (m) => (
+              <>
+                <span className="block" dir="ltr">
+                  {m.number}
+                </span>
+                <span className="block text-ink-soft text-sm">
+                  {format.date(m.date)} ·{' '}
+                  {t(m.certain ? 'einvoice.no_supplier_must' : 'einvoice.no_supplier_may')}
+                </span>
+              </>
+            ),
+          },
+          { key: 'vat', header: t('invoices.vat'), align: 'end', cell: (m) => format.money(m.vatFils) },
+        ]}
+      />
+    </section>
   )
 }

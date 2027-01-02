@@ -113,3 +113,31 @@ $ pnpm e2e --trace off  436 passed, 1 failed (24.4m)
 ```
 
 The failure, `e2e/first-sale.spec.ts` "a hotel with three outlets sells its first bill", ran out of its 30 seconds in the full run and passed twice on its own (3 of 3 each time). `bash deploy/test.sh` was run on the commit before the last merge (9e062978): All good.
+
+# Third package: courier choice, camera link, staff contests
+
+## What a user can now do
+
+- **Couriers side by side** for one order, with areas, usual minutes and order of preference; booked by hand or by the venue's rule (cheapest, fastest, preferred). A refusal passes to the next, never dearer than the price shown. The trip's price goes into the order's profit as before.
+- **Cameras**: from a cancellation, refund, drawer opening or cash difference, one tap opens the venue's own system at that minute, from an address the owner writes. Own right, every opening logged, no pictures stored or passed on.
+- **Staff contests** with a named prize and an end, on sales without VAT or portions of chosen dishes, worked out from the invoices. Alcohol can neither be chosen nor counts.
+
+## Never tried for real
+
+The camera address with a real camera system. Couriers with real accounts (as above). The minutes a courier takes are what the venue writes: no courier publishes a time to ask for.
+
+## Proof
+
+On commit b2bce4e9 (`claude/stage-5` merged):
+
+```
+$ pnpm lint             Checked 3035 files. No fixes applied.
+$ pnpm typecheck        (exit 0)
+$ pnpm db:types         (no diff)
+$ npx vitest run        Test Files 540 passed (540)   Tests 3952 passed | 1 skipped
+$ pnpm build            (exit 0)
+$ pnpm e2e --trace off  506 passed, 3 failed (27.8m)
+$ bash deploy/test.sh mubinflow:operator   All good
+```
+
+With `claude/stage-5` at 46d4035e merged, one of the three passes. The other two, `e2e/guest-weight.spec.ts` (95,116 bytes against 88,000 allowed) and `e2e/venue-booking.spec.ts` "a guest corrects an allergy and is told what a cancellation gives back", fail the same way on plain `claude/stage-5` at 46d4035e, built apart. They are not from this branch and are not fixed here.

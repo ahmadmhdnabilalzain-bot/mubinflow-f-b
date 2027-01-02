@@ -10,12 +10,15 @@ import {
   cardResult,
   chargeToAccount,
   noteUnconfirmed,
+  openDeposits,
   receiveOnAccount,
   startCard,
+  takePayment,
 } from '../../payments/index.ts'
 import { cardHold } from '../infrastructure/card-hold.ts'
 import { chargeIfShort, holdTabToMinimum } from './minimum.ts'
 import { readSettings, tradingDay } from './shared.ts'
+import { bookingsOfOrder } from './vip.ts'
 import { carryDoorId } from './wristband.ts'
 
 export async function lockTab(ctx: Ctx, id: string) {
@@ -60,6 +63,8 @@ export async function listTabs(ctx: Ctx): Promise<Tab[]> {
       holdUnconfirmed: row.holdState === 'held' && row.holdProvider === 'manual',
       overHold: row.holdState === 'held' && view.openFils > row.holdFils,
       walkoutFils: row.walkoutFils,
+      depositFils:
+        row.status === 'open' ? (await depositsOf(ctx, row.orderId)).reduce((s, d) => s + d.leftFils, 0) : 0,
       openedAt: row.openedAt,
     })
   }
@@ -69,6 +74,12 @@ export async function listTabs(ctx: Ctx): Promise<Tab[]> {
 interface Hold {
   ref: string
   amountFils: number
+}
+
+/** Deposits the venue already holds for this bill: for the table booked, or taken on the bill itself. */
+async function depositsOf(ctx: Ctx, orderId: string) {
+  const ours = new Set([orderId, ...(await bookingsOfOrder(ctx, orderId))])
+  return (await openDeposits(ctx)).filter((d) => ours.has(d.referenceId))
 }
 
 /** With no connected terminal nothing happens by itself: staff are told what to do on the machine. */
@@ -138,6 +149,7 @@ export async function openTab(ctx: Ctx, input: z.output<typeof TabInput>) {
       branchId: ctx.branch,
       orderId: order.id,
       name,
+      wristband: input.wristband || null,
       openedAt: ctx.now.toISOString(),
     })
     .execute()
@@ -215,12 +227,17 @@ export async function releaseTabHold(ctx: Ctx, id: string): Promise<TerminalTask
   return byHand
 }
 
-export async function moveTab(ctx: Ctx, id: string, tableId: string): Promise<void> {
+export async function moveTab(
+  ctx: Ctx,
+  id: string,
+  tableId: string,
+  guests: number | undefined,
+): Promise<void> {
   const tab = await lockTab(ctx, id)
   stillOpen(tab)
   await setTables(ctx, tab.orderId, [tableId])
   const { covers } = await orderView(ctx, tab.orderId)
-  await holdTabToMinimum(ctx, tab.orderId, tableId, covers ?? undefined, tab.name)
+  await holdTabToMinimum(ctx, tab.orderId, tableId, guests ?? covers ?? undefined, tab.name)
   await ctx.live('nightlife')
 }
 
@@ -271,13 +288,35 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
   const checks = view.checks.filter((c) => c.status === 'open' && c.openFils > 0)
   if (checks.length === 0) throw conflict('nothing_to_pay', 'There is nothing to pay on this bill')
 
+  // What the venue already holds is used first: only the rest is asked of the card.
+  let left = view.openFils
+  const deposits = (await depositsOf(ctx, tab.orderId)).map((d) => ({ id: d.id, fils: d.leftFils }))
+  const fromDeposit = new Map<string, number>()
+  for (const check of checks) {
+    let paid = 0
+    for (const deposit of deposits) {
+      const fils = Math.min(deposit.fils, check.openFils - paid)
+      if (fils === 0) continue
+      await takePayment(ctx, check.id, {
+        paymentId: ctx.newId(),
+        method: 'deposit',
+        amountFils: fils,
+        tipFils: 0,
+        depositId: deposit.id,
+      })
+      deposit.fils -= fils
+      paid += fils
+    }
+    fromDeposit.set(check.id, paid)
+    left -= paid
+  }
+
   // Money is taken from each hold in the order they were made, up to what is owed.
   const taken: { fils: number; slip: string }[] = []
   const byHand: TerminalTask[] = []
   if (tab.holdState === 'held') {
     const { holdProvider } = await readSettings(ctx)
     const hold = cardHold(ctx.services, holdProvider)
-    let left = view.openFils
     for (const one of holdsOf(tab)) {
       const fils = Math.min(one.amountFils, left)
       const typed = tab.holdProvider === 'manual'
@@ -298,9 +337,10 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
   let outstanding = 0
   let vatFils = 0
   for (const check of checks) {
+    const openFils = check.openFils - (fromDeposit.get(check.id) ?? 0)
     let byCard = 0
     for (const part of taken) {
-      const fils = Math.min(part.fils, check.openFils - byCard)
+      const fils = Math.min(part.fils, openFils - byCard)
       if (fils === 0) continue
       const paymentId = ctx.newId()
       await startCard(ctx, check.id, { paymentId, amountFils: fils, tipFils: 0 })
@@ -312,7 +352,7 @@ export async function walkOut(ctx: Ctx, id: string, approvalCode: string | null)
       byCard += fils
     }
     captured += byCard
-    const owed = check.openFils - byCard
+    const owed = openFils - byCard
     if (owed > 0) {
       await chargeToAccount(ctx, check.id, { paymentId: ctx.newId(), amountFils: owed, detail: tab.name })
       outstanding += owed

@@ -44,6 +44,9 @@ export async function buildApp(
   options: { clock?: Clock; prepareStatements?: boolean } = {},
 ): Promise<App> {
   const http = Fastify({
+    // While this process stops, what still arrives on an open connection is answered, not turned away: during an
+    // update that would be a refused sale, with another process ready beside it (deploy/hosting).
+    return503OnClosing: false,
     logger:
       config.logLevel === 'silent'
         ? false
@@ -79,7 +82,10 @@ export async function buildApp(
     log: http.log,
     files: new FileStore(config.dataDir),
     live: new LiveHub(config.databaseUrl),
-    handlersFor: (event) => handlers.filter((h) => h.event === event).map((h) => h.name),
+    handlersFor: (event, table) =>
+      handlers
+        .filter((h) => h.event === event && (!h.tables || (table !== undefined && h.tables.includes(table))))
+        .map((h) => h.name),
     gate: null,
     entitlement: null,
     newOrder: null,

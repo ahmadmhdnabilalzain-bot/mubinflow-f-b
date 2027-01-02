@@ -1,11 +1,13 @@
 import type { Order } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { alcoholicItems, singleDrinksHere } from '../../catalog/index.ts'
 import { addDiscount, orderView, removeDiscount, setPrice } from '../../ordering/index.ts'
 import { minimumSpend, topUpPrice } from '../domain/rules.ts'
+import { followBottles } from './bottle-runs.ts'
 import { ownDiscountFils } from './follow-sums.ts'
 import { followGiven } from './given.ts'
-import { readSettings } from './shared.ts'
+import { readSettings, SETTINGS_KEY } from './shared.ts'
 
 /*
  * What a night puts on a bill has to stay right as the bill changes: entry credit pays for drinks that are
@@ -167,8 +169,18 @@ async function followMinimum(ctx: Ctx, orderId: string): Promise<void> {
 /** Runs after anything on an order changed. Credit first: the minimum counts it. */
 export async function followOrder(ctx: Ctx, orderId: string): Promise<void> {
   // Every change to every order comes here, most of them in venues with no night at all: ask little of those.
-  const { ours } = await ctx.tx
-    .selectNoFrom((eb) =>
+  const { ours, packages } = await ctx.tx
+    .selectNoFrom((eb) => [
+      // Asked in the same question: a venue that sells bottle service has its packages carried out.
+      eb
+        .exists(
+          eb
+            .selectFrom('platform.setting')
+            .select('id')
+            .where('key', '=', SETTINGS_KEY)
+            .where(sql<boolean>`value -> 'packageItemIds' <> '[]'::jsonb`),
+        )
+        .as('packages'),
       eb
         .or([
           eb.exists(eb.selectFrom('nightlife.creditUse').select('id').where('orderId', '=', orderId)),
@@ -190,8 +202,9 @@ export async function followOrder(ctx: Ctx, orderId: string): Promise<void> {
           ),
         ])
         .as('ours'),
-    )
+    ])
     .executeTakeFirstOrThrow()
+  if (packages) await followBottles(ctx, orderId)
   if (!ours) return
   await followTable(ctx, orderId)
   await followGiven(ctx, orderId, () => orderView(ctx, orderId))

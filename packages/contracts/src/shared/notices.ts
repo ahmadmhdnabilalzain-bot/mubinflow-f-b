@@ -16,12 +16,12 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'insights.void_after_bill': {
     permission: 'insights.receive_alerts',
     en: 'Cancelled after the bill',
-    ar: 'إلغاء بعد الفاتورة',
+    ar: 'إلغاء بعد الحساب',
   },
   'insights.reprints': {
     permission: 'insights.receive_alerts',
     en: 'Bill printed again and again',
-    ar: 'تكرار طباعة الفاتورة',
+    ar: 'تكرار طباعة الحساب',
   },
   'insights.cash_short': { permission: 'insights.receive_alerts', en: 'Drawer short', ar: 'عجز في الدرج' },
   'insights.late_orders': { permission: 'insights.receive_alerts', en: 'Late orders', ar: 'طلبات متأخرة' },
@@ -61,7 +61,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'stock.cold_risk': {
     permission: 'stock.view_cost',
     en: 'A fridge or freezer is too warm',
-    ar: 'ثلاجة أو فريزر أدفأ من الحد',
+    ar: 'حرارة ثلاجة أو فريزر أعلى من الحد',
   },
   'stock.low_several': { permission: 'stock.manage', en: 'Running low', ar: 'مخزون منخفض' },
   'stock.low_list': { permission: 'stock.manage', en: 'What to order this morning', ar: 'قائمة الطلب صباحاً' },
@@ -93,7 +93,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'stock.bill_dearer_dishes': {
     permission: 'stock.view_cost',
     en: 'A dearer bill puts dishes over their cost target',
-    ar: 'فاتورة أغلى تجعل أطباقاً تتجاوز تكلفتها المستهدفة',
+    ar: 'فاتورة مورّد أغلى ترفع تكلفة أطباق فوق المستهدف',
   },
   'stock.transfer_requested': {
     permission: 'stock.transfer',
@@ -124,12 +124,12 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'catalog.stock_out': {
     permission: 'catalog.mark_sold_out',
     en: 'Off the menu, out of stock',
-    ar: 'أصناف خرجت من القائمة لنفادها',
+    ar: 'أصناف خرجت من قائمة الطعام لنفادها',
   },
   'catalog.stock_ask': {
     permission: 'catalog.mark_sold_out',
     en: 'Take these off the menu?',
-    ar: 'هل تُزال هذه الأصناف من القائمة؟',
+    ar: 'هل تُزال هذه الأصناف من قائمة الطعام؟',
   },
   'catalog.stock_count': {
     permission: 'catalog.mark_sold_out',
@@ -241,7 +241,12 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'A drawer does not add up',
     ar: 'فرق في درج النقد',
   },
-  'payments.in_doubt': { permission: 'payments.resolve', en: 'A payment in doubt', ar: 'دفعة مشكوك فيها' },
+  'payments.in_doubt': { permission: 'payments.resolve', en: 'A payment in doubt', ar: 'دفعة غير مؤكدة' },
+  'payments.treat_to_return': {
+    permission: 'payments.refund',
+    en: 'A treat to give back by hand',
+    ar: 'ضيافة يجب ردها يدوياً',
+  },
   'ordering.guest_order': {
     permission: 'ordering.take_orders',
     en: 'A guest ordered from their phone',
@@ -255,7 +260,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'ordering.guest_bill': {
     permission: 'ordering.take_orders',
     en: 'A table wants its bill',
-    ar: 'طاولة تطلب الفاتورة',
+    ar: 'طاولة تطلب الحساب',
   },
   'ordering.table_waiting_order': {
     permission: 'ordering.take_orders',
@@ -270,7 +275,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'ordering.table_waiting_bill': {
     permission: 'ordering.take_orders',
     en: 'A table is waiting for its bill',
-    ar: 'طاولة تنتظر فاتورتها',
+    ar: 'طاولة تنتظر حسابها',
   },
   'ordering.guest_allergy': {
     permission: 'ordering.take_orders',
@@ -300,7 +305,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'reservations.allergy_changed': {
     permission: 'reservations.manage',
     en: 'A guest changed their allergies',
-    ar: 'ضيف غيّر الحساسية',
+    ar: 'ضيف غيّر بيانات الحساسية',
   },
   'segments.private_request': {
     permission: 'segments.catering',
@@ -398,12 +403,22 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'nightlife.release_by_hand': {
     permission: 'nightlife.floor',
     en: 'Release a card hold on the terminal',
-    ar: 'حرّر حجز البطاقة على الجهاز',
+    ar: 'حرّر حجز البطاقة على جهاز البطاقات',
   },
   'nightlife.take_by_hand': {
     permission: 'nightlife.floor',
     en: 'Take held money on the card terminal',
-    ar: 'خذ المبلغ المحجوز على جهاز الدفع',
+    ar: 'اسحب المبلغ المحجوز من جهاز البطاقات',
+  },
+  'nightlife.car_asked': {
+    permission: 'nightlife.door',
+    en: 'A guest asks for their car',
+    ar: 'ضيف يطلب سيارته',
+  },
+  'nightlife.crowd': {
+    permission: 'nightlife.manage',
+    en: 'The venue is nearly full',
+    ar: 'المكان يقترب من الامتلاء',
   },
   'nightlife.walkout': {
     permission: 'nightlife.manage',
@@ -428,7 +443,7 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'people.swap_waiting': {
     permission: 'people.plan_rota',
     en: 'A shift swap to approve',
-    ar: 'تبديل مناوبة بانتظار الاعتماد',
+    ar: 'تبديل وردية بانتظار الاعتماد',
   },
   'people.tasks_open': {
     permission: 'people.manage_tasks',
@@ -443,11 +458,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
   'people.message': { permission: null, en: 'A message from the team', ar: 'رسالة من الفريق' },
   'people.lesson': { permission: null, en: 'A short lesson for you', ar: 'درس قصير لك' },
   'people.payslip_ready': { permission: null, en: 'Your payslip is ready', ar: 'قسيمة راتبك جاهزة' },
-  'people.rota_published': { permission: null, en: 'Your rota is published', ar: 'نُشر جدول مناوباتك' },
+  'people.rota_published': { permission: null, en: 'Your rota is published', ar: 'نُشر جدول وردياتك' },
   'people.shift_removed': {
     permission: null,
     en: 'One of your shifts was removed',
-    ar: 'أُلغيت إحدى مناوباتك',
+    ar: 'أُلغيت إحدى وردياتك',
   },
   'sync.late_records': {
     permission: 'sync.manage',
