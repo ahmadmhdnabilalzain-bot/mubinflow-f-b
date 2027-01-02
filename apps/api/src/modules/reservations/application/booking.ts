@@ -17,7 +17,13 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { blockedGuests, guestByPhone } from '../../guests/index.ts'
 import { nightOn } from '../../nightlife/index.ts'
-import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
+import {
+  assertNothingOrdered,
+  moveAheadOrder,
+  NOT_SEATED,
+  practiceShift,
+  tellAheadAllergies,
+} from '../../ordering/index.ts'
 import { takesOnline, undoBookingFee } from '../../payments/index.ts'
 import {
   amountsDue,
@@ -583,6 +589,7 @@ export interface StatusInput {
   lateMinutes?: number | undefined
   reason?: string | undefined
   waiveFee?: boolean | undefined
+  anyway?: boolean | undefined
 }
 
 export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promise<Reservation> {
@@ -610,12 +617,29 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     }
   }
   const now = ctx.now.toISOString()
+  if ((input.action === 'seat' || input.action === 'arrive') && row.status === 'booked' && !input.anyway) {
+    // One press on another day's page would take a table tonight and put that booking's deposit on tonight's bill.
+    if (row.businessDay !== (await today(ctx))) {
+      throw conflict('not_today', 'This booking is for another day', { day: row.businessDay })
+    }
+  }
   // Whoever seats, receives or calls off a request has answered it.
   const values: Changes = { status, confirmBy: null }
   const booked = row.source !== 'walk_in'
   if (input.waiveFee && (input.action === 'cancel' || input.action === 'no_show')) values.noShowFeeFils = 0
   if (input.action === 'arrive') values.arrivedAt = now
   if (input.action === 'late') values.lateMinutes = input.lateMinutes ?? 15
+  if (input.action === 'unseat') {
+    await assertNothingOrdered(ctx, { reservationId: id, orderId: row.orderId })
+    values.seatedAt = null
+    values.arrivedAt = null
+    // Somebody who walked in has no booking to go back to.
+    if (row.source === 'walk_in') {
+      values.status = 'cancelled'
+      values.cancelledAt = now
+      values.cancelReason = NOT_SEATED
+    }
+  }
   if (input.action === 'finish') values.leftAt = now
   if (input.action === 'seat') {
     values.tableIds = await tablesNow(ctx, row, input.tableIds)
@@ -682,13 +706,14 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     await ctx.emit('reservations.changed', toEvent(after))
   }
   if (input.action === 'ready') await ctx.emit('reservations.table_ready', toEvent(after))
+  if (input.action === 'unseat') await ctx.emit('reservations.unseated', { reservationId: id })
   if (input.action === 'finish') await ctx.emit('reservations.left', toEvent(after))
   if (input.action === 'no_show') await ctx.emit('reservations.no_show', toEvent(after))
   if (input.action === 'cancel' && booked) {
     await ctx.emit('reservations.cancelled', { ...toEvent(after), reason: after.cancelReason })
   }
   if (input.action === 'restore' && booked) await ctx.emit('reservations.booked', toEvent(after))
-  if (['cancel', 'no_show', 'restore'].includes(input.action)) {
+  if (['cancel', 'no_show', 'restore', 'unseat'].includes(input.action)) {
     await ctx.audit(`reservations.${input.action}`, {
       entity: 'reservation',
       entityId: id,

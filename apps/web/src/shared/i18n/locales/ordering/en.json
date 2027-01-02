@@ -976,5 +976,7 @@
   "waiting.title": "A card payment is waiting",
   "waiting.at": "{amount} at {time}, {till}.",
   "waiting.no_till": "another screen",
-  "waiting.settle": "Ask the machine or stop it"
+  "waiting.settle": "Ask the machine or stop it",
+  "not_seated": "Not seated after all",
+  "errors.has_order": "Something was ordered at this table already."
 }

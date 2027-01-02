@@ -318,6 +318,8 @@ export const WaitlistInput = PartyInput.extend({ name: Name, phone: Phone })
 export type WaitlistInput = z.infer<typeof WaitlistInput>
 
 export const StatusAction = z.enum([
+  /** Not seated after all, while nothing was ordered. */
+  'unseat',
   'arrive',
   'seat',
   'late',
@@ -771,6 +773,8 @@ export const reservationsApi = {
       tableIds: z.array(Id).max(10).optional(),
       lateMinutes: z.int().min(5).max(240).optional(),
       reason: z.string().trim().max(200).optional(),
+      /** With arrive or seat: staff mean it although the booking is for another day. */
+      anyway: z.boolean().optional(),
       /** With cancel or no_show: the restaurant cancelled, or excuses the guest. Nothing is kept. */
       waiveFee: z.boolean().optional(),
     }),

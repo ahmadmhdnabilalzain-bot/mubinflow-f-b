@@ -588,5 +588,12 @@
   "rules.part.whenCutOff": "Bookings while the server cannot be reached",
   "rules.part.cutOffMinutes": "Unreachable after",
   "rules.part.answerMinutes": "Time to answer a request",
-  "notice.request": "{name} asks for a table. Confirm or decline it."
+  "notice.request": "{name} asks for a table. Confirm or decline it.",
+  "action.unseat": "Not seated after all",
+  "other_day.title": "This booking is for another day",
+  "other_day.body": "It is booked for {date}. Seating it now takes a table tonight and puts its deposit on tonight's bill.",
+  "other_day.yes": "Seat them now anyway",
+  "errors.not_today": "This booking is for another day.",
+  "errors.has_order": "Something was ordered at this table already.",
+  "audit.unseat": "Took back a seating"
 }

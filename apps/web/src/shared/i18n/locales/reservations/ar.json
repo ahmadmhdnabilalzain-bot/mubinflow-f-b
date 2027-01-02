@@ -627,5 +627,12 @@
   "rules.part.whenCutOff": "الحجز أثناء انقطاع الخادم",
   "rules.part.cutOffMinutes": "مهلة اعتبار الخادم غير متصل",
   "rules.part.answerMinutes": "مهلة الرد على الطلب",
-  "notice.request": "{name} يطلب طاولة. أكّدوا الطلب أو ارفضوه."
+  "notice.request": "{name} يطلب طاولة. أكّدوا الطلب أو ارفضوه.",
+  "action.unseat": "لم يجلسوا في النهاية",
+  "other_day.title": "هذا الحجز ليوم آخر",
+  "other_day.body": "موعده {date}. إجلاسهم الآن يشغل طاولة الليلة ويضع عربونهم على فاتورة الليلة.",
+  "other_day.yes": "أجلِسهم الآن على أي حال",
+  "errors.not_today": "هذا الحجز ليوم آخر.",
+  "errors.has_order": "سبق الطلب على هذه الطاولة.",
+  "audit.unseat": "تراجع عن إجلاس"
 }

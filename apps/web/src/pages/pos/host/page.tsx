@@ -25,7 +25,7 @@ import { clock, isLate, LIVE, nextAction, StatusBadge, shownName } from '@/featu
 import { ReservationDialog } from '@/features/reservations/reservation-dialog'
 import { type Move, Timeline } from '@/features/reservations/timeline'
 import { WalkInDialog } from '@/features/reservations/walk-in-dialog'
-import { useAction, useApi } from '@/shared/api'
+import { ApiError, useAction, useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
@@ -268,6 +268,21 @@ function Row({
   const act = useAction(reservationsApi.setStatus, { refreshes })
   const names = r.tableIds.map((id) => tables.find((x) => x.id === id)?.name).filter(Boolean)
   const next = nextAction(r)
+  const format = useFormat()
+  const [otherDay, setOtherDay] = useState(false)
+  const step = (anyway?: boolean) => {
+    if (!next) return
+    act.mutate(
+      { params: { id: r.id }, body: { action: next, ...(anyway ? { anyway } : {}) } },
+      {
+        onSuccess: () => setOtherDay(false),
+        onError: (error) => {
+          if (error instanceof ApiError && error.code === 'not_today') setOtherDay(true)
+          else toast('error', errorText(error))
+        },
+      },
+    )
+  }
   const over = ['left', 'cancelled', 'no_show'].includes(r.status)
   const waiting = r.status === 'waiting' || r.status === 'ready'
   const waited = Math.max(0, Math.round((Date.parse(day.now) - Date.parse(r.createdAt)) / 60_000))
@@ -318,16 +333,20 @@ function Row({
           size="lg"
           variant={next === 'finish' ? 'secondary' : 'primary'}
           busy={act.isPending}
-          onClick={() =>
-            act.mutate(
-              { params: { id: r.id }, body: { action: next } },
-              { onError: (error) => toast('error', errorText(error)) },
-            )
-          }
+          onClick={() => step()}
         >
           {t(`action.${next}`)}
         </Button>
       )}
+      <ConfirmDialog
+        open={otherDay}
+        onClose={() => setOtherDay(false)}
+        onConfirm={() => step(true)}
+        title={t('other_day.title')}
+        body={t('other_day.body', { date: format.date(r.at) })}
+        action={t('other_day.yes')}
+        busy={act.isPending}
+      />
     </li>
   )
 }

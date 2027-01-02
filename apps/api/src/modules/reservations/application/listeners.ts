@@ -1,6 +1,7 @@
 import { type EventHandler, on, onArrival } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
+import { NOT_SEATED } from '../../ordering/index.ts'
 import { undoBookingFee } from '../../payments/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
 import { noteAheadPaid, refundAhead } from './ahead.ts'
@@ -9,6 +10,7 @@ import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
 import { WITHOUT_THE_PERSON } from './forgotten.ts'
 import { settleRequest } from './requests.ts'
+import { keepMinimum } from './terms.ts'
 import { offerFreed } from './wanted.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
@@ -194,11 +196,35 @@ export const listeners: EventHandler[] = [
       .set({ closedAt: meta.occurredAt })
       .where('orderId', '=', event.orderId)
       .execute()
+    // Closed from its own screen as never seated: the party goes back to what it was before.
+    const unseated =
+      event.reason === NOT_SEATED && ctx.branchId && (await runsThisBranch(ctx))
+        ? await ctx.tx
+            .selectFrom('reservations.reservation')
+            .select(['id', 'source'])
+            .where('orderId', '=', event.orderId)
+            .where('status', 'in', ['arrived', 'seated'])
+            .execute()
+        : []
     await ctx.tx
       .updateTable('reservations.reservation')
       .set({ orderId: null })
       .where('orderId', '=', event.orderId)
       .execute()
+    for (const { id, source } of unseated) {
+      await ctx.tx
+        .updateTable('reservations.reservation')
+        .set({
+          seatedAt: null,
+          arrivedAt: null,
+          ...(source === 'walk_in'
+            ? { status: 'cancelled', cancelledAt: meta.occurredAt, cancelReason: NOT_SEATED }
+            : { status: 'booked' }),
+        })
+        .where('id', '=', id)
+        .execute()
+      await keepMinimum(ctx, await getRow(ctx, id))
+    }
     await ctx.live('reservations')
   }),
 

@@ -1000,5 +1000,7 @@
   "waiting.title": "دفعة بالبطاقة قيد الانتظار",
   "waiting.at": "{amount} الساعة {time}، {till}.",
   "waiting.no_till": "من شاشة أخرى",
-  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية"
+  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية",
+  "not_seated": "لم يجلسوا في النهاية",
+  "errors.has_order": "سبق الطلب على هذه الطاولة."
 }

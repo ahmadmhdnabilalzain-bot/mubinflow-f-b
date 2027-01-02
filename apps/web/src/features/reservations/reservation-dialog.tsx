@@ -9,12 +9,13 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { OccasionTasks } from '@/features/reservations/occasion-tasks'
-import { useAction, useApi } from '@/shared/api'
+import { ApiError, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
   ChipGroup,
+  ConfirmDialog,
   Dialog,
   LinkButton,
   TextArea,
@@ -60,18 +61,28 @@ export function ReservationDialog({
   const next = nextAction(r)
   // Cancelling or not turning up can cost the guest money, so the host says which it is.
   const [ending, setEnding] = useState<'cancel' | 'no_show' | null>(null)
-  const run = (action: StatusAction, waiveFee?: boolean) =>
+  // Asked before a booking of another day is seated.
+  const [otherDay, setOtherDay] = useState<'seat' | 'arrive' | null>(null)
+  const run = (action: StatusAction, waiveFee?: boolean, anyway?: boolean) =>
     act.mutate(
       {
         params: { id: r.id },
         body: {
           action,
           ...(waiveFee ? { waiveFee } : {}),
+          ...(anyway ? { anyway } : {}),
           ...(picked && (action === 'seat' || action === 'ready') ? { tableIds } : {}),
           ...(action === 'late' ? { lateMinutes: 15 } : {}),
         },
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: onClose,
+        onError: (error) => {
+          if (error instanceof ApiError && error.code === 'not_today') {
+            setOtherDay(action as 'seat' | 'arrive')
+          }
+        },
+      },
     )
   const open = ['waiting', 'ready', 'booked', 'arrived', 'seated'].includes(r.status)
   const button = (
@@ -251,7 +262,17 @@ export function ReservationDialog({
           {(r.status === 'booked' || r.status === 'ready') && button('no_show', 'quiet')}
           {open && r.status !== 'seated' && button('cancel', 'danger')}
           {(r.status === 'cancelled' || r.status === 'no_show') && button('restore')}
+          {(r.status === 'seated' || r.status === 'arrived') && button('unseat', 'quiet')}
         </div>
+        <ConfirmDialog
+          open={otherDay !== null}
+          onClose={() => setOtherDay(null)}
+          onConfirm={() => otherDay && run(otherDay, false, true)}
+          title={t('other_day.title')}
+          body={t('other_day.body', { date: format.date(r.at) })}
+          action={t('other_day.yes')}
+          busy={act.isPending}
+        />
       </div>
     </Dialog>
   )
