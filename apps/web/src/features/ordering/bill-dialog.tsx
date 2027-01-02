@@ -8,6 +8,7 @@ import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Badge, Button, Dialog, LinkButton, MoneyField, useErrorText, useToast } from '@/shared/ui'
+import { ChargeRows } from './charge-rows.tsx'
 import { Chip, Stepper } from './choice-chip.tsx'
 import { CompanyForm } from './company-form.tsx'
 
@@ -190,6 +191,7 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
           </li>
         ))}
       </ul>
+      <ChargeRows linesFils={check.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={check.totals} />
       <p className="flex justify-between font-semibold">
         <span>{t('ticket.total')}</span>
         <span className="num">{format.money(check.totals.totalFils)}</span>

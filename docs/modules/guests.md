@@ -13,6 +13,9 @@
 - A blocked guest is flagged on orders, bookings and the host stand. The reason stays on the profile.
 - The public sign-up page answers the same for a known and a new number. It never shows a regular number or a name.
 
+- Cashback is a second balance, in fils, spent on a bill like a reward. Answering a poor rating can put store credit on the guest's account.
+- Campaign email is sent by this module through the company's mail account (`application/email-campaigns.ts`); WhatsApp and SMS by the inbox.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.
@@ -25,8 +28,8 @@
 
 ## Open
 
-- The guest is not yet attached to a seat, a tab or a kitchen ticket (ordering). No lookup by QR code.
-- Sending messages, cashback and recovery offers belong to later packages. Gift cards cannot be bought online.
+- The guest is attached to an order, not to one seat. Their card code is read by a barcode reader, not by a camera.
+- No subscriptions: renewing one by itself needs a payment company that can charge a saved card.
 - A card sale prints no receipt. VAT on what expires unused is not charged; ask a tax agent.
 - Saved segments and campaigns cannot be edited or deleted. A favourite item cannot be chosen as a condition on screen.
 - The id of a guest made from a phone number is derived from that number. It stays on an erased profile, so someone with the database could test a number against it.

@@ -47,6 +47,8 @@ export const ShopZone = z.object({
   nameAr: z.string().trim().max(60).nullable().default(null),
   feeFils: z.int().min(0).max(100_000),
   minOrderFils: z.int().min(0).max(1_000_000).default(0),
+  /** An area further away takes longer than the shop's usual time. */
+  extraMinutes: z.int().min(0).max(240).default(0),
 })
 export type ShopZone = z.infer<typeof ShopZone>
 
@@ -181,6 +183,8 @@ export const GuestItem = z.object({
   imageFileId: Id.nullable(),
   /** Shown with the picture when its licence asks for it. */
   pictureCredit: z.string().nullable(),
+  /** The picture was made by a computer and is not a photo of the dish. Guests are told. */
+  pictureMade: z.boolean().optional(),
   allergens: z.array(Allergen),
   /** Of those, the ones that are there only because the kitchen is using something else today. */
   substituteAllergens: z.array(Allergen),
@@ -299,7 +303,7 @@ export const GuestState = z.object({
   visit: z.enum(['open', 'over']),
   mode: GuestMode,
   /** What still has to happen before this phone can order. */
-  blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused']).nullable(),
+  blocked: z.enum(['staff_opens', 'daily_code', 'branch_paused', 'paused']).nullable(),
   callWaiter: z.boolean(),
   canPayOnline: z.boolean(),
   name: z.string().nullable(),
@@ -312,6 +316,16 @@ export const GuestState = z.object({
       usual: GuestUsual.nullable(),
       /** Other dishes they have had more than once. */
       liked: z.array(Id),
+      /** Their loyalty card, where the venue runs points or stamps. */
+      card: z
+        .object({
+          points: z.int(),
+          pointsValueFils: z.int(),
+          stamps: z.array(
+            z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+          ),
+        })
+        .nullable(),
     })
     .nullable(),
   canKnow: z.boolean(),
@@ -698,6 +712,14 @@ export const guestOrderingApi = {
     body: ShopSettings,
     response: Ok,
   }),
+  pauseGuests: endpoint({
+    method: 'PUT',
+    path: '/ordering/guest-pause',
+    summary: 'Stop or take again orders from table codes or the kiosk',
+    ...staff,
+    body: z.object({ place: z.enum(['table', 'kiosk']), paused: z.boolean() }),
+    response: Ok,
+  }),
   pauseShop: endpoint({
     method: 'PUT',
     path: '/ordering/shop/paused',
@@ -722,6 +744,9 @@ export const guestOrderingApi = {
     response: z.object({
       calls: z.array(GuestCall),
       todayCode: z.string().nullable(),
+      /** Null where no guest used that way lately: there is nothing to pause. */
+      tables: z.enum(['open', 'paused']).nullable(),
+      kiosk: z.enum(['open', 'paused']).nullable(),
       shop: z.enum(['off', 'open', 'busy', 'paused']),
     }),
   }),

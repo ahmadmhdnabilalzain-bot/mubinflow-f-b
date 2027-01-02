@@ -78,6 +78,7 @@ export { branchOfHost, ownAddressPage } from './application/web-address.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'
+export { leaveOffGuestMenus } from './infrastructure/guest-exclusions.ts'
 export { type MapService, setMapService } from './infrastructure/maps.ts'
 export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from './infrastructure/receipts.ts'
 

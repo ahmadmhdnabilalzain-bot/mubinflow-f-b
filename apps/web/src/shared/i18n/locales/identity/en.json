@@ -231,5 +231,21 @@
   "companies.from": "From",
   "companies.from_hint": "Invoices already written stay as they are.",
   "companies.move": "Move the branch",
-  "companies.planned": "Moves to {name} on {date}."
+  "companies.planned": "Moves to {name} on {date}.",
+  "device.or_card": "Choose your name, or use your card or wristband.",
+  "device.read_card": "Read a card with this tablet",
+  "device.hold_card": "Hold the card to the back of the tablet",
+  "device.nfc_refused": "This tablet did not allow reading cards.",
+  "cards.title": "Card or wristband",
+  "cards.intro": "Signs in on a till without a PIN. Approving as a manager still needs the PIN.",
+  "cards.new": "Tap the card on the reader now",
+  "cards.label": "Card {number}",
+  "cards.remove": "Remove {name}",
+  "errors.unknown_card": "This card is not known here.",
+  "errors.card_taken": "This card belongs to somebody already.",
+  "audit.card_added": "Gave a sign-in card",
+  "audit.card_removed": "Took a sign-in card away",
+  "devices.restart": "Restart screen",
+  "devices.restarted": "The screen was told to load again.",
+  "audit.screen_restarted": "Restarted a screen"
 }

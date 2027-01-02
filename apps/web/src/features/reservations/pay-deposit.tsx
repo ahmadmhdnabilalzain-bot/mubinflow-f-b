@@ -10,15 +10,21 @@ export function PayDeposit({ token, amountFils }: { token: string; amountFils: n
   const format = useFormat()
   const errorText = useErrorText('reservations')
   const pay = useAction(reservationsApi.myDeposit)
+  const take = () => {
+    // Inside a restaurant's own website the payment company's page will not show: it gets a tab of its own, opened at
+    // the tap itself so that the browser allows it.
+    const tab = window.self === window.top ? null : window.open('', '_blank')
+    pay.mutate(
+      { params: { token } },
+      {
+        onSuccess: ({ payUrl }) => (tab ?? window).location.assign(payUrl),
+        onError: () => tab?.close(),
+      },
+    )
+  }
   return (
     <div className="grid gap-2">
-      <Button
-        size="lg"
-        busy={pay.isPending || pay.isSuccess}
-        onClick={() =>
-          pay.mutate({ params: { token } }, { onSuccess: ({ payUrl }) => window.location.assign(payUrl) })
-        }
-      >
+      <Button size="lg" busy={pay.isPending || pay.isSuccess} onClick={take}>
         {t('guest.pay_deposit', { amount: format.money(amountFils) })}
       </Button>
       {pay.error && (

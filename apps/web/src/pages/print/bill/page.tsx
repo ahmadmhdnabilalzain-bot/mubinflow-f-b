@@ -2,6 +2,7 @@ import { type Bill, orderingApi } from '@mubinflow/contracts'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { useOptionsText, useOtherOptionsText, useQtyText } from '@/entities/order'
+import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { useApi } from '@/shared/api'
 import { useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -108,11 +109,9 @@ function Sheet({ bill }: { bill: Bill }) {
         ))}
       </ul>
       <dl className="grid gap-1 border-t border-black pt-2">
-        {totals.discountFils > 0 && row(t('bill.discount'), -totals.discountFils)}
-        {totals.serviceChargeFils > 0 && row(t('bill.service'), totals.serviceChargeFils)}
-        {totals.municipalityFeeFils > 0 && row(t('bill.municipality'), totals.municipalityFeeFils)}
-        {row(t('bill.vat'), totals.vatFils)}
+        <ChargeRows linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={totals} />
         {row(t('bill.total'), totals.totalFils, true)}
+        {totals.vatFils > 0 && row(t('charge.vat_of_it'), totals.vatFils)}
         {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
       </dl>
       <p className="text-center">{t('bill.thanks')}</p>

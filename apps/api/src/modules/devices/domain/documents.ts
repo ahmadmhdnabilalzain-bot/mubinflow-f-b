@@ -1,4 +1,5 @@
 import type { Allergen, LabelInput, PaperReport, ReceiptDocument } from '@mubinflow/contracts'
+import { unitPriceSold } from '@mubinflow/core'
 import type { Words } from '../infrastructure/words.ts'
 import { weightBarcode } from './barcode.ts'
 import { center, pair, type Row, rule, space, text } from './paper.ts'
@@ -97,7 +98,7 @@ export function receiptRows(doc: ReceiptDocument, words: Words, link: string | n
       ...(doc.kind === 'full'
         ? [
             text(
-              `${words('doc.price').en} ${aed(line.unitPriceFils)} · ${words('doc.vat_column').en} ${
+              `${words('doc.price').en} ${aed(unitPriceSold(line))} · ${words('doc.vat_column').en} ${
                 line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory
               } ${aed(line.vatFils)}`,
             ),

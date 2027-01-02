@@ -22,4 +22,14 @@ describe('what a booking adds to an order', () => {
     const once = withBookingNotes({ allergies: [], note: null }, { notes: 'No sesame' })
     expect(withBookingNotes(once, { notes: 'No sesame' })).toEqual(once)
   })
+
+  it('says what is being celebrated, once', () => {
+    const once = withBookingNotes(
+      { allergies: [], note: null },
+      { occasion: 'birthday', notes: 'Bring a candle' },
+    )
+    expect(once.note).toBe('Birthday · عيد ميلاد\nBring a candle')
+    expect(withBookingNotes(once, { occasion: 'birthday', notes: 'Bring a candle' })).toEqual(once)
+    expect(withBookingNotes(order, { occasion: 'other' })).toEqual(order)
+  })
 })

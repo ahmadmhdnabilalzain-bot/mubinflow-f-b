@@ -164,8 +164,9 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
           consigned: false,
         })),
       },
-      // The goods were put away before the paper arrived, so there is no temperature to take.
-      { checkTemperature: false },
+      // The goods were put away before the paper arrived, so there is no temperature to take. A bill entered late says
+      // when they came: booked today, they would leave a month end asking for a bill it has.
+      { checkTemperature: false, came: input.date },
     )
     takenInReceipt = receipt.id
     for (const [i, line] of toReceive.entries()) takenIn.set(line, receipt.lineIds[i] ?? '')

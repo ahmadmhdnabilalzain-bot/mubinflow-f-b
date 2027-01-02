@@ -23,6 +23,7 @@ import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../appl
 import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
+import { listVatPayments, recordVatPayment } from '../application/vat-payment.ts'
 
 const ok = { ok: true as const }
 
@@ -173,4 +174,9 @@ export function ledgerRoutes(implement: Implement): void {
     return ok
   })
   implement(ledgerApi.monthEnd, (ctx, { query }) => monthEnd(ctx, query.month))
+  implement(ledgerApi.vatPayments, (ctx) => listVatPayments(ctx))
+  implement(ledgerApi.recordVatPayment, async (ctx, { body }) => {
+    await recordVatPayment(ctx, body)
+    return ok
+  })
 }

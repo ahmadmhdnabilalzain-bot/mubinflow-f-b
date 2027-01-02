@@ -1,4 +1,5 @@
 import {
+  CASHBACK_REWARD,
   devicesApi,
   ledgerApi,
   orderingApi,
@@ -13,6 +14,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
@@ -380,6 +382,7 @@ function Take({
           </p>
         )}
         <Items lines={view.lines} />
+        <ChargeRows linesFils={view.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={view.totals} />
         {view.pending.map((attempt) => (
           <AttemptCard key={attempt.id} attempt={attempt} connected={connected} />
         ))}
@@ -572,6 +575,7 @@ function Take({
                       }
                     >
                       {localName(reward)}
+                      {reward.rewardId === CASHBACK_REWARD && ` · ${format.money(reward.amountFils ?? 0)}`}
                     </Button>
                   ))
                 )}

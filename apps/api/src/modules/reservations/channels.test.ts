@@ -96,6 +96,42 @@ describe('a booking site', () => {
     expect((await send('book', booking('TF-1'))).body.status).toBe('cancelled')
   })
 
+  it('can name allergies, and words about one in the notes go to a person', async () => {
+    await send(
+      'book',
+      booking('TF-4', { time: '13:00', allergies: ['peanuts'], name: 'Sami', phone: '0508880001' }),
+    )
+    await send(
+      'book',
+      booking('TF-5', {
+        time: '15:00',
+        notes: 'My son has a nut allergy',
+        name: 'Lina',
+        phone: '0508880002',
+      }),
+    )
+    const [named, written] = [
+      (await day()).find((r) => r.phone === '+971508880001'),
+      (await day()).find((r) => r.phone === '+971508880002'),
+    ]
+    expect(named?.allergies).toEqual(['peanuts'])
+    // Nothing is guessed from free words.
+    expect(written?.allergies).toEqual([])
+    const { items } = await company.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items.filter((n) => n.kind === 'reservations.allergy_to_check')).toMatchObject([
+      { params: { channel: 'Table Finder', note: 'My son has a nut allergy' } },
+    ])
+    await send('change', {
+      ref: 'TF-4',
+      date: DATE,
+      time: '13:00',
+      partySize: 2,
+      allergies: ['peanuts', 'milk'],
+    })
+    expect((await day()).find((r) => r.phone === '+971508880001')?.allergies).toEqual(['peanuts', 'milk'])
+    expect((await send('book', booking('TF-6', { allergies: ['something'] }))).status).toBe(400)
+  })
+
   it('is believed only when its signature fits the call', async () => {
     const book = booking('TF-2')
     expect((await send('book', book, { secret: 'someone-else' })).status).toBe(401)
@@ -119,6 +155,20 @@ describe('a booking site', () => {
     })
     const asOther = { secret: made.secret ?? '', channel: other }
     expect((await send('cancel', { ref: 'TF-1' }, asOther)).status).toBe(404)
+  })
+
+  it('has each signed change counted once: a copy sent later moves nothing', async () => {
+    const ref = 'TF-ONCE'
+    expect((await send('book', booking(ref, { phone: '050 999 8888' }))).status).toBe(200)
+    const at = t.clock.now()
+    const toEight = { ref, date: DATE, time: '20:00', partySize: 2 }
+    expect((await send('change', toEight, { at })).body.time).toBe('20:00')
+    t.clock.advance({ seconds: 30 })
+    await send('change', { ref, date: DATE, time: '21:00', partySize: 2 })
+    // The first message again, still inside its five minutes: the partner is told how things stand.
+    const copy = await send('change', toEight, { at })
+    expect(copy).toMatchObject({ status: 200, body: { ref, time: '21:00' } })
+    await send('cancel', { ref })
   })
 
   it('stops at once when switched off or given a new secret', async () => {

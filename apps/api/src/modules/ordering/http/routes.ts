@@ -4,6 +4,7 @@ import { recipeCard } from '../application/cards.ts'
 import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
 import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
+import { spendPerGuest } from '../application/export.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
 import { answerIdCheck } from '../application/id-check.ts'
@@ -50,7 +51,7 @@ import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
-import { noteUnsent } from '../application/unsent.ts'
+import { noteCounterUnsent, noteUnsent, takeOverUnsent, unsentByDevice } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
 export function orderingRoutes(implement: Implement): void {
@@ -64,6 +65,7 @@ export function orderingRoutes(implement: Implement): void {
     if (body.userId && body.userId !== ctx.actor.id) ctx.require('ordering.practice')
     return stopPractice(ctx, body.userId)
   })
+  implement(api.spendPerGuest, (ctx) => spendPerGuest(ctx))
   implement(api.board, (ctx) => board(ctx))
   implement(api.popularItems, (ctx) => popularItems(ctx))
   implement(api.openOrder, async (ctx, { body }) => orderView(ctx, await openFromScreen(ctx, body)))
@@ -171,6 +173,12 @@ export function orderingRoutes(implement: Implement): void {
     await noteUnsent(ctx, params.id, body)
     return { ok: true as const }
   })
+  implement(api.noteCounterUnsent, async (ctx, { body }) => {
+    await noteCounterUnsent(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.unsentByDevice, (ctx) => unsentByDevice(ctx))
+  implement(api.takeOverUnsent, (ctx, { body }) => takeOverUnsent(ctx, body))
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
   implement(api.idCheck, async (ctx, { params, body }) => {
     await answerIdCheck(ctx, params.id, body)

@@ -243,6 +243,21 @@ describe('sending to the kitchen', () => {
     expect((await ticketsOf(order.id))[0]).toMatchObject({ state: 'new' })
   })
 
+  it('offers the twenty tickets finished last to bring back, the newest first', async () => {
+    const numbers: number[] = []
+    for (let i = 0; i < 23; i++) {
+      const order = await waiter.call(orderingApi.openOrder, { body: { channel: 'takeaway' } })
+      await add(order.id, [item(menu.items.latte)])
+      const [ticket] = await ticketsOf(order.id)
+      const params = { id: ticket?.id ?? '' }
+      t.clock.advance({ seconds: 1 })
+      await kitchen.call(orderingApi.bumpTicket, { params, body: { from: 'new' } })
+      await kitchen.call(orderingApi.bumpTicket, { params, body: { from: 'preparing' } })
+      numbers.push(order.number)
+    }
+    expect((await board()).done.map((k) => k.orderNumber)).toEqual(numbers.toReversed().slice(0, 20))
+  })
+
   it('bumps once however many screens tap, reports ready, and can be recalled', async () => {
     const order = await open([tables.T1])
     await add(order.id, [item(menu.items.margherita), item(menu.items.latte)])

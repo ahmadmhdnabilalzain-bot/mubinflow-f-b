@@ -68,7 +68,7 @@ export function CallerFacts({ caller }: { caller: Caller }) {
       {bookings.length > 0 && (
         <ul className="grid gap-1.5" aria-label={t('bookings')}>
           {bookings.map((b) => (
-            <li key={b.reservationId}>
+            <li key={b.reservationId} className="grid gap-1">
               <button
                 type="button"
                 disabled={!can('reservations.view')}
@@ -84,6 +84,9 @@ export function CallerFacts({ caller }: { caller: Caller }) {
                   {b.status !== 'booked' && ` · ${t(`booking.${b.status}`)}`}
                 </span>
               </button>
+              {b.allergies.length > 0 && (
+                <Needs allergies={b.allergies.map((allergen) => ({ allergen, note: null }))} avoids={[]} />
+              )}
             </li>
           ))}
         </ul>

@@ -17,7 +17,8 @@ type Input = z.output<typeof ReceiptInput>
 export async function receive(
   ctx: Ctx,
   input: Input,
-  options: { checkTemperature: boolean } = { checkTemperature: true },
+  /** came: the day the goods arrived, when that is not today. */
+  options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
 ) {
   const supplier = await getSupplier(ctx, input.supplierId)
   /** The ingredient of each line of the order. */
@@ -107,7 +108,7 @@ export async function receive(
       reference: input.reference ?? null,
       photoFileId: input.photoFileId ?? null,
       note: input.note ?? null,
-      receivedOn: day,
+      receivedOn: options.came ?? day,
       valueFils,
       receivedByName: ctx.actor.name,
     })
@@ -157,7 +158,7 @@ export async function receive(
       supplierId: input.supplierId,
       supplierName: supplier.name,
       supplierNameAr: supplier.nameAr,
-      receivedOn: day,
+      receivedOn: options.came ?? day,
       valueFils,
       lines: accepted.map((l) => ({
         ingredientId: l.ingredientId,

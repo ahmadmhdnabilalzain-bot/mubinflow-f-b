@@ -32,6 +32,10 @@ export default function BookingRulesPage() {
   )
 }
 
+/** What a restaurant pastes into its own website. */
+const widgetOf = (url: string) =>
+  `<iframe src="${url}" title="Book a table" style="width:100%;max-width:480px;height:760px;border:0"></iframe>`
+
 const digits = (value: string) => value.replace(/\D/g, '')
 
 /** A whole number kept as a number; empty shows as empty. */
@@ -102,6 +106,29 @@ function Form({ start, url }: { start: BookingRules; url: string }) {
             >
               {t('rules.copy')}
             </Button>
+          </div>
+          <div className="grid gap-2">
+            <p className="font-medium">{t('rules.widget')}</p>
+            <p className="text-sm text-ink-soft">{t('rules.widget_hint')}</p>
+            <code
+              dir="ltr"
+              className="break-all rounded-control bg-sunken px-3 py-2 text-sm"
+              data-testid="widget"
+            >
+              {widgetOf(url)}
+            </code>
+            <div>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Copy className="size-4" aria-hidden />}
+                onClick={() =>
+                  navigator.clipboard?.writeText(widgetOf(url)).then(() => toast('done', t('rules.copied')))
+                }
+              >
+                {t('rules.widget_copy')}
+              </Button>
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <NumberField
