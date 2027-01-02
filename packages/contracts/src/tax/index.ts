@@ -460,6 +460,7 @@ export type IntercompanyState = z.infer<typeof IntercompanyState>
 export const FeeStatement = z.object({
   month: z.string(),
   branchName: z.string(),
+  branchNameAr: z.string().nullable(),
   emirate: z.string(),
   /** Which rule the fee comes from, for the authority's name. */
   ruleKey: z.string().nullable(),

@@ -12,7 +12,10 @@ export default function HomePage() {
     <>
       <PageHeader
         title={t('home.title', { name: me.user.name })}
-        intro={t('home.intro', { company: me.company.name, branch: localName(branch) })}
+        intro={t('home.intro', {
+          company: localName({ name: me.company.name, nameAr: me.company.legalNameAr }),
+          branch: localName(branch),
+        })}
       />
       {me.twoStep === 'suggested' && (
         <p

@@ -1,4 +1,5 @@
 import type { InsightColumn, InsightRow } from '@mubinflow/contracts'
+import { useReasonName } from '@/entities/order'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 
@@ -11,6 +12,7 @@ export function useReportText() {
   const t = useT('insights')
   const format = useFormat()
   const localName = useLocalName()
+  const reasonName = useReasonName()
 
   const title = (key: string) => t(`col.${key}`)
   const code = (value: string) => t(`code.${value}`)
@@ -29,6 +31,7 @@ export function useReportText() {
     if (value === null || value === '') return '–'
     if (typeof value === 'string') {
       if (column.key === 'made' || column.key === 'after_bill') return code(value)
+      if (column.key === 'reason') return reasonName(value)
       return column.kind === 'time' ? format.dateTime(value) : value
     }
     if (column.kind === 'money') return format.amount(value)
