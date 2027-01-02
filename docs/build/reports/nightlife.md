@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. Code and proof are at merge commit `253028a`, which includes `claude/stage-2` up to `0426882`. This report is the commit after it.
+`claude/nightlife`. All proof below was run on the last merge of `claude/stage-2` (up to `01e52dd`, which brought only `docs/HANDOVER.md`). The commit after that merge changes only this report.
 
 ## 2. What a user can now do
 
@@ -12,15 +12,15 @@
 - **Floor:** book and seat VIP tables with a live "remaining" meter (also on the order screen), charge or waive the shortfall, shisha sessions with coal rounds and the permit's seat limit, cloakroom tickets, lost property, kept bottles with expiry.
 - All of it works at a venue without internet.
 
-## 3. Proof (on `253028a`)
+## 3. Proof
 
 ```
-pnpm lint        Checked 1026 files in 524ms. No fixes applied.
+pnpm lint        Checked 1026 files in 610ms. No fixes applied.
 pnpm typecheck   tsc -p packages/core && ... && tsc -p .          (no errors)
 pnpm db:types    no diff (git status clean)
 npx vitest run   Test Files  88 passed (88)   Tests  829 passed (829)
-pnpm build       ✓ built in 825ms
-pnpm e2e         81 passed (5.2m)
+pnpm build       ✓ built in 863ms
+pnpm e2e         81 passed (5.3m)
 ```
 
 Nightlife's own: `modules/nightlife/*.test.ts` (rules, use cases, two servers), `test/night-to-books.test.ts` (a night to the trial balance), `e2e/nightlife.spec.ts` (one journey, and both languages on desktop and phone with the accessibility check). Screens were looked at with `pnpm shots` on the seeded demo.
