@@ -24,7 +24,13 @@ export { taxChoices } from './application/choices.ts'
 /** The only file other modules may import from tax. */
 export { issueCreditNote } from './application/credit-note.ts'
 export { salesByDay } from './application/daily-sales.ts'
-export { creditNoteReceipt, getInvoice, markPrinted, receiptDocument } from './application/documents.ts'
+export {
+  creditNoteReceipt,
+  getInvoice,
+  markPrinted,
+  receiptDocument,
+  refundsOfInvoices,
+} from './application/documents.ts'
 export { incomingEInvoices, markIncomingUsed } from './application/einvoicing.ts'
 export { type DocumentFilter, documentsFor, type TaxDocuments } from './application/export.ts'
 export { feeProfile } from './application/fee-profile.ts'
