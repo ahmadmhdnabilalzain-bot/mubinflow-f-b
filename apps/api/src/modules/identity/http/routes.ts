@@ -1,6 +1,12 @@
 import { identityApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { listAudit, listNotifications, readNotifications } from '../application/activity.ts'
+import {
+  answerApproval,
+  approvalRequests,
+  approvalStatus,
+  askApproval,
+} from '../application/approval-requests.ts'
 import { createBranch, saveBrand, updateBranch, updateCompany } from '../application/branches.ts'
 import { addCard, cardLogin, listCards, removeCard } from '../application/cards.ts'
 import {
@@ -82,6 +88,13 @@ export function identityRoutes(implement: Implement): void {
   implement(identityApi.addCard, (ctx, { params, body }) => addCard(ctx, params.id, body))
   implement(identityApi.removeCard, (ctx, { params }) => removeCard(ctx, params.id))
   implement(identityApi.approve, (ctx, { body }) => approve(ctx, body))
+  implement(identityApi.askApproval, (ctx, { body }) => askApproval(ctx, body))
+  implement(identityApi.approvalRequests, (ctx) => approvalRequests(ctx))
+  implement(identityApi.answerApproval, async (ctx, { params, body }) => {
+    await answerApproval(ctx, params.id, body.yes)
+    return { ok: true as const }
+  })
+  implement(identityApi.approvalStatus, (ctx, { params }) => approvalStatus(ctx, params.id))
 
   implement(identityApi.listAudit, (ctx, { query }) => listAudit(ctx, query))
   implement(identityApi.listNotifications, (ctx, { query }) => listNotifications(ctx, query))

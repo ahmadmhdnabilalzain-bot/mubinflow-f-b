@@ -151,6 +151,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'An e-invoice was refused',
     ar: 'رُفضت فاتورة إلكترونية',
   },
+  'identity.approval_wanted': {
+    permission: null,
+    en: 'Somebody asks for your approval',
+    ar: 'أحدهم يطلب موافقتك',
+  },
   'payments.deposit_unconfirmed': {
     permission: 'payments.shifts',
     en: 'A bank deposit without its slip',

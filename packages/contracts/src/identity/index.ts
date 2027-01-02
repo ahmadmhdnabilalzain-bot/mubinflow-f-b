@@ -264,6 +264,21 @@ export const BrandInput = z.object({
 })
 export type BrandInput = z.infer<typeof BrandInput>
 
+export const ApprovalAsked = z.object({
+  id: Id,
+  permission: z.string(),
+  requestedBy: z.string(),
+  expiresAt: IsoDateTime,
+})
+export type ApprovalAsked = z.infer<typeof ApprovalAsked>
+export const ApprovalStatus = z.object({
+  state: z.enum(['waiting', 'approved', 'refused', 'lapsed']),
+  approverName: z.string().nullable(),
+  /** Only in the first answer after a yes. */
+  approvalToken: z.string().nullable(),
+})
+export type ApprovalStatus = z.infer<typeof ApprovalStatus>
+
 export const identityApi = {
   signUp: endpoint({
     method: 'POST',
@@ -434,6 +449,39 @@ export const identityApi = {
     secret: true,
     body: z.object({ pin: Pin, permission: PermissionKey, branchId: Id.nullish() }),
     response: z.object({ approvalToken: z.string(), approverName: z.string() }),
+  }),
+
+  askApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests',
+    summary: 'Ask a manager to approve from their own phone',
+    access: 'session',
+    body: z.object({ permission: PermissionKey, branchId: Id.nullish() }),
+    response: z.object({ id: Id }),
+  }),
+  approvalRequests: endpoint({
+    method: 'GET',
+    path: '/identity/approval-requests',
+    summary: 'Approvals waiting for this person',
+    access: 'session',
+    response: z.array(ApprovalAsked),
+  }),
+  answerApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests/:id/answer',
+    summary: 'Say yes or no to an approval',
+    access: 'session',
+    params: IdParams,
+    body: z.object({ yes: z.boolean() }),
+    response: Ok,
+  }),
+  approvalStatus: endpoint({
+    method: 'GET',
+    path: '/identity/approval-requests/:id',
+    summary: 'Whether a manager has answered, for the one who asked',
+    access: 'session',
+    params: IdParams,
+    response: ApprovalStatus,
   }),
 
   legalEntities: endpoint({

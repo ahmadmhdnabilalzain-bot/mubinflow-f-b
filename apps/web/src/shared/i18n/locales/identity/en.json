@@ -141,6 +141,8 @@
   "activity.what": "What",
   "activity.approved": "Approved by {name}",
   "activity.empty": "Nothing recorded yet",
+  "audit.refused_by_phone": "Refused from a phone",
+  "audit.approved_by_phone": "Approved from a phone",
   "audit.company_created": "Created the company",
   "audit.company_updated": "Changed company details",
   "audit.branch_created": "Added a branch",
@@ -159,6 +161,7 @@
   "account.two_step_scan": "Scan this with an authenticator app, then type the code it shows.",
   "account.two_step_key": "Or type this key",
   "account.two_step_done": "Two-step sign-in is on",
+  "errors.approval_lapsed": "This was answered already or is too old.",
   "errors.wrong_login": "The email or password is not right.",
   "errors.wrong_code": "This code is not right or has expired.",
   "errors.wrong_pin": "Wrong PIN.",
@@ -199,6 +202,7 @@
   "account.codes_keep": "Print these now and keep them safe. They are not shown again.",
   "people.two_step_on": "Two-step sign-in is on.",
   "people.two_step_reset": "Turn it off (lost phone)",
+  "notice.approval_wanted": "{name} asks for your approval",
   "notice.password_was_reset": "{name}'s password was changed through recovery.",
   "audit.password_reset_asked": "Asked for a password link",
   "audit.password_reset": "Password changed through recovery",
@@ -247,5 +251,10 @@
   "audit.card_removed": "Took a sign-in card away",
   "devices.restart": "Restart screen",
   "devices.restarted": "The screen was told to load again.",
-  "audit.screen_restarted": "Restarted a screen"
+  "audit.screen_restarted": "Restarted a screen",
+  "approvals.no": "Refuse",
+  "approvals.yes": "Approve",
+  "approvals.asks": "{name} asks to: {what}",
+  "approvals.none": "Nothing is waiting for you",
+  "approvals.title": "Approvals"
 }
