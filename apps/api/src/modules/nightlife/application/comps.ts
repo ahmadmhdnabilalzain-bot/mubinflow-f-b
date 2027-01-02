@@ -7,28 +7,33 @@ import { addDiscount, orderView } from '../../ordering/index.ts'
 import { ownDiscountFils } from './follow.ts'
 import { readSettings, tradingDay } from './shared.ts'
 
-const mine = async (ctx: Ctx, day: string) =>
+const ofPerson = async (ctx: Ctx, day: string, userId: string | null) =>
   ctx.tx
     .selectFrom('nightlife.comp')
     .select(['kind', 'valueFils'])
     .where('branchId', '=', ctx.branch)
     .where('businessDate', '=', day)
-    .where('userId', '=', ctx.actor.id)
+    .where('userId', userId === null ? 'is' : '=', userId)
     .execute()
+
+/** Money given away in one person's name: their comps, and the drinks their tokens were used for. */
+const givenFils = (rows: Awaited<ReturnType<typeof ofPerson>>) =>
+  rows.reduce((sum, r) => sum + Number(r.valueFils ?? 0), 0)
 
 export async function compLeft(ctx: Ctx): Promise<CompLeft> {
   const settings = await readSettings(ctx)
-  const rows = await mine(ctx, await tradingDay(ctx))
+  const rows = await ofPerson(ctx, await tradingDay(ctx), ctx.actor.id)
   return {
     limitFils: settings.compLimitFils,
-    usedFils: rows.filter((r) => r.kind === 'comp').reduce((s, r) => s + r.valueFils, 0),
+    usedFils: givenFils(rows),
     tokenLimit: settings.tokenLimit,
     tokensUsed: rows.filter((r) => r.kind === 'token').length,
   }
 }
 
 /** Holds one person's limit while it is checked and used. */
-const lockLimit = (ctx: Ctx, day: string) => ctx.lock(`nightlife.comp:${ctx.actor.id}:${day}`)
+const lockLimit = (ctx: Ctx, day: string, userId: string | null = ctx.actor.id) =>
+  ctx.lock(`nightlife.comp:${userId}:${day}`)
 
 async function lineOn(ctx: Ctx, orderId: string, lineId: string) {
   const view = await orderView(ctx, orderId)
@@ -141,6 +146,16 @@ export async function redeemToken(ctx: Ctx, input: { orderId: string; lineId: st
   const { tokenMaxFils, packageItemIds } = await readSettings(ctx)
   if (line.valueFils > tokenMaxFils || (line.menuItemId && packageItemIds.includes(line.menuItemId))) {
     throw conflict('token_too_dear', 'This costs more than a drink token covers')
+  }
+  // A token spends its maker's limit, as a comp of theirs would.
+  const day = await tradingDay(ctx)
+  await lockLimit(ctx, day, token.userId)
+  const { compLimitFils } = await readSettings(ctx)
+  const leftFils = compLimitFils - givenFils(await ofPerson(ctx, day, token.userId))
+  if (line.valueFils > leftFils) {
+    throw conflict('comp_limit', 'This is more than what you may give away tonight', {
+      leftFils: Math.max(0, leftFils),
+    })
   }
   await free(ctx, input.orderId, input.lineId, `Drink token ${token.tokenCode}`)
   await ctx.tx

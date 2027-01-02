@@ -874,8 +874,10 @@ describe('comps and tokens', () => {
     await expect(comp(0)).rejects.toMatchObject({ code: 'already_free' })
     expect(await manager.call(nightlifeApi.compLeft)).toMatchObject({ usedFils: 11_000, limitFils: 12_000 })
 
-    const { codes } = await manager.call(nightlifeApi.issueTokens, { body: { count: 3 } })
-    await expect(manager.call(nightlifeApi.issueTokens, { body: { count: 1 } })).rejects.toMatchObject({
+    // A token spends its maker's money limit, so another manager, with theirs untouched, makes these.
+    const maker = await t.person(c.company, 'manager', { branchId: c.company.branchId })
+    const { codes } = await maker.call(nightlifeApi.issueTokens, { body: { count: 3 } })
+    await expect(maker.call(nightlifeApi.issueTokens, { body: { count: 1 } })).rejects.toMatchObject({
       code: 'token_limit',
     })
     const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
@@ -962,6 +964,35 @@ describe('what a token and a cover are good for', () => {
     await expect(use(0)).rejects.toMatchObject({ code: 'token_too_dear' })
     await expect(use(1)).rejects.toMatchObject({ code: 'token_one_drink' })
     await use(2)
+  })
+
+  it('holds a token to the money limit of the manager who made it, like a comp', async () => {
+    const c = await club()
+    await openNight(c)
+    await setUpNights(c.company, c.menu.items, { compLimitFils: 8_000, tokenLimit: 5 })
+    const manager = await t.person(c.company, 'manager', { branchId: c.company.branchId })
+    const { orderId, id } = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Friends' } })
+    await idChecked(c.owner, orderId)
+    for (let i = 0; i < 2; i++) {
+      await c.owner.call(nightlifeApi.addDrink, { params: { id }, body: { menuItemId: c.menu.items.mojito } })
+    }
+    const lines = (await c.owner.call(orderingApi.order, { params: { id: orderId } })).lines
+    const { codes } = await manager.call(nightlifeApi.issueTokens, { body: { count: 1 } })
+    await manager.call(nightlifeApi.giveComp, {
+      body: { orderId, lineId: lines[0]?.id as string, note: 'Birthday' },
+    })
+    // 55.00 of 80.00 is gone: the token cannot give another 55.00 away in the manager's name.
+    await expect(
+      c.owner.call(nightlifeApi.redeemToken, {
+        body: { orderId, lineId: lines[1]?.id as string, code: codes[0] as string },
+      }),
+    ).rejects.toMatchObject({ code: 'comp_limit' })
+    await setUpNights(c.company, c.menu.items, { compLimitFils: 12_000, tokenLimit: 5 })
+    await c.owner.call(nightlifeApi.redeemToken, {
+      body: { orderId, lineId: lines[1]?.id as string, code: codes[0] as string },
+    })
+    // What the token gave away counts as the manager's.
+    expect(await manager.call(nightlifeApi.compLeft)).toMatchObject({ usedFils: 11_000 })
   })
 
   it('asks for a wristband where the cover carries drink credit, so the credit is not lost', async () => {
