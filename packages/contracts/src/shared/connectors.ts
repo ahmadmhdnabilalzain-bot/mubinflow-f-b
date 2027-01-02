@@ -27,6 +27,8 @@ export const ConnectorInfo = z.object({
   confirmed: z.boolean(),
   /** Something to know before choosing it. */
   note: Words.optional(),
+  /** The company gives its interface only to its partners, or publishes none: there is nothing to fill in. */
+  partnerOnly: z.boolean().optional(),
 })
 export type ConnectorInfo = z.infer<typeof ConnectorInfo>
 

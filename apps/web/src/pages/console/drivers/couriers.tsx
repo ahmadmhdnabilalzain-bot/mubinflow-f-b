@@ -2,8 +2,9 @@ import { type CourierAccount, type CourierInvoiceResult, channelsApi } from '@mu
 import { localDate, newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { ConnectorFields } from '@/features/connectors/connector-fields'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
   Button,
@@ -15,6 +16,7 @@ import {
   ImportDialog,
   PrintButton,
   QueryView,
+  SelectField,
   Table,
   TextField,
   useErrorText,
@@ -72,7 +74,9 @@ function CourierCard({ courier, onEdit }: { courier: CourierAccount; onEdit: () 
       <div className="grid gap-2">
         <h2 className="text-lg font-semibold">{courier.name}</h2>
         <p className="text-sm text-ink-soft">
-          {t(courier.usable ? 'courier.practice' : 'courier.practice_off')}
+          {courier.provider === 'practice'
+            ? t(courier.usable ? 'courier.practice' : 'courier.practice_off')
+            : t(courier.usable ? 'courier.connected' : 'courier.not_here')}
           {courier.auto && ` · ${t('courier.auto_on')}`}
           {!courier.active && ` · ${t('courier.stopped')}`}
         </p>
@@ -157,7 +161,12 @@ function CourierDialog({ courier, onClose }: { courier: CourierAccount | null; o
   const t = useT('channels')
   const toast = useToast()
   const errorText = useErrorText('channels')
+  const { lang } = useI18n()
+  const companies = useApi(channelsApi.courierCompanies)
   const [id] = useState(() => courier?.id ?? newId())
+  const [provider, setProvider] = useState(courier?.provider ?? 'quiqup')
+  const [fields, setFields] = useState(courier?.values ?? {})
+  const company = companies.data?.find((c) => c.id === provider)
   const [name, setName] = useState(courier?.name ?? '')
   const [auto, setAuto] = useState(courier?.auto ?? false)
   const [active, setActive] = useState(courier?.active ?? true)
@@ -171,10 +180,10 @@ function CourierDialog({ courier, onClose }: { courier: CourierAccount | null; o
       footer={
         <Button
           busy={save.isPending}
-          disabled={!name.trim()}
+          disabled={!name.trim() || Boolean(company?.partnerOnly)}
           onClick={() =>
             save.mutate(
-              { params: { id }, body: { name: name.trim(), provider: 'practice', auto, active } },
+              { params: { id }, body: { name: name.trim(), provider, fields, auto, active } },
               { onError: (e) => toast('error', errorText(e)) },
             )
           }
@@ -184,8 +193,31 @@ function CourierDialog({ courier, onClose }: { courier: CourierAccount | null; o
       }
     >
       <div className="grid gap-3">
-        <p className="text-sm text-ink-soft">{t('courier.only_practice')}</p>
+        <SelectField
+          label={t('courier.through')}
+          value={provider}
+          onChange={(e) => {
+            setProvider(e.target.value)
+            setFields(e.target.value === courier?.provider ? courier.values : {})
+          }}
+          options={[
+            ...(companies.data ?? []).map((c) => ({ value: c.id, label: c.name[lang] })),
+            { value: 'practice', label: t('courier.practice_company') },
+          ]}
+        />
         <TextField label={t('courier.name')} value={name} onChange={(e) => setName(e.target.value)} />
+        {company?.partnerOnly ? (
+          <p className="text-sm text-ink-soft">{company.note?.[lang]}</p>
+        ) : (
+          company && (
+            <ConnectorFields
+              company={company}
+              values={fields}
+              saved={provider === courier?.provider ? courier.saved : []}
+              onChange={setFields}
+            />
+          )
+        )}
         <CheckboxField label={t('courier.auto')} checked={auto} onChange={setAuto} />
         <CheckboxField label={t('courier.active')} checked={active} onChange={setActive} />
       </div>

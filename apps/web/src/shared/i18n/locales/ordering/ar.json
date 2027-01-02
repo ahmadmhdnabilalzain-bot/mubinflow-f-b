@@ -382,6 +382,8 @@
   "audit.station_saved": "حفظ محطة مطبخ",
   "audit.reason_saved": "حفظ سبباً",
   "audit.settings_saved": "غيّر قواعد الطلبات",
+  "notice.guest_allergy_served": "الطلب رقم {number}: لدى ضيف حساسية من طعام قُدّم بالفعل: {dishes}. توجّه إليه الآن.",
+  "notice.guest_allergy": "الطلب رقم {number}: أبلغ الضيف الآن عن حساسية. افتح الطلب وتأكد معه.",
   "notice.guest_order": "طلب رقم {number} من هاتف الضيف بانتظارك",
   "errors.allergy": "يحتوي هذا على ما يتحسس منه الضيف.",
   "errors.already_paid": "تم استلام مبلغ لهذا الطلب.",

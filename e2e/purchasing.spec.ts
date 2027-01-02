@@ -1,4 +1,4 @@
-import { purchasingApi, stockApi } from '@mubinflow/contracts'
+import { identityApi, purchasingApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { sentOrderLink } from './support/order-link.ts'
 
@@ -611,3 +611,48 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a cook receives an ordered delivery on a phone and sees no price', async ({ page, browser }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [{ ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, packs: 2_000, priceFils: 18_000 }],
+    },
+  })
+  const email = `cook-${crypto.randomUUID().slice(-12)}@example.com`
+  await api(page.request, identityApi.createUser, {
+    body: {
+      name: 'Cook',
+      email,
+      password: 'correct horse battery',
+      roles: [{ branchId: null, builtinRole: 'kitchen', roleId: null }],
+    },
+  })
+
+  const theirs = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await api(theirs.request, identityApi.login, { body: { email, password: 'correct horse battery' } })
+  await theirs.goto('/purchasing/receive')
+  await theirs.getByRole('button', { name: /Order 1/ }).click()
+  await theirs.getByLabel('Temperature (°C)').fill('3')
+  await theirs.getByLabel('Expiry date').fill('2030-01-05')
+  await expect(theirs.getByLabel('Price of one pack')).toHaveCount(0)
+  await expectGoodPage(theirs)
+  await theirs.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(theirs.getByText('Earlier deliveries')).toBeVisible()
+  await expect(theirs.getByText(/360\.00|180\.00/)).toHaveCount(0)
+  await useArabic(theirs)
+  await expectGoodPage(theirs)
+  const [kept] = await api(page.request, purchasingApi.receipts, { branchId })
+  expect(kept?.valueFils).toBe(36_000)
+  await theirs.context().close()
+})

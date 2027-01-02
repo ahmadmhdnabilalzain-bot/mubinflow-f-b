@@ -887,3 +887,53 @@ describe('free goods, consignment and rebates', () => {
     expect(await owner.call(api.rebates)).toMatchObject([{ receivedFils: 2_000, owedFils: 3_000 }])
   })
 })
+
+describe('a cook receives a delivery', () => {
+  it('sees what was ordered without any price, and the delivery is valued as ordered', async () => {
+    const order = await company.owner.call(api.createOrder, {
+      body: { supplierId: supplier, lines: [line()] },
+    })
+    const cook = await t.person(company, 'kitchen')
+    const seen = await cook.call(api.receiving)
+    expect(seen.prices).toBe(false)
+    expect(seen.suppliers.map((s) => s.name)).toEqual(['Emirates Poultry'])
+    expect(seen.ingredients.map((i) => i.name)).toContain('Chicken')
+    const [waiting] = seen.orders
+    expect(waiting?.lines.map((l) => l.priceFils)).toEqual([null])
+    expect(JSON.stringify(seen)).not.toMatch(/18000|36000/)
+
+    const done = await cook.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        orderId: order.id,
+        // Whatever the cook's screen sends as a price is not taken.
+        lines: [received({ orderLineId: waiting?.lines[0]?.id, priceFils: 1 })],
+      },
+    })
+    expect(done.valueFils).toBeNull()
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept).toMatchObject({ valueFils: 36_000, lines: [{ priceFils: 18_000 }] })
+    const [earlier] = (await cook.call(api.receiving)).receipts
+    expect(earlier?.valueFils).toBeNull()
+    expect((await company.owner.call(api.receiving)).receipts[0]?.valueFils).toBe(36_000)
+  })
+
+  it('values goods that came without an order at the supplier’s price', async () => {
+    await company.owner.call(api.savePrice, {
+      params: { id: supplier },
+      body: { ingredientId: chicken, ...box },
+    })
+    const cook = await t.person(company, 'kitchen')
+    const { priceFils: _, ...unpriced } = received()
+    await cook.call(api.receive, { body: { supplierId: supplier, lines: [unpriced] } })
+    const [kept] = await company.owner.call(api.receipts)
+    expect(kept).toMatchObject({ valueFils: 36_000 })
+  })
+
+  it('still needs a price from somebody who sees prices', async () => {
+    const { priceFils: _, ...unpriced } = received()
+    await expect(
+      company.owner.call(api.receive, { body: { supplierId: supplier, lines: [unpriced] } }),
+    ).rejects.toMatchObject({ code: 'price_needed' })
+  })
+})

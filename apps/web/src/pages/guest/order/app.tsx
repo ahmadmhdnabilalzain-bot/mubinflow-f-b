@@ -26,6 +26,7 @@ import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
 import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
+import { ToldAllergies } from './told-allergies.tsx'
 import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
 import { Usual } from './usual.tsx'
@@ -412,7 +413,8 @@ function Visit({
         />
       )}
       {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
-      {canOrder && <MyAllergies mine={mine} onChange={setMine} />}
+      {(canOrder || state.order) && <MyAllergies mine={mine} onChange={setMine} />}
+      <ToldAllergies mine={mine} orderNumber={state.order?.orderNumber ?? null} online={online} />
 
       {canOrder && tab === 'menu' && state.known && (
         <Usual
