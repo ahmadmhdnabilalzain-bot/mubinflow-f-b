@@ -1,4 +1,4 @@
-import { type EventHandler, on } from '../../../platform/module.ts'
+import { type EventHandler, on, onArrival } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
@@ -6,6 +6,7 @@ import { noteAheadPaid, refundAhead } from './ahead.ts'
 import { getRow, settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
+import { WITHOUT_THE_PERSON } from './forgotten.ts'
 import { offerFreed } from './wanted.ts'
 
 /** Parties sit down before their order is opened, or shortly after. A later party is not touched by an old order. */
@@ -30,8 +31,7 @@ export const listeners: EventHandler[] = [
     await settleDeposit(ctx, payment.referenceId)
   }),
   // A booking cancelled in the cloud for a branch with its own server: that server holds the money.
-  on('sync.rows_arrived', 'reservations.settle_arrived_deposits', async (ctx, event) => {
-    if (event.table !== 'reservations.reservation') return
+  onArrival(['reservations.reservation'], 'reservations.settle_arrived_deposits', async (ctx, event) => {
     const over = await ctx.tx
       .selectFrom('reservations.reservation')
       .select(['id', 'branchId'])
@@ -40,8 +40,7 @@ export const listeners: EventHandler[] = [
       .execute()
     for (const { id, branchId } of over) await settleDeposit(ctx.inBranch(branchId), id)
   }),
-  on('sync.rows_arrived', 'reservations.settle_arrivals', async (ctx, event) => {
-    if (event.table !== 'reservations.reservation') return
+  onArrival(['reservations.reservation'], 'reservations.settle_arrivals', async (ctx, event) => {
     const arrived = await ctx.tx
       .selectFrom('reservations.reservation')
       .select(['id', 'branchId'])
@@ -58,8 +57,7 @@ export const listeners: EventHandler[] = [
   }),
 
   // Written on the other server after the party sat down here: their order has to hear of it.
-  on('sync.rows_arrived', 'reservations.pass_on_notes', async (ctx, event) => {
-    if (event.table !== 'reservations.reservation') return
+  onArrival(['reservations.reservation'], 'reservations.pass_on_notes', async (ctx, event) => {
     const here = await ctx.tx
       .selectFrom('reservations.reservation')
       .selectAll()
@@ -195,16 +193,7 @@ export const listeners: EventHandler[] = [
   on('guests.erased', 'reservations.guest_erased', async (ctx, event) => {
     await ctx.tx
       .updateTable('reservations.reservation')
-      .set({
-        guestId: null,
-        name: '—',
-        phone: null,
-        email: null,
-        venueNote: null,
-        notes: null,
-        allergies: [],
-        marketingConsent: false,
-      })
+      .set(WITHOUT_THE_PERSON)
       .where('guestId', '=', event.guestId)
       .execute()
   }),

@@ -267,3 +267,63 @@ test('the owner says one sentence, sees who and what, and approves', async ({ pa
   await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Sara' })).toBeVisible()
   await expectGoodPage(page)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a member brings a friend, who is told what they get (${lang})`, async ({ page, browser }) => {
+    await signUp(page)
+    await page.goto('/guests/loyalty')
+    await page.getByLabel('To the member').fill('20')
+    await page.getByLabel('To the friend').fill('15')
+    await page.getByLabel('Smallest first bill that counts').fill('50')
+    await page.getByRole('button', { name: 'Save' }).first().click()
+    await expect(page.getByText('Saved').first()).toBeVisible()
+    await expectGoodPage(page)
+    const [link] = await api(page.request, guestsApi.joinLinks)
+    const words =
+      lang === 'en'
+        ? {
+            name: 'Your name',
+            phone: 'Mobile number',
+            submit: 'Get my number',
+            code: 'Six-digit code',
+            confirm: 'Confirm',
+            title: 'Bring a friend',
+            invited: /A friend invited you/,
+          }
+        : {
+            name: 'اسمك',
+            phone: 'رقم الجوال',
+            submit: 'احصل على رقمي',
+            code: 'الرمز المكوّن من ستة أرقام',
+            confirm: 'تأكيد',
+            title: 'ادعُ صديقاً',
+            invited: /دعاك صديق/,
+          }
+    const signUpAt = async (url: string, name: string, number: string) => {
+      const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+      if (lang === 'ar') await useArabic(phone)
+      await phone.goto(url)
+      await phone.getByLabel(words.name).fill(name)
+      await phone.getByLabel(words.phone).fill(number)
+      const answered = phone.waitForResponse(
+        (r) => r.url().includes('/guest/join/') && r.request().method() === 'POST',
+      )
+      await phone.getByRole('button', { name: words.submit }).click()
+      const { testCode } = await (await answered).json()
+      await phone.getByLabel(words.code).fill(testCode)
+      await phone.getByRole('button', { name: words.confirm }).click()
+      await expect(phone.getByRole('heading', { name: words.title })).toBeVisible()
+      return phone
+    }
+    const member = await signUpAt(`/join/${link?.code}`, 'Noor', '0501234567')
+    const url = (await member.getByTestId('friend-link').innerText()).trim()
+    await expectGoodPage(member)
+    await member.screenshot({ path: `.data/shots/friend-member-${lang}.png`, fullPage: true })
+    const friend = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+    if (lang === 'ar') await useArabic(friend)
+    await friend.goto(url)
+    await expect(friend.getByText(words.invited)).toBeVisible()
+    await expectGoodPage(friend)
+    await friend.screenshot({ path: `.data/shots/friend-invited-${lang}.png`, fullPage: true })
+  })
+}

@@ -582,5 +582,6 @@
   "audit.unit_place_saved": "Said which storage place a fridge or freezer is",
   "log.already": "This was already recorded, as you sent it the first time:",
   "recipes.example": "Example prices",
-  "recipes.example_note": "Costs marked “Example prices” use typical purchase prices, not yours. Your first supplier bill for an ingredient replaces its example."
+  "recipes.example_note": "Costs marked “Example prices” use typical purchase prices, not yours. Your first supplier bill for an ingredient replaces its example.",
+  "errors.saved_lately": "This looks saved already."
 }

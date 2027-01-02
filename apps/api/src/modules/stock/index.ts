@@ -1,4 +1,4 @@
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import { useRecipeMarks } from '../../platform/recipe-marks.ts'
 import { alertColdRisk } from './application/cold.ts'
 import { askOwner, moveJoinedStock } from './application/decisions.ts'
@@ -69,11 +69,11 @@ export const stockModule: AppModule = {
     // A new thing delivered may be what a dish is sold as.
     on('purchasing.goods_received', 'stock.sold_as_bought', (ctx) => linkSoldAsBought(ctx)),
     // Stock that reached this server from another one changes its menu too.
-    on('sync.rows_arrived', 'stock.portions_after_sync', async (ctx, event) => {
-      if (['stock.movement', 'stock.recipe_version', 'platform.setting'].includes(event.table)) {
-        await levelsChanged(ctx, [])
-      }
-    }),
+    onArrival(
+      ['stock.movement', 'stock.recipe_version', 'platform.setting'],
+      'stock.portions_after_sync',
+      (ctx) => levelsChanged(ctx, []),
+    ),
     on('ordering.lines_sent', 'stock.deduct_on_send', (ctx, event) => onLinesSent(ctx, event)),
     on('ordering.line_voided', 'stock.return_on_void', (ctx, event, { id }) => onLineVoided(ctx, event, id)),
     on('purchasing.goods_received', 'stock.take_in_delivery', (ctx, event) => onGoodsReceived(ctx, event)),
@@ -90,15 +90,19 @@ export const stockModule: AppModule = {
       onBatchBlocked(ctx, event, 'released'),
     ),
     on('compliance.batch_disposed', 'stock.take_out_recalled', (ctx, event) => onBatchDisposed(ctx, event)),
-    on('sync.rows_arrived', 'stock.average_prices', (ctx, event) => onPricesArrived(ctx, event)),
-    on('sync.rows_arrived', 'stock.settle_transfers', (ctx, event) => onTransfersArrived(ctx, event)),
-    on('sync.rows_arrived', 'stock.settle_joined', async (ctx, event) => {
+    onArrival(['stock.price', 'stock.price_correction'], 'stock.average_prices', (ctx, event) =>
+      onPricesArrived(ctx, event),
+    ),
+    onArrival(
+      ['stock.transfer', 'stock.transfer_line', 'stock.transfer_refusal'],
+      'stock.settle_transfers',
+      (ctx, event) => onTransfersArrived(ctx, event),
+    ),
+    onArrival(['stock.ingredient'], 'stock.settle_joined', (ctx) =>
       // A venue learns that two ingredients became one, and moves what it counted under the old name.
-      if (event.table === 'stock.ingredient') await moveJoinedStock(ctx)
-    }),
-    on('sync.rows_arrived', 'stock.ask_owner', async (ctx, event) => {
-      if (event.table === 'stock.ingredient' || event.table === 'stock.recipe_version') await askOwner(ctx)
-    }),
+      moveJoinedStock(ctx),
+    ),
+    onArrival(['stock.ingredient', 'stock.recipe_version'], 'stock.ask_owner', (ctx) => askOwner(ctx)),
   ],
   // Each branch on its own, so a venue warns its kitchen also when the line is down.
   schedules: [

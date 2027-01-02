@@ -3,6 +3,16 @@ import { network, type Standin, type StandinAnswer, type StandinRequest } from '
 const values = { secretKey: 'bmktc3RhbmRpbjprZXk=', outletRef: 'outlet-standin' }
 const HOST = 'https://api-gateway.sandbox.ngenius-payments.com'
 const TOKEN = 'standin-access-token'
+const PAYMENT_TYPE = 'application/vnd.ni-payment.v2+json'
+
+interface Money {
+  value?: unknown
+  currencyCode?: string
+}
+
+/** Whole fils: Network's plugins send minor units. assumed: nothing but AED, and more than nothing. */
+const isMoney = (money: Money | undefined): money is { value: number; currencyCode: 'AED' } =>
+  money?.currencyCode === 'AED' && Number.isInteger(money.value) && (money.value as number) > 0
 
 interface Order {
   reference: string
@@ -49,14 +59,31 @@ const standin: Standin = {
     }
     const handle = ({ method, url, headers, body }: StandinRequest): StandinAnswer => {
       if (url.pathname === '/identity/auth/access-token') {
+        // The media types of Network's library. assumed: another one is answered 415.
+        if (headers['content-type'] !== 'application/vnd.ni-identity.v1+json') {
+          return { status: 415, body: {} }
+        }
         return headers.authorization === `Basic ${values.secretKey}`
           ? { body: { access_token: TOKEN, expires_in: 300 } }
           : { status: 401, body: { errors: [{ message: 'Bad credentials' }] } }
       }
       if (headers.authorization !== `Bearer ${TOKEN}`) return { status: 401, body: {} }
+      if (
+        method === 'POST' &&
+        (headers['content-type'] !== PAYMENT_TYPE || headers.accept !== PAYMENT_TYPE)
+      ) {
+        return { status: 415, body: {} }
+      }
       if (method === 'POST' && url.pathname === base) {
-        const input = JSON.parse(body) as { action: string; amount: { value: number; currencyCode: string } }
-        if (input.action !== 'SALE' || !Number.isInteger(input.amount.value)) return { status: 422, body: {} }
+        const input = JSON.parse(body) as {
+          action: string
+          amount?: Money
+          merchantOrderReference?: string
+        }
+        // merchantOrderReference is optional, of letters, digits and hyphens.
+        const reference = input.merchantOrderReference
+        if (input.action !== 'SALE' || !isMoney(input.amount)) return { status: 422, body: {} }
+        if (reference !== undefined && !/^[A-Za-z0-9-]+$/.test(reference)) return { status: 422, body: {} }
         const order = {
           reference: `ord-${orders.size + 1}`,
           amount: input.amount.value,
@@ -72,7 +99,9 @@ const standin: Standin = {
       if (!order) return { status: 404, body: {} }
       if (method === 'GET') return { body: shown(order) }
       if (method === 'POST' && rest.endsWith('/refund')) {
-        const { amount } = JSON.parse(body) as { amount: { value: number } }
+        const { amount } = JSON.parse(body) as { amount?: Money }
+        if (!isMoney(amount)) return { status: 422, body: {} }
+        // assumed: the status and message of a refund that is more than what is left.
         if (given(order) + amount.value > order.amount) {
           return { status: 409, body: { errors: [{ message: 'notRefundable' }] } }
         }

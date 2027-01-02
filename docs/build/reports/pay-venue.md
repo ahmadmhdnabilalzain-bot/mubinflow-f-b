@@ -39,6 +39,15 @@ Every card machine maker, Tabby, Tamara and Aani. No live call was made. Each dr
 - A connected card machine says how a sale went; a hand answer only after it is lost, with a reason (audit 5, fault 2).
 - Security's five findings: an open payment page holds its money until it expires, no split while money is on its way, at most 10 open pages per bill, an old code shows no dishes or receipt, Tap's refused second try is "unsure".
 
+## A busy evening over a bad network
+
+`apps/api/test/busy-evening.test.ts` plays two trading days with cash, card by hand and on a connected machine, the
+bill's code (card, Tabby, Aani), pay later, gift cards, deposits, split bills, tips and refunds, while answers to the
+till, the bridge and the card machine and messages of the payment company are lost. At the end day reports, drawer,
+books, VAT, stock and cards must agree to the fils. `MF_EVENING_SEEDS=100:139` plays other evenings. It found two
+faults, both fixed test first: money put in the drawer was booked twice when a lost answer was tapped again, and the
+cash rounding of a bill stayed on the books for ever after a refund that left a free dish on it.
+
 ## Proof
 
 Last full run, on the merge of stage-5 `a4ce3ac4` (2 January 2027):

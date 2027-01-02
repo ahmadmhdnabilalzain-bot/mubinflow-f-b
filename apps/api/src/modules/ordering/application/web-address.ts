@@ -111,6 +111,14 @@ export async function branchOfHost(services: Services, host: string): Promise<st
   return found?.branchId ?? null
 }
 
+/** The branches that have a web address of their own, proved. */
+export async function branchesWithOwnAddress(services: Services): Promise<string[]> {
+  const found = await withSystem(services.db, (tx) =>
+    tx.selectFrom('ordering.webAddress').select('branchId').where('verifiedAt', 'is not', null).execute(),
+  )
+  return found.map((r) => r.branchId)
+}
+
 /** What a restaurant's own address shows where our own shows the staff's sign-in. */
 export async function ownAddressPage(services: Services, host: string, path: string): Promise<string | null> {
   const page =

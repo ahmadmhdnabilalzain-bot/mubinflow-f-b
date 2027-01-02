@@ -1,8 +1,11 @@
 // Keeps promotion discounts in step with what is on each order.
+
 import { describeOrderingApprovals } from './application/approval-subjects.ts'
+import { forgetOldOrders } from './application/retention.ts'
 import { forgetStatedAllergies } from './application/stated-allergies.ts'
+import { learnBoughtTogether } from './application/together.ts'
 import './application/promotions.ts'
-import { type AppModule, on } from '../../platform/module.ts'
+import { type AppModule, on, onArrival } from '../../platform/module.ts'
 import {
   dropEmptyOrder,
   forgetGuest,
@@ -99,6 +102,7 @@ export {
   type GiftWatcher,
   onGiveAway,
 } from './application/money-rules.ts'
+export { openCovers } from './application/open-covers.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
@@ -107,7 +111,7 @@ export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { takeOverUnsent } from './application/unsent.ts'
 export { orderView } from './application/view.ts'
-export { branchOfHost, guestBase, ownAddressPage } from './application/web-address.ts'
+export { branchesWithOwnAddress, branchOfHost, guestBase, ownAddressPage } from './application/web-address.ts'
 export { canReceiveCode } from './domain/guest.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
@@ -136,8 +140,8 @@ export const orderingModule: AppModule = {
     on('catalog.allergens_changed', 'ordering.menu_allergens', (ctx, e) =>
       onAllergensChanged(ctx, e.itemIds),
     ),
-    on('sync.rows_arrived', 'ordering.menu_allergens_arrived', (ctx, { table, ids }) =>
-      table === 'catalog.item' ? onAllergensChanged(ctx, ids) : Promise.resolve(),
+    onArrival(['catalog.item'], 'ordering.menu_allergens_arrived', (ctx, { ids }) =>
+      onAllergensChanged(ctx, ids),
     ),
     on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
       onSubstitutesChanged(ctx, e),
@@ -153,6 +157,8 @@ export const orderingModule: AppModule = {
       each: 'branch',
       run: forgetStatedAllergies,
     },
+    { name: 'ordering.learn_together', every: { day: '04:20' }, each: 'branch', run: learnBoughtTogether },
+    { name: 'ordering.retention', every: { day: '03:40' }, each: 'branch', run: forgetOldOrders },
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
     { name: 'ordering.waiting_tables', every: { minutes: 1 }, each: 'branch', run: alertWaitingTables },
     // Training shifts that ran out leave their orders behind.

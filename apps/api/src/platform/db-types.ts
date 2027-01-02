@@ -1736,6 +1736,17 @@ export interface GuestsForgotten {
   rowNode: string | null
 }
 
+export interface GuestsFriendCode {
+  id: string
+  companyId: string
+  guestId: string
+  code: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsGuest {
   id: string
   companyId: string
@@ -1953,6 +1964,22 @@ export interface GuestsRedemption {
   cost: number
   status: 'active' | 'cancelled'
   at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsReferral {
+  id: string
+  companyId: string
+  friendId: string
+  referrerId: string
+  provenAt: string | null
+  rewardedAt: string | null
+  referrerFils: Generated<number>
+  friendFils: Generated<number>
+  rounds: Generated<number>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2607,6 +2634,23 @@ export interface InsightsBillPrint {
   rowNode: string | null
 }
 
+export interface InsightsContest {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  prize: string
+  metric: 'sales' | 'dishes'
+  itemIds: Generated<string[]>
+  startsOn: string
+  endsOn: string
+  createdByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsCost {
   id: string
   companyId: string
@@ -2896,6 +2940,20 @@ export interface LedgerAccount {
   rowNode: string | null
 }
 
+export interface LedgerAccountPerson {
+  id: string
+  companyId: string
+  accountId: string
+  name: string
+  reference: string | null
+  monthlyLimitFils: number | null
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAccrualAnswer {
   id: string
   companyId: string
@@ -3040,6 +3098,7 @@ export interface LedgerCharge {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  personId: string | null
 }
 
 export interface LedgerCheque {
@@ -3400,6 +3459,27 @@ export interface NightlifeBottle {
   rowNode: string | null
 }
 
+export interface NightlifeBottleRun {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  orderId: string
+  lineId: string
+  itemName: string
+  itemNameAr: string | null
+  state: Generated<'waiting' | 'taken' | 'delivered'>
+  madeAt: string
+  takenAt: string | null
+  takenByName: string | null
+  deliveredAt: string | null
+  deliveredByName: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface NightlifeCloak {
   id: string
   companyId: string
@@ -3635,6 +3715,7 @@ export interface NightlifeTab {
   holds: DefaultedJson
   keptDay: string | null
   keptReason: string | null
+  wristband: string | null
 }
 
 export interface NightlifeTablePrice {
@@ -3678,6 +3759,25 @@ export interface NightlifeTicketTier {
   priceFils: number
   places: number
   position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface NightlifeValetTicket {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  number: number
+  plate: string
+  car: string | null
+  orderId: string | null
+  status: Generated<'parked' | 'asked' | 'ready' | 'returned'>
+  parkedAt: string
+  askedAt: string | null
+  returnedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5997,6 +6097,7 @@ export interface PurchasingOrder {
   rowVersion: Generated<number>
   rowNode: string | null
   sendingKey: string | null
+  sentByName: string | null
 }
 
 export interface PurchasingOrderLine {
@@ -7591,6 +7692,9 @@ export interface TaxFeeProfile {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  reliefFrom: string | null
+  reliefTo: string | null
+  freeFoodAllowanceBp: number | null
 }
 
 export interface TaxFreeSupply {
@@ -7838,7 +7942,7 @@ export interface UpkeepRun {
   id: string
   companyId: string
   branchId: string | null
-  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate'
+  kind: 'backup' | 'restore_test' | 'copy' | 'update' | 'certificate' | 'drill'
   ok: boolean
   at: string
   detail: Generated<string>
@@ -7948,6 +8052,7 @@ export interface DB {
   'guests.expected': GuestsExpected
   'guests.feedback': GuestsFeedback
   'guests.forgotten': GuestsForgotten
+  'guests.friendCode': GuestsFriendCode
   'guests.guest': GuestsGuest
   'guests.habit': GuestsHabit
   'guests.health': GuestsHealth
@@ -7961,6 +8066,7 @@ export interface DB {
   'guests.presence': GuestsPresence
   'guests.processingActivity': GuestsProcessingActivity
   'guests.redemption': GuestsRedemption
+  'guests.referral': GuestsReferral
   'guests.reviewAccount': GuestsReviewAccount
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
@@ -8001,6 +8107,7 @@ export interface DB {
   'inbox.visit': InboxVisit
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
+  'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary
   'insights.discount': InsightsDiscount
@@ -8017,6 +8124,7 @@ export interface DB {
   'integrations.delivery': IntegrationsDelivery
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
+  'ledger.accountPerson': LedgerAccountPerson
   'ledger.accrualAnswer': LedgerAccrualAnswer
   'ledger.accrualTakenBack': LedgerAccrualTakenBack
   'ledger.allocation': LedgerAllocation
@@ -8048,6 +8156,7 @@ export interface DB {
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
   'nightlife.bottle': NightlifeBottle
+  'nightlife.bottleRun': NightlifeBottleRun
   'nightlife.cloak': NightlifeCloak
   'nightlife.coalRound': NightlifeCoalRound
   'nightlife.comp': NightlifeComp
@@ -8064,6 +8173,7 @@ export interface DB {
   'nightlife.tablePrice': NightlifeTablePrice
   'nightlife.terminalTask': NightlifeTerminalTask
   'nightlife.ticketTier': NightlifeTicketTier
+  'nightlife.valetTicket': NightlifeValetTicket
   'nightlife.vipBooking': NightlifeVipBooking
   'nightlife.walkOutDebt': NightlifeWalkOutDebt
   'operator.backupReport': OperatorBackupReport

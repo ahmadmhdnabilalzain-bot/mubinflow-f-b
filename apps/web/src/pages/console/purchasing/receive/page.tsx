@@ -15,7 +15,7 @@ import { PlasticBanWarning } from '@/features/purchasing/plastic-warning'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
+import { markSeen, seenKeys, useSending } from '@/shared/lib/sending-key.ts'
 import {
   AlreadySaved,
   Badge,
@@ -26,6 +26,7 @@ import {
   MoneyField,
   PageHeader,
   QueryView,
+  SavedLately,
   SelectField,
   TextField,
   Toggle,
@@ -184,7 +185,7 @@ function Delivery({
   const [note, setNote] = useState('')
   const [licenceReason, setLicenceReason] = useState('')
   const [lines, setLines] = useState<Line[]>(order ? fromOrder(order) : [blank()])
-  const sending = `receive:${order?.id ?? 'no-order'}`
+  const sending = useSending()
   const [changed, setChanged] = useState(false)
   /** Saved the first time, and the form was changed since: say what is there. */
   const [kept, setKept] = useState<{ number: number; lines: string[] } | null>(null)
@@ -196,9 +197,12 @@ function Delivery({
       purchasingApi.suggestions,
     ],
     onDone: ({ already }) => {
-      sendingDone(sending)
+      sending.answered()
       if (already && changed) return setKept(already)
-      toast('done', t('receive.done'))
+      toast(
+        'done',
+        already ? t('common:saved_before', { time: format.dateTime(already.at) }) : t('receive.done'),
+      )
       onDone()
     },
   })
@@ -248,7 +252,7 @@ function Delivery({
       received: format.money(now),
       difference: `${now > was ? '+' : '−'}${format.money(Math.abs(now - was))}`,
     })
-  const submit = async () => {
+  const submit = async (another = false) => {
     setAsking(false)
     let photoFileId: string | null = null
     if (photo) photoFileId = (await uploadFile(photo, { origin: 'document' })).id
@@ -260,10 +264,12 @@ function Delivery({
       licenceOverride: licenceReason || null,
       lines: ready,
     }
-    const form = formKey(sending, said)
+    const form = sending.form(said)
     setChanged(form.changed)
     setKept(null)
-    save.mutate({ body: { ...said, sendingKey: form.key, photoFileId } })
+    save.mutate({
+      body: { ...said, sendingKey: form.key, seenKeys: seenKeys(), another, photoFileId },
+    })
   }
   return (
     <div className="grid gap-4">
@@ -318,7 +324,16 @@ function Delivery({
           onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
         />
       </label>
-      {save.error && (
+      <SavedLately
+        error={save.error}
+        busy={save.isPending}
+        onAnother={() => submit(true)}
+        onSame={(key) => {
+          markSeen(key)
+          onDone()
+        }}
+      />
+      {save.error && save.error.code !== 'saved_lately' && (
         <p role="alert" className="text-danger">
           {errorText(save.error)}
         </p>
@@ -335,7 +350,7 @@ function Delivery({
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}
-        onConfirm={submit}
+        onConfirm={() => submit()}
         title={t('receive.price_differs')}
         body={t('receive.price_differs_body')}
         action={t('receive.price_confirm')}

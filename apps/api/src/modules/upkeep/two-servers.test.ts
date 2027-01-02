@@ -109,3 +109,24 @@ describe('support asking a venue with its own server', () => {
     expect(pages.map((p) => p.title)).toContain('Grill')
   })
 })
+
+describe('the restore drills of a venue, seen from the seller’s console', () => {
+  it('show in the seller’s console when a venue’s backup last passed a restore drill', async () => {
+    const { cloud, venue, company } = servers
+    servers.cable.plugIn()
+    const good = venue.clock.now().toISOString()
+    appendFileSync(
+      path.join(directory, 'status.jsonl'),
+      `${JSON.stringify({ id: crypto.randomUUID(), kind: 'drill', ok: true, at: good })}\n`,
+    )
+    await venue.as(company, watch)
+    const seller = await operatorOwner(cloud, 'drills@seller.example.com')
+    await until('the drill to arrive', async () =>
+      (await seller.call(customersApi.restoreDrills)).venues.some((v) => v.lastGoodAt !== null),
+    )
+    const drills = await seller.call(customersApi.restoreDrills)
+    expect(drills.venues).toMatchObject([{ lastGoodAt: good, failing: false }])
+    // This cloud has no status folder in the test: somebody else looks after it.
+    expect(drills.cloud).toBeNull()
+  })
+})

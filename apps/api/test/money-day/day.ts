@@ -620,6 +620,8 @@ export async function playDays(
         ] as [number, () => Promise<void>][])
       : []),
   ]
+  // Only where a test asks for more, so that a seed plays the same day as ever without it.
+  moves.push(...(venue.extra?.({ record, note, order, tip, settle, invoices }) ?? []))
   const total = moves.reduce((s, [w]) => s + w, 0)
   const move = async () => {
     let roll = rng.between(1, total)

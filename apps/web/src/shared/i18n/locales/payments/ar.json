@@ -245,6 +245,7 @@
   "pay.remove_reward": "إزالة المكافأة: {name}",
   "pay.paid": "تم الدفع",
   "pay.change": "الباقي للضيف",
+  "hand.done": "تم التسليم",
   "pay.next": "البيع التالي",
   "pay.receipt": "طباعة الإيصال",
   "pay.back": "العودة إلى جهاز البيع",
@@ -331,6 +332,7 @@
   "report.drawer": "درج النقد",
   "report.float": "رصيد البداية",
   "report.cash_sales": "المبيعات النقدية",
+  "report.cash_ahead": "نقد لبطاقات الهدايا والاشتراكات والعربون والحسابات",
   "report.cash_tips": "الإكراميات النقدية",
   "report.cash_refunds": "النقد المعاد",
   "report.pay_in": "الإيداعات",
@@ -773,5 +775,10 @@
   "meal.save_rules": "حفظ القواعد",
   "meal.pause_rules": "قواعد الإيقاف المؤقت",
   "meal.pause_min_days": "أقصر مدة للإيقاف، بالأيام",
-  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً"
+  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً",
+  "pay.who_signs": "من يوقّع عن {name}؟",
+  "pay.choose_signer": "اختر الشخص",
+  "pay.signer_left": "{name}، المتبقي هذا الشهر {amount}",
+  "errors.person_required": "حدّد من يوقّع عن هذه الشركة.",
+  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر."
 }

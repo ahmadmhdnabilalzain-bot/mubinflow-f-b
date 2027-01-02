@@ -19,7 +19,7 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 
 | Authority, emirate | Rule | Start | Source | Where it is kept, and what is missing | Status |
 | --- | --- | --- | --- | --- | --- |
-| FTA, all | Standard rate 5%, from a dated rule | 2018 | [law][LAW] | `U/fees.ts` `VAT_RATE`; `T/dated.test.ts`. One dated figure, not a table of rates over time. `packages/core/src/tax.ts` still has 500 as a default | Partly |
+| FTA, all | Standard rate 5%, from a dated rule | 2018 | [law][LAW] | `U/fees.ts` `VAT_RATES`, a table over time; `vatRateOn(day)` is used for bills, credits, fees, transfers, delivery app commission and free goods; `T/vat-rate.test.ts`, `T/dated.test.ts`. `packages/core/src/tax.ts` keeps 500 only in its example profile | Done |
 | FTA, all | No VAT and no "Tax Invoice" unless registered | 2018 | [FTA][FTAREG] | `A/tax/application/issue-invoice.ts`; `A/tax/invoice.test.ts` | Kept |
 | FTA, all | Register above AED 375,000 in 12 months, may above 187,500, within 30 days | 2018 | [FTA][FTAREG] | Daily alert `A/tax/application/reminders.ts`; `A/tax/deadlines.test.ts`. Sales expected in the next 30 days are not forecast | Kept |
 | FTA, all | Menu prices include VAT | in force | [VATP020][VATP020] | `W/pages/console/charges`, printed menu text; `packages/core/test/tax.test.ts` | Kept |
@@ -28,7 +28,7 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | FTA, all | Excess input VAT lapses after 5 years | 2026-01-01 | [PwC][PWC26] | VAT credit is not carried forward or aged | Missing |
 | FTA, all | No self-invoice for reverse charge | 2026-01-01 | [PwC][PWC26] | `A/tax/domain/vat-return.ts`; `A/tax/reverse-charge.test.ts` | Kept |
 | FTA, all | Credit note says "Tax Credit Note" | 2026-10-01 | [EY][CD149] | `W/features/tax/receipt.tsx`, `A/devices/domain/documents.ts`; `A/tax/credit-note.test.ts` | Kept |
-| FTA, all | Inseparable composite supplies taxed as one | 2026-10-01 | [EY][CD149] | A set menu is one line. No rule or test for mixed VAT categories | Partly |
+| FTA, all | Inseparable composite supplies taxed as one | 2026-10-01 | [EY][CD149] | Asked on Charges ("A set holding things taxed differently"): as the set is marked, or as its main part by value (`packages/core` `mainSupplyCategory`; `AT/composite-supply.test.ts`). How the rule reads for a set menu is not settled; until answered, as marked | Done |
 | FTA, all | No input VAT on cash over AED 100,000 a supply or 1,000,000 in 12 months | 2027-01-01 | [MD 256][MD256] | `A/tax/domain/vat-return.ts`, per legal entity; warned on expense, asset and bill payment (`W/entities/cash-limit`); `A/tax/cash-limit.test.ts`, `e2e/tax-law.spec.ts`. Till paid-outs and "intended to be paid in cash" are not counted. The whole VAT is left out, with no review or override | Partly |
 | FTA, all | Simplified invoice only if the buyer is unregistered or up to AED 10,000 | 2018 | [Exec. Reg.][ER] | `U/tax.ts` `needsBuyerAddress`; any buyer gets a full invoice; `A/tax/tax.test.ts` | Kept |
 | FTA, all | No simplified form where an e-invoice is due | 2025 | [Exec. Reg.][ER] | A named buyer makes a full invoice (`A/tax/application/einvoicing.ts`) | Kept |
@@ -51,9 +51,9 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | FTA, all | Large e-commerce sellers report by the customer's emirate | 2023-07-01 | [VATP033][VATP033] | No delivery emirate on a sale | Missing |
 | FTA, all | Tax group: one return, sales inside disregarded | in force | [PwC][GROUP] | `A/tax/application/scope.ts`; `A/tax/entities.test.ts`, `e2e/entities.spec.ts` | Kept |
 | FTA, all | Companies outside a group: VAT on stock moved | in force | [law][LAW] | Asked; valued at cost (`intercompany.ts`; `entities.test.ts`). The ledger does not post it; no e-invoice | Kept |
-| FTA, all | Tax records 5 years, 2 more while a refund claim is open | 2026-04-01 | [MoF][RET] | Nothing is deleted. No mark for an open claim | Partly |
-| FTA, all | Corporate tax records 7 years; legal hold; full export; read-only auditor | in force | [law][LAW] | Records kept; hold and export in `A/operator`; `A/operator/leaving.test.ts`. No read-only auditor role | Partly |
-| FTA, all | Electronic records complete and reachable, system access included | 2026-07-30 | [FTA dec.][EREC] | Invoices only added; audit file (`A/tax/audit-file.test.ts`). No auditor sign-in | Partly |
+| FTA, all | Tax records 5 years, 2 more while a refund claim is open | 2026-04-01 | [MoF][RET] | Nothing is deleted. A period is marked on the VAT page while its refund claim is undecided, and the page says until when its records are kept (`T/retention.test.ts`, `AT/refund-claim.test.ts`, `e2e/ledger.spec.ts`) | Done |
+| FTA, all | Corporate tax records 7 years; legal hold; full export; read-only auditor | in force | [law][LAW] | Records kept; hold and export in `A/operator`; `A/operator/leaving.test.ts`. Read-only auditor: the role "Accountant from outside" (`AT/outside-accountant.test.ts`, `e2e/outside-accountant.spec.ts`) | Done |
+| FTA, all | Electronic records complete and reachable, system access included | 2026-07-30 | [FTA dec.][EREC] | Invoices only added; audit file (`A/tax/audit-file.test.ts`); an auditor signs in with the read-only "Accountant from outside" role (`AT/outside-accountant.test.ts`) | Done |
 | FTA, all | VAT penalties | 2026-04-14 | [CD][PEN] | Nothing is shown | Not software |
 
 ## E-invoicing
@@ -65,27 +65,27 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | MoF, all | Sales inside a VAT group excluded 24 months | 2027-01-01 | [MD 197][MD197] | Stock between companies is never sent | Kept |
 | MoF, all | Consumer sales out; business and government in | in force | [MD 243][MD243] | Invoices with a buyer are queued; `tax.test.ts`, `e2e/tax.spec.ts`. Used-equipment sales are not sent. Any named buyer counts as a business | Partly |
 | MoF, all | Individuals not registered for VAT are excluded | 2026-12 | [MD 269][MD269] | Same gap: a private person with a named invoice is queued | Missing |
-| MoF, all | Keep the supplier's e-invoice to recover input VAT | in force | [law][LAW] | Received ones are stored and made into bills (`A/tax/entities.test.ts`). No check that a purchase in scope has one | Partly |
+| MoF, all | Keep the supplier's e-invoice to recover input VAT | in force | [law][LAW] | Received ones are stored and made into bills; purchases with VAT claimed and none behind them are listed on E-invoicing, Received (`AT/supplier-einvoice.test.ts`). Claiming is not blocked | Done |
 | MoF, all | Send, status, receive and credit note through an accredited provider, one account per entity | 2027-01-01 | [MD 244][MD244] | Queue, retry and states are built. Only a test provider (`infrastructure/einvoice-provider.ts`); one account for all | Partly |
 | MoF, all | Ask "personal or company" and take the buyer's details | 2027 | [PINT][PINT] | `W/features/ordering/company-form.tsx`; `e2e/tax.spec.ts` | Kept |
 | MoF, all | Readiness check at setup | 2027 | [MD 244][MD244] | `einvoicing.ts`, page E-invoicing | Kept |
 | MoF, all | Penalties; tell the provider of changed details | day after gazette | [CD 173][CD173] | Nothing shown, no reminder | Not software |
-| OpenPeppol | PINT AE 1.0.5 fields and rules | 2026-11-17 | [PINT][PINT] | `A/tax/domain/einvoice.ts`, `ubl.ts`; `A/tax/einvoice.test.ts`. No automatic schematron test. No other transaction type than normal, AED only, credit reasons A and C only, one HS or service code for everything, exempt lines held back (list in `docs/modules/tax.md`) | Partly |
+| OpenPeppol | PINT AE 1.0.5 fields and rules | 2026-11-17 | [PINT][PINT] | `A/tax/domain/einvoice.ts`, `ubl.ts`; `A/tax/einvoice.test.ts`. The OpenPeppol schematron 1.0.5 runs in CI over ten kinds of document (`pnpm check:einvoice`, `scripts/einvoice-rules.ts`). No other transaction type than normal, AED only, credit reasons A and C only, one HS or service code for everything, exempt lines held back (list in `docs/modules/tax.md`) | Partly |
 
 ## Fees and service charge
 
 | Authority, emirate | Rule | Start | Source | Where it is kept, and what is missing | Status |
 | --- | --- | --- | --- | --- | --- |
 | Dubai Municipality | 7% at hotels and alcohol-licensed restaurants | 2019-07-01 | [press][DXB] | `U/fees.ts`, owner confirms on Charges; `T/fees.test.ts` | Kept |
-| DET, Dubai | 2026 fee relief, end unknown | 2026-04-01 | [Media Office][DXB26] | The rule is marked "ask". No dated exemption period | Partly |
+| DET, Dubai | 2026 fee relief, end unknown | 2026-04-01 | [Media Office][DXB26] | Charges takes the days of a relief (last day may be open); no fee is charged on them and it returns after (`AT/fee-rules.test.ts`, migration `3290`). Whether the venue has the relief is the owner’s answer | Done |
 | DET, Dubai | Tourism Dirham | not stated | [Media Office][DXB26] | A fee on hotel room nights. Rooms are outside this product | Not software |
 | DIFCA | 7% Authority Fee in place of the city fee; monthly statement | 2025-01-01 | [regulations][DIFC] | `U/fees.ts`, `A/tax/application/fee-statement.ts`; `T/fees.test.ts` | Kept |
 | DCT, Abu Dhabi | No fee at hotel restaurants | 2023-09-01 | [Media Office][AUH] | No rule, so none is suggested; `T/fees.test.ts` | Kept |
 | RAK | 7% destination fee; statement by the 14th | 2021-05-01 | [RAK law][RAK] | `U/fees.ts`, page Fee statement; `T/fees.test.ts`. No reminder of the 14th | Kept |
-| Sharjah Municipality | 10% at hotels; due before the 16th; itemised; free food above a limit is charged | 2014 text | [guidelines][SHJ] | Rate, filing day and itemising are in. The free food threshold is not | Partly |
+| Sharjah Municipality | 10% at hotels; due before the 16th; itemised; free food above a limit is charged | 2014 text | [guidelines][SHJ] | Rate, filing day, itemising, and the free food limit asked on Charges and worked out on the fee statement, at menu prices less VAT, from bills at the till (`AT/fee-rules.test.ts`). Not added into the statement totals | Done |
 | Ajman, Fujairah, UAQ | Rate unverified: ask | not stated | [Skift][AJM] | `noDefault` in `U/fees.ts`; `A/tax/tax.test.ts` | Kept |
 | all | Fee on service charge and VAT on fee: forced choice | not stated | [GCC][GCC] | `A/tax/application/fee-settings.ts`; `A/tax/tax.test.ts` | Kept |
-| all | Fee engine by emirate, zone, outlet type, alcohol, authority, holidays | not stated | no link (01 3.4) | Dated settings per branch. Outlet type is only "inside a hotel". No authority name, no holiday periods | Partly |
+| all | Fee engine by emirate, zone, outlet type, alcohol, authority, holidays | not stated | no link (01 3.4) | Dated settings per branch, the authority’s name on Charges and the statement, relief periods. Outlet type: inside a hotel or not; no rate was found that differs for a club or a hotel-operated outlet | Partly |
 | DED, Dubai | Service charge off by default; warn outside hotel or free zone | unclear | [Gulf News][SC] | `U/tax.ts`, `fee-settings.ts`; `A/tax/tax.test.ts`. A warning to accept, not a block | Kept |
 | all | Service charge rate on menu, QR checkout and bill | not stated | [Gulf News][SC] | Printed menu, QR menu and checkout show the rate (`A/ordering/consumer.test.ts`). The bill shows the amount, not the rate | Partly |
 
@@ -106,7 +106,7 @@ Checked 2 January 2027 against the code at HEAD (`b6e45871`). The rules come fro
 | FTA, all | Corporate tax 0% to 375,000, 9% above, shown as an estimate | 2023-06-01 | [law][LAW] | `A/ledger/domain/corporate-tax.ts`; `A/ledger/reports.test.ts` | Kept |
 | MoF, all | Small Business Relief up to AED 3m, to 2029, not for free zone persons | 2023 | [DLA Piper][SBR] | Same file; free zone question on the paper (`A/tax/deadlines.test.ts`) | Kept |
 | FTA, all | Return and payment within 9 months | 2023 | [law][LAW] | Daily alert until marked filed (`A/ledger/application/planning.ts`; `deadlines.test.ts`). Calendar year assumed | Partly |
-| FTA, all | Free zone: 0% only on qualifying income | 2023 | [law][LAW] | A free zone person pays 9% from the first dirham. Income is not split | Partly |
+| FTA, all | Free zone: 0% only on qualifying income | 2023 | [law][LAW] | The business enters the qualifying part of each year’s profit (0%); the rest bears 9% from the first dirham (`ledger/reports.test.ts`). What qualifies and the conditions for keeping the status are not checked | Done |
 | MoF, all | Audited accounts above 50m, free zone person or tax group | 2025 | [MD 84][MD84] | Marked on the paper from revenue and the two answers; `deadlines.test.ts`, `e2e/tax-law.spec.ts` | Kept |
 | MoF, all | Alerts at AED 3m and 50m revenue | 2023 | [MD 84][MD84] | No alert | Missing |
 | MoF, all | Accrual books; records 7 years | 2023 | [law][LAW] | Double entry ledger, only added to | Kept |

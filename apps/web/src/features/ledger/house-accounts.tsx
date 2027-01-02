@@ -24,6 +24,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { AccountPeople } from './account-people.tsx'
 import { todayDate } from './common.tsx'
 
 const REFRESH = [ledgerApi.houseAccounts, ledgerApi.accountStatement]
@@ -275,6 +276,9 @@ function Account({
           <LinkButton variant="secondary" to={`/print/statement/${account.id}`}>
             {t('accounts.statement')}
           </LinkButton>
+          <LinkButton variant="secondary" to={`/print/company-month/${account.id}`}>
+            {t('people.month_report')}
+          </LinkButton>
           <Button variant="quiet" onClick={() => setStep('old')}>
             {t('accounts.add_old')}
           </Button>
@@ -310,6 +314,7 @@ function Account({
             )
           }
         </QueryView>
+        <AccountPeople accountId={account.id} />
       </div>
       {step === 'receive' && statement.data && (
         <Receive account={account} open={statement.data.open} onClose={() => setStep(null)} />

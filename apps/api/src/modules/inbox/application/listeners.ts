@@ -2,7 +2,7 @@ import type { EventPayload } from '@mubinflow/contracts'
 import { normalisePhone } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
-import { type EventHandler, on } from '../../../platform/module.ts'
+import { type EventHandler, on, onArrival } from '../../../platform/module.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { guestContact } from '../../guests/index.ts'
 import { manageLink } from '../../reservations/index.ts'
@@ -230,8 +230,7 @@ export const listeners: EventHandler[] = [
   }),
 
   // Records from the other server: tell the screens.
-  on('sync.rows_arrived', 'inbox.show_arrivals', async (ctx, { table, ids }) => {
-    if (table !== 'inbox.message' && table !== 'inbox.thread') return
+  onArrival(['inbox.message', 'inbox.thread'], 'inbox.show_arrivals', async (ctx, { table, ids }) => {
     if (table === 'inbox.message') {
       const calls = await ctx.tx
         .selectFrom('inbox.message')

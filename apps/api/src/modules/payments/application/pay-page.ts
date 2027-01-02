@@ -9,6 +9,8 @@ import { companyNamed } from '../infrastructure/registry.ts'
 import { sameSignature } from '../infrastructure/signature.ts'
 import { linkKey } from './address-key.ts'
 import { returnPath, withParam } from './online.ts'
+import { staleNotice } from './stale-notice.ts'
+import { stalePage } from './surplus.ts'
 import { receiveWebhook } from './webhooks.ts'
 
 const html = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -60,8 +62,11 @@ export async function payPage(
   key: string,
 ): Promise<{ html: string; securityPolicy: string }> {
   const row = await attempt(services, id, key)
-  if (!row.page || row.state !== 'waiting') throw notFound('Payment')
   const language = row.language === 'ar' ? 'ar' : 'en'
+  const stale = await runAs(services, { companyId: row.companyId, actor: SYSTEM_ACTOR }, (ctx) =>
+    stalePage(ctx, id),
+  )
+  if (!row.page || (row.state !== 'waiting' && !stale)) throw notFound('Payment')
   const t = TEXT[language]
   const nonce = randomBytes(16).toString('base64')
   const page = row.page
@@ -73,8 +78,16 @@ export async function payPage(
           .join('')}${button}</form><script nonce="${nonce}">document.getElementById('pay').submit()</script>`
       : `<form class="paymentWidgets" action="${returnPath(id, key)}" data-brands="${html(page.brands)}"></form><script nonce="${nonce}" src="${html(page.script)}"></script>`
   const from = page.kind === 'widget' ? new URL(page.script).origin : ''
+  const document = (content: string) =>
+    `<!doctype html><html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;text-align:center">${content}</body></html>`
+  if (stale) {
+    return {
+      html: document(staleNotice(language, stale, withParam(row.back, 'cancelled=1'))),
+      securityPolicy: "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    }
+  }
   return {
-    html: `<!doctype html><html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;text-align:center">${body}</body></html>`,
+    html: document(body),
     // The page loads nothing from anywhere else. The browser holds redirects after a posted form to "form-action"
     // too, and companies and banks send the guest on to other hosts: so any https address.
     securityPolicy:
