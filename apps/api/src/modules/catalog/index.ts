@@ -16,6 +16,14 @@ export { createMenu, listMenus, publishMenu, setMenuStatus } from './application
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
 export { archivePriceRule, savePriceRule } from './application/prices.ts'
 export {
+  addOrderCode,
+  type OfferDiscount,
+  type OfferLine,
+  offerDiscountIds,
+  offersFor,
+  recordUses,
+} from './application/promotions.ts'
+export {
   type ResolvedLine,
   type ResolvedOption,
   type ResolvedPart,

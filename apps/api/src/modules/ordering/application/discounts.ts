@@ -1,5 +1,6 @@
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
+import { offerDiscountIds } from '../../catalog/index.ts'
 import { listNames } from '../../identity/index.ts'
 import { type DiscountRule, openShares } from '../domain/money.ts'
 import { announce } from './practice.ts'
@@ -133,6 +134,10 @@ export async function removeDiscount(ctx: Ctx, discountId: string): Promise<stri
   if (hasPayments(state)) throw conflict('already_paid', 'Money was already taken for this order')
   const discount = state.discounts.find((d) => d.id === discountId)
   if (!discount) throw notFound('Discount')
+  // It would only come back: an offer follows what is on the order. Another discount on the dish replaces it.
+  if ((await offerDiscountIds(ctx, order.id)).has(discountId)) {
+    throw conflict('offer_discount', 'This comes from an offer. End the offer, or discount the dish yourself')
+  }
   await resetSplit(ctx, state)
   await ctx.tx
     .updateTable('ordering.discount')

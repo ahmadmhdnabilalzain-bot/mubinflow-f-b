@@ -706,5 +706,9 @@
   "handover.drive_thru": "Drive-thru",
   "handover.curbside": "Curbside",
   "menu.offer_until": "{name} until {time}",
-  "more.repriced": "{name} was {was} last round and is {now} now"
+  "more.repriced": "{name} was {was} last round and is {now} now",
+  "errors.offer_discount": "This comes from an offer. Give your own discount on the dish to replace it",
+  "errors.code_unknown": "No offer has this code",
+  "more.code": "Coupon code",
+  "more.code_apply": "Use this code"
 }

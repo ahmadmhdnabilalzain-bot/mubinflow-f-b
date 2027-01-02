@@ -725,6 +725,15 @@ export const orderingApi = {
     body: z.object({ confirmAllergy: z.boolean().default(false) }),
     response: Order,
   }),
+  addCode: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/code',
+    summary: 'Type a coupon code on an order',
+    ...take,
+    params: IdParams,
+    body: z.object({ code: z.string().trim().min(3).max(40) }),
+    response: Order,
+  }),
   addDiscount: endpoint({
     method: 'POST',
     path: '/ordering/orders/:id/discounts',

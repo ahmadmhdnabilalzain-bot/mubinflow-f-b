@@ -9,6 +9,7 @@ import * as itemsEdit from '../application/items-edit.ts'
 import * as menus from '../application/menus.ts'
 import * as prices from '../application/prices.ts'
 import { printableMenu } from '../application/print.ts'
+import * as promotions from '../application/promotions.ts'
 import { sellableMenu } from '../application/sellable-menu.ts'
 import * as versions from '../application/versions.ts'
 
@@ -59,6 +60,9 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.listPriceRules, (ctx) => prices.listPriceRules(ctx))
   implement(api.savePriceRule, (ctx, { params, body }) => prices.savePriceRule(ctx, params.id, body))
   implement(api.archivePriceRule, (ctx, { params }) => prices.archivePriceRule(ctx, params.id))
+  implement(api.listPromotions, (ctx) => promotions.listPromotions(ctx))
+  implement(api.savePromotion, (ctx, { params, body }) => promotions.savePromotion(ctx, params.id, body))
+  implement(api.archivePromotion, (ctx, { params }) => promotions.archivePromotion(ctx, params.id))
   implement(api.previewPrices, (ctx, { body }) => prices.previewPrices(ctx, body))
   implement(api.applyPrices, (ctx, { body }) => prices.applyPrices(ctx, body.change, body.expected))
   implement(api.priceHistory, (ctx, { query }) => prices.priceHistory(ctx, query.itemId))

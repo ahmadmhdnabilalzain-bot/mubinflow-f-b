@@ -1,3 +1,5 @@
+// Keeps offer discounts in step with what is on each order.
+import './application/offers.ts'
 import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'

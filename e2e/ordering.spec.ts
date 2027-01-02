@@ -681,3 +681,50 @@ test('a curbside order shows the car, and staff say when it is here', async ({ p
   await page.getByRole('button', { name: 'Car is here' }).click()
   await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
 })
+
+test('an offer on the order reaches the bill, and so does a coupon', async ({ page }) => {
+  const { company } = await venue(page)
+  await page.goto('/menu/prices')
+  await page.getByRole('tab', { name: 'Offers on the order' }).click()
+  await page.getByRole('button', { name: 'New offer on the order' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Name (English)').fill('Two for one')
+  await panel.getByRole('group', { name: 'When these are ordered' }).getByLabel('Latte').check()
+  await panel.getByRole('group', { name: 'These get cheaper' }).getByLabel('Latte').check()
+  await panel.getByRole('button', { name: 'Save offer' }).click()
+  await expect(page.getByRole('row', { name: /Two for one/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'New offer on the order' }).click()
+  await panel.getByLabel('Name (English)').fill('Welcome')
+  await panel.getByLabel('What it does').selectOption('coupon')
+  await panel.getByLabel('Percent off (100 is free)').fill('10')
+  await panel.getByLabel('Code', { exact: true }).fill('welcome')
+  await panel.getByRole('button', { name: 'Save offer' }).click()
+  await expect(page.getByRole('row', { name: /Welcome.*WELCOME/ })).toBeVisible()
+
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  // The offer takes two of them; the coupon finds the third.
+  await menuItem(page, 'Latte').click()
+  await menuItem(page, 'Latte').click()
+  await menuItem(page, 'Latte').click()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+  await table(page, 'T1').click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Coupon code' }).click()
+  await page.getByRole('dialog').getByLabel('Coupon code').fill('welcome')
+  await page.getByRole('button', { name: 'Use this code' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  // Three taps of the same drink are one line, which names both offers behind its discount.
+  const price = order.lines[0]?.unitPriceFils ?? 0
+  expect(order.discounts.map((d) => d.reason)).toEqual(['Two for one, Welcome'])
+  expect(order.totals.discountFils).toBe(price + Math.round(price / 10))
+})

@@ -163,6 +163,18 @@ export interface CatalogOptionGroup {
   status: Generated<'active' | 'archived'>
 }
 
+export interface CatalogOrderCode {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  code: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogPicture {
   id: string
   companyId: string
@@ -230,6 +242,49 @@ export interface CatalogPriceRule {
   rowNode: string | null
   areaIds: string[] | null
   guestTags: Generated<string[]>
+}
+
+export interface CatalogPromotion {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  kind: 'buy_get' | 'package' | 'coupon'
+  buyItemIds: Generated<string[]>
+  buyQty: Generated<number>
+  getItemIds: Generated<string[]>
+  getQty: Generated<number>
+  percentOff: Generated<number>
+  amountOff: number | null
+  code: string | null
+  maxPerOrder: number | null
+  maxPerDay: number | null
+  maxTotal: number | null
+  stackable: Generated<boolean>
+  priority: Generated<number>
+  branchIds: string[] | null
+  channels: Generated<string[]>
+  schedule: NullableJson
+  status: Generated<'active' | 'archived'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogPromotionUse {
+  id: string
+  companyId: string
+  branchId: string
+  promotionId: string
+  orderId: string
+  usedOn: string
+  times: number
+  discountIds: Generated<string[]>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface CatalogSection {
@@ -5815,10 +5870,13 @@ export interface DB {
   'catalog.menuVersion': CatalogMenuVersion
   'catalog.option': CatalogOption
   'catalog.optionGroup': CatalogOptionGroup
+  'catalog.orderCode': CatalogOrderCode
   'catalog.picture': CatalogPicture
   'catalog.plannedChange': CatalogPlannedChange
   'catalog.priceChange': CatalogPriceChange
   'catalog.priceRule': CatalogPriceRule
+  'catalog.promotion': CatalogPromotion
+  'catalog.promotionUse': CatalogPromotionUse
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockBlock': CatalogStockBlock

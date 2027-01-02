@@ -265,7 +265,40 @@ export function LineDialog({ order, line, onClose }: { order: Order; line: Order
   )
 }
 
-type Step = 'details' | 'tables' | 'move' | 'waiter' | 'discount' | 'cancel'
+type Step = 'details' | 'tables' | 'move' | 'waiter' | 'discount' | 'code' | 'cancel'
+
+/** A coupon the guest shows. */
+function CodeForm({ order, onDone }: { order: Order; onDone: () => void }) {
+  const t = useT('ordering')
+  const errorText = useErrorText('ordering')
+  const [code, setCode] = useState('')
+  const add = useAction(orderingApi.addCode, { refreshes: REFRESH, onDone })
+  return (
+    <form
+      className="grid gap-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        add.mutate({ params: { id: order.id }, body: { code } })
+      }}
+    >
+      <TextField
+        label={t('more.code')}
+        dir="ltr"
+        autoCapitalize="characters"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+      />
+      {add.error && (
+        <p role="alert" className="text-danger">
+          {errorText(add.error)}
+        </p>
+      )}
+      <Button size="lg" type="submit" disabled={code.trim().length < 3} busy={add.isPending}>
+        {t('more.code_apply')}
+      </Button>
+    </form>
+  )
+}
 
 /** The dishes whose price in the new lines differs from what the table was last charged for them. */
 function repricedLines(before: readonly OrderLine[], after: readonly OrderLine[]) {
@@ -341,6 +374,7 @@ export function MoreDialog({
     ['move', open && order.lines.some((l) => l.state !== 'removed' && l.state !== 'cancelled')],
     ['waiter', open],
     ['discount', open && can('ordering.discount')],
+    ['code', open],
     ['cancel', open],
   ]
   const pages: Record<Step, ReactNode> = {
@@ -349,6 +383,7 @@ export function MoreDialog({
     move: <MoveForm order={order} onDone={onClose} />,
     waiter: <WaiterForm order={order} onDone={onClose} />,
     discount: <DiscountForm order={order} line={null} onDone={onClose} />,
+    code: <CodeForm order={order} onDone={onClose} />,
     cancel: <CancelForm order={order} onDone={onClose} />,
   }
   return (

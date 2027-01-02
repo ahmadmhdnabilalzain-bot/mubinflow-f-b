@@ -706,5 +706,9 @@
   "handover.drive_thru": "خدمة السيارات",
   "handover.curbside": "استلام من السيارة",
   "menu.offer_until": "{name} حتى {time}",
-  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}"
+  "more.repriced": "كان سعر {name} في الطلب السابق {was} وأصبح الآن {now}",
+  "errors.offer_discount": "هذا من عرض. أعطِ خصمك على الصنف ليحل محله",
+  "errors.code_unknown": "لا يوجد عرض بهذا الرمز",
+  "more.code": "رمز القسيمة",
+  "more.code_apply": "استخدم الرمز"
 }
