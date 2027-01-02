@@ -36,6 +36,7 @@ export {
   sendSupplierMessage,
   sendTrackingLink,
 } from './application/outbox.ts'
+export { lastMessageSent } from './application/proof.ts'
 export { listAccounts, listLines, removeAccount, removeLine } from './application/settings.ts'
 
 addHealthCheck(messageHealth)

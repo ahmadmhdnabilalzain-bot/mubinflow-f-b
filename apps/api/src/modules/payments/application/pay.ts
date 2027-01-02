@@ -6,7 +6,13 @@ import { openDrawer, receiptAfterPayment } from '../../devices/index.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
 import { mayWorkAt } from '../../identity/index.ts'
 import { chargeHouseAccount } from '../../ledger/index.ts'
-import { applyPayment, type CheckForPayment, checkForPayment, isPractising } from '../../ordering/index.ts'
+import {
+  applyPayment,
+  assertMaySettle,
+  type CheckForPayment,
+  checkForPayment,
+  isPractising,
+} from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits, referencesOf } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
 import { findPayment, lockCheckMoney, payCheck, reservedFils, today } from './money.ts'
@@ -44,6 +50,7 @@ export async function takable(ctx: Ctx, checkId: string, amountFils: number): Pr
   const check = await foundCheck(ctx, checkId)
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
   assertInvoiceable(check)
+  await assertMaySettle(ctx, check.orderId)
   const free = check.openFils - (await reservedFils(ctx, checkId))
   // Cash rounded up to the coin may be a few fils more than is open.
   const { coinFils } = await tillSettings(ctx)

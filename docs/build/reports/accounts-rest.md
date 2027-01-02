@@ -71,6 +71,8 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 - E-invoicing dates: the official sites could not be opened; search summaries of official pages agree with `packages/uae-rules`.
 - Not explained: audit 4 saw the e-invoicing 12-month figure 17.05 below net sales. By reading the code the two add the same documents; I did not reproduce it.
 
+- Audit 5, fault 6: a new financial year starts at nothing; years are closed, reopened and filed on Accounts, Close the books.
+
 ## 4. Not done
 
 | Item                                                        | Why                                                                                                                                                                                                                     |

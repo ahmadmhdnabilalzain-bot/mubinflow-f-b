@@ -332,6 +332,62 @@ export const ReceiptChoices = z.object({
 })
 export type ReceiptChoices = z.infer<typeof ReceiptChoices>
 
+export const MenuBoardLanguage = z.enum(['en', 'ar', 'side', 'turns'])
+
+export const MenuBoardInput = z.object({
+  name: z.string().trim().min(1).max(60),
+  /** Whose prices are shown: eating in, as a waiter would take it, or takeaway. */
+  channel: z.enum(['waiter', 'takeaway']),
+  /** Empty: everything on sale. */
+  sectionIds: z.array(Id).max(100),
+  orientation: z.enum(['landscape', 'portrait']),
+  /** side: both at once. turns: one page in English, the same page in Arabic, and on. */
+  language: MenuBoardLanguage,
+  pageSeconds: z.int().min(5).max(120),
+  pictures: z.boolean(),
+  /** The paired screens that show it, left to right. */
+  screens: z.array(Id).max(8),
+})
+export type MenuBoardInput = z.infer<typeof MenuBoardInput>
+
+export const MenuBoard = MenuBoardInput.extend({ id: Id })
+export type MenuBoard = z.infer<typeof MenuBoard>
+
+export const MenuBoardItem = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  priceFils: z.int(),
+  /** The usual price, while a timed price such as happy hour is on. */
+  usualPriceFils: z.int().nullable(),
+  /** Per kilogram when true. */
+  byWeight: z.boolean(),
+  soldOut: z.boolean(),
+  calories: z.int().nullable(),
+  pictureFileId: Id.nullable(),
+})
+export type MenuBoardItem = z.infer<typeof MenuBoardItem>
+
+export const MenuBoardView = z.object({
+  /** Null: this screen has no board yet. */
+  board: MenuBoard.nullable(),
+  /** Which screen of the board this is, counted from 0. */
+  position: z.int(),
+  venueName: z.string(),
+  venueNameAr: z.string().nullable(),
+  /** True where the law asks for calories on menus. */
+  calories: z.boolean(),
+  sections: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      items: z.array(MenuBoardItem),
+    }),
+  ),
+})
+export type MenuBoardView = z.infer<typeof MenuBoardView>
+
 export const devicesApi = {
   receiptChoices: endpoint({
     method: 'GET',
@@ -545,6 +601,46 @@ export const devicesApi = {
     access: 'device',
     scope: 'branch',
     response: z.array(z.object({ id: Id, name: z.string() })),
+  }),
+
+  menuBoards: endpoint({
+    method: 'GET',
+    path: '/devices/menu-boards',
+    summary: 'Menu boards, the screens paired for them and the sections to choose from',
+    access: 'devices.manage',
+    scope: 'branch',
+    response: z.object({
+      boards: z.array(MenuBoard),
+      screens: z.array(z.object({ id: Id, name: z.string(), paired: z.boolean() })),
+      sections: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })),
+    }),
+  }),
+  saveMenuBoard: endpoint({
+    method: 'PUT',
+    path: '/devices/menu-boards/:id',
+    summary: 'Set up a menu board',
+    access: 'devices.manage',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    body: MenuBoardInput,
+    response: Ok,
+  }),
+  removeMenuBoard: endpoint({
+    method: 'DELETE',
+    path: '/devices/menu-boards/:id',
+    summary: 'Remove a menu board',
+    access: 'devices.manage',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    response: Ok,
+  }),
+  menuBoard: endpoint({
+    method: 'GET',
+    path: '/devices/menu-board',
+    summary: 'What this menu board screen shows now',
+    access: 'device',
+    scope: 'branch',
+    response: MenuBoardView,
   }),
 
   replaceable: endpoint({

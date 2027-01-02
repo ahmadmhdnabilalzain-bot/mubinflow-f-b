@@ -55,24 +55,24 @@ const handheld = (name: string, device: string) => ({
 })
 
 /**
- * Normally desktop Chrome. MF_E2E_WEBKIT=1 runs Safari's engine, with an iPhone and an iPad for the main journeys,
- * and MF_E2E_DEVICES=1 an Android phone and tablet. WebKit has to be installed for the first.
+ * Normally desktop Chrome. MF_E2E_HANDHELD=1 walks the handheld journey on an Android phone and tablet, an iPhone and an
+ * iPad, as CI does. MF_E2E_WEBKIT=1 runs everything on Safari's engine, and the journey on the Apple devices, and
+ * MF_E2E_DEVICES=1 the journey on the Android ones. WebKit has to be installed for the first two.
  */
 function projects() {
   // Playwright's WebKit cannot watch a page that a service worker serves.
   const safari = { serviceWorkers: 'block' as const }
+  const android = [handheld('android-phone', 'Pixel 7'), handheld('android-tablet', 'Galaxy Tab S9')]
+  const apple = [handheld('iphone', 'iPhone 15'), handheld('ipad', 'iPad (gen 11)')].map((p) => ({
+    ...p,
+    use: { ...p.use, ...safari },
+  }))
+  if (process.env.MF_E2E_HANDHELD) return [...android, ...apple]
   if (process.env.MF_E2E_WEBKIT) {
-    return [
-      { name: 'safari', use: { ...devices['Desktop Safari'], ...here, viewport: office, ...safari } },
-      ...[handheld('iphone', 'iPhone 15'), handheld('ipad', 'iPad (gen 11)')].map((p) => ({
-        ...p,
-        use: { ...p.use, ...safari },
-      })),
-    ]
+    const desktop = { ...devices['Desktop Safari'], ...here, viewport: office, ...safari }
+    return [{ name: 'safari', use: desktop }, ...apple]
   }
-  if (process.env.MF_E2E_DEVICES) {
-    return [handheld('android-phone', 'Pixel 7'), handheld('android-tablet', 'Galaxy Tab S9')]
-  }
+  if (process.env.MF_E2E_DEVICES) return android
   return [{ name: 'desktop', use: { ...devices['Desktop Chrome'], ...here, viewport: office } }]
 }
 

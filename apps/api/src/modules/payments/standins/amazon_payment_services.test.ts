@@ -50,7 +50,8 @@ describe('Amazon Payment Services', () => {
     const gateway = connect(standin.open().send)
     const fields = signed({ merchant_reference: 'p1', status: '14', response_code: '14000', amount: '250' })
     const message = { rawBody: new URLSearchParams(fields).toString(), headers: {}, query: '' }
-    expect(gateway.readCallback(message, NOW)).toMatchObject({ ref: 'p1', state: 'paid', amountFils: 250 })
+    // Proven by its signature, which joins the fields with nothing between them: the company is asked.
+    expect(gateway.readCallback(message, NOW)).toEqual({ ref: 'p1', askAgain: true })
   })
 
   it('does not take the amount of a refund message for what was paid, and asks when unsure', () => {
@@ -63,7 +64,7 @@ describe('Amazon Payment Services', () => {
     expect(read('06', '06000')).toBeNull()
     expect(read('19', '19000')).toEqual({ ref: 'p1', askAgain: true })
     expect(read('13', '13006')).toEqual({ ref: 'p1', askAgain: true })
-    expect(read('13', '13666')).toMatchObject({ state: 'failed' })
+    expect(read('13', '13666')).toEqual({ ref: 'p1', askAgain: true })
   })
 
   it('keeps an unknown or uncertain status pending', async () => {

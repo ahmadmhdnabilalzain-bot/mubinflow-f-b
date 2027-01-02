@@ -31,6 +31,7 @@ interface Charge {
 }
 
 interface Checkout {
+  reference_id?: string
   id?: string
   url?: string
   status?: string
@@ -58,6 +59,7 @@ const statusOf = (checkout: Checkout): GatewayStatus => ({
   state: STATE[checkout.status ?? ''] ?? 'pending',
   amountFils: filsOf(checkout.amount),
   ...(checkout.currency ? { currency: checkout.currency.toUpperCase() } : {}),
+  ...(checkout.reference_id ? { reference: checkout.reference_id } : {}),
 })
 
 /** Statuses under which a charge of a paid checkout holds money that can go back. */

@@ -396,6 +396,8 @@ export const floorApi = {
     access: 'floor.manage',
     scope: 'branch',
     params: IdParams,
+    /** endVisits: phones that scanned the old card can do nothing more. A bill stays for the next scan. */
+    body: z.object({ endVisits: z.boolean().default(true) }).default({ endVisits: true }),
     response: QrCard,
   }),
   getSections: endpoint({

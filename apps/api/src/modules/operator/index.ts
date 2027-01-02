@@ -11,6 +11,7 @@ import { operatorRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from operator. */
 export { plannedWork, uptimeTarget } from './application/promises.ts'
+export { noteInSellerLog } from './application/seller-log.ts'
 export { createFirstOwner } from './application/staff.ts'
 
 export const operatorModule: AppModule = {

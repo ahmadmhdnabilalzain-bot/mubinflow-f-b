@@ -14,6 +14,7 @@ const BASE = 'https://api.stripe.com/v1'
 const TOLERANCE_SECONDS = 300
 
 interface Session {
+  client_reference_id?: string
   id?: string
   url?: string
   status?: 'open' | 'complete' | 'expired'
@@ -27,6 +28,7 @@ const statusOf = (session: Session): GatewayStatus => ({
   state: session.payment_status === 'paid' ? 'paid' : session.status === 'expired' ? 'failed' : 'pending',
   amountFils: typeof session.amount_total === 'number' ? session.amount_total : null,
   ...(session.currency ? { currency: session.currency.toUpperCase() } : {}),
+  ...(session.client_reference_id ? { reference: session.client_reference_id } : {}),
 })
 
 /**

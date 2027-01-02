@@ -1,5 +1,4 @@
 import { type GiftPage, giftPublicApi } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
 import { type FormEvent, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { Code } from '@/features/payments/code.tsx'
@@ -7,6 +6,7 @@ import { GuestShell } from '@/features/reservations/guest-shell'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
+import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
 import { BrandArea, Button, EmptyState, Loading, MoneyField, TextField, useErrorText } from '@/shared/ui'
 
 export default function GiftCardPage() {
@@ -74,7 +74,6 @@ function Form({ branchId, page }: { branchId: string; page: GiftPage }) {
   const format = useFormat()
   const errorText = useErrorText('payments')
   const { lang } = useI18n()
-  const [requestId] = useState(newId)
   const [amountFils, setAmount] = useState<number | null>(AMOUNTS[0] ?? null)
   const [friendName, setFriendName] = useState('')
   const [friendPhone, setFriendPhone] = useState('')
@@ -94,22 +93,24 @@ function Form({ branchId, page }: { branchId: string; page: GiftPage }) {
     e.preventDefault()
     if (!ready) return
     setProblem('')
+    const gift = {
+      amountFils,
+      friendName,
+      friendPhone,
+      note: note.trim() || undefined,
+      buyerName,
+      buyerPhone,
+      language: lang,
+    }
+    // Sent again after the answer got lost, it is the same order and not a second one.
+    const sending = `gift:${branchId}`
     buy.mutate(
+      { params: { branchId }, body: { requestId: sendingKey(sending, gift), ...gift } },
       {
-        params: { branchId },
-        body: {
-          requestId,
-          amountFils,
-          friendName,
-          friendPhone,
-          note: note.trim() || undefined,
-          buyerName,
-          buyerPhone,
-          language: lang,
+        onSuccess: (r) => {
+          sendingDone(sending)
+          window.location.assign(r.payUrl)
         },
-      },
-      {
-        onSuccess: (r) => window.location.assign(r.payUrl),
         onError: (err) => setProblem(errorText(err)),
       },
     )

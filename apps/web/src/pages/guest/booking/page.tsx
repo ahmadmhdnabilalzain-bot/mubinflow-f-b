@@ -1,12 +1,14 @@
-import { type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
+import { type Allergen, type BookingVenue, type GuestBooking, reservationsApi } from '@mubinflow/contracts'
 import { CalendarPlus, MapPin } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { AllergyChips } from '@/features/reservations/allergy-chips'
 import { BookingCalendar } from '@/features/reservations/calendar'
 import { calendarFile } from '@/features/reservations/calendar-file'
 import { clock } from '@/features/reservations/common'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
+import { OrderAheadCard } from '@/features/reservations/order-ahead'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PictureStrip } from '@/features/reservations/picture-strip'
 import { PriceTerms } from '@/features/reservations/price-terms'
@@ -88,6 +90,9 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {booking.payBy && (
           <p className="font-medium text-warn">{t('guest.pay_by', { time: format.time(booking.payBy) })}</p>
         )}
+        {STILL_COMING.includes(booking.status) && (
+          <Allergies key={booking.allergies.join()} token={token} saved={booking.allergies} />
+        )}
         <PictureStrip pictures={booking.pictures} />
         {booking.status === 'booked' && (
           <div className="flex flex-wrap gap-2">
@@ -124,7 +129,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
           </p>
         )}
-        {booking.depositFils > 0 && (
+        {(booking.depositFils > 0 || booking.depositPaidFils > 0) && (
           <p className="font-medium" data-testid="deposit">
             {booking.depositPaidFils >= booking.depositFils
               ? t('guest.deposit_paid', { amount: format.money(booking.depositPaidFils) })
@@ -138,6 +143,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {booking.canPay && (
           <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
         )}
+        {booking.canOrderAhead && booking.status === 'booked' && <OrderAheadCard token={token} />}
         {booking.noShowFeeFils > 0 && booking.status === 'booked' && (
           <p className="text-ink-soft">
             {t('guest.terms_fee', {
@@ -174,11 +180,56 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
           onClose={() => setAsking(false)}
           onConfirm={() => cancel.mutate({ params: { token } })}
           title={t('guest.cancel_title')}
-          body={t('guest.cancel_body')}
+          body={
+            booking.depositPaidFils > 0
+              ? `${t('guest.cancel_body')} ${t(
+                  booking.cancelKeptFils > 0 ? 'guest.cancel_kept' : 'guest.cancel_back',
+                  {
+                    kept: format.money(booking.cancelKeptFils),
+                    back: format.money(booking.cancelBackFils),
+                  },
+                )}`
+              : t('guest.cancel_body')
+          }
           action={t('guest.cancel')}
           busy={cancel.isPending}
         />
       </BrandArea>
+    </div>
+  )
+}
+
+const STILL_COMING = ['booked', 'arrived', 'seated']
+
+/** What the venue has been told not to serve this party, which the guest can put right at any time. */
+function Allergies({ token, saved }: { token: string; saved: Allergen[] }) {
+  const t = useT('reservations')
+  const errorText = useErrorText('reservations')
+  const toast = useToast()
+  const [value, setValue] = useState(saved)
+  const save = useAction(reservationsApi.myAllergies, {
+    refreshes: [reservationsApi.myBooking],
+    onDone: () => toast('done', t('guest.allergies_saved')),
+  })
+  const changed = [...value].sort().join() !== [...saved].sort().join()
+  return (
+    <div className="grid gap-2" data-testid="allergies">
+      <AllergyChips legend={t('guest.allergies')} value={value} onChange={setValue} />
+      <p className="text-sm text-ink-soft">{t('guest.allergies_hint')}</p>
+      {save.error && (
+        <p role="alert" className="text-danger">
+          {errorText(save.error)}
+        </p>
+      )}
+      {changed && (
+        <Button
+          size="lg"
+          busy={save.isPending}
+          onClick={() => save.mutate({ params: { token }, body: { allergies: value } })}
+        >
+          {t('guest.allergies_save')}
+        </Button>
+      )}
     </div>
   )
 }

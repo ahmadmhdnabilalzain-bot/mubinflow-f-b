@@ -22,6 +22,16 @@ import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
 export {
+  type AheadOrderInput,
+  aheadMenu,
+  aheadOrder,
+  moveAheadOrder,
+  payAheadOrder,
+  placeAheadOrder,
+  tellAheadAllergies,
+  withdrawAheadOrder,
+} from './application/ahead.ts'
+export {
   type AppOrderInput,
   type AppOrderPlaced,
   type DeliveryOrder,
@@ -70,6 +80,13 @@ export {
   ticketsForPrint,
 } from './application/kitchen.ts'
 export { removeLine, setPrice } from './application/lines.ts'
+export {
+  addSettleGuard,
+  assertMaySettle,
+  type Gift,
+  type GiftWatcher,
+  onGiveAway,
+} from './application/money-rules.ts'
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
 export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'

@@ -74,7 +74,7 @@
   "alert.more_few": "{count} طلبات أخرى بالانتظار",
   "alert.more_many": "{count} طلباً آخر بالانتظار",
   "alert.more_other": "{count} طلباً آخر بالانتظار",
-  "alert.open": "عرض الطلبات",
+  "alert.look": "عرض الطلب",
   "alert.later": "لاحقاً",
   "menu.our_dish": "طبقنا",
   "menu.their_code": "رمز التطبيق",

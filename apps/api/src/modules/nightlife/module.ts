@@ -1,8 +1,10 @@
 import { type AppModule, on } from '../../platform/module.ts'
-import { onOrderChanged } from '../ordering/index.ts'
+import { addSettleGuard, onGiveAway, onOrderChanged } from '../ordering/index.ts'
 import { guardReopen, referToDeposits } from '../payments/index.ts'
 import { followOrder } from './application/follow.ts'
+import { noteGiven, takeBack } from './application/given.ts'
 import { noteDocument, noteOrderOver } from './application/listeners.ts'
+import { assertMinimumMet } from './application/minimum.ts'
 import { remindCoal } from './application/shisha.ts'
 import { assertNotWalkedOut } from './application/tabs.ts'
 import { bookingsOfOrder } from './application/vip.ts'
@@ -13,6 +15,8 @@ import { nightlifeRoutes } from './http/routes.ts'
  */
 // A top-up and entry credit on a bill follow what happens to the rest of it.
 onOrderChanged('nightlife.follow_order', followOrder)
+addSettleGuard('nightlife.minimum_spend', assertMinimumMet)
+onGiveAway('nightlife.comp_limit', { given: noteGiven, takenBack: takeBack })
 // A deposit taken for a VIP table is offered first on that table's bill.
 referToDeposits('nightlife.bookings', bookingsOfOrder)
 // The debt of a walk-out follows the invoice it was written for.

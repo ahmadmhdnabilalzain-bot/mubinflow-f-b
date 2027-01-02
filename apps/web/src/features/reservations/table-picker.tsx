@@ -89,10 +89,20 @@ export function TablePicker({
   const area = areaOf.get(areaId) ?? data.areas[0]
   const table = data.tables.find((x) => x.id === open)
   const state = (x: GuestPlanTable) => t(`plan.status.${x.status}`)
+  const where = (x: GuestPlanTable) => {
+    const area = areaOf.get(x.areaId)
+    return area
+      ? [
+          t(area.outdoor ? 'plan.filter.outdoor' : 'plan.filter.indoor'),
+          t(area.smoking ? 'plan.filter.smoking' : 'plan.filter.non_smoking'),
+        ]
+      : []
+  }
   const describe = (x: GuestPlanTable) =>
     [
       t('plan.seats', { count: x.seats }),
       state(x),
+      ...where(x),
       x.price?.minSpendFils ? t('price.minimum', { amount: format.money(x.price.minSpendFils) }) : undefined,
     ]
       .filter(Boolean)
@@ -110,7 +120,15 @@ export function TablePicker({
             : own.id === takenId
               ? 'brand'
               : 'neutral',
-      badge: wanted ? (own.status === 'free' ? String(own.seats) : state(own)) : '',
+      // On the table itself: how many it holds, and its minimum spend or why it cannot be had.
+      badge: wanted ? t('plan.seats', { count: own.seats }) : '',
+      extra: !wanted
+        ? undefined
+        : own.status !== 'free'
+          ? state(own)
+          : own.price?.minSpendFils
+            ? t('plan.min_short', { amount: format.number(Math.round(own.price.minSpendFils / 100)) })
+            : state(own),
       description: describe(own),
       unavailable: !wanted || own.status !== 'free',
     }

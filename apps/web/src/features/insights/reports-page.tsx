@@ -1,5 +1,5 @@
 import { REPORT_KINDS, type ReportKind } from '@mubinflow/contracts'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
@@ -33,7 +33,6 @@ export function ReportsPage() {
   const t = useT('insights')
   const { report = 'days' } = useParams()
   const navigate = useNavigate()
-  const location = useLocation()
   const { can, me } = useSession()
   const hidden = (key: string) =>
     ([...PROFIT, 'what_if', 'actions', 'prime'].includes(key) && !can('stock.view_cost')) ||
@@ -50,7 +49,10 @@ export function ReportsPage() {
         <SelectField
           label={t('reports.choose')}
           value={current}
-          onChange={(e) => navigate({ pathname: `/reports/${e.target.value}`, search: location.search })}
+          // The address as it is now: a period chosen a moment ago may not have been drawn yet.
+          onChange={(e) =>
+            navigate({ pathname: `/reports/${e.target.value}`, search: window.location.search })
+          }
           options={Object.entries(GROUPS).flatMap(([group, keys]) =>
             keys
               .filter((key) => !hidden(key))
