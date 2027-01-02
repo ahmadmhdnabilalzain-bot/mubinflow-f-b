@@ -8,6 +8,7 @@ import type {
   SellableMenu,
   WeeklySchedule,
 } from '@mubinflow/contracts'
+import { creditToShow } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { menuRules } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
@@ -160,6 +161,15 @@ async function loadItems(
       schedule: r.schedule as WeeklySchedule | null,
     }),
   )
+  const pictures = new Map(
+    (
+      await tx
+        .selectFrom('catalog.picture')
+        .select(['fileId', 'origin', 'credit'])
+        .where('origin', '=', 'licensed')
+        .execute()
+    ).map((p) => [p.fileId, creditToShow(p.origin, p.credit)]),
+  )
   const stateOf = await availabilityNow(ctx)
   const isOut = (id: string) => stateOf(id).status === 'sold_out'
   const sectionIdsOf = groupBy(placed, 'itemId')
@@ -194,6 +204,7 @@ async function loadItems(
       vatCategory: row.vatCategory as SellableItem['vatCategory'],
       prepArea: row.prepArea as PrepArea,
       imageFileId: row.imageFileId,
+      pictureCredit: pictures.get(row.imageFileId ?? '') ?? null,
       allergens: row.allergens as Allergen[],
       diets: row.diets as Diet[],
       tags: row.tags,
