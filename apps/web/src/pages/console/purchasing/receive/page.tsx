@@ -1,10 +1,16 @@
-import { type BuyIngredient, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
+import {
+  type BuyIngredient,
+  type PlasticWarning,
+  type PurchaseOrder,
+  purchasingApi,
+} from '@mubinflow/contracts'
 import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
 import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
+import { PlasticBanWarning } from '@/features/purchasing/plastic-warning'
 import { fileUrl, uploadFile, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -233,6 +239,7 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
           key={line.key}
           line={line}
           ingredients={buy.data?.ingredients ?? []}
+          ban={buy.data?.banned.find((b) => b.ingredientId === line.ingredientId)}
           fromOrder={line.orderLineId !== null}
           onChange={(change) => set(line.key, change)}
           onRemove={() => setLines(lines.filter((l) => l.key !== line.key))}
@@ -280,12 +287,14 @@ function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () =
 function DeliveryLine({
   line,
   ingredients,
+  ban,
   fromOrder: ordered,
   onChange,
   onRemove,
 }: {
   line: Line
   ingredients: BuyIngredient[]
+  ban: PlasticWarning | undefined
   fromOrder: boolean
   onChange: (change: Partial<Line>) => void
   onRemove: () => void
@@ -432,6 +441,7 @@ function DeliveryLine({
               )}
             </div>
           )}
+          {ban && <PlasticBanWarning ban={ban} />}
           {refused && (
             <TextField
               label={t('receive.reason')}

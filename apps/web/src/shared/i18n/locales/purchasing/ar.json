@@ -560,5 +560,7 @@
   "errors.supplier_licence_lapsed": "رخصة المورد منتهية. لا يمكن المتابعة إلا لمن يملك صلاحية اعتماد الطلبات، مع كتابة السبب.",
   "licence.lapsed": "انتهت رخصة هذا المورد في {date}.",
   "licence.lapsed_blocked": "انتهت رخصة هذا المورد في {date}. في دبي لا يجوز الشراء إلا من موردين معتمدين.",
-  "licence.override": "لماذا تشتري رغم ذلك؟"
+  "licence.override": "لماذا تشتري رغم ذلك؟",
+  "orders.banned_thin": "الأكياس الأقل من {microns} ميكرون محظورة منذ {date} ({source}).",
+  "orders.banned_unknown": "تحقق من السماكة: الأكياس الأقل من {microns} ميكرون محظورة منذ {date} ({source}). اكتب السماكة على الصنف."
 }

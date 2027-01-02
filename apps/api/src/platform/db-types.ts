@@ -6220,6 +6220,7 @@ export interface StockIngredient {
   bottleFullG: number | null
   bottleTareG: number | null
   containsPork: Generated<boolean>
+  thicknessMicrons: number | null
 }
 
 export interface StockLevel {

@@ -236,7 +236,7 @@ export async function buyables(ctx: Ctx) {
   const all = (await ingredientIndex(ctx)).filter((i) => i.status === 'active' && i.kind === 'bought')
   const banned = all.flatMap((i) => {
     const item = PLASTIC_ITEMS.find((p) => p === i.plasticItem)
-    const rule = item && !i.recycled ? plasticBan(item, branch.emirate, day) : undefined
+    const rule = item && !i.recycled ? plasticBan(item, branch.emirate, day, i.thicknessMicrons) : undefined
     return rule
       ? [
           {
@@ -244,6 +244,9 @@ export async function buyables(ctx: Ctx) {
             since: rule.validFrom,
             scope: rule.emirate ? ('emirate' as const) : ('uae' as const),
             source: rule.source,
+            ...(rule.underMicrons === undefined
+              ? {}
+              : { underMicrons: rule.underMicrons, thicknessUnknown: i.thicknessMicrons === null }),
           },
         ]
       : []

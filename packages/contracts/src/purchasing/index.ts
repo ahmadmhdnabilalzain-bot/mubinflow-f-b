@@ -83,10 +83,14 @@ export type BuyIngredient = z.infer<typeof BuyIngredient>
 /** Why something should not be bought. */
 export const PlasticWarning = z.object({
   ingredientId: Id,
+  /** A bag banned only when thinner than this, and whether its thickness is written down. */
+  underMicrons: z.int().optional(),
+  thicknessUnknown: z.boolean().optional(),
   since: IsoDate,
   scope: z.enum(['uae', 'emirate']),
   source: z.string(),
 })
+export type PlasticWarning = z.infer<typeof PlasticWarning>
 
 export const PurchaseOrderLineInput = z.object({
   ingredientId: Id,

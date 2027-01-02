@@ -107,3 +107,27 @@ describe('a supplier whose licence has run out', () => {
     expect(await deliveries(c)).toMatchObject([{ problem: 'supplier_licence' }])
   })
 })
+
+describe('packaging', () => {
+  it('is warned about when a bag is too thin, and not when it is thick enough', async () => {
+    const { c } = await setUp('DXB', null)
+    const bag = async (name: string, thicknessMicrons: number | null) => {
+      const id = newId()
+      await c.owner.call(stockApi.saveIngredient, {
+        params: { id },
+        body: { name, category: 'packaging', baseUnit: 'pc', plasticItem: 'paper_bag', thicknessMicrons },
+      })
+      return id
+    }
+    const thin = await bag('Thin paper bag', 40)
+    await bag('Thick paper bag', 80)
+    const unknown = await bag('Paper bag', null)
+    const { banned } = await c.owner.call(api.ingredients)
+    expect(banned.map((b) => [b.ingredientId, b.underMicrons, b.thicknessUnknown]).sort()).toEqual(
+      [
+        [thin, 57, false],
+        [unknown, 57, true],
+      ].sort(),
+    )
+  })
+})

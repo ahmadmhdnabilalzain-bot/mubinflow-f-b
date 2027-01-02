@@ -8,6 +8,7 @@ import { useSupplierName } from '@/entities/supplier'
 import { LicenceWarning } from '@/features/purchasing/licence-warning'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { useOrderMessage } from '@/features/purchasing/message'
+import { PlasticBanWarning } from '@/features/purchasing/plastic-warning'
 import { SendButtons, SendState } from '@/features/purchasing/send'
 import { SendingSettingsPanel } from '@/features/purchasing/sending-settings'
 import { RepeatButton, StandingOrders } from '@/features/purchasing/standing'
@@ -465,11 +466,7 @@ function NewOrder({ draft, onClose }: { draft: Draft; onClose: () => void }) {
                   <Trash2 className="size-4.5" aria-hidden />
                 </IconButton>
               </div>
-              {ban && (
-                <p className="text-sm text-danger">
-                  {t('orders.banned', { date: format.date(ban.since), source: ban.source })}
-                </p>
-              )}
+              {ban && <PlasticBanWarning ban={ban} />}
               {item && (
                 <div className="grid gap-2 sm:grid-cols-3">
                   <SelectField

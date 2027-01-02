@@ -515,5 +515,8 @@
   "costing.below_zero.refuse": "ارفض حتى يُجرد",
   "errors.below_zero": "لا تتوفر هذه الكمية في المخزون: {names}. اجرده أولاً.",
   "errors.bottle_weights": "أدخل الوزنين، على أن يكون وزن الممتلئة أكبر من الفارغة.",
-  "errors.chilled_expiry_needed": "يحتاج الطعام المُحضّر المبرد إلى تاريخ انتهاء صلاحية. أدخله أو حدد مدة صلاحية الصنف."
+  "errors.chilled_expiry_needed": "يحتاج الطعام المُحضّر المبرد إلى تاريخ انتهاء صلاحية. أدخله أو حدد مدة صلاحية الصنف.",
+  "plastic.chopsticks": "عيدان الأكل",
+  "plastic.paper_bag": "كيس ورقي",
+  "ingredient.microns": "السماكة بالميكرون"
 }

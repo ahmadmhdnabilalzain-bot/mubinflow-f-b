@@ -511,5 +511,8 @@
   "costing.below_zero.refuse": "Refuse until it is counted",
   "errors.below_zero": "There is not that much in stock: {names}. Count it first.",
   "errors.bottle_weights": "Give both weights, the full one above the empty one.",
-  "errors.chilled_expiry_needed": "Chilled prepared food needs a use-by date. Enter it, or set the shelf life on the item."
+  "errors.chilled_expiry_needed": "Chilled prepared food needs a use-by date. Enter it, or set the shelf life on the item.",
+  "plastic.chopsticks": "Chopsticks",
+  "plastic.paper_bag": "Paper bag",
+  "ingredient.microns": "Thickness in microns"
 }
