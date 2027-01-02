@@ -22,35 +22,39 @@ export default function TillAccountsPage() {
   const [chosen, setChosen] = useState<Choice | null>(null)
   const query = useApi(ledgerApi.houseAccountChoices, { live: ['ledger'] })
   return (
-    <div className="mx-auto grid max-w-2xl gap-4">
+    <div className="flex h-full flex-col">
       <TillHeader title={t('accounts.title')} />
-      <QueryView query={query}>
-        {(accounts) =>
-          accounts.length === 0 ? (
-            <EmptyState title={t('accounts.empty')} body={t('accounts.empty_body')} />
-          ) : (
-            <ul className="grid gap-2">
-              {accounts.map((a) => (
-                <li key={a.id}>
-                  <button
-                    type="button"
-                    disabled={a.owedFils <= 0}
-                    onClick={() => setChosen(a)}
-                    className="flex min-h-14 w-full items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 text-start text-lg disabled:text-ink-soft"
-                  >
-                    <span className="font-medium">{localName(a)}</span>
-                    <bdi>
-                      {a.owedFils > 0
-                        ? t('accounts.owes', { amount: format.money(a.owedFils) })
-                        : t('accounts.nothing_owed')}
-                    </bdi>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </QueryView>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <div className="mx-auto grid max-w-2xl gap-4">
+          <QueryView query={query}>
+            {(accounts) =>
+              accounts.length === 0 ? (
+                <EmptyState title={t('accounts.empty')} body={t('accounts.empty_body')} />
+              ) : (
+                <ul className="grid gap-2">
+                  {accounts.map((a) => (
+                    <li key={a.id}>
+                      <button
+                        type="button"
+                        disabled={a.owedFils <= 0}
+                        onClick={() => setChosen(a)}
+                        className="flex min-h-14 w-full items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 text-start text-lg disabled:text-ink-soft"
+                      >
+                        <span className="font-medium">{localName(a)}</span>
+                        <bdi>
+                          {a.owedFils > 0
+                            ? t('accounts.owes', { amount: format.money(a.owedFils) })
+                            : t('accounts.nothing_owed')}
+                        </bdi>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            }
+          </QueryView>
+        </div>
+      </div>
       {chosen && <Collect account={chosen} onClose={() => setChosen(null)} />}
     </div>
   )

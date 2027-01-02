@@ -19,6 +19,8 @@
 - The account goes to every venue. The cloud keeps `owed_fils` and, per branch, what of that branch's charges it has counted. A venue offline adds its own newer charges. It does not see what other branches charged meanwhile.
 - A refund is taken off its invoice; what is left over pays the oldest unpaid one, else the account is in credit.
 - Reminders are sent by the person (WhatsApp, mail or copied text) and noted. Nothing is sent by the system.
+- At the till (`/pos/accounts`) an account pays what it owes: payments books the money into the shift, the ledger writes a charge below nothing with the branch, which pays the oldest invoices. It works at an offline venue.
+- A payout names its method (`payments.settled.method`), so it clears the right account even before its payments are booked. Chosen over waiting for the payments: no retries and no order between handlers.
 - A company cheque is recorded under the account. "Record a cheque received" on the cheques tab is for cheques without an account.
 
 **With a server in the venue**
@@ -32,6 +34,8 @@
 - Loans have a fixed rate. A changed rate: repay and enter it again.
 - A bounced supplier or account cheque has no bank fee field; record it as an expense.
 - A receipt in advance, more than is owed, is refused.
+- A wrong collection at the till cannot be undone there. Enter the amount again as an older invoice and take the cash out of the drawer as paid out.
+- The till prints no receipt for an account payment.
 
 ## Payroll, VAT and closing
 
