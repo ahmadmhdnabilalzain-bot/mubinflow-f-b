@@ -30,6 +30,12 @@ function later<P extends object>(load: () => Promise<ComponentType<P>>) {
   )
 }
 
+/** Screens with an address of their own: a phone fetches one only when it is sent there. */
+export const Receipt = later(async () => (await import('./receipt.tsx')).Receipt)
+export const BillPage = later(async () => (await import('./bill-page.tsx')).BillPage)
+export const PayLinkPage = later(async () => (await import('./pay-link.tsx')).PayLinkPage)
+export const KioskPay = later(async () => (await import('./kiosk-pay.tsx')).KioskPay)
+
 export const Bill = later(async () => (await files.bill()).Bill)
 export const Pay = later(async () => (await files.bill()).Pay)
 export const Cart = later(async () => (await files.checkout()).Cart)
