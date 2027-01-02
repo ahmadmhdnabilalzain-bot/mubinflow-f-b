@@ -218,5 +218,6 @@
   "home.two_step": "Protect your account: a password alone can be guessed or seen.",
   "home.two_step_link": "Set up two-step sign-in",
   "errors.two_step_first": "Set up two-step sign-in for yourself first, on your account page.",
-  "errors.two_step_required": "Set up two-step sign-in first."
+  "errors.two_step_required": "Set up two-step sign-in first.",
+  "signup.phone": "Your mobile number (optional)"
 }

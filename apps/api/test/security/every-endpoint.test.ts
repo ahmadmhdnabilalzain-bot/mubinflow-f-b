@@ -124,7 +124,7 @@ async function someone(permissions: string[], branchId: string | null) {
   const email = `${roleId}@example.com`
   await mine.owner.call(identityApi.createUser, {
     body: {
-      name: 'Somebody',
+      name: `Somebody ${roleId}`,
       email,
       password: 'correct horse battery',
       roles: [{ branchId, builtinRole: null, roleId }],
