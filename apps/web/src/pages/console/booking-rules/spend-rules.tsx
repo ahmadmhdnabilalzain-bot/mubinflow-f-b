@@ -66,6 +66,26 @@ export function SpendRules({
             checked={rules.pickTable}
             onChange={(pickTable) => onChange({ pickTable })}
           />
+          <Toggle
+            label={t('rules.order_ahead')}
+            hint={t('rules.order_ahead_hint')}
+            checked={rules.orderAhead}
+            onChange={(orderAhead) => onChange({ orderAhead })}
+          />
+          {rules.orderAhead && (
+            <TextField
+              label={t('rules.ahead_free_hours')}
+              hint={t('rules.ahead_free_hours_hint')}
+              inputMode="numeric"
+              dir="ltr"
+              value={rules.aheadFreeHours ?? ''}
+              onChange={(e) =>
+                onChange({
+                  aheadFreeHours: e.target.value.replace(/\D/g, '') === '' ? null : digits(e.target.value),
+                })
+              }
+            />
+          )}
           <TextField
             label={t('rules.whatsapp')}
             hint={t('rules.whatsapp_hint')}

@@ -367,24 +367,30 @@ function Grid({ data, onEdit }: { data: RotaWeek; onEdit: (draft: Draft) => void
                             </button>
                           </div>
                         ))}
-                        {moving.held && !moving.held.dragging && (
+                        {/*
+                          While a shift is held by a tap, "Put here" takes the place of "+" at the same size. Nothing may
+                          move under the finger: the tap's click comes after the shift is picked up, and would land on
+                          whatever had slid there, such as a shift that then opens instead.
+                        */}
+                        {moving.held && !moving.held.dragging ? (
                           <button
                             type="button"
-                            className="min-h-11 w-full rounded-control border border-brand bg-surface text-sm font-medium text-brand print:hidden"
+                            className="h-11 w-full rounded-control border border-brand bg-surface text-sm font-medium text-brand print:hidden"
                             aria-label={t('rota.moveHereFor', { name, day: format.date(date) })}
                             onClick={() => moving.putDown({ row, column })}
                           >
                             {t('rota.moveHere')}
                           </button>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={t('rota.add', { name, day: format.date(date) })}
+                            onClick={() => onEdit(blank(staffId, date))}
+                            className="grid h-11 w-full place-items-center rounded-control border border-dashed border-line text-ink-soft hover:bg-sunken print:hidden"
+                          >
+                            <Plus className="size-4" aria-hidden />
+                          </button>
                         )}
-                        <button
-                          type="button"
-                          aria-label={t('rota.add', { name, day: format.date(date) })}
-                          onClick={() => onEdit(blank(staffId, date))}
-                          className="grid h-8 w-full place-items-center rounded-control border border-dashed border-line text-ink-soft hover:bg-sunken print:hidden"
-                        >
-                          <Plus className="size-4" aria-hidden />
-                        </button>
                       </div>
                     </td>
                   )

@@ -43,7 +43,7 @@ type Send = BodyOf<typeof guestOrderingApi.send>
 export const DELIVERY_FEE_ITEM = '00000000-0000-4000-8000-00000000fee1'
 
 /** Refuses what the guest's menu does not offer for ordering, whatever the request says. */
-function checkAgainstMenu(menu: GuestMenu, lines: Send['lines']): void {
+export function checkAgainstMenu(menu: GuestMenu, lines: Send['lines']): void {
   const items = new Map(menu.items.map((i) => [i.id, i]))
   // What a guest's page shows is what stands in a section. Anything else, such as a choice inside a set menu, is not
   // sold on its own.

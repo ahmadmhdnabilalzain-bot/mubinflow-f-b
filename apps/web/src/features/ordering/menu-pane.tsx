@@ -7,26 +7,25 @@ import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { EmptyState } from '@/shared/ui'
 import { Chip } from './choice-chip.tsx'
+import { searchDishes } from './dish-search.ts'
+import { useTypingGoesTo } from './typing.ts'
 
 const POPULAR = 'popular'
-
-const fold = (text: string) =>
-  text
-    .toLocaleLowerCase()
-    .replace(/[\u064B-\u065F]/g, '')
-    .replace(/[أإآ]/g, 'ا')
 
 export function MenuPane({
   menu,
   items,
   counts,
   onPick,
+  onDone,
 }: {
   menu: SellableMenu
   items: ReadonlyMap<string, SellableItem>
   /** How many of each item wait to be sent. */
   counts: ReadonlyMap<string, number>
   onPick: (item: SellableItem) => void
+  /** Enter with nothing typed: what comes after the last dish, for a sale made by keyboard. */
+  onDone?: (() => void) | undefined
 }) {
   const t = useT('ordering')
   const localName = useLocalName()
@@ -34,19 +33,23 @@ export function MenuPane({
   const popular = useApi(orderingApi.popularItems)
   const settings = useApi(orderingApi.settings)
   const [search, setSearch] = useState('')
+  const field = useTypingGoesTo<HTMLInputElement>()
   const [chosen, setChosen] = useState<string | null>(null)
 
   const sections = menu.menus.flatMap((m) => m.sections).filter((s) => s.itemIds.length > 0)
-  // What the venue chose comes first, then what sells most.
+  // What the venue chose comes first, then what sells most. Where it asked for this hour's sellers, those lead.
   const picked = settings.data?.favouriteItemIds ?? []
-  const favourites = [...new Set([...picked, ...(popular.data ?? [])])].filter((id) => items.has(id))
+  const hourly = settings.data?.popularThisHour ?? false
+  const sellers = popular.data ?? []
+  const favourites = [...new Set(hourly ? [...sellers, ...picked] : [...picked, ...sellers])].filter((id) =>
+    items.has(id),
+  )
   const current = chosen ?? (favourites.length ? POPULAR : sections[0]?.id)
-  const needle = fold(search.trim())
+  const needle = search.trim()
+  const onTheMenu = menu.items.filter((i) => sections.some((s) => s.itemIds.includes(i.id)))
+  const found = searchDishes(onTheMenu, needle)
   const ids = needle
-    ? menu.items
-        .filter((i) => sections.some((s) => s.itemIds.includes(i.id)))
-        .filter((i) => fold(`${i.name} ${i.nameAr ?? ''}`).includes(needle))
-        .map((i) => i.id)
+    ? found.map((i) => i.id)
     : current === POPULAR
       ? favourites
       : (sections.find((s) => s.id === current)?.itemIds ?? [])
@@ -66,9 +69,23 @@ export function MenuPane({
           aria-hidden
         />
         <input
+          ref={field}
           type="search"
           value={search}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter') return
+            // The scanner took this one, as a scale label or a guest's card: what it typed here is not a search.
+            if (e.defaultPrevented) return setSearch('')
+            e.preventDefault()
+            const first = found.find((i) => !i.soldOut)
+            // A scanner ends what it read with Enter: its number is the first found.
+            if (first) {
+              onPick(first)
+              setSearch('')
+            } else if (!needle) onDone?.()
+          }}
           onChange={(e) => setSearch(e.target.value)}
+          data-scans
           placeholder={t('menu.search')}
           className="min-h-14 w-full rounded-control border border-line bg-surface ps-12 pe-4 text-lg"
         />
@@ -78,7 +95,13 @@ export function MenuPane({
           <legend className="sr-only">{t('menu.sections')}</legend>
           {favourites.length > 0 && (
             <Chip on={current === POPULAR} onClick={() => setChosen(POPULAR)}>
-              {t(picked.some((id) => items.has(id)) ? 'menu.favourites' : 'menu.popular')}
+              {t(
+                hourly
+                  ? 'menu.this_hour'
+                  : picked.some((id) => items.has(id))
+                    ? 'menu.favourites'
+                    : 'menu.popular',
+              )}
             </Chip>
           )}
           {sections.map((s) => (

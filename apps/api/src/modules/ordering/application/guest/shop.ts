@@ -6,7 +6,7 @@ import type { Ctx } from '../../../../platform/context.ts'
 import { json, withSystem } from '../../../../platform/db.ts'
 import { invalid, notFound } from '../../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../../platform/http.ts'
-import { getBranch, getCompany } from '../../../identity/index.ts'
+import { getBranch, getCompany, listBrands } from '../../../identity/index.ts'
 import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
 import { kitchenFull } from '../pace.ts'
@@ -94,6 +94,13 @@ export async function pauseShop(ctx: Ctx, paused: boolean): Promise<{ ok: true }
   return { ok: true }
 }
 
+/** How a guest can order from home at this branch, whether or not the kitchen is open this minute. */
+export async function shopWays(ctx: Ctx): Promise<{ pickup: boolean; delivery: boolean }> {
+  const shop = await shopSettings(ctx)
+  const on = shop.enabled && (await getBranch(ctx)).status === 'active'
+  return { pickup: on && shop.pickup, delivery: on && shop.delivery }
+}
+
 /** Slows the shop down instead of stopping it. */
 export async function slowShop(ctx: Ctx, busy: boolean): Promise<{ ok: true }> {
   await store(ctx, { busy })
@@ -123,13 +130,15 @@ async function atShop<T>(ctx: PublicCtx, branchId: string, work: (inside: Ctx) =
   )
 }
 
-export function shopInfo(ctx: PublicCtx, branchId: string): Promise<GuestShopInfo> {
+export function shopInfo(ctx: PublicCtx, branchId: string, brandId?: string): Promise<GuestShopInfo> {
   return atShop(ctx, branchId, async (c) => {
     const shop = await shopSettings(c)
     const busy = shop.busy || (await kitchenFull(c))
     const branch = await getBranch(c)
     const company = await getCompany(c)
-    const brand = await guestBrand(c, { channel: 'web' })
+    const brand =
+      (brandId ? (await listBrands(c)).find((b) => b.id === brandId) : undefined) ??
+      (await guestBrand(c, { channel: 'web' }))
     return {
       app: await appInfo(c),
       name: brand?.name ?? company.name,

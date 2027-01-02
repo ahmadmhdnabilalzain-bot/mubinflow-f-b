@@ -45,6 +45,8 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
   const t = useT('payments')
   const format = useFormat()
   const { cash } = report
+  const inHand = report.taken.filter((line) => line.method !== 'house_account')
+  const onAccount = report.taken.filter((line) => line.method === 'house_account')
   const lines = (list: MoneyReport['taken']) =>
     list.map((line) => (
       <Row
@@ -57,9 +59,11 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
     <div className="grid gap-5">
       {'openDrawers' in report && <DayWarnings report={report} />}
       <Part title={t('report.taken')}>
-        {lines(report.taken)}
-        {report.taken.length === 0 && <div className="text-ink-soft">{t('report.nothing')}</div>}
+        {lines(inHand)}
+        {inHand.length === 0 && <div className="text-ink-soft">{t('report.nothing')}</div>}
       </Part>
+      {/* A bill put on an account, as after a walk-out, is owed: no money came in. */}
+      {onAccount.length > 0 && <Part title={t('report.on_account')}>{lines(onAccount)}</Part>}
       {report.givenBack.length > 0 && <Part title={t('report.given_back')}>{lines(report.givenBack)}</Part>}
       {report.tips.length > 0 && (
         <Part title={t('report.tips')}>

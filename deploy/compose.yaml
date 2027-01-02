@@ -20,6 +20,17 @@ x-settings: &settings
   MF_SECRET_KEY: ${MF_SECRET_KEY:?Run install.sh first}
   # The seller's public key: only licences signed with it are believed.
   MF_LICENCE_PUBLIC_KEY: ${MF_LICENCE_PUBLIC_KEY:-}
+  # Cloud: names and certificates for venue servers (docs/INSTALL.md).
+  MF_VENUE_DOMAIN: ${MF_VENUE_DOMAIN:-}
+  MF_VENUE_DNS_TOKEN: ${MF_VENUE_DNS_TOKEN:-}
+  MF_WALLET_APPLE_CERT: ${MF_WALLET_APPLE_CERT:-}
+  MF_WALLET_APPLE_KEY: ${MF_WALLET_APPLE_KEY:-}
+  MF_WALLET_APPLE_WWDR: ${MF_WALLET_APPLE_WWDR:-}
+  MF_WALLET_APPLE_PASS_TYPE: ${MF_WALLET_APPLE_PASS_TYPE:-}
+  MF_WALLET_APPLE_TEAM: ${MF_WALLET_APPLE_TEAM:-}
+  MF_WALLET_GOOGLE_ISSUER: ${MF_WALLET_GOOGLE_ISSUER:-}
+  MF_WALLET_GOOGLE_EMAIL: ${MF_WALLET_GOOGLE_EMAIL:-}
+  MF_WALLET_GOOGLE_KEY: ${MF_WALLET_GOOGLE_KEY:-}
   MF_AI_ANTHROPIC_KEY: ${MF_AI_ANTHROPIC_KEY:-}
   MF_AI_GEMINI_KEY: ${MF_AI_GEMINI_KEY:-}
   MF_AI_OPENAI_KEY: ${MF_AI_OPENAI_KEY:-}
@@ -77,9 +88,33 @@ services:
       - certificates-cloud:/certificates
       - ${MF_BACKUP_DIR:-./backups}/status:/status:ro
     ports: ["${MF_LISTEN:-80}:4000"]
+    networks:
+      default:
+        aliases: [shared]
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+
+  # Extra processes of the app, for a cloud with many busy restaurants: one process uses one processor.
+  # Only useful behind Caddy with Caddyfile.processes. docs/PERFORMANCE.md says when and how.
+  more:
+    <<: *app
+    restart: unless-stopped
+    deploy:
+      replicas: ${MF_EXTRA_APPS:-0}
+    environment:
+      <<: *settings
+      MF_PRIMARY_URL: http://app:4000
+      MF_STATUS_DIR: /status
+      MF_PROXIES: ${MF_PROXIES:-1}
+    networks:
+      default:
+        aliases: [shared]
+    volumes:
+      - files:/data
+      - ${MF_BACKUP_DIR:-./backups}/status:/status:ro
+    depends_on:
+      app: { condition: service_healthy }
 
   # In a venue the server is also the printing computer, for printers on the network. It connects itself once the
   # restaurant is set up.
@@ -164,7 +199,7 @@ services:
       MF_DOMAIN: ${MF_DOMAIN:-localhost}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${MF_CADDYFILE:-./Caddyfile}:/etc/caddy/Caddyfile:ro
       - certificates:/data
     logging: *logging
     depends_on:

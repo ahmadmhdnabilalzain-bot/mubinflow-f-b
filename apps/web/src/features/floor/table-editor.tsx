@@ -12,6 +12,7 @@ import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
+import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
 import {
   Button,
   Card,
@@ -59,9 +60,12 @@ export function TableEditor({
   const refreshes = [floorApi.getPlan, floorApi.listTables]
   const save = useAction(floorApi.saveTable, { refreshes, onDone: () => toast('done', t('common:saved')) })
   const remove = useAction(floorApi.removeTable, { refreshes, onDone: onRemoved })
+  // Asked again after no answer came, it is the same request: one new code and not a second.
+  const sending = `code:${table.id}`
   const replace = useAction(floorApi.replaceCode, {
     refreshes: [floorApi.qrCards],
     onDone: () => {
+      sendingDone(sending)
       setAsk(null)
       toast('done', t('code.replaced'))
     },
@@ -180,15 +184,28 @@ export function TableEditor({
       </div>
       <ConfirmDialog
         open={ask === 'code'}
-        onClose={() => setAsk(null)}
-        onConfirm={() => replace.mutate({ params: { id: table.id }, body: { endVisits } })}
+        onClose={() => {
+          replace.reset()
+          setAsk(null)
+        }}
+        onConfirm={() =>
+          replace.mutate(
+            { params: { id: table.id }, body: { endVisits }, requestKey: sendingKey(sending, { endVisits }) },
+            { onError: (e) => e.status !== 0 && toast('error', errorText(e)) },
+          )
+        }
         title={t('code.replace_title', { name: table.name })}
         body={t('code.replace_body')}
-        action={t('code.replace')}
+        action={replace.isError ? t('code.try_again') : t('code.replace')}
         busy={replace.isPending}
       >
         <Toggle label={t('code.end_visits')} checked={endVisits} onChange={setEndVisits} />
         <p className="text-sm text-ink-soft">{t('code.end_visits_hint')}</p>
+        {replace.isError && (
+          <p role="alert" className="font-semibold text-warn">
+            {replace.error.status === 0 ? t('code.no_answer') : errorText(replace.error)}
+          </p>
+        )}
       </ConfirmDialog>
       <ConfirmDialog
         open={ask === 'remove'}

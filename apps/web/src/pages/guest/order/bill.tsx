@@ -44,7 +44,11 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
               <li key={line.id} className="rounded-card border border-line bg-surface p-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <p className="font-semibold">
-                    <span className="num">{line.soldBy === 'weight' ? '' : `${line.qty / 1000} × `}</span>
+                    <span className="num">
+                      {line.soldBy === 'weight'
+                        ? `${x.t('grams', { grams: line.qty / 1000 })} · `
+                        : `${line.qty / 1000} × `}
+                    </span>
                     {x.name(line)}
                   </p>
                   <p className="num">{x.money(line.amountFils)}</p>

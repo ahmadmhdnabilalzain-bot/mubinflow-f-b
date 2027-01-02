@@ -348,7 +348,10 @@ describe('VIP tables', () => {
 
     const waiter = await t.person(c.company, 'waiter', { branchId: c.company.branchId })
     await expect(
-      waiter.call(nightlifeApi.shortfall, { params: { id: booking.id }, body: { action: 'waive' } }),
+      waiter.call(nightlifeApi.shortfall, {
+        params: { id: booking.id },
+        body: { action: 'waive', reason: 'Regular guest' },
+      }),
     ).rejects.toMatchObject({ status: 403 })
     const left = await waiter.call(nightlifeApi.shortfall, {
       params: { id: booking.id },
@@ -425,6 +428,12 @@ describe('VIP tables', () => {
     expect((await v.order()).totals.totalFils).toBe(120_000)
     await v.cancelLine(v.topUpItem)
     const order = await v.order()
+    // Where the difference is charged, the money is not taken short of it.
+    await expect(payByCard(v.c.owner, v.orderId, order.checks[0]?.id as string)).rejects.toMatchObject({
+      code: 'minimum_short',
+    })
+    // Where staff decide, they may take it, and the owner is told what was missed.
+    await setUpNights(v.c.company, v.c.menu.items, { shortfallRule: 'waive' })
     await payByCard(v.c.owner, v.orderId, order.checks[0]?.id as string)
     await t.drainEvents()
     const notices = await t.as(v.c.company, (ctx) =>
@@ -1254,6 +1263,8 @@ describe('what a night must not lose sight of', () => {
     const checkId = order.checks[0]?.id as string
     const view = await c.owner.call(paymentsApi.check, { params: { id: checkId } })
     expect(view.deposits).toMatchObject([{ id: deposit.paymentId, matches: true }])
+    // What is missing to the minimum is settled before any money goes on the bill.
+    await c.owner.call(nightlifeApi.tillShortfall, { params: { id: orderId }, body: { action: 'charge' } })
     await c.owner.call(paymentsApi.pay, {
       params: { id: checkId },
       body: {

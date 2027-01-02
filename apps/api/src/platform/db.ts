@@ -3,6 +3,7 @@ import { CamelCasePlugin, Kysely, PostgresDialect, type RawBuilder, sql, type Tr
 import pg from 'pg'
 import type { DB } from './db-types.ts'
 import { EmptyListsPlugin } from './empty-lists.ts'
+import { remembering } from './remember.ts'
 import { isoMoment } from './timestamp.ts'
 
 // bigint holds fils, milli quantities and versions, all far below 2^53.
@@ -92,7 +93,8 @@ export const refuseSecondConnections = (): void => {
  * once as there are connections would all wait for each other. Pass the transaction on, or use `services.side`.
  */
 function inTransaction<T>(db: Database, work: (tx: Tx) => Promise<T>): Promise<T> {
-  if (!watching) return db.transaction().execute(work)
+  const run = (tx: Tx) => work(remembering(tx))
+  if (!watching) return db.transaction().execute(run)
   const outer = held.getStore()
   for (let h = outer; h; h = h.outer) {
     if (h.open && h.db === db) {
@@ -103,7 +105,7 @@ function inTransaction<T>(db: Database, work: (tx: Tx) => Promise<T>): Promise<T
   return held.run(mine, () =>
     db
       .transaction()
-      .execute(work)
+      .execute(run)
       .finally(() => {
         mine.open = false
       }),

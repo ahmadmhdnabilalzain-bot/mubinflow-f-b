@@ -1,5 +1,5 @@
 import { stockApi as api, purchasingApi as buy, identityApi } from '@mubinflow/contracts'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
 
@@ -76,6 +76,8 @@ beforeAll(async () => {
   if (login.next !== 'done') throw new Error('Sign-in did not finish')
   venue = new Client(servers.venue.app, { token: login.token, branchId: shop })
 }, 60_000)
+// The tests count on from one another. What an earlier one booked must be booked before a test reads its starting stock.
+beforeEach(() => servers.settled())
 afterAll(() => servers.close())
 
 const query = <T>(t: TestApp, work: Parameters<TestApp['as']>[1]) => t.as(servers.company, work) as Promise<T>

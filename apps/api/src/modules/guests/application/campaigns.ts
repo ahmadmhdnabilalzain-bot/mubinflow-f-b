@@ -1,10 +1,12 @@
 import { Audience, type Campaign, type CampaignInput, MarketingSettings } from '@mubinflow/contracts'
 import { type SqlBool, sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { hashToken } from '../../../platform/crypto.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { getCompany } from '../../identity/index.ts'
+import { heldBack } from '../domain/assistant.ts'
 import {
   alcoholWords,
   DEFAULT_MARKETING,
@@ -62,6 +64,9 @@ export async function createCampaign(ctx: Ctx, input: CampaignInput): Promise<{ 
       messageEn: input.messageEn,
       messageAr: input.messageAr,
       sendAt: sendAt.toISOString(),
+      goal: input.goal ?? null,
+      guestIds: input.guestIds ?? null,
+      holdoutPercent: input.holdoutPercent ?? 0,
       status: 'scheduled',
       createdBy: ctx.actor.name,
     })
@@ -81,7 +86,11 @@ type CampaignRow = {
   channel: string
   messageEn: string
   messageAr: string
+  guestIds: string[] | null
+  holdoutPercent: number
 }
+
+const COLUMNS = ['id', 'audience', 'channel', 'messageEn', 'messageAr', 'guestIds', 'holdoutPercent'] as const
 
 /**
  * Who a campaign would reach now, with the text each would get: consented, addressable, not blocked and not
@@ -94,7 +103,9 @@ async function recipientsOf(ctx: Ctx, campaign: CampaignRow) {
   const narrow = await narrowTo(ctx, Audience.parse(campaign.audience))
   const day = new Date(ctx.now.getTime() - 86_400_000).toISOString()
   const week = new Date(ctx.now.getTime() - 7 * 86_400_000).toISOString()
+  const approved = campaign.guestIds
   const rows = await reachable(narrow(liveGuests(ctx)), channel)
+    .$if(approved !== null, (q) => q.where('g.id', 'in', approved as string[]))
     .select([
       'g.id',
       'g.language',
@@ -112,9 +123,15 @@ async function recipientsOf(ctx: Ctx, campaign: CampaignRow) {
     .where(sql<SqlBool>`(select count(*) from guests.campaign_message m where m.guest_id = g.id
       and m.status in ('pending', 'sent') and m.due_at > ${week}) < ${settings.maxPerWeek}`)
     .execute()
+  const held = heldBack(
+    rows.map((r) => r.id),
+    campaign.holdoutPercent,
+    (id) => hashToken(`${campaign.id}:${id}`),
+  )
   return rows.map((row) => {
     const language = row.language as 'en' | 'ar'
     return {
+      held: held.has(row.id),
       guestId: row.id,
       channel,
       // An installed app is written to through its own subscriptions, found when sending.
@@ -139,7 +156,7 @@ export async function prepareCampaigns(ctx: Ctx): Promise<void> {
   if (!inSendingHours(ctx.now, await marketingSettings(ctx))) return
   const due = await ctx.tx
     .selectFrom('guests.campaign')
-    .select(['id', 'audience', 'channel', 'messageEn', 'messageAr'])
+    .select(COLUMNS)
     .where('status', '=', 'scheduled')
     .where('sendAt', '<=', ctx.now.toISOString())
     .orderBy('sendAt')
@@ -151,12 +168,13 @@ export async function prepareCampaigns(ctx: Ctx): Promise<void> {
       await ctx.tx
         .insertInto('guests.campaignMessage')
         .values(
-          recipients.slice(i, i + 1000).map((r) => ({
+          recipients.slice(i, i + 1000).map(({ held, ...r }) => ({
             ...r,
             id: ctx.newId(),
             companyId: ctx.companyId,
             campaignId: campaign.id,
-            status: 'pending',
+            // Held back: never sent, and counted beside those who were written to.
+            status: held ? 'held' : 'pending',
             dueAt: ctx.now.toISOString(),
           })),
         )
@@ -233,7 +251,7 @@ export async function markMessage(ctx: Ctx, messageId: string, result: 'sent' | 
 export async function listCampaigns(ctx: Ctx): Promise<{ items: Campaign[]; settings: MarketingSettings }> {
   const rows = await ctx.tx
     .selectFrom('guests.campaign')
-    .select(['id', 'name', 'audience', 'channel', 'messageEn', 'messageAr', 'sendAt', 'status', 'createdBy'])
+    .select([...COLUMNS, 'name', 'goal', 'sendAt', 'preparedAt', 'status', 'createdBy'])
     .orderBy('sendAt', 'desc')
     .limit(50)
     .execute()
@@ -242,7 +260,7 @@ export async function listCampaigns(ctx: Ctx): Promise<{ items: Campaign[]; sett
     const counts = await ctx.tx
       .selectFrom('guests.campaignMessage')
       .select([
-        sql<number>`count(*) filter (where status <> 'cancelled')::int`.as('recipients'),
+        sql<number>`count(*) filter (where status not in ('cancelled', 'held'))::int`.as('recipients'),
         sql<number>`count(*) filter (where status = 'sent')::int`.as('sent'),
       ])
       .where('campaignId', '=', row.id)
@@ -253,9 +271,11 @@ export async function listCampaigns(ctx: Ctx): Promise<{ items: Campaign[]; sett
       from guests.campaign_message m
       join guests.invoice_fact f on f.guest_id = m.guest_id
         and f.issued_at >= m.due_at and f.issued_at < m.due_at + interval '7 days'
-      where m.campaign_id = ${row.id} and m.status <> 'cancelled'`.execute(ctx.tx)
+      where m.campaign_id = ${row.id} and m.status not in ('cancelled', 'held')`.execute(ctx.tx)
+    const { preparedAt, ...campaign } = row
     items.push({
-      ...row,
+      ...campaign,
+      comparison: await comparisonOf(ctx, row.id, preparedAt),
       audience: Audience.parse(row.audience),
       channel: row.channel as Campaign['channel'],
       status: row.status as Campaign['status'],
@@ -265,6 +285,36 @@ export async function listCampaigns(ctx: Ctx): Promise<{ items: Campaign[]; sett
     })
   }
   return { items, settings: await marketingSettings(ctx) }
+}
+
+const WINDOW_MS = 7 * 86_400_000
+
+/** What those written to spent in the week after, beside what those held back spent in the same week. */
+async function comparisonOf(
+  ctx: Ctx,
+  campaignId: string,
+  preparedAt: string | null,
+): Promise<Campaign['comparison']> {
+  const groups = await sql<{ held: boolean; people: number; came: number; spend: number }>`
+    select (m.status = 'held') as held, count(distinct m.guest_id)::int as people,
+      count(distinct f.guest_id)::int as came, coalesce(sum(f.total_fils), 0)::bigint as spend
+    from guests.campaign_message m
+    left join guests.invoice_fact f on f.guest_id = m.guest_id
+      and f.issued_at >= m.due_at and f.issued_at < m.due_at + interval '7 days'
+    where m.campaign_id = ${campaignId} and m.status in ('sent', 'held')
+    group by 1`.execute(ctx.tx)
+  const held = groups.rows.find((g) => g.held)
+  if (!held) return null
+  const written = groups.rows.find((g) => !g.held)
+  return {
+    written: written?.people ?? 0,
+    writtenCame: written?.came ?? 0,
+    writtenSpendFils: Number(written?.spend ?? 0),
+    held: held.people,
+    heldCame: held.came,
+    heldSpendFils: Number(held.spend),
+    complete: preparedAt !== null && ctx.now.getTime() - Date.parse(preparedAt) >= WINDOW_MS,
+  }
 }
 
 export async function cancelCampaign(ctx: Ctx, id: string): Promise<void> {
@@ -279,7 +329,7 @@ export async function cancelCampaign(ctx: Ctx, id: string): Promise<void> {
     .updateTable('guests.campaignMessage')
     .set({ status: 'cancelled' })
     .where('campaignId', '=', id)
-    .where('status', '=', 'pending')
+    .where('status', 'in', ['pending', 'held'])
     .execute()
   await ctx.audit('guests.campaign_cancelled', {
     entity: 'campaign',
@@ -293,19 +343,19 @@ export async function cancelCampaign(ctx: Ctx, id: string): Promise<void> {
 export async function campaignAudience(ctx: Ctx, id: string) {
   const campaign = await ctx.tx
     .selectFrom('guests.campaign')
-    .select(['id', 'audience', 'channel', 'messageEn', 'messageAr', 'status'])
+    .select([...COLUMNS, 'status'])
     .where('id', '=', id)
     .executeTakeFirst()
   if (!campaign) throw notFound('Campaign')
   if (campaign.status === 'cancelled') return []
   const rows =
     campaign.status === 'scheduled'
-      ? await recipientsOf(ctx, campaign)
+      ? (await recipientsOf(ctx, campaign)).filter((r) => !r.held)
       : await ctx.tx
           .selectFrom('guests.campaignMessage')
           .select(['address', 'language', 'body'])
           .where('campaignId', '=', id)
-          .where('status', '<>', 'cancelled')
+          .where('status', 'not in', ['cancelled', 'held'])
           .execute()
   await ctx.audit('guests.audience_exported', {
     entity: 'campaign',

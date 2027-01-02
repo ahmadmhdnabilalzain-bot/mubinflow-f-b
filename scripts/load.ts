@@ -6,7 +6,8 @@
  *   node scripts/load.ts --branches 30 --screens 15 --minutes 5
  *
  * Options: --rate parties per branch and minute (5), --phones share ordering from their own phone (0.4),
- * --tables and --guest-tables per branch, --json file for the full numbers.
+ * --tables and --guest-tables per branch, --json file for the full numbers, --processes server processes side by side
+ * as with deploy/Caddyfile.processes (1).
  * Empties and uses the database MF_LOAD_DB (mubinflow_load). Fails when anything was lost, doubled or refused.
  */
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
@@ -16,6 +17,7 @@ import { parseArgs } from 'node:util'
 import { createDatabase } from '../apps/api/src/platform/db.ts'
 import { check, drain } from './load/checks.ts'
 import { playEvening } from './load/evening.ts'
+import { front } from './load/front.ts'
 import { Stopwatch } from './load/http.ts'
 import { slowestQueries, watchMemory } from './load/measure.ts'
 import { setUp } from './load/setup.ts'
@@ -33,6 +35,7 @@ const { values } = parseArgs({
     tables: { type: 'string', default: '40' },
     'guest-tables': { type: 'string', default: '25' },
     port: { type: 'string', default: process.env.MF_LOAD_PORT ?? '4980' },
+    processes: { type: 'string', default: '1' },
     json: { type: 'string' },
     /** Folder for a processor profile of the server, to open in Chrome's developer tools. */
     profile: { type: 'string' },
@@ -70,37 +73,47 @@ const company = await setUp(
   say,
 )
 
-const server: ChildProcess = spawn(
-  'node',
-  [...(values.profile ? ['--cpu-prof', `--cpu-prof-dir=${values.profile}`] : []), 'apps/api/src/main.ts'],
-  {
-    env: {
-      ...process.env,
-      MF_DATABASE_URL: databaseUrl,
-      MF_DATA_DIR: dataDir,
-      MF_PORT: values.port,
-      MF_PUBLIC_URL: base,
-      MF_WEB_DIR: 'apps/web/dist',
-      // One proxy in front, as in the cloud, so that each phone is counted by its own address.
-      MF_PROXIES: '1',
-      MF_LOG_LEVEL: 'error',
+const ports = Array.from({ length: Number(values.processes) }, (_, i) => Number(values.port) + i)
+const servers: ChildProcess[] = ports.map((port, i) =>
+  spawn(
+    'node',
+    [...(values.profile ? ['--cpu-prof', `--cpu-prof-dir=${values.profile}`] : []), 'apps/api/src/main.ts'],
+    {
+      env: {
+        ...process.env,
+        MF_DATABASE_URL: databaseUrl,
+        MF_DATA_DIR: dataDir,
+        MF_PORT: String(port),
+        MF_PUBLIC_URL: base,
+        MF_PRIMARY_URL: i === 0 ? '' : base,
+        MF_WEB_DIR: 'apps/web/dist',
+        // One proxy in front, as in the cloud, so that each phone is counted by its own address.
+        MF_PROXIES: '1',
+        MF_LOG_LEVEL: 'error',
+      },
+      stdio: ['ignore', 'inherit', 'inherit'],
     },
-    stdio: ['ignore', 'inherit', 'inherit'],
-  },
+  ),
 )
+const address = front(ports.map((port) => `http://localhost:${port}`))
 let exitCode = 1
 try {
-  for (let i = 0; i < 100; i++) {
-    const up = await fetch(`${base}/api/health`).then(
-      (r) => r.ok,
-      () => false,
-    )
-    if (up) break
-    await new Promise((resolve) => setTimeout(resolve, 100))
+  for (const port of ports) {
+    for (let i = 0; i < 100; i++) {
+      const up = await fetch(`http://localhost:${port}/api/health`).then(
+        (r) => r.ok,
+        () => false,
+      )
+      if (up) break
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
   }
   await pool.query('select pg_stat_statements_reset()').catch(() => undefined)
   const watch = new Stopwatch()
-  const memory = watchMemory(server.pid as number, pool)
+  const memory = watchMemory(
+    servers.map((server) => server.pid as number),
+    pool,
+  )
   const pace = {
     seconds: Number(values.minutes) * 60,
     ratePerMinute: Number(values.rate),
@@ -109,7 +122,7 @@ try {
   }
   say(`The evening: ${values.minutes} minutes, ${values.rate} parties a minute in each branch`)
   const from = Date.now()
-  const promised = await playEvening(base, watch, company, pace)
+  const promised = await playEvening(address, watch, company, pace)
   const seconds = (Date.now() - from) / 1_000
   const drained = await drain(pool)
   const used = await memory.stop()
@@ -166,9 +179,9 @@ try {
   }
   exitCode = findings.every((f) => f.ok) && promised.failures.length === 0 ? 0 : 1
 } finally {
-  const gone = new Promise((resolve) => server.once('exit', resolve))
-  server.kill()
-  await gone
+  const gone = servers.map((server) => new Promise((resolve) => server.once('exit', resolve)))
+  for (const server of servers) server.kill()
+  await Promise.all(gone)
   await db.destroy()
 }
 process.exit(exitCode)

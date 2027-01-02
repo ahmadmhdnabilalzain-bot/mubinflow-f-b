@@ -491,5 +491,7 @@
   "lost.dish": "Dish",
   "lost.hours": "Hours sold out",
   "lost.portions": "Portions not sold",
-  "lost.value": "Value"
+  "lost.value": "Value",
+  "report.brands": "By brand",
+  "about.brands": "Sales of each brand."
 }

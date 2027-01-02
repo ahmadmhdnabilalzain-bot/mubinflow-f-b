@@ -1,5 +1,52 @@
 # Installing and keeping a venue's own server healthy
 
+## Fifth round: take-over by PIN, support's two buttons, hosting, phones, fridge alarm
+
+| Asked | State |
+| --- | --- |
+| Take-over of a till | Done: the PIN of somebody who takes money, a question naming the device signed out, a notice to managers (who, when, which device); a second take-over within ten minutes needs a manager (`ordering/take-over.test.ts`) |
+| Support "restart" and "test print" | Done: only support asks, only inside an allowed window, the venue's screen asks again, both logs written, five minutes to answer (`operator/support.test.ts`, `upkeep/two-servers.test.ts`) |
+| Handheld journey in CI | Written: job `handheld`, its own, browsers cached. **Never run in CI** (no pull request). 41 s on this machine without the download |
+| 7.24.12 hosting in the UAE | Ready, nothing created: `docs/HOSTING.md`, `deploy/hosting/`, `deploy/box/ship.ts` |
+| Safari and phone faults | Three corrected (below). Looks left to the visuals work |
+| E20 fridge alarm with money | Done from typed readings: `/stock/cold`, a notice with the amount |
+
+**What was tried for hosting, on one Linux machine with Docker.** Updating under about 75 requests a second: 2,154,
+8,244 (a version that does not start) and 1,818 requests, none failed. A deleted machine rebuilt from the bucket, with
+the account and the stored file back. The signature and multipart upload against a real S3 server (SeaweedFS).
+**Not tried:** any cloud, real sales during an update, AWS or a UAE provider's storage.
+
+**Faults found on phones**
+- On an iPhone the list of what a counter sale was charging was 0 px tall (375 × 553) or 13 px (390 × 664). It is now
+  under the menu, with total and payment pinned. `e2e/handheld.spec.ts` fails on the old page.
+- `viewport-fit=cover` with nothing padding for it: added to an iPhone home screen, bottom buttons would sit under the
+  home bar. Removed. **Not seen on a real iPhone.**
+- A cloud kitchen's cashier on a phone had no "switch person", sound or language on till screens.
+
+**Proof** (final code, `claude/stage-5` merged; commit in the table's last row)
+
+```
+Not in yet: the full run on this commit is still going.
+```
+
+**Not done**
+- The CI job, the Windows runner job and everything on real hardware, as before.
+- Hosting: prices are from third-party pages (the providers' own could not be opened) and say so. Azure Blob does not
+  speak S3, so the suggested host needs a UAE provider's storage. One installation holds about 30 busy branches.
+- The AWS warning rests on third-party reports that I could not confirm.
+- Fridge alarm: no sensors; the demo restaurant has no warm fridge.
+- The order screen on a very short phone shows two rows of dishes: tight, left to the visuals work.
+
+**Outside my folder:** identity (`pinHolder`), ordering (`takeOverUnsent`), contracts `devices.takeOverDevice`,
+`platform/help-actions.ts`, `platform/http.ts` (support may ask for help), operator (`noteInSellerLog`), upkeep,
+widgets `help-request`, counter page and till header, `apps/web/index.html`, `deploy/compose.yaml` (venue domain
+settings, which the hosted cloud could not be given), compliance (`coldUnitsOut`, event `compliance.unit_too_warm`),
+stock (`/stock/cold`), `uae-rules` (`COLD_DISCARD`). Migrations 2303 and 2554.
+
+**For the lead**
+- The owner picks the host. Check the AWS Health Dashboard before anybody chooses `me-central-1`.
+- Backups stay in one country. Whether an encrypted copy may also go abroad is the owner's call.
+
 ## Fourth round: take-over ends the old device, Safari looked at
 
 **A broken till is disconnected when another takes over.** Its sign-ins and device token are refused, its open live line is closed, and it has to be paired with a new code (`ordering/take-over.test.ts`, `e2e/devices.spec.ts`). Anyone who takes money can do this to another till from a paired screen, and anyone who takes orders to a waiter tablet. Say if it should need a manager.

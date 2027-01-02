@@ -14,6 +14,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
 import { useSession } from '@/entities/session'
+import { TillMinimumPanel } from '@/features/nightlife/till-minimum.tsx'
 import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
@@ -85,11 +86,15 @@ export default function PayPage() {
             ) : data.reopened && data.openFils <= 0 && data.lines.length > 0 ? (
               <ReopenedBalance view={data} />
             ) : data.totalFils === 0 && data.lines.length > 0 ? (
-              <NothingToPay view={data} />
+              <>
+                <TillMinimumPanel orderId={data.orderId} />
+                <NothingToPay view={data} />
+              </>
             ) : data.buyerAddressMissing ? (
               <AddressFirst view={data} />
             ) : (
               <>
+                <TillMinimumPanel orderId={data.orderId} />
                 <PackPayActions checkId={data.checkId} />
                 {till.data?.onlineEnabled && !data.practice && data.openFils > 0 && (
                   <div className="mx-auto mb-3 flex max-w-5xl justify-end">
@@ -206,7 +211,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
       </p>
       <div className="grid w-full gap-2">
         <NextBill orderId={view.orderId} checkId={view.checkId} />
-        <LinkButton to="/pos/counter" size="lg">
+        <LinkButton to="/pos/counter" size="lg" focus>
           {t('pay.next')}
         </LinkButton>
         {invoiceId && choice === 'ask' && !answered && (
@@ -548,6 +553,8 @@ function Take({
                     {quick.map((received) => (
                       <Button
                         key={received}
+                        // Enter takes the exact amount: a sale by keyboard ends without the mouse.
+                        autoFocus={received === cashDue}
                         size="lg"
                         variant={received === cashDue ? 'primary' : 'secondary'}
                         disabled={busy || part <= 0}

@@ -6,6 +6,7 @@ import { Client, createTestApp, type TestApp, type TestCompany } from '../../../
 import { seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
 import { saveFile } from '../../platform/files.ts'
+import { lessonForMistake } from './application/lessons.ts'
 import { noteCreditNote, noteSale, remindExpiringDocuments, remindWages } from './application/reminders.ts'
 
 let t: TestApp
@@ -999,5 +1000,59 @@ describe('this month’s tips as a person on the team sees them', () => {
     })
     // Nothing of anybody else's part is in the answer.
     expect(JSON.stringify(seen)).not.toContain(omar.staffId)
+  })
+})
+
+describe('one-minute lessons', () => {
+  it('reach the waiter who entered by mistake, once, and stay until read', async () => {
+    t.clock.set('2027-01-20T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const me = await sara.client.call(identityApi.me)
+    const voided = (mistake: boolean, byId: string, lineId = newId()) =>
+      t.as(company, (ctx) =>
+        lessonForMistake(ctx, {
+          orderId: newId(),
+          channel: 'waiter',
+          guestId: null,
+          tableIds: [],
+          businessDay: '2027-01-20',
+          line: { lineId, menuItemId: null, qty: 1_000, options: [] },
+          made: false,
+          reason: 'x',
+          valueFils: 100,
+          byId,
+          mistake,
+        }),
+      )
+    const mine = () => sara.client.call(peopleApi.myLessons)
+    await voided(false, me.user.id)
+    expect(await mine()).toEqual([])
+    const line = newId()
+    await voided(true, me.user.id, line)
+    // The same event again, and another mistake the same day, do not pile up.
+    await voided(true, me.user.id, line)
+    await voided(true, me.user.id)
+    const got = await mine()
+    expect(got).toMatchObject([{ topic: 'entry', givenBy: null, readAt: null }])
+    const alerts = await sara.client.call(identityApi.listNotifications, { query: {} })
+    expect(alerts.items.map((n) => n.kind)).toContain('people.lesson')
+    await sara.client.call(peopleApi.readLesson, { params: { id: got[0]?.id ?? '' } })
+    expect((await mine())[0]?.readAt).not.toBeNull()
+
+    // A manager gives one by hand, and sees who has read.
+    await company.owner.call(peopleApi.giveLesson, {
+      body: { id: newId(), staffId: sara.staffId, topic: 'offer' },
+    })
+    const seen = await company.owner.call(peopleApi.lessons)
+    expect(seen.map((l) => [l.topic, Boolean(l.readAt)]).sort()).toEqual([
+      ['entry', true],
+      ['offer', false],
+    ])
+    await expect(
+      sara.client.call(peopleApi.giveLesson, {
+        body: { id: newId(), staffId: sara.staffId, topic: 'offer' },
+      }),
+    ).rejects.toMatchObject({ status: 403 })
   })
 })

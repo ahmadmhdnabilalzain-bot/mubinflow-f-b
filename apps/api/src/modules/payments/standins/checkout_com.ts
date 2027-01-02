@@ -93,6 +93,7 @@ const standin: Standin = {
           amount: link.amount,
           currency: 'AED',
           reference: link.reference,
+          ...(paid ? { source: { scheme: 'Visa', issuer_country: 'AE' } } : {}),
           balances: { total_captured: paid ? link.amount : 0, total_refunded: refunded },
         },
       }

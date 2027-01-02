@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BadSignature, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import company from '../infrastructure/gateways/hyperpay.ts'
 import standin, { notification } from './hyperpay.ts'
+import { cardThatPaid } from './kit.ts'
 
 const NOW = new Date('2027-01-01T09:00:00Z')
 const connect = (send: typeof fetch, testMode = true) =>
@@ -21,6 +22,28 @@ const reporting = (...codes: string[]) =>
     })) as typeof fetch)
 
 describe('hyperpay', () => {
+  it('takes a test mode code for money only in test mode', async () => {
+    const test = reporting('000.100.110')
+    await expect(test.status('ref-1')).resolves.toMatchObject({ state: 'paid' })
+    const live = connect(
+      (async () =>
+        Response.json({
+          result: { code: '000.000.100' },
+          payments: [
+            {
+              id: 'P1',
+              paymentType: 'DB',
+              amount: '123.45',
+              currency: 'AED',
+              result: { code: '000.100.110' },
+            },
+          ],
+        })) as typeof fetch,
+      false,
+    )
+    await expect(live.status('ref-1')).resolves.toEqual({ state: 'pending', amountFils: null })
+  })
+
   it('decrypts a known AES-256-GCM notification and reads the JSON-wrapped form too', () => {
     const gateway = connect(standin.open().send)
     const message = notification({
@@ -102,5 +125,11 @@ describe('hyperpay', () => {
       expect(request?.url.host).toBe(host)
       expect(created).toMatchObject({ ref: 'p-1', page: { kind: 'widget', brands: 'VISA MASTER' } })
     }
+  })
+})
+
+describe('hyperpay card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: null })
   })
 })

@@ -1,6 +1,7 @@
 import { guestsApi, type SaleInput } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { unzip } from '../../../test/wallet-zip.ts'
 import { feeProfile, issueInvoice } from '../tax/index.ts'
 import { listCampaigns } from './application/campaigns.ts'
 import {
@@ -398,9 +399,14 @@ describe('the pages guests open themselves', () => {
     const wrong = sent === '000000' ? '111111' : '000000'
     expect(await confirm('0501110011', wrong)).toEqual({ confirmed: false })
     expect(await confirm('0501110099', sent)).toEqual({ confirmed: false })
-    expect(await confirm('+971501110011', sent)).toEqual({ confirmed: true })
+    const done = await confirm('+971501110011', sent)
+    expect(done.confirmed).toBe(true)
     const proven = await c.owner.call(guestsApi.get, { params: { id: noor.id } })
     expect(proven.marketing).toEqual(['whatsapp'])
+    // With the number proven, the page hands over the member card: its barcode is what the till finds the guest by.
+    const pass = unzip(done.wallet?.apple ?? '')['pass.json']?.toString() ?? ''
+    expect(pass).toContain(proven.regularNumber)
+    expect(pass).not.toContain('Noor')
     // A code works once.
     expect(await confirm('0501110011', sent)).toEqual({ confirmed: false })
     await expect(join('wrong', '0501110012')).rejects.toMatchObject({ status: 404 })

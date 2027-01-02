@@ -19,7 +19,10 @@ const serviceIdOf = (reference: string) => createHash('sha256').update(reference
 interface Nexo {
   Response?: { Result?: string; ErrorCondition?: string }
   POIData?: { POITransactionID?: { TransactionID?: string; TimeStamp?: string } }
-  PaymentResult?: { AmountsResp?: { AuthorizedAmount?: number } }
+  PaymentResult?: {
+    AmountsResp?: { AuthorizedAmount?: number }
+    PaymentInstrumentData?: { CardData?: { PaymentBrand?: string; CardCountryCode?: string | number } }
+  }
 }
 
 /** Refusals that say the machine or the account was never charged. */
@@ -34,6 +37,15 @@ const NEVER_CHARGED = new Set([
 ])
 const DECLINED = new Set(['Refusal', 'InvalidCard', 'WrongPIN', 'PaymentRestriction', 'InsertedCard'])
 
+/** The card as the machine named it. The country is three digits, such as 784. */
+function cardOf(brand?: string, country?: string | number): Pick<Result, 'card'> {
+  const card = {
+    ...(brand ? { brand: brand.slice(0, 40) } : {}),
+    ...(country ? { country: String(country).slice(0, 40) } : {}),
+  }
+  return Object.keys(card).length > 0 ? { card } : {}
+}
+
 /** What a PaymentResponse means. Null: still going on. */
 function outcome(payment: Nexo | undefined, askedFils: number | null): Result | null {
   const { Result: result, ErrorCondition: why } = payment?.Response ?? {}
@@ -44,7 +56,12 @@ function outcome(payment: Nexo | undefined, askedFils: number | null): Result | 
       return { result: 'unsure', error: 'partly_approved' }
     }
     const id = payment?.POIData?.POITransactionID
-    return { result: 'approved', slip: `${id?.TransactionID ?? ''}|${id?.TimeStamp ?? ''}` }
+    const card = payment?.PaymentResult?.PaymentInstrumentData?.CardData
+    return {
+      result: 'approved',
+      slip: `${id?.TransactionID ?? ''}|${id?.TimeStamp ?? ''}`,
+      ...cardOf(card?.PaymentBrand, card?.CardCountryCode),
+    }
   }
   if (result !== 'Failure') return { result: 'unsure', error: `result_${result ?? 'none'}` }
   if (why === 'InProgress') return null
@@ -213,6 +230,7 @@ const maker: TerminalMaker = {
   confirmed: false,
   sources: [
     'https://github.com/Adyen/adyen-openapi json/TerminalAPI-v1.json, json/CloudDeviceService-v1.json, read 2027-01-02',
+    'PaymentResult.PaymentInstrumentData.CardData.PaymentBrand and .CardCountryCode: TerminalAPI-v1.json above, seen 2027-01-02',
     'https://docs.adyen.com/point-of-sale/basic-tapi-integration/verify-transaction-status, read 2027-01-02 as a search summary only',
   ],
   connect,

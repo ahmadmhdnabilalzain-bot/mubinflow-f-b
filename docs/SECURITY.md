@@ -162,6 +162,11 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 67 | Test keys on a live system let test cards close real bills | Medium | `payments/outsider` |
 | 68 | One company that did not answer could stop the check on all other payments of a branch | Medium | |
 | 69 | A key typed with a line break could reach the log, and a redirect was followed with keys | Low | `payments/outsider` |
+| 70 | A guest's move to a dearer or prepaid table started no deadline to pay, so the table stayed held unpaid | High | `reservations/layout-booking` |
+| 71 | Moving to a dearer table on an event night kept the cheaper table's minimum spend | High | `reservations/layout-booking` |
+| 72 | A card machine in its maker's test mode marked real bills paid on a live system | High | `test/security/devices` |
+| 73 | A few table holds for any day stopped everybody holding a table, and large parties held several times as much | Medium | `reservations/layout-booking` |
+| 74 | With no ceiling set by the seller, a new company could set its own limit on the seller's AI key | Medium | `platform/ai` |
 
 ## Open
 
@@ -213,6 +218,10 @@ Decisions for the owner, and work for other packages.
 - Most drivers do not compare our own reference in the company's answer. Two companies' test and message formats could
   not be confirmed and need a real account: check them before relying on them.
 - With test keys a live system takes no guest's money, so a full trial payment can only be made outside production.
+
+- Made-up phone numbers can book out a night online, and a deposit asked by a deposit rule has no deadline to pay.
+- A table marked "by phone" can still be given to an online booking that did not choose a table.
+- A web booking counts against whoever owns the number given, which is not proven.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

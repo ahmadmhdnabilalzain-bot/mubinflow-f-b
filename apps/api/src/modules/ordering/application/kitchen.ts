@@ -142,7 +142,8 @@ export async function sendLines(
         rush: options.rush ?? false,
         prepMinutes: prep.length ? Math.max(...prep) : null,
         sentAt: now,
-        releaseAt: later,
+        // A dish that takes longer than the usual notice is started that much earlier.
+        releaseAt: later && earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0),
         firedAt: held ? null : now,
       })
       .execute()
@@ -256,6 +257,9 @@ export async function warnKitchen(ctx: Ctx, orderId: string): Promise<void> {
   if (fired.length === 0) return
   await announce(ctx, order, 'ordering.allergy_told', { orderId, ticketIds: fired.map((t) => t.id) })
 }
+
+const earlier = (at: string, minutes: number) =>
+  minutes > 0 ? new Date(Date.parse(at) - minutes * 60_000).toISOString() : at
 
 /** Fires held tickets whose time has come. Runs every minute, for all branches. */
 export async function releaseDueTickets(ctx: Ctx): Promise<void> {

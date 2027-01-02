@@ -205,6 +205,7 @@ for (const lang of ['en', 'ar'] as const) {
             yourPhone: 'Your mobile number',
             pay: 'Pay and send',
             sent: 'Your gift card is on its way',
+            wallet: 'Add to Apple Wallet',
           }
         : {
             title: 'أرسل بطاقة هدية',
@@ -214,6 +215,7 @@ for (const lang of ['en', 'ar'] as const) {
             yourPhone: 'رقم هاتفك المتحرك',
             pay: 'ادفع وأرسل',
             sent: 'بطاقة هديتك في الطريق',
+            wallet: 'أضف إلى Apple Wallet',
           }
     await phone.goto(`/gift-card/${branchId}`)
     await expect(phone.getByRole('heading', { name: t.title })).toBeVisible()
@@ -226,6 +228,7 @@ for (const lang of ['en', 'ar'] as const) {
     await phone.locator('button[value="pay"]').click()
     await expect(phone.getByRole('heading', { name: t.sent })).toBeVisible()
     await expect(phone.getByText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)).toBeVisible()
+    await expect(phone.getByRole('button', { name: t.wallet })).toBeVisible()
     await expectGoodPage(phone)
     await guest.close()
   })
@@ -1419,3 +1422,42 @@ for (const lang of ['en', 'ar'] as const) {
     expect(sent[1]?.paymentId).toBe(sent[0]?.paymentId)
   })
 }
+
+test('a gift card order whose answer got lost is the same order after loading anew', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const branchId = company.branchId
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, inboxApi.saveAccount, {
+    params: { branchId },
+    body: { channel: 'sms', provider: 'test', senderId: 'PALM' },
+  })
+  await page.goto('/money/till')
+  await page.getByRole('switch', { name: 'Guests can buy gift cards for a friend online' }).click()
+  await expect(page.getByRole('link', { name: /gift-card/ })).toBeVisible()
+
+  const phone = await (await browser.newContext({ viewport: PHONE })).newPage()
+  const sent: string[] = []
+  await phone.route('**/api/public/payments/**', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    sent.push(route.request().postDataJSON().requestId)
+    await route.fetch()
+    if (sent.length === 1) await route.abort()
+    else await route.continue()
+  })
+  const buy = async () => {
+    await phone.goto(`/gift-card/${branchId}`)
+    await phone.getByLabel('Their name', { exact: true }).fill('Omar')
+    await phone.getByLabel('Their mobile number').fill('0505111333')
+    await phone.getByLabel('Your name', { exact: true }).fill('Sara')
+    await phone.getByLabel('Your mobile number').fill('0501111222')
+    await phone.getByRole('button', { name: 'Pay and send' }).click()
+  }
+  await buy()
+  await expect(phone.getByRole('alert')).toBeVisible()
+  await buy()
+  await expect.poll(() => sent.length).toBe(2)
+  expect(sent[1]).toBe(sent[0])
+})

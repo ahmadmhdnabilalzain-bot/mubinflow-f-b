@@ -8,11 +8,13 @@ import type { Ctx } from '../../../platform/context.ts'
 import { withSystem } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
+import { walletLinks } from '../../../platform/wallet/index.ts'
 import { getFloorPlan, guestPictures } from '../../floor/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
+import { canOrderAhead, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import {
@@ -210,6 +212,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     ...(row.status === 'booked'
       ? cancellation(row, paid, ctx.now)
       : { cancelKeptFils: 0, cancelBackFils: 0 }),
+    canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
     allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),
     lateCancelHours: row.noShowFeeFils > 0 ? (lateHours(row) ?? null) : null,
@@ -326,6 +329,38 @@ export async function myBooking(ctx: PublicCtx, token: string) {
   })
 }
 
+export async function myWallet(ctx: PublicCtx, link: string) {
+  const booking = await onMine(ctx, link, async (c, row) => {
+    const view = await guestView(c, row)
+    if (view.status !== 'booked') throw conflict('reservation_over', 'This reservation is over')
+    return { ...view, id: row.id, language: row.language as 'en' | 'ar' }
+  })
+  const where = await venue(ctx, booking.branchId)
+  const ar = booking.language === 'ar'
+  const date = new Intl.DateTimeFormat(ar ? 'ar-AE-u-nu-latn' : 'en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Dubai',
+  }).format(new Date(booking.at))
+  return walletLinks(
+    ctx.services,
+    {
+      kind: 'booking',
+      serial: booking.id,
+      venue: ar ? (where.nameAr ?? where.name) : where.name,
+      title: ar ? 'حجز طاولة' : 'Table booking',
+      language: booking.language,
+      color: where.brand.color,
+      fields: [
+        { key: 'when', label: ar ? 'الموعد' : 'When', value: date },
+        { key: 'people', label: ar ? 'الأشخاص' : 'Guests', value: String(booking.partySize) },
+        { key: 'name', label: ar ? 'الاسم' : 'Name', value: booking.name },
+      ],
+    },
+    ctx.now,
+  )
+}
+
 export async function myDeposit(ctx: PublicCtx, link: string) {
   return onMine(ctx, link, async (c, row) => {
     if (row.status !== 'booked') throw conflict('reservation_over', 'This reservation is over')
@@ -371,11 +406,28 @@ export async function moveByGuest(
   const { tableId, confirmedAge, ...when } = input
   if (!tableId) {
     await change(ctx, row.id, when)
-    return
+  } else {
+    const picked = await pickTables(ctx, { ...input, tableId, ignore: row.id })
+    ageNeeded(picked.table.ageAsk, Math.max(confirmedAge ?? 0, row.ageConfirmed ?? 0))
+    await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true })
   }
-  const picked = await pickTables(ctx, { ...input, tableId, ignore: row.id })
-  ageNeeded(picked.table.ageAsk, Math.max(confirmedAge ?? 0, row.ageConfirmed ?? 0))
-  await change(ctx, row.id, { ...when, tableIds: picked.tableIds }, { chosenByGuest: true })
+  await payForMove(ctx, row, rules.holdMinutes)
+}
+
+/** A move that asks for more in advance keeps the table only while it is paid, as a new booking does. */
+async function payForMove(ctx: Ctx, before: Row, holdMinutes: number): Promise<void> {
+  const after = await getRow(ctx, before.id)
+  const paid = (await bookingMoney(ctx, [after.id])).get(after.id) ?? 0
+  const owed = paid < Number(after.depositFils)
+  // Nothing is left to pay: no deadline may take the table away.
+  let payBy: string | null = owed ? after.payBy : null
+  const asksMore = Number(after.depositFils) > Number(before.depositFils)
+  if (owed && !payBy && asksMore && after.spendTerms && (await takesOnline(ctx))) {
+    payBy = new Date(ctx.now.getTime() + holdMinutes * 60_000).toISOString()
+  }
+  if (payBy === after.payBy) return
+  await ctx.tx.updateTable('reservations.reservation').set({ payBy }).where('id', '=', after.id).execute()
+  await ctx.live('reservations', { id: after.id })
 }
 
 export async function myChange(
@@ -415,6 +467,29 @@ export async function myAllergies(
       })
     }
     return guestView(c, await getRow(c, row.id))
+  })
+}
+
+export async function myOrderAhead(ctx: PublicCtx, link: string) {
+  return onMine(ctx, link, (c, row) => orderAheadView(c, row))
+}
+
+export async function myOrderSend(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderSend>,
+) {
+  return onMine(ctx, link, (c, row) => sendAhead(c, row, input, `/book/manage/${link}`))
+}
+
+export async function myOrderTime(
+  ctx: PublicCtx,
+  link: string,
+  input: BodyOf<typeof reservationsApi.myOrderTime>,
+) {
+  return onMine(ctx, link, async (c, row) => {
+    await retimeAhead(c, row, input.readyAt)
+    return orderAheadView(c, await getRow(c, row.id))
   })
 }
 

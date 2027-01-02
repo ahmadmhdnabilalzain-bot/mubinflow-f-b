@@ -22,13 +22,37 @@ Every card machine maker, Tabby, Tamara and Aani. No live call was made. Each dr
 - Network International, Magnati, Mashreq NEOPAY and Geidea card machines, Verifone, Ingenico, PAX: the interface is not public. Ask each for its ECR specification, the terminal models and how a payment is asked about after a break.
 - Nomod and Worldline: no usable interface found.
 
+## Also built (asked by the lead and the security session)
+
+- Splitting at the table in one go: all bills in a row, next bill, tip asked in both languages.
+- A connected card machine says how a sale went; a hand answer only after it is lost, with a reason (audit 5, fault 2).
+- Security's five findings: an open payment page holds its money until it expires, no split while money is on its way, at most 10 open pages per bill, an old code shows no dishes or receipt, Tap's refused second try is "unsure".
+
+## Proof
+
+On `76589254` (2 January 2027):
+
+```
+npx vitest run     Test Files 459 passed (459), Tests 3554 passed (3554)
+pnpm build         ok
+pnpm e2e           382 passed, 1 failed (ordering.spec "a waiter takes an order on a phone")
+deploy/test.sh     All good (24 ok)
+```
+
+The failing journey was a fault of stage-5 at that time (a "price changed" notice after choosing oat milk). After merging
+the newer stage-5 it passes (`e2e/ordering.spec.ts:53`, 1 passed); typecheck, `db:types` and build are clean. The whole
+suite, and the install test, were not run again on that last merge.
+
+Screens looked at (English and Arabic): pay screen, code dialog, guest bill page, till settings.
+
 ## Tap to Pay
 
-Asked by the lead. No public, checkable way from a web app (`docs/research/07-tap-to-pay.md`). To ask Network International, Magnati and NEOPAY: the questions are at the end of that file.
+Asked by the lead. No public, checkable way from a web app (`docs/research/11-tap-to-pay.md`). To ask Network International, Magnati and NEOPAY: the questions are at the end of that file.
 
 ## Open
 
 - Refunds, voids, tips on the machine and pre-authorisation are not sent from the till.
+- No browser journey with a connected card machine (the "Stop" button and the reason box): database tests cover it.
 - Pay later and Aani are only on the page of a bill's code.
 
 ## Changes outside payments and devices

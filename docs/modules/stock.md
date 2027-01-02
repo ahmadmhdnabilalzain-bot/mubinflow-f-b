@@ -28,6 +28,15 @@
 
 `compliance.blockedStock` says which batches must not be used, from rows that sync, so it also holds at a venue without internet. Blocked goods stay on the shelf (`blockedQty`) but are never cooked, eaten or sent to a branch, count as not there for the level, the order list and sold out dishes, and go back to the supplier first. "Thrown away" on the recall page takes them out as waste (`recalls.ts`). A delivery of perishable food (cold, frozen, meat, poultry, seafood, dairy) without batch code or date is kept apart under a number of its own, `D<delivery>-<line>`, so it can be held back too. Dry goods without one are not kept apart.
 
+## Fridge alarm with money (E20)
+
+A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells those who see costs what is at risk, and `/stock/cold` lists what is inside, its worth, what to move first, and the readings for the inspector.
+
+- "Inside" is the stock place the unit is said to be, chosen on that page. Not said: everything stored chilled (or frozen) in the branch.
+- The throw-away time is `COLD_DISCARD` (4 hours above 5 °C, from the research) counted from the first bad reading. Readings are typed, so the page also shows the last good one. The research gives no time for a freezer, and none is shown.
+- A unit leaves the page with the next reading within its limit.
+- Open: temperature sensors; the demo restaurant has no warm fridge on purpose.
+
 ## Open
 
 - A venue knows only its own movements. An ingredient never billed, only delivered to another branch, has no cost there until its bill arrives.
@@ -51,6 +60,12 @@
 **A bill entered late.** A bill dated before today, and the newest by date for an ingredient, costs again what was sold since its date, with the method in use. The difference is a row in `stock.recost`, which the dish report and job costs add; the sale is not rewritten and the books follow from the nightly stock value. Not covered: dishes made from a prepared item whose ingredient got the bill, other branches than the bill's, and at a venue with "moving average" the average is the last one the cloud sent.
 
 **Open bottles.** With a full and an empty weight on the ingredient, the count sheet takes what an open bottle weighs and adds its share of a bottle.
+
+**Tonight's count** (kind `tonight`): up to twenty things in use, first those with less on the books than a usual day takes or below zero, then by what a day's use is worth. A count line can be said aloud where the browser can hear (`SpeechRecognition`, which sends the audio to the browser maker's service), typed, scanned to by barcode, or for an open bottle weighed.
+
+**Cook this today** (`/stock/today`). Batches that expire within two days and the dishes that use them, with a special price: a fifth off, never under twice the cost, never above the usual price. "Offer it today" makes a price rule for this branch that ends tonight.
+
+**Spot weighing** (`/portion-check`, `/stock/portions`). The kitchen weighs an ingredient on a plate and says who cooked; the recipe's figure is read on the server. The report is by cook and by dish over four weeks, and the cost is the average difference times every plate sold: an estimate from a sample, not a measurement. Nothing is weighed by itself, and shifts are not told apart.
 
 ## Recipe book
 

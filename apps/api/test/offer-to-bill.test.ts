@@ -115,6 +115,26 @@ describe('offers reach the bill', () => {
     expect(entry).toMatchObject({ actorName: 'Sara', details: { code: 'SORRY100' } })
   })
 
+  it('marks a printed bill as replaced when a code changes it, until a new one is printed', async () => {
+    await offer({
+      name: 'Late',
+      kind: 'coupon',
+      buyItemIds: [],
+      getItemIds: [],
+      code: 'late10',
+      percentOff: 1_000,
+    })
+    const id = await open('T1')
+    const check = (await add(id, 1)).checks[0]?.id ?? ''
+    await waiter.call(orderingApi.printBill, { params: { id: check } })
+    await waiter.call(orderingApi.addCode, { params: { id }, body: { code: 'late10' } })
+    expect((await get(id)).changedAfterBill).toBe(true)
+    await waiter.call(orderingApi.printBill, { params: { id: check } })
+    expect((await get(id)).changedAfterBill).toBe(false)
+    const bill = await waiter.call(orderingApi.bill, { params: { id: check } })
+    expect(bill).toMatchObject({ copy: true, replaces: true })
+  })
+
   it('gives the use of a capped offer back when the order is cancelled', async () => {
     await offer({ name: 'Once a day', maxPerDay: 1 })
     const first = await open('T2')

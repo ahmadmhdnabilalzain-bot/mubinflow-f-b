@@ -1,4 +1,7 @@
 {
+  "errors.reason_needed": "Say why it is let go",
+  "errors.minimum_short": "This table is below its minimum spend. Charge what is missing, or ask a manager to let it go",
+  "errors.comp_limit": "This is more than may be given away tonight",
   "money": "AED {amount}",
   "qty": "{value} {unit}",
   "unit.mg": "mg",
@@ -153,5 +156,10 @@
   "errors.connect_in_cloud": "Connect the app from the cloud, not from the venue computer.",
   "errors.connection_incomplete": "Fill in everything this company asks for.",
   "errors.courier_partner_only": "This company connects only its partners. Book in its own app.",
-  "errors.courier_no_answer": "The courier company did not accept this. Try again or use a driver."
+  "errors.courier_no_answer": "The courier company did not accept this. Try again or use a driver.",
+  "errors.tabs_open": "Tabs are still open from last night. Settle, carry over or write off each one on the bar screen",
+  "errors.covers_needed": "Say how many guests are at the table",
+  "wallet.apple": "Add to Apple Wallet",
+  "wallet.google": "Add to Google Wallet",
+  "wallet.practice": "Practice card: no phone accepts it yet."
 }

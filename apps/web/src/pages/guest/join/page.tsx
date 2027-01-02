@@ -4,7 +4,7 @@ import { useParams } from 'react-router'
 import { GuestPage } from '@/features/guests/guest-chrome'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
-import { Button, CheckboxField, QueryView, TextField, useErrorText } from '@/shared/ui'
+import { AddToWallet, Button, CheckboxField, QueryView, TextField, useErrorText } from '@/shared/ui'
 
 export default function JoinPage() {
   const t = useT('guests')
@@ -72,6 +72,7 @@ export default function JoinPage() {
               <div className="grid justify-items-center gap-3 rounded-card border border-line bg-surface p-6 text-center">
                 <h1 className="text-2xl font-semibold">{t('join.done')}</h1>
                 <p className="text-ink-soft">{t('join.done_body')}</p>
+                <AddToWallet links={confirm.data?.wallet} file="member-card" />
               </div>
             ) : (
               <>

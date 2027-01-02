@@ -24,7 +24,11 @@ export function SplitBill({ order }: { order: Order }) {
   const run = (body: Body) =>
     split.mutate(
       { params: { id: order.id }, body },
-      { onError: (e) => toast('error', errorText(e)), onSuccess: () => setMode(null) },
+      {
+        onError: (e) => toast('error', errorText(e)),
+        // The answer closes only the way it was sent for: the cashier may be choosing the next one already.
+        onSuccess: () => setMode((now) => (now === body?.by ? null : now)),
+      },
     )
   return (
     <fieldset className="grid gap-3">

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BadSignature, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import company from '../infrastructure/gateways/payby.ts'
+import { cardThatPaid } from './kit.ts'
 import standin, { signedByPayby } from './payby.ts'
 
 const NOW = new Date('2027-01-01T09:00:00Z')
@@ -52,5 +53,11 @@ describe('payby', () => {
     await expect(answering({ applyStatus: 'FAIL', code: '500' }).status('r')).rejects.toBeInstanceOf(
       GatewayUnreachable,
     )
+  })
+})
+
+describe('payby card', () => {
+  it('is named once the payment is paid', async () => {
+    await expect(cardThatPaid(company, standin)).resolves.toEqual({ scheme: 'visa', area: 'domestic' })
   })
 })

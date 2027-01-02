@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
+import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
 import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -116,6 +117,9 @@ function TabTile({ tab, on, onClick }: { tab: Tab; on: boolean; onClick: () => v
         {tab.tableNames.join(', ') || t('bar.no_table')}
         {tab.holdState === 'held' ? ` · ${t('bar.hold', { amount: format.money(tab.holdFils) })}` : ''}
       </span>
+      {tab.holdUnconfirmed && (
+        <span className="block text-sm font-medium text-warn">{t('bar.unconfirmed')}</span>
+      )}
       {tab.overHold && <span className="block text-sm font-medium text-warn">{t('bar.over_hold')}</span>}
       {tab.status === 'walked_out' && (
         <span className="block text-sm font-medium text-danger">
@@ -137,6 +141,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
   const tables = useTables()
   const [name, setName] = useState('')
   const [tableId, setTableId] = useState('')
+  const [covers, setCovers] = useState('')
   const [wristband, setWristband] = useState('')
   const [hold, setHold] = useState<number | null>(null)
   const [code, setCode] = useState('')
@@ -157,6 +162,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
                 body: {
                   name,
                   tableId: tableId || null,
+                  ...(tableId && Number(covers) > 0 ? { covers: Math.floor(Number(covers)) } : {}),
                   wristband: wristband.trim() || null,
                   card: hold ? { amountFils: hold, approvalCode: code } : null,
                 },
@@ -180,6 +186,15 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
             ...(tables.data ?? []).map((x) => ({ value: x.id, label: x.name })),
           ]}
         />
+        {tableId && (
+          <TextField
+            label={t('bar.covers')}
+            value={covers}
+            inputMode="numeric"
+            dir="ltr"
+            onChange={(e) => setCovers(e.target.value)}
+          />
+        )}
         <TextField
           label={t('door.wristband')}
           value={wristband}
@@ -200,7 +215,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
   )
 }
 
-type Ask = 'move' | 'hold' | 'credit' | 'walkout' | 'writeoff' | 'tokens' | null
+type Ask = 'move' | 'hold' | 'credit' | 'walkout' | 'writeoff' | 'tokens' | 'keep' | 'giveup' | null
 
 function OpenTab({ tab }: { tab: Tab }) {
   const t = useT('nightlife')
@@ -218,6 +233,8 @@ function OpenTab({ tab }: { tab: Tab }) {
   const repeat = useAction(nightlifeApi.repeatRound, act)
   const release = useAction(nightlifeApi.releaseHold, act)
   const collect = useAction(nightlifeApi.collectDebt, act)
+  const keep = useAction(nightlifeApi.keepTab, act)
+  const giveUp = useAction(nightlifeApi.writeOffTab, act)
   const id = useIdQuestion(order.data ?? null)
   // Alcohol asks for an ID once per tab, as on every other till screen. Then the same tap goes through.
   const askOrFail = (retry: () => void) => ({
@@ -247,6 +264,7 @@ function OpenTab({ tab }: { tab: Tab }) {
           {t('bar.total')} <span className="font-semibold num">{format.money(tab.totalFils)}</span>
         </p>
         <Holds holds={tab.holds} />
+        {tab.holdUnconfirmed && <p className="text-sm text-warn">{t('bar.unconfirmed_note')}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           {open && (
             <>
@@ -280,6 +298,16 @@ function OpenTab({ tab }: { tab: Tab }) {
                 <Button size="lg" variant="danger" onClick={() => setAsk('walkout')}>
                   {t('bar.walkout')}
                 </Button>
+              )}
+              {can('nightlife.manage') && (
+                <>
+                  <Button size="lg" variant="quiet" onClick={() => setAsk('keep')}>
+                    {t('bar.keep_open')}
+                  </Button>
+                  <Button size="lg" variant="quiet" onClick={() => setAsk('giveup')}>
+                    {t('bar.give_up')}
+                  </Button>
+                </>
               )}
             </>
           )}
@@ -339,6 +367,20 @@ function OpenTab({ tab }: { tab: Tab }) {
       )}
 
       {id.dialog}
+      {(ask === 'keep' || ask === 'giveup') && (
+        <ReasonDialog
+          title={t(ask === 'keep' ? 'bar.keep_open' : 'bar.give_up')}
+          confirm={t(ask === 'keep' ? 'bar.keep_open' : 'bar.give_up')}
+          busy={keep.isPending || giveUp.isPending}
+          onClose={() => setAsk(null)}
+          onConfirm={(reason) =>
+            (ask === 'keep' ? keep : giveUp).mutate(
+              { params, body: { reason } },
+              { ...failed, onSuccess: () => setAsk(null) },
+            )
+          }
+        />
+      )}
       {ask === 'move' && <Move tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}

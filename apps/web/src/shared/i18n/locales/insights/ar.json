@@ -491,5 +491,7 @@
   "lost.dish": "الطبق",
   "lost.hours": "ساعات النفاد",
   "lost.portions": "حصص لم تُبَع",
-  "lost.value": "القيمة"
+  "lost.value": "القيمة",
+  "report.brands": "حسب العلامة التجارية",
+  "about.brands": "مبيعات كل علامة تجارية."
 }

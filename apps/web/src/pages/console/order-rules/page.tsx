@@ -90,6 +90,7 @@ function Limits({ current }: { current: OrderingSettings }) {
     busy: String(current.busyTickets),
     lock: String(current.lockAfterMinutes),
     favourites: current.favouriteItemIds,
+    thisHour: current.popularThisHour,
     accept: current.acceptGuestOrders,
     curbside: current.curbside,
     driveThru: current.driveThru,
@@ -141,6 +142,7 @@ function Limits({ current }: { current: OrderingSettings }) {
               busyTickets: Number(form.busy),
               lockAfterMinutes: Number(form.lock),
               favouriteItemIds: form.favourites,
+              popularThisHour: form.thisHour,
               acceptGuestOrders: form.accept,
               curbside: form.curbside,
               driveThru: form.driveThru,
@@ -170,6 +172,11 @@ function Limits({ current }: { current: OrderingSettings }) {
           {number('lock', t('rules.lock_after'), t('rules.lock_after_hint'))}
         </div>
         <Favourites chosen={form.favourites} onChange={(favourites) => setForm({ ...form, favourites })} />
+        <Toggle
+          label={t('rules.this_hour')}
+          checked={form.thisHour}
+          onChange={(thisHour) => setForm({ ...form, thisHour })}
+        />
         <Toggle
           label={t('rules.accept_guest')}
           checked={form.accept}

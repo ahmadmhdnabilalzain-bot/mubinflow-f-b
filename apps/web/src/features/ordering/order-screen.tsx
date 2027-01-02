@@ -5,6 +5,7 @@ import {
   type Order,
   type OrderLine,
   orderingApi,
+  type PriceAnswers,
   type SellableItem,
   type SellableMenu,
 } from '@mubinflow/contracts'
@@ -45,8 +46,10 @@ import { useOrderAction } from './order-action.ts'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
+import { PriceQuestion, usePriceQuestion } from './price-moved.tsx'
 import { PriceNotice, usePriceWatch } from './price-watch.tsx'
 import { useRefusalText } from './refusal.ts'
+import { useRepeatRound } from './repeat-round.tsx'
 import { suggestionsFor } from './suggest.ts'
 import { Suggestions } from './suggestions.tsx'
 import { TicketPane } from './ticket-pane.tsx'
@@ -166,7 +169,8 @@ export function OrderScreen({
     const next = { ...changed, confirmAllergy: found.length > 0, sawAllergens: found }
     const apply = () => {
       if (lastLine.qty > 1_000) {
-        const one = { ...next, key: newId(), qty: 1_000 }
+        // Other extras are priced afresh: held to the price without them, the till would say a price changed.
+        const one = { ...next, key: newId(), qty: 1_000, told: undefined }
         basket.setLines((all) => [
           ...all.map((l) => (l.key === lastLine.key ? { ...l, qty: l.qty - 1_000 } : l)),
           one,
@@ -207,10 +211,14 @@ export function OrderScreen({
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new key for each new content
   const requestKey = useMemo(() => newId(), [basket.lines, hold, rush])
 
+  const moved = usePriceQuestion()
   const drafts = order.lines.filter((l) => l.state === 'draft')
+  // "The same again" is one tap while nothing else is being put together.
+  const round = useRepeatRound(order, { refreshes, onError: (e) => toast('error', errorText(e)) })
+  const again = basket.lines.length === 0 && drafts.length === 0 && order.lines.some((l) => l.sentAt)
   const waiting = basket.lines.length + drafts.length
   /** `hits` are the dishes the person just said yes to. */
-  const submit = async (hits?: AllergyHit[]) => {
+  const submit = async (hits?: AllergyHit[], answers: PriceAnswers = {}) => {
     if (basket.lines.length && !(await priced())) return
     const lines = hits
       ? basket.lines.map((l) => {
@@ -219,8 +227,10 @@ export function OrderScreen({
         })
       : basket.lines
     const onError = (e: unknown) => {
-      if (id.ask(e, () => submit(hits))) return
-      if (!sendQuestion.ask(e, submit)) setRefusal({ text: refusalText(e), lines: basket.lines })
+      if (id.ask(e, () => submit(hits, answers))) return
+      if (moved.ask(e, (next) => submit(hits, next))) return
+      if (!sendQuestion.ask(e, (next) => submit(next, answers)))
+        setRefusal({ text: refusalText(e), lines: basket.lines })
     }
     // Only a yes about dishes that were on the order before covers those.
     const confirmAllergy = Boolean(hits?.some((h) => h.lineId))
@@ -228,14 +238,21 @@ export function OrderScreen({
       add.mutate(
         {
           params: { id: order.id },
-          body: { lines: lines.map(toRequest), send: true, holdCourses: hold, rush, confirmAllergy },
+          body: {
+            lines: lines.map(toRequest),
+            send: true,
+            holdCourses: hold,
+            rush,
+            confirmAllergy,
+            ...answers,
+          },
           ...(hits ? {} : { requestKey }),
         },
         { onError },
       )
     } else {
       send.mutate(
-        { params: { id: order.id }, body: { holdCourses: hold, rush, confirmAllergy } },
+        { params: { id: order.id }, body: { holdCourses: hold, rush, confirmAllergy, ...answers } },
         { onError },
       )
     }
@@ -408,6 +425,11 @@ export function OrderScreen({
           <span className="hidden sm:inline">{t('more.title')}</span>
         </Button>
       </PosHeader>
+      {order.paymentUnsure && (
+        <p role="alert" className="bg-warn-soft px-3 py-2 font-semibold text-warn">
+          {t('ticket.payment_unsure')}
+        </p>
+      )}
       <OrderSpendMeter orderId={order.id} />
       {finding && mayAttach && (
         <Dialog open size="sm" onClose={() => setFinding(false)} title={t('guest.add')}>
@@ -678,6 +700,11 @@ export function OrderScreen({
           </p>
           {open && (
             <>
+              {again && (
+                <Button size="lg" variant="secondary" busy={round.busy} onClick={round.run}>
+                  {t('more.repeat')}
+                </Button>
+              )}
               {waiting > 0 && (
                 <Chip on={rush} tone="danger" onClick={() => setRush(!rush)}>
                   {t('ticket.rush')}
@@ -717,6 +744,7 @@ export function OrderScreen({
         </div>
       </footer>
 
+      {round.dialog}
       {sheet && sheetItem && (
         <ItemSheet
           item={sheetItem}
@@ -777,6 +805,7 @@ export function OrderScreen({
         <MoreDialog order={order} basketEmpty={basket.lines.length === 0} onClose={() => setMore(false)} />
       )}
       {billing && <BillDialog order={order} unsent={basket.lines.length} onClose={() => setBilling(false)} />}
+      <PriceQuestion question={moved} />
     </div>
   )
 }

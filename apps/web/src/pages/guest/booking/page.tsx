@@ -8,6 +8,7 @@ import { calendarFile } from '@/features/reservations/calendar-file'
 import { clock } from '@/features/reservations/common'
 import { GuestParty, GuestShell } from '@/features/reservations/guest-shell'
 import { GuestTimes } from '@/features/reservations/guest-times'
+import { OrderAheadCard } from '@/features/reservations/order-ahead'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PictureStrip } from '@/features/reservations/picture-strip'
 import { PriceTerms } from '@/features/reservations/price-terms'
@@ -16,6 +17,7 @@ import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
+  AddToWallet,
   BrandArea,
   Button,
   CheckboxField,
@@ -52,7 +54,8 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
   const [changing, setChanging] = useState(false)
   const [asking, setAsking] = useState(false)
   const venue = useApi(reservationsApi.venue, { params: { branchId: booking.branchId } })
-  const refreshes = [reservationsApi.myBooking, reservationsApi.onlineTimes]
+  const wallet = useApi(reservationsApi.myWallet, { params: { token }, enabled: booking.status === 'booked' })
+  const refreshes = [reservationsApi.myBooking, reservationsApi.onlineTimes, reservationsApi.myWallet]
   const cancel = useAction(reservationsApi.myCancel, { refreshes, onDone: () => setAsking(false) })
   const v = venue.data
   return (
@@ -123,6 +126,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
             )}
           </div>
         )}
+        {booking.status === 'booked' && <AddToWallet links={wallet.data} file="booking" />}
         {booking.status !== 'booked' && (
           <p role="status" className="font-medium">
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
@@ -142,6 +146,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
         {booking.canPay && (
           <PayDeposit token={token} amountFils={booking.depositFils - booking.depositPaidFils} />
         )}
+        {booking.canOrderAhead && booking.status === 'booked' && <OrderAheadCard token={token} />}
         {booking.noShowFeeFils > 0 && booking.status === 'booked' && (
           <p className="text-ink-soft">
             {t('guest.terms_fee', {
