@@ -627,5 +627,20 @@
   "book.language": "Language",
   "book.steps_in": "Steps in {language}",
   "book.save_steps": "Keep these steps",
-  "book.stale": "{language}: the recipe changed, write it again"
+  "book.stale": "{language}: the recipe changed, write it again",
+  "yield.tab": "Yield test",
+  "yield.now": "Recipes count {share} of it as usable",
+  "yield.cost": "A usable amount then costs {cost}",
+  "yield.shows": "The last weighings show {share} usable",
+  "yield.use": "Use this in costs",
+  "yield.in": "Weighed before trimming",
+  "yield.out": "Usable after trimming",
+  "yield.note": "Note, such as the supplier or the cook",
+  "yield.keep": "Keep this weighing",
+  "yield.saved": "Weighing kept",
+  "yield.applied": "Costs now use this share",
+  "errors.yield_more_than_in": "No more can come out than went in.",
+  "errors.yield_bought_only": "Weigh what is bought, not what you prepare.",
+  "audit.yield_tested": "Weighed a yield test",
+  "audit.yield_applied": "Changed the usable share of an ingredient"
 }

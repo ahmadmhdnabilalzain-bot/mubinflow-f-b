@@ -205,7 +205,7 @@
   "stock/transfers.first": "Make a new transfer",
   "stock/recipes.body": "What each dish costs to make, from the weight of every ingredient and what you paid. With recipes, stock goes down as you sell.",
   "stock/recipes.first": "Open your best seller and add its ingredients",
-  "stock.body": "What you have now, what is running low and what it costs. Stock goes down by itself as you sell dishes with recipes.",
+  "stock.body": "What you have now, what is running low and what it costs. Stock goes down by itself as you sell dishes with recipes. A bought ingredient has a “Yield test” tab: weigh it before and after trimming, and its true share goes into every dish cost.",
   "stock.first": "Add what you buy, or import your list from Excel",
   "stock/menu-engineering.body": "Which dishes sell well and which make money. The groups appear by themselves once dishes with recipes are sold.",
   "stock/menu-engineering.first": "Give your dishes recipes so that their profit is known",

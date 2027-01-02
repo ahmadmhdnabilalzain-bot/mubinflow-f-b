@@ -8101,6 +8101,23 @@ export interface StockTransferRefusal {
   rowNode: string | null
 }
 
+export interface StockYieldTest {
+  id: string
+  companyId: string
+  branchId: string
+  ingredientId: string
+  inQty: number
+  outQty: number
+  note: string | null
+  byName: string
+  at: string
+  sendingKey: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface TaxCashPayment {
   id: string
   companyId: string
@@ -8941,6 +8958,7 @@ export interface DB {
   'stock.transfer': StockTransfer
   'stock.transferLine': StockTransferLine
   'stock.transferRefusal': StockTransferRefusal
+  'stock.yieldTest': StockYieldTest
   'tax.cashPayment': TaxCashPayment
   'tax.creditNote': TaxCreditNote
   'tax.creditNoteLine': TaxCreditNoteLine

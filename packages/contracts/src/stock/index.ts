@@ -846,7 +846,68 @@ export const BookPage = BookEntry.extend({
 })
 export type BookPage = z.infer<typeof BookPage>
 
+export const YieldInput = z.object({
+  /** What was weighed before trimming, and what was left to use. Milli base units. */
+  inQty: PositiveQty,
+  outQty: PositiveQty,
+  note: OptionalText,
+  /** One per filled-in form: sent again after a lost answer, it counts once. */
+  sendingKey: Id,
+})
+export type YieldInput = z.infer<typeof YieldInput>
+
+export const YieldBook = z.object({
+  /** The share the recipes and costs use now. */
+  usableBp: z.int(),
+  /** What the last weighings show. Null before the first. */
+  suggestedBp: z.int().nullable(),
+  /** Micro-AED per usable base unit, for those who may see costs. */
+  usableCostMicro: z.int().nullable(),
+  suggestedCostMicro: z.int().nullable(),
+  tests: z.array(
+    z.object({
+      id: Id,
+      at: IsoDateTime,
+      byName: z.string(),
+      inQty: z.int(),
+      outQty: z.int(),
+      usableBp: z.int(),
+      note: z.string().nullable(),
+    }),
+  ),
+})
+export type YieldBook = z.infer<typeof YieldBook>
+
 export const stockApi = {
+  yieldBook: endpoint({
+    method: 'GET',
+    path: '/stock/ingredients/:id/yield',
+    summary: 'Yield tests of one ingredient and the usable share they show',
+    access: 'stock.view',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    response: YieldBook,
+  }),
+  recordYield: endpoint({
+    method: 'POST',
+    path: '/stock/ingredients/:id/yield',
+    summary: 'Write down what went in and what came out usable',
+    access: 'stock.waste',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    body: YieldInput,
+    response: YieldBook,
+  }),
+  applyYield: endpoint({
+    method: 'PUT',
+    path: '/stock/ingredients/:id/yield',
+    summary: 'Use a weighed share in recipes and costs',
+    access: 'stock.recipes',
+    scope: 'branch',
+    params: z.object({ id: Id }),
+    body: z.object({ usableBp: UsableBp }),
+    response: YieldBook,
+  }),
   saveRecipeSteps: endpoint({
     method: 'PUT',
     path: '/stock/recipe-book/:id/steps/:language',
