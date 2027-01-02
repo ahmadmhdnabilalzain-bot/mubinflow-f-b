@@ -12,7 +12,8 @@ const GUESTS = [
 
 /** A lounge night as it looks mid-evening: the list at the door, VIP tables, shisha, coats and a kept bottle. */
 export async function holdTonight(venue: DemoVenue, now: Date): Promise<void> {
-  venue.clock.moveTo(now)
+  // Only ever forwards: what an earlier step raised a moment later must still fall due.
+  if (venue.clock.now() < now) venue.clock.moveTo(now)
   const owner = venue.owner
   // The closing hour of a new branch is before dawn, so the night of "now" is the business day of "now".
   const date = businessDay(now, 5)
