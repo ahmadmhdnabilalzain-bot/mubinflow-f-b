@@ -181,6 +181,79 @@ export const PriceCheck = z.object({
 })
 export type PriceCheck = z.infer<typeof PriceCheck>
 
+/** Dishes that a supplier's new price pushed past the cost target, and the price that repairs each. */
+export const PriceShock = z.object({
+  targetCostBp: z.int(),
+  ingredients: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: BaseUnitCode,
+      riseBp: z.int(),
+      usualUnitCostMicro: z.int(),
+      unitCostMicro: z.int(),
+      date: IsoDate,
+      supplierName: z.string().nullable(),
+    }),
+  ),
+  dishes: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      soldBy: z.string(),
+      priceFils: z.int(),
+      /** One portion, or one kilogram when sold by weight, at the usual prices and at the new ones. */
+      costBeforeFils: z.int(),
+      costFils: z.int(),
+      costBeforeBp: z.int(),
+      costBp: z.int(),
+      /** The menu price with VAT at which the cost is the target share again. */
+      repairFils: z.int(),
+      /** It now costs as much as it brings in without VAT, or more. */
+      loses: z.boolean(),
+      ingredientIds: z.array(Id),
+    }),
+  ),
+})
+export type PriceShock = z.infer<typeof PriceShock>
+
+/** What would do instead of something that cannot be had. */
+export const Alternatives = z.object({
+  ingredient: z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), baseUnit: BaseUnitCode }),
+  /** How many dishes use it. */
+  dishes: z.int(),
+  alternatives: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      /** Those marked on the ingredient. */
+      allergens: z.array(Allergen),
+      /** Usable in this branch. */
+      onHandQty: z.int(),
+      unitCostMicro: z.int().nullable(),
+      /** Against what is missing, ratio included. 1000 is ten percent dearer. Null when a price is unknown. */
+      costChangeBp: z.int().nullable(),
+      /** The swap the kitchen agreed, if there is one. */
+      ruleId: Id.nullable(),
+      ratioBp: z.int(),
+      dishes: z.array(
+        z.object({
+          menuItemId: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          adds: z.array(Allergen),
+          costFils: z.int().nullable(),
+          costWithFils: z.int().nullable(),
+        }),
+      ),
+    }),
+  ),
+})
+export type Alternatives = z.infer<typeof Alternatives>
+
 export const SubstituteInput = z.object({
   ingredientId: Id,
   substituteId: Id,
@@ -943,6 +1016,22 @@ export const stockApi = {
     params: z.object({ kind: RecipeKind, id: Id }),
     body: z.object({ effectiveFrom: IsoDate }),
     response: RecipeDetail,
+  }),
+  priceShock: endpoint({
+    method: 'GET',
+    path: '/stock/price-shock',
+    summary: 'Dishes that a dearer bill of the last 30 days pushed past the cost target',
+    access: 'stock.view_cost',
+    response: PriceShock,
+  }),
+  alternatives: endpoint({
+    method: 'GET',
+    path: '/stock/ingredients/:id/alternatives',
+    summary: 'What could stand in for an ingredient, with its allergens and cost',
+    access: 'stock.view',
+    scope: 'branch',
+    params: IdParams,
+    response: Alternatives,
   }),
   substitutes: endpoint({
     method: 'GET',

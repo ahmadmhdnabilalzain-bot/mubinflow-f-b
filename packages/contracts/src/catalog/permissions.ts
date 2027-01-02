@@ -4,13 +4,13 @@ import type { PermissionDefs } from '../shared/permission.ts'
 export const catalogPermissions = {
   'catalog.view_menu': {
     en: 'See the menu setup',
-    ar: 'عرض إعداد القائمة',
+    ar: 'عرض إعداد قائمة الطعام',
     roles: ['manager', 'accountant'],
   },
-  'catalog.manage_menu': { en: 'Change the menu', ar: 'تعديل القائمة', roles: ['manager'] },
+  'catalog.manage_menu': { en: 'Change the menu', ar: 'تعديل قائمة الطعام', roles: ['manager'] },
   'catalog.publish_menu': {
     en: 'Put menus in front of guests',
-    ar: 'نشر القوائم للضيوف',
+    ar: 'نشر قوائم الطعام للضيوف',
     roles: ['manager'],
   },
   'catalog.manage_prices': {

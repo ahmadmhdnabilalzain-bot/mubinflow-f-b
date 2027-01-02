@@ -8,6 +8,15 @@ const files = {
   bill: () => import('./bill.tsx'),
   checkout: () => import('./checkout.tsx'),
   item: () => import('./item-sheet.tsx'),
+  rate: () => import('./rate.tsx'),
+}
+/** Opened by a link or on a kiosk only: nobody reading the menu waits for these, or needs them behind it. */
+const elsewhere = {
+  receipt: () => import('./receipt.tsx'),
+  billPage: () => import('./bill-page.tsx'),
+  payLink: () => import('./pay-link.tsx'),
+  legal: () => import('./legal-page.tsx'),
+  kioskPay: () => import('./kiosk-pay.tsx'),
 }
 
 /** A line that drops is asked again: a screen that failed once would stay broken until the page was loaded anew. */
@@ -30,16 +39,17 @@ function later<P extends object>(load: () => Promise<ComponentType<P>>) {
   )
 }
 
-/** Screens with an address of their own: a phone fetches one only when it is sent there. */
-export const Receipt = later(async () => (await import('./receipt.tsx')).Receipt)
-export const BillPage = later(async () => (await import('./bill-page.tsx')).BillPage)
-export const PayLinkPage = later(async () => (await import('./pay-link.tsx')).PayLinkPage)
-export const KioskPay = later(async () => (await import('./kiosk-pay.tsx')).KioskPay)
-
 export const Bill = later(async () => (await files.bill()).Bill)
 export const Pay = later(async () => (await files.bill()).Pay)
 export const Cart = later(async () => (await files.checkout()).Cart)
 export const ItemSheet = later(async () => (await files.item()).ItemSheet)
+
+export const Rate = later(async () => (await files.rate()).Rate)
+export const Receipt = later(async () => (await elsewhere.receipt()).Receipt)
+export const BillPage = later(async () => (await elsewhere.billPage()).BillPage)
+export const PayLinkPage = later(async () => (await elsewhere.payLink()).PayLinkPage)
+export const Legal = later(async () => (await elsewhere.legal()).Legal)
+export const KioskPay = later(async () => (await elsewhere.kioskPay()).KioskPay)
 
 export const fetchScreens = () => {
   for (const load of Object.values(files)) patiently<unknown>(load)

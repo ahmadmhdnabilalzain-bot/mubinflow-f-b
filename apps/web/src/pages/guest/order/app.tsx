@@ -18,12 +18,11 @@ import { payable } from './charges.ts'
 import { NOTHING, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
 import { Known } from './known.tsx'
-import { Legal, type LegalPage, SellerFooter } from './legal.tsx'
+import { type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MenuFilter } from './menu-filter.tsx'
 import { MyAllergies } from './my-allergies.tsx'
 import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
-import { Rate } from './rate.tsx'
 import {
   Bill,
   BillPage,
@@ -31,8 +30,10 @@ import {
   fetchScreens,
   ItemSheet,
   KioskPay,
+  Legal,
   Pay,
   PayLinkPage,
+  Rate,
   Receipt,
 } from './screens.tsx'
 import {

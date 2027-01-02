@@ -360,7 +360,7 @@ for (const lang of ['en', 'ar'] as const) {
     const words =
       lang === 'en'
         ? { name: 'Name', phone: 'Phone', code: 'Code we sent to your mobile', book: 'Book my table' }
-        : { name: 'الاسم', phone: 'الهاتف', code: 'الرمز المرسل إلى جوالك', book: 'احجز طاولتي' }
+        : { name: 'الاسم', phone: 'الهاتف', code: 'الرمز المرسل إلى هاتفك المتحرك', book: 'احجز طاولتي' }
     const guest = await (
       await browser.newContext({ viewport: { width: 390, height: 844 }, locale: `${lang}-AE` })
     ).newPage()
