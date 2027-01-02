@@ -117,18 +117,18 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.4.1 | M | Categories, sizes, variants, modifiers, day/time availability | partly | console/menu-builder, menu-options; e2e/catalog.spec.ts 92, 205; packages/core/test/schedule.test.ts | No use-case test that a timed menu is hidden outside its hours |
+| 7.4.1 | M | Categories, sizes, variants, modifiers, day/time availability | partly | console/menu-builder, menu-options; e2e/catalog.spec.ts 92, 205; packages/core/test/schedule.test.ts | No use-case test that a timed menu is hidden outside its hours. On claude/dishes: library dishes bring sizes, extras, spice level and "without" in both languages (library.test "come with a dish in both languages...") |
 | 7.4.2 | M | Arabic and English names, descriptions, receipts, tickets | partly | publish refused without Arabic (catalog.test.ts 93); web:features/tax/receipt.tsx; e2e/tax.spec.ts 10 | Pro-forma bill and kitchen screen show one language. Printed tickets on claude/devices. On claude/accounts-rest: pro-forma says "not a tax invoice" in both languages |
 | 7.4.3 | M | Price lists per channel, branch, area, customer group | partly | console/menu-prices; catalog.test.ts 244 | No area or customer-group price |
 | 7.4.4 | M | Happy hour with cut-off for open orders | partly | catalog domain/pricing.ts; selling.test.ts 92; line stores its price | No test of the cut-off. Nothing tells staff; "Repeat round" reprices at today's price |
 | 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | partly | contracts shared/food.ts; domain/rules.test.ts 37-90; catalog.test.ts 143 | No halal flag (only "pork = non-halal") |
 | 7.4.6 | M | Scheduled menu changes, bulk edits | partly | menu and offer start/end dates; catalog.test.ts 215; e2e catalog 160 | Bulk edit is prices only; item changes cannot be scheduled |
-| 7.4.7 | M | Photo upload with auto-crop per channel | partly | picture-field.tsx; platform/files.ts (resize); e2e catalog 205 | No cropping at all |
+| 7.4.7 | M | Photo upload with auto-crop per channel | partly | features/catalog/picture-field.tsx, features/library/photo.ts; api:library/application/photos.ts; library/pictures.test.ts "crops a photo square and lifts a dim one", "gives several items their photos at once"; e2e/library.spec.ts "an owner adds their own photos" | One square crop, not one per channel. Screens crop the square further to fit. The phone camera is only emulated in the test |
 | 7.4.8 | S | Seasonal menus, brunch, buffet, child price | partly | menu schedules; set menus | No per-head buffet, package or child price |
 | 7.4.9 | S | Draft, preview, approve, publish, history, rollback | partly | menu draft/publish; phone-preview.tsx; catalog.test.ts 93 | No approval or versions/rollback; edits to a live menu are instant |
 | 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | partly | price rules with priority; set menus | No buy-X-get-Y, coupons, caps or stacking |
-| 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; menuPictures | Library button is disabled "coming soon". On claude/dishes: a library of 480 dishes with drawn placeholders (packages/dish-library); data only, no screen, no photos |
-| 7.4.12 | D | AI illustration, blocked from apps | missing | claude/delivery already keeps AI pictures off apps (channels/application/menu.ts) | No generation |
+| 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; api:library (480 dishes); library/pictures.test.ts "puts a photo fetched later...", "tells guests who took a photo..."; channels/orders.test.ts "gets no drawing from the dish library..."; e2e/library.spec.ts | The library holds drawings only: no photo has been fetched (photo hosts are blocked) and scripts/library-pictures.ts has never run against the real service |
+| 7.4.12 | D | AI illustration, blocked from apps | missing | claude/delivery already keeps AI pictures off apps (channels/application/menu.ts) | No generation. On claude/dishes the library drawings are kept off delivery apps too |
 | 7.4.13 | D | Menu import from photo, PDF, spreadsheet | partly | console/menu-import; catalog.test.ts 470; e2e catalog 182 | Spreadsheet only |
 | 7.4.14 | D | AI translation with approval, extra languages | missing | - | Nothing |
 
@@ -417,7 +417,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.22.1 | S | Cafe: sizes, milk swap, barista label, calibration waste, stamps, name on cup | partly | sizes/options in catalog; stamps guests/flows.test.ts:162; name on ticket (features/ordering/ticket-card.tsx:31) | Barista/cup label; calibration waste reason (WASTE_REASONS) |
+| 7.22.1 | S | Cafe: sizes, milk swap, barista label, calibration waste, stamps, name on cup | partly | sizes/options in catalog; stamps guests/flows.test.ts:162; name on ticket (features/ordering/ticket-card.tsx:31) | Barista/cup label; calibration waste reason (WASTE_REASONS). On claude/dishes: library coffees and teas bring sizes, milk swap and extras |
 | 7.22.2 | S | Bakery: sale by weight, pre-orders with design notes, end-of-day markdown | being built | catalog/selling.test.ts:32; ordering.test.ts:227; features/ordering/item-sheet.tsx (grams); on branch claude/segments: web:pages/console/bakery, pos/weigh; segments/bakery.test.ts; e2e/segments.spec.ts "a bakery takes a cake order..." | Not yet joined. Real scale not connected |
 | 7.22.3 | S | Cloud kitchen: multi-brand, no tables, packing station, rider board | partly | brands, counter screen; drivers being built (claude/delivery) | Packing station; rider waiting board not seen on either branch |
 | 7.22.4 | S | Catering: quotation, per head, pick list, hire, progress invoices | being built | on branch claude/segments: web:pages/console/catering, catering-event, print/quote; segments/catering.test.ts; e2e/segments.spec.ts | Not yet joined |
@@ -482,8 +482,8 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Request | State | Code proof | Plan proof met? (test) | What is missing |
 |---|---|---|---|---|---|
 | 1 | Create and adjust menus | partly | e2e/catalog "builds a menu...", "happy hour and raises prices"; catalog.test | No. Nothing changes a price then checks till, QR and kitchen. Nearest: guest.test "refuses when the price the guest saw is not the price" | That journey |
-| 2 | Automatic pictures for famous dishes | missing | disabled button "Pick from the dish library (coming soon)"; claude/dishes: packages/dish-library (data and test) | No | Whole dish library (docs/build/dishes.md). On claude/dishes: 480 dishes with drawings as data; no screen, no photos |
-| 3 | Own pictures: upload, auto-crop, replace | partly | web:shared/ui/image-upload.tsx; platform/files.ts | No. e2e/catalog "adds a picture..." uploads on desktop, not a phone | No cropping (server only shrinks; screens crop on display); no replace button (delete then add) |
+| 2 | Automatic pictures for famous dishes | partly | console/menu-library; api:library; packages/dish-library; e2e/library.spec.ts | Yes, with drawings: library.test "gives ten well-known dishes a picture, both names, allergens and a recipe with no upload" | Real photos: every picture is a drawing until photos can be fetched |
+| 3 | Own pictures: upload, auto-crop, replace | done | features/catalog/picture-field.tsx ("Take a photo"; tap the picture to replace it); console/menu-photos (several at once); api:library/application/photos.ts | Yes, on an emulated phone: e2e/library "an owner adds their own photos"; pictures.test | Never tried with a real phone camera. Logos and waste photos are not cropped |
 | 4 | QR per table, printed and labelled, reissue | partly | web:pages/print/table-cards | Yes: e2e/floor "a new venue sets up its tables..." `expect(decodeQr(path, size)).toBe(card.url)` for every card, and new code | No logo on the cards (name only) |
 | 5 | Scan and pay: call waiter, split, tip, card/Apple/Google Pay, one bill | partly | api:ordering/guest, payments | Partly: e2e "two phones and a waiter at one table"; guest.test "pays my dishes, then a share, then the rest"; e2e "pays from the phone, with a tip" (practice gateway) | Apple/Google Pay and real Ziina/Stripe never tried |
 | 6 | Preferences and allergies apply by themselves | partly | ordering/application (`guestForOrder`) | Yes: guest.test "brings allergies once the phone is proven" (`rejects ... code: 'allergy'`, "No onion" applied); ordering.test "stops an allergen until a person confirms" | Red on kitchen screen only; paper tickets are on devices (black and white printer) |
@@ -552,7 +552,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Menus Abu Dhabi: calories from 1 Jun 2027 | done | calories 2027-06-01 ADMO; rules.test.ts:68 | - |
 | Menus Abu Dhabi: hotel/licensed need healthy options | partly | healthy_option 2026-10-01 DCT Circ. 7/2026; checks.ts warns | No test; warning only; `insideHotel` only, not "tourism licensed"; 50% children's rule absent |
 | Menus: cannot publish with missing names or allergens | done | catalog.test.ts:93, 124 | - |
-| Menus: calories worked out from recipes | missing | calories typed on the item; none in stock module | All |
+| Menus: calories worked out from recipes | partly | Dishes from the library get calories worked out from their recipe (packages/dish-library derive.ts; library.test "brings names, ... calories") | Typed items are not worked out, and a changed recipe does not change the calories |
 | Menus: print-ready menu always available | done | /print/menu; catalog.test.ts:499; e2e/catalog.spec.ts:265 | - |
 | Licences: about 30 kinds | done | licences.ts (86 entries, source + confidence each); uae-rules/test/compliance.test.ts:29-73 | Default `validFrom` 2020-01-01 for most, not a researched date |
 | Licences: calendar, reminders from 90 days | done | calendar.test.ts:18; compliance.test.ts:105 | - |
@@ -596,7 +596,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Row | Feature | State | Proof | Missing |
 |---|---|---|---|---|
 | Every venue | till, floor plan, kitchen screens, table QR order+pay, menu, guests+loyalty, reservations, suppliers, stock, recipes, accounting, cash flow, VAT, staff+payroll, compliance | done | e2e specs per module | |
-| Every venue | dish library | missing | claude/dishes: packages/dish-library/test | On claude/dishes: library data only, no screen |
+| Every venue | dish library | done | console/menu-library; e2e/library.spec.ts; library.test.ts | Drawings, not photos |
 | Every venue | reports | being built | menu engineering, VAT, statements, booking report; on branch claude/insights: /reports, till-to-reports.test.ts | Not yet joined. No browser test |
 | Every venue | owner's phone view | being built | web:pages/console/home is a greeting only; on branch claude/insights: features/insights/dashboard.tsx on home; till-to-reports.test.ts | Not yet joined. Never shown by a browser test on a phone |
 | Every venue | Arabic and English | done | shared/i18n/texts.test.ts; Arabic e2e runs | |
@@ -644,7 +644,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Controls | patterns flagged (voids after bill, repeated reprints) | being built | "after bill" badge in order history; `billPrints` counted; on branch claude/insights: alerts for void after bill and reprints; till-to-reports.test.ts | Not yet joined |
 | Setup 1 | name, emirate, type, hotel or not, licence and tax numbers | partly | sign-up; company and branch pages | sign-up does not ask hotel, licence no. or TRN |
 | Setup 2 | fills in fees, roles, tables, licence calendar, food checks | partly | licences and checks automatic; built-in roles | fees asked later on Charges; tables need the quick-setup button |
-| Setup 3 | menu: Dish Library, import, or type | partly | Excel import, typing; claude/setup: setup.test; claude/dishes: library test | Dish Library; import from old system. On claude/setup: imports on the server only; on claude/dishes: library data only |
+| Setup 3 | menu: Dish Library, import, or type | partly | Excel import, typing; claude/setup: setup.test; claude/dishes: library test | Import from old system. On claude/setup: imports on the server only. claude/dishes adds picking from the Dish Library (e2e/library "an owner takes dishes from the library...") |
 | Setup 4 | print table QR cards | done | e2e/floor | |
 | Setup 5 | connect printer, drawer, terminal | being built (devices) | e2e/devices (printer, drawer) | terminal not wired |
 | Setup 6 | practise mode, then go live | missing | claude/setup: practice.test, setup.test | On claude/setup: practice mode with screen; go-live on the server only |
@@ -659,7 +659,7 @@ In order. "Reproduced" means it was run; the others were found by reading the co
 3. **Allergy warnings can be lost.** Moving or merging tables drops the table's allergies and a nut dish is then accepted (reproduced); a ticket with an allergy can be made ready line by line without "I saw the allergy" (reproduced); the "Guests, allergies and notes" window can save old data over a newer allergy. Why: someone can be harmed.
 4. **Pre-orders can disappear.** A ticket sent more than 18 hours before it is due never shows on the kitchen screen (reproduced with an order two days ahead), and no staff screen shows when a pre-order is due. Why: a paid-for order is not cooked.
 5. **Money and legal figures go wrong.** Gift cards and store credit take no money and book no liability; prepaid passes cannot be used; the till's company form has no address, so an invoice over AED 10,000 with a TRN is refused; every guest ordering by code at a VAT-registered venue is told "5% VAT is added" on prices that include it (reproduced). Why: wrong books and wrong statements to guests from the first day.
-6. **A non-technical owner cannot set it up alone.** No setup guide, sample menu, dish library or practice mode on the checked branch (work on `claude/setup` and `claude/dishes`), and no password reset. Why: the first order never gets taken without help, and a forgotten password locks the owner out.
+6. **A non-technical owner cannot set it up alone.** No setup guide, sample menu, dish library or practice mode on the checked branch (work on `claude/setup` and `claude/dishes`; the dish library is now finished there), and no password reset. Why: the first order never gets taken without help, and a forgotten password locks the owner out.
 7. **The owner sees nothing.** The home page is a greeting; no sales by hour, item, category or channel, no voids report, no daily summary (work on `claude/insights`). Why: it is the reason an owner buys.
 8. **No ID prompt for alcohol or shisha** when staff add them; only a log someone has to remember. Why: licence and legal risk in bars and shisha cafés.
 9. **No delivery app can connect.** Only a pretend app and typing by hand, and that is on `claude/delivery`. Why: many venues take a large share of sales there.
@@ -688,7 +688,7 @@ In order. "Reproduced" means it was run; the others were found by reading the co
 
 | Screen | Promise | Truth |
 | --- | --- | --- |
-| Menu item, picture | "Pick from the dish library (coming soon)" | No library on this branch |
+| Menu item, picture | "Pick from the dish library (coming soon)" | No library on this branch. Fixed on claude/dishes: the button opens the library |
 | Till settings | Card terminal "Connected: the till sends the amount" | No terminal driver on this branch |
 | Stations | A printer's address "for ticket printing" | Nothing prints on this branch |
 | Gift cards and passes | Passes can be issued, "paid for in advance" | A pass cannot be used and no payment is taken |

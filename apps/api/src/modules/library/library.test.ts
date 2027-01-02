@@ -130,6 +130,33 @@ describe('copying dishes into a menu', () => {
     expect(recipe.allergens).toEqual(['gluten', 'milk'])
   })
 
+  it('gives ten well-known dishes a picture, both names, allergens and a recipe with no upload', async () => {
+    const { company, brandId, menuId } = await venue()
+    const keys = [
+      'margherita',
+      'hummus',
+      'falafel',
+      'chicken-shawarma-sandwich',
+      'chicken-biryani',
+      'chicken-machboos',
+      'classic-beef-burger',
+      'caesar-salad',
+      'karak-tea',
+      'kunafa',
+    ]
+    const result = await company.owner.call(libraryApi.add, { body: addition(brandId, menuId, keys) })
+    expect(result.added.map((a) => a.key)).toEqual(keys)
+    expect(result.recipes).toBe(10)
+
+    const items = await company.owner.call(catalogApi.listItems)
+    expect(items).toHaveLength(10)
+    for (const item of items) {
+      expect(item.picture?.fileId, item.name).toBeTruthy()
+      expect(item.nameAr, item.name).toMatch(/\p{Script=Arabic}/u)
+    }
+    expect(items.find((i) => i.name === 'Margherita pizza')?.allergens).toEqual(['gluten', 'milk'])
+  })
+
   it('cannot be published until the allergens are confirmed', async () => {
     const { company, brandId, menuId } = await venue()
     await company.owner.call(libraryApi.add, {
