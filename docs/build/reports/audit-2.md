@@ -1,8 +1,207 @@
 # Audit 2: whole days through the product
 
-`claude/stage-4` at cfd884f, played on 2 January 2027. No product code was changed. This file is on `claude/audit` (the session may push only there).
+`claude/stage-4` at cfd884f, played on 2 January 2027 through the real server and browser. No product code was changed. This file is on `claude/audit`, not `claude/audit-2`: the session may push only there.
 
-Written as the days are finished; counts and the ordered fault list follow.
+Six days: restaurant, nightclub, café rush hour, hotel breakfast with a catering event, a new owner, and the internet lost at a venue with its own server. Each day was played by a separate reader; the full records, with the number tables and steps, are below. "Reproduced" means the reader ran it. I re-ran only what the last column of the first table says.
+
+## The state of the branch
+
+| Check | On cfd884f | Since (cf3a721) |
+| --- | --- | --- |
+| `pnpm lint`, `pnpm typecheck`, `pnpm build` | pass | not run again, except build |
+| `npx vitest run` | 1829 passed, 7 failed, 8 skipped | of the failing files, one test still fails: `every-endpoint.test.ts`, "keeps secrets as fingerprints or encrypted": `purchasing.order_send.link_key` is not in its list |
+| `pnpm e2e`, whole suite | 99 passed, 44 failed | see below |
+| `pnpm e2e` in smaller batches (purchasing, reservations, segments, setup, stock, sync, tax, upkeep) | 43 passed | not run |
+| `e2e/operator.spec.ts` alone | 1 failed, 4 passed | still fails |
+
+- **43 of the 44 browser failures are the sign-up limit.** The suite signs up more than the 100 companies an hour that `identity/sign-up` now allows, and gets `429`. Those 43 pass in batches. CI runs the suite whole, so I expect it to fail; I saw no CI run for `claude/stage-4`. Package: security.
+- **The other one is real:** `e2e/operator.spec.ts:40`, the menu still shows "Guests" after taking a plan that the test expects to hide it. Package: operator.
+- `sync/recovery.test.ts` ("loses nothing the venue has") failed twice on cfd884f and passed once on cf3a721, which did not change sync. Treat it as unreliable until the cause is known. Package: installer / sync.
+- A seventh failure was the database running out of connections on this machine; it passed when run again.
+
+## Urgent faults, ordered by harm
+
+"Day" points to the record below. All were reproduced by the day's reader.
+
+| # | Fault | Day | Package | Note |
+| --- | --- | --- | --- | --- |
+| 1 | Moving items to another table drops the allergy; a cashew dish is then accepted | 1 | ordering-faults | I re-ran it: fails on cfd884f, **fixed on ordering-faults** 6b9efbf |
+| 2 | Saving the allergy window on a second screen erases an allergy added meanwhile | 1 | ordering-faults | Not re-run on ordering-faults |
+| 3 | An allergy ticket goes to ready by tapping its lines | 1 | ordering-faults | I re-ran it on ordering-faults: refused with `allergy_unseen`, **fixed there** |
+| 4 | An allergy noted on a phone booking never reaches the order or the kitchen (new) | 1 | ordering-faults or guest-rest | `openForReservation` does not copy the notes |
+| 5 | Minimum-spend top-up stays when the table orders more: billed AED 3,500 against a 2,000 minimum; once cancelled it cannot be charged again | 2 | nightlife | |
+| 6 | "Correct buyer details" or a credit note on a catering invoice, then "Take money": the client pays twice and VAT is booked twice | 4 | segments | |
+| 7 | Back-office "Refund" gives no money back, prints "Difference refunded", and the line can no longer be refunded | 4 | guest-money with accounts-rest | |
+| 8 | Card money for a company bill over AED 10,000 lands "on no bill": no address field at the till | 4 | till | Audit D2, not fixed |
+| 9 | Gift card and pass sales reach no drawer and no account; a sold pass cannot be used | 3 | guest-money | Audit B2, B3, not fixed here |
+| 10 | Refunding a meal paid by the hotel package credits the guest's room with money never charged | 4 | segments | |
+| 11 | A comp on a bill using entry credit burns AED 45 of the guest's credit and records 15 instead of 75 | 2 | nightlife | |
+| 12 | Staff get no age or ID prompt when adding alcohol | 2 | ordering-faults | Audit C7, D5. That branch has ID work; not checked |
+| 13 | Menu import reads "1,5" as AED 15.00 and the check table shows no price | 5 | setup | |
+| 14 | A pre-order sent days ahead never shows on the kitchen screen (audit A1) | first audit | ordering-faults | I re-ran it on ordering-faults: **fixed there** |
+
+## Other faults, ordered by harm
+
+| Fault | Day | Package |
+| --- | --- | --- |
+| No way back from a forgotten password | 5 | guest-money |
+| "Print receipt" with no printer: "Close" does nothing and the till is stuck | 5 | till |
+| A free coffee leaves the counter on a 0.00 screen saying it "is being paid", with no button (also a zero bill in the club) | 3, 2 | till |
+| A refunded sunbed stays booked | 4 | segments |
+| Catering "Invoice" button is a dead link | 4 | segments |
+| Catering invoices can never be e-invoiced: no emirate on the event | 4 | segments |
+| Paid bills with food ready lose their table number | 1, 6 | ordering-faults |
+| Kitchen role gets "not allowed" on Receive delivery, which its menu offers | 1 | supply-rest |
+| The venue's guest page offers "Pay on your phone" with no internet and then holds the bill (practice provider) | 6 | guest-money or guest-rest |
+| The counter basket hides size and milk | 3 | till |
+| A swapped milk does not grow with the size: oat milk under-deducted | 3 | supply-rest |
+| A refund can take a stamp card below zero | 3 | guest-money |
+| New dishes cannot be imported into a live menu, and the message gives no way forward | 5 | setup |
+| Cashier, waiter and kitchen land on an empty back-office page after signing in | 3, 5 | till or setup |
+| Discounts report names the waiter for a manager's comp and write-off | 2 | insights, ordering-faults |
+| Tax invoice prints the emirate as "DXB" | 5 | accounts-rest |
+| Modifier names are English only on the Arabic invoice line (audit D3) | 3 | accounts-rest |
+| "Run out" does not say which dish or how many are left | 3 | till |
+| A "paid" practice order stays on the kitchen screen after practice ends | 3, 5 | setup |
+| Guest menu lists "Entry" and "Minimum spend top-up" at AED 0.00, "priced by weight" | 2 | guest-rest |
+| Room-charge Excel says "Enter by hand" for package meals; a refused charge can be sent again after its refund | 4 | segments |
+| 100 catering guests are counted as 300 | 4 | segments |
+| Two staff can have the same PIN and name; "Your business" stays "To do" without saying what is missing | 5 | setup, people-rest |
+| A first-time guest can declare an allergy only as a free note | 1 | guest-rest |
+| The receipt link is gone after reloading the table page | 1 | guest-rest |
+
+## Do the numbers agree?
+
+Yes, to the fil, on every ordinary path played: guest's phone, invoice, drawer, shift, sales report, stock, ledger, profit and VAT return. After the outage all 261 synced rows compared were identical, with no invoice gap, loss or double. Where they did not agree: the comp (fault 11), the top-up (5), the double charge (6), the back-office refund (7), gift cards (9), oat milk, stamp cards, catering guest count, and the imported price (13). The stock page is AED 2.00 under the ledger until the 05:30 job, by design.
+
+## The first audit's faults seen again
+
+| Fault | cfd884f | ordering-faults 6b9efbf |
+| --- | --- | --- |
+| A1 pre-order vanishes | not re-run | fixed |
+| A2 move drops allergies | not fixed | fixed |
+| A3 stale allergy window | not fixed | not checked |
+| A4 ready by tapping lines | not fixed | fixed |
+| B2, B3 passes and gift cards | not fixed | (guest-money) |
+| C7, D5 no ID prompt | not fixed | not checked |
+| D1 VAT sentence on the guest's phone | **fixed** | |
+| D2 buyer address at the till | not fixed | not checked |
+| D3 modifiers in Arabic on the invoice | not fixed | not checked |
+| E6 password reset | not fixed | (guest-money) |
+
+## Counts per area
+
+Checklist states on `claude/stage-4`; "done" now needs code, test and screen. The per-chapter table is at the top of [CHECKLIST.md](../../CHECKLIST.md).
+
+| | Items | done | partly | missing | being built |
+| --- | --- | --- | --- | --- | --- |
+| All checklist items | 298 | 100 | 130 | 41 | 27 |
+| Must | 122 | 54 | 56 | 1 | 11 |
+| Customer requests | 27 | 13 | 10 | 3 | 1 |
+| Authority rules | 73 | 55 | 7 | 2 | 9 |
+| Venue type features | 54 | 31 | 11 | 4 | 8 |
+
+86 rows that other sessions had changed on their own branches were left as they wrote them, so these counts mix the two. "Done" still means not merged to `main`.
+
+## Limits
+
+- One reader per day; I re-ran the gate, faults 1, 3 and 14, and the failing tests. The other faults rest on the readers' runs and were not run a second time.
+- No real payment company, card terminal, printer, phone system, e-invoice provider or hotel system. Some setup was done through the API; each day says where.
+- Arabic was looked at on the main screens of most days, not on all.
+- Days ran on the real clock of one morning; no real wait across midnight or a month end.
+
+
+---
+
+## Day 1: full record
+## Audit 2, day 1 (stage-4, cfd884f, real server and browser, clock 2 Jan 2027)
+
+### URGENT
+Someone can be harmed (allergies). Faults 1 to 4 below. Faults 1 to 3 appear to be fixed by commit 8f39b35 on `claude/ordering-faults` (not run by me), which is NOT merged into this commit (`git log cfd884f..origin/claude/ordering-faults`). Fault 4 is new and that branch does not appear to change it. Also fault 5: the demo test, and so the whole test run, fails on this commit.
+
+### Day 1, restaurant
+
+#### What was played (steps, screen or API)
+Fresh company "Olive Table" (Dubai, TRN), database `mubinflow_w2_day1`, port 4020, development mode (practice payment and email senders).
+- Screen: sign-up, company details and TRN, table setup (18 tables), phone call window and booking from it, arrive and seat, guest's QR page (390 px), send order with a dish note, waiter order screen and allergy dialog, kitchen screen (English and Arabic), test payment company switched on, pay on the phone with AED 10 tip, guest receipt (English and Arabic), invoices list, A4 invoice, stock, suggested order, save and email the order, supplier's confirm link (Arabic), receive delivery, supplier bill, recipes, accounts, VAT return (English and Arabic), profit, reports, shift open, second order, cash at the till, blind count and close, Z report, missing regulars (demo data, Arabic).
+- API (no screen used): staff accounts, menu and dishes, ingredients, recipes, reorder levels, supplier and price list, opening delivery with its bill, phone line, move-lines for the allergy re-check. The phone system was a signed webhook from a script.
+
+#### Numbers
+| Figure | Expected | Where read | Actual | Agrees |
+|---|---|---|---|---|
+| Order 1 total (2x60 + 28 + 2x22) | 192.00 | guest phone, waiter, invoice | 192.00 | yes |
+| VAT in it | 9.14 | guest phone, A4, VAT return | 9.14 | yes |
+| Paid with tip | 202.00 | gateway page, receipt, ledger 1210 | 202.00 | yes |
+| Invoice number | B1-000001, then B1-000002 | invoice list | same | yes |
+| Stock after order 1 | chicken 4.5 kg, rice 9.7, chickpeas 4.85, tahini 4.9, lemon 4.82, sugar 9.96 | stock movements and page | same | yes |
+| Food cost order 1 | 23.02 | stock, profit, ledger 5000 | 23.02 | yes |
+| Low-stock alert (level 4.9 kg) | raised on the sale | notifications | raised, 4.5 kg | yes |
+| Suggested order | 2 x 5 kg at 150 = 300.00 | orders page | 300.00 | yes |
+| Bill GF-0002 (price up to 180 a box) | 360 + 18 = 378.00 | bills | 378.00 | yes |
+| Grilled chicken recipe cost after the bill | 10.60 (chicken at 34.00/kg, average of last bills) | recipes | 10.60, was 9.60 | yes |
+| Order 2 (35 + 22), VAT | 57.00, 2.71 | till, A4 | 57.00, 2.71 (lines 1.66 + 1.05) | yes |
+| Drawer (500 float + 57) | 557.00 | blind count, Z, day report | 557.00, no difference | yes |
+| Sales, net, VAT for the day | 249.00, 237.15, 11.85 | sales report | same | yes |
+| Ledger sales | 237.15 | 4000 + 4010 | 174.30 + 62.85 = 237.15 | yes |
+| VAT return Q1 box 1b | 237.15 / 11.85 | VAT return | same | yes |
+| Box 9 (495 + 360) | 855.00 / 42.75 | VAT return | same | yes |
+| Profit (237.15 - 23.66) | 213.49 | profit page | 213.49 | yes |
+| Trial balance | balanced | ledger tables | balanced | yes |
+| Stock value | ledger 1400 = 831.34 | stock page 829.34 | differs 2.00 | by design until the 05:30 job (docs/modules/ledger.md) |
+| Layla after paying | 1 visit, 192.00 | guests list | same | yes |
+
+#### Faults, ordered by harm
+
+**1. Saving the "Guests, allergies and notes" dialog erases an allergy added meanwhile (audit A3: NOT fixed here).**
+Harm: a nut or fish allergy silently disappears from the table, the ticket and the warnings.
+Steps: open one order on two screens; open the dialog on both; on A tick "fish", Save; on B type a note, Save.
+Happened: allergies went from `["fish"]` to `[]`. Expected: fish stays.
+Files: apps/web/src/features/ordering/order-dialogs.tsx. Package: ordering-faults (merge it).
+
+**2. Moving items to another table drops the table's allergies (audit A2: NOT fixed here).**
+Steps: table 5 with allergy peanuts and one Hummus sent; table 6 with an order; move table 5's line to order 6.
+Happened: order 6 has no allergy. Expected: peanuts goes with the food.
+Files: apps/api/src/modules/ordering/application/orders.ts. Package: ordering-faults.
+
+**3. Tapping the dish lines takes an allergy ticket to "ready" without "I saw the allergy" (audit A4: NOT fixed here).**
+Steps: ticket with an allergy on /pos/kitchen; tap each dish line.
+Happened: after the first taps the acknowledge button turns into "Ready"; all three taps finish the ticket. Expected: acknowledgement first.
+Files: apps/web/src/features/ordering/ticket-card.tsx, ordering/application/kitchen.ts `bumpLine`. Package: ordering-faults.
+
+**4. An allergy told on the phone stays on the booking and never reaches the waiter or kitchen (new).**
+Steps: incoming call, "Book a table", under More type the note "Peanut allergy, said on the phone"; on /host press Arrived, then Seat.
+Happened: the order opened for them has `note: null`, `allergies: []`; neither the order screen nor the ticket shows anything. Only the host's data holds it. Expected: the booking's notes and wishes on the order.
+Files: apps/api/src/modules/ordering/application/events.ts `openForReservation` (copies name, covers, guest; not notes). Package: ordering-faults or guest-rest.
+
+**5. `pnpm seed` and `apps/api/src/demo/demo.test.ts` fail with `409 leave_overlaps` (new, a merge seam).**
+Harm: the test run is red, so this cannot go to main; the demo restaurant stops after about 95% (no messages, brunch, deliveries, console, finished setup).
+Steps: `pnpm db:start && pnpm seed` on an empty database, or `npx vitest run apps/api/src/demo/demo.test.ts` (1 failed, 8 skipped).
+Cause: apps/api/src/demo/index.ts calls `planRota` twice (lines 70 and 85); the second adds the same leave again. Package: people-rest.
+
+**6. A cook has "Receive delivery" in the menu and gets "You are not allowed to do this" (new).**
+Harm: in a venue without a store keeper on shift, deliveries cannot be booked in by the kitchen, as the role promises.
+Steps: sign in with the Kitchen role, open Stock and suppliers, Receive delivery.
+Happened: 403 on `/api/purchasing/orders` and `/api/purchasing/receipts` (needs `purchasing.view`; kitchen has only `purchasing.receive`). The page is useless.
+Files: packages/contracts/src/purchasing (permissions.ts and the endpoints' permission), apps/web/src/pages/console/purchasing/receive/page.tsx. Package: supply-rest.
+
+**7. Paid before serving (phone or till): the "Food ready" card no longer says which table (new).**
+Steps: guest at table 1 orders and pays on the phone; kitchen marks ready; open /pos as a waiter.
+Happened: card "#1, Food ready, 192.00" under "Without a table"; table 1 shows Free. `board` returns `tableIds: []`. Day 6 showed the same after payment at the till: four ready orders side by side, none with a table number (day6/v-pos-ar-offline.png). Expected: the card keeps table 1 until served.
+Files: ordering/application/orders.ts `board` / `release`. Package: ordering-faults (its branch touches released tables; not checked whether it cures this).
+
+**8. A first-time guest cannot declare an allergy on the table page (gap).**
+Only a free-text note per dish: "PEANUT ALLERGY, please be careful" gives no allergy banner and nothing to acknowledge until a waiter ticks it (which then did reach the sent ticket correctly). Package: guest-rest.
+
+**9. The receipt link on the guest's phone is gone after reloading the table page (small).**
+Steps: pay on the phone, then scan the code again: "The bill is paid" with no "Open the receipt". Package: guest-rest.
+
+Fixed since the first audit, as seen today: D1 (the guest phone now says "Prices include 5% VAT").
+
+#### Not played, and why
+- Real phone system, payment company, email, WhatsApp, printers: no accounts or hardware (practice senders).
+- Card terminal, split bills, refunds, discounts, e-invoice sending, corporate accounts: outside the day's story.
+- "Regular who stops coming" was looked at in the half-seeded demo data (the alert and /guests/slipping work), not built by hand.
+- Audit A1, E1, D2, B-items: not re-checked.
 
 
 ---
@@ -443,3 +642,62 @@ Both new companies appear: the one made before the seller account as "Not charge
 - Real printer, card machine, SMS or e-mail: none available.
 - Pairing a screen and practise mode in Arabic (done in English only).
 - Import of suppliers, stock, recipes, guests, staff; old-till comparison; licence questions: time went to the first-sale path.
+
+
+---
+
+## Day 6: full record
+## Audit 2, day 6: the venue server loses the internet mid-service (stage-4, cfd884f)
+
+### URGENT
+Nothing new and urgent from the outage itself: no record was lost, doubled or renumbered. The urgent allergy faults of day1.md are the same code on a venue server.
+
+### Day 6, outage
+#### What was played (steps, screen or API)
+Cloud on 4020, venue server on 4021, a cable (TCP proxy, 4029) between them; databases `mubinflow_w2_d6cloud` / `_d6venue`; script `day6/*.mjs`.
+- Screen: connect the venue server, staff sign in on the venue, shift open, guest pays on the phone through the cloud, waiter opens table 2.
+- Cable cut. Screen, on the venue: phone call window, booking, arrive, seat; guest on venue Wi-Fi orders with an allergy note; waiter order and allergy; kitchen; cash twice and card at the till; refund with manager PIN; blind count and close; Z report; new guest.
+- API on the venue during the cut: waste, receive with supplier bill, expense, supplier order, manager PIN set.
+- API on the cloud during the cut: price of Kunafa changed, guests added, opening an order at Marina (refused).
+- Cable back. Every synced table compared row by row, then screens on both sides. A second short cut for "same new phone number on both sides".
+
+#### Numbers (after reconnecting)
+| Figure | Expected | Where read | Actual cloud / venue | Agrees |
+|---|---|---|---|---|
+| All synced tables, row by row (updated_at aside) | identical | both databases | 261 of 261 identical, no waiting rows, no conflicts | yes |
+| Invoices, numbering | B1-000001..000004: 82, 164, 57, 56 | invoice list, DB | same on both, no gap | yes |
+| Sales after the 22.00 refund | 337.00, net 320.96, VAT 16.04 | invoices, sales report, ledger, VAT box 1b | same (VAT return cloud only) | yes |
+| Orders, bills, guests in report | 4 orders, 4 bills, 3 covers | home, sales report | same | yes |
+| Shift 1 | 500 + 164 + 57 - 22 = 699.00; card 56 | blind count, Z on both | 699.00, no difference | yes |
+| Stock | chicken 9.05 kg, rice 9.55, chickpeas 4.7, tahini 4.83, lemons 4.64, sugar 9.92 | stock page both | same | yes |
+| Stock value | same on both | stock page | 629.71 / 629.71 (ledger 1400 632.56 until the 05:30 job, by design) | yes |
+| Food cost + waste | 36.44 + 6.00 = 42.44 | ledger 5000 + 5100, profit | 42.44 | yes |
+| Profit | 320.96 - 42.44 - 10.00 = 268.52 | cloud profit and home | 268.52 | yes |
+| Ledger accounts | equal, balanced | both | identical: till 699.00, card 56.00, online 87.00, tips 5.00, VAT 16.04 out / 34.25 in, suppliers 708.75 | yes |
+| VAT return Q1 | out 16.04, in 34.25 (685.00), -18.21 | cloud | as expected | yes |
+| Same new phone number added on both sides | one guest | guests | one guest, identical | yes |
+| Price changed in cloud during the cut | reaches the venue | tables | identical | yes |
+
+#### What worked during the cut
+Booking with the call window (phone system posting to the venue), seating, table-code ordering on the venue address, kitchen, cash, card, refund, invoice numbers, shift and Z, stock, receiving, waste. The venue shows "No internet. Keep working" (Arabic too). A guest coming through the cloud sees "We cannot take orders from phones right now. Please order with our staff." The cloud shows its last records with a banner and refuses changes to Marina. Profit and VAT pages on the venue say they are done in the cloud.
+
+#### Faults, ordered by harm
+**1. The guest page on the venue address still offers "Pay on your phone" with no internet (practice provider only reproduced).**
+Harm: the guest gets a dead page, and the bill is then held "Guest is paying online" so the cashier cannot take the money until they press "Close their page".
+Steps: cut the line; on `<venue>/t/<code>` order, Your table, Pay on your phone, Pay; then take payment for that table at the till.
+Happened: browser error page; till: "Close their payment page to take the money another way" (expiry 30 minutes). Expected: no button while the venue is offline.
+With Ziina or Stripe the code (payments/application/online.ts) would instead answer "The payment company did not answer" and hold nothing: read, not run.
+Files: apps/web/src/pages/guest/order (bill), payments/application/online.ts. Package: guest-money or guest-rest.
+
+The other day-1 faults seen again here: ready orders lose their table number once paid (day1 fault 7).
+
+#### Noted, not counted as faults
+- The same new number added on both sides: the venue had told the guest regular number 6911; after reconnecting it is 4945 (later change wins).
+- Practice provider only: a guest on mobile data was sent to the cloud's practice payment page before the payment had arrived there ("Payment was not found"); a reload a little later worked. Real providers host their own page.
+- A pay-out at the till needs a manager's PIN; the owner had none until one was set.
+
+#### Not played, and why
+- Real payment company, card terminal, printers, a real phone system or real phones on Wi-Fi.
+- Campaigns, gift cards, transfers between branches, a second branch.
+- A lost or replaced venue server and restore of the cloud (not part of an outage).
+- Cloud and venue ran on one machine with one clock: clock drift between them was not tried.
