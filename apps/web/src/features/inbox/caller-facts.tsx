@@ -1,26 +1,41 @@
-import { type BookingBrief, type Caller, reservationsApi } from '@mubinflow/contracts'
+import { type BookingBrief, type Caller, orderingApi, reservationsApi } from '@mubinflow/contracts'
 import { CalendarPlus, ShoppingBag } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
 import { Names, Needs } from '@/features/guests/parts'
 import { BookingDialog } from '@/features/reservations/booking-dialog'
 import { clock } from '@/features/reservations/common'
 import { ReservationDialog } from '@/features/reservations/reservation-dialog'
-import { useApi } from '@/shared/api'
+import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, LinkButton } from '@/shared/ui'
-
-// The order screen belongs to another package: the button appears once it is there.
-const orderPages = import.meta.glob('../../pages/pos/{order,orders,till}/route.ts')
-const orderPath = Object.keys(orderPages)[0]?.split('/').at(-2)
+import { Badge, Button, useErrorText, useToast } from '@/shared/ui'
 
 /** Everything a host wants before saying hello, and the few things they may do next. */
 export function CallerFacts({ caller }: { caller: Caller }) {
   const t = useT('inbox')
   const format = useFormat()
   const { can } = useSession()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const order = useAction(orderingApi.openOrder)
+  const attach = useAction(orderingApi.attachGuest)
+  /** A phone order in the caller's name, with the guest on it so that their allergies apply. */
+  const takeOrder = async () => {
+    try {
+      const made = await order.mutateAsync({
+        body: { channel: 'phone', phone: caller.phone, customerName: caller.name },
+      })
+      if (caller.guest && can('guests.find')) {
+        await attach.mutateAsync({ params: { id: made.id }, body: { guestId: caller.guest.id } })
+      }
+      navigate(`/pos/order/${made.id}`)
+    } catch (error) {
+      toast('error', errorText(error))
+    }
+  }
   const [booking, setBooking] = useState(false)
   const [opened, setOpened] = useState<BookingBrief | null>(null)
   // The venue's business day, which after midnight is still yesterday's date.
@@ -93,15 +108,16 @@ export function CallerFacts({ caller }: { caller: Caller }) {
             {t('book')}
           </Button>
         )}
-        {orderPath && (
-          <LinkButton
+        {can('ordering.take_orders') && (
+          <Button
             size="lg"
             variant="secondary"
+            busy={order.isPending || attach.isPending}
             icon={<ShoppingBag className="size-5" aria-hidden />}
-            to={`/${orderPath}?phone=${encodeURIComponent(caller.phone)}${guest ? `&guest=${guest.id}` : ''}`}
+            onClick={takeOrder}
           >
             {t('take_order')}
-          </LinkButton>
+          </Button>
         )}
         {can('guests.view') && guest && (
           <Link

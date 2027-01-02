@@ -1,0 +1,81 @@
+import { identityApi } from '@mubinflow/contracts'
+import { ChefHat, Languages, LayoutGrid, LogOut, Settings } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router'
+import { signInPath, useSession } from '@/entities/session'
+import { call, useAction } from '@/shared/api'
+import { useI18n, useT } from '@/shared/i18n'
+import { cx } from '@/shared/lib/cx'
+import { IconButton } from '@/shared/ui'
+
+const tab = ({ isActive }: { isActive: boolean }) =>
+  cx(
+    'flex min-h-14 min-w-14 items-center justify-center gap-2 rounded-control px-3 font-medium',
+    isActive ? 'bg-brand-soft text-brand-strong' : 'text-ink-soft hover:bg-sunken',
+  )
+
+/** The top of the till screens: where to go, who is working and how to hand the screen to someone else. */
+export function PosHeader({
+  title,
+  compact = false,
+  children,
+}: {
+  title: string
+  /** On a phone, leaves the room to the title and this screen's own buttons. */
+  compact?: boolean
+  children?: ReactNode
+}) {
+  const t = useT('ordering')
+  const common = useT('common')
+  const { me, can } = useSession()
+  const { lang, setLang } = useI18n()
+  const navigate = useNavigate()
+  const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
+  const switchLanguage = () => {
+    const next = lang === 'ar' ? 'en' : 'ar'
+    setLang(next)
+    void call(identityApi.setLanguage, { body: { language: next } }).catch(() => undefined)
+  }
+  return (
+    <header className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
+      <nav
+        aria-label={t('nav.screens')}
+        className={cx('flex gap-1', compact && 'max-sm:[&>a:not(:first-child)]:hidden')}
+      >
+        {can('ordering.take_orders') && (
+          <NavLink to="/pos" end className={tab} aria-label={t('nav.tables')}>
+            <LayoutGrid className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('nav.tables')}</span>
+          </NavLink>
+        )}
+        {can('ordering.run_kitchen') && (
+          <NavLink to="/pos/kitchen" className={tab} aria-label={t('nav.kitchen')}>
+            <ChefHat className="size-6" aria-hidden />
+            <span className="hidden lg:inline">{t('nav.kitchen')}</span>
+          </NavLink>
+        )}
+      </nav>
+      <h1 className="min-w-0 flex-1 truncate px-2 text-lg font-semibold">{title}</h1>
+      {children}
+      <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
+        <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
+        {!me.device && (
+          <Link
+            to="/"
+            aria-label={t('nav.office')}
+            title={t('nav.office')}
+            className={tab({ isActive: false })}
+          >
+            <Settings className="size-5" aria-hidden />
+          </Link>
+        )}
+        <IconButton size="lg" label={common('language')} onClick={switchLanguage}>
+          <Languages className="size-5" aria-hidden />
+        </IconButton>
+        <IconButton size="lg" label={t('nav.switch_person')} onClick={() => logout.mutate({})}>
+          <LogOut className="size-5 rtl:-scale-x-100" aria-hidden />
+        </IconButton>
+      </div>
+    </header>
+  )
+}

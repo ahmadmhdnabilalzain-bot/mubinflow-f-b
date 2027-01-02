@@ -180,10 +180,10 @@ export const PhoneLine = z.object({
 })
 export type PhoneLine = z.infer<typeof PhoneLine>
 
-export const AccountChannel = z.enum(['whatsapp', 'sms'])
-export type AccountChannel = z.infer<typeof AccountChannel>
+export const MessagingChannel = z.enum(['whatsapp', 'sms'])
+export type MessagingChannel = z.infer<typeof MessagingChannel>
 
-export const AccountInput = z.discriminatedUnion('channel', [
+export const MessagingAccountInput = z.discriminatedUnion('channel', [
   z.object({
     channel: z.literal('whatsapp'),
     /** test keeps messages on the server, for trying things out. */
@@ -205,10 +205,10 @@ export const AccountInput = z.discriminatedUnion('channel', [
     accessToken: z.string().trim().max(1000).default(''),
   }),
 ])
-export type AccountInput = z.infer<typeof AccountInput>
+export type MessagingAccountInput = z.infer<typeof MessagingAccountInput>
 
-export const Account = z.object({
-  channel: AccountChannel,
+export const MessagingAccount = z.object({
+  channel: MessagingChannel,
   provider: z.enum(['meta', 'http', 'test']),
   phoneNumberId: z.string(),
   url: z.string(),
@@ -220,7 +220,7 @@ export const Account = z.object({
   webhookUrl: z.string().nullable(),
   verifyToken: z.string().nullable(),
 })
-export type Account = z.infer<typeof Account>
+export type MessagingAccount = z.infer<typeof MessagingAccount>
 
 export const InboxSettings = z.object({
   /** Answer simple booking requests on WhatsApp with buttons. */
@@ -476,7 +476,7 @@ export const inboxApi = {
     access: 'inbox.settings',
     only: 'cloud',
     params: z.object({ branchId: Id }),
-    response: z.array(Account),
+    response: z.array(MessagingAccount),
   }),
   saveAccount: endpoint({
     method: 'PUT',
@@ -485,7 +485,7 @@ export const inboxApi = {
     access: 'inbox.settings',
     only: 'cloud',
     params: z.object({ branchId: Id }),
-    body: AccountInput,
+    body: MessagingAccountInput,
     response: Ok,
   }),
   removeAccount: endpoint({
@@ -494,7 +494,7 @@ export const inboxApi = {
     summary: 'Disconnect a channel',
     access: 'inbox.settings',
     only: 'cloud',
-    params: z.object({ branchId: Id, channel: AccountChannel }),
+    params: z.object({ branchId: Id, channel: MessagingChannel }),
     response: Ok,
   }),
   doNotCall: endpoint({

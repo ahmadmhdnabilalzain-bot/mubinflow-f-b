@@ -1,9 +1,9 @@
 import {
-  type Account,
-  type AccountChannel,
-  AccountInput,
   type InboxSettings,
   inboxApi,
+  type MessagingAccount,
+  MessagingAccountInput,
+  type MessagingChannel,
 } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -48,7 +48,7 @@ export function Channels() {
   )
 }
 
-function AccountCard({ channel, account }: { channel: AccountChannel; account: Account | null }) {
+function AccountCard({ channel, account }: { channel: MessagingChannel; account: MessagingAccount | null }) {
   const t = useT('inbox')
   const { branch } = useSession()
   const errorText = useErrorText('inbox')
@@ -74,7 +74,7 @@ function AccountCard({ channel, account }: { channel: AccountChannel; account: A
   })
   const remove = useAction(inboxApi.removeAccount, { refreshes, onDone: () => setRemoving(false) })
   const submit = () => {
-    const parsed = AccountInput.safeParse({
+    const parsed = MessagingAccountInput.safeParse({
       channel,
       provider,
       phoneNumberId,

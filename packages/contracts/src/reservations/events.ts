@@ -22,6 +22,8 @@ export const reservationsEvents = {
   'reservations.reminder_due': Reservation,
   'reservations.arrived': Reservation.extend({ orderId: Id.nullable() }),
   'reservations.no_show': Reservation,
+  /** The host marked a seated party as gone. */
+  'reservations.left': Reservation,
   /** A waiting party's table is ready. */
   'reservations.table_ready': Reservation,
 } satisfies EventDefs

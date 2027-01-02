@@ -1,0 +1,455 @@
+import type { CreditNoteDocument, EventPayload, InvoiceDocument, InvoiceLine } from '@mubinflow/contracts'
+import { allocate } from '@mubinflow/core'
+import type { AccountKey } from './chart.ts'
+
+/**
+ * Posting rules: which accounts one business event debits and credits. This file and its table of examples
+ * (posting.test.ts) are what an accountant reviews.
+ */
+
+export interface DraftLine {
+  account: AccountKey
+  /** Positive is a debit, negative a credit. */
+  fils: number
+  brandId?: string | null | undefined
+  branchId?: string | null | undefined
+  partyId?: string | null | undefined
+}
+
+export interface Draft {
+  sourceType: string
+  /** Together with sourceType: the same money or document is booked once. */
+  sourceKey: string
+  /** The day it counts on. */
+  date: string
+  memoKey: string
+  memo: Record<string, string | number>
+  lines: DraftLine[]
+  spread?: { from: string; to: string } | undefined
+}
+
+const debit = (account: AccountKey, fils: number, about: Omit<DraftLine, 'account' | 'fils'> = {}) => ({
+  account,
+  fils,
+  ...about,
+})
+const credit = (account: AccountKey, fils: number, about: Omit<DraftLine, 'account' | 'fils'> = {}) => ({
+  account,
+  fils: -fils,
+  ...about,
+})
+
+/** Where money of one payment method lands. */
+export const METHOD_ACCOUNT: Record<string, AccountKey> = {
+  cash: 'cash_drawer',
+  card: 'card_clearing',
+  online: 'online_clearing',
+  aggregator: 'aggregator_receivable',
+  // Using a gift card, deposit or credit settles a debt to the guest.
+  gift_card: 'gift_cards',
+  deposit: 'deposits',
+  store_credit: 'store_credit',
+  house_account: 'house_receivable',
+  room_charge: 'house_receivable',
+  staff_meal: 'staff_meals',
+  bank_transfer: 'bank',
+  other: 'cash_other',
+}
+
+/** What money is for. Anything but a bill is owed to the guest until used. */
+const PURPOSE_ACCOUNT: Record<string, AccountKey> = {
+  check: 'sales_clearing',
+  deposit: 'deposits',
+  gift_card: 'gift_cards',
+  store_credit: 'store_credit',
+  house_account: 'house_receivable',
+}
+
+const SALES_ACCOUNT: Record<InvoiceLine['type'], AccountKey> = {
+  food: 'sales_food',
+  drink: 'sales_drinks',
+  alcohol: 'sales_alcohol',
+  shisha: 'sales_shisha',
+  retail: 'sales_other',
+  service: 'sales_other',
+}
+
+type BrandOf = (menuItemId: string | null) => string | null
+
+/** The sale itself, positive for an invoice and negative for a credit note. */
+function saleLines(
+  document: Pick<InvoiceDocument, 'lines' | 'totals'>,
+  sign: 1 | -1,
+  brandOf: BrandOf,
+): DraftLine[] {
+  const sales = new Map<string, DraftLine>()
+  for (const line of document.lines) {
+    const account = SALES_ACCOUNT[line.type]
+    const brandId = brandOf(line.menuItemId)
+    const key = `${account}:${brandId}`
+    const sum = sales.get(key) ?? { account, fils: 0, brandId }
+    sum.fils -= sign * line.netFils
+    sales.set(key, sum)
+  }
+  const { totals } = document
+  return [
+    debit('sales_clearing', sign * totals.totalFils),
+    ...sales.values(),
+    credit('service_charge', sign * totals.serviceChargeFils),
+    credit('fees_payable', sign * totals.municipalityFeeFils),
+    credit('vat_output', sign * totals.vatFils),
+    credit('cash_differences', sign * totals.roundingFils),
+  ]
+}
+
+/** Money for a bill, a deposit or a card: into the account of its method, tips owed to staff. */
+export function paymentDraft(payment: {
+  paymentId: string
+  purpose: string
+  method: string
+  amountFils: number
+  tipFils: number
+  date: string
+}): Draft {
+  return {
+    sourceType: 'payment',
+    sourceKey: payment.paymentId,
+    date: payment.date,
+    memoKey: payment.purpose === 'check' ? 'payment' : `payment_${payment.purpose}`,
+    memo: {},
+    lines: [
+      debit(METHOD_ACCOUNT[payment.method] ?? 'cash_other', payment.amountFils + payment.tipFils),
+      credit(PURPOSE_ACCOUNT[payment.purpose] ?? 'sales_clearing', payment.amountFils),
+      credit('tips_payable', payment.tipFils),
+    ],
+  }
+}
+
+/**
+ * An invoice books the sale, then each of its payments under the payment's own number. The payments module
+ * announces the same money as payments.captured: whichever arrives first books it, the other changes nothing.
+ */
+export function invoiceDrafts(invoice: InvoiceDocument, brandOf: BrandOf): Draft[] {
+  const sale: Draft = {
+    sourceType: 'invoice',
+    sourceKey: invoice.id,
+    date: invoice.businessDay,
+    memoKey: 'invoice',
+    memo: { number: invoice.number },
+    lines: saleLines(invoice, 1, brandOf),
+  }
+  return [
+    sale,
+    ...invoice.payments.map((p) => paymentDraft({ ...p, purpose: 'check', date: invoice.businessDay })),
+  ]
+}
+
+/** Reverses the sale. The money goes back when payments.refunded says so; until then it is owed to the guest. */
+export function creditNoteDraft(note: CreditNoteDocument, brandOf: BrandOf): Draft {
+  return {
+    sourceType: 'credit_note',
+    sourceKey: note.id,
+    date: note.businessDay,
+    memoKey: 'credit_note',
+    memo: { number: note.number, invoice: note.invoiceNumber },
+    lines: saleLines(note, -1, brandOf),
+  }
+}
+
+export function refundDraft(refund: EventPayload<'payments.refunded'>): Draft {
+  const paid = paymentDraft({ ...refund, date: refund.businessDay })
+  return {
+    ...paid,
+    sourceType: 'refund',
+    sourceKey: refund.refundId,
+    memoKey: 'refund',
+    lines: paid.lines.map((l) => ({ ...l, fils: -l.fils })),
+  }
+}
+
+const CASH_COUNTER: Record<string, AccountKey> = {
+  float: 'cash_safe',
+  safe_drop: 'cash_safe',
+  bank_deposit: 'bank',
+  pay_in: 'cash_other',
+  pay_out: 'cash_other',
+}
+
+export function cashMovedDraft(move: EventPayload<'payments.cash_moved'>): Draft {
+  return {
+    sourceType: 'cash_move',
+    sourceKey: move.movementId,
+    date: move.businessDay,
+    memoKey: `cash_${move.kind}`,
+    memo: {},
+    lines: [
+      debit('cash_drawer', move.amountFils),
+      credit(CASH_COUNTER[move.kind] ?? 'cash_other', move.amountFils),
+    ],
+  }
+}
+
+export function shiftDraft(shift: EventPayload<'payments.shift_closed'>): Draft {
+  const over = shift.countedCashFils - shift.expectedCashFils
+  return {
+    sourceType: 'shift',
+    sourceKey: shift.shiftId,
+    date: shift.businessDay,
+    memoKey: over < 0 ? 'cash_short' : 'cash_over',
+    memo: {},
+    lines: [debit('cash_drawer', over), credit('cash_differences', over)],
+  }
+}
+
+/**
+ * A payout from a gateway, card machine or delivery app. from: which waiting account the paid payments sit in.
+ * The fee of a delivery app is its commission.
+ */
+export function settlementDraft(settlement: EventPayload<'payments.settled'>, from: AccountKey): Draft {
+  const { grossFils, feeFils, feeVatFils, netFils } = settlement
+  return {
+    sourceType: 'settlement',
+    sourceKey: settlement.settlementId,
+    date: settlement.date,
+    memoKey: 'settlement',
+    memo: { provider: settlement.provider },
+    lines: [
+      debit('bank', netFils),
+      debit(from === 'aggregator_receivable' ? 'commission' : 'card_fees', feeFils),
+      debit('vat_input', feeVatFils),
+      credit(from, grossFils),
+      // A payout that does not add up must still be visible.
+      debit('cash_differences', grossFils - feeFils - feeVatFils - netFils),
+    ],
+  }
+}
+
+export function saleCostDraft(cost: EventPayload<'stock.sale_costed'>, brandOf: BrandOf): Draft {
+  const byBrand = new Map<string | null, number>()
+  for (const line of cost.lines) {
+    const brand = brandOf(line.menuItemId)
+    byBrand.set(brand, (byBrand.get(brand) ?? 0) + line.costFils)
+  }
+  return {
+    sourceType: 'sale_cost',
+    // An order is costed each time more of it is sent.
+    sourceKey: `${cost.orderId}:${cost.lines
+      .map((l) => l.lineId)
+      .sort()
+      .join(',')}`,
+    date: cost.businessDay,
+    memoKey: 'sale_cost',
+    memo: {},
+    lines: [
+      ...[...byBrand].map(([brandId, fils]) => debit('food_cost', fils, { brandId })),
+      credit(
+        'inventory',
+        cost.lines.reduce((s, l) => s + l.costFils, 0),
+      ),
+    ],
+  }
+}
+
+const STOCK_COUNTER: Record<EventPayload<'stock.value_changed'>['kind'], AccountKey> = {
+  waste: 'waste',
+  count: 'stock_differences',
+  sale_reversed: 'food_cost',
+  transfer_in: 'stock_transit',
+  transfer_out: 'stock_transit',
+  staff_meal: 'staff_meals',
+  production: 'stock_differences',
+  opening: 'opening',
+}
+
+export function stockValueDraft(change: EventPayload<'stock.value_changed'>): Draft {
+  return {
+    sourceType: 'stock_value',
+    sourceKey: `${change.kind}:${change.sourceId}`,
+    date: change.businessDay,
+    memoKey: `stock_${change.kind}`,
+    memo: {},
+    lines: [debit('inventory', change.valueFils), credit(STOCK_COUNTER[change.kind], change.valueFils)],
+  }
+}
+
+export function goodsReceivedDraft(receipt: EventPayload<'purchasing.goods_received'>): Draft {
+  const about = { partyId: receipt.supplierId }
+  return {
+    sourceType: 'goods_receipt',
+    sourceKey: receipt.receiptId,
+    date: receipt.receivedOn,
+    memoKey: 'goods_received',
+    memo: {},
+    lines: [debit('inventory', receipt.valueFils), credit('grni', receipt.valueFils, about)],
+  }
+}
+
+const BILL_ACCOUNTS: readonly AccountKey[] = [
+  'utilities',
+  'licences',
+  'marketing',
+  'repairs',
+  'cleaning',
+  'supplies',
+  'professional',
+  'software',
+  'transport',
+  'rent',
+  'equipment',
+  'other_costs',
+]
+
+/** What the bill's line says the money was for. Goods belong to the value of the stock. */
+const billAccount = (key: string): AccountKey =>
+  key === 'stock' ? 'inventory' : (BILL_ACCOUNTS.find((a) => a === key) ?? 'other_costs')
+
+/**
+ * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
+ * less, with the VAT that cannot be claimed, changes what the goods are worth.
+ */
+export function billDraft(bill: EventPayload<'purchasing.bill_posted'>): Draft {
+  const about = { partyId: bill.supplierId }
+  const lines = bill.lines.flatMap((l) => {
+    const costFils = l.costFils ?? l.netFils
+    const arrivedFils = l.account === 'stock' ? (l.receivedFils ?? l.netFils) : 0
+    return [debit('grni', arrivedFils, about), debit(billAccount(l.account), costFils - arrivedFils, about)]
+  })
+  const booked = lines.reduce((s, l) => s + l.fils, 0)
+  return {
+    sourceType: 'bill',
+    sourceKey: bill.billId,
+    date: bill.date,
+    memoKey: 'bill',
+    memo: { number: bill.number, supplier: bill.supplierName },
+    lines: [
+      ...lines,
+      debit('vat_input', bill.recoverableVatFils),
+      // Rounding on the supplier's paper.
+      debit('other_costs', bill.totalFils - booked - bill.recoverableVatFils),
+      credit('payables', bill.totalFils, about),
+    ],
+  }
+}
+
+/** Goods that went back, or a lower price agreed later: both make the stock worth less. */
+export function supplierCreditDraft(credit_: EventPayload<'purchasing.supplier_credit_posted'>): Draft {
+  const about = { partyId: credit_.supplierId }
+  const claimedFils = credit_.recoverableVatFils ?? credit_.vatFils
+  const lines = (credit_.lines ?? [{ account: 'stock', costFils: credit_.totalFils - claimedFils }]).map(
+    (l) => credit(billAccount(l.account), l.costFils, about),
+  )
+  const booked = lines.reduce((s, l) => s - l.fils, 0)
+  return {
+    sourceType: 'supplier_credit',
+    sourceKey: credit_.creditId,
+    date: credit_.date,
+    memoKey: 'supplier_credit',
+    memo: {},
+    lines: [
+      debit('payables', credit_.totalFils, about),
+      ...lines,
+      credit('vat_input', claimedFils),
+      credit('other_costs', credit_.totalFils - booked - claimedFils),
+    ],
+  }
+}
+
+const monthRange = (month: string) => {
+  const [y, m] = month.split('-').map(Number) as [number, number]
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10)
+  return { from: `${month}-01`, to: last }
+}
+
+export function payrollDraft(payroll: EventPayload<'people.payroll_approved'>): Draft {
+  const period = monthRange(payroll.month)
+  const byBranch = payroll.byBranch.length
+    ? payroll.byBranch
+    : [{ branchId: null, grossFils: payroll.grossFils }]
+  // Tips passed on are the guests' money, not a cost: they clear what is owed to staff. Each branch gets its share.
+  const tips = payroll.tipsFils ?? 0
+  const weights = byBranch.map((b) => b.grossFils)
+  const tipsOf = allocate(tips, weights)
+  // Deductions pay back advances, hand over the staff's pension share, or (fines, damage, meals, uniforms) leave
+  // the company with less cost.
+  const advances = payroll.advancesRepaidFils ?? payroll.deductionsFils
+  const ownPension = payroll.employeePensionFils ?? 0
+  const kept = payroll.deductionsFils - advances - ownPension
+  const keptOf = allocate(kept, weights)
+  return {
+    sourceType: 'payroll',
+    sourceKey: payroll.payrollId,
+    date: period.to,
+    memoKey: 'payroll',
+    memo: { month: payroll.month },
+    spread: period,
+    lines: [
+      ...byBranch.flatMap((b, i) => [
+        debit('salaries', b.grossFils - (tipsOf[i] ?? 0) - (keptOf[i] ?? 0), { branchId: b.branchId }),
+        debit('tips_payable', tipsOf[i] ?? 0, { branchId: b.branchId }),
+      ]),
+      debit('salaries', payroll.grossFils - byBranch.reduce((s, b) => s + b.grossFils, 0)),
+      // The change of the provision. Negative when a leaver was paid out: that payment is inside gross.
+      debit('gratuity_cost', payroll.gratuityFils),
+      debit('pension_cost', payroll.employerPensionFils),
+      credit('wages_payable', payroll.netFils),
+      credit('staff_advances', advances),
+      credit('wages_payable', payroll.grossFils - payroll.deductionsFils - payroll.netFils),
+      credit('gratuity', payroll.gratuityFils),
+      credit('pension', payroll.employerPensionFils + ownPension),
+    ],
+  }
+}
+
+export function payrollPaidDraft(paid: EventPayload<'people.payroll_paid'>): Draft {
+  return {
+    sourceType: 'payroll_paid',
+    sourceKey: paid.payrollId,
+    date: paid.paidOn,
+    memoKey: 'payroll_paid',
+    memo: {},
+    lines: [debit('wages_payable', paid.netFils), credit('bank', paid.netFils)],
+  }
+}
+
+export function advanceDraft(advance: EventPayload<'people.advance_paid'>): Draft {
+  return {
+    sourceType: 'advance',
+    sourceKey: advance.advanceId,
+    date: advance.paidOn,
+    memoKey: 'advance',
+    memo: {},
+    lines: [
+      debit('staff_advances', advance.amountFils, { partyId: advance.staffId }),
+      credit('bank', advance.amountFils),
+    ],
+  }
+}
+
+/** Points earned are a promise with a value; points used or expired release it. */
+export function pointsDraft(
+  change: EventPayload<'guests.points_changed'>,
+  eventId: string,
+  date: string,
+): Draft {
+  const value = Math.sign(change.points) * Math.abs(change.valueFils)
+  return {
+    sourceType: 'points',
+    sourceKey: eventId,
+    date,
+    memoKey: value > 0 ? 'points_earned' : 'points_used',
+    memo: {},
+    lines: [debit('loyalty_cost', value), credit('loyalty', value, { partyId: change.guestId })],
+  }
+}
+
+/** Adds up lines of the same account and drops empty ones. */
+export function tidy(lines: readonly DraftLine[]): DraftLine[] {
+  const merged = new Map<string, DraftLine>()
+  for (const line of lines) {
+    const key = [line.account, line.brandId, line.branchId, line.partyId].join('|')
+    const found = merged.get(key)
+    if (found) found.fils += line.fils
+    else merged.set(key, { ...line })
+  }
+  return [...merged.values()].filter((l) => l.fils !== 0)
+}

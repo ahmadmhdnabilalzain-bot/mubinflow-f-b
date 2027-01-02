@@ -2,7 +2,7 @@ import { identityApi } from '@mubinflow/contracts'
 import { UAE_OFFSET_MINUTES } from '@mubinflow/core'
 import type { App } from '../app.ts'
 import { deliverOutbox } from '../modules/inbox/index.ts'
-import { SYSTEM_ACTOR } from '../platform/actor.ts'
+import { type Actor, SYSTEM_ACTOR } from '../platform/actor.ts'
 import type { Ctx } from '../platform/context.ts'
 import { runAs } from '../platform/http.ts'
 import { Client } from '../platform/local-client.ts'
@@ -24,6 +24,8 @@ export function at(day: string, time: string): Date {
   const [hours = 0, minutes = 0] = time.split(':').map(Number)
   return new Date(Date.parse(`${day}T00:00:00Z`) + (hours * 60 + minutes - UAE_OFFSET_MINUTES) * 60_000)
 }
+
+export const minutesAfter = (from: Date, minutes: number) => new Date(from.getTime() + minutes * 60_000)
 
 /** The same story every time, so a picture taken today can be compared with one from last week. */
 export class Dice {
@@ -119,24 +121,29 @@ export class DemoVenue {
   }
 
   /** Works directly on the venue's data, for steps that have no screen yet. */
-  as<T>(work: (ctx: Ctx) => Promise<T>): Promise<T> {
-    return runAs(
-      this.app.services,
-      { companyId: this.companyId, branchId: this.branchId, actor: SYSTEM_ACTOR },
-      work,
-    )
+  as<T>(who: { userId: string; name: string } | null, work: (ctx: Ctx) => Promise<T>): Promise<T> {
+    const actor: Actor = who
+      ? { ...SYSTEM_ACTOR, kind: 'user', id: who.userId, name: who.name }
+      : SYSTEM_ACTOR
+    return runAs(this.app.services, { companyId: this.companyId, branchId: this.branchId, actor }, work)
   }
 
-  /** Lets everything happen that follows from what was done so far. */
-  async settle(): Promise<void> {
-    await this.app.worker.runDueSchedules()
+  /** Tells every part of the system what was done so far. */
+  async deliver(): Promise<void> {
     for (;;) {
       const result = await this.app.worker.deliverNext()
-      if (result === 'idle') break
-      if (result === 'failed')
+      if (result === 'idle') return
+      if (result === 'failed') {
         throw new Error('An event could not be handled. Run again with MF_LOG_LEVEL=error')
+      }
     }
-    // The messages those events queued leave now, dated as the story has it.
+  }
+
+  /** Runs the jobs that are due, with everything that follows from them. */
+  async settle(): Promise<void> {
+    await this.app.worker.runDueSchedules()
+    await this.deliver()
+    // The messages all that queued leave now.
     await deliverOutbox(this.app.services)
     // A sign-in lasts 30 days, the story longer.
     if (this.clock.now().getTime() - this.#signedInAt.getTime() > 20 * 86_400_000) {

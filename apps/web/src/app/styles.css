@@ -121,6 +121,10 @@
   [data-no-print] {
     display: none;
   }
+  /* The name that opens a row of a list is a button, and belongs on the paper. */
+  tbody td:first-child > button {
+    display: inline;
+  }
   html {
     background: #fff;
   }

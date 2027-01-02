@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import {
-  type Account,
-  type AccountChannel,
-  type AccountInput,
   ConnectedChannels,
   InboxSettings,
+  type MessagingAccount,
+  type MessagingAccountInput,
+  type MessagingChannel,
   type PhoneLine,
   type PhoneSystem,
 } from '@mubinflow/contracts'
@@ -38,9 +38,9 @@ type AccountRow = {
 }
 
 /** What still has to be filled in before a real provider can be used. The test one needs nothing. */
-export function missingFor(a: AccountRow): Account['missing'] {
+export function missingFor(a: AccountRow): MessagingAccount['missing'] {
   if (a.provider === 'test') return []
-  const need: [Account['missing'][number], unknown][] =
+  const need: [MessagingAccount['missing'][number], unknown][] =
     a.channel === 'whatsapp'
       ? [
           ['phoneNumberId', a.phoneNumberId],
@@ -68,7 +68,7 @@ async function requireBranch(ctx: Ctx, branchId: string) {
   await getBranch(ctx.inBranch(branchId))
 }
 
-export async function listAccounts(ctx: Ctx, branchId: string): Promise<Account[]> {
+export async function listAccounts(ctx: Ctx, branchId: string): Promise<MessagingAccount[]> {
   await requireBranch(ctx, branchId)
   return (await accountsOf(ctx, branchId)).map((a) => ({
     channel: a.channel,
@@ -94,7 +94,7 @@ async function noteChannels(ctx: Ctx, branchId: string) {
   await branch.live('inbox')
 }
 
-export async function saveAccount(ctx: Ctx, branchId: string, input: AccountInput): Promise<void> {
+export async function saveAccount(ctx: Ctx, branchId: string, input: MessagingAccountInput): Promise<void> {
   await requireBranch(ctx, branchId)
   await ctx.lock(`inbox.account:${branchId}:${input.channel}`)
   const before = (await accountsOf(ctx, branchId)).find((a) => a.channel === input.channel)
@@ -134,7 +134,7 @@ export async function saveAccount(ctx: Ctx, branchId: string, input: AccountInpu
   await ctx.audit('inbox.account_saved', { details: { channel: input.channel, provider: input.provider } })
 }
 
-export async function removeAccount(ctx: Ctx, branchId: string, channel: AccountChannel): Promise<void> {
+export async function removeAccount(ctx: Ctx, branchId: string, channel: MessagingChannel): Promise<void> {
   await requireBranch(ctx, branchId)
   await ctx.tx
     .deleteFrom('inbox.account')

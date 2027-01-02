@@ -492,6 +492,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     await ctx.emit('reservations.changed', toEvent(after))
   }
   if (input.action === 'ready') await ctx.emit('reservations.table_ready', toEvent(after))
+  if (input.action === 'finish') await ctx.emit('reservations.left', toEvent(after))
   if (input.action === 'no_show') await ctx.emit('reservations.no_show', toEvent(after))
   if (input.action === 'cancel' && booked) {
     await ctx.emit('reservations.cancelled', { ...toEvent(after), reason: after.cancelReason })

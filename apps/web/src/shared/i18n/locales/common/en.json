@@ -98,5 +98,10 @@
   "notifications.unread_other": "{count} unread notifications",
   "notifications.read_all": "Mark all as read",
   "export": "Excel",
-  "print": "Print"
+  "print": "Print",
+  "import.file": "Excel or CSV file",
+  "import.action_one": "Import {count} row",
+  "import.action_other": "Import {count} rows",
+  "import.not_in_file": "Not in the file",
+  "import.unreadable": "This file could not be read."
 }

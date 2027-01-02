@@ -1,0 +1,157 @@
+import { orderingApi } from '@mubinflow/contracts'
+import type { Implement } from '../../../platform/http.ts'
+import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
+import { addDiscount, removeDiscount } from '../application/discounts.ts'
+import { answerGuestLines } from '../application/guest-orders.ts'
+import { history, historyDetail } from '../application/history.ts'
+import {
+  bumpLine,
+  bumpTicket,
+  fireHeld,
+  kitchenBoard,
+  listStations,
+  pickupBoard,
+  recallTicket,
+  serveOrder,
+} from '../application/kitchen.ts'
+import { cancelLine, changeLine, removeLine, repeatRound } from '../application/lines.ts'
+import {
+  activeStaff,
+  attachFound,
+  board,
+  cancelOrder,
+  handOver,
+  moveLines,
+  openFromScreen,
+  popularItems,
+  requestBill,
+  setTables,
+  updateOrder,
+} from '../application/orders.ts'
+import { addLines, send } from '../application/send.ts'
+import { readSettings, saveSettings } from '../application/settings.ts'
+import { listReasons, saveReason, saveStation } from '../application/setup.ts'
+import { touched } from '../application/shared.ts'
+import { lockOpenOrder, lockOrder } from '../application/state.ts'
+import { orderView } from '../application/view.ts'
+
+export function orderingRoutes(implement: Implement): void {
+  const api = orderingApi
+  const ok = { ok: true as const }
+
+  implement(api.board, (ctx) => board(ctx))
+  implement(api.popularItems, (ctx) => popularItems(ctx))
+  implement(api.openOrder, async (ctx, { body }) => orderView(ctx, await openFromScreen(ctx, body)))
+  implement(api.order, (ctx, { params }) => orderView(ctx, params.id))
+  implement(api.updateOrder, async (ctx, { params, body }) => {
+    await updateOrder(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.attachGuest, async (ctx, { params, body }) => {
+    await attachFound(ctx, params.id, body.guestId)
+    return orderView(ctx, params.id)
+  })
+  implement(api.addLines, async (ctx, { params, body }) => {
+    await addLines(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.changeLine, async (ctx, { params, body }) =>
+    orderView(ctx, await changeLine(ctx, params.id, body)),
+  )
+  implement(api.removeLine, async (ctx, { params }) => orderView(ctx, await removeLine(ctx, params.id)))
+  implement(api.cancelLine, async (ctx, { params, body }) =>
+    orderView(ctx, await cancelLine(ctx, params.id, body)),
+  )
+  implement(api.send, async (ctx, { params, body }) => {
+    await send(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.fire, async (ctx, { params, body }) => {
+    await fireHeld(ctx, await lockOpenOrder(ctx, params.id), body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.repeatRound, async (ctx, { params }) => {
+    await repeatRound(ctx, await lockOpenOrder(ctx, params.id))
+    await touched(ctx, params.id)
+    return orderView(ctx, params.id)
+  })
+  implement(api.addDiscount, async (ctx, { params, body }) => {
+    await addDiscount(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.removeDiscount, async (ctx, { params }) =>
+    orderView(ctx, await removeDiscount(ctx, params.id)),
+  )
+  implement(api.setTables, async (ctx, { params, body }) => {
+    await setTables(ctx, params.id, body.tableIds)
+    return orderView(ctx, params.id)
+  })
+  implement(api.moveLines, async (ctx, { params, body }) => {
+    const { fromId, toId } = await moveLines(ctx, params.id, body)
+    return { from: await orderView(ctx, fromId), to: await orderView(ctx, toId) }
+  })
+  implement(api.handOver, async (ctx, { params, body }) => {
+    await handOver(ctx, params.id, body.userId)
+    return orderView(ctx, params.id)
+  })
+  implement(api.staff, (ctx) => activeStaff(ctx))
+  implement(api.cancelOrder, async (ctx, { params, body }) => {
+    await cancelOrder(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.askBill, async (ctx, { params }) => {
+    await requestBill(ctx, params.id)
+    return orderView(ctx, params.id)
+  })
+  implement(api.split, async (ctx, { params, body }) => {
+    await split(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.printBill, async (ctx, { params }) => {
+    await printBill(ctx, params.id)
+    return ok
+  })
+  implement(api.bill, (ctx, { params }) => bill(ctx, params.id))
+  implement(api.setBuyer, async (ctx, { params, body }) =>
+    orderView(ctx, await setBuyer(ctx, params.id, body.buyer)),
+  )
+  implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
+  implement(api.acceptGuestLines, async (ctx, { params, body }) => {
+    await answerGuestLines(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
+  implement(api.serve, async (ctx, { params }) => {
+    await serveOrder(ctx, await lockOrder(ctx, params.id))
+    return orderView(ctx, params.id)
+  })
+
+  implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.bumpTicket, async (ctx, { params, body }) => {
+    await bumpTicket(ctx, params.id, body.from)
+    return ok
+  })
+  implement(api.bumpLine, async (ctx, { params, body }) => {
+    await bumpLine(ctx, params.id, body.ready)
+    return ok
+  })
+  implement(api.recallTicket, async (ctx, { params }) => {
+    await recallTicket(ctx, params.id)
+    return ok
+  })
+  implement(api.pickup, (ctx) => pickupBoard(ctx))
+
+  implement(api.stations, (ctx) => listStations(ctx))
+  implement(api.saveStation, async (ctx, { params, body }) => {
+    await saveStation(ctx, params.id, body)
+    return ok
+  })
+  implement(api.reasons, (ctx) => listReasons(ctx))
+  implement(api.saveReason, async (ctx, { params, body }) => {
+    await saveReason(ctx, params.id, body)
+    return ok
+  })
+  implement(api.settings, (ctx) => readSettings(ctx))
+  implement(api.saveSettings, (ctx, { body }) => saveSettings(ctx, body))
+  implement(api.history, (ctx, { query }) => history(ctx, query))
+  implement(api.historyDetail, (ctx, { params }) => historyDetail(ctx, params.id))
+}

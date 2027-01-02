@@ -1,0 +1,126 @@
+import type { EventPayload } from '@mubinflow/contracts'
+import { localDate } from '@mubinflow/core'
+import type { Ctx } from '../../../platform/context.ts'
+import { itemIndex } from '../../catalog/index.ts'
+import type { AccountKey } from '../domain/chart.ts'
+import * as rules from '../domain/posting.ts'
+import { postDraft } from './journal.ts'
+import { claimableVat } from './vat.ts'
+
+/** Which brand sold a menu item, so that sales and food cost can be shown per brand. */
+async function brands(ctx: Ctx, menuItemIds: (string | null)[]) {
+  const wanted = menuItemIds.some(Boolean)
+  const byItem = new Map(wanted ? (await itemIndex(ctx)).map((i) => [i.id, i.brandId]) : [])
+  return (id: string | null) => (id ? (byItem.get(id) ?? null) : null)
+}
+
+export async function onInvoice(ctx: Ctx, invoice: EventPayload<'tax.invoice_issued'>) {
+  const brandOf = await brands(
+    ctx,
+    invoice.lines.map((l) => l.menuItemId),
+  )
+  for (const draft of rules.invoiceDrafts(invoice, brandOf)) await postDraft(ctx, draft)
+}
+
+export async function onCreditNote(ctx: Ctx, note: EventPayload<'tax.credit_note_issued'>) {
+  const brandOf = await brands(
+    ctx,
+    note.lines.map((l) => l.menuItemId),
+  )
+  await postDraft(ctx, rules.creditNoteDraft(note, brandOf))
+}
+
+export async function onSaleCost(ctx: Ctx, cost: EventPayload<'stock.sale_costed'>) {
+  const brandOf = await brands(
+    ctx,
+    cost.lines.map((l) => l.menuItemId),
+  )
+  await postDraft(ctx, rules.saleCostDraft(cost, brandOf))
+}
+
+const WAITING: readonly AccountKey[] = ['card_clearing', 'online_clearing', 'aggregator_receivable']
+
+/** A payout clears the account its payments are waiting in. */
+export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.settled'>) {
+  let from: AccountKey = 'card_clearing'
+  if (settlement.paymentIds.length) {
+    const rows = await ctx.tx
+      .selectFrom('ledger.entry as e')
+      .innerJoin('ledger.line as l', 'l.entryId', 'e.id')
+      .innerJoin('ledger.account as a', 'a.id', 'l.accountId')
+      .select(['a.key', (eb) => eb.fn.sum<string>('l.debitFils').as('fils')])
+      .where('e.sourceType', '=', 'payment')
+      .where('e.sourceKey', 'in', settlement.paymentIds)
+      .where('a.key', 'in', [...WAITING])
+      .groupBy('a.key')
+      .execute()
+    const biggest = rows.sort((a, b) => Number(b.fils) - Number(a.fils))[0]
+    if (biggest) from = biggest.key as AccountKey
+  }
+  const feeVatFils = await claimableVat(ctx, settlement.feeVatFils)
+  const feeFils = settlement.feeFils + settlement.feeVatFils - feeVatFils
+  await postDraft(ctx, rules.settlementDraft({ ...settlement, feeFils, feeVatFils }, from))
+}
+
+export async function onBill(ctx: Ctx, bill: EventPayload<'purchasing.bill_posted'>) {
+  const recoverableVatFils = await claimableVat(ctx, bill.recoverableVatFils)
+  await postDraft(ctx, rules.billDraft({ ...bill, recoverableVatFils }))
+  await ctx.tx
+    .insertInto('ledger.bill')
+    .values({
+      id: bill.billId,
+      companyId: ctx.companyId,
+      branchId: ctx.branchId,
+      supplierId: bill.supplierId,
+      supplierName: bill.supplierName,
+      number: bill.number,
+      date: bill.date,
+      dueDate: bill.dueDate,
+      totalFils: bill.totalFils,
+    })
+    .onConflict((c) => c.column('id').doNothing())
+    .execute()
+}
+
+export async function onSupplierCredit(ctx: Ctx, credit: EventPayload<'purchasing.supplier_credit_posted'>) {
+  const recoverableVatFils = await claimableVat(ctx, credit.recoverableVatFils ?? credit.vatFils)
+  await postDraft(ctx, rules.supplierCreditDraft({ ...credit, recoverableVatFils }))
+  if (!credit.billId) return
+  await ctx.tx
+    .insertInto('ledger.settlement')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      billId: credit.billId,
+      sourceId: credit.creditId,
+      kind: 'credit',
+      amountFils: credit.totalFils,
+    })
+    .onConflict((c) => c.columns(['companyId', 'sourceId', 'billId', 'kind']).doNothing())
+    .execute()
+}
+
+const post = (ctx: Ctx, draft: rules.Draft) => postDraft(ctx, draft).then(() => undefined)
+
+export const onCaptured = (ctx: Ctx, p: EventPayload<'payments.captured'>) =>
+  post(ctx, rules.paymentDraft({ ...p, date: p.businessDay }))
+export const onRefunded = (ctx: Ctx, p: EventPayload<'payments.refunded'>) => post(ctx, rules.refundDraft(p))
+export const onCashMoved = (ctx: Ctx, p: EventPayload<'payments.cash_moved'>) =>
+  post(ctx, rules.cashMovedDraft(p))
+export const onShiftClosed = (ctx: Ctx, p: EventPayload<'payments.shift_closed'>) =>
+  post(ctx, rules.shiftDraft(p))
+export const onStockValue = (ctx: Ctx, p: EventPayload<'stock.value_changed'>) =>
+  post(ctx, rules.stockValueDraft(p))
+export const onGoods = (ctx: Ctx, p: EventPayload<'purchasing.goods_received'>) =>
+  post(ctx, rules.goodsReceivedDraft(p))
+export const onPayroll = (ctx: Ctx, p: EventPayload<'people.payroll_approved'>) =>
+  post(ctx, rules.payrollDraft(p))
+export const onPayrollPaid = (ctx: Ctx, p: EventPayload<'people.payroll_paid'>) =>
+  post(ctx, rules.payrollPaidDraft(p))
+export const onAdvance = (ctx: Ctx, p: EventPayload<'people.advance_paid'>) =>
+  post(ctx, rules.advanceDraft(p))
+export const onPoints = (
+  ctx: Ctx,
+  p: EventPayload<'guests.points_changed'>,
+  event: { id: string; occurredAt: string },
+) => post(ctx, rules.pointsDraft(p, event.id, localDate(new Date(event.occurredAt))))

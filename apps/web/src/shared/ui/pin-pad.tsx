@@ -18,18 +18,22 @@ export function PinPad({
 }) {
   const t = useT('common')
   const [pin, setPin] = useState('')
-  const press = useEffectEvent((key: string) => {
+  const press = useEffectEvent((key: string, event?: KeyboardEvent) => {
     if (busy) return
     if (/^\d$/.test(key)) setPin((p) => (p.length < 6 ? p + key : p))
     else if (key === 'Backspace') setPin((p) => p.slice(0, -1))
-    else if (key === 'Enter' && pin.length >= 4) submit()
+    else if (key === 'Enter' && pin.length >= 4) {
+      // Enter confirms the PIN. It must not also press whatever has focus, such as the close button.
+      event?.preventDefault()
+      submit()
+    }
   })
   const submit = () => {
     onSubmit(pin)
     setPin('')
   }
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => press(event.key)
+    const onKey = (event: KeyboardEvent) => press(event.key, event)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])

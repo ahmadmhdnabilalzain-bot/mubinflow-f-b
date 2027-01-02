@@ -401,11 +401,10 @@ const typeOf = (course: Course): ItemType =>
 export interface DemoDish {
   id: string
   course: Course
-  type: ItemType
   name: string
-  nameAr: string
-  priceFils: number
   weight: number
+  /** For each question the guest has to answer: the options, the usual one first. */
+  questions: string[][]
 }
 
 /** Brings the menu in the way a new customer would: from a spreadsheet. */
@@ -452,21 +451,20 @@ export async function writeMenu(venue: DemoVenue): Promise<DemoDish[]> {
 
   const items = await owner.call(catalogApi.listItems)
   const idOf = new Map(items.map((i) => [i.name, i.id]))
-  const dishes = SECTIONS.flatMap((s) => s.dishes).map(({ course, name, nameAr, aed, weight }) => ({
+  const questions = await addChoices(venue, idOf)
+  const dishes = SECTIONS.flatMap((s) => s.dishes).map(({ course, name, weight }) => ({
     id: idOf.get(name) ?? '',
     course,
-    type: typeOf(course),
     name,
-    nameAr,
-    priceFils: aed * 100,
     weight,
+    questions: questions.get(name) ?? [],
   }))
-  await addChoices(venue, idOf)
   await owner.call(catalogApi.publishMenu, { params: { id: menu.id } })
   return dishes
 }
 
-async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Promise<void> {
+async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Promise<Map<string, string[][]>> {
+  const questions = new Map<string, string[][]>()
   const option = (name: string, nameAr: string, aed = 0, more: Partial<GroupOption> = {}): GroupOption => ({
     id: newId(),
     name,
@@ -534,6 +532,9 @@ async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Prom
     const id = newId()
     await owner.call(catalogApi.saveGroup, { params: { id }, body: group })
     for (const name of on) {
+      if (group.min > 0) {
+        questions.set(name, [...(questions.get(name) ?? []), group.options.map((o) => o.id)])
+      }
       const itemId = idOf.get(name) ?? ''
       const item = await owner.call(catalogApi.getItem, { params: { id: itemId } })
       await owner.call(catalogApi.updateItem, {
@@ -542,4 +543,5 @@ async function addChoices({ owner }: DemoVenue, idOf: Map<string, string>): Prom
       })
     }
   }
+  return questions
 }

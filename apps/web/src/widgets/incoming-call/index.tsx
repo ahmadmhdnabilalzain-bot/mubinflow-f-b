@@ -7,10 +7,14 @@ import { CallerFacts } from '@/features/inbox/caller-facts'
 import { Phone } from '@/features/inbox/common'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
+import { cx } from '@/shared/lib/cx'
 import { Button, IconButton, TextArea, useToast } from '@/shared/ui'
 
-/** Screens where money is changing hands: the call waits in a small bar until it is asked for. */
-const PAYING = /^\/(pay|payment|till|checkout)\b/
+/**
+ * The order screen, where items are tapped and bills are paid: the call waits in a small bar at the top, out of the way
+ * of Send and Bill, until it is asked for. A bill dialog that is already open lies above it.
+ */
+const BUSY = /^\/pos\/order\//
 
 /**
  * Shows who is calling on every screen of the people who answer the phone. It never takes the focus or covers a dialog,
@@ -23,6 +27,7 @@ export function IncomingCall() {
 
 function Calls() {
   const t = useT('inbox')
+  const { pathname } = useLocation()
   const ringing = useApi(inboxApi.ringing, { live: ['inbox.calls'], every: 30_000 })
   const [closed, setClosed] = useState<string[]>([])
   const calls = (ringing.data ?? []).filter((c) => !closed.includes(c.id))
@@ -31,7 +36,12 @@ function Calls() {
     <aside
       aria-label={t('incoming_calls')}
       aria-live="polite"
-      className="fixed bottom-2 start-2 end-2 z-30 grid max-h-[75dvh] gap-2 overflow-y-auto sm:end-auto sm:w-96"
+      className={cx(
+        'fixed z-30 grid max-h-[75dvh] gap-2 overflow-y-auto',
+        BUSY.test(pathname)
+          ? 'inset-x-2 top-1 mx-auto max-w-96'
+          : 'start-2 end-2 bottom-2 sm:end-auto sm:w-96',
+      )}
     >
       {calls.map((call) => (
         <CallCard key={call.id} call={call} onClose={() => setClosed((all) => [...all, call.id])} />
@@ -47,7 +57,7 @@ function CallCard({ call, onClose }: { call: Call; onClose: () => void }) {
   const toast = useToast()
   // Decided when the call arrives: whatever is going on then is not pushed aside.
   const [open, setOpen] = useState(
-    () => !PAYING.test(window.location.pathname) && !document.querySelector('[role="dialog"]'),
+    () => !BUSY.test(window.location.pathname) && !document.querySelector('[role="dialog"]'),
   )
   const [note, setNote] = useState('')
   const save = useAction(inboxApi.note, {
@@ -62,7 +72,7 @@ function CallCard({ call, onClose }: { call: Call; onClose: () => void }) {
   const [seenAt, setSeenAt] = useState(pathname)
   if (seenAt !== pathname) {
     setSeenAt(pathname)
-    if (PAYING.test(pathname)) setOpen(false)
+    if (BUSY.test(pathname)) setOpen(false)
   }
   return (
     <section
@@ -108,7 +118,13 @@ function CallCard({ call, onClose }: { call: Call; onClose: () => void }) {
                 onChange={(e) => setNote(e.target.value)}
               />
               <div className="flex flex-wrap justify-between gap-2">
-                <Button type="submit" variant="secondary" size="lg" busy={save.isPending} disabled={!note.trim()}>
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  size="lg"
+                  busy={save.isPending}
+                  disabled={!note.trim()}
+                >
                   {t('save_note')}
                 </Button>
                 <Link

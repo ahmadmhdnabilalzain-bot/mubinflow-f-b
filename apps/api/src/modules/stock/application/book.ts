@@ -1,0 +1,98 @@
+import { type CostingMethodInput, CostingSettings } from '@mubinflow/contracts'
+import { costFromBills, type UnitCostMicro, unitCostFrom } from '@mubinflow/core'
+import { sql } from 'kysely'
+import type { Ctx } from '../../../platform/context.ts'
+import { type Book, type IngredientFacts, type Recipe, unitCosts } from '../domain/recipes.ts'
+
+export const SETTINGS_KEY = 'stock.costing'
+export const DEFAULT_SETTINGS: CostingSettings = {
+  method: { kind: 'average_of_last', bills: 3, weighting: 'weighted' },
+  targetCostBp: 3_000,
+  alertRiseBp: 500,
+}
+
+export const costingSettings = (ctx: Ctx) => ctx.setting(SETTINGS_KEY, CostingSettings, DEFAULT_SETTINGS)
+
+export interface LoadedBook extends Book {
+  ingredients: Map<
+    string,
+    IngredientFacts & { name: string; nameAr: string | null; allergens: string[]; baseUnit: string }
+  >
+  recipes: Map<string, Recipe & { version: number; method: string | null }>
+  /** Cost of one base unit from what was bought. Null when never bought. */
+  bought(id: string): UnitCostMicro | null
+  unit: ReturnType<typeof unitCosts>
+}
+
+const key = (kind: string, id: string) => `${kind}:${id}`
+
+/** Everything needed to work out quantities and costs: ingredients, current recipes and what was paid. */
+export async function loadBook(ctx: Ctx, method?: CostingMethodInput): Promise<LoadedBook> {
+  const used = method ?? (await costingSettings(ctx)).method
+  const ingredients = await ctx.tx
+    .selectFrom('stock.ingredient')
+    .select(['id', 'name', 'nameAr', 'kind', 'stocked', 'usableBp', 'category', 'allergens', 'baseUnit'])
+    .execute()
+  const versions = await ctx.tx
+    .selectFrom('stock.recipeVersion')
+    .distinctOn(['kind', 'targetId'])
+    .select(['kind', 'targetId', 'version', 'outputQty', 'scaleBp', 'method', 'lines'])
+    .orderBy('kind')
+    .orderBy('targetId')
+    .orderBy('version', 'desc')
+    .orderBy('id', 'desc')
+    .execute()
+  // The newest twelve bills of each ingredient are as far back as any method looks.
+  const prices = await sql<{ ingredientId: string; date: string; netFils: number; qty: number }>`
+    select ingredient_id, date, net_fils, qty from (
+      select ingredient_id, date, net_fils, qty, created_at, line_key,
+             row_number() over (partition by ingredient_id order by date desc, created_at desc, line_key desc) as n
+      from stock.price) p
+    where n <= 12 order by ingredient_id, date, created_at, line_key`.execute(ctx.tx)
+  const priceRows = Map.groupBy(prices.rows, (p) => p.ingredientId)
+  const averages = new Map(
+    (await ctx.tx.selectFrom('stock.average').select(['ingredientId', 'unitCostMicro']).execute()).map(
+      (a) => [a.ingredientId, a.unitCostMicro],
+    ),
+  )
+  // Goods that arrived but have no bill yet are costed at the delivery price.
+  const delivered = await ctx.tx
+    .selectFrom('stock.movement')
+    .distinctOn('ingredientId')
+    .select(['ingredientId', 'qty', 'valueMicro'])
+    .where('kind', '=', 'receipt')
+    .where('valueMicro', '>', 0)
+    .orderBy('ingredientId')
+    .orderBy('at', 'desc')
+    .execute()
+  const fromDelivery = new Map(
+    delivered.map((d) => [d.ingredientId, unitCostFrom(Math.round(d.valueMicro / 10_000), d.qty)]),
+  )
+
+  const bought = (id: string): UnitCostMicro | null => {
+    const rows = priceRows.get(id)
+    if (!rows) return fromDelivery.get(id) ?? null
+    if (used.kind === 'weighted_average')
+      return averages.get(id) ?? costFromBills(rows, { kind: 'last_bill' })
+    return costFromBills(rows, used)
+  }
+  const book = {
+    ingredients: new Map(
+      ingredients.map((i) => [
+        i.id,
+        { ...i, kind: i.kind as 'bought' | 'prepared', packaging: i.category === 'packaging' },
+      ]),
+    ),
+    recipes: new Map(
+      versions.map((v) => [
+        key(v.kind, v.targetId),
+        v as unknown as Recipe & { version: number; method: string | null },
+      ]),
+    ),
+    ingredient: (id: string) => book.ingredients.get(id),
+    recipe: (kind: string, id: string) => book.recipes.get(key(kind, id)),
+    bought,
+  } as unknown as LoadedBook
+  book.unit = unitCosts(book, bought)
+  return book
+}

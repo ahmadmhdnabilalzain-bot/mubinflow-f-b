@@ -1,0 +1,124 @@
+import type { BodyOf, complianceApi } from '@mubinflow/contracts'
+import {
+  type Channel,
+  type IdCheck,
+  type MayServe,
+  type ServeKind,
+  type ServeReason,
+  ServingSettings,
+} from '@mubinflow/contracts'
+import { businessDay, isOn, localDate } from '@mubinflow/core'
+import { SERVING } from '@mubinflow/uae-rules'
+import type { Ctx } from '../../../platform/context.ts'
+import { currentBranch } from './shared.ts'
+
+const KEY = 'compliance.serving'
+const OFF_PREMISES: readonly Channel[] = ['takeaway', 'own_delivery', 'aggregator']
+
+const settingsOf = (ctx: Ctx) => ctx.setting(KEY, ServingSettings, ServingSettings.parse({}))
+
+/**
+ * Whether the branch may sell alcohol or shisha at a moment, and if not, why. The till and the ordering
+ * pages ask this before adding such an item, and check the guest's age against minAge.
+ */
+export async function mayServe(
+  ctx: Ctx,
+  input: { kind: ServeKind; at?: Date; channel?: Channel | undefined },
+): Promise<MayServe> {
+  const { kind } = input
+  const at = input.at ?? ctx.now
+  const minAge = SERVING[kind].minAge
+  const no = (reason: ServeReason): MayServe => ({ allowed: false, reason, minAge })
+  const branch = await currentBranch(ctx)
+  if (branch.emirate === 'SHJ') return no('emirate_ban')
+  if (!(kind === 'alcohol' ? branch.alcoholLicensed : branch.shishaLicensed)) return no('not_licensed')
+  if (input.channel && OFF_PREMISES.includes(input.channel)) return no('not_in_delivery')
+
+  // A licence on file that has run out stops sales. None on file yet does not: the branch record says it is licensed.
+  const record = await ctx.tx
+    .selectFrom('compliance.item as i')
+    .innerJoin('compliance.itemRecord as r', 'r.itemId', 'i.id')
+    .select('r.expiresOn')
+    .where('i.branchId', '=', branch.id)
+    .where('i.ruleKey', 'like', kind === 'alcohol' ? 'alcohol_licence_%' : 'shisha_permit_%')
+    .where('i.applies', '=', true)
+    .orderBy('r.recordedAt', 'desc')
+    .orderBy('r.id', 'desc')
+    .executeTakeFirst()
+  if (record?.expiresOn && record.expiresOn < localDate(at)) return no('licence_expired')
+
+  const settings = await settingsOf(ctx)
+  if (kind === 'alcohol') {
+    if (settings.dryDays.includes(businessDay(at, branch.closingHour))) return no('dry_day')
+    const { alcoholFrom: from, alcoholTo: to } = settings
+    if ((from || to) && !isOn({ from, to }, at)) return no('outside_hours')
+  } else {
+    const cafe = branch.venueTypes.some((v) => v === 'cafe' || v === 'shisha')
+    if (cafe && !settings.shishaSpecialHours) {
+      if (!isOn({ from: SERVING.shisha.hours.from, to: SERVING.shisha.hours.to }, at)) {
+        return no('outside_hours')
+      }
+    }
+    const { shishaFrom: from, shishaTo: to } = settings
+    if ((from || to) && !isOn({ from, to }, at)) return no('outside_hours')
+  }
+  return { allowed: true, reason: null, minAge }
+}
+
+export async function idChecks(ctx: Ctx, period?: { from: string; to: string }): Promise<IdCheck[]> {
+  let query = ctx.tx.selectFrom('compliance.idCheck').selectAll().where('branchId', '=', ctx.branch)
+  if (period) {
+    query = query
+      .where('at', '>=', `${period.from}T00:00:00+04:00`)
+      .where('at', '<=', `${period.to}T23:59:59+04:00`)
+  }
+  const rows = await query.orderBy('at', 'desc').orderBy('id', 'desc').limit(1000).execute()
+  return rows.map(({ id, kind, outcome, document, reason, orderRef, userName, at }) => ({
+    id,
+    kind,
+    outcome,
+    document,
+    reason,
+    orderRef,
+    userName,
+    at,
+  }))
+}
+
+export async function serving(ctx: Ctx) {
+  return {
+    alcohol: await mayServe(ctx, { kind: 'alcohol' }),
+    shisha: await mayServe(ctx, { kind: 'shisha' }),
+    settings: await settingsOf(ctx),
+    checks: await idChecks(ctx),
+  }
+}
+
+export async function saveServing(ctx: Ctx, body: ServingSettings) {
+  await ctx.saveSetting(KEY, body, ctx.branch)
+  await ctx.audit('compliance.serving_changed', { entity: 'branch', entityId: ctx.branch, details: body })
+  await ctx.live('compliance')
+  return { ok: true as const }
+}
+
+export async function addIdCheck(ctx: Ctx, body: BodyOf<typeof complianceApi.addIdCheck>) {
+  await ctx.tx
+    .insertInto('compliance.idCheck')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      kind: body.kind,
+      outcome: body.outcome,
+      document: body.document,
+      reason: body.outcome === 'refused' ? body.reason : null,
+      orderRef: body.orderRef || null,
+      userId: ctx.actor.id,
+      userName: ctx.actor.name,
+      deviceId: ctx.actor.deviceId,
+      at: ctx.now.toISOString(),
+    })
+    .execute()
+  await ctx.live('compliance')
+  return { ok: true as const }
+}

@@ -105,6 +105,14 @@ test('the phone rings on the host screen, who it is appears, and a table is book
   const day = await api(page.request, reservationsApi.day, { query: { date: today() }, branchId })
   expect(day.reservations).toHaveLength(1)
 
+  // The order opens in the caller's name, with their allergy already on it.
+  await call.getByRole('button', { name: 'Take an order' }).click()
+  await expect(page).toHaveURL(/\/pos\/order\//)
+  await expect(page.getByText('Allergy at this table: sesame')).toBeVisible()
+  // On the order screen the call folds away, so that taking the order and the bill are not covered.
+  await expect(call.getByRole('button', { name: 'Show' })).toBeVisible()
+  await page.screenshot({ path: '.data/shots/call-order.png' })
+
   await call.getByRole('button', { name: 'Close' }).click()
   await expect(call).toHaveCount(0)
 })
