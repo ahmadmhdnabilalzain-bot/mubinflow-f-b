@@ -3,14 +3,8 @@ import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
-import { AppError, invalid } from '../../../platform/errors.ts'
-import {
-  type AccountField,
-  type GatewayCompany,
-  GatewayRefused,
-  GatewayUnreachable,
-  type PaymentGateway,
-} from '../infrastructure/gateway.ts'
+import { invalid } from '../../../platform/errors.ts'
+import type { AccountField, GatewayCompany, PaymentGateway } from '../infrastructure/gateway.ts'
 import { companies, companyNamed } from '../infrastructure/registry.ts'
 
 /** A live system never offers the practice company. */
@@ -244,25 +238,6 @@ export async function gatewayFor(ctx: Ctx, account: AccountRow): Promise<Payment
     { values: await valuesOf(ctx, account, company), testMode: account.testMode },
     { send: fetch, now: ctx.now, ctx, guestUrl: ctx.services.guestUrl() },
   )
-}
-
-/** "Check connection": whether the saved keys are taken by the company, asked without touching any money. */
-export async function checkGateway(
-  ctx: Ctx,
-): Promise<{ ok: boolean; problem: 'keys' | 'unreachable' | null }> {
-  const account = await activeAccount(ctx)
-  if (!account) throw invalid('online_payments_off', 'Online payment is not set up')
-  const gateway = await gatewayFor(ctx, account)
-  try {
-    await gateway.check()
-    return { ok: true, problem: null }
-  } catch (error) {
-    if (error instanceof GatewayUnreachable) return { ok: false, problem: 'unreachable' }
-    if (error instanceof GatewayRefused) return { ok: false, problem: 'keys' }
-    // Keys in a shape the driver cannot even use, such as a broken private key.
-    if (!(error instanceof AppError)) return { ok: false, problem: 'keys' }
-    throw error
-  }
 }
 
 /** For the practice company's own page and for tests, which sign as the company would. */

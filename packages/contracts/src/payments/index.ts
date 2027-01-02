@@ -100,6 +100,8 @@ export type GatewayInput = z.input<typeof GatewayInput>
 export const GatewayCheck = z.object({
   ok: z.boolean(),
   problem: z.enum(['keys', 'unreachable']).nullable(),
+  /** When the company turned the keys away: the fields to copy again. It does not say which of them. */
+  fields: z.array(z.string()),
 })
 export type GatewayCheck = z.infer<typeof GatewayCheck>
 
@@ -902,6 +904,8 @@ export const paymentsApi = {
     access: 'payments.manage',
     wholeCompany: true,
     only: 'cloud',
+    /** Empty: the card company that is on. */
+    body: z.object({ provider: GatewayProvider.optional() }).default({}),
     response: GatewayCheck,
   }),
   till: endpoint({

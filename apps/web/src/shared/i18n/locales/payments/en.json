@@ -624,7 +624,7 @@
   "settings.missing.callback": "Payments are found by asking the company every minute. To hear of them at once, enter: {field}.",
   "settings.check": "Check connection",
   "settings.check_ok": "It works: the company accepts your keys.",
-  "settings.check_keys": "The company does not accept these keys. Copy them again from your account with the company, and check whether test mode is right.",
+  "settings.check_keys": "The company does not accept these keys. Copy again: {fields}. Check also whether test mode is right.",
   "settings.check_unreachable": "The company did not answer. Try again in a few minutes.",
   "errors.unknown_company": "This payment company is not known.",
   "errors.bad_choice": "Choose one of the choices offered.",
@@ -702,5 +702,7 @@
   "audit.fee_rule_saved": "Agreed fee saved",
   "audit.fee_rule_removed": "Agreed fee removed",
   "audit.fee_claim_saved": "Fee claim updated",
-  "errors.fee_rule_twice": "There is already a fee for exactly these payments."
+  "errors.fee_rule_twice": "There is already a fee for exactly these payments.",
+  "settings.key_shape": "This does not look like the {field}. Copy it again from your account with the company.",
+  "errors.key_shape": "One of the keys does not have the right form."
 }

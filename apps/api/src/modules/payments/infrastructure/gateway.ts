@@ -50,6 +50,11 @@ export interface AccountField {
   need: 'pay' | 'callback' | 'optional'
   /** A fixed choice instead of typing, such as a region. */
   options?: { value: string; label: Words }[]
+  /**
+   * A regular expression the whole value must fit. Only where the company's own documents or library show the shape:
+   * a wrong guess would turn a real key away.
+   */
+  shape?: string
   /** Made up by us when the account is saved, never typed. */
   generated?: boolean
 }
