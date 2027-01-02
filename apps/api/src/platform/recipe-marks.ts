@@ -1,5 +1,6 @@
 import type { Allergen } from '@mubinflow/contracts'
 import type { Ctx } from './context.ts'
+import { once } from './remember.ts'
 
 /** What a recipe's ingredients say about the dish or the extra made from it. */
 export interface RecipeMark {
@@ -24,5 +25,8 @@ export function useRecipeMarks(marks: Source): void {
   source = marks
 }
 
-export const recipeMarks = async (ctx: Ctx): Promise<RecipeMarks> =>
-  source ? source(ctx) : { items: new Map(), options: new Map() }
+/** Asked by several parts of one request: read once, until a recipe or an ingredient is written. */
+export const recipeMarks = (ctx: Ctx): Promise<RecipeMarks> =>
+  once(ctx.tx, 'stock.recipe_version', 'marks', async () =>
+    source ? source(ctx) : { items: new Map(), options: new Map() },
+  )

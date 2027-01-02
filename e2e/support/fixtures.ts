@@ -114,7 +114,26 @@ export async function expectGoodPage(page: Page) {
 const LEFT_BEHIND = /due to access control checks|Importing a module script failed/
 
 /** Fails a test when the page logs an error, which includes every missing text. */
-export const test = base.extend<{ noConsoleErrors: undefined }>({
+export const test = base.extend<{ noConsoleErrors: undefined; ownScreens: undefined }>({
+  /**
+   * The screens a journey opens beside its own are closed with it. Left open they go on asking the server for news
+   * until the last test, slow everything after them, and turn up in the pictures of a later failure.
+   */
+  ownScreens: [
+    async ({ browser }, use, info) => {
+      const before = new Set(browser.contexts())
+      await use(undefined)
+      // After a failure they stay until Playwright has taken its pictures. It then starts a new browser by itself.
+      if (info.status !== info.expectedStatus) return
+      await Promise.all(
+        browser
+          .contexts()
+          .filter((c) => !before.has(c))
+          .map((c) => c.close()),
+      )
+    },
+    { auto: true },
+  ],
   noConsoleErrors: [
     async ({ page, browserName }, use) => {
       const errors: string[] = []

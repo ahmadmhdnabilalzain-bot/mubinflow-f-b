@@ -1,6 +1,7 @@
 import type { Allergen } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
+import { once } from '../../../platform/remember.ts'
 
 /**
  * Says which allergens dishes carry on top of their own in this branch, because the kitchen is using something else.
@@ -31,10 +32,13 @@ export async function setStockAllergens(
 
 export async function stockAllergens(ctx: Ctx): Promise<Map<string, Allergen[]>> {
   if (!ctx.branchId) return new Map()
-  const rows = await ctx.tx
-    .selectFrom('catalog.stockAllergen')
-    .select(['itemId', 'allergens'])
-    .where('branchId', '=', ctx.branchId)
-    .execute()
+  const branchId = ctx.branchId
+  const rows = await once(ctx.tx, 'catalog.stockAllergen', `${ctx.companyId} ${branchId}`, () =>
+    ctx.tx
+      .selectFrom('catalog.stockAllergen')
+      .select(['itemId', 'allergens'])
+      .where('branchId', '=', branchId)
+      .execute(),
+  )
   return new Map(rows.filter((r) => r.allergens.length > 0).map((r) => [r.itemId, r.allergens as Allergen[]]))
 }

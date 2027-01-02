@@ -18,6 +18,8 @@ import { appliesHere } from '../domain/pricing.ts'
 import { applyPromotions, type Promotion } from '../domain/promotions.ts'
 import { assertBranches, blankToNull, lockMenus, menuChanged } from './shared.ts'
 
+const ENDED_STILL_COUNTS_MS = 31 * 86_400_000
+
 const rows = (ctx: Ctx) => ctx.tx.selectFrom('catalog.promotion').selectAll()
 
 type OfferTerms = {
@@ -330,6 +332,27 @@ export async function offersFor(
 }
 
 /** The discounts of an order that offers made. */
+export async function offersMayMatter(ctx: Ctx, orderId: string): Promise<boolean> {
+  // An offer that has ended still holds for what was ordered under it, so look well past the longest open bill.
+  const since = new Date(ctx.now.getTime() - ENDED_STILL_COUNTS_MS).toISOString()
+  const { matters } = await ctx.tx
+    .selectNoFrom((eb) =>
+      eb
+        .or([
+          eb.exists(
+            eb
+              .selectFrom('catalog.promotion')
+              .select('id')
+              .where((w) => w.or([w('status', '=', 'active'), w('endedAt', '>', since)])),
+          ),
+          eb.exists(eb.selectFrom('catalog.promotionUse').select('id').where('orderId', '=', orderId)),
+        ])
+        .as('matters'),
+    )
+    .executeTakeFirstOrThrow()
+  return Boolean(matters)
+}
+
 export async function offerDiscountIds(ctx: Ctx, orderId: string): Promise<Set<string>> {
   const uses = await ctx.tx
     .selectFrom('catalog.promotionUse')

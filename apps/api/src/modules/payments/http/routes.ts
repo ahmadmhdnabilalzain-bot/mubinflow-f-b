@@ -22,6 +22,7 @@ import {
   giftOrderStatus,
   giftPage,
   giftPageSettings,
+  giftWallet,
   saveGiftPage,
 } from '../application/gift-online.ts'
 import { checkKeys, requireKeyShapes } from '../application/key-check.ts'
@@ -147,6 +148,7 @@ export function paymentsRoutes(register: Implement): void {
   implement(api.showCode, (ctx, { params, body }) => showCode(ctx, params.id, body.phone))
   implement(api.giftPage, (ctx) => giftPageSettings(ctx))
   implement(api.saveGiftPage, (ctx, { body }) => saveGiftPage(ctx, body))
+  implement.public(giftPublicApi.wallet, (ctx, { params }) => giftWallet(ctx, params.branchId, params.id))
   implement.public(giftPublicApi.page, (ctx, { params }) => giftPage(ctx, params.branchId))
   implement.public(giftPublicApi.buy, (ctx, { params, body }) => buyGiftCard(ctx, params.branchId, body))
   implement.public(giftPublicApi.status, (ctx, { params }) =>

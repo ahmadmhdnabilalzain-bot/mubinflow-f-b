@@ -1,5 +1,13 @@
-import { identityApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  guestOrderingApi,
+  identityApi,
+  insightsApi,
+  ledgerApi,
+  orderingApi,
+  paymentsApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { shopVisitor } from './guest-fixture.ts'
 import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
 import { type SeededMenu, seedMenu } from './menu-fixture.ts'
 import { counterOrder, giveTrn } from './payments-fixture.ts'
@@ -50,4 +58,32 @@ it('names the brand on the kitchen ticket and keeps each brand’s sales apart',
   expect(a).toBeGreaterThan(0)
   // Each bill rounds its VAT by itself.
   expect(Math.abs(b - 2 * a)).toBeLessThanOrEqual(1)
+
+  const today = t.clock.now().toISOString().slice(0, 10)
+  const report = await co.owner.call(insightsApi.report, {
+    params: { report: 'brands' },
+    query: { from: today, to: today },
+  })
+  expect(report.rows.map((row) => row.name).sort()).toEqual([mine, 'Burger Yard'].sort())
+})
+
+it('gives each brand a shop page with its own name and menu', async () => {
+  await co.owner.call(guestOrderingApi.saveShop, { body: { enabled: true } })
+  const page = async (brand?: string) => {
+    const info = await t.anonymous().call(guestOrderingApi.shopInfo, {
+      params: { branchId: co.branchId },
+      query: brand ? { brand } : {},
+    })
+    const guest = await shopVisitor(t, co.branchId)
+    const menu = await guest.call(guestOrderingApi.menu, { query: brand ? { brand } : {} })
+    return { name: info.name, dishes: menu.items.map((item) => item.id) }
+  }
+  const burger = await page(burgers)
+  expect(burger.name).toBe('Burger Yard')
+  expect(burger.dishes).toContain(second.items.margherita)
+  expect(burger.dishes).not.toContain(first.items.margherita)
+  // The kitchen's own page still offers everything.
+  expect((await page()).dishes).toEqual(
+    expect.arrayContaining([first.items.margherita, second.items.margherita]),
+  )
 })

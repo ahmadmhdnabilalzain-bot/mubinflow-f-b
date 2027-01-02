@@ -17,9 +17,9 @@ const isAlcohol = (i: SellableItem) => i.containsAlcohol || i.type === 'alcohol'
  * The menu as a guest may order it: nothing about costs, stations or stock counts. Alcohol and shisha are left off
  * the online shop, and shown as not served now outside the hours and days they may be.
  */
-export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
+export async function menuFor(ctx: Ctx, place: GuestPlace, brandId?: string): Promise<GuestMenu> {
   const channel = CHANNEL_OF[place]
-  const menu = await sellableMenu(ctx, { channel })
+  const menu = await sellableMenu(ctx, { channel, brandId })
   const served = async (kind: 'alcohol' | 'shisha') => (await mayServe(ctx, { kind, channel })).allowed
   const alcohol = menu.items.some(isAlcohol) && place !== 'shop' && (await served('alcohol'))
   const shisha = menu.items.some((i) => i.type === 'shisha') && place !== 'shop' && (await served('shisha'))
@@ -90,4 +90,4 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
   }
 }
 
-export const guestMenu = (ctx: Ctx) => menuFor(ctx, visitData(ctx).place)
+export const guestMenu = (ctx: Ctx, brandId?: string) => menuFor(ctx, visitData(ctx).place, brandId)

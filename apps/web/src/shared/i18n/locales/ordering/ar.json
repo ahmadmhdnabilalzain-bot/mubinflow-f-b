@@ -12,6 +12,11 @@
   "list_comma": "، ",
   "nav.screens": "شاشات العمل",
   "nav.tables": "الطاولات",
+  "nav.calls": "النداءات",
+  "calls.to_accept": "{name}: طلب بانتظار القبول",
+  "calls.news": "{name}: جديد من الضيف",
+  "calls.none": "لا أحد ينادي",
+  "calls.none_body": "تظهر هنا نداءات الطاولات والطلبات من هواتف الضيوف.",
   "nav.kitchen": "المطبخ",
   "nav.order": "الطلب",
   "nav.office": "الإدارة",
@@ -953,5 +958,7 @@
   "method.owner": "حساب المالك",
   "audit.code_added": "أدخل رمز خصم",
   "takeOver.not_here": "نفّذ ذلك على جهاز بيع أو جهاز لوحي مربوط بهذا الفرع.",
-  "takeOver.pin": "رمز موظف مخوَّل باستلام المال"
+  "takeOver.pin": "رمز موظف مخوَّل باستلام المال",
+  "guests.brand_pages": "صفحة لكل علامة تجارية",
+  "guests.brand_code": "رمز {brand}"
 }

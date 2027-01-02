@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net'
-import { type SaleInput, syncApi } from '@mubinflow/contracts'
+import { type CloudLink, type SaleInput, syncApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { feeProfile, issueInvoice } from '../src/modules/tax/index.ts'
 import { withSystem } from '../src/platform/db.ts'
@@ -60,6 +60,31 @@ export async function createTwoServers(
   const cable = await createCable((cloud.app.http.server.address() as AddressInfo).port)
   await cloud.app.startBackground()
   await venue.app.startBackground()
+
+  /** Whether the cloud holds a change for the venue that the venue has not fetched. */
+  const cloudHasMore = async (): Promise<boolean> => {
+    const peer = await withSystem(venue.app.services.db, (tx) =>
+      tx
+        .selectFrom('platform.syncPeer')
+        .select('receivedPosition')
+        .where('kind', '=', 'cloud')
+        .where('revokedAt', 'is', null)
+        .executeTakeFirst(),
+    )
+    const change = await withSystem(cloud.app.services.db, (tx) =>
+      tx
+        .selectFrom('platform.changeLog')
+        .select('seq')
+        .where('companyId', '=', company.companyId)
+        .where('originNode', '<>', venue.app.services.nodeId)
+        .where((eb) => eb.or([eb('branchId', 'is', null), eb('branchId', '=', company.branchId)]))
+        .where('seq', '>', peer?.receivedPosition ?? 0)
+        .limit(1)
+        .executeTakeFirst(),
+    )
+    return change !== undefined
+  }
+
   return {
     cloud,
     venue,
@@ -73,6 +98,9 @@ export async function createTwoServers(
       })
       await venue.anonymous().call(syncApi.linkToCloud, { body: { cloudUrl: cable.url, code } })
       await until('the venue to go live', async () => (await linkOf(venue)).state === 'live')
+      // The first copy queues hundreds of events and a test's own would wait behind them. Working through them is most of
+      // what connecting takes, so it gets longer than a test's own step.
+      await this.settled(40_000)
     },
     async unplug(): Promise<void> {
       cable.unplug()
@@ -81,14 +109,22 @@ export async function createTwoServers(
         (await company.owner.call(syncApi.listServers)).every((server) => !server.online),
       )
     },
-    /** Both sides have sent and received everything. */
-    async settled(): Promise<void> {
-      let link: unknown
-      await until('both servers to be in step', async () => {
-        const state = await linkOf(venue)
-        link = state
-        return state.online && state.unsent === 0
-      }).catch((error: Error) => {
+    /**
+     * Both sides have sent, received and worked through everything. Handlers write records too, so a server with an
+     * event still waiting is not in step, even when nothing is left to send.
+     */
+    async settled(ms?: number): Promise<void> {
+      let link: CloudLink | undefined
+      const quiet = async () => {
+        if ((await venue.hasEventsDue()) || (await cloud.hasEventsDue())) return false
+        link = await linkOf(venue)
+        if (!link.online || link.unsent !== 0) return false
+        // A replaced server fetches nothing any more.
+        return link.state === 'replaced' || !(await cloudHasMore())
+      }
+      // Twice in a row: what one server did during the first look can be work for the other.
+      const twice = async () => (await quiet()) && (await quiet())
+      await until('both servers to be in step', twice, ms).catch((error: Error) => {
         throw new Error(`${error.message}, but the line says ${JSON.stringify(link)}`)
       })
     },

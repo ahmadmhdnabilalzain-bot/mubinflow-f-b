@@ -46,13 +46,13 @@ export function SellerFooter({ shop, branch }: { shop: GuestShopInfo; branch: st
 }
 
 /** The page a footer link opens, in the words the owner wrote. */
-export function Legal({ branch, page }: { branch: string; page: LegalPage }) {
+export function Legal({ branch, brand, page }: { branch: string; brand: string | null; page: LegalPage }) {
   const x = useText()
   const [shop, setShop] = useState<GuestShopInfo | null>(null)
   const [missing, setMissing] = useState(false)
   useEffect(() => {
-    api.shopInfo(branch).then(setShop, () => setMissing(true))
-  }, [branch])
+    api.shopInfo(branch, brand).then(setShop, () => setMissing(true))
+  }, [branch, brand])
   if (missing) return <p className="py-8 text-center">{x.t('shop.none')}</p>
   if (!shop) return null
   const { notice } = shop

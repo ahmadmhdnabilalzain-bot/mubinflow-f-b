@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { TWO_STEP_SETTING } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
+import { once } from '../../../platform/remember.ts'
 import { toBranch, toBrand, toCompany } from '../infrastructure/mappers.ts'
 
 const columns = (input: BranchInput) => ({
@@ -61,12 +62,14 @@ export async function updateBranch(ctx: Ctx, id: string, input: BranchInput): Pr
 
 /** One branch, for other modules that need its emirate, licences or closing hour. */
 export async function getBranch(ctx: Ctx, id: string = ctx.branch): Promise<Branch> {
-  const row = await ctx.tx
-    .selectFrom('identity.branch')
-    .selectAll()
-    .where('id', '=', id)
-    .where('deletedAt', 'is', null)
-    .executeTakeFirst()
+  const row = await once(ctx.tx, 'identity.branch', `row ${ctx.companyId} ${id}`, () =>
+    ctx.tx
+      .selectFrom('identity.branch')
+      .selectAll()
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst(),
+  )
   if (!row) throw notFound('Branch')
   return toBranch(row)
 }

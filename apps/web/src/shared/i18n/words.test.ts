@@ -135,6 +135,8 @@ const asWritten = new Set([...Object.keys(brands).flatMap((name) => name.split('
 
 /** Texts that show an English word on purpose, and why. */
 const onPurpose: Record<string, string> = {
+  'common:wallet.apple': 'the words Apple requires on its button',
+  'common:wallet.google': 'the words Google requires on its button',
   'common:language': 'the button that switches to English',
   'guest:language': 'the button that switches to English',
   'catalog:groups.removes_tag_hint': 'the word is typed in English',

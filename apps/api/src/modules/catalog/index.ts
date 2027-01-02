@@ -30,6 +30,7 @@ export {
   type OfferLine,
   offerDiscountIds,
   offersFor,
+  offersMayMatter,
   recordUses,
   singleDrinksHere,
 } from './application/promotions.ts'
