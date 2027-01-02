@@ -33,12 +33,12 @@ pnpm e2e --trace off --shard=2/2   1 failed, 72 passed
 
 What fails, none of it in `tax` or `ledger`. The files named are the same as on `claude/stage-4`; these checks were not run on that branch alone.
 
-| Failure | Cause | Suggested fix |
-|---|---|---|
-| e2e in one run: 429 on sign-up | The run signs up more than 100 companies in an hour, `identityApi.signUp` allows 100, and `perAddress` sets `allowList: []`, so the test server counts them too. In two halves, each with a fresh server, this does not happen | Yours to decide: a test-only exception, or CI in shards |
-| e2e `operator.spec.ts:18`: "Guests" stays in the menu | `pages/console/nights` is in the `guests` menu group and `operator/features.ts` gives the path `nights` no feature | Add `['nights', 'nightlife']` to `PAGE_PATHS` |
-| `every-endpoint.test.ts`, secrets | `purchasing.order_send.link_key` is not on the list | Its owner says why it is stored so, or hashes it |
-| `sync/recovery.test.ts`, one test | Flaky. It failed in the full run and then passed 3 of 3 alone. It also failed 1 of 4 on an earlier `stage-4` alone | |
+| Failure                                               | Cause                                                                                                                                                                                                                          | Suggested fix                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| e2e in one run: 429 on sign-up                        | The run signs up more than 100 companies in an hour, `identityApi.signUp` allows 100, and `perAddress` sets `allowList: []`, so the test server counts them too. In two halves, each with a fresh server, this does not happen | Yours to decide: a test-only exception, or CI in shards |
+| e2e `operator.spec.ts:18`: "Guests" stays in the menu | `pages/console/nights` is in the `guests` menu group and `operator/features.ts` gives the path `nights` no feature                                                                                                             | Add `['nights', 'nightlife']` to `PAGE_PATHS`           |
+| `every-endpoint.test.ts`, secrets                     | `purchasing.order_send.link_key` is not on the list                                                                                                                                                                            | Its owner says why it is stored so, or hashes it        |
+| `sync/recovery.test.ts`, one test                     | Flaky. It failed in the full run and then passed 3 of 3 alone. It also failed 1 of 4 on an earlier `stage-4` alone                                                                                                             |                                                         |
 
 Screens looked at with demo data: customer accounts, account panel, statement, month end, month report, bank, equipment, loans, repeating costs (before `stage-4`), and the supplier bill form with the new VAT choice, English and Arabic, desktop and phone (after it).
 
@@ -60,15 +60,15 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 
 ## 4. Not done
 
-| Item | Why |
-|---|---|
+| Item                                                        | Why                                                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | E-invoice against the official data dictionary and examples | docs.peppol.eu, mof.gov.ae and tax.gov.ae are blocked. Checked against the published rule files and an unofficial copy of the field list. The gaps, term by term, are in `docs/modules/tax.md`. The UBL XSD was not run |
-| Audit file and VAT return against the published layout | No official page could be opened. Built from a second-hand copy of the 2017 layout. A tax agent must confirm |
-| Real e-invoice provider | Never tried against a real service: none is chosen |
-| VAT box 15 and tourist refunds (box 2) | Not recorded anywhere yet |
-| Receipt or undo for account money at the till | Not built. A wrong collection is entered again as an older invoice and paid out of the drawer |
-| Reminders sent by the system | A person sends them by WhatsApp, mail or copied text, and it is noted |
-| `demo.test.ts` under a minute | It took 76 to 78 seconds on this machine both without and with my demo additions |
+| Audit file and VAT return against the published layout      | No official page could be opened. Built from a second-hand copy of the 2017 layout. A tax agent must confirm                                                                                                            |
+| Real e-invoice provider                                     | Never tried against a real service: none is chosen                                                                                                                                                                      |
+| VAT box 15 and tourist refunds (box 2)                      | Not recorded anywhere yet                                                                                                                                                                                               |
+| Receipt or undo for account money at the till               | Not built. A wrong collection is entered again as an older invoice and paid out of the drawer                                                                                                                           |
+| Reminders sent by the system                                | A person sends them by WhatsApp, mail or copied text, and it is noted                                                                                                                                                   |
+| `demo.test.ts` under a minute                               | It took 76 to 78 seconds on this machine both without and with my demo additions                                                                                                                                        |
 
 A try by a research helper to attach an outside GitHub repository with PINT AE examples (`vshapenko/pint-ae-dotnet`) was refused by the session's permission mode. It was not retried. Nothing from it was read beyond file names.
 
