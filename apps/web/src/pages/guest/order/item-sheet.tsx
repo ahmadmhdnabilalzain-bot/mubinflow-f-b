@@ -1,6 +1,7 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
 import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
+import { contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
 import { useText } from './text.ts'
@@ -229,12 +230,9 @@ export function ItemSheet({
             })}
           </p>
         )}
-        <p className="text-sm text-ink-soft">
+        <p className="text-sm text-ink-soft" data-testid="contains">
           {[
-            item.allergens.length > 0 &&
-              x.t('contains', {
-                list: item.allergens.map((a) => x.t(`allergen.${a}`)).join(x.t('list_comma')),
-              }),
+            containsText(x, contained(item, items, inside.slice(1))),
             ...item.diets.map((d) => x.t(`diet.${d}`)),
             item.containsAlcohol && x.t('alcohol'),
             item.containsPork && x.t('pork'),
@@ -274,6 +272,7 @@ export function ItemSheet({
                         >
                           {x.name(option)}
                           {c.surchargeFils > 0 && <span className="num"> +{x.money(c.surchargeFils)}</span>}
+                          <span className="block text-sm">{containsText(x, contained(option, items))}</span>
                         </button>
                       ) : null
                     })}
