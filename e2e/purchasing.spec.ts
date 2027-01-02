@@ -731,3 +731,79 @@ test('a delivery saved again after a lost answer is booked once, and a changed o
   await expect(save).toBeDisabled()
   expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(1)
 })
+
+test('a purchase order saved again after a lost answer is made once', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, stockApi.saveLevel, {
+    branchId,
+    params: { id: breast },
+    body: { reorderQty: 5_000_000 },
+  })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.savePrice, {
+    branchId,
+    params: { id: supplierId },
+    body: { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 },
+  })
+  await page.goto('/purchasing/orders')
+  await page.getByRole('button', { name: 'Prepare this order' }).click()
+  const panel = page.getByRole('dialog')
+  // The server makes the order, the answer never arrives.
+  await page.route('**/api/purchasing/orders', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    await route.abort()
+  })
+  await panel.getByRole('button', { name: /Save order/ }).click()
+  await expect(panel.getByRole('alert')).toBeVisible()
+  await page.unroute('**/api/purchasing/orders')
+
+  await panel.getByLabel('Note').fill('Morning please')
+  await panel.getByRole('button', { name: /Save order/ }).click()
+  await expect(panel.getByText('Order 1 was already saved')).toBeVisible()
+  await expect(panel.getByRole('button', { name: /Save order/ })).toBeDisabled()
+  expect(await api(page.request, purchasingApi.orders, { branchId })).toHaveLength(1)
+})
+
+test('a delivery at another price than ordered shows both and asks once', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const [breast, supplierId] = [crypto.randomUUID(), crypto.randomUUID()]
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: breast }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [
+        { ingredientId: breast, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 9_250, packs: 1_000 },
+      ],
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: /Order 1/ }).click()
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Expiry date').fill('2030-01-05')
+  await page.getByLabel('Price of one pack, without VAT').fill('97.50')
+  await expect(
+    page.getByText(/Ordered AED\s92\.50 · received AED\s97\.50 · difference \+AED\s5\.00/),
+  ).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  const asked = page.getByRole('dialog')
+  await expect(asked.getByText('The price is not the ordered one')).toBeVisible()
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(0)
+  await asked.getByRole('button', { name: 'Save at this price' }).click()
+  await expect(page.getByText('No bill yet')).toBeVisible()
+  expect(await api(page.request, purchasingApi.receipts, { branchId })).toHaveLength(1)
+})
