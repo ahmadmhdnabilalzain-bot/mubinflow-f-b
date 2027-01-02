@@ -1,6 +1,6 @@
 /**
  * Fetches openly licensed photos for the Dish Library, with their licence, source and credit.
- *   node scripts/library-pictures.ts                 every dish that has only a drawing
+ *   node scripts/library-pictures.ts                 every dish that has no photo
  *   node scripts/library-pictures.ts hummus kunafa   these dishes, also when they have a photo
  *   node scripts/library-pictures.ts --allow-by      also CC BY photos (show their credit wherever they are used)
  * Writes packages/dish-library/pictures. Look at every picture before committing it: a search finds the wrong dish
@@ -34,4 +34,4 @@ const result = await fetchPictures(
   },
   args.includes('--allow-by') ? [...FREE_LICENCES, 'by'] : FREE_LICENCES,
 )
-process.stdout.write(`${result.fetched} fetched, ${result.missing.length} still drawings\n`)
+process.stdout.write(`${result.fetched} fetched, ${result.missing.length} still without a photo\n`)

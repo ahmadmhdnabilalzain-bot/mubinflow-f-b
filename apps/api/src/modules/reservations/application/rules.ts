@@ -1,6 +1,8 @@
 import { BookingRules } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
+import { prepareShortfall } from '../../nightlife/index.ts'
 
 export async function loadRules(ctx: Ctx): Promise<BookingRules> {
   const row = await ctx.tx
@@ -18,6 +20,7 @@ export async function getRules(ctx: Ctx) {
 }
 
 export async function saveRules(ctx: Ctx, rules: BookingRules) {
+  if (rules.spend.some((r) => r.minSpendFils > 0) && (await runsThisBranch(ctx))) await prepareShortfall(ctx)
   await ctx.tx
     .insertInto('reservations.rules')
     .values({ id: ctx.newId(), companyId: ctx.companyId, branchId: ctx.branch, rules: json(rules) })

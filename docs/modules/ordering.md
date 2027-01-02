@@ -133,6 +133,10 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 
 `ordering.test.ts`, `allergies.test.ts`, `preorders.test.ts`, `id-check.test.ts`, `floor-service.test.ts`, `two-servers.test.ts` (an evening offline), `domain/*.test.ts`, `e2e/ordering.spec.ts`. Guests: `guest.test.ts`, `test/scan-to-books.test.ts`, `e2e/guest-ordering.spec.ts`.
 
+- An answer to "send" can be lost. Every basket line has its own key, so a basket that comes again, also from a
+  page loaded anew, is never made twice: all of it there gets the first answer, part of it is refused for the guest
+  to look at (`already_sent`). The phone drops from its basket what `state.taken` says has arrived.
+
 ## Open
 
 - Messages (codes, receipts) leave only where the branch has WhatsApp or text messages connected; on a server that does not run for real a test sender logs them.

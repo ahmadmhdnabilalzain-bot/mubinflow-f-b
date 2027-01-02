@@ -81,9 +81,12 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
       nameAr: brand?.nameAr ?? branch.nameAr,
       brand: lookOf(brand),
       orderNumber: order.number,
-      lines: checks.flatMap((c) =>
-        c.lines.map((l) => ({ name: l.name, nameAr: l.nameAr, qty: l.qty, amountFils: l.amountFils })),
-      ),
+      // An old code on a piece of paper shows nothing of what was eaten.
+      lines: old
+        ? []
+        : checks.flatMap((c) =>
+            c.lines.map((l) => ({ name: l.name, nameAr: l.nameAr, qty: l.qty, amountFils: l.amountFils })),
+          ),
       totals,
       openFils,
       state: order.status === 'cancelled' ? 'cancelled' : openFils > 0 ? 'open' : 'paid',
@@ -93,7 +96,7 @@ export function billByLink(ctx: PublicCtx, token: string): Promise<GuestBill> {
       ...(ways.length
         ? { otherWays: ways.map((w) => ({ id: w.id, name: w.name, asksPhone: w.asksPhone ?? false })) }
         : {}),
-      receiptToken: invoice ? await linkToken(inside, 'receipt', invoice) : null,
+      receiptToken: invoice && !old ? await linkToken(inside, 'receipt', invoice) : null,
       ...(expired ? { expired } : {}),
       ...(checkId ? { oneBill: true } : {}),
     }

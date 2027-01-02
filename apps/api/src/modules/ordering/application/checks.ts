@@ -58,10 +58,25 @@ async function storeItems(ctx: Ctx, checkId: string, shares: readonly Share[]): 
  * Divides what nobody has started paying into checks. An earlier split that was not paid is undone first, so
  * splitting again always starts from the whole open bill.
  */
+type SplitGuard = (ctx: Ctx, checkIds: string[]) => Promise<void>
+const splitGuards = new Map<string, SplitGuard>()
+
+/** Lets the module that takes money refuse to rearrange bills while money is on its way to one of them. */
+export function guardSplit(name: string, guard: SplitGuard): void {
+  splitGuards.set(name, guard)
+}
+
 export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
   assertNotAwaitingPayment(order)
-  await resetSplit(ctx, await loadState(ctx, order))
+  const before = await loadState(ctx, order)
+  for (const guard of splitGuards.values()) {
+    await guard(
+      ctx,
+      before.checks.filter((check) => check.row.status === 'open').map((check) => check.row.id),
+    )
+  }
+  await resetSplit(ctx, before)
   if (input.by === 'none') return touched(ctx, orderId)
   await ensureRestCheck(ctx, orderId)
   const state = await loadState(ctx, order)

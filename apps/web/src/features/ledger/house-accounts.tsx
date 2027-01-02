@@ -68,7 +68,7 @@ export function HouseAccounts() {
                   fileName={t('accounts.title')}
                   rows={items}
                   columns={[
-                    { header: t('accounts.name'), value: (a) => a.name },
+                    { header: t('accounts.name'), value: (a) => localName(a) },
                     { header: t('accounts.owed'), value: (a) => a.owedFils, kind: 'money' as const },
                     ...BUCKETS.map((b) => ({
                       header: t(`accounts.age_${b}`),

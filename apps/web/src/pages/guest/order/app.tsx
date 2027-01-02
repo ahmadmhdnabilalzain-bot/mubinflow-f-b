@@ -14,7 +14,7 @@ import { AppBar } from './app-bar.tsx'
 import { Bill, Pay } from './bill.tsx'
 import { BillPage } from './bill-page.tsx'
 import { Brand, useBrand } from './brand.tsx'
-import { type Chosen, cartLines } from './cart.ts'
+import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
 import { Cart } from './checkout.tsx'
 import { fixedWords } from './fixed-words.ts'
@@ -327,6 +327,19 @@ function Visit({
     !away &&
     online &&
     (!closed || closed === 'hours')
+  // Asked of the venue before anything is sent again: also after the page was loaded anew.
+  const number = state.order?.orderNumber
+  useEffect(() => {
+    const left = notArrived(cart, state.taken ?? [])
+    if (!left || number === undefined) return
+    setCart(left)
+    if (left.length === 0) {
+      setSheet(null)
+      setSent({ orderNumber: number, waiting: false, payBy: state.payBy })
+      setTab('order')
+    }
+  }, [cart, number, state.taken, state.payBy])
+
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
   const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
@@ -491,6 +504,8 @@ function Visit({
             if (next.length === 0) setSheet(null)
           }}
           onClose={() => setSheet(null)}
+          onPartly={refresh}
+          onStale={refresh}
           onSent={async (result) => {
             setCart([])
             setSheet(null)

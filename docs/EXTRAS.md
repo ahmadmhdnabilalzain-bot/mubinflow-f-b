@@ -59,8 +59,8 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E28 | Training that follows mistakes: a wrong void or missed upsell brings a one-minute lesson in the person's language | Staff change often here | idea |
-| E29 | Fair tips seen by everyone: how the pool is shared, each person's part at once | Fewer fights, people stay | idea |
-| E30 | Shift swap with law check: rest hours, midday break, overtime, cost | No fines | idea |
+| E29 | Fair tips seen by everyone: how the pool is shared, each person's part at once | Fewer fights, people stay | building (people-rest) |
+| E30 | Shift swap with law check: rest hours, midday break, overtime, cost | No fines | building (people-rest) |
 | E31 | Translate between staff: kitchen notes and messages in each person's language | Mixed teams | idea |
 
 ## The law of the UAE
@@ -85,7 +85,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | # | Extra | Why a venue pays for it | State |
 | --- | --- | --- | --- |
 | E39 | Owner's assistant on WhatsApp: "how was last night?", "raise the latte by 1 dirham", answered from real data, changes only after a yes and with the person's rights | The owner never opens a laptop | idea |
-| E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | partly there (setup) |
+| E40 | Move in over one night: read the old system's files, run beside the old till for a day, show every difference, then switch | Takes away the fear of changing | built (setup); no real till’s file tried |
 
 ## Not without a clear yes
 

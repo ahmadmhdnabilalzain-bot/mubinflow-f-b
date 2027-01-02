@@ -11,6 +11,7 @@ import { listBranches } from '../../identity/index.ts'
 import { allIngredients } from '../domain/recipes.ts'
 import { type InUse, substituted } from '../domain/substitutes.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { levelsChanged } from './portions.ts'
 
 const rules = (ctx: Ctx) => ctx.tx.selectFrom('stock.substitute').selectAll()
 
@@ -73,6 +74,7 @@ export async function refreshSubstituteAllergens(ctx: Ctx): Promise<void> {
     ? changedDishes(await loadBook(ctx), inUse, await itemIndex(ctx))
     : new Map<string, Allergen[]>()
   await setStockAllergens(ctx, added)
+  await levelsChanged(ctx, [])
   await ctx.emit('stock.substitutes_changed', {
     added: [...added].map(([menuItemId, allergens]) => ({ menuItemId, allergens })),
   })

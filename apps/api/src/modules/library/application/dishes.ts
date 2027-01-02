@@ -12,7 +12,6 @@ import {
   type LibraryDish,
   libraryDish,
   matchIngredient,
-  pictureOf,
   searchDishes,
 } from '@mubinflow/dish-library'
 import type { Ctx } from '../../../platform/context.ts'
@@ -23,6 +22,7 @@ import { ingredientsOf } from '../domain/plan.ts'
 import { licencesOf, mayOffer, requireLicence } from './licences.ts'
 import { planGroups } from './options.ts'
 import { pictureFile } from './pictures.ts'
+import { libraryPhoto } from './shared.ts'
 
 export function dishOf(key: string): LibraryDish {
   const dish = libraryDish(key)
@@ -30,21 +30,25 @@ export function dishOf(key: string): LibraryDish {
   return dish
 }
 
-const card = (dish: LibraryDish, onMenu: ReadonlyMap<string, string>): LibraryCard => ({
+const card = (dataDir: string, dish: LibraryDish, onMenu: ReadonlyMap<string, string>): LibraryCard => ({
   key: dish.key,
   name: dish.name,
   nameAr: dish.nameAr,
   course: dish.course,
   cuisine: dish.cuisine,
   type: factsOf(dish).type,
-  pictureKey: pictureOf(dish).key,
+  pictureKey: libraryPhoto(dataDir, dish)?.key ?? null,
   itemId: onMenu.get(dish.key) ?? null,
 })
 
-const detail = (dish: LibraryDish, onMenu: ReadonlyMap<string, string>): LibraryDishDetail => {
+const detail = (
+  dataDir: string,
+  dish: LibraryDish,
+  onMenu: ReadonlyMap<string, string>,
+): LibraryDishDetail => {
   const { tags: _, ...facts } = factsOf(dish)
   return {
-    ...card(dish, onMenu),
+    ...card(dataDir, dish, onMenu),
     ...facts,
     description: dish.description,
     descriptionAr: dish.descriptionAr,
@@ -63,7 +67,10 @@ export async function search(
     mayOffer(licences, d),
   )
   const onMenu = await libraryItems(ctx, query.brandId)
-  return { total: found.length, dishes: found.slice(0, query.limit).map((d) => card(d, onMenu)) }
+  return {
+    total: found.length,
+    dishes: found.slice(0, query.limit).map((d) => card(ctx.services.config.dataDir, d, onMenu)),
+  }
 }
 
 export async function ownIngredients(ctx: Ctx): Promise<LibraryOwnIngredient[]> {
@@ -101,7 +108,7 @@ export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): 
     : []
   return {
     groups: groups.plans,
-    dishes: dishes.map((d) => detail(d, onMenu)),
+    dishes: dishes.map((d) => detail(ctx.services.config.dataDir, d, onMenu)),
     ingredients: ingredients.sort((a, b) => ASK_FIRST[a.match] - ASK_FIRST[b.match]),
     own,
     canAddRecipes,
@@ -112,12 +119,12 @@ export async function plan(ctx: Ctx, brandId: string, keys: readonly string[]): 
 export async function prefill(ctx: Ctx, brandId: string, key: string): Promise<LibraryPrefill> {
   const dish = dishOf(key)
   await requireLicence(ctx, [dish])
-  const picture = pictureOf(dish)
+  const picture = libraryPhoto(ctx.services.config.dataDir, dish)
   return {
-    ...detail(dish, await libraryItems(ctx, brandId)),
+    ...detail(ctx.services.config.dataDir, dish, await libraryItems(ctx, brandId)),
     tags: factsOf(dish).tags,
-    fileId: await pictureFile(ctx, picture),
-    pictureOrigin: picture.kind,
-    pictureCredit: picture.credit,
+    fileId: picture ? await pictureFile(ctx, picture) : null,
+    pictureOrigin: picture?.kind ?? null,
+    pictureCredit: picture?.credit ?? null,
   }
 }

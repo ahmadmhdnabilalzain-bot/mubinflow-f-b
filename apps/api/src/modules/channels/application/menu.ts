@@ -58,10 +58,10 @@ export async function buildMenu(ctx: Ctx, app: Account): Promise<BuiltMenu> {
       ((item.type === 'shisha' || item.prepArea === 'shisha') && !serves.shisha)
     const problems: AppMenuItem['problems'] = []
     if (!item.nameAr) problems.push('no_arabic_name')
-    // A drawing from the dish library is not a photo of the dish. A licensed photo that asks for a credit cannot be
+    // A licensed photo that asks for a credit cannot be
     // given to an app, which has nowhere to show one.
     const credit = picture ? creditToShow(picture.origin, picture.credit) : null
-    if (!picture || picture.drawing) problems.push('no_picture')
+    if (!picture) problems.push('no_picture')
     else if (picture.origin === 'ai') problems.push('ai_picture')
     else if (credit) problems.push('picture_needs_credit')
     if (price === 0) problems.push('no_price')
@@ -112,8 +112,7 @@ export async function buildMenu(ctx: Ctx, app: Account): Promise<BuiltMenu> {
         notAllowed,
         soldOut: item.soldOut || item.remaining === 0,
         // Nothing made by AI, drawn by us or owing a credit is given to an app.
-        pictureFileId:
-          picture && !picture.drawing && picture.origin !== 'ai' && !credit ? picture.fileId : null,
+        pictureFileId: picture && picture.origin !== 'ai' && !credit ? picture.fileId : null,
         allergens: item.allergens,
         problems,
         options,

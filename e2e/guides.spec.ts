@@ -20,7 +20,9 @@ test('a new owner follows the guide from page to page, in both languages', async
 
   await useArabic(page)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/pos/guide')
+  // Reached from the home page by everyone, waiters and cooks too.
+  await page.goto('/')
+  await page.getByRole('link', { name: 'خطواتك العشر الأولى' }).click()
   await page.getByLabel('دليل').selectOption('kitchen')
   await page.getByRole('button', { name: 'ابدأ من هنا' }).click()
   await expect(page).toHaveURL(/\/pos\/kitchen$/)
