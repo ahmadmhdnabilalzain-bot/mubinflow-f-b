@@ -91,7 +91,10 @@ describe('two companies in two emirates', () => {
     await t.drainEvents()
     expect((await profit(dubai.companyId)).profitFils).toBe(10_000)
     expect((await profit(second)).profitFils).toBe(20_000)
-    expect((await profit(second)).balanceSheet).toEqual([])
+    // Its own books, which balance: what it has, less what it owes, is what it has earned.
+    const own = await profit(second)
+    const net = own.balanceSheet.reduce((s, r) => s + (r.type === 'asset' ? r.amountFils : -r.amountFils), 0)
+    expect(net).toBe(own.earningsFils)
   })
 
   it('file as one where they are a tax group, and never add up otherwise', async () => {
