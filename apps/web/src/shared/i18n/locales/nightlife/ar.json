@@ -1,4 +1,12 @@
 {
+  "cloak.place": "العلاقة أو الرف",
+  "cloak.code": "رمز الضيف",
+  "cloak.scan": "يصوّر الضيف هذا الرمز: إنه تذكرته.",
+  "cloak.find": "ابحث بالرقم أو السوار أو العلاقة أو الرمز الممسوح",
+  "cloak.not_found": "لا يوجد ما يطابق",
+  "cloak.guest.held": "أغراضك في غرفة المعاطف",
+  "cloak.guest.back": "تم تسليمها",
+  "cloak.guest.none": "هذا الرابط ليس لتذكرة لدينا",
   "settings.taxi": "رقم سيارة الأجرة أو السائق المعروض على الضيوف",
   "notice.car_stays": "سيارة {number} ({plate}) تبقى هنا الليلة",
   "valet.status.overnight": "تبيت هنا",

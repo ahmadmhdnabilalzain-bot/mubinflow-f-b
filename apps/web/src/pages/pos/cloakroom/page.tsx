@@ -1,5 +1,6 @@
-import { nightlifeApi } from '@mubinflow/contracts'
+import { type CloakTicket, nightlifeApi } from '@mubinflow/contracts'
 import { useState } from 'react'
+import { renderSVG } from 'uqr'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { useSettled } from '@/features/nightlife/use-settled.ts'
 import { useAction, useApi } from '@/shared/api'
@@ -50,6 +51,40 @@ function useFailed() {
 const CARD =
   'flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface p-3'
 
+/** By number, wristband, hook, or the guest's code read by a scanner, which types the address of their page. */
+function matches(c: CloakTicket, search: string): boolean {
+  const wanted = search.trim().toLowerCase()
+  if (!wanted) return true
+  if (wanted.includes('/coat/')) return wanted.includes(c.id)
+  return [String(c.number), c.wristband, c.place].some((x) => x?.toLowerCase() === wanted)
+}
+
+/** The guest photographs this with their own phone: their ticket, without paper. */
+function TicketCode({ ticket, onClose }: { ticket: CloakTicket; onClose: () => void }) {
+  const t = useT('nightlife')
+  return (
+    <Dialog open onClose={onClose} size="sm" title={t('cloak.number', { number: ticket.number })}>
+      <div className="grid justify-items-center gap-3 text-center">
+        <img
+          className="size-56 rounded-card border border-line bg-white p-2"
+          alt={t('cloak.code')}
+          src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(ticket.url))}`}
+        />
+        <p className="text-ink-soft">{t('cloak.scan')}</p>
+        <a
+          className="break-all text-sm text-brand underline"
+          href={ticket.url}
+          target="_blank"
+          rel="noreferrer"
+          dir="ltr"
+        >
+          {ticket.url}
+        </a>
+      </div>
+    </Dialog>
+  )
+}
+
 function Coats() {
   const t = useT('nightlife')
   const format = useFormat()
@@ -58,6 +93,9 @@ function Coats() {
   const [items, setItems] = useState('1')
   const [note, setNote] = useState('')
   const [wristband, setWristband] = useState('')
+  const [place, setPlace] = useState('')
+  const [search, setSearch] = useState('')
+  const [shown, setShown] = useState<CloakTicket | null>(null)
   const REFRESH = [nightlifeApi.cloak]
   // The form clears itself when answered: a second press would give a second ticket.
   const [settled, settle] = useSettled()
@@ -69,6 +107,7 @@ function Coats() {
       setItems('1')
       setNote('')
       setWristband('')
+      setPlace('')
     },
   })
   const back = useAction(nightlifeApi.returnCoat, { refreshes: REFRESH })
@@ -92,27 +131,44 @@ function Coats() {
           onChange={(e) => setWristband(e.target.value)}
         />
         <TextField label={t('cloak.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+        <TextField label={t('cloak.place')} value={place} onChange={(e) => setPlace(e.target.value)} />
         <Button
           size="lg"
           className="sm:col-span-3"
           disabled={!Number(items)}
           busy={take.isPending}
           onClick={() =>
-            take.mutate({ body: { items: Number(items), note, wristband: wristband || null } }, failed)
+            take.mutate(
+              { body: { items: Number(items), note, wristband: wristband || null, place: place || null } },
+              failed,
+            )
           }
         >
           {t('cloak.take')}
         </Button>
       </div>
       {take.data && (
-        <p role="status" className="rounded-card border border-line bg-brand-soft p-4 text-3xl font-semibold">
-          {t('cloak.number', { number: take.data.number })}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-brand-soft p-4">
+          <p role="status" className="text-3xl font-semibold">
+            {t('cloak.number', { number: take.data.number })}
+          </p>
+          <Button size="lg" variant="secondary" onClick={() => setShown(take.data)}>
+            {t('cloak.code')}
+          </Button>
+        </div>
       )}
+      <TextField
+        label={t('cloak.find')}
+        value={search}
+        dir="ltr"
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      {shown && <TicketCode ticket={shown} onClose={() => setShown(null)} />}
       <QueryView query={list}>
-        {(all) =>
-          all.length === 0 ? (
-            <EmptyState title={t('cloak.empty')} />
+        {(every) => {
+          const all = every.filter((c) => matches(c, search))
+          return all.length === 0 ? (
+            <EmptyState title={t(every.length === 0 ? 'cloak.empty' : 'cloak.not_found')} />
           ) : (
             <ul className="grid gap-2">
               {all.map((c) => (
@@ -122,25 +178,31 @@ function Coats() {
                     <p className="text-sm text-ink-soft">
                       {t('cloak.items')}: {c.items}
                       {c.wristband ? ` · ${c.wristband}` : ''}
+                      {c.place ? ` · ${c.place}` : ''}
                       {c.note ? ` · ${c.note}` : ''} · {format.time(c.outAt)}
                     </p>
                   </div>
                   {c.returnedAt ? (
                     <Badge>{t('cloak.returned')}</Badge>
                   ) : (
-                    <Button
-                      size="lg"
-                      variant="secondary"
-                      onClick={() => back.mutate({ params: { id: c.id } }, failed)}
-                    >
-                      {t('cloak.hand_back')}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="lg" variant="quiet" onClick={() => setShown(c)}>
+                        {t('cloak.code')}
+                      </Button>
+                      <Button
+                        size="lg"
+                        variant="secondary"
+                        onClick={() => back.mutate({ params: { id: c.id } }, failed)}
+                      >
+                        {t('cloak.hand_back')}
+                      </Button>
+                    </div>
                   )}
                 </li>
               ))}
             </ul>
           )
-        }
+        }}
       </QueryView>
     </div>
   )

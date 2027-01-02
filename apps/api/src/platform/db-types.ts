@@ -3722,6 +3722,7 @@ export interface NightlifeCloak {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: string | null
 }
 
 export interface NightlifeCoalRound {

@@ -10,6 +10,7 @@ const Count = z.int().min(1).max(10_000)
 const Wristband = z.string().trim().min(1).max(20)
 const Phone = OptionalText
 
+export * from './cloak.ts'
 export * from './tickets.ts'
 export * from './valet.ts'
 
@@ -465,6 +466,8 @@ export const CloakInput = z.object({
   items: z.int().min(1).max(50),
   note: OptionalText,
   wristband: Wristband.nullish(),
+  /** The hook or shelf they were put on. */
+  place: z.string().trim().max(40).nullish(),
 })
 export const CloakTicket = z.object({
   id: Id,
@@ -473,6 +476,9 @@ export const CloakTicket = z.object({
   items: z.int(),
   note: z.string().nullable(),
   wristband: z.string().nullable(),
+  place: z.string().nullable(),
+  /** The guest's page for this ticket. */
+  url: z.string(),
   outAt: IsoDateTime,
   returnedAt: IsoDateTime.nullable(),
 })

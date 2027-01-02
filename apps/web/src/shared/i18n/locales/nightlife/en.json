@@ -1,4 +1,12 @@
 {
+  "cloak.place": "Hook or shelf",
+  "cloak.code": "Guest code",
+  "cloak.scan": "The guest photographs this: it is their ticket.",
+  "cloak.find": "Find by number, wristband, hook or scanned code",
+  "cloak.not_found": "Nothing matches",
+  "cloak.guest.held": "Your things are in the cloakroom",
+  "cloak.guest.back": "Handed back",
+  "cloak.guest.none": "This link is not for a ticket we have",
   "settings.taxi": "Taxi or driver number offered to guests",
   "notice.car_stays": "Car {number} ({plate}) stays here tonight",
   "valet.status.overnight": "Staying overnight",
