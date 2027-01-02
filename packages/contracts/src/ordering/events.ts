@@ -84,6 +84,8 @@ export const orderingEvents = {
     byId: Id.optional(),
     mistake: z.boolean().optional(),
   }),
+  /** A dish that had been given up is to be made after all: stock takes its ingredients again. */
+  'ordering.line_restored': About.extend({ line: SoldItem }),
   /** A bill was asked for. copy counts from 1: anything above 1 is a reprint. */
   'ordering.bill_printed': About.extend({
     checkId: Id,

@@ -271,24 +271,6 @@ describe('ordering ahead', () => {
     expect(await refunds(v)).toBe(total)
   })
 
-  it('gives the food money back when a party whose food was given up is brought back', async () => {
-    const v = await venue()
-    await v.pay((await v.send()).payUrl)
-    const total = (await v.view()).order?.totalFils ?? 0
-    const id = (await v.booking())?.id as string
-    const say = (action: 'no_show' | 'restore') =>
-      v.owner.call(api.setStatus, { params: { id }, body: { action } })
-    t.clock.set('2027-01-01T18:00:00Z')
-    await say('no_show')
-    // Kept, as the rule says of somebody who did not come.
-    expect(await refunds(v)).toBe(0)
-    await say('restore')
-    // They are here after all and the kitchen no longer has their food: nothing may stay shown as paid.
-    expect(await refunds(v)).toBe(total)
-    expect((await v.booking())?.aheadFils).toBe(0)
-    expect(await v.notices()).toContain('reservations.ahead_take_again')
-  })
-
   it('keeps it when staff cancel for the guest and the rule says so', async () => {
     const v = await venue()
     await v.pay((await v.send()).payUrl)
@@ -522,6 +504,88 @@ describe('ordering ahead', () => {
     await cancelled(v)
     // What the kitchen's screen reads, now and after any reload.
     expect((await v.kitchen()).tickets[0]?.lines.map((l) => l.cancelled)).toEqual([true])
+  })
+
+  const noShow = async (v: Awaited<ReturnType<typeof venue>>) => {
+    t.clock.set('2027-01-01T16:20:00Z')
+    await v.owner.call(api.setStatus, {
+      params: { id: (await v.booking())?.id as string },
+      body: { action: 'no_show' },
+    })
+    await t.drainEvents()
+  }
+  const bringBack = async (v: Awaited<ReturnType<typeof venue>>) => {
+    await v.owner.call(api.setStatus, {
+      params: { id: (await v.booking())?.id as string },
+      body: { action: 'restore' },
+    })
+    await t.drainEvents()
+  }
+  const cooking = (v: Awaited<ReturnType<typeof venue>>) =>
+    v
+      .kitchen()
+      .then((k) =>
+        k.tickets.flatMap((x) => x.lines.filter((l) => !l.cancelled).map((l) => `${x.state}:${l.name}`)),
+      )
+
+  it('sends paid food to the kitchen again when the party is brought back, and takes it from stock once', async () => {
+    const v = await venue()
+    const onHand = await stocked(v)
+    await v.pay((await v.send()).payUrl)
+    await t.drainEvents()
+    await noShow(v)
+    expect(await onHand()).toBe(10_000_000)
+    expect(await cooking(v)).toEqual([])
+    await bringBack(v)
+    // Pressed again: there is nothing to bring back, and nothing moves twice.
+    await expect(bringBack(v)).rejects.toMatchObject({ code: 'wrong_step' })
+    expect(await cooking(v)).toEqual(['new:Margherita'])
+    expect(await onHand()).toBe(9_800_000)
+    // Nothing moved with the money, and doing it all again is still once each.
+    expect(await sentBack(t, v.company.branchId)).toBe(0)
+    await noShow(v)
+    expect(await onHand()).toBe(10_000_000)
+    await bringBack(v)
+    expect(await onHand()).toBe(9_800_000)
+    expect(await cooking(v)).toEqual(['new:Margherita'])
+    expect((await costs(v)).sales).toBeGreaterThan(0)
+  })
+
+  it('cooks again what was thrown away, and keeps the waste written down', async () => {
+    const v = await venue()
+    const onHand = await stocked(v)
+    await v.pay((await v.send()).payUrl)
+    t.clock.set(START)
+    await t.app.worker.runDueSchedules()
+    const id = (await v.kitchen()).tickets[0]?.id as string
+    const bump = () =>
+      v.owner.call(orderingApi.bumpTicket, {
+        params: { id },
+        body: { from: 'new', sawAllergies: ['milk', 'gluten'] },
+      })
+    await bump()
+    await bump()
+    await noShow(v)
+    await bringBack(v)
+    expect(await cooking(v)).toEqual(['new:Margherita'])
+    expect(await onHand()).toBe(9_600_000)
+    const books = await costs(v)
+    expect(books.waste).toBeGreaterThan(0)
+    expect(books.sales).toBe(books.waste)
+  })
+
+  it('gives the money back by itself when the day it was for is over', async () => {
+    const v = await venue()
+    await v.pay((await v.send()).payUrl)
+    const total = (await v.view()).order?.totalFils ?? 0
+    await noShow(v)
+    t.clock.set('2027-01-02T10:00:00Z')
+    await bringBack(v)
+    expect(await sentBack(t, v.company.branchId)).toBe(total)
+    expect((await v.booking())?.aheadFils).toBe(0)
+    expect(await cooking(v)).toEqual([])
+    expect((await mine(v)).refund).toMatchObject({ fils: total, state: 'sent' })
+    expect(await v.notices()).toContain('reservations.ahead_take_again')
   })
 
   it('takes alcohol ahead only with the yes, a licensed table, the age, and makes it once the ID is seen', async () => {

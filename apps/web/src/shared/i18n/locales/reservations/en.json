@@ -468,7 +468,7 @@
   "errors.nothing_ordered": "Choose something first.",
   "errors.not_sold_here": "This is not sold here.",
   "errors.sold_out": "Something you chose has just sold out.",
-  "notice.ahead_take_again": "{name} is back. The food they paid ahead was cancelled and its money goes back to them: take the order again.",
+  "notice.ahead_take_again": "{name} is back. The food they paid ahead could not be made again, so its money goes back to them: take the order again.",
   "notice.ahead_started": "The kitchen already started food for {name}, whose booking is off.",
   "ahead.choose": "Choose",
   "ahead.id_at_table": "Bring your ID. It is seen at your table before this is served.",

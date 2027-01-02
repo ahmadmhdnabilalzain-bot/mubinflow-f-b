@@ -1,6 +1,7 @@
 import type { BodyOf, OrderAhead, reservationsApi } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
-import { conflict, invalid } from '../../../platform/errors.ts'
+import { AppError, conflict, invalid } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { mayServe } from '../../compliance/index.ts'
 import { getFloorPlan, listTables } from '../../floor/index.ts'
@@ -17,12 +18,14 @@ import {
   moveAheadOrder,
   payAheadOrder,
   placeAheadOrder,
+  restoreAheadOrder,
   withdrawAheadOrder,
 } from '../../ordering/index.ts'
 import { creditInvoice, takesOnline } from '../../payments/index.ts'
 import { getInvoice } from '../../tax/index.ts'
 import { type Row, toEvent } from '../infrastructure/mapping.ts'
 import { getRow, lockBook } from './booking.ts'
+import { today } from './floor.ts'
 import { ageNeeded } from './plan.ts'
 import { loadRules } from './rules.ts'
 import { keepMinimum } from './terms.ts'
@@ -247,30 +250,45 @@ export async function endAhead(
 }
 
 /**
- * A party brought back after its booking ended: the food paid ahead was taken from the kitchen then and is not made by
- * itself, so its money goes back and staff take the order again. Says whether there was such food.
+ * A party brought back gets the food it paid for: cooked again for its time, as long as that is still the day it was
+ * for and the law allows it. Otherwise the money goes back by itself. Nothing happens where it already did.
  */
-export async function returnGivenUpFood(ctx: Ctx, before: Row): Promise<boolean> {
-  if (!before.aheadOrderId || before.aheadRefund) return false
-  if (before.status !== 'cancelled' && before.status !== 'no_show') return false
-  if ((await aheadOrder(ctx, before.aheadOrderId)).state !== 'paid') return false
-  if ((await standing(ctx, before.aheadOrderId)).totalFils <= 0) return false
+export async function bringFoodBack(ctx: Ctx, id: string): Promise<void> {
+  if (!ctx.branchId || !(await runsThisBranch(ctx))) return
+  await lockBook(ctx)
+  const row = await getRow(ctx, id)
+  // Money already on its way back buys no food.
+  if (!row.aheadOrderId || row.aheadRefund !== null) return
+  const order = await aheadOrder(ctx, row.aheadOrderId)
+  if (order.state !== 'paid') return
+  if (row.businessDay === (await today(ctx))) {
+    await sql`savepoint bring_food_back`.execute(ctx.tx)
+    try {
+      await restoreAheadOrder(ctx, row.aheadOrderId)
+      await sql`release savepoint bring_food_back`.execute(ctx.tx)
+      return
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error
+      await sql`rollback to savepoint bring_food_back`.execute(ctx.tx)
+    }
+  }
+  const owed = (await standing(ctx, row.aheadOrderId)).totalFils
   await ctx.tx
     .updateTable('reservations.reservation')
     .set({ aheadRefund: 'due' })
-    .where('id', '=', before.id)
+    .where('id', '=', id)
     .execute()
-  await refundAhead(ctx, before.id)
-  await keepMinimum(ctx, await getRow(ctx, before.id))
+  await refundAhead(ctx, id)
+  await keepMinimum(ctx, await getRow(ctx, id))
+  if (owed <= 0) return
   await ctx.notify({
     kind: 'reservations.ahead_take_again',
     severity: 'warning',
     permission: 'reservations.manage',
-    params: { name: before.name },
-    link: `/host?date=${before.businessDay}`,
-    dedupeKey: `reservations.ahead_again:${before.id}`,
+    params: { name: row.name },
+    link: `/host?date=${row.businessDay}`,
+    dedupeKey: `reservations.ahead_again:${row.id}`,
   })
-  return true
 }
 
 /** Sends back what is due. Runs as often as it is asked and pays once: the request is named after the order. */

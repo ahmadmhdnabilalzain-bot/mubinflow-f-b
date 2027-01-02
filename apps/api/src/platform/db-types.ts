@@ -8629,6 +8629,20 @@ export interface StockSaleLine {
   rowNode: string | null
 }
 
+export interface StockSaleRestore {
+  id: string
+  companyId: string
+  branchId: string
+  lineId: string
+  part: number
+  eventId: string
+  voidIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockSaleVoid {
   id: string
   companyId: string
@@ -9603,6 +9617,7 @@ export interface DB {
   'stock.recipeVersion': StockRecipeVersion
   'stock.recost': StockRecost
   'stock.saleLine': StockSaleLine
+  'stock.saleRestore': StockSaleRestore
   'stock.saleVoid': StockSaleVoid
   'stock.substitute': StockSubstitute
   'stock.substitution': StockSubstitution

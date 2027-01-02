@@ -46,7 +46,7 @@ import { amountsOf } from '../domain/spend.ts'
 import { nextStatus } from '../domain/status.ts'
 import { type GuestDetails, linkGuest } from '../infrastructure/guests.ts'
 import { lateHours, type Row, spendOf, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
-import { endAhead, returnGivenUpFood } from './ahead.ts'
+import { bringFoodBack, endAhead } from './ahead.ts'
 import { NOT_PAID } from './expiry.ts'
 import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
 import { loadRules } from './rules.ts'
@@ -727,8 +727,11 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     values.guestId = await newProfileFor(ctx, row)
   }
   let after = await update(ctx, id, values)
-  if (input.action === 'restore' && (await runsThisBranch(ctx))) await undoBookingFee(ctx, id)
-  if (input.action === 'restore' && (await returnGivenUpFood(ctx, row))) after = await getRow(ctx, id)
+  if (input.action === 'restore' && (await runsThisBranch(ctx))) {
+    await undoBookingFee(ctx, id)
+    await bringFoodBack(ctx, id)
+    after = await getRow(ctx, id)
+  }
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
   if (input.action === 'cancel' || input.action === 'no_show') {
     // A booking let go because it was not paid for is not one the venue called off.

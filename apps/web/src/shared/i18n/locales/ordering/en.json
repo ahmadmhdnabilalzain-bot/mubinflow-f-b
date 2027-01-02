@@ -1208,5 +1208,6 @@
   "kept.put_back": "Put back in the order",
   "kept.seen": "I have seen it",
   "not_seated": "Not seated after all",
-  "errors.has_order": "Something was ordered at this table already."
+  "errors.has_order": "Something was ordered at this table already.",
+  "audit.ahead_restored": "sent food ordered ahead to the kitchen again"
 }

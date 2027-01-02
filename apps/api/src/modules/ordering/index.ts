@@ -39,6 +39,7 @@ export {
   moveAheadOrder,
   payAheadOrder,
   placeAheadOrder,
+  restoreAheadOrder,
   tellAheadAllergies,
   withdrawAheadOrder,
 } from './application/ahead.ts'

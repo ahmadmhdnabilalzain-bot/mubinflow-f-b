@@ -1,5 +1,6 @@
 import type { Ctx } from '../../../platform/context.ts'
 import { returnShare } from '../domain/stock.ts'
+import { undoneVoids } from './sales.ts'
 
 export interface SaleCost {
   lineId: string
@@ -114,7 +115,7 @@ async function returnsFor(ctx: Ctx, filter: CostFilter): Promise<SaleReturn[]> {
     .execute()
   const voids = await ctx.tx
     .selectFrom('stock.saleVoid')
-    .select(['lineId', 'part', 'qty', 'eventId'])
+    .select(['id', 'lineId', 'part', 'qty', 'eventId'])
     .where('lineId', 'in', ids)
     .where('made', '=', false)
     .where('applied', '=', true)
@@ -122,13 +123,15 @@ async function returnsFor(ctx: Ctx, filter: CostFilter): Promise<SaleReturn[]> {
     .orderBy('id')
     .execute()
 
+  const undone = await undoneVoids(ctx, ids)
   return sales.flatMap((sale) => {
     let before = 0
     return voids
       .filter((v) => v.lineId === sale.lineId && v.part === sale.part)
       .flatMap((v) => {
         const valueFils = returnShare(sale.costFils, sale.qty, before, v.qty)
-        before += v.qty
+        // A cancellation taken back no longer counts against what is left of the line.
+        if (!undone.has(v.id)) before += v.qty
         return valueFils === 0
           ? []
           : [{ eventId: v.eventId, branchId: sale.branchId, businessDay: sale.businessDay, valueFils }]

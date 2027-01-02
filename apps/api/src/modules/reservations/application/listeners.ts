@@ -5,7 +5,7 @@ import { bindMinimum } from '../../nightlife/index.ts'
 import { closeNotSeated, NOT_SEATED } from '../../ordering/index.ts'
 import { undoBookingFee } from '../../payments/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
-import { noteAheadPaid, refundAhead } from './ahead.ts'
+import { bringFoodBack, noteAheadPaid, refundAhead } from './ahead.ts'
 import { getRow, settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
@@ -67,7 +67,7 @@ export const listeners: EventHandler[] = [
       const branch = ctx.inBranch(branchId)
       if (!(await runsThisBranch(branch))) continue
       await undoBookingFee(branch, id)
-      await refundAhead(branch, id)
+      await bringFoodBack(branch, id)
       // Unseated on the other server: the empty order opened here goes with it.
       await closeNotSeated(branch, { reservationId: id, orderId: null })
     }

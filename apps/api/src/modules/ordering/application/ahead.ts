@@ -10,7 +10,7 @@ import { checkAgainstMenu } from './guest/send.ts'
 import { shopSettings } from './guest/shop.ts'
 import { placeGuestOrder } from './guest-orders.ts'
 import { ageAsked } from './id-check.ts'
-import { releaseDueTickets, soldItems, warnKitchen } from './kitchen.ts'
+import { releaseDueTickets, sendLines, soldItems, warnKitchen } from './kitchen.ts'
 import { cancelOrder } from './orders.ts'
 import { kitchenFull } from './pace.ts'
 import { announce } from './practice.ts'
@@ -137,6 +137,50 @@ export async function aheadIdSeen(
 /** What the venue cannot serve is taken off the tickets the kitchen has not started. */
 export async function dropAheadLines(ctx: Ctx, orderId: string, lineIds: string[]): Promise<void> {
   await giveUpLines(ctx, await lockOrder(ctx, orderId), lineIds, 'The venue cannot serve it')
+}
+
+/** The reason on lines given up with their booking: these, and only these, come back with it. */
+const GIVEN_UP_WITH_BOOKING = 'Booking cancelled'
+
+/**
+ * The party is coming after all: what was given up with the booking goes to the kitchen again, on new tickets, and
+ * stock takes it again. What the venue said it cannot serve stays off. Run twice, it does nothing the second time.
+ * Returns false when there is nothing to bring back.
+ */
+export async function restoreAheadOrder(ctx: Ctx, orderId: string): Promise<boolean> {
+  const order = await lockOrder(ctx, orderId)
+  const lines = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .selectAll()
+    .where('orderId', '=', order.id)
+    .where('state', '=', 'sent')
+    .where('cancelReason', '=', GIVEN_UP_WITH_BOOKING)
+    .orderBy('position')
+    .execute()
+  if (lines.length === 0) return false
+  await ctx.tx
+    .updateTable('ordering.orderLine')
+    .set({ cancelReason: null, cancelledBy: null, made: null })
+    .where(
+      'id',
+      'in',
+      lines.map((l) => l.id),
+    )
+    .execute()
+  await sendLines(ctx, order, lines, { paid: true })
+  const tables = await tableIdsOf(ctx, order.id)
+  for (const line of lines) {
+    for (const item of soldItems(line)) {
+      await announce(ctx, order, 'ordering.line_restored', { ...about(order, tables), line: item })
+    }
+  }
+  await ctx.audit('ordering.ahead_restored', {
+    entity: 'order',
+    entityId: order.id,
+    details: { number: order.number, lines: lines.length },
+  })
+  await ctx.live('ordering', { id: order.id })
+  return true
 }
 
 /**
@@ -364,7 +408,7 @@ export async function withdrawAheadOrder(ctx: Ctx, orderId: string): Promise<{ s
     await cancelOrder(ctx, orderId, { reason: 'Booking cancelled', made: false })
     return { started: false }
   }
-  return giveUpLines(ctx, order, null, 'Booking cancelled')
+  return giveUpLines(ctx, order, null, GIVEN_UP_WITH_BOOKING)
 }
 
 /** An allergy told after ordering: written on the order, and the kitchen is warned about what it is making. */

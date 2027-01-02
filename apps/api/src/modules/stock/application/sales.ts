@@ -146,14 +146,16 @@ export async function onLineVoided(
     .where('lineId', '=', lineId)
     .where('part', '=', part)
     .executeTakeFirst()
-  const earlier = await ctx.tx
+  const undone = await undoneVoids(ctx, [lineId])
+  const all = await ctx.tx
     .selectFrom('stock.saleVoid')
-    .select('qty')
+    .select(['id', 'qty'])
     .where('lineId', '=', lineId)
     .where('part', '=', part)
     .where('made', '=', false)
     .where('applied', '=', true)
     .execute()
+  const earlier = all.filter((v) => !undone.has(v.id))
   await ctx.tx
     .insertInto('stock.saleVoid')
     .values({
@@ -225,6 +227,93 @@ export async function onLineVoided(
     valueMicro: wasted.reduce((sum, m) => sum - m.valueMicro, 0),
     byName: event.byName ?? ctx.actor.name,
   })
+}
+
+/** Cancellations that were taken back when the dish was made after all. */
+export async function undoneVoids(ctx: Ctx, lineIds: readonly string[]): Promise<Set<string>> {
+  if (lineIds.length === 0) return new Set()
+  const rows = await ctx.tx
+    .selectFrom('stock.saleRestore')
+    .select('voidIds')
+    .where('lineId', 'in', lineIds)
+    .execute()
+  return new Set(rows.flatMap((r) => r.voidIds))
+}
+
+/**
+ * A dish that was given up is made after all: what its cancellations put back on the shelf leaves it again. What was
+ * thrown away stays written down as waste, and the dish uses its ingredients a second time.
+ */
+export async function onLineRestored(
+  ctx: Ctx,
+  event: EventPayload<'ordering.line_restored'>,
+  eventId: string,
+): Promise<void> {
+  const { lineId } = event.line
+  const part = partOf(event.line)
+  await ctx.lock(`stock.line:${lineId}`)
+  const sale = await ctx.tx
+    .selectFrom('stock.saleLine')
+    .select(['qty', 'costFils'])
+    .where('lineId', '=', lineId)
+    .where('part', '=', part)
+    .executeTakeFirst()
+  const undone = await undoneVoids(ctx, [lineId])
+  const voids = (
+    await ctx.tx
+      .selectFrom('stock.saleVoid')
+      .select(['id', 'qty'])
+      .where('lineId', '=', lineId)
+      .where('part', '=', part)
+      .where('made', '=', false)
+      .where('applied', '=', true)
+      .execute()
+  ).filter((v) => !undone.has(v.id))
+  if (!sale || voids.length === 0) return
+  const back = voids.reduce((sum, v) => sum + v.qty, 0)
+  await ctx.tx
+    .insertInto('stock.saleRestore')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      lineId,
+      part,
+      eventId,
+      voidIds: voids.map((v) => v.id),
+    })
+    .execute()
+  const taken = await ctx.tx
+    .selectFrom('stock.movement')
+    .select(['ingredientId', 'placeId', 'batchId', 'qty', 'valueMicro'])
+    .where('sourceId', '=', lineId)
+    .where('kind', '=', 'sale')
+    .where('lineKey', '=', lineKeyOf(part))
+    .execute()
+  await post(
+    ctx,
+    taken.map((m) => ({
+      ingredientId: m.ingredientId,
+      placeId: m.placeId,
+      batchId: m.batchId,
+      qty: -returnShare(-m.qty, sale.qty, 0, back),
+      valueMicro: -returnShare(-m.valueMicro, sale.qty, 0, back),
+      kind: 'sale' as const,
+      sourceId: lineId,
+      lineKey: eventId,
+    })),
+    event.businessDay,
+  )
+  const valueFils = returnShare(sale.costFils, sale.qty, 0, back)
+  if (valueFils !== 0) {
+    await ctx.emit('stock.value_changed', {
+      sourceId: eventId,
+      kind: 'sale_reversed',
+      // Taken again: the cost of sales goes back up.
+      valueFils: -valueFils,
+      businessDay: event.businessDay,
+    })
+  }
 }
 
 const alreadyPosted = async (ctx: Ctx, sourceId: string, kind: 'receipt' | 'return') =>
