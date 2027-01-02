@@ -90,6 +90,22 @@ function Forecast({
           {t('cash.warning', { date: format.date(data.warningWeek), limit: format.money(data.limitFils) })}
         </p>
       )}
+      {data.uncovered.length > 0 && (
+        <ul
+          role="alert"
+          className="grid gap-1 rounded-card border border-danger bg-danger-soft p-4 text-danger"
+        >
+          {data.uncovered.map((c) => (
+            <li key={`${c.date}:${c.party}:${c.amountFils}`} className="font-medium">
+              {t('cash.uncovered', {
+                party: c.party,
+                amount: format.money(c.amountFils),
+                date: format.date(c.date),
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Stat
           label={t('cash.now')}

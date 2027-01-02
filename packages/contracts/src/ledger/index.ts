@@ -648,6 +648,8 @@ export const CashForecast = z.object({
   ),
   /** The first week that ends below the limit. */
   warningWeek: IsoDate.nullable(),
+  /** Cheques handed over that fall when the money is gone. */
+  uncovered: z.array(z.object({ date: IsoDate, party: z.string(), amountFils: z.int() })),
 })
 export type CashForecast = z.infer<typeof CashForecast>
 

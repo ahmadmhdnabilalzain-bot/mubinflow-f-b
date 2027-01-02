@@ -696,5 +696,7 @@
   "bank_report.declaration": "أقر بأن هذه الأرقام مأخوذة من دفاتر هذه المنشأة ولم تُغيَّر. وهي غير مدققة.",
   "bank_report.name": "الاسم والمنصب",
   "bank_report.signature": "التوقيع",
-  "bank_report.date": "التاريخ"
+  "bank_report.date": "التاريخ",
+  "cash.uncovered": "لن يغطي الرصيد الشيك الصادر إلى {party} بمبلغ {amount} بتاريخ {date}.",
+  "notice.cheque_uncovered": "لن يغطي الرصيد الشيك الصادر إلى {party} بتاريخ {date}"
 }

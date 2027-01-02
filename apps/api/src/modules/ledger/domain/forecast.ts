@@ -9,6 +9,8 @@ export interface DatedAmount {
   /** Positive is money in. */
   amountFils: number
   kind: ForecastKind
+  /** Who a cheque is made out to, where the movement is a cheque. */
+  cheque?: string
 }
 
 export interface ForecastInput {
@@ -28,7 +30,7 @@ export interface ForecastInput {
 /** Bills already received cover the first two weeks of purchases. */
 const BILLED_WEEKS = 2
 
-export function forecast(input: ForecastInput): Pick<CashForecast, 'weeks' | 'warningWeek'> {
+export function forecast(input: ForecastInput): Pick<CashForecast, 'weeks' | 'warningWeek' | 'uncovered'> {
   const { today } = input
   const end = addDays(today, WEEKS * 7 - 1)
   const items = [...input.items]
@@ -71,5 +73,13 @@ export function forecast(input: ForecastInput): Pick<CashForecast, 'weeks' | 'wa
       closingFils: money,
     })
   }
-  return { weeks, warningWeek: weeks.find((w) => w.closingFils < input.limitFils)?.from ?? null }
+  // A cheque handed over that falls in a week ending with less than nothing would come back unpaid.
+  const uncovered = items.flatMap((i) => {
+    const week = weeks.find((w) => i.date >= w.from && i.date <= w.to)
+    return i.cheque !== undefined && i.amountFils < 0 && week && week.closingFils < 0
+      ? [{ date: i.date, party: i.cheque, amountFils: -i.amountFils }]
+      : []
+  })
+  uncovered.sort((a, b) => a.date.localeCompare(b.date))
+  return { weeks, warningWeek: weeks.find((w) => w.closingFils < input.limitFils)?.from ?? null, uncovered }
 }
