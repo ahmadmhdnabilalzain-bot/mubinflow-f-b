@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto'
-import { floorApi, guestsApi, inboxApi, reservationsApi } from '@mubinflow/contracts'
+import { floorApi, guestsApi, inboxApi, orderingApi, reservationsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
 
 // The branch's day starts at 05:00 in the UAE, which is 01:00 UTC.
 const today = () => new Date(Date.now() - 3_600_000).toISOString().slice(0, 10)
@@ -116,6 +117,40 @@ test('the phone rings on the host screen, who it is appears, and a table is book
   await page.screenshot({ path: '.data/shots/call-order.png' })
 
   await call.getByRole('button', { name: 'Close' }).click()
+  await expect(call).toHaveCount(0)
+})
+
+test('on a phone the call card is small, stays away once closed, and shows the booking’s allergy', async ({
+  page,
+}) => {
+  const { branchId } = await venue(page)
+  await regular(page, branchId)
+  await api(page.request, reservationsApi.book, {
+    body: {
+      date: today(),
+      time: '23:30',
+      partySize: 2,
+      name: 'Sara',
+      phone: '0505557777',
+      allergies: ['peanuts'],
+    },
+    branchId,
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await api(page.request, inboxApi.incomingCall, { body: { phone: '0505557777' }, branchId })
+  await page.goto('/host')
+  const call = page.getByRole('region', { name: 'Call from Sara' })
+  // Folded: one row at the top, which says there is something to read.
+  await expect(call.getByRole('button', { name: 'Show' })).toBeVisible()
+  expect((await call.boundingBox())?.height).toBeLessThan(200)
+  await expect(call).toContainText('Has allergies')
+  await call.getByRole('button', { name: 'Show' }).click()
+  await expect(call.getByText('Peanuts')).toBeVisible()
+  await expectGoodPage(page)
+  await call.getByRole('button', { name: 'Close' }).click()
+  await expect(call).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(call).toHaveCount(0)
 })
 
@@ -293,5 +328,116 @@ for (const lang of ['en', 'ar'] as const) {
       await expect(page.getByRole('complementary')).toContainText('Yusuf Demir')
       await expectGoodPage(page)
     }
+  })
+}
+
+const WORDS = {
+  en: {
+    incoming: 'Incoming call',
+    number: 'Caller’s number',
+    show: 'Show who it is',
+    book: 'Book a table',
+    name: 'Name',
+    phone: 'Phone',
+    date: 'Date',
+    time: 'Another time',
+    nuts: 'nuts',
+    more: 'Notes and wishes',
+    notes: 'Notes',
+    confirm: 'Book table',
+    arrived: 'Arrived',
+    badge: 'Allergy: nuts',
+    bookings: 'Bookings',
+    cardNuts: 'Tree nuts',
+    warning: 'Allergy check',
+    anyway: 'Add anyway, guest agrees',
+    send: 'Send',
+    table: 'Allergy at this table: nuts',
+    kitchen: 'ALLERGY: nuts',
+    dish: 'Margherita',
+  },
+  ar: {
+    incoming: 'مكالمة واردة',
+    number: 'رقم المتصل',
+    show: 'اعرض المتصل',
+    book: 'احجز طاولة',
+    name: 'الاسم',
+    phone: 'الهاتف',
+    date: 'التاريخ',
+    time: 'وقت آخر',
+    nuts: 'المكسرات',
+    more: 'ملاحظات وطلبات',
+    notes: 'ملاحظات',
+    confirm: 'تأكيد الحجز',
+    arrived: 'وصل',
+    badge: 'حساسية: المكسرات',
+    bookings: 'الحجوزات',
+    cardNuts: 'المكسرات',
+    warning: 'تنبيه حساسية',
+    anyway: 'أضف، الضيف موافق',
+    send: 'إرسال',
+    table: 'حساسية على هذه الطاولة: المكسرات',
+    kitchen: 'حساسية: المكسرات',
+    dish: 'مارغريتا',
+  },
+} as const
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`an allergy told on the phone stops the dish and reaches the kitchen (${lang})`, async ({ page }) => {
+    const w = WORDS[lang]
+    if (lang === 'ar') await useArabic(page)
+    const company = await signUp(page)
+    const { branchId } = company
+    await stockVenue(company)
+    await page.goto('/host')
+    await page.getByRole('button', { name: w.incoming }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(w.number).fill('050 444 0002')
+    await dialog.getByRole('button', { name: w.show }).click()
+    await page.getByRole('button', { name: w.book }).click()
+    await dialog.getByLabel(w.name, { exact: true }).fill('Layla')
+    await dialog.getByLabel(w.date, { exact: true }).fill(tomorrow())
+    await dialog.getByLabel(w.time).fill('21:00')
+    await dialog.getByRole('button', { name: w.nuts, exact: true }).click()
+    await dialog.getByText(w.more).click()
+    await dialog.getByLabel(w.notes, { exact: true }).fill('Carries an EpiPen')
+    await dialog.getByRole('button', { name: w.confirm }).click()
+    await expect(dialog).toHaveCount(0)
+
+    await page.goto(`/host?date=${tomorrow()}`)
+    const row = page.locator('[data-reservation="Layla"]')
+    await expect(row).toContainText(w.badge)
+    // The next time they ring, the card says it before anybody has to ask.
+    await page.getByRole('button', { name: w.incoming }).click()
+    await page.getByRole('dialog').getByLabel(w.number).fill('050 444 0002')
+    await page.getByRole('dialog').getByRole('button', { name: w.show }).click()
+    const card = page.getByRole('list', { name: w.bookings })
+    await expect(card.getByText(w.cardNuts, { exact: true })).toBeVisible()
+    await page.screenshot({ path: `.data/shots/call-card-allergy-${lang}.png` })
+    await page.goto(`/host?date=${tomorrow()}`)
+    await expectGoodPage(page)
+    await row.getByRole('button', { name: w.arrived }).click()
+
+    const seated = async () => (await api(page.request, orderingApi.board, { branchId })).orders[0]?.id
+    await expect.poll(seated).toBeTruthy()
+    await page.goto(`/pos/order/${await seated()}`)
+    await expect(page.getByText(w.table)).toBeVisible()
+    await expect(page.getByText('Carries an EpiPen')).toBeVisible()
+    await page.getByRole('button', { name: new RegExp(`^${w.dish}`) }).click()
+    await page.getByRole('button', { name: 'Cashew pesto', exact: true }).click()
+    const warning = page.getByRole('dialog', { name: w.warning })
+    await expect(warning).toContainText(w.nuts)
+    await warning.getByRole('button', { name: w.anyway }).click()
+    await page.getByRole('button', { name: w.send, exact: true }).click()
+
+    await expect
+      .poll(
+        async () => (await api(page.request, orderingApi.kitchen, { query: {}, branchId })).tickets.length,
+      )
+      .toBe(1)
+    await page.goto('/pos/kitchen')
+    await expect(page.getByText(w.kitchen)).toBeVisible()
+    await expect(page.getByText('Carries an EpiPen')).toBeVisible()
+    await page.screenshot({ path: `.data/shots/booking-allergy-kitchen-${lang}.png` })
   })
 }

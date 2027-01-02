@@ -1,5 +1,5 @@
 import { type Expense, ExpenseInput, ledgerApi, PAID_FROM, type PaidFrom } from '@mubinflow/contracts'
-import { extractVat, type Fils } from '@mubinflow/core'
+import { businessDay, extractVat, type Fils } from '@mubinflow/core'
 import { Camera, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -25,7 +25,6 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
-import { todayDate } from './common.tsx'
 
 const REFRESH = [ledgerApi.listExpenses, ledgerApi.money]
 
@@ -159,7 +158,8 @@ function AddExpense({ onClose }: { onClose: () => void }) {
   const [vat, setVat] = useState<Fils | null>(null)
   const [supplier, setSupplier] = useState('')
   const [note, setNote] = useState('')
-  const [date, setDate] = useState(todayDate)
+  // After midnight the evening's business day is still open.
+  const [date, setDate] = useState(() => businessDay(new Date(), branch.closingHour))
   const [fileId, setFileId] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const save = useAction(ledgerApi.addExpense, {

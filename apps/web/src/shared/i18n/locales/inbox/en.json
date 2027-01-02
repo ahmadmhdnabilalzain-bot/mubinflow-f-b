@@ -223,6 +223,7 @@
   "phone_lines.empty": "No phone system connected",
   "phone_lines.empty_body": "Add one below and enter its address in your phone system.",
   "phone_lines.system.generic": "Any system (signed)",
+  "phone_lines.system.box": "Caller ID box on the phone line",
   "phone_lines.system.3cx": "3CX",
   "phone_lines.system.yeastar": "Yeastar",
   "phone_lines.heard": "Last heard from {when}",
@@ -238,6 +239,7 @@
   "phone_lines.secret": "Secret",
   "phone_lines.secret_done": "I have copied it",
   "phone_lines.how.generic": "Sign each request: header x-mf-timestamp (seconds) and x-mf-signature “sha256=” HMAC of “timestamp.body”.",
+  "phone_lines.how.box": "On the venue computer run the bridge with --caller-id (the box’s port), --caller-url (this address) and --caller-key (this secret).",
   "phone_lines.how.3cx": "In 3CX, add a CRM template that posts to this address with the header x-mf-key set to the secret.",
   "phone_lines.how.yeastar": "In Yeastar, add a webhook with this address and this secret, for call state events.",
   "wording.which": "Which message",
@@ -337,5 +339,6 @@
   "kind.supplier_order": "Purchase order",
   "kind.driver_on_way": "Order is on its way",
   "kind.staff_alert": "Alert to a colleague",
-  "kind.quotation": "Quotation"
+  "kind.quotation": "Quotation",
+  "kind.gift_card": "Gift card for a friend"
 }

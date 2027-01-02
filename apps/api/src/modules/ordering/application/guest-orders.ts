@@ -1,7 +1,7 @@
 import { type Allergen, OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
-import { raiseCall } from './guest/calls.ts'
+import { tellFloor } from './guest-news.ts'
 import { sendLines, warnKitchen } from './kitchen.ts'
 import {
   confirmAllergies,
@@ -163,6 +163,8 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
     true,
   )
   const waitingLineIds = lineIds.filter((_, i) => waits[i])
+  // Every till rings for it until somebody has looked. One that is paid first rings when the money has come.
+  if (!payFirst) await tellFloor(ctx, orderId)
   const goNow = lineIds.filter((_, i) => !waits[i])
   if (goNow.length > 0 && !payFirst) await sendLines(ctx, order, await linesById(ctx, goNow))
   if (waitingLineIds.length > 0) {
@@ -173,10 +175,6 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
       link: `/pos/order/${orderId}`,
       dedupeKey: `ordering.guest_order:${waitingLineIds[0]}`,
     })
-  }
-  // What waits for staff rings as waiting. What went straight to the kitchen has to ring by itself.
-  if (goNow.length > 0 && !payFirst && input.tableId) {
-    await raiseCall(ctx, { kind: 'order', tableId: input.tableId, orderId })
   }
   await touched(ctx, orderId)
   return {

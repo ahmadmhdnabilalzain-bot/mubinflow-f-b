@@ -111,6 +111,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Something was asked to be bought',
     ar: 'طلب شراء جديد',
   },
+  'purchasing.supplier_sent': {
+    permission: 'purchasing.order',
+    en: 'A supplier sent something',
+    ar: 'أرسل مورّد شيئاً',
+  },
   'purchasing.order_confirmed': {
     permission: 'purchasing.order',
     en: 'A supplier confirmed an order',
@@ -120,6 +125,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'purchasing.suppliers',
     en: 'A supplier licence is expiring',
     ar: 'رخصة مورّد قاربت على الانتهاء',
+  },
+  'purchasing.returnables_due': {
+    permission: 'purchasing.receive',
+    en: 'Containers should go back to the supplier',
+    ar: 'عبوات يجب إرجاعها إلى المورّد',
   },
   'purchasing.standing_made': {
     permission: 'purchasing.order',
@@ -151,6 +161,21 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     permission: 'ordering.take_orders',
     en: 'A guest ordered from their phone',
     ar: 'طلب ضيف من هاتفه',
+  },
+  'ordering.guest_call': {
+    permission: 'ordering.take_orders',
+    en: 'A table is calling',
+    ar: 'طاولة تنادي',
+  },
+  'ordering.guest_bill': {
+    permission: 'ordering.take_orders',
+    en: 'A table wants its bill',
+    ar: 'طاولة تطلب الفاتورة',
+  },
+  'ordering.table_waiting_order': {
+    permission: 'ordering.take_orders',
+    en: 'A table has not ordered yet',
+    ar: 'طاولة لم تطلب بعد',
   },
   'ordering.table_waiting_food': {
     permission: 'ordering.take_orders',

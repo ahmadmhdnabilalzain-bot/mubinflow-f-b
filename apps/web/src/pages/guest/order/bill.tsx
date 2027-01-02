@@ -1,7 +1,7 @@
 import type { GuestState } from '@mubinflow/contracts'
-import { billRows } from '@mubinflow/core'
 import { useState } from 'react'
 import { api } from './api.ts'
+import { ChargeRows } from './charge-rows.tsx'
 import { problemText, useText } from './text.ts'
 import { Button, cx, Field, Note, Problem, Sheet } from './ui.tsx'
 
@@ -31,10 +31,8 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
     }
   }
   const order = state.order
-  const totals = order?.totals
-  // A dish that still waits for staff is listed with its price, and is not in the total yet.
-  const counted = order?.lines.filter((l) => l.status !== 'waiting').reduce((sum, l) => sum + l.amountFils, 0)
-  const { added, included } = totals ? billRows(totals, counted ?? 0) : { added: [], included: [] }
+  // A dish still waiting for staff is listed, and is not yet part of the total.
+  const linesFils = order?.lines.reduce((sum, l) => sum + (l.status === 'waiting' ? 0 : l.amountFils), 0) ?? 0
   return (
     <div className="grid gap-3 py-3">
       {order ? (
@@ -65,12 +63,7 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
             ))}
           </ul>
           <dl className="grid gap-1 rounded-card border border-line bg-surface p-3">
-            {added.map((r) => (
-              <div key={r.key} className="flex justify-between gap-3">
-                <dt>{x.t(r.key === 'vat' ? 'bill.vat_added' : `bill.${r.key}`)}</dt>
-                <dd className="num">{x.money(r.fils)}</dd>
-              </div>
-            ))}
+            <ChargeRows linesFils={linesFils} totals={order.totals} />
             <div className="flex justify-between gap-3 text-lg font-bold">
               <dt>{x.t('bill.total')}</dt>
               <dd className="num">{x.money(order.totals.totalFils)}</dd>
@@ -79,12 +72,6 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
               <dt>{x.t('bill.vat_of_it')}</dt>
               <dd className="num">{x.money(order.totals.vatFils)}</dd>
             </div>
-            {included.map((r) => (
-              <div key={r.key} className="flex justify-between gap-3 text-sm text-ink-soft">
-                <dt>{x.t(`bill.in_prices.${r.key as 'discount'}`)}</dt>
-                <dd className="num">{x.money(r.fils)}</dd>
-              </div>
-            ))}
             {order.paidFils > 0 && (
               <>
                 <div className="flex justify-between gap-3">
@@ -129,7 +116,7 @@ export function Bill({ state, canCall, onPay }: { state: GuestState; canCall: bo
               {x.t('call.waiter')}
             </Button>
           )}
-          {canCall && order && order.openFils > 0 && !state.blocked && (
+          {canCall && order && order.openFils > 0 && (!state.blocked || state.blocked === 'paused') && (
             <div className="grid grid-cols-2 gap-2">
               <Button look="secondary" onClick={() => call('bill_cash')}>
                 {x.t('call.bill_cash')}
@@ -159,7 +146,7 @@ export function Pay({ state, onClose }: { state: GuestState; onClose: () => void
   const [error, setError] = useState<unknown>(null)
   if (!order) return null
   const mine = order.lines.filter((l) => l.mine && l.amountFils > 0)
-  const all = order.lines.reduce((s, l) => s + l.amountFils, 0)
+  const all = order.lines.reduce((s, l) => s + (l.status === 'waiting' ? 0 : l.amountFils), 0)
   const amountFils = Math.round(Number(typed.replace(',', '.')) * 100) || 0
   // The same arithmetic as the server's, to name the sum on the button.
   const due = Math.min(

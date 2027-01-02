@@ -32,6 +32,16 @@ Needs 64-bit Linux and [Docker](https://docs.docker.com/engine/install/).
 3. Run `./install.sh` with any of: `--cloud`, `--domain`, `--copy /mnt/usb`, `--https-name … --https-token …`, `--backups`, `--address`, `--port`. It writes `.env` with new secrets, starts everything and says which address to open.
 4. **Keep a copy of `.env` away from the computer.** Its `MF_SECRET_KEY` is the recovery key: without it nobody can read the allergies, bank details and two-step sign-in in a backup, or open the copy.
 
+## Printers: installed with the server
+
+The server computer is also the printing computer. Once the restaurant is set up it connects its own bridge (`apps/bridge`), which shows under Settings, Printers and hardware as "This computer": add the printers there. Nothing is typed. On Windows it reaches network, USB and system printers of that computer; with Docker, network printers only. A computer that stops being wanted can be disconnected there and stays so.
+
+Printers on another computer use the bridge's own installer (`deploy/windows/bridge.iss`, workflow `Bridge installer`, or `deploy/bridge/install.sh` on Linux).
+
+## If the computer breaks
+
+Print the sheet **now**: Settings, Health, "If this computer breaks", in English or Arabic. Write the recovery key and where the copy is on it by hand, and keep it away from the computer.
+
 ## Every day
 
 | To do | Linux | Windows |
@@ -46,13 +56,31 @@ Every night the backup is also **put back into a second database** to prove it c
 
 The copy is in `mubinflow-copy/` in that folder, in the format of `openssl enc -aes-256-cbc -pbkdf2`. On Linux, plug a drive back in and restart the computer, so that the backup container sees it again.
 
+The database sorts with ICU `en-US`, which the PostgreSQL in the Docker image and in the Windows installer both have. An installation made before this keeps its old sorting until a backup is put back, which makes the database anew.
+
 ## New versions
 
 A new version is never put in under somebody who is selling.
 
 - **Windows.** The installer only copies the new version beside the old one. Between 05:00 and 07:00, and only when no till has an open shift, it backs up, changes over and checks that the new one answers. If it does not, the database and the version before come back, and the owner is told.
+- **Old versions** are removed, keeping the one running, the one before it, and one that waits. The installer does this for what it brought; the service for what it fetched.
+- **By itself (off by default).** Windows: pass `/UPDATEURL=<address> /UPDATEKEY=<public key>` to the installer. The address serves a signed description (`node deploy/box/sign-release.ts`, which publishes nothing) of a zipped release; only one signed with that key, and whose content matches, is unpacked, and then it goes in at night as above. Linux: `./install.sh --auto-update <image>` asks cron to run `auto-update.sh` each night.
 - **Linux.** `./update.sh` refuses while a till has an open shift, and asks before running between 03:00 and 09:00 is over. It takes the same way back.
 - **The cloud first.** Venues may run an older version for a while: rows with columns or tables they do not know are skipped, and what only the cloud knows is kept. This needs every new column to have a default or allow empty, which a test checks. A venue newer than the cloud is refused until the cloud is updated.
+
+## Moving a venue without a cloud into one
+
+Everything comes along: people and their passwords, the menu, sales, invoices with their numbers, the books, guests, photos and documents. One file, encrypted, carried by hand.
+
+1. Close every shift. With the venue's server running:
+   - Linux: `docker compose exec app node apps/api/src/cli.ts move-out /data/venue.mfmove`, then `docker compose cp app:/data/venue.mfmove .`
+   - Windows, from the program folder: `node deploy\box\cli.ts move-out --home C:\ProgramData\MubinFlow C:\venue.mfmove`
+2. It prints the file's password, once. **Switch the venue's server off**: what is sold on it from now on does not move.
+3. On the cloud server: `docker compose cp venue.mfmove app:/data/` and `docker compose exec -e MF_MOVE_PASSWORD=<password> app node apps/api/src/cli.ts move-in /data/venue.mfmove`. One unreadable record, a wrong password or a cut file, and nothing is moved.
+4. Check in the cloud: sign in (the same email and password), today's report, the last invoice. Then delete both copies of the file.
+5. Tills and tablets are paired with the cloud with new codes. To keep selling without internet, install the computer in the venue afresh and connect it as a venue server (Settings, Venue servers); keep the old one's last backup.
+
+Not carried: who is signed in, keys of other software that calls the API (make new ones), the venue's own web address for guests (choose it again), and what was typed and not sent.
 
 ## A computer that broke
 

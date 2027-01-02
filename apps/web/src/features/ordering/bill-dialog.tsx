@@ -3,12 +3,12 @@ import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQtyText } from '@/entities/order'
-import { BillRows } from '@/entities/order/bill-rows.tsx'
 import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Badge, Button, Dialog, LinkButton, MoneyField, useErrorText, useToast } from '@/shared/ui'
+import { ChargeRows } from './charge-rows.tsx'
 import { Chip, Stepper } from './choice-chip.tsx'
 import { CompanyForm } from './company-form.tsx'
 
@@ -191,16 +191,11 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
           </li>
         ))}
       </ul>
-      <BillRows
-        totals={check.totals}
-        lines={check.lines}
-        total={
-          <div className="flex justify-between gap-3 font-semibold">
-            <dt>{t('ticket.total')}</dt>
-            <dd className="num">{format.money(check.totals.totalFils)}</dd>
-          </div>
-        }
-      />
+      <ChargeRows linesFils={check.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={check.totals} />
+      <p className="flex justify-between font-semibold">
+        <span>{t('ticket.total')}</span>
+        <span className="num">{format.money(check.totals.totalFils)}</span>
+      </p>
       {check.paidFils > 0 && check.status === 'open' && (
         <p className="flex justify-between">
           <span>{t('bill.still_open')}</span>

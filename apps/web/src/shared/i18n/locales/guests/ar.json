@@ -160,6 +160,7 @@
   "consent.sms": "رسالة نصية",
   "consent.email": "البريد الإلكتروني",
   "consent.call": "مكالمة هاتفية",
+  "consent.app": "عروض في التطبيق",
   "consent.save": "حفظ الاختيارات",
   "consent.history": "سجل الموافقات",
   "consent.none": "لا يوجد تسجيل بعد.",
@@ -538,6 +539,7 @@
   "errors.reward_amount_needed": "حدد مبلغ الخصم.",
   "errors.reward_items_needed": "اختر الأصناف.",
   "errors.code_unknown": "لا توجد بطاقة أو اشتراك بهذا الرمز.",
+  "errors.card_on_hold": "هذه البطاقة موقوفة: شركة البطاقات تسترد مبلغها",
   "errors.code_expired": "انتهت الصلاحية.",
   "errors.guest_needed": "رصيد المتجر يخص ضيفاً، اختر واحداً.",
   "errors.expiry_past": "تاريخ الانتهاء قد مضى.",
@@ -553,5 +555,16 @@
   "notice.overspent_points": "استخدم {{name}} نقاطًا أكثر من رصيده: صُرفت في مكانين أثناء انقطاع الاتصال",
   "notice.overspent_card": "صُرفت البطاقة المنتهية بـ {{code}} مرتين أثناء انقطاع الاتصال وأصبح رصيدها سالبًا",
   "errors.code_taken": "توجد بطاقة بهذا الرمز مسبقًا.",
-  "errors.sell_at_till": "قم ببيعها من الصندوق حيث يُستلم المبلغ"
+  "errors.sell_at_till": "قم ببيعها من الصندوق حيث يُستلم المبلغ",
+  "feedback.offer": "رصيد للزيارة القادمة (اختياري)",
+  "feedback.offer_note": "يبقى في حساب الضيف ٩٠ يوماً. تعرضه نقطة البيع عندما يكون على الفاتورة.",
+  "feedback.offered": "قُدّم: {amount}",
+  "errors.offer_needs_guest": "لا يوجد ضيف على هذا التقييم لمنحه الرصيد",
+  "errors.offer_made": "سبق أن قُدّم شيء عن هذه الزيارة",
+  "segment.blocked": "ممنوعون من الخدمة",
+  "card.own": "رمز البطاقة",
+  "card.print_own": "طباعة بطاقة الضيف",
+  "loyalty.cashback": "الاسترداد النقدي (٪ من كل فاتورة)",
+  "loyalty.owed_cashback": "مستحق كاسترداد نقدي",
+  "points.cashback": "الاسترداد النقدي"
 }

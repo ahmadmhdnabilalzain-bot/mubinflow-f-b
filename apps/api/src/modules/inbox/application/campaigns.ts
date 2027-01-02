@@ -24,7 +24,10 @@ export async function sendCampaigns(ctx: Ctx): Promise<void> {
   const text = await textOf(ctx, 'campaign')
   for (const due of await dueMessages(ctx)) {
     const phone = due.channel === 'email' ? null : normalisePhone(due.to)
-    const able = connected.filter((b) => due.channel !== 'email' && b[due.channel])
+    // Offers for installed apps are sent by guests and are not asked for here.
+    const able = connected.filter(
+      (b) => (due.channel === 'whatsapp' || due.channel === 'sms') && b[due.channel],
+    )
     if (!phone || able.length === 0) {
       await markMessage(ctx, due.messageId, 'failed')
       continue

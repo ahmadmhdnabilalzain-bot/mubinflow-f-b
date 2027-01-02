@@ -13,10 +13,10 @@ import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { entityAt, getBranch, getCompany } from '../../identity/index.ts'
 import { getInvoice, issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
-import { raiseCall } from './guest/calls.ts'
+import { tellFloor } from './guest-news.ts'
 import { sendLines } from './kitchen.ts'
 import { billLines } from './lines-of-check.ts'
 import { release } from './orders.ts'
@@ -131,6 +131,7 @@ export interface CheckForPayment {
   /** Opened again after it was closed: what was paid is still on it. */
   reopened: boolean
   totalFils: number
+  /** What the total is made of. */
   totals: InvoiceTotals
   openFils: number
   guestId: string | null
@@ -275,6 +276,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
   const { order, state, check } = await lockCheck(ctx, checkId, 'read')
   if (!check.row.billPrintedAt) throw conflict('bill_not_asked', 'Ask for the bill first')
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
+  const entity = await entityAt(ctx, branch.id)
   const names = await tableNames(ctx)
   return {
     checkId,
@@ -287,10 +289,10 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     practice: order.practice,
     seller: {
       name: company.name,
-      legalName: company.legalName,
-      legalNameAr: company.legalNameAr,
+      legalName: entity.name,
+      legalNameAr: entity.nameAr,
       // A practice bill must not pass for a tax document.
-      trn: order.practice ? null : company.trn,
+      trn: order.practice ? null : entity.trn,
       branchName: branch.name,
       branchNameAr: branch.nameAr,
       address: branch.address,
@@ -314,7 +316,12 @@ async function settle(ctx: Ctx, order: OrderRow, state: OrderState): Promise<boo
   const tables = await tableIdsOf(ctx, order.id)
   await ctx.tx
     .updateTable('ordering.guestOrder')
-    .set({ status: 'closed', closedAt: ctx.now.toISOString() })
+    .set({
+      status: 'closed',
+      closedAt: ctx.now.toISOString(),
+      // The bill settles whatever a guest ordered, unless the paying is what sent it to the kitchen.
+      ...(order.payBy ? {} : { guestSeenAt: ctx.now.toISOString() }),
+    })
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
@@ -374,11 +381,8 @@ export async function closeCheck(
     await ctx.tx.updateTable('ordering.guestOrder').set({ payBy: null }).where('id', '=', order.id).execute()
   }
   if (!order.payBy || !owing) await sendLines(ctx, order, drafts, { paid: true })
-  // A table that paid first hands nothing to anybody: without a ring only the kitchen would know.
-  const [paidTable] = order.payBy && !owing ? await tableIdsOf(ctx, order.id) : []
-  if (paidTable && drafts.length > 0) {
-    await raiseCall(ctx, { kind: 'order', tableId: paidTable, orderId: order.id })
-  }
+  // A guest who paid first hands nothing to anybody: without a ring only the kitchen would know.
+  if (order.payBy && !owing && drafts.length > 0) await tellFloor(ctx, order.id)
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
   if (order.practice) return closePractice(ctx, order, check, extra.roundingFils)
 

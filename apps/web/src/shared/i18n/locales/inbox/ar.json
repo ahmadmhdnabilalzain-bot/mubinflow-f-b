@@ -223,6 +223,7 @@
   "phone_lines.empty": "لا يوجد نظام هاتف متصل",
   "phone_lines.empty_body": "أضف واحداً أدناه ثم أدخل عنوانه في نظام الهاتف.",
   "phone_lines.system.generic": "أي نظام (موقّع)",
+  "phone_lines.system.box": "جهاز إظهار رقم المتصل على خط الهاتف",
   "phone_lines.system.3cx": "3CX",
   "phone_lines.system.yeastar": "Yeastar",
   "phone_lines.heard": "آخر اتصال منه {when}",
@@ -238,6 +239,7 @@
   "phone_lines.secret": "المفتاح السري",
   "phone_lines.secret_done": "نسخته",
   "phone_lines.how.generic": "وقّع كل طلب: الترويسة x-mf-timestamp بالثواني وx-mf-signature بصيغة sha256= مع HMAC للنص «الوقت.المحتوى».",
+  "phone_lines.how.box": "على جهاز المطعم شغّل برنامج الربط مع --caller-id (منفذ الجهاز) و--caller-url (هذا العنوان) و--caller-key (هذا المفتاح).",
   "phone_lines.how.3cx": "أضف في 3CX قالب CRM يرسل إلى هذا العنوان مع ترويسة x-mf-key تحمل المفتاح السري.",
   "phone_lines.how.yeastar": "أضف في Yeastar خطاف ويب بهذا العنوان وهذا المفتاح لأحداث حالة المكالمة.",
   "wording.which": "أي رسالة",
@@ -337,5 +339,6 @@
   "kind.supplier_order": "طلب شراء",
   "kind.driver_on_way": "الطلب في الطريق",
   "kind.staff_alert": "تنبيه لأحد الموظفين",
-  "kind.quotation": "عرض سعر"
+  "kind.quotation": "عرض سعر",
+  "kind.gift_card": "بطاقة هدية لصديق"
 }

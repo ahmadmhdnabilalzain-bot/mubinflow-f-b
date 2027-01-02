@@ -21,7 +21,7 @@ import { warnKitchen } from './kitchen.ts'
 import { confirmAllergies, giveBack, voidSent } from './lines.ts'
 import { announce, discardPractice, trainingFor } from './practice.ts'
 import { readSettings } from './settings.ts'
-import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched } from './shared.ts'
+import { about, allergiesOf, markChanged, tableIdsOf, tableNames, touched, unseenNews } from './shared.ts'
 import {
   assertInCharge,
   assertNotAwaitingPayment,
@@ -113,14 +113,17 @@ export interface NewOrder {
 export async function openOrder(
   ctx: Ctx,
   input: NewOrder,
-  /** continuing: for items that are already being served and move to another table. Never refused. */
-  options: { continuing?: boolean } = {},
+  /**
+   * continuing: for items that are already being served and move to another table. Never refused.
+   * trainingId: the shift of somebody who was practising when they asked, when this runs later without them.
+   */
+  options: { continuing?: boolean; trainingId?: string | null | undefined } = {},
 ): Promise<{ order: OrderRow; opened: boolean }> {
   await assertInCharge(ctx)
   const tableIds = [...new Set(input.tableIds ?? [])]
   await checkTables(ctx, tableIds)
   await lockTables(ctx, tableIds)
-  const trainingId = await trainingFor(ctx, input.channel)
+  const trainingId = options.trainingId ?? (await trainingFor(ctx, input.channel))
   const practice = trainingId !== null
   if (tableIds.length > 0) {
     let existing = await openOn(ctx, tableIds)
@@ -214,6 +217,16 @@ function checkHandover(handover: Handover | undefined, channel: Channel, tableId
     throw invalid('handover_at_table', 'Only a takeaway can be handed to a car')
   }
   return handover
+}
+
+export async function guestSeen(ctx: Ctx, orderId: string): Promise<void> {
+  await ctx.tx
+    .updateTable('ordering.guestOrder')
+    .set({ guestSeenAt: ctx.now.toISOString() })
+    .where('id', '=', orderId)
+    .where('branchId', '=', ctx.branch)
+    .execute()
+  await ctx.live('ordering', { id: orderId })
 }
 
 export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typeof OrderChanges>) {
@@ -635,6 +648,12 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
               .where('readyAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString()),
           ),
         ]),
+        // Paid from the guest's phone and closed by it: it stays until somebody has seen that it came.
+        eb.and([
+          eb('status', '=', 'closed'),
+          eb('guestNewsAt', '>', new Date(ctx.now.getTime() - 3 * 3_600_000).toISOString()),
+          eb.or([eb('guestSeenAt', 'is', null), eb('guestSeenAt', '<', eb.ref('guestNewsAt'))]),
+        ]),
       ]),
     )
     .orderBy('openedAt')
@@ -684,7 +703,8 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         pending: lines.filter((l) => l.state === 'pending').length,
         waiting:
           order.status === 'open' && tableIds.length > 0 && !order.practice
-            ? (overdue(order, own, ctx.now, limits)?.waiting ?? null)
+            ? (overdue({ ...order, ordered: lines.some((l) => l.state !== 'removed') }, own, ctx.now, limits)
+                ?.waiting ?? null)
             : null,
         late: own.some(
           (t) =>
@@ -692,10 +712,14 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
             t.firedAt !== null &&
             dueBy(t.firedAt, t.prepMinutes, lateAfterMinutes) < now,
         ),
+        guestNewsAt: unseenNews(order),
+        leaveBy: order.leaveBy,
+        // A time of its own, from a booking or from staff, counts before the venue's usual one.
         overTime:
-          tableMinutes > 0 &&
           order.status === 'open' &&
-          Date.parse(order.openedAt) + tableMinutes * 60_000 < ctx.now.getTime(),
+          (order.leaveBy
+            ? Date.parse(order.leaveBy) < ctx.now.getTime()
+            : tableMinutes > 0 && Date.parse(order.openedAt) + tableMinutes * 60_000 < ctx.now.getTime()),
         openedAt: order.openedAt,
         lastVisitAt: order.lastVisitAt,
         dueAt: order.dueAt,

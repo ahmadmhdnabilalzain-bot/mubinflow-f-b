@@ -51,3 +51,14 @@ export function documentState(
   }
   return { expired, expiringSoon }
 }
+
+/** Pay for trips and hours. Hours are paid to the minute. */
+export function payFor(
+  trips: number,
+  minutes: number,
+  rates: { payPerTripFils: number; payPerHourFils: number },
+): { tripFils: number; hourFils: number; totalFils: number } {
+  const tripFils = trips * rates.payPerTripFils
+  const hourFils = Math.round((minutes * rates.payPerHourFils) / 60)
+  return { tripFils, hourFils, totalFils: tripFils + hourFils }
+}

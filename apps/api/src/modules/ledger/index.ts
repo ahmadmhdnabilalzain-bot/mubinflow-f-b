@@ -15,6 +15,7 @@ export {
   chargeHouseAccount,
   collectFromAccount,
   houseAccountCompanies,
+  paymentsOnNoAccount,
 } from './application/house-accounts.ts'
 export { receiveFromCustomer } from './application/receipts.ts'
 export { profitNowFigures } from './application/reports.ts'
@@ -33,8 +34,10 @@ export const ledgerModule: AppModule = {
     on('stock.sale_costed', 'ledger.sale_cost', h.onSaleCost),
     on('stock.value_changed', 'ledger.stock_value', h.onStockValue),
     on('purchasing.goods_received', 'ledger.goods_received', h.onGoods),
+    on('purchasing.returnable_moved', 'ledger.returnable', h.onReturnable),
     on('purchasing.bill_posted', 'ledger.bill', h.onBill),
     on('purchasing.supplier_credit_posted', 'ledger.supplier_credit', h.onSupplierCredit),
+    on('purchasing.rebate_received', 'ledger.rebate', h.onRebate),
     on('purchasing.bill_posted', 'ledger.assets', assetsFromBill),
     on('purchasing.supplier_credit_posted', 'ledger.asset_credit', assetsAfterCredit),
     on('people.payroll_approved', 'ledger.payroll', h.onPayroll),

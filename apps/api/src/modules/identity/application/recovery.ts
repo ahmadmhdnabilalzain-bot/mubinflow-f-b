@@ -8,7 +8,7 @@ import { withSystem } from '../../../platform/db.ts'
 import { AppError, invalid, notFound } from '../../../platform/errors.ts'
 import { type PublicCtx, runAs } from '../../../platform/http.ts'
 import type { Services } from '../../../platform/services.ts'
-import { passwordResetSender } from '../infrastructure/reset-sender.ts'
+import { canSendResetLinks, resetSenderOf } from '../infrastructure/reset-sender.ts'
 import { attempt, clearFailures, forgive } from './guard.ts'
 import { listUsers, requireWithin } from './users.ts'
 
@@ -77,11 +77,10 @@ export async function requestPasswordReset(ctx: PublicCtx, email: string) {
   )
   // Every answer takes at least this long, so that the writing done for a known address does not show.
   const floor = new Promise((resolve) => setTimeout(resolve, ANSWER_AFTER_MS))
-  const sender = passwordResetSender(services)
-  if (!sender) return { ok: true as const, channel: 'none' as const }
+  if (!(await canSendResetLinks(services))) return { ok: true as const, channel: 'none' as const }
   for (const account of await accountsOf(services, email)) {
     const token = newToken()
-    await asAccount(services, account, async (c) => {
+    const sender = await asAccount(services, account, async (c) => {
       // Only the latest link works.
       await c.tx
         .updateTable('identity.passwordReset')
@@ -101,6 +100,7 @@ export async function requestPasswordReset(ctx: PublicCtx, email: string) {
         })
         .execute()
       await c.audit('identity.password_reset_asked', { entity: 'user', entityId: account.id })
+      return resetSenderOf(c)
     })
     // Not waited for: how long sending takes must not tell whether there was anybody to send to.
     void sender

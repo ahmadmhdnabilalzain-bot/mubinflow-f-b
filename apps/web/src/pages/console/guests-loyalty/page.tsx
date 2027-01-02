@@ -50,6 +50,7 @@ export default function LoyaltyPage() {
                 note={t('loyalty.point_count', { count: liability.pointsCount })}
               />
               <Stat label={t('loyalty.owed_stamps')} value={format.money(liability.stampsFils)} />
+              <Stat label={t('loyalty.owed_cashback')} value={format.money(liability.cashbackFils)} />
               <Stat
                 label={t('loyalty.owed_cards')}
                 value={format.money(liability.giftCardFils + liability.storeCreditFils + liability.passFils)}
@@ -104,6 +105,7 @@ function Programme({ current }: { current: LoyaltySettings }) {
     pointValueFils: String(current.pointValueFils),
     expiryMonths: String(current.expiryMonths),
     birthdayPoints: String(current.birthdayPoints),
+    cashbackPercent: String(current.cashbackBp / 100),
   }))
   const [tiers, setTiers] = useState(() =>
     current.tiers.map((tier) => ({ ...tier, key: newId(), times: String(tier.multiplierBp / 10_000) })),
@@ -135,6 +137,7 @@ function Programme({ current }: { current: LoyaltySettings }) {
               pointValueFils: Number(values.pointValueFils),
               expiryMonths: Number(values.expiryMonths),
               birthdayPoints: Number(values.birthdayPoints),
+              cashbackBp: Math.round(Number(values.cashbackPercent) * 100),
               tiers: tiers.map(({ name, nameAr, minYearFils, times }) => ({
                 name,
                 nameAr: nameAr || null,
@@ -151,6 +154,7 @@ function Programme({ current }: { current: LoyaltySettings }) {
           {field('pointValueFils', t('loyalty.value'))}
           {field('expiryMonths', t('loyalty.expiry'))}
           {field('birthdayPoints', t('loyalty.birthday'))}
+          {field('cashbackPercent', t('loyalty.cashback'))}
         </div>
         <h3 className="font-semibold">{t('loyalty.tiers')}</h3>
         {tiers.map((tier) => (

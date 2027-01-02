@@ -652,5 +652,16 @@
   "pay.age.up_to_60": "31 to 60 days late",
   "pay.age.up_to_90": "61 to 90 days late",
   "pay.age.over_90": "Over 90 days late",
-  "notice.bills_due": "Supplier bills to pay: {count} (overdue: {overdue}), AED {amount}"
+  "notice.bills_due": "Supplier bills to pay: {count} (overdue: {overdue}), AED {amount}",
+  "statement.month": "Month",
+  "memo.returnable_returned": "Containers given back",
+  "memo.returnable_missing": "Containers not returned",
+  "memo.returnable_settled": "Container deposit paid back",
+  "books.company_only_profit": "Money and debts are kept for the business as a whole. For one company you can see its profit and loss.",
+  "books.all_companies": "All companies together",
+  "memo.rebate": "Rebate from {supplier}",
+  "statement.company": "Company",
+  "memo.vat_payment": "VAT of the return to {date}",
+  "source.vat_payment": "VAT paid or refunded",
+  "errors.vat_paid_already": "The payment of this return is already recorded."
 }

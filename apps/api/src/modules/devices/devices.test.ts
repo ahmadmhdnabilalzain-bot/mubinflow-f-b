@@ -653,7 +653,7 @@ describe('allergies and the due time on kitchen paper', () => {
     expect(paper).toContain('CURBSIDE')
     expect(paper).toContain('Silver sedan 123')
     expect(paper).toMatch(/Wanted at \/ مطلوب في\u200e?: 5 Jan 2027, 12:05/)
-    waiter = await t.person(company, 'waiter', { name: 'Sara' })
+    waiter = await t.person(company, 'waiter', { name: 'Sara N' })
   })
 
   it('prints a warning for dishes already on paper when the allergy is told later, once', async () => {

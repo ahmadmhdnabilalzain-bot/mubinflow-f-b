@@ -1,6 +1,7 @@
 import { type LibraryCard, libraryApi } from '@mubinflow/contracts'
 import { Check, Search } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
+import { useSession } from '@/entities/session'
 import { useApi } from '@/shared/api'
 import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
@@ -45,6 +46,12 @@ export function DishSearch({
   const t = useT('library')
   const { lang } = useI18n()
   const localName = useLocalName()
+  const { me } = useSession()
+  // The server leaves out drinks and shisha without a licence; their empty courses are not offered either.
+  const licensed = (pick: 'alcoholLicensed' | 'shishaLicensed') =>
+    me.branches.some((b) => b.emirate !== 'SHJ' && b[pick])
+  const offered = (c: string) =>
+    c === 'cocktail' ? licensed('alcoholLicensed') : c === 'shisha' ? licensed('shishaLicensed') : true
   const [text, setText] = useState('')
   const [course, setCourse] = useState('')
   const [limit, setLimit] = useState(PAGE)
@@ -88,7 +95,7 @@ export function DishSearch({
       <fieldset className="flex min-w-0 flex-wrap gap-2">
         <legend className="sr-only">{t('search.course')}</legend>
         {chip('', t('common:all'))}
-        {COURSES.map((c) => chip(c, t(`course.${c}`)))}
+        {COURSES.filter((c) => offered(c)).map((c) => chip(c, t(`course.${c}`)))}
       </fieldset>
       <QueryView query={found}>
         {({ total, dishes }) =>

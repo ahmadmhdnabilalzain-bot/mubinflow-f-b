@@ -21,7 +21,7 @@ export const EMIRATE_BOX: Record<Emirate, VatBox> = {
 }
 
 export interface SaleForReturn {
-  sourceType: 'invoice' | 'credit_note' | 'asset_sale'
+  sourceType: 'invoice' | 'credit_note' | 'asset_sale' | 'intercompany_out'
   sourceId: string
   number: string
   date: string
@@ -32,7 +32,7 @@ export interface SaleForReturn {
 }
 
 export interface PurchaseForReturn {
-  sourceType: 'bill' | 'supplier_credit' | 'expense' | 'settlement'
+  sourceType: 'bill' | 'supplier_credit' | 'expense' | 'settlement' | 'intercompany_in'
   sourceId: string
   number: string
   date: string

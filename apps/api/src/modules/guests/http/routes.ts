@@ -131,8 +131,9 @@ export function guestsRoutes(implement: Implement): void {
     await addFeedback(ctx, { ...body, source: 'staff' })
     return ok
   })
-  implement(guestsApi.handleFeedback, async (ctx, { params, body }) => {
-    await handleFeedback(ctx, params.id, body.note)
+  // Credit is money: not while somebody practises.
+  lookOnlyWhilePractising(implement)(guestsApi.handleFeedback, async (ctx, { params, body }) => {
+    await handleFeedback(ctx, params.id, body.note, body.offerFils)
     return ok
   })
 

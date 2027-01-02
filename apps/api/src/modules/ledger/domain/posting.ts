@@ -195,6 +195,31 @@ export function badDebtDraft(debt: EventPayload<'nightlife.debt_written_off'>): 
   }
 }
 
+/**
+ * A container deposit is money the supplier holds. When the container goes back the supplier owes it; when it is
+ * lost it is a cost; when they give it back it comes off what we owe them, or into the bank or the safe.
+ */
+export function returnableDraft(move: EventPayload<'purchasing.returnable_moved'>): Draft {
+  const about = { partyId: move.supplierId }
+  const back =
+    move.how === 'bill'
+      ? debit('payables', move.fils, about)
+      : debit(move.how === 'cash' ? 'cash_safe' : 'bank', move.fils)
+  const lines = {
+    returned: [debit('returnable_claims', move.fils, about), credit('returnable_deposits', move.fils, about)],
+    missing: [debit('containers_lost', move.fils, about), credit('returnable_deposits', move.fils, about)],
+    settled: [back, credit('returnable_claims', move.fils, about)],
+  }[move.type]
+  return {
+    sourceType: 'returnable',
+    sourceKey: move.moveId,
+    date: move.date,
+    memoKey: `returnable_${move.type}`,
+    memo: {},
+    lines,
+  }
+}
+
 export function cashMovedDraft(move: EventPayload<'payments.cash_moved'>): Draft {
   return {
     sourceType: 'cash_move',
@@ -363,10 +388,12 @@ const BILL_ACCOUNT: Record<z.infer<typeof ExpenseAccount>, AccountKey> = {
   marketing: 'marketing',
   licences: 'licences',
   delivery: 'transport',
+  returnables: 'returnable_deposits',
   other: 'other_costs',
 }
 const billAccount = (name: string): AccountKey =>
-  (BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs'
+  // Not something a bill is typed against: only a supplier's credit for a rebate says it.
+  name === 'rebate' ? 'rebates' : ((BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs')
 
 /**
  * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
@@ -435,6 +462,30 @@ export function supplierCreditDraft(
           (selfDeclared?.vatFils ?? 0) -
           (selfDeclared?.recoverableFils ?? 0),
       ),
+    ],
+  }
+}
+
+/**
+ * A rebate the supplier owed and has now given: off what is owed to them, or money in the bank. It lowers the cost of
+ * what was sold; VAT the company cannot claim stays in that figure.
+ */
+export function rebateDraft(
+  rebate: EventPayload<'purchasing.rebate_received'>,
+  claimableVatFils: number,
+): Draft {
+  const about = { partyId: rebate.supplierId }
+  const totalFils = rebate.netFils + rebate.vatFils
+  return {
+    sourceType: 'rebate',
+    sourceKey: rebate.receivedId,
+    date: rebate.date,
+    memoKey: 'rebate',
+    memo: { supplier: rebate.supplierName },
+    lines: [
+      rebate.how === 'money' ? debit('bank', totalFils) : debit('payables', totalFils, about),
+      credit('rebates', totalFils - claimableVatFils),
+      credit('vat_input', claimableVatFils),
     ],
   }
 }

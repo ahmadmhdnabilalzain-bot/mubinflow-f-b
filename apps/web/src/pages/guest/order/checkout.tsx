@@ -47,9 +47,12 @@ function useFulfilment(shop: GuestShopInfo | null) {
   })
   const [later, setLater] = useState('')
   const [point, setPoint] = useState<GuestFulfilment['location']>(null)
-  const fee = kind === 'delivery' ? (shop?.zones.find((z) => z.name === zone)?.feeFils ?? 0) : 0
+  const area = kind === 'delivery' ? shop?.zones.find((z) => z.name === zone) : undefined
+  const fee = area?.feeFils ?? 0
+  const leadMinutes = (shop?.leadMinutes ?? 0) + (area?.extraMinutes ?? 0)
   return {
     kind,
+    leadMinutes,
     setKind,
     zone,
     setZone,
@@ -107,6 +110,18 @@ export function Cart({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<unknown>(null)
   const fulfilment = useFulfilment(shop)
+  const [code, setCode] = useState('')
+  // What the server says the code is worth. Typing something else asks again.
+  const [offer, setOffer] = useState<{ code: string; percentBp: number; minOrderFils: number } | null>(null)
+  const applyCode = async () => {
+    setError(null)
+    setOffer(null)
+    try {
+      setOffer({ code: code.trim(), ...(await api.checkOffer(code.trim())) })
+    } catch (e) {
+      setError(e)
+    }
+  }
   // The same key for the same order, so that a second tap on a slow connection orders nothing twice.
   const key = useRef({ body: '', key: '' })
   // What the server compares with, so that a changed price is shown before it is sent.
@@ -130,6 +145,7 @@ export function Cart({
       ...(note.trim() ? { note: note.trim() } : {}),
       ...(name.trim() && !shop ? { name: name.trim() } : {}),
       ...(way ? { fulfilment: way } : {}),
+      ...(shop && code.trim() ? { offerCode: code.trim() } : {}),
       expectedFils: goods,
     }
     const text = JSON.stringify(body)
@@ -291,13 +307,13 @@ export function Cart({
               {x.t('way.when')}
               <input
                 type="datetime-local"
-                min={localNow(shop.leadMinutes)}
+                min={localNow(fulfilment.leadMinutes)}
                 value={fulfilment.later}
                 onChange={(e) => fulfilment.setLater(e.target.value)}
                 className="min-h-12 rounded-control border border-line bg-surface px-2 text-base"
               />
               <span className="font-normal text-ink-soft">
-                {x.t('way.when_hint', { count: shop.leadMinutes })}
+                {x.t('way.when_hint', { count: fulfilment.leadMinutes })}
               </span>
             </label>
           </>
@@ -308,6 +324,24 @@ export function Cart({
             onChange={setName}
             maxLength={30}
           />
+        )}
+        {shop && (
+          <div className="grid gap-1">
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <Field label={x.t('offer.code')} ltr value={code} onChange={setCode} maxLength={20} />
+              </div>
+              <Button look="secondary" disabled={code.trim().length < 4} onClick={applyCode}>
+                {x.t('offer.apply')}
+              </Button>
+            </div>
+            {offer && offer.code === code.trim() && (
+              <p role="status" className="text-sm font-medium">
+                {x.t('offer.off', { percent: offer.percentBp / 100 })}
+                {offer.minOrderFils > 0 && ` ${x.t('offer.min', { amount: x.money(offer.minOrderFils) })}`}
+              </p>
+            )}
+          </div>
         )}
         {payFirst && <p className="font-medium">{x.t('pay_first.note')}</p>}
         {kiosk && (

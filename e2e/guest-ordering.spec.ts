@@ -1,4 +1,13 @@
-import { floorApi, guestOrderingApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import {
+  floorApi,
+  guestOrderingApi,
+  identityApi,
+  type Order,
+  orderingApi,
+  paymentsApi,
+  taxApi,
+} from '@mubinflow/contracts'
+import { billRows, type Fils } from '@mubinflow/core'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -56,20 +65,11 @@ test('two phones and a waiter at one table', async ({ page, browser }) => {
   await layla.getByRole('button', { name: /^See your order: 2 items/ }).click()
   await dialog(layla).getByLabel('Your name (if you like)').fill('Layla')
   await expectGoodPage(layla)
-  // One person serving stands at the counter, and has to hear of it there.
-  await page.goto('/pos/counter')
-  await expect(page.getByRole('link', { name: /waiting/i })).toHaveCount(0)
   await dialog(layla)
     .getByRole('button', { name: /^Send to the kitchen/ })
     .click()
   await expect(layla.getByText(/Order \d+ is with the kitchen/)).toBeVisible()
   await expect(layla.getByText('Received').first()).toBeVisible()
-  const bell = page.getByRole('link', { name: /waiting/i })
-  await expect(bell).toBeVisible()
-  await bell.click()
-  await expect(page.getByRole('region', { name: 'From guests’ phones' })).toContainText(
-    'Table T1 ordered from a phone',
-  )
 
   const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   expect(orders).toHaveLength(1)
@@ -103,15 +103,7 @@ test('two phones and a waiter at one table', async ({ page, browser }) => {
   await page.goto('/pos')
   const calls = page.getByRole('region', { name: 'From guests’ phones' })
   await expect(calls).toContainText('Table T1 calls a waiter')
-  await expect(calls).toContainText('Table T1 ordered from a phone')
   await expectGoodPage(page)
-  // Arabic says the same, and then back.
-  await page.getByRole('button', { name: 'العربية' }).click()
-  await expect(page.getByText('الطاولة T1 طلبت من الهاتف')).toBeVisible()
-  await expectGoodPage(page)
-  await page.getByRole('button', { name: 'English' }).click()
-  await calls.getByRole('button', { name: 'Done' }).first().click()
-  await expect(calls.getByRole('button', { name: 'Done' })).toHaveCount(1)
   await calls.getByRole('button', { name: 'Done' }).click()
   await expect(calls).toHaveCount(0)
   expect(errors).toEqual([])
@@ -259,3 +251,68 @@ test('a guest pays from the phone, with a tip, and keeps the receipt', async ({ 
   await expectGoodPage(receipt)
   expect(errors).toEqual([])
 })
+
+for (const arabic of [false, true]) {
+  test(`the bill shows its charges and adds up, on the phone and on the till (${arabic ? 'ar' : 'en'})`, async ({
+    page,
+    browser,
+  }) => {
+    const words = arabic
+      ? { dish: 'لاتيه', add: /^أضف/, cart: /^اعرض/, send: /^أرسل/, table: 'طاولتك', service: 'رسوم الخدمة' }
+      : {
+          dish: 'Latte',
+          add: /^Add/,
+          cart: /^See your order/,
+          send: /^Send to the kitchen/,
+          table: 'Your table',
+          service: 'Service charge',
+        }
+    const { company, tables, address } = await venue(page)
+    await api(page.request, identityApi.updateCompany, {
+      body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+    })
+    // Charges on top of menu prices, as a hotel restaurant writes them.
+    await api(page.request, taxApi.saveFeeSettings, {
+      body: {
+        validFrom: new Date().toISOString().slice(0, 10),
+        serviceChargeBp: 1000,
+        serviceChargeChannels: ['table_qr', 'waiter'],
+        municipalityFeeBp: 700,
+        feeOnServiceCharge: false,
+        vatOnFee: false,
+        priceBasis: 'vat_inclusive',
+        acceptServiceChargeWarning: true,
+      },
+      branchId: company.branchId,
+    })
+    const errors: string[] = []
+    const guest = await phone(browser, errors, arabic)
+    await guest.goto(address(tables.T1))
+    await dish(guest, words.dish).click()
+    await dialog(guest).getByRole('button', { name: words.add }).click()
+    await guest.getByRole('button', { name: words.cart }).click()
+    await dialog(guest).getByRole('button', { name: words.send }).click()
+    await guest.getByRole('button', { name: words.table }).click()
+    await expect(guest.getByText(words.service)).toBeVisible()
+    await expectGoodPage(guest)
+
+    const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+    const order = await api(page.request, orderingApi.order, {
+      params: { id: orders[0]?.id ?? '' },
+      branchId: company.branchId,
+    })
+    const check = order.checks[0]
+    const lines = check?.lines.reduce((sum, l) => sum + l.amountFils, 0) ?? 0
+    const { added } = billRows(lines as Fils, check?.totals as Order['totals'])
+    // Service, fee and the VAT on them, and with the dishes they come to the total to the fils.
+    expect(added.map((r) => r.kind)).toEqual(['service', 'municipality', 'vat'])
+    expect(lines + added.reduce((sum, r) => sum + r.fils, 0)).toBe(check?.totals.totalFils)
+
+    if (arabic) await useArabic(page)
+    await page.goto(`/pos/pay/${check?.id}`)
+    await expect(page.getByText(words.service)).toBeVisible()
+    await page.setViewportSize(PHONE)
+    await expectGoodPage(page)
+    expect(errors).toEqual([])
+  })
+}

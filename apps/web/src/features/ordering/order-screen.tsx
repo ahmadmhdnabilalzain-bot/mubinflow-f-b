@@ -1,6 +1,7 @@
 import {
   type Allergen,
   devicesApi,
+  guestsApi,
   type Order,
   type OrderLine,
   orderingApi,
@@ -8,12 +9,15 @@ import {
   type SellableMenu,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { Ellipsis, ReceiptText, Send, TriangleAlert } from 'lucide-react'
+import { Ellipsis, ReceiptText, Send, TriangleAlert, UserPlus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useHasFeature } from '@/entities/account'
 import { useDueText, useFoodWords } from '@/entities/order'
+import { useSession } from '@/entities/session'
 import { useCustomerDisplay } from '@/features/devices/customer-display'
 import { useScanner } from '@/features/devices/use-scanner'
+import { PackDialog } from '@/features/ordering/pack-dialog.tsx'
 import { ApiError, call, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -34,9 +38,11 @@ import {
 } from './basket.ts'
 import { BillDialog } from './bill-dialog.tsx'
 import { Chip } from './choice-chip.tsx'
+import { FindGuest } from './find-guest.tsx'
 import { ageAsked, useIdQuestion } from './id-question.tsx'
 import { ItemSheet } from './item-sheet.tsx'
 import { MenuPane } from './menu-pane.tsx'
+import { useOrderAction } from './order-action.ts'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
@@ -171,6 +177,17 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const refreshes = [orderingApi.order, orderingApi.board]
   const add = useAction(orderingApi.addLines, { refreshes, onDone: sent })
   const send = useAction(orderingApi.send, { refreshes, onDone: sent })
+  // Kept on the order without going to the kitchen, so that any screen can send it.
+  const park = useAction(orderingApi.addLines, {
+    refreshes,
+    onDone: () => {
+      basket.clear()
+      nothingHeld()
+      setLast(null)
+      toast('done', t('common:saved'))
+      if (order.tableIds.length > 0) navigate('/pos')
+    },
+  })
   // The same basket sent twice, after a lost connection, is taken once.
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new key for each new content
   const requestKey = useMemo(() => newId(), [basket.lines, hold, rush])
@@ -219,12 +236,18 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         },
       },
     )
+  // Opening the order is seeing what the guest ordered: the bells stop.
+  const { mutate: markSeen } = useAction(orderingApi.guestSeen, { refreshes: [orderingApi.board] })
+  useEffect(() => {
+    if (order.guestNewsAt) markSeen({ params: { id: order.id } })
+  }, [order.id, order.guestNewsAt, markSeen])
   const carHere = useAction(orderingApi.updateOrder, { refreshes })
   const fire = useAction(orderingApi.fire, {
     refreshes,
     onDone: () => toast('done', t('ticket.fired')),
   })
   const serve = useAction(orderingApi.serve, { refreshes })
+  const [packing, setPacking] = useState(false)
   const hurry = useAction(orderingApi.rush, { refreshes, onDone: () => toast('done', t('ticket.rushed')) })
 
   const counts = new Map<string, number>()
@@ -248,10 +271,31 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     ? `${order.tableNames.join(' + ')} · #${order.number}`
     : `#${order.number} · ${order.customerName ?? t(`channel.${order.channel}`)}`
 
+  const { can } = useSession()
+  const has = useHasFeature()
+  const mayAttach = open && !order.guest && can('guests.find') && has('guests')
+  const [finding, setFinding] = useState(false)
+  const attach = useAction(
+    orderingApi.attachGuest,
+    useOrderAction(() => setFinding(false)),
+  )
+  const attachCard = (number: string) => {
+    if (!mayAttach) return
+    void call(guestsApi.lookup, { query: { q: number } })
+      .then(([guest]) => {
+        if (!guest || String(guest.regularNumber) !== number) return toast('error', t('guest.card_unknown'))
+        attach.mutate({ params: { id: order.id }, body: { guestId: guest.id } })
+      })
+      .catch((e) => toast('error', errorText(e)))
+  }
+
   // A barcode from the scanner adds its item, with the weight when a scale label says it.
   const devices = useT('devices')
   useScanner((code) => {
     if (!open) return
+    // A guest's own card: their regular number behind "G-".
+    const card = /^G-(\d{4,10})$/.exec(code)?.[1]
+    if (card) return attachCard(card)
     void call(devicesApi.scanned, { params: { code } })
       .then(({ menuItemId, grams }) => {
         const item = items.get(menuItemId)
@@ -313,6 +357,17 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   return (
     <div className="flex h-full flex-col">
       <PosHeader title={title} compact>
+        {mayAttach && (
+          <Button
+            size="lg"
+            variant="secondary"
+            aria-label={t('guest.add')}
+            onClick={() => setFinding(true)}
+            icon={<UserPlus className="size-5" aria-hidden />}
+          >
+            <span className="hidden sm:inline">{t('guest.add')}</span>
+          </Button>
+        )}
         <Button
           size="lg"
           variant="secondary"
@@ -333,6 +388,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         </Button>
       </PosHeader>
       <OrderSpendMeter orderId={order.id} />
+      {finding && mayAttach && (
+        <Dialog open size="sm" onClose={() => setFinding(false)} title={t('guest.add')}>
+          <FindGuest order={order} onDone={() => setFinding(false)} />
+        </Dialog>
+      )}
 
       {allergies.length > 0 && (
         <p className="flex items-center gap-2 bg-danger-soft px-4 py-2 font-semibold text-danger">
@@ -373,6 +433,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
             </Button>
           )}
         </div>
+      )}
+      {order.depositFils > 0 && (
+        <p className="border-b border-line px-4 py-1 font-semibold">
+          {t('deposit.held', { amount: format.money(order.depositFils) })}
+        </p>
       )}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
@@ -499,6 +564,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         </aside>
       </div>
 
+      {packing && <PackDialog orderId={order.id} onClose={() => setPacking(false)} />}
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
         {refusal?.lines === basket.lines && (
           <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
@@ -518,7 +584,13 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
                   onClick={() =>
                     serve.mutate(
                       { params: { id: order.id } },
-                      { onError: (e) => toast('error', errorText(e)) },
+                      // A bag that was not checked yet is checked now, then handed over.
+                      {
+                        onError: (e) =>
+                          e instanceof ApiError && e.code === 'pack_check'
+                            ? setPacking(true)
+                            : toast('error', errorText(e)),
+                      },
                     )
                   }
                 >
@@ -587,6 +659,23 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
                 <Chip on={rush} tone="danger" onClick={() => setRush(!rush)}>
                   {t('ticket.rush')}
                 </Chip>
+              )}
+              {basket.lines.length > 0 && (
+                <Button
+                  size="lg"
+                  variant="quiet"
+                  busy={park.isPending}
+                  onClick={() =>
+                    park.mutate(
+                      { params: { id: order.id }, body: { lines: basket.lines.map(toRequest), send: false } },
+                      {
+                        onError: (e) => setRefusal({ text: refusalText(e), lines: basket.lines }),
+                      },
+                    )
+                  }
+                >
+                  {t('ticket.save_unsent')}
+                </Button>
               )}
               <Button
                 size="lg"

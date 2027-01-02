@@ -329,3 +329,127 @@ test('cash at the counter prints the receipt and opens the drawer', async ({ pag
   await bridge.stop()
   printer.close()
 })
+
+test('a spare till carries on from one that broke, in under a minute', async ({ page, browser, baseURL }) => {
+  const { company } = await venue(page)
+  const dead = await tillScreen(page, browser, company.branchId)
+  const [front] = await api(page.request, identityApi.listDevices, { branchId: company.branchId })
+  const printer = await fakePrinter()
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Back office PC', kind: 'bridge' },
+    branchId: company.branchId,
+  })
+  // The receipt printer and its drawer belong to the front till alone.
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: {
+      kind: 'printer',
+      name: 'Counter printer',
+      connection: 'network',
+      address: printer.address,
+      drawer: true,
+      routes: [{ use: 'receipt', tillIds: [front?.id ?? ''] }],
+    },
+  })
+  const bridge = await bridgeFor(baseURL ?? '', pairingCode)
+  await api(dead.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+
+  // A table's order and a sale at the counter, neither sent, when the till dies.
+  await dead.goto('/pos')
+  await item(dead, 'T2').click()
+  await item(dead, 'Latte').click()
+  await expect(send(dead)).toBeEnabled()
+  await dead.goto('/pos/counter')
+  const noted = dead.waitForResponse((r) => r.url().endsWith('/api/ordering/unsent/counter'))
+  await item(dead, 'Latte').click()
+  await noted
+  await dead.context().close()
+
+  // From here the clock runs: a tablet out of the drawer, connected with a code, signed in and selling.
+  const started = Date.now()
+  const spareCode = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Spare till', kind: 'till' },
+    branchId: company.branchId,
+  })
+  const context = await browser.newContext({ viewport: { width: 1024, height: 768 } })
+  const spare = await context.newPage()
+  await spare.goto('/device')
+  await spare.getByLabel('Pairing code').fill(spareCode.pairingCode)
+  await spare.getByRole('button', { name: 'Connect' }).click()
+  await spare.getByRole('button', { name: 'Sara' }).click()
+  await spare.keyboard.type('2468')
+  await spare.keyboard.press('Enter')
+  await expect(spare).toHaveURL(/\/pos\/till$/)
+  await spare.getByRole('link', { name: 'Take over a broken till' }).click()
+  const old = spare.getByRole('listitem', { name: 'Front till' })
+  await expect(old).toContainText('2 items not sent (orders: 2)')
+  await expect(old).toContainText('Comes with: Counter printer')
+  await expectGoodPage(spare)
+  await old.getByRole('button', { name: 'Take over' }).click()
+  await spare.getByRole('dialog').getByRole('button', { name: 'Take over' }).click()
+  await expect(spare.getByRole('status').filter({ hasText: 'taken over from Front till' })).toContainText(
+    'Now on this till: Counter printer',
+  )
+  await spare.getByRole('link', { name: 'Open the counter sale' }).click()
+  await expect(spare.getByRole('region', { name: 'This sale' })).toContainText('Latte')
+  await spare.getByRole('button', { name: 'Take payment', exact: true }).click()
+  await spare.getByRole('button', { name: '50.00', exact: true }).click()
+  await expect(spare.getByRole('heading', { name: 'Paid' })).toBeVisible()
+  // The drawer of the dead till opens for the spare one, and its printer takes the receipt.
+  await expect.poll(() => printer.pages.filter((p) => readPage(p).drawer).length).toBe(1)
+  expect(Date.now() - started).toBeLessThan(60_000)
+  test
+    .info()
+    .annotations.push({ type: 'spare till selling after', description: `${Date.now() - started} ms` })
+
+  await spare.goto('/pos')
+  await item(spare, 'T2').click()
+  await send(spare).click()
+  await expect(item(spare, 'T2')).toContainText('Ordered')
+
+  await useArabic(spare)
+  await spare.goto('/pos/take-over')
+  await expect(spare.getByRole('heading', { name: 'استلام جهاز متعطل' })).toBeVisible()
+  await expectGoodPage(spare)
+  await context.close()
+  await bridge.stop()
+  printer.close()
+})
+
+test('a guest takes a buzzer at the counter and it is rung when the order is ready', async ({ page }) => {
+  const { company } = await venue(page)
+  await api(page.request, devicesApi.addPeripheral, {
+    branchId: company.branchId,
+    body: { kind: 'pager', name: 'Buzzers', connection: 'test' },
+  })
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Till 1', floatFils: 20_000 },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos/counter')
+  await item(page, 'Latte').click()
+  await page.getByLabel('Buzzer number').fill('12')
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Take payment', exact: true }).click()
+  await page.getByRole('button', { name: '50.00', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
+
+  // The bar marks the drink ready, and the transmitter is told which buzzer.
+  await page.goto('/pos/kitchen')
+  await page.getByRole('button', { name: 'Start', exact: true }).click()
+  await page.getByRole('button', { name: 'Ready', exact: true }).click()
+  await expect
+    .poll(async () =>
+      (
+        await api(page.request, devicesApi.jobs, { query: { show: 'recent' }, branchId: company.branchId })
+      ).map((j) => j.title),
+    )
+    .toContain('Buzzers 12')
+  await useArabic(page)
+  await page.goto('/pos/counter')
+  await expect(page.getByLabel('رقم جهاز التنبيه')).toBeVisible()
+  await expectGoodPage(page)
+})

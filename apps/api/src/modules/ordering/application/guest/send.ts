@@ -15,6 +15,8 @@ import { onlinePaymentsOn } from '../../../payments/index.ts'
 import { LIMITS, nextFreeTime, ordersByPhone, pace, timeProblem, within } from '../../domain/guest.ts'
 import { mapService } from '../../infrastructure/maps.ts'
 import { placeGuestOrder } from '../guest-orders.ts'
+import { redeemOffer } from '../offers.ts'
+import { kitchenFull } from '../pace.ts'
 import { assertInCharge, ensureRestCheck, lockOpenOrder } from '../state.ts'
 import { CHANNEL_OF, menuFor } from './menu.ts'
 import { shopSettings } from './shop.ts'
@@ -23,6 +25,7 @@ import {
   assertNotOver,
   blockedBy,
   guestSettings,
+  isPaused,
   lockVisit,
   modeOf,
   type Standing,
@@ -147,7 +150,9 @@ async function readShopOrder(ctx: Ctx, visit: Visit, fulfilment: Send['fulfilmen
   if (!shop[kind]) throw conflict('shop_closed', 'This is not offered')
   const phone = normalisePhone(fulfilment.phone)
   if (!phone) throw invalid('phone_invalid', 'This is not a phone number')
-  const { leadMinutes, perQuarter } = pace(shop, shop.busy)
+  const { leadMinutes: usual, perQuarter } = pace(shop, shop.busy || (await kitchenFull(ctx)))
+  const further = kind === 'delivery' ? shop.zones.find((z) => z.name === fulfilment.zone)?.extraMinutes : 0
+  const leadMinutes = usual + (further ?? 0)
   const problem = timeProblem({ ...shop, leadMinutes }, at, ctx.now)
   if (problem) throw conflict(problem, 'Choose another time')
   if (perQuarter !== null) await checkRoom(ctx, at, leadMinutes, perQuarter)
@@ -240,6 +245,9 @@ export async function sendGuestOrder(
   const at: Standing = await standing(ctx, visit)
   assertNotOver(at)
   if (!ordersByPhone(await modeOf(ctx, data))) throw conflict('look_only', 'Please order with our staff')
+  // Paying and calling staff go on; only new food is stopped.
+  if (await isPaused(ctx, data.place))
+    throw conflict('ordering_paused', 'Please order with our staff for now')
   const blocked = await blockedBy(ctx, visit, at)
   if (blocked === 'staff_opens') throw conflict('table_not_open', 'Ask our staff to open your table')
   if (blocked === 'daily_code') throw conflict('table_code_needed', 'Enter the code on your table')
@@ -301,6 +309,16 @@ export async function sendGuestOrder(
       throw conflict('above_maximum', 'Please call us for an order of this size')
     }
     if (shop.fee && shop.fee.fils > 0) await addFee(ctx, placed.orderId, shop.fee)
+  }
+  if (input.offerCode) {
+    if (!shop) throw invalid('offer_unknown', 'Codes are for online orders')
+    await redeemOffer(ctx, {
+      code: input.offerCode,
+      phone: shop.phone,
+      orderId: placed.orderId,
+      lineIds: placed.lineIds,
+      goodsFils: goods,
+    })
   }
 
   await ctx.tx

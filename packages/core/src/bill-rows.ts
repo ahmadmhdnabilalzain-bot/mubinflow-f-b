@@ -1,6 +1,7 @@
 import type { Fils } from './money.ts'
 
-export interface BillSums {
+/** The figures a bill's total is made of, as tax works them out. */
+export interface BillFigures {
   discountFils: Fils
   serviceChargeFils: Fils
   municipalityFeeFils: Fils
@@ -9,28 +10,48 @@ export interface BillSums {
 }
 
 export interface BillRow {
-  key: 'discount' | 'service' | 'municipality' | 'vat'
+  kind: 'service' | 'municipality' | 'vat' | 'rounding'
   fils: Fils
 }
 
+/** A charge that may be part of the prices. */
+export interface Charge {
+  kind: 'service' | 'municipality'
+  fils: Fils
+}
+
+export interface BillRows {
+  /** What stands between the sum of the lines and the total. The lines and these always add up to it. */
+  added: BillRow[]
+  /** Charges that are already inside the prices on the lines. */
+  included: Charge[]
+  /** Already taken off the lines. */
+  discountFils: Fils
+}
+
 /**
- * The rows between the prices on a bill and its total. A reader adds the prices and then `added`, and comes to
- * the total (before cash rounding, which has its own row). `included` is only told: the prices carry it already.
- *
- * `linesFils` is the sum of the prices shown, which are after discounts.
+ * How a guest gets from the prices on the lines to the total. Menu prices may already hold service charge, fee and VAT,
+ * or some of them may be added on top: what is added is told from what the lines come to, not from a setting.
  */
-export function billRows(sums: BillSums, linesFils: Fils): { added: BillRow[]; included: BillRow[] } {
-  const extra = sums.totalFils - sums.roundingFils - linesFils
-  const charges: BillRow[] = [
-    { key: 'service', fils: sums.serviceChargeFils },
-    { key: 'municipality', fils: sums.municipalityFeeFils },
+export function billRows(linesFils: Fils, totals: BillFigures): BillRows {
+  const onTop = totals.totalFils - totals.roundingFils - linesFils
+  const both: Charge[] = [
+    { kind: 'service', fils: totals.serviceChargeFils },
+    { kind: 'municipality', fils: totals.municipalityFeeFils },
   ]
-  const onTop = extra > 0
-  // VAT on what is added has no figure of its own in the totals: it is whatever the charges do not explain.
-  const vat = extra - sums.serviceChargeFils - sums.municipalityFeeFils
-  const shown = (rows: BillRow[]) => rows.filter((r) => r.fils !== 0)
+  const charges = both.filter((row) => row.fils !== 0)
+  const added: BillRow[] =
+    onTop === 0
+      ? []
+      : [
+          ...charges,
+          // VAT on the charges, and on the dishes where prices are without it.
+          { kind: 'vat', fils: onTop - charges.reduce((sum, row) => sum + row.fils, 0) },
+        ]
+  if (totals.roundingFils !== 0) added.push({ kind: 'rounding', fils: totals.roundingFils })
   return {
-    added: onTop ? shown([...charges, { key: 'vat', fils: vat }]) : [],
-    included: shown([{ key: 'discount', fils: sums.discountFils }, ...(onTop ? [] : charges)]),
+    added: added.filter((row) => row.fils !== 0),
+    included: onTop === 0 ? charges : [],
+    discountFils: totals.discountFils,
   }
 }

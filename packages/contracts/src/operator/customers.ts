@@ -90,6 +90,7 @@ export const CustomerDetail = CustomerSummary.extend({
   trn: z.string().nullable(),
   ownerName: z.string().nullable(),
   ownerEmail: z.string().nullable(),
+  ownerPhone: z.string().nullable(),
   venues: z.array(CustomerBranch),
   subscription: Subscription,
   charges: z.array(Charge),

@@ -7,9 +7,11 @@ import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { returnShare } from '../domain/stock.ts'
 import { loadBook } from './book.ts'
+import { noteConsigned } from './consigned.ts'
 import { type Move, post } from './movements.ts'
 import { alertDearBill } from './price-check.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
+import { bookInUse } from './substitutes.ts'
 
 /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
 const partOf = (line: { part?: number | undefined }) => line.part ?? 0
@@ -37,7 +39,7 @@ export async function onLinesSent(ctx: Ctx, event: EventPayload<'ordering.lines_
   )
   const fresh = event.lines.filter((l) => !done.has(keyOf(l)))
   if (fresh.length === 0) return
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   const byWeight = new Set(
     book.recipes.size === 0
       ? []
@@ -242,6 +244,13 @@ export async function onGoodsReceived(
     })
   }
   await post(ctx, moves, event.receivedOn)
+  await noteConsigned(
+    ctx,
+    event.receiptId,
+    event.lines.flatMap((l, i) =>
+      l.consigned ? [{ ingredientId: l.ingredientId, qty: l.qty, lineKey: String(i) }] : [],
+    ),
+  )
 }
 
 export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bill_posted'>): Promise<void> {
@@ -251,7 +260,10 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
           {
             i,
             ingredientId: l.ingredientId,
-            qty: l.qty,
+            // What came free with it lowers what each unit cost.
+            qty: l.qty + (l.freeQty ?? 0),
+            billedQty: l.qty,
+            consigned: l.consigned ?? false,
             costFils: l.costFils ?? l.netFils,
             receiptId: l.receiptId ?? null,
           },
@@ -282,6 +294,14 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
       supplierName: event.supplierName,
     })
   }
+  // Goods of theirs that are now paid for are ours.
+  await noteConsigned(
+    ctx,
+    event.billId,
+    lines.flatMap((l) =>
+      l.consigned ? [{ ingredientId: l.ingredientId, qty: -l.billedQty, lineKey: String(l.i) }] : [],
+    ),
+  )
   await alertPriceRises(ctx, before, event.billId)
   await alertDearBill(
     ctx,
@@ -501,4 +521,30 @@ export async function alertExpiring(ctx: Ctx): Promise<void> {
       dedupeKey: `stock.expiring:${row.id}`,
     })
   }
+}
+
+/** Goods that were never ours went back: they leave the shelf and change no money. */
+export async function onConsignmentReturned(
+  ctx: Ctx,
+  event: EventPayload<'purchasing.consignment_returned'>,
+): Promise<void> {
+  await ctx.lock(`stock.receipt:${event.returnId}`)
+  if (await alreadyPosted(ctx, event.returnId, 'return')) return
+  await post(
+    ctx,
+    event.lines.map((l, i) => ({
+      ingredientId: l.ingredientId,
+      qty: -l.qty,
+      kind: 'return' as const,
+      sourceId: event.returnId,
+      lineKey: String(i),
+      valueMicro: 0,
+    })),
+    event.day,
+  )
+  await noteConsigned(
+    ctx,
+    event.returnId,
+    event.lines.map((l, i) => ({ ingredientId: l.ingredientId, qty: -l.qty, lineKey: String(i) })),
+  )
 }

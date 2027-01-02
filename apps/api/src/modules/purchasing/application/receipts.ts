@@ -17,7 +17,8 @@ type Input = z.output<typeof ReceiptInput>
 export async function receive(
   ctx: Ctx,
   input: Input,
-  options: { checkTemperature: boolean } = { checkTemperature: true },
+  /** came: the day the goods arrived, when that is not today. */
+  options: { checkTemperature: boolean; came?: string } = { checkTemperature: true },
 ) {
   const supplier = await getSupplier(ctx, input.supplierId)
   /** The ingredient of each line of the order. */
@@ -51,7 +52,7 @@ export async function receive(
         name: ingredient.name,
       })
     }
-    if (line.packs === 0 && line.refusedPacks === 0)
+    if (line.packs === 0 && line.freePacks === 0 && line.refusedPacks === 0)
       throw invalid('nothing_received', `${ingredient.name}: enter how much arrived`, {
         name: ingredient.name,
       })
@@ -77,7 +78,7 @@ export async function receive(
     return {
       ...line,
       ingredient,
-      qty: qtyOf(line.packQty, line.packs),
+      qty: qtyOf(line.packQty, line.packs + line.freePacks),
       valueFils: priceOfPacks(line.priceFils, line.packs),
     }
   })
@@ -92,7 +93,8 @@ export async function receive(
     if (line.packs === 0 || line.batchCode || line.expiresOn || !needsBatch(line.ingredient)) continue
     line.batchCode = ownBatchCode(number, i)
   }
-  const valueFils = lines.reduce((s, l) => s + l.valueFils, 0)
+  // Goods on consignment are owed only once used, so the delivery is worth nothing in the books.
+  const valueFils = lines.reduce((s, l) => s + (l.consigned ? 0 : l.valueFils), 0)
   await ctx.tx
     .insertInto('purchasing.receipt')
     .values({
@@ -106,7 +108,7 @@ export async function receive(
       reference: input.reference ?? null,
       photoFileId: input.photoFileId ?? null,
       note: input.note ?? null,
-      receivedOn: day,
+      receivedOn: options.came ?? day,
       valueFils,
       receivedByName: ctx.actor.name,
     })
@@ -133,6 +135,8 @@ export async function receive(
         temperatureTenthC: l.temperatureTenthC ?? null,
         refusedPacks: l.refusedPacks,
         refuseReason: l.refuseReason ?? null,
+        freePacks: l.freePacks,
+        consigned: l.consigned,
         position,
       })),
     )
@@ -154,7 +158,7 @@ export async function receive(
       supplierId: input.supplierId,
       supplierName: supplier.name,
       supplierNameAr: supplier.nameAr,
-      receivedOn: day,
+      receivedOn: options.came ?? day,
       valueFils,
       lines: accepted.map((l) => ({
         ingredientId: l.ingredientId,
@@ -165,6 +169,7 @@ export async function receive(
         expiresOn: l.expiresOn ?? null,
         temperatureTenthC: l.temperatureTenthC ?? null,
         valueFils: l.valueFils,
+        ...(l.consigned ? { consigned: true } : {}),
         ingredientName: l.ingredient.name,
         ingredientNameAr: l.ingredient.nameAr,
         baseUnit: l.ingredient.baseUnit,
@@ -223,7 +228,8 @@ export async function listReceipts(ctx: Ctx): Promise<Receipt[]> {
     const own = linesOf.get(r.id) ?? []
     return {
       ...r,
-      billed: own.filter((l) => l.packs > 0).every((l) => l.billLineId !== null),
+      // Consigned goods are billed as they are used, not with their delivery.
+      billed: own.filter((l) => l.packs > 0 && !l.consigned).every((l) => l.billLineId !== null),
       lines: own.map(({ orderedId, orderedName, orderedNameAr, ...l }) => {
         const other = orderedId !== null && orderedId !== l.ingredientId
         return { ...l, insteadOf: other ? orderedName : null, insteadOfAr: other ? orderedNameAr : null }

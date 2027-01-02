@@ -414,6 +414,126 @@ test('something is asked for, ordered, and shown as ordered', async ({ page }) =
   await expect(page.getByText('Ordered: 1')).toBeVisible()
 })
 
+test('goods left on consignment are billed once used, and a rebate shows what is owed', async ({ page }) => {
+  test.setTimeout(90_000)
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: 'Delivery without an order' }).click()
+  await page.getByLabel('Supplier').selectOption(supplierId)
+  await page.getByLabel('Ingredient').selectOption(ingredientId)
+  await page.getByLabel('Packs accepted').fill('10')
+  await page.getByLabel('Price of one pack, without VAT').fill('18')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('On consignment: pay only for what is used').click()
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  await expect(page.getByText('On consignment', { exact: true })).toBeVisible()
+
+  await api(page.request, stockApi.recordUsage, {
+    branchId,
+    body: { kind: 'waste', ingredientId, qty: 3_000_000, reason: 'spoiled' },
+  })
+  await page.goto('/purchasing/consignment')
+  await expect(page.getByText(/Used, not billed: 3\skg/)).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Bill what was used' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Bill number').fill('C-1')
+  await expect(panel.getByLabel('Amount without VAT')).toHaveValue('54.00')
+  await panel.getByRole('button', { name: /Save bill/ }).click()
+  await expect(page.getByText(/Used, not billed: 0\s(k?g)/)).toBeVisible()
+
+  await page.goto('/purchasing/rebates')
+  await page.getByRole('button', { name: 'Add agreement' }).click()
+  await panel.getByLabel('Supplier').selectOption(supplierId)
+  await panel.getByLabel('Share given back (%)').fill('10')
+  await panel.getByLabel('From', { exact: true }).fill('2026-01-01')
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: /Emirates Poultry · 10%/ })).toBeVisible()
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: 'Record what came' }).click()
+  await panel.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('button', { name: 'Record what came' })).toHaveCount(0)
+})
+
+test('a supplier answers from their own page, and nothing changes until it is accepted', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000)
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  const line = { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 }
+  await api(page.request, purchasingApi.savePrice, { branchId, params: { id: supplierId }, body: line })
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: { supplierId, lines: [{ ...line, packs: 2_000 }] },
+  })
+
+  await page.goto('/purchasing/suppliers')
+  await page.getByText('Emirates Poultry').click()
+  const panel = page.getByRole('dialog')
+  await panel.getByRole('tab', { name: 'Their page' }).click()
+  await panel.getByRole('button', { name: 'Make a link' }).click()
+  const url = await panel.getByLabel('Link for this supplier').inputValue()
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const supplier = await context.newPage()
+  await supplier.goto(new URL(new URL(url).pathname, page.url()).href)
+  await expect(supplier.getByRole('heading', { name: 'Order 1' })).toBeVisible()
+  await expectGoodPage(supplier)
+  await supplier.getByRole('button', { name: 'We have this order' }).click()
+  await expect(supplier.getByText('The restaurant can see that you have it.')).toBeVisible()
+  await supplier.getByRole('button', { name: 'Propose a change' }).click()
+  await supplier.getByLabel('Chicken (Box 10 kg)').fill('1')
+  await supplier.getByRole('button', { name: 'Send to the restaurant' }).click()
+  await expect(supplier.getByText('Waiting', { exact: true })).toBeVisible()
+  await supplier.getByRole('tab', { name: 'Send a file' }).click()
+  await supplier.getByLabel('What are you sending?').selectOption('bill')
+  await supplier.getByLabel('Your document number').fill('EP-9')
+  await supplier.getByLabel('Photo or PDF').setInputFiles({
+    name: 'bill.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from('%PDF-1.4 bill'),
+  })
+  await supplier.getByRole('button', { name: 'Send file' }).click()
+  await expect(supplier.getByText('Sent. Thank you.')).toBeVisible()
+  await expectGoodPage(supplier)
+
+  await page.goto('/purchasing/from-suppliers')
+  await expect(page.getByText('Chicken, Box 10 kg: 2 becomes 1')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open the file' })).toBeVisible()
+  await expectGoodPage(page)
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Change to an order' })
+    .getByRole('button', { name: 'Accept' })
+    .click()
+  await expect(page.getByText('Accepted', { exact: true })).toBeVisible()
+  await page.goto('/purchasing/orders')
+  await page.getByText('Emirates Poultry').first().click()
+  await expect(page.getByText('1 x Box 10 kg')).toBeVisible()
+
+  await supplier.reload()
+  await expect(supplier.getByText('1 x Box 10 kg')).toBeVisible()
+  await context.close()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -468,6 +588,9 @@ for (const lang of ['en', 'ar'] as const) {
       '/purchasing/prices',
       '/purchasing/tonight',
       '/purchasing/requests',
+      '/purchasing/consignment',
+      '/purchasing/rebates',
+      '/purchasing/from-suppliers',
     ]
     for (const size of [
       { width: 1366, height: 768 },

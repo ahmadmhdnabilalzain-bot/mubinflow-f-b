@@ -86,6 +86,8 @@ export interface Announcement {
   expiresAt: Date | null
   /** What to keep readable instead of the text, when the text is a secret. */
   hidden?: string
+  /** A value, such as a code, that the inbox and the database must not show. The rest of the text stays readable. */
+  conceal?: 'code'
 }
 
 /** Sends one of the system's texts to a guest, by whatever the branch has connected. */
@@ -101,6 +103,7 @@ export async function announce(ctx: Ctx, a: Announcement): Promise<string | null
     ...a.values,
   }
   const body = fillMessage(wording, values)
+  const hidden = a.conceal ? fillMessage(wording, { ...values, [a.conceal]: '••••' }) : a.hidden
   const channels = await connectedChannels(ctx)
   const threadId = await ensureThread(ctx, phone, { name: a.name, guestId: a.guestId })
   const template = text.whatsappTemplate
@@ -113,13 +116,13 @@ export async function announce(ctx: Ctx, a: Announcement): Promise<string | null
   return queueMessage(ctx, {
     threadId,
     // A code must arrive whether or not the guest ever wrote to us, which a text message does.
-    channel: channels.sms && (a.hidden || !channels.whatsapp) ? 'sms' : 'whatsapp',
+    channel: channels.sms && (hidden || !channels.whatsapp) ? 'sms' : 'whatsapp',
     kind: a.kind,
-    body: a.hidden ?? body,
-    ...(a.hidden ? { sealedBody: await ctx.seal(body) } : {}),
+    body: hidden ?? body,
+    ...(hidden ? { sealedBody: await ctx.seal(body) } : {}),
     dedupeKey: a.dedupeKey,
     expiresAt: a.expiresAt,
-    ...(template && !a.hidden ? { extra: { template } } : {}),
+    ...(template && !hidden ? { extra: { template } } : {}),
     ...(channels.whatsapp || channels.sms ? {} : { skipped: 'no_channel' }),
   })
 }
@@ -170,6 +173,37 @@ export async function sendSignInCode(
     hidden: '••••••',
     dedupeKey: `code:${input.phone}:${input.code}:${Math.floor(ctx.now.getTime() / (10 * MINUTE))}`,
     expiresAt: new Date(ctx.now.getTime() + 10 * MINUTE),
+  })
+}
+
+/** Whether a gift card's code can reach anybody's phone: a text message, with the text switched on. */
+export const canSendGiftCards = async (ctx: Ctx): Promise<boolean> =>
+  (await textOf(ctx, 'gift_card')).enabled && (await canSendCodes(ctx))
+
+/** A gift card bought for a friend: the code by message. Needs a ctx with a branch. */
+export async function sendGiftCard(
+  ctx: Ctx,
+  input: {
+    phone: string
+    name: string
+    from: string
+    amount: string
+    code: string
+    note: string
+    language: 'en' | 'ar'
+    key: string
+  },
+): Promise<void> {
+  await announce(ctx, {
+    kind: 'gift_card',
+    phone: input.phone,
+    name: input.name,
+    guestId: null,
+    language: input.language,
+    values: { from: input.from, amount: input.amount, code: input.code, note: input.note },
+    conceal: 'code',
+    dedupeKey: `gift_card:${input.key}`,
+    expiresAt: new Date(ctx.now.getTime() + 72 * 60 * MINUTE),
   })
 }
 

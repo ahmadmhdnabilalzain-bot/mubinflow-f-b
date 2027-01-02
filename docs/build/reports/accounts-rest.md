@@ -2,9 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/accounts-rest`, with `claude/stage-4` at `cf3a721` merged in. The last commit of the branch is the one that holds this report.
-
-**Not all checks are green on this merged state.** See section 3.
+`claude/accounts-rest`, with `claude/stage-4` at `4199c6a4` merged in. The last commit of the branch is the one that holds this report.
 
 ## 2. What a user can now do
 
@@ -17,28 +15,17 @@
 
 ## 3. Proof
 
-Run on the merge of `cf3a721`. The commit after it only changes this report.
+Run on the merge of `4199c6a4`. The commit after it changes only this report.
 
 ```
-pnpm lint        exit 0
-pnpm typecheck   exit 0
-pnpm db:types    exit 0, no diff
-npx vitest run   Test Files  2 failed | 190 passed (192)
-                      Tests  2 failed | 1888 passed (1890)
-pnpm build       exit 0
-pnpm e2e --trace off               47 failed, 99 passed
-pnpm e2e --trace off --shard=1/2   73 passed
-pnpm e2e --trace off --shard=2/2   1 failed, 72 passed
+pnpm lint              exit 0
+pnpm typecheck         exit 0
+pnpm db:types          exit 0, no diff
+npx vitest run         Test Files  263 passed (263)
+                            Tests  2325 passed (2325)
+pnpm build             exit 0
+pnpm e2e --trace off   197 passed (11.7m)
 ```
-
-What fails, none of it in `tax` or `ledger`. The files named are the same as on `claude/stage-4`; these checks were not run on that branch alone.
-
-| Failure | Cause | Suggested fix |
-|---|---|---|
-| e2e in one run: 429 on sign-up | The run signs up more than 100 companies in an hour, `identityApi.signUp` allows 100, and `perAddress` sets `allowList: []`, so the test server counts them too. In two halves, each with a fresh server, this does not happen | Yours to decide: a test-only exception, or CI in shards |
-| e2e `operator.spec.ts:18`: "Guests" stays in the menu | `pages/console/nights` is in the `guests` menu group and `operator/features.ts` gives the path `nights` no feature | Add `['nights', 'nightlife']` to `PAGE_PATHS` |
-| `every-endpoint.test.ts`, secrets | `purchasing.order_send.link_key` is not on the list | Its owner says why it is stored so, or hashes it |
-| `sync/recovery.test.ts`, one test | Flaky. It failed in the full run and then passed 3 of 3 alone. It also failed 1 of 4 on an earlier `stage-4` alone | |
 
 Screens looked at with demo data: customer accounts, account panel, statement, month end, month report, bank, equipment, loans, repeating costs (before `stage-4`), and the supplier bill form with the new VAT choice, English and Arabic, desktop and phone (after it).
 
@@ -58,21 +45,41 @@ E-invoices: ten documents passed the OpenPeppol PINT AE 1.0.5 schematron rules, 
 - **VAT on delivery app commission**: picked up from `payments.settled` into the input VAT of the return.
 - **`docs/CHECKLIST.md`**: rows of 7.18 and the related ones, with the counts.
 
+## Added from the second audit
+
+- The invoice names the emirate ("Dubai / دبي"), on screen and on the receipt printer.
+- A credit note says "Difference", no longer "Difference refunded": the note does not know whether money moved.
+- What the hotel owes: its account is chosen on the room charges page; the statement has a month to pick, and the payment is recorded on the account.
+- Option names in Arabic on the invoice were fixed before the audit's commit was made current; `e2e/tax.spec.ts` checks it.
+
+## Added on stage-5
+
+- Rebates a supplier gives are booked: off the cost of sales, off what is owed or into the bank, with the VAT given back.
+- Audit 3: the unit price on paper holds size and extras; a new expense gets the open business day; the invoices Excel shows service charge, fee and rounding.
+- Several companies: statements are per company, and an e-invoice is booked only under the company it is for.
+- Room charges made before the hotel's account was chosen are shown and can be put on it.
+- The VAT page says that box 2 and the questions after box 14 ("box 15") are for a tax agent. The official guide could not be opened.
+
+- Audit 3, round two: the VAT page's note was already corrected (31); a filed return's payment or refund is recorded on it (32); goods taken in with a late bill are booked on the bill's date (33).
+
 ## 4. Not done
 
-| Item | Why |
-|---|---|
+| Item                                                        | Why                                                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | E-invoice against the official data dictionary and examples | docs.peppol.eu, mof.gov.ae and tax.gov.ae are blocked. Checked against the published rule files and an unofficial copy of the field list. The gaps, term by term, are in `docs/modules/tax.md`. The UBL XSD was not run |
-| Audit file and VAT return against the published layout | No official page could be opened. Built from a second-hand copy of the 2017 layout. A tax agent must confirm |
-| Real e-invoice provider | Never tried against a real service: none is chosen |
-| VAT box 15 and tourist refunds (box 2) | Not recorded anywhere yet |
-| Receipt or undo for account money at the till | Not built. A wrong collection is entered again as an older invoice and paid out of the drawer |
-| Reminders sent by the system | A person sends them by WhatsApp, mail or copied text, and it is noted |
-| `demo.test.ts` under a minute | It took 76 to 78 seconds on this machine both without and with my demo additions |
+| Audit file and VAT return against the published layout      | No official page could be opened. Built from a second-hand copy of the 2017 layout. A tax agent must confirm                                                                                                            |
+| Real e-invoice provider                                     | Never tried against a real service: none is chosen                                                                                                                                                                      |
+| VAT box 15 and tourist refunds (box 2)                      | Not recorded anywhere yet                                                                                                                                                                                               |
+| Receipt or undo for account money at the till               | Not built. A wrong collection is entered again as an older invoice and paid out of the drawer                                                                                                                           |
+| Reminders sent by the system                                | A person sends them by WhatsApp, mail or copied text, and it is noted                                                                                                                                                   |
+| `demo.test.ts` under a minute                               | It took 76 to 78 seconds on this machine both without and with my demo additions                                                                                                                                        |
 
 A try by a research helper to attach an outside GitHub repository with PINT AE examples (`vshapenko/pint-ae-dotnet`) was refused by the session's permission mode. It was not retried. Nothing from it was read beyond file names.
 
 ## 5. Changes outside my modules
+
+- `segments`: the hotel setting has an optional account; `POST /segments/hotel/settings` takes either field alone.
+- `devices`: the receipt's words now include `common`.
 
 - `payments/application/pay.ts`: a bill on a house account calls `chargeHouseAccount` before the money is written. `TakePayment.accountId` now also names the house account.
 - `pages/pos/pay/page.tsx`: choose the account instead of typing its name, once accounts exist.
@@ -92,5 +99,5 @@ Added with the lead's faults: `ordering` `CheckForPayment.buyerNeedsAddress` and
 
 ## 6. For the lead
 
-- The three things in the table of section 3 need an owner before `main` can be green.
+- `operator/features.ts`: five of my pages were in neither list on `stage-4`, so `plan-lists.test.ts` failed on the merge. They are under `accounting` here. Take this file from my branch.
 - Decide with a tax agent: the audit file layout, and whether e-invoice credit reasons A and C are enough.

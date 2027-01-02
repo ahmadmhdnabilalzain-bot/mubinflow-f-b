@@ -28,6 +28,10 @@ States of a server: **waiting** (code not used yet), **copying**, **live** (in c
 - **A restored cloud takes its records back** (`restore` in `docs/INSTALL.md`, `recovery.test.ts`). The cloud sets `recover_id` on each venue; the pull answer carries it (an optional field, so older venues are refused with "update" rather than misled); the venue sends all its branch's server holds to `/sync/node/recover`, then copies again. A venue that the backup does not know connects again with a new code and says which branch it holds.
 - **A lost server** is replaced with "The computer is lost or broken". Invoices go on with a new prefix, because nobody knows which numbers the lost server still used. It may deliver sales from before for 30 days, but it gets no data and cannot change people or rights.
 
+## Moving a venue that ran on its own
+
+`cli.ts move-out` on its server, `move-in` on the cloud (`src/move.ts`, `application/move.ts`, `move.test.ts`; the steps are in `docs/INSTALL.md`). It is the first copy of a venue server, all branches and in the other direction: the same rows, stored by `applyChanges`, so totals and reports are worked out again on arrival. A table registered with sync `'none'` does not move: if a new one holds records rather than totals or sessions, it must be added to the file. The company's key travels inside the encrypted file and is sealed again with the cloud's secret.
+
 ## What a venue server may do
 
 It holds the Company's shared records, so whoever controls that computer can change them, people and roles included. It cannot

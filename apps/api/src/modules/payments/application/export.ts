@@ -43,3 +43,16 @@ export async function openDrawers(
   }
   return drawers
 }
+
+/** Money taken in this branch on some business days, for other software. */
+export const paymentsOfDays = (ctx: Ctx, from: string, to: string) =>
+  ctx.tx
+    .selectFrom('payments.payment')
+    .select(['id', 'businessDay', 'takenAt', 'method', 'purpose', 'amountFils', 'tipFils', 'orderId'])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', from)
+    .where('businessDay', '<=', to)
+    .orderBy('takenAt')
+    .orderBy('id')
+    .limit(5000)
+    .execute()

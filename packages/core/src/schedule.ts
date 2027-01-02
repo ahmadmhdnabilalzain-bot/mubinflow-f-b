@@ -10,6 +10,14 @@ export interface Schedule {
   endsOn?: string | null | undefined
 }
 
+/** When what is on now ends: today or, for a window past midnight, tomorrow. Null when it has no end time. */
+export function endsAt(schedule: Schedule | null | undefined, at: Date): Date | null {
+  if (!schedule?.to || !isOn(schedule, at)) return null
+  const on = (day: string) => new Date(`${day}T${schedule.to}:00+04:00`)
+  const today = on(localDate(at))
+  return today > at ? today : on(addDays(localDate(at), 1))
+}
+
 /** Is it on at this moment? A window past midnight belongs to the day it started. */
 export function isOn(schedule: Schedule | null | undefined, at: Date): boolean {
   if (!schedule) return true

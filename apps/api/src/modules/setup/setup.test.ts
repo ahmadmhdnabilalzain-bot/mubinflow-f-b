@@ -354,10 +354,10 @@ describe('imports', () => {
     ])
   })
 
-  it('refuses a name or a PIN that somebody else in the guide or the file has', async () => {
+  it('refuses a name or a PIN that somebody else has, in the guide and in a file', async () => {
     const company = await t.company()
     const add = (name: string, pin: string) =>
-      company.owner.call(setupApi.addPerson, {
+      company.owner.call(identityApi.createUser, {
         body: {
           name,
           language: 'en',

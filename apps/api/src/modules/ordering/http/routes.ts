@@ -1,6 +1,8 @@
 import { orderingApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { recipeCard } from '../application/cards.ts'
 import { bill, closeFree, printBill, setBuyer, split } from '../application/checks.ts'
+import { takeOrderDeposit } from '../application/deposits.ts'
 import { addDiscount, removeDiscount } from '../application/discounts.ts'
 import { answerGuestLines } from '../application/guest-orders.ts'
 import { history, historyDetail } from '../application/history.ts'
@@ -25,12 +27,14 @@ import {
   setPrice,
   setSeat,
 } from '../application/lines.ts'
+import { offerReport, offerSettings, offerSlip, saveOffer } from '../application/offers.ts'
 import {
   activeStaff,
   attachFound,
   board,
   cancelOrder,
   clearTable,
+  guestSeen,
   handOver,
   moveLines,
   openFromScreen,
@@ -39,13 +43,14 @@ import {
   setTables,
   updateOrder,
 } from '../application/orders.ts'
+import { finishPacking, packingOf, tickPacking } from '../application/packing.ts'
 import { practiceStatus, startPractice, stopPractice } from '../application/practice.ts'
 import { addLines, send } from '../application/send.ts'
 import { readSettings, saveSettings } from '../application/settings.ts'
 import { listReasons, saveReason, saveStation } from '../application/setup.ts'
 import { touched } from '../application/shared.ts'
 import { lockOpenOrder, lockOrder } from '../application/state.ts'
-import { noteUnsent } from '../application/unsent.ts'
+import { noteCounterUnsent, noteUnsent, takeOverUnsent, unsentByDevice } from '../application/unsent.ts'
 import { orderView } from '../application/view.ts'
 
 export function orderingRoutes(implement: Implement): void {
@@ -134,6 +139,14 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
   implement(api.staff, (ctx) => activeStaff(ctx))
+  implement(api.guestSeen, async (ctx, { params }) => {
+    await guestSeen(ctx, params.id)
+    return orderView(ctx, params.id)
+  })
+  implement(api.takeOrderDeposit, async (ctx, { params, body }) => {
+    await takeOrderDeposit(ctx, params.id, body)
+    return orderView(ctx, params.id)
+  })
   implement(api.cancelOrder, async (ctx, { params, body }) => {
     await cancelOrder(ctx, params.id, body)
     return orderView(ctx, params.id)
@@ -158,6 +171,12 @@ export function orderingRoutes(implement: Implement): void {
     await noteUnsent(ctx, params.id, body)
     return { ok: true as const }
   })
+  implement(api.noteCounterUnsent, async (ctx, { body }) => {
+    await noteCounterUnsent(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.unsentByDevice, (ctx) => unsentByDevice(ctx))
+  implement(api.takeOverUnsent, (ctx, { body }) => takeOverUnsent(ctx, body))
   implement(api.closeFree, async (ctx, { params }) => orderView(ctx, await closeFree(ctx, params.id)))
   implement(api.idCheck, async (ctx, { params, body }) => {
     await answerIdCheck(ctx, params.id, body)
@@ -173,6 +192,14 @@ export function orderingRoutes(implement: Implement): void {
   })
 
   implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.offerSettings, (ctx) => offerSettings(ctx))
+  implement(api.saveOffer, (ctx, { body }) => saveOffer(ctx, body))
+  implement(api.offerReport, (ctx, { query }) => offerReport(ctx, query))
+  implement(api.offerSlip, (ctx, { params }) => offerSlip(ctx, params.id))
+  implement(api.packing, (ctx, { params }) => packingOf(ctx, params.id))
+  implement(api.tickPacking, (ctx, { params, body }) => tickPacking(ctx, params.id, body))
+  implement(api.finishPacking, (ctx, { params, body }) => finishPacking(ctx, params.id, body))
+  implement(api.recipeCard, (ctx, { params }) => recipeCard(ctx, params.id))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
     await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok

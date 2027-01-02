@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
-import { useAction, useApi } from '@/shared/api'
+import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import {
@@ -25,6 +25,8 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { CallCourier, CourierState } from './courier-booking.tsx'
+import { Couriers } from './couriers.tsx'
 
 const REFRESH = [channelsApi.deliveries]
 
@@ -33,12 +35,13 @@ export default function DriversPage() {
   const { can } = useSession()
   const [search, setSearch] = useSearchParams()
   const board = useApi(channelsApi.deliveries, { live: ['channels', 'ordering'] })
-  const tab = search.get('tab') === 'people' ? 'people' : 'deliveries'
+  const asked = search.get('tab')
+  const tab = asked === 'people' || asked === 'pay' || asked === 'couriers' ? asked : 'deliveries'
   return (
     <>
       <PageHeader title={t('drivers.title')} intro={t('drivers.intro')} />
       <QueryView query={board}>
-        {({ deliveries, drivers, me }) => {
+        {({ deliveries, drivers, me, proofRequired }) => {
           const list = <Deliveries deliveries={deliveries} drivers={drivers} />
           if (!can('channels.dispatch') && !can('channels.manage'))
             return <Deliveries deliveries={deliveries} drivers={drivers} mine={me !== null} />
@@ -49,6 +52,10 @@ export default function DriversPage() {
               tabs={[
                 { key: 'deliveries', label: t('drivers.deliveries'), content: list },
                 { key: 'people', label: t('drivers.people'), content: <People drivers={drivers} /> },
+                ...(can('channels.manage')
+                  ? [{ key: 'pay', label: t('drivers.pay'), content: <Pay proofRequired={proofRequired} /> }]
+                  : []),
+                { key: 'couriers', label: t('courier.tab'), content: <Couriers /> },
               ]}
             />
           )
@@ -122,8 +129,20 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
             ? t('delivery.collect', { amount: format.money(d.toCollectFils) })
             : t('delivery.paid')}
       </p>
+      {(d.proofName || d.proofFileId) && (
+        <p className="text-sm text-ink-soft">
+          {d.proofName && t('delivery.taken_by', { name: d.proofName })}{' '}
+          {d.proofFileId && can('channels.dispatch') && (
+            <a className="underline" href={fileUrl(d.proofFileId)} target="_blank" rel="noreferrer">
+              {t('delivery.picture')}
+            </a>
+          )}
+        </p>
+      )}
       {d.foodReady && d.state !== 'delivered' && <Badge tone="good">{t('delivery.food_ready')}</Badge>}
-      {can('channels.dispatch') && movable ? (
+      {d.courier && <CourierState orderId={d.orderId} job={d.courier} />}
+      {can('channels.dispatch') && movable && !d.courier && !d.driverId && <CallCourier delivery={d} />}
+      {can('channels.dispatch') && movable && !d.courier ? (
         <SelectField
           label={t('delivery.driver')}
           placeholder={t('delivery.nobody')}
@@ -146,7 +165,7 @@ function DeliveryCard({ delivery: d, drivers }: { delivery: Delivery; drivers: D
             {t('delivery.out')}
           </Button>
         )}
-        {(d.state === 'out' || d.state === 'assigned') && (
+        {!d.courier && (d.state === 'out' || d.state === 'assigned') && (
           <>
             <Button
               size="lg"
@@ -200,6 +219,7 @@ function People({ drivers }: { drivers: Driver[] }) {
   const { can } = useSession()
   const [editing, setEditing] = useState<Driver | 'new' | null>(null)
   const [taking, setTaking] = useState<Driver | null>(null)
+  const [floating, setFloating] = useState<Driver | null>(null)
   const add = can('channels.manage') ? (
     <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setEditing('new')}>
       {t('drivers.add')}
@@ -262,7 +282,7 @@ function People({ drivers }: { drivers: Driver[] }) {
               header: t('drivers.cash'),
               align: 'end',
               cell: (d) =>
-                d.cashToHandInFils > 0 && can('channels.dispatch') ? (
+                d.cashToHandInFils + d.floatFils > 0 && can('channels.dispatch') ? (
                   <Button
                     size="lg"
                     variant="secondary"
@@ -271,12 +291,33 @@ function People({ drivers }: { drivers: Driver[] }) {
                       setTaking(d)
                     }}
                   >
-                    {t('cash.take')} · {format.money(d.cashToHandInFils)}
+                    {t('cash.take')} · {format.money(d.cashToHandInFils + d.floatFils)}
                   </Button>
                 ) : (
-                  format.money(d.cashToHandInFils)
+                  format.money(d.cashToHandInFils + d.floatFils)
                 ),
             },
+            ...(can('channels.dispatch') && can('payments.drawer')
+              ? [
+                  {
+                    key: 'float',
+                    header: t('float.title'),
+                    align: 'end' as const,
+                    cell: (d: Driver) => (
+                      <Button
+                        size="lg"
+                        variant="quiet"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setFloating(d)
+                        }}
+                      >
+                        {t('float.give')}
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
           ]}
         />
       )}
@@ -284,6 +325,7 @@ function People({ drivers }: { drivers: Driver[] }) {
         <DriverDialog driver={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
       )}
       {taking && <CashDialog driver={taking} onClose={() => setTaking(null)} />}
+      {floating && <FloatDialog driver={floating} onClose={() => setFloating(null)} />}
     </div>
   )
 }
@@ -295,7 +337,7 @@ function CashDialog({ driver, onClose }: { driver: Driver; onClose: () => void }
   const errorText = useErrorText('channels')
   const board = useApi(channelsApi.deliveries)
   const held = (board.data?.deliveries ?? []).filter((d) => d.driverId === driver.id && d.cashHeldFils > 0)
-  const expected = held.reduce((s, d) => s + d.cashHeldFils, 0)
+  const expected = held.reduce((s, d) => s + d.cashHeldFils, 0) + driver.floatFils
   const [counted, setCounted] = useState<number | null>(null)
   const take = useAction(channelsApi.handInCash, {
     refreshes: REFRESH,
@@ -316,7 +358,7 @@ function CashDialog({ driver, onClose }: { driver: Driver; onClose: () => void }
       footer={
         <Button
           size="lg"
-          disabled={counted === null || held.length === 0}
+          disabled={counted === null || (held.length === 0 && driver.floatFils === 0)}
           busy={take.isPending}
           onClick={() =>
             take.mutate(
@@ -340,11 +382,110 @@ function CashDialog({ driver, onClose }: { driver: Driver; onClose: () => void }
               <span className="num">{format.money(d.cashHeldFils)}</span>
             </li>
           ))}
+          {driver.floatFils > 0 && (
+            <li className="flex justify-between">
+              <span>{t('float.title')}</span>
+              <span className="num">{format.money(driver.floatFils)}</span>
+            </li>
+          )}
         </ul>
         <p className="font-semibold">{t('cash.expected', { amount: format.money(expected) })}</p>
         <MoneyField label={t('cash.counted')} value={counted} onChange={setCounted} autoFocus />
       </div>
     </Dialog>
+  )
+}
+
+function FloatDialog({ driver, onClose }: { driver: Driver; onClose: () => void }) {
+  const t = useT('channels')
+  const toast = useToast()
+  const errorText = useErrorText('channels')
+  const [amount, setAmount] = useState<number | null>(null)
+  const give = useAction(channelsApi.giveFloat, { refreshes: REFRESH, onDone: onClose })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('float.to', { name: driver.name })}
+      description={t('float.hint')}
+      footer={
+        <Button
+          size="lg"
+          disabled={!amount}
+          busy={give.isPending}
+          onClick={() =>
+            give.mutate(
+              { params: { id: driver.id }, body: { amountFils: amount ?? 0 } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('float.give')}
+        </Button>
+      }
+    >
+      <MoneyField label={t('float.amount')} value={amount} onChange={setAmount} autoFocus />
+    </Dialog>
+  )
+}
+
+/** What trips and hours earned, to hand to payroll. */
+function Pay({ proofRequired }: { proofRequired: boolean }) {
+  const t = useT('channels')
+  const format = useFormat()
+  const today = new Date().toISOString().slice(0, 10)
+  const [from, setFrom] = useState(`${today.slice(0, 7)}-01`)
+  const [to, setTo] = useState(today)
+  const report = useApi(channelsApi.driverPay, { query: { from, to }, live: ['channels'] })
+  const save = useAction(channelsApi.saveDriverSettings, { refreshes: REFRESH })
+  const rows = report.data ?? []
+  const hours = (minutes: number) => format.number(Math.round(minutes / 6) / 10)
+  return (
+    <div className="grid gap-4">
+      <CheckboxField
+        label={t('pay.proof')}
+        checked={proofRequired}
+        onChange={(on) => save.mutate({ body: { proofRequired: on } })}
+      />
+      <div className="flex flex-wrap items-end gap-2">
+        <TextField label={t('pay.from')} type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <TextField label={t('pay.to')} type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        <ExportButton
+          fileName={t('drivers.pay')}
+          rows={rows}
+          columns={[
+            { header: t('drivers.name'), value: (r) => r.name },
+            { header: t('pay.trips'), value: (r) => r.trips },
+            { header: t('pay.deliveries'), value: (r) => r.deliveries },
+            { header: t('pay.hours'), value: (r) => Math.round(r.minutes / 6) / 10 },
+            { header: t('pay.total'), kind: 'money', value: (r) => r.totalFils },
+          ]}
+        />
+        <PrintButton />
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState title={t('pay.none')} />
+      ) : (
+        <Table
+          caption={t('drivers.pay')}
+          rows={rows}
+          rowKey={(r) => r.driverId}
+          columns={[
+            { key: 'name', header: t('drivers.name'), cell: (r) => r.name },
+            { key: 'trips', header: t('pay.trips'), align: 'end', cell: (r) => format.number(r.trips) },
+            {
+              key: 'deliveries',
+              header: t('pay.deliveries'),
+              align: 'end',
+              optional: true,
+              cell: (r) => format.number(r.deliveries),
+            },
+            { key: 'hours', header: t('pay.hours'), align: 'end', cell: (r) => hours(r.minutes) },
+            { key: 'total', header: t('pay.total'), align: 'end', cell: (r) => format.money(r.totalFils) },
+          ]}
+        />
+      )}
+    </div>
   )
 }
 
@@ -360,6 +501,8 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
   const [userId, setUserId] = useState(driver?.userId ?? '')
   const [expires, setExpires] = useState<Driver['expires']>(driver?.expires ?? {})
   const [active, setActive] = useState(driver?.active ?? true)
+  const [perTrip, setPerTrip] = useState<number | null>(driver?.payPerTripFils ?? 0)
+  const [perHour, setPerHour] = useState<number | null>(driver?.payPerHourFils ?? 0)
   const save = useAction(channelsApi.saveDriver, { refreshes: REFRESH, onDone: onClose })
   return (
     <Dialog
@@ -373,7 +516,19 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
           busy={save.isPending}
           onClick={() =>
             save.mutate(
-              { params: { id }, body: { name, phone, plate, userId: userId || null, expires, active } },
+              {
+                params: { id },
+                body: {
+                  name,
+                  phone,
+                  plate,
+                  userId: userId || null,
+                  expires,
+                  active,
+                  payPerTripFils: perTrip ?? 0,
+                  payPerHourFils: perHour ?? 0,
+                },
+              },
               { onError: (e) => toast('error', errorText(e)) },
             )
           }
@@ -407,6 +562,8 @@ function DriverDialog({ driver, onClose }: { driver: Driver | null; onClose: () 
             onChange={(e) => setExpires({ ...expires, [doc]: e.target.value || null })}
           />
         ))}
+        <MoneyField label={t('pay.per_trip')} value={perTrip} onChange={setPerTrip} />
+        <MoneyField label={t('pay.per_hour')} value={perHour} onChange={setPerHour} />
         <CheckboxField label={t('drivers.active')} checked={active} onChange={setActive} />
       </div>
     </Dialog>

@@ -5,6 +5,7 @@ import {
   identityApi,
   orderingApi,
   paymentsApi,
+  purchasingApi,
 } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
@@ -34,6 +35,10 @@ async function venue(page: Page) {
   const company = await signUp(page, { alcoholLicensed: true })
   const { menu, tables } = await stockVenue(company)
   await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  // The company's one email account, here the practice one that delivers nothing.
+  await api(page.request, purchasingApi.saveSending, {
+    body: { provider: 'test', fromAddress: 'receipts@palm.example' },
+  })
   // A pale colour: the pages have to darken it to stay readable, which the accessibility check would catch.
   const me = await api(page.request, identityApi.me)
   await api(page.request, identityApi.saveBrand, {
@@ -151,6 +156,10 @@ test('an online order paid first, then the receipt, the rating and the manager',
   await receipt.getByLabel('Your mobile number').fill('050 333 3333')
   await receipt.getByRole('button', { name: 'Send it to my phone' }).click()
   await expect(receipt.getByText('Sent. It arrives in a moment.')).toBeVisible()
+  await receipt.getByLabel('Your email').fill('noor@example.com')
+  await receipt.getByRole('button', { name: 'Email the receipt' }).click()
+  await expect(receipt.getByText('We will email it in a few minutes.')).toBeVisible()
+  await expectGoodPage(receipt)
   await receipt.setViewportSize({ width: 1366, height: 768 })
   await look(receipt, 'en-desktop-receipt')
 
@@ -236,6 +245,9 @@ test('pay only: the waiter takes the order, the guest pays it, in Arabic', async
   ])
   await receipt.setViewportSize(PHONE)
   await expect(receipt.getByText('ستيك', { exact: false })).toBeVisible()
+  await receipt.getByLabel('بريدكم الإلكتروني').fill('layla@example.com')
+  await receipt.getByRole('button', { name: 'أرسلوا الإيصال بالبريد' }).click()
+  await expect(receipt.getByText('سنرسله إلى بريدكم خلال دقائق.')).toBeVisible()
   await look(receipt, 'ar-phone-receipt')
   await expectGoodPage(receipt)
   const feedback = await api(page.request, guestsApi.feedback, { query: { show: 'all' } })

@@ -5,6 +5,7 @@ import { AppError } from '../../../../platform/errors.ts'
 import { guestContact } from '../../../guests/index.ts'
 import { openAt, pace } from '../../domain/guest.ts'
 import type { PastLine } from '../../domain/usual.ts'
+import { kitchenFull } from '../pace.ts'
 import { loadState, sumTotals } from '../state.ts'
 import { guestPass, linkToken } from './links.ts'
 import { menuFor } from './menu.ts'
@@ -119,7 +120,7 @@ async function place(ctx: Ctx, guestId: string, phone: string, last: LastOrder):
     dishes: state.lines
       .filter((l) => l.chargeable)
       .map((l) => ({ name: l.name, nameAr: l.nameAr, qty: l.qty })),
-    minutes: pace(shop, shop.busy).leadMinutes,
+    minutes: pace(shop, shop.busy || (await kitchenFull(ctx))).leadMinutes,
     payLink: sent.payBy ? `${ctx.services.guestUrl()}/bill/${await linkToken(ctx, 'bill', order.id)}` : null,
   }
 }

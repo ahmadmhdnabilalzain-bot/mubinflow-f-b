@@ -72,6 +72,20 @@ export const CHART = {
     'نقد مأخوذ من الصندوق بانتظار التوضيح',
   ),
   staff_advances: a('1300', 'asset', 'balance', 'Advances to staff', 'سلف الموظفين'),
+  returnable_deposits: a(
+    '1610',
+    'asset',
+    'balance',
+    'Deposits on returnable containers',
+    'عرابين العبوات المرتجعة',
+  ),
+  returnable_claims: a(
+    '1620',
+    'asset',
+    'balance',
+    'Owed back by suppliers for containers',
+    'مبالغ مستحقة من الموردين عن العبوات',
+  ),
   inventory: a('1400', 'asset', 'balance', 'Food and drink in stock', 'مخزون الأطعمة والمشروبات'),
   stock_transit: a('1410', 'asset', 'balance', 'Stock moving between branches', 'مخزون منقول بين الفروع'),
   vat_input: a('1500', 'asset', 'balance', 'VAT to claim back', 'ضريبة مدخلات قابلة للاسترداد'),
@@ -138,6 +152,9 @@ export const CHART = {
     'تغيّر قيمة المخزون بتغيّر الأسعار',
   ),
 
+  // A credit here: what suppliers pay back on goods already used lowers what those goods cost.
+  rebates: a('5140', 'expense', 'food', 'Rebates from suppliers', 'حوافز وخصومات من الموردين'),
+
   salaries: a('6000', 'expense', 'staff', 'Salaries and wages', 'الرواتب والأجور'),
   gratuity_cost: a('6010', 'expense', 'staff', 'End-of-service cost', 'تكلفة نهاية الخدمة'),
   pension_cost: a('6020', 'expense', 'staff', 'Pension cost', 'تكلفة التقاعد'),
@@ -178,6 +195,7 @@ export const CHART = {
   loyalty_cost: a('6400', 'expense', 'other', 'Loyalty rewards', 'مكافآت الولاء'),
   given_away: a('6410', 'expense', 'other', 'Credit and gift cards given away', 'أرصدة وبطاقات هدايا مجانية'),
   other_costs: a('6900', 'expense', 'other', 'Other costs', 'مصروفات أخرى'),
+  containers_lost: a('6906', 'expense', 'other', 'Containers not returned', 'عبوات لم تُرجع'),
   bad_debts: a('6905', 'expense', 'other', 'Bills never paid (bad debts)', 'فواتير لم تُدفع (ديون معدومة)'),
   cash_differences: a('6910', 'expense', 'other', 'Cash over or short', 'عجز أو زيادة النقد'),
   corporate_tax: a('7100', 'expense', 'other', 'Corporate tax', 'ضريبة الشركات'),

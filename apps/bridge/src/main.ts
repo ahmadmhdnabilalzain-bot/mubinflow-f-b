@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { Bridge, pair } from './bridge.ts'
+import { type CallerBox, watchCallerBox } from './caller-id.ts'
 import { discover } from './discover.ts'
 
 const USAGE = `MubinFlow bridge: connects printers, the card terminal and the scale to MubinFlow.
@@ -10,7 +11,9 @@ const USAGE = `MubinFlow bridge: connects printers, the card terminal and the sc
   Connect once:  node src/main.ts --server http://192.168.1.10:4000 --code 12345678
   Then run:      node src/main.ts
   Options:       --data <folder>  where the connection is kept (default ~/.mubinflow-bridge)
-                 --connect-only   connect and stop, as the installers do`
+                 --connect-only   connect and stop, as the installers do
+  Caller ID box: --caller-id <port> --caller-url <address> --caller-key <secret>
+                 as shown under Settings, Messages, Phone system. Kept for the next start.`
 
 const { values } = parseArgs({
   options: {
@@ -18,6 +21,9 @@ const { values } = parseArgs({
     code: { type: 'string' },
     data: { type: 'string' },
     'connect-only': { type: 'boolean' },
+    'caller-id': { type: 'string' },
+    'caller-url': { type: 'string' },
+    'caller-key': { type: 'string' },
     help: { type: 'boolean' },
   },
 })
@@ -44,6 +50,15 @@ if (values.code) {
   chmodSync(file, 0o600)
   say(`Connected as "${name}".`)
 }
+const callerFile = path.join(dir, 'caller-id.json')
+const { 'caller-id': port, 'caller-url': url, 'caller-key': key } = values
+if (port || url || key) {
+  if (!port || !url || !key)
+    throw new Error('A caller ID box needs --caller-id, --caller-url and --caller-key')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(callerFile, JSON.stringify({ port, url, key }), { mode: 0o600 })
+  chmodSync(callerFile, 0o600)
+}
 if (values['connect-only']) process.exit(0)
 
 const connection = JSON.parse(readFileSync(file, 'utf8')) as { server: string; token: string }
@@ -55,6 +70,7 @@ const bridge = new Bridge({
   log: say,
 })
 bridge.start()
+if (existsSync(callerFile)) watchCallerBox(JSON.parse(readFileSync(callerFile, 'utf8')) as CallerBox, say)
 say(`Looking after the printers of ${values.server ?? connection.server}`)
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

@@ -1,10 +1,10 @@
 import { type Bill, orderingApi } from '@mubinflow/contracts'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
-import { useOptionsText, useQtyText } from '@/entities/order'
-import { BillRows } from '@/entities/order/bill-rows.tsx'
+import { useOptionsText, useOtherOptionsText, useQtyText } from '@/entities/order'
+import { ChargeRows } from '@/features/ordering/charge-rows.tsx'
 import { useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useLocalName, useOtherName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, PrintButton, QueryView } from '@/shared/ui'
 
@@ -41,6 +41,8 @@ function Sheet({ bill }: { bill: Bill }) {
   const format = useFormat()
   const qtyText = useQtyText()
   const optionsText = useOptionsText()
+  const otherName = useOtherName()
+  const otherOptions = useOtherOptionsText()
   const { seller, totals } = bill
   const row = (label: string, fils: number, strong = false) => (
     <div className={strong ? 'flex justify-between text-lg font-bold' : 'flex justify-between'}>
@@ -90,19 +92,28 @@ function Sheet({ bill }: { bill: Bill }) {
           <li key={line.lineId} className="flex justify-between gap-3 py-1">
             <span>
               <span className="num">{qtyText(line)}</span> {localName(line)}
+              {otherName(line) && (
+                <span className="block" dir="auto">
+                  {otherName(line)}
+                </span>
+              )}
               {line.options.length > 0 && <span className="block text-xs">{optionsText(line.options)}</span>}
+              {otherOptions(line.options) && (
+                <span className="block text-xs" dir="auto">
+                  {otherOptions(line.options)}
+                </span>
+              )}
             </span>
             <span className="num">{format.amount(line.amountFils)}</span>
           </li>
         ))}
       </ul>
-      <div className="grid gap-1 border-t border-black pt-2">
-        <BillRows totals={totals} lines={bill.lines} total={row(t('bill.total'), totals.totalFils, true)} />
-        <dl className="grid gap-1">
-          {row(t('bill.vat_of_it'), totals.vatFils)}
-          {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
-        </dl>
-      </div>
+      <dl className="grid gap-1 border-t border-black pt-2">
+        <ChargeRows linesFils={bill.lines.reduce((sum, l) => sum + l.amountFils, 0)} totals={totals} />
+        {row(t('bill.total'), totals.totalFils, true)}
+        {totals.vatFils > 0 && row(t('charge.vat_of_it'), totals.vatFils)}
+        {bill.paidFils > 0 && row(t('bill.paid_so_far'), bill.paidFils)}
+      </dl>
       <p className="text-center">{t('bill.thanks')}</p>
     </article>
   )
