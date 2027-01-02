@@ -2,7 +2,7 @@
 
 ## 1. Branch
 
-`claude/operator`, with `claude/stage-2` merged in (up to 01e52dd). The checks below ran on commit COMMIT; only this report was added after it.
+`claude/operator`, with `claude/stage-2` merged in (up to 01e52dd). The checks below ran on commit 6717a45; only this report was added after it.
 
 ## 2. What a user can now do
 
@@ -15,7 +15,30 @@ How an account is limited, and the decisions behind it: `docs/modules/operator.m
 
 ## 3. Proof
 
-Pending: the final browser run is still going. This section is not complete yet.
+```
+$ pnpm lint
+Checked 1060 files in 1074ms. No fixes applied.
+
+$ pnpm typecheck   (exit 0)
+> tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p apps/api && tsc -p apps/web && tsc -p .
+
+$ pnpm db:types    (no diff)
+
+$ npx vitest run
+ Test Files  94 passed (94)
+      Tests  861 passed (861)
+
+$ pnpm build
+✓ built in 1.03s
+
+$ pnpm e2e --trace off
+  83 passed (5.5m)
+
+$ bash deploy/test.sh mubinflow-operator
+  ok: a version that cannot start leaves the old one running
+  ok: updated, and the data is still there
+All good
+```
 
 ## 4. Not done
 
@@ -31,9 +54,8 @@ Pending: the final browser run is still going. This section is not complete yet.
 | Export of a very large group | Built in memory, no ZIP64 |
 | Limiting a server that never connects and has no licence loaded | Without a licence it is not limited |
 | Hiding the till's guest search on a plan without guests | It answers "not in your plan" instead |
-| `deploy/test.sh` with the changed `nightly.sh` and `compose.yaml` | DOCKER |
 
-No outside company is involved, so there is no real connection left to try. Not tried: a real cloud with https, a real venue computer.
+`deploy/test.sh` passed with the changed `nightly.sh` and `compose.yaml`. No outside company is involved, so there is no real connection left to try. Not tried: a real cloud with https, a real venue computer.
 
 ## 5. Changes outside my module
 
