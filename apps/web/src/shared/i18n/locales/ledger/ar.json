@@ -28,7 +28,7 @@
   "profit.better_month": "أفضل بمقدار {amount} من الأيام نفسها في الشهر الماضي.",
   "profit.worse_month": "أقل بمقدار {amount} من الأيام نفسها في الشهر الماضي.",
   "profit.staff_estimated": "رواتب هذه الأيام تقديرية بناءً على آخر مسير رواتب.",
-  "profit.group_sales": "المبيعات",
+  "profit.group_sales": "المبيعات ورسوم الخدمة",
   "profit.group_food": "تكلفة الأطعمة والمشروبات",
   "profit.group_staff": "الموظفون",
   "profit.group_other": "مصروفات أخرى",

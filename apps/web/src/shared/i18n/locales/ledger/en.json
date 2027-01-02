@@ -28,7 +28,7 @@
   "profit.better_month": "{amount} better than the same days last month.",
   "profit.worse_month": "{amount} worse than the same days last month.",
   "profit.staff_estimated": "Wages for these days are estimated from your last payroll.",
-  "profit.group_sales": "Sales",
+  "profit.group_sales": "Sales and service charge",
   "profit.group_food": "Food and drink cost",
   "profit.group_staff": "Staff",
   "profit.group_other": "Other costs",
