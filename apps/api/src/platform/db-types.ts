@@ -2615,6 +2615,7 @@ export interface LedgerCheque {
   rowNode: string | null
   claimedVatFils: number | null
   houseAccountId: string | null
+  transfer: Generated<boolean>
 }
 
 export interface LedgerEntry {
