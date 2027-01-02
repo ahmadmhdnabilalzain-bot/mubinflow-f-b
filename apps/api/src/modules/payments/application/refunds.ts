@@ -247,7 +247,7 @@ const stableId = async (ctx: Ctx, ...parts: string[]) =>
 
 /** Asks the payment company to send money back. Null: it did not answer, or said no. */
 async function viaGateway(ctx: Ctx, source: Source, refundId: string, amountFils: number) {
-  const account = source.provider ? await accountOf(ctx, source.provider as 'test') : null
+  const account = source.provider ? await accountOf(ctx, source.provider) : null
   if (!account || !source.providerRef) {
     throw invalid('online_payments_off', 'Online payment is not set up')
   }
