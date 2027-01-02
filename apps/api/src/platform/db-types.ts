@@ -1248,6 +1248,20 @@ export interface DevicesPeripheral {
   testMode: Generated<boolean>
 }
 
+export interface DevicesTakeOver {
+  id: string
+  companyId: string
+  branchId: string
+  fromDevice: string
+  fromName: string
+  toDevice: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface FloorArea {
   id: string
   companyId: string
@@ -7049,6 +7063,7 @@ export interface DB {
   'devices.display': DevicesDisplay
   'devices.job': DevicesJob
   'devices.peripheral': DevicesPeripheral
+  'devices.takeOver': DevicesTakeOver
   'floor.area': FloorArea
   'floor.diningTable': FloorDiningTable
   'floor.picture': FloorPicture

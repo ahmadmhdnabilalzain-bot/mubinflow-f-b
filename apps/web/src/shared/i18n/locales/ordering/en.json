@@ -848,8 +848,8 @@
   "takeOver.title": "Take over a broken till",
   "takeOver.intro": "If a till or tablet stops working, carry on here. What was typed and not sent, and its printers and drawer, come to this one. The old one is disconnected.",
   "takeOver.action": "Take over",
-  "takeOver.confirm_title": "Take over from {name}?",
-  "takeOver.confirm_body": "Only do this if it is broken, lost or switched off. It is disconnected at once and has to be connected with a code before it can be used again. What was typed on it and not sent comes here.",
+  "takeOver.confirm_title": "Sign out {name} and take over?",
+  "takeOver.confirm_body": "{name} is signed out at once and has to be connected with a code before it can be used again. What was typed on it and not sent comes here. Only do this if it is broken, lost or switched off.",
   "takeOver.holds_one": "{count} item not sent (orders: {orders})",
   "takeOver.holds_other": "{count} items not sent (orders: {orders})",
   "takeOver.holds_nothing": "Nothing waiting to be sent",
@@ -898,5 +898,6 @@
   "errors.bill_code_old": "This code is old. Please ask our staff for a new bill.",
   "method.owner": "Owner’s account",
   "audit.code_added": "typed a discount code",
-  "takeOver.not_here": "Do this on a till or tablet that is connected to this branch."
+  "takeOver.not_here": "Do this on a till or tablet that is connected to this branch.",
+  "takeOver.pin": "PIN of somebody who may take money"
 }
