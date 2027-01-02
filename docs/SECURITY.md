@@ -106,6 +106,7 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 38 | A booking partner's signing secret was kept in plain text with the record of the request | Medium | `test/security/every-endpoint` |
 | 39 | A gift card stayed spendable while a card company took its money back; a PIN could record and close such cases | Medium | `test/security/money` |
 | 40 | A gift order could be pointed at another phone through another Branch; one guest could register phones without end | Low | `test/security/money` |
+| 41 | A copy of a booking partner's signed change, sent again within five minutes, undid a later change | Low | `reservations/channels` |
 
 ## Open
 
@@ -151,8 +152,6 @@ Decisions for the owner, and work for other packages.
 - Checks of a webhook's address happen when it is saved and again at every connection; what the receiver does with the
   news is theirs.
 
-- A signed request of a booking partner can be sent again within five minutes by somebody who saw it, undoing a later
-  change of that booking.
 
 **Data**
 - A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.

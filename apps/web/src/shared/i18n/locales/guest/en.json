@@ -289,8 +289,6 @@
   "error.guest_unknown": "Confirm your mobile number first.",
   "error.offers_off": "Offers are not available here.",
   "diet.halal": "Halal",
-  "substitute_contains": "Made with a substitute today. It also contains: {list}",
-  "menu_language": "Menu language",
   "charge.vat": "VAT added",
   "charge.rounding": "Rounding",
   "charge.in_prices.service": "Service charge, already in the prices",
@@ -298,7 +296,11 @@
   "charge.discounted": "Discount, already taken off",
   "blocked.paused": "We are not taking orders from here for a while. Please order with our staff.",
   "error.ordering_paused": "Ordering from here is paused. Please order with our staff.",
+  "substitute_contains": "Made with a substitute today. It also contains: {list}",
   "card.points": "Points",
+  "kiosk.lower": "♿ Bring it lower",
+  "kiosk.raise": "♿ Use the whole screen",
+  "menu_language": "Menu language",
   "picture_made": "Picture made by a computer, not a photo of this dish",
   "picture_made_short": "Computer picture"
 }
