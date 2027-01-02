@@ -11,7 +11,7 @@ import type { Actor } from '../src/platform/actor.ts'
 import { SYSTEM_ACTOR } from '../src/platform/actor.ts'
 import { loadConfig } from '../src/platform/config.ts'
 import type { Ctx } from '../src/platform/context.ts'
-import { withSystem } from '../src/platform/db.ts'
+import { refuseSecondConnections, withSystem } from '../src/platform/db.ts'
 import { runAs } from '../src/platform/http.ts'
 import { ApiError, Client } from '../src/platform/local-client.ts'
 import { ADMIN_URL, APP_URL } from './connection.ts'
@@ -23,6 +23,8 @@ declare module 'vitest' {
 }
 
 export { ApiError, Client }
+
+refuseSecondConnections()
 
 /** A clock tests can move. Starts on Friday 1 January 2027, 12:00 in Dubai. */
 export class TestClock {

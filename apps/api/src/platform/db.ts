@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { CamelCasePlugin, Kysely, PostgresDialect, type RawBuilder, sql, type Transaction } from 'kysely'
 import pg from 'pg'
 import type { DB } from './db-types.ts'
@@ -72,9 +73,45 @@ function prepareOnce(client: pg.PoolClient): void {
   }) as typeof client.query
 }
 
+interface Held {
+  db: Database
+  /** False once it is over: work it started may still be running, and holds nothing. */
+  open: boolean
+  outer: Held | undefined
+}
+const held = new AsyncLocalStorage<Held>()
+let watching = false
+/** Tests switch this on: work that holds a connection and asks the same pool for another then fails at once. */
+export const refuseSecondConnections = (): void => {
+  watching = true
+}
+
+/**
+ * One connection for the whole of `work`. Whoever holds one must not ask the same pool for a second: as many of them at
+ * once as there are connections would all wait for each other. Pass the transaction on, or use `services.side`.
+ */
+function inTransaction<T>(db: Database, work: (tx: Tx) => Promise<T>): Promise<T> {
+  if (!watching) return db.transaction().execute(work)
+  const outer = held.getStore()
+  for (let h = outer; h; h = h.outer) {
+    if (h.open && h.db === db) {
+      throw new Error('A second database connection was asked for while holding one (see platform/db.ts)')
+    }
+  }
+  const mine: Held = { db, open: true, outer }
+  return held.run(mine, () =>
+    db
+      .transaction()
+      .execute(work)
+      .finally(() => {
+        mine.open = false
+      }),
+  )
+}
+
 /** Runs work that can only see one company's rows. */
 export function withCompany<T>(db: Database, companyId: string, work: (tx: Tx) => Promise<T>): Promise<T> {
-  return db.transaction().execute(async (tx) => {
+  return inTransaction(db, async (tx) => {
     await sql`select set_config('app.company_id', ${companyId}, true)`.execute(tx)
     return work(tx)
   })
@@ -82,7 +119,7 @@ export function withCompany<T>(db: Database, companyId: string, work: (tx: Tx) =
 
 /** Runs work across companies: sign-in, background workers, the operator console. Use sparingly. */
 export function withSystem<T>(db: Database, work: (tx: Tx) => Promise<T>): Promise<T> {
-  return db.transaction().execute(async (tx) => {
+  return inTransaction(db, async (tx) => {
     await sql`select set_config('app.system', 'on', true)`.execute(tx)
     return work(tx)
   })

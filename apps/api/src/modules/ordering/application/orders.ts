@@ -132,7 +132,7 @@ export async function openOrder(
   // The one place where a new order begins, whoever asks: a waiter, a guest, a night's tab, a delivery app.
   if (!practice && !options.continuing) {
     await ctx.services.newOrder?.({
-      companyId: ctx.companyId,
+      tx: ctx.tx,
       branchId: ctx.branch,
       closingHour: branch.closingHour,
     })

@@ -276,7 +276,6 @@ describe('every table', () => {
       'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
       'operator.staff.totp_secret', // encrypted with the server's key before it is stored
       'reservations.reservation.link_key', // part of the link in the confirmation, shown again with each message
-      'segments.quote_send.link_key', // part of the link a quotation is sent with
     ])
   })
 })

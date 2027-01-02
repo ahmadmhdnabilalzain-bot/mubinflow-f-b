@@ -72,7 +72,7 @@ export async function checkWebAddress(ctx: Ctx): Promise<WebAddress> {
   const pointsHere = theirs.length > 0 && theirs.every((a) => ours.includes(a))
   const verified = owned && pointsHere
   if (verified) {
-    const taken = await withSystem(ctx.services.db, (tx) =>
+    const taken = await withSystem(ctx.services.side, (tx) =>
       tx
         .selectFrom('ordering.webAddress')
         .select('branchId')
