@@ -317,7 +317,7 @@ function Wages({ data, paidOn, editable }: { data: Payroll; paidOn: string; edit
     <Card title={t('wages.title')}>
       <div className="grid gap-3">
         <p className="flex flex-wrap items-center gap-2">
-          <Badge tone={wages.compliant ? 'ok' : 'warn'}>
+          <Badge tone={wages.compliant ? 'good' : 'warn'}>
             {t('wages.share', {
               percent: Math.floor(wages.shareBp / 100),
               required: wages.requiredBp / 100,
