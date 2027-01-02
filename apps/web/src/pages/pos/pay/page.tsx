@@ -9,7 +9,7 @@ import {
   type TillMethod,
   type TillSettings,
 } from '@mubinflow/contracts'
-import { newId, roundToCoin } from '@mubinflow/core'
+import { roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { useOptionsText, useQtyText } from '@/entities/order'
@@ -20,6 +20,7 @@ import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
 import { PayLinkButton } from '@/features/payments/pay-link.tsx'
+import { usePaymentNumber } from '@/features/payments/payment-number.ts'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { ReopenedBalance } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -42,6 +43,9 @@ import {
 const REFRESH = [paymentsApi.check, paymentsApi.till, paymentsApi.doubts]
 /** Notes a guest is likely to hand over. */
 const NOTES = [500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000]
+
+/** The numbers of the money the bill already shows, taken or on its way. */
+const shownOn = (view: PayView) => [...view.payments, ...view.pending].map((p) => p.id)
 
 interface Done {
   changeFils: number
@@ -304,7 +308,7 @@ function Take({
   const [scan, setScan] = useState(false)
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
-  const [paymentId, setPaymentId] = useState(newId)
+  const number = usePaymentNumber(view.checkId, shownOn(view))
 
   const pay = useAction(paymentsApi.pay, { refreshes: REFRESH })
   const free = useAction(orderingApi.closeFree, { refreshes: REFRESH })
@@ -326,11 +330,12 @@ function Take({
   // callbacks of a part that has left the screen never run. The change must still be told.
   const take = async (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => {
     try {
+      number.keep()
       const result = await pay.mutateAsync({
         params: { id: view.checkId },
-        body: { ...input, paymentId, tipFils },
+        body: { ...input, paymentId: number.id, tipFils },
       })
-      setPaymentId(newId())
+      number.done()
       setTyped(null)
       setTip(0)
       setTendered(null)
@@ -342,19 +347,22 @@ function Take({
     }
   }
   const cash = (received: number) => take({ method: 'cash', amountFils: cashPart, tenderedFils: received })
-  const startCard = () =>
+  const startCard = () => {
+    const paymentId = number.id
+    number.keep()
     card.mutate(
       { params: { id: view.checkId }, body: { paymentId, amountFils: part, tipFils } },
       {
         onError,
         onSuccess: (result) => {
           if (connected && result.state === 'waiting') send.mutate({ params: { id: paymentId } }, { onError })
-          setPaymentId(newId())
+          number.done()
           setTyped(null)
           setTip(0)
         },
       },
     )
+  }
 
   const busy = pay.isPending || card.isPending || send.isPending
   // What a guest is likely to hand over: the amount, or the next whole number of each note.
@@ -646,20 +654,22 @@ function UsePassDialog({ view, onClose }: { view: PayView; onClose: () => void }
   const errorText = useErrorText('payments')
   const toast = useToast()
   const [code, setCode] = useState('')
-  const [paymentId, setPaymentId] = useState(newId)
+  const number = usePaymentNumber(`pass.${view.checkId}`, shownOn(view))
   const use = useAction(paymentsApi.usePass, { refreshes: REFRESH })
-  const take = (by: { code: string } | { accountId: string }) =>
+  const take = (by: { code: string } | { accountId: string }) => {
+    number.keep()
     use.mutate(
-      { params: { id: view.checkId }, body: { paymentId, ...by } },
+      { params: { id: view.checkId }, body: { paymentId: number.id, ...by } },
       {
         onSuccess: (result) => {
-          setPaymentId(newId())
+          number.done()
           toast('done', t('pay.pass_used', { count: result.uses }))
           onClose()
         },
         onError: (error) => toast('error', errorText(error)),
       },
     )
+  }
   return (
     <Dialog open onClose={onClose} title={t('method.pass')}>
       <div className="grid gap-3">
