@@ -762,7 +762,7 @@
   "training.held": "متوفرة",
   "training.none": "لا يوجد سجل",
   "training.noStaff": "أضف فريقك أولًا",
-  "rota.noPersonInCharge": "لا يوجد مسؤول معتمد",
+  "rota.noPersonInCharge": "لا يوجد مسؤول معتمد في جزء من هذا اليوم",
   "audit.training_recorded": "سُجّل تدريب لـ {name}",
   "staff.import": "استيراد",
   "import.title": "استيراد فريقك",
@@ -962,5 +962,6 @@
   "hiring.forget": "احذف البيانات",
   "hiring.keep": "احذف بيانات المتقدمين بعد",
   "hiring.days": "{days} يوماً",
-  "notice.applicant": "تقدّم أحدهم لوظيفة"
+  "notice.applicant": "تقدّم أحدهم لوظيفة",
+  "rota.inChargeGrace": "سمّ بديلاً قبل {replace} على أن يحصل على الشهادة قبل {certify}"
 }

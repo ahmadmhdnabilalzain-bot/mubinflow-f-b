@@ -180,3 +180,55 @@ describe('the Dubai camera note', () => {
     }
   })
 })
+
+describe('the person in charge of food safety', () => {
+  const shift = (c: TestCompany, staffId: string, from: string, to: string) =>
+    c.owner.call(peopleApi.saveShift, {
+      params: { id: newId() },
+      body: { day: '2027-03-02', job: 'cook', staffId, from, to, breakMinutes: 0 },
+    })
+  const day = async (c: TestCompany) =>
+    (await c.owner.call(peopleApi.rotaWeek, { query: { week: '2027-03-02' } })).days.find(
+      (d) => d.date === '2027-03-02',
+    )
+  const certify = (c: TestCompany, staffIds: string[]) =>
+    c.owner.call(peopleApi.recordTraining, {
+      body: { course: 'person_in_charge', completedOn: '2027-02-01', expiresOn: '2030-02-01', staffIds },
+    })
+
+  it('is warned on the rota for any part of a day without one, in Dubai and Ras Al Khaimah', async () => {
+    for (const emirate of ['DXB', 'RAK']) {
+      const c = await venue({ emirate })
+      const amal = await hire(c, 'Amal', 'cook')
+      const omar = await hire(c, 'Omar', 'cook')
+      await shift(c, omar, '10:00', '18:00')
+      // Nobody certified at all is warned too.
+      expect((await day(c))?.noPersonInCharge).toBe(true)
+      await certify(c, [amal])
+      await shift(c, amal, '10:00', '15:00')
+      expect((await day(c))?.noPersonInCharge).toBe(true)
+      await shift(c, amal, '15:00', '18:00')
+      expect((await day(c))?.noPersonInCharge).toBe(false)
+    }
+  })
+
+  it('gives Dubai 30 days to name and 45 to certify a replacement', async () => {
+    const c = await venue()
+    const amal = await hire(c, 'Amal', 'cook')
+    const omar = await hire(c, 'Omar', 'cook')
+    await certify(c, [amal])
+    await c.owner.call(peopleApi.addPay, {
+      params: { id: amal },
+      body: { fromDate: '2026-01-01', basicFils: 300_000 },
+    })
+    await c.owner.call(peopleApi.endEmployment, {
+      params: { id: amal },
+      body: { lastDay: '2027-02-28', reason: 'resigned' },
+    })
+    await shift(c, omar, '10:00', '18:00')
+    expect(await day(c)).toMatchObject({
+      noPersonInCharge: true,
+      inChargeGrace: { replaceBy: '2027-03-30', certifyBy: '2027-04-14' },
+    })
+  })
+})

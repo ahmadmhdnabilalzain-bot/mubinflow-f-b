@@ -671,5 +671,7 @@
   "item.fitted": "تاريخ التركيب",
   "notice.grade_low": "درجة التفتيش {grade} لا تكفي لتصاريح البلدية",
   "notice.refresher_due": "يستحسن حجز دورة تنشيطية في سلامة الغذاء: {name}",
-  "notice.insurance_short": "ينتهي التأمين الصحي قبل تصريح العمل: {name}"
+  "notice.insurance_short": "ينتهي التأمين الصحي قبل تصريح العمل: {name}",
+  "warning.in_charge_grace": "غادر المسؤول المعتمد: سمّ بديلاً خلال 30 يوماً ليحصل على الشهادة قبل تاريخ الانتهاء",
+  "notice.in_charge_grace": "عيّن مسؤولاً جديداً عن سلامة الأغذية: {name}"
 }

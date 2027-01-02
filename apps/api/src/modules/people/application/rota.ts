@@ -9,7 +9,13 @@ import { rateOn, wageOf } from '../domain/pay.ts'
 import { rotaWarnings, shiftCost, shortHours } from '../domain/rota.ts'
 import { forbidden, swapEffect } from '../domain/swap.ts'
 import { datesBetween, weekStart } from '../domain/time.ts'
-import { isExpired, needsPersonInCharge } from '../domain/training.ts'
+import {
+  IN_CHARGE_SLACK_MINUTES,
+  inChargeGrace,
+  isExpired,
+  minutesWithoutInCharge,
+  needsPersonInCharge,
+} from '../domain/training.ts'
 import { type ShiftRow, toPerson, toShift } from '../infrastructure/mappers.ts'
 import { allStaff, approvedLeave, calendar, myStaff, requireMe } from './common.ts'
 import { payrollSettings } from './settings.ts'
@@ -194,14 +200,35 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
         .execute()
     : []
   const branchStaff = new Set(staff.map((s) => s.id))
-  const noPersonInCharge = (day: string) => {
-    const certified = new Set(
+  const certifiedOn = (day: string) =>
+    new Set(
       inCharge
         .filter((c) => branchStaff.has(c.staffId) && !isExpired(c.expiresOn, day))
         .map((c) => c.staffId),
     )
-    const planned = here.filter((s) => s.day === day && s.staffId)
-    return certified.size > 0 && planned.length > 0 && !planned.some((s) => certified.has(s.staffId ?? ''))
+  const noPersonInCharge = (day: string) => {
+    if (!needsPersonInCharge(branch.emirate)) return false
+    const certified = certifiedOn(day)
+    const planned = here
+      .filter((s) => s.day === day && s.staffId)
+      .map((s) => ({ from: s.startTime, to: s.endTime, certified: certified.has(s.staffId ?? '') }))
+    return minutesWithoutInCharge(planned) >= IN_CHARGE_SLACK_MINUTES
+  }
+  // The last certified person of the branch who has left, for the days allowed to replace them.
+  const gone = inCharge.length
+    ? (await allStaff(ctx)).filter(
+        (s) => s.branchIds.includes(ctx.branch) && inCharge.some((c) => c.staffId === s.id),
+      )
+    : []
+  const graceOn = (day: string) => {
+    if ([...certifiedOn(day)].some((id) => !gone.some((s) => s.id === id && s.endDate && s.endDate < day))) {
+      return null
+    }
+    const left = gone
+      .flatMap((s) => (s.endDate && s.endDate < day ? [s.endDate] : []))
+      .sort()
+      .at(-1)
+    return inChargeGrace(branch.emirate, left ?? null, day)
   }
   const warnings = rotaWarnings(
     week,
@@ -265,6 +292,7 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
         expectedSalesFils: seeCost ? expected(date) : null,
         short: shortHours(date, typedNeeds, shape),
         noPersonInCharge: noPersonInCharge(date),
+        inChargeGrace: noPersonInCharge(date) ? graceOn(date) : null,
       }
     }),
     staff: staff.map((s) => ({ ...toPerson(s), restDay: s.restDay, weeklyHours: s.weeklyHours })),

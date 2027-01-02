@@ -627,5 +627,7 @@
   "item.fitted": "Fitted on",
   "notice.grade_low": "Inspection grade {grade} is too low for municipality permits",
   "notice.refresher_due": "Food safety refresher worth booking: {name}",
-  "notice.insurance_short": "Health insurance ends before the work permit: {name}"
+  "notice.insurance_short": "Health insurance ends before the work permit: {name}",
+  "warning.in_charge_grace": "The certified person left: name a replacement within 30 days and have them certified by the end date",
+  "notice.in_charge_grace": "Name a new person in charge of food safety: {name}"
 }

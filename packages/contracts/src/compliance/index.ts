@@ -17,8 +17,9 @@ const RenewalStepKey = z.enum(['documents', 'apply', 'pay', 'upload'])
 /**
  * Something to look at on a line that is otherwise in order. refresher_due: a year since the food safety course.
  * insurance_short: the health insurance ends before the work permit. firm_missing: the contract names no approved firm.
+ * in_charge_grace: the certified person in charge left, and the days to replace them are running.
  */
-export const ItemWarning = z.enum(['refresher_due', 'insurance_short', 'firm_missing'])
+export const ItemWarning = z.enum(['refresher_due', 'insurance_short', 'firm_missing', 'in_charge_grace'])
 export type ItemWarning = z.infer<typeof ItemWarning>
 
 export const ComplianceItem = z.object({

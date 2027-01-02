@@ -33,6 +33,7 @@ import { itemState } from '../domain/calendar.ts'
 import { checkHealth } from './checks.ts'
 import { idOf, profileOf, setUpCompliance, storedAnswers } from './setup.ts'
 import { checkFiles, currentBranch, own, today } from './shared.ts'
+import { IN_CHARGE_LEFT } from './staff-certificates.ts'
 import { lowGradeOf } from './visits.ts'
 
 /** Items with their state, for the given branches. */
@@ -117,7 +118,9 @@ async function insuredUntil(ctx: Ctx, branchIds: string[]): Promise<Map<string, 
 function warningsOf(line: {
   category: string | undefined
   ruleKey: string | null
-  record: { issuedOn: string | null; expiresOn: string | null; firm: string | null } | undefined
+  record:
+    | { issuedOn: string | null; expiresOn: string | null; firm: string | null; note: string | null }
+    | undefined
   expired: boolean
   /** Only for a work permit. Undefined: no insurance on record. */
   insurance: string | null | undefined
@@ -126,6 +129,7 @@ function warningsOf(line: {
   const { record, ruleKey } = line
   if (!record) return []
   const out: ItemWarning[] = []
+  if (record.note === IN_CHARGE_LEFT && !line.expired) out.push('in_charge_grace')
   if (line.category === 'contract' && !record.firm) out.push('firm_missing')
   if (
     ruleKey === FOOD_REFRESHER.ruleKey &&
