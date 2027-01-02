@@ -267,3 +267,44 @@ test('portion truth: the owner says how much comes, and the guest reads it befor
   await expectGoodPage(arabic.page)
   expect([...guest.errors, ...arabic.errors]).toEqual([])
 })
+
+test('large letters stay on the phone, and the menu and a dish are read aloud', async ({ page, browser }) => {
+  const { tables, address } = await venue(page)
+  const guest = await phone(browser)
+  // The test browser has no voice: what would be said is noted instead.
+  await guest.page.addInitScript(() => {
+    const said: string[] = []
+    Object.assign(window, { said })
+    speechSynthesis.speak = (u) => {
+      said.push(`${u.lang}: ${u.text}`)
+    }
+  })
+  const said = () => guest.page.evaluate(() => (window as unknown as { said: string[] }).said.join('\n'))
+  await guest.page.goto(address(tables.T1))
+  const size = () => guest.page.evaluate(() => getComputedStyle(document.documentElement).fontSize)
+  await expect.poll(size).toBe('16px')
+  await guest.page.getByRole('button', { name: 'Larger letters' }).click()
+  await expect.poll(size).toBe('20.8px')
+  await expectGoodPage(guest.page)
+  // The smallest phone still there is, with large letters: nothing may stick out.
+  await guest.page.setViewportSize({ width: 320, height: 568 })
+  await expectGoodPage(guest.page)
+  await guest.page.setViewportSize(PHONE)
+  await guest.page.reload()
+  await expect.poll(size).toBe('20.8px')
+
+  await guest.page.getByRole('button', { name: 'Read the menu aloud' }).click()
+  await expect.poll(said).toContain('en: Margherita. 45 dirhams. Contains: Gluten, Milk')
+  await guest.page.getByRole('button', { name: 'Stop reading' }).click()
+  await dish(guest.page, 'Latte').click()
+  await dialog(guest.page).getByRole('button', { name: 'Read aloud' }).click()
+  await expect.poll(said).toContain('en: Latte. 20 dirhams. Contains: Milk')
+  await expectGoodPage(guest.page)
+  await dialog(guest.page).getByRole('button', { name: 'Close' }).click()
+
+  await guest.page.getByRole('button', { name: 'العربية' }).click()
+  await guest.page.getByRole('button', { name: 'اقرأ القائمة بصوت عالٍ' }).click()
+  await expect.poll(said).toContain('ar: مارغريتا. 45 درهم')
+  await expectGoodPage(guest.page)
+  expect(guest.errors).toEqual([])
+})

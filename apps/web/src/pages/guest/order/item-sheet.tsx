@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { built, contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
 import { picture } from './menu.tsx'
+import { ReadAloud } from './read-aloud.tsx'
 import { hasUsualSpice, rememberSpice, withSpice } from './spice.ts'
+import { spoken } from './spoken.ts'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
 
@@ -294,6 +296,7 @@ export function ItemSheet({
           </figure>
         )}
         {description && <p>{description}</p>}
+        <ReadAloud label={x.t('read.dish')} texts={() => [spoken(x, item, items)]} />
         <Portion item={item} />
         {(item.substituteAllergens?.length ?? 0) > 0 && (
           <p role="note" className="rounded-card border border-line p-3 font-semibold text-warn">

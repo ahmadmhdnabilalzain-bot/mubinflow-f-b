@@ -107,7 +107,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E44 | My spice level, remembered and told to the kitchen | Fewer returns | done (claude/x-guest): on the guest’s phone, for choice groups marked “asks how spicy” |
 | E45 | Fair split: drinkers pay the drinks, shared dishes go over those who shared, children pay nothing | No arguments at the table | idea |
 | E46 | Children first: their food is fired before the others', with a menu of pictures they can choose from | Families come back | idea |
-| E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | idea |
+| E47 | Large letters and a menu read aloud, for older guests and people of determination | Everyone can order | done (claude/x-guest): on the guest’s phone, with the phone’s own voice |
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | done (claude/x-guest): on the booking page and in the host’s dialogs |
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | idea |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | done (claude/x-guest): from the table, seen only by managers |

@@ -15,9 +15,10 @@ import { AppBar } from './app-bar.tsx'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
-import { NOTHING, type Wants } from './filter.ts'
+import { NOTHING, verdict, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
 import { Known } from './known.tsx'
+import { Large, largeAgain } from './large.tsx'
 import { type LegalPage, SellerFooter } from './legal.tsx'
 import { Menu, picture } from './menu.tsx'
 import { MenuFilter } from './menu-filter.tsx'
@@ -34,8 +35,10 @@ import {
   Pay,
   PayLinkPage,
   Rate,
+  ReadAloud,
   Receipt,
 } from './screens.tsx'
+import { spoken } from './spoken.ts'
 import {
   firstLanguage,
   hasTexts,
@@ -135,6 +138,7 @@ export function App() {
               ))}
             </select>
           )}
+          <Large />
           <Button look="quiet" lang={other} onClick={change}>
             {x.t('language')}
           </Button>
@@ -372,6 +376,7 @@ function Visit({
 
   const reset = useCallback(() => {
     setWants(NOTHING)
+    largeAgain()
     setCart([])
     setMine([])
     setSent(null)
@@ -550,6 +555,7 @@ function Visit({
       {tab === 'menu' ? (
         <>
           <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
+          <ReadAloud label={x.t('read.menu')} texts={() => menuAloud(x, menu, wants)} />
           <Menu menu={menu} wants={wants} onPick={setPicked} />
           {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
         </>
@@ -713,4 +719,16 @@ function PaymentReturn({ onPaid }: { onPaid: () => Promise<void> }) {
       )}
     </div>
   )
+}
+
+/** The menu as it is on the screen, section by section: what was left off it is not read either. */
+function menuAloud(x: ReturnType<typeof useText>, menu: GuestMenu, wants: Wants): string[] {
+  const items = new Map(menu.items.map((i) => [i.id, i]))
+  return menu.sections.flatMap((section) => [
+    x.name(section),
+    ...section.itemIds.flatMap((id) => {
+      const item = items.get(id)
+      return item && verdict(item, items, wants) !== 'hide' ? [spoken(x, item, items)] : []
+    }),
+  ])
 }
