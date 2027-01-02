@@ -55,6 +55,8 @@ export function PosHeader({
   const { lang, setLang } = useI18n()
   const navigate = useNavigate()
   useIdleLock()
+  // Folded away only where the Tables tab leads to a header that has everything. A cloud kitchen has none.
+  const folded = compact && hasTables(branch)
   const sound = useSoundSwitch()
   const logout = useAction(identityApi.logout, { onDone: () => navigate(signInPath()) })
   const switchLanguage = () => {
@@ -66,7 +68,7 @@ export function PosHeader({
     <header className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
       <nav
         aria-label={t('nav.screens')}
-        className={cx('flex gap-1', compact && 'max-sm:[&>a:not(:first-child)]:hidden')}
+        className={cx('flex gap-1', folded && 'max-sm:[&>a:not(:first-child)]:hidden')}
       >
         {can('ordering.take_orders') && hasTables(branch) && (
           <NavLink to="/pos" end className={tab} aria-label={t('nav.tables')}>
@@ -117,14 +119,14 @@ export function PosHeader({
       {can('ordering.take_orders') && <CallBell />}
       {children}
       <HelpButton size="lg" />
-      <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
+      <div className={cx('flex items-center gap-1', folded && 'max-sm:hidden')}>
         <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
         {can('ordering.take_orders') && (
           <Link
             to="/pos/practice"
             aria-label={t('practice.title')}
             title={t('practice.title')}
-            className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
+            className={cx(tab({ isActive: false }), folded && 'max-sm:hidden')}
           >
             <GraduationCap className="size-5" aria-hidden />
           </Link>
@@ -134,7 +136,7 @@ export function PosHeader({
             to="/pos/take-over"
             aria-label={t('takeOver.title')}
             title={t('takeOver.title')}
-            className={cx(tab({ isActive: false }), compact && 'max-sm:hidden')}
+            className={cx(tab({ isActive: false }), folded && 'max-sm:hidden')}
           >
             <ArrowLeftRight className="size-5" aria-hidden />
           </Link>
