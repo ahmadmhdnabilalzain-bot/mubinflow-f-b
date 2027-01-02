@@ -118,7 +118,7 @@ export default function OrderHistoryPage() {
                     key: 'total',
                     header: t('history.total'),
                     align: 'end',
-                    cell: (r) => format.money(r.totalFils),
+                    cell: (r) => <span className="whitespace-nowrap">{format.money(r.totalFils)}</span>,
                   },
                 ]}
               />

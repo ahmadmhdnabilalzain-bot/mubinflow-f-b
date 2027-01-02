@@ -217,7 +217,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
   return (
     <div className="flex h-full flex-col">
-      <PosHeader title={title}>
+      <PosHeader title={title} compact>
         <Button
           size="lg"
           variant="secondary"

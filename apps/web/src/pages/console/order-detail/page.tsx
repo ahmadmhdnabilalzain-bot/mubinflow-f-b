@@ -26,7 +26,11 @@ function Detail({ data }: { data: Detail }) {
     <>
       <PageHeader
         title={t('history.order', { number: order.number })}
-        intro={`${where} · ${format.dateTime(order.openedAt)} · ${order.waiterName ?? ''}`}
+        // Isolated, so that a table name and a date keep their own direction inside Arabic.
+        intro={[where, format.dateTime(order.openedAt), order.waiterName]
+          .filter(Boolean)
+          .map((part) => `\u2068${part}\u2069`)
+          .join(' · ')}
         actions={<PrintButton />}
       />
       <p className="mb-4 print:hidden">

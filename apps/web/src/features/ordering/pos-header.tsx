@@ -15,7 +15,16 @@ const tab = ({ isActive }: { isActive: boolean }) =>
   )
 
 /** The top of the till screens: where to go, who is working and how to hand the screen to someone else. */
-export function PosHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PosHeader({
+  title,
+  compact = false,
+  children,
+}: {
+  title: string
+  /** On a phone, leaves the room to the title and this screen's own buttons. */
+  compact?: boolean
+  children?: ReactNode
+}) {
   const t = useT('ordering')
   const common = useT('common')
   const { me, can } = useSession()
@@ -29,7 +38,10 @@ export function PosHeader({ title, children }: { title: string; children?: React
   }
   return (
     <header className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-2 py-1">
-      <nav aria-label={t('nav.screens')} className="flex gap-1">
+      <nav
+        aria-label={t('nav.screens')}
+        className={cx('flex gap-1', compact && 'max-sm:[&>a:not(:first-child)]:hidden')}
+      >
         {can('ordering.take_orders') && (
           <NavLink to="/pos" end className={tab} aria-label={t('nav.tables')}>
             <LayoutGrid className="size-6" aria-hidden />
@@ -45,23 +57,25 @@ export function PosHeader({ title, children }: { title: string; children?: React
       </nav>
       <h1 className="min-w-0 flex-1 truncate px-2 text-lg font-semibold">{title}</h1>
       {children}
-      <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
-      {!me.device && (
-        <Link
-          to="/"
-          aria-label={t('nav.office')}
-          title={t('nav.office')}
-          className={tab({ isActive: false })}
-        >
-          <Settings className="size-5" aria-hidden />
-        </Link>
-      )}
-      <IconButton size="lg" label={common('language')} onClick={switchLanguage}>
-        <Languages className="size-5" aria-hidden />
-      </IconButton>
-      <IconButton size="lg" label={t('nav.switch_person')} onClick={() => logout.mutate({})}>
-        <LogOut className="size-5 rtl:-scale-x-100" aria-hidden />
-      </IconButton>
+      <div className={cx('flex items-center gap-1', compact && 'max-sm:hidden')}>
+        <span className="hidden truncate px-2 text-ink-soft sm:inline">{me.user.name}</span>
+        {!me.device && (
+          <Link
+            to="/"
+            aria-label={t('nav.office')}
+            title={t('nav.office')}
+            className={tab({ isActive: false })}
+          >
+            <Settings className="size-5" aria-hidden />
+          </Link>
+        )}
+        <IconButton size="lg" label={common('language')} onClick={switchLanguage}>
+          <Languages className="size-5" aria-hidden />
+        </IconButton>
+        <IconButton size="lg" label={t('nav.switch_person')} onClick={() => logout.mutate({})}>
+          <LogOut className="size-5 rtl:-scale-x-100" aria-hidden />
+        </IconButton>
+      </div>
     </header>
   )
 }
