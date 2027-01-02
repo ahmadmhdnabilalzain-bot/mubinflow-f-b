@@ -59,6 +59,10 @@ export const ComplianceItemDetail = ComplianceItem.extend({
   renewMonths: z.number().nullable(),
   /** The date asked is the day it was fitted: the end date is worked out from it. */
   countsFromIssue: z.boolean(),
+  /** For the music licence: the reported fee by seats, and the most a venue with a DJ pays. */
+  musicFee: z
+    .object({ bySeats: z.array(z.object({ upTo: z.int(), fils: z.int() })), djCapFils: z.int() })
+    .nullable(),
   leadDays: z.number(),
   note: z.string().nullable(),
   records: z.array(
@@ -652,6 +656,7 @@ export const ServeReason = z.enum([
   'dry_day',
   'not_in_delivery',
   'not_self_order',
+  'no_food',
 ])
 export type ServeReason = z.infer<typeof ServeReason>
 
@@ -666,6 +671,19 @@ export const ServingSettings = z.object({
   /** As written in the licence. Empty: no limit set. */
   alcoholFrom: Hhmm.nullable().default(null),
   alcoholTo: Hhmm.nullable().default(null),
+  /** Days of the week with hours of their own, as the licence gives them. 0 is Sunday. */
+  alcoholWeek: z
+    .array(z.object({ day: z.int().min(0).max(6), from: Hhmm, to: Hhmm }))
+    .max(7)
+    .default([]),
+  /** A later end the authority granted for one day. */
+  alcoholExtensions: z
+    .array(z.object({ date: IsoDate, until: Hhmm }))
+    .max(50)
+    .default([]),
+  /** Abu Dhabi: when food is served. Alcohol is sold only with food available. Empty: not said. */
+  foodFrom: Hhmm.nullable().default(null),
+  foodTo: Hhmm.nullable().default(null),
   /** Days the authority has announced without alcohol. */
   dryDays: z.array(IsoDate).max(100).default([]),
   /** Where it may be served, as the licence says. */
@@ -691,6 +709,10 @@ export const ServingSettings = z.object({
       /** Sharjah: no dine-in between these hours (the fast), and takeaway only with the permit. */
       dineInClosedFrom: Hhmm.nullable().default(null),
       dineInClosedTo: Hhmm.nullable().default(null),
+      /** Dubai: the circular closes nightclubs. */
+      nightclubsClosed: z.boolean().default(false),
+      /** Sharjah: sunset, from which the time food may be displayed is worked out. */
+      iftarAt: Hhmm.nullable().default(null),
     })
     .nullable()
     .default(null),
@@ -728,6 +750,10 @@ export const Serving = z.object({
   alcohol: MayServe,
   shisha: MayServe,
   settings: ServingSettings,
+  /** Sharjah in Ramadan: food may be displayed from this time, by the iftar typed in the settings. */
+  displayFrom: Hhmm.nullable(),
+  /** The closed glass cases it goes in are at least this high. */
+  displayCaseCm: z.int(),
   checks: z.array(IdCheck),
 })
 

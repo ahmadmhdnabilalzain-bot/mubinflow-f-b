@@ -27,6 +27,11 @@ export const NightSettings = z.object({
   tokenMaxFils: Money.default(10_000),
   /** Seats the shisha permit allows. Zero means no shisha sessions until it is entered. */
   shishaSeats: z.int().min(0).max(2000).default(0),
+  /** Where the permit caps seats by zone of the smoking area. Empty: one cap for the branch. */
+  shishaZones: z
+    .array(z.object({ name: Name, seats: z.int().min(1).max(2000) }))
+    .max(20)
+    .default([]),
   coalEveryMinutes: z.int().min(5).max(120).default(20),
   sessionMinutes: z.int().min(15).max(600).default(90),
   /** Asked for the pipe when a session starts, and given back or kept when it ends. Zero: none is suggested. */
@@ -404,6 +409,8 @@ export const ShishaStart = z.object({
   label: Name,
   flavour: Name,
   seats: z.int().min(1).max(30),
+  /** Which zone of the smoking area, where zones have their own caps. */
+  zone: z.string().trim().max(60).nullish(),
   /** Everyone smoking was seen to be 18 or older. */
   ageChecked: z.boolean(),
   /** A deposit for the pipe, taken now. */
@@ -425,6 +432,7 @@ export const ShishaSession = z.object({
   label: z.string(),
   flavour: z.string(),
   seats: z.int(),
+  zone: z.string().nullable(),
   startedAt: IsoDateTime,
   endsBy: IsoDateTime,
   nextCoalAt: IsoDateTime,
@@ -447,6 +455,7 @@ export const ShishaBoard = z.object({
   depositFils: Money,
   allowed: z.boolean(),
   reason: z.string().nullable(),
+  zones: z.array(z.object({ name: z.string(), seats: z.int(), used: z.int() })),
 })
 export type ShishaBoard = z.infer<typeof ShishaBoard>
 

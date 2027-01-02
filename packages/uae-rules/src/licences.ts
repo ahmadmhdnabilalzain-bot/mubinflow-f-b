@@ -29,6 +29,7 @@ export const ACTIVITY_QUESTIONS = [
   'tourism_licence',
   'ramadan_daytime',
   'extended_hours',
+  'ramadan_display',
 ] as const
 export type ActivityQuestion = (typeof ACTIVITY_QUESTIONS)[number]
 export type Activity = ActivityQuestion | 'alcohol' | 'shisha'
@@ -1079,6 +1080,23 @@ export const REQUIREMENTS: readonly Requirement[] = [
     cycleAssumed: true,
   }),
 
+  rule({
+    key: 'ramadan_display_shj',
+    category: 'food',
+    name: t('Ramadan food display permit', 'تصريح عرض الطعام في رمضان'),
+    authority: EM.municipality,
+    applies: { emirates: ['SHJ'], allOf: ['ramadan_display'] },
+    leadDays: 45,
+    documents: ['trade_licence', 'fee_receipt'],
+    note: t(
+      'AED 500. From 3 hours before iftar, in closed glass cases at least 100 cm high.',
+      '500 درهم. قبل الإفطار بثلاث ساعات وفي خزائن زجاجية مغلقة بارتفاع 100 سم على الأقل.',
+    ),
+    essential: true,
+    source: `${R} §9: Sharjah 24, 2026`,
+    confidence: 'official',
+  }),
+
   // ----- Contracts and routine services -----
   rule({
     key: 'pest_contract',
@@ -1299,7 +1317,8 @@ export const REQUIREMENTS: readonly Requirement[] = [
     category: 'business',
     name: t('DCT tourism restaurant licence', 'رخصة المطعم السياحي'),
     authority: EM.dct,
-    applies: { emirates: ['AUH'], allOf: ['tourism_licence'] },
+    // The department's alcohol rules are for its tourism establishments, so an alcohol licence asks for it too.
+    applies: { emirates: ['AUH'], anyOf: ['tourism_licence', 'alcohol'] },
     documents: ['trade_licence', 'floor_plan', 'fee_receipt'],
     essential: true,
     source: `${R} §4 T2`,

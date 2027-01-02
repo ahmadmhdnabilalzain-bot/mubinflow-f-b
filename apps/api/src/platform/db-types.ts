@@ -3631,6 +3631,7 @@ export interface NightlifeShishaSession {
   depositPaymentId: string | null
   depositFils: Generated<number>
   depositState: Generated<'none' | 'held' | 'returned' | 'kept'>
+  zone: string | null
 }
 
 export interface NightlifeTab {

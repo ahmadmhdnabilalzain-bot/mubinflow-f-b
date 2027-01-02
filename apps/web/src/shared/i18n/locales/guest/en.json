@@ -395,5 +395,6 @@
   "filter.without": "Without",
   "filter.title": "Filter the menu",
   "filter.on": "Filter ({n})",
-  "filter.open": "Filter"
+  "filter.open": "Filter",
+  "error.serve_no_food": "We cannot sell this right now. Take it off and send again."
 }

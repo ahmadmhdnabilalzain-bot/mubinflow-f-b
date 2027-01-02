@@ -3,7 +3,7 @@ import { noNationalDress } from '@mubinflow/uae-rules'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { addIdCheck } from '../../compliance/index.ts'
+import { addIdCheck, nightclubClosed } from '../../compliance/index.ts'
 import { getBranch } from '../../identity/index.ts'
 import { addDiscount, cancelOrder, orderView } from '../../ordering/index.ts'
 import { creditLeft, fits, headcount, pastCutoff, placesLeft } from '../domain/rules.ts'
@@ -32,6 +32,9 @@ async function openNight(ctx: Ctx, eventId: string): Promise<EventRow> {
   if (event.status !== 'published') throw conflict('event_not_published', 'This night is not published')
   if (event.businessDate !== (await tradingDay(ctx))) {
     throw conflict('not_tonight', 'This night is not tonight')
+  }
+  if (await nightclubClosed(ctx, event.businessDate)) {
+    throw conflict('ramadan_closed', 'Nightclubs are closed in Ramadan')
   }
   return event
 }

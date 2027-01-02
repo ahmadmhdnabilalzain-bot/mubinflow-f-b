@@ -198,6 +198,7 @@ export const Shift = ShiftInput.extend({
 export type Shift = z.infer<typeof Shift>
 
 export const WARNING_CODES = [
+  'alcohol_training',
   'over_day',
   'over_week',
   'no_rest_day',

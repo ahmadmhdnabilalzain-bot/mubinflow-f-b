@@ -107,6 +107,22 @@ async function weekFacts(ctx: Ctx, branch: Awaited<ReturnType<typeof getBranch>>
     .where('expiresOn', 'is not', null)
     .orderBy('expiresOn')
     .execute()
+  const trained = await ctx.tx
+    .selectFrom('people.document')
+    .select(['staffId', 'expiresOn'])
+    .where('kind', '=', 'food_training')
+    .where('course', '=', 'alcohol_service')
+    .where('removedAt', 'is', null)
+    .execute()
+  // One with no end date holds for ever.
+  const trainedUntil = (id: string) => {
+    const mine = trained.filter((d) => d.staffId === id)
+    if (mine.length === 0) return null
+    return mine
+      .map((d) => d.expiresOn ?? '9999-12-31')
+      .sort()
+      .at(-1) as string
+  }
   const cal = await calendar(ctx, addDays(week, -20), end)
   const people = staff.map((s) => ({
     id: s.id,
@@ -115,6 +131,7 @@ async function weekFacts(ctx: Ctx, branch: Awaited<ReturnType<typeof getBranch>>
     dailyHours: s.dailyHours,
     birthDate: s.birthDate,
     outdoor: s.outdoor,
+    alcoholTrainedUntil: trainedUntil(s.id),
     job: s.job,
     // The card that lasts longest is the one in force.
     healthCardExpiresOn: cards.findLast((c) => c.staffId === s.id)?.expiresOn ?? null,

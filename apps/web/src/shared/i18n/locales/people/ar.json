@@ -963,5 +963,6 @@
   "hiring.keep": "احذف بيانات المتقدمين بعد",
   "hiring.days": "{days} يوماً",
   "notice.applicant": "تقدّم أحدهم لوظيفة",
-  "rota.inChargeGrace": "سمّ بديلاً قبل {replace} على أن يحصل على الشهادة قبل {certify}"
+  "rota.inChargeGrace": "سمّ بديلاً قبل {replace} على أن يحصل على الشهادة قبل {certify}",
+  "warn.alcohol_training": "لا يوجد تدريب مسجل على تقديم المشروبات الكحولية"
 }

@@ -530,5 +530,13 @@
   "performers.passport_end": "Passport ending {end}",
   "events.permit_number": "Permit number {number}",
   "door.no_national_dress": "Guests in national dress are not admitted",
-  "tickets.permit": "Permit {number}"
+  "tickets.permit": "Permit {number}",
+  "errors.serve_no_food": "Alcohol is sold only while food is served",
+  "errors.zone_needed": "Choose the zone of the smoking area",
+  "errors.no_seats_in_zone": "This zone of the smoking area is full",
+  "errors.ramadan_closed": "Nightclubs are closed in Ramadan",
+  "shisha.zone": "Zone",
+  "shisha.zone_used": "{name}: {used} of {seats} seats",
+  "settings.zones": "Seat limit per zone (one a line: name, seats)",
+  "settings.zones_hint": "As the permit gives them, for example: Terrace, 12. Leave empty for one limit."
 }

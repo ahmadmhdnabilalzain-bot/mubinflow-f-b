@@ -20,6 +20,7 @@ export {
   addIdCheck as recordIdCheck,
   alcoholOnlyInLicensedArea,
   mayServe,
+  nightclubClosed,
   porkStatusHere,
   porkStatusOf,
   ramadanStop,

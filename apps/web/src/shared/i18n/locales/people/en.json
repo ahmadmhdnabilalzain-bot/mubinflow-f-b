@@ -927,5 +927,6 @@
   "hiring.keep": "Delete applicants’ details after",
   "hiring.days": "{days} days",
   "notice.applicant": "Somebody applied for a job",
-  "rota.inChargeGrace": "Name a replacement by {replace}, certified by {certify}"
+  "rota.inChargeGrace": "Name a replacement by {replace}, certified by {certify}",
+  "warn.alcohol_training": "No training in serving alcohol on file"
 }

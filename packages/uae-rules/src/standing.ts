@@ -71,3 +71,36 @@ export function performersNeeded(
   if (!night.entertainment) return false
   return emirate === 'AUH' || (emirate === 'DXB' && night.special)
 }
+
+/**
+ * The music licence fee of MR 136/2026. Its collection is postponed with no new date and sources differ on the
+ * tiers, so this is what to expect, not a bill.
+ */
+export const MUSIC_FEE = {
+  bySeats: [
+    { upTo: 50, fils: 150_000 },
+    { upTo: 100, fils: 270_000 },
+    { upTo: 200, fils: 480_000 },
+  ] as readonly { upTo: number; fils: number }[],
+  djCapFils: 800_000,
+  validFrom: '2026-01-01',
+  source: `${R} §9: MR 136 of 2026 as reported by Khaleej Times`,
+  confidence: 'reported' as const,
+} satisfies Dated & { bySeats: readonly { upTo: number; fils: number }[]; djCapFils: number }
+
+/** Sharjah: food is put out this long before iftar, in closed glass cases at least this high. */
+export const RAMADAN_DISPLAY = {
+  emirates: ['SHJ'] as readonly Emirate[],
+  hoursBeforeIftar: 3,
+  caseHeightCm: 100,
+  validFrom: '2026-01-01',
+  source: `${R} §9: Sharjah Municipality permits of 2026`,
+  confidence: 'official' as const,
+} satisfies Dated & { emirates: readonly Emirate[]; hoursBeforeIftar: number; caseHeightCm: number }
+
+/** From what time food may be on display, for an iftar at this time. */
+export function displayFrom(iftar: string): string {
+  const minutes = Number(iftar.slice(0, 2)) * 60 + Number(iftar.slice(3, 5))
+  const from = (minutes - RAMADAN_DISPLAY.hoursBeforeIftar * 60 + 1440) % 1440
+  return `${String(Math.floor(from / 60)).padStart(2, '0')}:${String(from % 60).padStart(2, '0')}`
+}

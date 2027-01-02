@@ -14,6 +14,7 @@ import {
   bansFor,
   DOCUMENTS,
   FOOD_REFRESHER,
+  MUSIC_FEE,
   needsCheck,
   questionsFor,
   RENEWAL_STEPS,
@@ -356,6 +357,10 @@ export async function itemDetail(ctx: Ctx, id: string): Promise<ComplianceItemDe
     confidence: rule?.confidence ?? null,
     renewMonths: rule?.renewMonths ?? null,
     countsFromIssue: rule?.countsFromIssue ?? false,
+    musicFee:
+      row.ruleKey === 'music_licence'
+        ? { bySeats: [...MUSIC_FEE.bySeats], djCapFils: MUSIC_FEE.djCapFils }
+        : null,
     leadDays: row.leadDays,
     note: row.note,
     records: records.map((r) => ({

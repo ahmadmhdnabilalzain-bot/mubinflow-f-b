@@ -411,6 +411,8 @@ function ItemBody({
         )}
       </dl>
 
+      {item.musicFee && <MusicFee table={item.musicFee} />}
+
       {manage && item.steps.length > 0 && (
         <section>
           <h3 className="mb-2 font-semibold">{t('item.steps')}</h3>
@@ -518,6 +520,35 @@ function Fact({ name, children }: { name: string; children: React.ReactNode }) {
 const empty = (v: string) => v || null
 
 /** A new or renewed certificate. The old one stays in the history. */
+/** What to expect to pay for the music licence, from the number of seats. */
+function MusicFee({ table }: { table: NonNullable<ComplianceItemDetail['musicFee']> }) {
+  const t = useT('compliance')
+  const format = useFormat()
+  const [seats, setSeats] = useState('')
+  const [dj, setDj] = useState(false)
+  const tier = table.bySeats.find((x) => Number(seats) <= x.upTo)
+  return (
+    <section className="grid gap-2 rounded-card border border-line p-4">
+      <h3 className="font-semibold">{t('music.title')}</h3>
+      <TextField
+        label={t('music.seats')}
+        dir="ltr"
+        inputMode="numeric"
+        value={seats}
+        onChange={(e) => setSeats(e.target.value.replace(/\D/g, ''))}
+      />
+      <CheckboxField label={t('music.dj')} checked={dj} onChange={setDj} />
+      {Number(seats) > 0 && (
+        <p className="font-medium">
+          {tier ? t('music.fee', { amount: format.money(tier.fils) }) : t('music.unknown')}
+          {dj && ` · ${t('music.cap', { amount: format.money(table.djCapFils) })}`}
+        </p>
+      )}
+      <p className="text-sm text-ink-soft">{t('music.postponed')}</p>
+    </section>
+  )
+}
+
 function NewRecord({
   id,
   needsExpiry,

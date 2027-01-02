@@ -110,6 +110,7 @@ async function permitsOf(ctx: Ctx, row: EventRow): Promise<Permit[]> {
         n.ruleKey.startsWith('entertainment_') ||
         n.ruleKey.startsWith('event_permit') ||
         n.ruleKey === 'licence_before_event' ||
+        n.ruleKey === 'nightclub_ramadan' ||
         n.ruleKey === 'ticketing_permit',
     }))
 }

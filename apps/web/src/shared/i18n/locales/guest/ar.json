@@ -399,5 +399,6 @@
   "filter.without": "بدون",
   "filter.title": "صفِّ القائمة",
   "filter.on": "تصفية ({n})",
-  "filter.open": "تصفية"
+  "filter.open": "تصفية",
+  "error.serve_no_food": "لا يمكننا بيع هذا الآن. احذفه وأرسل مجدداً."
 }

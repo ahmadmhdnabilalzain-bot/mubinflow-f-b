@@ -992,5 +992,6 @@
   "errors.surplus_unpaid": "ادفع ثمن ما اخترته أولًا.",
   "audit.surplus_offered": "عرض طبقًا من الفائض",
   "audit.surplus_closed": "سحب عرض فائض",
-  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه"
+  "audit.surplus_switched": "شغّل عرض الفائض أو أوقفه",
+  "errors.serve_no_food": "تُباع المشروبات الكحولية أثناء تقديم الطعام فقط"
 }

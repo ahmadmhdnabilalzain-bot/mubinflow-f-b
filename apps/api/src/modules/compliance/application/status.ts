@@ -5,7 +5,7 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { listItems, readiness, visibleBranches } from './items.ts'
-import { ramadanAt } from './serving.ts'
+import { nightclubClosed, ramadanAt } from './serving.ts'
 import { profileOf, storedAnswers } from './setup.ts'
 import { own, type Text, today } from './shared.ts'
 import { lowGradeOf } from './visits.ts'
@@ -265,6 +265,16 @@ export async function eventReadiness(
     needed.push({
       ruleKey: 'entertainment_ramadan',
       title: own('No live music or DJ in Ramadan', 'لا موسيقى حية ولا دي جي في رمضان'),
+      authority: own('Dubai Department of Economy and Tourism', 'دائرة الاقتصاد والسياحة في دبي'),
+      ready: false,
+      applyBy: input.date,
+      number: null,
+    })
+  }
+  if (await nightclubClosed(ctx, input.date)) {
+    needed.push({
+      ruleKey: 'nightclub_ramadan',
+      title: own('Nightclubs are closed in Ramadan', 'النوادي الليلية مغلقة في رمضان'),
       authority: own('Dubai Department of Economy and Tourism', 'دائرة الاقتصاد والسياحة في دبي'),
       ready: false,
       applyBy: input.date,
