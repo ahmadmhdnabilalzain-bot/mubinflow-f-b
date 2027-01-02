@@ -82,6 +82,8 @@ export const IngredientInput = z.object({
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
   status: z.enum(['active', 'archived']).default('active'),
+  /** Kept in a store room of its own. */
+  containsPork: z.boolean().default(false),
   packs: z
     .array(z.object({ id: Id.optional(), name: Name, qty: PositiveQty }))
     .max(12)
@@ -106,6 +108,7 @@ export const Ingredient = z.object({
   plasticItem: PlasticItem.nullable(),
   recycled: z.boolean(),
   status: z.enum(['active', 'archived']),
+  containsPork: z.boolean(),
   packs: z.array(Pack),
 })
 export type Ingredient = z.infer<typeof Ingredient>
@@ -240,9 +243,12 @@ export const IngredientDetail = z.object({
 })
 export type IngredientDetail = z.infer<typeof IngredientDetail>
 
-export const Place = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
+/** What a store room is set aside for. */
+export const Keeps = z.enum(['any', 'pork', 'alcohol'])
+export const Place = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), keeps: Keeps })
 export type Place = z.infer<typeof Place>
-export const PlaceInput = z.object({ name: Name, nameAr: OptionalText })
+/** Left out, what the room is for stays as it was. */
+export const PlaceInput = z.object({ name: Name, nameAr: OptionalText, keeps: Keeps.optional() })
 
 export const LevelInput = z.object({
   reorderQty: Qty.nullable(),
@@ -599,7 +605,70 @@ export const MenuEngineering = z.object({
 export type MenuEngineering = z.infer<typeof MenuEngineering>
 
 const view = 'stock.view' as const
+export const BookEntry = z.object({
+  menuItemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  approved: z.boolean(),
+})
+export type BookEntry = z.infer<typeof BookEntry>
+export const BookPage = BookEntry.extend({
+  ingredients: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
+  ),
+  steps: z.array(z.string()),
+  photos: z.array(z.object({ id: Id, fileId: Id })),
+  approvedBy: z.string().nullable(),
+  approvedAt: IsoDateTime.nullable(),
+})
+export type BookPage = z.infer<typeof BookPage>
+
 export const stockApi = {
+  recipeBook: endpoint({
+    method: 'GET',
+    path: '/stock/recipe-book',
+    summary: 'The dishes that have a recipe, for the kitchen',
+    access: 'stock.recipe_book',
+    response: z.array(BookEntry),
+  }),
+  recipeBookPage: endpoint({
+    method: 'GET',
+    path: '/stock/recipe-book/:id',
+    summary: 'How one dish is made: amounts, steps and photos, no costs',
+    access: 'stock.recipe_book',
+    params: z.object({ id: Id }),
+    response: BookPage,
+  }),
+  approveRecipe: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/:id/approve',
+    summary: 'Approve a recipe, which locks it, or unlock it again',
+    access: 'stock.approve_recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    body: z.object({ approved: z.boolean() }),
+    response: BookPage,
+  }),
+  addRecipePhoto: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/:id/photos',
+    summary: 'Add a photo of the finished dish or of a step',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    body: z.object({ fileId: Id }),
+    response: BookPage,
+  }),
+  removeRecipePhoto: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/photos/:id/remove',
+    summary: 'Take a photo out of the book',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    response: Ok,
+  }),
+
   list: endpoint({
     method: 'GET',
     path: '/stock/ingredients',

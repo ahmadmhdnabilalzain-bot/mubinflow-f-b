@@ -90,6 +90,8 @@ export function Receipt({
   const emirate = { en: commonEn[code], ar: (commonAr as Record<string, string>)[code] ?? commonEn[code] }
   return (
     <main
+      // Bilingual paper, English first: it reads left to right in an Arabic screen too. The Arabic has its own.
+      dir="ltr"
       className={
         narrow
           ? 'mx-auto w-[80mm] max-w-full p-2 text-[12px] text-black'

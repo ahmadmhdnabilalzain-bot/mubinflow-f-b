@@ -91,6 +91,19 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
         {cash.countedFils !== null && (
           <Row label={t('report.counted')} value={format.money(cash.countedFils)} strong />
         )}
+        {cash.differenceFils !== null && (
+          <Row label={t('report.difference')} value={format.money(cash.differenceFils)} />
+        )}
+        {report.differences.map((d) => (
+          <Row
+            key={`${d.drawer} ${d.name} ${d.differenceFils}`}
+            label={[d.drawer, d.name, d.reason].filter(Boolean).join(' · ')}
+            value={format.money(d.differenceFils)}
+          />
+        ))}
+        {cash.closingDropFils !== 0 && (
+          <Row label={t('report.closing_drop')} value={format.money(cash.closingDropFils)} />
+        )}
         <Row label={t('report.no_sales')} value={format.number(report.noSales)} />
       </Part>
       {report.movements.length > 0 && (
@@ -101,7 +114,8 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
               <li key={m.id} className="flex justify-between gap-4">
                 <span>
                   {format.time(m.at)} · {t(`drawer.${m.kind}`)} · {m.by}
-                  {m.approvedBy ? ` (${t('report.approved_by', { name: m.approvedBy })})` : ''} · {m.reason}
+                  {m.approvedBy ? ` (${t('report.approved_by', { name: m.approvedBy })})` : ''}
+                  {m.reason && ` · ${m.reason}`}
                 </span>
                 <span className="num">{format.money(m.amountFils)}</span>
               </li>

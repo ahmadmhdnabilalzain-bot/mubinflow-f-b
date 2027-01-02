@@ -503,6 +503,18 @@ describe('counting, waste, preparation and transfers', () => {
     expect(variance.missingFils).toBe(4_000)
   })
 
+  it('takes a staff meal out of stock at its cost, apart from sales and waste', async () => {
+    const owner = w.company.owner
+    const before = (await row(w.company, w.beef)).onHandQty
+    await owner.call(api.recordUsage, {
+      body: { kind: 'staff_meal', menuItemId: w.menu.items.margherita, qty: 2_000 },
+    })
+    // Two pizzas' worth of what one takes.
+    expect((await row(w.company, w.beef)).onHandQty).toBe(before - 200_000)
+    const [meal] = (await owner.call(api.log)).filter((entry) => entry.kind === 'staff_meal')
+    expect(meal?.valueFils).toBeGreaterThan(0)
+  })
+
   it('records waste of a dish and a batch of sauce', async () => {
     const owner = w.company.owner
     await owner.call(api.recordUsage, {

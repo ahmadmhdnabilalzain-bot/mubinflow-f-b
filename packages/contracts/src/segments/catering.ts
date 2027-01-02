@@ -68,6 +68,9 @@ export const CateringEventInput = z.object({
   day: IsoDate,
   startTime: z.string().trim().max(20).nullish(),
   place: OptionalText,
+  /** A room or area of the venue, held for this event. */
+  areaId: Id.nullish(),
+  endTime: z.string().trim().max(20).nullish(),
   guests: Guests,
   note: z.string().trim().max(2000).nullish(),
 })
@@ -118,6 +121,10 @@ export const CateringEvent = z.object({
   day: IsoDate,
   startTime: z.string().nullable(),
   place: z.string().nullable(),
+  /** In the venue itself, not catering away from it. */
+  atVenue: z.boolean(),
+  areaId: Id.nullable(),
+  endTime: z.string().nullable(),
   guests: z.int(),
   note: z.string().nullable(),
   acceptedVersion: z.int().nullable(),
@@ -232,10 +239,11 @@ export const cateringPublicApi = {
   }),
 }
 
-export const cateringApi = {
+/** The same work for catering away from the venue and for private events in it, each behind its own part of a plan. */
+const eventEndpoints = (base: string) => ({
   send: endpoint({
     method: 'POST',
-    path: '/segments/catering/events/:id/send',
+    path: `${base}/events/:id/send`,
     summary: 'Send the newest quotation to the client with a page where it can be accepted',
     access: 'segments.catering',
     scope: 'branch',
@@ -245,7 +253,7 @@ export const cateringApi = {
   }),
   events: endpoint({
     method: 'GET',
-    path: '/segments/catering/events',
+    path: `${base}/events`,
     summary: 'Inquiries and events, soonest first',
     access: 'segments.catering',
     scope: 'branch',
@@ -254,7 +262,7 @@ export const cateringApi = {
   }),
   event: endpoint({
     method: 'GET',
-    path: '/segments/catering/events/:id',
+    path: `${base}/events/:id`,
     summary: 'One event with its quotations, plan and invoices',
     access: 'segments.catering',
     scope: 'branch',
@@ -263,7 +271,7 @@ export const cateringApi = {
   }),
   saveEvent: endpoint({
     method: 'PUT',
-    path: '/segments/catering/events/:id',
+    path: `${base}/events/:id`,
     summary: 'Note an inquiry or change the event',
     access: 'segments.catering',
     scope: 'branch',
@@ -273,7 +281,7 @@ export const cateringApi = {
   }),
   addQuote: endpoint({
     method: 'POST',
-    path: '/segments/catering/events/:id/quotes',
+    path: `${base}/events/:id/quotes`,
     summary: 'A new version of the quotation',
     access: 'segments.catering',
     scope: 'branch',
@@ -283,7 +291,7 @@ export const cateringApi = {
   }),
   accept: endpoint({
     method: 'POST',
-    path: '/segments/catering/events/:id/accept',
+    path: `${base}/events/:id/accept`,
     summary: 'The client accepted one version',
     access: 'segments.catering',
     scope: 'branch',
@@ -294,7 +302,7 @@ export const cateringApi = {
   }),
   setStatus: endpoint({
     method: 'POST',
-    path: '/segments/catering/events/:id/status',
+    path: `${base}/events/:id/status`,
     summary: 'The event took place, or was called off',
     access: 'segments.catering',
     scope: 'branch',
@@ -304,7 +312,7 @@ export const cateringApi = {
   }),
   takePayment: endpoint({
     method: 'POST',
-    path: '/segments/catering/events/:id/payments',
+    path: `${base}/events/:id/payments`,
     summary: 'Money received: issues the tax invoice for this part. All that is left makes the final invoice',
     access: 'segments.catering',
     scope: 'branch',
@@ -314,7 +322,7 @@ export const cateringApi = {
   }),
   planFromQuote: endpoint({
     method: 'POST',
-    path: '/segments/catering/events/:id/plan',
+    path: `${base}/events/:id/plan`,
     summary: 'Fill the pick list and hire list from the accepted quotation',
     access: 'segments.catering',
     scope: 'branch',
@@ -323,7 +331,7 @@ export const cateringApi = {
   }),
   saveItem: endpoint({
     method: 'PUT',
-    path: '/segments/catering/events/:eventId/items/:id',
+    path: `${base}/events/:eventId/items/:id`,
     summary: 'Add or change a line of the event plan',
     access: 'segments.catering',
     scope: 'branch',
@@ -333,7 +341,7 @@ export const cateringApi = {
   }),
   removeItem: endpoint({
     method: 'DELETE',
-    path: '/segments/catering/events/:eventId/items/:id',
+    path: `${base}/events/:eventId/items/:id`,
     summary: 'Take a line off the event plan',
     access: 'segments.catering',
     scope: 'branch',
@@ -342,7 +350,7 @@ export const cateringApi = {
   }),
   costs: endpoint({
     method: 'GET',
-    path: '/segments/catering/events/:id/costs',
+    path: `${base}/events/:id/costs`,
     summary: 'Ingredients of an event, what it costs and what it earns',
     access: 'segments.catering',
     scope: 'branch',
@@ -351,7 +359,7 @@ export const cateringApi = {
   }),
   takeGoods: endpoint({
     method: 'POST',
-    path: '/segments/catering/events/:id/goods',
+    path: `${base}/events/:id/goods`,
     summary: 'The goods leave the store room for this event',
     access: 'segments.catering',
     scope: 'branch',
@@ -360,7 +368,7 @@ export const cateringApi = {
   }),
   setOtherCost: endpoint({
     method: 'PUT',
-    path: '/segments/catering/events/:id/other-cost',
+    path: `${base}/events/:id/other-cost`,
     summary: 'What the event costs besides ingredients',
     access: 'segments.catering',
     scope: 'branch',
@@ -368,4 +376,8 @@ export const cateringApi = {
     body: z.object({ otherCostFils: z.int().min(0).max(1_000_000_000) }),
     response: CateringCosts,
   }),
-}
+})
+
+export const cateringApi = eventEndpoints('/segments/catering')
+export const privateEventsApi = eventEndpoints('/segments/private-events')
+export type EventsApi = typeof cateringApi

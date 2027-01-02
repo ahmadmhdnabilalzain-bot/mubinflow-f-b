@@ -200,7 +200,7 @@ async function startShift(
   const shift = (await shiftRow(ctx, id)) as ShiftRow
   // Only what is put in or taken out to make up the float moves money: the rest was already in the drawer.
   const change = input.floatFils - (before?.leftFils ?? 0)
-  if (change !== 0) await writeMovement(ctx, shift, 'float', change, 'Opening float')
+  if (change !== 0) await writeMovement(ctx, shift, 'float', change, '')
   await ctx.audit('payments.shift_opened', {
     entity: 'shift',
     entityId: id,
@@ -262,7 +262,7 @@ export async function expectedCash(ctx: Ctx, shift: ShiftRow): Promise<number> {
       -- Foreign notes went in instead of dirhams; their change went out of them.
       coalesce((select sum(amount_fils + tip_fils - coalesce(foreign_fils, 0)) from payments.payment
         where shift_id = ${shift.id} and method = 'cash'), 0)
-      - coalesce((select sum(amount_fils + tip_fils) from payments.refund
+      - coalesce((select sum(amount_fils + tip_fils + rounding_fils) from payments.refund
         where shift_id = ${shift.id} and method = 'cash'), 0)
       + coalesce((select sum(amount_fils) from payments.cash_movement
         where shift_id = ${shift.id} and kind <> 'float'), 0)

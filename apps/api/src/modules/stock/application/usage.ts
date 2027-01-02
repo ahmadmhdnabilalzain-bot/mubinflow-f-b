@@ -7,6 +7,7 @@ import { hasFile, protectFile } from '../../../platform/files.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { takeFefo } from '../domain/stock.ts'
+import { assertRoom } from './apart.ts'
 import type { LoadedBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
 import { lockStock, type Move, post, today } from './movements.ts'
@@ -236,6 +237,7 @@ export async function movePlace(
   if (input.fromPlaceId === input.toPlaceId) throw invalid('same_place', 'Choose another store room')
   await requirePlace(ctx, input.fromPlaceId)
   await requirePlace(ctx, input.toPlaceId)
+  await assertRoom(ctx, input.ingredientId, input.toPlaceId)
   await lockStock(ctx, [input.ingredientId])
   const levels = await ctx.tx
     .selectFrom('stock.level as l')

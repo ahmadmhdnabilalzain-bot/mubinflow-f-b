@@ -1,4 +1,12 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { backupNow, backupsIn, copyAway, restore, testRestore } from './backup.ts'
@@ -148,6 +156,9 @@ describe('a computer in a venue', () => {
     const copy = readFileSync(path.join(usb, 'mubinflow-copy', `${name}.enc`))
     expect(copy.subarray(0, 8).toString()).toBe('Salted__')
     expect(copy.includes('owner@example.com')).toBe(false)
+    // On the computer itself too: the dump and every stored file.
+    const here = folders(settings.home).backups
+    expect(readFileSync(path.join(here, name)).subarray(0, 8).toString()).toBe('Salted__')
     const health = await call<{ checks: { key: string; level: string }[] }>(
       '/upkeep/health',
       undefined,
@@ -159,6 +170,15 @@ describe('a computer in a venue', () => {
     // It is not made again the same day.
     await supervisor.tick()
     expect(backupsIn(folders(settings.home).backups)).toHaveLength(1)
+
+    // A stored file is kept encrypted too, and comes back readable from the copy of one.
+    const kept = path.join(folders(settings.home).data, 'files')
+    mkdirSync(kept, { recursive: true })
+    writeFileSync(path.join(kept, 'a-stored-document'), 'a passport scan')
+    await backupNow(settings, new Date(Date.now() + 1_000))
+    const stored = readdirSync(path.join(here, 'files'), { recursive: true, withFileTypes: true })
+    expect(stored.filter((e) => e.isFile()).map((e) => e.name)).toEqual(['a-stored-document.enc'])
+    expect(readFileSync(path.join(here, 'files', 'a-stored-document.enc')).includes('passport')).toBe(false)
   }, 60_000)
 
   it('says so when a backup cannot be made or put back', async () => {

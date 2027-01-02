@@ -27,6 +27,8 @@ export const AppRules = z.object({
   autoMaxCooking: z.int().min(1).max(500),
   /** A note may name an allergy, so a person reads it first. */
   autoHoldNotes: z.boolean(),
+  /** An order whose prices are not the app menu's waits for a person. */
+  autoHoldPrices: z.boolean().default(true),
   /** A manager is told when an order was not answered for this long. */
   alertAfterMinutes: z.int().min(1).max(60),
   /** An order that reaches the till this long after the guest placed it is not cooked without asking. */
@@ -198,6 +200,8 @@ export const AppMenu = z.object({
   items: z.array(AppMenuItem),
   /** Names the app has sent that are no dish of ours yet. */
   unmatched: z.array(z.object({ externalId: z.string(), name: z.string() })),
+  /** Names of the app that somebody has said the dish of. */
+  matches: z.array(z.object({ externalId: z.string(), name: z.string(), menuItemId: Id, dish: z.string() })),
   sentAt: IsoDateTime.nullable(),
 })
 export type AppMenu = z.infer<typeof AppMenu>
@@ -363,11 +367,11 @@ export type ProfitRow = z.infer<typeof ProfitRow>
 
 export const DRIVER_DOCUMENTS = [
   'licence',
+  'rider_permit',
   'registration',
   'insurance',
   'visa',
   'health_card',
-  'permit',
 ] as const
 export const DriverDocument = z.enum(DRIVER_DOCUMENTS)
 export type DriverDocument = z.infer<typeof DriverDocument>
@@ -386,6 +390,12 @@ export const DriverInput = z.object({
 })
 export type DriverInput = z.input<typeof DriverInput>
 
+export const DriverRules = z.object({
+  /** Riders on motorcycles need a permit. A fleet of cars switches this off. */
+  permitNeeded: z.boolean(),
+})
+export type DriverRules = z.infer<typeof DriverRules>
+
 export const Driver = z.object({
   id: Id,
   name: z.string(),
@@ -396,6 +406,8 @@ export const Driver = z.object({
   active: z.boolean(),
   expired: z.array(DriverDocument),
   expiringSoon: z.array(DriverDocument),
+  /** Why no order may be given to this driver. */
+  blocked: z.enum(['licence', 'registration', 'permit_missing', 'permit_expired']).nullable(),
   /** Deliveries under way. */
   openDeliveries: z.int(),
   /** Cash the driver collected and has not handed in. */
@@ -569,7 +581,44 @@ const view = { ...branch, access: 'channels.view' } as const
 const money = { access: 'channels.money', only: 'cloud' } as const
 const OrderResult = z.object({ order: AppOrder })
 
+export const ComplaintState = z.enum(['open', 'sent', 'won', 'lost'])
+export type ComplaintState = z.infer<typeof ComplaintState>
+export const ComplaintInput = z.object({
+  appId: Id,
+  /** The number on the app's tablet. */
+  code: z.string().trim().min(1).max(40),
+  what: z.string().trim().min(3).max(500),
+  amountFils: z.int().min(0).max(100_000_000),
+  fileId: Id.nullable(),
+  state: ComplaintState,
+})
+export const Complaint = ComplaintInput.extend({
+  id: Id,
+  appName: z.string(),
+  loggedBy: z.string(),
+  loggedAt: IsoDateTime,
+})
+export type Complaint = z.infer<typeof Complaint>
+
 export const channelsApi = {
+  complaints: endpoint({
+    method: 'GET',
+    path: '/channels/complaints',
+    summary: 'Complaints about app orders',
+    ...branch,
+    access: 'channels.work_orders',
+    response: z.array(Complaint),
+  }),
+  saveComplaint: endpoint({
+    method: 'PUT',
+    path: '/channels/complaints/:id',
+    summary: 'Log a complaint, or say how it went',
+    ...branch,
+    access: 'channels.work_orders',
+    params: IdParams,
+    body: ComplaintInput,
+    response: Ok,
+  }),
   apps: endpoint({
     method: 'GET',
     path: '/channels/apps',
@@ -959,6 +1008,21 @@ export const channelsApi = {
     ...manage,
     params: IdParams,
     body: DriverInput,
+    response: Ok,
+  }),
+  driverRules: endpoint({
+    method: 'GET',
+    path: '/channels/driver-rules',
+    summary: 'What a driver of this branch must have before being sent out',
+    ...manage,
+    response: DriverRules,
+  }),
+  saveDriverRules: endpoint({
+    method: 'PUT',
+    path: '/channels/driver-rules',
+    summary: 'Say whether drivers of this branch need a rider permit',
+    ...manage,
+    body: DriverRules,
     response: Ok,
   }),
   driverUsers: endpoint({

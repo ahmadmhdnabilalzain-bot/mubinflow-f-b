@@ -330,6 +330,7 @@
   "memo.payment": "دفعة من ضيف",
   "memo.payment_deposit": "عربون مستلم",
   "memo.payment_gift_card": "بيع بطاقة هدية",
+  "memo.payment_pass": "بيع اشتراك مدفوع مسبقًا",
   "memo.payment_store_credit": "إضافة رصيد ضيف",
   "memo.payment_house_account": "سداد حساب",
   "memo.credit_given": "رصيد أو بطاقة هدية مجانية",

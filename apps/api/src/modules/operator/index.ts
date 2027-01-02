@@ -10,6 +10,7 @@ import { exportRoute } from './http/export-route.ts'
 import { operatorRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from operator. */
+export { plannedWork, uptimeTarget } from './application/promises.ts'
 export { createFirstOwner } from './application/staff.ts'
 
 export const operatorModule: AppModule = {

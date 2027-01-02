@@ -1508,3 +1508,6 @@ export type RenewalStep = keyof typeof RENEWAL_STEPS
 
 /** Reminders go out this many days before the expiry date, louder each time. */
 export const REMINDER_DAYS = [90, 60, 30, 14, 7, 0] as const
+
+/** From this day a delivery rider without a permit must not be sent out. */
+export const RIDER_PERMIT_FROM = REQUIREMENTS.find((r) => r.key === 'rider_permit')?.validFrom ?? '2027-01-01'

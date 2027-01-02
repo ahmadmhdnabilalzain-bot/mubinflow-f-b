@@ -17,16 +17,12 @@ name=$(basename "$name" .enc)
 sed -i "s|^MF_SECRET_KEY=.*|MF_SECRET_KEY=$key|; s|^MF_KEY_MARK=.*|MF_KEY_MARK=$mark|" .env
 set -a; . ./.env; set +a
 ./install.sh >/dev/null
+# They stay encrypted here too: restore.sh opens them with the key now in .env.
 docker compose run --rm --no-deps -T -v "$from:/from:ro" backup bash -c '
   set -e
-  decrypt() {
-    mkdir -p "$(dirname "$2")"
-    MF_PASS="mubinflow-copy:$MF_SECRET_KEY" openssl enc -aes-256-cbc -pbkdf2 -md sha256 -iter 100000 -d \
-      -pass env:MF_PASS -in "$1" -out "$2.partial"
-    mv "$2.partial" "$2"
-  }
-  decrypt "/from/'"$name"'.enc" "/backups/'"$name"'"
+  cp "/from/'"$name"'.enc" "/backups/'"$name"'"
   (cd /from && find files -type f -name "*.enc" 2>/dev/null || true) | while read -r file; do
-    decrypt "/from/$file" "/backups/${file%.enc}"
+    mkdir -p "/backups/$(dirname "$file")"
+    cp "/from/$file" "/backups/$file"
   done'
 ./restore.sh "$name" --yes

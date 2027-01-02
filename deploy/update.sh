@@ -51,7 +51,8 @@ in_backup() { docker compose exec -T backup "$@"; }
 # Nothing was sold since the backup, so going back to it loses nothing.
 in_backup psql -qd postgres -c 'drop database mubinflow with (force)' \
   -c "create database mubinflow template template0 locale_provider icu icu_locale 'en-US'"
-in_backup pg_restore --exit-on-error --no-owner --dbname=mubinflow "/backups/$backup"
+in_backup bash -c 'set -o pipefail
+  bash /usr/local/bin/nightly plain "$1" | pg_restore --exit-on-error --no-owner --dbname=mubinflow' _ "$backup"
 ./install.sh
 mkdir -p "$(setting MF_BACKUP_DIR)/status"
 docker compose exec -T backup bash -c 'printf "{\"id\":\"%s\",\"kind\":\"update\",\"ok\":false,\"at\":\"%s\",\"detail\":\"taken_back:new\"}\n" "$(cat /proc/sys/kernel/random/uuid)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /backups/status/status.jsonl'

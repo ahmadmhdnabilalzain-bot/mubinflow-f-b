@@ -4,6 +4,7 @@ import { addDays, localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { offerDiscountIds } from '../../catalog/index.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { addDiscount } from './discounts.ts'
 import { tableIdsOf } from './shared.ts'
@@ -159,9 +160,25 @@ export async function redeemOffer(
     .select(['id', 'grossFils'])
     .where('id', 'in', input.lineIds)
     .execute()
+  const ours = await offerDiscountIds(ctx, input.orderId)
+  const standing = (
+    await ctx.tx
+      .selectFrom('ordering.discount')
+      .select(['id', 'lineId', 'value'])
+      .where('orderId', '=', input.orderId)
+      .where('removedAt', 'is', null)
+      .execute()
+  ).filter((d) => ours.has(d.id))
   let off = 0
+  let better = false
   for (const line of lines) {
     if (line.grossFils === 0) continue
+    // One discount for a dish. The one that already takes more off stays, and the two never add up.
+    const slip = lineDiscount(line.grossFils, { lineId: line.id, kind: 'percent', value: row.percentBp })
+    if (standing.some((d) => d.lineId === line.id && d.value >= slip)) {
+      better = true
+      continue
+    }
     // The guest holds the slip, so this is not a discount a member of staff gives within a limit.
     await addDiscount(
       ctx,
@@ -170,6 +187,10 @@ export async function redeemOffer(
       { paidFor: true },
     )
     off += lineDiscount(line.grossFils, { lineId: line.id, kind: 'percent', value: row.percentBp })
+  }
+  // Nothing would change, so the code is kept for another day.
+  if (off === 0 && better) {
+    throw conflict('offer_not_better', 'Your order already has a better offer. Keep the code for next time')
   }
   await ctx.tx
     .updateTable('ordering.offerCode')

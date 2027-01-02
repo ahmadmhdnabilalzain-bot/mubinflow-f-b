@@ -25,8 +25,9 @@ import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { getBranch } from '../../identity/index.ts'
 import { type DeliveryOrder, deliveryOrders, handOverFood } from '../../ordering/index.ts'
 import { expectedCost } from '../../stock/index.ts'
-import { documentState } from '../domain/rules.ts'
+import { dispatchBlock } from '../domain/rules.ts'
 import { type Courier, type CourierStatus, type CourierTrip, courierOf } from '../infrastructure/couriers.ts'
+import { driverRules } from './drivers.ts'
 import { stableId } from './shared.ts'
 
 type JobRow = Selectable<DB['channels.courierJob']>
@@ -362,11 +363,13 @@ async function driverFree(ctx: Ctx): Promise<boolean> {
     .where('startedAt', '>', new Date(ctx.now.getTime() - 86_400_000).toISOString())
     .execute()
   const atWork = new Set(duty.filter((d) => d.endedAt === null).map((d) => d.driverId))
+  const { permitNeeded } = await driverRules(ctx)
   return drivers.some(
     (d) =>
       (duty.length === 0 || atWork.has(d.id)) &&
       !busy.some((b) => b.driverId === d.id) &&
-      !documentState(d.expires as Record<string, string>, day).expired.includes('licence'),
+      // Somebody who may not be sent out is not a free driver: a courier is called instead.
+      dispatchBlock(d.expires as Record<string, string>, day, permitNeeded) === null,
   )
 }
 
