@@ -32,7 +32,11 @@ afterAll(() => servers.close())
 const onCloud = <T>(work: (tx: Tx) => Promise<T>) => withSystem(servers.cloud.app.services.db, work)
 const lastSeen = async () => {
   const row = await onCloud((tx) =>
-    tx.selectFrom('platform.syncPeer').select('lastSeenAt').where('id', '=', peer.id).executeTakeFirstOrThrow(),
+    tx
+      .selectFrom('platform.syncPeer')
+      .select('lastSeenAt')
+      .where('id', '=', peer.id)
+      .executeTakeFirstOrThrow(),
   )
   return Date.parse(row.lastSeenAt ?? '')
 }
