@@ -97,7 +97,18 @@ export default function SetupPage() {
           const mark = (key: StepKey, value: 'skipped' | 'done' | 'none') =>
             markStep.mutate(
               { params: { key }, body: { mark: value } },
-              { onError, onSuccess: () => setChosen(null) },
+              {
+                onError,
+                // Move on from this step, unless another was opened while it was saving. After one that a sale
+                // needs, the next such step comes up.
+                onSuccess: (after) => {
+                  // Somebody who jumped past other steps to get ready to sell is taken on the same way.
+                  const jumped = data.missing.includes(key) && first !== key
+                  setChosen((now) =>
+                    now !== null && now !== key ? now : jumped ? (after.missing[0] ?? null) : null,
+                  )
+                },
+              },
             )
           return (
             <div className="grid max-w-3xl gap-5">
@@ -110,6 +121,20 @@ export default function SetupPage() {
                       })
                     : t('ready')}
               </p>
+              {/* The short way to the first bill: only what stands between the venue and a sale. */}
+              {!data.liveAt && (
+                <div className="flex flex-wrap gap-2">
+                  {data.missing.length > 0 ? (
+                    data.missing.map((key) => (
+                      <Button key={key} onClick={() => setChosen(key)}>
+                        {t(`do.${key}`)}
+                      </Button>
+                    ))
+                  ) : (
+                    <LinkButton to="/pos/counter">{t('sell_first')}</LinkButton>
+                  )}
+                </div>
+              )}
               <ol className="grid gap-2">
                 {steps.map((step, index) => (
                   <StepCard

@@ -39,19 +39,19 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 14 | 1 | 1 | 0 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 14 | 2 | 0 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 8 | 1 | 0 | 0 |
-| **Total** | 298 | 253 | 43 | 2 | 0 |
+| **Total** | 298 | 253 | 44 | 1 | 0 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 106 | 16 | 0 | 0 |
-| Should | 148 | 125 | 22 | 1 | 0 |
+| Should | 148 | 125 | 23 | 0 | 0 |
 | Differentiator | 28 | 22 | 5 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Customer requests (PLAN section 2) | 32 | 21 | 11 | 0 | 0 |
+| Customer requests (PLAN section 2) | 33 | 21 | 12 | 0 | 0 |
 | Authority rules (PLAN section 3) | 73 | 62 | 11 | 0 | 0 |
 | Venue type features (PLAN section 4) | 54 | 46 | 8 | 0 | 0 |
 
@@ -439,7 +439,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23.4 | M | Integrated card terminals | partly | bridge/test/terminals.test (every maker against a stand-in); devices/terminal-makers.test; devices.test "charges once however often the till asks" | Adyen, Stripe Terminal and Tap: never tried with a real account. Network, Magnati, NEOPAY, Geidea, Verifone, Ingenico and PAX give the interface only under contract. Refunds, tips and pre-authorisation are done on the machine |
 | 7.23.5 | S | Label printer, scale, bump bar, kiosk, order-ready screen | partly | e2e/devices.spec (label); e2e/guest-ordering (kiosk); ordering.test (pickup numbers); number keys as bump bar (e2e/ordering) | Label printer and scale: never on real hardware |
 | 7.23.6 | S | Card/wristband login; caller ID box; buzzers | partly | identity/cards.test; e2e/identity "a waiter gets a card"; devices/buzzers.test; e2e/devices "a guest takes a buzzer"; inbox.test "caller ID box" | Built, never tried with a real card reader, card, buzzer transmitter or caller ID box. The transmitter protocol (a number as a line of text) is an assumption |
-| 7.23.7 | S | Device health page, remote assistance | done | web:pages/console/health; upkeep.test "remote help"; operator/support.test (support sees health with the grant); e2e/upkeep "saves a file for support and restarts a screen"; devices test print | Support looks, the venue presses the buttons. No screen sharing or remote control of the computer |
+| 7.23.7 | S | Device health page, remote assistance | done | web:pages/console/health; upkeep.test "remote help"; operator/support.test (support sees health with the grant); e2e/upkeep "saves a file for support and restarts a screen"; devices test print | Support may ask to restart a screen or print a test page, which the venue allows each time (operator/support.test, upkeep/two-servers.test, e2e/operator). No screen sharing or remote control of the computer |
 | 7.23.8 | S | UPS and 4G failover guidance | done | web:pages/print/equipment (EN, AR, printable); docs/research/04-hardware-and-power.md; e2e/setup.spec.ts | Nobody has tried it in a venue |
 | 7.23.9 | D | Published tested-hardware list with UAE suppliers and prices | partly | what to look for by interface and paper width, and what each device must do by venue type: web:pages/print/equipment; features/setup/equipment.test.ts | Not tried by us; no models, suppliers or prices |
 
@@ -458,7 +458,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.9 | S | Remote access for owners without router ports | done | Venue opens the line, cloud passes requests; sync.test, e2e/sync | Only for cloud-linked venues |
 | 7.24.10 | S | Hybrid; switch cloud/local later | done | e2e/sync.spec (cloud to venue and "Move to the cloud"); apps/api/src/move.test (a venue without a cloud moves into one, with sales, books, files, invoice numbers); docs/INSTALL.md | Moving a venue without a cloud is two server commands and a file, done by whoever runs the servers, not a screen |
 | 7.24.11 | S | Public API, webhooks, sandbox, scoped keys | done | Settings, Integrations (web:pages/console/integrations); /api/v1 with scoped keys, sandbox and signed webhooks; test/security/public-api.test; integrations/two-servers.test; e2e/integrations | No outside receiver ever called; keys are made in the cloud only; which plan includes it is not decided |
-| 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
+| 7.24.12 | S | UAE data hosting | partly | docs/HOSTING.md, deploy/hosting: setup, backups to object storage in the country, updates without a stop; tried on one machine with a stand-in store (deploy/box/ship.test.ts) | Nothing is hosted: the owner has not picked a host. Not tried on any cloud |
 | 7.24.13 | S | Status page, uptime target | done | web:pages/public/status; operator/promises.test "counts announced work apart from down time, and says the target"; upkeep.test | Measured by the server itself, not from outside. Notices are written by hand |
 | 7.24.14 | S | White-label and reseller console | partly | Reseller console: operator/resellers.test; what a reseller owes and its invoice: operator/promises.test "is its share of what it invoices..."; e2e/operator | The product a restaurant sees keeps its own name and logo |
 | 7.24.15 | S | Update windows outside service hours | done | deploy/box/timing.test and install.test (night only, never with an open shift); deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default, and needs somewhere to serve signed versions. Windows not run |
@@ -516,6 +516,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 30 | Guest books on the layout, free or not, filters, held while deciding | done | guest/book, reservations/application/plan.ts | Yes: e2e/venue-booking; layout-booking.test "lets only one of many who tap the same table at once have it"; two-servers.test "picking a table" | Never used by a real guest |
 | 31 | Minimum spend, deposit or full prepayment by table, time, party, event night | done | reservations/domain/spend.ts, booking settings | Yes: layout-booking.test "a minimum spend, a deposit or everything ahead"; spend.test | Online payment only tried with the practice gateway. Age questions and VAT on a kept fee want a lawyer's and tax agent's look |
 | 32 | Guest's page after booking: table, pictures, map, calendar, move; staff move with a message | done | guest/booking, reservation dialog | Yes: e2e/venue-booking | The message reaches the guest as the usual "booking changed" message, with the words on their page |
+| 33 | Order and pay ahead with the booking | partly | ordering/application/ahead.ts, reservations/application/ahead.ts, features/reservations/order-ahead.tsx | Partly: order-ahead.test (kitchen only once paid, held to the time, allergy, minimum spend, refund rule); e2e/venue-booking "a booked guest orders ahead" | No alcohol, shisha or set menus; money is given back by hand; kitchen load not counted; nobody is told when a dish runs out; the tax moment wants a tax agent |
 
 ## Authorities (PLAN section 3)
 

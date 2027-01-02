@@ -220,5 +220,19 @@
   "people:tips.mine": "Tip mo sa ngayon",
   "people:tips.myService": "Service charge mo sa ngayon",
   "people:tips.onTheDay": "Ibinibigay ang tip sa araw ding iyon.",
-  "people:tips.soFar": "Sa ngayon. Nasa payslip mo ang huling halaga."
+  "people:tips.soFar": "Sa ngayon. Nasa payslip mo ang huling halaga.",
+  "people:lesson.entry.title": "Suriin ang order bago ipadala",
+  "people:lesson.entry.p1": "Basahin muli ang order sa bisita bago ipadala.",
+  "people:lesson.entry.p2": "Tingnan ang numero ng mesa at ang dami.",
+  "people:lesson.entry.p3": "Kung may mali, ayusin bago pindutin ang Ipadala.",
+  "people:lesson.offer.title": "Mag-alok ng isa pa",
+  "people:lesson.offer.p1": "Magmungkahi ng isang bagay na babagay sa pinili nila, gaya ng inumin o side.",
+  "people:lesson.offer.p2": "Banggitin ito at sabihin sa isang pangungusap kung bakit masarap.",
+  "people:lesson.offer.p3": "Kung tumanggi, magpasalamat at magpatuloy.",
+  "people:lesson.allergy.title": "Magtanong tungkol sa allergy",
+  "people:lesson.allergy.p1": "Tanungin ang bawat mesa: may allergy ba ang sinuman?",
+  "people:lesson.allergy.p2": "Ilagay ang allergy sa order, huwag lang tandaan.",
+  "people:lesson.allergy.p3": "Huwag hulaan ang laman ng pagkain. Suriin o magtanong sa kusina.",
+  "people:my.lessonRead": "Nabasa ko na",
+  "people:notice.lesson": "May maikling aralin para sa iyo."
 }

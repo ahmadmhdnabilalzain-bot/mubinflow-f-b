@@ -2996,6 +2996,21 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface LedgerYearStep {
+  id: string
+  companyId: string
+  yearEnd: string
+  stepNo: number
+  step: 'closed' | 'reopened' | 'filed'
+  lockId: string | null
+  madeAt: string
+  madeBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LibraryOptionGroup {
   id: string
   companyId: string
@@ -3093,7 +3108,7 @@ export interface NightlifeComp {
   companyId: string
   branchId: string
   businessDate: string
-  kind: 'comp' | 'token'
+  kind: 'comp' | 'token' | 'discount'
   orderId: string | null
   lineId: string | null
   valueFils: Generated<number>
@@ -3107,6 +3122,7 @@ export interface NightlifeComp {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sourceId: string | null
 }
 
 export interface NightlifeCreditUse {
@@ -4674,6 +4690,22 @@ export interface PeopleLeaveRequest {
   rowNode: string | null
 }
 
+export interface PeopleLesson {
+  id: string
+  companyId: string
+  branchId: string
+  staffId: string
+  topic: 'entry' | 'offer' | 'allergy'
+  sourceId: string
+  givenBy: string | null
+  givenAt: string
+  readAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleNeed {
   id: string
   companyId: string
@@ -5853,6 +5885,9 @@ export interface ReservationsReservation {
   ageConfirmed: number | null
   venueNote: string | null
   email: string | null
+  aheadOrderId: string | null
+  aheadFils: Generated<number>
+  aheadRule: NullableJson
 }
 
 export interface ReservationsRules {
@@ -6504,7 +6539,7 @@ export interface StockCount {
   id: string
   companyId: string
   branchId: string
-  kind: 'full' | 'daily' | 'place'
+  kind: 'full' | 'daily' | 'place' | 'tonight'
   status: Generated<'open' | 'submitted' | 'approved' | 'cancelled'>
   startedBy: string | null
   startedByName: string | null
@@ -7164,6 +7199,26 @@ export interface UpkeepBeat {
   minute: string
 }
 
+export interface UpkeepHelpRequest {
+  id: string
+  companyId: string
+  branchId: string
+  kind: 'restart_screen' | 'test_print'
+  targetId: string
+  targetName: string
+  staffId: string
+  askedBy: string
+  askedAt: string
+  expiresAt: string
+  allowed: boolean | null
+  answeredBy: string | null
+  answeredAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface UpkeepRun {
   id: string
   companyId: string
@@ -7352,6 +7407,7 @@ export interface DB {
   'ledger.recurring': LedgerRecurring
   'ledger.reminder': LedgerReminder
   'ledger.settlement': LedgerSettlement
+  'ledger.yearStep': LedgerYearStep
   'library.optionGroup': LibraryOptionGroup
   'library.pictureFile': LibraryPictureFile
   'nightlife.admission': NightlifeAdmission
@@ -7450,6 +7506,7 @@ export interface DB {
   'people.holidayYear': PeopleHolidayYear
   'people.leaveAdjustment': PeopleLeaveAdjustment
   'people.leaveRequest': PeopleLeaveRequest
+  'people.lesson': PeopleLesson
   'people.need': PeopleNeed
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll
@@ -7602,5 +7659,6 @@ export interface DB {
   'tax.vatReturn': TaxVatReturn
   'tax.vatReturnItem': TaxVatReturnItem
   'upkeep.beat': UpkeepBeat
+  'upkeep.helpRequest': UpkeepHelpRequest
   'upkeep.run': UpkeepRun
 }

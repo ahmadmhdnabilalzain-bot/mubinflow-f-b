@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
-import { linkKey } from './application/links.ts'
+import { linkKey } from './application/address-key.ts'
 import { onlinePayment, startOnlinePayment } from './index.ts'
 import { hmacHex } from './infrastructure/signature.ts'
 import standin from './standins/stripe.ts'

@@ -171,9 +171,9 @@ export async function sayCardResult(
       ? conflict('machine_doubt', 'The card machine did not answer. Decide it under payments in doubt')
       : conflict('machine_answered', 'The card machine answered this payment already')
   }
-  // With a machine connected, the machine says what was paid. Typing it instead takes somebody who may settle
-  // doubtful payments.
-  if (result === 'approved' && attempt.provider === 'terminal' && !(await findPayment(ctx, id))) {
+  // The amount never went to the machine that should have had it: taking a person's word for it instead needs somebody
+  // who may settle doubtful payments.
+  if (attempt.provider === 'terminal' && !machine && result === 'approved' && !(await findPayment(ctx, id))) {
     await ctx.allow('payments.resolve')
   }
   const written = await cardResult(ctx, id, result, slip)

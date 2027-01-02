@@ -1,7 +1,15 @@
-import { BookingRules, floorApi, orderingApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
+import {
+  BookingRules,
+  floorApi,
+  identityApi,
+  orderingApi,
+  paymentsApi,
+  reservationsApi,
+} from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { pickDay } from './support/booking.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
 
 const dayFrom = (days: number) =>
   new Date(Date.now() + (days * 24 - 1) * 3_600_000).toISOString().slice(0, 10)
@@ -192,4 +200,111 @@ test('an owner sets a price rule, staff move the guest with a message and charge
   await expect(page.getByText(/AED\s400\.00/).first()).toBeVisible()
   await page.getByRole('button', { name: 'Charge what is missing' }).click()
   await expect(page.getByRole('button', { name: 'Charge what is missing' })).toHaveCount(0)
+})
+
+test('a guest corrects an allergy and is told what a cancellation gives back', async ({ page, browser }) => {
+  const { branchId, plan } = await venue(page)
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}`)
+  await pickDay(guest, tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByRole('button', { name: 'List' }).click()
+  await guest.locator(`[data-choice="${plan.tables[0]?.name}"]`).click()
+  await guest.getByRole('button', { name: `Take table ${plan.tables[0]?.name}` }).click()
+  await guest.getByLabel('Name').fill('Layla')
+  await guest.getByLabel('Phone').fill('0501230001')
+  await guest.getByRole('button', { name: /^Book table/ }).click()
+  await guest.getByRole('button', { name: /^Pay deposit/ }).click()
+  await guest.getByRole('button', { name: /^Pay/ }).click()
+  await expect(guest.getByTestId('deposit')).toContainText(/Deposit paid/)
+
+  const allergies = guest.getByTestId('allergies')
+  await allergies.getByRole('button', { name: 'Peanuts' }).click()
+  await allergies.getByRole('button', { name: 'Save allergies' }).click()
+  await expect(guest.getByText('The venue has your change').first()).toBeVisible()
+  expect((await day(page, branchId)).reservations[0]?.allergies).toEqual(['peanuts'])
+  await expectGoodPage(guest)
+
+  await guest.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(guest.getByRole('dialog')).toContainText(/AED\s100\.00 you paid comes back/)
+})
+
+test('booking needs only a name and a mobile, each table says its facts, and WhatsApp is a button', async ({
+  page,
+}) => {
+  const { branchId } = await venue(page)
+  const { rules } = await api(page.request, reservationsApi.getRules, { branchId })
+  await api(page.request, reservationsApi.saveRules, {
+    body: { ...rules, whatsapp: '050 111 2222' },
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await expect(page.locator('[data-table="1"]')).toContainText('4 seats')
+  await expect(page.locator('[data-table="1"]')).toContainText('min 400')
+  await page.getByRole('button', { name: 'List' }).click()
+  const row = page.locator('[data-choice="1"]')
+  for (const fact of ['4 seats', 'Free', 'Inside', 'Non-smoking', 'Minimum spend']) {
+    await expect(row).toContainText(fact)
+  }
+  await expect(page.locator('input[type="email"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Ask us on WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/971501112222',
+  )
+  await page.getByLabel('Name').fill('Noor')
+  await page.getByLabel('Phone').fill('0501230002')
+  await page.getByRole('button', { name: 'Book my table' }).click()
+  await expect(page.getByText('Your table is booked')).toBeVisible()
+})
+
+test('a booked guest orders ahead, pays, and the kitchen holds it for the time', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page)
+  const { branchId } = company
+  await stockVenue(company)
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true, orderAhead: true }),
+    branchId,
+  })
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}`)
+  await pickDay(guest, tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByLabel('Name').fill('Hana')
+  await guest.getByLabel('Phone').fill('0501230003')
+  await guest.getByRole('button', { name: 'Book my table' }).click()
+  await guest.getByRole('link', { name: 'Change or cancel' }).click()
+
+  await guest.getByRole('button', { name: 'Order food and drinks' }).click()
+  await guest.getByRole('button', { name: 'One more Margherita' }).click()
+  await guest.getByRole('button', { name: 'Regular' }).click()
+  await expect(guest.getByTestId('refund-rule')).toContainText('not refunded')
+  const pay = guest.getByRole('button', { name: /^Pay AED/ })
+  await expect(pay).toBeDisabled()
+  await guest.getByText('I have read this and agree').click()
+  await expectGoodPage(guest)
+  await look(guest, 'en-phone-order-ahead')
+  await pay.click()
+  // The practice payment page of the built-in gateway.
+  await guest.getByRole('button', { name: /^Pay/ }).click()
+  await expect(guest.getByTestId('ahead-paid')).toContainText(/Paid AED/)
+  await expect(guest.getByTestId('ahead-paid')).toContainText('Margherita')
+  await guest.getByRole('button', { name: 'I am late by 15 minutes' }).click()
+  await expect(guest.getByText('The kitchen has your new time').first()).toBeVisible()
+  await guest.close()
+
+  // Tomorrow's food is not on the kitchen's screen yet. The host sees what was paid.
+  const { tickets } = await api(page.request, orderingApi.kitchen, { query: {}, branchId })
+  expect(tickets).toEqual([])
+  await page.goto(`/host?date=${tomorrow()}`)
+  await page.locator('[data-reservation="Hana"]').getByText('Hana').click()
+  await expect(page.getByRole('dialog')).toContainText(/Paid ahead\s*AED/)
 })

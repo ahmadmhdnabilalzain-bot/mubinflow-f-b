@@ -32,6 +32,16 @@
 - The minimum is held by the nightlife record (`holdToMinimum`), so the order screen shows what is missing, and charging it or letting it go is the same code as for VIP tables. A comp does not count.
 - Age: bars, lounges and nightclubs serving alcohol ask `doorAge` (21), and so does an event night; smoking areas of shisha venues ask 18 (`docs/research/02`, A2 and S1). The guest ticks it; the door still checks.
 
+## Ordering ahead
+
+- Off until the venue switches it on (booking rules) and online payment is connected. A booked guest orders from their own page once the table itself is paid.
+- It is a paid-first guest order (`ordering/application/ahead.ts`) with the moment it is wanted: the kitchen hears of it once paid, and holds it until the usual notice, or longer for a dish that takes longer. The booking's allergy is on it; a later correction is written on it and the kitchen is warned.
+- The ticket says the guest's name and table. The order does not stand open on the table: it is paid, and so closed.
+- What was paid counts towards the minimum spend (`ahead_fils`).
+- The guest may move the time within an hour ("late", "sooner"); a moved booking moves its food.
+- Refunds: none once paid, unless the venue set "free until N hours before". The guest ticks the rule and it is kept on the booking. When the venue cancels, or within the rule, staff are told what to give back; **the money is given back by a person** in Money, Invoices. Food not yet started is taken off the kitchen.
+- Not offered: alcohol, shisha, age-limited things (an ID is seen at the table) and set menus.
+
 ## Booking channels
 
 A booking site or search partner books over `modules/reservations/application/channels.ts`. Each connection belongs to one branch and has its own address and secret (Settings, Booking rules, Booking sites). The partner sends `POST <address>/<operation>` with a JSON body and two headers: `x-mf-timestamp` (seconds since 1970, within 5 minutes of ours) and `x-mf-signature`: `sha256=` followed by the HMAC-SHA256, in hex, with the secret, of `timestamp.operation.body`.

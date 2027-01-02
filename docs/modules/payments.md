@@ -144,3 +144,6 @@ that the booking still stands: money for a cancelled booking is settled by reser
 - A payout that kept more than agreed (beyond a fils per payment) is listed with a claim letter and what became of it. A payout holding a payment no rule covers is never claimed.
 - Money past its agreed day and in no payout is listed with a letter. Delivery app statements with open differences get their letter there too.
 - The card comes from the company's answer or the machine (`infrastructure/card.ts`). Nothing said is nothing recorded.
+
+**A payment's number survives a reload.** The till keeps it on the device from the moment a payment is sent until
+the server answers or the bill shows the money, so a reload and a second press take nothing twice.

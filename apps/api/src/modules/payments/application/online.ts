@@ -6,7 +6,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { AppError, conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
-import { checkForPayment } from '../../ordering/index.ts'
+import { assertMaySettle, checkForPayment } from '../../ordering/index.ts'
 import {
   type CreatedPayment,
   GatewayRefused,
@@ -16,8 +16,8 @@ import {
 } from '../infrastructure/gateway.ts'
 import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, activeAccount, gatewayFor, webhookPath } from './account.ts'
+import { linkKey } from './address-key.ts'
 import { type AttemptRow, attemptRow, finish, noteCard, QR_REFERENCE, received } from './attempts.ts'
-import { linkKey } from './links.ts'
 import { findPayment, lockCheckMoney, reservedFils } from './money.ts'
 import { assertInvoiceable } from './pay.ts'
 
@@ -157,6 +157,7 @@ export async function startOnlinePayment(
     if (check.practice) throw conflict('practice_no_online', 'A practice bill is not paid online')
     if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
     assertInvoiceable(check)
+    await assertMaySettle(ctx, check.orderId)
 
     // The same person pressing Pay again.
     const open = await samePage(

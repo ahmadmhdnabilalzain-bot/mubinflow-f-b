@@ -391,6 +391,13 @@ test('an owner sees what to order tonight, why, and makes the order', async ({ p
   await expect(page.getByText('Nothing needs ordering tonight')).toBeVisible()
   await page.goto('/purchasing/orders')
   await expect(page.getByText(/Order 1/)).toBeVisible()
+  // Cancelling an order is not done by one stray tap.
+  await page.getByRole('button', { name: 'Cancel order' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Cancel order' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel order' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel order' }).click()
+  await expect(page.getByRole('button', { name: 'Cancel order' })).toHaveCount(0)
 })
 
 test('something is asked for, ordered, and shown as ordered', async ({ page }) => {
@@ -539,6 +546,29 @@ test('a supplier answers from their own page, and nothing changes until it is ac
   await context.close()
 })
 
+test('an owner sees who served badly and has the words to tell them', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry' },
+  })
+  const line = { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000 }
+  await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: { supplierId, expectedOn: '2020-01-01', lines: [{ ...line, packs: 2_000 }] },
+  })
+  await page.goto('/purchasing/watch')
+  const card = page.getByRole('listitem', { name: 'Emirates Poultry' })
+  await expect(card.getByText(/Score \d+/)).toBeVisible()
+  await card.getByText('Message to the supplier').click()
+  await expect(card.getByText(/We are still waiting for order 1\./)).toBeVisible()
+  await expectGoodPage(page)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)
@@ -596,6 +626,7 @@ for (const lang of ['en', 'ar'] as const) {
       '/purchasing/consignment',
       '/purchasing/rebates',
       '/purchasing/from-suppliers',
+      '/purchasing/watch',
     ]
     for (const size of [
       { width: 1366, height: 768 },

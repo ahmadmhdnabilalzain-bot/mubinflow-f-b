@@ -1,8 +1,10 @@
 import { nightlifeApi, reservationsApi } from '@mubinflow/contracts'
+import { useState } from 'react'
 import { useHasFeature } from '@/entities/account'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Button, useErrorText, useToast } from '@/shared/ui'
+import { LetGo } from './let-go.tsx'
 import { SpendBar } from './spend-bar.tsx'
 
 const LIVE = ['ordering', 'nightlife']
@@ -16,6 +18,7 @@ export function OrderSpendMeter({ orderId }: { orderId: string }) {
   const t = useT('reservations')
   const errorText = useErrorText('reservations')
   const toast = useToast()
+  const [letting, setLetting] = useState(false)
   const meter = useApi(nightlifeApi.spendMeter, {
     params: { id: orderId },
     live: LIVE,
@@ -31,23 +34,35 @@ export function OrderSpendMeter({ orderId }: { orderId: string }) {
   const spend = booked.data?.spend
   const shown = spend ?? meter.data
   if (!shown) return null
-  const act = (action: 'charge' | 'waive') =>
+  const act = (body: { action: 'charge' | 'waive'; reason?: string }) =>
     settle.mutate(
-      { params: { id: orderId }, body: { action } },
-      { onError: (error) => toast('error', errorText(error)) },
+      { params: { id: orderId }, body },
+      { onSuccess: () => setLetting(false), onError: (error) => toast('error', errorText(error)) },
     )
   return (
     <div className="grid gap-2 border-b border-line bg-surface px-3 py-2">
       <SpendBar spent={shown.spentFils} minimum={shown.minSpendFils} />
       {spend && spend.remainingFils > 0 && (
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" variant="secondary" busy={settle.isPending} onClick={() => act('charge')}>
+          <Button
+            size="lg"
+            variant="secondary"
+            busy={settle.isPending}
+            onClick={() => act({ action: 'charge' })}
+          >
             {t('spend.charge')}
           </Button>
-          <Button size="lg" variant="quiet" disabled={settle.isPending} onClick={() => act('waive')}>
+          <Button size="lg" variant="quiet" disabled={settle.isPending} onClick={() => setLetting(true)}>
             {t('spend.waive')}
           </Button>
         </div>
+      )}
+      {letting && (
+        <LetGo
+          busy={settle.isPending}
+          onClose={() => setLetting(false)}
+          onConfirm={(reason) => act({ action: 'waive', reason })}
+        />
       )}
     </div>
   )

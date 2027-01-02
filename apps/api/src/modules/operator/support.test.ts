@@ -10,6 +10,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { operatorOwner, type StaffClient, staffWith } from '../../../test/operator-fixture.ts'
+import { withSystem } from '../../platform/db.ts'
 
 let t: TestApp
 let seller: StaffClient
@@ -64,6 +65,8 @@ describe('support access', () => {
       )
       .filter((e) => e.method !== 'GET' && !['public', 'operator', 'guest', 'device'].includes(e.access))
       .filter((e) => e.path !== '/identity/logout')
+      // The one thing support may send: a question that does nothing until the venue says yes. Tested below.
+      .filter((e) => e !== contracts.upkeepApi.askHelp)
     expect(writes.length).toBeGreaterThan(100)
     const allowed: string[] = []
     for (const endpoint of writes) {
@@ -94,6 +97,81 @@ describe('support access', () => {
     ])
     expect(seen.views[0]?.staffName).toMatch(/support/)
     expect(seen.grants.find((g) => g.id === grant.id)).toMatchObject({ active: true, reason: 'Printer' })
+  })
+
+  it('presses restart and test print only after the venue says yes, each time, and both sides write it down', async () => {
+    await allow()
+    const inside = await enter()
+    const screen = await company.owner.call(identityApi.createDevice, {
+      body: { name: 'Pass', kind: 'kitchen' },
+    })
+    const device = new Client(t.app)
+    await device.call(identityApi.pairDevice, { body: { code: screen.pairingCode } })
+    const printer = await company.owner.call(contracts.devicesApi.addPeripheral, {
+      body: { kind: 'printer', name: 'Grill', connection: 'test' },
+    })
+    const { asSupport, targets } = await inside.call(contracts.upkeepApi.helpTargets)
+    expect(asSupport).toBe(true)
+    expect(targets).toEqual([
+      { kind: 'restart_screen', id: screen.device.id, name: 'Pass' },
+      { kind: 'test_print', id: printer.id, name: 'Grill' },
+    ])
+    const ask = () =>
+      inside.call(contracts.upkeepApi.askHelp, { body: { kind: 'test_print', targetId: printer.id } })
+    const pending = () => company.owner.call(contracts.upkeepApi.pendingHelp)
+    const pages = async () =>
+      (await company.owner.call(contracts.devicesApi.jobs, { query: { show: 'recent' } })).length
+
+    await ask()
+    expect(await pages()).toBe(0)
+    const [asked] = await pending()
+    expect(asked).toMatchObject({
+      kind: 'test_print',
+      targetName: 'Grill',
+      askedBy: expect.stringContaining('support'),
+    })
+    const answer = (client: Client, allow: boolean) =>
+      client.call(contracts.upkeepApi.answerHelp, { params: { id: asked?.id ?? '' }, body: { allow } })
+    // Support cannot say yes to itself.
+    await expect(answer(inside, true)).rejects.toMatchObject({ code: 'support_read_only' })
+    await answer(company.owner, true)
+    expect(await pages()).toBe(1)
+    await expect(answer(company.owner, true)).rejects.toMatchObject({ code: 'help_gone' })
+
+    // A no presses nothing, and a question left unanswered runs out.
+    await ask()
+    const [second] = await pending()
+    await company.owner.call(contracts.upkeepApi.answerHelp, {
+      params: { id: second?.id ?? '' },
+      body: { allow: false },
+    })
+    await ask()
+    t.clock.advance({ minutes: 6 })
+    expect(await pending()).toEqual([])
+    expect(await pages()).toBe(1)
+    // Nobody but support asks, and only for what is on the list.
+    await expect(
+      company.owner.call(contracts.upkeepApi.askHelp, { body: { kind: 'test_print', targetId: printer.id } }),
+    ).rejects.toMatchObject({ code: 'support_only' })
+    await expect(
+      inside.call(contracts.upkeepApi.askHelp, { body: { kind: 'test_print', targetId: screen.device.id } }),
+    ).rejects.toMatchObject({ code: 'not_found' })
+
+    const venue = await company.owner.call(identityApi.listAudit, { query: {} })
+    const actions = venue.items.map((a) => a.action)
+    for (const action of ['upkeep.help_asked', 'upkeep.help_allowed', 'upkeep.help_refused']) {
+      expect(actions).toContain(action)
+    }
+    const theirs = await withSystem(t.app.services.db, (tx) =>
+      tx
+        .selectFrom('operator.log')
+        .select('action')
+        .where('aboutCompanyId', '=', company.companyId)
+        .execute(),
+    )
+    expect(theirs.map((l) => l.action)).toEqual(
+      expect.arrayContaining(['help_asked', 'help_allowed', 'help_refused']),
+    )
   })
 
   it('never shows health notes, pay, identity documents or an export', async () => {
