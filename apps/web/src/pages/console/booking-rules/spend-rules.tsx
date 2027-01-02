@@ -1,4 +1,4 @@
-import { type BookingRules, floorApi, type SpendRule } from '@mubinflow/contracts'
+import { type BookingRules, catalogApi, floorApi, type SpendRule } from '@mubinflow/contracts'
 import { type Fils, newId } from '@mubinflow/core'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useApi } from '@/shared/api'
@@ -35,6 +35,25 @@ const empty = (): SpendRule => ({
   feeFils: 0,
   lateCancelHours: 24,
 })
+
+/** The items offered on the booking page itself. */
+function Extras({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+  const t = useT('reservations')
+  const localName = useLocalName()
+  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'table_qr' } })
+  if (!menu.data) return null
+  return (
+    <div className="grid gap-1" data-testid="booking-extras">
+      <ChipGroup
+        label={t('rules.extras')}
+        value={value}
+        onChange={(next) => onChange(next.slice(0, 12))}
+        options={menu.data.items.map((i) => ({ value: i.id, label: localName(i) }))}
+      />
+      <p className="text-sm text-ink-soft">{t('rules.extras_hint')}</p>
+    </div>
+  )
+}
 
 /** Choosing a table on the plan, and what a booking costs by table, area, day, time, party and night. */
 export function SpendRules({
@@ -86,6 +105,7 @@ export function SpendRules({
                 checked={rules.aheadAlcohol}
                 onChange={(aheadAlcohol) => onChange({ aheadAlcohol })}
               />
+              <Extras value={rules.aheadExtras} onChange={(aheadExtras) => onChange({ aheadExtras })} />
             </>
           )}
           {rules.orderAhead && (

@@ -6,11 +6,13 @@ import { startCampaignEmails } from './application/email-campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
+import { fetchAllReviews, sendReplies } from './application/reviews.ts'
 import { findMissingRegulars } from './application/rhythm.ts'
 import { expireValue } from './application/value.ts'
 import { guestsRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from guests. */
+export { profileIds, renameGuest } from './application/account.ts'
 export { appOffersOpen, type PushAddress, subscribeApp, unsubscribeApp } from './application/app-offers.ts'
 export { type DueMessage, dueMessages, markMessage } from './application/campaigns.ts'
 export { lastComplaints } from './application/complaints.ts'
@@ -51,12 +53,15 @@ export {
   spend,
   takeBackGiftCard,
 } from './application/value.ts'
+// For the connections page: which review sites can be connected.
+export { reviewCompanies } from './infrastructure/reviews/registry.ts'
 
 export const guestsModule: AppModule = {
   name: 'guests',
   routes: guestsRoutes,
   start: async (services) => startCampaignEmails(services),
   handlers: [
+    on('guests.review_reply_approved', 'guests.send_review_reply', (ctx) => sendReplies(ctx)),
     on('sync.rows_arrived', 'guests.work_out_arrivals', (ctx, { table, ids }) =>
       rowsArrived(ctx, table, ids),
     ),
@@ -116,6 +121,9 @@ export const guestsModule: AppModule = {
         await expireValue(ctx)
       },
     },
+    { name: 'guests.reviews', every: { minutes: 15 }, each: 'company', run: fetchAllReviews },
+    // Retries what did not go the first time.
+    { name: 'guests.review_replies', every: { minutes: 1 }, each: 'company', run: sendReplies },
     { name: 'guests.campaigns', every: { minutes: 10 }, each: 'company', run: prepareCampaigns },
   ],
 }

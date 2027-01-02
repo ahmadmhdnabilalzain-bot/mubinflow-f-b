@@ -49,5 +49,6 @@
   "errors.page_name_taken": "This name is already in use. Choose another.",
   "audit.saved": "Public page saved",
   "guest.yours": "Your bookings",
-  "guest.booking": "{date} at {time} · {people} guests"
+  "guest.booking": "{date} at {time} · {people} guests",
+  "guest.account": "My account"
 }

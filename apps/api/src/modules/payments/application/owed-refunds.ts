@@ -4,12 +4,12 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { getInvoice, issueCreditNote } from '../../tax/index.ts'
+import { creditFollower } from './followers.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney } from './money.ts'
 import { isHandedOver, outstanding } from './owed.ts'
 import { tillCheckOf } from './receipts.ts'
-import { credit, give, type Lines, plan, sourcesWhere } from './refunds.ts'
-import { assertBillFree } from './reopen.ts'
+import { credit, credited, give, type Lines, onAccountFirst, plan, sourcesWhere } from './refunds.ts'
 import { tillSettings } from './settings.ts'
 
 /** A credit note made away from the till. Nobody there can hand money over, so it is written down as owed. */
@@ -37,14 +37,15 @@ export async function creditInvoice(
       owedFils: before.amountFils,
     }
   }
-  // A walk-out's debt is kept against its bill: crediting it here would leave the debt standing.
-  await assertBillFree(ctx, invoice.orderId)
+  // A walk-out's debt is kept against its bill: it moves with the credit note.
+  const follow = await creditFollower(ctx, invoice.orderId)
   const paymentIds = tillCheck
     ? (await sourcesWhere(ctx, { checkId })).map((s) => s.id)
     : invoice.payments.map((p) => p.paymentId)
   const { note, parts } = tillCheck
-    ? await credit(ctx, invoiceId, input.lines, input.reason, false)
-    : await creditElsewhere(ctx, { invoiceId, checkId, paymentIds, ...input })
+    ? await credit(ctx, invoiceId, input.lines, input.reason, false, follow !== null)
+    : await creditElsewhere(ctx, { invoiceId, checkId, paymentIds, accountFirst: follow !== null, ...input })
+  await follow?.(credited(note, parts))
   const accounts = parts.filter((p) => !isHandedOver(p.source.method))
   if (accounts.length) {
     await give(ctx, accounts, {
@@ -87,7 +88,14 @@ export async function creditInvoice(
 /** For an invoice the till did not make, such as an event's: the money is in the payments the invoice names. */
 async function creditElsewhere(
   ctx: Ctx,
-  input: { invoiceId: string; checkId: string; paymentIds: string[]; lines?: Lines; reason: string },
+  input: {
+    invoiceId: string
+    checkId: string
+    paymentIds: string[]
+    lines?: Lines
+    reason: string
+    accountFirst: boolean
+  },
 ) {
   const { invoiceId, reason, lines } = input
   const note = await issueCreditNote(ctx, { invoiceId, reason, lines })
@@ -96,7 +104,7 @@ async function creditElsewhere(
   const held = sources.reduce((s, p) => s + p.leftFils, 0)
   const all = Object.values(left).every((qty) => qty <= 0)
   const total = Math.max(0, all ? held : Math.min(held, note.totals.totalFils))
-  return { note, parts: plan(sources, total, false) }
+  return { note, parts: plan(input.accountFirst ? onAccountFirst(sources) : sources, total, false) }
 }
 
 /** What is left to hand over of one owed row, payment by payment, as it was set aside. */
