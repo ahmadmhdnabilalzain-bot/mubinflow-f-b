@@ -5162,6 +5162,10 @@ export interface PeopleLeaveRequest {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  typeId: string | null
+  typeName: string | null
+  typeNameAr: string | null
+  typePaid: 'full' | 'half' | 'unpaid' | null
 }
 
 export interface PeopleLesson {
@@ -5416,6 +5420,20 @@ export interface PeopleStaffTerms {
   skilled: boolean
   tipPoints: number
   commissionBp: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PeopleSubstituteDay {
+  id: string
+  companyId: string
+  staffId: string
+  workedOn: string
+  givenOn: string
+  recordedBy: string
+  recordedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8194,6 +8212,7 @@ export interface DB {
   'people.shiftTemplate': PeopleShiftTemplate
   'people.staff': PeopleStaff
   'people.staffTerms': PeopleStaffTerms
+  'people.substituteDay': PeopleSubstituteDay
   'people.swap': PeopleSwap
   'people.tick': PeopleTick
   'people.wageTransfer': PeopleWageTransfer
