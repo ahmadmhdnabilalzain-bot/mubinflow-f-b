@@ -2,16 +2,39 @@ import type { BottleRun, NightReport, Order, OrderLine } from '@mubinflow/contra
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { barcodeOfItem } from '../../catalog/index.ts'
-import { orderView } from '../../ordering/index.ts'
-import { tradingDay } from './shared.ts'
+import { isPractising, orderView } from '../../ordering/index.ts'
+import { readSettings, tradingDay } from './shared.ts'
 
 /*
  * A bottle sold as bottle service is followed from the bar to the table: who took it, scanning it where it has a
  * barcode, and who put it down. What was sold and did not arrive is in the night's figures.
  */
 
-export async function startRun(ctx: Ctx, orderId: string, line: OrderLine): Promise<void> {
-  await ctx.tx
+/**
+ * Starts a run for each package sent on this order that has none, whichever button it came from: bottle service, "the
+ * same again", or the order's own screen. Somebody has to carry it out, so the floor is told where, and what.
+ */
+export async function followBottles(ctx: Ctx, orderId: string): Promise<void> {
+  const { packageItemIds } = await readSettings(ctx)
+  if (packageItemIds.length === 0 || (await isPractising(ctx))) return
+  const view = await orderView(ctx, orderId)
+  const packages = view.lines.filter((l) => l.state === 'sent' && packageItemIds.includes(l.menuItemId ?? ''))
+  for (const line of packages) {
+    if (!(await startRun(ctx, orderId, line))) continue
+    await ctx.notify({
+      kind: 'nightlife.bottle',
+      permission: 'nightlife.floor',
+      params: { name: placeOf(view), item: line.name },
+      link: `/pos/order/${orderId}`,
+      dedupeKey: `nightlife.bottle:${line.id}`,
+    })
+    await ctx.live('nightlife')
+  }
+}
+
+/** False where this line is already followed. */
+async function startRun(ctx: Ctx, orderId: string, line: OrderLine): Promise<boolean> {
+  const started = await ctx.tx
     .insertInto('nightlife.bottleRun')
     .values({
       id: ctx.newId(),
@@ -25,7 +48,9 @@ export async function startRun(ctx: Ctx, orderId: string, line: OrderLine): Prom
       madeAt: ctx.now.toISOString(),
     })
     .onConflict((c) => c.columns(['companyId', 'lineId']).doNothing())
-    .execute()
+    .returning('id')
+    .executeTakeFirst()
+  return started !== undefined
 }
 
 const runs = (ctx: Ctx) =>
@@ -116,9 +141,11 @@ export async function bottlesOfNight(ctx: Ctx, day: string): Promise<NightReport
     const offBill = !onBill(line)
     // Taken off before anybody moved it: it never left the bar.
     if (offBill && row.state === 'waiting') continue
-    if (!offBill) sold += 1
+    // Two of one package on a line are two bottles, carried out together.
+    const count = line ? Math.max(1, Math.round(line.qty / 1000)) : 1
+    if (!offBill) sold += count
     if (!offBill && row.state === 'delivered') {
-      delivered += 1
+      delivered += count
       continue
     }
     missing.push({
