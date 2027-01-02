@@ -239,6 +239,265 @@ export interface CatalogStockBlock {
   rowNode: string | null
 }
 
+export interface ChannelsApp {
+  id: string
+  companyId: string
+  branchId: string
+  app: string
+  name: string
+  mode: 'by_hand' | 'test' | 'connected'
+  storeRef: string | null
+  secretSealed: string | null
+  vatSeller: 'restaurant' | 'app'
+  appCompany: NullableJson
+  rules: Json
+  terms: Json
+  pricing: Json
+  statementColumns: DefaultedJson
+  archivedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsAppOrder {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  ref: string
+  code: string
+  source: 'app' | 'hand'
+  state: 'waiting' | 'accepted' | 'ready' | 'handed_over' | 'rejected' | 'cancelled'
+  orderId: string | null
+  orderNumber: number | null
+  checkId: string | null
+  invoiceId: string | null
+  paymentId: string
+  totalFils: number
+  discountFils: Generated<number>
+  netFils: number | null
+  vatFils: number | null
+  lines: Json
+  sold: DefaultedJson
+  customerName: string | null
+  phone: string | null
+  address: string | null
+  note: string | null
+  ownDelivery: Generated<boolean>
+  problems: Generated<string[]>
+  reason: string | null
+  placedAt: string
+  businessDay: string
+  acceptedAt: string | null
+  readyAt: string | null
+  closedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsAppSeen {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  soldOut: DefaultedJson
+  cutOffAt: string | null
+  menuSentAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsCashHanded {
+  id: string
+  companyId: string
+  branchId: string
+  driverId: string
+  expectedFils: number
+  countedFils: number
+  orderIds: string[]
+  takenBy: string | null
+  takenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDelivery {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  orderNumber: number
+  driverId: string | null
+  state: 'waiting' | 'assigned' | 'out' | 'delivered' | 'failed'
+  address: string
+  customerName: string | null
+  phone: string | null
+  cashFils: Generated<number>
+  cashHandedAt: string | null
+  trackingToken: string
+  assignedAt: string | null
+  outAt: string | null
+  deliveredAt: string | null
+  reason: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDifference {
+  id: string
+  companyId: string
+  statementId: string
+  kind: string
+  ref: string | null
+  appOrderId: string | null
+  orderDay: string | null
+  expectedFils: number
+  actualFils: number
+  claimFils: number
+  state: Generated<'open' | 'paid' | 'accepted' | 'reversed'>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsDriver {
+  id: string
+  companyId: string
+  branchId: string
+  name: string
+  phone: string | null
+  userId: string | null
+  plate: string | null
+  expires: DefaultedJson
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsInbound {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  ref: string
+  kind: 'order' | 'cancel' | 'picked_up' | 'refused'
+  content: Json
+  receivedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsItemMatch {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  externalId: string
+  externalName: string
+  menuItemId: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsMenuItem {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  menuItemId: string
+  leftOut: Generated<boolean>
+  priceFils: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsReply {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  kind: 'accept' | 'reject' | 'ready' | 'availability' | 'store' | 'menu'
+  ref: string | null
+  content: Json
+  queuedAt: string
+  sentAt: string | null
+  attempts: Generated<number>
+  lastError: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsStatement {
+  id: string
+  companyId: string
+  appId: string
+  forBranchId: string
+  fileName: string
+  paidOn: string
+  fromDay: string | null
+  toDay: string | null
+  netFils: number
+  receivedFils: number | null
+  commissionFils: number
+  commissionVatFils: number
+  bookedAt: string | null
+  bookedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsStatementLine {
+  id: string
+  companyId: string
+  statementId: string
+  position: number
+  ref: string
+  appOrderId: string | null
+  netFils: number
+  feeFils: number
+  feeVatFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface ChannelsStore {
+  id: string
+  companyId: string
+  branchId: string
+  appId: string
+  state: 'open' | 'busy' | 'closed'
+  busyMinutes: number | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface ComplianceBatch {
   id: string
   companyId: string
@@ -4782,6 +5041,20 @@ export interface DB {
   'catalog.section': CatalogSection
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockBlock': CatalogStockBlock
+  'channels.app': ChannelsApp
+  'channels.appOrder': ChannelsAppOrder
+  'channels.appSeen': ChannelsAppSeen
+  'channels.cashHanded': ChannelsCashHanded
+  'channels.delivery': ChannelsDelivery
+  'channels.difference': ChannelsDifference
+  'channels.driver': ChannelsDriver
+  'channels.inbound': ChannelsInbound
+  'channels.itemMatch': ChannelsItemMatch
+  'channels.menuItem': ChannelsMenuItem
+  'channels.reply': ChannelsReply
+  'channels.statement': ChannelsStatement
+  'channels.statementLine': ChannelsStatementLine
+  'channels.store': ChannelsStore
   'compliance.batch': ComplianceBatch
   'compliance.checkPlan': ComplianceCheckPlan
   'compliance.chemical': ComplianceChemical

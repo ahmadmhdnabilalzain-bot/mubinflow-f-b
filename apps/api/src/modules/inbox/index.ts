@@ -16,6 +16,7 @@ export {
   sendReceiptLink,
   sendSignInCode,
   sendSupplierMessage,
+  sendTrackingLink,
 } from './application/outbox.ts'
 
 export const inboxModule: AppModule = {

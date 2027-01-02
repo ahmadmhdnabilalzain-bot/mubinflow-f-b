@@ -25,7 +25,8 @@ export {
   onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
-export { guardTillMethod } from './application/pay.ts'
+export { guardTillMethod, takePayment } from './application/pay.ts'
+export { cashRounding } from './application/settings.ts'
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)

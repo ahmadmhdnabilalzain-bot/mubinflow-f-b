@@ -5,6 +5,7 @@ import { SessionProvider } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { cx } from '@/shared/lib/cx'
 import { IconButton } from '@/shared/ui'
+import { AppOrdersAlert } from '@/widgets/app-orders-alert'
 import { IncomingCall } from '@/widgets/incoming-call'
 import { NotificationBell } from '@/widgets/notifications'
 import { ServerStatus } from '@/widgets/server-status'
@@ -50,6 +51,7 @@ function Shell() {
       <div className="min-w-0">
         <ConnectionBanner />
         <ServerStatus />
+        <AppOrdersAlert />
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">
           <Outlet />
         </main>

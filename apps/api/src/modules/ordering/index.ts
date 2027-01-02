@@ -9,6 +9,16 @@ import { orderingRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ordering. */
 export {
+  type AppOrderInput,
+  type AppOrderPlaced,
+  type DeliveryOrder,
+  deliveryOrders,
+  handOverFood,
+  type OrderProgress,
+  orderProgress,
+  placeAppOrder,
+} from './application/app-orders.ts'
+export {
   applyPayment,
   type CheckForPayment,
   checkForPayment,

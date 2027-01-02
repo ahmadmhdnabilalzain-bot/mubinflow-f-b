@@ -119,6 +119,7 @@
   "kind.booking_reminder": "تذكير بالحجز",
   "kind.table_ready": "الطاولة جاهزة",
   "kind.order_ready": "الطلب جاهز",
+  "kind.driver_on_way": "الطلب في الطريق",
   "kind.missed_call": "فاتتنا مكالمتك",
   "kind.sign_in_code": "رمز الدخول",
   "kind.campaign": "عرض",

@@ -6,6 +6,7 @@ import { Client } from '../platform/local-client.ts'
 import { StaffDoor } from './attendance.ts'
 import { holdBrunch } from './brunch.ts'
 import { Crew } from './crew.ts'
+import { openDeliveries } from './delivery.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
 import { connectInbox, talkToGuests } from './inbox.ts'
@@ -81,6 +82,7 @@ export async function seedDemo(
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
     await holdBrunch(venue)
+    await openDeliveries(venue, today, now)
     await venue.settle()
     await writeUpTheWeek(venue, today)
     await holdTonight(venue, now)

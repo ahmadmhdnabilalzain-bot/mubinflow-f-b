@@ -258,7 +258,7 @@ export const MealAccountInput = z.object({
   active: z.boolean().default(true),
 })
 
-export const Statement = z.object({
+export const MealStatement = z.object({
   payer: z.string(),
   totalFils: z.int(),
   people: z.array(
@@ -319,7 +319,7 @@ export const canteenApi = {
     access: 'segments.canteen_accounts',
     scope: 'branch',
     query: z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
-    response: z.array(Statement),
+    response: z.array(MealStatement),
   }),
   billPaid: endpoint({
     method: 'POST',
