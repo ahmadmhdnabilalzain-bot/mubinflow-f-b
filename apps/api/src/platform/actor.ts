@@ -16,6 +16,27 @@ export interface Actor {
   data: Record<string, unknown>
 }
 
+/**
+ * What a PIN never gives, however high the person who typed it: moving money, pay, who may sign in, and taking the
+ * company's data away. A PIN is four digits typed in front of guests. These need the email and password.
+ */
+export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
+  'identity.manage_company',
+  'identity.manage_users',
+  'payments.manage',
+  'sync.manage',
+  'guests.export',
+  'ledger.manage',
+  'ledger.pay_suppliers',
+  'people.view_pay',
+  'people.manage_pay',
+  'people.run_payroll',
+  'people.approve_payroll',
+  'tax.manage_settings',
+  'tax.file_returns',
+  'tax.manage_einvoicing',
+])
+
 const NONE: ReadonlySet<Permission> = new Set()
 
 export const SYSTEM_ACTOR: Actor = {

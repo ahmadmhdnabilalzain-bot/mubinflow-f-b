@@ -25,3 +25,16 @@ export async function guestContact(
     language: guest.language as 'en' | 'ar',
   }
 }
+
+/** Whether this number belongs to somebody who has been here and paid before. */
+export async function servedBefore(ctx: Ctx, phone: string): Promise<boolean> {
+  const id = await guestByPhone(ctx, phone)
+  const guest = id ? await resolveGuest(ctx, id) : null
+  if (!guest) return false
+  const habit = await ctx.tx
+    .selectFrom('guests.habit')
+    .select('visits')
+    .where('guestId', '=', guest.id)
+    .executeTakeFirst()
+  return (habit?.visits ?? 0) > 0
+}

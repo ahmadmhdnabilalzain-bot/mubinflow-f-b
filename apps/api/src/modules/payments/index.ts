@@ -10,9 +10,11 @@ import { paymentWebhooks } from './http/webhooks.ts'
 export { cardResult, startCard } from './application/card.ts'
 export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
 export {
+  closeOpenPayments,
   type OnlinePaymentRequest,
   type OnlinePaymentStatus,
   onlinePayment,
+  onlinePaymentsOn,
   startOnlinePayment,
 } from './application/online.ts'
 

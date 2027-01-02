@@ -1,5 +1,6 @@
 import { type AppModule, on } from '../../platform/module.ts'
 import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
+import { expireUnpaid } from './application/expiry.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
 import { addStartingReasons } from './application/setup.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
@@ -29,6 +30,7 @@ export { cancelOrder, openOrder, requestBill, setTables } from './application/or
 export { addLines, repeatAndSend } from './application/send.ts'
 export { orderView } from './application/view.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
+export { type GuestReceiptSender, setGuestReceiptSender } from './infrastructure/receipts.ts'
 
 export const orderingModule: AppModule = {
   name: 'ordering',
@@ -45,5 +47,6 @@ export const orderingModule: AppModule = {
   ],
   schedules: [
     { name: 'ordering.release_tickets', every: { minutes: 1 }, each: 'branch', run: releaseDueTickets },
+    { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
   ],
 }

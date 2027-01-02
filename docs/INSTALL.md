@@ -34,6 +34,7 @@ After restoring, invoices go on with a new prefix such as `B1R2701312205-`. Sale
 
 - The app runs without root rights, on a read-only file system, and does not know the password of the database's owner. Only the update step does.
 - The database is not reachable from the network.
+- The backup folder is closed to other accounts on the computer. Copies on a USB disk or elsewhere hold guests, staff and sales: keep them locked away.
 - `deploy/test.sh <image>` installs, signs up, backs up, loses the computer, restores and updates. CI runs it on every change.
 
 ## Open

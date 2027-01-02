@@ -18,6 +18,7 @@ import { release } from './orders.ts'
 import { about, tableIdsOf, tableNames, touched } from './shared.ts'
 import {
   assertInCharge,
+  assertNotAwaitingPayment,
   type CheckState,
   ensureRestCheck,
   loadState,
@@ -53,6 +54,7 @@ async function storeItems(ctx: Ctx, checkId: string, shares: readonly Share[]): 
  */
 export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promise<void> {
   const order = await lockOpenOrder(ctx, orderId)
+  assertNotAwaitingPayment(order)
   await resetSplit(ctx, await loadState(ctx, order))
   if (input.by === 'none') return touched(ctx, orderId)
   await ensureRestCheck(ctx, orderId)
@@ -317,7 +319,14 @@ async function closeCheck(
   const lineIds = check.shares.map((s) => s.lineId)
   // Paid before it was sent, as at a counter: the kitchen gets it now.
   const drafts = state.lines.filter((l) => l.state === 'draft' && lineIds.includes(l.id))
-  await sendLines(ctx, order, drafts)
+  // Once nothing is left to pay, an order that waited for its money is like any other. Until then nothing is made.
+  const owing = state.checks.some(
+    (c) => c.row.id !== check.row.id && c.row.status === 'open' && c.shares.length > 0,
+  )
+  if (order.payBy && !owing) {
+    await ctx.tx.updateTable('ordering.guestOrder').set({ payBy: null }).where('id', '=', order.id).execute()
+  }
+  if (!order.payBy || !owing) await sendLines(ctx, order, drafts, { paid: true })
   if (check.row.rest) await storeItems(ctx, check.row.id, check.shares)
 
   const payments = await ctx.tx
