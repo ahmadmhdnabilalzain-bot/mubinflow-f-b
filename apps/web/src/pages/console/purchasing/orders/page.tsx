@@ -1,4 +1,4 @@
-import { type Order, purchasingApi, type Suggestion } from '@mubinflow/contracts'
+import { type OrderSuggestion, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -48,7 +48,7 @@ export default function OrdersPage() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const orders = useApi(purchasingApi.orders, { live: ['purchasing'] })
   const suggestions = useApi(purchasingApi.suggestions, { live: ['purchasing', 'stock'] })
-  const fromSuggestion = (s: Suggestion): Draft => ({
+  const fromSuggestion = (s: OrderSuggestion): Draft => ({
     supplierId: s.supplier?.id ?? '',
     lines: s.lines.map((l) => ({
       key: newId(),
@@ -184,7 +184,7 @@ function Approval() {
   )
 }
 
-function One({ order, from }: { order: Order; from: string }) {
+function One({ order, from }: { order: PurchaseOrder; from: string }) {
   const t = useT('purchasing')
   const name = useLocalName()
   const format = useFormat()

@@ -1,0 +1,135 @@
+import type { BodyOf, complianceApi, Visit, VisitInput } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { checkFiles, today } from './shared.ts'
+
+export async function listVisits(ctx: Ctx): Promise<Visit[]> {
+  const visits = await ctx.tx
+    .selectFrom('compliance.visit')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .orderBy('visitedOn', 'desc')
+    .orderBy('recordedAt', 'desc')
+    .execute()
+  if (visits.length === 0) return []
+  const violations = await ctx.tx
+    .selectFrom('compliance.violation')
+    .selectAll()
+    .where('branchId', '=', ctx.branch)
+    .orderBy('deadline')
+    .execute()
+  const day = today(ctx)
+  return visits.map((v) => ({
+    id: v.id,
+    visitedOn: v.visitedOn,
+    authority: v.authority,
+    inspector: v.inspector,
+    result: v.result,
+    score: v.score,
+    grade: v.grade,
+    note: v.note,
+    fileIds: v.fileIds,
+    recordedByName: v.recordedByName,
+    violations: violations
+      .filter((x) => x.visitId === v.id)
+      .map((x) => ({
+        id: x.id,
+        text: x.text,
+        severity: x.severity,
+        deadline: x.deadline,
+        fineFils: x.fineFils,
+        photoIds: x.photoIds,
+        status: x.status,
+        overdue: x.status === 'open' && !!x.deadline && x.deadline < day,
+        closedNote: x.closedNote,
+        closedByName: x.closedByName,
+        closedAt: x.closedAt,
+        proofIds: x.proofIds,
+      })),
+  }))
+}
+
+export async function addVisit(ctx: Ctx, input: VisitInput) {
+  const violations = input.violations ?? []
+  await checkFiles(ctx, [...(input.fileIds ?? []), ...violations.flatMap((v) => v.photoIds ?? [])])
+  if (input.visitedOn > today(ctx)) throw invalid('date_in_future', 'The date cannot be in the future')
+  const id = ctx.newId()
+  await ctx.tx
+    .insertInto('compliance.visit')
+    .values({
+      id,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      visitedOn: input.visitedOn,
+      authority: input.authority,
+      inspector: input.inspector || null,
+      result: input.result,
+      score: input.score ?? null,
+      grade: input.grade || null,
+      note: input.note || null,
+      fileIds: input.fileIds ?? [],
+      recordedByName: ctx.actor.name,
+      recordedAt: ctx.now.toISOString(),
+    })
+    .execute()
+  if (violations.length > 0) {
+    await ctx.tx
+      .insertInto('compliance.violation')
+      .values(
+        violations.map((v) => ({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: ctx.branch,
+          visitId: id,
+          text: v.text,
+          severity: v.severity,
+          deadline: v.deadline ?? null,
+          fineFils: v.fineFils ?? 0,
+          photoIds: v.photoIds ?? [],
+        })),
+      )
+      .execute()
+  }
+  await ctx.audit('compliance.inspection_recorded', {
+    entity: 'visit',
+    entityId: id,
+    details: { authority: input.authority, result: input.result, violations: violations.length },
+  })
+  await ctx.live('compliance')
+  return { id }
+}
+
+export async function closeViolation(
+  ctx: Ctx,
+  id: string,
+  body: BodyOf<typeof complianceApi.closeViolation>,
+) {
+  const row = await ctx.tx
+    .selectFrom('compliance.violation')
+    .select(['status', 'text'])
+    .where('id', '=', id)
+    .where('branchId', '=', ctx.branch)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!row) throw notFound('Violation')
+  if (row.status === 'closed') throw conflict('already_closed', 'This violation is already closed')
+  await checkFiles(ctx, body.proofIds)
+  await ctx.tx
+    .updateTable('compliance.violation')
+    .set({
+      status: 'closed',
+      closedNote: body.note,
+      closedAt: ctx.now.toISOString(),
+      closedByName: ctx.actor.name,
+      proofIds: body.proofIds,
+    })
+    .where('id', '=', id)
+    .execute()
+  await ctx.audit('compliance.violation_closed', {
+    entity: 'violation',
+    entityId: id,
+    details: { note: body.note },
+  })
+  await ctx.live('compliance')
+  return { ok: true as const }
+}

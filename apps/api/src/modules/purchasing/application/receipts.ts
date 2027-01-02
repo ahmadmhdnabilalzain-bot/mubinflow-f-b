@@ -17,7 +17,7 @@ export async function receive(
   input: Input,
   options: { checkTemperature: boolean } = { checkTemperature: true },
 ) {
-  await getSupplier(ctx, input.supplierId)
+  const supplier = await getSupplier(ctx, input.supplierId)
   let orderLines = new Set<string>()
   if (input.orderId) {
     const order = await ctx.tx
@@ -127,16 +127,20 @@ export async function receive(
     await ctx.emit('purchasing.goods_received', {
       receiptId: id,
       supplierId: input.supplierId,
+      supplierName: supplier.name,
       receivedOn: day,
       valueFils,
       lines: accepted.map((l) => ({
         ingredientId: l.ingredientId,
         qty: l.qty,
-        batchId: null,
+        // Stock and food safety know the batch by the same number.
+        batchId: l.batchCode || l.expiresOn ? ctx.newId() : null,
         batchCode: l.batchCode || null,
         expiresOn: l.expiresOn ?? null,
         temperatureTenthC: l.temperatureTenthC ?? null,
         valueFils: l.valueFils,
+        ingredientName: l.ingredient.name,
+        storage: l.ingredient.storage,
       })),
     })
   }

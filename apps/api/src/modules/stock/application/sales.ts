@@ -195,7 +195,7 @@ export async function onGoodsReceived(
   for (const [i, line] of event.lines.entries()) {
     let batchId: string | null = null
     if (line.batchCode || line.expiresOn) {
-      batchId = ctx.newId()
+      batchId = line.batchId ?? ctx.newId()
       await ctx.tx
         .insertInto('stock.batch')
         .values({

@@ -1,4 +1,4 @@
-import type { Bill, BillDetail, BillInput, CreditInput, EventPayload } from '@mubinflow/contracts'
+import type { BillDetail, BillInput, CreditInput, EventPayload, SupplierBill } from '@mubinflow/contracts'
 import { addDays, localDate } from '@mubinflow/core'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -188,7 +188,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   return { id }
 }
 
-export async function listBills(ctx: Ctx, id?: string): Promise<Bill[]> {
+export async function listBills(ctx: Ctx, id?: string): Promise<SupplierBill[]> {
   let query = ctx.tx
     .selectFrom('purchasing.bill as b')
     .innerJoin('purchasing.supplier as s', 's.id', 'b.supplierId')

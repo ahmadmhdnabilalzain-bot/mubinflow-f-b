@@ -1,4 +1,4 @@
-import { type BuyIngredient, type Order, purchasingApi } from '@mubinflow/contracts'
+import { type BuyIngredient, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -48,7 +48,7 @@ const blank = (): Line => ({
   refused: '',
   refuseReason: '',
 })
-const fromOrder = (order: Order): Line[] =>
+const fromOrder = (order: PurchaseOrder): Line[] =>
   order.lines.flatMap((l) => {
     const left = Math.round(((l.packQty * l.packs) / 1_000 - l.receivedQty) / (l.packQty / 1_000))
     return left > 0
@@ -71,7 +71,7 @@ export default function ReceivePage() {
   const format = useFormat()
   const orders = useApi(purchasingApi.orders, { live: ['purchasing'] })
   const receipts = useApi(purchasingApi.receipts, { live: ['purchasing'] })
-  const [form, setForm] = useState<{ key: string; order: Order | null } | null>(null)
+  const [form, setForm] = useState<{ key: string; order: PurchaseOrder | null } | null>(null)
   const open = orders.data?.filter((o) => ['approved', 'sent', 'partly_received'].includes(o.status)) ?? []
   return (
     <div className="mx-auto max-w-xl">
@@ -124,7 +124,7 @@ export default function ReceivePage() {
   )
 }
 
-function Delivery({ order, onDone }: { order: Order | null; onDone: () => void }) {
+function Delivery({ order, onDone }: { order: PurchaseOrder | null; onDone: () => void }) {
   const t = useT('purchasing')
   const name = useLocalName()
   const toast = useToast()

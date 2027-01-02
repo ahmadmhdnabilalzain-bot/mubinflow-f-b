@@ -1,4 +1,9 @@
-import { BuyingSettings, type Order, type OrderInput, type Suggestion } from '@mubinflow/contracts'
+import {
+  BuyingSettings,
+  type OrderInput,
+  type OrderSuggestion,
+  type PurchaseOrder,
+} from '@mubinflow/contracts'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
@@ -16,7 +21,7 @@ export async function saveBuyingSettings(ctx: Ctx, input: z.output<typeof Buying
   return input
 }
 
-export async function listOrders(ctx: Ctx, id?: string): Promise<Order[]> {
+export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]> {
   let query = ctx.tx
     .selectFrom('purchasing.order as o')
     .innerJoin('purchasing.supplier as s', 's.id', 'o.supplierId')
@@ -58,7 +63,7 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<Order[]> {
   const linesOf = Map.groupBy(lines, (l) => l.orderId)
   return orders.map((o) => ({
     ...o,
-    status: o.status as Order['status'],
+    status: o.status as PurchaseOrder['status'],
     lines: (linesOf.get(o.id) ?? []).map((l) => ({
       id: l.id,
       ingredientId: l.ingredientId,
@@ -86,7 +91,7 @@ export async function getOrder(ctx: Ctx, id: string) {
   }
 }
 
-export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>): Promise<Order> {
+export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>): Promise<PurchaseOrder> {
   const supplier = await getSupplier(ctx, input.supplierId)
   const ingredients = new Map(
     (
@@ -154,7 +159,11 @@ export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>):
   return order
 }
 
-export async function moveOrder(ctx: Ctx, id: string, action: 'approve' | 'sent' | 'cancel'): Promise<Order> {
+export async function moveOrder(
+  ctx: Ctx,
+  id: string,
+  action: 'approve' | 'sent' | 'cancel',
+): Promise<PurchaseOrder> {
   const row = await ctx.tx
     .selectFrom('purchasing.order')
     .select('status')
@@ -187,7 +196,7 @@ export async function moveOrder(ctx: Ctx, id: string, action: 'approve' | 'sent'
 }
 
 /** What is under its level, after what is already on the way, grouped by who last sold it to us. */
-export async function suggestions(ctx: Ctx): Promise<Suggestion[]> {
+export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
   const stock = (await stockList(ctx)).filter(
     (s) => s.status === 'active' && s.kind === 'bought' && s.reorderQty !== null,
   )

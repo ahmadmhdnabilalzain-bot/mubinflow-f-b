@@ -1,0 +1,358 @@
+import { type Batch, type BatchDetail, complianceApi, RecallActionInput } from '@mubinflow/contracts'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { dubaiToday, useDegrees, useText } from '@/features/compliance/common'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  ExportButton,
+  PageHeader,
+  PrintButton,
+  QueryView,
+  SelectField,
+  Table,
+  TextArea,
+  TextField,
+  useErrorText,
+} from '@/shared/ui'
+
+const ACTIONS = RecallActionInput.shape.action.options
+const READS = [complianceApi.batches, complianceApi.batch, complianceApi.traceDay]
+
+export default function TracePage() {
+  const t = useT('compliance')
+  const format = useFormat()
+  const degrees = useDegrees()
+  const [search, setSearch] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  const batches = useApi(complianceApi.batches, {
+    query: search ? { search } : {},
+    live: ['compliance'],
+    keepPrevious: true,
+  })
+  return (
+    <>
+      <PageHeader
+        title={t('trace.title')}
+        intro={t('trace.intro')}
+        actions={
+          <>
+            <ExportButton
+              fileName={t('trace.title')}
+              rows={batches.data ?? []}
+              columns={[
+                { header: t('trace.ingredient'), value: (b) => b.ingredientName ?? '' },
+                { header: t('trace.supplier'), value: (b) => b.supplierName ?? '' },
+                { header: t('trace.code'), value: (b) => b.batchCode ?? '' },
+                { header: t('trace.received'), value: (b) => b.receivedOn },
+                { header: t('trace.expires'), value: (b) => b.expiresOn ?? '' },
+              ]}
+            />
+            <PrintButton />
+          </>
+        }
+      />
+      <DaySearch onOpen={setOpen} />
+      <div className="my-4 max-w-md print:hidden">
+        <TextField
+          type="search"
+          label={t('trace.search')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      <QueryView query={batches}>
+        {(items) =>
+          items.length === 0 ? (
+            <EmptyState title={t('trace.empty')} body={t('trace.empty_body')} />
+          ) : (
+            <Table
+              caption={t('trace.title')}
+              rows={items}
+              rowKey={(b) => b.id}
+              onOpen={(b) => setOpen(b.id)}
+              columns={[
+                { key: 'what', header: t('trace.ingredient'), cell: (b) => <BatchName batch={b} /> },
+                { key: 'received', header: t('trace.received'), cell: (b) => format.date(b.receivedOn) },
+                {
+                  key: 'temp',
+                  header: t('trace.temperature'),
+                  optional: true,
+                  cell: (b) => (b.temperatureTenthC === null ? '' : degrees(b.temperatureTenthC)),
+                },
+                { key: 'state', header: t('licences.state'), cell: (b) => <BatchState batch={b} /> },
+              ]}
+            />
+          )
+        }
+      </QueryView>
+      {open && <BatchPanel id={open} onClose={() => setOpen(null)} />}
+    </>
+  )
+}
+
+function BatchName({ batch }: { batch: Batch }) {
+  const t = useT('compliance')
+  return (
+    <span className="grid">
+      <span>{[batch.ingredientName ?? t('trace.unnamed'), batch.batchCode].filter(Boolean).join(' · ')}</span>
+      <span className="text-sm font-normal text-ink-soft">{batch.supplierName}</span>
+    </span>
+  )
+}
+
+function BatchState({ batch }: { batch: Batch }) {
+  const t = useT('compliance')
+  return (
+    <span className="flex flex-wrap gap-1">
+      {batch.blocked && <Badge tone="danger">{t('trace.blocked')}</Badge>}
+      {batch.tooWarm && <Badge tone="warn">{t('trace.too_warm')}</Badge>}
+      {batch.expired && <Badge tone="warn">{t('trace.expired')}</Badge>}
+    </span>
+  )
+}
+
+/** From a complaint back to batches: pick the day the guest ate. */
+function DaySearch({ onOpen }: { onOpen: (id: string) => void }) {
+  const t = useT('compliance')
+  const text = useText()
+  const format = useFormat()
+  const [day, setDay] = useState('')
+  const trace = useApi(complianceApi.traceDay, { query: { day }, enabled: !!day })
+  return (
+    <Card title={t('trace.from_complaint')}>
+      <div className="max-w-xs print:hidden">
+        <TextField
+          type="date"
+          label={t('trace.day')}
+          value={day}
+          max={dubaiToday()}
+          onChange={(e) => setDay(e.target.value)}
+        />
+      </div>
+      {day && (
+        <QueryView query={trace}>
+          {(data) => (
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <section>
+                <h3 className="mb-2 font-semibold">{t('trace.sold_that_day')}</h3>
+                {data.items.length === 0 && <p className="text-ink-soft">{t('trace.nothing_sold')}</p>}
+                <ul>
+                  {data.items.map((i) => (
+                    <li key={i.menuItemId}>
+                      {text(i.name)} × {format.number(i.qty / 1000)}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section>
+                <h3 className="mb-2 font-semibold">{t('trace.in_use')}</h3>
+                {data.batches.length === 0 && <p className="text-ink-soft">{t('trace.no_batches')}</p>}
+                <ul className="grid gap-1">
+                  {data.batches.map((b) => (
+                    <li key={b.id}>
+                      <Button variant="quiet" size="sm" onClick={() => onOpen(b.id)}>
+                        {[b.ingredientName ?? t('trace.unnamed'), b.batchCode, b.supplierName]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          )}
+        </QueryView>
+      )}
+    </Card>
+  )
+}
+
+function BatchPanel({ id, onClose }: { id: string; onClose: () => void }) {
+  const t = useT('compliance')
+  const batch = useApi(complianceApi.batch, { params: { id }, live: ['compliance'] })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      kind="panel"
+      title={[batch.data?.ingredientName ?? t('trace.batch'), batch.data?.batchCode]
+        .filter(Boolean)
+        .join(' · ')}
+    >
+      <QueryView query={batch}>{(data) => <BatchBody batch={data} />}</QueryView>
+    </Dialog>
+  )
+}
+
+function BatchBody({ batch }: { batch: BatchDetail }) {
+  const t = useT('compliance')
+  const text = useText()
+  const format = useFormat()
+  const errorText = useErrorText('compliance')
+  const { me, can } = useSession()
+  const [reason, setReason] = useState('')
+  const [action, setAction] = useState<(typeof ACTIONS)[number]>('counted')
+  const [qty, setQty] = useState('')
+  const [note, setNote] = useState('')
+  const block = useAction(complianceApi.blockBatch, { refreshes: READS })
+  const add = useAction(complianceApi.recallAction, {
+    refreshes: READS,
+    onDone: () => {
+      setNote('')
+      setQty('')
+    },
+  })
+  const recall = batch.recall && !batch.recall.releasedAt ? batch.recall : null
+  const branchName = (id: string) => me.branches.find((b) => b.id === id)?.name ?? ''
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-1">
+        <BatchState batch={batch} />
+        <p>
+          {[batch.supplierName, t('trace.received_on', { date: format.date(batch.receivedOn) })]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+        <p>{t('trace.amount', { amount: format.number(batch.qty / 1000) })}</p>
+        {batch.expiresOn && <p>{t('trace.expires_on', { date: format.date(batch.expiresOn) })}</p>}
+      </div>
+
+      <section>
+        <h3 className="mb-1 font-semibold">{t('trace.used')}</h3>
+        <p className="mb-2 text-sm text-ink-soft">
+          {t('trace.used_between', { from: format.date(batch.usedFrom), to: format.date(batch.usedTo) })}
+        </p>
+        {batch.days.length === 0 && <p className="text-ink-soft">{t('trace.nothing_sold')}</p>}
+        {batch.days.map((d) => (
+          <details key={d.businessDay} className="border-b border-line py-2">
+            <summary className="cursor-pointer font-medium">
+              {format.date(d.businessDay)} · {t('trace.orders', { count: d.orders })}
+            </summary>
+            <ul className="ps-4">
+              {d.items.map((i) => (
+                <li key={i.menuItemId ?? 'other'}>
+                  {i.name ? text(i.name) : t('trace.open_item')} × {format.number(i.qty / 1000)}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </section>
+
+      {batch.elsewhere.length > 0 && (
+        <section>
+          <h3 className="mb-1 font-semibold">{t('trace.elsewhere')}</h3>
+          <ul>
+            {batch.elsewhere.map((b) => (
+              <li key={b.id} className="flex items-center gap-2">
+                {branchName(b.branchId)} · {format.date(b.receivedOn)} <BatchState batch={b} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {batch.recall && (
+        <section className="grid gap-1 rounded-card border border-line p-4">
+          <h3 className="font-semibold">{t('trace.recall')}</h3>
+          <p>{batch.recall.reason}</p>
+          <p className="text-sm text-ink-soft">
+            {t('item.by_on', {
+              name: batch.recall.blockedByName,
+              date: format.dateTime(batch.recall.blockedAt),
+            })}
+          </p>
+          <ul className="grid gap-1">
+            {batch.recall.actions.map((a) => (
+              <li key={`${a.at}${a.action}`}>
+                {[
+                  t(`recall.${a.action}`),
+                  a.qty === null ? '' : format.number(a.qty / 1000),
+                  a.note,
+                  a.byName,
+                  format.dateTime(a.at),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {can('compliance.manage') && !recall && (
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            block.mutate({ params: { id: batch.id }, body: { reason } })
+          }}
+        >
+          <TextField
+            label={t('trace.why_block')}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          {block.error && (
+            <p role="alert" className="text-danger">
+              {errorText(block.error)}
+            </p>
+          )}
+          <div>
+            <Button type="submit" variant="danger" busy={block.isPending} disabled={!reason.trim()}>
+              {t('trace.block')}
+            </Button>
+          </div>
+        </form>
+      )}
+      {recall && can('compliance.manage') && (
+        <form
+          className="grid gap-3 rounded-card border border-line p-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            add.mutate({
+              params: { id: batch.id },
+              body: { action, qty: qty ? Math.round(Number(qty) * 1000) : null, note },
+            })
+          }}
+        >
+          <SelectField
+            label={t('trace.what_done')}
+            value={action}
+            onChange={(e) => setAction(e.target.value as (typeof ACTIONS)[number])}
+            options={ACTIONS.map((a) => ({
+              value: a,
+              label: t(`recall.${a}`),
+            }))}
+          />
+          <TextField
+            type="number"
+            min={0}
+            step="0.001"
+            label={t('trace.quantity')}
+            value={qty}
+            onChange={(e) => setQty(e.target.value)}
+          />
+          <TextArea label={t('check.note')} value={note} onChange={(e) => setNote(e.target.value)} />
+          {add.error && (
+            <p role="alert" className="text-danger">
+              {errorText(add.error)}
+            </p>
+          )}
+          <div>
+            <Button type="submit" busy={add.isPending}>
+              {t('trace.record_action')}
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}

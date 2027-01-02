@@ -83,7 +83,7 @@ export const PlasticWarning = z.object({
   source: z.string(),
 })
 
-export const OrderLineInput = z.object({
+export const PurchaseOrderLineInput = z.object({
   ingredientId: Id,
   packName: Name,
   packQty: Qty.min(1),
@@ -95,7 +95,7 @@ export const OrderInput = z.object({
   supplierId: Id,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
-  lines: z.array(OrderLineInput).min(1).max(100),
+  lines: z.array(PurchaseOrderLineInput).min(1).max(100),
 })
 export type OrderInput = z.input<typeof OrderInput>
 
@@ -107,7 +107,7 @@ export const OrderStatus = z.enum([
   'received',
   'cancelled',
 ])
-export const Order = z.object({
+export const PurchaseOrder = z.object({
   id: Id,
   number: z.int(),
   supplierId: Id,
@@ -118,7 +118,7 @@ export const Order = z.object({
   note: z.string().nullable(),
   totalFils: z.int(),
   lines: z.array(
-    OrderLineInput.extend({
+    PurchaseOrderLineInput.extend({
       id: Id,
       ingredientName: z.string(),
       ingredientNameAr: z.string().nullable(),
@@ -126,9 +126,9 @@ export const Order = z.object({
     }),
   ),
 })
-export type Order = z.infer<typeof Order>
+export type PurchaseOrder = z.infer<typeof PurchaseOrder>
 
-export const Suggestion = z.object({
+export const OrderSuggestion = z.object({
   supplier: Supplier.nullable(),
   lines: z.array(
     z.object({
@@ -147,7 +147,7 @@ export const Suggestion = z.object({
   ),
   totalFils: z.int(),
 })
-export type Suggestion = z.infer<typeof Suggestion>
+export type OrderSuggestion = z.infer<typeof OrderSuggestion>
 
 export const ReceiptLineInput = z.object({
   ingredientId: Id,
@@ -252,7 +252,7 @@ export const BillInput = z
   })
 export type BillInput = z.input<typeof BillInput>
 
-export const Bill = z.object({
+export const SupplierBill = z.object({
   id: Id,
   supplierId: Id,
   supplierName: z.string(),
@@ -268,9 +268,9 @@ export const Bill = z.object({
   creditedFils: z.int(),
   status: z.enum(['open', 'part_paid', 'paid']),
 })
-export type Bill = z.infer<typeof Bill>
+export type SupplierBill = z.infer<typeof SupplierBill>
 
-export const BillDetail = Bill.extend({
+export const BillDetail = SupplierBill.extend({
   note: z.string().nullable(),
   lines: z.array(
     z.object({
@@ -387,7 +387,7 @@ export const purchasingApi = {
     summary: 'What to order, by supplier',
     access: view,
     scope: 'branch',
-    response: z.array(Suggestion),
+    response: z.array(OrderSuggestion),
   }),
   orders: endpoint({
     method: 'GET',
@@ -395,7 +395,7 @@ export const purchasingApi = {
     summary: 'Purchase orders of this branch',
     access: view,
     scope: 'branch',
-    response: z.array(Order),
+    response: z.array(PurchaseOrder),
   }),
   order: endpoint({
     method: 'GET',
@@ -404,7 +404,7 @@ export const purchasingApi = {
     access: view,
     scope: 'branch',
     params: IdParams,
-    response: Order.extend({ supplier: Supplier, branchName: z.string(), companyName: z.string() }),
+    response: PurchaseOrder.extend({ supplier: Supplier, branchName: z.string(), companyName: z.string() }),
   }),
   createOrder: endpoint({
     method: 'POST',
@@ -413,7 +413,7 @@ export const purchasingApi = {
     access: 'purchasing.order',
     scope: 'branch',
     body: OrderInput,
-    response: Order,
+    response: PurchaseOrder,
   }),
   moveOrder: endpoint({
     method: 'POST',
@@ -423,7 +423,7 @@ export const purchasingApi = {
     scope: 'branch',
     params: IdParams,
     body: z.object({ action: z.enum(['approve', 'sent', 'cancel']) }),
-    response: Order,
+    response: PurchaseOrder,
   }),
   settings: endpoint({
     method: 'GET',
@@ -466,7 +466,7 @@ export const purchasingApi = {
     summary: 'Supplier bills of this branch',
     access: view,
     scope: 'branch',
-    response: z.array(Bill),
+    response: z.array(SupplierBill),
   }),
   bill: endpoint({
     method: 'GET',

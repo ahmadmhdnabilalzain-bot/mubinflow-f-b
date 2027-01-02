@@ -1,4 +1,4 @@
-import type { Order } from '@mubinflow/contracts'
+import type { PurchaseOrder } from '@mubinflow/contracts'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 
@@ -7,7 +7,7 @@ export function useOrderMessage() {
   const t = useT('purchasing')
   const name = useLocalName()
   const format = useFormat()
-  return (order: Order, from: string) =>
+  return (order: PurchaseOrder, from: string) =>
     [
       t('message.greeting', { supplier: order.supplierName }),
       t('message.order', { number: order.number, from }),

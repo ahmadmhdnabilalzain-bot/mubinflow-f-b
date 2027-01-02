@@ -1,0 +1,100 @@
+import { addDays, businessDay } from '@mubinflow/core'
+import type { Ctx } from '../../../platform/context.ts'
+import { listBranches } from '../../identity/index.ts'
+import { reminderFor } from '../domain/calendar.ts'
+import { records } from './checks.ts'
+import { listItems } from './items.ts'
+import { setUpCompliance, storedAnswers } from './setup.ts'
+import { currentBranch, today } from './shared.ts'
+
+/**
+ * Once a day for the whole company, so in the cloud: what is running out and what is past its deadline.
+ * It only reads records and sends alerts; the lists themselves are kept by the server in charge of each branch.
+ */
+export async function dailyReminders(ctx: Ctx): Promise<void> {
+  const day = today(ctx)
+  for (const branch of await listBranches(ctx)) {
+    if (branch.status === 'closed' || (await storedAnswers(ctx, branch.id)) === null) continue
+    const items = await listItems(ctx, [branch.id])
+    const records_ = await ctx.tx
+      .selectFrom('compliance.itemRecord')
+      .select(['id', 'itemId'])
+      .where('branchId', '=', branch.id)
+      .orderBy('recordedAt')
+      .orderBy('id')
+      .execute()
+    const latest = new Map(records_.map((r) => [r.itemId, r.id]))
+    for (const item of items) {
+      if (item.dismissedReason || item.daysLeft === null) continue
+      const reminder = reminderFor(item.daysLeft)
+      if (!reminder) continue
+      const about = {
+        kind: reminder.step === 'expired' ? 'compliance.expired' : 'compliance.expiring',
+        severity: reminder.severity,
+        params: {
+          name: [item.title.en, item.holderName].filter(Boolean).join(': '),
+          nameAr: [item.title.ar, item.holderName].filter(Boolean).join(': '),
+          days: item.daysLeft,
+        },
+        link: '/compliance/licences',
+        branchId: branch.id,
+      }
+      const key = `compliance.expiry:${latest.get(item.id)}:${reminder.step}`
+      await ctx.notify({ ...about, permission: 'compliance.manage', dedupeKey: key })
+      if (item.responsibleUserId) {
+        await ctx.notify({
+          ...about,
+          userId: item.responsibleUserId,
+          dedupeKey: `${key}:${item.responsibleUserId}`,
+        })
+      }
+    }
+
+    const violations = await ctx.tx
+      .selectFrom('compliance.violation')
+      .select(['id', 'text'])
+      .where('branchId', '=', branch.id)
+      .where('status', '=', 'open')
+      .where('deadline', '<', day)
+      .execute()
+    for (const v of violations) {
+      await ctx.notify({
+        kind: 'compliance.violation_overdue',
+        severity: 'critical',
+        params: { text: v.text.slice(0, 120) },
+        link: '/compliance/inspection',
+        permission: 'compliance.manage',
+        branchId: branch.id,
+        dedupeKey: `compliance.violation:${v.id}`,
+      })
+    }
+  }
+}
+
+/** Brings the branch's list up to date with today's rules and its record. */
+export async function refreshList(ctx: Ctx): Promise<void> {
+  if ((await storedAnswers(ctx, ctx.branch)) === null) return
+  await setUpCompliance(ctx, ctx.branch)
+}
+
+/**
+ * Says that a check was missed, on the server the branch works with, so also without internet. One alert each
+ * time another scheduled time passes unanswered.
+ */
+export async function warnMissedChecks(ctx: Ctx): Promise<void> {
+  const branch = await currentBranch(ctx)
+  const day = businessDay(ctx.now, branch.closingHour)
+  const { missed } = await records(ctx, { from: addDays(day, -1), to: day })
+  const latest = missed[0]?.dueAt
+  if (!latest) return
+  const latestDay = businessDay(new Date(latest), branch.closingHour)
+  const count = missed.filter((m) => businessDay(new Date(m.dueAt), branch.closingHour) === latestDay).length
+  await ctx.notify({
+    kind: 'compliance.checks_missed',
+    severity: 'warning',
+    params: { count },
+    link: '/compliance/safety',
+    permission: 'compliance.manage',
+    dedupeKey: `compliance.missed:${branch.id}:${latest}`,
+  })
+}

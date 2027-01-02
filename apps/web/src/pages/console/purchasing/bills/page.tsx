@@ -1,9 +1,9 @@
 import {
-  type Bill,
   type BillDetail,
   EXPENSE_ACCOUNTS,
   purchasingApi,
   type Receipt,
+  type SupplierBill,
 } from '@mubinflow/contracts'
 import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
@@ -83,7 +83,7 @@ export default function BillsPage() {
               caption={t('bills.title')}
               rows={list}
               rowKey={(b) => b.id}
-              onOpen={(b: Bill) => setOpen(b.id)}
+              onOpen={(b: SupplierBill) => setOpen(b.id)}
               columns={[
                 {
                   key: 'supplier',
