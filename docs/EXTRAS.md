@@ -40,7 +40,7 @@ State: `idea`, `building`, `done` (by the rule in `CLAUDE.md`).
 | E17 | Count by walking: shelf order, voice or scale, only the twenty items that matter tonight | A count in ten minutes | idea |
 | E18 | Supplier watch: short deliveries, late vans, prices creeping up, a score for each, with a ready message to the supplier | Stronger buying | idea |
 | E19 | Order proposal that knows weather, Ramadan, holidays, bookings and events | Neither too much nor too little | idea |
-| E20 | Fridge alarm with money: what is inside, what it is worth, how long it holds, what to move first | Saves stock, proof for the inspector | idea |
+| E20 | Fridge alarm with money: what is inside, what it is worth, how long it holds, what to move first | Saves stock, proof for the inspector | building (installer): from typed readings, no sensors |
 | E21 | Kitchen load balance: when grill is full, the guest's menu shows other dishes first and waits are longer there only | Calm service | idea |
 
 ## The owner's money

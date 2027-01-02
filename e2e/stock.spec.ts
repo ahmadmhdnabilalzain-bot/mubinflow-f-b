@@ -1,4 +1,5 @@
-import { identityApi, stockApi } from '@mubinflow/contracts'
+import { complianceApi, identityApi, stockApi } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { addDish } from './support/stock-dish.ts'
 
@@ -352,5 +353,52 @@ test('an open bottle is weighed on the count sheet', async ({ page }) => {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   // Two full bottles and half of one.
   await expect(page.getByLabel('Gin', { exact: true })).toHaveValue('2.5')
+  await expectGoodPage(page)
+})
+
+test('a fridge reads too warm: what is inside, what it is worth and what to move first', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    body: {
+      rows: [
+        { name: 'Chicken', unit: 'kg', openingQty: 6, openingPrice: 18 },
+        { name: 'Milk', unit: 'l', openingQty: 10, openingPrice: 5 },
+      ],
+    },
+    branchId,
+  })
+  for (const ingredient of await api(page.request, stockApi.list, { branchId })) {
+    await api(page.request, stockApi.saveIngredient, {
+      params: { id: ingredient.id },
+      body: { name: ingredient.name, category: 'other', baseUnit: ingredient.baseUnit, storage: 'chilled' },
+    })
+  }
+  const fridge = newId()
+  await api(page.request, complianceApi.saveEquipment, {
+    params: { id: fridge },
+    body: { kind: 'fridge', name: 'Walk-in fridge' },
+    branchId,
+  })
+
+  await page.goto('/stock/cold')
+  await expect(page.getByText('Every fridge and freezer read within its limit')).toBeVisible()
+  // Read at the fridge while the page is open: it appears by itself.
+  await api(page.request, complianceApi.record, {
+    body: { kind: 'fridge', equipmentId: fridge, tempTenthC: 90, correctiveAction: 'Called for repair' },
+    branchId,
+  })
+  await expect(page.getByRole('heading', { name: 'Walk-in fridge' })).toBeVisible()
+  await expect(page.getByText(/Food above 5 °C is thrown away at/)).toBeVisible()
+  await expect(page.getByText('Called for repair')).toBeVisible()
+  await expect(page.getByRole('row', { name: /Chicken/ })).toContainText('108.00')
+  await expect(page.getByText(/At risk: .*158\.00/)).toBeVisible()
+  await page.getByLabel('Storage place of this unit').selectOption({ index: 1 })
+  await expect(page.getByLabel('Storage place of this unit')).not.toHaveValue('')
+  await expectGoodPage(page)
+
+  await useArabic(page)
+  await page.goto('/stock/cold')
+  await expect(page.getByRole('heading', { name: 'حرارة مرتفعة' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Walk-in fridge' })).toBeVisible()
   await expectGoodPage(page)
 })

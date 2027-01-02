@@ -1,6 +1,7 @@
 import { stockApi as api } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { costingSettings } from '../application/book.ts'
+import { coldReport, setUnitPlace } from '../application/cold.ts'
 import * as counts from '../application/counts.ts'
 import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
@@ -18,6 +19,11 @@ export function stockRoutes(implement: Implement): void {
   implement(api.saveIngredient, (ctx, { params, body }) => ingredients.saveIngredient(ctx, params.id, body))
   implement(api.saveLevel, (ctx, { params, body }) => ingredients.saveLevel(ctx, params.id, body))
   implement(api.places, (ctx) => ingredients.listPlaces(ctx))
+  implement(api.cold, (ctx) => coldReport(ctx))
+  implement(api.setUnitPlace, async (ctx, { params, body }) => {
+    await setUnitPlace(ctx, params.id, body.placeId)
+    return { ok: true as const }
+  })
   implement(api.savePlace, (ctx, { params, body }) => ingredients.savePlace(ctx, params.id, body))
   implement(api.importRows, (ctx, { body }) => ingredients.importRows(ctx, body.rows))
 
