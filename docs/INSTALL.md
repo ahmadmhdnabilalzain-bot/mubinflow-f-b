@@ -152,6 +152,17 @@ A venue without a cloud is reached inside the venue only.
 
 On a machine installed with `--domain`, a restaurant can use its own name for its shop and booking page (Settings, Guest ordering). The certificate is fetched by itself once the name has passed the check. A machine installed before this needs the new `compose.yaml` and `Caddyfile` in its folder, then `docker compose up -d`.
 
+## Cards in Apple Wallet and Google Wallet
+
+A guest can keep a booking or a gift card in the phone's wallet. This needs keys in the seller's name, set in `.env` beside `compose.yaml` (line breaks in a key written as `\n`), then `docker compose up -d`:
+
+| Wallet | Settings |
+| --- | --- |
+| Apple | `MF_WALLET_APPLE_CERT` and `MF_WALLET_APPLE_KEY` (a pass type certificate and its key), `MF_WALLET_APPLE_WWDR` (Apple's intermediate certificate), `MF_WALLET_APPLE_PASS_TYPE`, `MF_WALLET_APPLE_TEAM` |
+| Google | `MF_WALLET_GOOGLE_ISSUER`, `MF_WALLET_GOOGLE_EMAIL` and `MF_WALLET_GOOGLE_KEY` (the wallet issuer and its service account) |
+
+Until they are set, a live system offers no wallet buttons.
+
 ## Safety
 
 - The app runs without administrator rights. On Linux its file system is read-only and it never knows the password of the database's owner.

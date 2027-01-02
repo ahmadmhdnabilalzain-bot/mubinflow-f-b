@@ -54,6 +54,8 @@
   "shape.square": "Square",
   "shape.round": "Round",
   "shape.rectangle": "Long",
+  "code.no_answer": "No answer came. The new code may already be made, and the old card may no longer work. Try again: no second code is made.",
+  "code.try_again": "Try again",
   "code.end_visits_hint": "With a bill open, the guests at the table scan the new card and keep their bill.",
   "code.end_visits": "End the visits of phones on the old code",
   "code.print_all": "Print table cards",

@@ -79,6 +79,25 @@ test('a new venue sets up its tables, arranges them and prints a code for each',
   await expect(page.getByText('New code made').first()).toBeVisible()
   expect((await api(page.request, floorApi.qrCards, { branchId }))[0]?.url).not.toBe(old?.url)
 
+  // The request gets no answer: the dialog says so, and trying again makes no second code.
+  const url = async () => (await api(page.request, floorApi.qrCards, { branchId }))[0]?.url
+  const urlBefore = await url()
+  await page.route('**/floor/tables/*/code', async (route) => {
+    await route.fetch()
+    await route.abort()
+  })
+  await page.getByRole('button', { name: 'New code' }).click()
+  const asking = page.getByRole('dialog')
+  await asking.getByRole('button', { name: 'New code' }).click()
+  await expect(asking.getByRole('alert')).toContainText('No answer came')
+  const made = await url()
+  expect(made).not.toBe(urlBefore)
+  await expectGoodPage(page)
+  await page.unroute('**/floor/tables/*/code')
+  await asking.getByRole('button', { name: 'Try again' }).click()
+  await expect(asking).toBeHidden()
+  expect(await url()).toBe(made)
+
   await page.goto('/waiter-sections')
   await page.getByRole('button', { name: 'Add section' }).first().click()
   const dialog = page.getByRole('dialog')

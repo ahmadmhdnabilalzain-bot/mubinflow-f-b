@@ -5,6 +5,7 @@ import { couponByCode } from '../../catalog/index.ts'
 import { sayAllergies } from '../application/guest/allergies.ts'
 import { askForOffers, stopOffers } from '../application/guest/app.ts'
 import { billByLink, checkOpenedBillPayment, openBill, payOpenedBill } from '../application/guest/bill.ts'
+import { kioskBill, kioskCard } from '../application/guest/kiosk.ts'
 import { sendPhoneCode, verifyPhoneCode } from '../application/guest/known.ts'
 import { guestMenu } from '../application/guest/menu.ts'
 import { payBill, paymentState } from '../application/guest/pay.ts'
@@ -30,7 +31,7 @@ import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../ap
 
 export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.scan, (ctx, { body }) => scan(ctx, body.code))
-  implement.public(api.shopInfo, (ctx, { params }) => shopInfo(ctx, params.branchId))
+  implement.public(api.shopInfo, (ctx, { params, query }) => shopInfo(ctx, params.branchId, query.brand))
   implement.public(api.shopStart, (ctx, { params, query }) => shopStart(ctx, params.branchId, query.key))
   implement.public(api.receipt, (ctx, { params }) => receiptByLink(ctx, params.token))
   implement.public(api.rateReceipt, (ctx, { params, body }) => rateReceipt(ctx, params.token, body))
@@ -38,10 +39,12 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement.public(api.emailReceipt, (ctx, { params, body }) => emailReceiptByLink(ctx, params.token, body))
   implement.public(api.sendReceipt, (ctx, { params, body }) => sendReceiptByLink(ctx, params.token, body))
   implement(api.kioskStart, (ctx, _input, http) => kioskStart(ctx, http))
+  implement(api.kioskBill, (ctx) => kioskBill(ctx))
+  implement(api.kioskCard, (ctx) => kioskCard(ctx))
 
   implement(api.appOffers, (ctx, { body }) => askForOffers(ctx, body))
   implement(api.stopAppOffers, (ctx, { body }) => stopOffers(ctx, body))
-  implement(api.menu, guestMenu)
+  implement(api.menu, (ctx, { query }) => guestMenu(ctx, query.brand))
   implement(api.state, guestState)
   implement(api.send, (ctx, { body }) => sendGuestOrder(ctx, body))
   implement(api.allergies, (ctx, { body }) => sayAllergies(ctx, body))

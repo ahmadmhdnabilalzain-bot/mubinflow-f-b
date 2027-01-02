@@ -235,6 +235,15 @@ test('a guest books on their phone, changes the time and cancels', async ({ page
   await phone.getByRole('button', { name: '21:00' }).click()
   await phone.getByRole('button', { name: 'Save new time' }).click()
   await expect(phone.getByText(/9:00\s?pm/i)).toBeVisible()
+  // The same booking for the phone's wallet. No seller keys here, so it says it is a practice card.
+  await expect(phone.getByRole('link', { name: 'Add to Google Wallet' })).toHaveAttribute(
+    'href',
+    /^https:\/\/pay\.google\.com\/gp\/v\/save\//,
+  )
+  await expect(phone.getByText('Practice card: no phone accepts it yet.')).toBeVisible()
+  const download = phone.waitForEvent('download')
+  await phone.getByRole('button', { name: 'Add to Apple Wallet' }).click()
+  expect((await download).suggestedFilename()).toBe('booking.pkpass')
   await expectGoodPage(phone)
   await phone.getByRole('button', { name: 'Cancel booking' }).click()
   await phone.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click()

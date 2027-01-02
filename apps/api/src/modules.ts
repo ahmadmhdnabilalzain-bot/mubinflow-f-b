@@ -16,6 +16,7 @@ import { operatorModule } from './modules/operator/index.ts'
 import { orderingModule } from './modules/ordering/index.ts'
 import { paymentsModule } from './modules/payments/index.ts'
 import { peopleModule } from './modules/people/index.ts'
+import { publicPageModule } from './modules/publicpage/index.ts'
 import { purchasingModule } from './modules/purchasing/index.ts'
 import { reservationsModule } from './modules/reservations/module.ts'
 import { segmentsModule } from './modules/segments/index.ts'
@@ -55,4 +56,5 @@ export const modules: AppModule[] = [
   upkeepModule,
   integrationsModule,
   noticesModule,
+  publicPageModule,
 ]

@@ -158,5 +158,9 @@
   "errors.courier_partner_only": "This company connects only its partners. Book in its own app.",
   "errors.courier_no_answer": "The courier company did not accept this. Try again or use a driver.",
   "errors.tabs_open": "Tabs are still open from last night. Settle, carry over or write off each one on the bar screen",
-  "errors.covers_needed": "Say how many guests are at the table"
+  "errors.covers_needed": "Say how many guests are at the table",
+  "wallet.apple": "Add to Apple Wallet",
+  "wallet.google": "Add to Google Wallet",
+  "wallet.practice": "Practice card: no phone accepts it yet.",
+  "already_saved_then": "What you changed since is not saved. Check what is there before saving more."
 }
