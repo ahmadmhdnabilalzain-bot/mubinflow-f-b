@@ -285,8 +285,12 @@ export const statusApi = {
     access: 'public',
     limit: { max: 120, minutes: 5 },
     response: z.object({
-      checks: z.array(z.object({ name: z.enum(['service', 'database', 'background']), ok: z.boolean() })),
+      checks: z.array(
+        z.object({ name: z.enum(['service', 'database', 'background', 'backups']), ok: z.boolean() }),
+      ),
       notices: z.array(Notice),
+      /** Problems of the last 30 days that are over, newest first. */
+      past: z.array(Notice),
     }),
   }),
 }

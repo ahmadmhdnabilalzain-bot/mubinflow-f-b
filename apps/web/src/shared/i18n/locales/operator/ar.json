@@ -443,5 +443,9 @@
   "drills.venues": "خوادم المنشآت",
   "drills.company": "العميل",
   "drills.branch": "الفرع",
-  "drills.last": "آخر تمرين ناجح"
+  "drills.last": "آخر تمرين ناجح",
+  "status.backups": "النسخ الاحتياطي وتجربته",
+  "status.days": "آخر 30 يوماً",
+  "status.day_none": "بلا مراقبة",
+  "status.past": "مشكلات آخر 30 يوماً، وقد انتهت"
 }
