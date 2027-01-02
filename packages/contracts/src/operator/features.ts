@@ -143,6 +143,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'gift-card/:branchId',
   'login',
   'print/intercompany/:id',
+  'print/equipment',
   'menu/items',
   'menu/items/:itemId',
   'menu/items/import',

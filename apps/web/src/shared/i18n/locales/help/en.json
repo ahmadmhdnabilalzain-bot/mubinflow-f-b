@@ -171,8 +171,8 @@
   "menu/suggestions.first": "Press “Add a suggestion” and pick your best selling coffee.",
   "money/chargebacks.body": "Money a card company takes back from you is kept here with its evidence. The receipt and the order are collected for you. Answer the company in time, then record how it ended.",
   "money/chargebacks.first": "When the company writes to you, press “Record a chargeback”.",
+  "pos/my-deliveries.body": "The deliveries given to you are listed with the address, the phone number and the money to collect. Mark each one delivered, with a photo or name if the venue asks for proof.",
+  "pos/my-deliveries.first": "Open the first delivery and check the address.",
   "head-office.body": "Group your branches, change prices from a date, note franchise visits and see every branch’s stock side by side. Changes made here reach the branches you choose.",
-  "head-office.first": "Add a group of the branches one manager looks after.",
-  "pos/my-deliveries.body": "Your deliveries, with the address, the map and what to collect. Mark that you have left, then that it arrived, with a name or a picture. The cash you carry is shown at the top.",
-  "pos/my-deliveries.first": "Press Start work."
+  "head-office.first": "Add a group of the branches one manager looks after."
 }

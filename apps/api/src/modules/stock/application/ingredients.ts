@@ -21,6 +21,7 @@ import { consignedHere } from './consigned.ts'
 import { mergedInto } from './merged.ts'
 import { announceLow, defaultPlace, lockStock, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
+import { refreshAllSubstituteAllergens } from './substitutes.ts'
 
 /** Every ingredient, or the ones named, with their purchase units. */
 export async function ingredientIndex(ctx: Ctx, ids?: readonly string[]): Promise<Ingredient[]> {
@@ -101,6 +102,8 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
     entityId: id,
     details: { name: data.name },
   })
+  // Its allergens may be on dishes that are using it as a stand-in.
+  await refreshAllSubstituteAllergens(ctx)
   await ctx.live('stock', { branchId: null })
   const [saved] = await ingredientIndex(ctx, [id])
   if (!saved) throw notFound('Ingredient')

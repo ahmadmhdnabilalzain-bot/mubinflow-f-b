@@ -165,6 +165,40 @@ export const PriceCheck = z.object({
 })
 export type PriceCheck = z.infer<typeof PriceCheck>
 
+export const SubstituteInput = z.object({
+  ingredientId: Id,
+  substituteId: Id,
+  /** 10000 = the same quantity. */
+  ratioBp: z.int().min(1).max(100_000).default(10_000),
+  /** Menu items, options or prepared items it may be used in. Empty: every recipe. */
+  targets: z.array(Id).max(200).default([]),
+  note: OptionalText,
+  archived: z.boolean().default(false),
+})
+export type SubstituteInput = z.input<typeof SubstituteInput>
+const SubstituteSide = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  allergens: z.array(Allergen),
+})
+export const Substitute = z.object({
+  id: Id,
+  ingredient: SubstituteSide,
+  substitute: SubstituteSide,
+  ratioBp: z.int(),
+  targets: z.array(Id),
+  note: z.string().nullable(),
+  /** In use in this branch since. */
+  activeSince: IsoDateTime.nullable(),
+  startedBy: z.string().nullable(),
+  /** The dishes it changes, and the allergens it adds to what their menu says. */
+  dishes: z.array(
+    z.object({ menuItemId: Id, name: z.string(), nameAr: z.string().nullable(), adds: z.array(Allergen) }),
+  ),
+})
+export type Substitute = z.infer<typeof Substitute>
+
 export const IngredientDetail = z.object({
   ingredient: StockRow,
   places: z.array(z.object({ placeId: Id, qty: z.int() })),
@@ -674,6 +708,42 @@ export const stockApi = {
     params: z.object({ kind: RecipeKind, id: Id }),
     body: z.object({ effectiveFrom: IsoDate }),
     response: RecipeDetail,
+  }),
+  substitutes: endpoint({
+    method: 'GET',
+    path: '/stock/substitutes',
+    summary: 'What may stand in for what, and what is in use here',
+    access: view,
+    scope: 'branch',
+    response: z.array(Substitute),
+  }),
+  saveSubstitute: endpoint({
+    method: 'PUT',
+    path: '/stock/substitutes/:id',
+    summary: 'Add or change what may stand in for an ingredient',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: IdParams,
+    body: SubstituteInput,
+    response: Ok,
+  }),
+  startSubstitute: endpoint({
+    method: 'POST',
+    path: '/stock/substitutes/:id/start',
+    summary: 'Use the stand-in in this branch from now',
+    access: 'stock.waste',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  stopSubstitute: endpoint({
+    method: 'POST',
+    path: '/stock/substitutes/:id/stop',
+    summary: 'Back to the usual ingredient in this branch',
+    access: 'stock.waste',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
   }),
   costing: endpoint({
     method: 'GET',

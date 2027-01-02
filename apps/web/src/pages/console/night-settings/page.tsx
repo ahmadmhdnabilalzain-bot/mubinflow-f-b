@@ -155,6 +155,11 @@ function Form({ view }: { view: NightSettingsView }) {
             onChange={(v) => set({ compLimitFils: v ?? 0 })}
           />
           {number('tokenLimit', t('settings.tokens'))}
+          <MoneyField
+            label={t('settings.token_max')}
+            value={settings.tokenMaxFils}
+            onChange={(v) => set({ tokenMaxFils: v ?? 0 })}
+          />
           <p className="text-sm text-ink-soft">{t('comp.not_towards_minimum')}</p>
         </div>
       </Card>

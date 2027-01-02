@@ -161,6 +161,8 @@ export async function applyDueRollouts(ctx: Ctx): Promise<void> {
         itemTypes: [],
         branchIds: row.branchIds,
         channels: [],
+        areaIds: null,
+        guestTags: [],
         schedule: null,
         areaIds: [],
         guestTags: [],

@@ -182,6 +182,8 @@ export const GuestItem = z.object({
   /** Shown with the picture when its licence asks for it. */
   pictureCredit: z.string().nullable(),
   allergens: z.array(Allergen),
+  /** Of those, the ones that are there only because the kitchen is using something else today. */
+  substituteAllergens: z.array(Allergen),
   diets: z.array(Diet),
   containsAlcohol: z.boolean(),
   containsPork: z.boolean(),

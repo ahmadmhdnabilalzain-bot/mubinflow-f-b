@@ -24,6 +24,8 @@ Bars, lounges and nightclubs. Screens: `/pos/door`, `/pos/bar` (dark by default)
 - **A VIP deposit** is taken on the booking and offered first on that table's bill (`referToDeposits` in payments).
 - **A shisha session** can be tied to a bill and shows whether the pipe is on it. Ending one that is not tells the manager.
 - **Unpaid covers** of people already inside show on the shift screen and in the night's report.
+- **A drink token** is one drink: a line of one, priced up to the Night settings limit (AED 100 to start), never a package. Bottles go through a manager's comp and its money limit.
+- **A cover with drink credit needs a wristband number** at the door: the credit is found by it.
 
 ## Decisions
 
