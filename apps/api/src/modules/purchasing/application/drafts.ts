@@ -9,6 +9,7 @@ import { protectFile } from '../../../platform/files.ts'
 import { runAs } from '../../../platform/http.ts'
 import { followsCloud } from '../../../platform/responsibility.ts'
 import type { Services } from '../../../platform/services.ts'
+import { entityAt } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { incomingEInvoices, markIncomingUsed } from '../../tax/index.ts'
 import { billKey } from '../domain/amounts.ts'
@@ -116,6 +117,13 @@ export async function draftFromEInvoice(
   await ctx.lock(`purchasing.einvoice:${einvoiceId}`)
   const invoice = (await incomingEInvoices(ctx, { status: 'new' })).find((i) => i.id === einvoiceId)
   if (!invoice) throw notFound('E-invoice')
+  // Booked at a branch of another company, that one would claim the VAT of an invoice that is not its own.
+  if ((await entityAt(ctx, ctx.branch, invoice.date)).id !== invoice.entityId) {
+    throw conflict(
+      'einvoice_other_company',
+      'This e-invoice is for another of your companies. Choose one of its branches',
+    )
+  }
   const open = await draftsOf(ctx)
     .where('einvoiceId', '=', einvoiceId)
     .where('status', '=', 'ready')
