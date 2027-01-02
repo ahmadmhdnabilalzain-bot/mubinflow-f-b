@@ -3,6 +3,7 @@ import { newId } from '@mubinflow/core'
 import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import { Code } from '@/features/payments/code.tsx'
 import { OwedRefunds } from '@/features/payments/owed-refunds.tsx'
 import { ReopenBill } from '@/features/payments/reopen.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
@@ -95,9 +96,10 @@ function GiveBack({ id, view }: { id: string; view: RefundView }) {
           </h2>
           {result.cashFils > 0 && <p>{t('refund.hand_over', { amount: format.money(result.cashFils) })}</p>}
           {result.code && (
-            <p>
-              {t('refund.new_code')} <bdi className="font-mono text-lg">{result.code}</bdi>
-            </p>
+            <div className="grid gap-2">
+              <p>{t('refund.new_code')}</p>
+              <Code value={result.code} printable />
+            </div>
           )}
           {result.inDoubt && <p className="font-medium text-danger">{t('refund.in_doubt')}</p>}
         </div>

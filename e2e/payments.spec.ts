@@ -122,6 +122,7 @@ test('a cashier sells a gift card into the shift and the code opens it', async (
   await page.goto('/pos/till')
   await page.getByRole('link', { name: 'Gift cards' }).click()
   await page.getByLabel('Amount').fill('150')
+  await page.getByLabel(/Buyer's mobile, to find a lost code/).fill('0501234567')
   await page.getByRole('button', { name: /^Take AED\s150\.00$/ }).click()
   const dialog = page.getByRole('dialog')
   const code = (await dialog.getByTestId('code').innerText()).trim()
@@ -134,6 +135,13 @@ test('a cashier sells a gift card into the shift and the code opens it', async (
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes')
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('list', { name: 'Sold lately' })).toContainText(/150\.00\sleft/)
+
+  // The buyer lost it: found by their phone and shown again. The owner needs nobody's approval.
+  await page.getByLabel("Buyer's mobile number").fill('050 123 4567')
+  await button(page, 'Find').click()
+  await page.getByRole('list', { name: 'Lost code' }).getByRole('button', { name: 'Show the code' }).click()
+  await expect(dialog.getByTestId('code')).toHaveText(code)
+  await expect(dialog.getByRole('button', { name: 'Copy the code' })).toBeVisible()
 })
 
 test('a pass is sold and used on a bill at the till', async ({ page }) => {

@@ -1,6 +1,7 @@
 import { type OwedRefund, paymentsApi } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { CodeDialog } from '@/features/payments/code.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -14,15 +15,19 @@ export function OwedRefunds({ invoiceId }: { invoiceId?: string }) {
   const t = useT('payments')
   const { can } = useSession()
   const query = useApi(paymentsApi.owedRefunds, { live: ['payments'], enabled: can('payments.view') })
+  // Kept here: the row that made a new card code is gone from the list by the time it is read.
+  const [code, setCode] = useState<string | null>(null)
   const rows = (query.data ?? []).filter((r) => !invoiceId || r.invoiceId === invoiceId)
-  if (rows.length === 0) return null
+  const dialog = <CodeDialog code={code} onClose={() => setCode(null)} />
+  if (rows.length === 0) return dialog
   return (
     <div data-no-print>
+      {dialog}
       <Card title={t('owed.title')}>
         <p className="mb-3 text-ink-soft">{t('owed.intro')}</p>
         <ul className="grid gap-2" aria-label={t('owed.title')}>
           {rows.map((row) => (
-            <Owed key={row.id} row={row} />
+            <Owed key={row.id} row={row} onCode={setCode} />
           ))}
         </ul>
       </Card>
@@ -30,7 +35,7 @@ export function OwedRefunds({ invoiceId }: { invoiceId?: string }) {
   )
 }
 
-function Owed({ row }: { row: OwedRefund }) {
+function Owed({ row, onCode }: { row: OwedRefund; onCode: (code: string) => void }) {
   const t = useT('payments')
   const format = useFormat()
   const { can } = useSession()
@@ -46,6 +51,7 @@ function Owed({ row }: { row: OwedRefund }) {
       {
         onSuccess: (result) => {
           setTerminal(null)
+          if (result.code) onCode(result.code)
           const amount = format.money(result.totalFils)
           if (result.inDoubt) toast('error', t('refund.in_doubt'))
           else if (result.cashFils > 0) toast('done', t('refund.hand_over', { amount }))

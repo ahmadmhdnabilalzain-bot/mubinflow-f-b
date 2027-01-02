@@ -459,7 +459,7 @@
   "cards.expires": "Expires on (optional)",
   "cards.take": "Take {amount}",
   "cards.code_title": "Give this code to the buyer",
-  "cards.code_once": "Write it down or photograph it. It is not shown again.",
+  "cards.code_once": "Copy or print it now. A lost code is found by the buyer's mobile number, with a manager.",
   "cards.code_done": "Done",
   "cards.sold": "Sold lately",
   "cards.left": "{amount} left",
@@ -541,5 +541,15 @@
   "owed.give": "Give back",
   "owed.still": "{amount} is still to be given back on this bill.",
   "refund.nothing_left_to_credit": "Everything on this invoice is credited.",
-  "errors.nothing_owed": "This money has been given back already."
+  "errors.nothing_owed": "This money has been given back already.",
+  "code.copy": "Copy the code",
+  "code.copied": "Copied",
+  "code.share": "Share",
+  "cards.buyer_phone": "Buyer's mobile, to find a lost code (optional)",
+  "lost.title": "Lost code",
+  "lost.phone": "Buyer's mobile number",
+  "lost.find": "Find",
+  "lost.none": "Nothing was sold here to this number.",
+  "lost.show": "Show the code",
+  "code.print": "Print the code"
 }

@@ -3991,6 +3991,17 @@ export interface PaymentsTestSession {
   rowNode: string | null
 }
 
+export interface PaymentsValueBuyer {
+  id: string
+  companyId: string
+  branchId: string
+  phoneHash: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeopleAdjustment {
   id: string
   companyId: string
@@ -6680,6 +6691,7 @@ export interface DB {
   'payments.settlementItem': PaymentsSettlementItem
   'payments.shift': PaymentsShift
   'payments.testSession': PaymentsTestSession
+  'payments.valueBuyer': PaymentsValueBuyer
   'people.adjustment': PeopleAdjustment
   'people.advance': PeopleAdvance
   'people.advanceRepayment': PeopleAdvanceRepayment

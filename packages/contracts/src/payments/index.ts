@@ -361,6 +361,8 @@ export const SellValueInput = z.object({
   expiresOn: IsoDate.nullish(),
   /** Card slip number or transfer reference. */
   detail: Note.nullish(),
+  /** To find the code again if it is lost. Only a fingerprint of it is kept. */
+  buyerPhone: z.string().trim().min(6).max(30).nullish(),
 })
 export type SellValueInput = z.input<typeof SellValueInput>
 
@@ -898,6 +900,27 @@ export const paymentsApi = {
     params: z.object({ id: Id }),
     body: z.object({ tillId: Id.nullish() }),
     response: z.object({ jobIds: z.array(Id) }),
+  }),
+  findValueSales: endpoint({
+    method: 'POST',
+    path: '/payments/value-sales/find',
+    summary: 'What was sold to the buyer with this phone number, without the codes',
+    access: 'payments.take',
+    scope: 'branch',
+    body: z.object({ phone: z.string().trim().min(6).max(30) }),
+    response: z.array(ValueSale),
+  }),
+  showCode: endpoint({
+    method: 'POST',
+    path: '/payments/value-sales/:id/code',
+    summary: 'Show a lost code again to its buyer. Takes a manager',
+    access: 'payments.take',
+    approval: true,
+    secret: true,
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ phone: z.string().trim().min(6).max(30) }),
+    response: z.object({ code: z.string() }),
   }),
   valueSales: endpoint({
     method: 'GET',

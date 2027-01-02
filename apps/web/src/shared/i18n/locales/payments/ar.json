@@ -459,7 +459,7 @@
   "cards.expires": "تنتهي في (اختياري)",
   "cards.take": "استلام {amount}",
   "cards.code_title": "سلّم هذا الرمز للمشتري",
-  "cards.code_once": "اكتبه أو صوّره. لن يظهر مرة أخرى.",
+  "cards.code_once": "انسخه أو اطبعه الآن. يمكن العثور على الرمز المفقود برقم هاتف المشتري وبموافقة مدير.",
   "cards.code_done": "تم",
   "cards.sold": "المباعة مؤخراً",
   "cards.left": "متبقٍّ {amount}",
@@ -541,5 +541,15 @@
   "owed.give": "رد المبلغ",
   "owed.still": "ما زال يجب رد {amount} من هذه الفاتورة.",
   "refund.nothing_left_to_credit": "صدر إشعار دائن بكل ما في هذه الفاتورة.",
-  "errors.nothing_owed": "رُدّ هذا المبلغ من قبل."
+  "errors.nothing_owed": "رُدّ هذا المبلغ من قبل.",
+  "code.copy": "نسخ الرمز",
+  "code.copied": "تم النسخ",
+  "code.share": "مشاركة",
+  "cards.buyer_phone": "رقم هاتف المشتري، للعثور على الرمز إذا فُقد (اختياري)",
+  "lost.title": "رمز مفقود",
+  "lost.phone": "رقم هاتف المشتري",
+  "lost.find": "بحث",
+  "lost.none": "لم يُبع هنا شيء لهذا الرقم.",
+  "lost.show": "إظهار الرمز",
+  "code.print": "طباعة الرمز"
 }
