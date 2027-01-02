@@ -60,4 +60,34 @@ describe('search data of a published page', () => {
       expect(hidden).not.toHaveProperty(key)
     }
   })
+
+  it('gives a venue with its own web address that address, and lists its page only there', async () => {
+    await save(true)
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .insertInto('ordering.webAddress')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: ctx.branch,
+          host: 'order.found-house.test',
+          verifiedAt: ctx.now.toISOString(),
+        })
+        .execute(),
+    )
+    expect(await data('ar')).toMatchObject({ url: 'https://order.found-house.test/v/found-house?lang=ar' })
+    expect((await get('/sitemap.xml')).body).not.toContain('found-house')
+    const own = await t.app.http.inject({
+      method: 'GET',
+      url: '/sitemap.xml',
+      headers: { host: 'order.found-house.test' },
+    })
+    expect(own.body).toContain('<loc>https://order.found-house.test/v/found-house</loc>')
+    const rules = await t.app.http.inject({
+      method: 'GET',
+      url: '/robots.txt',
+      headers: { host: 'order.found-house.test' },
+    })
+    expect(rules.body).toContain('Sitemap: https://order.found-house.test/sitemap.xml')
+  })
 })
