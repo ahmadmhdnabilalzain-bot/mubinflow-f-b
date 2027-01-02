@@ -10,6 +10,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch, getCompany } from '../../identity/index.ts'
 import { ingredientIndex, recentUse, stockList } from '../../stock/index.ts'
 import { packsFor, priceOfPacks, qtyOf } from '../domain/amounts.ts'
+import { sendsOf } from './sending.ts'
 import { getSupplier, listSuppliers } from './suppliers.ts'
 
 const SETTINGS_KEY = 'purchasing.settings'
@@ -62,9 +63,11 @@ export async function listOrders(ctx: Ctx, id?: string): Promise<PurchaseOrder[]
     .execute()
   const receivedOf = Map.groupBy(received, (r) => r.orderLineId)
   const linesOf = Map.groupBy(lines, (l) => l.orderId)
+  const sends = await sendsOf(ctx, ids)
   return orders.map((o) => ({
     ...o,
     status: o.status as PurchaseOrder['status'],
+    sends: sends.get(o.id) ?? [],
     lines: (linesOf.get(o.id) ?? []).map((l) => ({
       id: l.id,
       ingredientId: l.ingredientId,

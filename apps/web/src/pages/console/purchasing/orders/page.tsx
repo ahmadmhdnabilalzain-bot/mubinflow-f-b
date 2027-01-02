@@ -7,6 +7,8 @@ import { useSession } from '@/entities/session'
 import { useSupplierName } from '@/entities/supplier'
 import { packsText, parsePacks } from '@/features/purchasing/lines'
 import { useOrderMessage } from '@/features/purchasing/message'
+import { SendButtons, SendState } from '@/features/purchasing/send'
+import { SendingSettingsPanel } from '@/features/purchasing/sending-settings'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -92,6 +94,7 @@ export default function OrdersPage() {
       />
       <div className="grid gap-6">
         <Approval />
+        <SendingSettingsPanel />
         <QueryView query={suggestions}>
           {(groups) =>
             groups.length === 0 ? null : (
@@ -196,6 +199,7 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
   const { can } = useSession()
   const message = useOrderMessage()
   const move = useAction(purchasingApi.moveOrder, { refreshes })
+  const suppliers = useApi(purchasingApi.suppliers)
   const act = (action: 'approve' | 'sent' | 'cancel') =>
     move.mutate({ params: { id: order.id }, body: { action } })
   const open = ['awaiting_approval', 'approved', 'sent'].includes(order.status)
@@ -229,6 +233,7 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
           </li>
         ))}
       </ul>
+      <SendState order={order} />
       {move.error && (
         <p role="alert" className="text-danger">
           {errorText(move.error)}
@@ -240,6 +245,13 @@ function One({ order, from }: { order: PurchaseOrder; from: string }) {
         )}
         {(order.status === 'approved' || order.status === 'sent') && (
           <>
+            {can('purchasing.order') && (
+              <SendButtons
+                order={order}
+                supplier={suppliers.data?.find((s) => s.id === order.supplierId)}
+                message={message(order, from)}
+              />
+            )}
             <Button variant="secondary" onClick={copy}>
               {t('orders.copy')}
             </Button>

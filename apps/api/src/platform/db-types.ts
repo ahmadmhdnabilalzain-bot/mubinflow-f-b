@@ -2815,6 +2815,20 @@ export interface PurchasingCreditLine {
   rowNode: string | null
 }
 
+export interface PurchasingMailAccount {
+  id: string
+  companyId: string
+  provider: 'http' | 'test'
+  url: Generated<string>
+  fromAddress: Generated<string>
+  fromName: Generated<string>
+  sealedToken: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingOrder {
   id: string
   companyId: string
@@ -2844,6 +2858,29 @@ export interface PurchasingOrderLine {
   packs: number
   priceFils: number
   position: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingOrderSend {
+  id: string
+  companyId: string
+  branchId: string
+  orderId: string
+  channel: 'email' | 'whatsapp'
+  recipient: string
+  subject: Generated<string>
+  body: string
+  status: 'queued' | 'sending' | 'sent' | 'failed'
+  problem: string | null
+  linkKey: string
+  messageId: string | null
+  claimedAt: string | null
+  sentBy: string | null
+  openedAt: string | null
+  confirmedAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2943,6 +2980,7 @@ export interface PurchasingSupplier {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  orderLanguage: Generated<'en' | 'ar'>
 }
 
 export interface ReservationsOccupancy {
@@ -3739,8 +3777,10 @@ export interface DB {
   'purchasing.billLine': PurchasingBillLine
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
+  'purchasing.mailAccount': PurchasingMailAccount
   'purchasing.order': PurchasingOrder
   'purchasing.orderLine': PurchasingOrderLine
+  'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.price': PurchasingPrice
   'purchasing.receipt': PurchasingReceipt

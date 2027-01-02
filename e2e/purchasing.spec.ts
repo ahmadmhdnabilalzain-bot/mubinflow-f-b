@@ -1,5 +1,6 @@
 import { purchasingApi, stockApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { sentOrderLink } from './support/order-link.ts'
 
 const chicken = {
   name: 'Chicken',
@@ -66,6 +67,50 @@ test('an owner orders what is low, receives it and enters the bill', async ({ pa
   await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-1001.*To pay/ })).toBeVisible()
   const [stock] = await api(page.request, stockApi.list, { branchId })
   expect(stock?.onHandQty).toBeGreaterThanOrEqual(5_000_000)
+})
+
+test('an owner sends an order by email and the supplier confirms it', async ({ page, browser }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  const supplierId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: supplierId },
+    body: { name: 'Emirates Poultry', email: 'orders@poultry.example.com', phone: '0501234567' },
+  })
+  const order = await api(page.request, purchasingApi.createOrder, {
+    branchId,
+    body: {
+      supplierId,
+      lines: [{ ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils: 18_000, packs: 2_000 }],
+    },
+  })
+
+  await page.goto('/purchasing/orders')
+  // Nothing is connected yet: the person can still open a chat by hand.
+  await expect(page.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute(
+    'href',
+    /wa\.me\/971501234567/,
+  )
+  await page.getByText('Sending orders').click()
+  await page.getByLabel('Email service', { exact: true }).selectOption('test')
+  await page.getByLabel('Send from this email').fill('shop@palm.example.com')
+  await page.getByRole('button', { name: 'Save' }).last().click()
+  await page.getByRole('button', { name: 'Send by email' }).click()
+  await expect(page.getByText(/Email to .*: sent$/)).toBeVisible({ timeout: 15_000 })
+  await expectGoodPage(page)
+
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const supplier = await context.newPage()
+  await supplier.goto(new URL(sentOrderLink(order.id), page.url()).href)
+  await expect(supplier.getByRole('heading', { name: 'Order 1' })).toBeVisible()
+  await expect(supplier.getByText('2 x Box 10 kg')).toBeVisible()
+  await expectGoodPage(supplier)
+  await supplier.getByRole('button', { name: 'We have this order' }).click()
+  await expect(supplier.getByText('The restaurant can see that you have it.')).toBeVisible()
+  await context.close()
+  await expect(page.getByText(/confirmed by the supplier/)).toBeVisible({ timeout: 15_000 })
 })
 
 for (const lang of ['en', 'ar'] as const) {

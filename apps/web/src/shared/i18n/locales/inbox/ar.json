@@ -112,6 +112,7 @@
   "problem.no_media": "تعذر حفظ الملف.",
   "problem.provider": "رفضها مزود الخدمة ({code}).",
   "problem.provider_131026": "هذا الرقم لا يستقبل رسائل واتساب.",
+  "kind.supplier_order": "طلب شراء",
   "kind.booking_confirmed": "تأكيد الحجز",
   "kind.booking_changed": "تعديل الحجز",
   "kind.booking_cancelled": "إلغاء الحجز",

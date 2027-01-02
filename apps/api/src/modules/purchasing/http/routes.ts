@@ -1,8 +1,10 @@
 import { purchasingApi as api } from '@mubinflow/contracts'
+import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
 import * as orders from '../application/orders.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
+import * as sending from '../application/sending.ts'
 import * as suppliers from '../application/suppliers.ts'
 
 export function purchasingRoutes(implement: Implement): void {
@@ -18,6 +20,17 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))
   implement(api.createOrder, (ctx, { body }) => orders.createOrder(ctx, body))
   implement(api.moveOrder, (ctx, { params, body }) => orders.moveOrder(ctx, params.id, body.action))
+  implement(api.sendOrder, async (ctx, { params, body }) => {
+    await sending.queueSend(ctx, params.id, body.channel)
+    const [order] = await orders.listOrders(ctx, params.id)
+    if (!order) throw notFound('Order')
+    return order
+  })
+  implement(api.channels, (ctx) => sending.channels(ctx))
+  implement(api.sending, (ctx) => sending.sendingState(ctx))
+  implement(api.saveSending, (ctx, { body }) => sending.saveSending(ctx, body))
+  implement.public(api.supplierOrder, (ctx, { params }) => sending.openSupplierOrder(ctx, params.token))
+  implement.public(api.confirmOrder, (ctx, { params }) => sending.confirmSupplierOrder(ctx, params.token))
   implement(api.settings, (ctx) => orders.buyingSettings(ctx))
   implement(api.saveSettings, (ctx, { body }) => orders.saveBuyingSettings(ctx, body))
 

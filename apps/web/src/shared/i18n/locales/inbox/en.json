@@ -112,6 +112,7 @@
   "problem.no_media": "The file could not be kept.",
   "problem.provider": "The provider refused it ({code}).",
   "problem.provider_131026": "This number cannot receive WhatsApp messages.",
+  "kind.supplier_order": "Purchase order",
   "kind.booking_confirmed": "Booking confirmed",
   "kind.booking_changed": "Booking changed",
   "kind.booking_cancelled": "Booking cancelled",

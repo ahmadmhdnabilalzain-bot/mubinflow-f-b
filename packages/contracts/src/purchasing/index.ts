@@ -24,6 +24,8 @@ export const SupplierInput = z.object({
   contactName: OptionalText,
   phone: OptionalText,
   email: z.email().nullish(),
+  /** The language orders are written in when they are sent to this supplier. */
+  orderLanguage: z.enum(['en', 'ar']).default('en'),
   status: z.enum(['active', 'archived']).default('active'),
 })
 export type SupplierInput = z.input<typeof SupplierInput>
@@ -41,6 +43,7 @@ export const Supplier = z.object({
   contactName: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
+  orderLanguage: z.enum(['en', 'ar']),
   status: z.enum(['active', 'archived']),
 })
 export type Supplier = z.infer<typeof Supplier>
@@ -109,6 +112,63 @@ export const OrderStatus = z.enum([
   'received',
   'cancelled',
 ])
+export const SendChannel = z.enum(['email', 'whatsapp'])
+export type SendChannel = z.infer<typeof SendChannel>
+
+/** One try at getting an order to the supplier, and what is known about it. */
+export const OrderSend = z.object({
+  id: Id,
+  channel: SendChannel,
+  recipient: z.string(),
+  /** delivered and read are known for WhatsApp only. */
+  status: z.enum(['queued', 'sending', 'sent', 'delivered', 'read', 'failed']),
+  problem: z.string().nullable(),
+  at: IsoDateTime,
+  /** The supplier opened the link. Some mail programs open links by themselves. */
+  openedAt: IsoDateTime.nullable(),
+  /** The supplier pressed "We have this order". */
+  confirmedAt: IsoDateTime.nullable(),
+})
+export type OrderSend = z.infer<typeof OrderSend>
+
+export const SendingSettings = z.object({
+  provider: z.enum(['http', 'test']),
+  url: z.string().trim().max(300).default(''),
+  fromAddress: z.union([z.email(), z.literal('')]).default(''),
+  fromName: z.string().trim().max(80).default(''),
+  /** Left empty, the saved one stays. */
+  token: z.string().max(300).default(''),
+  /** The WhatsApp text Meta approved for writing to a supplier first. Empty when there is none. */
+  whatsappTemplate: z.string().trim().max(120).default(''),
+})
+export type SendingSettings = z.input<typeof SendingSettings>
+
+export const SendingState = z.object({
+  provider: z.enum(['http', 'test']).nullable(),
+  url: z.string(),
+  fromAddress: z.string(),
+  fromName: z.string(),
+  hasToken: z.boolean(),
+  whatsappTemplate: z.string(),
+  /** The practice sender, which delivers nothing, is offered outside a live system. */
+  testAvailable: z.boolean(),
+})
+export type SendingState = z.infer<typeof SendingState>
+
+export const SupplierOrderView = z.object({
+  number: z.int(),
+  companyName: z.string(),
+  branchName: z.string(),
+  supplierName: z.string(),
+  language: z.enum(['en', 'ar']),
+  expectedOn: IsoDate.nullable(),
+  note: z.string().nullable(),
+  cancelled: z.boolean(),
+  confirmedAt: IsoDateTime.nullable(),
+  lines: z.array(z.object({ name: z.string(), packName: z.string(), packs: z.int() })),
+})
+export type SupplierOrderView = z.infer<typeof SupplierOrderView>
+
 export const PurchaseOrder = z.object({
   id: Id,
   number: z.int(),
@@ -128,6 +188,8 @@ export const PurchaseOrder = z.object({
       receivedQty: z.int(),
     }),
   ),
+  /** Newest first. */
+  sends: z.array(OrderSend),
 })
 export type PurchaseOrder = z.infer<typeof PurchaseOrder>
 
@@ -433,6 +495,60 @@ export const purchasingApi = {
     body: z.object({ action: z.enum(['approve', 'sent', 'cancel']) }),
     response: PurchaseOrder,
   }),
+  sendOrder: endpoint({
+    method: 'POST',
+    path: '/purchasing/orders/:id/send',
+    summary: 'Send an order to the supplier by email or WhatsApp',
+    access: 'purchasing.order',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ channel: SendChannel }),
+    response: PurchaseOrder,
+  }),
+  channels: endpoint({
+    method: 'GET',
+    path: '/purchasing/channels',
+    summary: 'Which ways of sending this branch has',
+    access: view,
+    scope: 'branch',
+    response: z.object({ email: z.boolean(), whatsapp: z.boolean() }),
+  }),
+  sending: endpoint({
+    method: 'GET',
+    path: '/purchasing/sending',
+    summary: 'How orders are sent',
+    access: 'purchasing.approve_order',
+    only: 'cloud',
+    response: SendingState,
+  }),
+  saveSending: endpoint({
+    method: 'PUT',
+    path: '/purchasing/sending',
+    summary: 'Change how orders are sent',
+    access: 'purchasing.approve_order',
+    only: 'cloud',
+    body: SendingSettings,
+    response: SendingState,
+  }),
+  supplierOrder: endpoint({
+    method: 'GET',
+    path: '/purchasing/public/orders/:token',
+    summary: 'The order a supplier was sent',
+    access: 'public',
+    limit: { max: 120, minutes: 1 },
+    params: z.object({ token: z.string().max(200) }),
+    response: SupplierOrderView,
+  }),
+  confirmOrder: endpoint({
+    method: 'POST',
+    path: '/purchasing/public/orders/:token',
+    summary: 'The supplier says the order has arrived',
+    access: 'public',
+    limit: { max: 30, minutes: 1 },
+    params: z.object({ token: z.string().max(200) }),
+    response: SupplierOrderView,
+  }),
+
   settings: endpoint({
     method: 'GET',
     path: '/purchasing/settings',

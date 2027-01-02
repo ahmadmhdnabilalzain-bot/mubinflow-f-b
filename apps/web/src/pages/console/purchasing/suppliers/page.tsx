@@ -171,6 +171,7 @@ function SupplierForm({ supplier, onSaved }: { supplier: Supplier | null; onSave
     contactName: supplier?.contactName ?? '',
     phone: supplier?.phone ?? '',
     email: supplier?.email ?? '',
+    orderLanguage: supplier?.orderLanguage ?? ('en' as 'en' | 'ar'),
     active: supplier?.status !== 'archived',
   })
   const [tried, setTried] = useState(false)
@@ -247,6 +248,15 @@ function SupplierForm({ supplier, onSaved }: { supplier: Supplier | null; onSave
         type: 'email',
         error: tried && !emailOk ? t('suppliers.email_format') : undefined,
       })}
+      <SelectField
+        label={t('suppliers.order_language')}
+        value={f.orderLanguage}
+        onChange={(e) => set({ orderLanguage: e.target.value as 'en' | 'ar' })}
+        options={[
+          { value: 'en', label: t('language.en') },
+          { value: 'ar', label: t('language.ar') },
+        ]}
+      />
       <div className="grid grid-cols-2 gap-3">
         <TextField
           label={t('suppliers.terms')}
