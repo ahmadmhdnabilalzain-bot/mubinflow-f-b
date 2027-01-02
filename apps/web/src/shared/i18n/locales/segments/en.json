@@ -565,5 +565,6 @@
   "client.state.accepted": "You accepted this quotation. We will be in touch about the deposit.",
   "client.state.replaced": "There is a newer quotation. Ask us for its link.",
   "client.state.expired": "This quotation has expired. Ask us for a new one.",
-  "client.state.closed": "This quotation is closed."
+  "client.state.closed": "This quotation is closed.",
+  "errors.billed_to_hotel": "This is billed to the hotel, not the room"
 }

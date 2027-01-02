@@ -153,7 +153,8 @@ interface NewPosting {
 
 /** Writes the posting down and, when there is a hotel system, has it sent once this work is saved. */
 export async function addPosting(ctx: Ctx, posting: NewPosting): Promise<void> {
-  const send = (await systemOf(ctx)) !== null && posting.kind !== 'package'
+  // Only a room charge, and what is given back of one, concerns the room.
+  const send = (await systemOf(ctx)) !== null && posting.packageCode === null
   const added = await ctx.tx
     .insertInto('segments.roomPosting')
     .values({
@@ -263,6 +264,7 @@ export async function listPostings(ctx: Ctx, day: string | undefined): Promise<R
   return ctx.tx
     .selectFrom('segments.roomPosting')
     .select(['id', 'kind', 'room', 'guestName', 'amountFils', 'at', 'state', 'reference', 'problem'])
+    .select((eb) => eb('packageCode', 'is not', null).as('packageBilled'))
     .where('branchId', '=', ctx.branch)
     .where('businessDay', '=', day ?? (await tradingDay(ctx)))
     .orderBy('at', 'desc')
@@ -317,13 +319,14 @@ export async function retryPosting(ctx: Ctx, id: string, input: { byHand: boolea
   await requireVenue(ctx, HOTEL)
   const row = await ctx.tx
     .selectFrom('segments.roomPosting')
-    .select(['state'])
+    .select(['state', 'packageCode'])
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
     .forUpdate()
     .executeTakeFirst()
   if (!row) throw notFound('Posting')
   if (row.state === 'sent') throw conflict('already_sent', 'The hotel already has this')
+  if (row.packageCode !== null) throw conflict('billed_to_hotel', 'This is billed to the hotel, not the room')
   await ctx.tx
     .updateTable('segments.roomPosting')
     .set({ state: input.byHand ? 'by_hand' : 'waiting', problem: null })
