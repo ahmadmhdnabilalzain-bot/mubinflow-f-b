@@ -17,12 +17,7 @@ async function staffScreen(owner: Page, browser: Browser, branchId: string) {
     ['Omar', 'manager', '9753'],
   ] as const) {
     await api(owner.request, identityApi.createUser, {
-      body: {
-        name,
-        pin,
-        language: 'en',
-        roles: [{ branchId, builtinRole, roleId: null }],
-      },
+      body: { name, pin, language: 'en', roles: [{ branchId, builtinRole, roleId: null }] },
     })
   }
   const { pairingCode } = await api(owner.request, identityApi.createDevice, {
@@ -60,9 +55,7 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
   await send(phone).click()
   await expect(table(phone, 'T1')).toContainText('Ordered')
 
-  const { orders } = await api(page.request, orderingApi.board, {
-    branchId: company.branchId,
-  })
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   const first = await api(page.request, orderingApi.order, {
     params: { id: orders[0]?.id ?? '' },
     branchId: company.branchId,
@@ -144,10 +137,7 @@ test('an allergy survives two screens, a move to another table and the kitchen',
     })
     await api(page.request, orderingApi.addLines, {
       params: { id: order.id },
-      body: {
-        lines: [{ menuItemId: menu.items.latte, qty: 1_000 }],
-        send: true,
-      },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
       branchId,
     })
     return order.id
@@ -219,10 +209,7 @@ test('a lost answer does not order twice, and a pre-order shows when it is wante
   const order = (await api(page.request, orderingApi.board, { branchId })).orders.find((o) =>
     o.tableIds.includes(tables.T1 ?? ''),
   )
-  const detail = await api(page.request, orderingApi.order, {
-    params: { id: order?.id ?? '' },
-    branchId,
-  })
+  const detail = await api(page.request, orderingApi.order, { params: { id: order?.id ?? '' }, branchId })
   expect(detail.lines.map((l) => l.name)).toEqual(['Latte', 'Mojito'])
 
   await page.getByRole('button', { name: 'Phone order' }).click()
@@ -257,10 +244,7 @@ test('an extra is taken twice, and the kitchen marks a dish sold out from its ow
   await send(page).click()
   await expect(table(page, 'T1')).toContainText('Ordered')
   const { orders } = await api(page.request, orderingApi.board, { branchId })
-  const detail = await api(page.request, orderingApi.order, {
-    params: { id: orders[0]?.id ?? '' },
-    branchId,
-  })
+  const detail = await api(page.request, orderingApi.order, { params: { id: orders[0]?.id ?? '' }, branchId })
   expect(detail.lines[0]?.options.map((o) => [o.name, o.qty])).toContainEqual(['Extra cheese', 2])
 
   const { pairingCode } = await api(page.request, identityApi.createDevice, {
@@ -313,12 +297,7 @@ test('portions left show, and held courses are fired and rushed from the order',
   const { company, menu } = await venue(page)
   const branchId = company.branchId
   await api(page.request, catalogApi.setAvailability, {
-    body: {
-      itemId: menu.items.latte,
-      action: 'count',
-      remaining: 3,
-      for: 'today',
-    },
+    body: { itemId: menu.items.latte, action: 'count', remaining: 3, for: 'today' },
     branchId,
   })
   await page.setViewportSize(PHONE)
@@ -362,18 +341,11 @@ test('a call from a table reaches every till screen, and a paid table waits to b
     body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
     branchId,
   })
-  await api(page.request, paymentsApi.openShift, {
-    body: { drawer: 'Till', floatFils: 0 },
-    branchId,
-  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till', floatFils: 0 }, branchId })
   const check = full.checks[0]
   await api(page.request, paymentsApi.pay, {
     params: { id: check?.id ?? '' },
-    body: {
-      paymentId: crypto.randomUUID(),
-      method: 'cash',
-      amountFils: check?.openFils ?? 0,
-    },
+    body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: check?.openFils ?? 0 },
     branchId,
   })
   await page.setViewportSize(PHONE)
@@ -423,9 +395,7 @@ test('a counter sale is held and picked up again, and a price is changed with a 
   await dialog.getByLabel('Why').fill('Menu card')
   await dialog.getByRole('button', { name: 'Change the price' }).click()
   await expect(dialog).toHaveCount(0)
-  const { orders } = await api(page.request, orderingApi.board, {
-    branchId: company.branchId,
-  })
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
   expect(orders[0]?.totalFils).toBe(1_500)
 })
 
@@ -564,10 +534,7 @@ for (const lang of ['en', 'ar'] as const) {
       branchId,
     })
     const checkId = full.checks[0]?.id ?? ''
-    await api(page.request, orderingApi.printBill, {
-      params: { id: checkId },
-      branchId,
-    })
+    await api(page.request, orderingApi.printBill, { params: { id: checkId }, branchId })
     if (lang === 'ar') await useArabic(page)
     for (const size of [{ width: 1366, height: 768 }, PHONE]) {
       await page.setViewportSize(size)

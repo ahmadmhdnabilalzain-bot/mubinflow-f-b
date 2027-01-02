@@ -2,9 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/accounts-rest`, with `claude/stage-4` at `cf3a721` merged in. The last commit of the branch is the one that holds this report.
-
-**Not all checks are green on this merged state.** See section 3.
+`claude/accounts-rest`, with `claude/stage-4` at `1da2071b` merged in. The last commit of the branch is the one that holds this report.
 
 ## 2. What a user can now do
 
@@ -17,28 +15,17 @@
 
 ## 3. Proof
 
-Run on the merge of `cf3a721`. The commit after it only changes this report.
+Run on the merge of `1da2071b`. The commits after it change only this report and the layout of `e2e/ordering.spec.ts`, which was put back as `stage-4` has it.
 
 ```
-pnpm lint        exit 0
-pnpm typecheck   exit 0
-pnpm db:types    exit 0, no diff
-npx vitest run   Test Files  2 failed | 190 passed (192)
-                      Tests  2 failed | 1888 passed (1890)
-pnpm build       exit 0
-pnpm e2e --trace off               47 failed, 99 passed
-pnpm e2e --trace off --shard=1/2   73 passed
-pnpm e2e --trace off --shard=2/2   1 failed, 72 passed
+pnpm lint              exit 0
+pnpm typecheck         exit 0
+pnpm db:types          exit 0, no diff
+npx vitest run         Test Files  253 passed (253)
+                            Tests  2278 passed (2278)
+pnpm build             exit 0
+pnpm e2e --trace off   195 passed (11.8m)
 ```
-
-What fails, none of it in `tax` or `ledger`. The files named are the same as on `claude/stage-4`; these checks were not run on that branch alone.
-
-| Failure                                               | Cause                                                                                                                                                                                                                          | Suggested fix                                           |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
-| e2e in one run: 429 on sign-up                        | The run signs up more than 100 companies in an hour, `identityApi.signUp` allows 100, and `perAddress` sets `allowList: []`, so the test server counts them too. In two halves, each with a fresh server, this does not happen | Yours to decide: a test-only exception, or CI in shards |
-| e2e `operator.spec.ts:18`: "Guests" stays in the menu | `pages/console/nights` is in the `guests` menu group and `operator/features.ts` gives the path `nights` no feature                                                                                                             | Add `['nights', 'nightlife']` to `PAGE_PATHS`           |
-| `every-endpoint.test.ts`, secrets                     | `purchasing.order_send.link_key` is not on the list                                                                                                                                                                            | Its owner says why it is stored so, or hashes it        |
-| `sync/recovery.test.ts`, one test                     | Flaky. It failed in the full run and then passed 3 of 3 alone. It also failed 1 of 4 on an earlier `stage-4` alone                                                                                                             |                                                         |
 
 Screens looked at with demo data: customer accounts, account panel, statement, month end, month report, bank, equipment, loans, repeating costs (before `stage-4`), and the supplier bill form with the new VAT choice, English and Arabic, desktop and phone (after it).
 
@@ -92,5 +79,5 @@ Added with the lead's faults: `ordering` `CheckForPayment.buyerNeedsAddress` and
 
 ## 6. For the lead
 
-- The three things in the table of section 3 need an owner before `main` can be green.
+- `operator/features.ts`: five of my pages were in neither list on `stage-4`, so `plan-lists.test.ts` failed on the merge. They are under `accounting` here. Take this file from my branch.
 - Decide with a tax agent: the audit file layout, and whether e-invoice credit reasons A and C are enough.
