@@ -132,7 +132,7 @@ export async function rotaWeek(ctx: Ctx, anyDay: string): Promise<RotaWeek> {
     .execute()
   const typedNeeds = needs.map((n) => ({ ...n, job: n.job as Job }))
   // Pay is not copied to venue servers, so there the cost is not shown.
-  const seeCost = ctx.can('people.view_labour_cost') && !(await followsCloud(ctx.services))
+  const seeCost = ctx.can('people.view_labour_cost') && !(await followsCloud(ctx.services, ctx.tx))
   const pay = seeCost ? await ctx.tx.selectFrom('people.pay').selectAll().orderBy('id').execute() : []
   const sales = seeCost
     ? await ctx.tx

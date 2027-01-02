@@ -36,6 +36,12 @@ export interface Services {
   /** This installation, as other servers of the same company know it. */
   nodeId: string
   db: Database
+  /**
+   * A few connections of their own, for what must be kept although the request around it is rolled back. Never for
+   * anything else: a request that waits here while holding one of `db` is sure to be served, because nobody who
+   * holds one of these waits for another.
+   */
+  aside: Database
   pool: pg.Pool
   clock: Clock
   log: Logger

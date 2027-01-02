@@ -43,6 +43,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
     genReqId: () => crypto.randomUUID(),
   })
   const { db, pool } = createDatabase(config.databaseUrl)
+  const { db: aside } = createDatabase(config.databaseUrl, 2)
   const handlers = modules.flatMap((m) => m.handlers ?? [])
   const schedules = modules.flatMap((m) => m.schedules ?? [])
   const { id: nodeId } = await withSystem(db, (tx) =>
@@ -51,6 +52,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
   const services: Services = {
     config,
     db,
+    aside,
     pool,
     clock: options.clock ?? systemClock,
     log: http.log,
@@ -163,6 +165,7 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
       await services.live.stop()
       await http.close()
       await db.destroy()
+      await aside.destroy()
     },
   }
 }

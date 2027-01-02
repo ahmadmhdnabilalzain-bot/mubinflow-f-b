@@ -4,7 +4,10 @@ import { AppError } from '../../../platform/errors.ts'
 const WINDOW_MINUTES = 15
 const MAX_FAILURES = 8
 
-/** Slows down guessing. Failures are counted outside the request's own transaction, so a rollback cannot hide them. */
+/**
+ * Slows down guessing. Failures are written outside the request's own transaction, so a rollback cannot hide them:
+ * noteFailure takes `services.aside`. The other two take the transaction, where there is one.
+ */
 export async function refuseIfGuessing(db: Database, subject: string, now: Date): Promise<void> {
   const since = new Date(now.getTime() - WINDOW_MINUTES * 60_000).toISOString()
   const { count } = await db
