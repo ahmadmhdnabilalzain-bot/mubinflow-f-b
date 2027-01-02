@@ -1,7 +1,7 @@
 # Security
 
 What is worth protecting, who could attack, what stops them, what was found and fixed, and what is still open.
-Reviewed on 2 January 2027 against the code of stage 2. Only this code on the reviewer's own machine was tested.
+Reviewed on 2 January 2027 against the code of stage 2, and extended the same day. Only this code on the reviewer's own machine was tested.
 Weaknesses still open are described by their effect, without the way to use them.
 
 ## What is worth protecting
@@ -82,6 +82,10 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 18 | Inspection papers, delivery notes and proofs were open to any colleague who had the address | Low | covered by rule 15's guard |
 | 19 | Backups were readable by other accounts on the computer | Medium | `deploy/test.sh` |
 | 20 | Money could be booked to or from the owner by somebody with rights in one Branch only; payment webhooks had no limit | Low | |
+| 21 | Anybody could sign another person's number up for offers | Medium | `guests/privacy` |
+| 22 | Incident illness details and phone numbers were readable in the database and the activity log | Medium | `test/security/incidents` |
+| 23 | Rights in one Branch showed and changed another's feedback and correction requests; any staff member read the list of accounts; tips could name anybody; work photos were open to colleagues | Low | `test/security/branches` |
+| 24 | Two-step sign-in could not be required | Hardening | `test/security/two-step`, `e2e/identity` |
 
 ## Open
 
@@ -90,7 +94,8 @@ Decisions for the owner, and work for other packages.
 **Venue servers**
 - Whoever controls the computer of a venue server controls the Company's shared records, which include people and their roles.
   So it can reach what those accounts reach, also in the cloud. Treat that computer like a safe. A stronger design would make
-  people and roles of office accounts changeable in the cloud only.
+  people and roles of office accounts changeable in the cloud only. The design and its price are in
+  `docs/build/reports/security.md`.
 - In a venue the address is plain http: passwords and PINs can be read by others on the same network. Keep tills and guests on
   separate Wi-Fi until venue servers offer https.
 - The venue server holds the Company key, so it can read what is encrypted with it, including payment gateway keys.
