@@ -616,5 +616,22 @@
   "three.cash_short.title": "نقد ناقص أمس",
   "three.cash_short.body": "ظهر عجز عند عدّ أحد الأدراج.",
   "three.cash_short.worth": "{amount} ناقصة",
-  "three.cash_short.button": "راجع العدّ"
+  "three.cash_short.button": "راجع العدّ",
+  "why.button": "لماذا {amount}؟ اعرض الفواتير",
+  "why.intro": "الفواتير التي يتكوّن منها هذا الرقم.",
+  "why.none": "لا توجد فاتورة وراء هذا الرقم.",
+  "why.bill": "الفاتورة",
+  "why.where": "المكان",
+  "why.given_back": "مبلغ مُعاد",
+  "why.credit_note": "{number} (إشعار دائن)",
+  "why.rest_one": "فاتورة أخرى",
+  "why.rest_two": "فاتورتان أخريان",
+  "why.rest_few": "{count} فواتير أخرى",
+  "why.rest_many": "{count} فاتورة أخرى",
+  "why.rest_other": "{count} فاتورة أخرى",
+  "why.together_one": "المجموع، فاتورة واحدة",
+  "why.together_two": "المجموع، فاتورتان",
+  "why.together_few": "المجموع، {count} فواتير",
+  "why.together_many": "المجموع، {count} فاتورة",
+  "why.together_other": "المجموع، {count} فاتورة"
 }

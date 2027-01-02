@@ -616,5 +616,22 @@
   "three.cash_short.title": "Cash was missing yesterday",
   "three.cash_short.body": "A drawer count came out short.",
   "three.cash_short.worth": "{amount} missing",
-  "three.cash_short.button": "Look at the count"
+  "three.cash_short.button": "Look at the count",
+  "why.button": "Why {amount}? See the bills",
+  "why.intro": "The bills this figure is made of.",
+  "why.none": "No bill is behind this figure.",
+  "why.bill": "Bill",
+  "why.where": "Where",
+  "why.given_back": "Money given back",
+  "why.credit_note": "{number} (credit note)",
+  "why.rest_one": "One more bill",
+  "why.rest_two": "{count} more bills",
+  "why.rest_few": "{count} more bills",
+  "why.rest_many": "{count} more bills",
+  "why.rest_other": "{count} more bills",
+  "why.together_one": "Together, {count} bill",
+  "why.together_two": "Together, {count} bills",
+  "why.together_few": "Together, {count} bills",
+  "why.together_many": "Together, {count} bills",
+  "why.together_other": "Together, {count} bills"
 }

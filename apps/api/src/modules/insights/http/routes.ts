@@ -22,6 +22,7 @@ import { summaries } from '../application/summary.ts'
 import { putOffToday, todayThree } from '../application/three.ts'
 import { heartbeat } from '../application/watch.ts'
 import { whatIf } from '../application/what-if.ts'
+import { why, whyBill } from '../application/why.ts'
 
 const ok = { ok: true as const }
 
@@ -33,6 +34,8 @@ export function insightsRoutes(implement: Implement): void {
     return ok
   })
   implement(insightsApi.report, (ctx, { params, query }) => report(ctx, params.report, query))
+  implement(insightsApi.why, (ctx, { query }) => why(ctx, query))
+  implement(insightsApi.whyBill, (ctx, { params }) => whyBill(ctx, params.id))
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
   implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))

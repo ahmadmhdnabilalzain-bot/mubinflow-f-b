@@ -802,5 +802,7 @@
   "people.total": "المجموع",
   "people.not_an_invoice": "قائمة بالفواتير الضريبية الصادرة سابقاً، وليست فاتورة ضريبية بذاتها.",
   "errors.person_required": "حدّد من يوقّع عن هذه الشركة.",
-  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر."
+  "errors.over_person_limit": "هذا أكثر مما يحق لهذا الشخص توقيعه هذا الشهر.",
+  "profit.older_lines": "قيود أقدم، مجموعها",
+  "books.why": "لماذا {account} يساوي {amount}"
 }

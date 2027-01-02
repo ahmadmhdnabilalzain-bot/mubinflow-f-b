@@ -783,5 +783,7 @@
   "people.total": "Total",
   "people.not_an_invoice": "A list of the tax invoices already given. It is not a tax invoice itself.",
   "errors.person_required": "Say who of this company is signing.",
-  "errors.over_person_limit": "This is more than this person may sign this month."
+  "errors.over_person_limit": "This is more than this person may sign this month.",
+  "profit.older_lines": "Older entries, added up",
+  "books.why": "Why {account} is {amount}"
 }

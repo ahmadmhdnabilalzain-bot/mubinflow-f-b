@@ -1,6 +1,7 @@
-import { identityApi, ledgerApi } from '@mubinflow/contracts'
+import { identityApi, insightsApi, ledgerApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
+import { stockVenue } from './support/venue.ts'
 
 /** A venue with an office that has owed 840 dirhams since November. */
 async function owedVenue(page: Page) {
@@ -38,4 +39,61 @@ test('an owner sees what is worth doing first, opens it, or leaves it until tomo
   await expectGoodPage(page)
   await three.getByRole('button', { name: 'ليس اليوم' }).click()
   await expect(three).toHaveCount(0)
+})
+
+/** A venue that has sold and been paid for one bill today. */
+async function tradedVenue(page: Page) {
+  const company = await signUp(page)
+  const { menu } = await stockVenue(company)
+  const branchId = company.branchId
+  await api(page.request, identityApi.updateCompany, {
+    body: { name: 'Palm Kitchen', legalName: 'Palm Kitchen LLC', trn: '100000000000003', language: 'en' },
+  })
+  await api(page.request, paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 10_000 }, branchId })
+  const order = await api(page.request, orderingApi.openOrder, { body: { channel: 'counter' }, branchId })
+  const full = await api(page.request, orderingApi.addLines, {
+    params: { id: order.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 2_000 }], send: true },
+    branchId,
+  })
+  const checkId = full.checks[0]?.id as string
+  const due = (await api(page.request, paymentsApi.check, { params: { id: checkId }, branchId })).cashDueFils
+  await api(page.request, paymentsApi.pay, {
+    params: { id: checkId },
+    body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: due },
+    branchId,
+  })
+  // The figures are filled in by background work.
+  await expect
+    .poll(async () => (await api(page.request, insightsApi.home, { query: {} })).salesFils)
+    .toBeGreaterThan(0)
+}
+
+test('a total on a report opens into the bills behind it, and a bill into what was on it', async ({
+  page,
+}) => {
+  await tradedVenue(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/reports/days')
+  await page.getByRole('button', { name: /^Net, Total/ }).click()
+  const behind = page.getByRole('dialog')
+  await expect(behind.getByTestId('why-total')).toContainText('Together, 1 bill')
+  await expectGoodPage(page)
+  await behind.getByRole('button', { name: /AED/ }).first().click()
+  await expect(behind).toContainText('Margherita')
+
+  // The profit and loss opens into the entries of the books.
+  await page.goto('/money/accounts')
+  await page
+    .getByRole('button', { name: /^Why .* is AED/ })
+    .first()
+    .click()
+  await expect(page.getByRole('dialog')).toContainText(/AED\s[1-9]/)
+
+  await page.goto('/')
+  await useArabic(page)
+  await page.goto('/')
+  await page.getByTestId('today').getByRole('button').click()
+  await expect(page.getByRole('dialog').getByTestId('why-total')).toBeVisible()
+  await expectGoodPage(page)
 })

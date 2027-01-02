@@ -40,6 +40,14 @@
 - The price and take-off buttons change the menu through the same rules as the suggested actions. The others open the page where it is done.
 - Each person sees only what their rights allow. Money owed and the send-home hint are worked out in the cloud.
 
+## Why a figure is what it is (E88)
+
+- Every money, count and quantity figure of the sales, dish, method, tax, branch and own reports, each row and each total, opens into the bills behind it (`application/why.ts`, `/insights/why`); a bill opens into its lines. Today's sales on the home page too. `why.test.ts` asks for every such figure of a traded evening and checks that the bills add up to it.
+- The sources pick rows with the same conditions as the report. Change a report's conditions and change its source with it.
+- The first 500 bills are listed, the rest is added up on one line.
+- Figures from the books open in the books: the profit page as before, now with older entries added up, and each line of the profit and loss statement.
+- Not opened: percentages and averages (their parts are), the share of card fees and commission in the profit reports, prime cost and full net profit (worked out from the books day by day), the balance sheet and trial balance, the boxes of the VAT return (the tax report lists the same bills).
+
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
 `ctx.notify()` is the only way in, so every module has it. A handler of `identity.notification_raised` writes one delivery per person and way; one loop sends them.

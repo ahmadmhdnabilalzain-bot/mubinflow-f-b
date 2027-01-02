@@ -168,7 +168,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |
 | E86 | Partner's page: each partner's share, what was paid out, one statement a month | Peace among partners | idea |
 | E87 | Ready to sell or franchise: three years of clean figures, contracts and licences in one sealed folder | A better price for the business | idea |
-| E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | idea |
+| E88 | Ask any number "why": from a total down to the bills behind it, everywhere | Trust in the figures | done (claude/x-decisions) |
 
 ## The authorities
 

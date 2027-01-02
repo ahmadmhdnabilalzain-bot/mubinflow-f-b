@@ -78,6 +78,41 @@ export const InsightQuery = z.object({
 })
 export type InsightQuery = z.infer<typeof InsightQuery>
 
+const SALE_WHY = ['bills', 'covers', 'net', 'service', 'fee', 'vat', 'rounding', 'total', 'discount']
+const DISH_WHY = ['qty', 'discount', 'net', 'cost', 'profit_after_cost']
+
+/**
+ * The columns of a report whose figures open into the bills behind them. Lists of single events are already that, and
+ * what comes from the books opens in the books.
+ */
+export function whyColumns(report: ReportKind, by?: CustomGroup): readonly string[] {
+  switch (report) {
+    case 'days':
+    case 'hours':
+    case 'weekdays':
+    case 'channels':
+    case 'tables':
+    case 'staff':
+    case 'branches':
+      return SALE_WHY
+    case 'items':
+    case 'sections':
+    case 'brands':
+      return DISH_WHY
+    case 'profit_dishes':
+    case 'profit_channels':
+      return ['qty', 'net', 'cost']
+    case 'methods':
+      return ['payments', 'amount', 'tips']
+    case 'tax':
+      return ['net', 'vat']
+    case 'custom':
+      return by === 'dish' || by === 'section' ? DISH_WHY : SALE_WHY
+    default:
+      return []
+  }
+}
+
 export const InsightColumn = z.object({
   key: z.string(),
   kind: z.enum(['money', 'count', 'qty', 'percent', 'text', 'time']),
@@ -85,6 +120,53 @@ export const InsightColumn = z.object({
 export type InsightColumn = z.infer<typeof InsightColumn>
 
 const Cell = z.union([z.number(), z.string(), z.null()])
+
+export const WhyQuery = InsightQuery.omit({ compare: true, show: true }).extend({
+  report: ReportKind,
+  /** The row of the report. Leave out for its total. */
+  key: z.string().max(300).optional(),
+  column: z.string().max(30),
+})
+export type WhyQuery = z.infer<typeof WhyQuery>
+
+export const WhyAnswer = z.object({
+  kind: z.enum(['money', 'count', 'qty']),
+  /** The figure, as the report shows it. The bills below and the rest add up to exactly this. */
+  value: z.int(),
+  /** How many bills make it up. */
+  bills: z.int(),
+  rows: z.array(
+    z.object({
+      /** Opens the bill. Null for money given back, which has no bill of its own here. */
+      saleId: Id.nullable(),
+      number: z.string().nullable(),
+      creditNote: z.boolean(),
+      at: IsoDateTime,
+      channel: z.string().nullable(),
+      table: z.string().nullable(),
+      value: z.int(),
+    }),
+  ),
+  /** The bills not listed, and what they add up to. */
+  restCount: z.int(),
+  restValue: z.int(),
+})
+export type WhyAnswer = z.infer<typeof WhyAnswer>
+
+export const WhyBill = z.object({
+  number: z.string(),
+  creditNote: z.boolean(),
+  at: IsoDateTime,
+  lines: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), netFils: z.int() }),
+  ),
+  netFils: z.int(),
+  serviceChargeFils: z.int(),
+  municipalityFeeFils: z.int(),
+  vatFils: z.int(),
+  totalFils: z.int(),
+})
+export type WhyBill = z.infer<typeof WhyBill>
 
 export const InsightRow = z.object({
   key: z.string(),
@@ -813,6 +895,22 @@ export const insightsApi = {
     params: z.object({ report: ReportKind }),
     query: InsightQuery,
     response: InsightReport,
+  }),
+  why: endpoint({
+    method: 'GET',
+    path: '/insights/why',
+    summary: 'The bills behind one figure of a report',
+    access: 'insights.view',
+    query: WhyQuery,
+    response: WhyAnswer,
+  }),
+  whyBill: endpoint({
+    method: 'GET',
+    path: '/insights/why/bills/:id',
+    summary: 'What was on one of those bills',
+    access: 'insights.view',
+    params: IdParams,
+    response: WhyBill,
   }),
   forecast: endpoint({
     method: 'GET',

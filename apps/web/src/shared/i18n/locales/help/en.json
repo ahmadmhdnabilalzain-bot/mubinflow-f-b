@@ -95,7 +95,7 @@
   "money/fee-statement.first": "Choose the month.",
   "money/e-invoicing.body": "Invoices to companies will be sent through an accredited provider under the new rules. Bills to guests are not affected. This page shows your dates and what still has to be in place.",
   "money/e-invoicing.first": "Answer the readiness questions.",
-  "reports.body": "All reports of the business are listed here, from sales and dishes to stock and staff. Each can be filtered by date, printed or exported to Excel.",
+  "reports.body": "All reports of the business are listed here, from sales and dishes to stock and staff. Each can be filtered by date, printed or exported to Excel. Press an underlined figure to see the bills behind it.",
   "reports.first": "Open the sales report.",
   "reports/reservations.body": "See bookings, guests, no-shows and where bookings come from for a period. The list can be printed or exported.",
   "reports/reservations.first": "Choose the dates.",
