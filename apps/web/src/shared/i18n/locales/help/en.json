@@ -81,8 +81,6 @@
   "money/till.first": "Choose your card terminal.",
   "money/payments.body": "Every payment and refund of this branch is listed, with how it was paid, the tips and who took it. Filter by date or way of paying.",
   "money/payments.first": "Choose the dates you want to check.",
-  "money/bank-deposits.body": "Cash taken from a drawer to the bank waits here until somebody enters the slip. A deposit with no slip after two days raises an alert.",
-  "money/bank-deposits.first": "Add the slip of the oldest one.",
   "money/shifts.body": "See what each cashier counted and any difference from what should be in the drawer. Open a shift for its Z report, or the day report for all of them.",
   "money/shifts.first": "Open the latest shift.",
   "money/payouts.body": "When card or online money reaches the bank, match it here with the payments it covers and the fee taken. What is not yet paid out stays listed.",

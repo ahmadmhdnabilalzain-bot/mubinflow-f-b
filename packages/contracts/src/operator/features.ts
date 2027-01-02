@@ -165,7 +165,6 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'money/chargebacks/:id',
   'money/payouts',
   'money/shifts',
-  'money/bank-deposits',
   'money/till',
   'money/vat',
   'operator',
