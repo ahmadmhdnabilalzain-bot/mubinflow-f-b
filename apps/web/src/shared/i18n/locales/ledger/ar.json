@@ -542,7 +542,7 @@
   "accounts.limit": "أقصى مبلغ مستحق عليها",
   "accounts.limit_hint": "اتركه فارغاً إن لم يوجد حد.",
   "accounts.terms": "أيام السداد",
-  "accounts.trn": "الرقم الضريبي (TRN)",
+  "accounts.trn": "رقم التسجيل الضريبي",
   "accounts.address": "العنوان",
   "accounts.contact": "الشخص المسؤول",
   "accounts.phone": "الهاتف أو واتساب",
