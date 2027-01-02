@@ -279,6 +279,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['pos/meal', 'counter'],
   ['print/cups', 'counter'],
   ['catering', 'catering'],
+  ['quote', 'catering'],
   ['print/quote', 'catering'],
   ['settings/popups', 'catering'],
   ['money/franchise', 'groups'],
