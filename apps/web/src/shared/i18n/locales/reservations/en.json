@@ -478,5 +478,6 @@
   "audit.raise_lapsed": "let an unpaid change to a booking lapse",
   "refund.sending": "{amount} is on its way back to you.",
   "refund.sent": "{amount} was sent back on {date}. Your bank can take some days to show it.",
-  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it."
+  "refund.problem": "{amount} could not be sent back automatically. The venue has been told and will see to it.",
+  "errors.no_show_early": "It is too early: wait until the booked time and the grace after it have passed."
 }

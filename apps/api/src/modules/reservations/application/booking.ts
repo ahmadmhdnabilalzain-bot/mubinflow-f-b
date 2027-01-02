@@ -544,6 +544,13 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     if ((same as Record<string, string>)[input.action] === row.status) return toReservation(row)
     throw conflict('wrong_step', 'This cannot be done with this reservation now')
   }
+  if (status === 'no_show' && row.status === 'booked') {
+    // Nobody has failed to come before the time they were to come, and the few minutes the venue allows.
+    const from = Date.parse(row.startsAt) + (await loadRules(ctx)).graceMinutes * MINUTE
+    if (ctx.now.getTime() < from) {
+      throw invalid('no_show_early', 'It is too early to record that they did not come')
+    }
+  }
   const now = ctx.now.toISOString()
   const values: Changes = { status }
   const booked = row.source !== 'walk_in'

@@ -251,3 +251,25 @@ describe('the fee the guest agreed to', () => {
     expect(page.deposits).toMatchObject([RULE])
   })
 })
+
+describe('bringing back, cancelling and no-shows are as they were promised', () => {
+  /** Saturday 20:00 in Dubai is 16:00 UTC. */
+  const START = '2027-01-03T16:00:00Z'
+  const act = async (v: Awaited<ReturnType<typeof venue>>, action: 'no_show' | 'restore') => {
+    await v.company.owner.call(api.setStatus, { params: { id: await v.id() }, body: { action } })
+    await t.drainEvents()
+  }
+
+  it('records no no-show before the booked time and the grace after it', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    t.clock.set('2027-01-03T15:00:00Z')
+    await expect(act(v, 'no_show')).rejects.toMatchObject({ code: 'no_show_early' })
+    t.clock.set(new Date(Date.parse(START) + 14 * 60_000).toISOString())
+    await expect(act(v, 'no_show')).rejects.toMatchObject({ code: 'no_show_early' })
+    t.clock.set(new Date(Date.parse(START) + 15 * 60_000).toISOString())
+    await act(v, 'no_show')
+    expect(await v.mine(token)).toMatchObject({ status: 'no_show' })
+  })
+})

@@ -254,6 +254,8 @@ describe('the day at the door', () => {
     const a = await v.owner.call(api.book, { body: party({ date: TODAY, time: '13:00' }) })
     const b = await v.owner.call(api.book, { body: party({ date: TODAY, time: '13:00', source: 'staff' }) })
     await v.owner.call(api.setStatus, { params: { id: a.id }, body: { action: 'seat' } })
+    // A no-show is only one once the booked time and its grace have passed.
+    t.clock.set('2027-01-01T09:20:00Z')
     await v.owner.call(api.setStatus, { params: { id: b.id }, body: { action: 'no_show' } })
     await v.owner.call(api.walkIn, { body: { partySize: 3 } })
     // Somebody on the waiting list is not a booking.
