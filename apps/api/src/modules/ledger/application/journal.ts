@@ -6,6 +6,7 @@ import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import type { Draft, DraftLine } from '../domain/posting.ts'
 import { accountIds, within } from './accounts.ts'
+import { mayAdjust } from './year-end.ts'
 
 export interface EntryLine {
   accountId: string
@@ -38,11 +39,15 @@ const BOOKS = 'ledger.books'
 
 export async function lockedThrough(ctx: Ctx): Promise<string | null> {
   const row = await ctx.tx
-    .selectFrom('ledger.periodLock')
-    .select((eb) => eb.fn.max('through').as('through'))
+    .selectFrom('ledger.periodLock as l')
+    .select((eb) => eb.fn.max('l.through').as('through'))
+    .where(heldStill)
     .executeTakeFirst()
   return row?.through ?? null
 }
+
+/** A lock lifted by reopening its year holds no longer. */
+const heldStill = sql<boolean>`not exists (select 1 from ledger.year_step y where y.lock_id = l.id and y.step = 'reopened')`
 
 async function stableId(ctx: Ctx, table: string, key: string): Promise<string> {
   const { rows } = await sql<{ id: string }>`
@@ -55,7 +60,13 @@ async function stableId(ctx: Ctx, table: string, key: string): Promise<string> {
  * A date in a closed period is refused when a person chose it (strict), and moved to the first open day when
  * it comes from an event, such as a sale that a till sends late.
  */
-export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Promise<string | null> {
+export async function writeEntry(
+  ctx: Ctx,
+  entry: NewEntry,
+  strict = false,
+  /** A correction of a closed year, which the caller has checked the right for. */
+  adjusting = false,
+): Promise<string | null> {
   const merged = new Map<string, EntryLine>()
   for (const line of entry.lines) {
     const key = [line.accountId, line.branchId, line.brandId, line.partyId, line.entityId].join('|')
@@ -72,7 +83,8 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
   await sql`select pg_advisory_xact_lock_shared(hashtextextended(${`${ctx.companyId}:${BOOKS}`}, 0))`.execute(
     ctx.tx,
   )
-  const closed = await lockedThrough(ctx)
+  const closed = adjusting ? null : await lockedThrough(ctx)
+  if (adjusting) await sql`select set_config('app.closed_year_adjust', 'on', true)`.execute(ctx.tx)
   let { date } = entry
   let originalDate: string | null = null
   if (closed && date <= closed) {
@@ -109,6 +121,7 @@ export async function writeEntry(ctx: Ctx, entry: NewEntry, strict = false): Pro
     .onConflict((c) => c.doNothing())
     .returning('id')
     .executeTakeFirst()
+  if (adjusting) await sql`select set_config('app.closed_year_adjust', '', true)`.execute(ctx.tx)
   if (!inserted) return null
   await ctx.tx
     .insertInto('ledger.line')
@@ -202,10 +215,12 @@ export async function postManual(
     date: string
     branchId: string | null
     note: string
+    intoClosedYear?: boolean | undefined
     lines: { accountId: string; debitFils: number; creditFils: number }[]
   },
 ): Promise<void> {
   within(ctx, 'ledger.manage', input.branchId)
+  const adjusting = input.intoClosedYear === true && (await mayAdjust(ctx, input.date))
   const known = await ctx.tx
     .selectFrom('ledger.account')
     .select('id')
@@ -228,6 +243,7 @@ export async function postManual(
       lines: input.lines.map((l) => ({ accountId: l.accountId, fils: l.debitFils - l.creditFils })),
     },
     true,
+    adjusting,
   )
   if (!id) throw invalid('unbalanced', 'Debits and credits differ')
   await ctx.audit('ledger.entry_posted', { entity: 'entry', entityId: id, details: { note: input.note } })
@@ -279,9 +295,10 @@ export async function journal(
 
 export async function getLock(ctx: Ctx) {
   const row = await ctx.tx
-    .selectFrom('ledger.periodLock')
-    .select(['through', 'lockedAt'])
-    .orderBy('through', 'desc')
+    .selectFrom('ledger.periodLock as l')
+    .select(['l.through', 'l.lockedAt'])
+    .where(heldStill)
+    .orderBy('l.through', 'desc')
     .limit(1)
     .executeTakeFirst()
   return { through: row?.through ?? null, lockedAt: row?.lockedAt ?? null }
