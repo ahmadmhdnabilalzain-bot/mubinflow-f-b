@@ -201,6 +201,23 @@ export async function moveOrder(
   return order
 }
 
+/** The words behind a suggestion: how many were compared, and what the next one would cost. `offers` is cheapest first. */
+function whyCheapest(
+  offers: readonly { supplierId: string; priceFils: number; packQty: number }[],
+  suppliers: ReadonlyMap<string, { name: string; nameAr: string | null }>,
+) {
+  const [best, next] = offers
+  if (!best) return null
+  const other = next ? suppliers.get(next.supplierId) : undefined
+  const unit = (o: typeof best) => o.priceFils / o.packQty
+  return {
+    suppliers: offers.length,
+    nextName: other?.name ?? null,
+    nextNameAr: other?.nameAr ?? null,
+    nextMorePercent: next && unit(best) > 0 ? Math.round((unit(next) / unit(best) - 1) * 100) : null,
+  }
+}
+
 /** What is under its level, after what is already on the way, grouped by who last sold it to us. */
 export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
   const stock = (await stockList(ctx)).filter(
@@ -235,7 +252,11 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
     .orderBy('p.recordedAt', 'desc')
     .execute()
   const perUnit = (p: (typeof newest)[number]) => p.priceFils / p.packQty
-  const priceOf = new Map(newest.toSorted((a, b) => perUnit(b) - perUnit(a)).map((p) => [p.ingredientId, p]))
+  const offers = Map.groupBy(
+    newest.toSorted((a, b) => perUnit(a) - perUnit(b)),
+    (p) => p.ingredientId,
+  )
+  const priceOf = new Map([...offers].map(([ingredientId, [best]]) => [ingredientId, best]))
   const use = await recentUse(ctx)
   const suppliers = new Map((await listSuppliers(ctx)).map((s) => [s.id, s]))
   const groups = Map.groupBy(short, (s) => priceOf.get(s.id)?.supplierId ?? '')
@@ -266,6 +287,7 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
         packQty: pack.qty,
         packs: packsFor(need, pack.qty),
         priceFils: price?.priceFils ?? 0,
+        why: whyCheapest(offers.get(item.id) ?? [], suppliers),
       }
     })
     return {

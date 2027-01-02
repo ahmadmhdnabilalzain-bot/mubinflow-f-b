@@ -160,6 +160,49 @@ test('an owner photographs a bill, checks what was read and saves it', async ({ 
   await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-9/ })).toBeVisible()
 })
 
+test('a delivery photo can be seen again, and a suggestion says why that supplier', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, { branchId, params: { id: ingredientId }, body: chicken })
+  await api(page.request, stockApi.saveLevel, {
+    branchId,
+    params: { id: ingredientId },
+    body: { reorderQty: 50_000_000 },
+  })
+  for (const [name, priceFils] of [
+    ['Emirates Poultry', 18_000],
+    ['Dear Foods', 24_000],
+  ] as const) {
+    const id = crypto.randomUUID()
+    await api(page.request, purchasingApi.saveSupplier, { branchId, params: { id }, body: { name } })
+    await api(page.request, purchasingApi.savePrice, {
+      branchId,
+      params: { id },
+      body: { ingredientId, packName: 'Box 10 kg', packQty: 10_000_000, priceFils },
+    })
+  }
+  await page.goto('/purchasing/receive')
+  await page.getByRole('button', { name: 'Delivery without an order' }).click()
+  await page.getByLabel('Supplier').selectOption({ label: 'Emirates Poultry' })
+  await page.getByLabel('Ingredient').selectOption({ label: 'Chicken' })
+  await page.getByLabel('Packs accepted').fill('1')
+  await page.getByLabel('Temperature (°C)').fill('3')
+  await page.getByLabel('Photo of the delivery note').setInputFiles({
+    name: 'note.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } }),
+  })
+  await page.getByRole('button', { name: 'Save delivery' }).click()
+  const photo = page.getByRole('link', { name: 'Photo', exact: true })
+  await expect(photo).toBeVisible()
+  const opened = await page.request.get((await photo.getAttribute('href')) ?? '')
+  expect(opened.headers()['content-type']).toContain('image/')
+
+  await page.goto('/purchasing/orders')
+  await expect(page.getByText('Cheapest of 2 suppliers. Dear Foods asks 33% more.')).toBeVisible()
+  await expectGoodPage(page)
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)

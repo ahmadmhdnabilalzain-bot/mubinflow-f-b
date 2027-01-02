@@ -267,6 +267,16 @@ export const OrderSuggestion = z.object({
       packQty: z.int(),
       packs: z.int(),
       priceFils: z.int(),
+      /** Why this supplier: the cheapest by quantity of those with a price. Null when nobody has one. */
+      why: z
+        .object({
+          suppliers: z.int(),
+          /** The next cheapest, and how much more it asks for the same quantity. */
+          nextName: z.string().nullable(),
+          nextNameAr: z.string().nullable(),
+          nextMorePercent: z.int().nullable(),
+        })
+        .nullable(),
     }),
   ),
   totalFils: z.int(),

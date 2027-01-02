@@ -130,6 +130,19 @@ export default function OrdersPage() {
                           <bdi className="num">
                             {t('orders.packs', { count: format.number(l.packs / 1_000), pack: l.packName })}
                           </bdi>
+                          {l.why && (
+                            <span className="w-full text-sm text-ink-soft">
+                              {l.why.suppliers === 1
+                                ? t('orders.why.only')
+                                : l.why.nextMorePercent
+                                  ? t('orders.why.cheapest', {
+                                      count: l.why.suppliers,
+                                      next: name({ name: l.why.nextName ?? '', nameAr: l.why.nextNameAr }),
+                                      percent: l.why.nextMorePercent,
+                                    })
+                                  : t('orders.why.same', { count: l.why.suppliers })}
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>

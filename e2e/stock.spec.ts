@@ -182,3 +182,28 @@ test('an owner joins an ingredient that was entered twice under two names', asyn
   await expect(page.getByRole('row', { name: /Mozzarella.*5\skg/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /Mozzarella cheese/ })).toHaveCount(0)
 })
+
+test('the photo taken of wasted food can be seen again', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, stockApi.importRows, {
+    branchId,
+    body: { rows: [{ name: 'Chicken', unit: 'kg', openingQty: 6 }] },
+  })
+  await page.goto('/stock/log')
+  await page.getByRole('button', { name: 'Record waste' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('What', { exact: true }).selectOption({ label: 'Chicken' })
+  await panel.getByLabel('How much', { exact: true }).fill('1')
+  await panel.getByLabel('Reason').selectOption('spoiled')
+  await panel.locator('input[type="file"]').setInputFiles({
+    name: 'bin.png',
+    mimeType: 'image/png',
+    buffer: await page.screenshot({ clip: { x: 0, y: 0, width: 80, height: 80 } }),
+  })
+  await panel.getByRole('button', { name: 'Save' }).click()
+  const photo = page.getByRole('link', { name: 'See the photo' })
+  await expect(photo).toBeVisible()
+  const opened = await page.request.get((await photo.getAttribute('href')) ?? '')
+  expect(opened.headers()['content-type']).toContain('image/')
+  await expectGoodPage(page)
+})

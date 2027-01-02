@@ -289,5 +289,8 @@
   "receive.see_photo": "الصورة",
   "errors.already_expired": "{name} منتهي الصلاحية. ارفضه أو اكتب في الملاحظة سبب قبوله.",
   "audit.order_close": "أغلق طلباً وصل جزء منه",
-  "errors.draft_not_ready": "لم تُقرأ هذه الفاتورة أو تم حذفها."
+  "errors.draft_not_ready": "لم تُقرأ هذه الفاتورة أو تم حذفها.",
+  "orders.why.only": "المورد الوحيد الذي لديه سعر له",
+  "orders.why.cheapest": "الأرخص بين {count} موردين. يطلب {next} أكثر بنسبة {percent}%.",
+  "orders.why.same": "السعر نفسه لدى {count} موردين"
 }

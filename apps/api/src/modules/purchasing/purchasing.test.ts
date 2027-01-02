@@ -127,7 +127,15 @@ describe('receiving', () => {
       params: { id: dear },
       body: { ingredientId: chicken, packName: 'Bag 5 kg', packQty: 5_000_000, priceFils: 12_000 },
     })
-    expect((await company.owner.call(api.suggestions))[0]?.supplier?.name).toBe('Emirates Poultry')
+    const [group] = await company.owner.call(api.suggestions)
+    expect(group?.supplier?.name).toBe('Emirates Poultry')
+    // AED 18 for 10 kg against AED 12 for 5 kg: a third dearer by the kilo.
+    expect(group?.lines[0]?.why).toEqual({
+      suppliers: 2,
+      nextName: 'Dear Foods',
+      nextNameAr: null,
+      nextMorePercent: 33,
+    })
   })
 
   it('insists on a temperature, and on a reason for warm or refused goods', async () => {

@@ -289,5 +289,8 @@
   "receive.see_photo": "Photo",
   "errors.already_expired": "{name} is past its date. Refuse it, or write in the note why you accept it.",
   "audit.order_close": "Closed an order that arrived in part",
-  "errors.draft_not_ready": "This bill has not been read, or was thrown away."
+  "errors.draft_not_ready": "This bill has not been read, or was thrown away.",
+  "orders.why.only": "The only supplier with a price for it",
+  "orders.why.cheapest": "Cheapest of {count} suppliers. {next} asks {percent}% more.",
+  "orders.why.same": "Same price at {count} suppliers"
 }
