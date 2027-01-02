@@ -68,7 +68,7 @@ export function orderingRoutes(implement: Implement): void {
     return stopPractice(ctx, body.userId)
   })
   implement(api.spendPerGuest, (ctx) => spendPerGuest(ctx))
-  implement(api.board, (ctx) => board(ctx))
+  implement(api.board, (ctx) => board(ctx), { sharedAnswer: true })
   implement(api.popularItems, (ctx) => popularItems(ctx))
   implement(api.openOrder, async (ctx, { body }) => orderView(ctx, await openFromScreen(ctx, body)))
   implement(api.order, (ctx, { params }) => orderView(ctx, params.id))
@@ -214,7 +214,7 @@ export function orderingRoutes(implement: Implement): void {
     return orderView(ctx, params.id)
   })
 
-  implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId))
+  implement(api.kitchen, (ctx, { query }) => kitchenBoard(ctx, query.stationId), { sharedAnswer: true })
   implement(api.offerSettings, (ctx) => offerSettings(ctx))
   implement(api.saveOffer, (ctx, { body }) => saveOffer(ctx, body))
   implement(api.offerReport, (ctx, { query }) => offerReport(ctx, query))
