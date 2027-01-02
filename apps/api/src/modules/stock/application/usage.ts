@@ -10,7 +10,7 @@ import { takeFefo } from '../domain/stock.ts'
 import { assertRoom } from './apart.ts'
 import type { LoadedBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
-import { lockStock, type Move, post, today } from './movements.ts'
+import { lockStock, type Move, post, requireInStock, today } from './movements.ts'
 import { bookInUse } from './substitutes.ts'
 
 function consume(
@@ -48,6 +48,10 @@ export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) 
     if (!usable) throw invalid('no_recipe', 'This dish has no recipe yet, so its ingredients are not known')
     parts = fromStock(book, usable)
   }
+  await requireInStock(
+    ctx,
+    [...parts].map(([ingredientId, qty]) => ({ ingredientId, qty })),
+  )
   const id = ctx.newId()
   const day = await today(ctx)
   const { moves, micro } = consume(book, parts, {
@@ -121,9 +125,14 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
       .filter((l) => l.mode === 'add')
       .map((l) => [l.ingredientId, Math.round((l.qty * input.plannedQty) / recipe.outputQty)]),
   )
+  const inputs = fromStock(book, parts)
+  await requireInStock(
+    ctx,
+    [...inputs].map(([ingredientId, qty]) => ({ ingredientId, qty })),
+  )
   const id = ctx.newId()
   const day = await today(ctx)
-  const { moves, micro } = consume(book, fromStock(book, parts), { kind: 'production_out', sourceId: id })
+  const { moves, micro } = consume(book, inputs, { kind: 'production_out', sourceId: id })
   await post(ctx, moves, day)
   const actual = input.actualQty ?? input.plannedQty
   const value = costOf(actual, book.unit(item.id).cost)

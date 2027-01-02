@@ -21,7 +21,12 @@ const Payment = z.object({
 /** Events this module announces. Names start with "payments.". */
 export const paymentsEvents = {
   /** pass: a prepaid pass was sold. Its money is booked with the gift cards, and it is called a pass. */
-  'payments.captured': Payment.extend({ pass: z.boolean().optional() }),
+  'payments.captured': Payment.extend({
+    pass: z.boolean().optional(),
+    /** A tip keyed in after that card payment was taken. The invoice does not carry it. */
+    tipOf: Id.optional(),
+    invoiceId: Id.optional(),
+  }),
   'payments.refunded': Payment.extend({
     refundId: Id,
     reason: z.string(),

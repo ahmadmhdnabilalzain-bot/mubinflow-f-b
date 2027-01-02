@@ -1567,6 +1567,21 @@ export interface GuestsLoyaltyEntry {
   rowNode: string | null
 }
 
+export interface GuestsMealPlan {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  priceFils: number
+  uses: number
+  menuItemIds: string[]
+  active: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsPhone {
   id: string
   companyId: string
@@ -1652,6 +1667,23 @@ export interface GuestsSlip {
   actionAt: string | null
   actionBy: string | null
   returnedOn: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface GuestsSubscription {
+  id: string
+  companyId: string
+  planId: string
+  guestId: string
+  accountId: string
+  token: string
+  status: Generated<'active' | 'paused' | 'ended'>
+  periodStart: string
+  periodEnd: string
+  daysLeft: number | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2679,6 +2711,7 @@ export interface LedgerLine {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  forEntityId: string | null
 }
 
 export interface LedgerLoan {
@@ -2752,6 +2785,7 @@ export interface LedgerReceipt {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  entityId: string | null
 }
 
 export interface LedgerRecurring {
@@ -4020,6 +4054,7 @@ export interface PaymentsOwedRefund {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  parts: DefaultedJson
 }
 
 export interface PaymentsPayment {
@@ -4054,6 +4089,7 @@ export interface PaymentsPayment {
   foreignCurrency: string | null
   foreignMinor: number | null
   foreignFils: number | null
+  tipsPaymentId: string | null
 }
 
 export interface PaymentsReceipt {
@@ -4179,6 +4215,17 @@ export interface PaymentsShift {
   rowVersion: Generated<number>
   rowNode: string | null
   foreignCount: NullableJson
+}
+
+export interface PaymentsSubscriptionSale {
+  id: string
+  companyId: string
+  branchId: string
+  subscriptionId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface PaymentsTestSession {
@@ -6173,6 +6220,8 @@ export interface StockIngredient {
   rowVersion: Generated<number>
   rowNode: string | null
   mergedInto: string | null
+  bottleFullG: number | null
+  bottleTareG: number | null
   containsPork: Generated<boolean>
 }
 
@@ -6344,6 +6393,21 @@ export interface StockRecipeVersion {
   rowNode: string | null
   effectiveFrom: string | null
   withdrawn: Generated<boolean>
+}
+
+export interface StockRecost {
+  id: string
+  companyId: string
+  branchId: string
+  lineId: string
+  part: Generated<number>
+  ingredientId: string
+  billId: string
+  deltaMicro: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface StockSaleLine {
@@ -6860,12 +6924,14 @@ export interface DB {
   'guests.joinRequest': GuestsJoinRequest
   'guests.loyaltyBalance': GuestsLoyaltyBalance
   'guests.loyaltyEntry': GuestsLoyaltyEntry
+  'guests.mealPlan': GuestsMealPlan
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.redemption': GuestsRedemption
   'guests.reward': GuestsReward
   'guests.segment': GuestsSegment
   'guests.slip': GuestsSlip
+  'guests.subscription': GuestsSubscription
   'guests.valueAccount': GuestsValueAccount
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
@@ -7012,6 +7078,7 @@ export interface DB {
   'payments.settlement': PaymentsSettlement
   'payments.settlementItem': PaymentsSettlementItem
   'payments.shift': PaymentsShift
+  'payments.subscriptionSale': PaymentsSubscriptionSale
   'payments.testSession': PaymentsTestSession
   'payments.valueBuyer': PaymentsValueBuyer
   'people.adjustment': PeopleAdjustment
@@ -7148,6 +7215,7 @@ export interface DB {
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
   'stock.recipeVersion': StockRecipeVersion
+  'stock.recost': StockRecost
   'stock.saleLine': StockSaleLine
   'stock.saleVoid': StockSaleVoid
   'stock.substitute': StockSubstitute
