@@ -2,6 +2,7 @@ import { complianceApi, type Inspection, type Violation, VisitInput } from '@mub
 import { Plus, ScanEye, Trash2, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useFieldArray } from 'react-hook-form'
+import { useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
 import {
   dubaiToday,
@@ -348,6 +349,8 @@ function InspectionMode({ onClose }: { onClose: () => void }) {
   const localName = useLocalName()
   const format = useFormat()
   const { branch, me } = useSession()
+  const { entityOf, nameOf } = useLegalEntities()
+  const owner = entityOf(branch.id, dubaiToday())
   const [from, setFrom] = useState(() => dubaiToday(-29))
   const [to, setTo] = useState(() => dubaiToday())
   const pack = useApi(complianceApi.inspection, { query: { from, to }, keepPrevious: true })
@@ -355,7 +358,7 @@ function InspectionMode({ onClose }: { onClose: () => void }) {
     <div data-testid="inspection-mode">
       <PageHeader
         title={t('inspection.mode_title', { branch: localName(branch) })}
-        intro={me.company.legalName}
+        intro={owner ? nameOf(owner) : me.company.legalName}
         actions={
           <>
             <PrintButton />

@@ -1,5 +1,6 @@
 import { REPORT_KINDS, type ReportKind } from '@mubinflow/contracts'
 import { useNavigate, useParams } from 'react-router'
+import { useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
 import { useT } from '@/shared/i18n'
 import { PageHeader, SelectField } from '@/shared/ui'
@@ -27,9 +28,11 @@ export function ReportsPage() {
     (PROFIT.includes(key) && !can('stock.view_cost')) || (key === 'branches' && me.branches.length < 2)
   const known = report === 'forecast' || report === 'summaries' || isReport(report)
   const current = known && !hidden(report) ? report : 'days'
+  const { several } = useLegalEntities()
   return (
     <>
       <PageHeader title={t('reports.title')} intro={t(`about.${current}`)} />
+      {several && <p className="mb-3 text-sm text-ink-soft">{t('common:business.summed')}</p>}
       <div className="mb-5 max-w-sm" data-no-print>
         <SelectField
           label={t('reports.choose')}

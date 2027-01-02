@@ -132,5 +132,6 @@
   "errors.trn_taken": "Another of your companies already has this tax number.",
   "errors.move_in_past": "Choose today or a later day.",
   "business.which": "Company",
-  "errors.group_incomplete": "A tax group needs its number and at least two companies."
+  "errors.group_incomplete": "A tax group needs its number and at least two companies.",
+  "business.summed": "Figures of all your branches include every one of your companies together."
 }
