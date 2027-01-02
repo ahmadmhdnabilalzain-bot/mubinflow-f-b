@@ -23,6 +23,7 @@ import { moneyBalances, transfer } from '../application/money.ts'
 import { monthEnd } from '../application/month-end.ts'
 import { getPayment, openBills, pay, receiveCheque, settleCheque } from '../application/payables.ts'
 import { budget, corporateTaxPaper, exportJournal, saveBudget } from '../application/planning.ts'
+import { answerQuestion, askAboutEntry, entryQuestions } from '../application/questions.ts'
 import { addRecurring, listCheques, listRecurring, stopRecurring } from '../application/recurring.ts'
 import { ledgerLines, profitNow, statements, today } from '../application/reports.ts'
 import { reverseEntry } from '../application/reverse-entry.ts'
@@ -52,6 +53,15 @@ export function ledgerRoutes(implement: Implement): void {
   })
   implement(ledgerApi.postJournal, async (ctx, { body }) => {
     await postManual(ctx, body)
+    return ok
+  })
+  implement(ledgerApi.entryQuestions, (ctx) => entryQuestions(ctx))
+  implement(ledgerApi.askAboutEntry, async (ctx, { params, body }) => {
+    await askAboutEntry(ctx, params.id, body.question)
+    return ok
+  })
+  implement(ledgerApi.answerQuestion, async (ctx, { params, body }) => {
+    await answerQuestion(ctx, params.id, body.answer)
     return ok
   })
   implement(ledgerApi.reverseEntry, async (ctx, { params, body }) => {

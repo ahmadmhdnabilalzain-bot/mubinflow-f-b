@@ -7,6 +7,7 @@ export const BUILTIN_ROLES = [
   'store_keeper',
   'host',
   'accountant',
+  'outside_accountant',
   'driver',
 ] as const
 export type BuiltinRole = (typeof BUILTIN_ROLES)[number]

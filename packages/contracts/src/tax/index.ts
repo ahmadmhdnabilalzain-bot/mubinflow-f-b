@@ -840,7 +840,7 @@ export const taxApi = {
     method: 'GET',
     path: '/tax/audit-file',
     summary: 'Records for a tax audit',
-    access: 'tax.file_returns',
+    access: 'tax.export_audit_file',
     query: Period.extend({ entityId: Id.optional() }),
     response: z.object({ fileName: z.string(), content: z.string(), documents: z.int() }),
   }),

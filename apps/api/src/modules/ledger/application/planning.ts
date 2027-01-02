@@ -93,7 +93,8 @@ export async function exportJournal(
   ctx: Ctx,
   query: { from: string; to: string; format: ExportFormat },
 ): Promise<{ fileName: string; content: string; entries: number }> {
-  within(ctx, 'ledger.manage', null)
+  // Taking the journal away changes nothing: whoever may read every branch's books may do it.
+  within(ctx, 'ledger.view', null)
   if (query.to < query.from) throw invalid('bad_period', 'The period ends before it starts')
   const rows = await ctx.tx
     .selectFrom('ledger.line as l')

@@ -44,6 +44,23 @@ export const JournalLine = z.object({
   creditFils: PositiveFils,
 })
 
+export const EntryQuestion = z.object({
+  id: Id,
+  entryId: Id,
+  entry: z.object({
+    date: IsoDate,
+    memoKey: z.string(),
+    memo: z.record(z.string(), z.union([z.string(), z.number()])),
+    note: z.string().nullable(),
+    totalFils: z.int(),
+  }),
+  question: z.string(),
+  askedBy: z.string().nullable(),
+  askedAt: IsoDateTime,
+  answers: z.array(z.object({ answer: z.string(), by: z.string().nullable(), at: IsoDateTime })),
+})
+export type EntryQuestion = z.infer<typeof EntryQuestion>
+
 export const JournalEntry = z.object({
   id: Id,
   date: IsoDate,
@@ -844,6 +861,36 @@ export const ledgerApi = {
     }),
     response: Ok,
   }),
+  entryQuestions: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/ledger/questions',
+    summary: 'Questions asked about entries of the books, with their answers',
+    access: 'ledger.view',
+    response: z.array(EntryQuestion),
+  }),
+  askAboutEntry: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/journal/:id/questions',
+    summary: 'Ask about one entry',
+    access: 'ledger.ask',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ question: z.string().trim().min(1).max(500) }),
+    response: Ok,
+  }),
+  answerQuestion: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/ledger/questions/:id/answer',
+    summary: 'Answer a question about an entry',
+    access: 'ledger.manage',
+    wholeCompany: true,
+    params: IdParams,
+    body: z.object({ answer: z.string().trim().min(1).max(1000) }),
+    response: Ok,
+  }),
   reverseEntry: endpoint({
     only: 'cloud',
     method: 'POST',
@@ -1150,7 +1197,7 @@ export const ledgerApi = {
     method: 'GET',
     path: '/ledger/export',
     summary: 'Journal for an outside accountant or their software',
-    access: 'ledger.manage',
+    access: 'ledger.view',
     query: z.object({ from: IsoDate, to: IsoDate, format: ExportFormat }),
     response: z.object({ fileName: z.string(), content: z.string(), entries: z.int() }),
   }),

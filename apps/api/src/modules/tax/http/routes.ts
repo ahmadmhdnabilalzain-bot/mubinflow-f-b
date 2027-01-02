@@ -99,7 +99,7 @@ export function taxRoutes(implement: Implement): void {
     return fileVatReturn(ctx, body)
   })
   implement(taxApi.auditFile, (ctx, { query }) => {
-    wholeCompany(ctx, 'tax.file_returns')
+    wholeCompany(ctx, 'tax.export_audit_file')
     return auditFile(ctx, query)
   })
 
