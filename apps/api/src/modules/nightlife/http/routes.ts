@@ -84,7 +84,9 @@ export function nightlifeRoutes(register: Implement): void {
 
   implement(api.tabs, (ctx) => tabs.listTabs(ctx))
   implement(api.openTab, (ctx, { body }) => tabs.openTab(ctx, body))
-  implement(api.moveTab, (ctx, { params, body }) => done(tabs.moveTab(ctx, params.id, body.tableId)))
+  implement(api.moveTab, (ctx, { params, body }) =>
+    done(tabs.moveTab(ctx, params.id, body.tableId, body.covers)),
+  )
   implement(api.addDrink, (ctx, { params, body }) => done(tabs.addDrink(ctx, params.id, body.menuItemId)))
   implement(api.repeatRound, (ctx, { params }) => done(tabs.repeatRound(ctx, params.id)))
   implement(api.topUpHold, (ctx, { params, body }) => done(tabs.holdCard(ctx, params.id, body)))

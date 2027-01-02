@@ -25,6 +25,7 @@ import { OfferReport, OfferSettings, OfferSlip } from './offers.ts'
 export * from './guest.ts'
 export * from './offers.ts'
 export * from './phone.ts'
+export * from './returns.ts'
 export * from './web-address.ts'
 
 /** 0 goes out as soon as it is sent; 1 starters, 2 mains, 3 desserts can be held and fired. */
@@ -547,6 +548,8 @@ export const Ticket = z.object({
   /** When a pre-order is wanted. */
   dueAt: IsoDateTime.nullable(),
   rush: z.boolean(),
+  /** Cooked a second time because it came back. */
+  again: z.boolean().default(false),
   recalled: z.boolean(),
   /** Every allergy known for the order, shown on top of the ticket. */
   allergies: z.array(Allergen),

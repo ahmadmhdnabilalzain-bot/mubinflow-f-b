@@ -62,6 +62,7 @@ function TakeIn({ onTaken }: { onTaken: (car: ValetTicket) => void }) {
   const tables = useApi(floorApi.listTables, { enabled: can('ordering.take_orders') })
   const park = useAction(valetApi.park, {
     refreshes: REFRESH,
+    once: true,
     onDone: (ticket) => {
       setPlate('')
       setCar('')
