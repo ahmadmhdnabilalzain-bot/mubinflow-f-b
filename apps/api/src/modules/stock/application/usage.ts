@@ -283,6 +283,7 @@ export async function movePlace(
   await requirePlace(ctx, input.fromPlaceId)
   await requirePlace(ctx, input.toPlaceId)
   await assertRoom(ctx, input.ingredientId, input.toPlaceId)
+  await refuseUnderAge(ctx, [input.ingredientId])
   await lockStock(ctx, [input.ingredientId])
   const levels = await ctx.tx
     .selectFrom('stock.level as l')

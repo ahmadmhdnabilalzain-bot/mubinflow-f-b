@@ -52,5 +52,17 @@ it('keeps alcohol out of the hands of staff under 21 in Abu Dhabi, and only ther
     await expect(keeper.call(stockApi.recordUsage, { body: waste as never })).rejects.toMatchObject({
       code: 'alcohol_handler_age',
     })
+    // Carrying bottles from one room to another is handling them too.
+    const [from] = await company.owner.call(stockApi.places)
+    const cellar = newId()
+    await company.owner.call(stockApi.savePlace, {
+      params: { id: cellar },
+      body: { name: 'Cellar' } as never,
+    })
+    await expect(
+      keeper.call(stockApi.movePlace, {
+        body: { ingredientId: gin, fromPlaceId: from?.id ?? '', toPlaceId: cellar, qty: 1_000 },
+      }),
+    ).rejects.toMatchObject({ code: 'alcohol_handler_age' })
   }
 })
