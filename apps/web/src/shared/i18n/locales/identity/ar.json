@@ -228,5 +228,17 @@
   "home.two_step_link": "فعّل التحقق بخطوتين",
   "errors.two_step_first": "فعّل التحقق بخطوتين لحسابك أولًا من صفحة حسابك.",
   "errors.two_step_required": "فعّل التحقق بخطوتين أولًا.",
-  "signup.phone": "رقم هاتفك المتحرك (اختياري)"
+  "signup.phone": "رقم هاتفك المتحرك (اختياري)",
+  "companies.title": "شركاتك",
+  "companies.intro": "تصدر كل شركة فواتيرها وتقدم إقرار الضريبة باسمها ورقمها الضريبي.",
+  "companies.first": "لدي شركة أخرى برقم ضريبي خاص بها",
+  "companies.add": "إضافة شركة",
+  "companies.edit": "بيانات الشركة",
+  "companies.no_trn": "غير مسجلة في ضريبة القيمة المضافة",
+  "companies.registered_on": "تاريخ التسجيل في ضريبة القيمة المضافة",
+  "companies.of_branch": "الشركة التي يبيع هذا الفرع باسمها",
+  "companies.from": "ابتداءً من",
+  "companies.from_hint": "الفواتير الصادرة تبقى كما هي.",
+  "companies.move": "نقل الفرع",
+  "companies.planned": "ينتقل إلى {name} بتاريخ {date}."
 }

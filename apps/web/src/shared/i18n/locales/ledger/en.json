@@ -652,5 +652,7 @@
   "statement.month": "Month",
   "memo.returnable_returned": "Containers given back",
   "memo.returnable_missing": "Containers not returned",
-  "memo.returnable_settled": "Container deposit paid back"
+  "memo.returnable_settled": "Container deposit paid back",
+  "books.company_only_profit": "Money and debts are kept for the business as a whole. For one company you can see its profit and loss.",
+  "books.all_companies": "All companies together"
 }

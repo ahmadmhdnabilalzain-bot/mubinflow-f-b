@@ -1529,6 +1529,18 @@ export interface IdentityBranch {
   rowNode: string | null
 }
 
+export interface IdentityBranchEntity {
+  id: string
+  companyId: string
+  ofBranchId: string
+  entityId: string
+  fromDate: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface IdentityBrand {
   id: string
   companyId: string
@@ -1561,6 +1573,10 @@ export interface IdentityCompany {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  vatRegisteredOn: string | null
+  registeredAddress: string | null
+  registeredAddressAr: string | null
+  registeredEmirate: string | null
 }
 
 export interface IdentityDevice {
@@ -1575,6 +1591,23 @@ export interface IdentityDevice {
   pairedAt: string | null
   lastSeenAt: string | null
   revokedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityLegalEntity {
+  id: string
+  companyId: string
+  name: string
+  nameAr: string | null
+  trn: string | null
+  vatRegisteredOn: string | null
+  tradeLicenceNo: string | null
+  address: string | null
+  addressAr: string | null
+  emirate: 'AUH' | 'DXB' | 'SHJ' | 'AJM' | 'UAQ' | 'RAK' | 'FUJ'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -5952,6 +5985,27 @@ export interface TaxIncomingEinvoice {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
+}
+
+export interface TaxIntercompany {
+  id: string
+  companyId: string
+  branchId: string
+  transferId: string
+  returned: Generated<boolean>
+  number: string
+  date: string
+  fromEntityId: string
+  toEntityId: string
+  netFils: number
+  vatFils: number
+  seller: Json
+  buyer: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface TaxInvoice {
@@ -6026,6 +6080,7 @@ export interface TaxNumberSeries {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxOtherSale {
@@ -6043,6 +6098,7 @@ export interface TaxOtherSale {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxPrintLog {
@@ -6079,6 +6135,7 @@ export interface TaxPurchase {
   reverseCharge: 'goods_import' | 'services' | null
   rcVatFils: Generated<number>
   rcRecoverableFils: Generated<number>
+  legalEntityId: string | null
 }
 
 export interface TaxVatReturn {
@@ -6095,6 +6152,7 @@ export interface TaxVatReturn {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  legalEntityId: string | null
 }
 
 export interface TaxVatReturnItem {
@@ -6210,9 +6268,11 @@ export interface DB {
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
   'identity.branch': IdentityBranch
+  'identity.branchEntity': IdentityBranchEntity
   'identity.brand': IdentityBrand
   'identity.company': IdentityCompany
   'identity.device': IdentityDevice
+  'identity.legalEntity': IdentityLegalEntity
   'identity.loginAttempt': IdentityLoginAttempt
   'identity.passwordReset': IdentityPasswordReset
   'identity.recoveryCode': IdentityRecoveryCode
@@ -6476,6 +6536,7 @@ export interface DB {
   'tax.einvoice': TaxEinvoice
   'tax.feeProfile': TaxFeeProfile
   'tax.incomingEinvoice': TaxIncomingEinvoice
+  'tax.intercompany': TaxIntercompany
   'tax.invoice': TaxInvoice
   'tax.invoiceLine': TaxInvoiceLine
   'tax.numberSeries': TaxNumberSeries

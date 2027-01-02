@@ -5,7 +5,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
-import { getCompany } from '../../identity/index.ts'
+import { entityAt } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { markIncomingUsed } from '../../tax/index.ts'
 import { aboveOrder, billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
@@ -111,7 +111,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
   if (fileId) await protectFile(ctx, fileId, 'purchasing.view')
 
   // VAT comes back only when both the supplier and this company are registered for it.
-  const ownTrn = (await getCompany(ctx)).trn
+  const ownTrn = (await entityAt(ctx, ctx.branchId)).trn
   const registered = Boolean(supplier.trn && ownTrn)
   // A business that is not registered declares nothing.
   const reverseCharge = ownTrn ? (input.reverseCharge ?? null) : null

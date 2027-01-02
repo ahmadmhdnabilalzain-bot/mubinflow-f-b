@@ -5,6 +5,7 @@ import {
   receiveEInvoices,
   sendDueEInvoices,
 } from './application/einvoicing.ts'
+import { noteTransfer } from './application/intercompany.ts'
 import {
   noteCashPayment,
   purchaseFromBill,
@@ -25,6 +26,9 @@ export { feeProfile } from './application/fee-profile.ts'
 export { feeSettings } from './application/fee-settings.ts'
 export { issueInvoice } from './application/issue-invoice.ts'
 export { lastSales } from './application/last-sales.ts'
+
+import { reserveSeries } from './application/number-series.ts'
+
 export { reserveSeries, startNewSeries, startSeriesAfterRestore } from './application/number-series.ts'
 export { reissueInvoice } from './application/reissue.ts'
 export { type TaxedDocument, taxDocument } from './domain/totals.ts'
@@ -33,6 +37,11 @@ export const taxModule: AppModule = {
   name: 'tax',
   routes: taxRoutes,
   handlers: [
+    on('stock.value_changed', 'tax.intercompany', noteTransfer),
+    // Reserved here at once: a venue's own server may not choose its own, two could choose the same.
+    on('identity.branch_moved', 'tax.reserve_series', async (ctx, { branchId, entityId }) => {
+      await reserveSeries(ctx, branchId, { id: entityId })
+    }),
     on('tax.invoice_issued', 'tax.queue_einvoice', queueInvoice),
     on('tax.credit_note_issued', 'tax.queue_einvoice_credit', queueCreditNote),
     on('purchasing.bill_posted', 'tax.purchase_from_bill', purchaseFromBill),

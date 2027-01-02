@@ -4,10 +4,11 @@ import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { entityAt, getBranch, getCompany, listLegalEntities } from '../../identity/index.ts'
 import { taxDocument } from '../domain/totals.ts'
 import type { Seller } from '../infrastructure/rows.ts'
 import { nextDocumentNumber } from './number-series.ts'
+import { stored } from './scope.ts'
 
 /**
  * Turns a settled check into its legal document, in the same transaction that closes the check.
@@ -21,7 +22,7 @@ export function issueInvoice(ctx: Ctx, input: SaleInput): Promise<InvoiceDocumen
 export async function writeInvoice(
   ctx: Ctx,
   input: SaleInput,
-  replaces: { invoiceId: string; supplyDate: string } | null,
+  replaces: { invoiceId: string; supplyDate: string; entityId: string | null } | null,
 ): Promise<InvoiceDocument> {
   const sale = Sale.parse(input)
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
@@ -35,11 +36,17 @@ export async function writeInvoice(
   }
   const today = businessDay(ctx.now, branch.closingHour)
   const { lines: _lines, roundingFils: _rounding, ...about } = sale
+  // A correction stays with the company that wrote the original, wherever the branch belongs by now.
+  const entity = replaces
+    ? ((await listLegalEntities(ctx)).find((e) => e.id === (replaces.entityId ?? ctx.companyId)) ??
+      (await entityAt(ctx, branch.id, today)))
+    : await entityAt(ctx, branch.id, today)
+  const own = stored(ctx, entity)
   const document: InvoiceDocument = {
     ...about,
     id: ctx.newId(),
-    number: await nextDocumentNumber(ctx, 'invoice'),
-    kind: !company.trn ? 'receipt' : sale.buyer ? 'full' : 'simplified',
+    number: await nextDocumentNumber(ctx, 'invoice', entity),
+    kind: !entity.trn ? 'receipt' : sale.buyer ? 'full' : 'simplified',
     branchId: branch.id,
     businessDay: today,
     issuedAt: ctx.now.toISOString(),
@@ -49,10 +56,11 @@ export async function writeInvoice(
   }
   const seller: Seller = {
     name: company.name,
-    legalName: company.legalName,
-    legalNameAr: company.legalNameAr,
-    trn: company.trn,
-    tradeLicenceNo: branch.tradeLicenceNo ?? company.tradeLicenceNo,
+    legalName: entity.name,
+    legalNameAr: entity.nameAr,
+    trn: entity.trn,
+    tradeLicenceNo: branch.tradeLicenceNo ?? entity.tradeLicenceNo,
+    ...(own ? { entityId: own } : {}),
     branchName: branch.name,
     branchNameAr: branch.nameAr,
     address: branch.address,

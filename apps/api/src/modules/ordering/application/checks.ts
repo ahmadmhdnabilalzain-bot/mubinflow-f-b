@@ -12,7 +12,7 @@ import { needsBuyerAddress } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { getBranch, getCompany } from '../../identity/index.ts'
+import { entityAt, getBranch, getCompany } from '../../identity/index.ts'
 import { issueInvoice } from '../../tax/index.ts'
 import { type Share, splitByAmounts, splitByLines, splitBySeat, splitEvenly } from '../domain/money.ts'
 import { sendLines } from './kitchen.ts'
@@ -266,6 +266,7 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
   const { order, state, check } = await lockCheck(ctx, checkId, 'read')
   if (!check.row.billPrintedAt) throw conflict('bill_not_asked', 'Ask for the bill first')
   const [branch, company] = [await getBranch(ctx, ctx.branch), await getCompany(ctx)]
+  const entity = await entityAt(ctx, branch.id)
   const names = await tableNames(ctx)
   return {
     checkId,
@@ -278,10 +279,10 @@ export async function bill(ctx: Ctx, checkId: string): Promise<Bill> {
     practice: order.practice,
     seller: {
       name: company.name,
-      legalName: company.legalName,
-      legalNameAr: company.legalNameAr,
+      legalName: entity.name,
+      legalNameAr: entity.nameAr,
       // A practice bill must not pass for a tax document.
-      trn: order.practice ? null : company.trn,
+      trn: order.practice ? null : entity.trn,
       branchName: branch.name,
       branchNameAr: branch.nameAr,
       address: branch.address,

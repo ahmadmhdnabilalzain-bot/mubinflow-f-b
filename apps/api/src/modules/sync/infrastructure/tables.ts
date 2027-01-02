@@ -74,6 +74,9 @@ const CLOUD_WRITES = new Set([
   'ledger.house_account',
   // Where a company's news is sent is decided in the cloud.
   'integrations.webhook',
+  // Which companies sell and which branch is whose is decided in the cloud.
+  'identity.legal_entity',
+  'identity.branch_entity',
 ])
 /** A venue may change these rows, but not create or remove them: which branches and companies exist is the cloud's. */
 const CHANGE_ONLY = new Set(['identity.company', 'identity.branch'])
