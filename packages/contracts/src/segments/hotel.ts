@@ -321,6 +321,7 @@ export const hotelApi = {
     summary: 'Take what a package covers off a bill',
     access: 'segments.hotel',
     scope: 'branch',
+    approval: true,
     params: IdParams,
     body: PackageChargeInput,
     response: z.object({ usedFils: z.int(), openFils: z.int(), invoiceId: Id.nullable() }),

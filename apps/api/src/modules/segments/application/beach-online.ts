@@ -1,5 +1,5 @@
 import type { BeachPage, OnlineBeach, OnlineSpotInput, OnlineSpotStatus } from '@mubinflow/contracts'
-import { addDays, normalisePhone } from '@mubinflow/core'
+import { addDays, computeTax, normalisePhone } from '@mubinflow/core'
 import type { z } from 'zod'
 import { SYSTEM_ACTOR } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
@@ -10,6 +10,7 @@ import { sellableMenu } from '../../catalog/index.ts'
 import { listBrands } from '../../identity/index.ts'
 import { checkForPayment, countAwaitingPayment } from '../../ordering/index.ts'
 import { onlinePaymentsOn, startOnlinePayment } from '../../payments/index.ts'
+import { feeProfile } from '../../tax/index.ts'
 import { bookSpot, counterPrices } from './beach.ts'
 import { HOTEL, requireVenue, tradingDay } from './venue.ts'
 
@@ -89,6 +90,10 @@ export function onlineBeach(
     const first = await tradingDay(c)
     const last = addDays(first, DAYS_AHEAD)
     const day = wanted && wanted >= first && wanted <= last ? wanted : first
+    // A guest is shown what they will pay: service charge, fee and VAT in, as on the bill.
+    const charges = await feeProfile(c, { channel: 'web' })
+    const pays = (fils: number) =>
+      computeTax([{ id: 'one', amountFils: fils, vatCategory: 'S', chargeable: true }], charges).totalFils
     const prices = await counterPrices(c)
     const taken = new Set(
       (
@@ -123,12 +128,12 @@ export function onlineBeach(
         const priceFils = prices.get(menuItemId)
         return taken.has(s.id) || priceFils === undefined
           ? []
-          : [{ ...s, kind: s.kind as 'sunbed', priceFils }]
+          : [{ ...s, kind: s.kind as 'sunbed', priceFils: pays(priceFils) }]
       }),
       passes: page.passItemIds.flatMap((id) => {
         const item = menu.items.find((i) => i.id === id)
         return item && item.priceFils !== null && !item.soldOut
-          ? [{ menuItemId: id, name: item.name, nameAr: item.nameAr, priceFils: item.priceFils }]
+          ? [{ menuItemId: id, name: item.name, nameAr: item.nameAr, priceFils: pays(item.priceFils) }]
           : []
       }),
     }

@@ -313,6 +313,8 @@ export async function chargePackage(ctx: Ctx, checkId: string, input: z.output<t
   const check = await checkForPayment(ctx, checkId)
   if (!check) throw notFound('Check')
   if (done) return { usedFils: done.amountFils, openFils: check.openFils, invoiceId: check.invoiceId }
+  // Nothing is taken at the till: the same approval as charging the room.
+  await ctx.allow('payments.on_account')
   const { stay, pack } = await lookUp(ctx, input.room)
   if (!stay || !pack) throw invalid('no_package', 'This stay has no package that covers this outlet')
   const { useFils } = packageUse({
