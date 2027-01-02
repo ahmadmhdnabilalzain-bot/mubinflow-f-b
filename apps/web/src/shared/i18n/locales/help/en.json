@@ -262,5 +262,7 @@
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
   "settings/connections.first": "Open the first one that needs attention.",
   "money/fee-check.body": "Write down the fee each company agreed to. Payouts that kept more and money that has not arrived are listed, with a letter ready to send.",
-  "money/fee-check.first": "Add the fee from your agreement."
+  "money/fee-check.first": "Add the fee from your agreement.",
+  "purchasing/watch.body": "See how each supplier served in the last three months and send them what went wrong. The weakest comes first.",
+  "purchasing/watch.first": "Open the first supplier on the list."
 }
