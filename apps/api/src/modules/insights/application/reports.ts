@@ -1,4 +1,10 @@
-import type { InsightColumn, InsightQuery, InsightReport, ReportKind } from '@mubinflow/contracts'
+import type {
+  CustomGroup,
+  InsightColumn,
+  InsightQuery,
+  InsightReport,
+  ReportKind,
+} from '@mubinflow/contracts'
 import { addDays, daysBetween } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
@@ -28,6 +34,9 @@ interface Options {
   hour: InsightQuery['hour']
   /** Whether costs and profit may be shown. */
   seeCost: boolean
+  by?: InsightQuery['by']
+  show?: InsightQuery['show']
+  channel?: InsightQuery['channel']
 }
 
 type Builder = (ctx: Ctx, options: Options) => Promise<Built>
@@ -38,7 +47,7 @@ const query = async <T>(ctx: Ctx, statement: ReturnType<typeof sql<T>>): Promise
 const namesOfPeople = async (ctx: Ctx) => new Map((await listNames(ctx)).map((p) => [p.id, p]))
 
 /** Bills, covers and money of the sales grouped by an expression over insights.sale. */
-function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>) {
+function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>, channel?: string) {
   return query(
     ctx,
     sql<{
@@ -65,7 +74,7 @@ function salesBy(ctx: Ctx, scope: Scope, key: ReturnType<typeof sql>) {
           then s.covers end as covers,
         s.net_fils as net, s.service_charge_fils as service, s.municipality_fee_fils as fee, s.vat_fils as vat,
         s.rounding_fils as rounding, s.total_fils as total, s.discount_fils as discount
-      from insights.sale s where ${within(scope, 's')}
+      from insights.sale s where ${within(scope, 's')} ${channel ? sql`and s.channel = ${channel}` : sql``}
     ) g group by g.key order by g.key`,
   )
 }
@@ -104,8 +113,8 @@ function moneyTotals(rows: Draft[]) {
 
 const simple =
   (key: ReturnType<typeof sql>, name: (k: string) => Omit<Draft, 'key' | 'values'>): Builder =>
-  async (ctx, { scope }) => {
-    const rows = (await salesBy(ctx, scope, key)).map((r) => ({
+  async (ctx, { scope, channel }) => {
+    const rows = (await salesBy(ctx, scope, key, channel)).map((r) => ({
       key: r.key ?? '',
       ...name(r.key ?? ''),
       values: moneyValues(r),
@@ -154,7 +163,7 @@ const staff: Builder = async (ctx, { scope }) => {
 }
 
 /** What was sold of each dish, per channel when asked. */
-async function itemSums(ctx: Ctx, { scope, group, hour }: Options, byChannel = false) {
+async function itemSums(ctx: Ctx, { scope, group, hour, channel }: Options, byChannel = false) {
   const types: string[] | null = group ? [...GROUP_TYPES[group]] : null
   const rows = await query(
     ctx,
@@ -178,6 +187,7 @@ async function itemSums(ctx: Ctx, { scope, group, hour }: Options, byChannel = f
     from insights.sale_line l
     ${hour === undefined ? sql`` : sql`join insights.sale s on s.id = l.sale_id and s.hour = ${hour}`}
     where ${within(scope, 'l')} ${types ? sql`and l.type = any(${types})` : sql``}
+      ${channel ? sql`and l.channel = ${channel}` : sql``}
     group by l.menu_item_id, case when l.menu_item_id is null then l.name end${byChannel ? sql`, l.channel` : sql``}`,
   )
   return rows.map((r) => ({
@@ -641,7 +651,53 @@ const branches: Builder = async (ctx, { scope, seeCost }) => {
   }
 }
 
+const byBranch: Builder = async (ctx, options) => {
+  const names = new Map((await branchesFor(ctx, 'insights.view')).map((b) => [b.id, b]))
+  const built = await simple(sql`s.branch_id`, (k) => ({
+    name: names.get(k)?.name ?? '',
+    nameAr: names.get(k)?.nameAr ?? null,
+  }))(ctx, options)
+  return built
+}
+
+const byPerson: Builder = async (ctx, options) => {
+  const names = await namesOfPeople(ctx)
+  return simple(sql`coalesce(s.staff_id::text, '')`, (k) => {
+    const person = names.get(k)
+    return person ? { name: person.name, nameAr: person.nameAr } : { code: 'no_one' }
+  })(ctx, options)
+}
+
+const GROUPINGS: Record<CustomGroup, Builder> = {
+  day: days,
+  weekday: weekdays,
+  hour: hours,
+  channel: channels,
+  table: tables,
+  staff: byPerson,
+  branch: byBranch,
+  dish: items,
+  section: sections,
+}
+
+/** A report somebody put together: one of the groupings above, with only the columns asked for. */
+const custom: Builder = async (ctx, options) => {
+  const built = await GROUPINGS[options.by ?? 'day'](ctx, options)
+  const wanted = new Set(options.show?.split(',').filter(Boolean))
+  const keep = built.columns.flatMap((c, i) => (wanted.size === 0 || wanted.has(c.key) ? [i] : []))
+  // A choice that names no column of this grouping shows them all rather than an empty table.
+  const picked = keep.length > 0 ? keep : built.columns.map((_, i) => i)
+  const pick = <T>(values: readonly T[]) => picked.map((i) => values[i] as T)
+  return {
+    ...built,
+    columns: pick(built.columns),
+    rows: built.rows.map((row) => ({ ...row, values: pick(row.values) })),
+    totals: pick(built.totals),
+  }
+}
+
 const BUILDERS: Record<ReportKind, Builder> = {
+  custom,
   days,
   hours,
   weekdays,
@@ -689,12 +745,23 @@ export async function report(ctx: Ctx, kind: ReportKind, input: InsightQuery): P
     input.compare === 'holiday' ? await holidayDates(ctx, range) : [],
   )
   const build = (r: { from: string; to: string }) =>
-    BUILDERS[kind](ctx, { scope: { ...r, branchIds }, group: input.group, hour: input.hour, seeCost })
+    BUILDERS[kind](ctx, {
+      scope: { ...r, branchIds },
+      group: input.group,
+      hour: input.hour,
+      seeCost,
+      by: input.by,
+      show: input.show,
+      channel: input.channel,
+    })
   const now = await build(range)
   const before = previous ? await build(previous) : null
   // A day is set beside the day that far back, not beside the same date.
   const offset = previous ? daysBetween(previous.from, range.from) : 0
-  const keyOf = kind === 'days' || kind === 'prime' ? (key: string) => addDays(key, offset) : undefined
+  const keyOf =
+    kind === 'days' || kind === 'prime' || (kind === 'custom' && (input.by ?? 'day') === 'day')
+      ? (key: string) => addDays(key, offset)
+      : undefined
   return {
     report: kind,
     range,

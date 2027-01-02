@@ -3,6 +3,7 @@ import type { Implement } from '../../../platform/http.ts'
 import { branchesFor } from '../application/access.ts'
 import { alertSettings, saveAlertRule } from '../application/alerts.ts'
 import { branchCauses } from '../application/branches.ts'
+import { listCustomReports, removeCustomReport, saveCustomReport } from '../application/custom-reports.ts'
 import { demand } from '../application/demand.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
@@ -37,6 +38,15 @@ export function insightsRoutes(implement: Implement): void {
   })
   implement(insightsApi.dismissAction, async (ctx, { body }) => {
     await dismiss(ctx, body.menuItemId)
+    return ok
+  })
+  implement(insightsApi.customReports, (ctx) => listCustomReports(ctx))
+  implement(insightsApi.saveCustomReport, async (ctx, { params, body }) => {
+    await saveCustomReport(ctx, { id: params.id, ...body })
+    return ok
+  })
+  implement(insightsApi.removeCustomReport, async (ctx, { params }) => {
+    await removeCustomReport(ctx, params.id)
     return ok
   })
   implement(insightsApi.summaries, async (ctx, { query }) => {

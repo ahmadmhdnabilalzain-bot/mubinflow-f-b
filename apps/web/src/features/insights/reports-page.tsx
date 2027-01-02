@@ -6,6 +6,7 @@ import { useT } from '@/shared/i18n'
 import { PageHeader, SelectField } from '@/shared/ui'
 import { ActionsView } from './actions-view.tsx'
 import { BranchCausesView } from './branch-causes-view.tsx'
+import { CustomView } from './custom-view.tsx'
 import { DemandView } from './demand-view.tsx'
 import { ForecastView } from './forecast-view.tsx'
 import { PrepView } from './prep-view.tsx'
@@ -14,14 +15,14 @@ import { SummariesView } from './summaries-view.tsx'
 import { WhatIfView } from './what-if-view.tsx'
 
 const GROUPS = {
-  sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches'],
+  sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches', 'why_branches', 'custom'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
   money: ['prime', 'methods', 'tax', 'discounts', 'refunds', 'voids'],
   ahead: ['forecast', 'dishes', 'prep', 'what_if', 'actions', 'summaries'],
 } as const
 
 /** Pages of their own beside the table reports. */
-const OWN_VIEWS = [...GROUPS.ahead, 'why_branches'] as const
+const OWN_VIEWS = [...GROUPS.ahead, 'why_branches', 'custom'] as const
 
 const PROFIT = ['profit_dishes', 'profit_channels']
 
@@ -67,6 +68,8 @@ export function ReportsPage() {
         <BranchCausesView />
       ) : current === 'actions' ? (
         <ActionsView />
+      ) : current === 'custom' ? (
+        <CustomView />
       ) : current === 'summaries' ? (
         <SummariesView />
       ) : (

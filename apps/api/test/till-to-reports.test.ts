@@ -294,6 +294,25 @@ describe('every report ties to the books and the VAT return', () => {
     )
   })
 
+  it('builds a report of one’s own from safe choices, with the same figures', async () => {
+    const byChannel = await query('custom', { by: 'channel', show: 'net,total', channel: 'counter' })
+    expect(byChannel.columns.map((c) => c.key)).toEqual(['net', 'total'])
+    expect(byChannel.rows.map((r) => r.code)).toEqual(['counter'])
+    expect(total(byChannel, 'total')).toBe(total(await query('channels'), 'total'))
+    const byDish = await query('custom', { by: 'dish', show: 'qty,net' })
+    expect(total(byDish, 'net')).toBe(total(await query('items'), 'net'))
+    for (const by of ['day', 'weekday', 'hour', 'table', 'staff', 'branch', 'section']) {
+      expect((await query('custom', { by })).rows.length, by).toBeGreaterThan(0)
+    }
+
+    const report = { name: 'Counter by day', by: 'day' as const, show: ['net'], channel: 'counter' as const }
+    const kept = id()
+    await company.owner.call(insightsApi.saveCustomReport, { params: { id: kept }, body: report })
+    expect(await company.owner.call(insightsApi.customReports)).toEqual([{ id: kept, ...report }])
+    await company.owner.call(insightsApi.removeCustomReport, { params: { id: kept } })
+    expect(await company.owner.call(insightsApi.customReports)).toEqual([])
+  })
+
   it('lists the void after the bill, the discount and the refund', async () => {
     const voids = await query('voids')
     expect(voids.rows).toHaveLength(1)
