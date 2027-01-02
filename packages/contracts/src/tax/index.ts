@@ -418,6 +418,36 @@ export const TaxChoices = z.object({
 })
 export type TaxChoices = z.infer<typeof TaxChoices>
 
+/** Something given away for nothing. A negative value corrects a line entered wrongly. */
+export const FreeSupplyInput = z.object({
+  date: IsoDate,
+  /** Who got it, where it is known. */
+  recipient: z.string().trim().max(200).nullish(),
+  description: z.string().trim().min(1).max(200),
+  /** What it cost the business, without VAT. */
+  valueFils: z.int().refine((v) => v !== 0, 'Enter an amount'),
+  entityId: Id.nullish(),
+})
+export const FreeSupplyReport = z.object({
+  entries: z.array(
+    z.object({
+      id: Id,
+      date: IsoDate,
+      recipient: z.string().nullable(),
+      description: z.string(),
+      valueFils: z.int(),
+    }),
+  ),
+  recipients: z.array(z.object({ name: z.string(), valueFils: z.int(), over: z.boolean() })),
+  totalFils: z.int(),
+  /** Output tax on what went to recipients above their limit. */
+  vatFils: z.int(),
+  overTaxLimit: z.boolean(),
+  perRecipientFils: z.int(),
+  perYearVatFils: z.int(),
+})
+export type FreeSupplyReport = z.infer<typeof FreeSupplyReport>
+
 /** Cash about to be paid for purchases: each supply is one bill, or one expense. */
 export const CashCheckInput = z.object({
   date: IsoDate,
@@ -743,6 +773,24 @@ export const taxApi = {
     access: 'ledger.record_expenses',
     body: CashCheckInput,
     response: CashCheck,
+  }),
+  freeSupplies: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/free-supplies',
+    summary: 'Goods and samples given away in the last 12 months',
+    access: 'tax.view',
+    query: z.object({ entityId: Id.optional() }),
+    response: FreeSupplyReport,
+  }),
+  addFreeSupply: endpoint({
+    only: 'cloud',
+    method: 'POST',
+    path: '/tax/free-supplies',
+    summary: 'Record something given away for nothing',
+    access: 'tax.file_returns',
+    body: FreeSupplyInput,
+    response: FreeSupplyReport,
   }),
   vatReturn: endpoint({
     only: 'cloud',

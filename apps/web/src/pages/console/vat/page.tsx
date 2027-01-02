@@ -6,6 +6,7 @@ import { EntitySelect, useLegalEntities } from '@/entities/legal-entity'
 import { useSession } from '@/entities/session'
 import { BetweenCompanies, TaxGroupCard } from '@/features/tax/companies'
 import { downloadText } from '@/features/tax/download'
+import { FreeGoods } from '@/features/tax/free-goods'
 import { call, useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -64,6 +65,9 @@ export default function VatPage() {
         <EntitySelect value={chosen ?? ''} onChange={setEntityId} />
       </div>
       <QueryView query={query}>{(data) => <Return data={data} />}</QueryView>
+      <div className="mt-6">
+        <FreeGoods entityId={several ? chosen : undefined} />
+      </div>
       {several && (
         <div className="mt-6 grid gap-4" data-no-print>
           <TaxGroupCard />

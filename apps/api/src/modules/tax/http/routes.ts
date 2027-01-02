@@ -24,6 +24,7 @@ import {
 } from '../application/einvoicing.ts'
 import { feeSettings, saveFeeSettings } from '../application/fee-settings.ts'
 import { feeStatement } from '../application/fee-statement.ts'
+import { addFreeSupply, freeSupplies } from '../application/free-supplies.ts'
 import {
   intercompanyDocument,
   intercompanyState,
@@ -60,6 +61,15 @@ export function taxRoutes(implement: Implement): void {
   implement(taxApi.saveChoices, (ctx, { body }) => {
     wholeCompany(ctx, 'tax.manage_settings')
     return saveTaxChoices(ctx, body)
+  })
+
+  implement(taxApi.freeSupplies, (ctx, { query }) => {
+    wholeCompany(ctx, 'tax.view')
+    return freeSupplies(ctx, query.entityId)
+  })
+  implement(taxApi.addFreeSupply, (ctx, { body }) => {
+    wholeCompany(ctx, 'tax.file_returns')
+    return addFreeSupply(ctx, body)
   })
 
   implement(taxApi.vatReturn, (ctx, { query }) => {

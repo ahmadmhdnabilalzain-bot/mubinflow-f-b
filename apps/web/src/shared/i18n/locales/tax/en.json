@@ -365,5 +365,17 @@
   "choices.deposit_unasked": "Not answered (when it is used)",
   "choices.deposit_at_use": "When the deposit is used or kept",
   "choices.deposit_at_receipt": "When the deposit is received",
-  "choices.deposit_why": "On receipt: an invoice is made for each booking deposit, and a credit note takes it back when the money pays the bill or is returned."
+  "choices.deposit_why": "On receipt: an invoice is made for each booking deposit, and a credit note takes it back when the money pays the bill or is returned.",
+  "free.title": "Free goods and samples",
+  "free.why": "What you give away for nothing counts for VAT once it passes AED 500 for one person and AED 2,000 of VAT in 12 months. Record gifts and samples here; ask your tax agent what to declare.",
+  "free.recipient": "Given to",
+  "free.recipient_hint": "Given to (name, if known)",
+  "free.what": "What was given",
+  "free.value": "Cost to you, before VAT",
+  "free.add": "Record",
+  "free.total": "Given away in 12 months: {total}. VAT on what is above the limit per person: {vat}.",
+  "free.over": "This VAT is above {limit}: output tax may be due on it. Speak to your tax agent before you file.",
+  "free.above": "above {limit}",
+  "free.empty": "Nothing recorded in the last 12 months.",
+  "audit.free_supply_added": "Recorded free goods"
 }

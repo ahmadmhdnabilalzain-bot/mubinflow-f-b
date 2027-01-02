@@ -44,6 +44,15 @@ export const VAT_REGISTRATION: Dated & { mandatoryFils: Fils; voluntaryFils: Fil
     confidence: 'reported',
   }
 
+/** Goods given away are no deemed supply up to these amounts, each over 12 months. */
+export const DEEMED_SUPPLY: Dated & { perRecipientFils: Fils; perYearVatFils: Fils } = {
+  perRecipientFils: 50_000,
+  perYearVatFils: 200_000,
+  validFrom: '2018-01-01',
+  source: 'VAT Executive Regulation, https://solvefortax.com/uae-vat/deemed-supply',
+  confidence: 'reported',
+}
+
 /** Ministerial Decision 256 of 2026: no input VAT on large cash purchases. */
 export const CASH_PURCHASE_LIMIT: Dated & { perSupplyFils: Fils; perYearFils: Fils } = {
   perSupplyFils: 10_000_000,
