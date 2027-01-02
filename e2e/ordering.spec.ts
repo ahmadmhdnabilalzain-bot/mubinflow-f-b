@@ -31,7 +31,7 @@ async function staffScreen(owner: Page, browser: Browser, branchId: string) {
   await page.getByRole('button', { name: 'Sara' }).click()
   await page.keyboard.type('2468')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('heading', { name: 'Hello Sara' })).toBeVisible()
+  await expect(page).toHaveURL(/\/pos$/)
   return page
 }
 
