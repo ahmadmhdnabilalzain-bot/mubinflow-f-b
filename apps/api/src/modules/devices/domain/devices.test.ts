@@ -33,7 +33,9 @@ describe('printer bytes', () => {
     data[0] = 1
     data[11] = 1
     data[12 + 7] = 1
-    expect([...raster({ width: 12, height: 2, data })]).toEqual([0x1d, 0x76, 0x30, 0, 2, 0, 2, 0, 0x80, 0x10, 0x01, 0])
+    expect([...raster({ width: 12, height: 2, data })]).toEqual([
+      0x1d, 0x76, 0x30, 0, 2, 0, 2, 0, 0x80, 0x10, 0x01, 0,
+    ])
   })
 
   it('splits a long page into bands and ends with a cut, opening the drawer first', () => {
@@ -67,10 +69,9 @@ describe('routing', () => {
     found.map((f) => `${f.printer.id}x${f.copies}`)
 
   it('sends one dish to every printer whose station, area and order type match', () => {
-    expect(ids(printersFor(all, { use: 'kitchen', area: 'grill', channel: 'waiter', stationId: null }))).toEqual([
-      'grillx1',
-      'passx2',
-    ])
+    expect(
+      ids(printersFor(all, { use: 'kitchen', area: 'grill', channel: 'waiter', stationId: null })),
+    ).toEqual(['grillx1', 'passx2'])
     expect(
       ids(printersFor(all, { use: 'kitchen', area: 'bar', channel: 'aggregator', stationId: 's-bar' })),
     ).toEqual(['passx2', 'deliveryx1', 'barx1'])
@@ -92,11 +93,15 @@ describe('paper', () => {
   }
 
   it('keeps long names on the paper, in both scripts', async () => {
-    const long = 'Margherita with extra buffalo mozzarella, sun-dried tomatoes, rocket and a very long afterthought'
+    const long =
+      'Margherita with extra buffalo mozzarella, sun-dried tomatoes, rocket and a very long afterthought'
     const narrow = await render([{ type: 'pair', left: long, right: '85.00', size: 2 }], 384)
     const one = await render([{ type: 'pair', left: 'Latte', right: '85.00', size: 2 }], 384)
     expect(narrow.height).toBeGreaterThan(one.height * 3)
-    const arabic = await render([{ type: 'text', text: 'بيتزا مارغريتا مع جبنة موزاريلا إضافية وريحان طازج' }], 384)
+    const arabic = await render(
+      [{ type: 'text', text: 'بيتزا مارغريتا مع جبنة موزاريلا إضافية وريحان طازج' }],
+      384,
+    )
     expect(arabic.data.some((d) => d === 1)).toBe(true)
     // Arabic starts at the right edge.
     expect(inkRows(arabic)).toBeGreaterThan(370)

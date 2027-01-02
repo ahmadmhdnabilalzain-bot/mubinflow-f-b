@@ -64,7 +64,8 @@ async function line(value: string, px: number, bold: boolean): Promise<Ink> {
   const to = rtl ? Math.max(x + 1, 0) : ink.width
   const width = Math.max(to - from, 0)
   const data = new Uint8Array(width * ink.height)
-  for (let y = 0; y < ink.height; y++) data.set(ink.data.subarray(y * ink.width + from, y * ink.width + to), y * width)
+  for (let y = 0; y < ink.height; y++)
+    data.set(ink.data.subarray(y * ink.width + from, y * ink.width + to), y * width)
   return { width, height: ink.height, data }
 }
 
@@ -119,7 +120,8 @@ class Sheet {
   }
 
   fill(x: number, y: number, w: number, h: number, value = 1): void {
-    for (let row = y; row < y + h; row++) this.#data.fill(value, row * this.width + x, row * this.width + x + w)
+    for (let row = y; row < y + h; row++)
+      this.#data.fill(value, row * this.width + x, row * this.width + x + w)
   }
 
   draw(ink: Ink, left: number, top: number, value = 1): void {
@@ -188,7 +190,8 @@ async function row(sheet: Sheet, item: Row): Promise<void> {
     const thin = Math.floor((width - 40) / bars.length)
     const top = sheet.grow(92)
     const left = Math.floor((width - bars.length * thin) / 2)
-    for (const [i, bar] of [...bars].entries()) if (bar === '1') sheet.fill(left + i * thin, top + 8, thin, 80)
+    for (const [i, bar] of [...bars].entries())
+      if (bar === '1') sheet.fill(left + i * thin, top + 8, thin, 80)
     const digits = await line(item.digits, PX[1], false)
     sheet.draw(digits, place(width, digits.width, 'center', false), sheet.grow(digits.height + GAP))
   }

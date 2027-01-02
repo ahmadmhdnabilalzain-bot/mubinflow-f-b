@@ -11,7 +11,13 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
-export { type PrintedLine, type PrintedTicket, ticketIdsOfLines, ticketsForPrint } from './application/kitchen.ts'
+export {
+  listStations,
+  type PrintedLine,
+  type PrintedTicket,
+  ticketIdsOfLines,
+  ticketsForPrint,
+} from './application/kitchen.ts'
 export { requestBill } from './application/orders.ts'
 export { orderView } from './application/view.ts'
 

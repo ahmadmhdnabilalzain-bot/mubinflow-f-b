@@ -27,7 +27,10 @@ const matches = (route: PrintRoute, about: About) =>
     : allows(route.tillIds, about.tillId))
 
 /** The printers something goes to, each with how many copies. */
-export function printersFor<P extends Routed>(printers: readonly P[], about: About): { printer: P; copies: number }[] {
+export function printersFor<P extends Routed>(
+  printers: readonly P[],
+  about: About,
+): { printer: P; copies: number }[] {
   return printers.flatMap((printer) => {
     const copies = Math.max(0, ...printer.routes.filter((r) => matches(r, about)).map((r) => r.copies))
     return copies ? [{ printer, copies }] : []
@@ -45,7 +48,8 @@ export function printerForTill<P extends Routed>(
 ): { printer: P; copies: number } | undefined {
   const found = printersFor(printers, { use, tillId })
   return (
-    found.find(({ printer }) => printer.routes.some((r) => r.use === use && tillId && r.tillIds.includes(tillId))) ??
-    found[0]
+    found.find(({ printer }) =>
+      printer.routes.some((r) => r.use === use && tillId && r.tillIds.includes(tillId)),
+    ) ?? found[0]
   )
 }

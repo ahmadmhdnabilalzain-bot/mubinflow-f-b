@@ -134,7 +134,12 @@ export const PaperReport = z.object({
   rows: z
     .array(
       z.discriminatedUnion('type', [
-        z.object({ type: z.literal('line'), en: z.string(), ar: z.string().nullish(), value: z.string().nullish() }),
+        z.object({
+          type: z.literal('line'),
+          en: z.string(),
+          ar: z.string().nullish(),
+          value: z.string().nullish(),
+        }),
         z.object({ type: z.literal('heading'), en: z.string(), ar: z.string().nullish() }),
         z.object({ type: z.literal('rule') }),
       ]),
@@ -200,6 +205,8 @@ export const BridgeHello = z.object({
 
 export const BridgeJob = z.object({
   id: Id,
+  /** Goes up when the server queues the same job again. */
+  attempt: z.int(),
   kind: JobKind,
   connection: Connection,
   address: z.string(),

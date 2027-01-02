@@ -13,7 +13,10 @@ export type Row =
   | { type: 'rule' }
   | { type: 'space' }
 
-export const text = (value: string, more: Omit<Extract<Row, { type: 'text' }>, 'type' | 'text'> = {}): Row => ({
+export const text = (
+  value: string,
+  more: Omit<Extract<Row, { type: 'text' }>, 'type' | 'text'> = {},
+): Row => ({
   type: 'text',
   text: value,
   ...more,

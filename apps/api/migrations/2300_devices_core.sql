@@ -51,7 +51,11 @@ create table devices.job (
   state text not null default 'waiting'
     check (state in ('waiting', 'sending', 'done', 'failed', 'unsure', 'cancelled')),
   error text,
+  -- A card terminal's answer.
+  outcome text check (outcome in ('approved', 'declined', 'cancelled')),
   grams integer,
+  -- Goes up each time the job is queued again, so a bridge can tell a new try from one it already made.
+  attempt integer not null default 1,
   slip text,
   -- Printers that already failed to print this, so that a spare is tried once.
   tried uuid[] not null default '{}',

@@ -6,9 +6,11 @@ import { center, pair, type Row, rule, space, text } from './paper.ts'
 const aed = (fils: number) =>
   (fils / 100).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const when = (iso: string) =>
-  new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dubai' }).format(
-    new Date(iso),
-  )
+  new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Dubai',
+  }).format(new Date(iso))
 const clock = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'Asia/Dubai' }).format(new Date(iso))
 const quantity = (thousandths: number) => String(thousandths / 1_000)
@@ -159,22 +161,36 @@ function dishRows(dish: TicketDish, words: Words, crossed: boolean): Row[] {
   const cancel = crossed ? `${words('paper.cancel').en} ` : ''
   return [
     text(`${cancel}${amount} ${dish.name}`, { size: 2, bold: true }),
-    ...(dish.nameAr ? [text(`${crossed ? `${words('paper.cancel').ar} ` : ''}${dish.nameAr}`, { size: 2 })] : []),
+    ...(dish.nameAr
+      ? [text(`${crossed ? `${words('paper.cancel').ar} ` : ''}${dish.nameAr}`, { size: 2 })]
+      : []),
     ...(dish.setName ? [text(`${both(words, 'paper.set')}: ${dish.setName}`)] : []),
     ...dish.options.map((o) =>
       text(`+ ${o.qty > 1 ? `${o.qty}× ` : ''}${join(o.name, o.nameAr)}`, { size: 2 }),
     ),
     ...dish.leaveOut.map((tag) => {
-      const en = words(`tag.${tag}`).en.replace(/^tag\./, '').replaceAll('_', ' ')
-      const ar = words(`tag.${tag}`).ar.replace(/^tag\./, '').replaceAll('_', ' ')
-      return text(join(`${words('paper.no').en} ${en}`, `${words('paper.no').ar} ${ar}`), { size: 2, bold: true })
+      const en = words(`tag.${tag}`)
+        .en.replace(/^tag\./, '')
+        .replaceAll('_', ' ')
+      const ar = words(`tag.${tag}`)
+        .ar.replace(/^tag\./, '')
+        .replaceAll('_', ' ')
+      return text(join(`${words('paper.no').en} ${en}`, `${words('paper.no').ar} ${ar}`), {
+        size: 2,
+        bold: true,
+      })
     }),
     ...(dish.note ? [text(`${both(words, 'paper.note')}: ${dish.note}`, { size: 2, bold: true })] : []),
     ...(dish.seat ? [text(`${both(words, 'paper.seat')} ${dish.seat}`)] : []),
   ]
 }
 
-export function ticketRows(head: TicketHead, dishes: readonly TicketDish[], type: TicketKind, words: Words): Row[] {
+export function ticketRows(
+  head: TicketHead,
+  dishes: readonly TicketDish[],
+  type: TicketKind,
+  words: Words,
+): Row[] {
   const banner = { new: 'paper.new_order', change: 'paper.change', cancelled: 'paper.cancelled' }[type.kind]
   const where = head.tableNames.length
     ? `${words('paper.table').en} ${head.tableNames.join(' + ')}`
@@ -184,7 +200,9 @@ export function ticketRows(head: TicketHead, dishes: readonly TicketDish[], type
     : both(words, 'paper.station_all')
   return [
     { type: 'banner', text: both(words, banner) },
-    ...(head.rush && type.kind === 'new' ? [{ type: 'banner' as const, text: both(words, 'paper.rush') }] : []),
+    ...(head.rush && type.kind === 'new'
+      ? [{ type: 'banner' as const, text: both(words, 'paper.rush') }]
+      : []),
     center(station, { bold: true }),
     center(where, { size: 3, bold: true }),
     pair(`${both(words, 'paper.order')} #${head.orderNumber}`, clock(head.at), { size: 2 }),

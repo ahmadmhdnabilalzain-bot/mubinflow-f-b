@@ -621,7 +621,9 @@ export interface DevicesJob {
   copy: Generated<boolean>
   state: Generated<'waiting' | 'sending' | 'done' | 'failed' | 'unsure' | 'cancelled'>
   error: string | null
+  outcome: 'approved' | 'declined' | 'cancelled' | null
   grams: number | null
+  attempt: Generated<number>
   slip: string | null
   tried: Generated<string[]>
   queuedAt: string

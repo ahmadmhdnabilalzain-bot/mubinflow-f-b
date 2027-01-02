@@ -1,0 +1,305 @@
+import type { Channel, EventPayload, LabelInput, PaperReport, PrintRoute } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+import { invalid, notFound } from '../../../platform/errors.ts'
+import {
+  listStations,
+  type PrintedLine,
+  type PrintedTicket,
+  ticketIdsOfLines,
+  ticketsForPrint,
+} from '../../ordering/index.ts'
+import { creditNoteReceipt, receiptDocument } from '../../tax/index.ts'
+import {
+  labelRows,
+  receiptRows,
+  reportRows,
+  type TicketKind,
+  testRows,
+  ticketRows,
+} from '../domain/documents.ts'
+import { printerForTill, printersFor } from '../domain/routing.ts'
+import { words } from '../infrastructure/words.ts'
+import { type PeripheralRow, rowsOfBranch } from './hardware.ts'
+import { type Doc, queue } from './jobs.ts'
+
+type Printer = PeripheralRow & { routes: PrintRoute[] }
+
+const printers = async (ctx: Ctx): Promise<Printer[]> =>
+  (await rowsOfBranch(ctx)).filter((p) => p.kind === 'printer') as Printer[]
+
+/**
+ * Kitchen printers, including those named on a station in the kitchen settings: a station's printer name or address
+ * stands for a route to it, and its backup printer for a spare.
+ */
+async function kitchenPrinters(ctx: Ctx): Promise<Printer[]> {
+  const list = await printers(ctx)
+  const stations = await listStations(ctx)
+  const named = (value: string | null) =>
+    value
+      ? list.find((p) => [p.name, p.address].some((v) => v.toLowerCase() === value.trim().toLowerCase()))
+      : undefined
+  return list.map((printer) => {
+    const routes = [...printer.routes]
+    let spareId = printer.spareId
+    for (const station of stations) {
+      if (named(station.printer)?.id !== printer.id) continue
+      routes.push({
+        use: 'kitchen',
+        stationIds: [station.id],
+        areas: [],
+        channels: [],
+        tillIds: [],
+        copies: 1,
+      })
+      spareId ??= named(station.backupPrinter)?.id ?? null
+    }
+    return { ...printer, routes, spareId }
+  })
+}
+
+const routedTo = (list: Printer[], ticket: PrintedTicket, line: PrintedLine) =>
+  printersFor(list, {
+    use: 'kitchen',
+    stationId: ticket.stationId,
+    area: line.area,
+    channel: ticket.channel as Channel,
+  })
+
+const headOf = (ticket: PrintedTicket, at: string) => ({ ...ticket, at })
+
+const ticketTitle = (ticket: PrintedTicket) =>
+  [`#${ticket.orderNumber}`, ticket.tableNames.join(' + ') || ticket.customerName, ticket.stationName]
+    .filter(Boolean)
+    .join(' · ')
+
+/** Kitchen paper for tickets that may be cooked now: one page for each printer, with the dishes that go to it. */
+export async function printFiredTickets(
+  ctx: Ctx,
+  payload: EventPayload<'ordering.tickets_fired'>,
+): Promise<void> {
+  const list = await kitchenPrinters(ctx)
+  if (list.length === 0) return
+  for (const ticketId of [...payload.ticketIds].sort()) await ctx.lock(`devices.ticket:${ticketId}`)
+  for (const ticket of await ticketsForPrint(ctx, payload.ticketIds)) {
+    const pages = new Map<Printer, { lines: PrintedLine[]; copies: number }>()
+    for (const line of ticket.lines.filter((l) => !l.cancelled)) {
+      for (const { printer, copies } of routedTo(list, ticket, line)) {
+        const page = pages.get(printer) ?? { lines: [], copies: 1 }
+        page.lines.push(line)
+        page.copies = Math.max(page.copies, copies)
+        pages.set(printer, page)
+      }
+    }
+    for (const [printer, { lines, copies }] of pages) {
+      const rows = ticketRows(
+        headOf(ticket, ticket.firedAt ?? ctx.now.toISOString()),
+        lines,
+        { kind: 'new' },
+        words,
+      )
+      for (let copy = 1; copy <= copies; copy++) {
+        await queue(ctx, {
+          peripheralId: printer.id,
+          kind: 'ticket',
+          title: ticketTitle(ticket),
+          sourceKey: `ticket:${ticket.id}:${printer.id}:${copy}`,
+          doc: { rows, cancelledSeen: ticket.lines.flatMap((l) => l.cancelledAt ?? []) },
+          refId: ticket.id,
+        })
+      }
+    }
+  }
+}
+
+/**
+ * Tells the printers that got a ticket what no longer has to be made. One slip covers everything cancelled from a ticket
+ * at the same moment, although each line is announced on its own. A ticket that never printed needs no slip.
+ */
+export async function printCancellation(
+  ctx: Ctx,
+  payload: EventPayload<'ordering.line_voided'>,
+): Promise<void> {
+  const ticketIds = await ticketIdsOfLines(ctx, [payload.line.lineId])
+  if (ticketIds.length === 0) return
+  for (const ticketId of ticketIds) await ctx.lock(`devices.ticket:${ticketId}`)
+  const list = await kitchenPrinters(ctx)
+  for (const ticket of await ticketsForPrint(ctx, ticketIds)) {
+    const moment = ticket.lines.find((l) => l.lineId === payload.line.lineId)?.cancelledAt
+    if (!moment) continue
+    const printed = await ctx.tx
+      .selectFrom('devices.job')
+      .select(['peripheralId', 'sourceKey', 'doc'])
+      .where('refId', '=', ticket.id)
+      .where('kind', '=', 'ticket')
+      .where('state', '<>', 'cancelled')
+      .execute()
+    // A ticket made after the cancellation never showed the dish.
+    const first = printed.filter(
+      (j) => j.sourceKey?.startsWith('ticket:') && !(j.doc as Doc).cancelledSeen?.includes(moment),
+    )
+    for (const peripheralId of new Set(first.map((j) => j.peripheralId))) {
+      const printer = list.find((p) => p.id === peripheralId)
+      if (!printer) continue
+      // A spare that took over a ticket has no route for it, so it gets the whole ticket's changes.
+      const mine = (line: PrintedLine) => {
+        const targets = routedTo(list, ticket, line).map((t) => t.printer.id)
+        return targets.includes(printer.id) || !targets.some((id) => first.some((j) => j.peripheralId === id))
+      }
+      const gone = ticket.lines.filter((l) => l.cancelledAt === moment && mine(l))
+      if (gone.length === 0) continue
+      const still = ticket.lines.filter((l) => !l.cancelled && mine(l))
+      const type: TicketKind = {
+        kind: still.length ? 'change' : 'cancelled',
+        still,
+        reason: payload.reason,
+        made: payload.made,
+      }
+      await queue(ctx, {
+        peripheralId: printer.id,
+        kind: 'ticket',
+        title: ticketTitle(ticket),
+        sourceKey: `cancel:${ticket.id}:${printer.id}:${moment}`,
+        doc: { rows: ticketRows(headOf(ticket, moment), gone, type, words) },
+        refId: ticket.id,
+      })
+    }
+  }
+}
+
+export interface ReceiptRequest {
+  invoiceId?: string | null
+  creditNoteId?: string | null
+  /** The till asking, so that its own printer is used. */
+  tillId?: string | null
+  /** Opens the drawer with this receipt, for cash. */
+  openDrawer?: boolean
+}
+
+const tillOf = (ctx: Ctx, tillId?: string | null) => tillId ?? ctx.actor.deviceId
+
+/** Puts an invoice or credit note on the receipt printer. No printer set up: the caller uses the browser's printing. */
+export async function printReceipt(ctx: Ctx, request: ReceiptRequest): Promise<{ jobIds: string[] }> {
+  const id = request.invoiceId ?? request.creditNoteId
+  if (!id) throw invalid('nothing_to_print', 'Say which invoice')
+  const document = request.invoiceId
+    ? await receiptDocument(ctx, request.invoiceId)
+    : await creditNoteReceipt(ctx, id)
+  const found = printerForTill(await printers(ctx), 'receipt', tillOf(ctx, request.tillId))
+  if (!found) return { jobIds: [] }
+  await ctx.lock(`devices.receipt:${id}`)
+  // Also a copy while the first print still waits, not only once it came out.
+  const earlier = await ctx.tx
+    .selectFrom('devices.job')
+    .select('id')
+    .where('refId', '=', id)
+    .where('kind', '=', 'receipt')
+    .where('state', '<>', 'cancelled')
+    .executeTakeFirst()
+  const copy = document.copy || earlier !== undefined
+  const rows = receiptRows(document, words)
+  const drawer = request.openDrawer === true && found.printer.drawer
+  const jobIds: string[] = []
+  for (let n = 0; n < found.copies; n++) {
+    jobIds.push(
+      await queue(ctx, {
+        peripheralId: found.printer.id,
+        kind: 'receipt',
+        title: document.number,
+        doc: { rows, openDrawer: drawer && n === 0 },
+        refId: id,
+        copy: copy || n > 0,
+      }),
+    )
+  }
+  if (drawer) await logDrawer(ctx, found.printer, 'sale', { invoice: document.number })
+  else if (request.openDrawer) await openDrawer(ctx, { reason: 'sale', tillId: request.tillId ?? null })
+  return { jobIds }
+}
+
+/** A report from another module, such as a shift report. The key makes a second call print nothing new. */
+export async function printReport(
+  ctx: Ctx,
+  input: { report: PaperReport; key?: string | null; tillId?: string | null },
+): Promise<{ jobIds: string[] }> {
+  const found =
+    printerForTill(await printers(ctx), 'report', tillOf(ctx, input.tillId)) ??
+    printerForTill(await printers(ctx), 'receipt', tillOf(ctx, input.tillId))
+  if (!found) return { jobIds: [] }
+  const id = await queue(ctx, {
+    peripheralId: found.printer.id,
+    kind: 'report',
+    title: input.report.title.en,
+    sourceKey: input.key ? `report:${input.key}` : null,
+    doc: { rows: reportRows(input.report, ctx.now.toISOString()) },
+  })
+  return { jobIds: [id] }
+}
+
+export async function printLabel(ctx: Ctx, input: LabelInput): Promise<{ jobIds: string[] }> {
+  const all = await printers(ctx)
+  const found = printerForTill(all, 'label', ctx.actor.deviceId)
+  if (!found) return { jobIds: [] }
+  const rows = labelRows(input, ctx.now.toISOString(), words)
+  const jobIds: string[] = []
+  for (let n = 0; n < input.copies; n++) {
+    jobIds.push(
+      await queue(ctx, { peripheralId: found.printer.id, kind: 'label', title: input.name, doc: { rows } }),
+    )
+  }
+  return { jobIds }
+}
+
+async function logDrawer(ctx: Ctx, printer: Printer, reason: string, details: Record<string, unknown> = {}) {
+  await ctx.audit('devices.drawer_opened', {
+    entity: 'peripheral',
+    entityId: printer.id,
+    details: { printer: printer.name, reason, ...details },
+  })
+}
+
+/**
+ * Opens the drawer of the till's receipt printer and writes it down. The caller has checked that the person may, and
+ * gives the reason. Returns no job when no drawer is connected.
+ */
+export async function openDrawer(
+  ctx: Ctx,
+  input: { reason: string; tillId?: string | null; key?: string | null; printerId?: string },
+): Promise<{ jobIds: string[] }> {
+  const withDrawer = (await printers(ctx)).filter((p) => p.drawer)
+  const printer = input.printerId
+    ? withDrawer.find((p) => p.id === input.printerId)
+    : (printerForTill(withDrawer, 'receipt', tillOf(ctx, input.tillId))?.printer ?? withDrawer[0])
+  if (!printer) {
+    if (input.printerId) throw invalid('no_drawer', 'No cash drawer is connected to this printer')
+    return { jobIds: [] }
+  }
+  const id = await queue(ctx, {
+    peripheralId: printer.id,
+    kind: 'drawer',
+    title: words('paper.drawer').en,
+    sourceKey: input.key ? `drawer:${input.key}` : null,
+  })
+  await logDrawer(ctx, printer, input.reason)
+  return { jobIds: [id] }
+}
+
+/** A test page for a printer; a question for a terminal or scale. */
+export async function testPeripheral(ctx: Ctx, id: string): Promise<{ jobIds: string[] }> {
+  const found = (await rowsOfBranch(ctx)).find((p) => p.id === id)
+  if (!found) throw notFound('Printer')
+  const kind = found.kind === 'printer' ? 'test' : found.kind === 'scale' ? 'weigh' : 'terminal_inquiry'
+  const doc: Doc | undefined =
+    kind === 'test' ? { rows: testRows(found.name, found.address, ctx.now.toISOString(), words) } : undefined
+  return {
+    jobIds: [await queue(ctx, { peripheralId: id, kind, title: found.name, ...(doc ? { doc } : {}) })],
+  }
+}
+
+/** Asks the till's scale what is on it. The answer is on the job. */
+export async function weigh(ctx: Ctx, tillId?: string | null): Promise<{ jobIds: string[] }> {
+  const till = tillOf(ctx, tillId)
+  const scales = (await rowsOfBranch(ctx)).filter((p) => p.kind === 'scale')
+  const scale = scales.find((s) => till && s.tillId === till) ?? scales.find((s) => s.tillId === null)
+  if (!scale) return { jobIds: [] }
+  return { jobIds: [await queue(ctx, { peripheralId: scale.id, kind: 'weigh', title: scale.name })] }
+}

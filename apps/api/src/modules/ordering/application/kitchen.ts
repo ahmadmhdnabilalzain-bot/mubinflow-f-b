@@ -566,6 +566,7 @@ export async function pickupBoard(ctx: Ctx): Promise<{ preparing: number[]; read
 export interface PrintedLine extends TicketLine {
   lineId: string
   area: PrepArea
+  cancelledAt: string | null
 }
 export type PrintedTicket = Omit<Ticket, 'lines'> & { lines: PrintedLine[] }
 
@@ -576,18 +577,22 @@ export async function ticketsForPrint(ctx: Ctx, ticketIds: readonly string[]): P
   const rows = await ctx.tx
     .selectFrom('ordering.ticketLine as t')
     .innerJoin('ordering.orderLine as l', 'l.id', 't.lineId')
-    .select(['t.id', 't.lineId', 't.name', 'l.prepArea', 'l.parts'])
+    .select(['t.id', 't.lineId', 't.name', 't.cancelledAt', 'l.prepArea', 'l.parts'])
     .where('t.ticketId', 'in', [...ticketIds])
     .execute()
   const byId = new Map(
     rows.map((r) => {
       const part = partsOf(r as unknown as LineRow).find((p) => p.name === r.name)
-      return [r.id, { lineId: r.lineId, area: (part?.prepArea ?? r.prepArea) as PrepArea }]
+      const area = (part?.prepArea ?? r.prepArea) as PrepArea
+      return [r.id, { lineId: r.lineId, area, cancelledAt: r.cancelledAt }]
     }),
   )
   return views.map((view) => ({
     ...view,
-    lines: view.lines.map((line) => ({ ...line, ...(byId.get(line.id) as { lineId: string; area: PrepArea }) })),
+    lines: view.lines.map((line) => ({
+      ...line,
+      ...(byId.get(line.id) as Pick<PrintedLine, 'lineId' | 'area' | 'cancelledAt'>),
+    })),
   }))
 }
 
