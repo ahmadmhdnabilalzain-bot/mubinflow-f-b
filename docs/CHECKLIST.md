@@ -39,14 +39,14 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.21 Reporting, alerts and AI | 11 | 11 | 0 | 0 | 0 |
 | 7.22 Segment packs | 8 | 6 | 2 | 0 | 0 |
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
-| 7.24 Platform, offline, self-hosting and security | 16 | 14 | 1 | 1 | 0 |
+| 7.24 Platform, offline, self-hosting and security | 16 | 14 | 2 | 0 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 8 | 1 | 0 | 0 |
-| **Total** | 298 | 253 | 43 | 2 | 0 |
+| **Total** | 298 | 253 | 44 | 1 | 0 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 106 | 16 | 0 | 0 |
-| Should | 148 | 125 | 22 | 1 | 0 |
+| Should | 148 | 125 | 23 | 0 | 0 |
 | Differentiator | 28 | 22 | 5 | 1 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
@@ -458,7 +458,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.24.9 | S | Remote access for owners without router ports | done | Venue opens the line, cloud passes requests; sync.test, e2e/sync | Only for cloud-linked venues |
 | 7.24.10 | S | Hybrid; switch cloud/local later | done | e2e/sync.spec (cloud to venue and "Move to the cloud"); apps/api/src/move.test (a venue without a cloud moves into one, with sales, books, files, invoice numbers); docs/INSTALL.md | Moving a venue without a cloud is two server commands and a file, done by whoever runs the servers, not a screen |
 | 7.24.11 | S | Public API, webhooks, sandbox, scoped keys | done | Settings, Integrations (web:pages/console/integrations); /api/v1 with scoped keys, sandbox and signed webhooks; test/security/public-api.test; integrations/two-servers.test; e2e/integrations | No outside receiver ever called; keys are made in the cloud only; which plan includes it is not decided |
-| 7.24.12 | S | UAE data hosting | missing | nothing hosted (docs/HANDOVER.md) | All |
+| 7.24.12 | S | UAE data hosting | partly | docs/HOSTING.md, deploy/hosting: setup, backups to object storage in the country, updates without a stop; tried on one machine with a stand-in store (deploy/box/ship.test.ts) | Nothing is hosted: the owner has not picked a host. Not tried on any cloud |
 | 7.24.13 | S | Status page, uptime target | done | web:pages/public/status; operator/promises.test "counts announced work apart from down time, and says the target"; upkeep.test | Measured by the server itself, not from outside. Notices are written by hand |
 | 7.24.14 | S | White-label and reseller console | partly | Reseller console: operator/resellers.test; what a reseller owes and its invoice: operator/promises.test "is its share of what it invoices..."; e2e/operator | The product a restaurant sees keeps its own name and logo |
 | 7.24.15 | S | Update windows outside service hours | done | deploy/box/timing.test and install.test (night only, never with an open shift); deploy/test.sh "takes a new version by itself, never with a shift open" | By itself is off by default, and needs somewhere to serve signed versions. Windows not run |
