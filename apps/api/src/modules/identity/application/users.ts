@@ -186,3 +186,17 @@ export async function saveRole(ctx: Ctx, id: string, input: z.output<typeof Role
   await ctx.audit('identity.role_saved', { entity: 'role', entityId: id, details: { ...input } })
   return row
 }
+
+/** The first owner of the company: the person to write to about the account. */
+export async function ownerOf(ctx: Ctx): Promise<{ name: string; email: string | null } | null> {
+  const owner = await ctx.tx
+    .selectFrom('identity.appUser as u')
+    .innerJoin('identity.userRole as r', 'r.userId', 'u.id')
+    .select(['u.name', 'u.email'])
+    .where('r.builtinRole', '=', 'owner')
+    .where('u.deletedAt', 'is', null)
+    .orderBy('u.createdAt')
+    .limit(1)
+    .executeTakeFirst()
+  return owner ?? null
+}

@@ -190,5 +190,7 @@ export async function createFirstOwner(
       .insertInto('operator.staff')
       .values({ id: newId(now.getTime()), name: input.name, email: input.email, role: 'owner', passwordHash })
       .execute()
+    // From here on the installation sells: new companies start on a trial.
+    await tx.updateTable('operator.business').set({ selling: true }).execute()
   })
 }

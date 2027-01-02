@@ -1,7 +1,12 @@
-import { operatorAuthApi, operatorStaffApi } from '@mubinflow/contracts'
+import { customersApi, operatorAuthApi, operatorStaffApi, subscriptionApi } from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
+import { getBranch } from '../../identity/index.ts'
+import { accountIn, asState } from '../application/account.ts'
+import { ensureSeller, saveSellerBusiness, sellerBusiness } from '../application/business.ts'
+import * as customers from '../application/customers.ts'
 import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
 import * as staff from '../application/staff.ts'
+import * as subscriptions from '../application/subscriptions.ts'
 import { forStaff, onlyInCloud } from './staff-route.ts'
 
 export function operatorRoutes(implement: Implement): void {
@@ -22,4 +27,38 @@ export function operatorRoutes(implement: Implement): void {
   console(operatorStaffApi.listStaff, (ctx) => staff.listStaff(ctx))
   console(operatorStaffApi.createStaff, (ctx, { body }) => staff.createStaff(ctx, body))
   console(operatorStaffApi.updateStaff, (ctx, { params, body }) => staff.updateStaff(ctx, params.id, body))
+
+  console(customersApi.listCustomers, (ctx) => customers.listCustomers(ctx))
+  console(customersApi.customer, (ctx, { params }) => customers.customer(ctx, params.id))
+  console(customersApi.createCustomer, async (ctx, { body }) => {
+    ctx.require('customers_create')
+    const { id } = await customers.createCustomer(ctx.services, body)
+    await ctx.log('customer_created', { companyId: id })
+    return { id }
+  })
+  console(customersApi.setCustomerPlan, (ctx, { params, body }) => customers.setPlan(ctx, params.id, body))
+  console(customersApi.setCustomerTrial, (ctx, { params, body }) =>
+    customers.setTrial(ctx, params.id, body.endsOn),
+  )
+  console(customersApi.suspendCustomer, (ctx, { params, body }) => customers.suspend(ctx, params.id, body))
+  console(customersApi.unsuspendCustomer, (ctx, { params }) => customers.unsuspend(ctx, params.id))
+  console(customersApi.operatorPlans, (ctx) => customers.listPlans(ctx))
+  console(customersApi.savePlanPrice, (ctx, { params, body }) =>
+    customers.savePlanPrice(ctx, params.code, body),
+  )
+  console(customersApi.sellerBusiness, (ctx) => sellerBusiness(ctx, ''))
+  console(customersApi.saveSellerBusiness, async (ctx, { body }) => {
+    ctx.require('business')
+    await ensureSeller(ctx.services, body)
+    return saveSellerBusiness(ctx, body)
+  })
+
+  implement(subscriptionApi.accountState, async (ctx) => {
+    const branch = await getBranch(ctx)
+    return asState(await accountIn(ctx.tx, ctx.now, branch.closingHour))
+  })
+  implement(subscriptionApi.subscription, (ctx) => subscriptions.viewSubscription(ctx))
+  implement(subscriptionApi.choosePlan, (ctx, { body }) => subscriptions.choosePlan(ctx, body))
+  implement(subscriptionApi.pauseSubscription, (ctx, { body }) => subscriptions.pause(ctx, body))
+  implement(subscriptionApi.resumeSubscription, (ctx) => subscriptions.resume(ctx))
 }

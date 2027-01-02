@@ -105,13 +105,24 @@ async function branchFor(services: Services, companyId: string, actor: Actor, re
   const branch = await withCompany(services.db, companyId, (tx) =>
     tx
       .selectFrom('identity.branch')
-      .select(['id', 'companyId', 'runMode', 'nodeId'])
+      .select(['id', 'companyId', 'runMode', 'nodeId', 'closingHour'])
       .where('id', '=', id)
       .where('deletedAt', 'is', null)
       .executeTakeFirst(),
   )
   if (!branch || !reachesBranch(actor, id)) throw notFound('Branch')
   return branch
+}
+
+async function gateBranch(services: Services, endpoint: AnyEndpoint, branchId: string) {
+  const branch = await withSystem(services.db, (tx) =>
+    tx
+      .selectFrom('identity.branch')
+      .select(['companyId', 'closingHour'])
+      .where('id', '=', branchId)
+      .executeTakeFirst(),
+  )
+  if (branch) await services.entitlement?.({ endpoint, ...branch })
 }
 
 const perAddress = ({ max, minutes }: { max: number; minutes: number }) => ({
@@ -174,6 +185,7 @@ export function createImplement(
         }
         const branch =
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
+        await services.entitlement?.({ endpoint, companyId, closingHour: branch?.closingHour ?? null })
         if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
         const input = parseInput(endpoint, request)
         const key = request.headers['idempotency-key']
@@ -248,6 +260,9 @@ export function createImplement(
           actor = session.actor
         }
         const input = parseInput(endpoint, request)
+        const { branchId } = (input.params ?? {}) as { branchId?: string }
+        // A page for the guests of one branch, such as online booking, follows that company's plan too.
+        if (branchId && services.entitlement) await gateBranch(services, endpoint, branchId)
         return send(endpoint, await handler({ services, now, request, reply }, input, actor))
       },
     })

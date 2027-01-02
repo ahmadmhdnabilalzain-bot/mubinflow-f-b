@@ -30,6 +30,16 @@ export type BranchGate = (work: {
   reply: FastifyReply
 }) => Promise<boolean>
 
+/**
+ * Refuses what the company's account does not include or may not do right now, before a request is carried out.
+ * Throws when refused. closingHour says when the company's business day turns: changes never apply mid service.
+ */
+export type EntitlementGate = (work: {
+  endpoint: Endpoint
+  companyId: string
+  closingHour: number | null
+}) => Promise<void>
+
 /** Long-lived parts of the server, shared by every request. */
 export interface Services {
   config: Config
@@ -44,6 +54,8 @@ export interface Services {
   handlersFor(event: EventName): string[]
   /** Set by the sync module. */
   gate: BranchGate | null
+  /** Set by the operator module. */
+  entitlement: EntitlementGate | null
   /**
    * The address printed on table cards and sent to guests. On a venue server that is the cloud, because guests cannot
    * open an address inside the venue from home. Set by the sync module.

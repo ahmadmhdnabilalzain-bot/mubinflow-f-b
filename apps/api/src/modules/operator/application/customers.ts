@@ -1,0 +1,203 @@
+import type {
+  ChoosePlanInput,
+  CustomerDetail,
+  CustomerSummary,
+  NewCustomer,
+  PlanPrice,
+} from '@mubinflow/contracts'
+import { conflict, notFound } from '../../../platform/errors.ts'
+import type { Services } from '../../../platform/services.ts'
+import { createCompany, getCompany, listBranches, ownerOf } from '../../identity/index.ts'
+import { lastSales } from '../../tax/index.ts'
+import { accountIn } from './account.ts'
+import { problems, servers } from './problems.ts'
+import type { StaffCtx } from './staff-context.ts'
+import * as subscriptions from './subscriptions.ts'
+
+const ok = { ok: true as const }
+
+async function look(staff: StaffCtx, company: { id: string; createdAt: string }) {
+  return staff.inCompany(company.id, async (ctx) => {
+    const about = await getCompany(ctx)
+    const branches = await listBranches(ctx)
+    const subscription = await subscriptions.findSubscription(ctx)
+    const account = await accountIn(ctx.tx, ctx.now, null)
+    const venues = await servers(ctx)
+    const sales = await lastSales(ctx)
+    const signIn = await ctx.tx
+      .selectFrom('platform.session')
+      .select((eb) => eb.fn.max('createdAt').as('at'))
+      .where('companyId', '=', company.id)
+      .where('kind', '=', 'user')
+      .executeTakeFirst()
+    const owed = await ctx.tx
+      .selectFrom('operator.charge')
+      .select((eb) => eb.fn.sum<string | null>('totalFils').as('total'))
+      .where('paidOn', 'is', null)
+      .where('cancelledAt', 'is', null)
+      .executeTakeFirst()
+    const names = new Map(branches.map((b) => [b.id, b.name]))
+    const summary: CustomerSummary = {
+      id: company.id,
+      name: about.name,
+      createdAt: company.createdAt,
+      status: (subscription?.status ?? 'none') as CustomerSummary['status'],
+      plan: (subscription?.plan ?? null) as CustomerSummary['plan'],
+      level: account?.level ?? 'full',
+      reason: account?.reason ?? 'ok',
+      branches: branches.filter((b) => b.status !== 'closed').length,
+      lastActiveAt:
+        [signIn?.at ?? null, ...sales.map((s) => s.at)]
+          .filter((at): at is string => at !== null)
+          .sort()
+          .at(-1) ?? null,
+      owedFils: Number(owed?.total ?? 0),
+      problems: await problems(ctx, venues, names, account),
+    }
+    return { summary, about, branches, venues, sales }
+  })
+}
+
+/** Companies of customers. The seller's own business is not one of them. */
+async function companies(staff: StaffCtx, id?: string) {
+  const seller = await staff.tx
+    .selectFrom('operator.business')
+    .select('sellerCompanyId')
+    .executeTakeFirstOrThrow()
+  let query = staff.tx.selectFrom('identity.company').select(['id', 'createdAt']).orderBy('createdAt')
+  if (seller.sellerCompanyId) query = query.where('id', '<>', seller.sellerCompanyId)
+  if (id) query = query.where('id', '=', id)
+  return query.execute()
+}
+
+export async function listCustomers(staff: StaffCtx): Promise<CustomerSummary[]> {
+  staff.require('customers_view')
+  const found: CustomerSummary[] = []
+  for (const company of await companies(staff)) found.push((await look(staff, company)).summary)
+  // Those that need somebody come first, then by name.
+  const weight = (c: CustomerSummary) => c.problems.length
+  return found.sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name))
+}
+
+export async function customer(staff: StaffCtx, id: string): Promise<CustomerDetail> {
+  staff.require('customers_view')
+  const [company] = await companies(staff, id)
+  if (!company) throw notFound('Customer')
+  const { summary, about, branches, venues, sales } = await look(staff, company)
+  const more = await staff.inCompany(id, async (ctx) => ({
+    owner: await ownerOf(ctx),
+    subscription: await subscriptions.viewSubscription(ctx),
+  }))
+  const history = await staff.tx
+    .selectFrom('operator.log')
+    .select(['at', 'staffName', 'action'])
+    .where('aboutCompanyId', '=', id)
+    .orderBy('at', 'desc')
+    .limit(50)
+    .execute()
+  return {
+    ...summary,
+    legalName: about.legalName,
+    trn: about.trn,
+    ownerName: more.owner?.name ?? null,
+    ownerEmail: more.owner?.email ?? null,
+    venues: branches.map((b) => {
+      const server = venues.find((v) => v.branchId === b.id)
+      return {
+        id: b.id,
+        name: b.name,
+        emirate: b.emirate,
+        status: b.status,
+        lastSaleAt: sales.find((s) => s.branchId === b.id)?.at ?? null,
+        server: server
+          ? {
+              name: server.name,
+              version: server.version,
+              state: server.state,
+              lastSeenAt: server.lastSeenAt,
+              waitingChanges: server.waitingChanges,
+              lastError: server.lastError,
+              lastBackupAt: server.lastBackupAt,
+              lastBackupOk: server.lastBackupOk,
+            }
+          : null,
+      }
+    }),
+    subscription: more.subscription,
+    charges: more.subscription.charges,
+    history,
+  }
+}
+
+/** Signs a customer up on their behalf. The owner signs in with the password given here and should change it. */
+export async function createCustomer(
+  services: Services,
+  input: NewCustomer,
+): Promise<{ id: string; branchId: string }> {
+  const { companyId, branchId } = await createCompany(services, {
+    companyName: input.companyName,
+    ownerName: input.ownerName,
+    email: input.email,
+    password: input.password,
+    language: input.language,
+    branch: {
+      name: input.branchName,
+      emirate: input.emirate,
+      zone: 'mainland',
+      venueTypes: [input.venueType],
+      insideHotel: false,
+      alcoholLicensed: false,
+      shishaLicensed: false,
+      closingHour: 5,
+      status: 'active',
+    },
+  })
+  return { id: companyId, branchId }
+}
+
+/** Runs one change of a customer's subscription and notes who did it. */
+async function change(
+  staff: StaffCtx,
+  id: string,
+  action: string,
+  details: Record<string, unknown>,
+  work: Parameters<StaffCtx['inCompany']>[1],
+) {
+  staff.require('subscriptions')
+  const [company] = await companies(staff, id)
+  if (!company) throw notFound('Customer')
+  await staff.inCompany(id, work)
+  await staff.log(action, { companyId: id, details })
+  return ok
+}
+
+export const setPlan = (staff: StaffCtx, id: string, input: ChoosePlanInput) =>
+  change(staff, id, 'plan_set', { ...input }, (ctx) => subscriptions.choosePlan(ctx, input))
+export const setTrial = (staff: StaffCtx, id: string, endsOn: string) =>
+  change(staff, id, 'trial_set', { endsOn }, (ctx) => subscriptions.setTrial(ctx, endsOn))
+export const suspend = (staff: StaffCtx, id: string, input: { from: string; reason: string }) =>
+  change(staff, id, 'suspension_announced', { ...input }, (ctx) => subscriptions.suspend(ctx, input))
+export const unsuspend = (staff: StaffCtx, id: string) =>
+  change(staff, id, 'suspension_lifted', {}, (ctx) => subscriptions.unsuspend(ctx))
+
+export async function listPlans(staff: StaffCtx): Promise<PlanPrice[]> {
+  staff.require('customers_view')
+  return subscriptions.planPrices({ tx: staff.tx })
+}
+
+export async function savePlanPrice(
+  staff: StaffCtx,
+  code: string,
+  input: { monthlyFils: number; yearlyFils: number },
+) {
+  staff.require('plans')
+  const saved = await staff.tx
+    .updateTable('operator.plan')
+    .set(input)
+    .where('code', '=', code)
+    .returning('code')
+    .executeTakeFirst()
+  if (!saved) throw conflict('unknown_plan', 'This plan does not exist')
+  await staff.log('price_changed', { details: { code, ...input } })
+  return ok
+}

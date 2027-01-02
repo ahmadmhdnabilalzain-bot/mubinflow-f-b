@@ -1558,6 +1558,55 @@ export interface LedgerSettlement {
   rowNode: string | null
 }
 
+export interface OperatorBackupReport {
+  id: string
+  companyId: string
+  branchId: string
+  at: string
+  ok: boolean
+  detail: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorBusiness {
+  singleton: Generated<boolean>
+  sellerCompanyId: string | null
+  sellerBranchId: string | null
+  selling: Generated<boolean>
+  trialDays: Generated<number>
+  pausePercent: Generated<number>
+  supportPhone: string | null
+  supportEmail: string | null
+  supportHours: string | null
+}
+
+export interface OperatorCharge {
+  id: string
+  companyId: string
+  periodStart: string
+  periodEnd: string
+  issuedOn: string
+  dueOn: string
+  netFils: number
+  vatFils: number
+  totalFils: number
+  invoiceId: string
+  invoiceNumber: string
+  paidOn: string | null
+  paidMethod: string | null
+  paidReference: string | null
+  cancelledAt: string | null
+  cancelReason: string | null
+  creditNoteNumber: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface OperatorLog {
   id: string
   at: string
@@ -1566,6 +1615,25 @@ export interface OperatorLog {
   action: string
   aboutCompanyId: string | null
   details: DefaultedJson
+}
+
+export interface OperatorPause {
+  id: string
+  companyId: string
+  fromDate: string
+  untilDate: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface OperatorPlan {
+  code: string
+  kind: 'plan' | 'addon'
+  monthlyFils: number
+  yearlyFils: number
+  sort: number
 }
 
 export interface OperatorStaff {
@@ -1578,6 +1646,26 @@ export interface OperatorStaff {
   createdAt: Generated<string>
   role: Generated<'owner' | 'sales' | 'support'>
   totpLastStep: number | null
+}
+
+export interface OperatorSubscription {
+  id: string
+  companyId: string
+  status: 'trial' | 'active'
+  plan: string | null
+  addons: Generated<string[]>
+  period: Generated<'month' | 'year'>
+  price: DefaultedJson
+  trialEndsOn: string | null
+  billedThrough: string | null
+  suspendFrom: string | null
+  suspendReason: string | null
+  pausedFrom: string | null
+  pausedUntil: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface OrderingCheckItem {
@@ -3661,8 +3749,14 @@ export interface DB {
   'ledger.periodLock': LedgerPeriodLock
   'ledger.recurring': LedgerRecurring
   'ledger.settlement': LedgerSettlement
+  'operator.backupReport': OperatorBackupReport
+  'operator.business': OperatorBusiness
+  'operator.charge': OperatorCharge
   'operator.log': OperatorLog
+  'operator.pause': OperatorPause
+  'operator.plan': OperatorPlan
   'operator.staff': OperatorStaff
+  'operator.subscription': OperatorSubscription
   'ordering.checkItem': OrderingCheckItem
   'ordering.checkPayment': OrderingCheckPayment
   'ordering.discount': OrderingDiscount

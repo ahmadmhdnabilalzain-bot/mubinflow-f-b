@@ -40,7 +40,11 @@ export function featuresOf(plan: PlanCode, addons: readonly AddonCode[]): PlanFe
 
 /** The first matching start of a path decides. Longer ones stand first. */
 const API_PATHS: [string, PlanFeature][] = [
-  ['/people/payroll', 'payroll'],
+  ['/people/payrolls', 'payroll'],
+  ['/people/payslips', 'payroll'],
+  ['/people/payroll-settings', 'payroll'],
+  ['/people/advances', 'payroll'],
+  ['/people/adjustments', 'payroll'],
   ['/people', 'staff'],
   ['/stock', 'stock'],
   ['/purchasing', 'stock'],
