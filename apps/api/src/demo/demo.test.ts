@@ -32,7 +32,8 @@ const seed = () =>
 beforeAll(async () => {
   t = await createTestApp()
   await seed()
-}, 240_000)
+  // Weeks of a restaurant, played through the product: about 100 seconds alone, far more on a busy machine.
+}, 600_000)
 afterAll(async () => {
   await t.close()
   rmSync(dataDir, { recursive: true, force: true })

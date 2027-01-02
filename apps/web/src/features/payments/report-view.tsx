@@ -1,4 +1,4 @@
-import type { DayReport, MoneyReport } from '@mubinflow/contracts'
+import { type DayReport, type MoneyReport, PAID_BEFORE } from '@mubinflow/contracts'
 import { useSession } from '@/entities/session'
 import { CameraButton } from '@/features/cameras/camera-button'
 import { useT } from '@/shared/i18n'
@@ -48,7 +48,10 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
   const t = useT('payments')
   const format = useFormat()
   const { cash } = report
-  const inHand = report.taken.filter((line) => line.method !== 'house_account')
+  const inHand = report.taken.filter(
+    (line) => line.method !== 'house_account' && !PAID_BEFORE.includes(line.method),
+  )
+  const paidBefore = report.taken.filter((line) => PAID_BEFORE.includes(line.method))
   const onAccount = report.taken.filter((line) => line.method === 'house_account')
   const lines = (list: MoneyReport['taken']) =>
     list.map((line) => (
@@ -65,6 +68,8 @@ export function ReportView({ report }: { report: MoneyReport | DayReport }) {
         {lines(inHand)}
         {inHand.length === 0 && <div className="text-ink-soft">{t('report.nothing')}</div>}
       </Part>
+      {/* Counted when it was taken: shown so the bills add up, and no money of today twice. */}
+      {paidBefore.length > 0 && <Part title={t('report.paid_before')}>{lines(paidBefore)}</Part>}
       {/* A bill put on an account, as after a walk-out, is owed: no money came in. */}
       {onAccount.length > 0 && <Part title={t('report.on_account')}>{lines(onAccount)}</Part>}
       {report.givenBack.length > 0 && <Part title={t('report.given_back')}>{lines(report.givenBack)}</Part>}

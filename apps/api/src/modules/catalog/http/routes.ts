@@ -22,6 +22,7 @@ import { agreeGone, setNeverFollow, stockFollow } from '../application/stock-fol
 import * as translated from '../application/translations.ts'
 import { saveUpsell, upsells } from '../application/upsells.ts'
 import * as versions from '../application/versions.ts'
+import { confirmDishes, waitingDishes } from '../application/waiting.ts'
 
 export function catalogRoutes(implement: Implement): void {
   implement(api.branchFreedoms, (ctx) => freedoms(ctx))
@@ -117,6 +118,8 @@ export function catalogRoutes(implement: Implement): void {
   implement(api.getSettings, (ctx) => getSettings(ctx))
   implement(api.saveSettings, (ctx, { body }) => saveSettings(ctx, body))
 
+  implement(api.waitingDishes, (ctx) => waitingDishes(ctx))
+  implement(api.confirmDishes, (ctx, { body }) => confirmDishes(ctx, body.ids))
   implement(api.importItems, (ctx, { body }) => importItems(ctx, body))
   implement(api.readMenu, (ctx, { body }) => readMenu(ctx, body.fileId))
   implement(api.menuReading, (ctx, { params }) => menuReading(ctx, params.id))

@@ -64,6 +64,7 @@ const WITHOUT_CONTRACT = [
   'GET /api/guest/app/:branchId/icon-:size.png', // public, as the shop page itself
   'POST /api/reservations/channel/:channelId/:operation', // signed by the booking site
   'GET /api/library/pictures/:key', // drawings that are the same for everybody
+  'GET /api/public/dealroom/:token/documents/:id', // a link of the sale folder that has not ended, and only its own files
   'GET /api/operator/export', // signed in with its permission, never for support
   'POST /api/purchasing/public/portal/:token/file', // the secret in the supplier's link
 ]
@@ -258,7 +259,8 @@ describe('every address', () => {
         return null
       }),
     ).toEqual([])
-  })
+    // Every address with an id of every table: the work grows with both.
+  }, 120_000)
 })
 
 describe('every table', () => {
@@ -328,8 +330,14 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /guests/:id/marketing',
     'PUT /guests/:id/status',
     'POST /guests/slipping/:id',
+    // A guest belongs to the company, and so does why they stopped coming.
+    'POST /guests/slipping/:id/ask',
+    'POST /guests/slipping/:id/why',
     // A guest belongs to the company, and so does the limit on calling them.
     'POST /guests/:id/calls',
+    'PUT /guests/:id/children/:childId',
+    'DELETE /guests/:id/children/:childId',
+    'POST /guests/:id/children/withdraw',
     'POST /guests/calls/:id/outcome',
     'POST /guests/credit',
     'POST /guests/credit/check',
@@ -371,6 +379,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /people/announcements/:id',
     'POST /people/announcements/:id/withdraw',
     'POST /people/training',
+    'PUT /compliance/items/:id/renewal-cost',
     'PUT /people/staff/:id',
     'POST /people/staff/:id/sensitive',
     'POST /people/staff/:id/pay',

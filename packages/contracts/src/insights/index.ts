@@ -255,6 +255,220 @@ export const BestSeller = z.object({
 })
 export type BestSeller = z.infer<typeof BestSeller>
 
+export const CHANGE_NOTE_KINDS = ['menu', 'hours', 'staff', 'other'] as const
+
+export const ChangeNoteInput = z.object({
+  kind: z.enum(CHANGE_NOTE_KINDS),
+  title: z.string().trim().min(2).max(120),
+  /** The first day things were different. */
+  day: IsoDate,
+  /** Null: every branch. */
+  branchId: Id.nullable(),
+})
+export type ChangeNoteInput = z.infer<typeof ChangeNoteInput>
+
+export const Verdict = z.enum(['up', 'down', 'same', 'unclear'])
+export const UnclearBecause = z.enum(['few_days', 'noisy', 'nothing_before', 'few_sales'])
+
+/** One change to the business and what the figures did after it. */
+export const ChangeReview = z.object({
+  id: z.string(),
+  day: IsoDate,
+  kind: z.enum(['price', 'prices', 'joined', 'left', ...CHANGE_NOTE_KINDS]),
+  /** The dish, the person or what was noted. */
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  branchId: Id.nullable(),
+  fromFils: z.int().nullable(),
+  toFils: z.int().nullable(),
+  /** How many dishes, for many prices changed at once. */
+  count: z.int(),
+  /** Set for a change noted by hand, which can be taken off the list. */
+  noteId: Id.nullable(),
+  /** The day it can be judged: 30 days after. */
+  judgedOn: IsoDate,
+  /** Null until then. */
+  result: z
+    .object({
+      /** What was compared, per trading day. */
+      measure: z.enum(['dish_money', 'dish_sales', 'sales']),
+      verdict: Verdict,
+      because: UnclearBecause.nullable(),
+      beforePerDayFils: z.int(),
+      afterPerDayFils: z.int(),
+      changeBp: z.int().nullable(),
+      /** Portions a day, in thousandths, for a dish. */
+      beforeQty: z.int().nullable(),
+      afterQty: z.int().nullable(),
+      /** What was taken out of the change: how the other branches, or the other dishes, moved meanwhile. */
+      against: z.enum(['other_branches', 'other_dishes', 'nothing']),
+      againstBp: z.int(),
+      /** Other changes in the same weeks, which may share the credit or the blame. */
+      others: z.int(),
+    })
+    .nullable(),
+})
+export type ChangeReview = z.infer<typeof ChangeReview>
+
+export const PriceTrialInput = z.object({
+  itemId: Id,
+  branchId: Id,
+  /** The price to try, with VAT, as on the menu. */
+  priceFils: z.int().min(1).max(100_000_000),
+})
+export type PriceTrialInput = z.infer<typeof PriceTrialInput>
+
+const TrialSide = z.object({
+  /** Trading days counted. */
+  days: z.int(),
+  /** Portions of the dish, in thousandths. */
+  qty: z.int(),
+  /** Bills and guests of the branch in those days. */
+  bills: z.int(),
+  guests: z.int(),
+  /** Portions in every hundred bills, in thousandths: did people stop ordering it? */
+  qtyPer100Bills: z.int(),
+  /** The dish's money a trading day: after ingredients when their cost is known, else its sales before VAT. */
+  perDayFils: z.int(),
+})
+
+export const PriceTrial = z.object({
+  id: Id,
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  branchId: Id,
+  oldFils: z.int(),
+  newFils: z.int(),
+  startsOn: IsoDate,
+  endsOn: IsoDate,
+  state: z.enum(['waiting', 'running', 'ended', 'stopped', 'kept']),
+  /** The four weeks before, and the days of the trial so far. */
+  before: TrialSide,
+  during: TrialSide,
+  /** Whether the money is after ingredients, or only sales. */
+  afterCost: z.boolean(),
+  /** The answer, once the two weeks are over. */
+  answer: z
+    .object({
+      verdict: Verdict,
+      because: UnclearBecause.nullable(),
+      changeBp: z.int().nullable(),
+      against: z.enum(['other_branches', 'other_dishes']),
+      againstBp: z.int(),
+    })
+    .nullable(),
+})
+export type PriceTrial = z.infer<typeof PriceTrial>
+
+export const SeatsAnswer = z.object({
+  from: IsoDate,
+  to: IsoDate,
+  /** Trading days of the branch in the period. */
+  days: z.int(),
+  seats: z.int(),
+  tables: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      areaId: Id,
+      seats: z.int(),
+      bills: z.int(),
+      guests: z.int(),
+      netFils: z.int(),
+      perSeatDayFils: z.int(),
+      /** Earns under half of what a usual table here does a seat, over enough days to say. */
+      weak: z.boolean(),
+    }),
+  ),
+  areas: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      seats: z.int(),
+      netFils: z.int(),
+      perSeatDayFils: z.int(),
+    }),
+  ),
+  /** What a seat brought in one hour of one day of the week (1 Monday to 7), by when the bill was paid. */
+  slots: z.array(z.object({ weekday: z.int(), hour: z.int(), perSeatFils: z.int() })),
+  /** Sales of all bills on tables, which the tables add up to, and of bills whose table is gone. */
+  onTablesFils: z.int(),
+  unknownTableFils: z.int(),
+})
+export type SeatsAnswer = z.infer<typeof SeatsAnswer>
+
+export const TOWN_KINDS = ['match', 'concert', 'school_holiday', 'long_weekend', 'other'] as const
+export type TownKind = (typeof TOWN_KINDS)[number]
+
+export const TownEventInput = z.object({
+  kind: z.enum(TOWN_KINDS),
+  title: z.string().trim().min(2).max(80),
+  from: IsoDate,
+  to: IsoDate,
+  /** Null: every branch. */
+  branchId: Id.nullable(),
+})
+export type TownEventInput = z.infer<typeof TownEventInput>
+
+/** Rows of a sheet as they are written: the server reads the dates and says which row is wrong. */
+export const TownImport = z.object({
+  rows: z
+    .array(
+      z.object({
+        title: z.string().max(200),
+        from: z.string().max(40),
+        to: z.string().max(40).optional(),
+        kind: z.string().max(60).optional(),
+      }),
+    )
+    .min(1)
+    .max(500),
+})
+export type TownImport = z.infer<typeof TownImport>
+
+export const TownEvent = TownEventInput.extend({
+  id: Id,
+  /** What it did before (coming events) or what it did (past ones), against an ordinary day. */
+  effect: z.object({ liftBp: z.int(), days: z.int(), from: z.enum(['same', 'kind']) }).nullable(),
+})
+export type TownEvent = z.infer<typeof TownEvent>
+
+export const NeighbourPriceInput = z.object({
+  branchId: Id,
+  itemId: Id,
+  /** The place, as people there call it. */
+  place: z.string().trim().min(2).max(60),
+  /** As on their menu, with VAT. */
+  priceFils: z.int().min(1).max(100_000_000),
+  seenOn: IsoDate,
+})
+export type NeighbourPriceInput = z.infer<typeof NeighbourPriceInput>
+
+export const NeighbourDish = z.object({
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** What a guest pays here, with VAT. Null when the dish is not on sale here now. */
+  oursFils: z.int().nullable(),
+  /** The middle price of the neighbours, the newest of each place. */
+  middleFils: z.int(),
+  /** Ours over the middle, in basis points: above zero, we are dearer. */
+  overBp: z.int().nullable(),
+  places: z.array(
+    z.object({
+      id: Id,
+      place: z.string(),
+      priceFils: z.int(),
+      seenOn: IsoDate,
+      /** Noted more than half a year ago. */
+      old: z.boolean(),
+    }),
+  ),
+})
+export type NeighbourDish = z.infer<typeof NeighbourDish>
+
 export const TODAY_KINDS = [
   'raise_price',
   'take_off',
@@ -392,6 +606,8 @@ export const SalesForecast = z.object({
       bookedValueFils: z.int().nullable(),
       /** What catering clients agreed to pay for their events that day. */
       eventsFils: z.int(),
+      /** What is on in town that day, and what it did before. The figures above already include it. */
+      town: z.object({ titles: z.array(z.string()), liftBp: z.int().nullable() }),
     }),
   ),
   /** One guest's usual spend without VAT, over the last four weeks. */
@@ -486,6 +702,7 @@ export const DemandForecast = z.object({
   bookingBp: z.int(),
   /** Null until last year is known. */
   seasonBp: z.int().nullable(),
+  town: z.object({ titles: z.array(z.string()), liftBp: z.int().nullable() }),
   dishes: z.array(DemandDish),
   /** How far off the same method was over the last days that traded. */
   miss: z.object({ days: z.int(), bp: z.int().nullable() }),
@@ -985,6 +1202,133 @@ export const insightsApi = {
     params: IdParams,
     response: WhyBill,
   }),
+  changes: endpoint({
+    method: 'GET',
+    path: '/insights/changes',
+    summary: 'Changes of the last half year and what the figures did after each',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: z.array(ChangeReview),
+  }),
+  noteChange: endpoint({
+    method: 'PUT',
+    path: '/insights/changes/:id',
+    summary: 'Write down a change the system cannot see, such as new opening hours',
+    access: 'insights.plan',
+    params: IdParams,
+    body: ChangeNoteInput,
+    response: Ok,
+  }),
+  removeChange: endpoint({
+    method: 'DELETE',
+    path: '/insights/changes/:id',
+    summary: 'Take a noted change off the list',
+    access: 'insights.plan',
+    params: IdParams,
+    response: Ok,
+  }),
+  priceTrials: endpoint({
+    method: 'GET',
+    path: '/insights/price-trials',
+    summary: 'Prices being tried or tried, and what came of them',
+    access: 'insights.view',
+    response: z.array(PriceTrial),
+  }),
+  startPriceTrial: endpoint({
+    method: 'PUT',
+    path: '/insights/price-trials/:id',
+    summary: 'Try another price for one dish in one branch for two weeks, from tomorrow',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    params: IdParams,
+    body: PriceTrialInput,
+    response: Ok,
+  }),
+  stopPriceTrial: endpoint({
+    method: 'POST',
+    path: '/insights/price-trials/:id/stop',
+    summary: 'End a price trial now: the old price returns',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
+  keepPriceTrial: endpoint({
+    method: 'POST',
+    path: '/insights/price-trials/:id/keep',
+    summary: 'Keep the tried price in that branch',
+    access: 'catalog.manage_prices',
+    wholeCompany: true,
+    params: IdParams,
+    response: Ok,
+  }),
+  seats: endpoint({
+    method: 'GET',
+    path: '/insights/seats',
+    summary: 'What a seat earns, by table, area, day and hour',
+    access: 'insights.view',
+    query: z.object({ from: IsoDate, to: IsoDate, branchId: Id }),
+    response: SeatsAnswer,
+  }),
+  townEvents: endpoint({
+    method: 'GET',
+    path: '/insights/town',
+    summary: 'What is on in town, with what it did before',
+    access: 'insights.view',
+    query: BranchQuery,
+    response: z.array(TownEvent),
+  }),
+  saveTownEvent: endpoint({
+    method: 'PUT',
+    path: '/insights/town/:id',
+    summary: 'Write down something that is on in town',
+    access: 'insights.plan',
+    params: IdParams,
+    body: TownEventInput,
+    response: Ok,
+  }),
+  removeTownEvent: endpoint({
+    method: 'DELETE',
+    path: '/insights/town/:id',
+    summary: 'Take an event off the list',
+    access: 'insights.plan',
+    params: IdParams,
+    response: Ok,
+  }),
+  importTownEvents: endpoint({
+    method: 'POST',
+    path: '/insights/town/import',
+    summary: 'Bring in a list of events from a sheet',
+    access: 'insights.plan',
+    wholeCompany: true,
+    body: TownImport,
+    response: z.object({ saved: z.int() }),
+  }),
+  neighbourPrices: endpoint({
+    method: 'GET',
+    path: '/insights/neighbours',
+    summary: 'Neighbours’ prices beside ours, for one branch',
+    access: 'insights.view',
+    query: z.object({ branchId: Id }),
+    response: z.array(NeighbourDish),
+  }),
+  noteNeighbourPrice: endpoint({
+    method: 'PUT',
+    path: '/insights/neighbours/:id',
+    summary: 'Write down what a neighbour asks',
+    access: 'insights.plan',
+    params: IdParams,
+    body: NeighbourPriceInput,
+    response: Ok,
+  }),
+  removeNeighbourPrice: endpoint({
+    method: 'DELETE',
+    path: '/insights/neighbours/:id',
+    summary: 'Take a noted price off',
+    access: 'insights.plan',
+    params: IdParams,
+    response: Ok,
+  }),
   forecast: endpoint({
     method: 'GET',
     path: '/insights/forecast',
@@ -1174,5 +1518,53 @@ export const insightsApi = {
     wholeCompany: true,
     body: z.object({ from: IsoDate, to: IsoDate }),
     response: z.object({ documents: z.int() }),
+  }),
+}
+
+// ----- How we compare with similar venues -----
+
+export const ComparedMetric = z.enum(['avg_bill', 'food_cost', 'discounts', 'cancelled'])
+export const ComparisonRow = z.object({
+  metric: ComparedMetric,
+  /** This company's own figure. Fils for the average bill, basis points otherwise. */
+  yours: z.number().nullable(),
+  /** The others: a quarter lie under low, half under middle, three quarters under high. Null: too few to say. */
+  others: z.object({ low: z.number(), middle: z.number(), high: z.number() }).nullable(),
+})
+export const ComparisonGroup = z.object({
+  venueType: z.string(),
+  /** Null: venues of this kind in all emirates. */
+  emirate: z.string().nullable(),
+  rows: z.array(ComparisonRow),
+})
+export const Comparison = z.object({
+  agreed: z.boolean(),
+  /** The finished month compared, when there is one. */
+  month: z.string().nullable(),
+  /** How many other companies' venues it takes before anything is shown. */
+  leastOthers: z.number(),
+  groups: z.array(ComparisonGroup),
+})
+export type Comparison = z.infer<typeof Comparison>
+
+export const comparisonApi = {
+  comparison: endpoint({
+    method: 'GET',
+    path: '/insights/comparison',
+    summary: 'How we compare with similar venues, only from ten others up and for companies that agreed',
+    access: 'insights.view',
+    only: 'cloud',
+    wholeCompany: true,
+    response: Comparison,
+  }),
+  agree: endpoint({
+    method: 'PUT',
+    path: '/insights/comparison/consent',
+    summary: 'Take part in the comparison, or stop',
+    access: 'identity.manage_company',
+    only: 'cloud',
+    wholeCompany: true,
+    body: z.object({ agreed: z.boolean() }),
+    response: Ok,
   }),
 }

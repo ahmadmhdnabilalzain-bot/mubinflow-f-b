@@ -50,6 +50,7 @@ export function ReservationDialog({
   const [tableIds, setTableIds] = useState(r.tableIds)
   const tables = useApi(floorApi.listTables)
   const act = useAction(reservationsApi.setStatus, { refreshes })
+  const answer = useAction(reservationsApi.confirmRequest, { refreshes, onDone: onClose })
   const names = r.tableIds.map((id) => tables.data?.find((x) => x.id === id)?.name ?? '').join(', ')
   const [message, setMessage] = useState('')
   const picked = [...tableIds].sort().join() !== [...r.tableIds].sort().join()
@@ -135,6 +136,30 @@ export function ReservationDialog({
             })}
           </p>
         )}
+        {r.confirmBy && (
+          <div className="grid gap-2 rounded-card border-2 border-warn p-3" data-testid="to-confirm">
+            <p className="font-semibold">{t('request.answer_by', { time: clock(r.confirmBy) })}</p>
+            <div className="flex flex-wrap gap-2">
+              {([true, false] as const).map((yes) => (
+                <Button
+                  key={String(yes)}
+                  size="lg"
+                  variant={yes ? 'primary' : 'secondary'}
+                  disabled={answer.isPending}
+                  onClick={() => answer.mutate({ params: { id: r.id }, body: { yes } })}
+                >
+                  {t(yes ? 'request.yes' : 'request.no')}
+                </Button>
+              ))}
+            </div>
+            {answer.error && (
+              <p role="alert" className="text-danger">
+                {errorText(answer.error)}
+              </p>
+            )}
+          </div>
+        )}
+        {r.blind && <p className="text-warn">{t('request.blind')}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge reservation={r} late={late} />
           <span className="text-lg font-semibold num">

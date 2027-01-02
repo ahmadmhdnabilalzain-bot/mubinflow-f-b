@@ -1063,5 +1063,16 @@
   "strain.maxShort": "Short rests allowed before a warning",
   "strain.weekHours": "Hours in seven days",
   "notice.too_much": "{name} has been working past your limits. Look before they wear out.",
-  "audit.strain_limits": "Changed when work counts as too much"
+  "audit.strain_limits": "Changed when work counts as too much",
+  "pulse.title": "How was your shift?",
+  "pulse.noName": "No name is kept. Your manager sees totals for a week, and only when five or more answered.",
+  "pulse.good": "Good",
+  "pulse.okay": "So-so",
+  "pulse.hard": "Hard",
+  "pulse.thanks": "Thank you. Your answer is in, without your name.",
+  "pulse.managerTitle": "How the shifts felt",
+  "pulse.managerIntro": "One tap on “My work”, with no name kept. A week appears when it has ended, and only with five answers or more.",
+  "pulse.week": "Week of {date}",
+  "pulse.few": "Fewer than five answers",
+  "pulse.line": "Good {good} · So-so {okay} · Hard {hard}"
 }

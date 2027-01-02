@@ -25,6 +25,7 @@ import {
   Stat,
   Tabs,
   TextArea,
+  TextField,
   useErrorText,
 } from '@/shared/ui'
 
@@ -117,6 +118,7 @@ function One({ feedback }: { feedback: Feedback }) {
   const [offer, setOffer] = useState<number | null>(null)
   const [cost, setCost] = useState<number | null>(null)
   const [askOk, setAskOk] = useState(false)
+  const [promise, setPromise] = useState('')
   const { can } = useSession()
   const [open, setOpen] = useState(false)
   const handle = useAction(guestsApi.handleFeedback, {
@@ -181,6 +183,7 @@ function One({ feedback }: { feedback: Feedback }) {
                   ...(offer ? { offerFils: offer } : {}),
                   ...(cost === null ? {} : { costFils: cost }),
                   ...(askOk ? { askOk } : {}),
+                  ...(promise.trim().length >= 3 ? { promise } : {}),
                 },
               })
             }
@@ -194,6 +197,16 @@ function One({ feedback }: { feedback: Feedback }) {
           <div className="mt-3 grid gap-1">
             <MoneyField label={t('complaint.other_cost')} value={cost} onChange={setCost} />
             <p className="text-sm text-ink-soft">{t('complaint.other_cost_note')}</p>
+          </div>
+        )}
+        {feedback.guestId && can('guests.promise') && (
+          <div className="mt-3">
+            <TextField
+              label={t('promise.for_next')}
+              hint={t('promise.what_hint')}
+              value={promise}
+              onChange={(e) => setPromise(e.target.value)}
+            />
           </div>
         )}
         {feedback.complaint && feedback.canAsk && (

@@ -195,6 +195,9 @@ export interface BookOptions {
   email?: string | undefined
   /** Booked on the page: whether the number was shown to be the guest's, and the address it came from. */
   phone?: PhoneProof | undefined
+  /** Taken while the venue's server was silent: see requests.ts. */
+  confirmBy?: string | undefined
+  blind?: boolean | undefined
   /** Booked on the page: what has to be paid must be paid before this many minutes are over. */
   payWithinMinutes?: number | undefined
 }
@@ -253,7 +256,12 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
   const due = dueColumns(rules.deposits, priced, input.partySize)
   // A party that has to pay something on the page keeps the table only while it pays.
   const payBy =
-    options.payWithinMinutes && priced.spend && due.depositFils > 0 && (await takesOnline(ctx))
+    // Nothing is paid for a request until somebody has said yes.
+    !options.confirmBy &&
+    options.payWithinMinutes &&
+    priced.spend &&
+    due.depositFils > 0 &&
+    (await takesOnline(ctx))
       ? new Date(ctx.now.getTime() + options.payWithinMinutes * MINUTE).toISOString()
       : null
   const guestId = input.phone
@@ -303,12 +311,16 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       ageConfirmed: options.ageConfirmed ?? null,
       email: options.email ?? null,
       payBy,
+      confirmBy: options.confirmBy ?? null,
+      blind: options.blind ?? false,
       ...due,
     })
     .returningAll()
     .executeTakeFirstOrThrow()
   await keepMinimum(ctx, row)
-  await ctx.emit('reservations.booked', toEvent(row))
+  // A request is announced when somebody says yes to it; until then the staff are asked.
+  if (options.confirmBy) await askStaff(ctx, row)
+  else await ctx.emit('reservations.booked', toEvent(row))
   if (force) {
     await ctx.audit('reservations.overbooked', {
       entity: 'reservation',
@@ -318,6 +330,17 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
   }
   await changed(ctx, row.id)
   return toReservation(row, { blocked: await flagBlocked(ctx, row) })
+}
+
+async function askStaff(ctx: Ctx, row: Row): Promise<void> {
+  await ctx.notify({
+    kind: 'reservations.request',
+    severity: 'warning',
+    permission: 'reservations.manage',
+    params: { name: row.name, at: row.startsAt },
+    link: `/host?date=${row.businessDay}`,
+    dedupeKey: `reservations.request:${row.id}`,
+  })
 }
 
 /** Tells the staff when somebody on the do-not-serve list is coming, however the booking was made. */
@@ -595,7 +618,8 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     }
   }
   const now = ctx.now.toISOString()
-  const values: Changes = { status }
+  // Whoever seats, receives or calls off a request has answered it.
+  const values: Changes = { status, confirmBy: null }
   const booked = row.source !== 'walk_in'
   if (input.waiveFee && (input.action === 'cancel' || input.action === 'no_show')) values.noShowFeeFils = 0
   if (input.action === 'arrive') values.arrivedAt = now

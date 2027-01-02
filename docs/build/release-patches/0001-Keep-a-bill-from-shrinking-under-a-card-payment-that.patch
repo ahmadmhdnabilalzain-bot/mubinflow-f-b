@@ -1,0 +1,671 @@
+From c3c6f8ab33f01b949f1474dadf265e2ac1f5bd12 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 2 Jan 2027 16:56:13 +0000
+Subject: [PATCH] Keep a bill from shrinking under a card payment that waits
+ (open fault 270)
+
+Another till could discount, cancel or move what a card machine was still being waited for, and close the bill at
+nothing; the approved money then landed on no bill. Such changes are now refused, naming the till, and the bill
+window says where the payment waits. A payment that was given back takes no tip.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01PsTmq17pVwuhvDGR2xPAHm
+---
+ .../modules/ordering/application/checks.ts    |   4 +-
+ .../modules/ordering/application/orders.ts    |   2 +
+ .../modules/ordering/application/shared.ts    |   9 +-
+ .../src/modules/ordering/application/view.ts  |  21 ++-
+ .../ordering/application/waiting-money.ts     |  39 +++++
+ .../src/modules/payments/application/money.ts |  71 +++++++--
+ .../src/modules/payments/application/tips.ts  |   8 +
+ apps/api/src/modules/payments/index.ts        |   1 +
+ .../modules/payments/waiting-money.test.ts    | 150 ++++++++++++++++++
+ .../web/src/features/ordering/pay-actions.tsx |  28 ++++
+ .../src/shared/i18n/locales/ordering/ar.json  |   7 +-
+ .../src/shared/i18n/locales/ordering/en.json  |   7 +-
+ .../src/shared/i18n/locales/payments/ar.json  |   3 +-
+ .../src/shared/i18n/locales/payments/en.json  |   3 +-
+ e2e/waiting-bill.spec.ts                      |  59 +++++++
+ packages/contracts/src/ordering/index.ts      |   2 +
+ 16 files changed, 390 insertions(+), 24 deletions(-)
+ create mode 100644 apps/api/src/modules/ordering/application/waiting-money.ts
+ create mode 100644 apps/api/src/modules/payments/waiting-money.test.ts
+ create mode 100644 e2e/waiting-bill.spec.ts
+
+diff --git a/apps/api/src/modules/ordering/application/checks.ts b/apps/api/src/modules/ordering/application/checks.ts
+index ea436137..dd4e396d 100644
+--- a/apps/api/src/modules/ordering/application/checks.ts
++++ b/apps/api/src/modules/ordering/application/checks.ts
+@@ -579,7 +579,7 @@ export async function applyPayment(
+   })
+   if (payment.amountFils < open) {
+     if (options.buyer !== undefined) await setBuyer(ctx, checkId, options.buyer)
+-    await touched(ctx, order.id)
++    await touched(ctx, order.id, true)
+     return {
+       openFils: check.openFils - payment.amountFils,
+       invoice: null,
+@@ -591,7 +591,7 @@ export async function applyPayment(
+     roundingFils: rounding,
+     buyer: options.buyer,
+   })
+-  await touched(ctx, order.id)
++  await touched(ctx, order.id, true)
+   return { openFils: 0, invoiceId: closed.invoice?.id ?? null, ...closed }
+ }
+ 
+diff --git a/apps/api/src/modules/ordering/application/orders.ts b/apps/api/src/modules/ordering/application/orders.ts
+index 76d9a27d..2d691d6b 100644
+--- a/apps/api/src/modules/ordering/application/orders.ts
++++ b/apps/api/src/modules/ordering/application/orders.ts
+@@ -43,6 +43,7 @@ import {
+ } from './state.ts'
+ import { unsentOf } from './unsent.ts'
+ import { screenInUse } from './waiting.ts'
++import { assertWaitingCovered } from './waiting-money.ts'
+ 
+ async function checkTables(ctx: Ctx, ids: readonly string[]): Promise<void> {
+   if (ids.length === 0) return
+@@ -602,6 +603,7 @@ export async function cancelOrder(
+     details: { number: order.number, reason: input.reason },
+   })
+   await closeEmpty(ctx, order, input.reason)
++  await assertWaitingCovered(ctx, orderId)
+   await ctx.live('ordering', { id: orderId })
+ }
+ 
+diff --git a/apps/api/src/modules/ordering/application/shared.ts b/apps/api/src/modules/ordering/application/shared.ts
+index 77aca5b6..3ec51eda 100644
+--- a/apps/api/src/modules/ordering/application/shared.ts
++++ b/apps/api/src/modules/ordering/application/shared.ts
+@@ -3,6 +3,7 @@ import type { Ctx } from '../../../platform/context.ts'
+ import { listTables } from '../../floor/index.ts'
+ import { guestForOrder } from '../../guests/index.ts'
+ import { knownAllergies, type OrderRow } from './state.ts'
++import { assertWaitingCovered } from './waiting-money.ts'
+ 
+ /** The part every ordering event carries. */
+ /** What a guest ordered that nobody of the staff has looked at yet. */
+@@ -76,7 +77,13 @@ async function watch(ctx: Ctx, orderId: string): Promise<void> {
+   }
+ }
+ 
+-export async function touched(ctx: Ctx, orderId: string): Promise<void> {
++export async function touched(
++  ctx: Ctx,
++  orderId: string,
++  /** Money is being written down: the payment that settles still counts as waiting, and nothing got smaller. */
++  settling = false,
++): Promise<void> {
++  if (!settling) await assertWaitingCovered(ctx, orderId)
+   await watch(ctx, orderId)
+   if (ctx.actor.kind === 'user') {
+     await ctx.tx
+diff --git a/apps/api/src/modules/ordering/application/view.ts b/apps/api/src/modules/ordering/application/view.ts
+index a70a81f8..79c86d1f 100644
+--- a/apps/api/src/modules/ordering/application/view.ts
++++ b/apps/api/src/modules/ordering/application/view.ts
+@@ -1,7 +1,7 @@
+ import type { Allergen, Check, KitchenState, Order, OrderLine } from '@mubinflow/contracts'
+ import type { Ctx } from '../../../platform/context.ts'
+ import { notFound } from '../../../platform/errors.ts'
+-import { billsInDoubt, depositLeftFor } from '../../payments/index.ts'
++import { billsInDoubt, depositLeftFor, moneyWaiting } from '../../payments/index.ts'
+ import { lineState } from '../domain/kitchen.ts'
+ import { lineDiscount } from '../domain/money.ts'
+ import { billLines } from './lines-of-check.ts'
+@@ -36,7 +36,12 @@ async function kitchenStates(ctx: Ctx, orderId: string): Promise<Map<string, Kit
+   return new Map([...states].map(([id, list]) => [id, lineState(list)]))
+ }
+ 
+-function checkView(state: OrderState, check: OrderState['checks'][number], unsure: Check['unsure']): Check {
++function checkView(
++  state: OrderState,
++  check: OrderState['checks'][number],
++  unsure: Check['unsure'],
++  waiting: Check['waiting'],
++): Check {
+   return {
+     id: check.row.id,
+     number: check.row.number,
+@@ -52,6 +57,7 @@ function checkView(state: OrderState, check: OrderState['checks'][number], unsur
+     invoiceId: check.row.invoiceId,
+     invoiceNumber: check.row.invoiceNumber,
+     unsure,
++    waiting,
+   }
+ }
+ 
+@@ -73,6 +79,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
+   const checks = visibleChecksOf(state)
+   const totals = sumTotals(checks)
+   const unsure = await billsInDoubt(ctx)
++  const held = await moneyWaiting(ctx)
+ 
+   const amountOf = new Map<string, { discount: number; amount: number }>()
+   for (const share of state.checks.flatMap((c) => c.shares)) {
+@@ -172,7 +179,15 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
+       givenBy: d.givenBy,
+       approvedBy: d.approvedByName,
+     })),
+-    checks: checks.map((c) => checkView(state, c, unsure.get(c.row.id) ?? [])),
++    checks: checks.map((c) =>
++      checkView(
++        state,
++        c,
++        unsure.get(c.row.id) ?? [],
++        // What is in doubt is told as that.
++        unsure.has(c.row.id) ? [] : (held.get(c.row.id) ?? []),
++      ),
++    ),
+     totals,
+     paymentUnsure: checks.some((c) => unsure.has(c.row.id)),
+     paidFils: checks.reduce((s, c) => s + c.paidFils, 0),
+diff --git a/apps/api/src/modules/ordering/application/waiting-money.ts b/apps/api/src/modules/ordering/application/waiting-money.ts
+new file mode 100644
+index 00000000..b3a09683
+--- /dev/null
++++ b/apps/api/src/modules/ordering/application/waiting-money.ts
+@@ -0,0 +1,39 @@
++import type { Ctx } from '../../../platform/context.ts'
++import { conflict } from '../../../platform/errors.ts'
++import { moneyWaiting } from '../../payments/index.ts'
++import { loadState } from './state.ts'
++
++/**
++ * While a card payment waits on a bill, or nobody knows what became of it, the bill may not come to less than what is
++ * paid and waited for: no discount, cancellation, move or split that would leave the money without its place.
++ * Looked at after the change, and the change is undone with the refusal.
++ */
++export async function assertWaitingCovered(ctx: Ctx, orderId: string): Promise<void> {
++  const waiting = await moneyWaiting(ctx)
++  if (waiting.size === 0) return
++  const held = await ctx.tx
++    .selectFrom('ordering.guestCheck')
++    .select('id')
++    .where('orderId', '=', orderId)
++    .where('id', 'in', [...waiting.keys()])
++    .execute()
++  if (held.length === 0) return
++  const order = await ctx.tx
++    .selectFrom('ordering.guestOrder')
++    .selectAll()
++    .where('id', '=', orderId)
++    .executeTakeFirstOrThrow()
++  const { checks } = await loadState(ctx, order)
++  for (const { id } of held) {
++    const money = waiting.get(id) ?? []
++    const check = checks.find((c) => c.row.id === id)
++    const needed = (check?.paidFils ?? 0) + money.reduce((sum, m) => sum + m.amountFils, 0)
++    if (check && check.totals.totalFils >= needed) continue
++    const [first] = money
++    throw conflict('payment_waiting', `A card payment is waiting at ${first?.till ?? 'another screen'}`, {
++      till: first?.till ?? null,
++      amountFils: first?.amountFils ?? 0,
++      checkId: id,
++    })
++  }
++}
+diff --git a/apps/api/src/modules/payments/application/money.ts b/apps/api/src/modules/payments/application/money.ts
+index d58ce9aa..75e31f93 100644
+--- a/apps/api/src/modules/payments/application/money.ts
++++ b/apps/api/src/modules/payments/application/money.ts
+@@ -67,31 +67,74 @@ export const takenBy = (ctx: Ctx) =>
+ /** One thing happens to a check's money at a time: two tills, a double tap and a webhook all queue here. */
+ export const lockCheckMoney = (ctx: Ctx, checkId: string) => ctx.lock(`payments.check:${checkId}`)
+ 
+-/**
+- * What is already being paid on a check and not yet known: a card the terminal has, a page a guest has open, money
+- * that arrived and somebody must still look at. Nobody else may take that part.
+- */
+-export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string): Promise<number> {
+-  let query = ctx.tx
++/** Payments that may still take money for a bill: at a card machine, on a payment page, or not known yet. */
++const holding = (ctx: Ctx) =>
++  ctx.tx
+     .selectFrom('payments.attempt')
+-    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
+-    .where('checkId', '=', checkId)
+-    .where('kind', '=', 'charge')
+-    .where('state', 'in', ['waiting', 'in_doubt'])
++    .where('payments.attempt.kind', '=', 'charge')
++    .where('payments.attempt.state', 'in', ['waiting', 'in_doubt'])
+     // A sale the card machine says never happened holds nothing of the bill, though a manager still has to see it.
+-    .where((eb) => eb.or([eb('problem', 'is', null), eb('problem', '<>', 'machine_declined')]))
++    .where((eb) =>
++      eb.or([
++        eb('payments.attempt.problem', 'is', null),
++        eb('payments.attempt.problem', '<>', 'machine_declined'),
++      ]),
++    )
+     .where((eb) =>
+       // An online page holds its money for as long as it can still be paid, not a minute less.
+       eb.or([
+-        eb('method', '<>', 'online'),
+-        eb('state', '=', 'in_doubt'),
+-        eb('expiresAt', '>', ctx.now.toISOString()),
++        eb('payments.attempt.method', '<>', 'online'),
++        eb('payments.attempt.state', '=', 'in_doubt'),
++        eb('payments.attempt.expiresAt', '>', ctx.now.toISOString()),
+       ]),
+     )
++
++/**
++ * What is already being paid on a check and not yet known: a card the terminal has, a page a guest has open, money
++ * that arrived and somebody must still look at. Nobody else may take that part.
++ */
++export async function reservedFils(ctx: Ctx, checkId: string, exceptId?: string): Promise<number> {
++  let query = holding(ctx)
++    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
++    .where('checkId', '=', checkId)
+   if (exceptId) query = query.where('id', '<>', exceptId)
+   return (await query.executeTakeFirstOrThrow()).fils
+ }
+ 
++export interface WaitingMoney {
++  amountFils: number
++  at: string
++  /** The drawer of the till that asked for it. Null where whoever asked has no drawer open. */
++  till: string | null
++}
++
++/**
++ * What the card machines of this branch are still waited for, bill by bill, oldest first. A guest's own payment page
++ * may stay open for long and is left out: money that comes too late there is kept and put to a person.
++ */
++export async function moneyWaiting(ctx: Ctx): Promise<Map<string, WaitingMoney[]>> {
++  const rows = await holding(ctx)
++    .leftJoin('payments.shift', 'payments.shift.id', 'payments.attempt.shiftId')
++    .select([
++      'payments.attempt.checkId',
++      'payments.attempt.amountFils',
++      'payments.attempt.startedAt',
++      'payments.shift.drawer',
++    ])
++    .where('payments.attempt.branchId', '=', ctx.branch)
++    .where('payments.attempt.checkId', 'is not', null)
++    .where('payments.attempt.method', '=', 'card')
++    .orderBy('payments.attempt.startedAt')
++    .execute()
++  const bills = new Map<string, WaitingMoney[]>()
++  for (const row of rows) {
++    const id = row.checkId as string
++    const one = { amountFils: row.amountFils, at: row.startedAt, till: row.drawer }
++    bills.set(id, [...(bills.get(id) ?? []), one])
++  }
++  return bills
++}
++
+ export const findPayment = (ctx: Ctx, paymentId: string) =>
+   ctx.tx.selectFrom('payments.payment').selectAll().where('id', '=', paymentId).executeTakeFirst()
+ 
+diff --git a/apps/api/src/modules/payments/application/tips.ts b/apps/api/src/modules/payments/application/tips.ts
+index bd6b98db..3c8dabb0 100644
+--- a/apps/api/src/modules/payments/application/tips.ts
++++ b/apps/api/src/modules/payments/application/tips.ts
+@@ -18,6 +18,8 @@ export async function cardTips(ctx: Ctx, paymentId?: string): Promise<CardTip[]>
+     ) r on true
+     where p.branch_id = ${ctx.branch} and p.method = 'card' and p.purpose = 'check'
+       and p.tips_payment_id is null and p.business_day = ${day}
++      -- Money that went back has no slip to carry a tip.
++      and p.amount_fils > coalesce((select sum(f.amount_fils) from payments.refund f where f.payment_id = p.id), 0)
+       and not exists (select 1 from payments.settlement_item s where s.item_id = p.id)
+       ${paymentId ? sql`and p.id = ${paymentId}` : sql``}
+     order by p.taken_at desc, p.id desc
+@@ -48,6 +50,12 @@ export async function addCardTip(
+   if (original.businessDay !== (await today(ctx))) {
+     throw conflict('tip_late', 'A tip can be added on the day the card was taken only')
+   }
++  const back = await ctx.tx
++    .selectFrom('payments.refund')
++    .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
++    .where('paymentId', '=', paymentId)
++    .executeTakeFirstOrThrow()
++  if (back.fils >= original.amountFils) throw conflict('tip_given_back', 'This payment was given back')
+   const [open] = await cardTips(ctx, paymentId)
+   if (!open) throw conflict('tip_paid_out', 'The card company has already paid this one out')
+   if (open.tipFils + input.tipFils > original.amountFils) {
+diff --git a/apps/api/src/modules/payments/index.ts b/apps/api/src/modules/payments/index.ts
+index cdb94689..76c12181 100644
+--- a/apps/api/src/modules/payments/index.ts
++++ b/apps/api/src/modules/payments/index.ts
+@@ -47,6 +47,7 @@ export {
+   receivePayment,
+ } from './application/from-account.ts'
+ export { checkKeys } from './application/key-check.ts'
++export { moneyWaiting } from './application/money.ts'
+ export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
+ export {
+   closeOpenPayments,
+diff --git a/apps/api/src/modules/payments/waiting-money.test.ts b/apps/api/src/modules/payments/waiting-money.test.ts
+new file mode 100644
+index 00000000..0a31d9db
+--- /dev/null
++++ b/apps/api/src/modules/payments/waiting-money.test.ts
+@@ -0,0 +1,150 @@
++import { orderingApi, paymentsApi } from '@mubinflow/contracts'
++import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
++import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
++import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
++import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
++
++/** A card payment waits at one till while somebody at another changes the same bill (open fault 270). */
++
++let t: TestApp
++let company: TestCompany
++let menu: SeededMenu
++let first: Awaited<ReturnType<TestApp['person']>>
++let second: Awaited<ReturnType<TestApp['person']>>
++
++beforeAll(async () => {
++  t = await createTestApp()
++})
++afterAll(() => t.close())
++
++beforeEach(async () => {
++  t.clock.set('2027-01-01T08:00:00Z')
++  company = await t.company()
++  menu = await seedMenu(t, company)
++  await giveTrn(company)
++  first = await t.person(company, 'cashier')
++  second = await t.person(company, 'manager')
++  await first.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 20_000 } })
++  await second.call(paymentsApi.openShift, { body: { drawer: 'Till 2', floatFils: 20_000 } })
++})
++
++const id = () => crypto.randomUUID()
++
++/** Two dishes, all of it at the card machine of the first till, with no answer yet. */
++async function waiting(result?: 'unsure') {
++  const bill = await counterOrder(
++    first,
++    [menu.items.margherita, menu.items.latte].map((menuItemId) => ({ menuItemId, qty: 1_000 })),
++  )
++  const order = await first.call(orderingApi.order, { params: { id: bill.order.id } })
++  const paymentId = id()
++  await first.call(paymentsApi.startCard, {
++    params: { id: bill.checkId },
++    body: { paymentId, amountFils: bill.totalFils },
++  })
++  if (result) await first.call(paymentsApi.cardResult, { params: { id: paymentId }, body: { result } })
++  return { ...bill, paymentId, lines: order.lines }
++}
++type Bill = Awaited<ReturnType<typeof waiting>>
++
++/** Everything another till can do that would leave less on the bill than the card may take. */
++const LOWERING: Record<string, (bill: Bill) => Promise<unknown>> = {
++  'a discount': (bill) =>
++    second.call(orderingApi.addDiscount, {
++      params: { id: bill.order.id },
++      body: { kind: 'percent', value: 5_000, reason: 'test' },
++    }),
++  'giving it free': (bill) =>
++    second.call(orderingApi.addDiscount, {
++      params: { id: bill.order.id },
++      body: { kind: 'percent', value: 10_000, reason: 'test' },
++    }),
++  'taking a dish off': (bill) =>
++    second.call(orderingApi.cancelLine, {
++      params: { id: bill.lines[0]?.id ?? '' },
++      body: { reason: 'test', made: false },
++    }),
++  'cancelling the order': (bill) =>
++    second.call(orderingApi.cancelOrder, {
++      params: { id: bill.order.id },
++      body: { reason: 'test', made: false },
++    }),
++  'moving a dish away': async (bill) => {
++    const other = await second.call(orderingApi.openOrder, { body: { channel: 'counter' } })
++    return second.call(orderingApi.moveLines, {
++      params: { id: bill.order.id },
++      body: { lineIds: [bill.lines[0]?.id ?? ''], toOrderId: other.id },
++    })
++  },
++}
++
++describe('while a card payment waits at a till', () => {
++  for (const [what, act] of Object.entries(LOWERING)) {
++    it(`${what} on another till is refused, and names the till that waits`, async () => {
++      const bill = await waiting()
++      await expect(act(bill)).rejects.toMatchObject({ code: 'payment_waiting', details: { till: 'Till 1' } })
++      // The approved money still finds its bill.
++      const answer = await first.call(paymentsApi.cardResult, {
++        params: { id: bill.paymentId },
++        body: { result: 'approved' },
++      })
++      expect(answer).toMatchObject({ openFils: 0, invoiceId: expect.any(String) })
++    })
++  }
++
++  it('splitting it was refused before, and still is', async () => {
++    const bill = await waiting()
++    await expect(
++      second.call(orderingApi.split, { params: { id: bill.order.id }, body: { by: 'even', ways: 2 } }),
++    ).rejects.toMatchObject({ code: 'payment_in_progress' })
++  })
++
++  it('is just as strict once nobody knows what the machine did', async () => {
++    const bill = await waiting('unsure')
++    await expect(LOWERING['a discount']?.(bill)).rejects.toMatchObject({ code: 'payment_waiting' })
++  })
++
++  it('lets more be ordered, and the bill be changed once the payment is stopped', async () => {
++    const bill = await waiting()
++    await second.call(orderingApi.addLines, {
++      params: { id: bill.order.id },
++      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
++    })
++    await first.call(paymentsApi.cardResult, { params: { id: bill.paymentId }, body: { result: 'declined' } })
++    await LOWERING['a discount']?.(bill)
++  })
++
++  it('shows on the order where it waits', async () => {
++    const bill = await waiting()
++    const order = await second.call(orderingApi.order, { params: { id: bill.order.id } })
++    expect(order.checks[0]?.waiting).toMatchObject([{ amountFils: bill.totalFils, till: 'Till 1' }])
++  })
++})
++
++describe('a card payment that was given back', () => {
++  it('takes no tip any more', async () => {
++    const bill = await waiting()
++    const paid = await first.call(paymentsApi.cardResult, {
++      params: { id: bill.paymentId },
++      body: { result: 'approved' },
++    })
++    const invoiceId = paid.invoiceId ?? ''
++    const view = await second.call(paymentsApi.refundView, { params: { id: invoiceId } })
++    await second.call(paymentsApi.refund, {
++      params: { id: invoiceId },
++      body: {
++        refundId: id(),
++        lines: view.invoice.lines.map((l) => ({ lineId: l.lineId })),
++        reason: 'Wrong table',
++        cardDone: true,
++      },
++    })
++    await expect(
++      first.call(paymentsApi.addCardTip, {
++        params: { id: bill.paymentId },
++        body: { adjustId: id(), tipFils: 500 },
++      }),
++    ).rejects.toMatchObject({ code: 'tip_given_back' })
++    expect(await first.call(paymentsApi.cardTips)).toEqual([])
++  })
++})
+diff --git a/apps/web/src/features/ordering/pay-actions.tsx b/apps/web/src/features/ordering/pay-actions.tsx
+index 358206d2..cbe5197e 100644
+--- a/apps/web/src/features/ordering/pay-actions.tsx
++++ b/apps/web/src/features/ordering/pay-actions.tsx
+@@ -19,6 +19,34 @@ export function PayActions({ check }: { check: Check }) {
+   const [asking, setAsking] = useState(false)
+   const takes = can('payments.take')
+   const pay = `/pos/pay/${check.id}`
++  if (check.waiting.length > 0) {
++    return (
++      <>
++        <div role="alert" className="grid gap-1 rounded-card border-2 border-warn bg-warn-soft p-3">
++          <p className="flex items-center gap-2 font-semibold">
++            <TriangleAlert className="size-5" aria-hidden />
++            {t('waiting.title')}
++          </p>
++          <p className="num">
++            {check.waiting
++              .map((p) =>
++                t('waiting.at', {
++                  amount: format.money(p.amountFils),
++                  time: format.time(p.at),
++                  till: p.till ?? t('waiting.no_till'),
++                }),
++              )
++              .join(' ')}
++          </p>
++        </div>
++        {takes && (
++          <LinkButton to={pay} size="lg">
++            {t('waiting.settle')}
++          </LinkButton>
++        )}
++      </>
++    )
++  }
+   if (check.unsure.length === 0) {
+     return takes ? (
+       <LinkButton to={pay} size="lg">
+diff --git a/apps/web/src/shared/i18n/locales/ordering/ar.json b/apps/web/src/shared/i18n/locales/ordering/ar.json
+index fccae92d..6e20271a 100644
+--- a/apps/web/src/shared/i18n/locales/ordering/ar.json
++++ b/apps/web/src/shared/i18n/locales/ordering/ar.json
+@@ -956,5 +956,10 @@
+   "cards.pay_off": "اختير الدفع بالهاتف، لكن الدفع الإلكتروني متوقف: الهواتف لا تعرضه.",
+   "cards.print": "اطبع البطاقات",
+   "cards.outdated": "أعد طباعة بطاقات هذه الطاولات: {tables}. ما كُتب عليها لم يعد صحيحًا.",
+-  "cards.title": "بطاقات الطاولات"
++  "cards.title": "بطاقات الطاولات",
++  "errors.payment_waiting": "هناك دفعة بالبطاقة قيد الانتظار على هذا الحساب. افتح الحساب لمعرفة جهاز البيع، ثم اسأل جهاز البطاقة أو أوقف العملية.",
++  "waiting.title": "دفعة بالبطاقة قيد الانتظار",
++  "waiting.at": "{amount} الساعة {time}، {till}.",
++  "waiting.no_till": "من شاشة أخرى",
++  "waiting.settle": "اسأل جهاز البطاقة أو أوقف العملية"
+ }
+diff --git a/apps/web/src/shared/i18n/locales/ordering/en.json b/apps/web/src/shared/i18n/locales/ordering/en.json
+index 48286eb9..c132bb39 100644
+--- a/apps/web/src/shared/i18n/locales/ordering/en.json
++++ b/apps/web/src/shared/i18n/locales/ordering/en.json
+@@ -932,5 +932,10 @@
+   "cards.pay_off": "Paying by phone is chosen, but online payment is off: phones do not offer it.",
+   "cards.print": "Print cards",
+   "cards.outdated": "Print the cards of these tables again: {tables}. What they say is no longer true.",
+-  "cards.title": "Table cards"
++  "cards.title": "Table cards",
++  "errors.payment_waiting": "A card payment is waiting on this bill. Open the bill to see at which till, then ask the machine or stop it.",
++  "waiting.title": "A card payment is waiting",
++  "waiting.at": "{amount} at {time}, {till}.",
++  "waiting.no_till": "another screen",
++  "waiting.settle": "Ask the machine or stop it"
+ }
+diff --git a/apps/web/src/shared/i18n/locales/payments/ar.json b/apps/web/src/shared/i18n/locales/payments/ar.json
+index e2bc9a1b..fc272d35 100644
+--- a/apps/web/src/shared/i18n/locales/payments/ar.json
++++ b/apps/web/src/shared/i18n/locales/payments/ar.json
+@@ -771,5 +771,6 @@
+   "meal.save_rules": "حفظ القواعد",
+   "meal.pause_rules": "قواعد الإيقاف المؤقت",
+   "meal.pause_min_days": "أقصر مدة للإيقاف، بالأيام",
+-  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً"
++  "meal.pause_per_year": "مرات الإيقاف خلال اثني عشر شهراً",
++  "errors.tip_given_back": "رُدّت هذه الدفعة، فلا تقبل إكرامية."
+ }
+diff --git a/apps/web/src/shared/i18n/locales/payments/en.json b/apps/web/src/shared/i18n/locales/payments/en.json
+index fb975313..9fd6bb92 100644
+--- a/apps/web/src/shared/i18n/locales/payments/en.json
++++ b/apps/web/src/shared/i18n/locales/payments/en.json
+@@ -771,5 +771,6 @@
+   "meal.save_rules": "Save rules",
+   "meal.pause_rules": "Pause rules",
+   "meal.pause_min_days": "Shortest pause, in days",
+-  "meal.pause_per_year": "Pauses in twelve months"
++  "meal.pause_per_year": "Pauses in twelve months",
++  "errors.tip_given_back": "This payment was given back. It takes no tip."
+ }
+diff --git a/e2e/waiting-bill.spec.ts b/e2e/waiting-bill.spec.ts
+new file mode 100644
+index 00000000..a5e1ba8e
+--- /dev/null
++++ b/e2e/waiting-bill.spec.ts
+@@ -0,0 +1,59 @@
++import { orderingApi, paymentsApi } from '@mubinflow/contracts'
++import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
++import { stockVenue } from './support/venue.ts'
++
++const WORDS = {
++  en: {
++    bill: 'Bill',
++    waiting: 'A card payment is waiting',
++    settle: 'Ask the machine or stop it',
++    take: 'Take payment',
++  },
++  ar: {
++    bill: 'الحساب',
++    waiting: 'دفعة بالبطاقة قيد الانتظار',
++    settle: 'اسأل جهاز البطاقة أو أوقف العملية',
++    take: 'استلام الدفع',
++  },
++} satisfies Record<'en' | 'ar', Record<string, string>>
++
++for (const language of ['en', 'ar'] as const) {
++  test(`another screen sees that a card payment waits, and where (${language})`, async ({ page }) => {
++    const words = WORDS[language]
++    const company = await signUp(page)
++    const { menu, tables } = await stockVenue(company)
++    const branchId = company.branchId
++    await api(page.request, paymentsApi.openShift, {
++      body: { drawer: 'Terrace till', floatFils: 20_000 },
++      branchId,
++    })
++    const order = await api(page.request, orderingApi.openOrder, {
++      body: { channel: 'waiter', tableIds: [tables.T1 ?? ''] },
++      branchId,
++    })
++    const full = await api(page.request, orderingApi.addLines, {
++      params: { id: order.id },
++      body: { lines: [{ menuItemId: menu.items.margherita ?? '', qty: 1_000 }], send: true },
++      branchId,
++    })
++    await api(page.request, paymentsApi.startCard, {
++      params: { id: full.checks[0]?.id ?? '' },
++      body: { paymentId: crypto.randomUUID(), amountFils: full.checks[0]?.totals.totalFils ?? 0 },
++      branchId,
++    })
++
++    if (language === 'ar') await useArabic(page)
++    await page.goto(`/pos/order/${order.id}`)
++    await page.getByRole('button', { name: words.bill, exact: true }).click()
++    const dialog = page.getByRole('dialog', { name: words.bill })
++    const warning = dialog.getByRole('alert')
++    await expect(warning).toContainText(words.waiting)
++    await expect(warning).toContainText('Terrace till')
++    await expect(warning).toContainText('45.00')
++    await expect(dialog.getByRole('link', { name: words.take, exact: true })).toHaveCount(0)
++    await expectGoodPage(page)
++    await dialog.getByRole('link', { name: words.settle }).click()
++    await expect(page).toHaveURL(/\/pos\/pay\//)
++    await expect(page.locator('[data-attempt="card"]')).toBeVisible()
++  })
++}
+diff --git a/packages/contracts/src/ordering/index.ts b/packages/contracts/src/ordering/index.ts
+index 62a6c383..a84f08b0 100644
+--- a/packages/contracts/src/ordering/index.ts
++++ b/packages/contracts/src/ordering/index.ts
+@@ -239,6 +239,8 @@ export const Check = z.object({
+   invoiceNumber: z.string().nullable(),
+   /** Payments on this bill that may or may not have taken money. Somebody has to ask before more is taken. */
+   unsure: z.array(z.object({ amountFils: z.int(), at: IsoDateTime })),
++  /** Payments being taken on it right now, with the drawer of the till that asked. */
++  waiting: z.array(z.object({ amountFils: z.int(), at: IsoDateTime, till: z.string().nullable() })),
+ })
+ export type Check = z.infer<typeof Check>
+ 
+-- 
+2.43.0
+

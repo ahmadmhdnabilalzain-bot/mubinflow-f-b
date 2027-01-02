@@ -81,6 +81,9 @@ export default function RecipesPage() {
           const costed = all.filter((d) => d.costBp !== null)
           return (
             <>
+              {all.some((d) => d.example) && (
+                <p className="mb-4 rounded-control bg-warn-soft p-3 text-warn">{t('recipes.example_note')}</p>
+              )}
               <div className="mb-5 grid gap-3 sm:grid-cols-3">
                 <Stat
                   label={t('recipes.with_recipe')}
@@ -124,6 +127,7 @@ export default function RecipesPage() {
                         <span className="flex flex-wrap gap-1">
                           {!d.hasRecipe && <Badge>{t('recipes.none')}</Badge>}
                           {d.incomplete && <Badge tone="warn">{t('recipes.no_price')}</Badge>}
+                          {d.example && <Badge tone="warn">{t('recipes.example')}</Badge>}
                           {d.unmarkedAllergens.length > 0 && (
                             <Badge tone="danger">
                               {t('recipes.unmarked', {

@@ -16,6 +16,7 @@ import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { protectFile } from '../../../platform/files.ts'
 import { listBrands } from '../../identity/index.ts'
 import { keepingLiveMenusLawful } from './checks.ts'
+import { factColumns, factsOf } from './dish-facts.ts'
 import { placeItems } from './menus.ts'
 import {
   assertBranches,
@@ -98,6 +99,7 @@ export async function itemRows(ctx: Ctx, ids?: readonly string[]): Promise<ItemR
     barcode: row.barcode,
     sku: row.sku,
     notInBranches: row.notInBranches,
+    ...factsOf(row),
     status: row.status,
     ...sectionNamesOf(sectionsOf.get(row.id) ?? []),
   }))
@@ -381,6 +383,7 @@ const columns = (input: ItemValues, alcoholAge: number) => ({
   barcode: blankToNull(input.barcode),
   sku: blankToNull(input.sku),
   notInBranches: input.notInBranches,
+  ...factColumns(input),
 })
 
 /** What the choices of a set menu now cost on top of it, where that changed. */
@@ -513,6 +516,8 @@ export async function copyItem(ctx: Ctx, id: string): Promise<{ id: string }> {
     sku: null,
     // The authority approved a recipe, not a copy that has none yet.
     healthyApproval: null,
+    // Two dishes with one number would send the wrong one to the kitchen.
+    dishNumber: null,
     comboSteps: item.comboSteps.map((s) => ({ ...s, id: ctx.newId() })),
   })
   await menuChanged(ctx, copy)

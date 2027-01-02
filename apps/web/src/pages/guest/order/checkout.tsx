@@ -102,6 +102,7 @@ export function Cart({
   onSent,
   onPartly,
   onStale,
+  onEdit,
   onClose,
 }: {
   menu: GuestMenu
@@ -117,6 +118,8 @@ export function Cart({
   onPartly: () => void
   /** A price was refused: the menu on this page is to be asked for again. */
   onStale: () => void
+  /** Open a line's dish again to change extras, things left off or the note. */
+  onEdit: (line: Chosen) => void
   onClose: () => void
 }) {
   const x = useText()
@@ -253,6 +256,14 @@ export function Cart({
                   )}
                   {line.input.note && <p className="text-sm italic">{line.input.note}</p>}
                   <p className="num">{x.money(lineTotal(menu, line))}</p>
+                  <Button
+                    look="quiet"
+                    className="px-0"
+                    aria-label={x.t('edit_dish', { name: title })}
+                    onClick={() => onEdit(line)}
+                  >
+                    {x.t('edit')}
+                  </Button>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button

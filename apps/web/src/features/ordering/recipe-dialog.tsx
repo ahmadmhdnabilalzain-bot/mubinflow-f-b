@@ -2,7 +2,7 @@ import { orderingApi, type Ticket } from '@mubinflow/contracts'
 import { TriangleAlert } from 'lucide-react'
 import { useFoodWords, useOptionsText } from '@/entities/order'
 import { fileUrl, useApi } from '@/shared/api'
-import { useLocalName, useT } from '@/shared/i18n'
+import { useI18n, useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Dialog, QueryView } from '@/shared/ui'
 
@@ -21,7 +21,12 @@ export function RecipeDialog({
   const words = useFoodWords()
   const optionsText = useOptionsText()
   const format = useFormat()
-  const card = useApi(orderingApi.recipeCard, { params: { id: lineId }, live: ['stock', 'catalog'] })
+  const { reading } = useI18n()
+  const card = useApi(orderingApi.recipeCard, {
+    params: { id: lineId },
+    query: { language: reading },
+    live: ['stock', 'catalog'],
+  })
   const line = ticket.lines.find((l) => l.id === lineId)
   const amount = (qty: number, unit: string) => `${format.number(qty / 1_000)} ${t(`unit.${unit}`)}`
   return (
@@ -37,13 +42,27 @@ export function RecipeDialog({
       )}
       <QueryView query={card}>
         {(data) => (
-          <div className="grid gap-4 text-lg">
-            {data.pictureFileId && (
-              <img
-                src={fileUrl(data.pictureFileId, 640)}
-                alt=""
-                className="max-h-56 w-full rounded-card object-cover"
-              />
+          <div className="grid gap-4 text-xl">
+            {data.platePhotoIds.length > 0 ? (
+              <section aria-label={t('kds.plate')} className="grid gap-2">
+                <h3 className="font-semibold">{t('kds.plate')}</h3>
+                {data.platePhotoIds.map((id, i) => (
+                  <img
+                    key={id}
+                    src={fileUrl(id, 640)}
+                    alt={t('kds.plate_photo', { number: i + 1 })}
+                    className="w-full rounded-card object-cover"
+                  />
+                ))}
+              </section>
+            ) : (
+              data.pictureFileId && (
+                <img
+                  src={fileUrl(data.pictureFileId, 640)}
+                  alt=""
+                  className="max-h-56 w-full rounded-card object-cover"
+                />
+              )
             )}
             {data.options.length > 0 && <p className="font-semibold">{optionsText(data.options)}</p>}
             {data.leaveOut.length > 0 && (
@@ -74,9 +93,9 @@ export function RecipeDialog({
             {data.steps.length > 0 && (
               <section>
                 <h3 className="font-semibold">{t('kds.steps')}</h3>
-                <ol className="list-decimal ps-6">
+                <ol className="list-decimal ps-6" dir="auto" lang={data.stepsLanguage ?? undefined}>
                   {data.steps.map((step) => (
-                    <li key={step} className="py-1">
+                    <li key={step} className="py-1.5">
                       {step}
                     </li>
                   ))}

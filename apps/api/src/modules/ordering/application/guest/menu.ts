@@ -1,8 +1,18 @@
-import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
+import {
+  type Channel,
+  type GuestItem,
+  type GuestMenu,
+  type GuestPlace,
+  type SellableItem,
+  ShownDishFacts,
+} from '@mubinflow/contracts'
+import { businessDay } from '@mubinflow/core'
 import { DAILY_KCAL } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../../platform/context.ts'
 import { approvedTranslations, menuStyle, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
+import { getBranch } from '../../../identity/index.ts'
+import { feeProfile } from '../../../tax/index.ts'
 import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
 import { visitData } from './visit.ts'
 
@@ -12,6 +22,11 @@ export const CHANNEL_OF = { table: 'table_qr', shop: 'web', kiosk: 'kiosk' } as 
 >
 
 const isAlcohol = (i: SellableItem) => i.containsAlcohol || i.type === 'alcohol'
+
+const FACTS = Object.keys(ShownDishFacts.shape) as (keyof ShownDishFacts)[]
+/** The facts the dish has, without the fields it does not. */
+const shownFacts = (item: SellableItem): ShownDishFacts =>
+  Object.fromEntries(FACTS.flatMap((f) => (item[f] === undefined ? [] : [[f, item[f]]])))
 
 /**
  * The menu as a guest may order it: nothing about costs, stations or stock counts. Alcohol and shisha are left off
@@ -46,6 +61,8 @@ export async function menuFor(
     .map((i): GuestItem => {
       const notNow = (isAlcohol(i) && !alcohol) || (i.type === 'shisha' && !shisha)
       return {
+        ...shownFacts(i),
+        ...(i.notYet ? { notYet: true } : {}),
         id: i.id,
         name: i.name,
         nameAr: i.nameAr,
@@ -71,6 +88,7 @@ export async function menuFor(
         diets: i.diets,
         containsAlcohol: i.containsAlcohol,
         containsPork: i.containsPork,
+        ...(i.forChildren ? { forChildren: true } : {}),
         minAge: i.minAge,
         calories: i.calories,
         ...(i.healthyApproved ? { healthyApproved: true } : {}),
@@ -87,6 +105,7 @@ export async function menuFor(
           nameAr: g.nameAr,
           min: g.min,
           max: g.max,
+          ...(g.onMenu ? { onMenu: true } : {}),
           options: g.options.map(({ removesTag: _tag, ...option }) => option),
         })),
         comboSteps: i.comboSteps.map((s) => ({
@@ -104,8 +123,16 @@ export async function menuFor(
     ...sections.map((s) => s.id),
     ...items.flatMap((i) => [i.id, ...i.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])]),
   ])
+  const fees = await feeProfile(ctx, { channel })
   return {
     style: await menuStyle(ctx),
+    fees: {
+      vatBp: fees.vatBp,
+      serviceChargeBp: fees.serviceChargeBp,
+      municipalityFeeBp: fees.municipalityFeeBp,
+      priceBasis: fees.priceBasis,
+    },
+    today: businessDay(ctx.now, (await getBranch(ctx)).closingHour),
     sections,
     items,
     ...(items.some((i) => i.calories !== null) ? { dailyKcal: DAILY_KCAL } : {}),

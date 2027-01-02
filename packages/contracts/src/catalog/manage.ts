@@ -70,8 +70,81 @@ export type CalorieMethod = z.infer<typeof CalorieMethod>
 
 export const NutriMark = z.enum(['a', 'b', 'c', 'd', 'e'])
 export type NutriMark = z.infer<typeof NutriMark>
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+const Clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+
+/** What menus say beside a dish. Left out when saving, a field stays as it is. */
+export const dishFacts = {
+  /** The number guests order by. */
+  dishNumber: z.int().min(1).max(9999).nullish(),
+  serves: z.int().min(1).max(100).nullish(),
+  /** Shown as new until this day, and on it. */
+  newUntil: Day.nullish(),
+  /** The dish cannot be ordered before this time of the day, or before this day. */
+  servedFrom: Clock.nullish(),
+  availableFrom: Day.nullish(),
+  /** Two letters, such as BE. */
+  originCountry: z
+    .string()
+    .regex(/^[A-Z]{2}$/)
+    .nullish(),
+  drinkStyle: z.string().trim().max(60).nullish(),
+  drinkStyleAr: z.string().trim().max(60).nullish(),
+  abvBp: z.int().min(0).max(10_000).nullish(),
+  proteinG: z.int().min(0).max(2_000).nullish(),
+  /** Served raw or not cooked through: guests are warned. */
+  raw: z.boolean().optional(),
+  /** No offer and no discount lowers its price. */
+  noDiscounts: z.boolean().optional(),
+}
+
+/** What a guest is shown of those, and only what was filled in. */
+export const ShownDishFacts = z.object({
+  dishNumber: z.int().optional(),
+  serves: z.int().optional(),
+  isNew: z.boolean().optional(),
+  servedFrom: z.string().optional(),
+  availableFrom: z.string().optional(),
+  originCountry: z.string().optional(),
+  drinkStyle: z.string().optional(),
+  drinkStyleAr: z.string().optional(),
+  abvBp: z.int().optional(),
+  proteinG: z.int().optional(),
+  raw: z.boolean().optional(),
+  /** Said on the menu: "discounts not applicable". */
+  noDiscounts: z.boolean().optional(),
+})
+export type ShownDishFacts = z.infer<typeof ShownDishFacts>
+
+export const SectionLayout = z.enum(['list', 'grid', 'framed'])
+export type SectionLayout = z.infer<typeof SectionLayout>
+
+/** How a section is set out on the menu. */
+export const ShownSectionStyle = z.object({
+  note: z.string().optional(),
+  noteAr: z.string().optional(),
+  layout: SectionLayout.optional(),
+  /** Extras told once for the whole section. */
+  adds: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() })).optional(),
+  pictureFileId: Id.optional(),
+  featuredItemId: Id.optional(),
+})
+export type ShownSectionStyle = z.infer<typeof ShownSectionStyle>
+
+const sectionStyle = {
+  /** A line under the title. */
+  note: z.string().trim().max(200).nullish(),
+  noteAr: z.string().trim().max(200).nullish(),
+  layout: SectionLayout.optional(),
+  /** An extra question whose choices are written once for the section, such as "syrup 7". */
+  addGroupId: Id.nullish(),
+  /** A wide picture of the table, with the names of the dishes on it. */
+  pictureFileId: Id.nullish(),
+  featuredItemId: Id.nullish(),
+}
 
 const itemShape = {
+  ...dishFacts,
   brandId: Id,
   name: Name,
   nameAr: OptionalName,
@@ -104,7 +177,7 @@ const itemShape = {
   calorieMethod: CalorieMethod.nullish(),
   /** The evidence behind the calorie figure: a lab report or the calculation. Left out keeps what was there. */
   calorieEvidenceFileId: Id.nullish(),
-  /** A dish on the children's menu. */
+  /** On the children's picture menu, cooked first, and counted for the healthy share. Left out keeps what was there. */
   forChildren: z.boolean().optional(),
   /** The health authority's approval of this healthy option. Cleared when the recipe changes. */
   healthyApproval: z.object({ on: IsoDate, reference: z.string().trim().max(60).default('') }).nullish(),
@@ -227,13 +300,19 @@ export type SectionItem = z.infer<typeof SectionItem>
 
 export const MenuDetail = MenuSummary.extend({
   sections: z.array(
-    z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), items: z.array(SectionItem) }),
+    z.object({
+      ...sectionStyle,
+      id: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      items: z.array(SectionItem),
+    }),
   ),
 })
 export type MenuDetail = z.infer<typeof MenuDetail>
 
 export const MenuSectionInput = inEitherLanguage(
-  z.object({ name: NameInEitherLanguage, nameAr: OptionalName }),
+  z.object({ name: NameInEitherLanguage, nameAr: OptionalName, ...sectionStyle }),
 )
 
 export const CheckProblem = z.object({
@@ -246,6 +325,8 @@ export const CheckProblem = z.object({
   nameAr: z.string().nullable(),
   /** A date the problem is about, such as when a rule starts. */
   date: z.string().nullable(),
+  /** The other dish a hint is about, or the word that looks misspelled. */
+  other: z.string().optional(),
 })
 export type CheckProblem = z.infer<typeof CheckProblem>
 
@@ -278,6 +359,8 @@ export const GroupInput = inEitherLanguage(
       max: z.int().min(1).max(20),
       /** The allergens of every choice were looked at. A guest's menu may then call a dish free of one. */
       allergensChecked: z.boolean().optional(),
+      /** Its choices are written on the menu itself, such as "make it double +25". */
+      onMenu: z.boolean().optional(),
       options: z.array(GroupOption).min(1).max(40),
     })
     .refine((g) => g.kind !== 'choice' || g.max >= g.min, { message: 'max_below_min', path: ['max'] }),
@@ -292,6 +375,7 @@ export const OptionGroup = z.object({
   min: z.int(),
   max: z.int(),
   allergensChecked: z.boolean(),
+  onMenu: z.boolean().optional(),
   options: z.array(
     z.object(optionShape).extend({ nameAr: z.string().nullable(), removesTag: z.string().nullable() }),
   ),
@@ -653,10 +737,27 @@ export const ImportResult = z.object({
       /** What the row says the dish costs, as it was read. */
       priceFils: z.int().optional(),
       problems: z.array(z.object({ field: ImportField.nullable(), code: z.string() })),
+      /** Kept, but not on the selling menu until somebody has checked it. The problem says why. */
+      waiting: z.boolean().optional(),
     }),
   ),
 })
 export type ImportResult = z.infer<typeof ImportResult>
+
+export const WaitingDish = z.object({
+  id: Id,
+  menuId: Id,
+  menuName: z.string(),
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  section: z.string(),
+  sectionAr: z.string().nullable(),
+  allergens: z.array(Allergen),
+  containsPork: z.boolean(),
+  containsAlcohol: z.boolean(),
+})
+export type WaitingDish = z.infer<typeof WaitingDish>
 
 /** How this branch writes its menu. The signs the law wants show whether they are listed here or not. */
 export const MenuStyle = z.object({
@@ -670,10 +771,29 @@ export const MenuStyle = z.object({
   healthyLogoFileId: Id.nullish(),
   /** Refuse to publish a menu below Abu Dhabi's healthy minimums, instead of only warning. */
   holdHealthyRule: z.boolean().optional(),
+  /** One sentence set apart at the top of the menu. */
+  highlightEn: z.string().trim().max(200).optional(),
+  highlightAr: z.string().trim().max(200).optional(),
+  /** Phones show English and Arabic together, as paper does. */
+  bothLanguages: z.boolean().optional(),
 })
 export type MenuStyle = z.infer<typeof MenuStyle>
 
+/** What the branch charges, for the sentence under the prices. */
+export const ShownFees = z.object({
+  vatBp: z.int(),
+  serviceChargeBp: z.int(),
+  municipalityFeeBp: z.int(),
+  priceBasis: z.enum(['all_inclusive', 'vat_inclusive', 'exclusive']),
+})
+export type ShownFees = z.infer<typeof ShownFees>
+
 export const PrintableMenu = z.object({
+  fees: ShownFees.optional(),
+  /** When the menu is sold, to be said in words. */
+  schedule: WeeklySchedule.nullable().optional(),
+  /** The day it was made, so that "1 September" needs no year. */
+  today: z.string().optional(),
   /** Charged on top at this branch when eating in: 0 when none. */
   serviceChargeBp: z.int(),
   /** Municipality or tourism fee charged when eating in: 0 when none. */
@@ -692,6 +812,7 @@ export const PrintableMenu = z.object({
   dailyKcal: z.object({ adult: z.int(), child: z.int() }).nullable(),
   sections: z.array(
     z.object({
+      ...ShownSectionStyle.shape,
       id: Id,
       name: z.string(),
       nameAr: z.string().nullable(),
@@ -699,6 +820,12 @@ export const PrintableMenu = z.object({
       pork: z.boolean(),
       items: z.array(
         z.object({
+          ...ShownDishFacts.shape,
+          /** Extras written with the dish. */
+          extras: z
+            .array(z.object({ name: z.string(), nameAr: z.string().nullable(), priceFils: z.int() }))
+            .optional(),
+          imageFileId: Id.nullable().optional(),
           id: Id,
           name: z.string(),
           nameAr: z.string().nullable(),

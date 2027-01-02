@@ -1,4 +1,11 @@
-import { nightlifeApi, ticketsApi, ticketsPublicApi, valetApi, valetPublicApi } from '@mubinflow/contracts'
+import {
+  cloakPublicApi,
+  nightlifeApi,
+  ticketsApi,
+  ticketsPublicApi,
+  valetApi,
+  valetPublicApi,
+} from '@mubinflow/contracts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import * as runs from '../application/bottle-runs.ts'
@@ -7,6 +14,7 @@ import * as closing from '../application/closing.ts'
 import { compLeft, giveComp, issueTokens, redeemToken } from '../application/comps.ts'
 import * as door from '../application/door.ts'
 import * as events from '../application/events.ts'
+import { lastCallBoard, tellLastCall } from '../application/last-call.ts'
 import * as minimum from '../application/minimum.ts'
 import { sellPackage } from '../application/packages.ts'
 import { addPerformer, removePerformer } from '../application/performers.ts'
@@ -87,6 +95,8 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.tillShortfall, (ctx, { params, body }) => minimum.tillShortfall(ctx, params.id, body))
   implement(api.spendMeter, (ctx, { params }) => vip.spendMeter(ctx, params.id))
 
+  implement(api.lastCall, (ctx) => lastCallBoard(ctx))
+  implement(api.lastCallTold, (ctx, { params }) => done(tellLastCall(ctx, params.id)))
   implement(api.tabs, (ctx) => tabs.listTabs(ctx))
   implement(api.openTab, (ctx, { body }) => tabs.openTab(ctx, body))
   implement(api.moveTab, (ctx, { params, body }) =>
@@ -127,6 +137,10 @@ export function nightlifeRoutes(register: Implement): void {
   implement(valetApi.tie, (ctx, { params, body }) => done(valet.tieCar(ctx, params.id, body.orderId)))
   implement(valetApi.forOrder, (ctx, { params }) => valet.carOfOrder(ctx, params.id))
   implement(valetApi.askForOrder, (ctx, { params }) => done(valet.askForOrder(ctx, params.id)))
+  implement(valetApi.stayForOrder, (ctx, { params }) => done(valet.stayForOrder(ctx, params.id)))
+  register.public(valetPublicApi.stay, (ctx, { params }) =>
+    valet.leaveCar(ctx, params.branchId, params.token),
+  )
   register.public(valetPublicApi.status, (ctx, { params }) =>
     valet.carStatus(ctx, params.branchId, params.token),
   )
@@ -134,6 +148,9 @@ export function nightlifeRoutes(register: Implement): void {
   implement(api.bottleRuns, (ctx) => runs.bottleRuns(ctx))
   implement(api.takeBottle, (ctx, { params, body }) => done(runs.takeBottle(ctx, params.id, body.code)))
   implement(api.deliverBottle, (ctx, { params }) => done(runs.deliverBottle(ctx, params.id)))
+  register.public(cloakPublicApi.status, (ctx, { params }) =>
+    cloak.coatStatus(ctx, params.branchId, params.token),
+  )
   implement(api.cloak, (ctx) => cloak.cloakList(ctx))
   implement(api.takeCoat, (ctx, { body }) => cloak.takeCoat(ctx, body))
   implement(api.returnCoat, (ctx, { params }) => done(cloak.returnCoat(ctx, params.id)))

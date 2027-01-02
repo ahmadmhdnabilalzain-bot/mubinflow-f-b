@@ -631,7 +631,7 @@
   "sign.unknown": "لا توجد لافتة بهذا الاسم",
   "sign.print": "طباعة اللافتة",
   "topic.oil": "زيت الطهي المستعمل",
-  "alcohol.title": "رخصة المشروبات الكحولية",
+  "alcohol.title": "تقرير مبيعات الكحول",
   "alcohol.intro": "الكحول المبيع والمستلم والموجود في مخزون هذا الفرع، لصاحب الرخصة.",
   "alcohol.document": "الفاتورة",
   "alcohol.item": "المشروب",
@@ -1071,5 +1071,6 @@
   "shelf.group.alcohol_shisha": "الكحول",
   "shelf.report.training.name": "تدريب متداولي الأغذية",
   "shelf.report.training.what": "من تدرَّب وعلى ماذا وحتى متى.",
-  "shelf.report.training.whom": "مفتش الأغذية"
+  "shelf.report.training.whom": "مفتش الأغذية",
+  "alcohol.licence_title": "رخصة المشروبات الكحولية"
 }

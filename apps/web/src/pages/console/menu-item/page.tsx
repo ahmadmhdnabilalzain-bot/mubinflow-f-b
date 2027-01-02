@@ -16,6 +16,7 @@ import { type ReactNode, useState } from 'react'
 import { Controller, FormProvider, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
+import { DishFactsFields } from '@/features/catalog/dish-facts-fields'
 import { GroupDialog } from '@/features/catalog/group-dialog'
 import { COMMON_TAGS, useMenuOptions, useTagLabel } from '@/features/catalog/options'
 import { PhonePreview } from '@/features/catalog/phone-preview'
@@ -150,6 +151,18 @@ function Editor({
     barcode: item?.barcode ?? null,
     sku: item?.sku ?? null,
     notInBranches: item?.notInBranches ?? [],
+    dishNumber: item?.dishNumber ?? null,
+    serves: item?.serves ?? null,
+    newUntil: item?.newUntil ?? null,
+    servedFrom: item?.servedFrom ?? null,
+    availableFrom: item?.availableFrom ?? null,
+    originCountry: item?.originCountry ?? null,
+    drinkStyle: item?.drinkStyle ?? null,
+    drinkStyleAr: item?.drinkStyleAr ?? null,
+    abvBp: item?.abvBp ?? null,
+    proteinG: item?.proteinG ?? null,
+    raw: item?.raw ?? false,
+    noDiscounts: item?.noDiscounts ?? false,
     groupIds: item?.groupIds ?? [],
     comboSteps: item?.comboSteps ?? [],
     ...(item ? { version: item.version } : {}),
@@ -285,7 +298,6 @@ function MenuLawFields() {
   const form = useFormContext<Values>()
   const diets = useWatch({ control: form.control, name: 'diets' })
   const evidence = useWatch({ control: form.control, name: 'calorieEvidenceFileId' })
-  const forChildren = useWatch({ control: form.control, name: 'forChildren' })
   const approval = useWatch({ control: form.control, name: 'healthyApproval' })
   const nutriMark = useWatch({ control: form.control, name: 'nutriMark' })
   const set = { shouldDirty: true }
@@ -295,11 +307,6 @@ function MenuLawFields() {
         label={t('field.calorieEvidence')}
         value={evidence ? [evidence] : []}
         onChange={(ids) => form.setValue('calorieEvidenceFileId', ids.at(-1) ?? null, set)}
-      />
-      <Toggle
-        label={t('field.forChildren')}
-        checked={forChildren ?? false}
-        onChange={(on) => form.setValue('forChildren', on, set)}
       />
       <SelectField
         label={t('field.nutriMark')}
@@ -520,6 +527,17 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
           />
           <Controller
             control={form.control}
+            name="forChildren"
+            render={({ field }) => (
+              <Toggle
+                label={t('field.for_children')}
+                checked={field.value ?? false}
+                onChange={field.onChange}
+              />
+            )}
+          />
+          <Controller
+            control={form.control}
             name="containsAlcohol"
             render={({ field }) => (
               <Toggle label={t('field.alcohol')} checked={field.value} onChange={field.onChange} />
@@ -633,6 +651,9 @@ function Details({ groups, itemId }: { groups: OptionGroup[]; itemId: string | u
   const soldBy = useWatch({ control: form.control, name: 'soldBy' })
   return (
     <>
+      <Fold title={t('part.menu')} invalid={Boolean(errors.dishNumber || errors.serves || errors.proteinG)}>
+        <DishFactsFields />
+      </Fold>
       <Fold title={t('part.description')}>
         <TextArea label={t('field.description')} dir="ltr" {...form.register('description')} />
         <TextArea label={t('field.descriptionAr')} dir="rtl" lang="ar" {...form.register('descriptionAr')} />

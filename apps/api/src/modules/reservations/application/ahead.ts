@@ -41,6 +41,8 @@ const ruleOf = (row: Row) => (row.aheadRule as Rule | null) ?? null
 export async function canOrderAhead(ctx: Ctx, row: Row): Promise<boolean> {
   return (
     row.status === 'booked' &&
+    // Nothing is ordered for a table that is not confirmed.
+    row.confirmBy === null &&
     // The table itself is paid for first.
     row.payBy === null &&
     Date.parse(row.startsAt) - (await aheadTiming(ctx)).noticeMinutes * MINUTE > ctx.now.getTime() &&

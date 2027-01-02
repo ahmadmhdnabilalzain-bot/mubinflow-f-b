@@ -21,6 +21,9 @@ export function stationFor(area: PrepArea, stations: readonly StationAreas[], po
   return station?.id ?? null
 }
 
+/** Made at a counter that pours: a drink is never kept back for the food. */
+export const isDrink = (area: string) => area === 'bar' || area === 'coffee' || area === 'none'
+
 const NEXT: Record<KitchenState, KitchenState | null> = {
   held: null,
   new: 'preparing',

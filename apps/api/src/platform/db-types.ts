@@ -131,6 +131,18 @@ export interface CatalogItem {
   healthyApprovedOn: string | null
   healthyApprovalRef: string | null
   nutriMark: 'a' | 'b' | 'c' | 'd' | 'e' | null
+  dishNumber: number | null
+  serves: number | null
+  newUntil: string | null
+  servedFrom: string | null
+  availableFrom: string | null
+  originCountry: string | null
+  drinkStyle: string | null
+  drinkStyleAr: string | null
+  abvBp: number | null
+  proteinG: number | null
+  raw: Generated<boolean>
+  noDiscounts: Generated<boolean>
 }
 
 export interface CatalogItemOptionGroup {
@@ -211,6 +223,7 @@ export interface CatalogOptionGroup {
   rowNode: string | null
   status: Generated<'active' | 'archived'>
   allergensChecked: Generated<boolean>
+  onMenu: Generated<boolean>
 }
 
 export interface CatalogOrderCode {
@@ -375,6 +388,12 @@ export interface CatalogSection {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  note: string | null
+  noteAr: string | null
+  layout: Generated<'list' | 'grid' | 'framed'>
+  addGroupId: string | null
+  pictureFileId: string | null
+  featuredItemId: string | null
 }
 
 export interface CatalogSectionItem {
@@ -485,6 +504,19 @@ export interface CatalogUpsell {
   targetId: string
   targetKind: 'item' | 'section'
   itemIds: string[]
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface CatalogWaitingPlace {
+  id: string
+  companyId: string
+  menuId: string
+  itemId: string
+  section: string
+  sectionAr: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -1538,6 +1570,61 @@ export interface ComplianceWallItem {
   rowNode: string | null
 }
 
+export interface DealroomDocument {
+  id: string
+  companyId: string
+  folderId: string
+  title: string
+  kind: 'contract' | 'licence' | 'other'
+  fileId: string
+  sha256: string | null
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomFolder {
+  id: string
+  companyId: string
+  name: string
+  snapshot: NullableJson
+  sealedAt: string | null
+  digest: string | null
+  madeByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomLink {
+  id: string
+  companyId: string
+  folderId: string
+  who: string
+  tokenHash: string
+  endsAt: string
+  endedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface DealroomOpening {
+  id: string
+  companyId: string
+  linkId: string
+  documentId: string | null
+  openedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface DevicesBridge {
   id: string
   companyId: string
@@ -1888,11 +1975,22 @@ export interface GuestsCampaignMessage {
   claimedAt: string | null
 }
 
+export interface GuestsChild {
+  id: string
+  companyId: string
+  guestId: string
+  sealed: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsConsent {
   id: string
   companyId: string
   guestId: string
-  purpose: 'allergy' | 'marketing'
+  purpose: 'allergy' | 'marketing' | 'family'
   channel: 'sms' | 'whatsapp' | 'email' | 'call' | 'app' | null
   granted: boolean
   at: string
@@ -2207,6 +2305,27 @@ export interface GuestsProcessingActivity {
   rowNode: string | null
 }
 
+export interface GuestsPromise {
+  id: string
+  companyId: string
+  guestId: string
+  what: string
+  madeAt: string
+  madeBy: string
+  madeAtBranchId: string
+  validUntil: string | null
+  feedbackId: string | null
+  state: Generated<'open' | 'kept' | 'withdrawn'>
+  closedAt: string | null
+  closedBy: string | null
+  closedAtBranchId: string | null
+  closedReason: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsRedemption {
   id: string
   companyId: string
@@ -2301,6 +2420,12 @@ export interface GuestsSlip {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  askedAt: string | null
+  questionHash: string | null
+  why: 'price' | 'food' | 'service' | 'waiting' | 'moved' | 'elsewhere' | 'busy' | 'other' | null
+  whyComment: string | null
+  whyAt: string | null
+  whyBy: string | null
 }
 
 export interface GuestsSubscription {
@@ -2886,6 +3011,49 @@ export interface InsightsBillPrint {
   rowNode: string | null
 }
 
+export interface InsightsChangeNote {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'menu' | 'hours' | 'staff' | 'other'
+  title: string
+  day: string
+  byName: string
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsComparisonConsent {
+  id: string
+  companyId: string
+  agreed: boolean
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsComparisonFigure {
+  id: string
+  companyId: string
+  month: string
+  venueType: string
+  emirate: string
+  avgBillFils: number
+  foodCostBp: number | null
+  discountBp: number
+  cancelledBp: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsContest {
   id: string
   companyId: string
@@ -2994,6 +3162,21 @@ export interface InsightsIngredientPrice {
   rowNode: string | null
 }
 
+export interface InsightsNeighbourPrice {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  place: string
+  priceFils: number
+  seenOn: string
+  removed: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsOutage {
   id: string
   companyId: string
@@ -3001,6 +3184,25 @@ export interface InsightsOutage {
   menuItemId: string
   fromAt: string
   toAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsPriceTrial {
+  id: string
+  companyId: string
+  branchId: string
+  itemId: string
+  oldFils: number
+  newFils: number
+  startsOn: string
+  endsOn: string
+  ruleId: string
+  stoppedOn: string | null
+  kept: Generated<boolean>
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3119,6 +3321,21 @@ export interface InsightsTender {
   method: string
   amountFils: number
   tipFils: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsTownEvent {
+  id: string
+  companyId: string
+  branchId: string | null
+  kind: 'match' | 'concert' | 'school_holiday' | 'long_weekend' | 'other'
+  title: string
+  fromDay: string
+  toDay: string
+  removed: Generated<boolean>
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3834,6 +4051,7 @@ export interface NightlifeCloak {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: string | null
 }
 
 export interface NightlifeCoalRound {
@@ -3927,6 +4145,20 @@ export interface NightlifeEvent {
   rowVersion: Generated<number>
   rowNode: string | null
   online: Generated<boolean>
+}
+
+export interface NightlifeLastCallTold {
+  id: string
+  companyId: string
+  branchId: string
+  businessDate: string
+  orderId: string
+  toldAt: string
+  toldByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface NightlifeListEntry {
@@ -4131,7 +4363,7 @@ export interface NightlifeValetTicket {
   plate: string
   car: string | null
   orderId: string | null
-  status: Generated<'parked' | 'asked' | 'ready' | 'returned'>
+  status: Generated<'parked' | 'asked' | 'ready' | 'returned' | 'overnight'>
   parkedAt: string
   askedAt: string | null
   returnedAt: string | null
@@ -4807,6 +5039,7 @@ export interface OrderingOrderLine {
   priceSet: Generated<boolean>
   fromGuest: Generated<boolean>
   chargeable: Generated<boolean>
+  noDiscounts: Generated<boolean>
 }
 
 export interface OrderingOrderTable {
@@ -4969,6 +5202,7 @@ export interface OrderingTicket {
   startedAt: string | null
   again: Generated<boolean>
   startedById: string | null
+  forChildren: Generated<boolean>
 }
 
 export interface OrderingTicketLine {
@@ -5956,6 +6190,18 @@ export interface PeopleProcedure {
   rowNode: string | null
 }
 
+export interface PeoplePulse {
+  id: string
+  companyId: string
+  branchId: string
+  week: string
+  answer: 'good' | 'okay' | 'hard'
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeoplePunch {
   id: string
   companyId: string
@@ -6784,6 +7030,20 @@ export interface PurchasingPreference {
   rowNode: string | null
 }
 
+export interface PurchasingPrepTick {
+  id: string
+  companyId: string
+  branchId: string
+  day: string
+  ingredientId: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingPrice {
   id: string
   companyId: string
@@ -7163,6 +7423,9 @@ export interface ReservationsReservation {
   occasionDone: Generated<string[]>
   madeFrom: string | null
   phoneProven: Generated<boolean>
+  confirmBy: string | null
+  blind: Generated<boolean>
+  declined: Generated<boolean>
   allergyConsentAt: string | null
 }
 
@@ -7929,6 +8192,18 @@ export interface StockDecision {
   rowNode: string | null
 }
 
+export interface StockExamplePrice {
+  id: string
+  companyId: string
+  ingredientId: string
+  netFils: number
+  qty: number
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface StockIngredient {
   id: string
   companyId: string
@@ -8124,6 +8399,20 @@ export interface StockRecipePhoto {
   companyId: string
   menuItemId: string
   fileId: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface StockRecipeSteps {
+  id: string
+  companyId: string
+  menuItemId: string
+  language: string
+  text: string
+  source: string
+  byName: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8657,6 +8946,7 @@ export interface DB {
   'catalog.stockState': CatalogStockState
   'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
+  'catalog.waitingPlace': CatalogWaitingPlace
   'channels.adSpend': ChannelsAdSpend
   'channels.app': ChannelsApp
   'channels.appConnection': ChannelsAppConnection
@@ -8714,6 +9004,10 @@ export interface DB {
   'compliance.visit': ComplianceVisit
   'compliance.wallCheck': ComplianceWallCheck
   'compliance.wallItem': ComplianceWallItem
+  'dealroom.document': DealroomDocument
+  'dealroom.folder': DealroomFolder
+  'dealroom.link': DealroomLink
+  'dealroom.opening': DealroomOpening
   'devices.bridge': DevicesBridge
   'devices.buzzer': DevicesBuzzer
   'devices.display': DevicesDisplay
@@ -8734,6 +9028,7 @@ export interface DB {
   'guests.callAttempt': GuestsCallAttempt
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
+  'guests.child': GuestsChild
   'guests.consent': GuestsConsent
   'guests.creditFact': GuestsCreditFact
   'guests.expected': GuestsExpected
@@ -8752,6 +9047,7 @@ export interface DB {
   'guests.phone': GuestsPhone
   'guests.presence': GuestsPresence
   'guests.processingActivity': GuestsProcessingActivity
+  'guests.promise': GuestsPromise
   'guests.redemption': GuestsRedemption
   'guests.referral': GuestsReferral
   'guests.reviewAccount': GuestsReviewAccount
@@ -8794,6 +9090,9 @@ export interface DB {
   'inbox.visit': InboxVisit
   'insights.alertRule': InsightsAlertRule
   'insights.billPrint': InsightsBillPrint
+  'insights.changeNote': InsightsChangeNote
+  'insights.comparisonConsent': InsightsComparisonConsent
+  'insights.comparisonFigure': InsightsComparisonFigure
   'insights.contest': InsightsContest
   'insights.cost': InsightsCost
   'insights.daySummary': InsightsDaySummary
@@ -8801,13 +9100,16 @@ export interface DB {
   'insights.drawerCount': InsightsDrawerCount
   'insights.drawerOpen': InsightsDrawerOpen
   'insights.ingredientPrice': InsightsIngredientPrice
+  'insights.neighbourPrice': InsightsNeighbourPrice
   'insights.outage': InsightsOutage
+  'insights.priceTrial': InsightsPriceTrial
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
   'insights.screenSeen': InsightsScreenSeen
   'insights.side': InsightsSide
   'insights.tender': InsightsTender
+  'insights.townEvent': InsightsTownEvent
   'insights.void': InsightsVoid
   'integrations.apiKey': IntegrationsApiKey
   'integrations.apiOrder': IntegrationsApiOrder
@@ -8856,6 +9158,7 @@ export interface DB {
   'nightlife.creditUse': NightlifeCreditUse
   'nightlife.doorBill': NightlifeDoorBill
   'nightlife.event': NightlifeEvent
+  'nightlife.lastCallTold': NightlifeLastCallTold
   'nightlife.listEntry': NightlifeListEntry
   'nightlife.lostItem': NightlifeLostItem
   'nightlife.nightSale': NightlifeNightSale
@@ -8975,6 +9278,7 @@ export interface DB {
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine
   'people.procedure': PeopleProcedure
+  'people.pulse': PeoplePulse
   'people.punch': PeoplePunch
   'people.sale': PeopleSale
   'people.shift': PeopleShift
@@ -9031,6 +9335,7 @@ export interface DB {
   'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.preference': PurchasingPreference
+  'purchasing.prepTick': PurchasingPrepTick
   'purchasing.price': PurchasingPrice
   'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.rebate': PurchasingRebate
@@ -9098,6 +9403,7 @@ export interface DB {
   'stock.count': StockCount
   'stock.countLine': StockCountLine
   'stock.decision': StockDecision
+  'stock.examplePrice': StockExamplePrice
   'stock.ingredient': StockIngredient
   'stock.level': StockLevel
   'stock.log': StockLog
@@ -9110,6 +9416,7 @@ export interface DB {
   'stock.priceNet': StockPriceNet
   'stock.recipeApproval': StockRecipeApproval
   'stock.recipePhoto': StockRecipePhoto
+  'stock.recipeSteps': StockRecipeSteps
   'stock.recipeVersion': StockRecipeVersion
   'stock.recost': StockRecost
   'stock.saleLine': StockSaleLine

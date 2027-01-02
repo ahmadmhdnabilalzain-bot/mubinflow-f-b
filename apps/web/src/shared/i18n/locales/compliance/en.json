@@ -587,7 +587,7 @@
   "sign.unknown": "There is no such sign",
   "sign.print": "Print the sign",
   "topic.oil": "Used cooking oil",
-  "alcohol.title": "Your alcohol licence",
+  "alcohol.title": "Alcohol sales report",
   "alcohol.intro": "Alcohol sold, received and in stock in this branch, for the holder of the licence.",
   "alcohol.document": "Invoice",
   "alcohol.item": "Drink",
@@ -1019,5 +1019,6 @@
   "shelf.group.alcohol_shisha": "Alcohol",
   "shelf.report.training.name": "Food handler training",
   "shelf.report.training.what": "Who was trained, in what and until when.",
-  "shelf.report.training.whom": "Food inspector"
+  "shelf.report.training.whom": "Food inspector",
+  "alcohol.licence_title": "Your alcohol licence"
 }

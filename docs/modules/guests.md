@@ -38,6 +38,38 @@ the credit offered and anything else written down. Where the guest agreed to one
 whether it was put right (`/ask/<token>`). "No" opens it again for the same person with a new deadline. Late ones are
 told once, by the server of the branch. The first answer of the guest stands.
 
+## The promise book
+
+`application/promises.ts`. A promise is written on a profile or with the answer to a complaint (`guests.promise`, for
+managers). Whoever serves the guest sees it in guest search, on the order, on today's regulars and on the profile, in
+every branch, and taps "Given". A promise with a last day stops being owed after it. It is not money: what is given away
+is rung up as usual. Kept on both sides while the line is down, it can be given twice.
+
+## The first three weeks
+
+`domain/journey.ts`: three visit days within 21 days of the first makes somebody stay. `/guests/first-visits` shows who is
+on the way and, of those whose weeks ended in the last twelve weeks, how many came a second and a third time. Switched on
+(off by default, both messages written by the owner), the cloud writes once after the first and once after the second
+visit to those who have not come, as an ordinary campaign, so consent, hours, limits and results are the campaigns'.
+Imported guests are left out. A guest only known by bills from now on counts as new, even if they came before.
+
+## Why they left
+
+On the missing-regulars page a guest who agreed to messages can be sent one question (`why_left`, `/ask/<token>`), at
+most once in half a year; staff can write the answer down after a call instead. Reasons are one of eight and counted for
+twelve months, once per silence; the first answer of the guest stands. No offer goes with the question: winning back is
+the follow-up's and the campaigns' work.
+
+## The family card
+
+`application/family.ts`, on the parent's profile. Children's data is kept as sparingly as possible: a first name or
+nickname, month and year of birth (the day if the parent likes) and allergies. No photo, no surname, no school, no sex.
+All of it is sealed with the Company's key, none of it is written to the log. Nothing is saved without the parent's yes,
+which is a consent like the others (`family`). It is removed when the yes is taken back, when the parent is erased or
+forgotten, and when the child turns 18 (nightly). Allergies are seen only with `guests.health`. Nothing is ever sent to or
+about a child; a birthday within two weeks is only shown to the staff who serve the family. A child's allergy is shown on
+the parent's order; it does not stop a dish, because the family shares the order and nobody knows who eats what.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.

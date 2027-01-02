@@ -15,6 +15,7 @@ export async function sendDueReminders(ctx: Ctx): Promise<void> {
     .selectFrom('reservations.reservation')
     .selectAll()
     .where('status', '=', 'booked')
+    .where('confirmBy', 'is', null)
     .where('startsAt', '>', ctx.now.toISOString())
     .where('startsAt', '<=', new Date(now + LONGEST_REMINDER_HOURS * HOUR).toISOString())
     .execute()

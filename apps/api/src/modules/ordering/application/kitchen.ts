@@ -14,10 +14,10 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { recipeMarks } from '../../../platform/recipe-marks.ts'
-import { itemIndex, marksOfItems } from '../../catalog/index.ts'
+import { childrenDishes, itemIndex, marksOfItems } from '../../catalog/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { readyBy } from '../domain/iftar.ts'
-import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
+import { dueBy, isDrink, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { ofThisDish } from '../domain/set-allergens.ts'
 import { bringAllergensUpToDate, setDishAllergens } from './allergens.ts'
 import { ageAsked, assertIdChecked } from './id-check.ts'
@@ -199,7 +199,7 @@ export async function sendLines(
   // After the law's own "no": nobody is asked for an ID for what may not be sold anyway.
   if (options.askId) assertIdChecked(ctx, order, lines)
   const stations = await listStations(ctx)
-  const { releaseLeadMinutes } = await readSettings(ctx)
+  const { releaseLeadMinutes, childrenFirst, childrenHeadStartMinutes } = await readSettings(ctx)
   // At Maghrib the food has to be ready a little sooner, so that it is on the table when the fast is broken.
   const readyAt =
     order.dueAt && order.atMaghrib
@@ -214,14 +214,44 @@ export async function sendLines(
   const waitsForId = (line: LineRow) => aheadPaid(order) && !order.idCheckedAge && ageAsked(line) !== null
   const porky = await porkDishes(ctx, stations, dishes)
   const stationOf = (d: (typeof dishes)[number]) => stationFor(d.area, stations, porky.has(d))
-  const groups = Map.groupBy(dishes, (d) => `${stationOf(d) ?? ''}:${d.line.course}:${waitsForId(d.line)}`)
+  const tables = await tableIdsOf(ctx, order.id)
+  const children = childrenFirst
+    ? await childrenDishes(
+        ctx,
+        dishes.flatMap((d) => [d.menuItemId, d.line.menuItemId].flatMap((id) => id ?? [])),
+      )
+    : new Set<string>()
+  // A child's own dish, or a dish of a set menu made for children.
+  const forChild = (d: (typeof dishes)[number]) =>
+    children.has(d.menuItemId ?? '') || children.has(d.line.menuItemId ?? '')
+  // Only at a table do the grown-ups wait: a takeaway leaves in one bag.
+  const childrenGoNow =
+    tables.length > 0 &&
+    childrenHeadStartMinutes > 0 &&
+    !later &&
+    dishes.some((d) => forChild(d) && !(options.holdCourses ?? []).includes(d.line.course))
+  const groups = Map.groupBy(dishes, (d) =>
+    [
+      stationOf(d) ?? '',
+      d.line.course,
+      waitsForId(d.line),
+      forChild(d),
+      // While food waits for the children, drinks go on a ticket of their own.
+      childrenGoNow && isDrink(d.area),
+    ].join(':'),
+  )
+  const afterChildren = new Date(ctx.now.getTime() + childrenHeadStartMinutes * 60_000).toISOString()
   const now = ctx.now.toISOString()
   const fired: string[] = []
   for (const group of groups.values()) {
     const first = group[0]
     if (!first) continue
     const forId = waitsForId(first.line)
-    const held = forId || later !== null || (options.holdCourses ?? []).includes(first.line.course)
+    const onHold = (options.holdCourses ?? []).includes(first.line.course)
+    const childs = forChild(first)
+    // Their food follows the children's by a few minutes. Drinks never wait.
+    const follows = childrenGoNow && !childs && !onHold && !group.every((d) => isDrink(d.area))
+    const held = forId || later !== null || onHold || follows
     const ticketId = ctx.newId()
     const prep = group.flatMap((d) => d.prepMinutes ?? [])
     await ctx.tx
@@ -234,13 +264,19 @@ export async function sendLines(
         stationId: stationOf(first),
         course: first.line.course,
         state: held ? 'held' : 'new',
-        rush: options.rush ?? false,
+        rush: (options.rush ?? false) || childs,
+        forChildren: childs,
         prepMinutes: prep.length ? Math.max(...prep) : null,
         sentAt: now,
         // A dish that takes longer than the usual notice is started that much earlier.
         // No time releases what waits for an ID: a person does.
-        releaseAt:
-          forId || !later ? null : earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0),
+        releaseAt: forId
+          ? null
+          : later
+            ? earlier(later, prep.length ? Math.max(...prep) - releaseLeadMinutes : 0)
+            : follows
+              ? afterChildren
+              : null,
         firedAt: held ? null : now,
       })
       .execute()
@@ -269,7 +305,6 @@ export async function sendLines(
     .set({ state: 'sent', sentAt: now })
     .where('id', 'in', ids)
     .execute()
-  const tables = await tableIdsOf(ctx, order.id)
   const sent = { ...about(order, tables), lines: lines.flatMap(soldItems) }
   await announce(ctx, order, 'ordering.lines_sent', sent)
   if (fired.length) {
@@ -779,6 +814,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       state: ticket.state,
       dueAt: order.dueAt,
       atMaghrib: order.atMaghrib,
+      forChildren: ticket.forChildren,
       rush: ticket.rush,
       again: ticket.again,
       recalled: ticket.recalled,
