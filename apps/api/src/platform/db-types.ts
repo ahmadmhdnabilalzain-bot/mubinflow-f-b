@@ -3574,6 +3574,7 @@ export interface OrderingGuestOrder {
   leaveBy: string | null
   guestNewsAt: string | null
   guestSeenAt: string | null
+  statedAllergies: Generated<string[]>
   payBy: string | null
   unproven: Generated<boolean>
   practice: Generated<boolean>
