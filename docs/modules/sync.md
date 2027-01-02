@@ -68,6 +68,8 @@ A replaced server may only add rows and change its own Branch's. `hostile-server
 
 `pages.test.ts` uses pages of three rows. `test/two-servers.ts` gives a cloud, a venue and a cable to pull out. `chaos.test.ts` does random work on both while the cable comes and goes. `MF_CHAOS_SEED=7 npx vitest run apps/api/src/modules/sync/chaos.test.ts` tries another order of events.
 
+A test calls `servers.settled()` before it reads figures that earlier work changes: it waits for event work on both servers, for what the venue has to send, and for the venue to have what the cloud holds for it. `connect()` does the same after the first copy, which queues hundreds of events.
+
 ## Open
 
 - One cloud process is assumed: a request is passed on by the process that holds the line. Several processes need the lines to be found across them.
