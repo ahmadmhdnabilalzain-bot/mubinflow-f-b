@@ -180,6 +180,9 @@ export function ItemSheet({
               alt=""
               className="aspect-video w-full rounded-control object-cover"
             />
+            {item.pictureMade && (
+              <figcaption className="text-sm font-medium text-ink-soft">{x.t('picture_made')}</figcaption>
+            )}
             {item.pictureCredit && (
               <figcaption className="text-xs text-ink-soft">
                 {x.t('photo_by', { credit: item.pictureCredit })}

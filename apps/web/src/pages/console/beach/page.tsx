@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
 import { CountField, ItemPicker, todayDate } from '@/features/segments/common.tsx'
 import { useAction, useApi } from '@/shared/api'
-import { useT } from '@/shared/i18n'
+import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import {
@@ -70,6 +70,7 @@ export default function BeachPage() {
 }
 
 function BeachMap({ data, onOpen }: { data: BeachDay; onOpen: (open: Open) => void }) {
+  const localName = useLocalName()
   const t = useT('segments')
   const may = useSession().can('segments.setup')
   const bySpot = new Map(data.bookings.filter((b) => b.spotId).map((b) => [b.spotId, b]))
@@ -149,7 +150,9 @@ function BeachMap({ data, onOpen }: { data: BeachDay; onOpen: (open: Open) => vo
                   onClick={() => onOpen({ booking: b, spot: null })}
                 >
                   <span>
-                    {b.name} · {t('people', { count: b.persons })}
+                    {b.name} ·{' '}
+                    {b.passName && <bdi>{localName({ name: b.passName, nameAr: b.passNameAr })} · </bdi>}
+                    {t('people', { count: b.persons })}
                   </span>
                   <Badge tone={b.paid ? 'good' : 'warn'}>{t(b.paid ? 'paid' : 'beach.not_paid')}</Badge>
                 </button>

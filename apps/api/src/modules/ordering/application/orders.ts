@@ -281,6 +281,8 @@ export async function attachFound(ctx: Ctx, orderId: string, guestId: string): P
   if (order.guestId) throw conflict('has_guest', 'This order already has a guest')
   if (!(await guestForOrder(ctx, guestId))) throw notFound('Guest')
   await attachGuest(ctx, order, guestId)
+  // The guest on a bill earns its points and cashback: who put them there is written down.
+  await ctx.audit('ordering.guest_attached', { entity: 'order', entityId: orderId, details: { guestId } })
   await touched(ctx, orderId)
 }
 

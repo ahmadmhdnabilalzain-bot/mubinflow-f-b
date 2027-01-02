@@ -106,6 +106,13 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 38 | A booking partner's signing secret was kept in plain text with the record of the request | Medium | `test/security/every-endpoint` |
 | 39 | A gift card stayed spendable while a card company took its money back; a PIN could record and close such cases | Medium | `test/security/money` |
 | 40 | A gift order could be pointed at another phone through another Branch; one guest could register phones without end | Low | `test/security/money` |
+| 41 | A copy of a booking partner's signed change, sent again within five minutes, undid a later change | Low | `reservations/channels` |
+| 42 | A date past the year 9999 made a daily report count without end, which any manager could do to the whole server | High | `test/security/reports` |
+| 43 | Keys of suppliers' own pages were written to the log | Medium | `test/security/files` |
+| 44 | A supplier's link could fill the disk, and shrink a pack behind an unchanged price | Medium | `purchasing/portal` |
+| 45 | Rights in one Branch answered a supplier's change to another's order | Medium | `purchasing/portal` |
+| 46 | A removed sign-in card left whoever had signed in with it signed in; a PIN could let the seller's support in | Medium | `identity/cards` |
+| 47 | Putting a guest on a bill, who then earns on it, was not written down; on a shared cloud the support file held other companies' errors | Low | |
 
 ## Open
 
@@ -151,8 +158,12 @@ Decisions for the owner, and work for other packages.
 - Checks of a webhook's address happen when it is saved and again at every connection; what the receiver does with the
   news is theirs.
 
-- A signed request of a booking partner can be sent again within five minutes by somebody who saw it, undoing a later
-  change of that booking.
+
+- A waiter can put any guest on a bill that has none, and that guest earns its points and cashback; somebody who takes
+  payments can spend a guest's cashback without proof from the guest. Both are written down, neither asks the guest.
+- A supplier's link does not expire. Keys of links opened before this fix may stand in old logs: make those links anew.
+- Taking over the work of a broken till does not disconnect that till: somebody does it under Devices.
+- A supplier still sees, as cancelled, an order that was cancelled before it was approved.
 
 **Data**
 - A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.

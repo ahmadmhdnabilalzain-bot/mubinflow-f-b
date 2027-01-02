@@ -271,6 +271,7 @@
   "audit.rebuilt": "أُعيد حساب الأرقام",
   "audit.fees_saved": "تم تغيير نسب العمولة ورسوم البطاقات",
   "audit.alert_rule_saved": "تم تغيير قاعدة تنبيه",
+  "errors.report_too_long": "اطلب ثلاث سنوات على الأكثر في المرة الواحدة",
   "errors.bad_period": "الفترة تنتهي قبل أن تبدأ.",
   "errors.unknown_person": "اختر شخصاً يعمل هنا.",
   "report.table": "{name}، جدول",
@@ -442,5 +443,9 @@
   "ask.assumed": "لم تذكر أيامًا، لذا هذه آخر سبعة أيام.",
   "ask.period": "من {from} إلى {to}",
   "ask.all_branches": "كل الفروع",
-  "ask.open": "فتح التقرير"
+  "ask.open": "فتح التقرير",
+  "notice.discount_cluster": "منح {name} اليوم {count} خصومات.",
+  "alerts.discount_cluster": "خصومات كثيرة من شخص واحد",
+  "alerts.discount_cluster_hint": "عندما يمنح شخص واحد هذا العدد من الخصومات في يوم واحد.",
+  "alerts.discount_cluster_figure": "من الخصم رقم"
 }

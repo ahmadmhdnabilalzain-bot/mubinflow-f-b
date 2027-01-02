@@ -31,3 +31,12 @@ A card session holds only what floor staff hold (`CARD_GIVES` in `platform/actor
 ## Open
 
 - The link goes out through the company's own email account (`platform/mail`). A company without one gets nothing, and the page cannot say so without telling which addresses exist: it says "if". A server in a venue holds no email account, so links are asked for in the cloud.
+
+## Approving from a phone
+
+Beside the PIN pad, "Ask a manager on their phone" sends the question to everybody who holds the permission (notice and phone notice), who answers on `/approvals`. It waits 5 minutes; a yes is handed to the one who asked, once, and lasts 2 minutes, as the PIN's does. Nobody approves their own. The questions stay on the server where they were asked (`identity.approval_request`, not synced).
+
+## How far back a person may look
+
+Settings, People. A number of days; empty means no limit, and whoever may manage the company is never limited. Every GET with a date in its question (`from`, `to`, `date`, `day`, `month`, `year`) that reaches further back is refused (`history_limit`), and a list that would start at the beginning starts at the limit (`platform/history-limit.ts`). A list with no date of its own is not limited.
+
