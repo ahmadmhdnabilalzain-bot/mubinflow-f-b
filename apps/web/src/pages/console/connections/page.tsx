@@ -27,7 +27,7 @@ const FORMS: Record<VenueConnection['key'], string> = {
   delivery_apps: '/delivery-apps',
   email: '/purchasing/orders',
   einvoice: '/money/e-invoicing',
-  pictures: '/menu/items',
+  pictures: '/menu/made-pictures',
 }
 const TONE = {
   connected: 'good',

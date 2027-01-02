@@ -1,4 +1,5 @@
 import { catalogApi, channelsApi, libraryApi, orderingApi } from '@mubinflow/contracts'
+import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   appInput,
@@ -11,6 +12,9 @@ import {
 } from '../../../test/channels-fixture.ts'
 import { ApiError, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
+import { runAiJobs } from '../../platform/ai/ask.ts'
+import { setImageFetch } from '../catalog/infrastructure/image-maker.ts'
+import { pictureStandIn } from '../catalog/infrastructure/image-stand-in.ts'
 import { testApp } from './infrastructure/apps.ts'
 
 let t: TestApp
@@ -19,7 +23,17 @@ let menu: SeededMenu
 let app: { id: string; secret: string }
 
 beforeAll(async () => {
-  t = await createTestApp()
+  const plain = await sharp({ create: { width: 20, height: 20, channels: 3, background: '#763' } })
+    .png()
+    .toBuffer()
+  setImageFetch(pictureStandIn((asked) => ({ pictures: Array(asked.count).fill(plain) })).fetcher)
+  t = await createTestApp({
+    env: {
+      MF_AI_GEMINI_KEY: 'test-key',
+      MF_AI_IMAGE_MODELS: '{"gemini":"banana-test"}',
+      MF_AI_PRICES: '{"banana-test":{"input":0,"output":0,"image":0.1}}',
+    },
+  })
 })
 afterAll(() => t.close())
 beforeEach(async () => {
@@ -265,7 +279,9 @@ describe('who may do what', () => {
       },
     })
     // Mutabbal gets a picture made by a computer, approved by the owner.
-    await company.owner.call(catalogApi.saveMadePictures, { body: { enabled: true } })
+    await company.owner.call(catalogApi.saveMadePictures, {
+      body: { enabled: true, provider: 'gemini', style: 'daylight', perDish: 2, editModel: null },
+    })
     const mutabbal = await t.as(company, (ctx) =>
       ctx.tx
         .selectFrom('catalog.item')
@@ -273,9 +289,10 @@ describe('who may do what', () => {
         .where('libraryKey', '=', 'mutabal')
         .executeTakeFirstOrThrow(),
     )
-    const { fileId: draft } = await company.owner.call(catalogApi.makePicture, {
-      params: { id: mutabbal.id },
-    })
+    await company.owner.call(catalogApi.makePictures, { body: { itemIds: [mutabbal.id] } })
+    await runAiJobs(t.app.services)
+    const waiting = (await company.owner.call(catalogApi.madePictures)).items
+    const draft = waiting.find((i) => i.itemId === mutabbal.id)?.drafts[0] ?? ''
     await company.owner.call(catalogApi.approvePicture, {
       params: { id: mutabbal.id },
       body: { fileId: draft },
