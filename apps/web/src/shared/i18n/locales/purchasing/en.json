@@ -588,5 +588,5 @@
   "tonight.ramadanPercent": "In Ramadan, use changes by (%)",
   "tonight.percent_hint": "Below zero for less. 0 leaves it as usual.",
   "receive.already": "Delivery {number} was already saved, as you sent it the first time:",
-  "receive.already_then": "What you changed since is not saved. Check what is there before saving more."
+  "orders.already": "Order {number} was already saved, as you sent it the first time:"
 }

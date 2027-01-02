@@ -5506,6 +5506,7 @@ export interface PurchasingOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sendingKey: string | null
 }
 
 export interface PurchasingOrderLine {
@@ -6680,6 +6681,7 @@ export interface StockLog {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sendingKey: string | null
 }
 
 export interface StockMovement {

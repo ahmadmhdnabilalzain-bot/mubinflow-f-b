@@ -65,6 +65,11 @@ export const NOTICE_KINDS: Record<string, { permission: Permission | null; en: s
     en: 'Goods about to expire',
     ar: 'مواد قاربت على الانتهاء',
   },
+  'stock.cold_risk': {
+    permission: 'stock.view_cost',
+    en: 'A fridge reads too warm, stock at risk',
+    ar: 'ثلاجة أدفأ من اللازم والمخزون معرّض للتلف',
+  },
   'stock.count_ready': {
     permission: 'stock.approve_count',
     en: 'A stock count to approve',

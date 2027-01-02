@@ -109,6 +109,8 @@ export const PurchaseOrderLineInput = z.object({
   priceFils: Money,
 })
 export const OrderInput = z.object({
+  /** Made by the screen once per form and kept until an answer comes. */
+  sendingKey: Id.nullish(),
   supplierId: Id,
   expectedOn: IsoDate.nullish(),
   note: OptionalText,
@@ -1244,7 +1246,8 @@ export const purchasingApi = {
     access: 'purchasing.order',
     scope: 'branch',
     body: OrderInput,
-    response: PurchaseOrder,
+    /** `again`: this form had already been saved, and this is that order. */
+    response: PurchaseOrder.extend({ again: z.boolean().optional() }),
   }),
   moveOrder: endpoint({
     method: 'POST',

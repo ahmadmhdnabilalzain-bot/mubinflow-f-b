@@ -14,6 +14,7 @@ import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { formKey, sendingDone } from '@/shared/lib/sending-key.ts'
 import {
+  AlreadySaved,
   Badge,
   Button,
   Card,
@@ -280,15 +281,7 @@ function Delivery({
           {errorText(save.error)}
         </p>
       )}
-      {kept && (
-        <div role="alert" className="grid gap-1 rounded-card border border-warn bg-warn-soft p-3">
-          <p className="font-medium">{t('receive.already', { number: kept.number })}</p>
-          {kept.lines.map((line) => (
-            <bdi key={line}>{line}</bdi>
-          ))}
-          <p>{t('receive.already_then')}</p>
-        </div>
-      )}
+      {kept && <AlreadySaved title={t('receive.already', { number: kept.number })} lines={kept.lines} />}
       <Button
         size="lg"
         busy={save.isPending}

@@ -1031,3 +1031,14 @@ describe('a delivery sent again after its answer was lost', () => {
     expect((await stockRow(chicken))?.onHandQty).toBe(20_000_000)
   })
 })
+
+describe('a purchase order sent again after its answer was lost', () => {
+  it('is made once, and the same order comes back', async () => {
+    const body = { sendingKey: crypto.randomUUID(), supplierId: supplier, lines: [line({ packs: 2_000 })] }
+    const first = await company.owner.call(api.createOrder, { body })
+    const again = await company.owner.call(api.createOrder, { body })
+    expect(again).toMatchObject({ id: first.id, number: first.number, again: true })
+    expect(first.again).toBeUndefined()
+    expect(await company.owner.call(api.orders)).toHaveLength(1)
+  })
+})
