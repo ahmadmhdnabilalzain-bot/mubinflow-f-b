@@ -20,6 +20,8 @@ export const NightSettings = z.object({
   shortfallRule: z.enum(['charge', 'waive']).default('charge'),
   /** What one manager may give away in one night, and how many drink tokens. */
   compLimitFils: Money.default(50_000),
+  /** May entry credit pay for alcohol? Unanswered: not in Abu Dhabi, yes elsewhere. */
+  creditForAlcohol: z.enum(['unasked', 'allow', 'block']).default('unasked'),
   tokenLimit: z.int().min(0).max(1000).default(20),
   /** A drink token is for one drink priced up to this, never a bottle. */
   tokenMaxFils: Money.default(10_000),
@@ -277,6 +279,9 @@ export const TerminalTask = z.object({
   code: z.string(),
 })
 export type TerminalTask = z.infer<typeof TerminalTask>
+/** One that is written down and waits for somebody to say it is done. */
+export const PendingTerminalTask = TerminalTask.extend({ id: Id })
+export type PendingTerminalTask = z.infer<typeof PendingTerminalTask>
 const ByHand = z.object({ byHand: z.array(TerminalTask) })
 
 /** An open tab as whoever closes a drawer has to see it. */
@@ -870,12 +875,18 @@ export const nightlifeApi = {
   }),
   terminalTasks: endpoint({
     method: 'GET',
-    path: '/payments/orders/:id/terminal',
-    summary: 'What to take or release on the card terminal for a bill',
-    access: 'payments.take',
-    ...branch,
+    path: '/payments/terminal-tasks',
+    summary: 'What is still to be taken or released on the card terminal',
+    ...bar,
+    response: z.array(PendingTerminalTask),
+  }),
+  terminalTaskDone: endpoint({
+    method: 'POST',
+    path: '/payments/terminal-tasks/:id/done',
+    summary: 'Say that it was done on the card terminal',
+    ...bar,
     params: IdParams,
-    response: z.array(TerminalTask),
+    response: Ok,
   }),
   keepTab: endpoint({
     method: 'POST',

@@ -90,3 +90,16 @@ export function Stat({
     </div>
   )
 }
+
+/**
+ * The part of a full-screen working screen that scrolls. It is the screen's main landmark, which a screen reader can
+ * jump to, and it takes the focus so that a keyboard can scroll it when nothing inside does, as with large text.
+ */
+export function ScreenBody({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls has to be reachable by keyboard
+    <main tabIndex={0} className={`min-h-0 flex-1 overflow-y-auto ${className}`}>
+      {children}
+    </main>
+  )
+}

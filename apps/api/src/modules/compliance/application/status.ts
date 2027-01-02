@@ -1,9 +1,10 @@
 import type { BranchReadiness } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
-import { requirement, requirementsFor } from '@mubinflow/uae-rules'
+import { ramadanAsks, requirement, requirementsFor } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
 import { listItems, readiness, visibleBranches } from './items.ts'
+import { ramadanAt } from './serving.ts'
 import { profileOf, storedAnswers } from './setup.ts'
 import { own, type Text, today } from './shared.ts'
 
@@ -195,5 +196,18 @@ export async function eventReadiness(
       applyBy: addDays(input.date, -(requirement(rule.key)?.leadDays ?? 30)),
     }
   })
+  // Confirmed in the settings from this year's circular.
+  const ramadan = ramadanAsks(branch.emirate).includes('no_live_music')
+    ? await ramadanAt(ctx, new Date(`${input.date}T12:00:00+04:00`))
+    : null
+  if (ramadan?.noLiveMusic) {
+    needed.push({
+      ruleKey: 'entertainment_ramadan',
+      title: own('No live music or DJ in Ramadan', 'لا موسيقى حية ولا دي جي في رمضان'),
+      authority: own('Dubai Department of Economy and Tourism', 'دائرة الاقتصاد والسياحة في دبي'),
+      ready: false,
+      applyBy: input.date,
+    })
+  }
   return { ok: needed.every((n) => n.ready), needed }
 }

@@ -6,6 +6,7 @@ import { startCampaignEmails } from './application/email-campaigns.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
 import { heardOfReservation, seenOnOrder } from './application/presence.ts'
+import { forgetStaleGuests } from './application/records.ts'
 import { fetchAllReviews, sendReplies } from './application/reviews.ts'
 import { findMissingRegulars } from './application/rhythm.ts'
 import { expireValue } from './application/value.ts'
@@ -100,6 +101,14 @@ export const guestsModule: AppModule = {
   ],
   // All decide for the whole company from every branch's records, so they run in the cloud only.
   schedules: [
+    {
+      name: 'guests.retention',
+      every: { day: '03:00' },
+      each: 'company',
+      run: async (ctx) => {
+        await forgetStaleGuests(ctx)
+      },
+    },
     // Company work: offers to installed apps leave from where the other campaigns do.
     { name: 'guests.app_offers', every: { minutes: 1 }, each: 'company', run: sendAppOffers },
 

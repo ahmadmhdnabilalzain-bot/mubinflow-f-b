@@ -117,6 +117,18 @@ export async function purchaseFromExpense(ctx: Ctx, expense: EventPayload<'ledge
   if (expense.paidInCashFils > 0) {
     await cashPaid(ctx, expense.sourceId, expense.sourceId, expense.date, expense.paidInCashFils)
   }
+  if (expense.cancelsSourceId) await cashTakenBack(ctx, expense.cancelsSourceId, expense)
+}
+
+/** A cancelled cash expense no longer counts towards the 12-month total. */
+async function cashTakenBack(ctx: Ctx, sourceId: string, cancel: { sourceId: string; date: string }) {
+  const { fils } = await ctx.tx
+    .selectFrom('tax.cashPayment')
+    .select(sql<number>`coalesce(sum(amount_fils), 0)::bigint`.as('fils'))
+    .where('sourceId', '=', sourceId)
+    .where('paymentId', '<>', cancel.sourceId)
+    .executeTakeFirstOrThrow()
+  if (fils > 0) await cashPaid(ctx, sourceId, cancel.sourceId, cancel.date, -fils)
 }
 
 const cashPaid = (ctx: Ctx, sourceId: string, paymentId: string, date: string, amountFils: number) =>

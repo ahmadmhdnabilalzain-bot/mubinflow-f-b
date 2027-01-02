@@ -14,7 +14,7 @@ import { useSession } from '@/entities/session'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
 import { BottlePackages, KeepBottles } from '@/features/nightlife/packages.tsx'
 import { ReasonDialog } from '@/features/nightlife/reason-dialog.tsx'
-import { TerminalTasks, TerminalTasksDialog } from '@/features/nightlife/terminal-tasks.tsx'
+import { PendingTerminalTasks, TerminalTasks } from '@/features/nightlife/terminal-tasks.tsx'
 import { WristbandButton } from '@/features/nightlife/wristband-button.tsx'
 import { useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -30,6 +30,7 @@ import {
   LinkButton,
   MoneyField,
   QueryView,
+  ScreenBody,
   SelectField,
   TextField,
   useErrorText,
@@ -49,8 +50,6 @@ export default function BarPage() {
   const tabs = useApi(nightlifeApi.tabs, { live: ['nightlife', 'ordering'] })
   const [chosen, setChosen] = useState<string | null>(null)
   const [opening, setOpening] = useState(false)
-  // Kept here: the tab it came from is gone from the list once it is closed.
-  const [byHand, setByHand] = useState<TerminalTask[]>([])
   return (
     <div data-theme={night ? 'night' : 'day'} className="flex h-full flex-col bg-canvas">
       <NightHeader title={t('bar.title')}>
@@ -58,7 +57,8 @@ export default function BarPage() {
           {night ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
         </IconButton>
       </NightHeader>
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
+        <PendingTerminalTasks />
         <QueryView query={tabs}>
           {(all) => {
             const current = all.find((x) => x.id === chosen) ?? null
@@ -78,7 +78,7 @@ export default function BarPage() {
                   </ul>
                 </div>
                 {current ? (
-                  <OpenTab key={current.id} tab={current} onByHand={setByHand} />
+                  <OpenTab key={current.id} tab={current} />
                 ) : (
                   all.length > 0 && <p className="text-ink-soft">{t('bar.choose')}</p>
                 )}
@@ -86,8 +86,7 @@ export default function BarPage() {
             )
           }}
         </QueryView>
-      </div>
-      <TerminalTasksDialog tasks={byHand} onClose={() => setByHand([])} />
+      </ScreenBody>
       {opening && (
         <NewTab
           onClose={() => setOpening(false)}
@@ -222,7 +221,7 @@ function NewTab({ onClose, onDone }: { onClose: () => void; onDone: (id: string)
 
 type Ask = 'move' | 'hold' | 'credit' | 'walkout' | 'writeoff' | 'tokens' | 'keep' | 'giveup' | null
 
-function OpenTab({ tab, onByHand }: { tab: Tab; onByHand: (tasks: TerminalTask[]) => void }) {
+function OpenTab({ tab }: { tab: Tab }) {
   const t = useT('nightlife')
   const format = useFormat()
   const localName = useLocalName()
@@ -236,13 +235,13 @@ function OpenTab({ tab, onByHand }: { tab: Tab; onByHand: (tasks: TerminalTask[]
   const act = { refreshes: REFRESH }
   const drink = useAction(nightlifeApi.addDrink, act)
   const repeat = useAction(nightlifeApi.repeatRound, act)
-  // Said by the action itself: the tab may be gone from the screen before a callback of this one call would run.
-  const toldBy = { ...act, onDone: (r: { byHand: TerminalTask[] }) => onByHand(r.byHand) }
-  const release = useAction(nightlifeApi.releaseHold, toldBy)
+  // What is then owed to the card terminal is read from the server, not from these answers.
+  const terminal = { refreshes: [...REFRESH, nightlifeApi.terminalTasks] }
+  const release = useAction(nightlifeApi.releaseHold, terminal)
   const collect = useAction(nightlifeApi.collectDebt, act)
   const keep = useAction(nightlifeApi.keepTab, act)
-  const giveUp = useAction(nightlifeApi.writeOffTab, toldBy)
-  const close = useAction(nightlifeApi.closeTab, toldBy)
+  const giveUp = useAction(nightlifeApi.writeOffTab, terminal)
+  const close = useAction(nightlifeApi.closeTab, terminal)
   const id = useIdQuestion(order.data ?? null)
   // Alcohol asks for an ID once per tab, as on every other till screen. Then the same tap goes through.
   const askOrFail = (retry: () => void) => ({
@@ -404,7 +403,7 @@ function OpenTab({ tab, onByHand }: { tab: Tab; onByHand: (tasks: TerminalTask[]
       {ask === 'hold' && <Hold tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'credit' && <Credit tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'tokens' && <Tokens onClose={() => setAsk(null)} />}
-      {ask === 'walkout' && <WalkOut tab={tab} onClose={() => setAsk(null)} onByHand={onByHand} />}
+      {ask === 'walkout' && <WalkOut tab={tab} onClose={() => setAsk(null)} />}
       {ask === 'writeoff' && <WriteOff tab={tab} onClose={() => setAsk(null)} />}
       {picked && <Give tab={tab} line={picked} onClose={() => setPicked(null)} />}
     </div>
@@ -679,25 +678,14 @@ function Tokens({ onClose }: { onClose: () => void }) {
   )
 }
 
-function WalkOut({
-  tab,
-  onClose,
-  onByHand,
-}: {
-  tab: Tab
-  onClose: () => void
-  onByHand: (tasks: TerminalTask[]) => void
-}) {
+function WalkOut({ tab, onClose }: { tab: Tab; onClose: () => void }) {
   const t = useT('nightlife')
   const errorText = useErrorText('nightlife')
   const toast = useToast()
   const [code, setCode] = useState('')
   const walk = useAction(nightlifeApi.walkOut, {
-    refreshes: REFRESH,
-    onDone: (r) => {
-      onClose()
-      onByHand(r.byHand)
-    },
+    refreshes: [...REFRESH, nightlifeApi.terminalTasks],
+    onDone: onClose,
   })
   // Before it is confirmed: what will have to be taken on the terminal, hold by hold.
   let left = tab.openFils

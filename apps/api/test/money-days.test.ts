@@ -1,11 +1,12 @@
 import { identityApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp } from './harness.ts'
-import { check, papers } from './money-day/checks.ts'
+import { check, checkYearEnd, papers } from './money-day/checks.ts'
 import { playDays } from './money-day/day.ts'
 import { playGroup } from './money-day/group.ts'
+import { payLaterWorld } from './money-day/online.ts'
 import { random } from './money-day/random.ts'
-import { furnish, openVenue, VENUE, type Venue } from './money-day/venue.ts'
+import { furnish, openVenue, signInLater, VENUE, type Venue } from './money-day/venue.ts'
 import { createTwoServers, everything, until } from './two-servers.ts'
 
 /**
@@ -20,18 +21,24 @@ const twoServerSeed = process.env.MF_MONEY_SEEDS ? first : 3
 
 describe('the money of a random day', () => {
   let t: TestApp
+  let world: ReturnType<typeof payLaterWorld>
   beforeAll(async () => {
     t = await createTestApp()
+    world = payLaterWorld()
   })
-  afterAll(() => t.close())
+  afterAll(async () => {
+    world.restore()
+    await t.close()
+  })
 
   it.each(seeds)(
     'agrees everywhere, seed %i',
     async (seed) => {
       const rng = random(seed)
-      const venue = await openVenue(t, rng)
+      const venue = await openVenue(t, rng, world)
       try {
         await check(venue, await playDays(venue, rng))
+        await checkYearEnd(venue)
       } catch (error) {
         // biome-ignore lint/suspicious/noConsole: the seed and its day are how a failure is played again
         console.log(`seed ${seed}\n${venue.tally.log.join('\n')}`)
@@ -116,7 +123,20 @@ describe('the money of a random day with a server in the venue', () => {
         await servers.settled()
       },
     }
-    const here: Venue = { t: venue, till, clock, settle, night, line, guests: false, company, menu, ...set }
+    const accountant = await signInLater(cloud, company)
+    const here: Venue = {
+      t: venue,
+      till,
+      clock,
+      settle,
+      night,
+      line,
+      accountant,
+      guests: false,
+      company,
+      menu,
+      ...set,
+    }
     try {
       await check(here, await playDays(here, rng))
       expect(cuts).toBe(2)
@@ -143,6 +163,7 @@ describe('the money of a random day with a server in the venue', () => {
       })
       const [a] = await both()
       expect(a['payments.payment']?.length).toBeGreaterThan(5)
+      await checkYearEnd(here)
     } catch (error) {
       // biome-ignore lint/suspicious/noConsole: the seed and its day are how a failure is played again
       console.log(`seed ${twoServerSeed}\n${set.tally.log.join('\n')}`)

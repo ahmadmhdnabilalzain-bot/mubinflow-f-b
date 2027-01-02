@@ -157,6 +157,9 @@ function Overview({ data }: { data: TeamOverview }) {
                   <strong>{t('staff.emiratisNeeded', { count: data.emiratisNeeded })}. </strong>
                 )}
                 {t(data.emiratisRule === 'small' ? 'staff.emiratisSmall' : 'staff.emiratisLarge')}
+                {data.emiratisAskSector && (
+                  <span className="mt-1 block font-medium text-warn">{t('staff.emiratisSector')}</span>
+                )}
               </>
             }
           />

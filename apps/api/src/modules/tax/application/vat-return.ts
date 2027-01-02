@@ -13,6 +13,7 @@ import {
   type SaleForReturn,
   salesEntries,
 } from '../domain/vat-return.ts'
+import { cashPayments } from './cash-limit.ts'
 import { intercompanyAnswer } from './intercompany.ts'
 import { ofEntities, soldBy, stored, type TaxScope, taxScope } from './scope.ts'
 
@@ -100,8 +101,7 @@ async function openDocuments(ctx: Ctx, from: string, to: string, scope: TaxScope
       })),
     }))
 
-  const cash = await ctx.tx.selectFrom('tax.cashPayment').select(['sourceId', 'date', 'amountFils']).execute()
-  const blocked = blockedCashPurchases(cash)
+  const blocked = blockedCashPurchases(await cashPayments(ctx))
   const purchases = await ctx.tx
     .selectFrom('tax.purchase as p')
     .selectAll()

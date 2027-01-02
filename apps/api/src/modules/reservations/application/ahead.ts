@@ -31,6 +31,7 @@ const MINUTE = 60_000
 const AFTER_MINUTES = 60
 
 interface Rule {
+  startsAt?: string
   freeHours: number | null
   acceptedAt: string
 }
@@ -137,7 +138,11 @@ export async function sendAhead(
     .updateTable('reservations.reservation')
     .set({
       aheadOrderId: made.orderId,
-      aheadRule: JSON.stringify({ freeHours: rules.aheadFreeHours, acceptedAt: ctx.now.toISOString() }),
+      aheadRule: JSON.stringify({
+        freeHours: rules.aheadFreeHours,
+        acceptedAt: ctx.now.toISOString(),
+        startsAt: row.startsAt,
+      }),
     })
     .where('id', '=', row.id)
     .execute()
@@ -166,8 +171,11 @@ export async function noteAheadPaid(ctx: Ctx, orderId: string, totalFils: number
 
 /** The guest's own cancellation gives money back only within the rule they accepted before paying. */
 export function guestGetsBack(row: Row, now: Date): boolean {
-  const hours = ruleOf(row)?.freeHours ?? null
-  return hours !== null && now.getTime() <= Date.parse(row.startsAt) - hours * 60 * MINUTE
+  const rule = ruleOf(row)
+  const hours = rule?.freeHours ?? null
+  // Counted from the time that was paid for: moving the booking later buys no new free time.
+  const start = Math.min(Date.parse(rule?.startsAt ?? row.startsAt), Date.parse(row.startsAt))
+  return hours !== null && now.getTime() <= start - hours * 60 * MINUTE
 }
 
 /**

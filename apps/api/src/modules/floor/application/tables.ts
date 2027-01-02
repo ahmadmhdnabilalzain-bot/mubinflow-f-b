@@ -1,4 +1,4 @@
-import { type FloorPlanData, type FloorTable, type PlanTable, Room } from '@mubinflow/contracts'
+import { type FloorPlanData, type FloorTable, type Noise, type PlanTable, Room } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 
 function tableQuery(ctx: Ctx) {
@@ -50,14 +50,27 @@ export async function listPlanTables(ctx: Ctx): Promise<PlanTable[]> {
 export async function getFloorPlan(ctx: Ctx): Promise<FloorPlanData> {
   const areas = await ctx.tx
     .selectFrom('floor.area')
-    .select(['id', 'name', 'nameAr', 'smoking', 'outdoor', 'licensed', 'position', 'room', 'roomVersion'])
+    .select([
+      'id',
+      'name',
+      'nameAr',
+      'smoking',
+      'outdoor',
+      'licensed',
+      'sunFrom',
+      'sunTo',
+      'noise',
+      'position',
+      'room',
+      'roomVersion',
+    ])
     .where('branchId', '=', ctx.branch)
     .where('archivedAt', 'is', null)
     .orderBy('position')
     .orderBy('id')
     .execute()
   return {
-    areas: areas.map((a) => ({ ...a, room: Room.parse(a.room) })),
+    areas: areas.map((a) => ({ ...a, noise: a.noise as Noise | null, room: Room.parse(a.room) })),
     tables: await listPlanTables(ctx),
   }
 }

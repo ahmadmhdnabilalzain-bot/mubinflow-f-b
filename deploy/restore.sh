@@ -19,7 +19,7 @@ in_backup() { docker compose exec -T backup "$@"; }
 
 docker compose up -d db backup
 echo "Saving what is there now: $(in_backup bash /usr/local/bin/nightly now)"
-docker compose stop app
+docker compose stop app more
 # Into a second database first. The present one goes only when the backup was read completely.
 # Sorting as the app's own database does (apps/api/src/platform/migrate.ts), also if this server was made without it.
 in_backup psql -qd postgres -c 'drop database if exists mubinflow_restore with (force)' \

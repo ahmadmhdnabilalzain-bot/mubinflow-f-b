@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { BodyInput, Endpoint, QueryInput, ResponseOf, SignUpInput } from '@mubinflow/contracts'
-import { identityApi } from '@mubinflow/contracts'
+import { complianceApi, identityApi } from '@mubinflow/contracts'
 import { type APIRequestContext, test as base, expect, type Page } from '@playwright/test'
 
 export { expect }
@@ -59,7 +59,26 @@ export async function signUp(page: Page, branch: Partial<SignUpInput['branch']> 
     },
   })
   const me = await api(page.request, identityApi.me)
-  return { companyId: me.company.id, branchId: me.branches[0]?.id ?? '', email, password }
+  const branchId = me.branches[0]?.id ?? ''
+  // A licensed venue has its alcohol licence on file: without it nothing alcoholic is sold.
+  if (branch.alcoholLicensed && branch.emirate !== 'SHJ') await recordAlcoholLicence(page, branchId)
+  return { companyId: me.company.id, branchId, email, password }
+}
+
+async function recordAlcoholLicence(page: Page, branchId: string) {
+  let id: string | undefined
+  await expect
+    .poll(async () => {
+      const { items } = await api(page.request, complianceApi.overview, { branchId })
+      id = items.find((i) => i.ruleKey?.startsWith('alcohol_licence_'))?.id
+      return id
+    })
+    .toBeDefined()
+  await api(page.request, complianceApi.addRecord, {
+    branchId,
+    params: { id: id as string },
+    body: { expiresOn: '2099-12-31' },
+  })
 }
 
 /** Switches the whole interface to Arabic before the page loads. */

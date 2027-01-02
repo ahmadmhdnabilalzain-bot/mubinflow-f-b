@@ -2,7 +2,7 @@ import type { BodyOf, orderingApi, ServeKind } from '@mubinflow/contracts'
 import { SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict } from '../../../platform/errors.ts'
-import { recordIdCheck } from '../../compliance/index.ts'
+import { mayServe, recordIdCheck } from '../../compliance/index.ts'
 import { touched } from './shared.ts'
 import { type LineRow, lockOpenOrder, type OrderRow, partsOf } from './state.ts'
 
@@ -38,10 +38,20 @@ export async function answerIdCheck(
   // Nobody is served while practising, so the log for inspectors stays as it is.
   if (!order.practice) await recordIdCheck(ctx, { ...input, orderRef: `#${order.number}` })
   if (input.outcome === 'passed') {
+    // The age the prompt named: the branch's for the kind, or a higher one a line on the order asks.
+    const { minAge } = await mayServe(ctx, { kind: input.kind })
+    const lines = await ctx.tx
+      .selectFrom('ordering.orderLine')
+      .select(['minAge', 'containsAlcohol'])
+      .where('orderId', '=', orderId)
+      .execute()
+    const asked = lines
+      .filter((l) => l.containsAlcohol === (input.kind === 'alcohol'))
+      .map((l) => l.minAge ?? 0)
     await ctx.tx
       .updateTable('ordering.guestOrder')
       .set({
-        idCheckedAge: Math.max(order.idCheckedAge ?? 0, SERVING[input.kind].minAge),
+        idCheckedAge: Math.max(order.idCheckedAge ?? 0, minAge, ...asked),
         idCheckedBy: ctx.actor.name,
       })
       .where('id', '=', orderId)

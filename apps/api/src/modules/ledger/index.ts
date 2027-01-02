@@ -8,6 +8,7 @@ import { noteLateArrivals } from './application/year-end.ts'
 export { claimsWithoutPaper } from './application/expenses.ts'
 
 import { remindOfDueBills } from './application/payables.ts'
+import { watchCorporateTax } from './application/planning.ts'
 import { recognise } from './application/recurring.ts'
 import { today } from './application/reports.ts'
 import { matchStock } from './application/stock-worth.ts'
@@ -25,7 +26,7 @@ export {
   paymentsOnNoAccount,
 } from './application/house-accounts.ts'
 export { receiveFromCustomer } from './application/receipts.ts'
-export { profitNowFigures } from './application/reports.ts'
+export { dayTakings, profitNowFigures } from './application/reports.ts'
 export const ledgerModule: AppModule = {
   name: 'ledger',
   routes: ledgerRoutes,
@@ -73,5 +74,6 @@ export const ledgerModule: AppModule = {
     { name: 'ledger.bills_due', every: { day: '07:15' }, each: 'company', run: remindOfDueBills },
     { name: 'ledger.cash_warning', every: { day: '07:00' }, each: 'company', run: warnLowCash },
     { name: 'ledger.overdue_accounts', every: { day: '09:20' }, each: 'company', run: warnOverdue },
+    { name: 'ledger.corporate_tax_due', every: { day: '07:45' }, each: 'company', run: watchCorporateTax },
   ],
 }

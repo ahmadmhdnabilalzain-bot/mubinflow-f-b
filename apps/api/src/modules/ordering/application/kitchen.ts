@@ -13,7 +13,8 @@ import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
-import { itemIndex } from '../../catalog/index.ts'
+import { recipeMarks } from '../../../platform/recipe-marks.ts'
+import { itemIndex, marksOfItems } from '../../catalog/index.ts'
 import { getBranch, listBrands } from '../../identity/index.ts'
 import { dueBy, nextState, startDelays, stationFor } from '../domain/kitchen.ts'
 import { ofThisDish } from '../domain/set-allergens.ts'
@@ -576,6 +577,8 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       'l.allergyConfirmedBy',
       'l.prepMinutes',
       'l.parts',
+      'l.containsAlcohol',
+      'l.options as orderedOptions',
     ])
     .where('t.ticketId', 'in', ticketIds)
     .orderBy('t.position')
@@ -607,6 +610,21 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
       orders.map((o) => o.id),
     )
     .execute()
+
+  // Pork and alcohol are said on the ticket, whether the item says so or a recipe does.
+  const dishIds = (l: (typeof lines)[number]) => [
+    ...(l.menuItemId ? [l.menuItemId] : []),
+    ...partsOf(l).flatMap((p) => p.menuItemId ?? []),
+  ]
+  const marks = await marksOfItems(ctx, [...new Set(lines.flatMap(dishIds))])
+  const extras = (await recipeMarks(ctx)).options
+  const holdsOf = (l: (typeof lines)[number]): TicketLine['holds'] => {
+    const dishes = dishIds(l).flatMap((id) => marks.get(id) ?? [])
+    const added = optionsOf({ options: l.orderedOptions }).flatMap((o) => extras.get(o.optionId ?? '') ?? [])
+    const pork = [...dishes, ...added].some((d) => d.pork)
+    const alcohol = l.containsAlcohol || [...dishes, ...added].some((d) => d.alcohol)
+    return [...(pork ? (['pork'] as const) : []), ...(alcohol ? (['alcohol'] as const) : [])]
+  }
 
   // Looked up by id: searched through for every ticket, the work grew with the square of the tickets on the screen.
   const ticketById = new Map(tickets.map((t) => [t.id, t]))
@@ -685,6 +703,7 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
           // What was confirmed, and what an allergy told since makes of this dish.
           allergyConflicts: warnedOn(l, known, inSets.get(l.lineId)),
           allergyConfirmedBy: l.allergyConfirmedBy,
+          holds: holdsOf(l),
           ready: l.readyAt !== null,
           cancelled: l.cancelledAt !== null,
           startAfterMinutes: delays[index] ?? null,

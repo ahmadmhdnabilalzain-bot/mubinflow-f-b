@@ -4,14 +4,14 @@ import { useNavigate, useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { PayslipSheet } from '@/features/people/payslip'
 import { useApi } from '@/shared/api'
-import { useStaffLanguage, useT } from '@/shared/i18n'
+import { useHoldStaffLanguage, useT } from '@/shared/i18n'
 import { Button, PrintButton, QueryView } from '@/shared/ui'
 
 export default function PayslipPage() {
   const t = useT('common')
   const { me } = useSession()
   // In the reader's own language, as on their page.
-  useStaffLanguage(me.user.id)
+  useHoldStaffLanguage(me.user.id)
   const navigate = useNavigate()
   const { payrollId = '', staffId = '' } = useParams()
   const slip = useApi(peopleApi.payslip, { params: { payrollId, staffId } })

@@ -394,6 +394,153 @@ test('a guest adds a cake while booking and pays for it on the next screen', asy
   await guest.close()
 })
 
+test('before booking, a guest sees sun, noise and how far the stage is', async ({ page }) => {
+  const { branchId, plan } = await venue(page)
+  const terrace = plan.areas[1]
+  // The owner says it on the floor page.
+  await page.goto('/floor')
+  await page
+    .getByRole('button', { name: /Terrace/ })
+    .first()
+    .click()
+  await page.getByRole('button', { name: 'Change area' }).click()
+  await page.getByLabel('From').fill('11:00')
+  await page.getByLabel('Until').fill('23:00')
+  await page.getByLabel('How loud it is').selectOption('lively')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await api(page.request, floorApi.saveRoom, {
+    params: { id: terrace?.id ?? '' },
+    body: {
+      version: 0,
+      room: {
+        width: 900,
+        height: 500,
+        backdrop: null,
+        elements: [
+          { id: crypto.randomUUID(), kind: 'stage', x: 600, y: 300, width: 200, height: 100, rotation: 0 },
+        ],
+      },
+    },
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.getByRole('button', { name: 'Terrace' }).click()
+  await expect(page.getByTestId('area-facts')).toContainText(/In the sun at .*Lively area/)
+  await page.locator('[data-table="5"]').click()
+  await expect(page.getByTestId('table-facts')).toContainText(/metres from the stage/)
+  await expectGoodPage(page)
+  await look(page, 'en-table-facts')
+})
+
+test('a guest who takes a plain table is offered the one with a view', async ({ page }) => {
+  const { branchId, plan } = await venue(page)
+  const [hall] = plan.areas
+  const first = plan.tables.find((x) => x.name === '1')
+  const second = plan.tables.find((x) => x.name === '2')
+  await api(page.request, floorApi.saveTable, {
+    params: { id: second?.id ?? '' },
+    body: { ...(second as NonNullable<typeof second>), features: ['view'] },
+    branchId,
+  })
+  const { rules } = await api(page.request, reservationsApi.getRules, { branchId })
+  await api(page.request, reservationsApi.saveRules, {
+    body: {
+      ...rules,
+      offerBetter: true,
+      spend: [
+        {
+          ...rules.spend[0],
+          id: crypto.randomUUID(),
+          tableIds: [second?.id],
+          areaIds: [],
+          minSpendFils: 90_000,
+        },
+        { ...rules.spend[0], areaIds: [hall?.id], tableIds: [] },
+      ],
+    } as never,
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  await page.getByRole('button', { name: '20:00', exact: true }).click()
+  await page.locator(`[data-table="${first?.name}"]`).click()
+  await page.getByRole('button', { name: 'Take table 1' }).click()
+  await expect(page.getByTestId('better-table')).toContainText(/Table 2 has a view.*900/)
+  await page.getByRole('button', { name: 'See table 2' }).click()
+  await page.getByRole('button', { name: 'Take table 2' }).click()
+  await expect(page.getByTestId('better-table')).toHaveCount(0)
+})
+
+test('a guest asks to be told when a full time frees up', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 1, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, {
+    body: BookingRules.parse({ online: true, tellWhenFree: true }),
+    branchId,
+  })
+  await api(page.request, reservationsApi.book, {
+    body: { date: tomorrow(), time: '20:00', partySize: 2, name: 'First', phone: '0501230008' },
+    branchId,
+  })
+  await page.goto(`/book/${branchId}`)
+  await pickDay(page, tomorrow())
+  const box = page.getByTestId('tell-me')
+  await box.getByRole('button', { name: '20:00' }).click()
+  await box.getByLabel('Name').fill('Sara')
+  await box.getByLabel('Phone').fill('0501230009')
+  await expectGoodPage(page)
+  await look(page, 'en-tell-me')
+  await box.getByRole('button', { name: 'Tell me' }).click()
+  await expect(page.getByText('We will send you a message')).toBeVisible()
+  // The link in that message opens on the day, time and party that were asked for.
+  await page.goto(`/book/${branchId}?date=${tomorrow()}&time=18%3A00&party=3`)
+  await expect(page.getByRole('button', { name: '18:00', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(page.getByRole('button', { name: '3', exact: true }).first()).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
+test('a guest books a birthday and the host ticks off what is got ready', async ({ page, browser }) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Hall', count: 2, seats: 4 }] },
+    branchId,
+  })
+  await api(page.request, reservationsApi.saveRules, { body: BookingRules.parse({ online: true }), branchId })
+  await page.goto('/settings/bookings')
+  await page.getByTestId('occasion-rules').getByLabel('Birthday').fill('Order flowers\nTell the DJ')
+  await page.getByRole('button', { name: 'Save booking rules' }).click()
+  await expect(page.getByText(/saved/i).first()).toBeVisible()
+  const guest = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage()
+  await guest.goto(`/book/${branchId}`)
+  await pickDay(guest, tomorrow())
+  await guest.getByRole('button', { name: '20:00', exact: true }).click()
+  await guest.getByLabel('Name').fill('Mona')
+  await guest.getByLabel('Phone').fill('0501230010')
+  await guest.getByLabel('Is it an occasion?').selectOption('birthday')
+  await expectGoodPage(guest)
+  await guest.getByRole('button', { name: 'Book my table' }).click()
+  await expect(guest.getByText('Your table is booked')).toBeVisible()
+  await guest.close()
+  await page.goto(`/host?date=${tomorrow()}`)
+  await page.locator('[data-reservation="Mona"]').getByText('Mona').click()
+  const tasks = page.getByTestId('occasion-tasks')
+  await tasks.getByText('Order flowers').click()
+  await expect(tasks.getByRole('checkbox', { name: 'Order flowers' })).toBeChecked()
+  await expectGoodPage(page)
+  await look(page, 'en-occasion-tasks')
+})
+
 test('a guest at the door joins the queue from their phone and sees the table is ready', async ({
   page,
   browser,
