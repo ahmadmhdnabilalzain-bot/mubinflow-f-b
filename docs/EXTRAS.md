@@ -111,7 +111,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E48 | Needs told once: ramp, high chair, quiet corner, prayer room, and the right table kept | Guests feel known | idea |
 | E49 | Maghrib to the minute: iftar orders paid ahead land on the table as the fast is broken, kitchen and runners counted down | The hardest half hour of the year | idea |
 | E50 | Not happy? One quiet tap calls the manager while the guest is still there | Solved before it is a bad review | idea |
-| E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | idea |
+| E51 | Treat a friend: pay for a coffee or a dish and send it as a link | New guests, paid in advance | built |
 | E52 | Price shown beside it in the tourist's own currency, as a guide only | Tourists order without fear | idea |
 | E53 | Office round: one link collects what ten colleagues want, each pays their own, one pick-up | Big morning orders | idea |
 | E54 | Lost and found: photo, place and date, and the guest who sat there is asked | Small thing, long remembered | idea |
@@ -162,7 +162,7 @@ The product owner asked on 2 January 2027 for "maybe additional 100 features" on
 | E79 | Try a price: one dish, one branch, two weeks, then a clear answer with the guests counted | Raising prices without guessing | idea |
 | E80 | Before and after: every change of menu, hours or staff is remembered and judged after 30 days | Learning instead of opinions | idea |
 | E81 | What a seat earns: by table, hour and day, and which tables stand in the wrong place | More from the same rent | idea |
-| E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | idea |
+| E82 | The true profit of an app order, after commission, packing, offers and refunds, for each dish | Which dishes to take off the apps | built |
 | E83 | Neighbours' prices: noted by hand, compared with ours | Prices set with open eyes | idea |
 | E84 | What is on in town: matches, concerts, school holidays and long weekends in the forecast, and what they did last time | Right staff, right stock | idea |
 | E85 | How we compare: against similar venues, only from ten venues up, nobody named | Every owner asks this | idea |

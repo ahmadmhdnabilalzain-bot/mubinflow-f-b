@@ -60,6 +60,7 @@ function Coats() {
   const REFRESH = [nightlifeApi.cloak]
   const take = useAction(nightlifeApi.takeCoat, {
     refreshes: REFRESH,
+    once: true,
     onDone: () => {
       setItems('1')
       setNote('')
@@ -150,6 +151,7 @@ function Lost() {
   const [who, setWho] = useState('')
   const add = useAction(nightlifeApi.found, {
     refreshes: REFRESH,
+    once: true,
     onDone: () => {
       setWhat('')
       setWhere('')
@@ -245,7 +247,11 @@ function Bottles() {
   const empty = { guestName: '', phone: '', itemName: '', level: '50', place: '' }
   const [form, setForm] = useState(empty)
   const set = (change: Partial<typeof empty>) => setForm((f) => ({ ...f, ...change }))
-  const keep = useAction(nightlifeApi.storeBottle, { refreshes: REFRESH, onDone: () => setForm(empty) })
+  const keep = useAction(nightlifeApi.storeBottle, {
+    refreshes: REFRESH,
+    once: true,
+    onDone: () => setForm(empty),
+  })
   const close = useAction(nightlifeApi.closeBottle, { refreshes: REFRESH })
   return (
     <div className="grid gap-3">
