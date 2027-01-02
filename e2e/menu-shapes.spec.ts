@@ -85,7 +85,9 @@ test('a venue chooses how its menu is written, and the phone follows', async ({ 
   await stockVenue(company)
   await api(page.request, guestOrderingApi.saveShop, { body: { enabled: true }, branchId: company.branchId })
   await page.goto('/menu/menus')
-  const card = page.getByRole('region', { name: 'How your menus are written' })
+  const card = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'How your menus are written' }) })
   await card.getByLabel('How prices are written').selectOption('number')
   await expect(card.getByLabel('Contains pork (always shown, by law)')).toBeDisabled()
   await card.getByLabel('Letter for Contains alcohol').fill('AL')
