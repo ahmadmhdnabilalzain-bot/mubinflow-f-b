@@ -9,6 +9,7 @@ import { addDays } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
+import { readDraft } from '@/features/segments/cake-draft.ts'
 import { CakeForm } from '@/features/segments/cake-form.tsx'
 import { CountField, ItemPicker, todayDate } from '@/features/segments/common.tsx'
 import { useQuantity } from '@/features/segments/quantity.ts'
@@ -63,6 +64,17 @@ export default function BakeryPage() {
           ...(may ? [{ key: 'markdown', label: t('bakery.markdown'), content: <MarkdownSettings /> }] : []),
         ]}
       />
+      {!editing && readDraft(null) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-card border-2 border-warn bg-warn-soft p-3"
+        >
+          <p className="me-auto font-semibold">{t('bakery.unsaved')}</p>
+          <Button size="lg" onClick={() => setEditing('new')}>
+            {t('bakery.resume')}
+          </Button>
+        </div>
+      )}
       {editing && <CakeForm start={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </>
   )

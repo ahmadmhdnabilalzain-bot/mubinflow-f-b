@@ -771,5 +771,9 @@
   "audit.container_saved": "عدّل صينية أو قدرًا",
   "audit.container_lent": "أعار صواني أو قدورًا",
   "audit.container_returned": "استلم صواني أو قدورًا",
-  "notice.container_overdue": "لا يزال لدى {holder} ‏{count} × {nameAr}"
+  "notice.container_overdue": "لا يزال لدى {holder} ‏{count} × {nameAr}",
+  "bakery.not_saved": "لم يُحفظ. ما كتبته محفوظ على هذا الجهاز.",
+  "bakery.unsaved": "يوجد طلب كتبته ولم يُحفظ.",
+  "bakery.resume": "متابعة",
+  "bakery.discard": "تجاهله"
 }

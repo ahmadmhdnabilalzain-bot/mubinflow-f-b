@@ -742,5 +742,9 @@
   "audit.container_saved": "Changed a tray or pot",
   "audit.container_lent": "Lent trays or pots",
   "audit.container_returned": "Took back trays or pots",
-  "notice.container_overdue": "{holder} still has {count} × {name}"
+  "notice.container_overdue": "{holder} still has {count} × {name}",
+  "bakery.not_saved": "Not saved. What you typed is kept on this device.",
+  "bakery.unsaved": "An order you typed was not saved.",
+  "bakery.resume": "Continue",
+  "bakery.discard": "Throw it away"
 }
