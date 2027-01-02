@@ -113,6 +113,8 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 45 | Rights in one Branch answered a supplier's change to another's order | Medium | `purchasing/portal` |
 | 46 | A removed sign-in card left whoever had signed in with it signed in; a PIN could let the seller's support in | Medium | `identity/cards` |
 | 47 | Putting a guest on a bill, who then earns on it, was not written down; on a shared cloud the support file held other companies' errors | Low | |
+| 48 | Staff could earn cashback as their own guest, and nobody was told of one guest on many bills of one person | Medium | `test/security/loyalty` |
+| 49 | Cashback could not be used, and a guest who had some could not be opened: its marker was refused as an id | Fault | `test/security/loyalty` |
 
 ## Open
 
@@ -159,8 +161,9 @@ Decisions for the owner, and work for other packages.
   news is theirs.
 
 
-- A waiter can put any guest on a bill that has none, and that guest earns its points and cashback; somebody who takes
-  payments can spend a guest's cashback without proof from the guest. Both are written down, neither asks the guest.
+- A waiter can put a friend on a bill that has none, and the friend earns on it; four such bills in a day are reported
+  to those who get alerts. Staff are recognised by their phone number only. Somebody who takes payments can spend a
+  guest's cashback without proof from the guest.
 - A supplier's link does not expire. Keys of links opened before this fix may stand in old logs: make those links anew.
 - Taking over the work of a broken till does not disconnect that till: somebody does it under Devices.
 - A supplier still sees, as cancelled, an order that was cancelled before it was approved.

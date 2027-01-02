@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { RewardRef } from '../guests/index.ts'
 import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
@@ -271,13 +272,13 @@ export const PayView = z.object({
       points: z.int().nullable(),
       rewards: z.array(
         z.object({
-          rewardId: Id,
+          rewardId: RewardRef,
           name: z.string(),
           nameAr: z.string().nullable(),
           amountFils: z.int().nullable(),
         }),
       ),
-      applied: z.object({ rewardId: Id, name: z.string(), nameAr: z.string().nullable() }).nullable(),
+      applied: z.object({ rewardId: RewardRef, name: z.string(), nameAr: z.string().nullable() }).nullable(),
     })
     .nullable(),
   invoiceId: Id.nullable(),
@@ -841,7 +842,7 @@ export const paymentsApi = {
     access: 'payments.take',
     scope: 'branch',
     params: IdParams,
-    body: z.object({ rewardId: Id }),
+    body: z.object({ rewardId: RewardRef }),
     response: Ok,
   }),
   removeReward: endpoint({
