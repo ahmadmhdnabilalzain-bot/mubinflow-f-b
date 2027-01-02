@@ -100,6 +100,34 @@ describe('receiving', () => {
     expect((await stockRow(chicken)).onHandQty).toBe(0)
   })
 
+  it('keeps a delivery of cold food apart even when the pack carries no date or number', async () => {
+    await company.owner.call(api.receive, {
+      body: {
+        supplierId: supplier,
+        lines: [
+          line({ temperatureTenthC: 30 }),
+          {
+            ingredientId: cups,
+            packName: 'pc',
+            packQty: 1_000,
+            packs: 5_000,
+            priceFils: 10,
+          },
+        ],
+      },
+    })
+    await t.drainEvents()
+    const detail = await company.owner.call(stockApi.detail, { params: { id: chicken } })
+    expect(detail.batches).toMatchObject([{ code: expect.stringMatching(/^D\d+-1$/), expiresOn: null }])
+    // Cups cannot spoil, so nothing is kept apart for them.
+    expect((await company.owner.call(stockApi.detail, { params: { id: cups } })).batches).toEqual([])
+    const { ingredients } = await company.owner.call(api.ingredients)
+    expect(ingredients.map((i) => [i.name, i.traceable])).toEqual([
+      ['Chicken', true],
+      ['Plastic cup', false],
+    ])
+  })
+
   it('puts goods into stock with their batch and moves the order along', async () => {
     const order = await company.owner.call(api.createOrder, {
       body: { supplierId: supplier, lines: [line()] },

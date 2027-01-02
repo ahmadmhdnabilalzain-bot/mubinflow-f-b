@@ -72,6 +72,8 @@ export const BuyIngredient = z.object({
   shelfLifeDays: z.int().nullable(),
   plasticItem: PlasticItem.nullable(),
   packs: z.array(Pack),
+  /** Perishable: a recall must be able to find this delivery again. */
+  traceable: z.boolean(),
 })
 export type BuyIngredient = z.infer<typeof BuyIngredient>
 

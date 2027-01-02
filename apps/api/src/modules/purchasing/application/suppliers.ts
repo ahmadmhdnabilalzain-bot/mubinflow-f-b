@@ -6,6 +6,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
+import { needsBatch } from '../domain/batches.ts'
 
 const toSupplier = (r: Record<string, unknown>) => r as unknown as Supplier
 
@@ -168,7 +169,7 @@ export async function buyables(ctx: Ctx) {
         ]
       : []
   })
-  return { ingredients: all, banned }
+  return { ingredients: all.map((i) => ({ ...i, traceable: needsBatch(i) })), banned }
 }
 
 /** Once a morning: supplier licences that run out within a month. */

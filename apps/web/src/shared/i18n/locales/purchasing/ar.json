@@ -65,6 +65,8 @@
   "receive.temperature": "درجة الحرارة (°م)",
   "receive.expires": "تاريخ انتهاء الصلاحية",
   "receive.batch": "رقم الدفعة",
+  "receive.no_batch": "لا يوجد تاريخ أو رقم تشغيلة على العبوة؟ اتركهما فارغين. نحفظ هذه التوريدة منفصلة ليمكن سحبها عند الحاجة.",
+  "receive.use_by_guess": "تنتهي في {date}",
   "receive.refused": "العبوات المرفوضة",
   "receive.reason": "سبب الرفض",
   "bills.title": "فواتير الموردين",

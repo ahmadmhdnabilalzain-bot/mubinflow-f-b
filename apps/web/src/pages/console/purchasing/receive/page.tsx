@@ -1,5 +1,5 @@
 import { type BuyIngredient, type PurchaseOrder, purchasingApi } from '@mubinflow/contracts'
-import { newId } from '@mubinflow/core'
+import { localDate, newId } from '@mubinflow/core'
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useSupplierName } from '@/entities/supplier'
@@ -66,6 +66,8 @@ const fromOrder = (order: PurchaseOrder): Line[] =>
         ]
       : []
   })
+
+const inDays = (days: number) => localDate(new Date(Date.now() + days * 86_400_000))
 
 export default function ReceivePage() {
   const t = useT('purchasing')
@@ -255,6 +257,7 @@ function DeliveryLine({
 }) {
   const t = useT('purchasing')
   const name = useLocalName()
+  const format = useFormat()
   const item = ingredients.find((x) => x.id === line.ingredientId)
   const cold = item && item.storage !== 'ambient'
   const standard = item
@@ -355,6 +358,20 @@ function DeliveryLine({
               onChange={(e) => onChange({ refused: e.target.value })}
             />
           </div>
+          {item.traceable && !line.expiresOn && !line.batchCode && (
+            <div className="grid gap-2 text-sm text-ink-soft">
+              <p>{t('receive.no_batch')}</p>
+              {item.shelfLifeDays !== null && (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  onClick={() => onChange({ expiresOn: inDays(item.shelfLifeDays ?? 0) })}
+                >
+                  {t('receive.use_by_guess', { date: format.date(inDays(item.shelfLifeDays)) })}
+                </Button>
+              )}
+            </div>
+          )}
           {refused && (
             <TextField
               label={t('receive.reason')}

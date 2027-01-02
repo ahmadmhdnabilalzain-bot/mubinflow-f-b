@@ -23,7 +23,7 @@
 
 ## Recalls
 
-`compliance.blockedStock` says which batches must not be used, from rows that sync, so it also holds at a venue without internet. Blocked goods stay on the shelf (`blockedQty`) but are never cooked, eaten or sent to a branch, count as not there for the level, the order list and sold out dishes, and go back to the supplier first. "Thrown away" on the recall page takes them out as waste (`recalls.ts`). A delivery without batch code or expiry date is not kept apart, so it cannot be held back.
+`compliance.blockedStock` says which batches must not be used, from rows that sync, so it also holds at a venue without internet. Blocked goods stay on the shelf (`blockedQty`) but are never cooked, eaten or sent to a branch, count as not there for the level, the order list and sold out dishes, and go back to the supplier first. "Thrown away" on the recall page takes them out as waste (`recalls.ts`). A delivery of perishable food (cold, frozen, meat, poultry, seafood, dairy) without batch code or date is kept apart under a number of its own, `D<delivery>-<line>`, so it can be held back too. Dry goods without one are not kept apart.
 
 ## Open
 

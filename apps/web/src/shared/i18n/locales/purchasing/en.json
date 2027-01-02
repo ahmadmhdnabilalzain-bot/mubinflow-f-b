@@ -65,6 +65,8 @@
   "receive.temperature": "Temperature (°C)",
   "receive.expires": "Expiry date",
   "receive.batch": "Batch number",
+  "receive.no_batch": "No date or batch number on the pack? Leave both empty. We keep this delivery apart, so a recall can still find it.",
+  "receive.use_by_guess": "Use by {date}",
   "receive.refused": "Packs refused",
   "receive.reason": "Why refused",
   "bills.title": "Supplier bills",
