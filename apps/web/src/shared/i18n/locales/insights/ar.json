@@ -326,5 +326,22 @@
   "demand.needs_normal": "يلزم {count} أيام سابقة من اليوم نفسه في الأسبوع فيها مبيعات.",
   "demand.needs_ramadan": "يلزم {count} أيام سابقة من رمضان فيها مبيعات.",
   "demand.needs_holiday": "يلزم سجل مبيعات من عطلة رسمية سابقة.",
-  "demand.needs_eid": "يلزم سجل مبيعات من عيد سابق."
+  "demand.needs_eid": "يلزم سجل مبيعات من عيد سابق.",
+  "report.prep": "التحضير والموظفون",
+  "about.prep": "ما يحتاجه يوم محدد في المطبخ وفي الصالة.",
+  "prep.item": "المكوّن",
+  "prep.need": "المطلوب",
+  "prep.have": "المتوفر",
+  "prep.short": "النقص",
+  "prep.make": "للتحضير",
+  "prep.fetch": "يلزم توفره في المخزن",
+  "prep.staff": "الموظفون",
+  "prep.peak": "{count} ضيفًا في أكثر ساعة ازدحامًا.",
+  "prep.rota_enough": "جدول المناوبات يغطي هذا اليوم.",
+  "prep.missing": "ينقص: {count} × {job}، {from}–{to}",
+  "prep.open_rota": "التخطيط في جدول المناوبات",
+  "prep.not_enough_body": "لا يوجد سجل كافٍ لهذا اليوم، ولا مناسبة تموين فيه.",
+  "prep.no_lines": "لا توجد مكوّنات",
+  "prep.no_lines_body": "أضف وصفات للأطباق المتوقعة في المخزون لتظهر هنا.",
+  "prep.without_recipe": "بلا وصفة، لذا لم تُحتسب: {dishes}"
 }

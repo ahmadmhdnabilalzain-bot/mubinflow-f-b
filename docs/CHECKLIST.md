@@ -27,7 +27,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.8 Own online ordering, kiosk and phone | 8 | 0 | 6 | 2 | 0 |
 | 7.9 Delivery aggregators | 9 | 0 | 0 | 0 | 9 |
 | 7.10 Own delivery and drivers | 5 | 0 | 0 | 1 | 4 |
-| 7.11 Reservations, waitlist and events | 9 | 3 | 4 | 2 | 0 |
+| 7.11 Reservations, waitlist and events | 9 | 3 | 5 | 1 | 0 |
 | 7.12 Guests, regulars, loyalty and marketing | 14 | 6 | 7 | 1 | 0 |
 | 7.13 Bars, lounges and nightclubs | 18 | 15 | 3 | 0 | 0 |
 | 7.14 Inventory | 15 | 9 | 4 | 1 | 1 |
@@ -42,7 +42,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 2 | 2 | 5 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 2 | 4 | 3 | 0 |
-| **Total** | 298 | 121 | 111 | 36 | 30 |
+| **Total** | 298 | 121 | 112 | 35 | 30 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
@@ -236,7 +236,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.11.6 | S | Reserve with Google and other channels | missing | docs/modules/reservations.md "Open" | All of it (own page and chat booking only) |
 | 7.11.7 | S | Private events: enquiry to final invoice | partly | On claude/segments: console/catering, catering-event, guest/quote, print/quote; catering.test; quote-send.test; e2e/segments.spec.ts | Catering venues only: no private room or area booking for a restaurant |
 | 7.11.8 | S | Occasion notes passed to service team | partly | occasion in booking form; cake and note icons on pos/host:299; reservation-dialog | `openForReservation` (ordering/application/events.ts) passes neither occasion nor notes to the waiter's order or kitchen; no test |
-| 7.11.9 | D | Booking value forecast for prep and rota | missing | | All of it |
+| 7.11.9 | D | Booking value forecast for prep and rota | partly | Bookings and catering events become what to prepare, what runs short and which shifts the rota lacks (api:insights/application/prep.ts, web:reports/prep) | No money value per booking; catering guests do not raise the rota |
 
 ## 7.12 Guests, regulars, loyalty and marketing
 

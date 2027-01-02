@@ -6,6 +6,7 @@ import { demand } from '../application/demand.ts'
 import { readFees, saveFees } from '../application/fees.ts'
 import { forecast } from '../application/forecast.ts'
 import { home } from '../application/home.ts'
+import { prep } from '../application/prep.ts'
 import { rebuild } from '../application/rebuild.ts'
 import { report } from '../application/reports.ts'
 import { listSchedules, recipientsFor, removeSchedule, saveSchedule } from '../application/schedules.ts'
@@ -19,6 +20,7 @@ export function insightsRoutes(implement: Implement): void {
   implement(insightsApi.report, (ctx, { params, query }) => report(ctx, params.report, query))
   implement(insightsApi.forecast, (ctx, { query }) => forecast(ctx, query.branchId))
   implement(insightsApi.demand, (ctx, { query }) => demand(ctx, query))
+  implement(insightsApi.prep, (ctx, { query }) => prep(ctx, query))
   implement(insightsApi.summaries, async (ctx, { query }) => {
     const branches = await branchesFor(ctx, 'insights.view', query.branchId)
     return summaries(

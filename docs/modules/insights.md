@@ -23,6 +23,7 @@
 - Net profit of the business is the ledger's figure, so it is shown only in the cloud and to people with `ledger.view`.
 - Alerts are raised only by the server where the thing happened. A second server raising the same one would clash on the notification's key.
 - Dishes to expect (`domain/demand.ts`, `/reports/dishes`): per dish and part of the day. Eid learns only from Eid and a holiday from the same holiday. Under three comparable days it says so and shows nothing. Bookings above the usual guests raise every dish; accepted catering events are added dish by dish (`eventDishes` of segments).
+- Prep and staff (`/reports/prep`): expected dishes go through `jobNeeds` and `stockList` of stock into what to make, what to fetch and what is short; the shifts the rota lacks come from `suggestedShifts` of people, which already reads bookings. Nothing is written: the person plans in the rota.
 - Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
 
 ## Alerts outside the app (`apps/api/src/platform/notices`)

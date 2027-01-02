@@ -326,5 +326,22 @@
   "demand.needs_normal": "This needs {count} earlier days of the same weekday with sales.",
   "demand.needs_ramadan": "This needs {count} earlier Ramadan days with sales.",
   "demand.needs_holiday": "This needs sales from an earlier public holiday.",
-  "demand.needs_eid": "This needs sales from an earlier Eid."
+  "demand.needs_eid": "This needs sales from an earlier Eid.",
+  "report.prep": "Prep and staff",
+  "about.prep": "What one day needs in the kitchen and on the floor.",
+  "prep.item": "Ingredient",
+  "prep.need": "Needed",
+  "prep.have": "On the shelf",
+  "prep.short": "Short",
+  "prep.make": "To prepare",
+  "prep.fetch": "To have in the store",
+  "prep.staff": "Staff",
+  "prep.peak": "{count} guests in the house at the busiest hour.",
+  "prep.rota_enough": "The rota covers this day.",
+  "prep.missing": "Missing: {count} × {job}, {from}–{to}",
+  "prep.open_rota": "Plan in the rota",
+  "prep.not_enough_body": "There is not enough history for this day, and no catering event on it.",
+  "prep.no_lines": "No ingredients to list",
+  "prep.no_lines_body": "Give the expected dishes a recipe in Stock and they appear here.",
+  "prep.without_recipe": "No recipe, so not counted: {dishes}"
 }

@@ -1,22 +1,19 @@
 import { type DemandForecast, insightsApi } from '@mubinflow/contracts'
-import { addDays, businessDay } from '@mubinflow/core'
-import { useState } from 'react'
-import { useSession } from '@/entities/session'
 import { useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, EmptyState, QueryView, SelectField, Table, TextField } from '@/shared/ui'
+import { Badge, EmptyState, QueryView, Table } from '@/shared/ui'
+
+import { useDayAndBranch } from './day-and-branch.tsx'
 
 const PARTS = ['morning', 'midday', 'evening', 'late'] as const
 
 /** What each dish is expected to sell on one day, and what that is based on. */
 export function DemandView() {
   const t = useT('insights')
-  const { me, branch } = useSession()
   const localName = useLocalName()
   const format = useFormat()
-  const [branchId, setBranchId] = useState(branch.id)
-  const [date, setDate] = useState(() => addDays(businessDay(new Date(), branch.closingHour), 1))
+  const { branchId, date, picker } = useDayAndBranch()
   const query = useApi(insightsApi.demand, { query: { branchId, date } })
   const portions = (milli: number) => (milli === 0 ? '–' : format.number(milli / 1_000))
 
@@ -37,26 +34,7 @@ export function DemandView() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap gap-3" data-no-print>
-        <div className="w-44">
-          <TextField
-            type="date"
-            label={t('demand.day')}
-            value={date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
-          />
-        </div>
-        {me.branches.length > 1 && (
-          <div className="w-52">
-            <SelectField
-              label={t('common:branch')}
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-              options={me.branches.map((b) => ({ value: b.id, label: localName(b) }))}
-            />
-          </div>
-        )}
-      </div>
+      {picker}
       <QueryView query={query}>
         {(data) => {
           const special = data.holiday

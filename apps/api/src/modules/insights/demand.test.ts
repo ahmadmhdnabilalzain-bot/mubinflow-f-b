@@ -1,4 +1,11 @@
-import { cateringApi, floorApi, insightsApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
+import {
+  cateringApi,
+  floorApi,
+  insightsApi,
+  paymentsApi,
+  reservationsApi,
+  stockApi,
+} from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { seedMenu } from '../../../test/menu-fixture.ts'
@@ -107,6 +114,31 @@ describe('dishes to expect', () => {
       eventQty: 20_000,
       totalQty: 20_000 + (plain.dishes[0]?.totalQty ?? 0) * 3,
     })
+  })
+
+  it('turns the expected dishes into what to fetch, what is short and who is missing', async () => {
+    t.clock.set('2027-01-30T09:00:00Z')
+    const flour = id()
+    await co.owner.call(stockApi.saveIngredient, {
+      params: { id: flour },
+      body: { name: 'Pizza flour', category: 'dry', baseUnit: 'g' },
+    })
+    const before = await co.owner.call(insightsApi.prep, { query: { date: '2027-02-05' } })
+    expect(before.lines).toEqual([])
+    expect(before.withoutRecipe).toEqual([expect.objectContaining({ name: expect.any(String) })])
+    await co.owner.call(stockApi.saveRecipe, {
+      params: { kind: 'item', id: menu.items.margherita },
+      body: { outputQty: 1_000, lines: [{ ingredientId: flour, qty: 250_000 }] },
+    })
+    const dishes = await ask('2027-02-05')
+    const plan = await co.owner.call(insightsApi.prep, { query: { date: '2027-02-05' } })
+    // 250 g for every portion expected, and none on the shelf.
+    const need = (dishes.dishes[0]?.totalQty ?? 0) * 250
+    expect(plan.lines).toEqual([
+      expect.objectContaining({ ingredientId: flour, needQty: need, haveQty: 0, shortQty: need }),
+    ])
+    expect(plan.bookedGuests).toBe(dishes.bookedGuests)
+    expect(plan.staff?.peakGuests).toBeGreaterThan(0)
   })
 
   it('is not shown to a waiter', async () => {

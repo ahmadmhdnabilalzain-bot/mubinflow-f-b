@@ -5,6 +5,7 @@ import { useT } from '@/shared/i18n'
 import { PageHeader, SelectField } from '@/shared/ui'
 import { DemandView } from './demand-view.tsx'
 import { ForecastView } from './forecast-view.tsx'
+import { PrepView } from './prep-view.tsx'
 import { ReportView } from './report-view.tsx'
 import { SummariesView } from './summaries-view.tsx'
 
@@ -12,7 +13,7 @@ const GROUPS = {
   sales: ['days', 'hours', 'weekdays', 'channels', 'tables', 'staff', 'branches'],
   menu: ['items', 'sections', 'profit_dishes', 'profit_channels'],
   money: ['methods', 'tax', 'discounts', 'refunds', 'voids'],
-  ahead: ['forecast', 'dishes', 'summaries'],
+  ahead: ['forecast', 'dishes', 'prep', 'summaries'],
 } as const
 
 const PROFIT = ['profit_dishes', 'profit_channels']
@@ -47,6 +48,8 @@ export function ReportsPage() {
         <ForecastView />
       ) : current === 'dishes' ? (
         <DemandView />
+      ) : current === 'prep' ? (
+        <PrepView />
       ) : current === 'summaries' ? (
         <SummariesView />
       ) : (

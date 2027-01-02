@@ -249,6 +249,39 @@ export const DemandForecast = z.object({
 })
 export type DemandForecast = z.infer<typeof DemandForecast>
 
+export const PrepLine = z.object({
+  ingredientId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  baseUnit: z.enum(['g', 'ml', 'pc']),
+  /** Something the kitchen makes itself, such as a sauce: it goes on the prep list, not the order. */
+  prepared: z.boolean(),
+  /** All in milli base units. */
+  needQty: z.int(),
+  haveQty: z.int(),
+  shortQty: z.int(),
+})
+
+export const PrepPlan = z.object({
+  date: z.iso.date(),
+  /** False when there is too little history and no catering event: then nothing is listed. */
+  enough: z.boolean(),
+  bookedGuests: z.int(),
+  usualGuests: z.int(),
+  lines: z.array(PrepLine),
+  /** Expected dishes that have no recipe, so their ingredients are missing from the list. */
+  withoutRecipe: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Null for a person who may not plan the rota. */
+  staff: z
+    .object({
+      peakGuests: z.int(),
+      /** Shifts the rota still lacks that day, by job and hours. */
+      missing: z.array(z.object({ job: z.string(), from: z.string(), to: z.string(), count: z.int() })),
+    })
+    .nullable(),
+})
+export type PrepPlan = z.infer<typeof PrepPlan>
+
 export const insightsApi = {
   schedules: endpoint({
     method: 'GET',
@@ -312,6 +345,15 @@ export const insightsApi = {
     access: 'insights.view',
     query: BranchQuery.extend({ date: z.iso.date().optional() }),
     response: DemandForecast,
+  }),
+  prep: endpoint({
+    method: 'GET',
+    path: '/insights/prep',
+    summary:
+      'What one day needs in the kitchen and on the floor, from bookings, events and what usually sells',
+    access: 'insights.view',
+    query: BranchQuery.extend({ date: z.iso.date().optional() }),
+    response: PrepPlan,
   }),
   summaries: endpoint({
     method: 'GET',

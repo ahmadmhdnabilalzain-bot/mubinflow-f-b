@@ -105,7 +105,17 @@ test('an owner sees the day on a phone, follows an alert and reads the reports',
   await page.goto('/reports/refunds')
   await expect(page.getByText('Nothing sold in this period')).toBeVisible()
 
-  for (const kind of ['hours', 'items', 'methods', 'tax', 'discounts', 'forecast', 'dishes', 'summaries']) {
+  for (const kind of [
+    'hours',
+    'items',
+    'methods',
+    'tax',
+    'discounts',
+    'forecast',
+    'dishes',
+    'prep',
+    'summaries',
+  ]) {
     await page.goto(`/reports/${kind}`)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reports')
     await expectGoodPage(page)
