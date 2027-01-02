@@ -241,7 +241,8 @@ test('pay only: the waiter takes the order, the guest pays it, in Arabic', async
   await expectGoodPage(guest)
   await dialog(guest).getByRole('button', { name: /^ادفع/ }).click()
   await payThere(guest)
-  await expect(guest.getByText(/تم دفع/)).toBeVisible()
+  // The receipt of the payment, with its amount: not the line that says the visit is over.
+  await expect(guest.getByText(/تم دفع .*د\.إ/)).toBeVisible()
   await guest.getByRole('button', { name: '5 نجوم' }).click()
   await guest.getByRole('button', { name: 'إرسال' }).click()
   await expect(guest.getByText('شكراً لكم.', { exact: false })).toBeVisible()
