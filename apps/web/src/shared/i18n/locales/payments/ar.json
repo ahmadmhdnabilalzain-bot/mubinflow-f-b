@@ -210,6 +210,8 @@
   "counter.guest": "البحث عن ضيف",
   "counter.guest_search": "الهاتف أو الاسم أو رقم العميل الدائم",
   "counter.guest_none": "لم يُعثر على أحد.",
+  "counter.stamps": "{name}: {have} من {need}",
+  "counter.stamps_ready": "{name}: مجانًا الآن",
   "counter.guest_remove": "إزالة الضيف",
   "counter.allergy_title": "لدى الضيف حساسية من هذا",
   "counter.allergy_add": "أضف رغم ذلك",

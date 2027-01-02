@@ -42,12 +42,12 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 2 | 7 | 0 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 9 | 4 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 207 | 84 | 5 | 2 |
+| **Total** | 298 | 209 | 82 | 5 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Must | 122 | 90 | 31 | 0 | 1 |
-| Should | 148 | 98 | 46 | 3 | 1 |
+| Should | 148 | 100 | 44 | 3 | 1 |
 | Differentiator | 28 | 19 | 7 | 2 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |

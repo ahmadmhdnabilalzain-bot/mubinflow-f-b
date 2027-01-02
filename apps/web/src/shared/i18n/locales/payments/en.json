@@ -210,6 +210,8 @@
   "counter.guest": "Find guest",
   "counter.guest_search": "Phone, name or regular number",
   "counter.guest_none": "Nobody found.",
+  "counter.stamps": "{name}: {have} of {need}",
+  "counter.stamps_ready": "{name}: free now",
   "counter.guest_remove": "Remove guest",
   "counter.allergy_title": "The guest is allergic to this",
   "counter.allergy_add": "Add anyway",
