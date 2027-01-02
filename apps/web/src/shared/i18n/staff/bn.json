@@ -206,5 +206,19 @@
   "people:weekday.6": "শনিবার",
   "people:my.swapRule": "এটি কাজের সময়ের একটি নিয়ম ভাঙবে। সিদ্ধান্ত নেবেন আপনার ম্যানেজার।",
   "people:my.swapOver": "আপনার স্বাভাবিক সময়ের চেয়ে {time} বেশি",
-  "people:my.swapRest": "এই শিফটের আগে বা পরে {time} বিশ্রাম"
+  "people:my.swapRest": "এই শিফটের আগে বা পরে {time} বিশ্রাম",
+  "people:tips.title": "এই মাসের টিপ ও সার্ভিস চার্জ",
+  "people:tips.how.equal": "যাঁরা কাজ করেছেন সবার মধ্যে সমান ভাগ",
+  "people:tips.how.hours": "কাজের ঘণ্টা অনুযায়ী ভাগ",
+  "people:tips.how.points": "কাজের ঘণ্টা ও পয়েন্ট অনুযায়ী ভাগ",
+  "people:tips.collected": "কার্ডে পাওয়া টিপ",
+  "people:tips.service": "দলের জন্য সার্ভিস চার্জ",
+  "people:tips.myHours": "আপনার গণনা করা ঘণ্টা",
+  "people:tips.allHours": "সবার ঘণ্টা",
+  "people:tips.people": "ভাগ পাচ্ছেন যতজন",
+  "people:tips.points": "আপনার পয়েন্ট",
+  "people:tips.mine": "এখন পর্যন্ত আপনার টিপ",
+  "people:tips.myService": "এখন পর্যন্ত আপনার সার্ভিস চার্জ",
+  "people:tips.onTheDay": "টিপ সেদিনই দিয়ে দেওয়া হয়।",
+  "people:tips.soFar": "এখন পর্যন্ত। চূড়ান্ত অঙ্ক আপনার পে-স্লিপে আসবে।"
 }

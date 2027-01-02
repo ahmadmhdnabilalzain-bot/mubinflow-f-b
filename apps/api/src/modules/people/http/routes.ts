@@ -11,6 +11,7 @@ import * as settings from '../application/settings.ts'
 import * as staff from '../application/staff.ts'
 import * as suggestion from '../application/suggest.ts'
 import * as tasks from '../application/tasks.ts'
+import { myTips } from '../application/tips.ts'
 import * as training from '../application/training.ts'
 
 export function peopleRoutes(implement: Implement): void {
@@ -81,6 +82,7 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.giveAdvance, (ctx, { body }) => payroll.giveAdvance(ctx, body))
   implement(peopleApi.payrollSettings, (ctx) => settings.payrollSettings(ctx))
   implement(peopleApi.savePayrollSettings, (ctx, { body }) => settings.savePayrollSettings(ctx, body))
+  implement(peopleApi.myTips, (ctx) => myTips(ctx))
   implement(peopleApi.myPayslips, (ctx) => payroll.myPayslips(ctx))
   implement(peopleApi.payslip, (ctx, { params }) => payroll.payslip(ctx, params.payrollId, params.staffId))
 

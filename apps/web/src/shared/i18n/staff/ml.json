@@ -206,5 +206,19 @@
   "people:weekday.6": "ശനി",
   "people:my.swapRule": "ഇത് ജോലിസമയ നിയമം ലംഘിക്കും. നിങ്ങളുടെ മാനേജർ തീരുമാനിക്കും.",
   "people:my.swapOver": "നിങ്ങളുടെ സാധാരണ സമയത്തേക്കാൾ {time} കൂടുതൽ",
-  "people:my.swapRest": "ഈ ഷിഫ്റ്റിന് മുമ്പോ ശേഷമോ {time} വിശ്രമം"
+  "people:my.swapRest": "ഈ ഷിഫ്റ്റിന് മുമ്പോ ശേഷമോ {time} വിശ്രമം",
+  "people:tips.title": "ഈ മാസത്തെ ടിപ്പും സർവീസ് ചാർജും",
+  "people:tips.how.equal": "ജോലി ചെയ്ത എല്ലാവർക്കും തുല്യമായി പങ്കിടുന്നു",
+  "people:tips.how.hours": "ജോലി ചെയ്ത മണിക്കൂർ അനുസരിച്ച് പങ്കിടുന്നു",
+  "people:tips.how.points": "ജോലി മണിക്കൂറും പോയിന്റും അനുസരിച്ച് പങ്കിടുന്നു",
+  "people:tips.collected": "കാർഡ് വഴി ലഭിച്ച ടിപ്പ്",
+  "people:tips.service": "ടീമിനുള്ള സർവീസ് ചാർജ്",
+  "people:tips.myHours": "നിങ്ങളുടെ കണക്കാക്കിയ മണിക്കൂർ",
+  "people:tips.allHours": "എല്ലാവരുടെയും മണിക്കൂർ",
+  "people:tips.people": "പങ്കിടുന്നവർ",
+  "people:tips.points": "നിങ്ങളുടെ പോയിന്റ്",
+  "people:tips.mine": "ഇതുവരെ നിങ്ങളുടെ ടിപ്പ്",
+  "people:tips.myService": "ഇതുവരെ നിങ്ങളുടെ സർവീസ് ചാർജ്",
+  "people:tips.onTheDay": "ടിപ്പ് അന്നുതന്നെ നൽകുന്നു.",
+  "people:tips.soFar": "ഇതുവരെയുള്ളത്. അന്തിമ തുക നിങ്ങളുടെ പേസ്ലിപ്പിൽ വരും."
 }

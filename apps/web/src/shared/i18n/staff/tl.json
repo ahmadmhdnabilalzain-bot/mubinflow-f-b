@@ -206,5 +206,19 @@
   "people:weekday.6": "Sabado",
   "people:my.swapRule": "Lalabag ito sa isang patakaran sa oras ng trabaho. Ang manager mo ang magpapasya.",
   "people:my.swapOver": "{time} lampas sa karaniwan mong oras",
-  "people:my.swapRest": "{time} pahinga bago o pagkatapos ng shift na ito"
+  "people:my.swapRest": "{time} pahinga bago o pagkatapos ng shift na ito",
+  "people:tips.title": "Tip at service charge ngayong buwan",
+  "people:tips.how.equal": "Pantay na hati sa lahat ng nagtrabaho",
+  "people:tips.how.hours": "Hinahati ayon sa oras ng trabaho",
+  "people:tips.how.points": "Hinahati ayon sa oras ng trabaho at puntos",
+  "people:tips.collected": "Nakolektang tip sa card",
+  "people:tips.service": "Service charge para sa team",
+  "people:tips.myHours": "Nabilang mong oras",
+  "people:tips.allHours": "Oras ng lahat",
+  "people:tips.people": "Mga kahati",
+  "people:tips.points": "Mga puntos mo",
+  "people:tips.mine": "Tip mo sa ngayon",
+  "people:tips.myService": "Service charge mo sa ngayon",
+  "people:tips.onTheDay": "Ibinibigay ang tip sa araw ding iyon.",
+  "people:tips.soFar": "Sa ngayon. Nasa payslip mo ang huling halaga."
 }

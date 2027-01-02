@@ -645,3 +645,28 @@ test('a swap shows what it would break and what it costs before the manager appr
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/swap-check-ar.png', fullPage: true })
 })
+
+test('a waiter sees how this month’s tips are shared and their own part', async ({ page }) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const settings = await api(page.request, peopleApi.payrollSettings)
+  await api(page.request, peopleApi.savePayrollSettings, {
+    body: { ...settings, tipsThroughPayroll: true, serviceChargeShareBp: 5_000 },
+  })
+  await signIn(page, sara.email)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/my')
+  await page.getByRole('tab', { name: 'Pay' }).click()
+  const tips = page.getByTestId('my-tips')
+  await expect(tips).toContainText('Your tips so far')
+  await expect(tips).toContainText('Your service charge so far')
+  await expect(page.getByText('Shared by hours worked')).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/my-tips.png', fullPage: true })
+  await useArabic(page)
+  await page.goto('/my')
+  await page.getByRole('tab', { name: 'الراتب' }).click()
+  await expect(page.getByTestId('my-tips')).toContainText('إكرامياتك حتى الآن')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/my-tips-ar.png', fullPage: true })
+})

@@ -884,3 +884,70 @@ describe('what a swap shows before it is approved', () => {
     await expect(approve(true)).resolves.toEqual({ ok: true })
   })
 })
+
+describe('this month’s tips as a person on the team sees them', () => {
+  it('shows how they are split and only one’s own part, from the same rule as payroll', async () => {
+    t.clock.set('2027-01-20T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const omar = await member(company, 'Omar')
+    const settings = await company.owner.call(peopleApi.payrollSettings)
+    await company.owner.call(peopleApi.savePayrollSettings, {
+      body: { ...settings, tipsThroughPayroll: true, serviceChargeShareBp: 5_000, shareBy: 'hours' },
+    })
+    await t.as(company, async (ctx) => {
+      const punch = (staffId: string, kind: 'in' | 'out', at: string) =>
+        ctx.tx
+          .insertInto('people.punch')
+          .values({
+            id: ctx.newId(),
+            companyId: ctx.companyId,
+            branchId: company.branchId,
+            staffId,
+            day: '2027-01-12',
+            kind,
+            at: `2027-01-12T${at}:00Z`,
+            source: 'device' as const,
+          })
+          .execute()
+      // Sara six hours, Omar two.
+      await punch(sara.staffId, 'in', '06:00')
+      await punch(sara.staffId, 'out', '12:00')
+      await punch(omar.staffId, 'in', '06:00')
+      await punch(omar.staffId, 'out', '08:00')
+      await ctx.tx
+        .insertInto('people.sale')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: company.branchId,
+          sourceId: ctx.newId(),
+          invoiceId: ctx.newId(),
+          businessDay: '2027-01-12',
+          netFils: 100_000,
+          serviceChargeFils: 2_000,
+          tipFils: 4_000,
+        })
+        .execute()
+    })
+    const seen = await sara.client.call(peopleApi.myTips)
+    expect(seen).toMatchObject({
+      month: '2027-01',
+      shareBy: 'hours',
+      tipsInPayroll: true,
+      branches: [
+        {
+          tipsFils: 4_000,
+          serviceShareFils: 1_000,
+          people: 2,
+          totalMinutes: 480,
+          myMinutes: 360,
+          myTipsFils: 3_000,
+          myServiceFils: 750,
+        },
+      ],
+    })
+    // Nothing of anybody else's part is in the answer.
+    expect(JSON.stringify(seen)).not.toContain(omar.staffId)
+  })
+})

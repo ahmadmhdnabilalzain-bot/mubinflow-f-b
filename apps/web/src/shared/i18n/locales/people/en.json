@@ -775,5 +775,19 @@
   "my.swapRule": "This would break a working-hours rule. Your manager has to decide.",
   "my.swapOver": "{time} over your normal hours",
   "my.swapRest": "{time} rest next to this shift",
-  "errors.swap_breaks_rules": "This swap breaks a working-hours rule. Read the warnings first"
+  "errors.swap_breaks_rules": "This swap breaks a working-hours rule. Read the warnings first",
+  "tips.title": "Tips and service charge this month",
+  "tips.how.equal": "Shared equally between everyone who worked",
+  "tips.how.hours": "Shared by hours worked",
+  "tips.how.points": "Shared by hours worked and points",
+  "tips.collected": "Card tips collected",
+  "tips.service": "Service charge for the team",
+  "tips.myHours": "Your hours counted",
+  "tips.allHours": "Everyone’s hours",
+  "tips.people": "People sharing",
+  "tips.points": "Your points",
+  "tips.mine": "Your tips so far",
+  "tips.myService": "Your service charge so far",
+  "tips.onTheDay": "Tips are handed out on the day.",
+  "tips.soFar": "So far. The final amounts come with your payslip."
 }

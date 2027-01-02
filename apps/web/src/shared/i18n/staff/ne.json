@@ -206,5 +206,19 @@
   "people:weekday.6": "शनिबार",
   "people:my.swapRule": "यसले काम गर्ने समयको एउटा नियम तोड्छ। निर्णय तपाईंको म्यानेजरले गर्नुहुन्छ।",
   "people:my.swapOver": "तपाईंको सामान्य समयभन्दा {time} बढी",
-  "people:my.swapRest": "यो सिफ्ट अघि वा पछि {time} आराम"
+  "people:my.swapRest": "यो सिफ्ट अघि वा पछि {time} आराम",
+  "people:tips.title": "यस महिनाको टिप र सर्भिस चार्ज",
+  "people:tips.how.equal": "काम गर्ने सबैमा बराबर बाँडिन्छ",
+  "people:tips.how.hours": "काम गरेको घण्टाअनुसार बाँडिन्छ",
+  "people:tips.how.points": "काम गरेको घण्टा र अंकअनुसार बाँडिन्छ",
+  "people:tips.collected": "कार्डबाट आएको टिप",
+  "people:tips.service": "टोलीको सर्भिस चार्ज",
+  "people:tips.myHours": "तपाईंको गनिएको घण्टा",
+  "people:tips.allHours": "सबैको घण्टा",
+  "people:tips.people": "भाग पाउनेहरू",
+  "people:tips.points": "तपाईंको अंक",
+  "people:tips.mine": "अहिलेसम्म तपाईंको टिप",
+  "people:tips.myService": "अहिलेसम्म तपाईंको सर्भिस चार्ज",
+  "people:tips.onTheDay": "टिप त्यही दिन दिइन्छ।",
+  "people:tips.soFar": "अहिलेसम्मको। अन्तिम रकम तपाईंको पे-स्लिपमा आउँछ।"
 }
