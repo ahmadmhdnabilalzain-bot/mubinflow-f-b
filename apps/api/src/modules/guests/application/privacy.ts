@@ -6,6 +6,7 @@ import { invalid } from '../../../platform/errors.ts'
 import { openLots } from '../domain/loyalty.ts'
 import { readAllergies, writeAllergies } from '../infrastructure/health.ts'
 import { consentHistory, currentConsent, recordConsent } from './consent.ts'
+import { listChildren } from './family.ts'
 import { remember } from './forgotten.ts'
 import { recalculate } from './habits.ts'
 import { addEntry, balances, entriesOf, loyaltyHistory, POINTS } from './loyalty.ts'
@@ -40,6 +41,7 @@ export async function exportPerson(ctx: Ctx, id: string): Promise<Record<string,
     messages: strip(await where('guests.campaignMessage')),
     followUps: strip(await where('guests.slip')),
     rewardsUsed: strip(await where('guests.redemption')),
+    children: await listChildren(ctx, guest.id),
     promises: await listPromises(ctx, { show: 'open', guestId: guest.id }),
     promisesClosed: await listPromises(ctx, { show: 'closed', guestId: guest.id }),
   }
@@ -97,7 +99,8 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
       | 'guests.campaignMessage'
       | 'guests.appSubscription'
       | 'guests.callAttempt'
-      | 'guests.promise',
+      | 'guests.promise'
+      | 'guests.child',
   ) => ctx.tx.deleteFrom(table).where('guestId', 'in', ids).execute()
   for (const table of [
     'guests.phone',
@@ -109,6 +112,7 @@ export async function eraseGuest(ctx: Ctx, id: string): Promise<void> {
     'guests.appSubscription',
     'guests.callAttempt',
     'guests.promise',
+    'guests.child',
   ] as const) {
     await remove(table)
   }
@@ -335,6 +339,11 @@ export async function mergeGuests(ctx: Ctx, input: { fromId: string; intoId: str
     .set({ guestId: into.id })
     .where('guestId', '=', from.id)
     .execute()
+  await ctx.tx.updateTable('guests.child').set({ guestId: into.id }).where('guestId', '=', from.id).execute()
+  // The parent's yes goes with the children.
+  if (theirs.family && !ours.family) {
+    await recordConsent(ctx, into.id, { purpose: 'family', channel: null, granted: true, source, language })
+  }
   await ctx.tx
     .updateTable('guests.promise')
     .set({ guestId: into.id })

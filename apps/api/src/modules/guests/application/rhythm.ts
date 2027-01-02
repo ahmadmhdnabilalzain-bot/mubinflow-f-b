@@ -10,6 +10,7 @@ import { silenceOf, suggestFor } from '../domain/rhythm.ts'
 import { readAllergies } from '../infrastructure/health.ts'
 import { stableId } from '../infrastructure/stable.ts'
 import { consentHistory, currentConsent } from './consent.ts'
+import { childrenOf } from './family.ts'
 import { catchUpHabits, pausesBetween, rhythmSettings } from './habits.ts'
 import { phonesOf } from './profiles.ts'
 import { owedTo } from './promises.ts'
@@ -317,6 +318,7 @@ export async function regularsToday(ctx: Ctx): Promise<TodayGuest[]> {
   const allergies = ctx.can('guests.health') ? await readAllergies(ctx, ids) : new Map()
   const byId = new Map(guests.map((g) => [g.id, g]))
   const promises = await owedTo(ctx, ids)
+  const children = await childrenOf(ctx, ids, ctx.can('guests.health'))
   return ids.flatMap((id) => {
     const g = byId.get(id)
     const reason = why.get(id)
@@ -336,6 +338,7 @@ export async function regularsToday(ctx: Ctx): Promise<TodayGuest[]> {
         usual: usualOf(g.favourites),
         note: g.note,
         promises: promises.get(id) ?? [],
+        children: children.get(id) ?? [],
       },
     ]
   })

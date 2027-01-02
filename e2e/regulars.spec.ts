@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { complaintsApi, guestsApi } from '@mubinflow/contracts'
+import { complaintsApi, familyApi, guestsApi } from '@mubinflow/contracts'
 import { api, expect, expectGoodPage, type SignedUp, signUp, test, useArabic } from './support/fixtures.ts'
 
 const PHONE = { width: 390, height: 844 }
@@ -173,4 +173,49 @@ test('a missing regular is asked why, answers, and the reasons are counted', asy
   await page.reload()
   await expect(page.getByText('Reason: Waiting too long')).toBeVisible()
   await expect(page.getByText('1 of 1 asked in twelve months gave a reason')).toBeVisible()
+})
+
+test('a child goes on the family card only with the parent’s yes, and shows where they are served', async ({
+  page,
+}) => {
+  await signUp(page)
+  const guest = await api(page.request, guestsApi.create, { body: { name: 'Huda', phones: ['0506667788'] } })
+  await page.goto(`/guests/${guest.id}`)
+  await page.getByRole('button', { name: 'Add a child' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('First name or nickname').fill('Omar')
+  await dialog.getByLabel('Birth month').selectOption('3')
+  await dialog.getByLabel('Birth year').fill('2020')
+  await dialog.getByRole('button', { name: 'Peanuts' }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog.getByText('only if the parent agrees')).toBeVisible()
+  await dialog.getByLabel('The parent agrees to this').click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText(/Omar · \d+ years old/)).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.goto('/find-guest')
+  await page.getByLabel('Regular number, phone or name').fill('0506667788')
+  await expect(page.getByText(/Omar · \d+ years old/)).toBeVisible()
+  await expect(page.getByText('Peanuts')).toBeVisible()
+
+  await page.goto(`/guests/${guest.id}`)
+  await page.getByRole('button', { name: 'Parent takes back their yes' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove the children' }).click()
+  await expect(page.getByText('No children on this card.')).toBeVisible()
+})
+
+test('the family card reads well in Arabic on a phone', async ({ page }) => {
+  await useArabic(page)
+  await page.setViewportSize(PHONE)
+  await signUp(page)
+  const guest = await api(page.request, guestsApi.create, { body: { name: 'هدى', phones: ['0506667788'] } })
+  await api(page.request, familyApi.save, {
+    params: { id: guest.id, childId: crypto.randomUUID() },
+    body: { name: 'عمر', birthYear: 2020, birthMonth: 3, allergies: ['peanuts'], consent: true },
+  })
+  await page.goto(`/guests/${guest.id}`)
+  await expect(page.getByText('عمر', { exact: true })).toBeVisible()
+  await expectGoodPage(page)
 })

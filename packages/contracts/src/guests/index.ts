@@ -17,6 +17,7 @@ import {
 import { Allergen, FoodTag } from '../shared/food.ts'
 import { WalletLinks } from '../shared/wallet.ts'
 import { WhyReason } from './complaints.ts'
+import { Child } from './family.ts'
 import { OwedPromise } from './promises.ts'
 
 /** Public contract of the guests module: endpoints, schemas and types. */
@@ -40,11 +41,17 @@ export const OrderGuest = z.object({
   blocked: z.boolean(),
   /** What the house still owes them from the promise book. */
   promises: z.array(OwedPromise).optional(),
+  /** Their children on the family card: the ones whose allergies matter at this table. */
+  children: z.array(Child).optional(),
 })
 export type OrderGuest = z.infer<typeof OrderGuest>
 
 /** What a guest agreed to, in the exact words they saw. Kept with every consent. */
 export const CONSENT_WORDING = {
+  family: {
+    en: 'I am the parent or guardian. I agree that you keep my child’s first name, month of birth and allergies, to serve them safely and remember their birthday.',
+    ar: 'أنا ولي الأمر. أوافق على أن تحتفظوا بالاسم الأول لطفلي وشهر ميلاده وحساسيته، لخدمته بأمان وتذكّر عيد ميلاده.',
+  },
   allergy: {
     en: 'I agree that you keep my allergies and use them to keep my food safe.',
     ar: 'أوافق على أن تحتفظوا بمعلومات الحساسية لديّ وتستخدموها للحفاظ على سلامة طعامي.',
@@ -135,6 +142,7 @@ export const GuestCard = z.object({
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
   promises: z.array(OwedPromise).default([]),
+  children: z.array(Child).default([]),
   /** Their stamp cards, so that whoever serves them sees a free one coming. */
   stamps: z.array(
     z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
@@ -173,7 +181,7 @@ export type Habits = z.infer<typeof Habits>
 
 export const ConsentRecord = z.object({
   id: Id,
-  purpose: z.enum(['allergy', 'marketing']),
+  purpose: z.enum(['allergy', 'marketing', 'family']),
   channel: MarketingChannel.nullable(),
   granted: z.boolean(),
   at: IsoDateTime,
@@ -326,6 +334,7 @@ export const TodayGuest = z.object({
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
   note: z.string().nullable(),
   promises: z.array(OwedPromise).default([]),
+  children: z.array(Child).default([]),
 })
 export type TodayGuest = z.infer<typeof TodayGuest>
 

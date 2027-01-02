@@ -5,6 +5,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { planSearch } from '../domain/names.ts'
 import { readAllergies } from '../infrastructure/health.ts'
 import { consentHistory, currentConsent } from './consent.ts'
+import { childrenOf } from './family.ts'
 import { loyaltyFor } from './loyalty.ts'
 import { phonesOf, requireGuest } from './profiles.ts'
 import { owedTo } from './promises.ts'
@@ -138,9 +139,11 @@ export async function lookupGuests(ctx: Ctx, typed: string): Promise<GuestCard[]
     )
   }
   const promises = await owedTo(ctx, ids)
+  const children = await childrenOf(ctx, ids, ctx.can('guests.health'))
   return rows.map((row) => ({
     id: row.id,
     promises: promises.get(row.id) ?? [],
+    children: children.get(row.id) ?? [],
     stamps: stamps.get(row.id) ?? [],
     name: row.name,
     regularNumber: String(row.regularNumber),

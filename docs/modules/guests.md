@@ -60,6 +60,16 @@ most once in half a year; staff can write the answer down after a call instead. 
 twelve months, once per silence; the first answer of the guest stands. No offer goes with the question: winning back is
 the follow-up's and the campaigns' work.
 
+## The family card
+
+`application/family.ts`, on the parent's profile. Children's data is kept as sparingly as possible: a first name or
+nickname, month and year of birth (the day if the parent likes) and allergies. No photo, no surname, no school, no sex.
+All of it is sealed with the Company's key, none of it is written to the log. Nothing is saved without the parent's yes,
+which is a consent like the others (`family`). It is removed when the yes is taken back, when the parent is erased or
+forgotten, and when the child turns 18 (nightly). Allergies are seen only with `guests.health`. Nothing is ever sent to or
+about a child; a birthday within two weeks is only shown to the staff who serve the family. A child's allergy is shown on
+the parent's order; it does not stop a dish, because the family shares the order and nobody knows who eats what.
+
 ## With a server in the venue
 
 - Finding, adding and editing guests, allergies, redeeming and gift cards work at the venue without internet. Campaigns, segments, exports, erasure and merging are done in the cloud.

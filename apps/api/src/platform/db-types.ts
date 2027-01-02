@@ -1648,11 +1648,22 @@ export interface GuestsCampaignMessage {
   claimedAt: string | null
 }
 
+export interface GuestsChild {
+  id: string
+  companyId: string
+  guestId: string
+  sealed: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface GuestsConsent {
   id: string
   companyId: string
   guestId: string
-  purpose: 'allergy' | 'marketing'
+  purpose: 'allergy' | 'marketing' | 'family'
   channel: 'sms' | 'whatsapp' | 'email' | 'call' | 'app' | null
   granted: boolean
   at: string
@@ -8174,6 +8185,7 @@ export interface DB {
   'guests.callAttempt': GuestsCallAttempt
   'guests.campaign': GuestsCampaign
   'guests.campaignMessage': GuestsCampaignMessage
+  'guests.child': GuestsChild
   'guests.consent': GuestsConsent
   'guests.creditFact': GuestsCreditFact
   'guests.expected': GuestsExpected

@@ -1,4 +1,11 @@
-import { complaintsApi, guestsApi, journeyApi, privacyApi, promisesApi } from '@mubinflow/contracts'
+import {
+  complaintsApi,
+  familyApi,
+  guestsApi,
+  journeyApi,
+  privacyApi,
+  promisesApi,
+} from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
@@ -20,6 +27,7 @@ import {
   saveComplaintSettings,
   takeComplaint,
 } from '../application/complaint-cases.ts'
+import { listChildren, removeChild, saveChild, withdrawFamily } from '../application/family.ts'
 import { addFeedback, handleFeedback, listFeedback } from '../application/feedback.ts'
 import { rhythmSettings, saveRhythmSettings } from '../application/habits.ts'
 import { journeyOverview, journeySettings, saveJourneySettings } from '../application/journey.ts'
@@ -265,6 +273,19 @@ export function guestsRoutes(implement: Implement): void {
   })
   implement(guestsApi.setStatus, async (ctx, { params, body }) => {
     await setStatus(ctx, params.id, body)
+    return ok
+  })
+  implement(familyApi.children, (ctx, { params }) => listChildren(ctx, params.id))
+  implement(familyApi.save, async (ctx, { params, body }) => {
+    await saveChild(ctx, params.id, params.childId, body)
+    return ok
+  })
+  implement(familyApi.remove, async (ctx, { params }) => {
+    await removeChild(ctx, params.id, params.childId)
+    return ok
+  })
+  implement(familyApi.withdraw, async (ctx, { params }) => {
+    await withdrawFamily(ctx, params.id)
     return ok
   })
   implement(guestsApi.loyalty, async (ctx, { params }) => {

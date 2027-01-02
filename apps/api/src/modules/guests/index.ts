@@ -4,6 +4,7 @@ import { rowsArrived } from './application/arrivals.ts'
 import { prepareCampaigns } from './application/campaigns.ts'
 import { followUpComplaints } from './application/complaint-cases.ts'
 import { startCampaignEmails } from './application/email-campaigns.ts'
+import { removeGrownUps } from './application/family.ts'
 import { catchUpHabits, recordCreditNote, recordInvoice } from './application/habits.ts'
 import { followNewGuests } from './application/journey.ts'
 import { dailyLoyalty } from './application/loyalty.ts'
@@ -77,6 +78,7 @@ export const guestsModule: AppModule = {
         'guests.loyalty_entry',
         'guests.value_entry',
         'guests.promise',
+        'guests.child',
       ],
       'guests.work_out_arrivals',
       (ctx, { table, ids }) => rowsArrived(ctx, table, ids),
@@ -142,6 +144,7 @@ export const guestsModule: AppModule = {
       run: async (ctx) => {
         await catchUpHabits(ctx)
         await dailyLoyalty(ctx)
+        await removeGrownUps(ctx)
         await expireValue(ctx)
       },
     },

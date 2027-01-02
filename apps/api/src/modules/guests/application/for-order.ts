@@ -3,6 +3,7 @@ import { localDate } from '@mubinflow/core'
 import { jsonArrayFrom } from 'kysely/helpers/postgres'
 import type { Ctx } from '../../../platform/context.ts'
 import { readAllergies } from '../infrastructure/health.ts'
+import { openChildren } from './family.ts'
 import { resolveGuest } from './profiles.ts'
 
 /** What the floor and the kitchen need to know about a guest. Null when the profile no longer exists. */
@@ -24,6 +25,9 @@ export async function guestForOrder(ctx: Ctx, guestId: string): Promise<OrderGue
           .orderBy('madeAt')
           .orderBy('id'),
       ).as('promises'),
+      jsonArrayFrom(
+        eb.selectFrom('guests.child').select(['id', 'sealed']).where('guestId', '=', guest.id),
+      ).as('children'),
     ])
     .executeTakeFirstOrThrow()
   return {
@@ -34,6 +38,7 @@ export async function guestForOrder(ctx: Ctx, guestId: string): Promise<OrderGue
     tags: guest.tags,
     visits: more.visits ?? 0,
     promises: more.promises,
+    children: await openChildren(ctx, more.children, true),
     allergies: (await readAllergies(ctx, [guest.id])).get(guest.id) ?? [],
     avoids: guest.avoids,
     note: guest.note,

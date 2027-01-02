@@ -333,6 +333,9 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /guests/slipping/:id/why',
     // A guest belongs to the company, and so does the limit on calling them.
     'POST /guests/:id/calls',
+    'PUT /guests/:id/children/:childId',
+    'DELETE /guests/:id/children/:childId',
+    'POST /guests/:id/children/withdraw',
     'POST /guests/calls/:id/outcome',
     'POST /guests/credit',
     'POST /guests/credit/check',

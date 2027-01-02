@@ -1,4 +1,4 @@
-import { complaintsApi, guestsApi, identityApi, promisesApi } from '@mubinflow/contracts'
+import { complaintsApi, familyApi, guestsApi, identityApi, promisesApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, type TestApp } from '../../../test/harness.ts'
 import { createTwoServers, linkOf, until } from '../../../test/two-servers.ts'
@@ -120,6 +120,30 @@ describe('why a regular left, with a server in the venue', () => {
     await reconnect()
     for (const who of [cloud, till]) {
       expect((await who.call(complaintsApi.whyFigures)).reasons).toEqual([{ reason: 'moved', count: 1 }])
+    }
+  }, 60_000)
+})
+
+describe('the family card with a server in the venue', () => {
+  it('is read and written while the line is down, and sealed on both', async () => {
+    const guest = await add(cloud, 'Huda', '0501230104')
+    await servers.settled()
+    await servers.unplug()
+    await till.call(familyApi.save, {
+      params: { id: guest.id, childId: crypto.randomUUID() },
+      body: { name: 'Omar', birthYear: 2020, birthMonth: 1, allergies: ['milk'], consent: true },
+    })
+    await reconnect()
+    for (const who of [cloud, till]) {
+      expect(await who.call(familyApi.children, { params: { id: guest.id } })).toMatchObject([
+        { name: 'Omar', allergies: ['milk'] },
+      ])
+    }
+    for (const server of [servers.cloud, servers.venue]) {
+      const rows = await server.as(servers.company, (ctx) =>
+        ctx.tx.selectFrom('guests.child').selectAll().execute(),
+      )
+      expect(JSON.stringify(rows)).not.toMatch(/Omar|milk/)
     }
   }, 60_000)
 })
