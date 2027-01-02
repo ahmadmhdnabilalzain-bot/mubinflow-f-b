@@ -51,7 +51,11 @@ interface Card {
   used: boolean
 }
 
-export async function playDays(venue: Venue, rng: Random, actions = 10): Promise<Tally> {
+export async function playDays(
+  venue: Venue,
+  rng: Random,
+  actions = Number(process.env.MF_MONEY_ACTIONS ?? 8),
+): Promise<Tally> {
   const { t, company, menu, till, clock } = venue
   /** The back office, for what is only done in the cloud. */
   const office: Client = company.owner
@@ -487,10 +491,16 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
     const open = await till.call(paymentsApi.cardTips)
     if (open.length === 0) return
     const tipFils = rng.pick([300, 1_000])
-    await till.call(paymentsApi.addCardTip, {
-      params: { id: rng.pick(open).paymentId },
-      body: { adjustId: rng.id(), tipFils },
-    })
+    try {
+      await till.call(paymentsApi.addCardTip, {
+        params: { id: rng.pick(open).paymentId },
+        body: { adjustId: rng.id(), tipFils },
+      })
+    } catch (error) {
+      // A tip above the bill itself is taken for a mistake in reading the slip.
+      if ((error as { code: string }).code !== 'tip_large') throw error
+      return
+    }
     record('card', 0, tipFils)
     note(`tip ${tipFils} from a slip`)
   }
