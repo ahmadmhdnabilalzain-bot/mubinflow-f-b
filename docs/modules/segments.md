@@ -1,0 +1,44 @@
+# Packs for special venues
+
+`modules/segments`: what a hotel outlet, beach club, caterer, bakery, café, cloud kitchen, buffet, canteen, food truck or group of branches needs on top of the rest. A page shows only in a branch of its kind (`venues` in its `route.ts`), and the server refuses the others (`pack_off`). The groups pages need two or more branches.
+
+## How it works
+
+Every pack sells through the ordinary order, till and tax invoice, so drawers, refunds, stock and books need nothing of their own. Where money is not at a till, payments has `payFromAccount`, `receivePayment` and `receiveForAccount`.
+
+| Pack | Rule |
+| --- | --- |
+| Hotel | A room charge is saved first and sent to the hotel system after, so the hotel is never charged for something this system forgot. A refund sends a reversal. |
+| Package | Per person per business day. The invoice keeps its full value with fees and VAT; the package part is owed by the hotel (`house_account`). |
+| Sunbeds, day passes | Booking opens a bill. A paid booking is cancelled only after a refund. |
+| Catering | Quotations are versions that are only added. Money received gets its own tax invoice, which carries its share of every quoted line, so the parts add up to the quote. |
+| Bakery | Deposit through payments. The end-of-day price is a catalog offer, so every till and phone charges it. |
+| Café, cloud kitchen | Cup labels and bags are made from what was sent to the kitchen. A bag closes only with every line ticked. |
+| Canteen | Movements are only added; a balance is their sum. Prepaid money is a debt to the holder until eaten. |
+| Central kitchen | An order keeps the transfer price of the day it was asked. Rows have no `branch_id`, so both branches see them. |
+| Franchise | Net sales are noted from invoices and credit notes from the moment a branch is a franchise. The menu lock holds back people whose rights are only in franchise branches. |
+
+## Decisions
+
+- Catering is invoiced at the quoted prices with VAT inside, with no service charge or municipality fee. Add those as a quoted line if the tax agent says they are due.
+- A place for a day is a real branch, closed afterwards, so its sales stay apart.
+- The buffet clock is a warning only. Nothing is charged for staying over.
+
+## With a server in the venue
+
+- Everything used during service works at the venue without internet (`two-servers.test.ts`).
+- Franchise terms, fees, the central kitchen's items and places for a day are set in the cloud.
+- The hotel system needs a connection. A posting it did not take stays on the room page to send again or type in.
+- A meal plan spent on two servers while apart can go below zero.
+
+## Open
+
+- No real hotel system and no real scale. `setHotelSystem` and `setScale` are where they plug in.
+- The till's own "Room charge" button records a note and does not reach the hotel system. Use "Charge to a room".
+- Catering takes no ingredients out of stock, and its pick list holds dishes and hired things, not ingredients.
+- Internal orders do not move stock; use a stock transfer.
+- Nothing is printed on a label printer: cup labels are a browser print page.
+
+## Testing
+
+`*.test.ts` in the module, `apps/api/test/inquiry-to-books.test.ts`, `e2e/segments.spec.ts`.

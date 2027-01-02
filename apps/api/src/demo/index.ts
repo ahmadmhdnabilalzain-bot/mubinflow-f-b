@@ -3,6 +3,7 @@ import { addDays, localDate } from '@mubinflow/core'
 import { buildApp } from '../app.ts'
 import type { Config } from '../platform/config.ts'
 import { Client } from '../platform/local-client.ts'
+import { holdBrunch } from './brunch.ts'
 import { Crew } from './crew.ts'
 import { playDays } from './evenings.ts'
 import { hearGuests, startLoyalty, welcomeGuests } from './guests.ts'
@@ -67,6 +68,7 @@ export async function seedDemo(
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
+    await holdBrunch(venue)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {
