@@ -13,7 +13,7 @@ import { getBranch, listBrands } from '../../identity/index.ts'
 import { bookingMoney, checkBookingPayments, payBookingDeposit, takesOnline } from '../../payments/index.ts'
 import { instant, minutesOnDay, slotsOn } from '../domain/availability.ts'
 import { lateHours, type Row } from '../infrastructure/mapping.ts'
-import { canOrderAhead, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
+import { canOrderAhead, guestGetsBack, orderAheadView, retimeAhead, sendAhead } from './ahead.ts'
 import { availability, book, change, getRow, lockBook, setStatus } from './booking.ts'
 import { today } from './floor.ts'
 import {
@@ -212,6 +212,8 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
       ? cancellation(row, paid, ctx.now)
       : { cancelKeptFils: 0, cancelBackFils: 0 }),
     canOrderAhead: row.aheadOrderId !== null || (await canOrderAhead(ctx, row)),
+    aheadFils: Number(row.aheadFils),
+    aheadBackFils: row.status === 'booked' && guestGetsBack(row, ctx.now) ? Number(row.aheadFils) : 0,
     allergies: row.allergies as GuestBooking['allergies'],
     canMove: !feeIsDue(row, ctx.now),
     lateCancelHours: row.noShowFeeFils > 0 ? (lateHours(row) ?? null) : null,

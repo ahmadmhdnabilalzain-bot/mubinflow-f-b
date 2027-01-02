@@ -1,6 +1,6 @@
 # Report: booking on the venue's own layout
 
-Branch `claude/venue-booking`, migrations 3100 to 3105.
+Branch `claude/venue-booking`, migrations 3100 to 3106.
 
 ## What is done
 
@@ -41,13 +41,13 @@ Done with a failing test first: money paid stays visible after a move; cancellin
 
 Done: name and mobile only; each table says seats, inside or outside, smoking, free and minimum spend; WhatsApp is only a button. Asked guest-rest to agree one booking path: no answer yet.
 
-## Order ahead (migration 3105)
+## Order ahead (migrations 3105, 3106)
 
-A first version. The guest orders from the booking page, accepts the refund rule, pays online and says when; the kitchen holds it until then; the paid amount counts towards the minimum spend; the allergy is on every dish.
+The guest orders from the booking page, accepts the refund rule, pays online and says when; the kitchen holds it until then; the paid amount counts towards the minimum spend; the allergy is on it. Money goes back by itself when the venue cancels or cannot serve. Set menus; shisha and alcohol with the venue's yes, licence, table, age and an ID check at the table before they are made; the ready time respects a busy kitchen.
 
-Missing from what was asked: alcohol and shisha (ordered at the table), set menus, automatic refunds (staff are told what to give back), kitchen load in the timing, telling the guest when something runs out, asking for a review after the visit, and the order standing open on the table.
+Missing: noticing by itself that a dish has run out (staff say it), asking for a review after the visit, the order standing open on the table, set menus with several choices in one step.
 
-For a tax agent: the tax invoice is issued when the guest pays ahead; whether that is right for food served later, and how a refund is documented, should be confirmed.
+For a lawyer: alcohol paid ahead. For a tax agent: the tax invoice is issued when the guest pays ahead, and the refund is a credit note.
 
 **Not built:** waiting list from the guest's phone, set menu, cake or bottle while booking, E1, E2, E9, E8.
 

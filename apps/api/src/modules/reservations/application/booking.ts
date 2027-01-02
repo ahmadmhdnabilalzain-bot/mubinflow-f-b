@@ -583,7 +583,9 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   }
   const after = await update(ctx, id, values)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
-  if (input.action === 'cancel' || input.action === 'no_show') await endAhead(ctx, row, input.action)
+  if (input.action === 'cancel' || input.action === 'no_show') {
+    await endAhead(ctx, row, input.action, input.waiveFee === true)
+  }
 
   // Seated from the waiting list, or given a table only now, is the first time an order can be opened.
   const firstTable = !after.orderId && (row.status === 'waiting' || row.tableIds.length === 0)

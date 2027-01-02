@@ -132,6 +132,10 @@ export const BookingRules = z.object({
   orderAhead: z.boolean().default(false),
   /** Cancelling this many hours before gives what was ordered ahead back. Null: no refund once paid. */
   aheadFreeHours: z.int().min(0).max(240).nullable().default(null),
+  /** Shisha ahead, at a smoking table, with the age confirmed and the ID seen at the table. */
+  aheadShisha: z.boolean().default(false),
+  /** Alcohol ahead, at a table the licence covers, with the age confirmed and the ID seen at the table. */
+  aheadAlcohol: z.boolean().default(false),
   /** Guests can book on the public page. */
   online: z.boolean().default(false),
   periods: z
@@ -206,6 +210,8 @@ export const Reservation = z.object({
   minSpendFils: z.int().default(0),
   /** Food and drinks ordered and paid before coming. */
   aheadFils: z.int().default(0),
+  /** Something was ordered ahead, paid or about to be. */
+  ahead: z.boolean().default(false),
   /** The guest picked the table on the plan. */
   chosenByGuest: z.boolean().default(false),
   /** Not paid yet: the table is let go then. */
@@ -448,6 +454,9 @@ export const GuestBooking = z.object({
   /** Of what was paid, what cancelling now would keep and what would come back. */
   cancelKeptFils: z.int().default(0),
   cancelBackFils: z.int().default(0),
+  /** Paid ahead, and what of it cancelling now would give back. */
+  aheadFils: z.int().default(0),
+  aheadBackFils: z.int().default(0),
   /** Food can be ordered ahead for this booking, or has been. */
   canOrderAhead: z.boolean().default(false),
   /** What somebody in the party must not eat, as the venue has it. */
@@ -550,7 +559,7 @@ export const AheadOrder = z.object({
   state: z.enum(['unpaid', 'paid', 'cancelled']),
   totalFils: z.int(),
   readyAt: IsoDateTime.nullable(),
-  lines: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+  lines: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
 })
 export type AheadOrder = z.infer<typeof AheadOrder>
 
@@ -748,6 +757,40 @@ export const reservationsApi = {
     response: ReservationReport,
   }),
 
+  aheadOfBooking: endpoint({
+    method: 'GET',
+    path: '/reservations/:id/ahead',
+    summary: 'What a booking ordered and paid ahead',
+    access: 'reservations.view',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ order: AheadOrder.nullable(), idNeeded: z.boolean() }),
+  }),
+  aheadIdSeen: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/ahead/id-seen',
+    summary: 'The ID was seen at the table: make what waited for it',
+    access: 'reservations.manage',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ document: z.enum(['emirates_id', 'passport', 'driving_licence', 'gcc_id']) }),
+    response: Ok,
+  }),
+  aheadCannotServe: endpoint({
+    method: 'POST',
+    path: '/reservations/:id/ahead/cannot-serve',
+    summary: 'The venue cannot serve something paid ahead: its money goes back at once',
+    access: 'payments.refund',
+    approval: true,
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({
+      requestId: Id,
+      lineIds: z.array(Id).min(1).max(100),
+      message: z.string().trim().max(300).optional(),
+    }),
+    response: Ok,
+  }),
   orderSpend: endpoint({
     method: 'GET',
     path: '/reservations/orders/:id/spend',
@@ -922,6 +965,8 @@ export const reservationsApi = {
       /** The guest has read the refund rule and agrees. */
       acceptRule: z.literal(true),
       language: Language,
+      /** The guest says everybody who has alcohol or shisha is at least this old. */
+      confirmedAge: z.int().min(0).max(99).optional(),
     }),
     response: z.object({ payUrl: z.string() }),
   }),

@@ -73,6 +73,22 @@ export function SpendRules({
             onChange={(orderAhead) => onChange({ orderAhead })}
           />
           {rules.orderAhead && (
+            <>
+              <Toggle
+                label={t('rules.ahead_shisha')}
+                hint={t('rules.ahead_shisha_hint')}
+                checked={rules.aheadShisha}
+                onChange={(aheadShisha) => onChange({ aheadShisha })}
+              />
+              <Toggle
+                label={t('rules.ahead_alcohol')}
+                hint={t('rules.ahead_alcohol_hint')}
+                checked={rules.aheadAlcohol}
+                onChange={(aheadAlcohol) => onChange({ aheadAlcohol })}
+              />
+            </>
+          )}
+          {rules.orderAhead && (
             <TextField
               label={t('rules.ahead_free_hours')}
               hint={t('rules.ahead_free_hours_hint')}

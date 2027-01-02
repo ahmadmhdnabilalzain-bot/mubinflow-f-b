@@ -36,11 +36,12 @@
 
 - Off until the venue switches it on (booking rules) and online payment is connected. A booked guest orders from their own page once the table itself is paid.
 - It is a paid-first guest order (`ordering/application/ahead.ts`) with the moment it is wanted: the kitchen hears of it once paid, and holds it until the usual notice, or longer for a dish that takes longer. The booking's allergy is on it; a later correction is written on it and the kitchen is warned.
+- Timing knows the kitchen: while it is full or the venue has said it is busy, the notice is longer and only `busyPerQuarter` orders fit a quarter of an hour (the online shop's settings).
 - The ticket says the guest's name and table. The order does not stand open on the table: it is paid, and so closed.
-- What was paid counts towards the minimum spend (`ahead_fils`).
-- The guest may move the time within an hour ("late", "sooner"); a moved booking moves its food.
-- Refunds: none once paid, unless the venue set "free until N hours before". The guest ticks the rule and it is kept on the booking. When the venue cancels, or within the rule, staff are told what to give back; **the money is given back by a person** in Money, Invoices. Food not yet started is taken off the kitchen.
-- Not offered: alcohol, shisha, age-limited things (an ID is seen at the table) and set menus.
+- What was paid counts towards the minimum spend (`ahead_fils`). The guest may move the time within an hour; a moved booking moves its food.
+- Set menus with one choice per step can be chosen. Others are ordered at the table.
+- Alcohol and shisha: only with the venue's yes (`aheadAlcohol`, `aheadShisha`, both off), a licence in date for the hour, a licensed or smoking table, and the age confirmed. They are paid, but their tickets wait until the host records the ID on the booking; that goes into the compliance log. Other age-limited things are ordered at the table.
+- Refunds: none once paid, unless the venue set "free until N hours before". The guest ticks the rule and it is kept on the booking. When the venue cancels ("our doing or excused"), or within the rule, the invoice is credited and online money goes back by itself (`reservations.refund_ahead`). "We cannot serve these" on the booking credits those dishes at once. Food not yet started is taken off the kitchen.
 
 ## Booking channels
 
