@@ -155,6 +155,65 @@ export const SendingState = z.object({
 })
 export type SendingState = z.infer<typeof SendingState>
 
+export const ReaderSettings = z.object({
+  provider: z.enum(['claude', 'test']),
+  /** Left empty, the saved one stays. */
+  apiKey: z.string().max(300).default(''),
+})
+export type ReaderSettings = z.input<typeof ReaderSettings>
+export const ReaderState = z.object({
+  provider: z.enum(['claude', 'test']).nullable(),
+  hasKey: z.boolean(),
+  testAvailable: z.boolean(),
+})
+export type ReaderState = z.infer<typeof ReaderState>
+
+export const DraftStatus = z.enum(['waiting', 'reading', 'ready', 'failed', 'posted', 'discarded'])
+export const BillDraftSummary = z.object({
+  id: Id,
+  status: DraftStatus,
+  problem: z.string().nullable(),
+  supplierName: z.string().nullable(),
+  number: z.string().nullable(),
+  createdAt: IsoDateTime,
+})
+export type BillDraftSummary = z.infer<typeof BillDraftSummary>
+
+/** What was read, joined to what is known. Money is in fils, quantities in milli base units. */
+export const BillDraft = BillDraftSummary.extend({
+  fileId: Id,
+  fileMime: z.string(),
+  /** Read by the practice reader, which invents an example for pictures. */
+  practice: z.boolean(),
+  /** The supplier on the bill, when it is one of ours. */
+  supplierId: Id.nullable(),
+  printedSupplier: z.string().nullable(),
+  printedTrn: z.string().nullable(),
+  date: IsoDate.nullable(),
+  printed: z.object({
+    netFils: z.int().nullable(),
+    vatFils: z.int().nullable(),
+    totalFils: z.int().nullable(),
+  }),
+  lines: z.array(
+    z.object({
+      text: z.string(),
+      quantity: z.number().nullable(),
+      unit: z.string().nullable(),
+      netFils: z.int().nullable(),
+      vatFils: z.int().nullable(),
+      account: z.string(),
+      ingredientId: Id.nullable(),
+      qty: z.int().nullable(),
+      /** learned: chosen before for this wording. name: the ingredient is named in it. */
+      how: z.enum(['learned', 'name', 'none']),
+      /** A delivery line of this supplier, not yet billed, for the same ingredient. */
+      receiptLineId: Id.nullable(),
+    }),
+  ),
+})
+export type BillDraft = z.infer<typeof BillDraft>
+
 export const SupplierOrderView = z.object({
   number: z.int(),
   companyName: z.string(),
@@ -299,6 +358,8 @@ export const BillLineInput = z.object({
   /** Whether the VAT of this line may be claimed back. */
   claimVat: z.boolean().default(true),
   receiptLineId: Id.nullish(),
+  /** Which line of the draft this came from, counted from 0, so that the choice is remembered. */
+  readLine: z.int().min(0).max(499).nullish(),
   /** Equipment only: how long it is used. Left out, five years. */
   writeOffMonths: z.int().min(1).max(120).nullish(),
 })
@@ -310,6 +371,8 @@ export const BillInput = z
     dueDate: IsoDate.nullish(),
     fileId: Id.nullish(),
     note: OptionalText,
+    /** The draft this was checked from. A draft becomes a bill once. */
+    draftId: Id.nullish(),
     /** Stock lines without a delivery record are added to stock now. */
     receiveNow: z.boolean().default(false),
     lines: z.array(BillLineInput).min(1).max(200),
@@ -511,7 +574,7 @@ export const purchasingApi = {
     summary: 'Which ways of sending this branch has',
     access: view,
     scope: 'branch',
-    response: z.object({ email: z.boolean(), whatsapp: z.boolean() }),
+    response: z.object({ email: z.boolean(), whatsapp: z.boolean(), reader: z.boolean() }),
   }),
   sending: endpoint({
     method: 'GET',
@@ -530,6 +593,62 @@ export const purchasingApi = {
     body: SendingSettings,
     response: SendingState,
   }),
+  reader: endpoint({
+    method: 'GET',
+    path: '/purchasing/reader',
+    summary: 'How bills are read',
+    access: 'purchasing.approve_order',
+    only: 'cloud',
+    response: ReaderState,
+  }),
+  saveReader: endpoint({
+    method: 'PUT',
+    path: '/purchasing/reader',
+    summary: 'Change how bills are read',
+    access: 'purchasing.approve_order',
+    only: 'cloud',
+    body: ReaderSettings,
+    response: ReaderState,
+  }),
+  billDrafts: endpoint({
+    method: 'GET',
+    path: '/purchasing/bill-drafts',
+    summary: 'Bills being read or waiting to be checked',
+    access: 'purchasing.bills',
+    scope: 'branch',
+    response: z.array(BillDraftSummary),
+  }),
+  readBill: endpoint({
+    method: 'POST',
+    path: '/purchasing/bill-drafts',
+    summary: 'Read a picture or PDF of a bill',
+    access: 'purchasing.bills',
+    scope: 'branch',
+    body: z.object({ fileId: Id }),
+    response: z.object({ id: Id }),
+  }),
+  billDraft: endpoint({
+    method: 'GET',
+    path: '/purchasing/bill-drafts/:id',
+    summary: 'What was read from one bill',
+    access: 'purchasing.bills',
+    scope: 'branch',
+    params: IdParams,
+    /** The supplier the person chose, when the bill did not say. */
+    query: z.object({ supplierId: Id.optional() }),
+    response: BillDraft,
+  }),
+  moveDraft: endpoint({
+    method: 'POST',
+    path: '/purchasing/bill-drafts/:id',
+    summary: 'Read again, or throw away',
+    access: 'purchasing.bills',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ action: z.enum(['retry', 'discard']) }),
+    response: Ok,
+  }),
+
   supplierOrder: endpoint({
     method: 'GET',
     path: '/purchasing/public/orders/:token',

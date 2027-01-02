@@ -2,6 +2,7 @@ import { purchasingApi as api } from '@mubinflow/contracts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
+import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import * as sending from '../application/sending.ts'
@@ -31,6 +32,12 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.saveSending, (ctx, { body }) => sending.saveSending(ctx, body))
   implement.public(api.supplierOrder, (ctx, { params }) => sending.openSupplierOrder(ctx, params.token))
   implement.public(api.confirmOrder, (ctx, { params }) => sending.confirmSupplierOrder(ctx, params.token))
+  implement(api.reader, (ctx) => drafts.readerState(ctx))
+  implement(api.saveReader, (ctx, { body }) => drafts.saveReader(ctx, body))
+  implement(api.billDrafts, (ctx) => drafts.listDrafts(ctx))
+  implement(api.readBill, (ctx, { body }) => drafts.startReading(ctx, body.fileId))
+  implement(api.billDraft, (ctx, { params, query }) => drafts.getDraft(ctx, params.id, query.supplierId))
+  implement(api.moveDraft, (ctx, { params, body }) => drafts.moveDraft(ctx, params.id, body.action))
   implement(api.settings, (ctx) => orders.buyingSettings(ctx))
   implement(api.saveSettings, (ctx, { body }) => orders.saveBuyingSettings(ctx, body))
 

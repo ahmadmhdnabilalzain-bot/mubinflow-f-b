@@ -15,6 +15,7 @@ import { getBranch, getCompany } from '../../identity/index.ts'
 import { canMessageSupplier, messageStates, sendSupplierMessage } from '../../inbox/index.ts'
 import { orderText } from '../domain/order-message.ts'
 import { EmailError, httpEmail, testEmail } from '../infrastructure/email.ts'
+import { readerReady } from './drafts.ts'
 import { getSupplier } from './suppliers.ts'
 
 /** What the venue needs to know, without the account itself, which stays in the cloud. */
@@ -76,11 +77,12 @@ export async function saveSending(ctx: Ctx, input: z.output<typeof SendingSettin
   return sendingState(ctx)
 }
 
-export async function channels(ctx: Ctx): Promise<{ email: boolean; whatsapp: boolean }> {
+export async function channels(ctx: Ctx): Promise<{ email: boolean; whatsapp: boolean; reader: boolean }> {
   const { ready, practice } = await ctx.setting(READY_KEY, Ready, { ready: false, practice: false })
   return {
     email: ready && (!practice || testAvailable(ctx)),
     whatsapp: await canMessageSupplier(ctx),
+    reader: await readerReady(ctx),
   }
 }
 
@@ -312,13 +314,21 @@ export async function deliverOrderEmails(services: Services): Promise<void> {
   }
 }
 
-export function startOrderEmails(services: Services, everyMs = 2_000): () => Promise<void> {
+/** Keeps sending while the server runs. `more` is the other work that waits for an outside service. */
+export function startOrderEmails(
+  services: Services,
+  more: (services: Services) => Promise<void>,
+  everyMs = 2_000,
+): () => Promise<void> {
   let running = true
   let timer: NodeJS.Timeout | undefined
   let current: Promise<void> = Promise.resolve()
   const round = () => {
     current = deliverOrderEmails(services)
-      .catch((error) => services.log.error({ err: error }, 'Sending orders stopped for a moment'))
+      .then(() => more(services))
+      .catch((error) =>
+        services.log.error({ err: error }, 'Sending orders or reading bills stopped for a moment'),
+      )
       .finally(() => {
         if (running) timer = setTimeout(round, everyMs)
       })

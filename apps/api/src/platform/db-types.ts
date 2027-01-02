@@ -2764,6 +2764,25 @@ export interface PurchasingBill {
   rowNode: string | null
 }
 
+export interface PurchasingBillDraft {
+  id: string
+  companyId: string
+  branchId: string
+  fileId: string
+  fileMime: string
+  status: 'waiting' | 'reading' | 'ready' | 'failed' | 'posted' | 'discarded'
+  problem: string | null
+  reading: NullableJson
+  reader: string | null
+  billId: string | null
+  claimedAt: string | null
+  madeBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PurchasingBillLine {
   id: string
   companyId: string
@@ -2809,6 +2828,20 @@ export interface PurchasingCreditLine {
   netFils: number
   vatFils: number
   returnedQty: Generated<number>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingLineAlias {
+  id: string
+  companyId: string
+  supplierId: string
+  textKey: string
+  account: string
+  ingredientId: string | null
+  perUnitQty: number | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -2910,6 +2943,17 @@ export interface PurchasingPrice {
   priceFils: number
   validFrom: string
   recordedAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PurchasingReaderAccount {
+  id: string
+  companyId: string
+  provider: 'claude' | 'test'
+  sealedKey: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3774,15 +3818,18 @@ export interface DB {
   'platform.syncWaiting': PlatformSyncWaiting
   'platform.tableRegistry': PlatformTableRegistry
   'purchasing.bill': PurchasingBill
+  'purchasing.billDraft': PurchasingBillDraft
   'purchasing.billLine': PurchasingBillLine
   'purchasing.credit': PurchasingCredit
   'purchasing.creditLine': PurchasingCreditLine
+  'purchasing.lineAlias': PurchasingLineAlias
   'purchasing.mailAccount': PurchasingMailAccount
   'purchasing.order': PurchasingOrder
   'purchasing.orderLine': PurchasingOrderLine
   'purchasing.orderSend': PurchasingOrderSend
   'purchasing.payment': PurchasingPayment
   'purchasing.price': PurchasingPrice
+  'purchasing.readerAccount': PurchasingReaderAccount
   'purchasing.receipt': PurchasingReceipt
   'purchasing.receiptLine': PurchasingReceiptLine
   'purchasing.supplier': PurchasingSupplier

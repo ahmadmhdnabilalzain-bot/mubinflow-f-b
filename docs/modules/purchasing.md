@@ -13,6 +13,8 @@
 - An order can be sent by email or by WhatsApp. Each try is a row in `purchasing.order_send`. The message holds a link: the supplier opens it and presses "We have this order", which works for both channels without anything from the mail company. Only a button press counts as confirmed, because mail scanners open links by themselves.
 - WhatsApp goes through the inbox (`sendSupplierMessage`), so a reply lands there and the delivery state is the inbox's. Outside WhatsApp's 24 hours only an approved template may open a conversation: its name is a setting, its values are supplier, order number, company, link.
 - Email goes through `infrastructure/email.ts`: a real sender (`POST {from, fromName, to, subject, text}` over https with a bearer token, answering `{id}`) and a practice one outside production. The account is kept in the cloud only.
+- A bill can be read from a photo, a PDF or text. The file becomes a draft (`purchasing.bill_draft`), read outside any request by the cloud (or a venue with no cloud), through `infrastructure/bill-reader.ts`: Claude with the company's own key, or a practice reader outside production. A person checks it beside the picture; only their confirmation makes a bill, and a draft makes one bill only. Lines are joined by what was chosen before for the same wording of that supplier (`purchasing.line_alias`), else by an ingredient named in the wording. Totals that disagree with the lines are shown and left to the person.
+- The Claude reader calls the Messages API over plain https (no SDK: no new dependencies), model `claude-opus-5-6`, answer held to a JSON schema. That model needs 30 day data retention on the key's organisation.
 - The ledger says what was paid (`ledger.supplier_paid`). A negative amount, such as a bounced cheque, reopens the bill.
 - Supplier licences that run out within a month are announced.
 
@@ -27,5 +29,5 @@
 ## Open
 
 - The real email sender and the WhatsApp template were never tried against a real service. Delivery reports of email services are not read.
-- Reading a bill from a photo.
+- Reading bills was never tried against the real Claude API: it is tested with a stand-in that answers in its shape.
 - Two servers can add a supplier with the same name while apart. Both are kept.

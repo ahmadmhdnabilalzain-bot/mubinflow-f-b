@@ -113,6 +113,44 @@ test('an owner sends an order by email and the supplier confirms it', async ({ p
   await expect(page.getByText(/confirmed by the supplier/)).toBeVisible({ timeout: 15_000 })
 })
 
+test('an owner photographs a bill, checks what was read and saves it', async ({ page }) => {
+  const { branchId } = await signUp(page)
+  const ingredientId = crypto.randomUUID()
+  await api(page.request, stockApi.saveIngredient, {
+    branchId,
+    params: { id: ingredientId },
+    body: { ...chicken, name: 'Chicken breast' },
+  })
+  await api(page.request, purchasingApi.saveSupplier, {
+    branchId,
+    params: { id: crypto.randomUUID() },
+    body: { name: 'Emirates Poultry', trn: '100000000000003' },
+  })
+
+  await page.goto('/purchasing/bills')
+  await expect(page.getByText('Read from a photo or PDF')).toHaveCount(0)
+  await page.getByText('Reading bills').click()
+  await page.getByLabel('Reading service').selectOption('test')
+  await page.getByRole('button', { name: 'Save' }).click()
+  const bill =
+    'Supplier: Emirates Poultry\nNumber: EP-9\nDate: 2026-06-01\nLine: Chicken breast | 12 | kg | 216.00 | 0\nTotal: 240.00'
+  await page
+    .getByLabel('Read from a photo or PDF')
+    .setInputFiles({ name: 'bill.txt', mimeType: 'text/plain', buffer: Buffer.from(bill) })
+
+  await expect(page.getByRole('heading', { name: 'Check the bill' })).toBeVisible()
+  await expect(page.getByLabel('Bill number')).toHaveValue('EP-9', { timeout: 20_000 })
+  await expect(page.getByLabel('Supplier')).toHaveValue(/.+/)
+  await expect(page.getByLabel('Ingredient')).toHaveValue(ingredientId)
+  // The paper says 240 but its line is 216: shown, and the person decides.
+  await expect(page.getByText(/bill total says AED.240\.00/)).toBeVisible()
+  await expectGoodPage(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expectGoodPage(page)
+  await page.getByRole('button', { name: /Save bill/ }).click()
+  await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-9/ })).toBeVisible()
+})
+
 for (const lang of ['en', 'ar'] as const) {
   test(`purchasing pages are usable on a desk and a phone in ${lang}`, async ({ page }) => {
     test.setTimeout(120_000)

@@ -7,6 +7,7 @@ import { protectFile } from '../../../platform/files.ts'
 import { getCompany } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { billKey, billStatus, billTotals, compare, costOfLine, qtyOf } from '../domain/amounts.ts'
+import { useDraft } from './drafts.ts'
 import { receive } from './receipts.ts'
 import { getSupplier, insertPrice } from './suppliers.ts'
 
@@ -33,6 +34,12 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     .where('numberKey', '=', key)
     .executeTakeFirst()
   if (same) throw conflict('bill_duplicate', 'This bill was already entered', { date: same.date })
+
+  const id = ctx.newId()
+  // The picture that was read is the picture of the bill.
+  const readFile = input.draftId
+    ? await useDraft(ctx, input.draftId, { id, supplierId: supplier.id, lines: input.lines })
+    : null
 
   const ids = input.lines.flatMap((l) => (l.ingredientId ? [l.ingredientId] : []))
   const ingredients = new Map((await ingredientIndex(ctx, [...new Set(ids)])).map((i) => [i.id, i]))
@@ -71,14 +78,14 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
     if (from.billed) throw conflict('already_billed', 'These goods are already on a bill')
   }
 
+  const fileId = input.fileId ?? readFile
   // A scan of a bill shows prices: only people who may see bills can open it. It stays off venue servers once it is in
   // the cloud. Delivery and waste photos are left open, the venue needs those offline.
-  if (input.fileId) await protectFile(ctx, input.fileId, 'purchasing.view')
+  if (fileId) await protectFile(ctx, fileId, 'purchasing.view')
 
   // VAT comes back only when both the supplier and this company are registered for it.
   const registered = Boolean(supplier.trn && (await getCompany(ctx)).trn)
   const totals = billTotals(input.lines, registered)
-  const id = ctx.newId()
   const dueDate = input.dueDate ?? addDays(input.date, supplier.termsDays)
   await ctx.tx
     .insertInto('purchasing.bill')
@@ -92,7 +99,7 @@ export async function postBill(ctx: Ctx, input: z.output<typeof BillInput>) {
       numberKey: key,
       date: input.date,
       dueDate,
-      fileId: input.fileId ?? null,
+      fileId,
       note: input.note ?? null,
       ...totals,
     })

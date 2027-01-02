@@ -3,7 +3,8 @@ import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { Client } from '../../../test/harness.ts'
 import { createTwoServers, until } from '../../../test/two-servers.ts'
-import { deliverOrderEmails } from './index.ts'
+import { saveFile } from '../../platform/files.ts'
+import { deliverOrderEmails, readWaitingBills } from './index.ts'
 import { testMail } from './infrastructure/email.ts'
 
 /** An order made and sent at a venue: the cloud sends the email, the supplier confirms there, the venue sees it. */
@@ -66,4 +67,30 @@ it('sends from the cloud what was ordered at the venue, and brings the confirmat
     return seen?.sends[0]?.status === 'sent' && seen.sends[0].confirmedAt !== null
   })
   expect(testMail).toHaveLength(1)
+}, 60_000)
+
+it('reads in the cloud a bill photographed at the venue', async () => {
+  await servers.company.owner.call(api.saveReader, { body: { provider: 'test' } })
+  await until('the venue to know bills can be read', async () => (await venue.call(api.channels)).reader)
+  const file = await servers.venue.as(servers.company, (ctx) =>
+    saveFile(ctx, {
+      data: Buffer.from('Number: V-1\nLine: Rice | 5 | kg | 20.00 | 1.00'),
+      mime: 'text/plain',
+      origin: 'document',
+      isPublic: false,
+    }),
+  )
+  const { id } = await venue.call(api.readBill, { body: { fileId: file.id } })
+  // The cloud reads it once the file has arrived, and the venue gets what was read.
+  await until(
+    'the venue to have the draft',
+    async () => {
+      await readWaitingBills(servers.cloud.app.services)
+      servers.cloud.clock.advance({ seconds: 31 })
+      return (await venue.call(api.billDraft, { params: { id } })).status === 'ready'
+    },
+    30_000,
+  )
+  const draft = await venue.call(api.billDraft, { params: { id } })
+  expect(draft).toMatchObject({ number: 'V-1', lines: [{ ingredientId: rice, qty: 5_000_000 }] })
 }, 60_000)

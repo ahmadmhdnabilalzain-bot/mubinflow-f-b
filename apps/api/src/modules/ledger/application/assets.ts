@@ -100,7 +100,7 @@ export async function assetsAfterCredit(ctx: Ctx, credit: EventPayload<'purchasi
     if (done === 0) {
       if (left > 0) await change.set({ totalFils: left }).execute()
       // Nothing is left and nothing was written off: the schedule ends before it begins.
-      else await change.set({ stoppedOn: addDays(row.startsOn.slice(0, 8) + '01', -1) }).execute()
+      else await change.set({ stoppedOn: addDays(`${row.startsOn.slice(0, 8)}01`, -1) }).execute()
       continue
     }
     await change.set({ stoppedOn: `${addMonths(monthOf(row.startsOn), done - 1)}-01` }).execute()

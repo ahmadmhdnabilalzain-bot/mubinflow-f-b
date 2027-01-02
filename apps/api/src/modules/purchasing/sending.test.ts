@@ -55,7 +55,7 @@ describe('sending an order by email', () => {
   it('sends once for two taps, and shows when the supplier opens and confirms it', async () => {
     await expect(send('email')).rejects.toMatchObject({ code: 'send_not_connected' })
     await useEmail()
-    expect(await company.owner.call(api.channels)).toEqual({ email: true, whatsapp: false })
+    expect(await company.owner.call(api.channels)).toEqual({ email: true, whatsapp: false, reader: false })
     await send('email')
     const queued = await send('email')
     expect(queued).toMatchObject({ status: 'sent', sends: [{ status: 'queued', channel: 'email' }] })
@@ -95,6 +95,7 @@ describe('sending an order by email', () => {
     await send('email')
     await deliverOrderEmails(t.app.services)
     expect((await order()).sends).toMatchObject([{ status: 'failed', problem: 'provider:550' }])
+    t.clock.advance({ seconds: 5 })
     await send('email')
     await deliverOrderEmails(t.app.services)
     expect((await order()).sends.map((s) => s.status)).toEqual(['sent', 'failed'])
@@ -141,6 +142,7 @@ describe('sending an order by WhatsApp', () => {
     await company.owner.call(api.saveSending, {
       body: { provider: 'test', whatsappTemplate: 'supplier_order' },
     })
+    t.clock.advance({ seconds: 5 })
     await send('whatsapp')
     await deliverOutbox(t.app.services)
     expect(testOutbox).toMatchObject([
