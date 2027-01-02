@@ -55,6 +55,10 @@ export async function listAssets(ctx: Ctx): Promise<Asset[]> {
 
 export async function addAsset(ctx: Ctx, input: AssetInput): Promise<void> {
   within(ctx, 'ledger.pay_suppliers', input.branchId)
+  // What the owner paid or already had is booked for the company, whichever branch it stands in.
+  if (input.paidFrom === 'owner_capital' || input.paidFrom === 'owned_before') {
+    within(ctx, 'ledger.pay_suppliers', null)
+  }
   await getBranch(ctx, input.branchId)
   const today = localDate(ctx.now)
   if (input.boughtOn > today) throw invalid('future_date', 'The date is in the future')

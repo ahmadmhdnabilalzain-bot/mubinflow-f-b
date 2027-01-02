@@ -7,7 +7,7 @@ changed in 249433a9; the commit after it changes only this report and `docs/SECU
 
 ## 2. What a user gets
 
-The threats, what stops them, 33 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 36 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A manager could give themselves more rights, or take over a colleague's account.

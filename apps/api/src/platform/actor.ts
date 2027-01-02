@@ -29,6 +29,7 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'guests.export',
   'ledger.manage',
   'ledger.pay_suppliers',
+  'ledger.receivables',
   'people.view_pay',
   'people.manage_pay',
   'people.run_payroll',

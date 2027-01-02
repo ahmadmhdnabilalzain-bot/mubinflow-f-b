@@ -98,6 +98,9 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 31 | Unpaid online beach bookings and unpaid pay-first orders could be made without end | Medium | `segments/beach-online`, `ordering/guest/guest` |
 | 32 | Kitchen staff saw receipts and shift reports; bar staff gave back a held card before payment; night staff saw every guest's number; a bridge's token could try PINs | Medium | `test/security/devices`, `nightlife` |
 | 33 | Keys of new public links were written to the log; one person could register alert devices without end | Low | `test/security/files`, `notices` |
+| 34 | The keys of bill links, which do not expire, were written to the log | Medium | `test/security/files` |
+| 35 | A PIN on a till gave the accounts that pay later: credit limits, charges, money recorded as received | Medium | `test/security/books` |
+| 36 | A venue server could change who may pay later and how much; one Branch's rights booked costs and equipment against the owner | Low | `sync/hostile-server`, `test/security/books` |
 
 ## Open
 
@@ -115,8 +118,9 @@ Decisions for the owner, and work for other packages.
 **Accounts**
 - Two-step sign-in can be required for everybody with office rights (Settings, Company), and is off until somebody switches it
   on. A lost phone then needs a recovery code, or a manager who takes the second step off.
-- A password is reset by a link sent by email, or with a recovery code. Where no email is connected and no code was kept,
-  whoever runs the server has to do it.
+- No email sender is connected to password reset yet, so a real server sends no link. Until then a person gets back in
+  with a recovery code, or whoever runs the server does it.
+- Once links are sent: asking for a new one ends the one before, so a stranger who knows an address can be a nuisance.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
   PIN set in the cloud does not lift the day's lock on a venue server.
@@ -133,6 +137,10 @@ Decisions for the owner, and work for other packages.
   so a determined stranger can make staff look at made-up orders, and with 60 waiting unanswered nobody unproven can order
   until staff answer. Somebody who knows a regular's number is treated as that regular. A stranger can also block the code
   of the day for a few hours.
+
+- Ten unpaid online beach bookings with made-up numbers stop online booking of that Branch for about half an hour.
+- The check a venue's web server makes before it fetches a certificate has one shared limit, so a flood of made-up
+  addresses could delay a real one.
 
 **Data**
 - A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.

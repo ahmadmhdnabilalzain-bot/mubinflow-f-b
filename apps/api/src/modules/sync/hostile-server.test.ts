@@ -234,9 +234,17 @@ describe('a venue server that misbehaves', () => {
     await push('people.bank', [bank])
     await push('payments.gateway_event', [news])
     await push('payments.gateway', [gateway])
+    const account = { ...common, id: crypto.randomUUID(), name: 'Made up', limit_fils: 100_000_000 }
+    await push('ledger.house_account', [account])
+    expect(await stored(company, 'ledger.house_account', account.id)).toBeUndefined()
     expect(await stored(company, 'payments.gateway_event', news.id)).toBeUndefined()
     const seen = await company.owner.call(syncApi.listConflicts)
-    for (const table of ['people.bank', 'payments.gateway_event', 'payments.gateway']) {
+    for (const table of [
+      'people.bank',
+      'payments.gateway_event',
+      'payments.gateway',
+      'ledger.house_account',
+    ]) {
       expect(seen.map((c) => [c.tableName, c.reason])).toContainEqual([table, 'not_allowed'])
     }
   })
