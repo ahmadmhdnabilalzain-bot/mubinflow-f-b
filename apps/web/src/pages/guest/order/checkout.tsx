@@ -19,7 +19,7 @@ function describe(
       const found = allGroups(dish?.groups ?? [])
         .flatMap((g) => g.options)
         .find((o) => o.id === p.optionId)
-      return found ? [name(found)] : []
+      return found ? [(p.qty ?? 1) > 1 ? `${p.qty}× ${name(found)}` : name(found)] : []
     })
   const parts = (line.input.choices ?? []).flatMap((c) => {
     const dish = items.get(c.menuItemId)
