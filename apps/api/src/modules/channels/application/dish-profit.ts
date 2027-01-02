@@ -4,6 +4,7 @@
  * commission is worked out from the contract and the row says how many orders that was.
  */
 import type { AppOrderLine, DishProfitRow } from '@mubinflow/contracts'
+import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { expectedCost } from '../../stock/index.ts'
@@ -12,12 +13,14 @@ import { expectedCommission } from '../domain/statement.ts'
 import { toAccount } from './shared.ts'
 
 export async function dishProfit(ctx: Ctx, query: { from: string; to: string }): Promise<DishProfitRow[]> {
-  const orders = await ctx.tx
+  const found = await ctx.tx
     .selectFrom('channels.appOrder')
     .selectAll()
     .where('businessDay', '>=', query.from)
     .where('businessDay', '<=', query.to)
     .execute()
+  // Each person sees the branches whose money they may see.
+  const orders = found.filter((o) => can(ctx.actor, 'channels.money', o.branchId))
   const ids = orders.map((o) => o.id)
   if (ids.length === 0) return []
   const apps = new Map(

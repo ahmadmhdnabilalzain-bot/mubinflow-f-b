@@ -37,5 +37,12 @@ describe('texts a speaker has confirmed', () => {
     await expect(company.owner.call(textsApi.checkedTexts, { params })).rejects.toMatchObject({ status: 401 })
     const support = await staffWith(t, seller, 'support')
     await expect(support.call(textsApi.checkedTexts, { params })).resolves.toEqual([])
+    // The record holds for every customer, so only the owner of the product writes it.
+    await expect(
+      support.call(textsApi.confirmTexts, { params, body: { checkedBy: 'A. Support', items: [item] } }),
+    ).rejects.toMatchObject({ status: 403 })
+    await expect(
+      support.call(textsApi.unconfirmTexts, { params, body: { keys: [item.key] } }),
+    ).rejects.toMatchObject({ status: 403 })
   })
 })

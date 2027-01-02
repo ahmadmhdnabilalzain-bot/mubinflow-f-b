@@ -15,6 +15,7 @@ import type {
 } from '@mubinflow/contracts'
 import { businessDay } from '@mubinflow/core'
 import type { Selectable } from 'kysely'
+import { can } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
@@ -530,7 +531,7 @@ export async function reverseSale(ctx: Ctx, id: string): Promise<void> {
 }
 
 export async function profit(ctx: Ctx, query: { from: string; to: string }): Promise<ProfitRow[]> {
-  const rows = await ctx.tx
+  const orders = await ctx.tx
     .selectFrom('channels.appOrder')
     .selectAll()
     .where('businessDay', '>=', query.from)
@@ -538,6 +539,7 @@ export async function profit(ctx: Ctx, query: { from: string; to: string }): Pro
     .where('invoiceId', 'is not', null)
     .where('state', 'in', ['ready', 'handed_over', 'accepted'])
     .execute()
+  const rows = orders.filter((o) => can(ctx.actor, 'channels.money', o.branchId))
   const apps = (await ctx.tx.selectFrom('channels.app').selectAll().orderBy('name').execute()).map(toAccount)
   const ids = rows.map((r) => r.id)
   const lines = ids.length
