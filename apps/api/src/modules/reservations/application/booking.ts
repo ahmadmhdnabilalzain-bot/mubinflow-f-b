@@ -446,6 +446,7 @@ export interface StatusInput {
   tableIds?: string[] | undefined
   lateMinutes?: number | undefined
   reason?: string | undefined
+  waiveFee?: boolean | undefined
 }
 
 export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promise<Reservation> {
@@ -468,6 +469,7 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   const now = ctx.now.toISOString()
   const values: Changes = { status }
   const booked = row.source !== 'walk_in'
+  if (input.waiveFee && (input.action === 'cancel' || input.action === 'no_show')) values.noShowFeeFils = 0
   if (input.action === 'arrive') values.arrivedAt = now
   if (input.action === 'late') values.lateMinutes = input.lateMinutes ?? 15
   if (input.action === 'finish') values.leftAt = now

@@ -130,6 +130,30 @@ describe('a prepaid pass', () => {
     expect(await usesLeft(code)).toBe(0)
   })
 
+  it('is not used while somebody else is paying the bill', async () => {
+    await openShift()
+    const { code } = await sellPass()
+    const bill = await order(['latte', 'margherita'])
+    await manager.call(paymentsApi.startCard, {
+      params: { id: bill.checkId },
+      body: { paymentId: id(), amountFils: bill.totalFils },
+    })
+    await expect(usePass(bill.checkId, code)).rejects.toMatchObject({ code: 'payment_in_progress' })
+    expect(await usesLeft(code)).toBe(10)
+    expect((await view(bill.checkId)).openFils).toBe(bill.totalFils)
+    expect((await books())[CARDS]).toBe(-15_000)
+  })
+
+  it('has a price for every use, so what it covers can always be paid', async () => {
+    await openShift()
+    await expect(sellPass({ uses: 200, amountFils: 100 })).rejects.toMatchObject({ code: 'pass_price_low' })
+    await expect(
+      company.owner.call(guestsApi.issueValue, {
+        body: { kind: 'pass', amount: 5, menuItemIds: [menu.items.latte] },
+      }),
+    ).rejects.toMatchObject({ code: 'sell_at_till' })
+  })
+
   it('gets the use back when the bill is refunded', async () => {
     await openShift()
     const { code } = await sellPass()

@@ -78,6 +78,18 @@ describe('a forgotten password', () => {
     await expect(reset(tokenIn(sent[1]))).rejects.toMatchObject({ code: 'link_expired' })
   })
 
+  it('dies when the password is changed another way', async () => {
+    const email = await emailOf(company.owner)
+    const { codes } = await twoStep(company.owner)
+    await ask(email)
+    await t.anonymous().call(identityApi.recover, {
+      body: { email, recoveryCode: codes[0] as string, password: NEW },
+    })
+    await expect(reset(tokenIn(sent[0]), 'yet another password')).rejects.toMatchObject({
+      code: 'link_expired',
+    })
+  })
+
   it('does not get past the second step', async () => {
     const email = await emailOf(company.owner)
     await twoStep(company.owner)

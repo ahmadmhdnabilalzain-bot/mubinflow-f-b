@@ -290,6 +290,8 @@ export const GuestBooking = z.object({
   status: ReservationStatus,
   /** False once it is too close to the time, or the booking is over. */
   canChange: z.boolean(),
+  /** False once a late cancellation would cost: it can then be cancelled here, not moved or made smaller. */
+  canMove: z.boolean(),
   depositFils: z.int(),
   depositPaidFils: z.int(),
   /** The deposit can be paid from this page now. */
@@ -401,6 +403,8 @@ export const reservationsApi = {
       tableIds: z.array(Id).max(10).optional(),
       lateMinutes: z.int().min(5).max(240).optional(),
       reason: z.string().trim().max(200).optional(),
+      /** With cancel or no_show: the restaurant cancelled, or excuses the guest. Nothing is kept. */
+      waiveFee: z.boolean().optional(),
     }),
     response: Reservation,
   }),

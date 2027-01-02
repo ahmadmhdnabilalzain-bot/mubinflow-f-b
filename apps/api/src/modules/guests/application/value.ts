@@ -244,7 +244,7 @@ export async function spend(
     throw invalid('balance_too_low', 'There is not enough left on it', { balance: before.balance })
   }
   const share = Math.round((before.owedFils * input.amount) / before.balance)
-  const valueFils = Math.min(input.valueFils ?? share, share)
+  const valueFils = Math.max(0, Math.min(input.valueFils ?? share, share))
   await addValue(ctx, account, { kind: 'spend', amount: -input.amount, valueFils: -valueFils, sourceKey })
   // The last use of a pass: what it was paid for and never bought is not owed for ever.
   if (input.amount === before.balance && before.owedFils > valueFils) {

@@ -1,6 +1,7 @@
 import type { Allergen, BodyOf, orderingApi } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
+import { assertSelling } from '../../identity/index.ts'
 import { sendLines } from './kitchen.ts'
 import { insertLines, linesById, logAllergyConfirmations, priceLines } from './lines.ts'
 import { guestOf, markChanged, takeOn, touched } from './shared.ts'
@@ -61,6 +62,7 @@ async function confirmAllergies(
 }
 
 export async function send(ctx: Ctx, orderId: string, input: BodyOf<typeof orderingApi.send>): Promise<void> {
+  await assertSelling(ctx)
   const order = await lockOpenOrder(ctx, orderId)
   const drafts = await unsentLines(ctx, order)
   const ids = input.lineIds

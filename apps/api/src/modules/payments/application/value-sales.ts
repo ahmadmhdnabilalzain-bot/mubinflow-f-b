@@ -7,6 +7,8 @@ import { assertSelling } from '../../identity/index.ts'
 import { bookMoney, findPayment } from './money.ts'
 import { myShift, requireShift } from './shift.ts'
 
+const ASK_AGAIN_MS = 10 * 60_000
+
 /** A pass is booked with the gift cards: both are money for something later. */
 const purposeOf = (kind: 'gift_card' | 'store_credit' | 'pass') =>
   kind === 'store_credit' ? 'store_credit' : 'gift_card'
@@ -15,19 +17,29 @@ const lockSale = (ctx: Ctx, paymentId: string) => ctx.lock(`payments.value_sale:
 
 /** Takes the money for a gift card or for credit, and makes it. Sent again, it answers the same. */
 export async function sellValue(ctx: Ctx, input: z.output<typeof SellValueInput>) {
+  // Whoever sells a pass says what ten coffees cost, so it takes the right to give credit. Asked before anything
+  // is answered, so that asking again is no way round it.
+  if (input.kind === 'pass') {
+    await ctx.allow('guests.credit')
+    if (!input.uses) throw invalid('uses_needed', 'Say how many times it can be used')
+    // Every use is worth at least a dirham, so what it covers can always be paid.
+    if (input.amountFils < input.uses * 100) {
+      throw invalid('pass_price_low', 'The price is less than AED 1 for each use')
+    }
+  }
   await lockSale(ctx, input.paymentId)
   const code = await codeForSale(ctx, input.paymentId)
   const before = await findPayment(ctx, input.paymentId)
   if (before) {
-    if (before.purpose !== purposeOf(input.kind) || before.amountFils !== input.amountFils) {
+    // The code is money: it is shown again only to the till that just sold it, when the answer was lost.
+    const justMine =
+      before.branchId === ctx.branch &&
+      before.takenBy === ctx.actor.id &&
+      ctx.now.getTime() - Date.parse(before.takenAt) <= ASK_AGAIN_MS
+    if (!justMine || before.purpose !== purposeOf(input.kind) || before.amountFils !== input.amountFils) {
       throw invalid('payment_reused', 'This payment number was used for something else')
     }
     return { paymentId: input.paymentId, accountId: before.referenceId, code }
-  }
-  if (input.kind === 'pass') {
-    // Whoever sells a pass says what ten coffees cost, so it takes the right to give credit.
-    await ctx.allow('guests.credit')
-    if (!input.uses) throw invalid('uses_needed', 'Say how many times it can be used')
   }
   await assertSelling(ctx)
   // A transfer is money the till never sees.

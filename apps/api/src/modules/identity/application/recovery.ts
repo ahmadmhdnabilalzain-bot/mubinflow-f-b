@@ -14,6 +14,7 @@ import { clearFailures, noteFailure, refuseIfGuessing } from './guard.ts'
 /** Getting back into an account: a forgotten password, a lost phone, or both. */
 
 const RESET_MINUTES = 30
+const ANSWER_AFTER_MS = 400
 const CODES = 10
 /** No 0, O, 1, I or L: codes are copied from paper. */
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
@@ -29,8 +30,11 @@ interface Account {
   companyId: string
   name: string
   language: string
+  passwordHash: string | null
   companyName: string
 }
+
+const passwordMark = (hash: string | null) => hashToken(hash ?? '')
 
 /** Everybody who signs in with this address. The same address can work for several companies. */
 const accountsOf = (services: Services, email: string): Promise<Account[]> =>
@@ -38,7 +42,7 @@ const accountsOf = (services: Services, email: string): Promise<Account[]> =>
     tx
       .selectFrom('identity.appUser as u')
       .innerJoin('identity.company as c', 'c.id', 'u.companyId')
-      .select(['u.id', 'u.companyId', 'u.name', 'u.language', 'c.name as companyName'])
+      .select(['u.id', 'u.companyId', 'u.name', 'u.language', 'u.passwordHash', 'c.name as companyName'])
       .where((eb) => eb(eb.fn('lower', ['u.email']), '=', email.toLowerCase()))
       .where('u.status', '=', 'active')
       .where('u.deletedAt', 'is', null)
@@ -71,6 +75,8 @@ export async function requestPasswordReset(ctx: PublicCtx, email: string) {
   const { services } = ctx
   await countRequest(services, `reset:${email.toLowerCase()}`, ctx.now)
   await countRequest(services, `reset-ip:${ctx.request.ip}`, ctx.now)
+  // Every answer takes at least this long, so that the writing done for a known address does not show.
+  const floor = new Promise((resolve) => setTimeout(resolve, ANSWER_AFTER_MS))
   const sender = passwordResetSender(services)
   if (!sender) return { ok: true as const, channel: 'none' as const }
   for (const account of await accountsOf(services, email)) {
@@ -90,6 +96,7 @@ export async function requestPasswordReset(ctx: PublicCtx, email: string) {
           companyId: account.companyId,
           userId: account.id,
           tokenHash: hashToken(token),
+          passwordMark: passwordMark(account.passwordHash),
           expiresAt: new Date(c.now.getTime() + RESET_MINUTES * 60_000).toISOString(),
         })
         .execute()
@@ -105,6 +112,7 @@ export async function requestPasswordReset(ctx: PublicCtx, email: string) {
       })
       .catch((error: unknown) => services.log.warn({ err: error }, 'A password reset link was not sent'))
   }
+  await floor
   return { ok: true as const, channel: 'email' as const }
 }
 
@@ -134,14 +142,14 @@ export async function resetPassword(ctx: PublicCtx, input: BodyOf<typeof identit
     tx
       .selectFrom('identity.passwordReset as r')
       .innerJoin('identity.appUser as u', 'u.id', 'r.userId')
-      .select(['r.id', 'r.userId', 'r.companyId', 'u.name'])
+      .select(['r.id', 'r.userId', 'r.companyId', 'r.passwordMark', 'u.name', 'u.passwordHash'])
       .where('r.tokenHash', '=', hashToken(input.token))
       .where('u.status', '=', 'active')
       .where('u.deletedAt', 'is', null)
       .executeTakeFirst(),
   )
   const expired = new AppError(410, 'link_expired', 'This link no longer works. Ask for a new one')
-  if (!found) {
+  if (!found || found.passwordMark !== passwordMark(found.passwordHash)) {
     await noteFailure(services.db, subject, ctx.now)
     throw expired
   }

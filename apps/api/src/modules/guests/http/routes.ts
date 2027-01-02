@@ -90,7 +90,10 @@ export function guestsRoutes(implement: Implement): void {
   implement(guestsApi.listValue, (ctx, { query }) => listValue(ctx, query.guestId))
   // From the back office a card is only ever given away. One that is paid for is sold at the till.
   implement(guestsApi.issueValue, (ctx, { body }) => {
-    if (body.paidFils) throw invalid('sell_at_till', 'Sell it at the till, where the money is taken')
+    // A pass is always sold: one given for nothing could leave a bill that nobody can close.
+    if (body.paidFils || body.kind === 'pass') {
+      throw invalid('sell_at_till', 'Sell it at the till, where the money is taken')
+    }
     return issue(ctx, { ...body, paidFils: 0 })
   })
   implement(guestsApi.checkValue, async (ctx, { body }) => {

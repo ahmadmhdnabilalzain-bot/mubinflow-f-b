@@ -370,5 +370,8 @@
   "pay.pass_used": "{count} used from the pass",
   "pay.pass_code": "Pass code",
   "errors.deposit_paid": "The deposit is already paid.",
-  "errors.branch_paused": "This branch is paused and is not selling."
+  "errors.branch_paused": "This branch is paused and is not selling.",
+  "errors.pass_price_low": "A pass costs at least AED 1 for each use.",
+  "errors.nothing_ordered": "There is nothing left for the pass to pay.",
+  "errors.payment_waiting": "An earlier payment is still being confirmed. Try again later."
 }

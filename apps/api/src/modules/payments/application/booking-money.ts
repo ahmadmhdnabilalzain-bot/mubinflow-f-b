@@ -3,8 +3,8 @@ import type { Ctx } from '../../../platform/context.ts'
 import { AppError, conflict } from '../../../platform/errors.ts'
 import { feeProfile, issueInvoice } from '../../tax/index.ts'
 import { activeAccount } from './account.ts'
-import { openDeposits } from './deposits.ts'
-import { bookMoney, findPayment } from './money.ts'
+import { lockDeposit, openDeposits } from './deposits.ts'
+import { bookMoney } from './money.ts'
 import { onlinePayment, startOnlinePayment } from './online.ts'
 import { returnOnlineDeposit } from './refunds.ts'
 
@@ -71,29 +71,53 @@ const stableId = async (ctx: Ctx, ...parts: string[]) =>
   (await sql<{ id: string }>`select platform.stable_id(${sql.join(parts)}) as id`.execute(ctx.tx)).rows[0]
     ?.id as string
 
+/**
+ * The deposits still held for a booking, locked, so that a till using or returning one at the same moment waits or is
+ * waited for.
+ */
+async function heldFor(ctx: Ctx, reservationId: string) {
+  const mine = async () => (await openDeposits(ctx)).filter((d) => d.referenceId === reservationId)
+  for (const id of (await mine()).map((d) => d.id).sort()) await lockDeposit(ctx, id)
+  return mine()
+}
+
 /** Keeps the fee out of the deposits of a booking, with a tax invoice. Says what was kept. */
 async function keepFee(
   ctx: Ctx,
   input: { reservationId: string; feeFils: number; vat: boolean; name: string },
 ): Promise<number> {
-  const firstId = await stableId(ctx, input.reservationId, 'fee')
-  if (await findPayment(ctx, firstId)) return input.feeFils
-  const held = (await openDeposits(ctx)).filter((d) => d.referenceId === input.reservationId).reverse()
+  // What was kept before, also if the fee's invoice was given back since: it is not taken a second time. A bill has
+  // one invoice, so each time more is kept it is under its own number, worked out from what was kept until then.
+  let before = 0
+  let billId = input.reservationId
+  for (;;) {
+    const { fils } = await ctx.tx
+      .selectFrom('payments.payment')
+      .select(sql<number>`coalesce(sum(amount_fils), 0)::int`.as('fils'))
+      .where('checkId', '=', billId)
+      .where('method', '=', 'deposit')
+      .executeTakeFirstOrThrow()
+    if (fils === 0) break
+    before += fils
+    billId = await stableId(ctx, input.reservationId, 'fee-bill', String(before))
+  }
+  if (before >= input.feeFils) return input.feeFils
+  const held = (await heldFor(ctx, input.reservationId)).reverse()
   const parts: { paymentId: string; depositId: string; fils: number }[] = []
-  let left = input.feeFils
+  let left = input.feeFils - before
   for (const deposit of held) {
     const fils = Math.min(left, deposit.leftFils)
     if (fils <= 0) continue
-    const paymentId = parts.length ? await stableId(ctx, input.reservationId, 'fee', deposit.id) : firstId
+    const paymentId = await stableId(ctx, input.reservationId, 'fee', deposit.id, String(before))
     parts.push({ paymentId, depositId: deposit.id, fils })
     left -= fils
   }
-  const kept = input.feeFils - left
-  if (kept === 0) return 0
+  const kept = input.feeFils - before - left
+  if (kept === 0) return before
   const profile = await feeProfile(ctx, { channel: 'phone' })
   const taxed = input.vat && profile.vatBp > 0
   const invoice = await issueInvoice(ctx, {
-    checkId: input.reservationId,
+    checkId: billId,
     orderId: null,
     orderNumber: null,
     channel: 'phone',
@@ -112,7 +136,7 @@ async function keepFee(
     },
     lines: [
       {
-        lineId: firstId,
+        lineId: parts[0]?.paymentId as string,
         menuItemId: null,
         name: `No-show or late cancellation fee: ${input.name}`,
         nameAr: `رسوم عدم الحضور أو الإلغاء المتأخر: ${input.name}`,
@@ -144,7 +168,7 @@ async function keepFee(
         method: 'deposit',
         amountFils: part.fils,
         tipFils: 0,
-        checkId: input.reservationId,
+        checkId: billId,
         guestId: null,
         staffId: null,
         shiftId: null,
@@ -159,7 +183,7 @@ async function keepFee(
     entityId: input.reservationId,
     details: { amountFils: kept, name: input.name },
   })
-  return kept
+  return before + kept
 }
 
 /**
@@ -182,8 +206,7 @@ export async function settleBookingMoney(
       dedupeKey: `reservations.fee:${input.reservationId}`,
     })
   }
-  const held = (await openDeposits(ctx)).filter((d) => d.referenceId === input.reservationId)
-  for (const deposit of held) {
+  for (const deposit of await heldFor(ctx, input.reservationId)) {
     const requestId = await stableId(ctx, input.reservationId, 'return', deposit.id)
     let returned = false
     try {

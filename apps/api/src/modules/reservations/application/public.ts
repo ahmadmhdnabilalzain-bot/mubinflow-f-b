@@ -122,6 +122,16 @@ export async function onlineTimes(
   return inBranch(ctx, companyId, branchId, (c) => freeTimes(c, query.date, query.partySize, ignore))
 }
 
+/** Cancelling now would cost the fee, so the booking may no longer be moved or shrunk away from it. */
+function feeIsDue(row: Row, now: Date): boolean {
+  const hours = termsOf(row)?.lateCancelHours
+  return (
+    row.noShowFeeFils > 0 &&
+    hours !== undefined &&
+    now.getTime() > Date.parse(row.startsAt) - hours * 3_600_000
+  )
+}
+
 async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
   const rules = await loadRules(ctx)
   const paid = (await bookingMoney(ctx, [row.id])).get(row.id) ?? 0
@@ -137,6 +147,7 @@ async function guestView(ctx: Ctx, row: Row): Promise<GuestBooking> {
     depositPaidFils: paid,
     canPay: row.status === 'booked' && paid < row.depositFils && (await takesOnline(ctx)),
     noShowFeeFils: row.noShowFeeFils,
+    canMove: !feeIsDue(row, ctx.now),
     lateCancelHours: row.noShowFeeFils > 0 ? (termsOf(row)?.lateCancelHours ?? null) : null,
   }
 }
@@ -206,7 +217,7 @@ export async function myBooking(ctx: PublicCtx, token: string) {
 }
 
 export async function myDeposit(ctx: PublicCtx, link: string) {
-  return onMine(ctx, link, (c, row) => {
+  return onMine(ctx, link, async (c, row) => {
     if (row.status !== 'booked') throw conflict('reservation_over', 'This reservation is over')
     return payBookingDeposit(c, {
       reservationId: row.id,
@@ -236,6 +247,9 @@ export async function myChange(
       Date.parse(row.startsAt) === instant(input.date, minutesOnDay(rules, input.date, input.time)) &&
       slotsOn(rules, input.date).some((s) => s.time === input.time)
     if (!sameTime || row.partySize !== input.partySize) {
+      if (feeIsDue(row, c.now)) {
+        throw conflict('too_late_online', 'This booking can no longer be changed here. Please call us')
+      }
       await mustBeOffered(c, input.date, input.time, input.partySize, row.id)
       await change(c, row.id, input)
     }

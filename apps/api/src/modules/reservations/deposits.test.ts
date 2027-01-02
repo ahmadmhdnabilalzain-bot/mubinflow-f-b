@@ -159,6 +159,56 @@ describe('the fee the guest agreed to', () => {
     expect(await v.invoices()).toHaveLength(1)
   })
 
+  it('is not taken when the restaurant itself cancels late', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    t.clock.set('2027-01-03T06:00:00Z')
+    await v.company.owner.call(api.setStatus, {
+      params: { id: await v.id() },
+      body: { action: 'cancel', waiveFee: true },
+    })
+    await t.drainEvents()
+    expect(await v.invoices()).toHaveLength(0)
+    const b = await v.books()
+    expect(b[HELD]).toBeUndefined()
+    expect(b['Online payments on the way to the bank']).toBeUndefined()
+  })
+
+  it('cannot be dodged by shrinking or moving the booking once it is late', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    await v.pay(token)
+    t.clock.set('2027-01-03T08:00:00Z')
+    for (const change of [
+      { date: DAY, time: '20:00', partySize: 1 },
+      { date: '2027-01-10', time: '20:00', partySize: 2 },
+    ]) {
+      await expect(v.guest.call(api.myChange, { params: { token }, body: change })).rejects.toMatchObject({
+        code: 'too_late_online',
+      })
+    }
+    expect(await v.mine(token)).toMatchObject({ canMove: false, canChange: true, noShowFeeFils: 8_000 })
+  })
+
+  it('takes the rest of the fee when more of the deposit arrives', async () => {
+    const v = await venue()
+    const { token } = await v.book()
+    const reservationId = await v.id()
+    const takeAtTill = async (amountFils: number) => {
+      await v.company.owner.call(paymentsApi.takeDeposit, {
+        body: { paymentId: crypto.randomUUID(), method: 'card', amountFils, detail: 'Omar', reservationId },
+      })
+      await t.drainEvents()
+    }
+    await takeAtTill(3_000)
+    await noShow(v)
+    await takeAtTill(7_000)
+    const kept = (await v.invoices()).reduce((sum, i) => sum + i.totalFils, 0)
+    expect(kept).toBe(8_000)
+    expect(token).toBeTruthy()
+  })
+
   it('is not taken from a guest who cancels in time, who gets the deposit back', async () => {
     const v = await venue()
     const { token } = await v.book()

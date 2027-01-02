@@ -51,12 +51,15 @@ export function ReservationDialog({
     onDone: () => toast('done', t('common:saved')),
   })
   const next = nextAction(r)
-  const run = (action: StatusAction) =>
+  // Cancelling or not turning up can cost the guest money, so the host says which it is.
+  const [ending, setEnding] = useState<'cancel' | 'no_show' | null>(null)
+  const run = (action: StatusAction, waiveFee?: boolean) =>
     act.mutate(
       {
         params: { id: r.id },
         body: {
           action,
+          ...(waiveFee ? { waiveFee } : {}),
           ...(picked && (action === 'seat' || action === 'ready') ? { tableIds } : {}),
           ...(action === 'late' ? { lateMinutes: 15 } : {}),
         },
@@ -68,11 +71,34 @@ export function ReservationDialog({
     action: StatusAction,
     variant: 'primary' | 'secondary' | 'quiet' | 'danger' = 'secondary',
   ) => (
-    <Button key={action} size="lg" variant={variant} disabled={act.isPending} onClick={() => run(action)}>
+    <Button
+      key={action}
+      size="lg"
+      variant={variant}
+      disabled={act.isPending}
+      onClick={() =>
+        r.noShowFeeFils > 0 && (action === 'cancel' || action === 'no_show') ? setEnding(action) : run(action)
+      }
+    >
       {t(`action.${action}`)}
     </Button>
   )
   if (editing) return <EditDialog reservation={r} onClose={() => setEditing(false)} />
+  if (ending) {
+    return (
+      <Dialog open onClose={() => setEnding(null)} title={t(`action.${ending}`)}>
+        <div className="grid gap-3">
+          <p>{t('fee_choice', { amount: format.money(r.noShowFeeFils) })}</p>
+          <Button size="lg" variant="danger" disabled={act.isPending} onClick={() => run(ending)}>
+            {t('fee_keep')}
+          </Button>
+          <Button size="lg" variant="secondary" disabled={act.isPending} onClick={() => run(ending, true)}>
+            {t('fee_waive')}
+          </Button>
+        </div>
+      </Dialog>
+    )
+  }
   return (
     <Dialog open onClose={onClose} title={shownName(r, t('source.walk_in'))} kind="panel">
       <div className="grid gap-5">

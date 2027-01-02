@@ -2,7 +2,6 @@ import { guestsApi, type ValueAccount } from '@mubinflow/contracts'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ItemChoice } from '@/features/guests/item-choice'
 import { GuestSearch } from '@/features/guests/parts'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -23,7 +22,7 @@ import {
   useErrorText,
 } from '@/shared/ui'
 
-const KINDS = ['gift_card', 'pass', 'store_credit'] as const
+const KINDS = ['gift_card', 'store_credit'] as const
 
 export default function CreditPage() {
   const t = useT('guests')
@@ -129,13 +128,11 @@ function Issue({ onClose }: { onClose: () => void }) {
   const errorText = useErrorText('guests')
   const [kind, setKind] = useState<(typeof KINDS)[number]>('gift_card')
   const [fils, setFils] = useState<number | null>(null)
-  const [uses, setUses] = useState('10')
-  const [items, setItems] = useState<string[]>([])
   const [guest, setGuest] = useState<{ id: string; name: string } | null>(null)
   const [label, setLabel] = useState('')
   const [expiresOn, setExpiresOn] = useState('')
   const issue = useAction(guestsApi.issueValue, { refreshes: [guestsApi.listValue] })
-  const amount = kind === 'pass' ? Number(uses) : (fils ?? 0)
+  const amount = fils ?? 0
   if (issue.data) {
     return (
       <Dialog
@@ -171,7 +168,6 @@ function Issue({ onClose }: { onClose: () => void }) {
                 body: {
                   kind,
                   amount,
-                  menuItemIds: kind === 'pass' ? items : [],
                   guestId: guest?.id ?? null,
                   label: label || null,
                   expiresOn: expiresOn || null,
@@ -191,20 +187,7 @@ function Issue({ onClose }: { onClose: () => void }) {
           onChange={(e) => setKind(e.target.value as typeof kind)}
           options={KINDS.map((k) => ({ value: k, label: t(`credit.kind.${k}`) }))}
         />
-        {kind === 'pass' ? (
-          <>
-            <TextField
-              label={t('credit.uses')}
-              inputMode="numeric"
-              dir="ltr"
-              value={uses}
-              onChange={(e) => setUses(e.target.value.replace(/\D/g, ''))}
-            />
-            <ItemChoice label={t('credit.items')} value={items} onChange={setItems} />
-          </>
-        ) : (
-          <MoneyField label={t('credit.amount')} value={fils} onChange={setFils} />
-        )}
+        <MoneyField label={t('credit.amount')} value={fils} onChange={setFils} />
         {guest ? (
           <p>
             <span className="font-medium">{guest.name}</span>{' '}

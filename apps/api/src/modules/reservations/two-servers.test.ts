@@ -153,3 +153,41 @@ describe('deposits with a server in the venue', () => {
     expect(invoices.items).toMatchObject([{ totalFils: 8_000 }])
   }, 60_000)
 })
+
+describe('a deposit paid while the venue is cut off', () => {
+  it('is not asked for a second time by the cloud, which cannot write the money down', async () => {
+    const { company, cloud } = servers
+    await servers.settled()
+    const guest = cloud.anonymous()
+    const { token } = await guest.call(api.onlineBook, {
+      params: { branchId: company.branchId },
+      body: {
+        ...party('18:00', 'Cut off'),
+        date: '2027-01-08',
+        phone: '0504444444',
+        language: 'en',
+        requestKey: crypto.randomUUID(),
+      },
+    })
+    await servers.settled()
+    await servers.unplug()
+    const { payUrl } = await guest.call(api.myDeposit, { params: { token } })
+    await payOnline(cloud, payUrl)
+    cloud.clock.advance({ minutes: 40 })
+    await expect(guest.call(api.myDeposit, { params: { token } })).rejects.toMatchObject({
+      code: 'payment_waiting',
+    })
+    // Only the deposit of the booking before this one: nothing was written for this one while apart.
+    const written = await cloud.as(company, (ctx) =>
+      ctx.tx.selectFrom('payments.payment').select('id').where('purpose', '=', 'deposit').execute(),
+    )
+    const before = written.length
+    servers.cable.plugIn()
+    await servers.settled()
+    await until('the venue to write the money down', async () => {
+      const mine = await guest.call(api.myBooking, { params: { token } })
+      return mine.depositPaidFils === 10_000
+    })
+    expect(before).toBe(1)
+  }, 60_000)
+})

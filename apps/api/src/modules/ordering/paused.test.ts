@@ -57,6 +57,25 @@ describe('a paused branch', () => {
     ).resolves.toBeDefined()
   })
 
+  it('sells no more through an order that was already open', async () => {
+    const v = await venue()
+    const order = await v.company.owner.call(orderingApi.openOrder, { body: { channel: 'counter' } })
+    const draft = await v.company.owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: v.menu.items.latte, qty: 1_000 }], send: false },
+    })
+    await setStatus(v.company, 'paused')
+    await expect(
+      v.company.owner.call(orderingApi.changeLine, {
+        params: { id: draft.lines[0]?.id as string },
+        body: { menuItemId: v.menu.items.latte, qty: 20_000 },
+      }),
+    ).rejects.toMatchObject({ code: 'branch_paused' })
+    await expect(
+      v.company.owner.call(orderingApi.send, { params: { id: order.id }, body: {} }),
+    ).rejects.toMatchObject({ code: 'branch_paused' })
+  })
+
   it('tells a guest at a table, and takes nothing from their phone', async () => {
     const v = await venue()
     const tables = await seedTables(t, v.company)

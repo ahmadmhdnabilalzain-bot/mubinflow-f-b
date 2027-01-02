@@ -96,6 +96,15 @@ describe('selling a gift card', () => {
     await expect(sell({ paymentId, amountFils: 5_000 })).rejects.toMatchObject({ code: 'payment_reused' })
   })
 
+  it('shows the code again only to whoever sold it, just after', async () => {
+    await openShift()
+    const paymentId = id()
+    await sell({ paymentId })
+    await expect(sell({ paymentId }, manager)).rejects.toMatchObject({ code: 'payment_reused' })
+    t.clock.advance({ minutes: 11 })
+    await expect(sell({ paymentId })).rejects.toMatchObject({ code: 'payment_reused' })
+  })
+
   it('by card books money on the way to the bank', async () => {
     await sell({ method: 'card' })
     const b = await tied()

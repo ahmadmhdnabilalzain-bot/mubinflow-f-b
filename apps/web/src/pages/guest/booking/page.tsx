@@ -85,9 +85,11 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
       )}
       {booking.canChange && !changing && (
         <div className="grid gap-2">
-          <Button size="lg" onClick={() => setChanging(true)}>
-            {t('guest.change')}
-          </Button>
+          {booking.canMove && (
+            <Button size="lg" onClick={() => setChanging(true)}>
+              {t('guest.change')}
+            </Button>
+          )}
           <Button size="lg" variant="secondary" onClick={() => setAsking(true)}>
             {t('guest.cancel')}
           </Button>

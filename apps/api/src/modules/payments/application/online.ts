@@ -64,13 +64,18 @@ async function samePage(
     .orderBy('startedAt', 'desc')
     .executeTakeFirst()
   if (!before?.payUrl) return null
+  const page = { paymentId: before.id, payUrl: before.payUrl }
   const same = before.amountFils === amountFils && before.tipFils === tipFils
-  if (same && before.expiresAt && before.expiresAt > ctx.now.toISOString()) {
-    return { paymentId: before.id, payUrl: before.payUrl }
+  if (same && before.expiresAt && before.expiresAt > ctx.now.toISOString()) return page
+  // Only the server in charge may close a page: closing it can find the money and write it down. Elsewhere it may
+  // have been paid already, so no second page is offered until that server has said.
+  if (!(await runsThisBranch(ctx))) {
+    throw conflict('payment_waiting', 'Your earlier payment is still being confirmed. Try again later')
   }
   // They changed their mind: the old page must not stay payable.
   await giveUp(ctx, before)
-  return null
+  // It had been paid after all: the money is written down, and nobody is asked to pay it twice.
+  return (await findPayment(ctx, before.id)) ? page : null
 }
 
 /**

@@ -266,5 +266,9 @@
   "errors.gateway_unreachable": "The payment company did not answer. Try again.",
   "blocked": "Do not serve",
   "blocked_note": "This guest is on the do-not-serve list. Ask a manager before seating them.",
-  "notice.blocked_guest": "{name}, on the do-not-serve list, is booked for {at}."
+  "notice.blocked_guest": "{name}, on the do-not-serve list, is booked for {at}.",
+  "fee_choice": "This booking has a fee of {amount}. It is only charged for a late cancellation or a no-show by the guest.",
+  "fee_keep": "The guest's doing: keep the fee",
+  "fee_waive": "Our doing or excused: no fee",
+  "errors.payment_waiting": "Your earlier payment is still being confirmed. Try again later."
 }

@@ -55,6 +55,10 @@ export async function usePass(
     }
   }
   const check = await openCheck(ctx, checkId)
+  // A terminal or a guest's page is taking an amount: the bill must not shrink under it.
+  if ((await reservedFils(ctx, checkId)) > 0) {
+    throw conflict('payment_in_progress', 'Somebody else is paying this bill right now')
+  }
   const by = input.accountId ? { accountId: input.accountId } : input.code ? { code: input.code } : null
   if (!by) throw invalid('code_required', 'Enter the code')
   const pass = await balance(ctx, by)
@@ -82,6 +86,7 @@ export async function usePass(
   const worth = check.openFils - without
   const paidValue = Math.round((pass.owedFils * uses) / pass.balance)
   const pays = Math.min(paidValue, worth)
+  if (pays <= 0) throw invalid('nothing_ordered', 'There is nothing left for the pass to pay')
 
   if (pays < worth) {
     const off = allocate(
@@ -91,7 +96,7 @@ export async function usePass(
     for (const [i, line] of lines.entries()) if (off[i]) await discount(line.lineId, off[i] as number)
   }
   const now = await openCheck(ctx, checkId)
-  const amountFils = Math.min(pays, now.openFils - (await reservedFils(ctx, checkId)))
+  const amountFils = Math.min(pays, now.openFils)
   await spend(ctx, {
     accountId: pass.accountId,
     amount: uses,
@@ -103,7 +108,6 @@ export async function usePass(
     entityId: check.orderId,
     details: { number: check.orderNumber, uses, amountFils },
   })
-  if (amountFils <= 0) return { uses, paidFils: 0, openFils: now.openFils, invoiceId: null }
   const shift = await myShift(ctx)
   const paid = await payCheck(ctx, {
     paymentId: input.paymentId,

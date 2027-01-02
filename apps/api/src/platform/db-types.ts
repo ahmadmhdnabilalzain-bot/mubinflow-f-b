@@ -1164,6 +1164,7 @@ export interface IdentityPasswordReset {
   companyId: string
   userId: string
   tokenHash: string
+  passwordMark: string
   expiresAt: string
   usedAt: string | null
   createdAt: Generated<string>

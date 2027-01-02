@@ -292,6 +292,7 @@ export async function changeLine(ctx: Ctx, lineId: string, input: OrderLineReque
   const state = await loadState(ctx, order)
   assertUnpaid(state, [lineId])
   const parsed = OrderLineInput.parse(input)
+  if (parsed.qty > line.qty) await assertSelling(ctx)
   // Given back first, so that changing the last portion does not find it sold out.
   await giveBack(ctx, [line])
   const { lines } = await priceLines(ctx, order, [parsed])
