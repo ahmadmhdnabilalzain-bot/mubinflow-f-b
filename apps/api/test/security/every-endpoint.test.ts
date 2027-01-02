@@ -175,6 +175,14 @@ describe('every address', () => {
     ).toEqual([])
   })
 
+  it('tells the screens which rights reach what all branches share', async () => {
+    const other = await someone(['catalog.manage_menu'], secondBranch)
+    const me = await other.call(identityApi.me)
+    expect([me.wholeCompany, me.branchPermissions[secondBranch]]).toEqual([[], ['catalog.manage_menu']])
+    const both = await mine.owner.call(identityApi.me)
+    expect(both.wholeCompany).toContain('catalog.manage_menu')
+  })
+
   it('that is about the whole company is closed to somebody with rights in one branch', async () => {
     const other = await someone([...new Set(permitted.map((e) => e.access))], secondBranch)
     const whole = permitted.filter((e) => e.wholeCompany)

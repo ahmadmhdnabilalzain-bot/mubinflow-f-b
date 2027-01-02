@@ -1,4 +1,6 @@
 import type { BodyOf, Branch, BranchInput, Brand, Company, identityApi } from '@mubinflow/contracts'
+import { z } from 'zod'
+import { TWO_STEP_SETTING } from '../../../platform/actor.ts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
 import { toBranch, toBrand, toCompany } from '../infrastructure/mappers.ts'
@@ -84,14 +86,14 @@ export async function getCompany(ctx: Ctx): Promise<Company> {
     .where('id', '=', ctx.companyId)
     .executeTakeFirst()
   if (!row) throw notFound('Company')
-  return toCompany(row)
+  return toCompany(row, await ctx.setting(TWO_STEP_SETTING, z.boolean(), false))
 }
 
 export async function updateCompany(
   ctx: Ctx,
   input: BodyOf<typeof identityApi.updateCompany>,
 ): Promise<Company> {
-  const row = await ctx.tx
+  await ctx.tx
     .updateTable('identity.company')
     .set({
       name: input.name,
@@ -103,15 +105,14 @@ export async function updateCompany(
       largeTaxpayer: input.largeTaxpayer,
     })
     .where('id', '=', ctx.companyId)
-    .returningAll()
-    .executeTakeFirstOrThrow()
+    .execute()
   await ctx.audit('identity.company_updated', {
     entity: 'company',
     entityId: ctx.companyId,
     details: { ...input },
   })
   await ctx.live('identity', { branchId: null })
-  return toCompany(row)
+  return getCompany(ctx)
 }
 
 export async function listBrands(ctx: Ctx): Promise<Brand[]> {

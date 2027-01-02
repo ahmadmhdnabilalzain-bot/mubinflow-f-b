@@ -37,6 +37,13 @@ export const PASSWORD_ONLY: ReadonlySet<Permission> = new Set<Permission>([
   'tax.manage_einvoicing',
 ])
 
+/** Company setting: whoever holds an office right must sign in with two steps. */
+export const TWO_STEP_SETTING = 'identity.two_step_required'
+
+/** Whether somebody holds any right that a PIN would not give: these are the people who run the company. */
+export const runsTheOffice = (held: Pick<Actor, 'everywhere' | 'byBranch'>): boolean =>
+  [held.everywhere, ...held.byBranch.values()].some((set) => [...set].some((p) => PASSWORD_ONLY.has(p)))
+
 const NONE: ReadonlySet<Permission> = new Set()
 
 export const SYSTEM_ACTOR: Actor = {

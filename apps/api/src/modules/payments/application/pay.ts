@@ -3,6 +3,7 @@ import { roundToCoin } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { balance, listValue, loyaltyFor, spend } from '../../guests/index.ts'
+import { mayWorkAt } from '../../identity/index.ts'
 import { type CheckForPayment, checkForPayment } from '../../ordering/index.ts'
 import { depositView, lockDeposit, openDeposits } from './deposits.ts'
 import { attemptViews } from './doubts.ts'
@@ -18,6 +19,13 @@ async function foundCheck(ctx: Ctx, checkId: string): Promise<CheckForPayment> {
 }
 
 /** The check, when this much of it can be taken now. Call with the check's money locked. */
+/** A tip is money owed to a person, so it names somebody who works here. */
+export async function requireTipPerson(ctx: Ctx, userId: string | null | undefined): Promise<void> {
+  if (userId && !(await mayWorkAt(ctx, userId, ctx.branch))) {
+    throw invalid('tip_person', 'Choose somebody who works in this branch for the tip')
+  }
+}
+
 export async function takable(ctx: Ctx, checkId: string, amountFils: number): Promise<CheckForPayment> {
   if (amountFils <= 0) throw invalid('bad_amount', 'The amount must be more than nothing')
   const check = await foundCheck(ctx, checkId)
@@ -139,6 +147,7 @@ export async function takePayment(ctx: Ctx, checkId: string, input: Input): Prom
     }
   }
   const check = await takable(ctx, checkId, input.amountFils)
+  await requireTipPerson(ctx, input.tipFor)
   const cash = input.method === 'cash'
   const shift = cash ? await requireShift(ctx) : await myShift(ctx)
 

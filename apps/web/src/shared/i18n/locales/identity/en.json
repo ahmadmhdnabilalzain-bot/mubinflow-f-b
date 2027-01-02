@@ -175,5 +175,13 @@
   "errors.locked_for_today": "Too many wrong tries. Try again tomorrow, or ask a manager to set a new PIN.",
   "errors.password_needed": "Sign in with your email and password to do this.",
   "errors.current_code_needed": "Enter a code from the phone you use now.",
-  "account.two_step_current": "Code from the phone you use now"
+  "account.two_step_current": "Code from the phone you use now",
+  "security.title": "Sign-in security",
+  "security.two_step": "Owners and managers must use two-step sign-in",
+  "security.two_step_hint": "Anyone with office rights enters a code from their phone as well as their password. Set it up for yourself first. Tills with PINs do not change.",
+  "account.two_step_required": "Your company requires two-step sign-in. Set it up to continue.",
+  "home.two_step": "Protect your account: a password alone can be guessed or seen.",
+  "home.two_step_link": "Set up two-step sign-in",
+  "errors.two_step_first": "Set up two-step sign-in for yourself first, on your account page.",
+  "errors.two_step_required": "Set up two-step sign-in first."
 }

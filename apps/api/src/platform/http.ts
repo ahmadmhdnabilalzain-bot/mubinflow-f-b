@@ -5,7 +5,7 @@ import { type Actor, can, reachesBranch } from './actor.ts'
 import { Ctx } from './context.ts'
 import { hashToken } from './crypto.ts'
 import { json, type Tx, withCompany, withSystem } from './db.ts'
-import { AppError, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
+import { AppError, allBranchesNeeded, forbidden, invalid, notFound, unauthenticated } from './errors.ts'
 import { relayedSession } from './relay.ts'
 import { followsCloud } from './responsibility.ts'
 import type { Services } from './services.ts'
@@ -206,6 +206,9 @@ export function createImplement(
           endpoint.scope === 'branch' ? await branchFor(services, companyId, actor, request) : null
         if (branch && (await services.gate?.({ endpoint, branch, actor, request, reply }))) return reply
         // Before the input is looked at: somebody who may not do this learns nothing about what it takes.
+        if (permission && actor.data.twoStepDue) {
+          throw new AppError(403, 'two_step_required', 'Set up two-step sign-in first')
+        }
         if (permission && !endpoint.approval && !can(actor, permission, branch?.id))
           throw forbidden(permission)
         const input = parseInput(endpoint, request)
@@ -221,7 +224,7 @@ export function createImplement(
             if (!approvedBy) throw forbidden(permission)
           }
           if (permission && endpoint.wholeCompany && !(await heldEverywhere(tx, actor, permission))) {
-            throw forbidden(permission)
+            throw allBranchesNeeded(permission)
           }
           if (repeatable) {
             // Claiming the key first makes a second copy of the same request wait, then get the first answer.

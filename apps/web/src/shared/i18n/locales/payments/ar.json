@@ -337,5 +337,6 @@
   "errors.nothing_to_discount": "لا يوجد ما يُخصم منه بعد.",
   "errors.order_closed": "هذا الطلب مغلق.",
   "errors.empty_check": "لا يوجد شيء في هذه الفاتورة.",
-  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد."
+  "errors.check_changed": "تغيّرت الفاتورة. راجعها من جديد.",
+  "errors.tip_person": "اختر للإكرامية شخصًا يعمل في هذا الفرع."
 }

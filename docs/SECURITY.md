@@ -34,8 +34,8 @@ Weaknesses still open are described by their effect, without the way to use them
 - **Company isolation** is in the database. **Branch isolation** is in the code: `scope: 'branch'` endpoints take the Branch
   from the request and check the permission in it; records are looked up with that Branch.
 - **`wholeCompany: true`** on an endpoint in `packages/contracts` means it changes or shows what all Branches share.
-- **Secrets at rest:** passwords and PINs are scrypt hashes; session and device tokens are stored as SHA-256; allergies, bank
-  details, two-step secrets and gateway keys are encrypted with the Company's key (AES-256-GCM), which is encrypted with the
+- **Secrets at rest:** passwords and PINs are scrypt hashes; session and device tokens are stored as SHA-256; allergies, illness details and
+  phone numbers of incidents, bank details, two-step secrets and gateway keys are encrypted with the Company's key (AES-256-GCM), which is encrypted with the
   server's `MF_SECRET_KEY`. Card numbers never reach the system.
 - **Uploads:** pictures are re-encoded (which removes location data). Only JPEG, PNG, WebP, AVIF and GIF are shown by the
   browser; everything else is sent to be saved, with a sandbox policy. Only menu and company managers publish, only pictures.
@@ -96,12 +96,14 @@ Decisions for the owner, and work for other packages.
 - The venue server holds the Company key, so it can read what is encrypted with it, including payment gateway keys.
 
 **Accounts**
-- Two-step sign-in is not required of owners and managers, although the architecture says it should be.
+- Two-step sign-in can be required for everybody with office rights (Settings, Company), and is off until somebody switches it
+  on. A lost phone then needs the same help as a lost password.
 - There is no password reset. An owner who forgets the password needs somebody with database access.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
   PIN set in the cloud does not lift the day's lock on a venue server.
-- Rights held in one Branch are refused for what all Branches share, but some screens still show the button.
+- Rights held in one Branch are refused for what all Branches share. Pages that are wholly shared are hidden, others say so
+  at the top, but their buttons still show.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the
@@ -112,10 +114,7 @@ Decisions for the owner, and work for other packages.
   of the day for a few hours.
 
 **Data**
-- Incident reports, including illness and a guest's phone number, are not encrypted in the database.
-- Photos on waste entries and task lists are not protected; anybody of the Company with the address can open them.
-- Any signed-in person can read the list of accounts. A manager of one Branch can mark another Branch's feedback as handled,
-  and reads correction requests of shared staff from other Branches. A tip can be booked to any id.
+- A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.
 
 **Outside systems**
 - No payment, messaging or phone integration has been tried against the real service. 3CX proves itself with a fixed secret and
