@@ -26,6 +26,9 @@ const decrypt = (hex: string): string | null => {
   }
 }
 
+/** Numeric(12,2). */
+const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/
+
 interface Order {
   /** CCAvenue's own number of it. */
   reference: string
@@ -64,6 +67,10 @@ const standin = {
       const plain = decrypt(form.get('enc_request') ?? '')
       if (plain === null) return failed('51000', 'Decryption failed')
       const request = JSON.parse(plain) as Record<string, string>
+      // API guide 1.2: both are required with every command.
+      if (form.get('request_type') !== 'JSON' || !['1.1', '1.2'].includes(form.get('version') ?? '')) {
+        return failed('51000', 'Invalid parameters')
+      }
 
       if (form.get('command') === 'orderStatusTracker') {
         const ref = request.order_no ?? ''
@@ -84,12 +91,15 @@ const standin = {
       }
       if (form.get('command') === 'refundOrder') {
         const order = [...orders.values()].find((o) => o.reference === request.reference_no)
-        const no = (reason: string) =>
-          ok({ Refund_Order_Result: { reason, error_code: '51014', refund_status: 1 } })
-        if (order?.status !== 'Shipped') return no('Order is not refundable')
+        // 51015 amount not a number and 51310 unknown reference are the guide's codes. assumed: the others.
+        const no = (reason: string, error_code = '51014') =>
+          ok({ Refund_Order_Result: { reason, error_code, refund_status: 1 } })
+        if (!order) return no('Reference number: Invalid Parameter', '51310')
+        if (order.status !== 'Shipped') return no('Order is not refundable')
         if (!/^[a-z0-9]{1,30}$/i.test(request.refund_ref_no ?? '')) return no('Invalid refund reference')
         if (order.refunds.has(request.refund_ref_no as string)) return no('Duplicate refund reference')
-        const amount = parseAed(request.refund_amount ?? '')
+        if (!AMOUNT.test(request.refund_amount ?? '')) return no('Amount must be Numeric', '51015')
+        const amount = parseAed(request.refund_amount as string)
         if (amount <= 0 || order.refunded + amount > order.amount) return no('Invalid refund amount')
         order.refunded += amount
         order.refunds.add(request.refund_ref_no as string)
@@ -107,6 +117,11 @@ const standin = {
     return {
       send,
       requests,
+      altered(page, change) {
+        if (page.kind !== 'post') return page
+        const plain = decrypt(page.fields.encRequest ?? '') ?? ''
+        return { ...page, fields: { ...page.fields, encRequest: encrypt(change(plain)) } }
+      },
       submit(page) {
         if (page.kind !== 'post') throw new Error('CCAvenue takes a posted form')
         if (new URL(page.action).host !== 'secure.ccavenue.ae') throw new Error('Posted to the wrong place')
@@ -116,10 +131,18 @@ const standin = {
         const form = new URLSearchParams(plain)
         const ref = form.get('order_id') ?? ''
         if (form.get('merchant_id') !== values.merchantId) throw new Error('Unknown merchant')
-        if (!/^[a-z0-9]{1,30}$/i.test(ref) || form.get('currency') !== 'AED') throw new Error('Bad order')
+        // A refused order only shows the guest an error page: nothing comes of it.
+        // Integration document: order_id is 30 letters, digits, "-", "/" or "_"; amount is Numeric(12,2).
+        const amount = form.get('amount') ?? ''
+        if (!/^[\w/-]{1,30}$/.test(ref) || !AMOUNT.test(amount) || parseAed(amount) <= 0) return
+        // assumed: dirhams only.
+        if (form.get('currency') !== 'AED') return
+        if (!form.get('redirect_url') || !form.get('cancel_url') || !form.get('language')) return
+        // The company does not check that order_id is new. A paid order stays as it is.
+        if (orders.get(ref)?.status === 'Shipped') return
         orders.set(ref, {
           reference: `30900${orders.size + 1}`,
-          amount: parseAed(form.get('amount') ?? ''),
+          amount: parseAed(amount),
           status: 'Initiated',
           refunded: 0,
           refunds: new Set(),

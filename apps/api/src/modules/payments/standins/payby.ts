@@ -30,6 +30,18 @@ export function signedByPayby(message: unknown) {
   return jsonCallback(body, { sign: createSign('RSA-SHA256').update(body).sign(key, 'base64') })
 }
 
+/** Decimal(12,2), in dirhams only (developer documentation, create and refund). */
+function filsAsked(money: unknown): number | null {
+  const { amount, currency } = (money ?? {}) as { amount?: unknown; currency?: unknown }
+  if (currency !== 'AED' || typeof amount !== 'number') return null
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(String(amount))) return null
+  // assumed: nothing at all is refused. The smallest amount in the documents is 0.01.
+  return amount > 0 ? parseAed(String(amount)) : null
+}
+const text = (value: unknown, most: number): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= most
+const HOURS_48 = 48 * 3_600_000
+
 const standin: Standin = {
   values,
   open() {
@@ -66,13 +78,22 @@ const standin: Standin = {
       if (Math.abs(requestTime - Date.parse('2027-01-01T09:00:00Z')) > 15 * 60_000) return no('400')
       const path = url.pathname.replace('/sgs/api/acquire2', '')
       const order = orders.get(String(bizContent.merchantOrderNo ?? bizContent.originMerchantOrderNo))
-      const amount = bizContent.totalAmount ?? bizContent.amount
-      const asked = parseAed(String((amount as { amount?: number } | undefined)?.amount ?? 0))
       if (path === '/placeOrder') {
-        if (String(bizContent.subject).length > 12) return no('400')
+        const fils = filsAsked(bizContent.totalAmount)
+        const { merchantOrderNo, subject, notifyUrl, expiredTime, paySceneCode } = bizContent
+        const { redirectUrl } = (bizContent.paySceneParams ?? {}) as { redirectUrl?: unknown }
+        if (fils === null || !text(merchantOrderNo, 64) || !text(subject, 12)) return no('400')
+        if (notifyUrl !== undefined && !text(notifyUrl, 200)) return no('400')
+        if (redirectUrl !== undefined && !text(redirectUrl, 512)) return no('400')
+        if (paySceneCode !== 'PAYPAGE') return no('62012')
+        if (expiredTime !== undefined) {
+          if (Number(expiredTime) <= requestTime) return no('62008')
+          if (Number(expiredTime) - requestTime > HOURS_48) return no('62009')
+        }
+        if (order) return no('62016')
         const made: Order = {
-          merchantOrderNo: String(bizContent.merchantOrderNo),
-          fils: asked,
+          merchantOrderNo,
+          fils,
           status: 'CREATED',
         }
         orders.set(made.merchantOrderNo, made)
@@ -90,9 +111,11 @@ const standin: Standin = {
         order.status = 'FAILURE'
         return ok({ acquireOrder: shown(order) })
       }
-      const id = String(bizContent.refundMerchantOrderNo)
+      const id = bizContent.refundMerchantOrderNo
+      const asked = filsAsked(bizContent.amount)
+      if (!text(id, 64) || asked === null) return no('400')
       if (refunds.has(id)) return no('62017')
-      if (order.status !== 'PAID_SUCCESS') return no('62015')
+      if (order.status !== 'PAID_SUCCESS') return no(order.status === 'FAILURE' ? '62002' : '62015')
       if (refundedOf(order.merchantOrderNo) + asked > order.fils) return no('62006')
       refunds.set(id, { of: order.merchantOrderNo, fils: asked })
       return ok({ refundOrder: { status: 'SUCCESS' } })
@@ -109,7 +132,12 @@ const standin: Standin = {
       decline: (ref) => {
         get(ref).status = 'FAILURE'
       },
-      callback: (ref) => signedByPayby({ notify_id: `ntf-${ref}`, acquireOrder: shown(get(ref)) }),
+      // Sent when an order becomes paid or failed, and again up to seven times: the same notify_id.
+      callback(ref) {
+        const order = get(ref)
+        if (order.status === 'CREATED') return null
+        return signedByPayby({ notify_id: `ntf-${ref}-${order.status}`, acquireOrder: shown(order) })
+      },
       refundedFils: refundedOf,
     }
   },
