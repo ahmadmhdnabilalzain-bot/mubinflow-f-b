@@ -11,10 +11,10 @@ import {
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { seedTables } from '../../../test/floor-fixture.ts'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
-import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
-import { counterOrder, giveTrn } from '../../../test/payments-fixture.ts'
+import { seedTables } from './floor-fixture.ts'
+import { createTestApp, type TestApp, type TestCompany } from './harness.ts'
+import { type SeededMenu, seedMenu } from './menu-fixture.ts'
+import { counterOrder, giveTrn } from './payments-fixture.ts'
 
 /**
  * One evening with everything that moves a figure: counter and table sales, a discount, a split bill, a void after the
