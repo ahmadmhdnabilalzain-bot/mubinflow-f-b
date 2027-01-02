@@ -1,8 +1,9 @@
-import { identityApi, ledgerApi, stockApi, taxApi } from '@mubinflow/contracts'
+import { identityApi, ledgerApi, purchasingApi, stockApi, taxApi } from '@mubinflow/contracts'
 import { addDays } from '@mubinflow/core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { sell } from '../../../test/two-servers.ts'
+import { TestEInvoiceProvider, useEInvoiceProvider } from './infrastructure/einvoice-provider.ts'
 
 const TRN_A = '100000000000003'
 const TRN_B = '100000000000013'
@@ -137,6 +138,45 @@ describe('two companies in two emirates', () => {
       body: { buyer: { name: 'Gulf Trading LLC', trn: TRN_B, address: 'Deira', emirate: 'DXB' } },
     })
     expect((await paper(corrected.id)).seller.trn).toBe(TRN_A)
+  })
+
+  it('books a supplier’s e-invoice only for the company it was sent to', async () => {
+    const { dubai, sharjah, second } = await twoCompanies()
+    await move(dubai, sharjah.branchId, second)
+    const provider = new TestEInvoiceProvider()
+    useEInvoiceProvider(provider)
+    provider.inbox.set(TRN_B, [
+      {
+        providerId: 'in-1',
+        supplierName: 'Gulf Foods LLC',
+        supplierTrn: '100000000000033',
+        number: 'GF-7',
+        date: today(),
+        netFils: 10_000,
+        vatFils: 500,
+        totalFils: 10_500,
+        data: {},
+      },
+    ])
+    await dubai.owner.call(taxApi.saveEInvoiceSettings, {
+      body: {
+        enabled: true,
+        licenceAuthority: 'DED',
+        itemType: 'S',
+        itemCode: '996331',
+        providerAppointedOn: today(),
+      },
+    })
+    await dubai.owner.call(taxApi.checkIncoming)
+    const [received] = await dubai.owner.call(taxApi.listIncoming)
+    const params = { id: received?.id ?? '' }
+    await expect(dubai.owner.call(purchasingApi.draftFromEInvoice, { params })).rejects.toMatchObject({
+      code: 'einvoice_other_company',
+    })
+    await expect(sharjah.owner.call(purchasingApi.draftFromEInvoice, { params })).resolves.toHaveProperty(
+      'id',
+    )
+    useEInvoiceProvider(new TestEInvoiceProvider())
   })
 
   it('asks about VAT on stock sent between them, and declares it on both sides once answered', async () => {

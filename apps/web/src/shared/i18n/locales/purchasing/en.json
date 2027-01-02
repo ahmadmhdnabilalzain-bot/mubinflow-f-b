@@ -537,5 +537,6 @@
   "errors.portal_file_type": "Send a photo or a PDF.",
   "notice.supplier_sent": "{supplier} sent something from their page",
   "audit.supplier_link_made": "Made a link for a supplier",
-  "audit.supplier_answered": "Answered what a supplier sent"
+  "audit.supplier_answered": "Answered what a supplier sent",
+  "errors.deposit_recorded": "Containers are recorded for this deposit. Give them back on Returnable containers instead"
 }

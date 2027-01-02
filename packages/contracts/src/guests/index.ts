@@ -413,6 +413,8 @@ export const READY_SEGMENTS = [
   'birthdays',
   'lunch',
   'vip',
+  /** The do-not-serve list. No campaign reaches them. */
+  'blocked',
 ] as const
 export const ReadySegment = z.enum(READY_SEGMENTS)
 export type ReadySegment = z.infer<typeof ReadySegment>
@@ -466,6 +468,8 @@ export const Feedback = z.object({
   handledNote: z.string().nullable(),
   handledBy: z.string().nullable(),
   handledAt: IsoDateTime.nullable(),
+  /** Credit put on the guest's account to make up for the visit. */
+  offerFils: z.int().nullable(),
 })
 export type Feedback = z.infer<typeof Feedback>
 
@@ -842,7 +846,11 @@ export const guestsApi = {
     summary: 'Note how a complaint was answered',
     access: 'guests.view',
     params: IdParams,
-    body: z.object({ note: short(500).min(3) }),
+    body: z.object({
+      note: short(500).min(3),
+      /** Credit for the guest's next visit. Needs the right to issue credit. */
+      offerFils: z.int().min(100).max(1_000_000).optional(),
+    }),
     response: Ok,
   }),
 

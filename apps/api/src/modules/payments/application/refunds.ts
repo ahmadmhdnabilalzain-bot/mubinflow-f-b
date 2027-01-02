@@ -396,6 +396,8 @@ export async function refundDeposit(
   depositId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  // The same lock a chargeback takes, so the same money is not returned twice.
+  await lockCheckMoney(ctx, depositId)
   await lockDeposit(ctx, depositId)
   if (await done(ctx, input.refundId)) return
   const [deposit] = await openDeposits(ctx, depositId)
@@ -436,6 +438,7 @@ export async function refundValue(
   paymentId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  await lockCheckMoney(ctx, paymentId)
   await ctx.lock(`payments.value_sale:${paymentId}`)
   if (await done(ctx, input.refundId)) return
   const [source] = await sourcesWhere(ctx, { paymentId })

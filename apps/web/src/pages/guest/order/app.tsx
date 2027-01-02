@@ -10,6 +10,7 @@ import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines } from './cart.ts'
 import { payable } from './charges.ts'
 import { Cart } from './checkout.tsx'
+import { fixedWords } from './fixed-words.ts'
 import { ItemSheet } from './item-sheet.tsx'
 import { Known } from './known.tsx'
 import { Menu, picture } from './menu.tsx'
@@ -17,8 +18,18 @@ import { OfflineMenu, rememberMenu, seenMenu, useOnline } from './offline.tsx'
 import { Rate } from './rate.tsx'
 import { Receipt } from './receipt.tsx'
 import { firstLanguage, type Lang, problemText, TextContext, tools, useText } from './text.ts'
+import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
 import { Usual } from './usual.tsx'
+
+/** What each further menu language calls itself. Written out so that the guest's page ships no schema code. */
+const MENU_LANGUAGE_NAMES: Record<string, string> = {
+  ru: 'Русский',
+  hi: 'हिन्दी',
+  ur: 'اردو',
+  tl: 'Tagalog',
+  zh: '中文',
+}
 
 type Route =
   | { place: 'table'; code: string }
@@ -37,8 +48,13 @@ function routeOf(path: string): Route {
 }
 
 export function App() {
-  const [lang, setLang] = useState<Lang>(firstLanguage)
-  const x = useMemo(() => tools(lang), [lang])
+  const [chosen, setLang] = useState<Lang>(firstLanguage)
+  // A further language of the menu: the names change, and the page around them is English.
+  const [menuLang, setMenuLang] = useState(() => localStorage.getItem('mf.menu.lang') ?? '')
+  const [offered, setOffered] = useState<string[]>([])
+  const speaking = offered.includes(menuLang) ? menuLang : ''
+  const lang: Lang = speaking ? 'en' : chosen
+  const x = useMemo(() => tools(lang, fixedWords(speaking)), [lang, speaking])
   const route = useMemo(() => routeOf(location.pathname), [])
   useEffect(() => {
     document.documentElement.lang = lang
@@ -48,12 +64,33 @@ export function App() {
   const other = lang === 'ar' ? 'en' : 'ar'
   const change = () => {
     localStorage.setItem('mf.lang', other)
+    localStorage.removeItem('mf.menu.lang')
+    setMenuLang('')
     setLang(other)
+  }
+  const speak = (next: string) => {
+    localStorage.setItem('mf.menu.lang', next)
+    setMenuLang(next)
   }
   return (
     <TextContext.Provider value={x}>
       <div className={cx('mx-auto w-full px-3 pb-28', route.place === 'kiosk' ? 'max-w-4xl' : 'max-w-2xl')}>
-        <div className="flex justify-end pt-2 print:hidden">
+        <div className="flex items-center justify-end gap-2 pt-2 print:hidden">
+          {offered.length > 0 && (
+            <select
+              aria-label={x.t('menu_language')}
+              value={speaking}
+              onChange={(e) => speak(e.target.value)}
+              className="min-h-11 rounded-control border border-line bg-surface px-2"
+            >
+              <option value="">{x.t('menu_language')}</option>
+              {offered.map((code) => (
+                <option key={code} value={code} lang={code}>
+                  {MENU_LANGUAGE_NAMES[code]}
+                </option>
+              ))}
+            </select>
+          )}
           <Button look="quiet" lang={other} onClick={change}>
             {x.t('language')}
           </Button>
@@ -64,7 +101,7 @@ export function App() {
           ) : route.place === 'bill' ? (
             <BillPage token={route.token} />
           ) : (
-            <Ordering route={route} />
+            <Ordering route={route} menuLang={speaking} onLanguages={setOffered} />
           )}
         </main>
       </div>
@@ -154,11 +191,21 @@ function useVisit(route: Place) {
   return { loaded, error, refresh, restart: () => open(true) }
 }
 
-function Ordering({ route }: { route: Place }) {
+function Ordering({
+  route,
+  menuLang,
+  onLanguages,
+}: {
+  route: Place
+  menuLang: string
+  onLanguages: (codes: string[]) => void
+}) {
   const x = useText()
   useGuestApp(route, x.lang)
   const { loaded, error, refresh, restart } = useVisit(route)
   const [shop, setShop] = useState<GuestShopInfo | null>(null)
+  const codes = Object.keys(loaded?.menu.translations ?? {}).join()
+  useEffect(() => onLanguages(codes ? codes.split(',') : []), [codes, onLanguages])
   const [shopError, setShopError] = useState<unknown>(null)
   useEffect(() => {
     if (route.place === 'shop') api.shopInfo(route.branch).then(setShop, setShopError)
@@ -191,7 +238,8 @@ function Ordering({ route }: { route: Place }) {
   }
   if (!loaded || (route.place === 'shop' && !shop))
     return <p className="py-8 text-center">{x.t('loading')}</p>
-  return <Visit {...loaded} shop={shop} refresh={refresh} restart={restart} />
+  const menu = menuLang ? translateMenu(loaded.menu, menuLang) : loaded.menu
+  return <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
 }
 
 /** The shop is the venue's app: it names itself, and the pages open again without a connection. */

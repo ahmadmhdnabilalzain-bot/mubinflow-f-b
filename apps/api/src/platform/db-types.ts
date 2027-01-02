@@ -283,6 +283,25 @@ export interface CatalogStockBlock {
   rowNode: string | null
 }
 
+export interface CatalogTranslation {
+  id: string
+  companyId: string
+  lang: string
+  kind: 'item' | 'section' | 'group' | 'option'
+  targetId: string
+  name: string
+  description: string | null
+  sourceName: string
+  sourceDescription: string | null
+  origin: 'typed' | 'imported' | 'machine'
+  approvedAt: string | null
+  approvedBy: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface CatalogUpsell {
   id: string
   companyId: string
@@ -1251,6 +1270,8 @@ export interface GuestsFeedback {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  offerFils: number | null
+  offerAccountId: string | null
 }
 
 export interface GuestsForgotten {
@@ -1524,6 +1545,7 @@ export interface GuestsValueAccount {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  held: Generated<boolean>
 }
 
 export interface GuestsValueEntry {
@@ -6426,6 +6448,7 @@ export interface DB {
   'catalog.sectionItem': CatalogSectionItem
   'catalog.stockAllergen': CatalogStockAllergen
   'catalog.stockBlock': CatalogStockBlock
+  'catalog.translation': CatalogTranslation
   'catalog.upsell': CatalogUpsell
   'channels.app': ChannelsApp
   'channels.appOrder': ChannelsAppOrder
