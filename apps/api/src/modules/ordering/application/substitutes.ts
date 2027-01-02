@@ -37,7 +37,8 @@ export async function onAllergensChanged(ctx: Ctx, itemIds: readonly string[]): 
     const here = ctx.inBranch(branchId)
     const { rows } = await sql<{ id: string }>`
       select l.id from ordering.order_line l
-      where l.branch_id = ${branchId}
+      join ordering.guest_order o on o.id = l.order_id
+      where l.branch_id = ${branchId} and o.status = 'open'
         and (l.menu_item_id = any(${[...itemIds]}::uuid[])
           or exists (select 1 from jsonb_array_elements(l.parts) p where p->>'menuItemId' = any(${[...itemIds]}::text[])))
         and (l.state in ('draft', 'pending') or (l.state = 'sent' and exists (
