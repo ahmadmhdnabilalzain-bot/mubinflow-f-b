@@ -737,6 +737,6 @@
   "reading.section": "القسم",
   "reading.description": "الوصف",
   "translations.drafting": "جارٍ الترجمة. قد يستغرق ذلك دقيقة",
-  "translations.drafted": "صيغت مسودات {count} نصاً. راجعها واعتمدها",
+  "translations.drafted": "المسودات المصاغة: {count}. راجعها واعتمدها",
   "translations.left_out": "تُرك {count}: اكتبها بنفسك"
 }

@@ -91,7 +91,7 @@ describe('the Arabic words', () => {
 
 /** Names of products, file kinds, keys and things that are typed exactly so. */
 const asWritten = new Set(
-  'MubinFlow Excel PDF CSV TXT USB PIN QR POS TRN Windows Linux Docker Chrome Ethernet WhatsApp Meta Developers Webhooks ESC N-Genius Genius Yeastar HMAC sha kcal UPS COM CX CRM AC BitLocker Claude API POST Xero QuickBooks Zoho Tally Odoo Books kg ml pc dozen'.split(
+  'MubinFlow Excel PDF CSV TXT USB PIN QR POS TRN Windows Linux Docker Chrome Ethernet WhatsApp Meta Developers Webhooks ESC N-Genius Genius Yeastar HMAC sha kcal UPS COM CX CRM AC BitLocker Claude API POST Xero QuickBooks Zoho Tally Odoo Books Anthropic Google Gemini OpenAI Fal PAX Nomod Worldline Webhook Manager kg ml pc dozen'.split(
     ' ',
   ),
 )
@@ -131,7 +131,7 @@ describe('the Arabic screens', () => {
       const words = text
         .replace(/\{\w+\}/g, ' ')
         .replace(
-          /https?:\/\/\S*|\S*[\\/_@]\S*|\S+\.(jpg|png|csv|xlsx)\S*|x-mf-\S+|--[a-z-]+|caller-\w+/g,
+          /https?:\/\/\S*|\S+\.com\S*|\S*[\\/_@]\S*|\S+\.(jpg|png|csv|xlsx)\S*|x-mf-\S+|--[a-z-]+|caller-\w+/g,
           ' ',
         )
         .match(/[A-Za-z][A-Za-z-]*[A-Za-z]/g)
