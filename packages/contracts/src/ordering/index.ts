@@ -450,6 +450,8 @@ export const OrderingSettings = z.object({
   lockAfterMinutes: z.int().min(0).max(240).default(0),
   /** Dishes the venue puts first on the order screen. */
   favouriteItemIds: z.array(Id).max(24).default([]),
+  /** Offer first what sells most at this time of day, not over the whole fortnight. */
+  popularThisHour: z.boolean().default(false),
   /** Alert when a table asked for the bill this long ago and has not paid. 0 switches it off. */
   billWaitMinutes: z.int().min(0).max(240).default(10),
   /** The kitchen screen opens a recipe card for each dish. */
