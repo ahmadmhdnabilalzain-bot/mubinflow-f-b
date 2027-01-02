@@ -10,6 +10,7 @@ import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import { accountOf, gatewayFor } from './account.ts'
 import { type AttemptRow, finish } from './attempts.ts'
+import { matchDepositInvoice } from './deposit-invoices.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney, today } from './money.ts'
@@ -207,6 +208,10 @@ async function writeRefund(
     businessDay: day,
     ...(about.roundingFils ? { roundingFils: about.roundingFils } : {}),
   })
+  // An advance invoice follows the deposit the money left, or came back to.
+  const deposit =
+    source.purpose === 'deposit' ? source.id : source.method === 'deposit' ? source.valueAccountId : null
+  if (deposit) await matchDepositInvoice(ctx, deposit)
   await ctx.audit('payments.refunded', {
     entity: 'payment',
     entityId: source.id,

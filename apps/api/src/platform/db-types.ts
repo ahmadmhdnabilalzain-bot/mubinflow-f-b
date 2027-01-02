@@ -3958,6 +3958,20 @@ export interface PaymentsChargeback {
   rowNode: string | null
 }
 
+export interface PaymentsDepositInvoice {
+  id: string
+  companyId: string
+  branchId: string
+  depositId: string
+  invoiceId: string
+  fils: number
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsDepositSlip {
   id: string
   companyId: string
@@ -6688,6 +6702,7 @@ export interface TaxInvoice {
   rowNode: string | null
   replacesInvoiceId: string | null
   supplyDate: string | null
+  advance: Generated<boolean>
 }
 
 export interface TaxInvoiceLine {
@@ -7061,6 +7076,7 @@ export interface DB {
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositInvoice': PaymentsDepositInvoice
   'payments.depositSlip': PaymentsDepositSlip
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent

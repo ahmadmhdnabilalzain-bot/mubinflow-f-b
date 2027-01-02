@@ -5,6 +5,7 @@ import type { Implement } from '../../../platform/http.ts'
 import { auditFile } from '../application/audit-file.ts'
 import { knownBuyers } from '../application/buyers.ts'
 import { checkCashLimit } from '../application/cash-limit.ts'
+import { saveTaxChoices, taxChoices } from '../application/choices.ts'
 import { issueCreditNote } from '../application/credit-note.ts'
 import {
   creditNoteReceipt,
@@ -54,6 +55,12 @@ export function taxRoutes(implement: Implement): void {
   implement(taxApi.feeStatement, (ctx, { query }) => feeStatement(ctx, query.month))
 
   implement(taxApi.checkCashLimit, (ctx, { body }) => checkCashLimit(ctx, body))
+
+  implement(taxApi.choices, (ctx) => taxChoices(ctx))
+  implement(taxApi.saveChoices, (ctx, { body }) => {
+    wholeCompany(ctx, 'tax.manage_settings')
+    return saveTaxChoices(ctx, body)
+  })
 
   implement(taxApi.vatReturn, (ctx, { query }) => {
     wholeCompany(ctx, 'tax.view')

@@ -145,6 +145,11 @@ export const InvoiceDocument = Sale.omit({ lines: true, roundingFils: true }).ex
    * stock must not be deducted again.
    */
   replacesInvoiceId: Id.nullish(),
+  /**
+   * Set on the invoice for money taken in advance, such as a booking deposit. It is credited again when the money is
+   * used, and the sale is then invoiced in full.
+   */
+  advance: z.boolean().optional(),
 })
 export type InvoiceDocument = z.infer<typeof InvoiceDocument>
 
@@ -165,6 +170,8 @@ export const CreditNoteDocument = z.object({
   totals: InvoiceTotals,
   /** Who issued it. */
   issuedByName: z.string().nullish(),
+  /** Set when it takes back an advance invoice: the money is owed to the guest again, or pays the final bill. */
+  advance: z.boolean().optional(),
 })
 export type CreditNoteDocument = z.infer<typeof CreditNoteDocument>
 
@@ -402,6 +409,14 @@ export const VatReturn = z.object({
     .optional(),
 })
 export type VatReturn = z.infer<typeof VatReturn>
+
+export const TaxChoices = z.object({
+  /** Whether output VAT is charged on a bill paid wholly as a staff meal. Unanswered: it is. */
+  staffMealVat: z.enum(['unasked', 'charge', 'none']),
+  /** When a booking deposit gets its tax invoice. Unanswered: when it is used. */
+  depositInvoice: z.enum(['unasked', 'at_use', 'at_receipt']),
+})
+export type TaxChoices = z.infer<typeof TaxChoices>
 
 /** Cash about to be paid for purchases: each supply is one bill, or one expense. */
 export const CashCheckInput = z.object({
@@ -659,6 +674,21 @@ export const taxApi = {
     scope: 'branch',
     body: FeeSettingsInput,
     response: FeeSettings,
+  }),
+  choices: endpoint({
+    method: 'GET',
+    path: '/tax/choices',
+    summary: 'What the business chose where the tax rules leave it open',
+    access: 'tax.view',
+    response: TaxChoices,
+  }),
+  saveChoices: endpoint({
+    method: 'PUT',
+    path: '/tax/choices',
+    summary: 'VAT on staff meals, and when a booking deposit is invoiced',
+    access: 'tax.manage_settings',
+    body: TaxChoices,
+    response: TaxChoices,
   }),
   taxGroup: endpoint({
     only: 'cloud',

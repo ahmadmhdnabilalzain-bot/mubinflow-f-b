@@ -351,5 +351,19 @@
   "notice.vat_return_due": "{name}: قدّم إقرار ضريبة القيمة المضافة من {from} إلى {to} وسدّده قبل {date}",
   "notice.vat_return_overdue": "{name}: كان موعد إقرار الفترة من {from} إلى {to} هو {date}. قدّمه أو سجّل أنه قُدّم.",
   "notice.einvoice_due": "فواتير إلكترونية يجب إرسالها قريباً: {count}. أولها {number} قبل {date}.",
-  "notice.einvoice_overdue": "فواتير إلكترونية تجاوزت المهلة: {count}. أولها {number} وكان موعدها {date}."
+  "notice.einvoice_overdue": "فواتير إلكترونية تجاوزت المهلة: {count}. أولها {number} وكان موعدها {date}.",
+  "errors.advance_invoice": "هذه الفاتورة خاصة بعربون. أعد العربون أو استخدمه في فاتورة، ويصدر الإشعار الدائن تلقائياً.",
+  "audit.choices_saved": "تغيير اختيارات الضريبة",
+  "choices.title": "سؤالان لمحاسبك",
+  "choices.why": "القواعد لا تحسم هاتين المسألتين. وحتى تجيب تُحتسب الضريبة كما كانت.",
+  "choices.staff_meal": "ضريبة القيمة المضافة على فاتورة مسددة كوجبة موظف",
+  "choices.staff_meal_unasked": "لم تتم الإجابة (تُحتسب الضريبة)",
+  "choices.staff_meal_charge": "احتساب الضريبة",
+  "choices.staff_meal_none": "دون ضريبة",
+  "choices.staff_meal_why": "تنطبق على الفاتورة المسددة بالكامل كوجبة موظف. ويبقى المبلغ المسجل كما هو.",
+  "choices.deposit": "الفاتورة الضريبية لعربون الحجز",
+  "choices.deposit_unasked": "لم تتم الإجابة (عند استخدامه)",
+  "choices.deposit_at_use": "عند استخدام العربون أو الاحتفاظ به",
+  "choices.deposit_at_receipt": "عند استلام العربون",
+  "choices.deposit_why": "عند الاستلام: تصدر فاتورة لكل عربون حجز، ويلغيها إشعار دائن عندما يُستخدم المبلغ في الفاتورة أو يُرد."
 }
