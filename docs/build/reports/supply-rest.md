@@ -2,7 +2,7 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `a69715b` (with `claude/stage-2` at `0426882` merged in, and tested). After it come only this report and a merge of `01e52dd`, which changed `docs/HANDOVER.md` alone.
+`claude/supply-rest`, code at `2b84554` (`claude/stage-2` at `01e52dd` merged in). Only this report comes after it.
 
 ## 2. What a user can now do
 
@@ -13,16 +13,16 @@
 - Get one low-stock message per branch at 09:00 with everything to order, instead of one per ingredient.
 - Decide, on one screen, between two versions of a recipe or ingredient changed on both servers, and join two ingredients that are one.
 - Buy equipment on a supplier bill and have it written off month by month; a credit reduces what is left.
-- Move stock between store rooms, close an order that arrived short, open waste and delivery photos, see what a bill asks above the order price. The suggested supplier is now the cheapest.
+- Move stock between store rooms, close an order that arrived short, open waste and delivery photos, see what a bill asks above the order price. The suggested supplier is now the cheapest, and the order page says why.
 - The weighted average no longer depends on whether the bill or the delivery reaches the cloud first. Rule and examples: `stock/average.test.ts`.
 
 ## 3. Proof
 
-Run on `a69715b`:
+Run on `2b84554`:
 
 ```
 $ pnpm lint
-Checked 1015 files in 561ms. No fixes applied.
+Checked 1015 files in 589ms. No fixes applied.
 
 $ pnpm typecheck
 tsc -p packages/core && tsc -p packages/contracts && tsc -p packages/uae-rules && tsc -p apps/api && tsc -p apps/web && tsc -p .
@@ -37,11 +37,13 @@ $ npx vitest run
       Tests  836 passed (836)
 
 $ pnpm build
-✓ built in 675ms
+✓ built in 733ms
 
 $ pnpm e2e --trace off
-  82 passed (5.1m)
+  84 passed (5.1m)
 ```
+
+Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
 
 Screens were looked at with `pnpm shots` on the seeded demo, English and Arabic, desktop and phone. That found the blank bill preview, since fixed.
 
