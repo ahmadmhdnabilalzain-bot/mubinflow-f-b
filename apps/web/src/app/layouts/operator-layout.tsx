@@ -12,6 +12,7 @@ const LINKS: { to: string; label: string; needs: OperatorCapability; sellerOnly?
   { to: '/operator/invoices', label: 'nav.invoices', needs: 'billing' },
   { to: '/operator/plans', label: 'nav.plans', needs: 'customers_view' },
   { to: '/operator/messages', label: 'nav.messages', needs: 'customers_view' },
+  { to: '/operator/texts', label: 'nav.texts', needs: 'customers_view', sellerOnly: true },
   { to: '/operator/team', label: 'nav.team', needs: 'customers_view' },
   { to: '/operator/resellers', label: 'nav.resellers', needs: 'staff', sellerOnly: true },
   { to: '/operator/business', label: 'nav.business', needs: 'business' },

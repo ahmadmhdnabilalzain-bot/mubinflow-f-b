@@ -3612,6 +3612,15 @@ export interface OperatorCharge {
   resellerShareFils: Generated<number>
 }
 
+export interface OperatorCheckedText {
+  lang: string
+  key: string
+  text: string
+  english: string
+  checkedBy: string
+  at: string
+}
+
 export interface OperatorClosure {
   id: string
   companyId: string
@@ -7766,6 +7775,7 @@ export interface DB {
   'operator.backupReport': OperatorBackupReport
   'operator.business': OperatorBusiness
   'operator.charge': OperatorCharge
+  'operator.checkedText': OperatorCheckedText
   'operator.closure': OperatorClosure
   'operator.customerOf': OperatorCustomerOf
   'operator.licence': OperatorLicence

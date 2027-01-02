@@ -7,7 +7,16 @@ import { TillHeader } from '@/features/payments/till-header.tsx'
 import { call, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog, EmptyState, LinkButton, QueryView, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  LinkButton,
+  QueryView,
+  ScreenBody,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 /** Where a cashier starts: the shift, the bills waiting for money and what needs a decision. */
 export default function TillPage() {
@@ -48,7 +57,7 @@ export default function TillPage() {
   return (
     <div className="flex h-full flex-col">
       <TillHeader title={t('nav.till')} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+      <ScreenBody className="p-3 sm:p-4">
         <div className="mx-auto grid max-w-5xl gap-4">
           {till.data && (
             <div
@@ -132,7 +141,7 @@ export default function TillPage() {
             </section>
           )}
         </div>
-      </div>
+      </ScreenBody>
       <Dialog open={choose !== null} onClose={() => setChoose(null)} title={t('till.which_bill')}>
         <div className="grid gap-2">
           {choose?.map((bill) => (
