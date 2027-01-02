@@ -155,6 +155,40 @@ describe('a catering event from inquiry to books', () => {
     await expect(pay(eventId, 100)).rejects.toMatchObject({ code: 'overpayment' })
   })
 
+  it('counts the guests once, names the buyer’s emirate and keeps Arabic names on the lists', async () => {
+    const eventId = id()
+    await co.owner.call(cateringApi.saveEvent, {
+      params: { id: eventId },
+      body: {
+        title: 'Gala',
+        clientName: 'Al Noor Events LLC',
+        trn: '100000000000033',
+        address: 'Deira',
+        emirate: 'DXB',
+        day: '2027-02-10',
+        guests: 100,
+      },
+    })
+    await co.owner.call(cateringApi.addQuote, {
+      params: { id: eventId },
+      body: {
+        id: id(),
+        guests: 100,
+        lines: [{ id: id(), kind: 'per_head', name: 'Dinner', nameAr: 'عشاء', unitFils: 5_000 }],
+      },
+    })
+    await co.owner.call(cateringApi.accept, { params: { id: eventId }, body: { version: 1 } })
+    await pay(eventId, 100_000)
+    const done = await pay(eventId, 400_000)
+    const documents = await Promise.all(
+      done.invoices.map((i) => co.owner.call(taxApi.getInvoice, { params: { id: i.invoiceId } })),
+    )
+    expect(documents.map((d) => d.invoice.covers)).toEqual([100, null])
+    expect(documents.map((d) => d.invoice.buyer?.emirate)).toEqual(['DXB', 'DXB'])
+    const plan = await co.owner.call(cateringApi.planFromQuote, { params: { id: eventId } })
+    expect(plan.plan).toMatchObject([{ name: 'Dinner', nameAr: 'عشاء' }])
+  })
+
   it('asks before holding to a quotation that has expired', async () => {
     const eventId = await newEvent('Late answer')
     await co.owner.call(cateringApi.addQuote, {
