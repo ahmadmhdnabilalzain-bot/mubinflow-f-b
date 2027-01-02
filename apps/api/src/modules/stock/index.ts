@@ -35,6 +35,7 @@ export { type JobNeeds, jobCost, jobNeeds, useForJob } from './application/jobs.
 export { allergensOf, costOf, expectedCost, getRecipe, saveRecipe } from './application/recipes.ts'
 export { createTransfer, moveTransfer } from './application/transfers.ts'
 export { recordUsage } from './application/usage.ts'
+export { type CostChanges, type CostIf, costsIf } from './application/what-if.ts'
 
 export const stockModule: AppModule = {
   name: 'stock',
