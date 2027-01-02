@@ -432,5 +432,11 @@
   "gift_online.hint.paid": "We are sending this code by message. Keep it until your friend has it.",
   "gift_online.hint.failed": "No money was taken. Open the gift card page again to retry.",
   "errors.no_text_messages": "Connect text messages first, so that the code can be sent.",
-  "errors.bad_phone": "Enter a mobile number."
+  "errors.bad_phone": "Enter a mobile number.",
+  "receipt_value.code": "Code",
+  "receipt_value.paid": "Paid",
+  "receipt_value.uses": "Number of uses",
+  "receipt_value.until": "Valid until",
+  "receipt_value.not_invoice": "This is not a tax invoice",
+  "cards.print": "Print receipt"
 }

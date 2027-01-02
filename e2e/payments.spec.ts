@@ -126,6 +126,12 @@ test('a cashier sells a gift card into the shift and the code opens it', async (
   const dialog = page.getByRole('dialog')
   const code = (await dialog.getByTestId('code').innerText()).trim()
   expect(code).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)
+  // With no receipt printer the browser prints the screen.
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute('data-printed', 'yes')
+  })
+  await dialog.getByRole('button', { name: 'Print receipt' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes')
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('list', { name: 'Sold lately' })).toContainText(/150\.00\sleft/)
 })

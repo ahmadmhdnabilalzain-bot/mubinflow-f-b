@@ -788,6 +788,17 @@ export const paymentsApi = {
     body: SellValueInput,
     response: SoldValue,
   }),
+  printValueSale: endpoint({
+    method: 'POST',
+    path: '/payments/value-sales/:id/receipt',
+    summary: 'A receipt for a card, pass or credit sale on the receipt printer',
+    access: 'payments.take',
+    scope: 'branch',
+    secret: true,
+    params: z.object({ id: Id }),
+    body: z.object({ tillId: Id.nullish() }),
+    response: z.object({ jobIds: z.array(Id) }),
+  }),
   valueSales: endpoint({
     method: 'GET',
     path: '/payments/value-sales',

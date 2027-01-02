@@ -14,7 +14,7 @@ import {
   giftPageSettings,
   saveGiftPage,
 } from '../application/gift-online.ts'
-import { printMoneyReport } from '../application/paper.ts'
+import { printMoneyReport, printValueReceipt } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
@@ -79,6 +79,7 @@ export function paymentsRoutes(implement: Implement): void {
     invoiceId: null,
   }))
 
+  implement(api.printValueSale, (ctx, { params, body }) => printValueReceipt(ctx, params.id, body.tillId))
   implement(api.giftPage, (ctx) => giftPageSettings(ctx))
   implement(api.saveGiftPage, (ctx, { body }) => saveGiftPage(ctx, body))
   implement.public(giftPublicApi.page, (ctx, { params }) => giftPage(ctx, params.branchId))

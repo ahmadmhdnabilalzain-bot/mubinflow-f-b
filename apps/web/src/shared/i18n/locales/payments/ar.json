@@ -432,5 +432,11 @@
   "gift_online.hint.paid": "نرسل هذا الرمز في رسالة. احتفظ به حتى يصل إلى صديقك.",
   "gift_online.hint.failed": "لم يتم خصم أي مبلغ. افتح صفحة بطاقة الهدية مرة أخرى للمحاولة.",
   "errors.no_text_messages": "اربط الرسائل النصية أولاً ليتم إرسال الرمز.",
-  "errors.bad_phone": "أدخل رقم هاتف متحرك."
+  "errors.bad_phone": "أدخل رقم هاتف متحرك.",
+  "receipt_value.code": "الرمز",
+  "receipt_value.paid": "المبلغ المدفوع",
+  "receipt_value.uses": "عدد مرات الاستخدام",
+  "receipt_value.until": "صالحة حتى",
+  "receipt_value.not_invoice": "هذا ليس فاتورة ضريبية",
+  "cards.print": "طباعة الإيصال"
 }
