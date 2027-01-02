@@ -22,6 +22,7 @@ Anything less is reported as "not done", with what is missing. Never skip, weake
 | `pnpm shots /path ...`               | Pictures of pages in both languages, desktop and phone, in `.data/shots`               |
 | `bash deploy/test.sh <image>`        | Installs the product in containers, backs up, restores and updates (`docs/INSTALL.md`) |
 | `pnpm db:types`                      | After adding a migration: applies it and regenerates `db-types.ts`                     |
+| `pnpm seed`                          | Makes the demo restaurant with weeks of history. `pnpm shots` then uses it             |
 
 Several working copies on one machine: run `bash scripts/workspace.sh <number>` once in each. It writes `.env` with an own database and ports.
 
@@ -38,6 +39,7 @@ Several working copies on one machine: run `bash scripts/workspace.sh <number>` 
 | Server code                        | `apps/api/src/modules/<module>/`: `domain` (pure rules), `application` (use cases), `infrastructure` (mapping, outside services), `http/routes.ts`, `index.ts` |
 | Screens                            | `apps/web/src/pages/<area>/<page>/{route.ts,page.tsx}`, found automatically. Reusable parts in `features`, `widgets`, `entities`                               |
 | Texts                              | `apps/web/src/shared/i18n/locales/<module>/{en,ar}.json`, found automatically                                                                                  |
+| Demo restaurant                    | `apps/api/src/demo/`. Add what your module needs to show filled screens                                                                                        |
 | Browser tests                      | `e2e/<module>.spec.ts`                                                                                                                                         |
 | Notes for the next person          | `docs/modules/<module>.md`, one page: what it does, decisions, what is open                                                                                    |
 
