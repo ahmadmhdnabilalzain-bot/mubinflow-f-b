@@ -136,7 +136,7 @@ export async function sendQuote(
       channel: input.channel,
       recipient,
       language: input.language,
-      linkKey: key,
+      linkSealed: await ctx.seal(key),
       messageId,
       at: ctx.now.toISOString(),
       sentBy: ctx.actor.name,
@@ -162,7 +162,7 @@ export async function sendQueuedQuotes(ctx: Ctx): Promise<void> {
       's.branchId',
       's.recipient',
       's.language',
-      's.linkKey',
+      's.linkSealed',
       'e.clientName',
       'e.number',
       'e.id as eventId',
@@ -177,7 +177,8 @@ export async function sendQueuedQuotes(ctx: Ctx): Promise<void> {
   for (const row of due) {
     const c = ctx.inBranch(row.branchId)
     const company = (await getCompany(c)).name
-    const link = linkOf(c, row.id, row.linkKey)
+    const [key = ''] = await c.unseal([row.linkSealed])
+    const link = linkOf(c, row.id, key)
     const ar = row.language === 'ar'
     let problem: string | null = null
     try {
@@ -214,17 +215,21 @@ async function forClient<T>(
     ? await withSystem(ctx.services.db, (tx) =>
         tx
           .selectFrom('segments.quoteSend')
-          .select(['companyId', 'branchId', 'eventId', 'version', 'linkKey'])
+          .select(['companyId', 'branchId', 'eventId', 'version', 'linkSealed'])
           .where('id', '=', id)
           .executeTakeFirst(),
       )
     : undefined
-  const [expected, actual] = [Buffer.from(row?.linkKey ?? ''), Buffer.from(key)]
-  if (row?.branchId !== branchId || actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    throw notFound('Quotation')
-  }
+  if (row?.branchId !== branchId) throw notFound('Quotation')
   const actor = { ...SYSTEM_ACTOR, kind: 'guest' as const, name: 'Client' }
-  return runAs(ctx.services, { companyId: row.companyId, branchId, actor }, (c) => work(c, row))
+  return runAs(ctx.services, { companyId: row.companyId, branchId, actor }, async (c) => {
+    const [secret = ''] = await c.unseal([row.linkSealed])
+    const [expected, actual] = [Buffer.from(secret), Buffer.from(key)]
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+      throw notFound('Quotation')
+    }
+    return work(c, row)
+  })
 }
 
 async function clientView(c: Ctx, sent: { eventId: string; version: number }): Promise<ClientQuote> {

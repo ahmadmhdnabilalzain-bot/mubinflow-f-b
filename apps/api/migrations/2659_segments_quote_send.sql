@@ -8,8 +8,8 @@ create table segments.quote_send (
   channel text not null check (channel in ('email', 'whatsapp')),
   recipient text not null,
   language text not null check (language in ('en', 'ar')),
-  -- The secret in the client's link.
-  link_key text not null,
+  -- The secret in the client's link, encrypted: it is needed again when the queued email is sent.
+  link_sealed text not null,
   status text not null default 'queued' check (status in ('queued', 'sent', 'failed')),
   problem text,
   message_id uuid,
