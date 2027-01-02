@@ -1,0 +1,498 @@
+import {
+  type Allergen,
+  type Channel,
+  type OrderGuest,
+  OrderLineInput,
+  type OrderLineRequest,
+} from '@mubinflow/contracts'
+import { allocate } from '@mubinflow/core'
+import type { Insertable } from 'kysely'
+import type { z } from 'zod'
+import type { Ctx } from '../../../platform/context.ts'
+import { json } from '../../../platform/db.ts'
+import type { DB } from '../../../platform/db-types.ts'
+import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import {
+  type LineRequest,
+  type PortionLine,
+  type ResolvedLine,
+  resolveLines,
+  returnPortions,
+  takePortions,
+} from '../../catalog/index.ts'
+import { lineDiscount } from '../domain/money.ts'
+import { soldItems } from './kitchen.ts'
+import { about, guestOf, markChanged, tableIdsOf, touched } from './shared.ts'
+import {
+  assertUnpaid,
+  discountRules,
+  ensureRestCheck,
+  knownAllergies,
+  type LineRow,
+  loadState,
+  lockOpenOrder,
+  type OrderRow,
+  optionsOf,
+  partsOf,
+  resetSplit,
+} from './state.ts'
+
+type LineInput = z.output<typeof OrderLineInput>
+
+const requestOf = (line: LineInput): LineRequest => ({
+  menuItemId: line.menuItemId,
+  qty: line.qty,
+  options: line.options,
+  choices: line.choices,
+  openPriceFils: line.openPriceFils,
+})
+
+/** Adds the "leave out" options a guest's wishes ask for. */
+function withWishes(request: LineRequest, resolved: ResolvedLine, avoids: readonly string[]): LineRequest {
+  const chosen = request.options.map((o) => o.optionId)
+  const extra = resolved.item.groups
+    .filter((g) => g.kind === 'remove')
+    .flatMap((g) => g.options)
+    .filter((o) => o.removesTag && avoids.includes(o.removesTag) && !o.soldOut && !chosen.includes(o.id))
+  return { ...request, options: [...request.options, ...extra.map((o) => ({ optionId: o.id, qty: 1 }))] }
+}
+
+/** Wished-for things the dish has that no option takes out: the kitchen is told instead. */
+const leaveOut = (line: ResolvedLine, avoids: readonly string[]) =>
+  avoids.filter(
+    (tag) =>
+      [line, ...line.parts].some((p) => p.item.tags.includes(tag)) &&
+      !line.options.some((o) => o.removesTag === tag),
+  )
+
+type Priced = Omit<
+  Insertable<DB['ordering.orderLine']>,
+  'id' | 'companyId' | 'branchId' | 'orderId' | 'position' | 'state' | 'addedBy' | 'options' | 'parts'
+> & {
+  options: ReturnType<typeof json>
+  parts: ReturnType<typeof json>
+  allergens: Allergen[]
+  conflicts: Allergen[]
+  name: string
+  needsIdCheck: boolean
+}
+
+/**
+ * Prices what was asked for from the live menu, applies the guest's wishes and stops on an allergen of the
+ * guest until somebody confirmed it.
+ */
+export async function priceLines(
+  ctx: Ctx,
+  order: OrderRow,
+  inputs: readonly LineInput[],
+  options: { channel?: Channel; confirmedBy?: string } = {},
+): Promise<{ lines: Priced[]; guest: OrderGuest | null }> {
+  const channel = options.channel ?? (order.channel as Channel)
+  const guest = await guestOf(ctx, order)
+  const avoids = guest?.avoids ?? []
+  let requests = inputs.map(requestOf)
+  let resolved = await resolveLines(ctx, { channel, lines: requests })
+  if (avoids.length > 0) {
+    requests = requests.map((r, i) => {
+      const line = resolved[i]
+      return line ? withWishes(r, line, avoids) : r
+    })
+    resolved = await resolveLines(ctx, { channel, lines: requests })
+  }
+  const known = knownAllergies(order, guest?.allergies.map((a) => a.allergen) ?? [])
+  const conflicts = resolved.map((l) => l.allergens.filter((a) => known.includes(a)))
+  const unconfirmed = resolved.flatMap((line, i) =>
+    conflicts[i]?.length && !inputs[i]?.confirmAllergy
+      ? [
+          {
+            index: i,
+            menuItemId: line.item.id,
+            name: line.item.name,
+            nameAr: line.item.nameAr,
+            allergens: conflicts[i],
+          },
+        ]
+      : [],
+  )
+  if (unconfirmed.length > 0) {
+    throw conflict('allergy', 'This contains something the guest is allergic to', { lines: unconfirmed })
+  }
+
+  const lines = resolved.map((line, i): Priced => {
+    const input = inputs[i] as LineInput
+    const dishes = [line, ...line.parts]
+    const ages = dishes.flatMap((d) => d.item.minAge ?? (d.item.containsAlcohol ? 21 : []))
+    const found = conflicts[i] ?? []
+    return {
+      menuItemId: line.item.id,
+      name: line.item.name,
+      nameAr: line.item.nameAr,
+      itemType: line.item.type,
+      prepArea: line.item.prepArea,
+      soldBy: line.item.soldBy,
+      qty: line.qty,
+      unitPriceFils: line.unitPriceFils,
+      options: json(line.options),
+      parts: json(
+        line.parts.map((p) => ({
+          menuItemId: p.item.id,
+          stepId: p.stepId,
+          name: p.item.name,
+          nameAr: p.item.nameAr,
+          prepArea: p.item.prepArea,
+          prepMinutes: p.item.prepMinutes,
+          surchargeFils: p.surchargeFils,
+          options: p.options,
+        })),
+      ),
+      grossFils: line.grossFils,
+      vatCategory: line.item.vatCategory,
+      allergens: line.allergens,
+      containsAlcohol: dishes.some((d) => d.item.containsAlcohol),
+      minAge: ages.length ? Math.max(...ages) : null,
+      prepMinutes: line.item.prepMinutes,
+      seat: input.seat,
+      course: input.course,
+      note: input.note || null,
+      leaveOut: leaveOut(line, avoids),
+      allergyConflicts: found,
+      allergyConfirmedBy: found.length ? (options.confirmedBy ?? ctx.actor.name) : null,
+      conflicts: found,
+      needsIdCheck: ages.length > 0 || dishes.some((d) => d.item.type === 'shisha'),
+    }
+  })
+  return { lines, guest }
+}
+
+type Ordered = { menuItemId: string; qty: number; options: unknown; parts: unknown }
+
+/** What a stored line takes from countdowns. */
+function portionsOf(line: Ordered): PortionLine {
+  const chosen = (list: { optionId: string | null; qty: number }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
+  return {
+    menuItemId: line.menuItemId,
+    qty: line.qty,
+    options: chosen(optionsOf(line as LineRow)),
+    choices: partsOf(line as LineRow).map((p) => ({ menuItemId: p.menuItemId, options: chosen(p.options) })),
+  }
+}
+
+/** Items that were ordered and will not be made give their portions back. */
+export const giveBack = (ctx: Ctx, lines: readonly Ordered[]) => returnPortions(ctx, lines.map(portionsOf))
+
+const columns = ({ conflicts: _conflicts, needsIdCheck: _id, ...line }: Priced) => line
+
+export async function logAllergyConfirmations(
+  ctx: Ctx,
+  order: OrderRow,
+  lines: readonly { name: string; conflicts: readonly string[] }[],
+  by: string,
+): Promise<void> {
+  for (const line of lines.filter((l) => l.conflicts.length > 0)) {
+    await ctx.audit('ordering.allergy_confirmed', {
+      entity: 'order',
+      entityId: order.id,
+      details: { number: order.number, name: line.name, allergens: line.conflicts, by },
+    })
+  }
+}
+
+/** Puts priced lines on an order as unsent, or waiting for staff. Returns their ids. */
+export async function insertLines(
+  ctx: Ctx,
+  order: OrderRow,
+  lines: readonly Priced[],
+  state: 'draft' | 'pending' | ((index: number) => 'draft' | 'pending'),
+  addedBy = ctx.actor.name,
+  /** Who the log names. The log cannot be erased, so a guest is not named in it. */
+  loggedBy = addedBy,
+): Promise<string[]> {
+  const { count } = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('orderId', '=', order.id)
+    .executeTakeFirstOrThrow()
+  const rows = lines.map((line, i) => ({
+    ...columns(line),
+    id: ctx.newId(),
+    companyId: ctx.companyId,
+    branchId: ctx.branch,
+    orderId: order.id,
+    position: Number(count) + i + 1,
+    state: typeof state === 'function' ? state(i) : state,
+    addedBy,
+  }))
+  await ctx.tx.insertInto('ordering.orderLine').values(rows).execute()
+  // Together, so that countdown rows are always locked in the same order.
+  await takePortions(
+    ctx,
+    (
+      await linesById(
+        ctx,
+        rows.map((r) => r.id),
+      )
+    ).map(portionsOf),
+  )
+  await ensureRestCheck(ctx, order.id)
+  await logAllergyConfirmations(ctx, order, lines, loggedBy)
+  return rows.map((r) => r.id)
+}
+
+export async function linesById(ctx: Ctx, ids: readonly string[]): Promise<LineRow[]> {
+  if (ids.length === 0) return []
+  return ctx.tx
+    .selectFrom('ordering.orderLine')
+    .selectAll()
+    .where('id', 'in', [...ids])
+    .orderBy('position')
+    .execute()
+}
+
+/** Finds a line and locks its order. */
+export async function lockLine(ctx: Ctx, lineId: string): Promise<{ order: OrderRow; line: LineRow }> {
+  const found = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select('orderId')
+    .where('id', '=', lineId)
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  if (!found) throw notFound('Item')
+  const order = await lockOpenOrder(ctx, found.orderId)
+  const [line] = await linesById(ctx, [lineId])
+  if (!line) throw notFound('Item')
+  return { order, line }
+}
+
+const unsent = (line: LineRow) => {
+  if (line.state !== 'draft' && line.state !== 'pending') {
+    throw conflict('already_sent', 'This was already sent. Cancel it instead')
+  }
+}
+
+/** Corrects an item before the kitchen has it. No reason needed: nothing was made. */
+export async function changeLine(ctx: Ctx, lineId: string, input: OrderLineRequest): Promise<string> {
+  const { order, line } = await lockLine(ctx, lineId)
+  unsent(line)
+  const state = await loadState(ctx, order)
+  assertUnpaid(state, [lineId])
+  const parsed = OrderLineInput.parse(input)
+  // Given back first, so that changing the last portion does not find it sold out.
+  await giveBack(ctx, [line])
+  const { lines } = await priceLines(ctx, order, [parsed])
+  const [priced] = lines
+  if (!priced) throw invalid('not_sold_here', 'This item is not sold here')
+  await resetSplit(ctx, state)
+  await ctx.tx.updateTable('ordering.orderLine').set(columns(priced)).where('id', '=', lineId).execute()
+  await takePortions(ctx, (await linesById(ctx, [lineId])).map(portionsOf))
+  await logAllergyConfirmations(ctx, order, lines, ctx.actor.name)
+  await markChanged(ctx, order)
+  await touched(ctx, order.id)
+  return order.id
+}
+
+export async function removeLine(ctx: Ctx, lineId: string): Promise<string> {
+  const { order, line } = await lockLine(ctx, lineId)
+  unsent(line)
+  const state = await loadState(ctx, order)
+  assertUnpaid(state, [lineId])
+  await resetSplit(ctx, state)
+  await ctx.tx.updateTable('ordering.orderLine').set({ state: 'removed' }).where('id', '=', lineId).execute()
+  await giveBack(ctx, [line])
+  await markChanged(ctx, order)
+  await touched(ctx, order.id)
+  return order.id
+}
+
+/** Splits `qty` off a sent line, so that part of it can be cancelled on its own. Returns the new line. */
+async function splitOff(ctx: Ctx, line: LineRow, qty: number): Promise<LineRow> {
+  const [kept = 0, taken = 0] = allocate(line.grossFils, [line.qty - qty, qty])
+  const id = ctx.newId()
+  await ctx.tx
+    .updateTable('ordering.orderLine')
+    .set({ qty: line.qty - qty, grossFils: kept })
+    .where('id', '=', line.id)
+    .execute()
+  const {
+    createdAt: _created,
+    updatedAt: _updated,
+    rowVersion: _version,
+    rowNode: _node,
+    options,
+    parts,
+    ...same
+  } = line
+  await ctx.tx
+    .insertInto('ordering.orderLine')
+    .values({ ...same, id, qty, grossFils: taken, options: json(options), parts: json(parts) })
+    .execute()
+  const onTickets = await ctx.tx
+    .selectFrom('ordering.ticketLine')
+    .selectAll()
+    .where('lineId', '=', line.id)
+    .execute()
+  if (onTickets.length > 0) {
+    await ctx.tx
+      .insertInto('ordering.ticketLine')
+      .values(
+        onTickets.map(({ createdAt: _c, updatedAt: _u, rowVersion: _v, rowNode: _n, options, ...t }) => ({
+          ...t,
+          id: ctx.newId(),
+          lineId: id,
+          options: json(options),
+        })),
+      )
+      .execute()
+  }
+  const [copy] = await linesById(ctx, [id])
+  if (!copy) throw notFound('Item')
+  return copy
+}
+
+/** Marks sent lines cancelled, tells the kitchen and stock. The order must already be locked. */
+export async function voidSent(
+  ctx: Ctx,
+  order: OrderRow,
+  lines: readonly LineRow[],
+  input: { reason: string; made: boolean },
+): Promise<void> {
+  if (lines.length === 0) return
+  const state = await loadState(ctx, order)
+  const rules = discountRules(state.discounts)
+  const now = ctx.now.toISOString()
+  const ids = lines.map((l) => l.id)
+  await ctx.tx
+    .updateTable('ordering.orderLine')
+    .set({
+      state: 'cancelled',
+      cancelledAt: now,
+      cancelledBy: ctx.actor.name,
+      cancelReason: input.reason,
+      made: input.made,
+    })
+    .where('id', 'in', ids)
+    .execute()
+  const tickets = await ctx.tx
+    .updateTable('ordering.ticketLine')
+    .set({ cancelledAt: now })
+    .where('lineId', 'in', ids)
+    .returning('ticketId')
+    .execute()
+  // The kitchen never started a held ticket, so nothing is left to show them.
+  for (const ticketId of new Set(tickets.map((t) => t.ticketId))) {
+    await ctx.tx
+      .updateTable('ordering.ticket')
+      .set({ state: 'served', servedAt: now })
+      .where('id', '=', ticketId)
+      .where('state', 'in', ['held', 'ready'])
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('ordering.ticketLine as l')
+              .select('l.id')
+              .where('l.ticketId', '=', ticketId)
+              .where('l.cancelledAt', 'is', null),
+          ),
+        ),
+      )
+      .execute()
+  }
+  if (!input.made) await giveBack(ctx, lines)
+  const tables = await tableIdsOf(ctx, order.id)
+  const changed = await markChanged(ctx, order)
+  for (const line of lines) {
+    const value =
+      line.grossFils -
+      lineDiscount(
+        line.grossFils,
+        rules.find((r) => r.lineId === line.id),
+      )
+    for (const [i, item] of soldItems(line).entries()) {
+      await ctx.emit('ordering.line_voided', {
+        ...about(order, tables),
+        line: item,
+        made: input.made,
+        reason: input.reason,
+        valueFils: i === 0 ? value : 0,
+      })
+    }
+    await ctx.audit('ordering.line_cancelled', {
+      entity: 'order',
+      entityId: order.id,
+      details: {
+        number: order.number,
+        name: line.name,
+        qty: line.qty,
+        valueFils: value,
+        reason: input.reason,
+        made: input.made,
+        ...changed,
+      },
+    })
+  }
+}
+
+export async function cancelLine(
+  ctx: Ctx,
+  lineId: string,
+  input: { reason: string; made: boolean; qty?: number | undefined },
+): Promise<string> {
+  const { order, line } = await lockLine(ctx, lineId)
+  if (line.state !== 'sent') throw conflict('not_sent', 'Only a sent item can be cancelled')
+  await ctx.allow('ordering.void_sent')
+  const state = await loadState(ctx, order)
+  assertUnpaid(state, [lineId])
+  if (input.qty !== undefined && input.qty > line.qty) {
+    throw invalid('too_many', 'There are not that many to cancel')
+  }
+  if (input.qty !== undefined && input.qty < line.qty && (line.soldBy !== 'portion' || input.qty % 1_000)) {
+    throw invalid('whole_portions_only', 'Cancel whole portions')
+  }
+  await resetSplit(ctx, state)
+  const target = input.qty !== undefined && input.qty < line.qty ? await splitOff(ctx, line, input.qty) : line
+  await voidSent(ctx, order, [target], input)
+  await touched(ctx, order.id)
+  return order.id
+}
+
+/** Orders the last round again at today's prices, unsent, so the waiter can check it first. */
+export async function repeatRound(ctx: Ctx, order: OrderRow): Promise<void> {
+  const last = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .select((eb) => eb.fn.max('sentAt').as('at'))
+    .where('orderId', '=', order.id)
+    .where('state', '=', 'sent')
+    .executeTakeFirstOrThrow()
+  if (!last.at) throw conflict('nothing_to_repeat', 'Nothing has been sent yet')
+  const round = await ctx.tx
+    .selectFrom('ordering.orderLine')
+    .selectAll()
+    .where('orderId', '=', order.id)
+    .where('state', '=', 'sent')
+    .where('sentAt', '=', last.at)
+    .orderBy('position')
+    .execute()
+  const chosen = (list: { optionId: string | null; qty: number }[]) =>
+    list.flatMap((o) => (o.optionId ? [{ optionId: o.optionId, qty: o.qty }] : []))
+  const inputs = round.map((line) =>
+    OrderLineInput.parse({
+      menuItemId: line.menuItemId,
+      qty: line.qty,
+      options: chosen(optionsOf(line)),
+      choices: partsOf(line).map((p) => ({
+        stepId: p.stepId,
+        menuItemId: p.menuItemId,
+        options: chosen(p.options),
+      })),
+      openPriceFils: line.soldBy === 'open' ? line.unitPriceFils : undefined,
+      seat: line.seat,
+      course: line.course,
+      note: line.note,
+      // It was confirmed for the same guest a moment ago.
+      confirmAllergy: line.allergyConfirmedBy !== null,
+    }),
+  )
+  const { lines } = await priceLines(ctx, order, inputs)
+  await insertLines(ctx, order, lines, 'draft')
+}

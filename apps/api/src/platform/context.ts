@@ -44,8 +44,8 @@ export class Ctx {
   readonly actor: Actor
   readonly now: Date
   readonly services: Services
-  /** The manager whose PIN allowed this, if one was needed. */
-  readonly approvedBy: string | null
+  #approvedBy: string | null
+  readonly #redeem: ((permission: Permission) => Promise<string | null>) | null
 
   constructor(init: {
     tx: Tx
@@ -55,6 +55,8 @@ export class Ctx {
     now: Date
     services: Services
     approvedBy?: string | null
+    /** Uses up a manager's approval sent with the request. Only on endpoints that allow approval. */
+    redeem?: ((permission: Permission) => Promise<string | null>) | null
   }) {
     this.tx = init.tx
     this.companyId = init.companyId
@@ -62,7 +64,24 @@ export class Ctx {
     this.actor = init.actor
     this.now = init.now
     this.services = init.services
-    this.approvedBy = init.approvedBy ?? null
+    this.#approvedBy = init.approvedBy ?? null
+    this.#redeem = init.redeem ?? null
+  }
+
+  /** The manager whose PIN allowed this, if one was needed. */
+  get approvedBy(): string | null {
+    return this.#approvedBy
+  }
+
+  /**
+   * For permissions that depend on what is being done, such as the size of a discount: passes when the person
+   * holds it, or when a manager who does has approved with their PIN. Refuses otherwise.
+   */
+  async allow(permission: Permission): Promise<void> {
+    if (this.can(permission)) return
+    const approver = await this.#redeem?.(permission)
+    if (!approver) throw forbidden(permission)
+    this.#approvedBy = approver
   }
 
   /** The branch being worked in. Only endpoints with scope 'branch' have one. */

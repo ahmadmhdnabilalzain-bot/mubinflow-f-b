@@ -1,0 +1,21 @@
+import { OrderingSettings } from '@mubinflow/contracts'
+import type { Ctx } from '../../../platform/context.ts'
+
+const DEFAULTS: OrderingSettings = {
+  staffDiscountBp: 1_000,
+  managerDiscountBp: 10_000,
+  lateAfterMinutes: 15,
+  tableMinutes: 0,
+  acceptGuestOrders: false,
+  releaseLeadMinutes: 20,
+}
+const KEY = 'ordering.settings'
+
+export const readSettings = (ctx: Ctx) => ctx.setting(KEY, OrderingSettings, DEFAULTS)
+
+export async function saveSettings(ctx: Ctx, input: OrderingSettings): Promise<OrderingSettings> {
+  await ctx.saveSetting(KEY, input)
+  await ctx.audit('ordering.settings_saved', { details: { ...input } })
+  await ctx.live('ordering')
+  return input
+}

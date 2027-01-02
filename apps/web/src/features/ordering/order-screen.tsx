@@ -1,0 +1,511 @@
+import {
+  type Allergen,
+  type Order,
+  type OrderLine,
+  orderingApi,
+  type SellableItem,
+  type SellableMenu,
+} from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { Ellipsis, ReceiptText, Send, TriangleAlert } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { useFoodWords } from '@/entities/order'
+import { useAction } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
+import { Button, Dialog, useErrorText, useToast } from '@/shared/ui'
+import {
+  type BasketLine,
+  conflictsOf,
+  estimate,
+  needsChoice,
+  newLine,
+  toRequest,
+  useBasket,
+} from './basket.ts'
+import { BillDialog } from './bill-dialog.tsx'
+import { Chip } from './choice-chip.tsx'
+import { ItemSheet } from './item-sheet.tsx'
+import { MenuPane } from './menu-pane.tsx'
+import { LineDialog, MoreDialog } from './order-dialogs.tsx'
+import { PosHeader } from './pos-header.tsx'
+import { TicketPane } from './ticket-pane.tsx'
+
+type Sheet = BasketLine & { isNew: boolean }
+
+const defaultsOf = (item: SellableItem) =>
+  item.groups.flatMap((g) =>
+    g.options
+      .filter((o) => o.isDefault && !o.soldOut)
+      .slice(0, g.max)
+      .map((o) => ({ optionId: o.id, qty: 1 })),
+  )
+
+export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu }) {
+  const t = useT('ordering')
+  const localName = useLocalName()
+  const format = useFormat()
+  const words = useFoodWords()
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const navigate = useNavigate()
+  const basket = useBasket(order.id)
+  const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
+
+  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [warning, setWarning] = useState<{
+    item: SellableItem
+    found: Allergen[]
+    confirm: () => void
+  } | null>(null)
+  const [confirmSend, setConfirmSend] = useState<string | null>(null)
+  const [last, setLast] = useState<string | null>(null)
+  const [seat, setSeat] = useState<number | null>(null)
+  const [course, setCourse] = useState(0)
+  const [hold, setHold] = useState<number[]>([])
+  const [rush, setRush] = useState(false)
+  const [showTicket, setShowTicket] = useState(false)
+  const [more, setMore] = useState(false)
+  const [billing, setBilling] = useState(false)
+  const [line, setLine] = useState<OrderLine | null>(null)
+
+  const allergies = useMemo(
+    () => [...new Set([...order.allergies, ...(order.guest?.allergies.map((a) => a.allergen) ?? [])])],
+    [order],
+  )
+  const seats = Math.max(order.covers ?? 4, 4)
+  const open = order.status === 'open'
+
+  const put = (next: BasketLine) => setLast(basket.add(next))
+  /** Adds at once, unless the guest is allergic to something in it. */
+  const addChecked = (item: SellableItem, next: BasketLine) => {
+    const found = conflictsOf(next, items, allergies)
+    if (found.length && !next.confirmAllergy) {
+      setWarning({ item, found, confirm: () => put({ ...next, confirmAllergy: true }) })
+    } else put(next)
+  }
+  const pick = (item: SellableItem) => {
+    const fresh = newLine({ menuItemId: item.id, options: defaultsOf(item), seat, course })
+    if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
+    else addChecked(item, fresh)
+  }
+
+  // One tap changes one of the items just added, such as oat milk for one of two lattes.
+  const lastLine = basket.lines.find((l) => l.key === last)
+  const lastItem = lastLine && items.get(lastLine.menuItemId)
+  const quick = (lastItem?.soldBy === 'portion' && !lastItem.comboSteps.length ? lastItem.groups : [])
+    .flatMap((g) =>
+      g.options.filter((o) => !o.isDefault && !o.soldOut).map((option) => ({ group: g, option })),
+    )
+    .slice(0, 8)
+  const applyQuick = ({ group, option }: (typeof quick)[number]) => {
+    if (!lastLine || !lastItem) return
+    const inGroup = new Set(group.options.map((o) => o.id))
+    const has = lastLine.options.some((o) => o.optionId === option.id)
+    const others = lastLine.options.filter((o) =>
+      group.max === 1 ? !inGroup.has(o.optionId) : o.optionId !== option.id,
+    )
+    const options = has
+      ? others
+      : group.max > 1 && others.filter((o) => inGroup.has(o.optionId)).length >= group.max
+        ? lastLine.options
+        : [...others, { optionId: option.id, qty: 1 }]
+    const changed = { ...lastLine, options }
+    const found = conflictsOf(changed, items, allergies)
+    const next = { ...changed, confirmAllergy: found.length > 0 }
+    const apply = () => {
+      if (lastLine.qty > 1_000) {
+        const one = { ...next, key: newId(), qty: 1_000 }
+        basket.setLines((all) => [
+          ...all.map((l) => (l.key === lastLine.key ? { ...l, qty: l.qty - 1_000 } : l)),
+          one,
+        ])
+        setLast(one.key)
+      } else basket.replace(lastLine.key, next)
+    }
+    // A change that brings in an allergen is confirmed like a new item.
+    const before = conflictsOf(lastLine, items, allergies)
+    if (found.some((a) => !before.includes(a))) setWarning({ item: lastItem, found, confirm: apply })
+    else apply()
+  }
+
+  const sent = () => {
+    basket.clear()
+    setLast(null)
+    setHold([])
+    setRush(false)
+    toast('done', t('ticket.sent'))
+    if (order.tableIds.length > 0) navigate('/pos')
+  }
+  const refreshes = [orderingApi.order, orderingApi.board]
+  const add = useAction(orderingApi.addLines, { refreshes, onDone: sent })
+  const send = useAction(orderingApi.send, { refreshes, onDone: sent })
+  // The same basket sent twice, after a lost connection, is taken once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key for each new content
+  const requestKey = useMemo(() => newId(), [basket.lines, hold, rush])
+
+  const drafts = order.lines.filter((l) => l.state === 'draft')
+  const waiting = basket.lines.length + drafts.length
+  const failed = (error: unknown, lines: BasketLine[]) => {
+    const e = error as { code?: string; details?: { lines?: { name: string; allergens: Allergen[] }[] } }
+    if (e.code === 'allergy' && e.details?.lines) {
+      setConfirmSend(e.details.lines.map((l) => `${l.name}: ${words.allergens(l.allergens)}`).join(' · '))
+    } else {
+      toast('error', errorText(error))
+      if (lines.length === 0) setConfirmSend(null)
+    }
+  }
+  const submit = (confirmed: boolean) => {
+    setConfirmSend(null)
+    const lines = confirmed ? basket.lines.map((l) => ({ ...l, confirmAllergy: true })) : basket.lines
+    const onError = (e: unknown) => failed(e, lines)
+    if (lines.length) {
+      add.mutate(
+        {
+          params: { id: order.id },
+          body: { lines: lines.map(toRequest), send: true, holdCourses: hold, rush },
+          ...(confirmed ? {} : { requestKey }),
+        },
+        { onError },
+      )
+    } else {
+      send.mutate(
+        { params: { id: order.id }, body: { holdCourses: hold, rush, confirmAllergy: confirmed } },
+        { onError },
+      )
+    }
+  }
+
+  const answer = useAction(orderingApi.acceptGuestLines, { refreshes })
+  const fire = useAction(orderingApi.fire, {
+    refreshes,
+    onDone: () => toast('done', t('ticket.fired')),
+  })
+  const serve = useAction(orderingApi.serve, { refreshes })
+
+  const counts = new Map<string, number>()
+  for (const l of basket.lines)
+    counts.set(l.menuItemId, (counts.get(l.menuItemId) ?? 0) + Math.round(l.qty / 1000) || 1)
+  const total = order.totals.totalFils + basket.lines.reduce((s, l) => s + estimate(l, items), 0)
+  const pending = order.lines.filter((l) => l.state === 'pending').length
+  const held = [...new Set(order.lines.filter((l) => l.kitchen === 'held').map((l) => l.course))]
+  const holdable = [
+    ...new Set([...basket.lines, ...drafts].map((l) => l.course).filter((c) => c >= 2)),
+  ].sort()
+  const title = order.tableNames.length
+    ? `${order.tableNames.join(' + ')} · #${order.number}`
+    : `#${order.number} · ${order.customerName ?? t(`channel.${order.channel}`)}`
+
+  const ticket = (
+    <TicketPane
+      order={order}
+      basket={basket.lines}
+      items={items}
+      allergies={allergies}
+      onEdit={(l) => setSheet({ ...l, isNew: false })}
+      onStep={(l, by) => {
+        if (l.qty + by * 1000 <= 0) basket.remove(l.key)
+        else basket.replace(l.key, { ...l, qty: l.qty + by * 1000 })
+      }}
+      onLine={setLine}
+    />
+  )
+  const sheetItem = sheet && items.get(sheet.menuItemId)
+  const select = 'min-h-14 min-w-0 flex-1 rounded-control border border-line bg-surface px-3'
+
+  return (
+    <div className="flex h-full flex-col">
+      <PosHeader title={title} compact>
+        <Button
+          size="lg"
+          variant="secondary"
+          aria-label={t('bill.title')}
+          onClick={() => setBilling(true)}
+          icon={<ReceiptText className="size-5" aria-hidden />}
+        >
+          <span className="hidden sm:inline">{t('bill.title')}</span>
+        </Button>
+        <Button
+          size="lg"
+          variant="secondary"
+          aria-label={t('more.title')}
+          onClick={() => setMore(true)}
+          icon={<Ellipsis className="size-5" aria-hidden />}
+        >
+          <span className="hidden sm:inline">{t('more.title')}</span>
+        </Button>
+      </PosHeader>
+
+      {allergies.length > 0 && (
+        <p className="flex items-center gap-2 bg-danger-soft px-4 py-2 font-semibold text-danger">
+          <TriangleAlert className="size-5 shrink-0" aria-hidden />
+          {t('allergy.table', { allergens: words.allergens(allergies) })}
+        </p>
+      )}
+      {order.guest && (
+        <p className="border-b border-line px-4 py-1 text-sm">
+          {order.guest.name}
+          {order.guest.vip && ` · ${t('guest.vip')}`}
+          {order.guest.note && ` · ${order.guest.note}`}
+        </p>
+      )}
+      {order.note && (
+        <p className="border-b border-line bg-warn-soft px-4 py-1 whitespace-pre-line">{order.note}</p>
+      )}
+      {pending > 0 && (
+        <div className="flex flex-wrap items-center gap-2 bg-warn-soft px-4 py-2">
+          <p className="me-auto font-semibold">{t('guest.waiting', { count: pending })}</p>
+          <Button
+            size="lg"
+            onClick={() =>
+              answer.mutate(
+                { params: { id: order.id }, body: { accept: true } },
+                { onError: (e) => toast('error', errorText(e)) },
+              )
+            }
+          >
+            {t('guest.accept')}
+          </Button>
+          <Button
+            size="lg"
+            variant="secondary"
+            onClick={() =>
+              answer.mutate(
+                { params: { id: order.id }, body: { accept: false } },
+                { onError: (e) => toast('error', errorText(e)) },
+              )
+            }
+          >
+            {t('guest.refuse')}
+          </Button>
+        </div>
+      )}
+      {order.changedAfterBill && <p className="bg-warn-soft px-4 py-1 text-sm">{t('bill.changed')}</p>}
+      {!open && <p className="bg-sunken px-4 py-2 font-medium">{t(`status.${order.status}`)}</p>}
+
+      <div className="flex min-h-0 flex-1">
+        <div className={cx('min-w-0 flex-1 flex-col', showTicket ? 'hidden md:flex' : 'flex')}>
+          {open && (
+            <>
+              <div className="flex gap-2 px-2 pt-2">
+                <select
+                  aria-label={t('seat.label')}
+                  className={select}
+                  value={seat ?? ''}
+                  onChange={(e) => setSeat(e.target.value ? Number(e.target.value) : null)}
+                >
+                  <option value="">{t('seat.none')}</option>
+                  {Array.from({ length: seats }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {t('seat.number', { seat: n })}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t('course.label')}
+                  className={select}
+                  value={course}
+                  onChange={(e) => setCourse(Number(e.target.value))}
+                >
+                  {[0, 1, 2, 3].map((c) => (
+                    <option key={c} value={c}>
+                      {t(`course.${c}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-h-0 flex-1">
+                <MenuPane menu={menu} items={items} counts={counts} onPick={pick} />
+              </div>
+            </>
+          )}
+          {quick.length > 0 && lastItem && (
+            <fieldset className="flex min-w-0 gap-2 overflow-x-auto border-t border-line bg-surface p-2">
+              <legend className="sr-only">{t('ticket.change_last', { name: localName(lastItem) })}</legend>
+              <span className="self-center whitespace-nowrap px-1 text-sm text-ink-soft" aria-hidden>
+                {localName(lastItem)}
+              </span>
+              {quick.map((q) => (
+                <Chip
+                  key={q.option.id}
+                  on={Boolean(lastLine?.options.some((o) => o.optionId === q.option.id))}
+                  onClick={() => applyQuick(q)}
+                >
+                  <span className="whitespace-nowrap">{localName(q.option)}</span>
+                </Chip>
+              ))}
+            </fieldset>
+          )}
+        </div>
+        <aside
+          aria-label={t('ticket.title')}
+          className={cx(
+            'min-h-0 overflow-y-auto border-line bg-surface md:block md:w-[22rem] md:border-s lg:w-[26rem]',
+            showTicket ? 'block flex-1' : 'hidden',
+          )}
+        >
+          {ticket}
+        </aside>
+      </div>
+
+      <footer className="grid gap-2 border-t border-line bg-surface p-2">
+        {open &&
+          (held.length > 0 || holdable.length > 0 || order.lines.some((l) => l.kitchen === 'ready')) && (
+            <div className="flex flex-wrap gap-2">
+              {order.lines.some((l) => l.kitchen === 'ready') && (
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => serve.mutate({ params: { id: order.id } })}
+                >
+                  {t('ticket.served')}
+                </Button>
+              )}
+              {held.map((c) => (
+                <Button
+                  key={c}
+                  size="lg"
+                  variant="secondary"
+                  onClick={() =>
+                    fire.mutate(
+                      { params: { id: order.id }, body: { course: c } },
+                      { onError: (e) => toast('error', errorText(e)) },
+                    )
+                  }
+                >
+                  {t('ticket.fire', { course: t(`course.${c}`) })}
+                </Button>
+              ))}
+              {holdable.map((c) => (
+                <Chip
+                  key={`hold-${c}`}
+                  on={hold.includes(c)}
+                  onClick={() => setHold(hold.includes(c) ? hold.filter((x) => x !== c) : [...hold, c])}
+                >
+                  {t('ticket.hold', { course: t(`course.${c}`) })}
+                </Chip>
+              ))}
+            </div>
+          )}
+        <div className="flex items-center gap-2">
+          <Button
+            size="lg"
+            variant="secondary"
+            className="md:hidden"
+            aria-pressed={showTicket}
+            onClick={() => setShowTicket(!showTicket)}
+          >
+            {showTicket
+              ? t('ticket.menu')
+              : t('ticket.show', {
+                  count: basket.lines.length + order.lines.filter((l) => l.state !== 'removed').length,
+                })}
+          </Button>
+          <p className="me-auto px-2">
+            <span className="block text-sm text-ink-soft">{t('ticket.total')}</span>
+            <span className="text-lg font-semibold num">{format.money(total)}</span>
+          </p>
+          {open && (
+            <>
+              {waiting > 0 && (
+                <Chip on={rush} tone="danger" onClick={() => setRush(!rush)}>
+                  {t('ticket.rush')}
+                </Chip>
+              )}
+              <Button
+                size="lg"
+                className="min-w-32"
+                disabled={waiting === 0}
+                busy={add.isPending || send.isPending}
+                onClick={() => submit(false)}
+                icon={<Send className="size-5 rtl:-scale-x-100" aria-hidden />}
+              >
+                {t('ticket.send')}
+              </Button>
+            </>
+          )}
+        </div>
+      </footer>
+
+      {sheet && sheetItem && (
+        <ItemSheet
+          item={sheetItem}
+          items={items}
+          line={sheet}
+          allergies={allergies}
+          seats={seats}
+          onClose={() => setSheet(null)}
+          onSave={(next) => {
+            if (sheet.isNew) put(next)
+            else basket.replace(sheet.key, next)
+            setSheet(null)
+          }}
+          onRemove={
+            sheet.isNew
+              ? undefined
+              : () => {
+                  basket.remove(sheet.key)
+                  setSheet(null)
+                }
+          }
+        />
+      )}
+      {warning && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setWarning(null)}
+          title={t('allergy.title')}
+          footer={
+            <>
+              <Button size="lg" variant="secondary" onClick={() => setWarning(null)}>
+                {t('allergy.leave')}
+              </Button>
+              <Button
+                size="lg"
+                variant="danger"
+                onClick={() => {
+                  warning.confirm()
+                  setWarning(null)
+                }}
+              >
+                {t('sheet.add_anyway')}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-lg font-semibold text-danger">
+            {localName(warning.item)}: {t('allergy.contains', { allergens: words.allergens(warning.found) })}
+          </p>
+        </Dialog>
+      )}
+      {confirmSend && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setConfirmSend(null)}
+          title={t('allergy.title')}
+          footer={
+            <>
+              <Button size="lg" variant="secondary" onClick={() => setConfirmSend(null)}>
+                {t('common:cancel')}
+              </Button>
+              <Button size="lg" variant="danger" onClick={() => submit(true)}>
+                {t('allergy.send_anyway')}
+              </Button>
+            </>
+          }
+        >
+          <p className="text-lg font-semibold text-danger">{confirmSend}</p>
+        </Dialog>
+      )}
+      {line && <LineDialog order={order} line={line} onClose={() => setLine(null)} />}
+      {more && (
+        <MoreDialog order={order} basketEmpty={basket.lines.length === 0} onClose={() => setMore(false)} />
+      )}
+      {billing && <BillDialog order={order} unsent={basket.lines.length} onClose={() => setBilling(false)} />}
+    </div>
+  )
+}

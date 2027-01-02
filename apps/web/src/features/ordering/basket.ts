@@ -1,0 +1,137 @@
+import type { Allergen, OrderLineRequest, SellableItem } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { allergensOf } from '@/entities/order'
+
+/** What has been tapped but not sent. It stays on this device, so adding is instant and mistakes vanish. */
+export interface BasketLine {
+  key: string
+  menuItemId: string
+  qty: number
+  options: { optionId: string; qty: number }[]
+  choices?: { stepId: string; menuItemId: string; options: { optionId: string; qty: number }[] }[] | undefined
+  openPriceFils?: number | undefined
+  seat: number | null
+  course: number
+  note: string
+  confirmAllergy: boolean
+}
+
+export const toRequest = ({ key: _key, ...line }: BasketLine): OrderLineRequest => ({
+  ...line,
+  course: line.course,
+  note: line.note || null,
+})
+
+export const newLine = (line: Partial<BasketLine> & Pick<BasketLine, 'menuItemId'>): BasketLine => ({
+  key: newId(),
+  qty: 1_000,
+  options: [],
+  seat: null,
+  course: 0,
+  note: '',
+  confirmAllergy: false,
+  ...line,
+})
+
+/** Lines that are the same but for their quantity are shown, and counted, as one. */
+const samePlain = (a: BasketLine, b: BasketLine) =>
+  a.menuItemId === b.menuItemId &&
+  a.seat === b.seat &&
+  a.course === b.course &&
+  !a.note &&
+  !b.note &&
+  !a.choices &&
+  !b.choices &&
+  a.openPriceFils === b.openPriceFils &&
+  optionKey(a) === optionKey(b)
+
+const optionKey = (line: BasketLine) =>
+  line.options
+    .map((o) => `${o.optionId}:${o.qty}`)
+    .sort()
+    .join()
+
+const read = (key: string): BasketLine[] => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? '[]') as BasketLine[]
+  } catch {
+    return []
+  }
+}
+
+export function useBasket(orderId: string) {
+  const storage = `mf.basket.${orderId}`
+  const [lines, setState] = useState(() => read(storage))
+  // Read and written at once, so that two quick taps both see the first one.
+  const current = useRef(lines)
+  const setLines = useCallback((change: (all: BasketLine[]) => BasketLine[]) => {
+    current.current = change(current.current)
+    setState(current.current)
+  }, [])
+  useEffect(() => {
+    if (lines.length) localStorage.setItem(storage, JSON.stringify(lines))
+    else localStorage.removeItem(storage)
+  }, [storage, lines])
+
+  /** Returns the key of the line that now holds it. */
+  const add = useCallback(
+    (line: BasketLine): string => {
+      const same = line.choices ? undefined : current.current.find((l) => samePlain(l, line))
+      setLines((all) =>
+        same ? all.map((l) => (l.key === same.key ? { ...l, qty: l.qty + line.qty } : l)) : [...all, line],
+      )
+      return same?.key ?? line.key
+    },
+    [setLines],
+  )
+  const replace = useCallback(
+    (key: string, next: BasketLine) => setLines((all) => all.map((l) => (l.key === key ? next : l))),
+    [setLines],
+  )
+  const remove = useCallback((key: string) => setLines((all) => all.filter((l) => l.key !== key)), [setLines])
+  const clear = useCallback(() => setLines(() => []), [setLines])
+  return { lines, setLines, add, replace, remove, clear }
+}
+
+/** An estimate for the screen. The server prices the lines when they are sent. */
+export function estimate(line: BasketLine, items: ReadonlyMap<string, SellableItem>): number {
+  const priceOf = (menuItemId: string, chosen: readonly { optionId: string; qty: number }[]) => {
+    const options = items.get(menuItemId)?.groups.flatMap((g) => g.options) ?? []
+    return chosen.reduce((s, c) => s + (options.find((o) => o.id === c.optionId)?.priceFils ?? 0) * c.qty, 0)
+  }
+  const item = items.get(line.menuItemId)
+  if (!item) return 0
+  const extras =
+    priceOf(line.menuItemId, line.options) +
+    (line.choices ?? []).reduce((s, c) => {
+      const step = item.comboSteps.find((x) => x.id === c.stepId)
+      const surcharge = step?.choices.find((x) => x.itemId === c.menuItemId)?.surchargeFils ?? 0
+      return s + surcharge + priceOf(c.menuItemId, c.options)
+    }, 0)
+  const unit = item.soldBy === 'open' ? (line.openPriceFils ?? 0) : item.priceFils
+  return item.soldBy === 'weight'
+    ? Math.round((unit * line.qty) / 1_000_000) + extras
+    : Math.round(((unit + extras) * line.qty) / 1_000)
+}
+
+/** Which of the allergies at this table a line would bring. */
+export function conflictsOf(
+  line: BasketLine,
+  items: ReadonlyMap<string, SellableItem>,
+  allergies: readonly Allergen[],
+): Allergen[] {
+  const dishes = [{ menuItemId: line.menuItemId, options: line.options }, ...(line.choices ?? [])].flatMap(
+    (d) => {
+      const item = items.get(d.menuItemId)
+      return item ? allergensOf(item, d.options) : []
+    },
+  )
+  return [...new Set(dishes.filter((a) => allergies.includes(a)))]
+}
+
+/** Whether a tap can add the item straight away, or something has to be chosen first. */
+export const needsChoice = (item: SellableItem) =>
+  item.soldBy !== 'portion' ||
+  item.comboSteps.length > 0 ||
+  item.groups.some((g) => g.min > g.options.filter((o) => o.isDefault && !o.soldOut).length)

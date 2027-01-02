@@ -1,2 +1,813 @@
+import { z } from 'zod'
+import { OrderGuest } from '../guests/index.ts'
+import { endpoint } from '../shared/endpoint.ts'
+import {
+  Channel,
+  Id,
+  IdParams,
+  IsoDate,
+  IsoDateTime,
+  Name,
+  Ok,
+  OptionalText,
+  Page,
+  paged,
+} from '../shared/fields.ts'
+import { Allergen, ItemType, PrepArea } from '../shared/food.ts'
+import { Buyer, InvoiceLine, InvoiceTotals, PaymentMethod } from '../tax/index.ts'
+
 /** Public contract of the ordering module: endpoints, schemas and types. */
-export {}
+
+/** 0 goes out as soon as it is sent; 1 starters, 2 mains, 3 desserts can be held and fired. */
+export const Course = z.int().min(0).max(3)
+export const Seat = z.int().min(1).max(99).nullable()
+
+export const ChosenOptionInput = z.object({ optionId: Id, qty: z.int().min(1).max(50).default(1) })
+
+/** What a screen or phone may ask for. Prices are never accepted, except for open-price items. */
+export const OrderLineInput = z.object({
+  menuItemId: Id,
+  /** Thousandths: 1000 is one portion. Grams x 1000 when sold by weight. */
+  qty: z.int().min(1).max(100_000_000),
+  options: z.array(ChosenOptionInput).max(40).default([]),
+  choices: z
+    .array(z.object({ stepId: Id, menuItemId: Id, options: z.array(ChosenOptionInput).max(40).default([]) }))
+    .max(40)
+    .optional(),
+  openPriceFils: z.int().min(0).max(100_000_000).optional(),
+  seat: Seat.default(null),
+  course: Course.default(0),
+  note: OptionalText,
+  /** A person checked the allergy warning with the guest. */
+  confirmAllergy: z.boolean().default(false),
+})
+export type OrderLineInput = z.infer<typeof OrderLineInput>
+export type OrderLineRequest = z.input<typeof OrderLineInput>
+
+const SendOptions = z.object({
+  /** Courses to keep back until somebody fires them. */
+  holdCourses: z.array(Course).max(4).default([]),
+  rush: z.boolean().default(false),
+})
+
+export const AddLinesInput = SendOptions.extend({
+  lines: z.array(OrderLineInput).min(1).max(100),
+  /** Send to the kitchen in the same step. */
+  send: z.boolean().default(false),
+})
+export type AddLinesInput = z.input<typeof AddLinesInput>
+
+export const SendInput = SendOptions.extend({
+  /** Only these unsent lines. Empty means all of them. */
+  lineIds: z.array(Id).max(300).optional(),
+  confirmAllergy: z.boolean().default(false),
+})
+
+export const OpenOrderInput = z.object({
+  channel: Channel,
+  tableIds: z.array(Id).max(20).default([]),
+  covers: z.int().min(1).max(500).nullish(),
+  customerName: OptionalText,
+  phone: OptionalText,
+  address: OptionalText,
+  /** When a pre-order is wanted. The kitchen gets it in time for this. */
+  dueAt: IsoDateTime.nullish(),
+  note: OptionalText,
+})
+
+export const OrderChanges = z.object({
+  covers: z.int().min(1).max(500).nullable().optional(),
+  /** Long enough for the notes of a whole table's phones. */
+  note: z.string().trim().max(4000).nullish(),
+  /** Allergies told to the waiter for this table, on top of what a guest profile says. */
+  allergies: z.array(Allergen).max(14).optional(),
+  customerName: OptionalText,
+  phone: OptionalText,
+  address: OptionalText,
+  dueAt: IsoDateTime.nullable().optional(),
+})
+
+export const LineState = z.enum(['draft', 'pending', 'sent', 'removed', 'cancelled'])
+export const KitchenState = z.enum(['held', 'new', 'preparing', 'ready', 'served'])
+export type KitchenState = z.infer<typeof KitchenState>
+
+export const DiscountKind = z.enum(['percent', 'amount', 'free'])
+export const Discount = z.object({
+  id: Id,
+  lineId: Id.nullable(),
+  kind: DiscountKind,
+  /** Basis points for percent, fils for amount, unused for free. */
+  value: z.int(),
+  reason: z.string(),
+  givenBy: z.string(),
+  approvedBy: z.string().nullable(),
+})
+export type Discount = z.infer<typeof Discount>
+
+export const LineOption = z.object({
+  optionId: Id.nullable(),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  qty: z.int(),
+  priceFils: z.int(),
+})
+
+export const OrderLine = z.object({
+  id: Id,
+  menuItemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  type: ItemType,
+  soldBy: z.enum(['portion', 'weight', 'open']),
+  qty: z.int(),
+  unitPriceFils: z.int(),
+  options: z.array(LineOption),
+  parts: z.array(
+    z.object({
+      menuItemId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      options: z.array(LineOption),
+    }),
+  ),
+  seat: Seat,
+  course: Course,
+  note: z.string().nullable(),
+  /** Food tags left out because the guest avoids them and no option does it. */
+  leaveOut: z.array(z.string()),
+  state: LineState,
+  /** Where the kitchen is with it. Null before it is sent, or when nothing needs making. */
+  kitchen: KitchenState.nullable(),
+  grossFils: z.int(),
+  discountFils: z.int(),
+  amountFils: z.int(),
+  allergens: z.array(Allergen),
+  /** Allergens of the guest or table that this line contains. */
+  allergyConflicts: z.array(Allergen),
+  allergyConfirmedBy: z.string().nullable(),
+  minAge: z.int().nullable(),
+  addedBy: z.string(),
+  sentAt: IsoDateTime.nullable(),
+  cancel: z
+    .object({ at: IsoDateTime, by: z.string(), reason: z.string(), made: z.boolean().nullable() })
+    .nullable(),
+})
+export type OrderLine = z.infer<typeof OrderLine>
+
+export const Check = z.object({
+  id: Id,
+  number: z.int(),
+  status: z.enum(['open', 'paid']),
+  /** True for the check that holds everything not split off. */
+  rest: z.boolean(),
+  lines: z.array(
+    z.object({
+      lineId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      qty: z.int(),
+      soldBy: z.enum(['portion', 'weight', 'open']),
+      grossFils: z.int(),
+      discountFils: z.int(),
+      amountFils: z.int(),
+      options: z.array(LineOption),
+    }),
+  ),
+  totals: InvoiceTotals,
+  paidFils: z.int(),
+  openFils: z.int(),
+  buyer: Buyer.nullable(),
+  billPrints: z.int(),
+  invoiceId: Id.nullable(),
+  invoiceNumber: z.string().nullable(),
+})
+export type Check = z.infer<typeof Check>
+
+export const Order = z.object({
+  id: Id,
+  number: z.int(),
+  businessDay: IsoDate,
+  channel: Channel,
+  status: z.enum(['open', 'closed', 'cancelled']),
+  tableIds: z.array(Id),
+  tableNames: z.array(z.string()),
+  covers: z.int().nullable(),
+  customerName: z.string().nullable(),
+  phone: z.string().nullable(),
+  address: z.string().nullable(),
+  dueAt: IsoDateTime.nullable(),
+  note: z.string().nullable(),
+  allergies: z.array(Allergen),
+  guest: OrderGuest.nullable(),
+  waiterId: Id.nullable(),
+  waiterName: z.string().nullable(),
+  openedAt: IsoDateTime,
+  closedAt: IsoDateTime.nullable(),
+  billAskedAt: IsoDateTime.nullable(),
+  /** Something changed after a bill was printed. */
+  changedAfterBill: z.boolean(),
+  lines: z.array(OrderLine),
+  discounts: z.array(Discount),
+  checks: z.array(Check),
+  totals: InvoiceTotals,
+  paidFils: z.int(),
+  openFils: z.int(),
+})
+export type Order = z.infer<typeof Order>
+
+export const TableState = z.enum(['seated', 'ordered', 'food_ready', 'bill_asked'])
+
+export const OrderSummary = z.object({
+  id: Id,
+  number: z.int(),
+  channel: Channel,
+  tableIds: z.array(Id),
+  covers: z.int().nullable(),
+  customerName: z.string().nullable(),
+  waiterName: z.string().nullable(),
+  state: TableState,
+  /** Guest orders that wait for staff to accept them. */
+  pending: z.int(),
+  /** Food is waiting longer than it should. */
+  late: z.boolean(),
+  overTime: z.boolean(),
+  openedAt: IsoDateTime,
+  lastVisitAt: IsoDateTime,
+  dueAt: IsoDateTime.nullable(),
+  totalFils: z.int(),
+})
+export type OrderSummary = z.infer<typeof OrderSummary>
+
+export const SplitInput = z.discriminatedUnion('by', [
+  z.object({ by: z.literal('none') }),
+  z.object({ by: z.literal('seat') }),
+  z.object({ by: z.literal('even'), ways: z.int().min(2).max(50) }),
+  /** What each person pays, adding up to what is still open. */
+  z.object({ by: z.literal('amount'), amounts: z.array(z.int().min(1)).min(2).max(50) }),
+  /** Lines per check. A line listed on several checks is shared between them. The rest stays together. */
+  z.object({ by: z.literal('items'), checks: z.array(z.array(Id).min(1).max(300)).min(1).max(50) }),
+])
+export type SplitInput = z.infer<typeof SplitInput>
+
+/** What a bill that is not an invoice shows. */
+export const Bill = z.object({
+  checkId: Id,
+  orderNumber: z.int(),
+  tableNames: z.array(z.string()),
+  covers: z.int().nullable(),
+  waiterName: z.string().nullable(),
+  printedAt: IsoDateTime,
+  /** This bill was printed before. */
+  copy: z.boolean(),
+  seller: z.object({
+    name: z.string(),
+    legalName: z.string(),
+    legalNameAr: z.string().nullable(),
+    trn: z.string().nullable(),
+    branchName: z.string(),
+    branchNameAr: z.string().nullable(),
+    address: z.string().nullable(),
+    addressAr: z.string().nullable(),
+    phone: z.string().nullable(),
+  }),
+  buyer: Buyer.nullable(),
+  lines: z.array(InvoiceLine),
+  totals: InvoiceTotals,
+  paidFils: z.int(),
+})
+export type Bill = z.infer<typeof Bill>
+
+export const Station = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  areas: z.array(PrepArea),
+  printer: z.string().nullable(),
+  backupPrinter: z.string().nullable(),
+})
+export type Station = z.infer<typeof Station>
+export const StationInput = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  areas: z.array(PrepArea).max(10).default([]),
+  printer: OptionalText,
+  backupPrinter: OptionalText,
+  archived: z.boolean().default(false),
+})
+export type StationInput = z.infer<typeof StationInput>
+
+export const Reason = z.object({
+  id: Id,
+  kind: z.enum(['cancel', 'discount']),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+})
+export type Reason = z.infer<typeof Reason>
+export const ReasonInput = z.object({
+  kind: z.enum(['cancel', 'discount']),
+  name: Name,
+  nameAr: OptionalText,
+  archived: z.boolean().default(false),
+})
+export type ReasonInput = z.infer<typeof ReasonInput>
+
+export const OrderingSettings = z.object({
+  /** Highest discount with "staff limit" permission, basis points. */
+  staffDiscountBp: z.int().min(0).max(10_000),
+  managerDiscountBp: z.int().min(0).max(10_000),
+  /** Food is late after this many minutes when the dish gives no time of its own. */
+  lateAfterMinutes: z.int().min(1).max(240),
+  /** Highlight a table after this long. 0 switches it off. */
+  tableMinutes: z.int().min(0).max(1_440),
+  /** Guest orders from a phone wait until staff accept them. */
+  acceptGuestOrders: z.boolean(),
+  /** How long before it is due the kitchen gets a pre-order. */
+  releaseLeadMinutes: z.int().min(0).max(1_440),
+})
+export type OrderingSettings = z.infer<typeof OrderingSettings>
+
+export const TicketLine = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  qty: z.int(),
+  soldBy: z.enum(['portion', 'weight', 'open']),
+  options: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+  /** The set menu this dish belongs to. */
+  setName: z.string().nullable(),
+  seat: Seat,
+  note: z.string().nullable(),
+  leaveOut: z.array(z.string()),
+  allergyConflicts: z.array(Allergen),
+  allergyConfirmedBy: z.string().nullable(),
+  ready: z.boolean(),
+  cancelled: z.boolean(),
+})
+export type TicketLine = z.infer<typeof TicketLine>
+
+export const Ticket = z.object({
+  id: Id,
+  orderId: Id,
+  orderNumber: z.int(),
+  channel: Channel,
+  tableNames: z.array(z.string()),
+  customerName: z.string().nullable(),
+  covers: z.int().nullable(),
+  waiterName: z.string().nullable(),
+  stationId: Id.nullable(),
+  stationName: z.string().nullable(),
+  stationNameAr: z.string().nullable(),
+  course: Course,
+  state: KitchenState,
+  rush: z.boolean(),
+  recalled: z.boolean(),
+  /** Every allergy known for the order, shown on top of the ticket. */
+  allergies: z.array(Allergen),
+  note: z.string().nullable(),
+  firedAt: IsoDateTime.nullable(),
+  releaseAt: IsoDateTime.nullable(),
+  readyAt: IsoDateTime.nullable(),
+  /** Late once the clock passes this. */
+  dueBy: IsoDateTime.nullable(),
+  lines: z.array(TicketLine),
+})
+export type Ticket = z.infer<typeof Ticket>
+
+export const KitchenBoard = z.object({
+  stations: z.array(Station),
+  tickets: z.array(Ticket),
+  /** Bumped off in the last while, newest first, so a mistake can be recalled. */
+  done: z.array(Ticket),
+  /** What is still to be made, added up. */
+  allDay: z.array(z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int() })),
+})
+export type KitchenBoard = z.infer<typeof KitchenBoard>
+
+export const HistoryRow = z.object({
+  id: Id,
+  number: z.int(),
+  businessDay: IsoDate,
+  openedAt: IsoDateTime,
+  closedAt: IsoDateTime.nullable(),
+  channel: Channel,
+  status: z.enum(['open', 'closed', 'cancelled']),
+  tableNames: z.array(z.string()),
+  covers: z.int().nullable(),
+  customerName: z.string().nullable(),
+  waiterName: z.string().nullable(),
+  totalFils: z.int(),
+  discountFils: z.int(),
+  cancelledLines: z.int(),
+  changedAfterBill: z.boolean(),
+})
+export type HistoryRow = z.infer<typeof HistoryRow>
+
+export const HistoryEntry = z.object({
+  id: Id,
+  at: IsoDateTime,
+  who: z.string().nullable(),
+  approvedBy: z.string().nullable(),
+  action: z.string(),
+  details: z.record(z.string(), z.unknown()),
+})
+
+const LineParams = IdParams
+const branch = { scope: 'branch' } as const
+const take = { ...branch, access: 'ordering.take_orders' } as const
+
+export const orderingApi = {
+  board: endpoint({
+    method: 'GET',
+    path: '/ordering/board',
+    summary: 'Open orders and what each table is waiting for',
+    ...take,
+    response: z.object({ orders: z.array(OrderSummary) }),
+  }),
+  popularItems: endpoint({
+    method: 'GET',
+    path: '/ordering/popular-items',
+    summary: 'What this branch sells most, for the first page of the order screen',
+    ...take,
+    response: z.array(Id),
+  }),
+  openOrder: endpoint({
+    method: 'POST',
+    path: '/ordering/orders',
+    summary: 'Open an order, or get the one already open on the table',
+    ...take,
+    body: OpenOrderInput,
+    response: Order,
+  }),
+  order: endpoint({
+    method: 'GET',
+    path: '/ordering/orders/:id',
+    summary: 'One order with its lines and checks',
+    ...take,
+    params: IdParams,
+    response: Order,
+  }),
+  updateOrder: endpoint({
+    method: 'PATCH',
+    path: '/ordering/orders/:id',
+    summary: 'Change covers, notes, allergies or contact details',
+    ...take,
+    params: IdParams,
+    body: OrderChanges,
+    response: Order,
+  }),
+  attachGuest: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/guest',
+    summary: 'Say which guest is here, so that their allergies and wishes apply',
+    ...take,
+    params: IdParams,
+    body: z.object({ guestId: Id }),
+    response: Order,
+  }),
+  addLines: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/lines',
+    summary: 'Add items, and send them if asked',
+    ...take,
+    params: IdParams,
+    body: AddLinesInput,
+    response: Order,
+  }),
+  changeLine: endpoint({
+    method: 'PUT',
+    path: '/ordering/lines/:id',
+    summary: 'Change an item that has not been sent',
+    ...take,
+    params: LineParams,
+    body: OrderLineInput,
+    response: Order,
+  }),
+  removeLine: endpoint({
+    method: 'POST',
+    path: '/ordering/lines/:id/remove',
+    summary: 'Take off an item that has not been sent',
+    ...take,
+    params: LineParams,
+    response: Order,
+  }),
+  cancelLine: endpoint({
+    method: 'POST',
+    path: '/ordering/lines/:id/cancel',
+    summary: 'Cancel a sent item, with a reason and whether it was made',
+    ...take,
+    approval: true,
+    params: LineParams,
+    body: z.object({
+      reason: z.string().trim().min(1).max(200),
+      made: z.boolean(),
+      /** Cancel only part of the quantity. */
+      qty: z.int().min(1).optional(),
+    }),
+    response: Order,
+  }),
+  send: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/send',
+    summary: 'Send unsent items to the kitchen and bar',
+    ...take,
+    params: IdParams,
+    body: SendInput,
+    response: Order,
+  }),
+  fire: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/fire',
+    summary: 'Start a held course, now or in a few minutes',
+    ...take,
+    params: IdParams,
+    body: z.object({
+      /** Every held course when left out. */
+      course: Course.optional(),
+      inMinutes: z.int().min(1).max(240).optional(),
+    }),
+    response: Order,
+  }),
+  repeatRound: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/repeat',
+    summary: 'Order the last round again',
+    ...take,
+    params: IdParams,
+    response: Order,
+  }),
+  addDiscount: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/discounts',
+    summary: 'Give a discount on a line or the whole order',
+    ...branch,
+    access: 'ordering.discount',
+    approval: true,
+    params: IdParams,
+    body: z.object({
+      lineId: Id.nullish(),
+      kind: DiscountKind,
+      value: z.int().min(0).max(100_000_000).default(0),
+      reason: z.string().trim().min(1).max(200),
+    }),
+    response: Order,
+  }),
+  removeDiscount: endpoint({
+    method: 'POST',
+    path: '/ordering/discounts/:id/remove',
+    summary: 'Take a discount off again',
+    ...branch,
+    access: 'ordering.discount',
+    approval: true,
+    params: IdParams,
+    response: Order,
+  }),
+  setTables: endpoint({
+    method: 'PUT',
+    path: '/ordering/orders/:id/tables',
+    summary: 'Move to another table, or join and unjoin tables',
+    ...take,
+    params: IdParams,
+    body: z.object({ tableIds: z.array(Id).max(20) }),
+    response: Order,
+  }),
+  moveLines: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/move',
+    summary: 'Move items to another order or table',
+    ...take,
+    params: IdParams,
+    body: z.object({
+      lineIds: z.array(Id).min(1).max(300),
+      toOrderId: Id.optional(),
+      toTableId: Id.optional(),
+    }),
+    response: z.object({ from: Order, to: Order }),
+  }),
+  handOver: endpoint({
+    method: 'PUT',
+    path: '/ordering/orders/:id/waiter',
+    summary: 'Give the order to another waiter',
+    ...take,
+    params: IdParams,
+    body: z.object({ userId: Id }),
+    response: Order,
+  }),
+  staff: endpoint({
+    method: 'GET',
+    path: '/ordering/staff',
+    summary: 'People an order can be handed to',
+    ...take,
+    response: z.array(z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })),
+  }),
+  cancelOrder: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/cancel',
+    summary: 'Cancel a whole order that nothing was paid on',
+    ...take,
+    approval: true,
+    params: IdParams,
+    body: z.object({ reason: z.string().trim().min(1).max(200), made: z.boolean().default(false) }),
+    response: Order,
+  }),
+  askBill: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/bill-asked',
+    summary: 'The table asked for the bill',
+    ...take,
+    params: IdParams,
+    response: Order,
+  }),
+  split: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/split',
+    summary: 'Split what is still open into checks, or put it back together',
+    ...take,
+    params: IdParams,
+    body: SplitInput,
+    response: Order,
+  }),
+  printBill: endpoint({
+    method: 'POST',
+    path: '/ordering/checks/:id/bill',
+    summary: 'Get a bill to print. Every request is recorded',
+    ...take,
+    params: IdParams,
+    response: z.object({ ok: z.literal(true) }),
+  }),
+  bill: endpoint({
+    method: 'GET',
+    path: '/ordering/checks/:id/bill',
+    summary: 'The bill as last asked for',
+    ...take,
+    params: IdParams,
+    response: Bill,
+  }),
+  setBuyer: endpoint({
+    method: 'PUT',
+    path: '/ordering/checks/:id/buyer',
+    summary: 'Company details for the tax invoice, before payment',
+    ...take,
+    params: IdParams,
+    body: z.object({ buyer: Buyer.nullable() }),
+    response: Order,
+  }),
+  closeFree: endpoint({
+    method: 'POST',
+    path: '/ordering/checks/:id/close-free',
+    summary: 'Close a check with nothing to pay',
+    ...take,
+    params: IdParams,
+    response: Order,
+  }),
+  acceptGuestLines: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/accept',
+    summary: 'Accept or refuse what a guest ordered from their phone',
+    ...take,
+    params: IdParams,
+    body: z.object({ accept: z.boolean(), reason: OptionalText }),
+    response: Order,
+  }),
+
+  serve: endpoint({
+    method: 'POST',
+    path: '/ordering/orders/:id/served',
+    summary: 'Everything ready was handed to the guest',
+    ...take,
+    params: IdParams,
+    response: Order,
+  }),
+
+  kitchen: endpoint({
+    method: 'GET',
+    path: '/ordering/kitchen',
+    summary: 'Tickets for one station, or all of them',
+    ...branch,
+    access: 'ordering.run_kitchen',
+    query: z.object({ stationId: Id.optional() }),
+    response: KitchenBoard,
+  }),
+  bumpTicket: endpoint({
+    method: 'POST',
+    path: '/ordering/tickets/:id/bump',
+    summary: 'Move a ticket one step on',
+    ...branch,
+    access: 'session',
+    params: IdParams,
+    body: z.object({ from: KitchenState }),
+    response: Ok,
+  }),
+  bumpLine: endpoint({
+    method: 'POST',
+    path: '/ordering/ticket-lines/:id/bump',
+    summary: 'Mark one dish ready, or not ready again',
+    ...branch,
+    access: 'ordering.run_kitchen',
+    params: IdParams,
+    body: z.object({ ready: z.boolean() }),
+    response: Ok,
+  }),
+  recallTicket: endpoint({
+    method: 'POST',
+    path: '/ordering/tickets/:id/recall',
+    summary: 'Bring a finished ticket back',
+    ...branch,
+    access: 'ordering.run_kitchen',
+    params: IdParams,
+    response: Ok,
+  }),
+  pickup: endpoint({
+    method: 'GET',
+    path: '/ordering/pickup',
+    summary: 'Order numbers being prepared and ready, for the screen guests watch',
+    ...branch,
+    access: 'device',
+    response: z.object({ preparing: z.array(z.int()), ready: z.array(z.int()) }),
+  }),
+
+  stations: endpoint({
+    method: 'GET',
+    path: '/ordering/stations',
+    summary: 'Kitchen stations of this branch',
+    ...branch,
+    access: 'ordering.setup',
+    response: z.array(Station),
+  }),
+  saveStation: endpoint({
+    method: 'PUT',
+    path: '/ordering/stations/:id',
+    summary: 'Add or change a kitchen station',
+    ...branch,
+    access: 'ordering.setup',
+    params: IdParams,
+    body: StationInput,
+    response: Ok,
+  }),
+  reasons: endpoint({
+    method: 'GET',
+    path: '/ordering/reasons',
+    summary: 'Reasons offered when cancelling or discounting',
+    access: 'session',
+    response: z.array(Reason),
+  }),
+  saveReason: endpoint({
+    method: 'PUT',
+    path: '/ordering/reasons/:id',
+    summary: 'Add or change a reason',
+    access: 'ordering.setup',
+    params: IdParams,
+    body: ReasonInput,
+    response: Ok,
+  }),
+  settings: endpoint({
+    method: 'GET',
+    path: '/ordering/settings',
+    summary: 'Ordering rules of this branch',
+    ...branch,
+    access: 'session',
+    response: OrderingSettings,
+  }),
+  saveSettings: endpoint({
+    method: 'PUT',
+    path: '/ordering/settings',
+    summary: 'Change the ordering rules of this branch',
+    ...branch,
+    access: 'ordering.setup',
+    body: OrderingSettings,
+    response: OrderingSettings,
+  }),
+  history: endpoint({
+    method: 'GET',
+    path: '/ordering/history',
+    summary: 'Past and present orders',
+    ...branch,
+    access: 'ordering.view_history',
+    query: Page.extend({
+      from: IsoDate.optional(),
+      to: IsoDate.optional(),
+      q: z.string().max(60).optional(),
+    }),
+    response: paged(HistoryRow),
+  }),
+  historyDetail: endpoint({
+    method: 'GET',
+    path: '/ordering/history/:id',
+    summary: 'One order with everything that happened to it',
+    ...branch,
+    access: 'ordering.view_history',
+    params: IdParams,
+    response: z.object({
+      order: Order,
+      payments: z.array(
+        z.object({
+          checkId: Id,
+          method: PaymentMethod,
+          amountFils: z.int(),
+          tipFils: z.int(),
+          at: IsoDateTime,
+        }),
+      ),
+      log: z.array(HistoryEntry),
+    }),
+  }),
+}

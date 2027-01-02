@@ -102,7 +102,7 @@ export const SHIFTS = ['morning', 'afternoon', 'evening'] as const
 export const FloorShift = z.enum(SHIFTS)
 export type FloorShift = z.infer<typeof FloorShift>
 
-export const SectionInput = z.object({ name: Name, tableIds: z.array(Id).max(300) })
+export const FloorSectionInput = z.object({ name: Name, tableIds: z.array(Id).max(300) })
 export const Sections = z.object({
   sections: z.array(z.object({ id: Id, name: z.string(), tableIds: z.array(Id), userId: Id.nullable() })),
   /** People who can be given a section, and anyone who already has one. */
@@ -231,7 +231,7 @@ export const floorApi = {
     access: 'floor.assign_sections',
     scope: 'branch',
     params: IdParams,
-    body: SectionInput,
+    body: FloorSectionInput,
     response: Ok,
   }),
   removeSection: endpoint({
