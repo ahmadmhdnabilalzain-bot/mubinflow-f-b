@@ -258,5 +258,7 @@
   "private-events.body": "Note parties and functions held in your own rooms, quote them, and take the deposit and the final payment. A room held for one event cannot be given to another at the same time.",
   "private-events.first": "Add your next inquiry.",
   "settings/connections.body": "Every account your venue brings is listed with how it stands, who usually has its keys and where to find them. Check asks the other side for real. Disconnect says what stops working.",
-  "settings/connections.first": "Open the first one that needs attention."
+  "settings/connections.first": "Open the first one that needs attention.",
+  "settings/ai.body": "A language model reads photographed menus and bills and drafts translations, and a person checks everything before it is used. Choose the provider, who pays, and the most to spend in a month.",
+  "settings/ai.first": "Choose whether it is included or uses your own key."
 }

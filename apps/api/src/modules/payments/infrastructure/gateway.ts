@@ -174,9 +174,12 @@ export async function requestGateway(
 ): Promise<string> {
   let response: Response
   try {
-    response = await send(url, { ...init, signal: AbortSignal.timeout(10_000) })
+    // A company's API has no reason to send us elsewhere, and our keys would go along.
+    response = await send(url, { redirect: 'error', ...init, signal: AbortSignal.timeout(10_000) })
   } catch (error) {
-    throw new GatewayUnreachable(`No answer from ${new URL(url).host}: ${(error as Error).message}`)
+    // Not the message: a key with a line break in it is quoted whole there, and messages are logged.
+    const { name, cause } = error as Error & { cause?: { code?: string } }
+    throw new GatewayUnreachable(`No answer from ${new URL(url).host}: ${cause?.code ?? name}`)
   }
   const text = await response.text().catch(() => '')
   if (response.status >= 500 || response.status === 429) {

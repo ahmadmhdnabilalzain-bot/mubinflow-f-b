@@ -145,6 +145,12 @@ export async function sayCardResult(
   result: 'approved' | 'declined' | 'unsure',
   slip?: string | null,
 ): Promise<CardResult> {
+  // With a machine connected, the machine says what was paid. Typing it instead takes somebody who may settle
+  // doubtful payments.
+  if (result === 'approved') {
+    const attempt = await cardAttempt(ctx, id)
+    if (attempt.provider === 'terminal' && !(await findPayment(ctx, id))) await ctx.allow('payments.resolve')
+  }
   const written = await cardResult(ctx, id, result, slip)
   if (result !== 'approved') await cancelTerminalPayment(ctx, id)
   return written
