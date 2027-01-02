@@ -89,6 +89,62 @@ it('follows a cash sale to the opened drawer and the printed receipt', async () 
   expect(await opened()).toEqual(['cash_sale', 'no_sale'])
 })
 
+const payCash = async () => {
+  const bill = await order()
+  const paid = await cashier.call(paymentsApi.pay, {
+    params: { id: bill.checkId },
+    body: { paymentId: newId(), method: 'cash', amountFils: bill.totalFils },
+  })
+  return { ...bill, invoiceId: paid.invoiceId as string }
+}
+
+describe('the shift report on paper', () => {
+  it('prints the X report while the shift runs and the Z report once it is closed', async () => {
+    const sale = await payCash()
+    const till = await cashier.call(paymentsApi.till)
+    const shiftId = till.shift?.id as string
+    const print = (body: { shiftId: string } | { day: string }) =>
+      company.owner.call(paymentsApi.printReport, { body, branchId: company.branchId })
+    const textOf = async (jobIds: string[]) =>
+      t.as(company, async (ctx) =>
+        JSON.stringify(
+          (
+            await ctx.tx
+              .selectFrom('devices.job')
+              .select('doc')
+              .where('id', '=', jobIds[0] as string)
+              .executeTakeFirstOrThrow()
+          ).doc,
+        ),
+      )
+    const x = await textOf((await print({ shiftId })).jobIds)
+    expect(x).toContain('X report')
+    expect(x).toContain(formatAed(sale.totalFils))
+    expect(x).toContain(formatAed(20_000 + sale.totalFils))
+
+    await cashier.call(paymentsApi.countShift, {
+      params: { id: shiftId },
+      body: { notes: [{ fils: 20_000, count: 1 }] } as never,
+    })
+    await cashier.call(paymentsApi.closeShift, {
+      params: { id: shiftId },
+      body: { toSafeFils: 0, reason: 'short on purpose' },
+    })
+    const z = await textOf((await print({ shiftId })).jobIds)
+    expect(z).toContain('Z report')
+    expect(z).toContain('Counted')
+    const day = await textOf((await print({ day: '2027-01-01' })).jobIds)
+    expect(day).toContain('Day report')
+
+    await bridge.work()
+    expect(pages().filter((p) => p.cut).length).toBeGreaterThanOrEqual(4)
+    // The cashier has no right to the figures without a manager.
+    await expect(cashier.call(paymentsApi.printReport, { body: { shiftId } })).rejects.toMatchObject({
+      status: 403,
+    })
+  })
+})
+
 describe('a card sent to the terminal', () => {
   const start = async () => {
     await company.owner.call(devicesApi.addPeripheral, {

@@ -1,6 +1,7 @@
 import { paymentsApi, type ShiftSummary } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { useState } from 'react'
+import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -142,6 +143,7 @@ function ShiftDialog({ shift, onClose }: { shift: ShiftSummary; onClose: () => v
       footer={<PrintButton />}
     >
       <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
+      <PrintReportButton of={{ shiftId: shift.id }} />
     </Dialog>
   )
 }
@@ -158,6 +160,7 @@ function DayDialog({ day, onClose }: { day: string; onClose: () => void }) {
       footer={<PrintButton />}
     >
       <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
+      <PrintReportButton of={{ day }} />
     </Dialog>
   )
 }
