@@ -84,6 +84,10 @@ describe.each(real)('$id', (company) => {
       if (field.need === 'pay') expect(standin.values[field.key], field.key).toBeTruthy()
     }
     expect(company.fields.some((field) => field.secret && field.need === 'pay')).toBe(true)
+    for (const field of company.fields) {
+      const value = standin.values[field.key]
+      if (field.shape && value) expect(value, field.key).toMatch(new RegExp(`^(?:${field.shape})$`))
+    }
     for (const address of [company.addresses.test, company.addresses.live]) {
       expect(new URL(address).protocol).toBe('https:')
     }

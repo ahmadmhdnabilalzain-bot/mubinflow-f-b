@@ -19,9 +19,12 @@ import { CompanyForm } from '@/features/ordering/company-form.tsx'
 import { PayQrDialog } from '@/features/ordering/pay-qr.tsx'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { ForeignCashDialog } from '@/features/payments/foreign.tsx'
+import { PayLinkButton } from '@/features/payments/pay-link.tsx'
 import { usePrintReceipt } from '@/features/payments/printing.ts'
 import { ReopenedBalance } from '@/features/payments/reopen.tsx'
+import { NextBill, TableBills } from '@/features/payments/table-bills.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { TipPrompt } from '@/features/payments/tip-prompt.tsx'
 import { PackPayActions, useCashless, useHotelSystemConnected } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -70,6 +73,7 @@ export default function PayPage() {
     <div className="flex h-full flex-col">
       <TillHeader title={number ? t('pay.title', { number }) : t('nav.till')} />
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        {view.data && <TableBills orderId={view.data.orderId} checkId={view.data.checkId} />}
         <QueryView query={view}>
           {(data) =>
             data.status === 'paid' ? (
@@ -83,6 +87,13 @@ export default function PayPage() {
             ) : (
               <>
                 <PackPayActions checkId={data.checkId} />
+                {till.data?.onlineEnabled && !data.practice && data.openFils > 0 && (
+                  <div className="mx-auto mb-3 flex max-w-5xl justify-end">
+                    <PayLinkButton
+                      target={{ purpose: 'check', referenceId: data.checkId, amountFils: data.openFils }}
+                    />
+                  </div>
+                )}
                 <Take
                   key={data.checkId}
                   view={data}
@@ -190,6 +201,7 @@ function Paid({ view, done }: { view: PayView; done: Done | null }) {
         {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
       </p>
       <div className="grid w-full gap-2">
+        <NextBill orderId={view.orderId} checkId={view.checkId} />
         <LinkButton to="/pos/counter" size="lg">
           {t('pay.next')}
         </LinkButton>
@@ -294,6 +306,7 @@ function Take({
   const [ask, setAsk] = useState<Ask | null>(null)
   const [abroad, setAbroad] = useState(false)
   const [scan, setScan] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [passOpen, setPassOpen] = useState(false)
   // One number per payment, kept until it is through, so that trying again never takes twice.
   const [paymentId, setPaymentId] = useState(newId)
@@ -376,7 +389,12 @@ function Take({
             <ul className="mt-2 grid gap-1 border-t border-line pt-2">
               {view.payments.map((p) => (
                 <li key={p.id} className="flex justify-between gap-2">
-                  <span>{t(`method.${p.method}`)}</span>
+                  <span>
+                    {t(`method.${p.method}`)}
+                    {p.detail?.startsWith('unconfirmed:') && (
+                      <span className="block text-sm text-warn">{t('pay.unconfirmed')}</span>
+                    )}
+                  </span>
                   <span className="num">{format.money(p.amountFils)}</span>
                 </li>
               ))}
@@ -489,6 +507,9 @@ function Take({
                   {fils === 0 ? t('pay.no_tip') : format.amount(fils)}
                 </button>
               ))}
+              <Button size="lg" variant="quiet" disabled={part <= 0} onClick={() => setAsking(true)}>
+                {t('tip_prompt.ask')}
+              </Button>
               <div className="w-40">
                 <MoneyField
                   label={t('pay.other_tip')}
@@ -615,6 +636,16 @@ function Take({
         />
       )}
 
+      {asking && (
+        <TipPrompt
+          billFils={part}
+          onChoose={(tip) => {
+            setOtherTip(tip > 0)
+            setTip(tip)
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
       {scan && <PayQrDialog checkId={view.checkId} onClose={() => setScan(false)} />}
       {passOpen && <UsePassDialog view={view} onClose={() => setPassOpen(false)} />}
       {ask && ask.method !== 'reward' && (

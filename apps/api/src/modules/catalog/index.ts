@@ -18,7 +18,8 @@ export { archiveGroup, listGroups, saveGroup } from './application/groups.ts'
 export { ensureHouseItems, type HouseItem } from './application/house-items.ts'
 export { importItems } from './application/import.ts'
 export { barcodeOfItem, itemByBarcode, itemIndex } from './application/item-index.ts'
-export { drawnItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
+export { bareLibraryItems, getItem, setItemPicture, setItemStatus, updateItem } from './application/items.ts'
+export { pictureService } from './application/made-pictures.ts'
 export { createMenu, listMenus, publishMenu, setMenuStatus } from './application/menus.ts'
 export { type MenuPicture, menuPictures } from './application/pictures.ts'
 export { archivePriceRule, savePriceRule } from './application/prices.ts'
@@ -41,8 +42,9 @@ export { sellableMenu } from './application/sellable-menu.ts'
 export { setStockAllergens } from './application/stock-allergens.ts'
 export { followsStock } from './application/stock-follow.ts'
 export { approvedTranslations } from './application/translations.ts'
+export { type HouseStyle, picturePrompt, STYLE_VERSION } from './domain/house-style.ts'
 export { type LineRequest, lineAmount } from './domain/selection.ts'
-export { type ImageMaker, setImageMaker } from './infrastructure/image-maker.ts'
+export { makePictures, type PictureProvider, setImageFetch } from './infrastructure/image-maker.ts'
 export { setTranslator, type Translator } from './infrastructure/translator.ts'
 
 export const catalogModule: AppModule = {
@@ -56,6 +58,6 @@ export const catalogModule: AppModule = {
   schedules: [
     { name: 'catalog.sold_out_ends', every: { minutes: 5 }, each: 'branch', run: endExpired },
     // The menu is the company's, so the change is made once, in the cloud.
-    { name: 'catalog.planned_changes', every: { minutes: 15 }, each: 'company', run: applyDueChanges },
+    { name: 'catalog.planned_changes', every: { minutes: 1 }, each: 'company', run: applyDueChanges },
   ],
 }

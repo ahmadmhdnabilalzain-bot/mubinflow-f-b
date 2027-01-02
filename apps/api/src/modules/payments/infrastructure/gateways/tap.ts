@@ -121,6 +121,7 @@ const company: GatewayCompany = {
   fields: [
     {
       key: 'secretKey',
+      shape: 'sk_(test|live)_\\w+',
       label: { en: 'Secret API key', ar: 'المفتاح السري (Secret key)' },
       hint: {
         en: 'Tap dashboard: API credentials. sk_test_ for testing, sk_live_ for real payments',

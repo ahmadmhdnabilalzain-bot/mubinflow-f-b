@@ -294,11 +294,14 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
     form.setValue('containsPork', dish.containsPork, options)
     form.setValue('containsAlcohol', dish.containsAlcohol, options)
     form.setValue('allergensConfirmed', false, options)
-    form.setValue(
-      'picture',
-      { fileId: dish.fileId, origin: dish.pictureOrigin, credit: dish.pictureCredit },
-      options,
-    )
+    // A dish without a photo leaves whatever picture the form already has.
+    if (dish.fileId && dish.pictureOrigin) {
+      form.setValue(
+        'picture',
+        { fileId: dish.fileId, origin: dish.pictureOrigin, credit: dish.pictureCredit },
+        options,
+      )
+    }
   }
   const priceLocked = !can('catalog.manage_prices')
   return (

@@ -108,9 +108,18 @@ export const listeners: EventHandler[] = [
   }),
   on('reservations.changed', 'inbox.tell_change', async (ctx, r) => {
     const before = await note(ctx, r, 'booked')
-    // Moving a party to another table is not news for the guest.
-    if (before && Date.parse(before.at) === Date.parse(r.at) && before.partySize === r.partySize) return
-    await tell(ctx, r, 'booking_changed', `changed:${r.reservationId}:${r.at}:${r.partySize}`, startsAt(r))
+    // Moving a party to another table is not news for the guest, unless the venue has something to say about it: the
+    // message leads to their booking page, where the words are.
+    const same = before && Date.parse(before.at) === Date.parse(r.at) && before.partySize === r.partySize
+    if (same && !r.message) return
+    const about = r.message ? `:${ctx.now.getTime()}` : ''
+    await tell(
+      ctx,
+      r,
+      'booking_changed',
+      `changed:${r.reservationId}:${r.at}:${r.partySize}${about}`,
+      startsAt(r),
+    )
   }),
   on('reservations.cancelled', 'inbox.tell_cancellation', async (ctx, r, event) => {
     await note(ctx, r, 'cancelled')

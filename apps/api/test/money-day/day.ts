@@ -5,11 +5,13 @@ import {
   type Order,
   orderingApi,
   paymentsApi,
+  peopleApi,
 } from '@mubinflow/contracts'
 import { phoneAt } from '../guest-fixture.ts'
 import type { Client } from '../harness.ts'
 import { idChecked } from '../id-checked.ts'
 import { payOnline } from '../payments-fixture.ts'
+import { type Bought, COUPON, officeDay, clock as punch } from './office.ts'
 import type { Random } from './random.ts'
 import type { Venue } from './venue.ts'
 
@@ -27,6 +29,10 @@ export interface Movement {
 }
 
 export interface Tally {
+  /** Deliveries billed, less what suppliers gave back on the price. */
+  bought: Bought
+  /** What the payroll shares out of the tips. */
+  payrollTipsFils: number
   /** What the notebook says is left on each gift card and credit code. */
   cards: { code: string; left: number }[]
   /** What this person's drawer should hold, shift by shift. */
@@ -64,9 +70,12 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
     tally.money.push({ day, method, amountFils, tipFils, refund })
     if (method === 'cash') shift().cashFils += (refund ? -1 : 1) * (amountFils + tipFils)
   }
+  const office_ = officeDay(rng, venue.office, till, office, tally.bought)
+  const clockAs = (kind: 'in' | 'out') => punch(t, till, company, venue.office.waiter, kind)
   const tip = () => (rng.chance(0.3) ? rng.pick([100, 200, 500, 1_000]) : 0)
 
   const openShift = async () => {
+    await clockAs('in')
     const floatFils = 50_000
     const opened = await till.call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils } })
     tally.shifts.push({ id: opened.id, day, cashFils: floatFils })
@@ -90,6 +99,8 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
       params: { id },
       body: { toSafeFils: Math.max(0, cashFils - 50_000) },
     })
+    clock.advance({ minutes: 20 })
+    await clockAs('out')
     // What went to the safe has left this drawer.
     shift().cashFils = Math.min(cashFils, 50_000)
   }
@@ -125,6 +136,11 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
         params: { id: line.id },
         body: { reason: 'Changed their mind', made: rng.chance(0.5) },
       })
+      full = await read(opened.id)
+    }
+    if (rng.chance(0.15)) {
+      note(`coupon on order ${full.number}`)
+      await till.call(orderingApi.addCode, { params: { id: opened.id }, body: { code: COUPON } })
       full = await read(opened.id)
     }
     if (rng.chance(0.25)) {
@@ -517,6 +533,28 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
     note(`account paid ${amountFils} to the bank`)
   }
 
+  const subscribe = async () => {
+    const method = rng.pick(['cash', 'card'] as const)
+    const code = await office_.subscribe(method)
+    cards.push({ code, paymentId: '', kind: 'pass', left: venue.office.planUses, used: false })
+    record(method, venue.office.planFils)
+    note(`subscription ${venue.office.planFils} by ${method}`)
+  }
+  const supplierBill = async () => {
+    await office_.supplierBill(day)
+    note('supplier bill')
+  }
+  const priceCredit = async () => {
+    await venue.settle()
+    await office_.priceCredit(day)
+    note('price credit')
+  }
+  const paySupplier = async () => {
+    await venue.settle()
+    await office_.paySupplier(day)
+    note('supplier paid')
+  }
+
   const moves: [number, () => Promise<void>][] = [
     [30, sale],
     [8, guestSale],
@@ -531,6 +569,10 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
     [3, walkOut],
     [3, collect],
     [4, slipTip],
+    [3, subscribe],
+    [4, supplierBill],
+    [2, priceCredit],
+    [2, paySupplier],
   ]
   const total = moves.reduce((s, [w]) => s + w, 0)
   const move = async () => {
@@ -544,6 +586,9 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   // Noon to the evening, then past midnight before the drawer is closed: the same trading day.
   clock.set('2027-01-01T08:00:00Z')
   await openShift()
+  // The kitchen has something to cook from before anything is sold.
+  for (const ingredientId of venue.office.ingredients) await office_.supplierBill(day, ingredientId, 100)
+  await venue.settle()
   // With a server in the venue, the afternoon is played with the line to the cloud down.
   await venue.line?.down()
   for (let i = 0; i < actions; i++) {
@@ -574,6 +619,19 @@ export async function playDays(venue: Venue, rng: Random, actions = 10): Promise
   await venue.line?.down()
   await closeShift()
   await venue.line?.up()
+  await venue.settle()
+  // The month's tips are shared out and the wages paid.
+  const draft = await office.call(peopleApi.preparePayroll, { body: { month: '2027-01' } })
+  tally.payrollTipsFils = draft.lines
+    .flatMap((l) => l.earnings)
+    .filter((e) => e.kind === 'tips')
+    .reduce((s, e) => s + e.amountFils, 0)
+  await office.call(peopleApi.approvePayroll, { params: { id: draft.id }, body: { netFils: draft.netFils } })
+  await office.call(peopleApi.markPaid, { params: { id: draft.id }, body: { paidOn: '2027-01-02' } })
+  // The early job of the next morning brings the worth of the stock into the books.
+  await venue.settle()
+  clock.set('2027-01-03T03:00:00Z')
+  await venue.night()
   await venue.settle()
   tally.cards = cards.filter((c) => c.kind !== 'pass').map(({ code, left }) => ({ code, left }))
   return tally

@@ -353,5 +353,15 @@
   "einvoice.received_zero": "لا توجد فواتير جديدة",
   "einvoice.received_two": "فاتورتان جديدتان",
   "einvoice.received_few": "{count} فواتير جديدة",
-  "einvoice.received_many": "{count} فاتورة جديدة"
+  "einvoice.received_many": "{count} فاتورة جديدة",
+  "vat.health": "فحص ضريبة القيمة المضافة",
+  "vat.health_fine": "لا شيء يلزم تصحيحه فيما تاريخه من {date}.",
+  "vat.health_open": "فتح",
+  "vat.find_return_due": "يجب تقديم الإقرار وسداده قبل {date}. الضريبة: {amount}.",
+  "vat.find_supplier_without_trn": "فواتير مورّدين تطالب بالضريبة دون رقم ضريبي للمورّد: {count}، الضريبة {amount}.",
+  "vat.find_expense_without_paper": "مصروفات تطالب بالضريبة دون صورة الفاتورة الضريبية: {count}، الضريبة {amount}.",
+  "vat.find_cash_over_limit": "مشتريات دُفعت نقداً فوق الحد، فاستُبعدت ضريبتها: {count}.",
+  "vat.find_late_documents": "مستندات من فترات سبق تقديمها، ضمن هذا الإقرار: {count}، الضريبة {amount}.",
+  "vat.find_einvoices_not_sent": "فواتير إلكترونية لم تُسلَّم: {count}.",
+  "notice.vat_health": "وجد فحص الضريبة أموراً تحتاج إلى تصحيح: {count}"
 }

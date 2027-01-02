@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
-import { useFormat } from '@/shared/i18n/format'
+import { MONTH, useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
 import { Badge, Button, Dialog, EmptyState, QueryView } from '@/shared/ui'
 
@@ -22,10 +22,12 @@ function useNoticeText() {
       key,
       typeof value === 'string' && MOMENT.test(value)
         ? format.dateTime(value)
-        : // Money travels as whole fils.
-          typeof value === 'number' && key.endsWith('Fils')
-          ? format.money(value)
-          : value,
+        : typeof value === 'string' && MONTH.test(value)
+          ? format.month(value)
+          : // Money travels as whole fils.
+            typeof value === 'number' && key.endsWith('Fils')
+            ? format.money(value)
+            : value,
     ])
     return translate(module, `notice.${name}`, Object.fromEntries(params))
   }

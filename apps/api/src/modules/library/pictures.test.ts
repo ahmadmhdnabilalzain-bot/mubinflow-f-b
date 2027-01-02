@@ -6,7 +6,8 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { saveFile } from '../../platform/files.ts'
-import { fetched, freshenPictures } from './application/pictures.ts'
+import { freshenPictures } from './application/pictures.ts'
+import { fetched } from './application/shared.ts'
 
 /** Which dishes have had a photo fetched, as pictures.json would say after the script has run. */
 const photos = vi.hoisted(() => new Set<string>())
@@ -53,7 +54,7 @@ const run = () => t.as(company, (ctx) => freshenPictures(ctx))
 const items = async () =>
   Object.fromEntries((await company.owner.call(catalogApi.listItems)).map((i) => [i.name, i]))
 
-it('puts a photo fetched later on items that still show the drawing, and leaves own pictures', async () => {
+it('puts a photo fetched later on items that have none, and leaves own pictures', async () => {
   const added = await company.owner.call(libraryApi.add, {
     body: {
       brandId,
@@ -100,6 +101,18 @@ it('puts a photo fetched later on items that still show the drawing, and leaves 
   expect(after.Falafel?.picture?.fileId).toBe(own)
   // Running it again changes nothing.
   expect(await run()).toBe(0)
+  // A photo the owner takes off stays off.
+  await t.as(company, (ctx) =>
+    ctx.tx.updateTable('catalog.item').set({ imageFileId: null }).where('name', '=', 'Hummus').execute(),
+  )
+  expect(await run()).toBe(0)
+  await t.as(company, (ctx) =>
+    ctx.tx
+      .updateTable('catalog.item')
+      .set({ imageFileId: after.Hummus?.picture?.fileId ?? null })
+      .where('name', '=', 'Hummus')
+      .execute(),
+  )
 })
 
 it('tells guests who took a photo whose licence asks for it', async () => {
@@ -176,6 +189,6 @@ it('gives several items their photos at once, by file name', async () => {
   const after = await items()
   expect(after.Falafel?.picture).toMatchObject({ origin: 'own' })
   expect(after.Falafel?.picture?.fileId).not.toBe(all.Falafel?.picture?.fileId)
-  // A drawing job afterwards leaves the owner's photo alone.
+  // The nightly job afterwards leaves the owner's photo alone.
   expect(await run()).toBe(0)
 })
