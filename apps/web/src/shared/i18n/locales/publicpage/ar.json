@@ -47,5 +47,7 @@
   "guest.nothing": "لا يمكن الطلب أو الحجز هنا حالياً.",
   "guest.gone": "هذه الصفحة غير متاحة",
   "errors.page_name_taken": "هذا الاسم مستخدم. اختر اسماً آخر.",
-  "audit.saved": "حُفظت الصفحة العامة"
+  "audit.saved": "حُفظت الصفحة العامة",
+  "guest.yours": "حجوزاتك",
+  "guest.booking": "{date} الساعة {time} · عدد الضيوف: {people}"
 }

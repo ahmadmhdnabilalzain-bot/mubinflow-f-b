@@ -59,33 +59,55 @@ export function appliesHere(
   )
 }
 
-function changed(price: Fils, rule: PriceRule): Fils {
+export function ruledPrice(price: Fils, rule: Pick<PriceRule, 'kind' | 'value'>): Fils {
   if (rule.kind === 'fixed') return rule.value
   if (rule.kind === 'amount_off') return Math.max(0, price - rule.value)
   const part = applyRate(price, rule.value)
   return rule.kind === 'percent_off' ? price - part : price + part
 }
 
+type Priced = { id: string; type: ItemType; priceFils: Fils; sectionIds: readonly string[] }
+
+const covers = (rule: PriceRule, item: Priced) =>
+  !rule.excludeItemIds?.includes(item.id) &&
+  (rule.itemIds.includes(item.id) ||
+    rule.itemTypes.includes(item.type) ||
+    rule.sectionIds.some((s) => item.sectionIds.includes(s)))
+
+const first = <T extends { rule: PriceRule; priceFils: Fils }>(found: T[]) =>
+  found.sort((a, b) => b.rule.priority - a.rule.priority || a.priceFils - b.priceFils)[0]
+
+/**
+ * What the dish costs in this place when no offer runs: the usual price, or the standing price of the branch, channel
+ * or area. A group's discount is not part of it, so that no two discounts ever add up.
+ */
+export function standingPrice(item: Priced, rules: readonly PriceRule[], where: Omit<Selling, 'at'>): Fils {
+  const found = rules
+    .filter(
+      (r) =>
+        r.schedule === null &&
+        r.guestTags.length === 0 &&
+        appliesHere(r, { ...where, at: new Date(0) }) &&
+        appliesToOrder(r, { ...where, at: new Date(0) }) &&
+        covers(r, item),
+    )
+    .map((rule) => ({ rule, priceFils: ruledPrice(item.priceFils, rule) }))
+  return first(found)?.priceFils ?? item.priceFils
+}
+
 /**
  * The price right now. One rule wins: the highest priority, then the lowest price for the guest.
- * Rules never add up, so two promotions can never make an item free by accident.
+ * A timed offer is counted from the price that holds in that place without it. Discounts never add up, so two
+ * promotions can never make an item free by accident.
  */
 export function priceNow(
-  item: { id: string; type: ItemType; priceFils: Fils; sectionIds: readonly string[] },
+  item: Priced,
   rules: readonly PriceRule[],
   where: Selling,
 ): { priceFils: Fils; rule: PriceRule | null } {
+  const base = standingPrice(item, rules, where)
   const matching = rules
-    .filter(
-      (r) =>
-        appliesHere(r, where) &&
-        appliesToOrder(r, where) &&
-        !r.excludeItemIds?.includes(item.id) &&
-        (r.itemIds.includes(item.id) ||
-          r.itemTypes.includes(item.type) ||
-          r.sectionIds.some((s) => item.sectionIds.includes(s))),
-    )
-    .map((rule) => ({ rule, priceFils: changed(item.priceFils, rule) }))
-    .sort((a, b) => b.rule.priority - a.rule.priority || a.priceFils - b.priceFils)
-  return matching[0] ?? { priceFils: item.priceFils, rule: null }
+    .filter((r) => appliesHere(r, where) && appliesToOrder(r, where) && covers(r, item))
+    .map((rule) => ({ rule, priceFils: ruledPrice(rule.schedule ? base : item.priceFils, rule) }))
+  return first(matching) ?? { priceFils: item.priceFils, rule: null }
 }

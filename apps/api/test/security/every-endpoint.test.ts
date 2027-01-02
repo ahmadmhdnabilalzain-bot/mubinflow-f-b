@@ -342,6 +342,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /inbox/accounts/:branchId',
     'DELETE /inbox/accounts/:branchId/:channel',
     'POST /ledger/accounts',
+    'POST /ledger/month-end/accruals',
     'POST /ledger/journal',
     'POST /ledger/journal/:id/reverse',
     'PUT /ledger/lock',

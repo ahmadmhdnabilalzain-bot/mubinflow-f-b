@@ -5,6 +5,7 @@ import type {
   PriceChangeRow,
   PriceRuleInput,
   PriceRuleRow,
+  PriceWhere,
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { isOn } from '@mubinflow/core'
@@ -13,6 +14,7 @@ import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, notFound } from '../../../platform/errors.ts'
 import { newPrice } from '../domain/bulk.ts'
+import { loadRules, recordRule } from './price-history.ts'
 import { assertBranches, blankToNull, lockMenus, menuChanged, recordPrices } from './shared.ts'
 
 export async function listPriceRules(ctx: Ctx): Promise<PriceRuleRow[]> {
@@ -66,6 +68,7 @@ export async function savePriceRule(ctx: Ctx, id: string, input: z.output<typeof
     priority: input.priority,
     status: 'active' as const,
   }
+  const before = (await loadRules(ctx)).find((r) => r.id === id) ?? null
   await ctx.tx
     .insertInto('catalog.priceRule')
     .values({ id, companyId: ctx.companyId, ...values })
@@ -76,6 +79,7 @@ export async function savePriceRule(ctx: Ctx, id: string, input: z.output<typeof
     entityId: id,
     details: { name: input.name, kind: input.kind, value: input.value },
   })
+  await recordRule(ctx, id, before, (await loadRules(ctx)).find((r) => r.id === id) ?? null)
   await ctx.emit('catalog.prices_changed', { itemIds: [] })
   await menuChanged(ctx, id)
   return { ok: true as const }
@@ -83,6 +87,7 @@ export async function savePriceRule(ctx: Ctx, id: string, input: z.output<typeof
 
 export async function archivePriceRule(ctx: Ctx, id: string) {
   await lockMenus(ctx)
+  const before = (await loadRules(ctx)).find((r) => r.id === id) ?? null
   const row = await ctx.tx
     .updateTable('catalog.priceRule')
     .set({ status: 'archived' })
@@ -90,6 +95,7 @@ export async function archivePriceRule(ctx: Ctx, id: string) {
     .returning('name')
     .executeTakeFirst()
   if (!row) throw notFound('Offer')
+  if (before) await recordRule(ctx, id, before, null)
   await ctx.audit('catalog.offer_ended', { entity: 'priceRule', entityId: id, details: { name: row.name } })
   await ctx.emit('catalog.prices_changed', { itemIds: [] })
   await menuChanged(ctx, id)
@@ -162,10 +168,22 @@ export async function applyPrices(
 export async function priceHistory(ctx: Ctx, itemId?: string): Promise<PriceChangeRow[]> {
   let query = ctx.tx
     .selectFrom('catalog.priceChange')
-    .select(['id', 'itemId', 'itemName', 'optionName', 'oldFils', 'newFils', 'at', 'byName', 'source'])
+    .select([
+      'id',
+      'itemId',
+      'itemName',
+      'optionName',
+      'oldFils',
+      'newFils',
+      'at',
+      'byName',
+      'source',
+      'place',
+    ])
     .orderBy('at', 'desc')
     .orderBy('id', 'desc')
     .limit(1000)
   if (itemId) query = query.where('itemId', '=', itemId)
-  return query.execute()
+  const rows = await query.execute()
+  return rows.map(({ place, ...row }) => ({ ...row, where: place as PriceWhere | null }))
 }

@@ -179,5 +179,6 @@
   "errors.covers_needed": "اكتب عدد الضيوف على الطاولة",
   "wallet.apple": "أضف إلى Apple Wallet",
   "wallet.google": "أضف إلى Google Wallet",
-  "wallet.practice": "بطاقة تجريبية: لا يقبلها أي هاتف بعد."
+  "wallet.practice": "بطاقة تجريبية: لا يقبلها أي هاتف بعد.",
+  "already_saved_then": "لم تُحفظ تعديلاتك اللاحقة. راجع المحفوظ قبل حفظ المزيد."
 }

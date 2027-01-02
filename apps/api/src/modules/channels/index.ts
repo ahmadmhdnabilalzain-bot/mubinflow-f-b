@@ -1,6 +1,7 @@
 import { addHealthCheck } from '../../platform/health-checks.ts'
 import type { AppModule } from '../../platform/module.ts'
 import { venueLink } from '../sync/index.ts'
+import { describeChannelsApprovals } from './application/approval-subjects.ts'
 import { watchCouriers } from './application/couriers.ts'
 import { checkDocuments } from './application/drivers.ts'
 import { deliveryHealth } from './application/health.ts'
@@ -17,6 +18,8 @@ export { listApps } from './application/setup.ts'
 // For the connections page: the ways orders can arrive by themselves.
 export { deliveryCompanies } from './infrastructure/delivery/registry.ts'
 export { courierCompanies } from './infrastructure/riders/registry.ts'
+
+describeChannelsApprovals()
 
 export const channelsModule: AppModule = {
   name: 'channels',

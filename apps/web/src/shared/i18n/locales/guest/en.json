@@ -191,7 +191,7 @@
   "error.above_maximum": "Please call us for an order of this size.",
   "error.address_needed": "Write where we should bring it.",
   "error.area_needed": "Choose your delivery area.",
-  "error.ask_staff": "Please ask our staff for {about}.",
+  "error.ask_staff": "Please ask our staff before paying again.",
   "error.below_minimum": "The order is below the smallest for this area.",
   "error.code_locked": "Too many wrong codes. Please ask our staff.",
   "error.code_too_often": "Several codes were sent already. Try again later.",
@@ -355,5 +355,12 @@
   "sign.nuts": "Contains nuts",
   "sign.spicy": "Spicy",
   "sign.alcohol": "Contains alcohol",
-  "sign.pork": "Contains pork"
+  "sign.pork": "Contains pork",
+  "kiosk.paid": "Paid. Thank you.",
+  "kiosk.card": "Pay by card here",
+  "kiosk.card_waiting": "Follow the card machine: tap, insert or swipe your card.",
+  "kiosk.declined": "The card was declined. Try again or use another card.",
+  "kiosk.ask_staff": "We could not confirm your payment. Please ask our staff before paying again.",
+  "kiosk.scan": "Or scan to pay with your phone",
+  "error.no_terminal": "Please pay at the counter."
 }

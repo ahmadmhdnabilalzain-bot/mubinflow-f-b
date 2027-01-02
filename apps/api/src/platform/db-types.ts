@@ -279,11 +279,12 @@ export interface CatalogPriceChange {
   newFils: number
   at: string
   byName: string
-  source: 'edit' | 'bulk' | 'import'
+  source: 'edit' | 'bulk' | 'import' | 'offer' | 'planned'
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  place: NullableJson
 }
 
 export interface CatalogPriceRule {
@@ -2677,6 +2678,19 @@ export interface LedgerAccount {
   rowNode: string | null
 }
 
+export interface LedgerAccrualAnswer {
+  id: string
+  companyId: string
+  month: string
+  fils: number
+  answeredBy: string | null
+  answeredAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface LedgerAllocation {
   id: string
   companyId: string
@@ -4872,6 +4886,18 @@ export interface PeoplePayrollLine {
   branchMinutes: NullableJson
 }
 
+export interface PeopleProcedure {
+  id: string
+  companyId: string
+  title: string
+  body: string
+  archived: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PeoplePunch {
   id: string
   companyId: string
@@ -5581,6 +5607,7 @@ export interface PurchasingOrder {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sendingKey: string | null
 }
 
 export interface PurchasingOrderLine {
@@ -6755,6 +6782,7 @@ export interface StockLog {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  sendingKey: string | null
 }
 
 export interface StockMovement {
@@ -7527,6 +7555,7 @@ export interface DB {
   'integrations.delivery': IntegrationsDelivery
   'integrations.webhook': IntegrationsWebhook
   'ledger.account': LedgerAccount
+  'ledger.accrualAnswer': LedgerAccrualAnswer
   'ledger.allocation': LedgerAllocation
   'ledger.asset': LedgerAsset
   'ledger.assetCredit': LedgerAssetCredit
@@ -7655,6 +7684,7 @@ export interface DB {
   'people.pay': PeoplePay
   'people.payroll': PeoplePayroll
   'people.payrollLine': PeoplePayrollLine
+  'people.procedure': PeopleProcedure
   'people.punch': PeoplePunch
   'people.sale': PeopleSale
   'people.shift': PeopleShift

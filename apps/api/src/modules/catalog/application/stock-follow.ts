@@ -111,6 +111,14 @@ export async function stockFacts(ctx: Ctx) {
   return { settings, follow, byId, never, kept, off }
 }
 
+/**
+ * Which dishes and options the stock takes off. A branch whose menu does not follow its stock takes none off, and an
+ * order is not the place to read its stock figures.
+ */
+export async function offNow(ctx: Ctx): Promise<(id: string) => boolean> {
+  return (await followsStock(ctx)) ? (await stockFacts(ctx)).off : () => false
+}
+
 async function namesOf(ctx: Ctx, ids: readonly string[]) {
   if (ids.length === 0) return new Map<string, { name: string; nameAr: string | null }>()
   const items = await ctx.tx

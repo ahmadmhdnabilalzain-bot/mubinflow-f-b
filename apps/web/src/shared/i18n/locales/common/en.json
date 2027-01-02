@@ -161,5 +161,6 @@
   "errors.covers_needed": "Say how many guests are at the table",
   "wallet.apple": "Add to Apple Wallet",
   "wallet.google": "Add to Google Wallet",
-  "wallet.practice": "Practice card: no phone accepts it yet."
+  "wallet.practice": "Practice card: no phone accepts it yet.",
+  "already_saved_then": "What you changed since is not saved. Check what is there before saving more."
 }

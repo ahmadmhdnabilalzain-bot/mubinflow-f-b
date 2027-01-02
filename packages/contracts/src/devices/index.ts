@@ -149,6 +149,8 @@ export const Hardware = z.object({
   makers: z.array(TerminalMakerInfo),
   /** The paired tills, to say which one a terminal, scale or printer stands at. */
   tills: z.array(z.object({ id: Id, name: z.string() })),
+  /** Other paired tablets, such as a kiosk: a card machine may stand at one. */
+  screens: z.array(z.object({ id: Id, name: z.string() })).default([]),
 })
 export type Hardware = z.infer<typeof Hardware>
 
@@ -262,13 +264,16 @@ export type DisplayLine = z.infer<typeof DisplayLine>
 
 /** What the customer screen beside a till shows. */
 export const DisplaySnapshot = z.object({
-  mode: z.enum(['idle', 'order', 'pay', 'thanks']),
+  /** tip: the guest is asked whether they would like to leave one. */
+  mode: z.enum(['idle', 'order', 'pay', 'tip', 'thanks']),
   /** Set by the server while the cashier is practising: nothing on the screen is to be paid. */
   practice: z.boolean().optional(),
   lines: z.array(DisplayLine).max(200).default([]),
   totalFils: Fils.default(0),
   /** With mode pay: the address the guest scans to pay from their phone. */
   payUrl: z.string().max(500).optional(),
+  /** With mode tip: what the guest chose on their screen. */
+  tipFils: Fils.optional(),
 })
 export type DisplaySnapshot = z.infer<typeof DisplaySnapshot>
 
@@ -585,6 +590,16 @@ export const devicesApi = {
     scope: 'branch',
     params: z.object({ till: Id }),
     body: DisplaySnapshot,
+    response: Ok,
+  }),
+  chooseTip: endpoint({
+    method: 'POST',
+    path: '/devices/display/:till/tip',
+    summary: 'The guest answers the tip question on their screen',
+    access: 'device',
+    scope: 'branch',
+    params: z.object({ till: Id }),
+    body: z.object({ tipFils: Fils }),
     response: Ok,
   }),
   display: endpoint({

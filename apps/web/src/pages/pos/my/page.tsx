@@ -6,6 +6,7 @@ import { signInPath, useSession } from '@/entities/session'
 import { MyAnnouncements } from '@/features/people/announcements'
 import { ClockPanel } from '@/features/people/clock-panel'
 import { thisMonth, today, useDuration, useMonthName } from '@/features/people/common'
+import { StaffHelp } from '@/features/people/help'
 import { LeaveForm } from '@/features/people/leave-form'
 import { MyLessons } from '@/features/people/lessons'
 import { MyPapers } from '@/features/people/my-papers'
@@ -112,6 +113,7 @@ function Today() {
       <MyLessons />
       <MyAnnouncements />
       <StaffNotes />
+      <StaffHelp />
       <MyPapers />
       <section>
         <h2 className="mb-3 text-lg font-semibold">{t('my.tasks')}</h2>

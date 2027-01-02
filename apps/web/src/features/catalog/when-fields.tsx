@@ -1,4 +1,5 @@
 import { useT } from '@/shared/i18n'
+import { sendingDone, sendingKey } from '@/shared/lib/sending-key.ts'
 import { TextField } from '@/shared/ui'
 
 /** Empty date: now. With a date and no time: as that day starts. */
@@ -13,6 +14,13 @@ export const whenBody = (when: When) => ({
   onDate: when.date || null,
   atTime: when.date && when.time ? when.time : null,
 })
+
+const SENDING = 'planned-change'
+
+/** A change that waits carries a number, so that sending it again after a lost answer plans it once. */
+export const onceOnly = <T extends { onDate: string | null }>(body: T) =>
+  body.onDate ? { ...body, requestId: sendingKey(SENDING, body) } : body
+export const plannedArrived = () => sendingDone(SENDING)
 
 export function WhenFields({ value, onChange }: { value: When; onChange: (when: When) => void }) {
   const t = useT('catalog')
