@@ -258,6 +258,7 @@
   "devices.restart": "إعادة تشغيل الشاشة",
   "devices.restarted": "أُرسل إلى الشاشة طلب إعادة التحميل.",
   "audit.screen_restarted": "أعاد تشغيل شاشة",
+  "approvals.from_to": "من {from} إلى {to}",
   "approvals.more": "طلبات أخرى بانتظارك: {n}",
   "approvals.waiting": "بانتظار ردك",
   "approvals.title": "الموافقات",

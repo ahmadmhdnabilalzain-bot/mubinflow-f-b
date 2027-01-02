@@ -39,6 +39,12 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
   const grni = -held('2010')
   add('bills_in', grni === 0, { amountFils: grni, link: '/purchasing/bills' })
 
+  // Rent, water and power, telephone: used in the month and billed later. Somebody has to say.
+  const asked = await count(sql<{ n: number; fils: number }>`
+    select count(*)::int as n, coalesce(sum(fils), 0)::bigint as fils
+      from ledger.accrual_answer where month = ${month}`)
+  add('accruals', asked.count > 0, { amountFils: asked.amountFils, link: null })
+
   const unexplained = held('1260')
   add('cash_explained', unexplained === 0, { amountFils: unexplained, link: '/money/expenses' })
 
@@ -79,6 +85,6 @@ export async function monthEnd(ctx: Ctx, month: string): Promise<MonthEnd> {
     steps,
     closedThrough,
     closed,
-    canClose: over && !closed,
+    canClose: over && !closed && asked.count > 0,
   }
 }

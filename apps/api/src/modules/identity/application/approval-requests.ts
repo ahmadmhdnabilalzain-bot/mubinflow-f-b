@@ -1,4 +1,11 @@
-import type { ApprovalRequestRow, BodyOf, Endpoint, identityApi, Permission } from '@mubinflow/contracts'
+import type {
+  ApprovalRequestRow,
+  BodyOf,
+  Endpoint,
+  identityApi,
+  ParamsOf,
+  Permission,
+} from '@mubinflow/contracts'
 import * as contracts from '@mubinflow/contracts'
 import { can, reachesBranch } from '../../../platform/actor.ts'
 import { actionHash } from '../../../platform/approval-action.ts'
@@ -28,25 +35,35 @@ function operationOf(action: Action) {
   throw invalid('approval_action', 'This cannot be approved from a phone')
 }
 
-/** What a request is about, as the module that owns the thing reads it. Never in the words of the one who asks. */
+/** What will really happen, as the module that owns the thing reads it. Never in the words of the one who asks. */
 export interface Subject {
-  name: string
-  nameAr: string | null
+  name?: string
+  nameAr?: string | null
+  /** The money at stake. */
   amountFils?: number
+  /** What it costs now and what it will cost after a yes. */
+  fromFils?: number
+  toFils?: number
 }
-type Describer = (ctx: Ctx, action: Action) => Promise<Subject | null>
+type Describer<E> = (ctx: Ctx, request: { params: ParamsOf<E>; body: BodyOf<E> }) => Promise<Subject | null>
 
-const describers: Describer[] = []
+const describers = new Map<string, { endpoint: Endpoint; describe: Describer<Endpoint> }>()
+const keyOf = (endpoint: { method: string; path: string }) => `${endpoint.method} ${endpoint.path}`
 
-export function describeApprovals(describer: Describer): void {
-  describers.push(describer)
+/** Every endpoint that can be approved has one: a test fails for a new kind without it. */
+export function describeApproval<E extends Endpoint>(endpoint: E, describe: Describer<E>): void {
+  describers.set(keyOf(endpoint), { endpoint, describe: describe as unknown as Describer<Endpoint> })
 }
 
-async function subjectOf(ctx: Ctx, action: Action | null): Promise<Subject | null> {
-  if (!action) return null
-  for (const describe of describers) {
-    const subject = await describe(ctx, action)
-    if (subject) return subject
+export const describedApprovals = (): string[] => [...describers.keys()]
+
+const pattern = (path: string) => new RegExp(`^${path.replace(/:(\w+)/g, '(?<$1>[^/]+)')}$`)
+
+export async function describeAction(ctx: Ctx, action: Action): Promise<Subject | null> {
+  for (const { endpoint, describe } of describers.values()) {
+    const found = endpoint.method === action.method ? pattern(endpoint.path).exec(action.path) : null
+    if (!found) continue
+    return describe(ctx, { params: { ...found.groups }, body: action.body ?? {} } as never)
   }
   return null
 }
@@ -123,15 +140,17 @@ export async function waitingApprovals(ctx: Ctx): Promise<ApprovalRequestRow[]> 
       .filter((row) => mayDecide(ctx, row))
       .map(async (row) => {
         const action = row.action as Action | null
-        const subject = await subjectOf(ctx, action)
+        const subject = action && (await describeAction(ctx, action))
         return {
           id: row.id,
           permission: row.permission,
           what: row.what,
           subject: subject && {
-            name: subject.name,
-            nameAr: subject.nameAr,
+            name: subject.name ?? '',
+            nameAr: subject.nameAr ?? null,
             amountFils: subject.amountFils ?? null,
+            fromFils: subject.fromFils ?? null,
+            toFils: subject.toFils ?? null,
           },
           figures: figuresOf(action),
           requestedName: row.requestedName,

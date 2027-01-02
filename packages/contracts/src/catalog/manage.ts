@@ -336,6 +336,21 @@ export const PriceRow = z.object({
   newFils: z.int(),
 })
 
+/** Where a price that is not the usual one holds, or which surcharge it is. */
+export const PriceWhere = z.object({
+  /** The name of the offer or special price. */
+  offer: z.string().nullable().optional(),
+  branchId: Id.nullable().optional(),
+  channels: z.array(Channel).optional(),
+  areaIds: z.array(Id).nullable().optional(),
+  guestTags: z.array(z.string()).optional(),
+  /** Runs only at certain times. */
+  timed: z.boolean().optional(),
+  /** What a choice costs on top of a set menu. The choice is the option named. */
+  surcharge: z.boolean().optional(),
+})
+export type PriceWhere = z.infer<typeof PriceWhere>
+
 export const PriceChangeRow = z.object({
   id: Id,
   itemId: Id,
@@ -345,7 +360,8 @@ export const PriceChangeRow = z.object({
   newFils: z.int(),
   at: IsoDateTime,
   byName: z.string(),
-  source: z.enum(['edit', 'bulk', 'import']),
+  source: z.enum(['edit', 'bulk', 'import', 'offer', 'planned']),
+  where: PriceWhere.nullable().default(null),
 })
 export type PriceChangeRow = z.infer<typeof PriceChangeRow>
 
@@ -380,6 +396,8 @@ export const ItemChanges = z
 export type ItemChanges = z.infer<typeof ItemChanges>
 
 export const ItemsEdit = z.object({
+  /** Made by the screen for a change that waits: sent again, it is planned once. */
+  requestId: Id.optional(),
   itemIds: z.array(Id).min(1).max(500),
   changes: ItemChanges,
   /** Wait for this day. Without it the change is made now. */

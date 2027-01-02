@@ -1,5 +1,6 @@
 import type { AppModule } from '../../platform/module.ts'
 import { on } from '../../platform/module.ts'
+import { describeCatalogApprovals } from './application/approval-subjects.ts'
 import { endExpired } from './application/availability.ts'
 import { applyDueChanges } from './application/items-edit.ts'
 import { noteStock } from './application/stock-follow.ts'
@@ -47,6 +48,8 @@ export { type HouseStyle, picturePrompt, STYLE_VERSION } from './domain/house-st
 export { type LineRequest, lineAmount } from './domain/selection.ts'
 export { makePictures, type PictureProvider, setImageFetch } from './infrastructure/image-maker.ts'
 export { setTranslator, type Translator } from './infrastructure/translator.ts'
+
+describeCatalogApprovals()
 
 export const catalogModule: AppModule = {
   name: 'catalog',

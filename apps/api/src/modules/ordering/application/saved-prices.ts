@@ -16,7 +16,7 @@ interface Moved {
 }
 
 /** The unsent lines whose dish costs something else now. A price chosen by a person is theirs to keep. */
-async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly LineRow[]): Promise<Moved[]> {
+export async function movedLines(ctx: Ctx, order: OrderRow, lines: readonly LineRow[]): Promise<Moved[]> {
   const open = lines.filter((l) => !l.priceSet && l.soldBy !== 'open')
   // Nothing saved is waiting, as when dishes are sent the moment they are added: nothing to read for it.
   if (open.length === 0) return []
