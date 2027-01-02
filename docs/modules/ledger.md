@@ -25,7 +25,7 @@
 
 ## Month end and reversals
 
-- The month is not ready until someone has said what was used and not billed yet (`accruals.ts`): booked on the month's last day against account 2030 and reversed on the next 1st, without VAT. The "Close the books" tab asks the same of the month its range ends in; the endpoint itself does not require it.
+- The month is not ready until someone has said what was used and not billed yet (`accruals.ts`): booked on the month's last day against account 2030 and reversed on the next 1st, without VAT. A branch answers a month once; a second sending returns the first. "Take them back" undoes a month's accruals in full and asks again. The "Close the books" tab asks the same of the month its range ends in; the endpoint itself does not require it.
 - Every reversal goes through `reverse()`: an entry matched to the bank statement needs confirming and frees the line. Reversed entries and their reversals are offered to no statement line. Reversing an expense's entry cancels the expense.
 
 ## Customers who pay later

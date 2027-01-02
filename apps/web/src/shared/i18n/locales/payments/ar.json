@@ -252,6 +252,7 @@
   "pay.remove_reward": "إزالة المكافأة: {name}",
   "pay.paid": "تم الدفع",
   "pay.change": "الباقي للضيف",
+  "hand.done": "تم التسليم",
   "pay.next": "البيع التالي",
   "pay.receipt": "طباعة الإيصال",
   "pay.back": "العودة إلى جهاز البيع",

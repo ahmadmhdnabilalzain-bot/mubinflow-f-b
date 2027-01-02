@@ -5,7 +5,16 @@ import { useSession } from '@/entities/session'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog, MoneyField, SelectField, TextField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  MoneyField,
+  SelectField,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 interface Row {
   accountId: string
@@ -15,7 +24,18 @@ interface Row {
 const empty = (): Row => ({ accountId: '', amountFils: null, note: '' })
 
 /** The month end's question about costs used and not billed yet, answered in one step. */
-export function Accruals({ month, to, done }: { month: string; to: string; done: boolean }) {
+export function Accruals({
+  month,
+  to,
+  done,
+  answeredBranches,
+}: {
+  month: string
+  to: string
+  /** Somebody has answered for the month. */
+  done: boolean
+  answeredBranches: (string | null)[]
+}) {
   const t = useT('ledger')
   const format = useFormat()
   const name = useLocalName()
@@ -31,6 +51,15 @@ export function Accruals({ month, to, done }: { month: string; to: string; done:
       toast('done', t('common:saved'))
     },
   })
+  const [takingBack, setTakingBack] = useState(false)
+  const takeBack = useAction(ledgerApi.takeBackAccruals, {
+    refreshes: [ledgerApi.monthEnd, ledgerApi.journal, ledgerApi.statements],
+    onDone: () => {
+      setTakingBack(false)
+      toast('done', t('common:saved'))
+    },
+  })
+  const answeredHere = answeredBranches.includes(branch.id)
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const costs = (accounts.data ?? [])
     .filter((a: Account) => a.type === 'expense')
@@ -42,20 +71,36 @@ export function Accruals({ month, to, done }: { month: string; to: string; done:
     <div className="grid w-full gap-2" data-no-print>
       {!done && <p className="text-sm">{t('month.accruals_ask')}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button variant={done ? 'quiet' : 'secondary'} size="sm" onClick={() => setRows([empty()])}>
-          {t(done ? 'month.accruals_more' : 'month.accruals_book')}
-        </Button>
-        {!done && (
-          <Button
-            variant="secondary"
-            size="sm"
-            busy={answer.isPending}
-            onClick={() => answer.mutate({ body: { month, branchId: branch.id, items: [] } }, failed)}
-          >
-            {t('month.accruals_none')}
+        {!answeredHere && (
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setRows([empty()])}>
+              {t('month.accruals_book')}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              busy={answer.isPending}
+              onClick={() => answer.mutate({ body: { month, branchId: branch.id, items: [] } }, failed)}
+            >
+              {t('month.accruals_none')}
+            </Button>
+          </>
+        )}
+        {done && (
+          <Button variant="quiet" size="sm" onClick={() => setTakingBack(true)}>
+            {t('month.accruals_take_back')}
           </Button>
         )}
       </div>
+      <ConfirmDialog
+        open={takingBack}
+        onClose={() => setTakingBack(false)}
+        onConfirm={() => takeBack.mutate({ body: { month } }, failed)}
+        title={t('month.accruals_take_back')}
+        body={t('month.accruals_take_back_body')}
+        action={t('month.accruals_take_back')}
+        busy={takeBack.isPending}
+      />
       {rows && (
         <Dialog
           open
