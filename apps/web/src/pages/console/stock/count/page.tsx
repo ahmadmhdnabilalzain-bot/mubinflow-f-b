@@ -220,6 +220,11 @@ function Sheet({ id, onBack }: { id: string; onBack: () => void }) {
                   ))}
                 </ul>
               )}
+              {count.counted > 0 && count.counted < count.lines && (
+                <p role="status" className="text-warn">
+                  {t('count.left_out', { left: count.lines - count.counted })}
+                </p>
+              )}
               {submit.error && (
                 <p role="alert" className="text-danger">
                   {errorText(submit.error)}
