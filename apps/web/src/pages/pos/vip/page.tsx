@@ -1,4 +1,5 @@
 import { nightlifeApi, type VipTable } from '@mubinflow/contracts'
+import { newId } from '@mubinflow/core'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useSession } from '@/entities/session'
@@ -16,6 +17,7 @@ import {
   Dialog,
   EmptyState,
   LinkButton,
+  MoneyField,
   QueryView,
   SelectField,
   Tabs,
@@ -118,6 +120,9 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
   const errorText = useErrorText('nightlife')
   const toast = useToast()
   const [booking, setBooking] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [taking, setTaking] = useState(false)
+  const { can } = useSession()
   const failed = { onError: (e: unknown) => toast('error', errorText(e)) }
   const seat = useAction(nightlifeApi.seatBooking, {
     refreshes: REFRESH,
@@ -145,6 +150,13 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
             {b.name} · <span className="num">{b.covers}</span>
             {b.promoter ? ` · ${b.promoter}` : ''}
           </p>
+          {b.depositFils > 0 && (
+            <p className="text-sm">
+              {b.depositLeftFils > 0
+                ? t('vip.deposit_held', { amount: format.money(b.depositLeftFils) })
+                : t('vip.deposit_used', { amount: format.money(b.depositFils) })}
+            </p>
+          )}
           {b.status !== 'booked' && <SpendBar spent={b.spentFils} minimum={b.minSpendFils} />}
         </>
       )}
@@ -153,6 +165,11 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
         {!b && (
           <Button size="lg" onClick={() => setBooking(true)}>
             {t('vip.book')}
+          </Button>
+        )}
+        {b && b.status !== 'closed' && b.depositFils === 0 && can('payments.take') && (
+          <Button size="lg" variant="secondary" onClick={() => setTaking(true)}>
+            {t('vip.deposit_take')}
           </Button>
         )}
         {b?.status === 'booked' && (
@@ -181,10 +198,7 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
             </LinkButton>
             {b.remainingFils > 0 && b.shortfall === 'none' && (
               <>
-                <Button
-                  size="lg"
-                  onClick={() => short.mutate({ params: { id: b.id }, body: { action: 'charge' } }, failed)}
-                >
+                <Button size="lg" onClick={() => setAsking(true)}>
                   {t('vip.charge')}
                 </Button>
                 <Button
@@ -199,8 +213,81 @@ function TableCard({ eventId, table }: { eventId: string; table: VipTable }) {
           </>
         )}
       </div>
+      {asking && b && (
+        <Dialog
+          open
+          size="sm"
+          onClose={() => setAsking(false)}
+          title={t('vip.charge_ask', { amount: format.money(b.remainingFils) })}
+          footer={
+            <Button
+              size="lg"
+              busy={short.isPending}
+              onClick={() =>
+                short.mutate(
+                  { params: { id: b.id }, body: { action: 'charge' } },
+                  { ...failed, onSettled: () => setAsking(false) },
+                )
+              }
+            >
+              {t('vip.charge_add')}
+            </Button>
+          }
+        >
+          <p>{t('vip.charge_note')}</p>
+        </Dialog>
+      )}
+      {taking && b && <TakeDeposit bookingId={b.id} onClose={() => setTaking(false)} />}
       {booking && <Book eventId={eventId} tableId={table.tableId} onClose={() => setBooking(false)} />}
     </div>
+  )
+}
+
+function TakeDeposit({ bookingId, onClose }: { bookingId: string; onClose: () => void }) {
+  const t = useT('nightlife')
+  const errorText = useErrorText('nightlife')
+  const toast = useToast()
+  // One number for one dialog, so that a second tap takes nothing more.
+  const [paymentId] = useState(newId)
+  const [amount, setAmount] = useState<number | null>(null)
+  const [method, setMethod] = useState<'cash' | 'card' | 'bank_transfer'>('card')
+  const take = useAction(nightlifeApi.bookingDeposit, { refreshes: REFRESH, onDone: onClose })
+  return (
+    <Dialog
+      open
+      size="sm"
+      onClose={onClose}
+      title={t('vip.deposit_take')}
+      footer={
+        <Button
+          size="lg"
+          busy={take.isPending}
+          disabled={!amount || amount < 100}
+          onClick={() =>
+            take.mutate(
+              { params: { id: bookingId }, body: { paymentId, method, amountFils: amount as number } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t('vip.deposit_take')}
+        </Button>
+      }
+    >
+      <div className="grid gap-3">
+        <MoneyField label={t('vip.deposit_amount')} value={amount} onChange={setAmount} />
+        <SelectField
+          label={t('shisha.paid_by')}
+          value={method}
+          onChange={(e) => setMethod(e.target.value as 'cash' | 'card' | 'bank_transfer')}
+          options={[
+            { value: 'card', label: t('shisha.card') },
+            { value: 'cash', label: t('shisha.cash') },
+            { value: 'bank_transfer', label: t('vip.transfer') },
+          ]}
+        />
+      </div>
+    </Dialog>
   )
 }
 

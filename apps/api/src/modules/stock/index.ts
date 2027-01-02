@@ -17,6 +17,7 @@ import { stockRoutes } from './http/routes.ts'
 /** The only file other modules may import from stock. */
 export { type SaleCost, type SaleReturn, saleCostsFor } from './application/export.ts'
 export {
+  dailyUse,
   type ImportedIngredient,
   importRows,
   ingredientIndex,

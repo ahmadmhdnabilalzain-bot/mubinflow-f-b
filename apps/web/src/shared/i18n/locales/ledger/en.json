@@ -640,5 +640,13 @@
   "memo.depreciation_back": "{name}: wear booked back",
   "memo.asset_credited": "{name}: credited by the supplier",
   "assets.status_returned": "Returned",
-  "memo.bad_debt": "Unpaid bill written off"
+  "memo.bad_debt": "Unpaid bill written off",
+  "pay.by_age": "Open bills by how late they are",
+  "pay.age_of": "Age",
+  "pay.age.not_due": "Not due yet",
+  "pay.age.up_to_30": "1 to 30 days late",
+  "pay.age.up_to_60": "31 to 60 days late",
+  "pay.age.up_to_90": "61 to 90 days late",
+  "pay.age.over_90": "Over 90 days late",
+  "notice.bills_due": "Supplier bills to pay: {count} (overdue: {overdue}), AED {amount}"
 }

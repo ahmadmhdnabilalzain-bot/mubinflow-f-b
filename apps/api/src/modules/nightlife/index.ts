@@ -1,12 +1,21 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { onOrderChanged } from '../ordering/index.ts'
+import { referToDeposits } from '../payments/index.ts'
+import { followOrder } from './application/follow.ts'
 import { noteDocument, noteOrderOver } from './application/listeners.ts'
 import { remindCoal } from './application/shisha.ts'
+import { bookingsOfOrder } from './application/vip.ts'
 import { nightlifeRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from nightlife. */
 export { saveSettings as saveNightSettings } from './application/settings.ts'
 export { readSettings as readNightSettings } from './application/shared.ts'
 export { type CardHold, setCardHold } from './infrastructure/card-hold.ts'
+
+// A top-up and entry credit on a bill follow what happens to the rest of it.
+onOrderChanged('nightlife.follow_order', followOrder)
+// A deposit taken for a VIP table is offered first on that table's bill.
+referToDeposits('nightlife.bookings', bookingsOfOrder)
 
 export const nightlifeModule: AppModule = {
   name: 'nightlife',

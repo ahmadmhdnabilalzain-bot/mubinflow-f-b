@@ -27,7 +27,7 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
-export { lateTickets, openOrders } from './application/export.ts'
+export { coversByDay, lateTickets, openOrders } from './application/export.ts'
 export {
   type LastOrder,
   lastOrder,
@@ -36,6 +36,7 @@ export {
   previewOrder,
   shopLink,
 } from './application/guest/chat-order.ts'
+export { receiptToken } from './application/guest/receipt.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
 export { carryIdCheck } from './application/id-check.ts'
 export {
@@ -45,11 +46,12 @@ export {
   ticketIdsOfLines,
   ticketsForPrint,
 } from './application/kitchen.ts'
-export { removeLine } from './application/lines.ts'
+export { removeLine, setPrice } from './application/lines.ts'
 
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
 export { hasPractisedSale, isPractising, practiceStatus } from './application/practice.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
+export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
 export { orderView } from './application/view.ts'
 export { branchOfHost, ownAddressPage } from './application/web-address.ts'

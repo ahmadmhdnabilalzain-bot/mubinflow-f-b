@@ -1,7 +1,7 @@
 import { type Allergen, OrderLineInput, type OrderLineRequest } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid } from '../../../platform/errors.ts'
-import { sendLines } from './kitchen.ts'
+import { sendLines, warnKitchen } from './kitchen.ts'
 import {
   confirmAllergies,
   giveBack,
@@ -135,6 +135,7 @@ export async function placeGuestOrder(ctx: Ctx, input: GuestOrderInput): Promise
   const by = input.signedAs ?? priced.guest?.name ?? input.customerName ?? 'Guest'
   const note = input.note?.trim().slice(0, 300)
   order = await signOrder(ctx, orderId, by, note, input.allergic ?? [])
+  if (input.allergic?.length) await warnKitchen(ctx, orderId)
   const { acceptGuestOrders } = await readSettings(ctx)
   // Paying first takes the place of staff accepting it. Nothing free has to be paid for.
   const payFirst = input.payBy && priced.lines.some((l) => l.grossFils > 0) ? input.payBy : undefined
