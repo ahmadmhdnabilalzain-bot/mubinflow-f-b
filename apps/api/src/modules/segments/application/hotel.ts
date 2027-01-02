@@ -265,7 +265,7 @@ export async function sendPosting(ctx: Ctx, postingId: string): Promise<void> {
     .where('id', '=', postingId)
     .forUpdate()
     .executeTakeFirst()
-  if (!row || row.state !== 'waiting') return
+  if (row?.state !== 'waiting') return
   const system = await systemOf(ctx.inBranch(row.branchId))
   if (!system) return
   let reference: string | null = null

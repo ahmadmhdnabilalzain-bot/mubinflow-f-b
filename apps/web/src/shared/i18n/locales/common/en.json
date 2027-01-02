@@ -61,6 +61,7 @@
   "errors.already_exists": "This already exists.",
   "errors.network": "No connection to the server.",
   "errors.too_many_requests": "Too many requests. Wait a moment.",
+  "errors.pack_off": "This page is for another kind of venue.",
   "errors.bad_request": "The request was not understood.",
   "errors.branch_required": "Choose a branch first.",
   "errors.venue_offline": "The venue is not connected right now. Nothing was changed.",

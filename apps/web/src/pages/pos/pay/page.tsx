@@ -6,6 +6,7 @@ import { useSession } from '@/entities/session'
 import { AttemptCard } from '@/features/payments/attempt-card.tsx'
 import { openCashDrawer, usePrintReceipt } from '@/features/payments/printing.ts'
 import { TillHeader } from '@/features/payments/till-header.tsx'
+import { PackPayActions } from '@/features/segments/pay-actions.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -46,15 +47,18 @@ export default function PayPage() {
             data.status === 'paid' ? (
               <Paid view={data} done={done} />
             ) : (
-              <Take
-                key={data.checkId}
-                view={data}
-                coinFils={till.data?.settings.coinFils ?? 25}
-                connected={till.data?.settings.terminal === 'connected'}
-                hasShift={till.data?.shift !== null}
-                done={done}
-                onDone={setDone}
-              />
+              <>
+                <PackPayActions checkId={data.checkId} />
+                <Take
+                  key={data.checkId}
+                  view={data}
+                  coinFils={till.data?.settings.coinFils ?? 25}
+                  connected={till.data?.settings.terminal === 'connected'}
+                  hasShift={till.data?.shift !== null}
+                  done={done}
+                  onDone={setDone}
+                />
+              </>
             )
           }
         </QueryView>
