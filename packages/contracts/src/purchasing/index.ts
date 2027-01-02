@@ -205,6 +205,8 @@ export const SupplierLink = z.object({
       createdAt: IsoDateTime,
       createdByName: z.string().nullable(),
       openedAt: IsoDateTime.nullable(),
+      /** It no longer opens: unused too long, or the supplier was switched off. */
+      ended: z.boolean(),
     })
     .nullable(),
 })

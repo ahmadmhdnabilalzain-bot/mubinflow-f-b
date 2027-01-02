@@ -5319,6 +5319,8 @@ export interface PurchasingSupplierLink {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  lastUsedAt: string | null
+  endedAt: string | null
 }
 
 export interface PurchasingSupplierSubmission {

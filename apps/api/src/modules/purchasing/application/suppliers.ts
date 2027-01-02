@@ -14,6 +14,7 @@ import { conflict, notFound } from '../../../platform/errors.ts'
 import { getBranch } from '../../identity/index.ts'
 import { ingredientIndex } from '../../stock/index.ts'
 import { needsBatch } from '../domain/batches.ts'
+import { endSupplierLink } from './links.ts'
 
 const toSupplier = (r: Record<string, unknown>) => r as unknown as Supplier
 
@@ -63,6 +64,7 @@ export async function saveSupplier(
     .values({ id, companyId: ctx.companyId, ...values })
     .onConflict((c) => c.column('id').doUpdateSet(values))
     .execute()
+  if (input.status === 'archived') await endSupplierLink(ctx, id)
   await ctx.audit('purchasing.supplier_saved', {
     entity: 'supplier',
     entityId: id,
