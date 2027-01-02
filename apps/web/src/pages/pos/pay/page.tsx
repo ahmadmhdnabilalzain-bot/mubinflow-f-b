@@ -1,4 +1,10 @@
-import { type PayView, paymentsApi, type TakePayment, type TillMethod } from '@mubinflow/contracts'
+import {
+  orderingApi,
+  type PayView,
+  paymentsApi,
+  type TakePayment,
+  type TillMethod,
+} from '@mubinflow/contracts'
 import { newId, roundToCoin } from '@mubinflow/core'
 import { useState } from 'react'
 import { useParams } from 'react-router'
@@ -47,6 +53,8 @@ export default function PayPage() {
           {(data) =>
             data.status === 'paid' ? (
               <Paid view={data} done={done} />
+            ) : data.totalFils === 0 ? (
+              <NothingToPay view={data} />
             ) : data.buyerAddressMissing ? (
               <AddressFirst view={data} />
             ) : (
@@ -67,6 +75,46 @@ export default function PayPage() {
           }
         </QueryView>
       </div>
+    </div>
+  )
+}
+
+/** A meal given free or paid with a reward: no money, but the bill is still closed and invoiced. */
+function NothingToPay({ view }: { view: PayView }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const localName = useLocalName()
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const onError = (e: unknown) => toast('error', errorText(e))
+  const close = useAction(orderingApi.closeFree, { refreshes: REFRESH })
+  const removeReward = useAction(paymentsApi.removeReward, { refreshes: REFRESH })
+  const reward = view.loyalty?.applied
+  return (
+    <div className="mx-auto grid max-w-md justify-items-stretch gap-3 py-8 text-center">
+      <p className="text-3xl font-bold num" data-testid="open">
+        {format.money(0)}
+      </p>
+      <Button
+        size="lg"
+        busy={close.isPending}
+        onClick={() => close.mutate({ params: { id: view.checkId } }, { onError })}
+      >
+        {t('ordering:bill.close_free')}
+      </Button>
+      {reward && (
+        <Button
+          size="lg"
+          variant="secondary"
+          busy={removeReward.isPending}
+          onClick={() => removeReward.mutate({ params: { id: view.checkId } }, { onError })}
+        >
+          {t('pay.remove_reward', { name: localName(reward) })}
+        </Button>
+      )}
+      <LinkButton to={`/pos/order/${view.orderId}`} size="lg" variant="quiet">
+        {t('pay.order')}
+      </LinkButton>
     </div>
   )
 }

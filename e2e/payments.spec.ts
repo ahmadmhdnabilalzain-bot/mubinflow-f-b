@@ -247,3 +247,25 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page.getByText(words.none)).toBeVisible()
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill with nothing to pay is closed from the pay screen (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.latte])
+    const checkId = order.checks[0]?.id ?? ''
+    await api(page.request, orderingApi.addDiscount, {
+      params: { id: order.id },
+      body: { kind: 'free', value: 0, reason: 'Loyal guest' },
+      branchId,
+    })
+
+    if (lang === 'ar') await useArabic(page)
+    await page.goto(`/pos/pay/${checkId}`)
+    const close = lang === 'en' ? 'Close, nothing to pay' : 'إغلاق، لا مبلغ للدفع'
+    await expect(button(page, close)).toBeVisible()
+    await expectGoodPage(page)
+    await button(page, close).click()
+    await expect(page.getByRole('heading', { name: lang === 'en' ? 'Paid' : 'تم الدفع' })).toBeVisible()
+  })
+}
