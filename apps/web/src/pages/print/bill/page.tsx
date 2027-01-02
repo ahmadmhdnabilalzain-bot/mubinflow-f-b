@@ -7,7 +7,10 @@ import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, PrintButton, QueryView } from '@/shared/ui'
 
-/** The bill a guest sees before paying. It is not a tax invoice: that is issued when they pay. */
+/**
+ * The pro-forma bill a guest sees before paying. It must not pass for a tax invoice, which is issued when they pay: no
+ * tax number, and it says what it is in both languages.
+ */
 export default function BillPage() {
   const { checkId = '' } = useParams()
   const t = useT('ordering')
@@ -51,7 +54,6 @@ function Sheet({ bill }: { bill: Bill }) {
         <p>{localName({ name: seller.branchName, nameAr: seller.branchNameAr })}</p>
         {seller.address && <p>{localName({ name: seller.address, nameAr: seller.addressAr })}</p>}
         {seller.phone && <p dir="ltr">{seller.phone}</p>}
-        {seller.trn && <p>{t('bill.trn', { trn: seller.trn })}</p>}
       </header>
       <h1 className="border-y border-black py-1 text-center text-base font-bold">
         {t('bill.not_invoice')}
