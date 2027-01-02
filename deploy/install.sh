@@ -46,8 +46,7 @@ if [ ! -f .env ]; then
     ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p') || ip=''
     if [ -n "$https_name" ]; then
       [ -n "$https_token" ] || stop '--https-name needs --https-token'
-      # Devices come through the front door. The app itself is reached by this computer only.
-      address="https://$https_name" listen=127.0.0.1:8080 profiles=https-venue
+      address="https://$https_name" profiles=https-venue
       provider=cloudflare
       [[ $https_name == *.duckdns.org ]] && provider=duckdns
     fi
@@ -55,6 +54,9 @@ if [ ! -f .env ]; then
       address="http://${ip:-localhost}"
       [ "$listen" = 80 ] || address="$address:$listen"
     fi
+    # With a name of its own, or a cloud that may give it one, devices come through the front door, which also speaks
+    # https. The app itself is then reached by this computer only.
+    if [ -n "$https_name$cloud" ]; then listen=127.0.0.1:8080 profiles=https-venue; fi
   fi
   (
     umask 077

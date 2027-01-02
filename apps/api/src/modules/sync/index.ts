@@ -17,6 +17,8 @@ export { type LinkedBranch, linkedBranch, type VenueServerInfo } from './applica
 export const venueServers = (ctx: Ctx) =>
   allVenueServers(ctx, (id) => connectionsOf.get(ctx.services)?.isOnline(id) ?? false)
 
+export { setVenueDns, type VenueDns } from './application/venue-certificates.ts'
+
 /** How a venue server's line to the cloud stands, as its own pages see it. */
 export const venueLink = async (services: Services): Promise<CloudLink> =>
   (await lineOf.get(services)?.about()) ?? NOT_LINKED

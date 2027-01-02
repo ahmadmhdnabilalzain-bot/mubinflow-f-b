@@ -1,4 +1,11 @@
-import { PairRequest, PushRequest, RecoveredRequest, RecoverRequest, ServerHello } from '@mubinflow/contracts'
+import {
+  CertificateRequest,
+  PairRequest,
+  PushRequest,
+  RecoveredRequest,
+  RecoverRequest,
+  ServerHello,
+} from '@mubinflow/contracts'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { notFound } from '../../../platform/errors.ts'
@@ -20,6 +27,7 @@ import {
   tablesOf,
   venuePeer,
 } from '../application/serve-venue.ts'
+import { venueCertificate } from '../application/venue-certificates.ts'
 import type { SyncTables } from '../infrastructure/tables.ts'
 import type { VenueConnections } from '../infrastructure/venue-connections.ts'
 
@@ -58,6 +66,12 @@ export function nodeRoutes(app: FastifyInstance, services: Services, connections
   )
   app.post('/sync/node/recovered', async (request) =>
     recovered(services, await peerOf(request), RecoveredRequest.parse(request.body).recover),
+  )
+  app.post(
+    '/sync/node/certificate',
+    { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } },
+    async (request) =>
+      venueCertificate(services, await peerOf(request), CertificateRequest.parse(request.body)),
   )
   app.post('/sync/node/live', async (request) => goLive(services, await peerOf(request)))
 

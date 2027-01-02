@@ -78,13 +78,18 @@ Phones allow the camera and "add to home screen" only over https, and accept it 
 
 | Way | Warnings on phones | Costs | Without internet | Verdict |
 | --- | --- | --- | --- | --- |
+| A name under our own domain, the certificate fetched by the cloud | none | one domain for all venues | the same as below | **built; needs the domain** (next part). Nothing to set up in the venue |
 | A free name from duckdns.org and a Let's Encrypt certificate | none | nothing | certificate lasts 90 days, renewed with 30 left; the name must still resolve (below) | **built, the default** |
 | A name of your own (at Cloudflare) and the same certificate | none | a domain, a few dollars a year | the same | **built, the better option**: your name, not a third party's |
 | Our own certificate authority, installed on each phone | until installed, and again on each new phone; impossible for guests | nothing | works | not built: owners cannot do it |
 | Names like sslip.io | cannot get a certificate | | | not possible |
 | Plain http | camera and installing blocked | nothing | works | what stays available beside https |
 
-Set up: at duckdns.org sign in, make a name such as `palm-marina`, and copy the token. Give both to the installer (`palm-marina.duckdns.org`). The computer proves the name by a DNS record, so nothing has to reach it from outside, points the name at its own local address, and renews by itself. The certificate and its name appear in public certificate logs.
+**A name from the cloud.** Set two things on the cloud and restart it: `MF_VENUE_DOMAIN` (a domain, or part of one, used for nothing else, such as `venues.example.com`) and `MF_VENUE_DNS_TOKEN` (a Cloudflare API token that may edit the DNS of that zone and no other). Every venue server connected to that cloud then gets a name such as `v1f3a….venues.example.com`, pointed at its address in the venue, and a certificate. The venue makes the private key itself and sends only the request. It renews 30 days before the end, so the certificate outlasts at least a month without internet. Settings, Health on the venue shows the address to type on a phone. Plain `http://` keeps working beside it. Let's Encrypt gives 50 new certificates a week for one domain and a venue needs about six a year, so ask them for more before a few hundred venues.
+
+On Linux, `./install.sh --cloud …` starts the front door that serves this (ports 80 and 443). An installation from before needs `COMPOSE_PROFILES=https-venue`, `MF_LISTEN=127.0.0.1:8080` and `MF_PROXIES=1` in `.env`.
+
+**A name of the venue's own**, without a cloud or without our domain. At duckdns.org sign in, make a name such as `palm-marina`, and copy the token. Give both to the installer (`palm-marina.duckdns.org`). The computer proves the name by a DNS record, so nothing has to reach it from outside, points the name at its own local address, and renews by itself. The certificate and its name appear in public certificate logs.
 
 **Without internet** phones cannot look the name up. Add the name to the router as a local DNS entry for the computer's address, which most routers allow. Some routers refuse public names that point to a local address ("DNS rebinding protection"): allow the name there. Tills and screens can always use the plain `http://` address, which keeps working.
 
