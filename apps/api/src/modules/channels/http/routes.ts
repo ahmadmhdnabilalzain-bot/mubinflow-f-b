@@ -50,7 +50,7 @@ export function channelsRoutes(implement: Implement): void {
 
   implement(api.queue, (ctx) => orders.queue(ctx, (app) => setup.describe(ctx, app)))
   implement(api.typeOrder, (ctx, { body }) => orders.typeOrder(ctx, body))
-  implement(api.accept, (ctx, { params }) => orders.accept(ctx, params.id))
+  implement(api.accept, (ctx, { params, body }) => orders.accept(ctx, params.id, body.allergyRead))
   implement(api.reject, (ctx, { params, body }) => orders.reject(ctx, params.id, body.reason))
   implement(api.ready, (ctx, { params }) => orders.ready(ctx, params.id))
   implement(api.handOver, (ctx, { params }) => orders.handOver(ctx, params.id))

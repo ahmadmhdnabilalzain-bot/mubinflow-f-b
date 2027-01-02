@@ -519,5 +519,9 @@
   "dish.from_files": "From payout files",
   "dish.basis": "Based on",
   "cancel_why": "Why is the sale taken back?",
-  "errors.reason_needed": "Say why the sale is taken back"
+  "errors.reason_needed": "Say why the sale is taken back",
+  "allergy_read": "I have read the allergy and the kitchen can make this safely",
+  "problem.allergy": "Speaks of an allergy: read it before accepting",
+  "errors.allergy_unread": "Read what is said about an allergy first",
+  "audit.allergy_read": "Read an allergy before accepting an app order"
 }

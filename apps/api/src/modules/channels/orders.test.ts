@@ -187,6 +187,18 @@ describe('an order from an app', () => {
     expect(notes.map((n) => n.reason)).toEqual(['App called'])
   })
 
+  it('that speaks of an allergy waits for somebody to read it', async () => {
+    await arrive('A107', [margherita(menu)], { note: 'My son is allergic to nuts' })
+    const order = await only('waiting')
+    expect(order.problems).toContain('allergy')
+    await failsWith(company.owner.call(channelsApi.accept, { params: { id: order.id } }), 'allergy_unread')
+    const done = await company.owner.call(channelsApi.accept, {
+      params: { id: order.id },
+      body: { allergyRead: true },
+    })
+    expect(done.order.state).toBe('accepted')
+  })
+
   it('that came late is not cooked by itself', async () => {
     await company.owner.call(channelsApi.saveApp, {
       params: { id: app.id },

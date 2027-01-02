@@ -11,7 +11,7 @@ import type {
   CreditNoteDocument,
   TypedOrderInput,
 } from '@mubinflow/contracts'
-import { addDays, businessDay } from '@mubinflow/core'
+import { addDays, businessDay, mentionsAllergy } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
@@ -222,6 +222,8 @@ async function readLines(ctx: Ctx, app: Account, message: AppOrderMessage): Prom
     0,
   )
   if (sum - message.discountFils !== message.totalFils) problems.add('total_differs')
+  const notes = [message.note, ...lines.map((l) => l.note)]
+  if (notes.some((note) => note && mentionsAllergy(note))) problems.add('allergy')
   return { lines, problems: [...problems] }
 }
 
@@ -429,9 +431,17 @@ async function sendToKitchen(ctx: Ctx, app: Account, row: AppOrderRow): Promise<
   return updated
 }
 
-export async function accept(ctx: Ctx, id: string): Promise<{ order: AppOrder }> {
+export async function accept(ctx: Ctx, id: string, allergyRead = false): Promise<{ order: AppOrder }> {
   const { row, app } = await lockOrder(ctx, id)
   if (row.state !== 'waiting') throw conflict('app_order_answered', 'Somebody already answered this order')
+  if ((row.problems as AppOrderProblem[]).includes('allergy')) {
+    if (!allergyRead) throw conflict('allergy_unread', 'Read what is said about an allergy first')
+    await ctx.audit('channels.allergy_read', {
+      entity: 'app_order',
+      entityId: id,
+      details: { code: row.code },
+    })
+  }
   return { order: toView(await sendToKitchen(ctx, app, row), app) }
 }
 
