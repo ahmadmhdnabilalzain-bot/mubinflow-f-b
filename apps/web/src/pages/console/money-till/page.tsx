@@ -1,6 +1,7 @@
 import { Currency, type GatewaySettings, paymentsApi, type TillSettings } from '@mubinflow/contracts'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
+import { CardWarning } from '@/features/ordering/card-warning.tsx'
 import { DecimalField } from '@/features/payments/foreign.tsx'
 import { KeyCheck, useKeyError } from '@/features/payments/key-check.tsx'
 import { useAction, useApi } from '@/shared/api'
@@ -27,6 +28,7 @@ export default function TillSettingsPage() {
   return (
     <>
       <PageHeader title={t('nav.settings')} />
+      <CardWarning />
       <div className="grid max-w-2xl gap-5">
         <QueryView query={till}>{(data) => <Till settings={data.settings} />}</QueryView>
         {can('payments.manage') && (

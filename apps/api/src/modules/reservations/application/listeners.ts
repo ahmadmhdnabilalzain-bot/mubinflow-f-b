@@ -2,7 +2,7 @@ import { type EventHandler, on } from '../../../platform/module.ts'
 import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { bindMinimum } from '../../nightlife/index.ts'
 import { toEvent } from '../infrastructure/mapping.ts'
-import { noteAheadPaid } from './ahead.ts'
+import { noteAheadPaid, refundAhead } from './ahead.ts'
 import { settleArrival } from './booking.ts'
 import { settleDeposit } from './deposits.ts'
 import { keepPaid } from './expiry.ts'
@@ -14,6 +14,7 @@ export const listeners: EventHandler[] = [
   on('reservations.cancelled', 'reservations.settle_cancelled', (ctx, e) =>
     settleDeposit(ctx, e.reservationId),
   ),
+  on('reservations.cancelled', 'reservations.refund_ahead', (ctx, e) => refundAhead(ctx, e.reservationId)),
   on('reservations.no_show', 'reservations.settle_no_show', (ctx, e) => settleDeposit(ctx, e.reservationId)),
   // Money that arrives for a booking that is already off goes the same way.
   on('payments.captured', 'reservations.late_deposit', async (ctx, payment) => {

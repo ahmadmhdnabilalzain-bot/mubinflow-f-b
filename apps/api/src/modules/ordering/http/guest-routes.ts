@@ -27,6 +27,7 @@ import { guestState } from '../application/guest/state.ts'
 import { pauseGuests } from '../application/guest/visit.ts'
 import { usableCode } from '../application/offers.ts'
 import { phoneFacts, savePhoneOrder, sendPayLink } from '../application/phone.ts'
+import { noteCardsPrinted, tableCards } from '../application/table-cards.ts'
 import { branchOfHost, checkWebAddress, saveWebAddress, webAddress } from '../application/web-address.ts'
 
 export function guestOrderingRoutes(implement: Implement): void {
@@ -61,6 +62,8 @@ export function guestOrderingRoutes(implement: Implement): void {
   implement(api.phoneCode, (ctx, { body }) => sendPhoneCode(ctx, body))
   implement(api.phoneVerify, (ctx, { body }) => verifyPhoneCode(ctx, body))
 
+  implement(api.tableCards, tableCards)
+  implement(api.tableCardsPrinted, (ctx, { body }) => noteCardsPrinted(ctx, body.tableIds))
   implement(api.getSettings, getGuestSettings)
   implement(api.saveSettings, (ctx, { body }) => saveGuestSettings(ctx, body))
   implement(api.getShop, shopState)

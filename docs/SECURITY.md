@@ -167,6 +167,10 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 72 | A card machine in its maker's test mode marked real bills paid on a live system | High | `test/security/devices` |
 | 73 | A few table holds for any day stopped everybody holding a table, and large parties held several times as much | Medium | `reservations/layout-booking` |
 | 74 | With no ceiling set by the seller, a new company could set its own limit on the seller's AI key | Medium | `platform/ai` |
+| 75 | One person could take cash to the bank and also confirm it arrived, with somebody else able to check | Medium | `payments/till` |
+| 76 | A bill changed after printing did not say on the new paper that the old one no longer counts | Low | `test/offer-to-bill` |
+| 77 | A hotel package was billed for dishes ordered outside its hours | Medium | `segments/package-limits` |
+| 78 | Nightly pause and resume stretched a month of a plan; a pause now has a shortest length and a limit a year | Medium | `payments/subscriptions` |
 
 ## Open
 
@@ -199,14 +203,8 @@ Decisions for the owner, and work for other packages.
 - The words beside a request for approval (table, bill number) come from the asking screen; the amount, percentage and
   reason shown under them come from the request itself, and the yes holds for that request only.
 - The limit on past reports covers the period of a report, not every list that pages back through old sales.
-- One person who may confirm bank deposits can also record the one they confirm.
 
-- A waiter may type a discount code also after the bill was printed. It is written down and marks the bill changed; no
-  manager is asked.
-- A hotel package's hours are checked against when the table was opened, not when each dish was ordered.
 
-- Pausing a pass late one day and resuming it the next gives that day back, so nightly pauses stretch the month. The
-  number of uses stays the same.
 
 **Paying online and at the table** (found in review, not yet corrected)
 - A bill can be paid on a guest's phone and at the till at nearly the same time. The second payment is shown to staff

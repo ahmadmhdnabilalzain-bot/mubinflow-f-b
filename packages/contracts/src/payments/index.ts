@@ -593,6 +593,8 @@ export const CloseShiftInput = z.object({
   reason: z.string().trim().max(300).nullish(),
   /** Opens a shift for this person at once, with what stays in the drawer. */
   handOverTo: Id.nullish(),
+  /** They have seen the tabs still open tonight and close the drawer all the same. */
+  openTabsSeen: z.boolean().optional(),
 })
 
 export const DrawerInput = z.object({
