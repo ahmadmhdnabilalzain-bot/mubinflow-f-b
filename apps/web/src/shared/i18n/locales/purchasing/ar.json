@@ -265,7 +265,7 @@
   "reading.problem.refusal": "رفضت خدمة القراءة هذا الملف.",
   "reading.problem.max_tokens": "الفاتورة طويلة جداً. أدخلها يدوياً.",
   "reading.problem.unreachable": "تعذر الوصول إلى خدمة القراءة. حاول مرة أخرى.",
-  "reading.practice_note": "قراءة تجريبية: هذا مثال وليس ما في صورتك.",
+  "reading.practice_note": "قراءة تجريبية. تظهر للصورة أو ملف PDF بيانات مثال وليست ما على الورقة.",
   "reading.unknown_supplier": "الفاتورة تقول {name}. اختر المورد أدناه أو أضفه أولاً.",
   "reading.gap.net": "مجموع السطور بدون الضريبة {lines}، والفاتورة تقول {printed}.",
   "reading.gap.vat": "ضريبة السطور {lines}، والفاتورة تقول {printed}.",

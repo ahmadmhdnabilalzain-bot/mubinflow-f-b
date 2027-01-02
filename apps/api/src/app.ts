@@ -68,6 +68,8 @@ export async function buildApp(config: Config, options: { clock?: Clock } = {}):
         imgSrc: ["'self'", 'data:', 'blob:'],
         styleSrc: ["'self'", "'unsafe-inline'"],
         connectSrc: ["'self'", 'ws:', 'wss:'],
+        // A PDF attachment is shown beside its form from a blob the screen makes itself.
+        frameSrc: ["'self'", 'blob:'],
         // Venue servers are often opened by plain http on the local network.
         upgradeInsecureRequests: null,
       },

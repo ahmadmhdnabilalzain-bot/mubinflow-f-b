@@ -1,5 +1,5 @@
 import { type BillDraft, purchasingApi } from '@mubinflow/contracts'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { BillForm, type BillFormLine, type BillStart, blankBillLine } from '@/features/purchasing/bill-form'
 import { fileUrl, useAction, useApi } from '@/shared/api'
@@ -120,6 +120,7 @@ function Actions({ draft, onDiscarded }: { draft: BillDraft; onDiscarded: () => 
 function Picture({ draft }: { draft: BillDraft }) {
   const t = useT('purchasing')
   const url = fileUrl(draft.fileId)
+  const size = 'h-[50dvh] w-full rounded-card border border-line lg:h-[80dvh]'
   return (
     <section
       aria-label={t('reading.the_bill')}
@@ -132,15 +133,51 @@ function Picture({ draft }: { draft: BillDraft }) {
           className="max-h-[50dvh] w-full rounded-card border border-line object-contain lg:max-h-[80dvh]"
         />
       ) : (
-        <iframe
-          src={url}
-          title={t('reading.the_bill')}
-          className="h-[50dvh] w-full rounded-card border border-line bg-white lg:h-[80dvh]"
-        />
+        <Document url={url} mime={draft.fileMime} className={size} />
       )}
       <a className="font-medium text-brand underline" href={url} target="_blank" rel="noreferrer">
         {t('bills.open_file')}
       </a>
     </section>
+  )
+}
+
+/** A PDF or text is served as a download, so it is fetched and shown from what was fetched. */
+function Document({ url, mime, className }: { url: string; mime: string; className: string }) {
+  const t = useT('purchasing')
+  const pdf = mime === 'application/pdf'
+  const [shown, setShown] = useState<string | null>(null)
+  useEffect(() => {
+    let made: string | null = null
+    let gone = false
+    const load = async () => {
+      const response = await fetch(url)
+      if (!response.ok) return
+      // The type is set here, so that the frame can only ever show it as a PDF.
+      const content = pdf
+        ? URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'application/pdf' }))
+        : await response.text()
+      if (gone) return
+      if (pdf) made = content
+      setShown(content)
+    }
+    load().catch(() => setShown(null))
+    return () => {
+      gone = true
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [url, pdf])
+  if (shown === null) return <Loading />
+  return pdf ? (
+    <iframe src={shown} title={t('reading.the_bill')} className={`${className} bg-white`} />
+  ) : (
+    <pre
+      dir="auto"
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a long bill must be scrollable with the keyboard
+      tabIndex={0}
+      className={`${className} overflow-auto bg-surface p-3 text-sm whitespace-pre-wrap`}
+    >
+      {shown}
+    </pre>
   )
 }

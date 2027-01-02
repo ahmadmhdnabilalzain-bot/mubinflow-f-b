@@ -149,6 +149,15 @@ test('an owner photographs a bill, checks what was read and saves it', async ({ 
   await expectGoodPage(page)
   await page.getByRole('button', { name: /Save bill/ }).click()
   await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-9/ })).toBeVisible()
+
+  // A PDF shows beside its reading too, and the browser's security rules allow it.
+  await page
+    .getByLabel('Read from a photo or PDF')
+    .setInputFiles({ name: 'bill.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') })
+  await expect(page.locator('iframe[title="The bill"]')).toHaveAttribute('src', /^blob:/)
+  await expect(page.getByLabel('Bill number')).toHaveValue('PRACTICE-1', { timeout: 20_000 })
+  await page.getByRole('button', { name: 'Throw away' }).click()
+  await expect(page.getByRole('row', { name: /Emirates Poultry.*EP-9/ })).toBeVisible()
 })
 
 for (const lang of ['en', 'ar'] as const) {

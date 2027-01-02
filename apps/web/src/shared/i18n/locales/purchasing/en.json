@@ -265,7 +265,7 @@
   "reading.problem.refusal": "The reading service declined this file.",
   "reading.problem.max_tokens": "The bill is too long to read at once. Enter it by hand.",
   "reading.problem.unreachable": "The reading service could not be reached. Try again.",
-  "reading.practice_note": "Practice reading: this is an example, not what is on your picture.",
+  "reading.practice_note": "Practice reading. A picture or PDF gets an example, not what is on the paper.",
   "reading.unknown_supplier": "The bill says {name}. Choose the supplier below, or add them first.",
   "reading.gap.net": "The lines add up to {lines} without VAT, the bill says {printed}.",
   "reading.gap.vat": "The VAT of the lines is {lines}, the bill says {printed}.",

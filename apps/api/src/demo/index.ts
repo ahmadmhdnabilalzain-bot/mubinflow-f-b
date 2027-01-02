@@ -11,6 +11,7 @@ import { writeMenu } from './menu.ts'
 import { Office } from './office.ts'
 import { openForPhones } from './phones.ts'
 import { StoreRoom } from './storeroom.ts'
+import { buyingToday } from './supply.ts'
 import { hireTeam, planRota, setUpFloor } from './team.ts'
 import { Tills } from './till.ts'
 import { at, DEMO_LOGIN, DemoVenue, StoryClock } from './venue.ts'
@@ -67,6 +68,7 @@ export async function seedDemo(
     await planRota(venue, team, today)
     await hearGuests(venue, guests)
     await talkToGuests(venue, guests, today)
+    await buyingToday(venue, today)
     await venue.settle()
     say(`Ready. Sign in as ${DEMO_LOGIN.email} with the password "${DEMO_LOGIN.password}"`)
   } finally {
