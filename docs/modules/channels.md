@@ -1,0 +1,32 @@
+# Delivery apps and own drivers
+
+**Channels** (`modules/channels`): orders from delivery apps, each app's menu, checking what the apps pay out, profit per app, and the restaurant's own drivers.
+
+**No real app is connected.** Talabat, Deliveroo, Careem and Keeta each have to approve the system as a partner first; nothing public was found for noon and Smiles. Today orders are typed in (under 20 seconds: number, tap the dishes, send), the menu is exported and uploaded on the app's site, and payouts are read from files. The test app behaves like a connected one and is refused on a live system.
+
+## How it works
+
+- What an app sends is only added (`channels.inbound`, one stable id per order and kind). What became of it (`channels.app_order`) is written by the server in charge of the branch, under a lock on the order number. Twice, late, out of order or also typed by hand: cooked once, booked once.
+- An app order is an ordinary order on the `aggregator` channel (`placeAppOrder` in ordering): kitchen, stock, tax invoice, books. Prices are the app's; no service charge is added. The sale is invoiced when the food is ready, paid with method `aggregator`, so the books show the app owing it.
+- Auto-accept only within limits; never with an unknown item, a late arrival, a closed store or (by default) a note. Unanswered orders ring on every screen and a manager is told.
+- Who sells to the guest decides who the invoice is made out to. The research is not sure (docs/research/01), so each app account must be told; nothing is pre-filled.
+- Payouts: columns are matched by a person, once per app. `domain/statement.ts` compares; `statement.test.ts` is the table for an accountant. Booking emits `payments.settled`: bank, commission as agreed, its VAT, and what is disputed stays owed by the app until it pays, is accepted as a cost, or the sale is reversed with a credit note.
+- Alcohol and shisha are off app menus (`mayServe`), pictures made by AI are never sent, weighed dishes are not listed.
+- Own drivers work on any order with an address, whichever module took it. Cash at the door is held by the driver until counted in. `setDriverCashDesk` lets the till put it into its drawer; without that the check is simply paid in cash.
+
+## With a server in the venue
+
+Apps can only call the cloud. An order travels to the venue by sync and is accepted there; the venue's answers travel back and the cloud sends them. While the venue has not been heard from for a minute, the cloud (by the account's setting) refuses new orders, tells the app the branch is closed, and warns the staff; the venue never cooks a refused order afterwards. At the till, orders can still be typed in from the app's tablet. When the line is back, the store is set to what the staff had last said.
+
+## Guesses, to check with each app
+
+- Deliveroo: signature headers, event names and every field in `infrastructure/apps.ts`. It is not switched on, and sending is not written.
+- Talabat, Careem, Keeta, noon: no mapping at all. Their documentation hosts could not be opened from the build machine.
+- Statement column names offered as guesses on the first import. Commission counted on the price before or after the restaurant's discount is a setting.
+
+## Open
+
+- A real connection, with a sandbox account of each app, and pushing menus and availability to it.
+- The VAT return does not yet pick up the input VAT on commission that `payments.settled` books.
+- Proof of delivery, driver location and route order. Zones and delivery fees belong to the shop that takes the order.
+- Delivery of an app order by an own driver was tried only with typed orders and the test app.
