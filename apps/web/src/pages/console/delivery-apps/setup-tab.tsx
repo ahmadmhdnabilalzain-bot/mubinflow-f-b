@@ -122,6 +122,7 @@ const START: Omit<AppInput, 'app' | 'name' | 'vatSeller' | 'mode'> = {
     autoMaxFils: 50_000,
     autoMaxCooking: 10,
     autoHoldNotes: true,
+    autoHoldPrices: true,
     alertAfterMinutes: 2,
     lateAfterMinutes: 10,
     whenCutOff: 'refuse',
@@ -335,6 +336,11 @@ function AppDialog({
                 label={t('setup.auto_notes')}
                 checked={rules.autoHoldNotes}
                 onChange={(v) => rule('autoHoldNotes', v)}
+              />
+              <CheckboxField
+                label={t('setup.auto_prices')}
+                checked={rules.autoHoldPrices ?? true}
+                onChange={(v) => rule('autoHoldPrices', v)}
               />
             </div>
           </>

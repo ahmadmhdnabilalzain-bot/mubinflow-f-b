@@ -5,8 +5,10 @@ import * as counts from '../application/counts.ts'
 import * as decisions from '../application/decisions.ts'
 import * as ingredients from '../application/ingredients.ts'
 import { checkPrice } from '../application/price-check.ts'
+import * as cooks from '../application/recipe-book.ts'
 import * as recipes from '../application/recipes.ts'
 import { menuEngineering, variance } from '../application/reports.ts'
+import * as substitutes from '../application/substitutes.ts'
 import * as transfers from '../application/transfers.ts'
 import * as usage from '../application/usage.ts'
 
@@ -21,6 +23,11 @@ export function stockRoutes(implement: Implement): void {
 
   implement(api.dishes, (ctx) => recipes.dishCosts(ctx))
   implement(api.recipe, (ctx, { params }) => recipes.getRecipe(ctx, params.kind, params.id))
+  implement(api.recipeBook, (ctx) => cooks.recipeBook(ctx))
+  implement(api.recipeBookPage, (ctx, { params }) => cooks.recipeBookPage(ctx, params.id))
+  implement(api.approveRecipe, (ctx, { params, body }) => cooks.approveRecipe(ctx, params.id, body.approved))
+  implement(api.addRecipePhoto, (ctx, { params, body }) => cooks.addRecipePhoto(ctx, params.id, body.fileId))
+  implement(api.removeRecipePhoto, (ctx, { params }) => cooks.removeRecipePhoto(ctx, params.id))
   implement(api.saveRecipe, (ctx, { params, body }) => recipes.saveRecipe(ctx, params.kind, params.id, body))
   implement(api.priceCheck, (ctx, { params, query }) =>
     checkPrice(ctx, { ingredientId: params.id, ...query }),
@@ -28,6 +35,10 @@ export function stockRoutes(implement: Implement): void {
   implement(api.withdrawRecipe, (ctx, { params, body }) =>
     recipes.withdrawRecipe(ctx, params.kind, params.id, body.effectiveFrom),
   )
+  implement(api.substitutes, (ctx) => substitutes.listSubstitutes(ctx))
+  implement(api.saveSubstitute, (ctx, { params, body }) => substitutes.saveSubstitute(ctx, params.id, body))
+  implement(api.startSubstitute, (ctx, { params }) => substitutes.startSubstitute(ctx, params.id))
+  implement(api.stopSubstitute, (ctx, { params }) => substitutes.stopSubstitute(ctx, params.id))
   implement(api.costing, (ctx) => costingSettings(ctx))
   implement(api.previewCosting, (ctx, { body }) => recipes.previewCosting(ctx, body.method))
   implement(api.saveCosting, (ctx, { body }) => recipes.saveCosting(ctx, body))

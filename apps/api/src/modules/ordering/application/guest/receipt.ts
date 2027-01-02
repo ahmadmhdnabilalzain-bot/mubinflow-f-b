@@ -3,9 +3,11 @@ import { normalisePhone } from '@mubinflow/core'
 import type { Ctx } from '../../../../platform/context.ts'
 import { conflict, invalid } from '../../../../platform/errors.ts'
 import type { PublicCtx } from '../../../../platform/http.ts'
+import { mailReady } from '../../../../platform/mail/account.ts'
 import { receiptDocument } from '../../../tax/index.ts'
 import { canReceiveCode, LIMITS } from '../../domain/guest.ts'
 import { guestLinkSender } from '../../infrastructure/receipts.ts'
+import { guestBase } from '../web-address.ts'
 import { guestBrand, lookOf } from './brand.ts'
 import { linkToken, withLink } from './links.ts'
 import { type Answer, notRatedYet, receiptNames, recordRating, visitOver } from './rating.ts'
@@ -13,7 +15,7 @@ import { type Answer, notRatedYet, receiptNames, recordRating, visitOver } from 
 export const receiptToken = (ctx: Ctx, invoiceId: string): Promise<string> =>
   linkToken(ctx, 'receipt', invoiceId)
 
-const withReceipt = <T>(
+export const withReceipt = <T>(
   ctx: PublicCtx,
   token: string,
   work: (inside: Ctx, invoiceId: string) => Promise<T>,
@@ -27,6 +29,7 @@ export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestRecei
       ...document,
       brand: lookOf(brand),
       canSend: (await guestLinkSender(inside, 'receipt')) !== null,
+      canEmail: await mailReady(inside),
       canRate:
         (await hadTheirFood(inside, invoiceId)) &&
         (await notRatedYet(inside, await receiptNames(inside, invoiceId))),
@@ -34,7 +37,7 @@ export function receiptByLink(ctx: PublicCtx, token: string): Promise<GuestRecei
   })
 }
 
-/** Sends the link to a mobile. A few times for one receipt, and not for a crowd of numbers from one branch. */
+/** Sends the link to a mobile. */
 export function sendReceiptByLink(
   ctx: PublicCtx,
   token: string,
@@ -46,43 +49,51 @@ export function sendReceiptByLink(
     const number = normalisePhone(input.phone)
     if (!number) throw invalid('phone_invalid', 'This is not a phone number')
     if (!canReceiveCode(input.phone, number)) throw invalid('mobile_needed', 'Enter a mobile number')
-    // One lock for the branch, so that neither limit can be passed by asking many times at once.
-    await inside.lock(`ordering.receipt_send:${inside.branch}`)
-    const since = new Date(inside.now.getTime() - 3_600_000).toISOString()
-    const sent = await inside.tx
-      .selectFrom('ordering.receiptSend')
-      .select(['invoiceId', 'at'])
-      .where('branchId', '=', inside.branch)
-      .where((eb) => eb.or([eb('invoiceId', '=', invoiceId), eb('at', '>', since)]))
-      .execute()
-    if (
-      sent.filter((s) => s.invoiceId === invoiceId).length >= LIMITS.sendsPerReceipt ||
-      sent.filter((s) => s.at > since).length >= LIMITS.receiptSendsPerBranchHour
-    ) {
-      throw conflict('receipt_too_often', 'This receipt was sent several times. Please ask our staff')
-    }
     const phoneHash = await inside.keyedHash(`ordering.receipt_phone:${number}`)
-    await inside.tx
-      .insertInto('ordering.receiptSend')
-      .values({
-        id: inside.newId(),
-        companyId: inside.companyId,
-        branchId: inside.branch,
-        invoiceId,
-        phoneHash,
-        at: inside.now.toISOString(),
-      })
-      .execute()
+    await countSend(inside, invoiceId, phoneHash)
     await send(inside, {
       kind: 'receipt',
       phone: number,
-      link: `${inside.services.guestUrl()}/receipt/${token}`,
+      link: `${await guestBase(inside)}/receipt/${token}`,
       language: input.language,
       // The same receipt to the same number within ten minutes is one message.
       key: `${invoiceId}:${phoneHash}:${Math.floor(inside.now.getTime() / 600_000)}`,
     })
     return { ok: true as const }
   })
+}
+
+/**
+ * Counts one sending of a receipt, to a phone or an email address, and refuses past the limits: a few for one
+ * receipt, and not for a crowd of recipients from one branch.
+ */
+export async function countSend(ctx: Ctx, invoiceId: string, recipientHash: string): Promise<void> {
+  // One lock for the branch, so that neither limit can be passed by asking many times at once.
+  await ctx.lock(`ordering.receipt_send:${ctx.branch}`)
+  const since = new Date(ctx.now.getTime() - 3_600_000).toISOString()
+  const sent = await ctx.tx
+    .selectFrom('ordering.receiptSend')
+    .select(['invoiceId', 'at'])
+    .where('branchId', '=', ctx.branch)
+    .where((eb) => eb.or([eb('invoiceId', '=', invoiceId), eb('at', '>', since)]))
+    .execute()
+  if (
+    sent.filter((s) => s.invoiceId === invoiceId).length >= LIMITS.sendsPerReceipt ||
+    sent.filter((s) => s.at > since).length >= LIMITS.receiptSendsPerBranchHour
+  ) {
+    throw conflict('receipt_too_often', 'This receipt was sent several times. Please ask our staff')
+  }
+  await ctx.tx
+    .insertInto('ordering.receiptSend')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      invoiceId,
+      phoneHash: recipientHash,
+      at: ctx.now.toISOString(),
+    })
+    .execute()
 }
 
 async function hadTheirFood(ctx: Ctx, invoiceId: string): Promise<boolean> {
@@ -94,7 +105,11 @@ async function hadTheirFood(ctx: Ctx, invoiceId: string): Promise<boolean> {
   return check ? visitOver(ctx, check.orderId) : true
 }
 
-export function rateReceipt(ctx: PublicCtx, token: string, answer: Answer): Promise<{ ok: true }> {
+export function rateReceipt(
+  ctx: PublicCtx,
+  token: string,
+  answer: Answer,
+): Promise<{ ok: true; reviewUrl: string | null }> {
   return withReceipt(ctx, token, async (inside, invoiceId) => {
     if (!(await hadTheirFood(inside, invoiceId))) {
       throw conflict('not_rated_yet', 'Tell us once you have had your food')

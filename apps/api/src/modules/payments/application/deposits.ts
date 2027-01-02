@@ -59,9 +59,21 @@ export function referToDeposits(name: string, references: DepositReferences): vo
 export const referencesOf = async (ctx: Ctx, orderId: string): Promise<string[]> =>
   (await Promise.all([...referrers.values()].map((find) => find(ctx, orderId)))).flat()
 
+/** What is still held for one order, under its own number or under something another module took it for. */
+export async function depositLeftFor(ctx: Ctx, orderId: string): Promise<number> {
+  const own = new Set([orderId, ...(await referencesOf(ctx, orderId))])
+  const held = (await openDeposits(ctx)).filter((d) => own.has(d.referenceId))
+  return held.reduce((sum, d) => sum + d.leftFils, 0)
+}
+
 export const depositView = (
   d: DepositLeft,
-  about: { reservationId?: string | null; guestId?: string | null; references?: readonly string[] } = {},
+  about: {
+    reservationId?: string | null
+    orderId?: string | null
+    guestId?: string | null
+    references?: readonly string[]
+  } = {},
 ): Deposit => ({
   id: d.id,
   leftFils: d.leftFils,
@@ -69,7 +81,7 @@ export const depositView = (
   method: d.method as PaymentMethod,
   detail: d.detail,
   matches:
-    d.referenceId === about.reservationId ||
+    (d.referenceId !== null && (d.referenceId === about.reservationId || d.referenceId === about.orderId)) ||
     (d.guestId !== null && d.guestId === about.guestId) ||
     (about.references?.includes(d.referenceId) ?? false),
 })
@@ -82,6 +94,8 @@ export async function takeDeposit(
     amountFils: number
     detail: string
     reservationId?: string | null | undefined
+    /** The order it is held for. */
+    orderId?: string | undefined
     guestId?: string | null | undefined
   },
 ): Promise<void> {
@@ -100,7 +114,7 @@ export async function takeDeposit(
     method: input.method,
     amountFils: input.amountFils,
     tipFils: 0,
-    referenceId: input.reservationId ?? input.guestId ?? null,
+    referenceId: input.orderId ?? input.reservationId ?? input.guestId ?? null,
     guestId: input.guestId ?? null,
     staffId: ctx.actor.id,
     shiftId: shift?.id ?? null,

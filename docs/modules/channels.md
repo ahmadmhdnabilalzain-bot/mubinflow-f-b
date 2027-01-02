@@ -15,6 +15,30 @@
 - Own drivers work on any order with an address, whichever module took it. Cash at the door is rounded to the till's coin and held by the driver until someone counts it in. Counting in takes a cash payment (`takePayment` of payments) into that person's own open shift, so it is in their blind drawer count. A short handover shows as a short drawer, and the handover record names the driver.
 - When a driver leaves, a guest with a phone number gets the tracking link by WhatsApp or SMS (`sendTrackingLink` of inbox, text `driver_on_way`), where a channel is connected. Guests of delivery apps get nothing from us. Links use the address guests can open (`services.guestUrl()`), also on a venue server.
 
+## Couriers of other companies
+
+- One adapter per company (`infrastructure/couriers.ts`): quote, order, cancel, where the rider is, proof. Only the practice courier exists; it moves by the clock, and is refused on a live system.
+- Booked per order at the price shown, or by itself when a courier is set so and no own driver is free (paid orders, about 40 minutes before a wanted time). Unpaid orders are refused: couriers here bring no cash back.
+- The delivery row is the one own drivers use, so the board and the guest's tracking page follow either. The booking keeps the sale without VAT, the food cost and the rider's price, which is the order's profit on `/drivers?tab=couriers`.
+- A courier's invoice file is compared line by line with the bookings (unknown, other amount, invoiced before). It books nothing: the invoice is entered as a supplier bill in purchasing.
+- The app profit report of insights does not include the rider's price.
+
+### What a real courier needs
+
+None of these was connected or tried; each needs an account with the company before its documents can be tested.
+
+- Uber Direct: public documentation (developer.uber.com, quote then create, proof of delivery). Whether it serves the UAE has to be confirmed with them.
+- Lalamove: public documentation (developers.lalamove.com). Whether it serves the UAE has to be confirmed with them.
+- Quiqup (Dubai): no official public documentation was found; ask them for partner access.
+- Careem and Talabat couriers: no official public documentation was found.
+
+## A driver's day
+
+- `pos/my-deliveries` is the driver's phone: start and end work, leave with one or all ready orders, map, call, what to collect, delivered with a name or picture (`channels.delivery_proof` can require one), or why not.
+- Change given to a driver is a pay-out of the giver's drawer and comes back as a pay-in when the cash is taken (`channels.driver_float`, only added).
+- Pay: a fixed amount per time out of the door (orders taken together count once) and per hour on duty, to the minute. It is a report to hand to payroll; nothing is paid or booked from it.
+- An expired licence, vehicle registration or delivery permit stops new orders being given. Insurance, visa and health card only warn.
+
 ## With a server in the venue
 
 Apps can only call the cloud. An order travels to the venue by sync and is accepted there; the venue's answers travel back and the cloud sends them. While the venue has not been heard from for a minute, the cloud (by the account's setting) refuses new orders, tells the app the branch is closed, and warns the staff; the venue never cooks a refused order afterwards. At the till, orders can still be typed in from the app's tablet. When the line is back, the store is set to what the staff had last said.
@@ -25,9 +49,13 @@ Apps can only call the cloud. An order travels to the venue by sync and is accep
 - Talabat, Careem, Keeta, noon: no mapping at all. Their documentation hosts could not be opened from the build machine.
 - Statement column names offered as guesses on the first import. Commission counted on the price before or after the restaurant's discount is a setting.
 
+## Riders
+
+From 1 January 2027 an order goes only to a rider whose permit is in date (`domain/rules.ts` `dispatchBlock`). A licence or vehicle registration that has run out stops them too. A courier is called as if such a driver were not there. A branch whose drivers use cars switches that off on the drivers page.
+
 ## Open
 
 - A real connection, with a sandbox account of each app, and pushing menus and availability to it.
 - The VAT return does not yet pick up the input VAT on commission that `payments.settled` books.
-- Proof of delivery, driver location and route order. Zones and delivery fees belong to the shop that takes the order.
+- Driver location and route order: both need the phone to report where it is. Zones and delivery fees belong to the shop that takes the order.
 - Delivery of an app order by an own driver was tried only with typed orders and the test app.

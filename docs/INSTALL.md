@@ -42,6 +42,18 @@ Printers on another computer use the bridge's own installer (`deploy/windows/bri
 
 Print the sheet **now**: Settings, Health, "If this computer breaks", in English or Arabic. Write the recovery key and where the copy is on it by hand, and keep it away from the computer.
 
+## Encryption
+
+What is encrypted by the product: passwords and other secrets in the database, every backup (on this computer and the copy away from it), and the connection where https is used.
+
+**The database itself is not.** Anybody who takes the computer or its disk can read it, so encrypt the disk under it:
+
+- **Windows:** Settings, Privacy and security, Device encryption; or search for "Manage BitLocker" and turn it on for the drive (Windows Pro). Keep BitLocker's recovery key somewhere else than this computer.
+- **Linux in a venue:** choose full-disk encryption (LUKS) when installing the system. It cannot be added later without reinstalling. Somebody must then type the passphrase after a power cut, or set up unlocking by the computer's TPM.
+- **At a host (cloud or rented server):** turn on volume encryption for the disk that holds `/var/lib/docker`, then set `MF_DISK_ENCRYPTED=yes` in `.env` and run `./install.sh`. The server cannot see this from inside, so it takes your word.
+
+Settings, Health warns until the disk is found or said to be encrypted.
+
 ## Every day
 
 | To do | Linux | Windows |
@@ -52,7 +64,7 @@ Print the sheet **now**: Settings, Health, "If this computer breaks", in English
 | The owner is locked out: no password, no phone, no recovery codes | `docker compose exec app node apps/api/src/cli.ts recover <email>` | `node deploy\box\cli.ts unlock --home C:\ProgramData\MubinFlow <email>` from the program folder |
 | What is wrong | Settings, Health. `docker compose ps`, `docker compose logs --tail 100` | Settings, Health. `C:\ProgramData\MubinFlow\logs` |
 
-Every night the backup is also **put back into a second database** to prove it can be, and copied, encrypted, to the copy folder. Settings, Health shows each result. The owner is told in the app when a backup or copy fails, or when there has been no good backup for a day. A venue's results travel to the cloud, which also raises the alarm when a venue has been silent for a day.
+Every night the backup is also **put back into a second database** to prove it can be, and copied, encrypted, to the copy folder. Backups are encrypted on this computer too; one made by an earlier version stays as it was until it is deleted by age. Settings, Health shows each result. The owner is told in the app when a backup or copy fails, or when there has been no good backup for a day. A venue's results travel to the cloud, which also raises the alarm when a venue has been silent for a day.
 
 The copy is in `mubinflow-copy/` in that folder, in the format of `openssl enc -aes-256-cbc -pbkdf2`. On Linux, plug a drive back in and restart the computer, so that the backup container sees it again.
 
@@ -67,6 +79,20 @@ A new version is never put in under somebody who is selling.
 - **By itself (off by default).** Windows: pass `/UPDATEURL=<address> /UPDATEKEY=<public key>` to the installer. The address serves a signed description (`node deploy/box/sign-release.ts`, which publishes nothing) of a zipped release; only one signed with that key, and whose content matches, is unpacked, and then it goes in at night as above. Linux: `./install.sh --auto-update <image>` asks cron to run `auto-update.sh` each night.
 - **Linux.** `./update.sh` refuses while a till has an open shift, and asks before running between 03:00 and 09:00 is over. It takes the same way back.
 - **The cloud first.** Venues may run an older version for a while: rows with columns or tables they do not know are skipped, and what only the cloud knows is kept. This needs every new column to have a default or allow empty, which a test checks. A venue newer than the cloud is refused until the cloud is updated.
+
+## Moving a venue without a cloud into one
+
+Everything comes along: people and their passwords, the menu, sales, invoices with their numbers, the books, guests, photos and documents. One file, encrypted, carried by hand.
+
+1. Close every shift. With the venue's server running:
+   - Linux: `docker compose exec app node apps/api/src/cli.ts move-out /data/venue.mfmove`, then `docker compose cp app:/data/venue.mfmove .`
+   - Windows, from the program folder: `node deploy\box\cli.ts move-out --home C:\ProgramData\MubinFlow C:\venue.mfmove`
+2. It prints the file's password, once. **Switch the venue's server off**: what is sold on it from now on does not move.
+3. On the cloud server: `docker compose cp venue.mfmove app:/data/` and `docker compose exec -e MF_MOVE_PASSWORD=<password> app node apps/api/src/cli.ts move-in /data/venue.mfmove`. One unreadable record, a wrong password or a cut file, and nothing is moved.
+4. Check in the cloud: sign in (the same email and password), today's report, the last invoice. Then delete both copies of the file.
+5. Tills and tablets are paired with the cloud with new codes. To keep selling without internet, install the computer in the venue afresh and connect it as a venue server (Settings, Venue servers); keep the old one's last backup.
+
+Not carried: who is signed in, keys of other software that calls the API (make new ones), the venue's own web address for guests (choose it again), and what was typed and not sent.
 
 ## A computer that broke
 

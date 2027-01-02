@@ -250,6 +250,88 @@ describe('every report ties to the books and the VAT return', () => {
     expect(total(food, 'net') + total(drinks, 'net')).toBe(total(await query('days'), 'net'))
   })
 
+  it('adds up along every row, to the total of every column', async () => {
+    const parts = ['net', 'service', 'fee', 'vat', 'rounding']
+    for (const report of ['days', 'hours', 'weekdays', 'channels', 'tables'] as const) {
+      const found = await query(report)
+      const at = (key: string) => found.columns.findIndex((c) => c.key === key)
+      for (const values of [...found.rows.map((r) => r.values), found.totals]) {
+        const sum = parts.reduce((s, key) => s + Number(values[at(key)]), 0)
+        expect(sum, report).toBe(Number(values[at('total')]))
+      }
+      for (const key of [...parts, 'total']) {
+        expect(total(found, key), `${report} ${key}`).toBe(
+          found.rows.reduce((s, r) => s + Number(r.values[at(key)]), 0),
+        )
+      }
+    }
+    // The invoices list carries the same parts into its spreadsheet.
+    const { items } = await company.owner.call(taxApi.listInvoices, { query: {} })
+    expect(items.length).toBeGreaterThan(0)
+    for (const i of items) {
+      expect(i.netFils + i.serviceChargeFils + i.municipalityFeeFils + i.vatFils + i.roundingFils).toBe(
+        i.totalFils,
+      )
+    }
+  })
+
+  it('gives prime cost by day, and full net profit per dish that adds up to the books', async () => {
+    const prime = await query('prime')
+    const books = await company.owner.call(ledgerApi.profitNow, { query: {} })
+    const day = books.periods.find((p) => p.period === 'today')?.current
+    expect(total(prime, 'net')).toBe(day?.salesFils)
+    expect(total(prime, 'food')).toBe(day?.foodFils)
+    expect(total(prime, 'prime')).toBe((day?.foodFils ?? 0) + (day?.staffFils ?? 0))
+
+    const dishes = await query('profit_dishes')
+    expect(total(dishes, 'net_profit')).toBe(day?.leftFils)
+    expect(total(dishes, 'net_profit')).toBe(
+      total(dishes, 'net') - total(dishes, 'cost') - total(dishes, 'overhead'),
+    )
+    // A share of half the menu would mean nothing, so it is not offered there.
+    expect((await query('profit_dishes', { group: 'food' })).columns.map((c) => c.key)).not.toContain(
+      'net_profit',
+    )
+  })
+
+  it('builds a report of one’s own from safe choices, with the same figures', async () => {
+    const byChannel = await query('custom', { by: 'channel', show: 'net,total', channel: 'counter' })
+    expect(byChannel.columns.map((c) => c.key)).toEqual(['net', 'total'])
+    expect(byChannel.rows.map((r) => r.code)).toEqual(['counter'])
+    expect(total(byChannel, 'total')).toBe(total(await query('channels'), 'total'))
+    const byDish = await query('custom', { by: 'dish', show: 'qty,net' })
+    expect(total(byDish, 'net')).toBe(total(await query('items'), 'net'))
+    for (const by of ['day', 'weekday', 'hour', 'table', 'staff', 'branch', 'section']) {
+      expect((await query('custom', { by })).rows.length, by).toBeGreaterThan(0)
+    }
+
+    const report = { name: 'Counter by day', by: 'day' as const, show: ['net'], channel: 'counter' as const }
+    const kept = id()
+    await company.owner.call(insightsApi.saveCustomReport, { params: { id: kept }, body: report })
+    expect(await company.owner.call(insightsApi.customReports)).toEqual([{ id: kept, ...report }])
+    await company.owner.call(insightsApi.removeCustomReport, { params: { id: kept } })
+    expect(await company.owner.call(insightsApi.customReports)).toEqual([])
+  })
+
+  it('answers a question in words with the figures of the report it means, and no others', async () => {
+    const ask = (q: string) => company.owner.call(insightsApi.ask, { query: { q } })
+    const days = await query('days')
+    const sales = await ask('How much were sales today?')
+    expect(sales).toMatchObject({ report: 'days', from: DAY, to: DAY, assumedPeriod: false })
+    expect(sales.figures.find((f) => f.key === 'total')?.value).toBe(total(days, 'total'))
+
+    const items = await query('items')
+    const dish = await ask('كم بعنا من Margherita اليوم؟')
+    expect(dish).toMatchObject({ report: 'items', dish: { id: menu.items.margherita } })
+    expect(dish.figures.find((f) => f.key === 'net')?.value).toBe(column(items, 'net').Margherita)
+
+    expect(await ask('Is the fridge broken?')).toMatchObject({ report: null, figures: [], top: [] })
+    const waiter = await t.person(company, 'waiter', { branchId: company.branchId })
+    await expect(waiter.call(insightsApi.ask, { query: { q: 'sales today' } })).rejects.toMatchObject({
+      code: 'forbidden',
+    })
+  })
+
   it('lists the void after the bill, the discount and the refund', async () => {
     const voids = await query('voids')
     expect(voids.rows).toHaveLength(1)

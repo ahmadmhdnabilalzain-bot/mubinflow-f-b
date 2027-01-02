@@ -46,7 +46,13 @@ export interface ResolvedLine extends ResolvedPart {
  */
 export async function resolveLines(
   ctx: Ctx,
-  input: { channel: Channel; brandId?: string; lines: readonly LineRequest[] },
+  input: {
+    channel: Channel
+    brandId?: string
+    areaId?: string | undefined
+    guestTags?: readonly string[] | undefined
+    lines: readonly LineRequest[]
+  },
 ): Promise<ResolvedLine[]> {
   const { items } = await sellableMenu(ctx, input)
   const byId = new Map(items.map((i) => [i.id, i]))
@@ -66,10 +72,16 @@ export async function resolveLines(
         removesTag: option.removesTag,
         ...(onSide ? { onSide } : {}),
       })),
-      allergens: allergensWith(
-        item,
-        picked.map((p) => p.option),
-      ),
+      // What an option takes out cannot take out what is there because of a substitute.
+      allergens: [
+        ...new Set([
+          ...allergensWith(
+            item,
+            picked.map((p) => p.option),
+          ),
+          ...item.substituteAllergens,
+        ]),
+      ],
     }
   }
   const sumOptions = (options: readonly ResolvedOption[]) =>

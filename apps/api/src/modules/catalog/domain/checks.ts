@@ -58,6 +58,9 @@ const MEATLESS: readonly string[] = ['vegetarian', 'vegan'] satisfies Diet[]
 
 function claimsTooMuch(item: ItemFacts): boolean {
   if (item.containsPork && item.diets.some((d) => MEATLESS.includes(d))) return true
+  // A halal claim on a dish with pork or alcohol in it misleads somebody about their faith.
+  const notHalal = item.containsPork || item.containsAlcohol || item.type === 'alcohol'
+  if (notHalal && item.diets.includes('halal')) return true
   return item.diets.some((d) => RULED_OUT[d as Diet]?.some((a) => item.allergens.includes(a)))
 }
 
@@ -134,7 +137,8 @@ export function checkMenu(menu: MenuFacts, day: string): CheckProblem[] {
     }
     const pork = section.items.filter((i) => i.containsPork).length
     if (rules.has('pork_apart') && pork > 0 && pork < section.items.length) {
-      found.push(problem('section', section, 'pork_not_apart', 'warning'))
+      // Mixing them misleads a guest about what they may eat: a rule, not advice.
+      found.push(problem('section', section, 'pork_not_apart', 'error'))
     }
     if (rules.has('healthy_option') && !section.items.some((i) => i.diets.includes('healthy'))) {
       found.push(problem('section', section, 'no_healthy_option', 'warning'))

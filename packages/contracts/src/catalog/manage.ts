@@ -257,6 +257,10 @@ const ruleShape = {
   itemTypes: z.array(ItemType),
   branchIds: z.array(Id).min(1).nullable(),
   channels: z.array(Channel),
+  /** Floor areas, such as the terrace. Null means everywhere, takeaway included. */
+  areaIds: z.array(Id).min(1).nullable().default(null),
+  /** Guest groups: only guests whose profile carries one of these. Empty means every guest. */
+  guestTags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   schedule: WeeklySchedule.nullable(),
   kind: PriceRuleKind,
   /** fils for fixed and amount_off, basis points for the percentages */
@@ -320,6 +324,101 @@ export const PriceChangeRow = z.object({
   source: z.enum(['edit', 'bulk', 'import']),
 })
 export type PriceChangeRow = z.infer<typeof PriceChangeRow>
+
+/** What differs between a menu now and as it was when last published. */
+export const MenuChange = z.object({
+  kind: z.enum(['added', 'removed', 'price', 'renamed', 'section_added', 'section_removed', 'settings']),
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  /** For "renamed": what it was called. */
+  was: z.string().nullable().optional(),
+  oldFils: z.int().nullable().optional(),
+  newFils: z.int().nullable().optional(),
+})
+export type MenuChange = z.infer<typeof MenuChange>
+
+export const MenuVersionRow = z.object({ id: Id, at: IsoDateTime, byName: z.string(), itemCount: z.int() })
+export type MenuVersionRow = z.infer<typeof MenuVersionRow>
+
+/** One change made to several items. What is left out stays as it is. */
+export const ItemChanges = z
+  .object({
+    priceFils: Price.optional(),
+    prepArea: PrepArea.optional(),
+    vatCategory: VatCategory.optional(),
+    status: z.enum(['active', 'archived']).optional(),
+    addDiets: z.array(Diet).optional(),
+    removeDiets: z.array(Diet).optional(),
+  })
+  .refine((c) => Object.values(c).some((v) => v !== undefined), { message: 'nothing_to_change' })
+export type ItemChanges = z.infer<typeof ItemChanges>
+
+export const ItemsEdit = z.object({
+  itemIds: z.array(Id).min(1).max(500),
+  changes: ItemChanges,
+  /** Wait for this day. Without it the change is made now. */
+  onDate: z.iso.date().nullable().default(null),
+})
+export type ItemsEdit = z.infer<typeof ItemsEdit>
+
+export const PlannedChangeRow = z.object({
+  id: Id,
+  onDate: z.string(),
+  changes: ItemChanges,
+  items: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  byName: z.string(),
+  status: z.enum(['waiting', 'done', 'cancelled', 'failed']),
+  problem: z.string().nullable(),
+})
+export type PlannedChangeRow = z.infer<typeof PlannedChangeRow>
+
+export const PromotionKind = z.enum(['buy_get', 'package', 'coupon'])
+export type PromotionKind = z.infer<typeof PromotionKind>
+
+const Count = z.int().min(1).max(100_000)
+const promotionShape = {
+  name: Name,
+  nameAr: OptionalName,
+  kind: PromotionKind,
+  /** What has to be on the order, and how many of it. Not used by a coupon. */
+  buyItemIds: z.array(Id).max(200),
+  buyQty: z.int().min(1).max(100),
+  /** What gets cheaper. Empty on a coupon means everything. */
+  getItemIds: z.array(Id).max(200),
+  getQty: z.int().min(1).max(100),
+  /** Basis points off what is got. 10000 is free. */
+  percentOff: z.int().min(0).max(10_000),
+  /** A coupon may take an amount off instead. */
+  amountOff: Price.nullable(),
+  code: z.string().trim().min(4).max(20).nullable(),
+  maxPerOrder: Count.nullable(),
+  maxPerDay: Count.nullable(),
+  maxTotal: Count.nullable(),
+  /** Another offer may come on top on the same dish. */
+  stackable: z.boolean(),
+  priority: z.int().min(0).max(100),
+  branchIds: z.array(Id).min(1).nullable(),
+  channels: z.array(Channel),
+  schedule: WeeklySchedule.nullable(),
+}
+export const PromotionInput = z
+  .object(promotionShape)
+  .refine((p) => p.kind === 'coupon' || (p.buyItemIds.length > 0 && p.getItemIds.length > 0), {
+    message: 'rule_covers_nothing',
+    path: ['buyItemIds'],
+  })
+  .refine((p) => p.kind !== 'coupon' || p.code !== null, { message: 'code_needed', path: ['code'] })
+export type PromotionInput = z.infer<typeof PromotionInput>
+
+export const PromotionRow = z.object({
+  ...promotionShape,
+  nameAr: z.string().nullable(),
+  id: Id,
+  status: z.enum(['active', 'archived']),
+  /** How often it has been given. */
+  used: z.int(),
+})
+export type PromotionRow = z.infer<typeof PromotionRow>
 
 export const AvailabilityState = z.object({
   status: z.enum(['available', 'counting', 'sold_out']),

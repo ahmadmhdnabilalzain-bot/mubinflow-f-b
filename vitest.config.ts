@@ -8,6 +8,7 @@ export default defineConfig({
           name: 'core',
           include: [
             'packages/*/test/**/*.test.ts',
+            'packages/*/src/**/*.test.ts',
             'apps/web/src/**/*.test.ts',
             'apps/bridge/test/**/*.test.ts',
           ],

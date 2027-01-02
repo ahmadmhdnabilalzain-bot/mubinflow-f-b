@@ -11,6 +11,7 @@ import {
   assertNotOver,
   blockedBy,
   GUEST_SETTINGS,
+  guestPause,
   guestSettings,
   lockVisit,
   standing,
@@ -109,11 +110,12 @@ export async function callStaff(
     dedupeKey: `ordering.guest_call:${id}`,
   })
   await ctx.live('ordering', { id })
+  await ctx.live('ordering.calls', { id })
   return { ok: true }
 }
 
 /** How was it? Asked of a phone whose bill was paid. */
-export async function rateVisit(ctx: Ctx, answer: Answer): Promise<{ ok: true }> {
+export async function rateVisit(ctx: Ctx, answer: Answer): Promise<{ ok: true; reviewUrl: string | null }> {
   await assertInCharge(ctx)
   const visit = await lockVisit(ctx)
   if (!visit.orderId || !(await visitOver(ctx, visit.orderId))) {
@@ -139,7 +141,19 @@ export async function desk(ctx: Ctx) {
   const names = new Map(rows.length ? (await listTables(ctx)).map((t) => [t.id, t.name]) : [])
   const settings = await guestSettings(ctx)
   const shop = await shopSettings(ctx)
+  const pause = await guestPause(ctx)
+  const used = await ctx.tx
+    .selectFrom('ordering.guestVisit')
+    .select('place')
+    .distinct()
+    .where('branchId', '=', ctx.branch)
+    .where('startedAt', '>', new Date(ctx.now.getTime() - 30 * 86_400_000).toISOString())
+    .execute()
+  const way = (place: 'table' | 'kiosk') =>
+    pause[place] ? ('paused' as const) : used.some((u) => u.place === place) ? ('open' as const) : null
   return {
+    tables: way('table'),
+    kiosk: way('kiosk'),
     calls: rows.map(
       (r): GuestCall => ({
         id: r.id,
@@ -171,6 +185,7 @@ export async function answerCall(ctx: Ctx, id: string): Promise<{ ok: true }> {
     .executeTakeFirst()
   if (!done) throw notFound('Call')
   await ctx.live('ordering', { id })
+  await ctx.live('ordering.calls', { id })
   return { ok: true }
 }
 
@@ -186,5 +201,6 @@ export async function saveGuestSettings(ctx: Ctx, settings: GuestSettings): Prom
     details: { tableCheck: settings.tableCheck, mode: settings.defaultMode },
   })
   await ctx.live('ordering')
+  await ctx.live('ordering.calls')
   return { ok: true }
 }

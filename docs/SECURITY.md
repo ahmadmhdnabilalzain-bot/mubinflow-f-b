@@ -27,7 +27,35 @@ Weaknesses still open are described by their effect, without the way to use them
 | Another Company | Their own account | Row-level security in PostgreSQL on every table, forced for the server's account, which is neither superuser nor table owner. A test tries every address with another Company's ids |
 | Thief of a tablet | A paired device | Without a PIN: the staff list of that Branch and nothing else. PINs are counted. The owner disconnects the device |
 | Owner of a hacked venue server | That Company's shared records, its key | Cannot reach another Company. Cannot write the cloud's own records or another Branch's. Files from it are only ever saved, never run. A replaced server can only deliver what it had not sent |
+| Somebody else's software | An API key | One Branch, only the rights ticked, 120 requests a minute, every call logged, stopped at once from the settings. The key is kept as a fingerprint |
 | Outside webhook | The address | Signature over the raw bytes, compared in constant time; replays change nothing |
+
+## If something goes wrong
+
+One page. The same steps are in the product under Settings, **If something goes wrong**, to print and keep.
+
+**A till or tablet is lost or stolen**
+1. Settings, Tills and screens: **Disconnect** it. Everyone signed in on it is signed out.
+2. Give a new PIN to anyone who may have been watched typing theirs. A new PIN signs them out everywhere.
+3. Connect the replacement with a new code.
+4. Settings, Activity log: what was done on that screen since it went missing.
+
+**A key or a private link got out**
+1. Other software: Settings, Integrations, **Stop key**, make a new one. Webhook: remove the address and add it again.
+2. Booking site: Settings, Booking rules, **Replace the secret**.
+3. Supplier page: open the supplier, withdraw the link, make a new one.
+4. Payment, message or email key: a new one at that company, typed in here, the old one cancelled there.
+5. The activity log shows what the key or link did.
+
+**Somebody leaves on bad terms**
+1. Settings, People: switch off **Can sign in**. Every session ends; PIN and card stop working.
+2. Change what they knew or made: API keys, partners' secrets, supplier links, shared passwords of outside services.
+3. Settings, Subscription: **End now**, if they let support look.
+4. If they could reach the computer of a venue server, have it set up afresh, and treat the Company's keys as known.
+5. Activity log, voids and discounts of their last weeks.
+
+**The server itself** (whoever runs it): restore from the night's backup (`docs/INSTALL.md`). An owner locked out:
+`node apps/api/src/cli.ts recover <email>`.
 
 ## How the main guards work
 
@@ -98,6 +126,22 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 31 | Unpaid online beach bookings and unpaid pay-first orders could be made without end | Medium | `segments/beach-online`, `ordering/guest/guest` |
 | 32 | Kitchen staff saw receipts and shift reports; bar staff gave back a held card before payment; night staff saw every guest's number; a bridge's token could try PINs | Medium | `test/security/devices`, `nightlife` |
 | 33 | Keys of new public links were written to the log; one person could register alert devices without end | Low | `test/security/files`, `notices` |
+| 34 | The keys of bill links, which do not expire, were written to the log | Medium | `test/security/files` |
+| 35 | A PIN on a till gave the accounts that pay later: credit limits, charges, money recorded as received | Medium | `test/security/books` |
+| 36 | A venue server could change who may pay later and how much; one Branch's rights booked costs and equipment against the owner | Low | `sync/hostile-server`, `test/security/books` |
+| 37 | The address that shows a bought gift card's code was written to the log | Medium | `test/security/files` |
+| 38 | A booking partner's signing secret was kept in plain text with the record of the request | Medium | `test/security/every-endpoint` |
+| 39 | A gift card stayed spendable while a card company took its money back; a PIN could record and close such cases | Medium | `test/security/money` |
+| 40 | A gift order could be pointed at another phone through another Branch; one guest could register phones without end | Low | `test/security/money` |
+| 41 | A copy of a booking partner's signed change, sent again within five minutes, undid a later change | Low | `reservations/channels` |
+| 42 | A date past the year 9999 made a daily report count without end, which any manager could do to the whole server | High | `test/security/reports` |
+| 43 | Keys of suppliers' own pages were written to the log | Medium | `test/security/files` |
+| 44 | A supplier's link could fill the disk, and shrink a pack behind an unchanged price | Medium | `purchasing/portal` |
+| 45 | Rights in one Branch answered a supplier's change to another's order | Medium | `purchasing/portal` |
+| 46 | A removed sign-in card left whoever had signed in with it signed in; a PIN could let the seller's support in | Medium | `identity/cards` |
+| 47 | Putting a guest on a bill, who then earns on it, was not written down; on a shared cloud the support file held other companies' errors | Low | |
+| 48 | Staff could earn cashback as their own guest, and nobody was told of one guest on many bills of one person | Medium | `test/security/loyalty` |
+| 49 | Cashback could not be used, and a guest who had some could not be opened: its marker was refused as an id | Fault | `test/security/loyalty` |
 
 ## Open
 
@@ -115,8 +159,9 @@ Decisions for the owner, and work for other packages.
 **Accounts**
 - Two-step sign-in can be required for everybody with office rights (Settings, Company), and is off until somebody switches it
   on. A lost phone then needs a recovery code, or a manager who takes the second step off.
-- A password is reset by a link sent by email, or with a recovery code. Where no email is connected and no code was kept,
-  whoever runs the server has to do it.
+- No email sender is connected to password reset yet, so a real server sends no link. Until then a person gets back in
+  with a recovery code, or whoever runs the server does it.
+- Once links are sent: asking for a new one ends the one before, so a stranger who knows an address can be a nuisance.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
   PIN set in the cloud does not lift the day's lock on a venue server.
@@ -133,6 +178,22 @@ Decisions for the owner, and work for other packages.
   so a determined stranger can make staff look at made-up orders, and with 60 waiting unanswered nobody unproven can order
   until staff answer. Somebody who knows a regular's number is treated as that regular. A stranger can also block the code
   of the day for a few hours.
+
+- Ten unpaid online beach bookings with made-up numbers stop online booking of that Branch for about half an hour.
+- The check a venue's web server makes before it fetches a certificate has one shared limit, so a flood of made-up
+  addresses could delay a real one.
+
+- An API key is a password kept in somebody else's software. Whoever gets it has its rights until it is stopped or ends.
+- Checks of a webhook's address happen when it is saved and again at every connection; what the receiver does with the
+  news is theirs.
+
+
+- A waiter can put a friend on a bill that has none, and the friend earns on it; four such bills in a day are reported
+  to those who get alerts. Staff are recognised by their phone number only. Somebody who takes payments can spend a
+  guest's cashback without proof from the guest.
+- A supplier's link does not expire. Keys of links opened before this fix may stand in old logs: make those links anew.
+- Taking over the work of a broken till does not disconnect that till: somebody does it under Devices.
+- A supplier still sees, as cancelled, an order that was cancelled before it was approved.
 
 **Data**
 - A guest's name in an incident is not encrypted, and incidents written before the encryption stay as they were.

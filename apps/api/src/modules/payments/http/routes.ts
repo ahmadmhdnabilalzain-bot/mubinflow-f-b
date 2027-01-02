@@ -1,19 +1,36 @@
-import { paymentsApi } from '@mubinflow/contracts'
+import { giftPublicApi, paymentsApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
 import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
+import { bankDeposits, confirmDeposit } from '../application/bank-deposits.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
+import {
+  addEvidence,
+  chargebackDetail,
+  closeChargeback,
+  listChargebacks,
+  recordChargeback,
+} from '../application/chargebacks.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
-import { printMoneyReport } from '../application/paper.ts'
+import {
+  buyGiftCard,
+  giftOrderStatus,
+  giftPage,
+  giftPageSettings,
+  saveGiftPage,
+} from '../application/gift-online.ts'
+import { creditInvoice, giveOwed, owedRefunds } from '../application/owed-refunds.ts'
+import { printMoneyReport, printValueReceipt } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
 import { printed, receipt, sales } from '../application/receipts.ts'
 import { refund, refundDeposit, refundPreview, refundValue, refundView } from '../application/refunds.ts'
+import { giveBackExcess, reopen, settle } from '../application/reopen.ts'
 import { dayReport, listShifts, shiftReport } from '../application/reports.ts'
 import { addReward, removeReward } from '../application/rewards.ts'
 import { saveTillSettings, tillSettings } from '../application/settings.ts'
@@ -21,12 +38,14 @@ import {
   closeShift,
   countShift,
   drawers,
+  foreignTaken,
   myShift,
   openShift,
   summaryOf,
   useDrawer,
 } from '../application/shift.ts'
-import { sellValue, valueSales } from '../application/value-sales.ts'
+import { renewSubscription, subscribe } from '../application/subscriptions.ts'
+import { findValueSales, sellValue, showCode, valueSales } from '../application/value-sales.ts'
 
 export function paymentsRoutes(register: Implement): void {
   // Somebody practising touches no real money or value. Paying a bill stays open: a practice bill writes none down,
@@ -55,6 +74,7 @@ export function paymentsRoutes(register: Implement): void {
       shift: shift ? summaryOf(shift) : null,
       doubts: Number(await countDoubts(ctx)),
       settings: await tillSettings(ctx),
+      foreignHeld: shift ? (await foreignTaken(ctx, shift.id)).map((x) => x.currency) : [],
       onlineEnabled: !!(await activeAccount(ctx)),
       drawers: await drawers(ctx),
     }
@@ -67,6 +87,9 @@ export function paymentsRoutes(register: Implement): void {
     return { ok: true as const }
   })
   implement(api.pay, (ctx, { params, body }) => takePayment(ctx, params.id, body))
+  implement(api.reopen, (ctx, { params, body }) => reopen(ctx, params.id, body.reason))
+  implement(api.giveBackExcess, (ctx, { params, body }) => giveBackExcess(ctx, params.id, body))
+  implement(api.settleReopened, async (ctx, { params }) => ({ invoiceId: await settle(ctx, params.id) }))
   implement(api.usePass, (ctx, { params, body }) => usePass(ctx, params.id, body))
   implement(api.startCard, (ctx, { params, body }) => startCard(ctx, params.id, body))
   implement(api.sendToTerminal, (ctx, { params }) => sendToTerminal(ctx, params.id))
@@ -86,6 +109,20 @@ export function paymentsRoutes(register: Implement): void {
     openFils: 0,
     invoiceId: null,
   }))
+
+  implement(api.printValueSale, (ctx, { params, body }) => printValueReceipt(ctx, params.id, body.tillId))
+  implement(api.creditInvoice, (ctx, { params, body }) => creditInvoice(ctx, params.id, body))
+  implement(api.owedRefunds, (ctx) => owedRefunds(ctx))
+  implement(api.giveOwed, (ctx, { params, body }) => giveOwed(ctx, params.id, body))
+  implement(api.findValueSales, (ctx, { body }) => findValueSales(ctx, body.phone))
+  implement(api.showCode, (ctx, { params, body }) => showCode(ctx, params.id, body.phone))
+  implement(api.giftPage, (ctx) => giftPageSettings(ctx))
+  implement(api.saveGiftPage, (ctx, { body }) => saveGiftPage(ctx, body))
+  implement.public(giftPublicApi.page, (ctx, { params }) => giftPage(ctx, params.branchId))
+  implement.public(giftPublicApi.buy, (ctx, { params, body }) => buyGiftCard(ctx, params.branchId, body))
+  implement.public(giftPublicApi.status, (ctx, { params }) =>
+    giftOrderStatus(ctx, params.branchId, params.id),
+  )
 
   implement(api.giftCard, async (ctx, { body }) => {
     const account = await balance(ctx, { code: body.code })
@@ -112,19 +149,23 @@ export function paymentsRoutes(register: Implement): void {
   })
 
   implement(api.sellValue, (ctx, { body }) => sellValue(ctx, body))
+  implement(api.subscribe, (ctx, { body }) => subscribe(ctx, body))
+  implement(api.renewSubscription, (ctx, { params, body }) => renewSubscription(ctx, params.id, body))
   implement(api.valueSales, (ctx) => valueSales(ctx))
   implement(api.refundValue, async (ctx, { params, body }) => {
     await refundValue(ctx, params.id, body)
     return ok
   })
   implement(api.openShift, (ctx, { body }) => openShift(ctx, body))
-  implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes))
+  implement(api.countShift, (ctx, { params, body }) => countShift(ctx, params.id, body.notes, body.foreign))
   implement(api.closeShift, (ctx, { params, body }) => closeShift(ctx, params.id, body))
   implement(api.drawer, async (ctx, { body }) => {
     await useDrawer(ctx, body)
     return ok
   })
   implement(api.shifts, (ctx, { query }) => listShifts(ctx, query.from, query.to))
+  implement(api.bankDeposits, (ctx, { query }) => bankDeposits(ctx, query.from, query.to))
+  implement(api.confirmDeposit, (ctx, { params, body }) => confirmDeposit(ctx, params.id, body))
   implement(api.shiftReport, (ctx, { params }) => shiftReport(ctx, params.id))
   implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
@@ -142,6 +183,20 @@ export function paymentsRoutes(register: Implement): void {
   )
   implement(api.refund, (ctx, { params, body }) => refund(ctx, params.id, body))
 
+  implement(api.chargebacks, (ctx) => listChargebacks(ctx))
+  implement(api.chargeback, (ctx, { params }) => chargebackDetail(ctx, params.id))
+  implement(api.recordChargeback, async (ctx, { params, body }) => {
+    await recordChargeback(ctx, params.id, body)
+    return ok
+  })
+  implement(api.chargebackEvidence, async (ctx, { params, body }) => {
+    await addEvidence(ctx, params.id, body)
+    return ok
+  })
+  implement(api.closeChargeback, async (ctx, { params, body }) => {
+    await closeChargeback(ctx, params.id, body.result)
+    return ok
+  })
   implement(api.settlements, (ctx) => payouts(ctx))
   implement(api.unsettled, (ctx, { query }) =>
     moneyRows(ctx, { method: query.method, to: query.until, unsettled: true }),

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useHasFeature } from '@/entities/account'
 import { ItemChoice } from '@/features/guests/item-choice'
 import { GuestSearch } from '@/features/guests/parts'
+import { Code } from '@/features/payments/code.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
@@ -19,6 +20,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { LostCode } from './lost-code.tsx'
 
 const REFRESH = [paymentsApi.valueSales, paymentsApi.till]
 const METHODS = ['cash', 'card', 'bank_transfer'] as const
@@ -36,6 +38,7 @@ export default function GiftCardsPage() {
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
         <div className="mx-auto grid max-w-2xl gap-4">
           <Sell />
+          <LostCode />
           <QueryView query={sales}>
             {(list) =>
               list.length === 0 ? (
@@ -58,11 +61,14 @@ export default function GiftCardsPage() {
                           {t('cards.left', { amount: format.money(sale.leftFils) })}
                         </p>
                       </div>
-                      {sale.leftFils > 0 && (
-                        <Button size="lg" variant="secondary" onClick={() => setBack(sale)}>
-                          {t('cards.give_back')}
-                        </Button>
-                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <PrintReceipt paymentId={sale.paymentId} />
+                        {sale.leftFils > 0 && (
+                          <Button size="lg" variant="secondary" onClick={() => setBack(sale)}>
+                            {t('cards.give_back')}
+                          </Button>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -76,6 +82,34 @@ export default function GiftCardsPage() {
   )
 }
 
+/** On the receipt printer. Where none is set up, the browser prints what is on the screen. */
+function PrintReceipt({ paymentId }: { paymentId: string }) {
+  const t = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const print = useAction(paymentsApi.printValueSale)
+  return (
+    <Button
+      size="lg"
+      variant="secondary"
+      busy={print.isPending}
+      onClick={() =>
+        print.mutate(
+          { params: { id: paymentId }, body: {} },
+          {
+            onSuccess: (r) => {
+              if (r.jobIds.length === 0) window.print()
+            },
+            onError: (e) => toast('error', errorText(e)),
+          },
+        )
+      }
+    >
+      {t('cards.print')}
+    </Button>
+  )
+}
+
 function Sell() {
   const t = useT('payments')
   const toast = useToast()
@@ -86,6 +120,7 @@ function Sell() {
   const [method, setMethod] = useState<(typeof METHODS)[number]>('cash')
   const [guest, setGuest] = useState<{ id: string; name: string } | null>(null)
   const [expiresOn, setExpiresOn] = useState('')
+  const [buyerPhone, setBuyerPhone] = useState('')
   const [uses, setUses] = useState('10')
   const [items, setItems] = useState<string[]>([])
   const [paymentId, setPaymentId] = useState(newId)
@@ -94,6 +129,7 @@ function Sell() {
     setAmount(null)
     setGuest(null)
     setExpiresOn('')
+    setBuyerPhone('')
     setItems([])
     setPaymentId(newId())
     sell.reset()
@@ -117,6 +153,7 @@ function Sell() {
                 method,
                 guestId: guest?.id ?? null,
                 expiresOn: expiresOn || null,
+                buyerPhone: buyerPhone.trim() || null,
                 ...(kind === 'pass' ? { uses: Number(uses), menuItemIds: items } : {}),
               },
             },
@@ -171,6 +208,13 @@ function Sell() {
           />
         )}
         <TextField
+          label={t('cards.buyer_phone')}
+          type="tel"
+          dir="ltr"
+          value={buyerPhone}
+          onChange={(e) => setBuyerPhone(e.target.value)}
+        />
+        <TextField
           label={t('cards.expires')}
           type="date"
           value={expiresOn}
@@ -191,14 +235,15 @@ function Sell() {
         title={t('cards.code_title')}
         description={t('cards.code_once')}
         footer={
-          <Button size="lg" onClick={next}>
-            {t('cards.code_done')}
-          </Button>
+          <>
+            <PrintReceipt paymentId={paymentId} />
+            <Button size="lg" onClick={next}>
+              {t('cards.code_done')}
+            </Button>
+          </>
         }
       >
-        <p className="text-center text-3xl font-semibold tracking-wider num" data-testid="code">
-          <bdi dir="ltr">{sell.data?.code}</bdi>
-        </p>
+        <Code value={sell.data?.code ?? ''} />
       </Dialog>
     </>
   )

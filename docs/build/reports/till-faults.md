@@ -64,3 +64,84 @@ No test was skipped or weakened for them.
 - The first run of one journey (pickup numbers, `ordering.spec`) failed once during point 4 and passed in every run
   since. The cause is not known.
 - A separate `two-servers` test was not written for the unsent note, since it is deliberately not synced.
+
+## Afterwards: four missing rows of the checklist
+
+Asked for by the lead once the seven points were in.
+
+| Row | What a user can do now | Tests |
+| --- | --- | --- |
+| 7.3.5 | Open a closed bill again with a manager's right or PIN and a reason. Credit note, correct it, pay the difference or get it back, new invoice | `payments/reopen.test.ts` (ends equal to a bill that was right the first time), `e2e/payments.spec.ts` |
+| 7.1.15 | Owner sets suggestions per dish or category; one tap at the till; never an allergen of the guest | `catalog/upsells.test.ts`, `features/ordering/suggest.test.ts`, `e2e/payments.spec.ts` |
+| 7.3.14 | Take foreign notes at the owner's rate, change in AED, counted by currency at shift close | `payments/foreign.test.ts`, `e2e/payments.spec.ts` |
+| 7.3.15 | Log chargebacks with slip, receipt, order history and files; books follow the outcome | `payments/chargeback.test.ts`, `e2e/payments.spec.ts` |
+
+**For the merge.** Migrations 1102, 2112, 2113, 2114, 2171 (and 2170 above). New permissions `payments.reopen` and
+`payments.chargebacks`. `SalePayment` has optional `fresh` and `returnedFils`; the ledger books no money from a
+replacement invoice. `OrderHistoryDetail` is now a named schema. The published `claude/stage-4` has not been merged
+into this branch.
+
+**Proof on the final code.**
+
+```
+pnpm fix, pnpm typecheck, pnpm build      clean
+npx vitest run                            Tests 5 failed | 1982 passed (1987): the five listed above
+npx playwright test e2e/{payments,ordering,identity,devices,tax,catalog,ledger}.spec.ts --trace off
+                                          65 passed
+```
+
+`sync/recovery.test.ts` fails now and then in a full run. It does so without this work too: with the CPUs kept busy it
+failed 3 of 6 times on `f1cf67a` with only the start fix, and 2 of 4 on this branch; alone it passed 4 of 4.
+
+**Not proven, and open.**
+
+- The browser specs not listed above were not run.
+- Re-opening: refused for delivery app bills and after a refund; tables are not taken again.
+- Foreign cash is not printed on the receipt; refunds of it go back in AED.
+- Chargebacks are typed in by a person. Bad-debt VAT relief on a lost one is a question for a tax agent.
+- Suggestions are on the till and order screen only, not on the guest's phone.
+- No `two-servers` test was written for re-opening, suggestions, foreign cash or chargebacks.
+
+## Merged with `claude/stage-4` (73bc8a60) and checked again
+
+Everything below was run on `5596dcd8`.
+
+```
+pnpm typecheck, pnpm build        clean
+npx vitest run                    Test Files 267 passed, Tests 2357 passed
+npx playwright test --trace off   205 passed
+docker build -f deploy/Dockerfile, bash deploy/test.sh mubinflow:test    All good
+```
+
+The five failures and the restore test reported above no longer fail. The published stage-4 is now merged.
+
+Re-opening a closed bill was checked against what came since, which found three money faults, now fixed:
+a minimum spend top-up charged on top of what was added to a re-opened bill; a walked-out bill could be re-opened
+under its debt (now refused); and any partial refund of a bill paid from a deposit failed as an unknown gift card,
+which was not only about re-opening.
+
+## Audit 3: five till faults
+
+Passed on by the audit session (`docs/build/reports/audit-3.md` on `claude/audit`). Numbers are the audit's.
+
+| Fault | What changed | Proof |
+| --- | --- | --- |
+| 6. A table order makes no sound | An order that goes to the kitchen by itself, or is paid first, is put on the floor's list as "Table T1 ordered from a phone". The bell counts it, and rings again for a second round | `ordering.test.ts` (2), `guest-ordering.spec.ts` |
+| 13. Bill lines do not add up | One rule, `billRows` in core: charges, then the VAT on them, then the total; what the prices already carry is named under it. Used on the till's bill window, pay screen, printed bill, guest bill and guest receipt. It also stops a discount being listed under prices that already had it | `bill-rows.test.ts` (4), `payments.spec.ts` "every bill adds up" EN and AR |
+| 18. No new guest at the counter, cup name lost | "Add as a new guest" inside Find guest, with the typed number filled in. The cup name is kept with the basket | `segments.spec.ts` "first-time guest" EN and AR |
+| 19. A free coffee is easy to miss | Stamp cards show under the guest's name at the counter. The reward sits right under the amount to pay. No "Points: 0" where the house gives no points | `payments.spec.ts` "earned" EN and AR, on a phone |
+| 20. The change disappears | The pay screen keeps it with its place in the history, so Close brings it back | `payments.spec.ts` "closing a receipt" EN and AR |
+
+Found on the way: tests under `packages/*/src` never ran (`vitest.config.ts` looked only in `test/`). They are included now; the five files there pass.
+
+Not covered: a guest picked at the counter (not the cup name) is still forgotten on leaving the screen. Web orders and kiosk orders do not ring this bell; they have no table.
+
+## Audit 3: the closing papers
+
+| Fault | What changed | Proof |
+| --- | --- | --- |
+| 9. After midnight the money pages open on an empty day | Shifts, the day report and Payments open on the business day | `payments.spec.ts` "after midnight" EN and AR, at 03:30 |
+| 10. A cash refund is not rounded to the coin | All the cash of one refund is rounded together. The odd fils are kept on the refund (`rounding_fils`, migration 2115) and booked as rounding, as on a sale | `closing.test.ts` |
+| 11. Reports leave out the closing drop and the difference | Z, X, day report and the printed paper show what went to the safe at closing on its own line, the difference, and each reason. The drawer lines still add up to what should be in it | `closing.test.ts`, `payments.spec.ts` |
+| 25. "Opening float" on the Arabic Z report | No English words are stored beside a float; old rows are blanked when read | `closing.test.ts`, `payments.spec.ts` |
+| 26. A pass is "Gift card sold" | Called a prepaid pass in Payments, its Excel and the journal. The money is booked where it was. Journal entries already written keep their old wording | `closing.test.ts`, `payments.spec.ts` |

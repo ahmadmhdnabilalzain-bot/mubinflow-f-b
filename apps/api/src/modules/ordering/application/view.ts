@@ -1,10 +1,11 @@
 import type { Allergen, Check, KitchenState, Order, OrderLine } from '@mubinflow/contracts'
 import type { Ctx } from '../../../platform/context.ts'
 import { notFound } from '../../../platform/errors.ts'
+import { depositLeftFor } from '../../payments/index.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { billLines } from './lines-of-check.ts'
-import { guestOf, tableNames } from './shared.ts'
+import { areaOf, guestOf, tableNames, unseenNews } from './shared.ts'
 import {
   billable,
   discountRules,
@@ -41,6 +42,7 @@ function checkView(state: OrderState, check: OrderState['checks'][number]): Chec
     number: check.row.number,
     status: check.row.status === 'paid' ? 'paid' : 'open',
     rest: check.row.rest,
+    reopened: check.row.status === 'open' && check.row.reopenedInvoiceId !== null,
     lines: billLines(state, check),
     totals: check.totals,
     paidFils: check.paidFils,
@@ -63,6 +65,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
   const state = await loadState(ctx, row)
   const guest = await guestOf(ctx, row)
   const names = await tableNames(ctx)
+  const depositFils = await depositLeftFor(ctx, orderId)
   const kitchen = await kitchenStates(ctx, orderId)
   const allergies = knownAllergies(row, guest?.allergies.map((a) => a.allergen) ?? [])
   const rules = discountRules(state.discounts)
@@ -132,6 +135,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     status: row.status,
     tableIds: state.tableIds,
     tableNames: names(state.tableIds),
+    areaId: (await areaOf(ctx, state.tableIds)) ?? null,
     covers: row.covers,
     handover: row.handover as Order['handover'],
     car: row.car,
@@ -153,6 +157,9 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     unsent: row.status === 'open' ? ((await unsentOf(ctx, [orderId])).get(orderId) ?? []) : [],
     changedAfterBill: row.changedAfterBill,
     idCheckedAge: row.idCheckedAge,
+    depositFils,
+    leaveBy: row.leaveBy,
+    guestNewsAt: unseenNews(row),
     lines,
     discounts: state.discounts.map((d) => ({
       id: d.id,

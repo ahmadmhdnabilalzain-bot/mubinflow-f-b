@@ -1,6 +1,8 @@
 import { PAYMENT_METHODS, type PaymentRow, paymentsApi } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { businessDay } from '@mubinflow/core'
 import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { OwedRefunds } from '@/features/payments/owed-refunds.tsx'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -20,7 +22,9 @@ import {
 export default function PaymentsPage() {
   const t = useT('payments')
   const format = useFormat()
-  const today = localDate(new Date())
+  // After midnight the day that is closing is still yesterday.
+  const { branch } = useSession()
+  const today = businessDay(new Date(), branch.closingHour)
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(today)
   const [method, setMethod] = useState<'' | (typeof PAYMENT_METHODS)[number]>('')
@@ -78,6 +82,9 @@ export default function PaymentsPage() {
           placeholder={t('list.every_method')}
           options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(`method.${m}`) }))}
         />
+      </div>
+      <div className="mb-4 empty:hidden">
+        <OwedRefunds />
       </div>
       <QueryView query={query}>
         {() =>

@@ -1,9 +1,12 @@
 import { type ReceiptDocument, taxApi } from '@mubinflow/contracts'
+import { unitPriceSold } from '@mubinflow/core'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ReceiptPrinterButton } from '@/features/devices/receipt-button'
 import { useAction } from '@/shared/api'
 import { useT } from '@/shared/i18n'
+import commonAr from '@/shared/i18n/locales/common/ar.json'
+import commonEn from '@/shared/i18n/locales/common/en.json'
 import ar from '@/shared/i18n/locales/tax/ar.json'
 import en from '@/shared/i18n/locales/tax/en.json'
 import { Button, PrintButton } from '@/shared/ui'
@@ -83,8 +86,12 @@ export function Receipt({
     return () => window.removeEventListener('afterprint', printed)
   }, [doc.id, mutate, onPrinted])
   const { seller, buyer, totals, credit } = doc
+  const code = `emirate.${seller.emirate}` as keyof typeof commonEn
+  const emirate = { en: commonEn[code], ar: (commonAr as Record<string, string>)[code] ?? commonEn[code] }
   return (
     <main
+      // Bilingual paper, English first: it reads left to right in an Arabic screen too. The Arabic has its own.
+      dir="ltr"
       className={
         narrow
           ? 'mx-auto w-[80mm] max-w-full p-2 text-[12px] text-black'
@@ -118,7 +125,8 @@ export function Receipt({
           </p>
         )}
         <p>
-          {[seller.branchName, seller.address].filter(Boolean).join(', ')}, {seller.emirate}
+          {[seller.branchName, seller.address].filter(Boolean).join(', ')}, {emirate.en} /{' '}
+          <bdi lang="ar">{emirate.ar}</bdi>
         </p>
         {seller.addressAr && (
           <p lang="ar" dir="rtl">
@@ -209,7 +217,7 @@ export function Receipt({
               {!narrow && (
                 <>
                   <td className="py-1 text-end num">{line.qty / 1000}</td>
-                  <td className="py-1 text-end num">{aed(line.unitPriceFils)}</td>
+                  <td className="py-1 text-end num">{aed(unitPriceSold(line))}</td>
                   <td className="py-1 text-end num">
                     <bdi>
                       {line.vatCategory === 'S' ? percent(doc.vatBp) : line.vatCategory} · {aed(line.vatFils)}

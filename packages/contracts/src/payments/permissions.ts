@@ -8,6 +8,16 @@ export const paymentsPermissions = {
     roles: ['manager', 'cashier', 'waiter'],
   },
   'payments.refund': { en: 'Give money back', ar: 'إرجاع المبالغ', roles: ['manager'] },
+  'payments.find_code': {
+    en: 'Show a lost gift card or pass code again',
+    ar: 'إظهار رمز بطاقة هدية أو باقة مفقود مرة أخرى',
+    roles: ['manager'],
+  },
+  'payments.reopen': {
+    en: 'Open a closed bill again to correct it',
+    ar: 'إعادة فتح فاتورة مغلقة لتصحيحها',
+    roles: ['manager'],
+  },
   'payments.refund_large': {
     en: 'Give back more than the refund limit',
     ar: 'إرجاع مبالغ تتجاوز حد الإرجاع',
@@ -42,6 +52,11 @@ export const paymentsPermissions = {
     en: 'Put a bill on a room or house account, or a staff meal',
     ar: 'تسجيل الفاتورة على غرفة أو حساب آجل أو وجبة موظف',
     roles: ['manager'],
+  },
+  'payments.chargebacks': {
+    en: 'Handle money card companies take back',
+    ar: 'متابعة المبالغ التي تستردها شركات البطاقات',
+    roles: ['manager', 'accountant'],
   },
   'payments.settle': {
     en: 'Record payouts from card and online companies',

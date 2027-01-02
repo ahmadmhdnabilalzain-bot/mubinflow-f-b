@@ -5,6 +5,10 @@ import { guestForOrder } from '../../guests/index.ts'
 import { knownAllergies, type OrderRow } from './state.ts'
 
 /** The part every ordering event carries. */
+/** What a guest ordered that nobody of the staff has looked at yet. */
+export const unseenNews = (row: { guestNewsAt: string | null; guestSeenAt: string | null }) =>
+  row.guestNewsAt && (!row.guestSeenAt || row.guestSeenAt < row.guestNewsAt) ? row.guestNewsAt : null
+
 export function about(order: OrderRow, tableIds: string[]): EventPayload<'ordering.guest_attached'> {
   return {
     orderId: order.id,
@@ -23,6 +27,12 @@ export async function tableIdsOf(ctx: Ctx, orderId: string): Promise<string[]> {
     .where('releasedAt', 'is', null)
     .execute()
   return rows.map((r) => r.tableId)
+}
+
+/** The floor area the order sits in: that of its first table. */
+export async function areaOf(ctx: Ctx, tableIds: readonly string[]): Promise<string | undefined> {
+  if (tableIds.length === 0) return undefined
+  return (await listTables(ctx)).find((t) => t.id === tableIds[0])?.areaId
 }
 
 export async function tableNames(ctx: Ctx): Promise<(ids: readonly string[]) => string[]> {

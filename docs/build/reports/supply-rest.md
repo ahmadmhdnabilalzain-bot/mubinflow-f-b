@@ -2,117 +2,68 @@
 
 ## 1. Branch and last commit
 
-`claude/supply-rest`, code at `f934fbe`, based on `claude/stage-4` at `cf3a721`. Only this report comes after it. `claude/stage-4` has moved on since (the lead is joining branches); those later commits were not tested here.
+`claude/supply-rest`, code at `1635eb08`: this branch with `claude/stage-5` merged at `0086b2c1`. Only this report comes after it. `stage-5` has since moved to `41148003`; a trial merge has no clashes, but the two together were not tested.
 
 ## 2. What a user can now do
 
-- Send a purchase order by email or WhatsApp with one tap and see what happened to it: sent, delivered, read, opened, confirmed. The supplier confirms from a link. Without any connection, "Open in WhatsApp" opens a ready message on the person's own phone.
-- Photograph a supplier bill or pick a PDF, check what was read beside the paper, and save it. Lines are joined to ingredients and deliveries, corrections are remembered per supplier, totals that do not add up are shown and left to the person.
-- Receive perishable food with no batch code or date and still be able to recall it. Expired goods need a written reason.
-- Refuse all or part of a transfer with a reason and pictures; the sending branch is told and sees them.
-- Hear at once when an ingredient falls under its level (one message when a sale takes several under), and get one list per branch at 09:00 of everything still to order.
-- Have a manager's PIN asked for a bill more than a chosen percentage above the ordered price. Off until the company sets it.
-- Decide, on one screen, between two versions of a recipe or ingredient changed on both servers, and join two ingredients that are one.
-- Buy equipment on a supplier bill and have it written off month by month; a credit reduces what is left.
-- Receive something else in place of an ordered item against that line.
-- Have an order repeat on chosen weekdays; it is made at 06:00 and a person sends it.
-- Move stock between store rooms, close an order that arrived short, open waste and delivery photos, see what a bill asks above the order price. The suggested supplier is now the cheapest, and the order page says why.
-- The weighted average no longer depends on whether the bill or the delivery reaches the cloud first. Rule and examples: `stock/average.test.ts`.
+The lead's four items and the allergy fix:
+
+- A supplier's e-invoice and a photographed bill end in the same draft and are checked on the same screen.
+- Take free goods on a delivery, record goods on consignment and bill only what was used, and agree a rebate and see what is still owed (`/purchasing/consignment`, `/purchasing/rebates`).
+- Write down what may replace an ingredient and use it when something runs out (`/stock/substitutes`). Stock, cost and allergens follow it; kitchen, till and guest pages warn.
+- A supplier without an account opens a page by their own link: confirm or change an order, send a delivery note or bill, propose new prices. Nothing but a confirmation counts until someone accepts it (`/purchasing/from-suppliers`). The link can be withdrawn.
+- Audit 3, number 7: allergen names show correctly in the ingredient form and recipes, with a test over every allergen and language.
+- Help boxes on stock and purchasing pages showed raw keys. The texts are written and the help test now covers those pages.
+
+Earlier work on this branch was joined before.
 
 ## 3. Proof
 
-Run on `f934fbe`. **One thing is not green: the browser suite.**
+Run on `1635eb08`, all green:
 
 ```
-$ pnpm lint
-Checked 1588 files in 979ms. No fixes applied.
-
-$ pnpm typecheck        exit 0
-$ pnpm db:types         no change
-
-$ npx vitest run
- Test Files  179 passed (179)
-      Tests  1849 passed (1849)
-
-$ pnpm build
-✓ built in 887ms
-
-$ pnpm e2e --trace off
-  46 failed, 99 passed
-$ pnpm e2e --trace off --shard=1/2
-  1 failed, 72 passed
-$ pnpm e2e --trace off --shard=2/2
-  72 passed
+$ pnpm lint                          Checked 2187 files. No fixes applied.
+$ pnpm typecheck                     exit 0
+$ pnpm db:reset && pnpm db:types     no change
+$ npx vitest run                     333 files passed; 2657 tests passed
+$ pnpm build                         exit 0
+$ pnpm e2e --trace off               271 passed
+$ bash deploy/test.sh mubinflow:supply    23 ok, "All good"
 ```
 
-Neither failure is in `stock` or `purchasing`, and their browser tests pass in the halves.
-
-- **The whole suite in one run:** 45 of the 46 are `429` on sign-up. `identity.signUp` allows 100 an hour from one address, and the joined suite signs up more often. Somebody has to decide: exempt the test server, or raise the limit.
-- **`e2e/operator.spec.ts`, "takes a plan":** the Guests menu is still shown where the plan leaves it out. It failed the same way on an untouched copy of `cfd884f`.
-
-Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
-
-Screens were looked at with `pnpm shots` on the seeded demo, English and Arabic, desktop and phone, before the merge with stage 4.
-
-### The supplier link's secret
-
-`purchasing.order_send` keeps `link_hash` only (migration 1352 changed in place). The link was also readable in the stored email and in the inbox's WhatsApp message, so the email is now encrypted and emptied once sent, and the inbox shows the link masked with its secret encrypted. Inbox changes: `sendSupplierMessage` takes `secret?`, templates can carry `sealedSecret`, and a supplier order cannot be resent from the inbox (sending the order again makes a new link). The practice email sender writes what it was given to `<data dir>/practice-mail.log`, never on a live system.
-
-Audit faults C1 to C5 (asked for by the lead) are fixed. With each fix switched off again, its test fails: `purchasing.test.ts` for C1, C4 and C5, the two "seen again" browser tests for C2 and C3.
-
-Screens were looked at with `pnpm shots` on the seeded demo, English and Arabic, desktop and phone. That found the blank bill preview, since fixed.
+- The image was built here with `--network host` and `--secret id=ca` because of this machine's proxy. The Dockerfile is unchanged.
+- Looked at: new console screens with `pnpm shots` on the seeded demo, the supplier's page on a phone in English and Arabic.
 
 ## 4. Not done
 
-Never tried against the real service:
+Never tried for real: the Claude bill reader (needs a key), the email sender, the WhatsApp supplier template, the camera barcode scanner on a phone, a supplier opening their link over the public internet.
 
-- The Claude API bill reader. It is tested against a stand-in that answers in the API's shape. It needs a key, and `claude-opus-5-6` needs 30-day data retention on that organisation.
-- The email sender. It posts a generic `{from, fromName, to, subject, text}`; a named provider may need a few lines in `infrastructure/email.ts`.
-- The WhatsApp template for suppliers, which Meta has to approve first.
+Limits:
 
-Open in checklist 7.14 to 7.16:
+- The supplier page and rebates are cloud only. No price benchmark between customers: it would share their data.
+- A supplier's photo of a bill becomes a draft only where a bill reader is set up; otherwise the person opens the file and types it.
+- Rebates received are not booked in the ledger, and used but unbilled consignment is not accrued. Both are for accounts-rest.
+- A substitute's allergens are added to order lines not yet made; tickets already printed are not reprinted.
 
-| Item | What is missing | Why |
-| --- | --- | --- |
-| 7.14.3 (M) | Low-stock alert by push, email or WhatsApp: it is in the app only | No push service; not in the brief |
-| 7.15.5 (M) | Recipe changes dated ahead, and a screen of old versions | Not in the brief; needs costing by date |
-| 7.16.3 (M) | A separate purchase request. Only bill lines tied to a delivery of an order are compared with its price, so a bill entered without ticking the delivery is not checked | Not built |
-| 7.16.5 (M) | Ageing buckets and due reminders | Belongs to `ledger` |
-| 7.14.10, 11, 13, 14 | Weighing open bottles, negative-stock policy, returnables, smallware and breakage | Not built |
-| 7.15.10, 12 | Substitute ingredients, recipe book with photos for cooks | Not built |
-| 7.16.9, 10 | Comparing quotes and preferred supplier, rebates and consignment | Not built |
-| 7.16.12 | Supplier e-invoices into stock and payables | Not built; the bill draft would be the place to put them |
-| D items | Forecast, what-if simulator, supplier portal | Not built |
-
-Other limits:
-
-- Email delivery reports are not read. Arrival is known when the supplier opens or confirms the link.
-- A supplier who answers on WhatsApp lands in the inbox like a guest. If chat booking is on, it may try to help them.
-- After two ingredients are joined, the weighted average of the keeper does not take in bills still filed under the old one.
-- Joining cannot be undone.
-- `demo.test.ts` took 62 s run alone on this machine, above the "under a minute" of the build notes. The buying story added here is a few requests; I did not time it without them.
+Open in checklist 7.14 to 7.16: see the rows marked `partly` in `docs/CHECKLIST.md`.
 
 ## 5. Changes outside `stock` and `purchasing`
 
 | Where | Change |
 | --- | --- |
-| `inbox/application/outbox.ts`, `index.ts` | New exports: `canMessageSupplier(ctx): Promise<boolean>`, `sendSupplierMessage(ctx, { phone, name, text, dedupeKey, template? }): Promise<string \| null>`, `messageStates(ctx, ids): Promise<Map<id, { status, problem }>>`. Text `kind.supplier_order` |
-| `ledger/application/assets.ts`, `index.ts` | Handlers `ledger.assets` and `ledger.asset_credit`. No ledger migration |
-| `contracts` events | `purchasing.bill_posted` lines: optional `writeOffMonths`. `supplier_credit_posted` lines: optional `billLine`. New `stock.ingredients_joined { fromId, toId }` |
-| `packages/core` | `totalsGap(lines, printed)` and type `PrintedTotals` |
-| `apps/api/src/app.ts` | Content security policy: `frame-src 'self' blob:`, so a PDF bill can be shown beside its form |
-| `apps/api/src/demo` | `supply.ts`: one confirmed order and one bill waiting to be checked |
-| `apps/api/test/recall.test.ts` | The instant alert is asserted as before, and the morning list beside it |
-| `docs/CHECKLIST.md` | Rows 7.14.3, 4, 6, 12 and 7.16.3, 4, 6, 7, 8 (4 and 6 again after they were built), request rows 12 and 16, contradiction 8, and the count tables, recomputed from the rows |
+| `catalog` | Migration 1102 and `setStockAllergens`: allergens a substitute adds to a dish |
+| `ordering` | Substitute allergens on unmade order lines; two missing error texts |
+| `web` till, kitchen, guest item sheets, `entities/order` | Substitute warnings |
+| `contracts/operator/features.ts` | `supplier` page belongs to the stock feature |
+| `contracts/shared/notices.ts` | `purchasing.supplier_sent` |
+| `apps/api/test/security/every-endpoint.test.ts` | The supplier's file upload listed with its guard |
+| `features/help/texts.test.ts`, help texts | Stock and purchasing pages covered |
+| `apps/api/src/demo/storeroom.ts` | A rebate, a substitute, a supplier's price proposal |
+| `docs/CHECKLIST.md` | Rows 7.15.10, 7.16.10, 7.16.13 and counts |
 
-New exports of my modules: `deliverOrderEmails(services)`, `readWaitingBills(services)` from `purchasing/index.ts`.
+Migrations: 1102, 1307, 1308, 1356, 1357, 1358. No new dependencies.
 
-Migrations: 1302, 1303, 1304, 1351, 1352, 1353, 1354.
+## 6. For the lead
 
-No new dependencies. The Claude reader therefore calls the API over plain HTTPS and not through the SDK.
-
-## 6. For the lead to decide
-
-- Which email provider to use, so that its exact format can be added.
-- `docs/build/reports/audit.md` is the audit's own report and was not edited; its C1 to C5 are fixed.
-- The activity log had no entry text for the low-stock alert before, so there was none to restore.
+- The newer `stage-5` widens the help test to every folder depth and changes the same texts. It merges without clashes, but run that test after joining.
+- Accounts-rest: `purchasing.rebate_received` is emitted and waits for a ledger handler.

@@ -3,6 +3,7 @@ import { formatAed, normalisePhone } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { findOrCreateGuest } from '../../guests/index.ts'
+import { listBranches } from '../../identity/index.ts'
 import { onlinePaymentsOn } from '../../payments/index.ts'
 import { feeProfile } from '../../tax/index.ts'
 import { LIMITS, pace } from '../domain/guest.ts'
@@ -12,8 +13,10 @@ import { guestTaste } from './guest/past.ts'
 import { addFee, DELIVERY_FEE_ITEM } from './guest/send.ts'
 import { shopSettings } from './guest/shop.ts'
 import { attachGuest } from './orders.ts'
+import { kitchenFull } from './pace.ts'
 import { touched } from './shared.ts'
 import { assertUnpaid, loadState, lockOpenOrder, type OrderRow, resetSplit, sumTotals } from './state.ts'
+import { guestBase } from './web-address.ts'
 
 /** Orders that are not served at a table, where somebody wants their food brought or collects it. */
 const AWAY = new Set(['phone', 'takeaway', 'own_delivery'])
@@ -59,19 +62,37 @@ export async function phoneFacts(ctx: Ctx, orderId: string): Promise<PhoneOrderF
   assertAway(order)
   const shop = await shopSettings(ctx)
   const current = order.address ? areaOf(order.address, shop.zones) : null
+  const busy = shop.busy || (await kitchenFull(ctx))
   return {
     pickup: true,
     delivery: shop.zones.length > 0,
     zones: shop.zones,
-    leadMinutes: pace(shop, shop.busy).leadMinutes,
-    busy: shop.busy,
+    leadMinutes: pace(shop, busy).leadMinutes,
+    busy,
     kind: order.address ? 'delivery' : 'pickup',
     zone: current?.zone ?? null,
     address: current?.address ?? null,
     addresses: await pastAddresses(ctx, order, shop.zones),
     usual: order.guestId ? (await guestTaste(ctx, order.guestId)).usual : null,
     canSendLink: (await onlinePaymentsOn(ctx)) && (await guestLinkSender(ctx, 'payment_link')) !== null,
+    elsewhere: await deliveredElsewhere(ctx),
   }
+}
+
+/** What the company's other branches deliver to, from each one's own shop settings. */
+async function deliveredElsewhere(ctx: Ctx): Promise<PhoneOrderFacts['elsewhere']> {
+  const branches = (await listBranches(ctx)).filter((b) => b.id !== ctx.branch && b.status === 'active')
+  const found = await Promise.all(
+    branches.map(async (b) => {
+      const shop = await shopSettings(ctx.inBranch(b.id))
+      return {
+        branchName: b.name,
+        branchNameAr: b.nameAr,
+        zones: shop.delivery ? shop.zones.map((z) => z.name) : [],
+      }
+    }),
+  )
+  return found.filter((b) => b.zones.length > 0)
 }
 
 /**
@@ -179,7 +200,7 @@ export async function sendPayLink(
   await send(ctx, {
     kind: 'payment_link',
     phone,
-    link: `${ctx.services.guestUrl()}/bill/${await linkToken(ctx, 'bill', orderId)}`,
+    link: `${await guestBase(ctx)}/bill/${await linkToken(ctx, 'bill', orderId)}`,
     number: String(order.number),
     amount: `AED ${formatAed(open)}`,
     language: input.language,

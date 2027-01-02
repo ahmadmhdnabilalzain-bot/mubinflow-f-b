@@ -1,9 +1,12 @@
 import {
+  floorApi,
   hotelApi,
   identityApi,
   inboxApi,
+  ledgerApi,
   orderingApi,
   paymentsApi,
+  stockApi,
   type VenueType,
 } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
@@ -47,8 +50,15 @@ async function goodEverywhere(page: Page, path: string, heading: { en: string; a
 
 test('a hotel outlet signs a bill to a room, with the package first', async ({ page }) => {
   const { company, menu } = await venue(page, ['hotel_outlet'])
+  const accountId = crypto.randomUUID()
+  await api(page.request, ledgerApi.saveHouseAccount, {
+    params: { id: accountId },
+    body: { name: 'Marina Hotel', limitFils: null, termsDays: 30, blocked: false },
+  })
   await page.goto('/hotel')
   await page.getByLabel('Hotel system', { exact: true }).selectOption('test')
+  await page.getByLabel("The hotel's account").selectOption(accountId)
+  await expect(page.getByText('Saved').first()).toBeVisible()
   await button(page, 'Add package').click()
   await page.getByLabel('Code').fill('BB')
   await page.getByLabel('Name in English').fill('Breakfast')
@@ -72,6 +82,12 @@ test('a hotel outlet signs a bill to a room, with the package first', async ({ p
 
   await page.goto('/hotel')
   await expect(page.getByRole('row', { name: /104.*At the hotel/ })).toBeVisible()
+  // The package and the room charge are both on the hotel's statement of the month.
+  await page.goto(`/print/statement/${accountId}`)
+  const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()).slice(0, 7)
+  await page.getByLabel('Month').fill(month)
+  await expect(page.getByLabel('From')).toHaveValue(`${month}-01`)
+  await expect(page.getByRole('article')).toContainText('45.00')
   await goodEverywhere(page, '/hotel', { en: 'Room charges', ar: 'قيود الغرف' })
 })
 
@@ -436,4 +452,143 @@ test('a client reads a quotation from their phone and accepts it', async ({ page
   await expect(page.getByText('Accepted online by Maha Ali.')).toBeVisible()
   await expectGoodPage(page)
   await page.screenshot({ path: '.data/shots/quote-staff.png', fullPage: true })
+})
+
+test('head office groups branches, plans a price, scores a visit and sees all stock', async ({ page }) => {
+  const { menu } = await venue(page, ['restaurant'])
+  await api(page.request, identityApi.createBranch, {
+    body: { name: 'Sharjah', emirate: 'SHJ', venueTypes: ['restaurant'] },
+  })
+  await api(page.request, stockApi.importRows, {
+    body: { rows: [{ name: 'Coffee beans', unit: 'kg', openingQty: 5, openingPrice: 100 }] },
+    branchId: (await api(page.request, identityApi.me)).branches[0]?.id ?? '',
+  })
+  await page.goto('/head-office')
+  await button(page, 'Add a group').first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name of the group').fill('North')
+  await dialog.getByLabel('Sharjah').check()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'North' })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Price changes' }).click()
+  await button(page, 'Plan new prices').first().click()
+  await dialog.getByLabel('Name of this change').fill('Winter')
+  await dialog.getByRole('button', { name: 'North' }).click()
+  await dialog.getByLabel('Dish').selectOption(menu.items.latte)
+  await dialog.getByLabel('New price').fill('25')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Running')).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Franchise visits' }).click()
+  await button(page, 'Note a visit').first().click()
+  await dialog.getByLabel('Branch').selectOption({ label: 'Sharjah' })
+  await dialog.getByRole('checkbox').first().check()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /Sharjah/ })).toContainText('13%')
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Stock of all branches' }).click()
+  await expect(page.getByText(/On the shelves/)).toContainText('500.00')
+  await page.screenshot({ path: '.data/shots/head-office-stock.png', fullPage: true })
+  await goodEverywhere(page, '/head-office?tab=stock', { en: 'Head office', ar: 'الإدارة العامة' })
+  await page.screenshot({ path: '.data/shots/head-office-ar.png', fullPage: true })
+})
+
+test('a food truck set to cards only offers no cash at the till', async ({ page }) => {
+  const { company, menu } = await venue(page, ['food_truck'])
+  await page.goto('/settings/popups')
+  await page.getByLabel('This branch takes cards only, no cash').click()
+  await expect(page.getByLabel('This branch takes cards only, no cash')).toBeChecked()
+  const check = await bill(page, company.branchId, menu.items.latte)
+  await till(page, company.branchId)
+  await page.goto(`/pos/pay/${check}`)
+  await expect(page.getByText('Cards only here. No cash.')).toBeVisible()
+  await expect(button(page, 'Take cash')).toHaveCount(0)
+  await expectGoodPage(page)
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a first-time guest is added at the counter and the cup name stays (${lang})`, async ({ page }) => {
+    const { company } = await venue(page, ['cafe'])
+    await till(page, company.branchId)
+    const words =
+      lang === 'en'
+        ? {
+            latte: /^Latte/,
+            cup: 'Name for the cup',
+            find: 'Find guest',
+            search: 'Phone, name or regular number',
+            name: 'Name',
+            phone: 'Phone',
+            save: 'Add this guest',
+            remove: 'Remove guest',
+            tables: 'Tables',
+          }
+        : {
+            latte: /^لاتيه/,
+            cup: 'الاسم على الكوب',
+            find: 'البحث عن ضيف',
+            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            name: 'الاسم',
+            phone: 'الهاتف',
+            save: 'إضافة هذا الضيف',
+            remove: 'إزالة الضيف',
+            tables: 'الطاولات',
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/counter')
+    await button(page, words.latte).click()
+    await page.getByLabel(words.cup).fill('Noor')
+
+    // A look at another screen and back: what was typed for this sale is still there.
+    await page.getByRole('link', { name: words.tables }).click()
+    await page.goto('/pos/counter')
+    await expect(page.getByLabel(words.cup)).toHaveValue('Noor')
+
+    await button(page, words.find).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(words.search).fill('0507654321')
+    await expect(dialog.getByLabel(words.phone)).toHaveValue('0507654321')
+    await dialog.getByLabel(words.name, { exact: true }).fill('Maha')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.save }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText('Maha')).toBeVisible()
+    await expect(page.getByLabel(words.cup)).toHaveValue('Noor')
+    await expectGoodPage(page)
+  })
+}
+
+test('a restaurant lets its private room and invoices the party', async ({ page }) => {
+  const { company } = await venue(page, ['restaurant'])
+  await api(page.request, floorApi.quickSetup, {
+    body: { areas: [{ name: 'Private room', count: 2, seats: 8 }] },
+    branchId: company.branchId,
+  })
+  await page.goto('/')
+  await openFromMenu(page, 'Sell', 'Private events')
+  await button(page, 'New inquiry').first().click()
+  await page.getByLabel('Occasion').fill('Engagement')
+  await page.getByLabel('How many people').fill('16')
+  await page.getByLabel('Client', { exact: true }).fill('Salem family')
+  await page.getByLabel('Room or area held').selectOption({ label: 'Private room' })
+  await button(page, 'Save').click()
+  await expect(page.getByRole('heading', { name: 'Engagement' })).toBeVisible()
+  await button(page, 'Make quotation').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Description').fill('Set dinner')
+  await dialog.getByLabel('Price per person').fill('150')
+  await button(page, 'Save quotation').click()
+  await button(page, 'Client accepted').click()
+  await button(page, 'Take money').click()
+  await button(page, /^Take AED/).click()
+  await expect(page.getByText(/Invoiced AED/)).toBeVisible()
+  const url = new URL(page.url()).pathname
+  await page.getByRole('link', { name: 'Print', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Quotation 1, version 1' })).toBeVisible()
+  await goodEverywhere(page, url, { en: 'Engagement', ar: 'Engagement' })
+  await page.screenshot({ path: '.data/shots/private-event-ar.png', fullPage: true })
 })

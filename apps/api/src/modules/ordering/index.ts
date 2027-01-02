@@ -1,10 +1,22 @@
+// Keeps promotion discounts in step with what is on each order.
+import './application/promotions.ts'
 import { type AppModule, on } from '../../platform/module.ts'
-import { dropEmptyOrder, forgetGuest, moveGuest, openForReservation } from './application/events.ts'
+import {
+  dropEmptyOrder,
+  forgetGuest,
+  moveGuest,
+  noteBooking,
+  openForReservation,
+} from './application/events.ts'
 import { expireUnpaid } from './application/expiry.ts'
+import { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 import { releaseDueTickets } from './application/kitchen.ts'
+import { issueOffer, releaseOffer } from './application/offers.ts'
 import { endExpiredPractice } from './application/practice.ts'
 import { addStartingReasons } from './application/setup.ts'
+import { onSubstitutesChanged } from './application/substitutes.ts'
 import { alertWaitingTables } from './application/waiting.ts'
+import { guestAppRoutes } from './http/app-routes.ts'
 import { guestOrderingRoutes } from './http/guest-routes.ts'
 import { orderingRoutes } from './http/routes.ts'
 
@@ -28,7 +40,13 @@ export {
   type PaymentResult,
 } from './application/checks.ts'
 export { addDiscount, removeDiscount } from './application/discounts.ts'
-export { coversByDay, lateTickets, openOrders } from './application/export.ts'
+export {
+  coversByDay,
+  type ExportedOrder,
+  exportedOrders,
+  lateTickets,
+  openOrders,
+} from './application/export.ts'
 export {
   type LastOrder,
   lastOrder,
@@ -38,7 +56,9 @@ export {
   shopLink,
 } from './application/guest/chat-order.ts'
 export { receiptToken } from './application/guest/receipt.ts'
+export { sendQueuedReceipts } from './application/guest/receipt-email.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export { historyDetail } from './application/history.ts'
 export { carryIdCheck } from './application/id-check.ts'
 export {
   listStations,
@@ -50,7 +70,8 @@ export {
 export { removeLine, setPrice } from './application/lines.ts'
 
 export { cancelOrder, openOrder, requestBill, setTables } from './application/orders.ts'
-export { hasPractisedSale, isPractising, practiceStatus } from './application/practice.ts'
+export { hasPractisedSale, isPractising, practiceShift, practiceStatus } from './application/practice.ts'
+export { noteReturned, reopenCheck, settleReopened } from './application/reopen.ts'
 export { addLines, repeatAndSend } from './application/send.ts'
 export { onOrderChanged } from './application/shared.ts'
 export { placeStaffOrder, type StaffOrderInput } from './application/staff-order.ts'
@@ -59,18 +80,28 @@ export { branchOfHost, ownAddressPage } from './application/web-address.ts'
 export { lookOnlyWhilePractising } from './http/practice-guard.ts'
 export { type GuestCodeSender, setGuestCodeSender } from './infrastructure/codes.ts'
 export { type DomainProbe, setDomainProbe } from './infrastructure/domains.ts'
+export { leaveOffGuestMenus } from './infrastructure/guest-exclusions.ts'
 export { type MapService, setMapService } from './infrastructure/maps.ts'
 export { type GuestLinkMessage, type GuestLinkSender, setGuestLinkSender } from './infrastructure/receipts.ts'
 
 export const orderingModule: AppModule = {
   name: 'ordering',
+  rawRoutes: guestAppRoutes,
   routes: (implement) => {
     orderingRoutes(implement)
     guestOrderingRoutes(implement)
   },
   handlers: [
+    on('ordering.lines_sent', 'ordering.offer_slip', (ctx, event) => issueOffer(ctx, event)),
+    on('ordering.order_cancelled', 'ordering.offer_release', (ctx, event) =>
+      releaseOffer(ctx, event.orderId),
+    ),
     on('reservations.arrived', 'ordering.open_for_reservation', openForReservation),
+    on('reservations.noted', 'ordering.note_booking', noteBooking),
     on('reservations.left', 'ordering.drop_empty_order', dropEmptyOrder),
+    on('stock.substitutes_changed', 'ordering.substitute_allergens', (ctx, e) =>
+      onSubstitutesChanged(ctx, e),
+    ),
     on('identity.company_created', 'ordering.starting_reasons', (ctx) => addStartingReasons(ctx)),
     on('guests.merged', 'ordering.move_guest', (ctx, e) => moveGuest(ctx, e.fromId, e.intoId)),
     on('guests.erased', 'ordering.forget_guest', (ctx, e) => forgetGuest(ctx, e.guestId)),
@@ -81,5 +112,7 @@ export const orderingModule: AppModule = {
     // Training shifts that ran out leave their orders behind.
     { name: 'ordering.clear_practice', every: { minutes: 15 }, each: 'branch', run: endExpiredPractice },
     { name: 'ordering.expire_unpaid', every: { minutes: 1 }, each: 'branch', run: expireUnpaid },
+    // Only the server that holds the company's email account sends.
+    { name: 'ordering.email_receipts', every: { minutes: 1 }, each: 'company', run: sendQueuedReceipts },
   ],
 }

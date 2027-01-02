@@ -203,7 +203,7 @@ test('a company that requires two-step sign-in leads a manager through setting i
     await expect(manager.getByText('Your company requires two-step sign-in.')).toBeVisible()
   }
   await expectGoodPage(manager)
-  await manager.getByRole('button', { name: 'Turn on' }).click()
+  await manager.getByRole('button', { name: 'Turn on', exact: true }).click()
   const secret = (await manager.locator('code').innerText()).trim()
   await manager.getByLabel('Code from your phone').fill(totpCode(secret, new Date()))
   await manager.getByRole('button', { name: 'Confirm' }).click()
@@ -241,5 +241,78 @@ for (const lang of ['en', 'ar'] as const) {
       await expect(device).toHaveURL(screen.lands)
       await device.context().close()
     }
+  })
+}
+
+test('a waiter gets a card and signs in on the till with it, in both languages', async ({
+  page,
+  browser,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, identityApi.createUser, {
+    body: { name: 'Sara', language: 'en', roles: [{ branchId, builtinRole: 'waiter', roleId: null }] },
+  })
+  await page.goto('/settings/people')
+  await page.getByRole('row', { name: /Sara/ }).getByRole('button', { name: 'Sara' }).click()
+  const panel = page.getByRole('dialog')
+  // A card reader types the number and presses Enter.
+  await panel.getByLabel('Tap the card on the reader now').pressSequentially('0012345678')
+  await page.keyboard.press('Enter')
+  await expect(panel.getByText('Card 1')).toBeVisible()
+  await expectGoodPage(page)
+
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Front till', kind: 'till' },
+    branchId,
+  })
+  const till = await (await browser.newContext({ viewport: { width: 1024, height: 768 } })).newPage()
+  await till.goto('/device')
+  await till.getByLabel('Pairing code').fill(pairingCode)
+  await till.getByRole('button', { name: 'Connect' }).click()
+  await expect(till.getByText('use your card or wristband')).toBeVisible()
+  await expectGoodPage(till)
+  await till.keyboard.type('5550001111')
+  await till.keyboard.press('Enter')
+  await expect(till.getByText('This card is not known here.')).toBeVisible()
+  await till.keyboard.type('0012345678')
+  await till.keyboard.press('Enter')
+  await expect(till).toHaveURL(/\/pos\/till$/)
+
+  await till.getByRole('button', { name: 'Switch person' }).click()
+  await useArabic(till)
+  await till.reload()
+  await expect(till.getByText('أو استخدم بطاقتك')).toBeVisible()
+  await expectGoodPage(till)
+  await till.keyboard.type('0012345678')
+  await till.keyboard.press('Enter')
+  await expect(till).toHaveURL(/\/pos\/till$/)
+  await till.context().close()
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`the owner limits how far back a person may look (${lang})`, async ({ page }) => {
+    const company = await signUp(page)
+    await api(page.request, identityApi.createUser, {
+      body: {
+        name: 'Omar',
+        pin: '9753',
+        language: 'en',
+        roles: [{ branchId: company.branchId, builtinRole: 'manager', roleId: null }],
+      },
+    })
+    const ar = lang === 'ar'
+    if (ar) await useArabic(page)
+    await page.goto('/settings/people')
+    await page.getByText('Omar').click()
+    const dialog = page.getByRole('dialog')
+    const field = dialog.getByLabel(
+      ar ? 'أقصى مدة يمكنه الرجوع إليها (بالأيام)' : 'How far back they may look (days)',
+    )
+    await field.fill('30')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: ar ? 'حفظ' : 'Save' }).click()
+    await expect(dialog).toHaveCount(0)
+    const omar = (await api(page.request, identityApi.listUsers)).find((u) => u.name === 'Omar')
+    expect(omar?.reportDays).toBe(30)
   })
 }

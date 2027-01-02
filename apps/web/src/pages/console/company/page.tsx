@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { BranchDialog } from '@/features/identity/branch-dialog'
 import { BrandDialog } from '@/features/identity/brand-dialog'
+import { Companies } from '@/features/identity/entities'
 import { fileUrl, useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useZodForm } from '@/shared/lib/form'
@@ -34,6 +35,7 @@ export default function CompanyPage() {
         <Card title={t('company.details')}>
           <CompanyForm />
         </Card>
+        <Companies />
         <Card title={t('security.title')}>
           <Security />
         </Card>

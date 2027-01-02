@@ -39,7 +39,7 @@ async function bytesOf(ctx: Ctx, job: JobRow, printer: PeripheralRow): Promise<U
   if (job.kind === 'drawer') return drawerOnly()
   const doc = job.doc as Doc | null
   if (!doc?.rows) return null
-  const dots = await render(await rowsToPrint(ctx, job), printer.widthDots)
+  const dots = await render(await rowsToPrint(ctx, job, true), printer.widthDots)
   return page(dots, { cut: printer.cuts, drawer: (doc.openDrawer ?? false) && printer.drawer })
 }
 
@@ -81,6 +81,7 @@ export async function claimJobs(ctx: Ctx): Promise<{ jobs: BridgeJob[] }> {
       bytes: bytes ? Buffer.from(bytes).toString('base64') : null,
       attemptId: job.kind.startsWith('terminal_') ? job.refId : null,
       amountFils: job.amountFils,
+      buzzer: job.kind === 'page' ? ((job.doc as Doc | null)?.buzzer ?? null) : null,
     })
   }
   if (rows.length) {

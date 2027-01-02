@@ -1,4 +1,4 @@
-import { type Reservation, type ReservationReport, reservationsApi } from '@mubinflow/contracts'
+import { orderingApi, type Reservation, type ReservationReport, reservationsApi } from '@mubinflow/contracts'
 import { addDays, businessDay } from '@mubinflow/core'
 import { useState } from 'react'
 import { useSession } from '@/entities/session'
@@ -34,7 +34,7 @@ export default function ReservationReportPage() {
     { header: t('name'), value: (r: Reservation) => shownName(r, t('source.walk_in')) },
     { header: t('phone'), value: (r: Reservation) => r.phone },
     { header: t('party'), kind: 'number' as const, value: (r: Reservation) => r.partySize },
-    { header: t('source'), value: (r: Reservation) => t(`source.${r.source}`) },
+    { header: t('source'), value: (r: Reservation) => r.channelName ?? t(`source.${r.source}`) },
     { header: t('state'), value: (r: Reservation) => t(`status.${r.status}`) },
   ]
   return (
@@ -75,6 +75,9 @@ export default function ReservationReportPage() {
 function Report({ data }: { data: ReservationReport }) {
   const t = useT('reservations')
   const format = useFormat()
+  const spend = useApi(orderingApi.spendPerGuest).data?.fils ?? null
+  // Guests who are still to come, in the days asked for.
+  const expected = data.reservations.filter((r) => r.status === 'booked').reduce((n, r) => n + r.partySize, 0)
   if (data.reservations.length === 0)
     return <EmptyState title={t('report.empty')} body={t('report.empty_body')} />
   return (
@@ -93,12 +96,19 @@ function Report({ data }: { data: ReservationReport }) {
           value={data.averageTurnMinutes === null ? '—' : t('minutes', { count: data.averageTurnMinutes })}
         />
       </div>
+      {spend !== null && expected > 0 && (
+        <Stat
+          label={t('report.ahead')}
+          value={format.money(expected * spend)}
+          note={t('report.ahead_note', { count: expected, each: format.money(spend) })}
+        />
+      )}
       <Table
         caption={t('report.by_source')}
         rows={data.bySource}
-        rowKey={(r) => r.source}
+        rowKey={(r) => `${r.source}:${r.channel ?? ''}`}
         columns={[
-          { key: 'source', header: t('source'), cell: (r) => t(`source.${r.source}`) },
+          { key: 'source', header: t('source'), cell: (r) => r.channel ?? t(`source.${r.source}`) },
           {
             key: 'bookings',
             header: t('report.bookings'),
@@ -129,7 +139,12 @@ function Report({ data }: { data: ReservationReport }) {
           { key: 'date', header: t('date'), cell: (r) => `${format.date(r.businessDay)} ${clock(r.at)}` },
           { key: 'name', header: t('name'), cell: (r) => <bdi>{shownName(r, t('source.walk_in'))}</bdi> },
           { key: 'party', header: t('party'), align: 'end', cell: (r) => format.number(r.partySize) },
-          { key: 'source', header: t('source'), optional: true, cell: (r) => t(`source.${r.source}`) },
+          {
+            key: 'source',
+            header: t('source'),
+            optional: true,
+            cell: (r) => r.channelName ?? t(`source.${r.source}`),
+          },
           { key: 'status', header: t('state'), cell: (r) => t(`status.${r.status}`) },
         ]}
       />

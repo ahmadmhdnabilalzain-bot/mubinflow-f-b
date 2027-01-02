@@ -11,6 +11,7 @@ import {
   paymentsApi,
   reservationsApi,
 } from '@mubinflow/contracts'
+import { coalesce } from '../../apps/web/src/shared/api/coalesce.ts'
 import { Caller, Refused, type Stopwatch } from './http.ts'
 import type { Branch, Company, Dish, Screen } from './setup.ts'
 
@@ -123,7 +124,7 @@ class BranchEvening {
       case 'waiter':
         return [
           { topics: ['ordering'], read: board },
-          { topics: ['ordering'], read: () => c.call(guestOrderingApi.desk) },
+          { topics: ['ordering.calls'], read: () => c.call(guestOrderingApi.desk) },
         ]
       case 'kitchen':
         return [{ topics: ['ordering'], read: () => this.#kitchen(seat) }]
@@ -145,7 +146,8 @@ class BranchEvening {
   async openScreens(): Promise<void> {
     await Promise.all(
       this.#seats.map(async (seat) => {
-        const reads = this.#reads(seat)
+        // One read at a time for each thing shown, as the web app does.
+        const reads = this.#reads(seat).map(({ topics, read }) => ({ topics, read: coalesce(read) }))
         const socket = new WebSocket(`${this.#base.replace('http', 'ws')}/api/live`, {
           headers: {
             authorization: `Bearer ${seat.screen.token}`,
@@ -201,6 +203,9 @@ class BranchEvening {
         await seat.caller.call(orderingApi.bumpTicket, { params, body: { from: 'new' } })
         await wait(between(...this.#kitchenTimes[1]))
         await seat.caller.call(orderingApi.bumpTicket, { params, body: { from: 'preparing' } })
+        // Somebody carries it out as soon as it is ready. Without that, ready food would pile up on every screen.
+        await wait(between(1, 3))
+        await this.#seat('waiter').caller.call(orderingApi.serve, { params: { id: ticket.orderId } })
       })
     }
   }

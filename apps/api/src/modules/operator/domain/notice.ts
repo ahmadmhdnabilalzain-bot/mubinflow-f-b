@@ -13,3 +13,20 @@ export function quietWork(start: Date, end: Date, offsetMinutes: number): boolea
     b > a
   )
 }
+
+export interface Window {
+  from: Date
+  to: Date
+}
+
+/** Overlapping pieces of announced work joined, so that no minute is counted twice. */
+export function joinWindows(windows: readonly Window[]): Window[] {
+  const sorted = [...windows].sort((a, b) => a.from.getTime() - b.from.getTime())
+  const joined: Window[] = []
+  for (const next of sorted) {
+    const last = joined.at(-1)
+    if (last && next.from <= last.to) last.to = new Date(Math.max(last.to.getTime(), next.to.getTime()))
+    else joined.push({ ...next })
+  }
+  return joined
+}

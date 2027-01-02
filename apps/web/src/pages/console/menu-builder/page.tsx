@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { CheckList } from '@/features/catalog/check-list'
 import { MenuDialog } from '@/features/catalog/menu-dialog'
+import { HistoryDialog, PublishDialog } from '@/features/catalog/menu-versions'
 import { Sortable } from '@/features/catalog/sortable'
 import { fileUrl, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -43,8 +44,10 @@ function Builder({ menu }: { menu: MenuDetail }) {
   const [section, setSection] = useState<Section | 'new' | null>(null)
   const checks = useApi(catalogApi.checkMenu, { params: { id: menu.id }, live: ['catalog'] })
   const onError = { onError: (e: unknown) => toast('error', errorText(e)) }
+  const [dialog, setDialog] = useState<'publish' | 'history' | null>(null)
+  const versions = useApi(catalogApi.menuVersions, { params: { id: menu.id } })
   const publish = useAction(catalogApi.publishMenu, {
-    refreshes,
+    refreshes: [...refreshes, catalogApi.menuChanges, catalogApi.menuVersions],
     onDone: () => toast('done', t('menus.published')),
   })
   const unpublish = useAction(catalogApi.unpublishMenu, { refreshes })
@@ -85,12 +88,25 @@ function Builder({ menu }: { menu: MenuDetail }) {
             <Printer className="size-4" aria-hidden />
             {t('menus.print')}
           </Link>
+          <Button variant="secondary" onClick={() => setDialog('history')}>
+            {t('versions.history')}
+          </Button>
+          {can('catalog.manage_menu') && menu.status === 'live' && (
+            <Button variant="secondary" onClick={() => setDialog('publish')}>
+              {t('versions.since')}
+            </Button>
+          )}
           {can('catalog.manage_menu') &&
             (menu.status === 'draft' ? (
+              // The first time there is nothing to compare with, so it is published at once.
               <Button
-                disabled={blocked}
+                disabled={blocked || !versions.data}
                 busy={publish.isPending}
-                onClick={() => publish.mutate({ params: { id: menu.id } }, onError)}
+                onClick={() =>
+                  versions.data?.length
+                    ? setDialog('publish')
+                    : publish.mutate({ params: { id: menu.id } }, onError)
+                }
               >
                 {t('menus.publish')}
               </Button>
@@ -142,6 +158,8 @@ function Builder({ menu }: { menu: MenuDetail }) {
           </Button>
         )}
       </div>
+      {dialog === 'publish' && <PublishDialog menu={menu} onClose={() => setDialog(null)} />}
+      {dialog === 'history' && <HistoryDialog menu={menu} onClose={() => setDialog(null)} />}
       {settings && <MenuDialog menu={menu} onClose={() => setSettings(false)} />}
       {section && (
         <SectionDialog

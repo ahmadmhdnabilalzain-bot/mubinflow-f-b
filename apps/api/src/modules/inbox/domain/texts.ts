@@ -65,6 +65,11 @@ export const DEFAULT_TEXTS: Record<TextKind, Wording> = {
     bodyEn: 'Dear {name}, here is our quotation from {venue}. You can read and accept it here: {link}',
     bodyAr: 'عزيزنا {name}، إليكم عرض السعر من {venue}. يمكنكم الاطلاع عليه وقبوله من هنا: {link}',
   },
+  gift_card: {
+    bodyEn:
+      'Hello {name}, {from} sent you a gift card of AED {amount} for {venue}. Your code: {code}\n{note}',
+    bodyAr: 'مرحباً {name}، أهداك {from} بطاقة هدية بقيمة {amount} درهم من {venue}. رمزك: {code}\n{note}',
+  },
   // Only the WhatsApp template name matters here: the words are the campaign's own.
   campaign: { bodyEn: '{text}', bodyAr: '{text}' },
 }
@@ -88,6 +93,7 @@ export const DEFAULT_TEMPLATES: Record<TextKind, string> = {
   campaign: '',
   staff_alert: 'staff_alert',
   quotation: 'quotation',
+  gift_card: 'gift_card',
 }
 
 /** The places each text can use, for the editing screen and for checking what was typed. */
@@ -106,6 +112,7 @@ export const PLACES: Record<TextKind, readonly string[]> = {
   staff_alert: ['title', 'venue', 'link'],
   campaign: ['text'],
   quotation: ['name', 'venue', 'link'],
+  gift_card: ['name', 'from', 'amount', 'venue', 'code', 'note'],
 }
 
 const local = (iso: string) => new Date(Date.parse(iso) + UAE_OFFSET_MINUTES * 60_000)

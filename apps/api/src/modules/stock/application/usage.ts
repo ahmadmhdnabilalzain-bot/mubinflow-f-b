@@ -7,9 +7,11 @@ import { hasFile, protectFile } from '../../../platform/files.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { takeFefo } from '../domain/stock.ts'
-import { type LoadedBook, loadBook } from './book.ts'
+import { assertRoom } from './apart.ts'
+import type { LoadedBook } from './book.ts'
 import { ingredientIndex, requirePlace } from './ingredients.ts'
 import { lockStock, type Move, post, today } from './movements.ts'
+import { bookInUse } from './substitutes.ts'
 
 function consume(
   book: LoadedBook,
@@ -28,7 +30,7 @@ function consume(
 /** Food thrown away, or eaten by the team. Takes the ingredients out of stock and records the value. */
 export async function recordUsage(ctx: Ctx, input: z.output<typeof UsageInput>) {
   if (input.placeId) await requirePlace(ctx, input.placeId)
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   let parts: Map<string, number>
   if (input.ingredientId) {
     if (!book.ingredients.has(input.ingredientId)) throw notFound('Ingredient')
@@ -109,7 +111,7 @@ export async function produce(ctx: Ctx, input: z.output<typeof ProductionInput>)
   if (input.placeId) await requirePlace(ctx, input.placeId)
   const [item] = await ingredientIndex(ctx, [input.ingredientId])
   if (!item) throw notFound('Ingredient')
-  const book = await loadBook(ctx)
+  const book = await bookInUse(ctx)
   const recipe = book.recipe('prep', item.id)
   if (item.kind !== 'prepared' || !recipe) throw invalid('no_recipe', 'Give this item a recipe first')
   if (!item.stocked)
@@ -235,6 +237,7 @@ export async function movePlace(
   if (input.fromPlaceId === input.toPlaceId) throw invalid('same_place', 'Choose another store room')
   await requirePlace(ctx, input.fromPlaceId)
   await requirePlace(ctx, input.toPlaceId)
+  await assertRoom(ctx, input.ingredientId, input.toPlaceId)
   await lockStock(ctx, [input.ingredientId])
   const levels = await ctx.tx
     .selectFrom('stock.level as l')

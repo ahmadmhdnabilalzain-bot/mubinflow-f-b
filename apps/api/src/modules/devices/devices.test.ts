@@ -417,7 +417,21 @@ describe('receipts and the drawer', () => {
     expect(await waiter.call(devicesApi.scanned, { params: { code: bars?.digits ?? '' } })).toEqual({
       menuItemId: menu.items.steak,
       grams: 350,
+      priceFils: null,
     })
+    // A scale that puts the price on the label: 22, item 42, AED 12.40.
+    const priced = '2200042012407'
+    const asWeight = await waiter.call(devicesApi.scanned, { params: { code: priced } })
+    expect(asWeight.priceFils).toBeNull()
+    await company.owner.call(devicesApi.saveScaleLabels, { body: { pricePrefixes: ['22'] } })
+    expect(await waiter.call(devicesApi.scanned, { params: { code: priced } })).toEqual({
+      menuItemId: menu.items.steak,
+      grams: null,
+      priceFils: 1_240,
+    })
+    await expect(
+      company.owner.call(devicesApi.saveScaleLabels, { body: { pricePrefixes: ['21'] } }),
+    ).rejects.toMatchObject({ status: 422 })
     await expect(
       waiter.call(devicesApi.scanned, { params: { code: '6291041500213' } }),
     ).rejects.toMatchObject({
@@ -653,7 +667,7 @@ describe('allergies and the due time on kitchen paper', () => {
     expect(paper).toContain('CURBSIDE')
     expect(paper).toContain('Silver sedan 123')
     expect(paper).toMatch(/Wanted at \/ مطلوب في\u200e?: 5 Jan 2027, 12:05/)
-    waiter = await t.person(company, 'waiter', { name: 'Sara' })
+    waiter = await t.person(company, 'waiter', { name: 'Sara N' })
   })
 
   it('prints a warning for dishes already on paper when the allergy is told later, once', async () => {

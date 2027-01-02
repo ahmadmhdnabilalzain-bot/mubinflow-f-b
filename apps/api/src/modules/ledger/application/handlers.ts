@@ -129,6 +129,10 @@ export async function onSupplierCredit(ctx: Ctx, credit: EventPayload<'purchasin
     .execute()
 }
 
+export async function onRebate(ctx: Ctx, rebate: EventPayload<'purchasing.rebate_received'>) {
+  await post(ctx, rules.rebateDraft(rebate, await claimableVat(ctx, rebate.vatFils)))
+}
+
 const post = (ctx: Ctx, draft: rules.Draft) => postDraft(ctx, draft).then(() => undefined)
 
 export const onCaptured = (ctx: Ctx, p: EventPayload<'payments.captured'>) =>
@@ -137,12 +141,33 @@ export async function onRefunded(ctx: Ctx, p: EventPayload<'payments.refunded'>)
   await post(ctx, rules.refundDraft(p))
   await refundCharge(ctx, p)
 }
+export const onChargeback = (ctx: Ctx, p: EventPayload<'payments.chargeback'>) => {
+  const draft = rules.chargebackDraft(p)
+  return draft.lines.length ? post(ctx, draft) : Promise.resolve()
+}
 export const onCashMoved = (ctx: Ctx, p: EventPayload<'payments.cash_moved'>) =>
   post(ctx, rules.cashMovedDraft(p))
 export const onShiftClosed = (ctx: Ctx, p: EventPayload<'payments.shift_closed'>) =>
   post(ctx, rules.shiftDraft(p))
 export const onStockValue = (ctx: Ctx, p: EventPayload<'stock.value_changed'>) =>
   post(ctx, rules.stockValueDraft(p))
+export async function onReturnable(ctx: Ctx, p: EventPayload<'purchasing.returnable_moved'>) {
+  await post(ctx, rules.returnableDraft(p))
+  if (p.how !== 'bill' || !p.billId) return
+  // The bill has this much less to pay.
+  await ctx.tx
+    .insertInto('ledger.settlement')
+    .values({
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      billId: p.billId,
+      sourceId: p.moveId,
+      kind: 'credit',
+      amountFils: p.fils,
+    })
+    .onConflict((c) => c.columns(['companyId', 'sourceId', 'billId', 'kind']).doNothing())
+    .execute()
+}
 export const onGoods = (ctx: Ctx, p: EventPayload<'purchasing.goods_received'>) =>
   post(ctx, rules.goodsReceivedDraft(p))
 export const onPayroll = (ctx: Ctx, p: EventPayload<'people.payroll_approved'>) =>

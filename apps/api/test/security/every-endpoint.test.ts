@@ -2,6 +2,7 @@ import * as contracts from '@mubinflow/contracts'
 import { type Endpoint, identityApi, purchasingApi } from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { withSystem } from '../../src/platform/db.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../harness.ts'
 import { seedMenu } from '../menu-fixture.ts'
@@ -14,6 +15,18 @@ import { seedMenu } from '../menu-fixture.ts'
 /** Addresses with no contract, each with what guards it. A new one fails this file until it is listed here. */
 const WITHOUT_CONTRACT = [
   'GET /api/health', // says nothing about anybody
+  // The public API: an API key with its scope, see public-api.test.ts. The description is for anybody.
+  'GET /api/v1',
+  'GET /api/v1/openapi.json',
+  'GET /api/v1/menu',
+  'PUT /api/v1/menu/items/:id/availability',
+  'GET /api/v1/orders',
+  'GET /api/v1/orders/:id',
+  'POST /api/v1/orders',
+  'GET /api/v1/invoices',
+  'GET /api/v1/payments',
+  'GET /api/v1/stock',
+  'GET /api/v1/guests',
   'GET /api/ready',
   'GET /api/openapi.json', // the list of operations, which the product publishes
   'POST /api/files', // signed in, see files.test.ts
@@ -39,8 +52,12 @@ const WITHOUT_CONTRACT = [
   'POST /api/inbox/whatsapp/:id', // signed by Meta
   'POST /api/inbox/phone/:id', // signed by the phone system
   'POST /api/channels/webhook/:appId', // signed by the delivery app
+  'GET /api/guest/app/:branchId/manifest.webmanifest', // public, as the shop page itself
+  'GET /api/guest/app/:branchId/icon-:size.png', // public, as the shop page itself
+  'POST /api/reservations/channel/:channelId/:operation', // signed by the booking site
   'GET /api/library/pictures/:key', // drawings that are the same for everybody
   'GET /api/operator/export', // signed in with its permission, never for support
+  'POST /api/purchasing/public/portal/:token/file', // the secret in the supplier's link
 ]
 
 const endpoints = Object.entries(contracts)
@@ -121,7 +138,7 @@ async function someone(permissions: string[], branchId: string | null) {
   const email = `${roleId}@example.com`
   await mine.owner.call(identityApi.createUser, {
     body: {
-      name: 'Somebody',
+      name: `Somebody ${roleId}`,
       email,
       password: 'correct horse battery',
       roles: [{ branchId, builtinRole: null, roleId }],
@@ -249,6 +266,8 @@ describe('every table', () => {
       'platform.cloud_column',
       'platform.node',
       'platform.table_registry',
+      // Which minutes the server was running: a fact about the machine.
+      'upkeep.beat',
     ])
   })
 
@@ -270,7 +289,8 @@ describe('every table', () => {
     expect(rows.map((r) => r.name)).toEqual([
       'channels.delivery.tracking_token', // the guest's link, sent again and shown to the driver, only shows the way
       'floor.dining_table.qr_token', // printed on the table, and replaced there
-      'guests.guest.unsubscribe_token', // sent in every marketing message, and only unsubscribes
+      'guests.guest.unsubscribe_token',
+      'guests.subscription.token', // the guest's own link to pause or end it, shown again by the till // sent in every marketing message, and only unsubscribes
       'identity.app_user.totp_secret', // encrypted with the company's key before it is stored
       'inbox.account.verify_token', // typed into Meta's page by the owner, only proves who set the address
       'nightlife.comp.token_code', // printed on a drink token, good for one night, taken once by staff who may comp
@@ -300,8 +320,9 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
   ],
   'the use case checks the branch of the person or record': [
     'POST /identity/users',
+    'POST /identity/users/:id/cards',
+    'DELETE /identity/cards/:id',
     'PUT /identity/users/:id',
-    'POST /identity/users/:id/reset-two-step',
     'PUT /identity/roles/:id',
     'PUT /inbox/accounts/:branchId',
     'DELETE /inbox/accounts/:branchId/:channel',
@@ -322,15 +343,6 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'DELETE /ledger/bank/:id/match',
     'PUT /ledger/settings',
     'PUT /ledger/budget',
-    'POST /ledger/assets',
-    'POST /ledger/assets/:id/dispose',
-    'POST /ledger/loans',
-    'POST /ledger/loans/:id/settle',
-    'POST /ledger/instalments/:id/pay',
-    'PUT /ledger/house-accounts/:id',
-    'POST /ledger/house-accounts/:id/charges',
-    'POST /ledger/house-accounts/:id/receipts',
-    'POST /ledger/house-accounts/:id/reminders',
     'PUT /people/announcements/:id',
     'POST /people/announcements/:id/withdraw',
     'POST /people/training',
@@ -354,6 +366,16 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /people/advances',
     'PUT /people/payroll-settings',
     'POST /tax/vat-returns',
+    'POST /identity/users/:id/reset-two-step',
+    'POST /ledger/assets',
+    'POST /ledger/assets/:id/dispose',
+    'PUT /ledger/house-accounts/:id',
+    'POST /ledger/house-accounts/:id/charges',
+    'POST /ledger/house-accounts/:id/receipts',
+    'POST /ledger/house-accounts/:id/reminders',
+    'POST /ledger/instalments/:id/pay',
+    'POST /ledger/loans',
+    'POST /ledger/loans/:id/settle',
   ],
   'one’s own records': [
     'POST /people/me/announcements/:id/read',
@@ -385,5 +407,16 @@ describe('a change that is not tied to a branch', () => {
       .filter((e) => e.method !== 'GET' && e.scope !== 'branch' && !e.wholeCompany)
       .map(named)
     expect([...new Set(open)].sort()).toEqual(Object.values(ONE_BRANCH_MAY_CALL).flat().sort())
+  })
+})
+
+describe('an answer that carries a secret', () => {
+  it('is never kept for a repeated request', () => {
+    const kept = endpoints.filter((e) => {
+      if (e.secret || e.method === 'GET') return false
+      const shape = z.toJSONSchema(e.response, { io: 'output', unrepresentable: 'any' })
+      return /"\w*secret\w*":\{/i.test(JSON.stringify(shape))
+    })
+    expect(kept.map(named)).toEqual([])
   })
 })

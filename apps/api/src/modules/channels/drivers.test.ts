@@ -23,7 +23,11 @@ beforeAll(async () => {
   app = await seedApp(company, { mode: 'by_hand' })
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: driver },
-    body: { name: 'Bilal Khan', phone: '050 000 0000', expires: { licence: '2027-06-01' } },
+    body: {
+      name: 'Bilal Khan',
+      phone: '050 000 0000',
+      expires: { licence: '2027-06-01', rider_permit: '2027-06-01' },
+    },
   })
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: other },
@@ -157,7 +161,7 @@ it('shows a driver their own deliveries only, and lets them change only those', 
   const mine = newId()
   await company.owner.call(channelsApi.saveDriver, {
     params: { id: mine },
-    body: { name: 'Sami', userId: person.userId },
+    body: { name: 'Sami', userId: person.userId, expires: { rider_permit: '2027-06-01' } },
   })
   const first = (await order()).orderId as string
   const second = (await order()).orderId as string
@@ -191,4 +195,99 @@ it('warns about papers that ran out or soon will, once', async () => {
       .execute(),
   )
   expect(notices).toEqual([{ kind: 'channels.licence_expired' }])
+})
+
+it('sends nobody out without a rider permit in date, unless the branch drives cars', async () => {
+  const rider = newId()
+  const save = (expires: Record<string, string>) =>
+    company.owner.call(channelsApi.saveDriver, { params: { id: rider }, body: { name: 'Rashid', expires } })
+  const taken = await order()
+  const params = { id: taken.orderId as string }
+  const give = () => company.owner.call(channelsApi.assign, { params, body: { driverId: rider } })
+
+  await save({})
+  await failsWith(give(), 'driver_permit_missing')
+  await save({ rider_permit: '2020-01-01' })
+  await failsWith(give(), 'driver_permit_expired')
+  expect((await board()).drivers.find((d) => d.id === rider)?.blocked).toBe('permit_expired')
+
+  await company.owner.call(channelsApi.saveDriverRules, { body: { permitNeeded: false } })
+  await give()
+  await company.owner.call(channelsApi.saveDriverRules, { body: { permitNeeded: true } })
+})
+
+it('gives change out of a drawer, pays for trips and hours, and asks for proof when told to', async () => {
+  t.clock.set('2027-01-10T08:00:00Z')
+  const rider = newId()
+  await company.owner.call(channelsApi.saveDriver, {
+    params: { id: rider },
+    body: {
+      name: 'Nadia',
+      payPerTripFils: 500,
+      payPerHourFils: 1_200,
+      expires: { rider_permit: '2027-06-01' },
+    },
+  })
+  // Whatever drawer an earlier test left open.
+  await company.owner
+    .call(paymentsApi.openShift, { body: { drawer: 'Till 1', floatFils: 24_400 } })
+    .catch(() => {})
+  const mine = async () => (await board()).drivers.find((d) => d.id === rider)
+  const duty = (on: boolean) => company.owner.call(channelsApi.duty, { params: { id: rider }, body: { on } })
+  await duty(true)
+  await duty(true)
+  expect((await mine())?.onDutySince).toBeTruthy()
+  await company.owner.call(channelsApi.giveFloat, { params: { id: rider }, body: { amountFils: 5_000 } })
+  expect((await mine())?.floatFils).toBe(5_000)
+
+  const both = [(await order()).orderId as string, (await order()).orderId as string]
+  for (const id of both) {
+    await company.owner.call(channelsApi.assign, { params: { id }, body: { driverId: rider } })
+  }
+  await company.owner.call(channelsApi.leave, { params: { id: rider }, body: { orderIds: both } })
+  await company.owner.call(channelsApi.saveDriverSettings, { body: { proofRequired: true } })
+  const arrive = (id: string, proofName?: string) =>
+    company.owner.call(channelsApi.deliveryState, {
+      params: { id },
+      body: { state: 'delivered', proofName },
+    })
+  await failsWith(arrive(both[0] as string), 'delivery_proof')
+  t.clock.advance({ minutes: 30 })
+  await arrive(both[0] as string, 'Security desk')
+  await arrive(both[1] as string, 'Mr Ali')
+  expect((await board()).deliveries.find((d) => d.orderId === both[0])?.proofName).toBe('Security desk')
+  await company.owner.call(channelsApi.saveDriverSettings, { body: { proofRequired: false } })
+  t.clock.advance({ minutes: 60 })
+  await duty(false)
+
+  // 90.00 collected and 50.00 of change come back together.
+  const handed = await company.owner.call(channelsApi.handInCash, {
+    params: { id: rider },
+    body: { countedFils: 14_000, orderIds: both },
+  })
+  expect(handed).toEqual({ expectedFils: 14_000, differenceFils: 0 })
+  expect(await mine()).toMatchObject({ floatFils: 0, cashToHandInFils: 0, onDutySince: null })
+
+  // Two orders taken together are one trip; 90 minutes on duty.
+  const pay = await company.owner.call(channelsApi.driverPay, {
+    query: { from: '2027-01-09', to: '2027-01-31' },
+  })
+  expect(pay).toMatchObject([
+    { name: 'Nadia', trips: 1, deliveries: 2, minutes: 90, tripFils: 500, hourFils: 1_800, totalFils: 2_300 },
+  ])
+})
+
+it('keeps a driver with a lapsed vehicle registration at home', async () => {
+  const lapsed = newId()
+  await company.owner.call(channelsApi.saveDriver, {
+    params: { id: lapsed },
+    body: { name: 'Hamid', expires: { registration: '2026-01-01', rider_permit: '2027-06-01' } },
+  })
+  await failsWith(
+    company.owner.call(channelsApi.assign, {
+      params: { id: (await order()).orderId as string },
+      body: { driverId: lapsed },
+    }),
+    'driver_registration_expired',
+  )
 })

@@ -13,12 +13,15 @@ import { json } from '../../../platform/db.ts'
 import type { DB } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { branchesRunHere, runsCompanyWork } from '../../../platform/responsibility.ts'
-import { getCompany } from '../../identity/index.ts'
+import { entityAt, listLegalEntities } from '../../identity/index.ts'
 import { ageOf, oldestFirst, overdueOf } from '../domain/receivables.ts'
 import { accountIds, within } from './accounts.ts'
 import { writeEntry } from './journal.ts'
 
 type Row = Selectable<DB['ledger.houseAccount']>
+
+/** Tenders that an account pays later. A room charge is one: the hotel pays it. */
+const SIGNED: readonly string[] = ['house_account', 'room_charge']
 
 /** One account's debt changes in one place at a time. */
 const lockAccount = (ctx: Ctx, id: string) => ctx.lock(`ledger.house:${id}`)
@@ -254,12 +257,24 @@ export async function chargeHouseAccount(
   await refreshOwed(ctx, account.id)
 }
 
+/** Which of these payments no account carries yet. */
+export async function paymentsOnNoAccount(ctx: Ctx, paymentIds: readonly string[]): Promise<Set<string>> {
+  if (paymentIds.length === 0) return new Set()
+  const rows = await ctx.tx
+    .selectFrom('ledger.charge')
+    .select('paymentId')
+    .where('paymentId', 'in', [...paymentIds])
+    .execute()
+  const carried = new Set(rows.map((r) => r.paymentId))
+  return new Set(paymentIds.filter((id) => !carried.has(id)))
+}
+
 /** The sale's invoice number goes on the charge, for the statement. */
 export async function noteInvoice(
   ctx: Ctx,
   invoice: { number: string; payments: { paymentId: string; method: string }[] },
 ): Promise<void> {
-  const ids = invoice.payments.filter((p) => p.method === 'house_account').map((p) => p.paymentId)
+  const ids = invoice.payments.filter((p) => SIGNED.includes(p.method)).map((p) => p.paymentId)
   if (ids.length === 0) return
   await ctx.tx
     .updateTable('ledger.charge')
@@ -281,7 +296,7 @@ export async function refundCharge(
     businessDay: string
   },
 ): Promise<void> {
-  if (refund.method !== 'house_account') return
+  if (!SIGNED.includes(refund.method)) return
   const original = await ctx.tx
     .selectFrom('ledger.charge')
     .selectAll()
@@ -545,16 +560,8 @@ export async function returnReceipt(
   await refreshOwed(ctx, accountId)
 }
 
-export async function accountStatement(
-  ctx: Ctx,
-  id: string,
-  query: { from?: string | undefined; to?: string | undefined },
-): Promise<AccountStatement> {
-  within(ctx, 'ledger.receivables', null)
-  const row = await find(ctx, id)
-  const to = query.to ?? localDate(ctx.now)
-  const from = query.from ?? addDays(to, -90)
-  const { rows } = await sql<{ date: string; kind: string; number: string; fils: number; at: string }>`
+async function movements(ctx: Ctx, id: string): Promise<Movement[]> {
+  const { rows } = await sql<Movement>`
     select date::text as date, case source_type when 'till' then 'receipt' else source_type end as kind,
            coalesce(invoice_number, number) as number,
            amount_fils as fils, created_at as at
@@ -568,6 +575,71 @@ export async function accountStatement(
      where a.account_id = ${id} and a.kind = 'returned'
      group by a.date, r.reference, r.created_at
      order by 1, 5`.execute(ctx.tx)
+  return rows
+}
+
+/**
+ * One company's part: what it charged, and what was paid, given back or bounced against exactly those charges, as the
+ * money was placed on them.
+ */
+async function movementsOf(ctx: Ctx, id: string, charges: Set<string>): Promise<Movement[]> {
+  const mine = [...charges]
+  if (mine.length === 0) return []
+  const { rows } = await sql<Movement>`
+    select date::text as date, source_type as kind, coalesce(invoice_number, number) as number,
+           amount_fils as fils, created_at as at
+      from ledger.charge where account_id = ${id} and id in (${sql.join(mine)})
+    union all
+    select a.date::text, case a.kind when 'refund' then 'refund' when 'returned' then 'returned' else 'receipt' end,
+           coalesce(r.reference, c.invoice_number, c.number), (-a.amount_fils)::bigint, coalesce(r.created_at, c.created_at)
+      from ledger.allocation a
+      join ledger.charge c on c.id = a.charge_id
+      left join ledger.receipt r on r.id = a.source_id
+     where a.account_id = ${id} and a.charge_id in (${sql.join(mine)})
+     order by 1, 5`.execute(ctx.tx)
+  return rows
+}
+
+/** The charges of an account that one of the companies made: by where and when each was made. */
+async function chargesOf(ctx: Ctx, accountId: string, entityId: string): Promise<Set<string>> {
+  const { rows } = await sql<{ id: string; branchId: string | null; date: string }>`
+    select id, branch_id, date::text as date from ledger.charge
+     where account_id = ${accountId} and amount_fils > 0`.execute(ctx.tx)
+  const known = new Map<string, string>()
+  const mine = new Set<string>()
+  for (const r of rows) {
+    const key = `${r.branchId}:${r.date}`
+    const of = known.get(key) ?? (await entityAt(ctx, r.branchId, r.date)).id
+    known.set(key, of)
+    if (of === entityId) mine.add(r.id)
+  }
+  return mine
+}
+
+interface Movement {
+  date: string
+  kind: string
+  number: string
+  fils: number
+  at: string
+}
+
+export async function accountStatement(
+  ctx: Ctx,
+  id: string,
+  query: { from?: string | undefined; to?: string | undefined; entityId?: string | undefined },
+): Promise<AccountStatement> {
+  within(ctx, 'ledger.receivables', null)
+  const row = await find(ctx, id)
+  const to = query.to ?? localDate(ctx.now)
+  const from = query.from ?? addDays(to, -90)
+  const entities = await listLegalEntities(ctx)
+  const chosen = entities.find((e) => e.id === query.entityId) ?? entities[0]
+  if (!chosen) throw notFound('Company')
+  const split = entities.length > 1
+  const rows = split
+    ? await movementsOf(ctx, id, await chargesOf(ctx, id, chosen.id))
+    : await movements(ctx, id)
   const openingFils = rows.filter((r) => r.date < from).reduce((s, r) => s + r.fils, 0)
   let balance = openingFils
   const lines = rows
@@ -582,17 +654,30 @@ export async function accountStatement(
         balanceFils: balance,
       }
     })
-  const company = await getCompany(ctx)
   const [account] = await describe(ctx, [row])
+  const open = (await openItems(ctx, id)).map(({ accountId: _, ...o }) => o)
+  const closingFils = balance
+  // With several companies the figures at the top are this company's too.
+  const theirs = split ? await chargesOf(ctx, id, chosen.id) : null
+  const owed = theirs ? open.filter((o) => theirs.has(o.chargeId)) : open
+  const ages = ageOf(owed, localDate(ctx.now))
   return {
-    account: account as HouseAccount,
-    seller: { legalName: company.legalName, legalNameAr: company.legalNameAr, trn: company.trn },
+    account: theirs
+      ? {
+          ...(account as HouseAccount),
+          owedFils: owed.reduce((s, o) => s + o.openFils, 0),
+          overdueFils: overdueOf(ages),
+          ages,
+        }
+      : (account as HouseAccount),
+    seller: { legalName: chosen.name, legalNameAr: chosen.nameAr, trn: chosen.trn },
+    companies: split ? entities.map((e) => ({ id: e.id, name: e.name })) : [],
     from,
     to,
     openingFils,
     lines,
-    closingFils: balance,
-    open: (await openItems(ctx, id)).map(({ accountId: _, ...o }) => o),
+    closingFils,
+    open: owed,
   }
 }
 

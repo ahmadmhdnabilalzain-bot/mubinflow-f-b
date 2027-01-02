@@ -23,6 +23,8 @@ export const purchasingEvents = {
         temperatureTenthC: z.int().nullable(),
         /** What this line is worth at the agreed price, without VAT. */
         valueFils: z.int().optional(),
+        /** Still the supplier's: counted in stock, owed only once used. Not in the receipt's value. */
+        consigned: z.boolean().optional(),
         ingredientName: z.string().optional(),
         ingredientNameAr: z.string().nullish(),
         baseUnit: z.enum(['g', 'ml', 'pc']).optional(),
@@ -30,6 +32,24 @@ export const purchasingEvents = {
         storage: z.enum(['chilled', 'frozen', 'hot', 'ambient']).optional(),
       }),
     ),
+  }),
+  /** Goods on consignment that went back unused. No money changes hands. */
+  'purchasing.consignment_returned': z.object({
+    returnId: Id,
+    supplierId: Id,
+    day: IsoDate,
+    lines: z.array(z.object({ ingredientId: Id, qty: z.int() })),
+  }),
+  /** A supplier gave back part of what was paid, as agreed: by credit note or in money. */
+  'purchasing.rebate_received': z.object({
+    receivedId: Id,
+    rebateId: Id,
+    supplierId: Id,
+    supplierName: z.string(),
+    date: IsoDate,
+    netFils: z.int(),
+    vatFils: z.int(),
+    how: z.enum(['credit_note', 'money']),
   }),
   'purchasing.bill_posted': z.object({
     billId: Id,
@@ -54,6 +74,10 @@ export const purchasingEvents = {
         /** For stock lines: what was bought and how much, in milli base units. */
         ingredientId: Id.optional(),
         qty: z.int().optional(),
+        /** Given free on top of qty. */
+        freeQty: z.int().optional(),
+        /** Payment for goods that were on consignment: they are in stock already. */
+        consigned: z.boolean().optional(),
         /** The delivery these goods came with. */
         receiptId: Id.optional(),
         /** What the delivery was worth when it arrived. The bill can ask for more or less. */
@@ -89,7 +113,19 @@ export const purchasingEvents = {
         }),
       )
       .optional(),
+    /** Money taken off the price of goods that stay: what they cost goes down. */
+    priceCuts: z.array(z.object({ billLine: z.int(), ingredientId: Id, costFils: z.int() })).optional(),
     /** Goods that went back to the supplier, in milli base units. Leave the store room. */
     returned: z.array(z.object({ ingredientId: Id, qty: z.int() })).optional(),
+  }),
+  /** Container deposits that moved: gone back or lost, or given back by the supplier. */
+  'purchasing.returnable_moved': z.object({
+    moveId: Id,
+    supplierId: Id,
+    type: z.enum(['returned', 'missing', 'settled']),
+    fils: z.int(),
+    date: IsoDate,
+    how: z.enum(['bill', 'bank', 'cash']).optional(),
+    billId: Id.nullish(),
   }),
 } satisfies EventDefs

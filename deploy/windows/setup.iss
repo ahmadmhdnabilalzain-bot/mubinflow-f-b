@@ -86,7 +86,7 @@ begin
 
   CopyPage := CreateInputQueryPage(CloudPage.ID, 'A copy away from this computer',
     'If this computer breaks or is stolen, this copy brings everything back.',
-    'Plug in a USB drive or name a folder on another computer. The copy is encrypted. You can leave this empty and add it later by running this installer again.');
+    'Plug in a USB drive or name a folder on another computer. The copy is encrypted. You can leave this empty and add it later by running this installer again. Turn on BitLocker for this drive too: the backups are encrypted, the database itself is not.');
   CopyPage.Add('Folder for the copy (for example E:\):', False);
   CopyPage.Values[0] := ExpandConstant('{param:COPY|}');
 

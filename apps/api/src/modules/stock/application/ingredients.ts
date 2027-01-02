@@ -16,10 +16,13 @@ import { itemIndex } from '../../catalog/index.ts'
 import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
+import { assertMayMark, assertRoom, assertStorable } from './apart.ts'
 import { type LoadedBook, loadBook } from './book.ts'
+import { consignedHere } from './consigned.ts'
 import { mergedInto } from './merged.ts'
 import { announceLow, defaultPlace, lockStock, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
+import { refreshAllSubstituteAllergens } from './substitutes.ts'
 
 /** Every ingredient, or the ones named, with their purchase units. */
 export async function ingredientIndex(ctx: Ctx, ids?: readonly string[]): Promise<Ingredient[]> {
@@ -100,6 +103,8 @@ export async function saveIngredient(ctx: Ctx, id: string, input: IngredientInpu
     entityId: id,
     details: { name: data.name },
   })
+  // Its allergens may be on dishes that are using it as a stand-in.
+  await refreshAllSubstituteAllergens(ctx)
   await ctx.live('stock', { branchId: null })
   const [saved] = await ingredientIndex(ctx, [id])
   if (!saved) throw notFound('Ingredient')
@@ -187,9 +192,15 @@ export async function stockWorth(ctx: Ctx): Promise<number> {
     .execute()
   if (levels.length === 0) return 0
   const book = await loadBook(ctx)
+  // Less what is still a supplier's. What of theirs was used and not yet billed counts against the value, as in the
+  // books, where its cost has gone out and its bill has not come in.
+  const theirs = await consignedHere(ctx)
   return levels.reduce((sum, { ingredientId, qty }) => {
     const unit = book.unit(ingredientId)
-    return sum + (unit.missing.length === 0 ? microToFils(costOf(Number(qty), unit.cost)) : 0)
+    const own = Number(qty) - (theirs.get(ingredientId) ?? 0)
+    return (
+      sum + (unit.missing.length === 0 ? Math.sign(own) * microToFils(costOf(Math.abs(own), unit.cost)) : 0)
+    )
   }, 0)
 }
 
@@ -322,8 +333,9 @@ export async function ingredientDetail(ctx: Ctx, id: string): Promise<Ingredient
     .execute()
   const prices = ctx.can('stock.view_cost')
     ? await ctx.tx
-        .selectFrom('stock.price')
+        .selectFrom('stock.priceNet')
         .select(['id', 'date', 'netFils', 'qty', 'supplierName', 'source'])
+        .$narrowType<{ id: string; date: string; netFils: number; qty: number }>()
         .where('ingredientId', '=', id)
         .orderBy('date', 'desc')
         .orderBy('createdAt', 'desc')
@@ -357,7 +369,10 @@ export async function ingredientDetail(ctx: Ctx, id: string): Promise<Ingredient
 export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<typeof LevelInput>) {
   const [ingredient] = await ingredientIndex(ctx, [ingredientId])
   if (!ingredient) throw notFound('Ingredient')
-  if (input.placeId) await requirePlace(ctx, input.placeId)
+  if (input.placeId) {
+    await requirePlace(ctx, input.placeId)
+    await assertRoom(ctx, ingredientId, input.placeId)
+  }
   await ctx.lock(`stock:${ctx.branch}:${ingredientId}`)
   const old = await ctx.tx
     .selectFrom('stock.branchIngredient')
@@ -397,7 +412,7 @@ export async function listPlaces(ctx: Ctx): Promise<Place[]> {
   await defaultPlace(ctx)
   return ctx.tx
     .selectFrom('stock.place')
-    .select(['id', 'name', 'nameAr'])
+    .select(['id', 'name', 'nameAr', 'keeps'])
     .where('branchId', '=', ctx.branch)
     .orderBy('position')
     .orderBy('createdAt')
@@ -417,15 +432,20 @@ export async function requirePlace(ctx: Ctx, id: string): Promise<void> {
 export async function savePlace(
   ctx: Ctx,
   id: string,
-  input: { name: string; nameAr?: string | null | undefined },
+  input: { name: string; nameAr?: string | null | undefined; keeps?: 'any' | 'pork' | 'alcohol' | undefined },
 ) {
   await defaultPlace(ctx)
-  const values = { name: input.name, nameAr: input.nameAr || null }
+  if (input.keeps) await assertMayMark(ctx, id, input.keeps)
+  const values = {
+    name: input.name,
+    nameAr: input.nameAr || null,
+    ...(input.keeps ? { keeps: input.keeps } : {}),
+  }
   const row = await ctx.tx
     .insertInto('stock.place')
     .values({ id, companyId: ctx.companyId, branchId: ctx.branch, ...values })
     .onConflict((c) => c.column('id').doUpdateSet(values).where('stock.place.branchId', '=', ctx.branch))
-    .returning(['id', 'name', 'nameAr'])
+    .returning(['id', 'name', 'nameAr', 'keeps'])
     .executeTakeFirst()
   if (!row) throw notFound('Storage place')
   await ctx.live('stock')
@@ -548,6 +568,7 @@ export async function importRows(
     const unitFils = Math.round((row.openingPrice ?? 0) * 100_000)
     const netFils = Math.round((unitFils * qty) / toMilli(1, row.unit) / 1_000)
     const sourceId = ctx.newId()
+    await assertStorable(ctx, [id])
     await post(ctx, [{ ingredientId: id, qty, kind: 'opening', sourceId, valueMicro: netFils * 10_000 }], day)
     if (netFils > 0) {
       await recordPrice(ctx, {

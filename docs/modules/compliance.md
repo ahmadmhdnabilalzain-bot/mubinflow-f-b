@@ -45,4 +45,5 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 
 - Temperature sensors. Readings are typed.
 - No municipal platform has an official way to send records.
-- Tracing goes by days and orders, not by ingredient: stock should export which dishes use an ingredient and how much of each batch was used.
+- A recall leaves out dishes whose recipe had none of the ingredient. It does not know how much of a batch each dish used, and a dish with no recipe stays listed. Guests to tell are those with a profile.
+- Nothing is deleted when a retention period ends. Records are append-only by design, and removing books is an owner's act, not a job. A legal hold (`/settings/subscription`) also stops guests being erased when an account closes.

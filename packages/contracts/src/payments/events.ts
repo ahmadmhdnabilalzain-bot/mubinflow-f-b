@@ -20,8 +20,14 @@ const Payment = z.object({
 
 /** Events this module announces. Names start with "payments.". */
 export const paymentsEvents = {
-  'payments.captured': Payment,
-  'payments.refunded': Payment.extend({ refundId: Id, reason: z.string() }),
+  /** pass: a prepaid pass was sold. Its money is booked with the gift cards, and it is called a pass. */
+  'payments.captured': Payment.extend({ pass: z.boolean().optional() }),
+  'payments.refunded': Payment.extend({
+    refundId: Id,
+    reason: z.string(),
+    /** What rounding to the coin added to the cash handed over, or took off it. */
+    roundingFils: z.int().optional(),
+  }),
   /** Cash put into or taken out of the drawer for something other than a sale. */
   'payments.cash_moved': z.object({
     movementId: Id,
@@ -39,6 +45,19 @@ export const paymentsEvents = {
     businessDay: IsoDate,
     expectedCashFils: z.int(),
     countedCashFils: z.int(),
+  }),
+  /**
+   * A card company takes money back (taken, or only announced when moneyTaken is false) and the case ends (won,
+   * lost). The fee is what the company charges for the case.
+   */
+  'payments.chargeback': z.object({
+    chargebackId: Id,
+    stage: z.enum(['taken', 'won', 'lost']),
+    moneyTaken: z.boolean(),
+    method: PaymentMethod,
+    amountFils: z.int(),
+    feeFils: z.int(),
+    date: IsoDate,
   }),
   /** The gateway or acquirer paid out to the restaurant's bank. */
   'payments.settled': z.object({

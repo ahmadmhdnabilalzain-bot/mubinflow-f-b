@@ -1,5 +1,6 @@
 import type { Ctx } from '../../platform/context.ts'
 import { type AppModule, on } from '../../platform/module.ts'
+import { remindDeposits } from './application/bank-deposits.ts'
 import { checkSilentCards, terminalAnswered } from './application/card.ts'
 import { checkBack } from './application/online.ts'
 import { newsArrived } from './application/webhooks.ts'
@@ -16,8 +17,8 @@ export {
 /** The only file other modules may import from payments. */
 export { openShiftCount } from './application/busy.ts'
 export { cardResult, startCard } from './application/card.ts'
-export { openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
-export { type BillRefund, billRefundsFor, openDrawers } from './application/export.ts'
+export { depositLeftFor, openDeposits, referToDeposits, takeDeposit } from './application/deposits.ts'
+export { type BillRefund, billRefundsFor, openDrawers, paymentsOfDays } from './application/export.ts'
 export {
   type AccountPayment,
   payFromAccount,
@@ -36,7 +37,11 @@ export {
 } from './application/online.ts'
 export { guardTillMethod, takePayment } from './application/pay.ts'
 export { refundDeposit, returnStoredMoney } from './application/refunds.ts'
+export { guardReopen } from './application/reopen.ts'
 export { cashRounding } from './application/settings.ts'
+/** Cash in or out of the caller's own drawer, with the same limits as at the till. */
+export { useDrawer } from './application/shift.ts'
+export { type GiftCardSender, setGiftCardSender } from './infrastructure/gift-sender.ts'
 
 async function checkOnPayments(ctx: Ctx) {
   await checkSilentCards(ctx)
@@ -51,5 +56,8 @@ export const paymentsModule: AppModule = {
     on('devices.terminal_answered', 'payments.terminal_answer', terminalAnswered),
     on('sync.rows_arrived', 'payments.gateway_news', (ctx, { table, ids }) => newsArrived(ctx, table, ids)),
   ],
-  schedules: [{ name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments }],
+  schedules: [
+    { name: 'payments.check_back', every: { minutes: 1 }, each: 'branch', run: checkOnPayments },
+    { name: 'payments.deposit_slips', every: { day: '10:00' }, each: 'branch', run: remindDeposits },
+  ],
 }

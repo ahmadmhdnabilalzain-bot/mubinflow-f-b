@@ -25,6 +25,8 @@ export const OrderGuest = z.object({
   regularNumber: z.string().nullable(),
   vip: z.boolean(),
   visits: z.int(),
+  /** The groups the guest is in. Some prices are for one group only. */
+  tags: z.array(z.string()).optional(),
   /** Safety warnings. An order that contains one is stopped until a person confirms. */
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   /** Wishes, applied to the order by themselves where the dish has a matching "leave out" option. */
@@ -47,7 +49,7 @@ export const CONSENT_WORDING = {
   },
 } as const
 
-export const MARKETING_CHANNELS = ['whatsapp', 'sms', 'email', 'call'] as const
+export const MARKETING_CHANNELS = ['whatsapp', 'sms', 'email', 'call', 'app'] as const
 export const MarketingChannel = z.enum(MARKETING_CHANNELS)
 export type MarketingChannel = z.infer<typeof MarketingChannel>
 
@@ -126,6 +128,10 @@ export const GuestCard = z.object({
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   note: z.string().nullable(),
   usual: z.array(z.object({ name: z.string(), nameAr: z.string().nullable() })),
+  /** Their stamp cards, so that whoever serves them sees a free one coming. */
+  stamps: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), have: z.int(), need: z.int() }),
+  ),
 })
 export type GuestCard = z.infer<typeof GuestCard>
 
@@ -170,8 +176,16 @@ export const ConsentRecord = z.object({
 })
 export type ConsentRecord = z.infer<typeof ConsentRecord>
 
+/** Stands for the guest's cashback among the rewards of a bill. Not a reward somebody set up. */
+export const CASHBACK_REWARD = '00000000-0000-0000-0000-000000000001'
+/** A reward somebody set up, or the cashback, whose marker is not an id anything else would accept. */
+export const RewardRef = z.union([z.literal(CASHBACK_REWARD), Id])
+
 export const LoyaltyState = z.object({
+  cashbackFils: z.int(),
   points: z.int(),
+  /** Whether the house gives points at all. */
+  pointsOn: z.boolean(),
   pointsValueFils: z.int(),
   tier: z.object({ name: z.string(), nameAr: z.string().nullable() }).nullable(),
   stamps: z.array(
@@ -179,7 +193,7 @@ export const LoyaltyState = z.object({
   ),
   rewards: z.array(
     z.object({
-      rewardId: Id,
+      rewardId: RewardRef,
       name: z.string(),
       nameAr: z.string().nullable(),
       paysWith: z.enum(['points', 'stamps']),
@@ -321,6 +335,8 @@ export const LoyaltySettings = z.object({
   expiryMonths: z.int().min(0).max(60),
   birthdayPoints: z.int().min(0).max(100_000),
   tiers: z.array(Tier).max(5),
+  /** A share of what is paid, given back as money off a later bill. Zero: none. */
+  cashbackBp: z.int().min(0).max(2_000).default(0),
 })
 export type LoyaltySettings = z.infer<typeof LoyaltySettings>
 
@@ -345,6 +361,7 @@ export const Liability = z.object({
   pointsCount: z.int(),
   pointsFils: z.int(),
   stampsFils: z.int(),
+  cashbackFils: z.int(),
   giftCardFils: z.int(),
   storeCreditFils: z.int(),
   passFils: z.int(),
@@ -411,6 +428,8 @@ export const READY_SEGMENTS = [
   'birthdays',
   'lunch',
   'vip',
+  /** The do-not-serve list. No campaign reaches them. */
+  'blocked',
 ] as const
 export const ReadySegment = z.enum(READY_SEGMENTS)
 export type ReadySegment = z.infer<typeof ReadySegment>
@@ -424,7 +443,7 @@ export type Audience = z.infer<typeof Audience>
 export const CampaignInput = z.object({
   name: Name,
   audience: Audience,
-  channel: z.enum(['sms', 'whatsapp', 'email']),
+  channel: z.enum(['sms', 'whatsapp', 'email', 'app']),
   messageEn: short(600).min(1),
   messageAr: short(600).min(1),
   sendAt: IsoDateTime,
@@ -464,6 +483,8 @@ export const Feedback = z.object({
   handledNote: z.string().nullable(),
   handledBy: z.string().nullable(),
   handledAt: IsoDateTime.nullable(),
+  /** Credit put on the guest's account to make up for the visit. */
+  offerFils: z.int().nullable(),
 })
 export type Feedback = z.infer<typeof Feedback>
 
@@ -526,6 +547,47 @@ export const MergePreview = z.object({
 export type MergePreview = z.infer<typeof MergePreview>
 
 const Search = z.object({ q: z.string().trim().max(80).default('') })
+
+/* Coffee and meal plans: a month at a time, each month a prepaid pass. */
+
+export const MealPlanInput = z.object({
+  name: Name,
+  nameAr: optional(120),
+  priceFils: z.int().min(100).max(10_000_000),
+  /** How many times a month it can be used. */
+  uses: z.int().min(1).max(1000),
+  menuItemIds: z.array(Id).min(1).max(200),
+  active: z.boolean().default(true),
+})
+export const MealPlan = MealPlanInput.extend({ id: Id })
+export type MealPlan = z.infer<typeof MealPlan>
+
+export const SubscriptionStatus = z.enum(['active', 'paused', 'ended'])
+export const GuestSubscription = z.object({
+  id: Id,
+  /** The secret part of the guest's own link. */
+  token: z.string(),
+  guestName: z.string(),
+  plan: z.string(),
+  planAr: z.string().nullable(),
+  priceFils: z.int(),
+  status: SubscriptionStatus,
+  periodEnd: IsoDate,
+  usesLeft: z.int(),
+  /** The next month can be paid now. */
+  due: z.boolean(),
+})
+export type GuestSubscription = z.infer<typeof GuestSubscription>
+export const MySubscription = z.object({
+  venue: z.string(),
+  name: z.string(),
+  plan: z.string(),
+  planAr: z.string().nullable(),
+  status: SubscriptionStatus,
+  periodEnd: IsoDate,
+  usesLeft: z.int(),
+})
+export type MySubscription = z.infer<typeof MySubscription>
 
 export const guestsApi = {
   list: endpoint({
@@ -746,7 +808,7 @@ export const guestsApi = {
     summary: 'How many guests match these conditions, and how many may be messaged',
     access: 'guests.marketing',
     only: 'cloud',
-    body: z.object({ audience: Audience, channel: z.enum(['sms', 'whatsapp', 'email']).optional() }),
+    body: z.object({ audience: Audience, channel: z.enum(['sms', 'whatsapp', 'email', 'app']).optional() }),
     response: z.object({ count: z.int(), reachable: z.int() }),
   }),
   saveSegment: endpoint({
@@ -840,7 +902,11 @@ export const guestsApi = {
     summary: 'Note how a complaint was answered',
     access: 'guests.view',
     params: IdParams,
-    body: z.object({ note: short(500).min(3) }),
+    body: z.object({
+      note: short(500).min(3),
+      /** Credit for the guest's next visit. Needs the right to issue credit. */
+      offerFils: z.int().min(100).max(1_000_000).optional(),
+    }),
     response: Ok,
   }),
 
@@ -1005,6 +1071,60 @@ export const guestsApi = {
     access: 'public',
     limit: { max: 40, minutes: 60 },
     params: z.object({ token: short(60) }),
+    response: Ok,
+  }),
+  mealPlans: endpoint({
+    method: 'GET',
+    path: '/guests/meal-plans',
+    summary: 'Coffee and meal plans on offer',
+    access: 'payments.take',
+    response: z.array(MealPlan),
+  }),
+  saveMealPlan: endpoint({
+    method: 'PUT',
+    path: '/guests/meal-plans/:id',
+    summary: 'Add or change a coffee or meal plan',
+    access: 'guests.credit',
+    // A plan is sold in every branch.
+    wholeCompany: true,
+    params: IdParams,
+    body: MealPlanInput,
+    response: Ok,
+  }),
+  subscriptions: endpoint({
+    method: 'GET',
+    path: '/guests/subscriptions',
+    summary: 'Who subscribes, and what is due',
+    access: 'payments.take',
+    response: z.array(GuestSubscription),
+  }),
+  setSubscription: endpoint({
+    method: 'POST',
+    path: '/guests/subscriptions/:id',
+    summary: 'Pause, resume or end a subscription',
+    access: 'payments.take',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ action: z.enum(['pause', 'resume', 'end']) }),
+    response: Ok,
+  }),
+  mySubscription: endpoint({
+    method: 'GET',
+    path: '/guest/meal-plan/:token',
+    summary: 'A guest looks at their own subscription',
+    access: 'public',
+    limit: { max: 60, minutes: 60 },
+    params: z.object({ token: short(60) }),
+    response: MySubscription,
+  }),
+  changeSubscription: endpoint({
+    method: 'POST',
+    path: '/guest/meal-plan/:token',
+    summary: 'A guest pauses, resumes or ends it',
+    access: 'public',
+    limit: { max: 20, minutes: 60 },
+    params: z.object({ token: short(60) }),
+    body: z.object({ action: z.enum(['pause', 'resume', 'end']) }),
     response: Ok,
   }),
 }

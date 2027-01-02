@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { Password } from '../identity/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
-import { Id, IdParams, IsoDateTime, Name, Ok } from '../shared/fields.ts'
+import { Id, IdParams, IsoDate, IsoDateTime, Name, Ok } from '../shared/fields.ts'
+import { PaymentInput } from './customers.ts'
 
 /** The seller's own people. They are apart from every company: other accounts, other sessions, other screens. */
 export const OPERATOR_ROLES = ['owner', 'sales', 'support'] as const
@@ -104,6 +105,7 @@ export const operatorStaffApi = {
       role: OperatorRole,
       /** The reseller the person works for. null: the seller itself. */
       resellerName: z.string().nullable(),
+      resellerId: Id.nullable(),
     }),
   }),
   changeOperatorPassword: endpoint({
@@ -146,7 +148,62 @@ export type Reseller = z.infer<typeof Reseller>
 export const ResellerInput = z.object({ name: Name, ownerName: Name, email: z.email(), password: Password })
 export type ResellerInput = z.infer<typeof ResellerInput>
 
+/** What a reseller owes the seller. */
+export const ResellerStatement = z.object({
+  name: z.string(),
+  /** Of what it invoices before VAT. null: not agreed. */
+  sharePercent: z.int().nullable(),
+  /** Earned and not yet invoiced by the seller. Below zero after a credit. */
+  unbilledFils: z.int(),
+  invoices: z.array(
+    z.object({
+      id: Id,
+      number: z.string(),
+      issuedOn: IsoDate,
+      dueOn: IsoDate,
+      netFils: z.int(),
+      totalFils: z.int(),
+      paidOn: IsoDate.nullable(),
+    }),
+  ),
+})
+export type ResellerStatement = z.infer<typeof ResellerStatement>
+
 export const resellerApi = {
+  resellerStatement: endpoint({
+    method: 'GET',
+    path: '/operator/resellers/:id/statement',
+    summary: 'What a reseller owes the seller',
+    access: 'operator',
+    params: IdParams,
+    response: ResellerStatement,
+  }),
+  setResellerShare: endpoint({
+    method: 'PUT',
+    path: '/operator/resellers/:id/share',
+    summary: 'Agree the share a reseller pays',
+    access: 'operator',
+    params: IdParams,
+    body: z.object({ sharePercent: z.coerce.number().int().min(0).max(100).nullable() }),
+    response: Ok,
+  }),
+  billReseller: endpoint({
+    method: 'POST',
+    path: '/operator/resellers/:id/invoice',
+    summary: 'Invoice what a reseller owes',
+    access: 'operator',
+    params: IdParams,
+    response: Ok,
+  }),
+  recordResellerPayment: endpoint({
+    method: 'POST',
+    path: '/operator/reseller-charges/:id/payment',
+    summary: 'A reseller paid',
+    access: 'operator',
+    params: IdParams,
+    body: PaymentInput.omit({ customerId: true }),
+    response: Ok,
+  }),
   listResellers: endpoint({
     method: 'GET',
     path: '/operator/resellers',

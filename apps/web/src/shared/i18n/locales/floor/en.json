@@ -74,6 +74,10 @@
   "print.button_zero": "Print cards",
   "print.empty": "No tables yet",
   "print.preview": "Preview of the sheets",
+  "card.room": "Room {name}",
+  "card.sunbed": "Sunbed {name}",
+  "card.vip": "VIP table {name}",
+  "card.bar_seat": "Bar seat {name}",
   "card.table": "Table {name}",
   "card.say": "Scan to see the menu, order and pay",
   "sections.title": "Waiter sections",
@@ -107,5 +111,6 @@
   "audit.table_saved": "Changed a table",
   "audit.table_removed": "Removed a table",
   "audit.code_replaced": "Made a new table code",
-  "audit.section_assigned": "Gave a section to a waiter"
+  "audit.section_assigned": "Gave a section to a waiter",
+  "area.licensed": "Covered by the liquor licence"
 }

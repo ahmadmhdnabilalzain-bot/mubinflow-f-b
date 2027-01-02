@@ -4,6 +4,7 @@ import path from 'node:path'
 import { identityApi, type RunKind, upkeepApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { beat } from './application/uptime.ts'
 import { watch } from './application/watch.ts'
 
 const directory = mkdtempSync(path.join(tmpdir(), 'mf-status-'))
@@ -82,5 +83,33 @@ describe('the health of a venue server', () => {
     const other = { companyId: crypto.randomUUID() }
     const rows = await t.as(other, (ctx) => ctx.tx.selectFrom('upkeep.run').select('id').execute())
     expect(rows).toEqual([])
+  })
+})
+
+describe('remote help', () => {
+  it('measures uptime from what the server noted, not from anything typed', async () => {
+    const { services } = t.app
+    for (let minute = 0; minute < 90; minute++) {
+      // The server was off for half an hour in the middle.
+      if (minute < 30 || minute >= 60) await beat(services)
+      t.clock.advance({ minutes: 1 })
+    }
+    const seen = await t.anonymous().call(upkeepApi.uptime, {})
+    expect(seen).toMatchObject({ downMinutes: 30, percent: 66.66 })
+  })
+
+  it('makes a file for support that names nobody', async () => {
+    // An earlier test leaves a line half written.
+    appendFileSync(path.join(directory, 'status.jsonl'), '\n')
+    report('backup', false, 'No space in /home/sara.k/backups, write to sara@example.com or 0501234567')
+    const bundle = await company.owner.call(upkeepApi.supportBundle, {})
+    expect(bundle.server.kind).toBe('venue')
+    expect(bundle.checks.map((c) => c.key)).toContain('database')
+    expect(bundle.runs.map((r) => r.detail)).toContain(
+      'No space in /home/<user>/backups, write to <email> or <number>',
+    )
+    const me = await company.owner.call(identityApi.me)
+    expect(JSON.stringify(bundle)).not.toContain(me.user.name === 'Owner' ? 'owner1@' : me.user.name)
+    expect(bundle.sections.hardware).toBeDefined()
   })
 })

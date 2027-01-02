@@ -5,6 +5,7 @@ import {
   Emirate,
   Id,
   IdParams,
+  IsoDate,
   IsoDateTime,
   Language,
   Name,
@@ -22,6 +23,38 @@ export const Password = z.string().min(10, 'At least 10 characters').max(200)
 export const Pin = z.string().regex(/^\d{4,6}$/, '4 to 6 digits')
 /** Tax Registration Number: 15 digits, starts with 1 and ends with 3. */
 export const Trn = z.string().regex(/^1\d{13}3$/, '15 digits, starting with 1 and ending with 3')
+
+/** A company that sells, with its own tax number. The first one is the company itself. */
+export const LegalEntity = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  trn: z.string().nullable(),
+  vatRegisteredOn: IsoDate.nullable(),
+  tradeLicenceNo: z.string().nullable(),
+  address: z.string().nullable(),
+  addressAr: z.string().nullable(),
+  emirate: Emirate.nullable(),
+  primary: z.boolean(),
+})
+export type LegalEntity = z.infer<typeof LegalEntity>
+
+export const LegalEntityInput = z.object({
+  name: Name,
+  nameAr: OptionalText,
+  trn: Trn.nullish(),
+  vatRegisteredOn: IsoDate.nullish(),
+  tradeLicenceNo: OptionalText,
+  address: OptionalText,
+  addressAr: OptionalText,
+  emirate: Emirate,
+})
+export type LegalEntityInput = z.infer<typeof LegalEntityInput>
+
+export const BranchEntity = z.object({ branchId: Id, entityId: Id, from: IsoDate })
+export type BranchEntity = z.infer<typeof BranchEntity>
+export const BranchEntityInput = z.object({ entityId: Id, from: IsoDate })
+export type BranchEntityInput = z.infer<typeof BranchEntityInput>
 
 export const Branch = z.object({
   id: Id,
@@ -135,6 +168,8 @@ export const User = z.object({
   hasPassword: z.boolean(),
   hasPin: z.boolean(),
   hasTwoStep: z.boolean(),
+  /** How far back this person may look. Null: no limit. */
+  reportDays: z.int().nullable(),
   roles: z.array(RoleRef),
 })
 export type User = z.infer<typeof User>
@@ -149,11 +184,18 @@ export const UserInput = z.object({
   /** Leave out to keep the current one. */
   password: Password.optional(),
   pin: Pin.optional(),
+  /** Days back in dated lists and reports. Null: no limit. Left out: unchanged. */
+  reportDays: z.int().min(1).max(3650).nullable().optional(),
 })
 export type UserInput = z.infer<typeof UserInput>
 
 export const Role = z.object({ id: Id, name: z.string(), permissions: z.array(z.string()) })
 export const RoleInput = z.object({ name: Name, permissions: z.array(PermissionKey) })
+
+/** What a reader types, or the serial number a card answers with. */
+export const CardCode = z.string().trim().min(4).max(64)
+export const SignInCard = z.object({ id: Id, label: z.string(), addedAt: IsoDateTime })
+export type SignInCard = z.infer<typeof SignInCard>
 
 export const DeviceKind = z.enum(['till', 'waiter', 'kitchen', 'customer_display', 'door', 'bridge'])
 export const Device = z.object({
@@ -200,6 +242,8 @@ export const SignUpInput = z.object({
   email: z.email(),
   password: Password,
   language: Language.default('en'),
+  /** The owner's own number, so that we can reach a new customer. Printed nowhere. */
+  phone: z.string().trim().max(30).optional(),
   branch: BranchInput,
 })
 export type SignUpInput = z.infer<typeof SignUpInput>
@@ -223,6 +267,15 @@ export const BrandInput = z.object({
     .nullish(),
 })
 export type BrandInput = z.infer<typeof BrandInput>
+
+export const ApprovalRequestRow = z.object({
+  id: Id,
+  permission: z.string(),
+  what: z.string().nullable(),
+  requestedName: z.string(),
+  askedAt: IsoDateTime,
+})
+export type ApprovalRequestRow = z.infer<typeof ApprovalRequestRow>
 
 export const identityApi = {
   signUp: endpoint({
@@ -377,6 +430,15 @@ export const identityApi = {
     body: z.object({ userId: Id, pin: Pin }),
     response: SignedIn,
   }),
+  cardLogin: endpoint({
+    method: 'POST',
+    path: '/identity/device/card',
+    summary: 'Sign in on a paired device with a card or wristband',
+    access: 'device',
+    secret: true,
+    body: z.object({ code: CardCode }),
+    response: SignedIn,
+  }),
   approve: endpoint({
     method: 'POST',
     path: '/identity/approvals',
@@ -387,6 +449,78 @@ export const identityApi = {
     response: z.object({ approvalToken: z.string(), approverName: z.string() }),
   }),
 
+  askApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests',
+    summary: 'Ask a manager to approve one action from their own phone',
+    access: 'session',
+    limit: { max: 30, minutes: 10 },
+    body: z.object({
+      permission: PermissionKey,
+      branchId: Id.nullish(),
+      what: z.string().trim().max(120).nullish(),
+    }),
+    response: z.object({ id: Id, expiresAt: IsoDateTime }),
+  }),
+  waitingApprovals: endpoint({
+    method: 'GET',
+    path: '/identity/approval-requests',
+    summary: 'Questions waiting that this person can answer',
+    access: 'session',
+    response: z.array(ApprovalRequestRow),
+  }),
+  decideApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests/:id/decide',
+    summary: 'Approve or refuse what somebody asked',
+    access: 'session',
+    params: IdParams,
+    body: z.object({ approve: z.boolean() }),
+    response: Ok,
+  }),
+  collectApproval: endpoint({
+    method: 'POST',
+    path: '/identity/approval-requests/:id/collect',
+    summary: 'The answer to a question, and the approval when it is yes',
+    access: 'session',
+    secret: true,
+    params: IdParams,
+    response: z.object({
+      state: z.enum(['waiting', 'approved', 'refused', 'gone']),
+      approvalToken: z.string().nullable(),
+      approverName: z.string().nullable(),
+    }),
+  }),
+
+  legalEntities: endpoint({
+    method: 'GET',
+    path: '/identity/legal-entities',
+    summary: 'The companies that sell, and which branch belongs to which',
+    access: 'session',
+    response: z.object({ entities: z.array(LegalEntity), moves: z.array(BranchEntity) }),
+  }),
+  saveLegalEntity: endpoint({
+    method: 'PUT',
+    path: '/identity/legal-entities/:id',
+    summary: 'Add or change a company that sells',
+    access: 'identity.manage_company',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: LegalEntityInput,
+    response: z.array(LegalEntity),
+  }),
+  moveBranch: endpoint({
+    method: 'PUT',
+    path: '/identity/branches/:id/legal-entity',
+    summary: 'Put a branch under another company, from a day on',
+    access: 'identity.manage_company',
+    wholeCompany: true,
+    only: 'cloud',
+    params: IdParams,
+    body: BranchEntityInput,
+    response: Ok,
+  }),
   updateCompany: endpoint({
     method: 'PUT',
     path: '/identity/company',
@@ -459,6 +593,41 @@ export const identityApi = {
     params: IdParams,
     body: UserInput,
     response: User,
+  }),
+  restartScreen: endpoint({
+    method: 'POST',
+    path: '/identity/devices/:id/restart',
+    summary: 'Have a screen load itself afresh',
+    access: 'identity.manage_devices',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  listCards: endpoint({
+    method: 'GET',
+    path: '/identity/users/:id/cards',
+    summary: 'The cards and wristbands of a person',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: z.array(SignInCard),
+  }),
+  addCard: endpoint({
+    method: 'POST',
+    path: '/identity/users/:id/cards',
+    summary: 'Give a person a card or wristband to sign in with',
+    access: 'identity.manage_users',
+    secret: true,
+    params: IdParams,
+    body: z.object({ code: CardCode, label: Name }),
+    response: SignInCard,
+  }),
+  removeCard: endpoint({
+    method: 'DELETE',
+    path: '/identity/cards/:id',
+    summary: 'Take a card or wristband away',
+    access: 'identity.manage_users',
+    params: IdParams,
+    response: Ok,
   }),
   resetTwoStep: endpoint({
     method: 'POST',

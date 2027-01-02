@@ -128,6 +128,26 @@ function Tables({ current }: { current: GuestSettings & { todayCode: string } })
           checked={form.kioskPayFirst}
           onChange={(kioskPayFirst) => setForm({ ...form, kioskPayFirst })}
         />
+        <TextField
+          label={t('guests.review_url')}
+          hint={t('guests.review_url_hint')}
+          type="url"
+          dir="ltr"
+          value={form.reviewUrl ?? ''}
+          onChange={(e) => setForm({ ...form, reviewUrl: e.target.value.trim() || null })}
+        />
+        {form.reviewUrl && (
+          <>
+            <Toggle
+              label={t('guests.review_happy')}
+              checked={form.reviewFor === 'happy'}
+              onChange={(happy) => setForm({ ...form, reviewFor: happy ? 'happy' : 'everyone' })}
+            />
+            {form.reviewFor === 'happy' && (
+              <p className="text-sm text-warn">{t('guests.review_happy_hint')}</p>
+            )}
+          </>
+        )}
         <div>
           <Button type="submit" busy={save.isPending}>
             {t('common:save')}
@@ -254,6 +274,15 @@ function Shop({ current }: { current: ShopState }) {
                       value={z.minOrderFils}
                       onChange={(v) => zone(i, { minOrderFils: v ?? 0 })}
                     />
+                    <TextField
+                      label={t('guests.zone_extra')}
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={z.extraMinutes || ''}
+                      onChange={(e) =>
+                        zone(i, { extraMinutes: Math.min(240, Number(e.target.value.replace(/\D/g, ''))) })
+                      }
+                    />
                     <IconButton
                       label={t('guests.zone_remove')}
                       onClick={() => set({ zones: form.zones.filter((_, j) => j !== i) })}
@@ -278,6 +307,7 @@ function Shop({ current }: { current: ShopState }) {
                             nameAr: null,
                             feeFils: 0,
                             minOrderFils: 0,
+                            extraMinutes: 0,
                             radiusKm: null,
                             outline: null,
                           },

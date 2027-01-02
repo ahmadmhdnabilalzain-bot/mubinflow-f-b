@@ -74,6 +74,15 @@ export async function openFromMenu(page: Page, group: string, name: string) {
 
 /** No accessibility violations, nothing wider than the screen. Run it on every new page in both languages. */
 export async function expectGoodPage(page: Page) {
+  // A colour halfway through its change is nobody's contrast. Endless movements, such as a spinner, are not waited for.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Number.POSITIVE_INFINITY)
+        .map((a) => a.finished),
+    ),
+  )
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([])
   const overflow = await page.evaluate(
@@ -82,10 +91,13 @@ export async function expectGoodPage(page: Page) {
   expect(overflow, 'the page scrolls sideways').toBeLessThanOrEqual(0)
 }
 
+/** What WebKit logs for a request or a piece of the app still on its way when the page is left. */
+const LEFT_BEHIND = /due to access control checks|Importing a module script failed/
+
 /** Fails a test when the page logs an error, which includes every missing text. */
 export const test = base.extend<{ noConsoleErrors: undefined }>({
   noConsoleErrors: [
-    async ({ page }, use) => {
+    async ({ page, browserName }, use) => {
       const errors: string[] = []
       page.on('console', (message) => {
         // The browser logs every 4xx answer by itself. Those are checked by the tests, not here.
@@ -94,7 +106,7 @@ export const test = base.extend<{ noConsoleErrors: undefined }>({
       })
       page.on('pageerror', (error) => errors.push(String(error)))
       await use(undefined)
-      expect(errors).toEqual([])
+      expect(errors.filter((e) => !(browserName === 'webkit' && LEFT_BEHIND.test(e)))).toEqual([])
     },
     { auto: true },
   ],

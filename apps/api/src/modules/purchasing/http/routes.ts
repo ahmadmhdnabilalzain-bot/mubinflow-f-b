@@ -1,11 +1,16 @@
 import { purchasingApi as api } from '@mubinflow/contracts'
 import { notFound } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
-import { creditBill, billDraft as einvoiceDraft, getBill, listBills, postBill } from '../application/bills.ts'
+import { creditBill, getBill, listBills, postBill } from '../application/bills.ts'
+import * as consigned from '../application/consignment.ts'
 import * as drafts from '../application/drafts.ts'
 import * as orders from '../application/orders.ts'
+import * as portal from '../application/portal.ts'
+import { savePreference } from '../application/preferences.ts'
+import * as rebates from '../application/rebates.ts'
 import { listReceipts, receive } from '../application/receipts.ts'
 import * as requests from '../application/requests.ts'
+import * as returnables from '../application/returnables.ts'
 import * as sending from '../application/sending.ts'
 import * as standing from '../application/standing.ts'
 import * as suppliers from '../application/suppliers.ts'
@@ -27,6 +32,24 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.declineRequest, (ctx, { params, body }) =>
     requests.declineRequest(ctx, params.id, body.reason),
   )
+  implement(api.consignment, (ctx) => consigned.consignment(ctx))
+  implement(api.returnConsigned, (ctx, { body }) => consigned.returnConsigned(ctx, body))
+  implement(api.rebates, (ctx) => rebates.listRebates(ctx))
+  implement(api.addRebate, (ctx, { body }) => rebates.addRebate(ctx, body))
+  implement(api.endRebate, (ctx, { params, body }) => rebates.endRebate(ctx, params.id, body.toDate))
+  implement(api.receiveRebate, (ctx, { params, body }) => rebates.receiveRebate(ctx, params.id, body))
+  implement(api.savePreference, (ctx, { params, body }) => savePreference(ctx, params.id, body))
+  implement(api.supplierLink, (ctx, { params }) => portal.supplierLink(ctx, params.id))
+  implement(api.makeSupplierLink, (ctx, { params }) => portal.makeSupplierLink(ctx, params.id))
+  implement(api.revokeSupplierLink, (ctx, { params }) => portal.revokeSupplierLink(ctx, params.id))
+  implement(api.submissions, (ctx) => portal.submissions(ctx))
+  implement(api.answerSubmission, (ctx, { params, body }) => portal.answerSubmission(ctx, params.id, body))
+  implement.public(api.portal, (ctx, { params }) => portal.openPortal(ctx, params.token))
+  implement.public(api.portalConfirm, (ctx, { params, body }) =>
+    portal.portalConfirm(ctx, params.token, body.orderId),
+  )
+  implement.public(api.portalChange, (ctx, { params, body }) => portal.portalChange(ctx, params.token, body))
+  implement.public(api.portalPrices, (ctx, { params, body }) => portal.portalPrices(ctx, params.token, body))
   implement(api.suggestions, (ctx) => orders.suggestions(ctx))
   implement(api.orders, (ctx) => orders.listOrders(ctx))
   implement(api.order, (ctx, { params }) => orders.getOrder(ctx, params.id))
@@ -55,12 +78,34 @@ export function purchasingRoutes(implement: Implement): void {
   implement(api.settings, (ctx) => orders.buyingSettings(ctx))
   implement(api.saveSettings, (ctx, { body }) => orders.saveBuyingSettings(ctx, body))
 
+  implement(api.returnables, (ctx) => returnables.returnableBoard(ctx))
+  implement(api.saveReturnable, async (ctx, { params, body }) => {
+    await returnables.saveReturnable(ctx, params.id, body)
+    return { ok: true as const }
+  })
+  implement(api.receiveReturnables, async (ctx, { body }) => {
+    await returnables.receiveContainers(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.returnReturnables, async (ctx, { body }) => {
+    await returnables.returnContainers(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.countReturnables, async (ctx, { body }) => {
+    await returnables.countContainers(ctx, body)
+    return { ok: true as const }
+  })
+  implement(api.settleReturnables, async (ctx, { body }) => {
+    await returnables.settleContainers(ctx, body)
+    return { ok: true as const }
+  })
+
   implement(api.receipts, (ctx) => listReceipts(ctx))
   implement(api.receive, (ctx, { body }) => receive(ctx, body))
 
   implement(api.bills, (ctx) => listBills(ctx))
   implement(api.bill, (ctx, { params }) => getBill(ctx, params.id))
-  implement(api.einvoiceDraft, (ctx, { params }) => einvoiceDraft(ctx, params.id))
+  implement(api.draftFromEInvoice, (ctx, { params }) => drafts.draftFromEInvoice(ctx, params.id))
   implement(api.postBill, (ctx, { body }) => {
     // A manager's PIN stands in for the price, not for the right to enter bills.
     ctx.require('purchasing.bills')

@@ -15,6 +15,7 @@
  *   node deploy/box/cli.ts restore --home <folder> <backup name>
  *   node deploy/box/cli.ts status  --home <folder>
  *   node deploy/box/cli.ts unlock  --home <folder> <email>    when nobody can sign in any more
+ *   node deploy/box/cli.ts move-out --home <folder> <file>    to take a venue without a cloud into one
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -269,6 +270,15 @@ async function main(): Promise<void> {
         command(settings, currentRelease(settings), 'recover', false, [argument]),
       ),
     )
+  } else if (verb === 'move-out') {
+    // For a venue that ran on its own and moves to the cloud: docs/INSTALL.md.
+    if (!argument) throw new Error('Say where to write the file')
+    const file = path.resolve(argument)
+    say(
+      await withDatabase(settings, () =>
+        command(settings, currentRelease(settings), 'move-out', false, [file]),
+      ),
+    )
   } else if (verb === 'status') {
     say(`Version: ${currentRelease(settings)}`)
     if (waitingRelease(settings)) say(`Waiting: ${waitingRelease(settings)}`)
@@ -276,7 +286,7 @@ async function main(): Promise<void> {
       say(`${line.at}  ${line.kind}  ${line.ok ? 'ok' : 'FAILED'}  ${line.detail}`)
     }
   } else {
-    throw new Error('Use: setup, run, backup, restore, unlock or status')
+    throw new Error('Use: setup, run, backup, restore, unlock, move-out or status')
   }
 }
 

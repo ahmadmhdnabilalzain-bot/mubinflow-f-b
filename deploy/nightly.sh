@@ -19,24 +19,52 @@ report() {
   rm /backups/status/status.tmp
 }
 
+# The same format as deploy/box/copy.ts: "openssl enc" with a key from MF_SECRET_KEY. Backups are encrypted where they
+# are made, so a backup folder on another disk gives nothing away.
+crypt() {
+  MF_PASS="mubinflow-copy:$MF_SECRET_KEY" openssl enc -aes-256-cbc -pbkdf2 -md sha256 -iter 100000 \
+    -pass env:MF_PASS "$@"
+}
+encrypted() { [ "$(head -c 8 "$1")" = Salted__ ]; }
+# A dump as pg_restore reads it. One made before backups were encrypted is passed through.
+plain() { if encrypted "$1"; then crypt -d -in "$1"; else cat "$1"; fi; }
+
+encrypt() {
+  mkdir -p "$(dirname "$2")"
+  crypt -e -in "$1" -out "$2.partial"
+  mv "$2.partial" "$2"
+}
+
 backup() {
   local name
   name="mubinflow-$(date +%Y-%m-%d-%H%M%S)${MF_KEY_MARK:+-$MF_KEY_MARK}.dump"
   rm -f /backups/*.partial
-  pg_dump --format=custom --file="/backups/$name.partial"
+  pg_dump --format=custom | crypt -e -out "/backups/$name.partial"
   # A backup that cannot be read back is none.
-  pg_restore --file=/dev/null "/backups/$name.partial"
+  plain "/backups/$name.partial" | pg_restore --file=/dev/null
   # Names with a dot are smaller copies of pictures, which the server makes again, or files still being written.
   mkdir -p /backups/files
   (cd /data && find files -type f ! -name '*.*' 2>/dev/null || true) | while read -r file; do
-    [ -e "/backups/$file" ] && continue
-    mkdir -p "$(dirname "/backups/$file")"
-    cp -p "/data/$file" "/backups/$file.partial"
-    mv "/backups/$file.partial" "/backups/$file"
+    [ -e "/backups/$file.enc" ] || encrypt "/data/$file" "/backups/$file.enc"
+    # Left open by an earlier version.
+    rm -f "/backups/$file"
   done
   mv "/backups/$name.partial" "/backups/$name"
   find /backups -maxdepth 1 -name 'mubinflow-*.dump' -mtime "+${MF_BACKUP_KEEP_DAYS:-14}" -delete
   echo "$name"
+}
+
+# The stored files, readable, for putting back. The caller removes the folder again.
+unpack() {
+  rm -rf /backups/restore-files
+  mkdir -p /backups/restore-files
+  (cd /backups/files 2>/dev/null && find . -type f ! -name '*.partial' || true) | while read -r file; do
+    mkdir -p "/backups/restore-files/$(dirname "$file")"
+    case $file in
+      *.enc) crypt -d -in "/backups/files/$file" -out "/backups/restore-files/${file%.enc}" ;;
+      *) cp "/backups/files/$file" "/backups/restore-files/$file" ;;
+    esac
+  done
 }
 
 # Puts the backup into a second database, looks that the records are there, and removes it again.
@@ -44,25 +72,22 @@ try_restore() {
   local other=mubinflow_restore_test
   psql -qd postgres -v ON_ERROR_STOP=1 -c "drop database if exists $other with (force)" \
     -c "create database $other template template0 locale_provider icu icu_locale 'en-US'"
-  pg_restore --exit-on-error --no-owner --dbname=$other "/backups/$1"
+  plain "/backups/$1" | pg_restore --exit-on-error --no-owner --dbname=$other
   [ "$(psql -qtAd $other -c 'select count(*) from public.migration')" -gt 0 ]
   psql -qd postgres -c "drop database $other with (force)"
-}
-
-# The same format as deploy/box/copy.ts: "openssl enc" with a key from MF_SECRET_KEY.
-encrypt() {
-  mkdir -p "$(dirname "$2")"
-  MF_PASS="mubinflow-copy:$MF_SECRET_KEY" openssl enc -aes-256-cbc -pbkdf2 -md sha256 -iter 100000 -e \
-    -pass env:MF_PASS -in "$1" -out "$2.partial"
-  mv "$2.partial" "$2"
 }
 
 copy_away() {
   # Written by install.sh: without it the drive is not plugged in, and this would fill the computer's own disk.
   [ -e /copy/.mubinflow-copy-here ]
-  encrypt "/backups/$1" "/copy/mubinflow-copy/$1.enc"
-  (cd /backups && find files -type f ! -name '*.*' 2>/dev/null || true) | while read -r file; do
-    [ -e "/copy/mubinflow-copy/$file.enc" ] || encrypt "/backups/$file" "/copy/mubinflow-copy/$file.enc"
+  mkdir -p /copy/mubinflow-copy/files
+  cp "/backups/$1" "/copy/mubinflow-copy/$1.enc.partial"
+  mv "/copy/mubinflow-copy/$1.enc.partial" "/copy/mubinflow-copy/$1.enc"
+  (cd /backups && find files -type f -name '*.enc' 2>/dev/null || true) | while read -r file; do
+    [ -e "/copy/mubinflow-copy/$file" ] && continue
+    mkdir -p "/copy/mubinflow-copy/$(dirname "$file")"
+    cp "/backups/$file" "/copy/mubinflow-copy/$file.partial"
+    mv "/copy/mubinflow-copy/$file.partial" "/copy/mubinflow-copy/$file"
   done
   find /copy/mubinflow-copy -maxdepth 1 -name 'mubinflow-*.enc' -mtime "+${MF_BACKUP_KEEP_DAYS:-14}" -delete
 }
@@ -100,6 +125,8 @@ case ${1:-} in
   backup) backup; exit ;;
   try) try_restore "$2"; exit ;;
   copy) copy_away "$2"; exit ;;
+  plain) plain "/backups/$2"; exit ;;
+  unpack) unpack; exit ;;
   now) round; exit ;;
 esac
 while true; do

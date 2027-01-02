@@ -1,4 +1,4 @@
-import { channelsApi, identityApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, channelsApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, openFromMenu, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -121,7 +121,13 @@ test('a payout statement is read, matched, and entered into the books', async ({
 
   await page.getByRole('tab', { name: 'Profit' }).click()
   await expect(page.getByRole('row', { name: /Talabat/ })).toBeVisible()
+  const ads = page.getByTestId('ads')
+  await ads.getByLabel('Amount').fill('150')
+  await ads.getByRole('button', { name: 'Add' }).click()
+  await expect(ads.getByRole('cell', { name: '150.00' })).toBeVisible()
   await expectGoodPage(page)
+  await ads.getByRole('button', { name: 'Take back' }).click()
+  await expect(ads.getByRole('cell', { name: '-150.00' })).toBeVisible()
 })
 
 test('a driver takes an order out and hands in the cash, and the guest can follow it', async ({ page }) => {
@@ -145,6 +151,8 @@ test('a driver takes an order out and hands in the cash, and the guest can follo
   await page.getByRole('button', { name: 'Add a driver' }).first().click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Name').fill('Bilal')
+  // From 2027 nobody is sent out without a rider permit in date.
+  await dialog.getByLabel(/Rider permit/).fill('2030-01-01')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('row', { name: /Bilal/ })).toBeVisible()
   await expectGoodPage(page)
@@ -201,10 +209,140 @@ test('the delivery pages in Arabic on a phone', async ({ page }) => {
     '/delivery-apps?tab=setup',
     '/drivers',
     '/drivers?tab=people',
+    '/drivers?tab=couriers',
   ]) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     await page.waitForLoadState('networkidle').catch(() => {})
     await expectGoodPage(page)
   }
+})
+
+test('a courier company is added, priced and booked for a paid order', async ({ page }) => {
+  const owner = await kitchen(page)
+  const branchId = owner.branchId
+  const menu = await api(page.request, catalogApi.sellableMenu, { query: { channel: 'waiter' }, branchId })
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: {
+      channel: 'own_delivery',
+      customerName: 'Mona',
+      phone: '050 111 2222',
+      address: 'Villa 3, Jumeirah',
+    },
+    branchId,
+  })
+  const order = await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: {
+      lines: [{ menuItemId: menu.items.find((i) => i.name === 'Latte')?.id ?? '', qty: 1_000 }],
+      send: true,
+    },
+    branchId,
+  })
+  await api(page.request, paymentsApi.pay, {
+    params: { id: order.checks[0]?.id ?? '' },
+    body: {
+      paymentId: crypto.randomUUID(),
+      method: 'bank_transfer',
+      amountFils: order.checks[0]?.openFils ?? 0,
+      detail: 'Paid online',
+    },
+    branchId,
+  })
+
+  await page.goto('/drivers?tab=couriers')
+  await page.getByRole('button', { name: 'Add a courier' }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Name').fill('Practice riders')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('heading', { name: 'Practice riders' })).toBeVisible()
+  await expectGoodPage(page)
+
+  await page.getByRole('tab', { name: 'Deliveries' }).click()
+  const card = page.getByRole('article').filter({ hasText: 'Jumeirah' })
+  await card.getByRole('button', { name: 'Ask Practice riders for a price' }).click()
+  await card.getByRole('button', { name: /^Book for/ }).click()
+  await expect(card).toContainText('Practice riders · Booked')
+  await expectGoodPage(page)
+  await page.getByRole('tab', { name: 'Courier companies' }).click()
+  await expect(page.getByRole('row', { name: /Practice riders/ })).toContainText('Not invoiced yet')
+})
+
+test('a driver works from their own phone, and the proof reaches the office', async ({ page }) => {
+  const owner = await kitchen(page)
+  await addApp(page, owner.branchId)
+  const { apps } = await api(page.request, channelsApi.apps, { branchId: owner.branchId })
+  const appId = apps[0]?.id ?? ''
+  const menu = await api(page.request, channelsApi.menu, { params: { id: appId }, branchId: owner.branchId })
+  const { user } = await api(page.request, identityApi.me)
+  const driverId = crypto.randomUUID()
+  await api(page.request, channelsApi.saveDriver, {
+    params: { id: driverId },
+    body: { name: 'Bilal', userId: user.id, expires: { rider_permit: '2030-01-01' } },
+    branchId: owner.branchId,
+  })
+  for (const [code, address] of [
+    ['P1', 'Villa 12, Al Wasl Road'],
+    ['P2', 'Flat 4, Marina Gate'],
+  ] as const) {
+    const { order } = await api(page.request, channelsApi.typeOrder, {
+      body: {
+        appId,
+        code,
+        ownDelivery: true,
+        address,
+        lines: [{ menuItemId: menu.items.find((i) => i.name === 'Margherita')?.menuItemId ?? '', qty: 1 }],
+      },
+      branchId: owner.branchId,
+    })
+    await api(page.request, channelsApi.assign, {
+      params: { id: order.orderId ?? '' },
+      body: { driverId },
+      branchId: owner.branchId,
+    })
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/pos/my-deliveries')
+  await page.getByRole('button', { name: 'Start work' }).click()
+  await expect(page.getByRole('button', { name: 'End work' })).toBeVisible()
+  const first = page.getByRole('article').filter({ hasText: 'Al Wasl' })
+  await first.getByRole('button', { name: 'I have left' }).click()
+  await expect(first).toContainText('On the way')
+  await expect(first.getByRole('link', { name: 'Map' })).toHaveAttribute('href', /google\.com\/maps/)
+  // The button turns into the main one: look at it once its colour has arrived.
+  await first
+    .getByRole('button', { name: 'Delivered' })
+    .evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)))
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/driver-phone.png', fullPage: true })
+  await first.getByRole('button', { name: 'Delivered' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Who took it?').fill('Security desk')
+  await dialog.getByRole('button', { name: 'Confirm delivery' }).click()
+  await expect(first).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'You are carrying' })).toBeVisible()
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'توصيلاتي' })).toBeVisible()
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/driver-phone-ar.png', fullPage: true })
+})
+
+test('a complaint about an app order is logged and followed', async ({ page }) => {
+  const owner = await kitchen(page)
+  await addApp(page, owner.branchId)
+  await page.goto('/delivery-apps?tab=complaints')
+  await page.getByRole('button', { name: 'Log a complaint' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Order number on the app').fill('A100')
+  await dialog.getByLabel('What was wrong').fill('The drink was missing')
+  await dialog.getByLabel('Amount in question').fill('15')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('row', { name: /A100/ })).toContainText('Not sent yet')
+  await expectGoodPage(page)
+  await useArabic(page)
+  await page.reload()
+  await expect(page.getByRole('row', { name: /A100/ })).toContainText('لم تُرسل بعد')
+  await expectGoodPage(page)
 })

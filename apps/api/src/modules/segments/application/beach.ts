@@ -2,7 +2,7 @@ import type { BeachDay, SpotBooking, SpotBookingInput, SpotInput } from '@mubinf
 import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
-import { sellableMenu } from '../../catalog/index.ts'
+import { itemIndex, sellableMenu } from '../../catalog/index.ts'
 import { cancelOrder, checkForPayment, placeStaffOrder } from '../../ordering/index.ts'
 import { HOTEL, requireVenue, tradingDay } from './venue.ts'
 
@@ -13,19 +13,25 @@ const BOOKING = [
   'name',
   'phone',
   'persons',
+  'menuItemId',
   'status',
   'paid',
   'checkId',
   'orderId',
 ] as const
 
-const findBooking = (ctx: Ctx, id: string) =>
+const bookingRow = (ctx: Ctx, id: string) =>
   ctx.tx
     .selectFrom('segments.spotBooking')
     .select(BOOKING)
     .where('id', '=', id)
     .where('branchId', '=', ctx.branch)
-    .executeTakeFirst() as Promise<SpotBooking | undefined>
+    .executeTakeFirst()
+
+const findBooking = async (ctx: Ctx, id: string): Promise<SpotBooking | undefined> => {
+  const row = await bookingRow(ctx, id)
+  return row ? ((await withPassNames(ctx, [row]))[0] as unknown as SpotBooking) : undefined
+}
 
 /** Prices on today's menu, as a person at the counter would be charged. */
 export async function counterPrices(ctx: Ctx): Promise<Map<string, number>> {
@@ -59,7 +65,7 @@ export async function beachDay(ctx: Ctx, wanted: string | undefined): Promise<Be
       kind: s.kind as 'sunbed',
       priceFils: prices.get(s.menuItemId) ?? null,
     })),
-    bookings: bookings as SpotBooking[],
+    bookings: (await withPassNames(ctx, bookings)) as SpotBooking[],
   }
 }
 
@@ -134,6 +140,7 @@ export async function bookSpot(
       name: input.name,
       phone: input.phone || null,
       persons: input.persons,
+      menuItemId,
       orderId: order.id,
       checkId: check.id,
       createdAt: ctx.now.toISOString(),
@@ -146,6 +153,18 @@ export async function bookSpot(
   })
   await ctx.live('segments', { id })
   return (await findBooking(ctx, id)) as SpotBooking
+}
+
+/** A pass carries its item's name, so that the gate sees a child's from an adult's. */
+export async function withPassNames<T extends { spotId: string | null; menuItemId: string | null }>(
+  ctx: Ctx,
+  rows: T[],
+) {
+  const names = rows.some((r) => !r.spotId) ? new Map((await itemIndex(ctx)).map((i) => [i.id, i])) : null
+  return rows.map(({ menuItemId, ...row }) => {
+    const item = row.spotId ? undefined : names?.get(menuItemId ?? '')
+    return { ...row, passName: item?.name ?? null, passNameAr: item?.nameAr ?? null }
+  })
 }
 
 async function moneyReturned(ctx: Ctx, bookingId: string): Promise<boolean> {
@@ -197,4 +216,23 @@ export async function setBookingStatus(ctx: Ctx, id: string, input: { status: 'a
   await ctx.audit(`segments.booking_${input.status}`, { entity: 'spot_booking', entityId: id })
   await ctx.live('segments', { id })
   return { ok: true as const }
+}
+
+/**
+ * What is sold only by booking: the items of this branch's sunbeds and cabanas, and the day passes it offers. Ordered
+ * from a table code they would be charged and no place kept, so guest menus leave them off.
+ */
+export async function spotItemIds(ctx: Ctx): Promise<Set<string>> {
+  const spots = await ctx.tx
+    .selectFrom('segments.spot')
+    .select('menuItemId')
+    .where('branchId', '=', ctx.branch)
+    .where('active', '=', true)
+    .execute()
+  const page = await ctx.tx
+    .selectFrom('segments.beachPage')
+    .select('passItemIds')
+    .where('branchId', '=', ctx.branch)
+    .executeTakeFirst()
+  return new Set([...spots.map((s) => s.menuItemId), ...(page?.passItemIds ?? [])])
 }

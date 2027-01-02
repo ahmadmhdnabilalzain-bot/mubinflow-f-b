@@ -1,8 +1,8 @@
 import { type BillDetail, purchasingApi, type SupplierBill } from '@mubinflow/contracts'
 import { localDate } from '@mubinflow/core'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '@/entities/session'
 import { useSupplierName } from '@/entities/supplier'
 import { BillForm } from '@/features/purchasing/bill-form'
@@ -35,13 +35,24 @@ export default function BillsPage() {
   const format = useFormat()
   const { can } = useSession()
   const bills = useApi(purchasingApi.bills, { live: ['purchasing'] })
-  const [search, setSearch] = useSearchParams()
+  const [search] = useSearchParams()
   // Opened from a received e-invoice.
   const einvoiceId = search.get('einvoice')
-  const draft = useApi(purchasingApi.einvoiceDraft, {
-    params: { id: einvoiceId ?? '' },
-    enabled: einvoiceId !== null,
+  const errorText = useErrorText('purchasing')
+  const toast = useToast()
+  const navigate = useNavigate()
+  const start = useAction(purchasingApi.draftFromEInvoice, {
+    refreshes: [purchasingApi.billDrafts],
+    onDone: ({ id }) => {
+      if (id) return navigate(`/purchasing/bills/read/${id}`, { replace: true })
+      toast('done', t('bills.einvoice_was_entered'))
+      navigate('/purchasing/bills', { replace: true })
+    },
   })
+  const { mutate: startDraft } = start
+  useEffect(() => {
+    if (einvoiceId) startDraft({ params: { id: einvoiceId } })
+  }, [einvoiceId, startDraft])
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   return (
@@ -125,15 +136,10 @@ export default function BillsPage() {
           <BillForm onSaved={() => setAdding(false)} />
         </Dialog>
       )}
-      {draft.data && (
-        <Dialog
-          open
-          onClose={() => setSearch({}, { replace: true })}
-          kind="panel"
-          title={t('bills.from_einvoice_title')}
-        >
-          <BillForm einvoice={draft.data} onSaved={() => setSearch({}, { replace: true })} />
-        </Dialog>
+      {start.error && (
+        <p role="alert" className="text-danger">
+          {errorText(start.error)}
+        </p>
       )}
       {open && <OneBill id={open} onClose={() => setOpen(null)} />}
     </>

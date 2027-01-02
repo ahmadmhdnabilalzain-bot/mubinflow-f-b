@@ -3,9 +3,9 @@ import { allocate, localDate } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { invalid } from '../../../platform/errors.ts'
-import { getCompany } from '../../identity/index.ts'
 import { auditJournal } from '../../ledger/index.ts'
 import { auditCsv, type FafPurchase, type FafSupply } from '../domain/audit-file.ts'
+import { ofEntities, soldBy, taxScope } from './scope.ts'
 
 const CODES = { S: 'SR', Z: 'ZR', E: 'EX', O: 'OA' } as const
 
@@ -58,7 +58,7 @@ function supplyRows(doc: Doc): FafSupply[] {
   }))
 }
 
-async function supplies(ctx: Ctx, from: string, to: string): Promise<FafSupply[]> {
+async function supplies(ctx: Ctx, from: string, to: string, ids: string[]): Promise<FafSupply[]> {
   const { rows } = await sql<Doc>`
     select i.id, i.number, i.business_day::text as date, i.buyer ->> 'name' as customer,
            i.buyer ->> 'trn' as customer_trn, 1 as sign, i.service_charge_fils as service,
@@ -68,6 +68,7 @@ async function supplies(ctx: Ctx, from: string, to: string): Promise<FafSupply[]
                     'vatCategory', l.vat_category) order by l.position)
               from tax.invoice_line l where l.invoice_id = i.id) as lines
       from tax.invoice i where i.business_day between ${from}::date and ${to}::date
+       and ${soldBy(ctx, 'i.seller', ids)}
     union all
     select c.id, c.number, c.business_day::text, i.buyer ->> 'name', i.buyer ->> 'trn', -1, c.service_charge_fils,
            c.municipality_fee_fils, c.vat_fils, (i.fee_profile ->> 'vatOnFee')::boolean, (i.seller ->> 'trn') is not null,
@@ -77,10 +78,12 @@ async function supplies(ctx: Ctx, from: string, to: string): Promise<FafSupply[]
              where n.credit_note_id = c.id)
       from tax.credit_note c join tax.invoice i on i.id = c.invoice_id
      where c.business_day between ${from}::date and ${to}::date
+       and ${soldBy(ctx, 'i.seller', ids)}
      order by date, number`.execute(ctx.tx)
   const others = await ctx.tx
     .selectFrom('tax.otherSale')
     .selectAll()
+    .where(ofEntities(ctx, 'legalEntityId', ids))
     .where('date', '>=', from)
     .where('date', '<=', to)
     .orderBy('date')
@@ -102,10 +105,11 @@ async function supplies(ctx: Ctx, from: string, to: string): Promise<FafSupply[]
   ]
 }
 
-async function purchases(ctx: Ctx, from: string, to: string): Promise<FafPurchase[]> {
+async function purchases(ctx: Ctx, from: string, to: string, ids: string[]): Promise<FafPurchase[]> {
   const rows = await ctx.tx
     .selectFrom('tax.purchase')
     .selectAll()
+    .where(ofEntities(ctx, 'legalEntityId', ids))
     .where('date', '>=', from)
     .where('date', '<=', to)
     .orderBy('date')
@@ -141,27 +145,31 @@ async function purchases(ctx: Ctx, from: string, to: string): Promise<FafPurchas
 /** The records a tax auditor asks for, in the FAF layout. */
 export async function auditFile(
   ctx: Ctx,
-  period: { from: string; to: string },
+  period: { from: string; to: string; entityId?: string | null | undefined },
 ): Promise<{ fileName: string; content: string; documents: number }> {
   if (period.to < period.from) throw invalid('bad_period', 'The period ends before it starts')
-  const company = await getCompany(ctx)
-  const sales = await supplies(ctx, period.from, period.to)
-  const bought = await purchases(ctx, period.from, period.to)
+  const scope = await taxScope(ctx, period.entityId)
+  const sales = await supplies(ctx, period.from, period.to, scope.ids)
+  const bought = await purchases(ctx, period.from, period.to, scope.ids)
   const content = auditCsv({
     company: {
-      nameEn: company.legalName,
-      nameAr: company.legalNameAr,
-      trn: company.trn,
+      nameEn: scope.head.name,
+      nameAr: scope.head.nameAr,
+      trn: scope.trn,
       from: period.from,
       to: period.to,
       createdOn: localDate(ctx.now),
     },
     purchases: bought,
     supplies: sales,
-    ledger: await auditJournal(ctx, period),
+    ledger: await auditJournal(ctx, {
+      from: period.from,
+      to: period.to,
+      ...(scope.several ? { entityIds: scope.ids } : {}),
+    }),
   })
   const documents =
     new Set(sales.map((s) => s.transaction)).size + new Set(bought.map((p) => p.transaction)).size
   await ctx.audit('tax.audit_file_exported', { details: { ...period, documents } })
-  return { fileName: `faf-${company.trn ?? 'records'}-${period.from}-${period.to}.csv`, content, documents }
+  return { fileName: `faf-${scope.trn ?? 'records'}-${period.from}-${period.to}.csv`, content, documents }
 }

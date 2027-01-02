@@ -66,7 +66,7 @@ Pictures of the kiosk, pay sheet, receipt, calls banner, shop and table cards we
 
 # Second round, on claude/stage-3
 
-Asked for by the lead: seven items. Six are done; **receipt by email is not**.
+Asked for by the lead: seven items. Six were done then; receipt by email followed once the shared sender was joined (see the end).
 
 ## What a user can now do
 
@@ -96,7 +96,6 @@ GitHub CI has not run on this branch.
 
 ## Not done
 
-- **Receipt by email.** The shared sender (`platform/mail`) is on `claude/insights` only. I merged that branch, and one test failed: the security test that lists columns holding secrets does not list `purchasing.order_send.link_key`. Saying whether that column may stay as it is belongs to purchasing and security, so I undid the merge. `claude/stage-4` at `cf3a721` fails the same test. Once the column is settled and the sender is on an integration branch, this is a small job.
 - Never tried against a real service: Meta (WhatsApp ordering), SMS, payment companies, a real domain and certificate. No map company: the owner draws on a plain grid and no address is looked up.
 - Links the system sends (receipts, bills) use the system's address, not the restaurant's own.
 - A branch with its own server answers "the same again" with the shop link only.
@@ -119,16 +118,79 @@ GitHub CI has not run on this branch.
 
 **Two faults met while joining, fixed.** The practise guard dropped `implement.public`, so the API did not start on stage-4. A pre-order showed its wanted time twice on the order screen (the phone panel repeated the header).
 
-**Not green.** Lint, types and the build pass. 5 of 1974 unit and database tests and 8 of 159 browser tests fail; the same ones fail on `claude/stage-4` at f1cf67a with only the practise guard fixed.
+**Receipt by email, done.** With an email account connected, a guest can have the receipt link emailed from its page, in English or Arabic; 3 sendings per receipt, phone and email together. The request waits sealed in `ordering.receipt_email` (migration 2157), so one taken on a venue server is sent by the server that holds the account; address and link are cleared once tried. Tests: `test/receipt-by-email.test.ts`, the last case of `ordering/two-servers.test.ts`, both journeys of `e2e/guest-rest.spec.ts`. No real email service was tried.
 
-| Failing | What it says |
-| --- | --- |
-| `test/security/every-endpoint.test.ts` | `segments.quote_send.link_key` is a secret kept unsealed and not listed |
-| `operator/plan-lists.test.ts` (2) | new segments and notices endpoints, and pages `pos/brands`, `quote`, `beach-book`, are in no list of `features.ts` |
-| `demo/demo.test.ts` | 6 events left undone |
-| `test/practice-evening.test.ts` | `id_check: Check the ID first` |
-| `e2e/guests.spec.ts` (3) | the join page does not show its form; a guest screen scrolls sideways |
-| `e2e/reservations.spec.ts` (3) | the guest booking page has no heading |
-| `e2e/channels.spec.ts`, `e2e/purchasing.spec.ts` | the guest's tracking page and the supplier's page do not show their content |
+**Failures met on stage-4 earlier tonight** (API not starting, unlisted link key, plan lists, public pages crashing, and others) are fixed on stage-4 as of `1da2071b`.
 
-The install test in containers was not run again.
+## Proof
+
+On the latest merge of `claude/stage-4` (`1da2071b`):
+
+```
+pnpm lint        Checked 1862 files. No fixes applied.
+pnpm typecheck   passed
+vitest run       Test Files  254 passed (254)
+                      Tests  2283 passed (2283)
+pnpm build       passed
+pnpm e2e         195 passed (11.2m)
+```
+
+The browser run was made before the last change, which only puts two export lines in order; the rest ran after it. The install test in containers was not run again, and GitHub CI has not run on this branch. Nothing is merged to `main`.
+
+# Third round: the branded app and booking channels
+
+## What a user can now do
+
+- **Install a venue's guest pages as its app** (7.8.7): its own name, colour and icons, opening on the shop, with the booking page and loyalty sign-up inside. Without a connection it shows the menu last seen, dated, and offers nothing that orders or sends. A guest who proved their number can ask for offers as notifications; they are ordinary campaigns (channel "Offers in the app"), inside the same consent, hours and weekly most.
+- **Connect a booking site** (7.11.6): availability, book, change, cancel and status over signed calls; the same reference books once; the site's name shows on the booking and in the report; a practice channel that does not exist on a live system.
+
+## Proof
+
+After merging `claude/stage-4` at `73bc8a60`:
+
+```
+pnpm lint        Checked 1903 files. No fixes applied.
+pnpm typecheck   passed
+vitest run       Test Files  265 passed (265)
+                      Tests  2341 passed (2341)
+pnpm build       passed
+pnpm e2e         200 passed (11.3m)
+deploy/test.sh   All good
+```
+
+The browser run and the container test were made before the last change, which adds two missing error texts; the unit run found them and passed after. GitHub CI has not run on this branch and nothing is on `main`.
+
+## Not done, and not to be claimed
+
+- No real booking service is connected or tried. Google's documentation could not be reached, so nothing follows its interface; `docs/modules/reservations.md` lists what to check with a partner account. Partners are not told when staff change a booking.
+- The app and its notifications were not tried on a real phone or push service. No page shows a guest their points. App stores: not built; what it needs is in `docs/modules/ordering.md`.
+
+## Changes outside ordering
+
+- `guests`: marketing channel `app`, `app_subscription`, `app-offers.ts`, `joinPath` (migration 2158).
+- `reservations`: channels (migration 1553), `bookingPagePath`, raw route listed in the security test.
+- `platform/notices/send.ts`: `sendPush`. The push test helpers moved to `apps/api/test/push-fixture.ts`.
+
+# Fourth round: third audit and the "partly" rows of 7.8 and 7.11
+
+- Audit 3: **13** the bill adds up on phone, receipt, printed bill, bill window and pay screen; **21** the call card folds on a phone and stays closed (the allergy on it is the audit session's change); **5** sunbeds and day passes are off guest menus.
+- Booking partners name allergies; words about one in their notes go to staff.
+- The lead's stale-answer fault: times and beach places of the day before cannot be tapped (`e2e/stale-choices.spec.ts` fails without the fix).
+- Rows: 7.8.6 and 7.11.1 are done. The other rows of 7.8 and 7.11 say what each still waits for; **7.11.7** (private events for every venue) is open on a decision: it changes which paid plan includes events, which is the owner's call. **7.11.9** (prep from bookings) waits for nothing outside and is open.
+- Migrations: none new of mine beyond those listed; `2159` was too early for an inbox table and was dropped in favour of the audit session's `2201`.
+
+## Proof
+
+On `claude/guest-rest` with `claude/stage-5` 752784a6 joined:
+
+```
+pnpm lint        Checked 2154 files. No fixes applied.
+pnpm typecheck   passed
+vitest run       Test Files  1 failed | 324 passed (325)
+                      Tests  4 failed | 2618 passed (2622)
+pnpm build       passed
+pnpm e2e         260 passed (13.7m)
+deploy/test.sh   All good
+```
+
+The 4 failures are `features/help/texts.test.ts`: the page `pos/take-over`, from stage-5, has no help text. This branch adds no page. Not green, then, until that is written. GitHub CI has not run here and nothing is on `main`.

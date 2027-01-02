@@ -1,9 +1,11 @@
 import type { PaymentMethod, RefundPreview, RefundResult, RefundView } from '@mubinflow/contracts'
+import { roundToCoin } from '@mubinflow/core'
 import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { openDrawer } from '../../devices/index.ts'
 import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
+import { noteReturned } from '../../ordering/index.ts'
 import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
 import { accountOf, gatewayFor } from './account.ts'
@@ -11,6 +13,7 @@ import { type AttemptRow, finish } from './attempts.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
 import { allowAmount } from './limits.ts'
 import { lockCheckMoney, today } from './money.ts'
+import { owedOnCheck } from './owed.ts'
 import { checkOfInvoice } from './receipts.ts'
 import { tillSettings } from './settings.ts'
 import { requireShift } from './shift.ts'
@@ -32,14 +35,15 @@ interface Source {
   valueAccountId: string | null
 }
 
-async function sourcesWhere(
+export async function sourcesWhere(
   ctx: Ctx,
-  where: { checkId: string } | { paymentId: string } | { storedFor: string },
+  where: { checkId: string } | { paymentId: string } | { paymentIds: string[] } | { storedFor: string },
 ) {
   const { rows } = await sql<Source>`
     select p.id, p.method, p.purpose, p.amount_fils, p.tip_fils, p.reference_id, p.guest_id, p.staff_id,
       p.provider, p.provider_ref, p.value_account_id,
-      (p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0))::int as left_fils,
+      greatest(p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0) - coalesce(c.amount, 0), 0)::int
+        as left_fils,
       (p.tip_fils - coalesce(r.tip, 0) - coalesce(a.tip, 0))::int as left_tip_fils
     from payments.payment p
     left join lateral (
@@ -50,13 +54,20 @@ async function sourcesWhere(
       select sum(amount_fils) as amount, sum(tip_fils) as tip from payments.attempt
       where kind = 'refund' and reference = p.id::text and state = 'in_doubt'
     ) a on true
+    -- Money a card company has taken back, or is about to, is not given back a second time.
+    left join lateral (
+      select sum(amount_fils) as amount from payments.chargeback
+      where payment_id = p.id and state <> 'won'
+    ) c on true
     where p.branch_id = ${ctx.branch}
       and ${
         'checkId' in where
           ? sql`p.check_id = ${where.checkId}`
           : 'paymentId' in where
             ? sql`p.id = ${where.paymentId}`
-            : sql`p.purpose = 'store_credit' and p.reference_id = ${where.storedFor}`
+            : 'paymentIds' in where
+              ? sql`p.id = any(${where.paymentIds}::uuid[])`
+              : sql`p.purpose = 'store_credit' and p.reference_id = ${where.storedFor}`
       }
     order by p.taken_at desc, p.id desc
   `.execute(ctx.tx)
@@ -70,7 +81,7 @@ interface Part {
 }
 
 /** Which payments the money goes back to: the last one first. */
-function plan(sources: Source[], totalFils: number, tips: boolean): Part[] {
+export function plan(sources: Source[], totalFils: number, tips: boolean): Part[] {
   let left = totalFils
   const parts: Part[] = []
   for (const source of sources) {
@@ -91,19 +102,24 @@ export async function refundView(ctx: Ctx, invoiceId: string): Promise<RefundVie
     checkId,
     left: detail.left,
     givenBackFils: sources.reduce((s, p) => s + p.amountFils - p.leftFils, 0),
+    owedFils: await owedOnCheck(ctx, checkId),
   }
 }
 
-type Lines = { lineId: string; qty?: number | null | undefined }[] | null | undefined
+export type Lines = { lineId: string; qty?: number | null | undefined }[] | null | undefined
 
 /** Issues the credit note and works out the money. Nothing left of the sale: all that was paid goes back. */
-async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: string, tips: boolean) {
+export async function credit(ctx: Ctx, invoiceId: string, lines: Lines, reason: string, tips: boolean) {
   const checkId = await checkOfInvoice(ctx, invoiceId)
   const note = await issueCreditNote(ctx, { invoiceId, reason, lines })
   const { left } = await getInvoice(ctx, invoiceId)
   const sources = await sourcesWhere(ctx, { checkId })
   const nothingLeft = Object.values(left).every((qty) => qty <= 0)
-  const paid = sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0)
+  // Money already owed on an earlier credit note is spoken for.
+  const paid = Math.max(
+    0,
+    sources.reduce((s, p) => s + Math.max(0, p.leftFils), 0) - (await owedOnCheck(ctx, checkId)),
+  )
   const total = nothingLeft ? paid : Math.min(paid, note.totals.totalFils)
   return { checkId, note, parts: plan(sources, total, tips) }
 }
@@ -142,7 +158,7 @@ async function writeRefund(
   ctx: Ctx,
   part: Part,
   request: Request,
-  about: { shiftId: string | null; providerRef?: string | null },
+  about: { shiftId: string | null; providerRef?: string | null; roundingFils?: number },
 ) {
   const { source, amountFils, tipFils } = part
   const id = ctx.newId()
@@ -164,6 +180,7 @@ async function writeRefund(
       creditNoteId: request.creditNoteId,
       providerRef: about.providerRef ?? null,
       shiftId: about.shiftId,
+      roundingFils: about.roundingFils ?? 0,
       staffId: source.staffId,
       staffName: ctx.actor.name,
       approvedBy: ctx.approvedBy,
@@ -171,6 +188,10 @@ async function writeRefund(
       at: ctx.now.toISOString(),
     })
     .execute()
+  // A re-opened bill counts it off what was paid.
+  if (!request.creditNoteId) {
+    await noteReturned(ctx, { paymentId: source.id, refundId: id, amountFils })
+  }
   await ctx.emit('payments.refunded', {
     refundId: id,
     reason: request.reason,
@@ -184,6 +205,7 @@ async function writeRefund(
     staffId: source.staffId,
     shiftId: about.shiftId,
     businessDay: day,
+    ...(about.roundingFils ? { roundingFils: about.roundingFils } : {}),
   })
   await ctx.audit('payments.refunded', {
     entity: 'payment',
@@ -196,7 +218,8 @@ async function writeRefund(
 /** Puts gift card or credit money back: on the same card when all of it goes back, else on a new one. */
 async function toValue(ctx: Ctx, part: Part, reason: string): Promise<string | null> {
   const { source, amountFils, tipFils } = part
-  if (!source.valueAccountId) return null
+  // A deposit names itself there, not a card: what is left of it is counted from its payments and refunds.
+  if (!source.valueAccountId || source.method === 'deposit') return null
   const whole = amountFils + tipFils
   if (whole === source.amountFils + source.tipFils) {
     await giveBack(ctx, { accountId: source.valueAccountId, sourceId: source.id })
@@ -278,25 +301,33 @@ async function holdRefund(ctx: Ctx, part: Part, request: Request, refundId: stri
  * Gives the parts back, each the way it came. The payment company is asked last: once it has sent money, nothing
  * after it may undo what is written down.
  */
-async function give(ctx: Ctx, parts: Part[], request: Request) {
+export async function give(ctx: Ctx, parts: Part[], request: Request) {
   let cashFils = 0
   let code: string | null = null
   let inDoubt = false
   const online = parts.filter((p) => p.source.method === 'online')
+  // There are no coins for odd fils. All the cash of one refund is rounded together, on its last part.
+  const inCash = parts.filter((p) => p.source.method === 'cash')
+  const { coinFils } = await tillSettings(ctx)
+  const { rounding } = roundToCoin(
+    inCash.reduce((s, p) => s + p.amountFils + p.tipFils, 0),
+    coinFils,
+  )
   for (const part of parts) {
     const { source, amountFils, tipFils } = part
     if (source.method === 'online') continue
     let shiftId: string | null = null
+    const roundingFils = part === inCash.at(-1) ? rounding : 0
     if (source.method === 'cash') {
       shiftId = (await requireShift(ctx)).id
-      cashFils += amountFils + tipFils
+      cashFils += amountFils + tipFils + roundingFils
     } else if (source.method === 'card' && !request.cardDone) {
       throw conflict('give_back_on_terminal', 'Give the money back on the card terminal first', {
         amountFils: amountFils + tipFils,
       })
     }
     code = (await toValue(ctx, part, request.reason)) ?? code
-    await writeRefund(ctx, part, request, { shiftId })
+    await writeRefund(ctx, part, request, { shiftId, roundingFils })
   }
   let sent = 0
   for (const part of online) {
@@ -314,13 +345,13 @@ async function give(ctx: Ctx, parts: Part[], request: Request) {
     }
   }
   if (cashFils > 0) await openDrawer(ctx, { reason: 'refund', key: request.requestId })
-  return { cashFils, code, inDoubt }
+  return { cashFils, roundingFils: rounding, code, inDoubt }
 }
 
-async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
+export async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
   const rows = await ctx.tx
     .selectFrom('payments.refund')
-    .select(['amountFils', 'tipFils', 'method', 'creditNoteId'])
+    .select(['amountFils', 'tipFils', 'roundingFils', 'method', 'creditNoteId'])
     .where('requestId', '=', requestId)
     .execute()
   const held = await ctx.tx
@@ -330,14 +361,15 @@ async function done(ctx: Ctx, requestId: string): Promise<RefundResult | null> {
     .where('referenceId', '=', requestId)
     .where('state', '=', 'in_doubt')
     .execute()
-  const all = [...rows, ...held]
+  const handed = rows.map((r) => ({ ...r, amountFils: r.amountFils + r.roundingFils }))
+  const all = [...handed, ...held]
   if (all.length === 0) return null
   const sum = (list: { amountFils: number; tipFils: number }[]) =>
     list.reduce((s, r) => s + r.amountFils + r.tipFils, 0)
   return {
     creditNoteId: all[0]?.creditNoteId ?? null,
     totalFils: sum(all),
-    cashFils: sum(rows.filter((r) => r.method === 'cash')),
+    cashFils: sum(handed.filter((r) => r.method === 'cash')),
     code: null,
     inDoubt: held.length > 0,
   }
@@ -372,10 +404,11 @@ export async function refund(
     creditNoteId: note.id,
     cardDone: input.cardDone,
   })
+  const { roundingFils, ...given } = result
   return {
     creditNoteId: note.id,
-    totalFils: parts.reduce((s, p) => s + p.amountFils + p.tipFils, 0),
-    ...result,
+    totalFils: parts.reduce((s, p) => s + p.amountFils + p.tipFils, roundingFils),
+    ...given,
   }
 }
 
@@ -384,6 +417,8 @@ export async function refundDeposit(
   depositId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  // The same lock a chargeback takes, so the same money is not returned twice.
+  await lockCheckMoney(ctx, depositId)
   await lockDeposit(ctx, depositId)
   if (await done(ctx, input.refundId)) return
   const [deposit] = await openDeposits(ctx, depositId)
@@ -424,6 +459,7 @@ export async function refundValue(
   paymentId: string,
   input: { refundId: string; reason: string; cardDone: boolean },
 ): Promise<void> {
+  await lockCheckMoney(ctx, paymentId)
   await ctx.lock(`payments.value_sale:${paymentId}`)
   if (await done(ctx, input.refundId)) return
   const [source] = await sourcesWhere(ctx, { paymentId })

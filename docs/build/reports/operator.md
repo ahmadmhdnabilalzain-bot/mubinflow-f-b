@@ -1,12 +1,88 @@
 # Report: operator package
 
+## Fourth round: 7.24.5, 7.18.6, 7.24.13, 7.24.14, 7.25.6
+
+### What a user can now do
+
+- Backups are encrypted on the computer itself, not only in the copy. Older ones can still be put back.
+- Settings, Health warns until the disk under the database is found or said to be encrypted; `docs/INSTALL.md` says how.
+- The seller sets response times (customers see them) and a running target (the status page shows it, with announced work counted apart).
+- The seller agrees a share with each reseller, invoices what is owed from its books and marks it paid. The reseller sees it.
+- The Odoo journal export no longer splits every entry in two. Each export has a sample file.
+
+### Proof
+
+PROOF
+
+### Not done
+
+| Item | Why |
+| --- | --- |
+| The five export formats checked against the programs' published ones | Their sites are outside this session's network. The column names were not changed except Odoo's continuation lines |
+| BitLocker detection on a real Windows | No Windows here. Where it cannot be told, the health page warns |
+| Billing resellers by itself each month | A button |
+| A restaurant's product under the reseller's name and logo | Not asked for in these rows' brief |
+
+### Changes outside my package
+
+`deploy` (nightly, restore, update, recover, test, install, compose, Windows box tools and setup text), `upkeep` (disk check, uptime with announced work), ledger (`domain/export.ts`), config `MF_DISK_ENCRYPTED`, migration 2509.
+
+## Third round: several legal entities (7.17.5)
+
+### 1. Branch
+
+`claude/operator`, checked at commit 1359efac, level with `claude/stage-5` at that time. Only this report was added after it. `stage-5` has moved since.
+
+### 2. What a user can now do
+
+- Settings, Company: add another company with its own name, TRN, licence and address. A business with one company sees nothing new.
+- Put a branch under a company, from today or a later day. Documents already written never change.
+- Each company has its own invoice numbers, receipts, credit notes, VAT return and audit file. A tax group files one; VAT is never added over two TRNs otherwise.
+- Stock sent between branches of two companies is listed with its invoice, and enters the returns once the business answers that VAT is charged.
+- Profit and loss by company; licence reminders name the company; a supplier's e-invoice is booked only at a branch of the company it was sent to.
+
+Decisions and limits: `docs/modules/tax.md`.
+
+### 3. Proof (commit 1359efac)
+
+```
+$ pnpm lint                 Checked 2177 files. No fixes applied.
+$ pnpm typecheck            (exit 0)
+$ pnpm db:types             (no diff)
+$ npx vitest run            Test Files 330 passed (330)   Tests 2649 passed (2649)
+$ pnpm build                (exit 0)
+$ pnpm e2e --trace off      265 passed (16.5m)
+$ bash deploy/test.sh mubinflow:operator      All good
+```
+
+`pnpm shots` of company settings, VAT return, the invoice between companies, accounts and reports, looked at in both languages (on 77af2410, before the later merges).
+
+### 4. Not done
+
+| Item | Why |
+| --- | --- |
+| The ledger does not post the VAT or the debt of a transfer between two companies | The return has it; the accountant books it |
+| A transfer is valued at cost | Transfer price is not used |
+| Balance sheet, trial balance, cash flow by company | Money and debts are kept for the business as a whole |
+| Payroll and wage file, purchase orders, house-account statements, e-invoicing settings by company | Not in the brief; still the company's own |
+| The law on tax groups and transfers | Read in secondary sources only: the official sites are outside this session's network. Both are questions to the business, never a default |
+
+### 5. Changes outside my package
+
+identity (`legal_entity`, `branch_entity`, migration 0031, `entityAt`, event `identity.branch_moved`), tax (migration 1440), ledger (entity filter on profit and audit journal, recoverable VAT by entity), purchasing (own TRN by entity, e-invoice check), stock (`otherBranchId` on the transfer event), ordering, setup and compliance (the branch's entity), sync (the two identity tables are written in the cloud only).
+
+### 6. For the lead
+
+1. Have the accountant or lawyer confirm: VAT on stock between two companies outside a group, and its value.
+2. The segments session was told how to read a branch's entity; franchise fee invoices were left out.
+
+## Earlier rounds
+
 ## 1. Branch
 
-`claude/operator`, with `claude/stage-4` merged in (up to f1cf67a1). The checks below ran on commit a08ffd08; only this report was added after it.
+`claude/operator`, with `claude/stage-4` merged in up to 1bb8a1b2. The checks below ran on commit 016f806c; only this report was added after it. Apart from this report, its files are the same as on stage-4 at 1bb8a1b2. `claude/stage-4` has moved on since; that is not merged.
 
-**Take the start-up fix first: `claude/stage-4` at f1cf67a1 does not start.** `lookOnlyWhilePractising` drops `implement.public`, which the segments routes use. It is fixed on this branch.
-
-## 2. What a user can now do
+### 2. What a user can now do
 
 - **The seller** signs in at `/operator/login` with its own account and a required second step (owner, sales, support). It sees every customer, sets prices and plans, gives trials, announces a stop, invoices with VAT from its own books, records payment, and writes messages to everybody.
 - **Resellers** get a console under their own name, with their own customers, people, prices, support contact and books.
@@ -18,39 +94,39 @@
 
 Details and decisions: `docs/modules/operator.md`.
 
-## 3. Proof
+### 3. Proof
 
 ```
 $ pnpm lint
-Checked 1656 files in 1027ms. No fixes applied.
+Checked 1793 files in 1042ms. No fixes applied.
 
 $ pnpm typecheck   (exit 0)
 $ pnpm db:types    (no diff)
 
 $ npx vitest run
- Test Files  3 failed | 195 passed (198)
-      Tests  3 failed | 1949 passed (1952)
+ Test Files  239 passed (239)
+      Tests  2194 passed (2194)
 
-$ pnpm build
-✓ built in 1.00s
+$ pnpm build       (exit 0)
 
-$ pnpm e2e --trace off
-  157 passed (9.2m)
+$ pnpm e2e --trace off --shard=1/3   56 passed, 1 failed
+$ pnpm e2e --trace off --shard=2/3   55 passed, 2 failed
+$ pnpm e2e --trace off --shard=3/3   56 passed
 ```
 
-**Not green: 3 unit tests.** All three fail the same way on `claude/stage-4` f1cf67a1 with only the start-up fix added:
+**Not green: the browser tests.** The suite no longer fits in ten minutes, so it ran in three parts.
 
-| Test | What fails |
-| --- | --- |
-| `test/security/every-endpoint.test.ts`, secrets | `segments.quote_send.link_key` is stored readable and is not on the list. Hash or seal it, or add it with its reason |
-| `demo/demo.test.ts`, "leaves no job or event undone" | 6 events still pending; those looked at were `notices.plan`, due a minute after the demo's clock |
-| `test/practice-evening.test.ts` | Stops at `id_check: Check the ID first` |
+| Test | What fails | On a second run |
+| --- | --- | --- |
+| `identity.spec.ts:175`, required two-step sign-in | The field "Six-digit code" is not found after "Turn on" | Fails again |
+| `ordering.spec.ts:184`, lost answer and pre-order | "Wanted at …" is on the page twice, and the test asks for one | Fails again |
+| `ordering.spec.ts:439`, pickup screen | Order 1 does not show under "Preparing" | Passes |
 
-`sync/recovery.test.ts` also failed now and then on stage-4 at cf3a7218. It passed in the final run.
+Neither of the two that repeat drives an operator screen. I did not look into their cause.
 
 Not run this round: `deploy/test.sh`, `pnpm shots`.
 
-## 4. Not done
+### 4. Not done
 
 | Item | Why |
 | --- | --- |
@@ -64,7 +140,7 @@ Not run this round: `deploy/test.sh`, `pnpm shots`.
 | Deleting what was kept after the legal years; erasing staff files on leaving | Needs the lawyer's list |
 | Export memory | Files are streamed; the spreadsheets are still built in memory |
 
-## 5. Changes outside my module
+### 5. Changes outside my module
 
 - `ordering/http/practice-guard.ts`: public routes pass through the practise guard.
 - `identity` `ownerOf(ctx)` now also gives `phone` and `language`.
@@ -75,7 +151,7 @@ Not run this round: `deploy/test.sh`, `pnpm shots`.
 - `docs/CHECKLIST.md`: the operator's rows and the counts.
 - Migrations 2506 to 2508. Event `operator.reminder_due`.
 
-## 6. For the lead to decide
+### 6. For the lead to decide
 
 1. **Plans** (`contracts/src/operator/features.ts`): insights reports other than home and heartbeat are in Restaurant and up, so Start has no reports page. Buffet is in Restaurant and up and in the hotel pack. Notices are in every plan.
 2. A catering invoice raised without an order is not stopped on a stopped account.

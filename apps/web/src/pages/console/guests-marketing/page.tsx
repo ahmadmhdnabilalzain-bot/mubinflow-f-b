@@ -352,7 +352,7 @@ function CampaignDialog({ onClose }: { onClose: () => void }) {
   const segments = useApi(guestsApi.segments)
   const [name, setName] = useState('')
   const [to, setTo] = useState('ready:all')
-  const [channel, setChannel] = useState<'whatsapp' | 'sms' | 'email'>('whatsapp')
+  const [channel, setChannel] = useState<'whatsapp' | 'sms' | 'email' | 'app'>('whatsapp')
   const [messageEn, setMessageEn] = useState('')
   const [messageAr, setMessageAr] = useState('')
   const [sendAt, setSendAt] = useState('')
@@ -398,7 +398,11 @@ function CampaignDialog({ onClose }: { onClose: () => void }) {
             count.reset()
           }}
           options={[
-            ...READY_SEGMENTS.map((key) => ({ value: `ready:${key}`, label: t(`segment.${key}`) })),
+            // Blocked guests are never written to.
+            ...READY_SEGMENTS.filter((key) => key !== 'blocked').map((key) => ({
+              value: `ready:${key}`,
+              label: t(`segment.${key}`),
+            })),
             ...(segments.data?.own ?? []).map((s) => ({ value: `own:${s.id}`, label: s.name })),
           ]}
         />
@@ -409,7 +413,7 @@ function CampaignDialog({ onClose }: { onClose: () => void }) {
             setChannel(e.target.value as typeof channel)
             count.reset()
           }}
-          options={(['whatsapp', 'sms', 'email'] as const).map((c) => ({
+          options={(['whatsapp', 'sms', 'email', 'app'] as const).map((c) => ({
             value: c,
             label: t(`consent.${c}`),
           }))}

@@ -1,10 +1,89 @@
 # Report: packs for special venues (`segments`)
 
-**Second round: the lead's follow-on list, done. One test fails, and it fails on `claude/stage-4` by itself (see section 3).**
+**Fourth round: groups with many branches (7.17), the three partly done packs (7.22), own drivers (7.10) and a played day of a 12-branch group. The section below on it comes first; the rounds before it follow.**
+
+## Fifth round: 7.11.7, 7.17.8, 7.22.7
+
+Checks on `ca74dfb0`, which holds `claude/stage-5`.
+
+- **Private events, every venue** (`/private-events`, reservations part of a plan): a room or area held once, inquiry, quotation, deposit, final invoice. Catering stays under its own part of a plan. Open: the table diary does not block the held room.
+- **Store room:** a branch of kind `store`; what it sends to an outlet is received at once, by the server that runs the outlet. An outlet asks and the store sends; it cannot take by itself.
+- **Data on a mobile line:** about 540 KB to open the till, 45 to 60 KB a sale (`e2e/data-use.spec.ts` holds it under 2 MB and 300 KB). Battery use needs a real phone.
+- Migration 2665.
+
+```
+$ pnpm lint        Checked 2253 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ npx vitest run
+ Test Files  366 passed (366)
+      Tests  2770 passed (2770)
+(browser tests, image and deploy/test.sh were running when this was committed)
+```
+
+## Fourth round
+
+`claude/segments`, checks run on `bbb50e97`.
+
+**After the third audit (on `claude/stage-5`):** paying from a package needs the manager's approval; online sunbed prices include every charge; packages can leave dishes out, cap a bill, keep hours and have a child rate; a child's pass is told from an adult's; a package counts on the day the meal was ordered and refunds go back to that day; money given back shows as a minus with date and invoice; `spotItemIds` lets guest menus leave off what is sold only by booking. Migrations 2663 and 2664. The proof for this is at the end of the section.
+
+**What a user can now do**
+- **Driver, on the phone** (`/pos/my-deliveries`): start and end work, leave with all ready orders, map, call, collect, deliver with a name or picture (can be required), or say why not.
+- **Dispatcher:** give a driver change from a drawer and take it back with the cash, set pay per trip and per hour and read the report, see the proof.
+- **Head office** (`/head-office`): branch groups, an area manager for a group, new prices from a date, franchise visits with a score, stock and losses of every branch side by side.
+- **Kitchen:** a ticket names its brand, on screen and paper. The central kitchen can send every waiting order at once.
+- **Food truck:** cards only, no cash.
+
+**Proof**
+
+```
+$ pnpm lint        Checked 1899 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ pnpm db:types    (no diff)
+$ npx vitest run
+ Test Files  264 passed (264)
+      Tests  2331 passed (2331)
+$ pnpm build       (exit 0)
+$ pnpm e2e --trace off
+  199 passed, 2 failed (people rota and bill scanning, not changed here; the next full run, on `168d27a2`, passed 265 of 265)
+$ docker build -f deploy/Dockerfile -t mubinflow:test .   (exit 0, run on 1207cb88)
+$ bash deploy/test.sh mubinflow:test                       All good
+```
+
+**The day of 12 branches, 3 brands and one central kitchen** (`e2e/group-day.spec.ts`; `MF_LOOK=<folder>` keeps pictures and timings). Every screen tried opened in about a second or less. Corrected: the kitchen had to send eleven orders one by one; the home page spread a button for each branch over three rows; the three franchised branches were lost among the company's own. The three brands exist in that day but have no menus of their own: brands on tickets and profit are proven in `apps/api/test/brands-one-kitchen.test.ts`.
+
+**Checklist rows not finished, each with what it waits for**
+- 7.17.8: two branches drawing on one store room. A venue server may not write another branch's stock, so it needs a design decision.
+- 7.22.5: a hotel's OPERA (OHIP) credentials.
+- 7.22.7: a real phone on a mobile network, to measure data and battery.
+
+**Not done otherwise**
+- The list of franchise visit questions has no screen to edit it (the endpoint exists).
+- Roll-outs change prices only.
+- Franchise fees are worked out, not invoiced between legal entities: I asked the operator session how its entities are modelled and have no answer. I also asked ordering-faults about couriers and have no answer; a courier delivery has no driver of ours, so float and pay never include it.
+- The phone gives no live position and no route order.
+
+**Changed outside my packs:** channels (drivers), payments (`useDrawer` exported), ordering (brand on `Ticket`), devices (brand on the paper ticket), stock (`variance` exported), insights (branch list on the home page when there are more than six), help texts, `features.ts`. Migrations 2380 (channels) and 2662 (segments).
+
+**Proof after the audit fixes, on `c55f65c0`:**
+
+```
+$ pnpm lint        Checked 2190 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ npx vitest run
+ Test Files  336 passed (336)
+      Tests  2664 passed (2664)
+$ pnpm e2e --trace off
+  271 passed (15.5m)
+$ docker build -f deploy/Dockerfile -t mubinflow:test .   (exit 0)
+$ bash deploy/test.sh mubinflow:test
+  All good
+```
+
+`claude/stage-5` holds two migrations with the same number three times (1102, 1354, 1553). None is from this package.
 
 ## 1. Branch and commit
 
-`claude/segments`, checks run on `98e3c0d`, which holds `claude/stage-4` up to `cf3a721` and `claude/insights` up to `f94c7c5` (for the shared email sender; merged here, not by the lead yet). The commits after it are this report. Not merged to `main`.
+`claude/segments`, checks run on `cf11d69b`, which holds `claude/stage-4` up to `9196f05d`. `claude/stage-4` has moved on since and those commits are not merged here. Not merged to `main`.
 
 ## 2. What a user can now do
 
@@ -24,25 +103,23 @@ Each pack shows only in a branch of its kind. How each works: `docs/modules/segm
 ## 3. Proof
 
 ```
-$ pnpm lint
-Checked 1625 files. No fixes applied.
-$ pnpm typecheck                     (no errors)
-$ pnpm db:types                      (no diff)
+$ pnpm lint        Checked 1883 files. No fixes applied.
+$ pnpm typecheck   (no errors)
+$ pnpm build       (exit 0)
 $ npx vitest run
- Test Files  1 failed | 186 passed (187)
-      Tests  1 failed | 1883 passed (1884)
-$ pnpm build
-✓ built
+ Test Files  261 passed (261)
+      Tests  2321 passed (2321)
 $ pnpm e2e --trace off
-(still running when this was committed; the result follows in the next commit)
+  197 passed (11.6m)
 ```
 
-**The failing test** is `every-endpoint.test.ts` "keeps secrets as fingerprints or encrypted": `purchasing.order_send.link_key` is stored as plain text. Run on a clean copy of `claude/stage-4` at `cf3a721` it fails the same way, and on `claude/insights` too. It is purchasing's column, so I left it and did not touch the test. Either seal it (new migration and `purchasing/application/sending.ts`) or list it there with its reason.
+Faults fixed, each tested in `catering.test.ts`, `hotel.test.ts` or `e2e/segments.spec.ts`: asking again after a correction or credit note (1), package refund sent to the room (2), dead invoice link (5), no buyer emirate (6), refunded sunbed stays booked (7), Excel telling reception to type package meals (8), refused charge offered after a refund (9), guests counted per part (10), tip on a room charge, Arabic names on lists, room total with refused charges (11). The tip field has no browser test of its own.
 
 ## 4. Not done
 
 | Item | Why |
 | --- | --- |
+| Fault 10, second half: "Deposit:" lines show as dishes in Home's best and slowest sellers | The line's type decides the revenue account, so it was not changed. Insights would have to leave these lines off its lists. |
 | A real hotel system (OPERA or other) | Needs the hotel's gateway address, client ID and secret, application key, hotel code and transaction codes. Only the practice system exists. **Never tried against a real one.** |
 | Real email, WhatsApp, payment company, scale, label printer | Only the test senders and practice devices were used. |
 | Food truck on mobile data, battery, cashless | Nothing special built or measured. |
@@ -60,9 +137,10 @@ $ pnpm e2e --trace off
 | catalog, identity | `savePriceRule`, `archivePriceRule`, `createBranch`, `updateBranch` exported. |
 | stock | `recordUsage`, `jobNeeds`, `jobCost`, `useForJob`, `createTransfer`, `moveTransfer` exported. |
 | inbox | Text kind `quotation`; `canSendQuotations`, `sendQuotationLink`. |
+| Guest pages | `app/routes.tsx`: the plan is not asked for a signed-out visitor (the lead fixed the same). |
 | Demo | `demo/brunch.ts`, `demo/venues.ts`; `demo/index.ts` now delivers events after the weekly summaries (joining `insights` left six alerts undelivered). |
 | Scripts | `cli.ts` `seed [kind]`; `scripts/shots.ts` takes `MF_SHOTS_EMAIL`. |
-| Migrations | 2650 to 2659. 2655 to 2659 are new since you joined the branch. |
+| Migrations | 2650 to 2659. 2660 and 2661 are the audit fixes. |
 | Checklist | My rows of `docs/CHECKLIST.md` and the counts they change. |
 
 ## 6. For the lead

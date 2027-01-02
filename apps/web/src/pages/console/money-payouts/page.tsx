@@ -11,6 +11,7 @@ import {
   ExportButton,
   MoneyField,
   PageHeader,
+  PrintButton,
   QueryView,
   SelectField,
   Table,
@@ -52,7 +53,7 @@ export default function PayoutsPage() {
   const fee = net === null ? 0 : gross - net - (vat ?? 0)
   return (
     <>
-      <PageHeader title={t('nav.payouts')} intro={t('payout.intro')} />
+      <PageHeader title={t('nav.payouts')} intro={t('payout.intro')} actions={<PrintButton />} />
       <form
         className="mb-8 grid gap-3"
         onSubmit={(event) => {

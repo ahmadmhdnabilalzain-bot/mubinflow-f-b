@@ -1,4 +1,4 @@
-import type { Allergen, OrderLineRequest, SellableItem } from '@mubinflow/contracts'
+import type { Allergen, OrderLineRequest, SellableItem, TakenBasket } from '@mubinflow/contracts'
 import { activeGroups, allGroups, newId, settleChoices } from '@mubinflow/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { allergensOf } from '@/entities/order'
@@ -88,8 +88,23 @@ export function stillToSend(
   })
 }
 
+/** The sale on the counter screen is kept as the order 'counter'. */
+const storageOf = (orderId: string | null) => `mf.basket.${orderId ?? 'counter'}`
+
+/** Puts baskets taken over from a device that broke beside what this one holds for the same orders. */
+export function keepTaken(taken: readonly TakenBasket[]): void {
+  for (const { orderId, lines } of taken) {
+    const mine = read(storageOf(orderId))
+    const theirs = lines.map(({ key, note, ...line }) =>
+      newLine({ ...line, ...(key ? { key } : {}), note: note ?? '' }),
+    )
+    const added = theirs.filter((l) => !mine.some((m) => m.key === l.key))
+    localStorage.setItem(storageOf(orderId), JSON.stringify([...mine, ...added]))
+  }
+}
+
 export function useBasket(orderId: string) {
-  const storage = `mf.basket.${orderId}`
+  const storage = storageOf(orderId)
   const [lines, setState] = useState(() => read(storage))
   // Read and written at once, so that two quick taps both see the first one.
   const current = useRef(lines)
@@ -167,9 +182,9 @@ export function conflictsOf(
 }
 
 /** Whether a tap can add the item straight away, or something has to be chosen first. */
-export function needsChoice(item: SellableItem): boolean {
+export function needsChoice(item: SellableItem, options: ChosenOption[] = defaultOptions(item)): boolean {
   if (item.soldBy !== 'portion' || item.comboSteps.length > 0) return true
-  const chosen = new Set(defaultOptions(item).map((c) => c.optionId))
+  const chosen = new Set(options.map((c) => c.optionId))
   return activeGroups(item.groups, chosen).some(
     (g) => g.min > g.options.filter((o) => chosen.has(o.id)).length,
   )

@@ -73,3 +73,48 @@ Merged `claude/stage-4` up to 6e30087f. Run on the merged code: lint and typeche
 - Card sales open the drawer on the server. A practice bill cannot use a pass. `node deploy\box\cli.ts unlock` is the Windows way for a locked-out owner.
 - One fix outside my modules: guest pages of plan features crashed (`app/routes.tsx` asked a signed-in session for them).
 - `e2e/ordering.spec.ts` "stations and reasons ... pickup screen" failed in some runs, also on plain stage 4, and passed in the last.
+
+## 8. The lead's follow-ups
+
+Done, each with its tests:
+
+- **Password reset by email** goes through the company's email account (`platform/mail`). On a live system without one, no link is offered.
+- **Gift cards bought online** for a friend: `/gift-card/<branch>`, switched on per branch under Money, Till and online payment. Needs online payment and text messages. The card is made when the gateway confirms the money; the code goes by message and shows to the buyer for a day. AED 50 to 2,000.
+- **Printed receipt** for a card, pass or credit sale. The code is on paper only for the seller, within ten minutes; the print job keeps it sealed.
+- **Loyalty reward** is refused while a terminal or payment page is taking the bill.
+- **Checklist**: rows 7.11.4, 7.12.7, 7.12.8, 7.12.11, 7.12.13, 7.24.5 and the guest-money lines of the gaps and screens tables.
+
+Changes outside my modules: inbox (text kind `gift_card`, sealed code, registers the sender with payments), devices (a sealed code in a print job, filled in only for the printer), migration `2130_payments_gift_online.sql` in the payments range.
+
+Not done: nothing tried against a real payment company, text message provider, email provider or printer. A gift card cannot be topped up online. A message that fails to send is seen in the inbox; the buyer's page has the code for a day.
+
+Proof on the merged code is in section 9.
+
+
+## 9. Proof after the follow-ups
+
+- On the merge with `claude/stage-4` (3f9313fd): `pnpm lint` and `pnpm typecheck` clean, `npx vitest run` 265 files and 2336 tests passed, `pnpm build`, `pnpm e2e --trace off` 200 passed.
+- `bash deploy/test.sh mubinflow:test` ended "All good", on the image built from 13ddac95, before the last merge of stage 4.
+- The new pages were looked at in both languages (gift card page and its status), and the till settings card in English.
+- CI has not run: it runs only on `main` and pull requests.
+
+## 10. Audit faults after stage 5
+
+Each with a test that failed first.
+
+| Fault | What happens now |
+| --- | --- |
+| Audit 2, day 4 #4: "Refund" in Money, Invoices gave no money back | The money is recorded as owed and listed on Money, Payments with "Give back". The till does not offer it twice |
+| Audit 2, day 3 #6: a refund took a stamp card below zero | A refund takes back at most what is still held; the rest is forgiven as its own entry |
+| Audit 3 #17: a code was shown once, with no copy, share or print | All three; a lost code is found by the buyer's phone and shown with a manager's approval |
+| Audit 3 #28: a drawer open past closing, neither day report added up | The drawer is told by the day's shifts; open drawers and cash counted with another day are named |
+| Audit 3 #35: "Open shift" offered a drawer somebody else had open | It offers a free one |
+
+- Migrations `2131_payments_owed_refunds.sql`, `2132_payments_value_buyer.sql`.
+- New permission `payments.find_code` (managers).
+- Outside my modules: `'supplier'` added to `PAGE_PATHS` (the plan-lists test failed on stage 5); the invoice panel in `features/tax` calls payments.
+- `taxApi.createCreditNote` on its own still records nothing as owed. No screen calls it any more.
+- An owed refund cannot be withdrawn, as a credit note cannot.
+- A code sold before this change is found only through its guest or its online payment.
+
+Proof on 91366597 (`claude/stage-5` up to 6529f4ef merged in): `db:types` without a diff, `pnpm lint` and `pnpm typecheck` clean, `npx vitest run` 334 files and 2663 tests passed, `pnpm build`, `pnpm e2e --trace off` 268 passed. `deploy/test.sh` and CI were not run on it. The new back office list and the code screens were looked at (both languages for the list, English for the codes); the day report warnings were not looked at.

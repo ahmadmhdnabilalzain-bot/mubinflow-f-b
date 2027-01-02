@@ -1,4 +1,4 @@
-import type { MoneyReport } from '@mubinflow/contracts'
+import type { DayReport, MoneyReport } from '@mubinflow/contracts'
 import { useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { cx } from '@/shared/lib/cx'
@@ -21,8 +21,27 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
+/** What stops a day's drawers from being the whole story: one not yet closed, or cash counted with another day. */
+function DayWarnings({ report }: { report: DayReport }) {
+  const t = useT('payments')
+  const format = useFormat()
+  if (report.openDrawers.length === 0 && report.cashInOtherDaysFils === 0) return null
+  return (
+    <div role="status" className="grid gap-1 rounded-card bg-warn-soft p-3 text-warn">
+      {report.openDrawers.map((d) => (
+        <p key={d.drawer}>
+          {t('report.still_open', { drawer: d.drawer, name: d.userName, date: format.date(d.businessDay) })}
+        </p>
+      ))}
+      {report.cashInOtherDaysFils !== 0 && (
+        <p>{t('report.other_days', { amount: format.money(report.cashInOtherDaysFils) })}</p>
+      )}
+    </div>
+  )
+}
+
 /** X report, Z report or a whole trading day: what was taken, given back, and what the drawer should hold. */
-export function ReportView({ report }: { report: MoneyReport }) {
+export function ReportView({ report }: { report: MoneyReport | DayReport }) {
   const t = useT('payments')
   const format = useFormat()
   const { cash } = report
@@ -36,6 +55,7 @@ export function ReportView({ report }: { report: MoneyReport }) {
     ))
   return (
     <div className="grid gap-5">
+      {'openDrawers' in report && <DayWarnings report={report} />}
       <Part title={t('report.taken')}>
         {lines(report.taken)}
         {report.taken.length === 0 && <div className="text-ink-soft">{t('report.nothing')}</div>}
@@ -60,9 +80,29 @@ export function ReportView({ report }: { report: MoneyReport }) {
         <Row label={t('report.pay_in')} value={format.money(cash.payInFils)} />
         <Row label={t('report.pay_out')} value={format.money(cash.payOutFils)} />
         <Row label={t('report.dropped')} value={format.money(cash.droppedFils)} />
+        {cash.foreign.map((f) => (
+          <Row
+            key={f.currency}
+            label={t('report.foreign', { currency: f.currency, amount: format.number(f.minor / 100) })}
+            value={format.money(-f.fils)}
+          />
+        ))}
         <Row label={t('report.expected')} value={format.money(cash.expectedFils)} strong />
         {cash.countedFils !== null && (
           <Row label={t('report.counted')} value={format.money(cash.countedFils)} strong />
+        )}
+        {cash.differenceFils !== null && (
+          <Row label={t('report.difference')} value={format.money(cash.differenceFils)} />
+        )}
+        {report.differences.map((d) => (
+          <Row
+            key={`${d.drawer} ${d.name} ${d.differenceFils}`}
+            label={[d.drawer, d.name, d.reason].filter(Boolean).join(' · ')}
+            value={format.money(d.differenceFils)}
+          />
+        ))}
+        {cash.closingDropFils !== 0 && (
+          <Row label={t('report.closing_drop')} value={format.money(cash.closingDropFils)} />
         )}
         <Row label={t('report.no_sales')} value={format.number(report.noSales)} />
       </Part>
@@ -74,7 +114,8 @@ export function ReportView({ report }: { report: MoneyReport }) {
               <li key={m.id} className="flex justify-between gap-4">
                 <span>
                   {format.time(m.at)} · {t(`drawer.${m.kind}`)} · {m.by}
-                  {m.approvedBy ? ` (${t('report.approved_by', { name: m.approvedBy })})` : ''} · {m.reason}
+                  {m.approvedBy ? ` (${t('report.approved_by', { name: m.approvedBy })})` : ''}
+                  {m.reason && ` · ${m.reason}`}
                 </span>
                 <span className="num">{format.money(m.amountFils)}</span>
               </li>

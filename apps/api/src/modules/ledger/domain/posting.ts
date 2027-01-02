@@ -118,12 +118,13 @@ export function paymentDraft(payment: {
   amountFils: number
   tipFils: number
   date: string
+  pass?: boolean | undefined
 }): Draft {
   return {
     sourceType: 'payment',
     sourceKey: payment.paymentId,
     date: payment.date,
-    memoKey: payment.purpose === 'check' ? 'payment' : `payment_${payment.purpose}`,
+    memoKey: payment.purpose === 'check' ? 'payment' : `payment_${payment.pass ? 'pass' : payment.purpose}`,
     memo: {},
     lines: [
       debit(METHOD_ACCOUNT[payment.method] ?? 'cash_other', payment.amountFils + payment.tipFils),
@@ -146,10 +147,10 @@ export function invoiceDrafts(invoice: InvoiceDocument, brandOf: BrandOf): Draft
     memo: { number: invoice.number },
     lines: saleLines(invoice, 1, brandOf),
   }
-  return [
-    sale,
-    ...invoice.payments.map((p) => paymentDraft({ ...p, purpose: 'check', date: invoice.businessDay })),
-  ]
+  // A replacement moves no money: each payment was booked when it was taken. Booked from here under the same id,
+  // a payment partly given back since could be written down with what was left of it.
+  const paid = invoice.replacesInvoiceId ? [] : invoice.payments
+  return [sale, ...paid.map((p) => paymentDraft({ ...p, purpose: 'check', date: invoice.businessDay }))]
 }
 
 /** Reverses the sale. The money goes back when payments.refunded says so; until then it is owed to the guest. */
@@ -171,7 +172,16 @@ export function refundDraft(refund: EventPayload<'payments.refunded'>): Draft {
     sourceType: 'refund',
     sourceKey: refund.refundId,
     memoKey: 'refund',
-    lines: paid.lines.map((l) => ({ ...l, fils: -l.fils })),
+    lines: [
+      ...paid.lines.map((l) => ({ ...l, fils: -l.fils })),
+      // Handed over in coins: what the coin added or took off is rounding, as on a sale.
+      ...(refund.roundingFils
+        ? [
+            credit(METHOD_ACCOUNT[refund.method] ?? 'cash_other', refund.roundingFils),
+            debit('cash_differences', refund.roundingFils),
+          ]
+        : []),
+    ],
   }
 }
 
@@ -192,6 +202,31 @@ export function badDebtDraft(debt: EventPayload<'nightlife.debt_written_off'>): 
     memoKey: 'bad_debt',
     memo: {},
     lines: [debit('bad_debts', debt.amountFils), credit('house_receivable', debt.amountFils)],
+  }
+}
+
+/**
+ * A container deposit is money the supplier holds. When the container goes back the supplier owes it; when it is
+ * lost it is a cost; when they give it back it comes off what we owe them, or into the bank or the safe.
+ */
+export function returnableDraft(move: EventPayload<'purchasing.returnable_moved'>): Draft {
+  const about = { partyId: move.supplierId }
+  const back =
+    move.how === 'bill'
+      ? debit('payables', move.fils, about)
+      : debit(move.how === 'cash' ? 'cash_safe' : 'bank', move.fils)
+  const lines = {
+    returned: [debit('returnable_claims', move.fils, about), credit('returnable_deposits', move.fils, about)],
+    missing: [debit('containers_lost', move.fils, about), credit('returnable_deposits', move.fils, about)],
+    settled: [back, credit('returnable_claims', move.fils, about)],
+  }[move.type]
+  return {
+    sourceType: 'returnable',
+    sourceKey: move.moveId,
+    date: move.date,
+    memoKey: `returnable_${move.type}`,
+    memo: {},
+    lines,
   }
 }
 
@@ -241,6 +276,39 @@ export function settlementDraft(settlement: EventPayload<'payments.settled'>, fr
       // A payout that does not add up must still be visible.
       debit('cash_differences', grossFils - feeFils - feeVatFils - netFils),
     ],
+  }
+}
+
+/**
+ * A card company takes money back. While it is argued about it is money still owed to the business; the sale and its
+ * VAT stand either way. The company's fee is not given back.
+ */
+export function chargebackDraft(c: EventPayload<'payments.chargeback'>): Draft {
+  const lines =
+    c.stage === 'taken'
+      ? [
+          debit('chargebacks_disputed', c.amountFils),
+          debit('card_fees', c.feeFils),
+          credit('bank', c.amountFils + c.feeFils),
+        ]
+      : c.stage === 'won'
+        ? c.moneyTaken
+          ? [debit('bank', c.amountFils), credit('chargebacks_disputed', c.amountFils)]
+          : []
+        : c.moneyTaken
+          ? [debit('chargeback_losses', c.amountFils), credit('chargebacks_disputed', c.amountFils)]
+          : [
+              debit('chargeback_losses', c.amountFils),
+              debit('card_fees', c.feeFils),
+              credit('bank', c.amountFils + c.feeFils),
+            ]
+  return {
+    sourceType: 'chargeback',
+    sourceKey: `${c.chargebackId}:${c.stage}`,
+    date: c.date,
+    memoKey: `chargeback_${c.stage}`,
+    memo: {},
+    lines,
   }
 }
 
@@ -330,10 +398,12 @@ const BILL_ACCOUNT: Record<z.infer<typeof ExpenseAccount>, AccountKey> = {
   marketing: 'marketing',
   licences: 'licences',
   delivery: 'transport',
+  returnables: 'returnable_deposits',
   other: 'other_costs',
 }
 const billAccount = (name: string): AccountKey =>
-  (BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs'
+  // Not something a bill is typed against: only a supplier's credit for a rebate says it.
+  name === 'rebate' ? 'rebates' : ((BILL_ACCOUNT as Record<string, AccountKey>)[name] ?? 'other_costs')
 
 /**
  * Goods were booked when they arrived, at the agreed price. Their bill clears exactly that, and what it asks more or
@@ -402,6 +472,30 @@ export function supplierCreditDraft(
           (selfDeclared?.vatFils ?? 0) -
           (selfDeclared?.recoverableFils ?? 0),
       ),
+    ],
+  }
+}
+
+/**
+ * A rebate the supplier owed and has now given: off what is owed to them, or money in the bank. It lowers the cost of
+ * what was sold; VAT the company cannot claim stays in that figure.
+ */
+export function rebateDraft(
+  rebate: EventPayload<'purchasing.rebate_received'>,
+  claimableVatFils: number,
+): Draft {
+  const about = { partyId: rebate.supplierId }
+  const totalFils = rebate.netFils + rebate.vatFils
+  return {
+    sourceType: 'rebate',
+    sourceKey: rebate.receivedId,
+    date: rebate.date,
+    memoKey: 'rebate',
+    memo: { supplier: rebate.supplierName },
+    lines: [
+      rebate.how === 'money' ? debit('bank', totalFils) : debit('payables', totalFils, about),
+      credit('rebates', totalFils - claimableVatFils),
+      credit('vat_input', claimableVatFils),
     ],
   }
 }

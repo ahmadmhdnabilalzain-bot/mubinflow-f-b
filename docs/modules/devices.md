@@ -7,6 +7,7 @@
 - A page that fails goes to the spare printer. Without one it shows on every work screen within seconds, with print again, another printer, print from this screen, or dealt with.
 - Customer screen at `/display/<till>`: a second window on the till, or a screen paired as "customer screen".
 - Barcode scanner works as a keyboard on the order screen. Weight labels (`/pos/labels`) carry a barcode the till reads back: `21`, five digits of the item's barcode, five digits of grams, check digit.
+- A scale label may carry the price instead: the venue names the first two digits of such labels (Settings, Printers and hardware), and the till works the weight out from the dish's price per kilo.
 - A till opens without a connection and keeps its open order (`public/sw.js`). Only screens it has already opened while connected are there.
 
 ## Installing the bridge
@@ -17,6 +18,14 @@
 | Linux with systemd | `sudo ./install.sh --server <address> --code <code>` (`deploy/bridge/install.sh`, from the repository or from `bridge-assemble.ts`'s folder) |
 
 The Windows one is made the way the server's installer is: Inno Setup, its own pinned Node (`versions.json`, fetched by `assemble.ts`), a scheduled task that starts with the computer as *Network Service*, records in `ProgramData`. `deploy/windows/assemble.ts` and `versions.json` are byte for byte those of `claude/installer`.
+
+## Guest buzzers
+
+Add a "Buzzer transmitter" (network, USB, serial, or the test one). The counter screen then asks which buzzer the guest got; it is rung each time the kitchen or bar marks something of that order ready (`application/buzzers.ts`), and can be rung again with `POST /devices/buzzers/ring`. A number handed out again belongs to the newer order. The bridge sends the transmitter the number as one line of text (`apps/bridge/src/pager.ts`): **that is a guess at the simplest make, no real transmitter was tried**, and another make needs that one function changed.
+
+## A till breaks
+
+On the spare, sign in and open Take over a broken till (`/pos/take-over`). Its unsent baskets come over (ordering), and on a till, somebody who takes money also moves what was set up for the broken one: routes of printers, the drawer with its printer, the card terminal and the scale (`application/take-over.ts`). The cash shift belongs to the person, so it carries on by itself. A screen that faces the guest is pointed at the new till by hand, and a printer on a USB cable of the broken computer itself has to be moved with its bridge.
 
 ## Without hardware
 
@@ -59,3 +68,5 @@ The answer also arrives as the event `devices.terminal_answered`. The bridge onl
 - Browsers keep the app for offline use only over `https` or on the computer itself. A venue served over plain `http` to other computers has no offline reload until it has a certificate.
 - **Nothing of the Windows installer was run on Windows**: not the Inno Setup script, not the PowerShell scripts, not the CI job. What ran here: the assembled program and the Linux script without a service manager (`apps/bridge/test/installer.test.ts`), and the script's Node download. The systemd service was never started.
 - Network Service sees printers installed for the whole computer. A printer added for one user only is not visible to the bridge.
+
+Bag labels of takeaway and delivery orders are printed when ordering says a bag is closed (`ordering.bag_packed`), on the label printer, or the receipt printer where there is none.

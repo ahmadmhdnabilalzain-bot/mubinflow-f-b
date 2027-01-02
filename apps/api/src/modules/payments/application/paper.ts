@@ -1,9 +1,13 @@
-import type { MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
+import type { DayReport, MoneyReport, PaperReport, ShiftSummary } from '@mubinflow/contracts'
 import { formatAed } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
+import { notFound } from '../../../platform/errors.ts'
 import { printReport } from '../../devices/index.ts'
+import { codeForSale, listValue } from '../../guests/index.ts'
 import { type Key, words } from '../infrastructure/words.ts'
+import { findPayment } from './money.ts'
 import { dayReport, shiftReport } from './reports.ts'
+import { codeStillTheirs } from './value-sales.ts'
 
 type Row = PaperReport['rows'][number]
 
@@ -55,17 +59,51 @@ function rowsOf(report: MoneyReport): Row[] {
     line('report.dropped', formatAed(cash.droppedFils)),
     line('report.expected', formatAed(cash.expectedFils)),
     ...(cash.countedFils === null ? [] : [line('report.counted', formatAed(cash.countedFils))]),
+    ...(cash.closingDropFils ? [line('report.closing_drop', formatAed(cash.closingDropFils))] : []),
+    ...(cash.differenceFils === null ? [] : [line('report.difference', formatAed(cash.differenceFils))]),
+    ...report.differences.map(
+      (d): Row => ({
+        type: 'line',
+        en: [d.drawer, d.name, d.reason].filter(Boolean).join(' · '),
+        ar: null,
+        value: formatAed(d.differenceFils),
+      }),
+    ),
     line('report.no_sales', String(report.noSales)),
     ...(report.movements.length
       ? [
           heading('report.movements'),
           ...report.movements.map((m) =>
-            line(`drawer.${m.kind}`, formatAed(m.amountFils), `${time(m.at)} · `, ` · ${m.by} · ${m.reason}`),
+            line(
+              `drawer.${m.kind}`,
+              formatAed(m.amountFils),
+              `${time(m.at)} · `,
+              ` · ${[m.by, m.reason].filter(Boolean).join(' · ')}`,
+            ),
           ),
         ]
       : []),
   ]
 }
+
+/** The same warnings as on the screen, above the figures. */
+const warningsOf = (report: DayReport): Row[] => [
+  ...report.openDrawers.map((d): Row => {
+    const day = d.businessDay.split('-').reverse().join('/')
+    return {
+      type: 'heading',
+      ...named('report.still_open', { drawer: d.drawer, name: d.userName, date: day }),
+    }
+  }),
+  ...(report.cashInOtherDaysFils
+    ? [
+        {
+          type: 'heading' as const,
+          ...named('report.other_days', { amount: `AED ${formatAed(report.cashInOtherDaysFils)}` }),
+        },
+      ]
+    : []),
+]
 
 const shiftTitle = (shift: ShiftSummary) => {
   const kind = words(shift.status === 'closed' ? 'shifts.z_report' : 'shift.x_report')
@@ -87,7 +125,7 @@ export async function printMoneyReport(
     return printReport(ctx, {
       report: {
         title: { en: `${title.en} · ${of.day}`, ar: `${title.ar} · ${of.day}` },
-        rows: rowsOf(report).slice(0, 300),
+        rows: [...warningsOf(report), ...rowsOf(report)].slice(0, 300),
       },
     })
   }
@@ -96,5 +134,38 @@ export async function printMoneyReport(
   const who: Row = { type: 'line', en: `${shift.userName} · ${shift.drawer}`, value: shift.businessDay }
   return printReport(ctx, {
     report: { title: shiftTitle(shift), rows: [who, ...rowsOf(report)].slice(0, 300) },
+  })
+}
+
+/**
+ * The paper a buyer takes away for a gift card, pass or credit. It carries the code only for whoever just sold it;
+ * otherwise its last letters. No printer: no job, and the screen's own printing is used.
+ */
+export async function printValueReceipt(
+  ctx: Ctx,
+  paymentId: string,
+  tillId?: string | null,
+): Promise<{ jobIds: string[] }> {
+  const sale = await findPayment(ctx, paymentId)
+  const sold = sale?.purpose === 'gift_card' || sale?.purpose === 'store_credit'
+  if (!sale || !sold || sale.branchId !== ctx.branch) throw notFound('Payment')
+  const account = (await listValue(ctx)).find((a) => a.id === sale.referenceId)
+  if (!account) throw notFound('Payment')
+  const until = sale.takenBy ? codeStillTheirs(ctx, sale) : null
+  const code = until ? await codeForSale(ctx, paymentId) : null
+  const day = (date: string) => date.split('-').reverse().join('/')
+  const rows: Row[] = [
+    line('receipt_value.code', code ? '{secret}' : `…${account.codeEnd}`),
+    line('receipt_value.paid', `AED ${formatAed(sale.amountFils)}`),
+    line(`method.${sale.method}`, formatAed(sale.amountFils)),
+    ...(account.kind === 'pass' ? [line('receipt_value.uses', String(account.original))] : []),
+    ...(account.expiresOn ? [line('receipt_value.until', day(account.expiresOn))] : []),
+    { type: 'rule' },
+    heading('receipt_value.not_invoice'),
+  ]
+  return printReport(ctx, {
+    report: { title: words(`cards.kind.${account.kind}`), rows },
+    tillId,
+    ...(code && until ? { secret: { value: code, until } } : {}),
   })
 }

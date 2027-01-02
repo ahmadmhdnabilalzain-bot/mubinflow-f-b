@@ -30,6 +30,8 @@ export const INGREDIENT_CATEGORIES = [
   'shisha',
   'packaging',
   'cleaning',
+  'smallware',
+  'uniform',
   'other',
 ] as const
 export const IngredientCategory = z.enum(INGREDIENT_CATEGORIES)
@@ -80,6 +82,8 @@ export const IngredientInput = z.object({
   /** Made in the UAE from recycled material, which the plastics rules allow. */
   recycled: z.boolean().default(false),
   status: z.enum(['active', 'archived']).default('active'),
+  /** Kept in a store room of its own. */
+  containsPork: z.boolean().default(false),
   packs: z
     .array(z.object({ id: Id.optional(), name: Name, qty: PositiveQty }))
     .max(12)
@@ -104,6 +108,7 @@ export const Ingredient = z.object({
   plasticItem: PlasticItem.nullable(),
   recycled: z.boolean(),
   status: z.enum(['active', 'archived']),
+  containsPork: z.boolean(),
   packs: z.array(Pack),
 })
 export type Ingredient = z.infer<typeof Ingredient>
@@ -165,6 +170,40 @@ export const PriceCheck = z.object({
 })
 export type PriceCheck = z.infer<typeof PriceCheck>
 
+export const SubstituteInput = z.object({
+  ingredientId: Id,
+  substituteId: Id,
+  /** 10000 = the same quantity. */
+  ratioBp: z.int().min(1).max(100_000).default(10_000),
+  /** Menu items, options or prepared items it may be used in. Empty: every recipe. */
+  targets: z.array(Id).max(200).default([]),
+  note: OptionalText,
+  archived: z.boolean().default(false),
+})
+export type SubstituteInput = z.input<typeof SubstituteInput>
+const SubstituteSide = z.object({
+  id: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  allergens: z.array(Allergen),
+})
+export const Substitute = z.object({
+  id: Id,
+  ingredient: SubstituteSide,
+  substitute: SubstituteSide,
+  ratioBp: z.int(),
+  targets: z.array(Id),
+  note: z.string().nullable(),
+  /** In use in this branch since. */
+  activeSince: IsoDateTime.nullable(),
+  startedBy: z.string().nullable(),
+  /** The dishes it changes, and the allergens it adds to what their menu says. */
+  dishes: z.array(
+    z.object({ menuItemId: Id, name: z.string(), nameAr: z.string().nullable(), adds: z.array(Allergen) }),
+  ),
+})
+export type Substitute = z.infer<typeof Substitute>
+
 export const IngredientDetail = z.object({
   ingredient: StockRow,
   places: z.array(z.object({ placeId: Id, qty: z.int() })),
@@ -204,9 +243,12 @@ export const IngredientDetail = z.object({
 })
 export type IngredientDetail = z.infer<typeof IngredientDetail>
 
-export const Place = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable() })
+/** What a store room is set aside for. */
+export const Keeps = z.enum(['any', 'pork', 'alcohol'])
+export const Place = z.object({ id: Id, name: z.string(), nameAr: z.string().nullable(), keeps: Keeps })
 export type Place = z.infer<typeof Place>
-export const PlaceInput = z.object({ name: Name, nameAr: OptionalText })
+/** Left out, what the room is for stays as it was. */
+export const PlaceInput = z.object({ name: Name, nameAr: OptionalText, keeps: Keeps.optional() })
 
 export const LevelInput = z.object({
   reorderQty: Qty.nullable(),
@@ -385,6 +427,7 @@ export const WASTE_REASONS = [
   'expired',
   'spoiled',
   'dropped',
+  'broken',
   'kitchen_mistake',
   'returned_by_guest',
   'recalled',
@@ -562,7 +605,70 @@ export const MenuEngineering = z.object({
 export type MenuEngineering = z.infer<typeof MenuEngineering>
 
 const view = 'stock.view' as const
+export const BookEntry = z.object({
+  menuItemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  approved: z.boolean(),
+})
+export type BookEntry = z.infer<typeof BookEntry>
+export const BookPage = BookEntry.extend({
+  ingredients: z.array(
+    z.object({ name: z.string(), nameAr: z.string().nullable(), qty: z.int(), unit: z.string() }),
+  ),
+  steps: z.array(z.string()),
+  photos: z.array(z.object({ id: Id, fileId: Id })),
+  approvedBy: z.string().nullable(),
+  approvedAt: IsoDateTime.nullable(),
+})
+export type BookPage = z.infer<typeof BookPage>
+
 export const stockApi = {
+  recipeBook: endpoint({
+    method: 'GET',
+    path: '/stock/recipe-book',
+    summary: 'The dishes that have a recipe, for the kitchen',
+    access: 'stock.recipe_book',
+    response: z.array(BookEntry),
+  }),
+  recipeBookPage: endpoint({
+    method: 'GET',
+    path: '/stock/recipe-book/:id',
+    summary: 'How one dish is made: amounts, steps and photos, no costs',
+    access: 'stock.recipe_book',
+    params: z.object({ id: Id }),
+    response: BookPage,
+  }),
+  approveRecipe: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/:id/approve',
+    summary: 'Approve a recipe, which locks it, or unlock it again',
+    access: 'stock.approve_recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    body: z.object({ approved: z.boolean() }),
+    response: BookPage,
+  }),
+  addRecipePhoto: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/:id/photos',
+    summary: 'Add a photo of the finished dish or of a step',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    body: z.object({ fileId: Id }),
+    response: BookPage,
+  }),
+  removeRecipePhoto: endpoint({
+    method: 'POST',
+    path: '/stock/recipe-book/photos/:id/remove',
+    summary: 'Take a photo out of the book',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: z.object({ id: Id }),
+    response: Ok,
+  }),
+
   list: endpoint({
     method: 'GET',
     path: '/stock/ingredients',
@@ -674,6 +780,42 @@ export const stockApi = {
     params: z.object({ kind: RecipeKind, id: Id }),
     body: z.object({ effectiveFrom: IsoDate }),
     response: RecipeDetail,
+  }),
+  substitutes: endpoint({
+    method: 'GET',
+    path: '/stock/substitutes',
+    summary: 'What may stand in for what, and what is in use here',
+    access: view,
+    scope: 'branch',
+    response: z.array(Substitute),
+  }),
+  saveSubstitute: endpoint({
+    method: 'PUT',
+    path: '/stock/substitutes/:id',
+    summary: 'Add or change what may stand in for an ingredient',
+    access: 'stock.recipes',
+    wholeCompany: true,
+    params: IdParams,
+    body: SubstituteInput,
+    response: Ok,
+  }),
+  startSubstitute: endpoint({
+    method: 'POST',
+    path: '/stock/substitutes/:id/start',
+    summary: 'Use the stand-in in this branch from now',
+    access: 'stock.waste',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
+  }),
+  stopSubstitute: endpoint({
+    method: 'POST',
+    path: '/stock/substitutes/:id/stop',
+    summary: 'Back to the usual ingredient in this branch',
+    access: 'stock.waste',
+    scope: 'branch',
+    params: IdParams,
+    response: Ok,
   }),
   costing: endpoint({
     method: 'GET',

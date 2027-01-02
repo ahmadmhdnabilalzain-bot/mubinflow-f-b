@@ -1,6 +1,7 @@
 import { paymentsApi, type ShiftSummary } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { businessDay, localDate } from '@mubinflow/core'
 import { useState } from 'react'
+import { useSession } from '@/entities/session'
 import { PrintReportButton } from '@/features/payments/print-report-button.tsx'
 import { ReportView } from '@/features/payments/report-view.tsx'
 import { useApi } from '@/shared/api'
@@ -18,6 +19,7 @@ import {
   Table,
   TextField,
 } from '@/shared/ui'
+import { BankDeposits } from './deposits.tsx'
 
 const weekAgo = () => localDate(new Date(Date.now() - 6 * 86_400_000))
 const differenceOf = (s: ShiftSummary) =>
@@ -28,7 +30,9 @@ export default function ShiftsPage() {
   const t = useT('payments')
   const format = useFormat()
   const [from, setFrom] = useState(weekAgo)
-  const [to, setTo] = useState(() => localDate(new Date()))
+  // After midnight the day that is closing is still yesterday.
+  const { branch } = useSession()
+  const [to, setTo] = useState(() => businessDay(new Date(), branch.closingHour))
   const [shift, setShift] = useState<ShiftSummary | null>(null)
   const [day, setDay] = useState<string | null>(null)
   const query = useApi(paymentsApi.shifts, { query: { from, to }, live: ['payments'], keepPrevious: true })
@@ -126,6 +130,7 @@ export default function ShiftsPage() {
           )
         }
       </QueryView>
+      <BankDeposits from={from} to={to} />
       {shift && <ShiftDialog shift={shift} onClose={() => setShift(null)} />}
       {day && <DayDialog day={day} onClose={() => setDay(null)} />}
     </>

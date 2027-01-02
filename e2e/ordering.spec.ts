@@ -2,6 +2,7 @@ import {
   catalogApi,
   floorApi,
   type GroupInput,
+  guestOrderingApi,
   identityApi,
   ledgerApi,
   orderingApi,
@@ -681,3 +682,231 @@ test('a curbside order shows the car, and staff say when it is here', async ({ p
   await page.getByRole('button', { name: 'Car is here' }).click()
   await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
 })
+
+test('a deposit is taken for an order and shown on it', async ({ page }) => {
+  await venue(page)
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Takeaway' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Take a deposit' }).click()
+  await dialog.getByLabel('Deposit amount').fill('25')
+  await dialog.getByLabel('Paid by').selectOption('card')
+  await dialog.getByRole('button', { name: 'Take a deposit' }).click()
+  await expect(page.getByText(/Deposit held: .*25\.00/)).toBeVisible()
+})
+
+test('a table order is saved without sending, favourites come first and a left screen signs out', async ({
+  page,
+  browser,
+}) => {
+  const { company } = await venue(page)
+  const settings = await api(page.request, orderingApi.settings, { branchId: company.branchId })
+  const menu = await api(page.request, catalogApi.sellableMenu, {
+    query: { channel: 'waiter' },
+    branchId: company.branchId,
+  })
+  const latte = menu.items.find((i) => i.name === 'Latte')
+  await api(page.request, orderingApi.saveSettings, {
+    body: { ...settings, lockAfterMinutes: 2, favouriteItemIds: [latte?.id ?? ''] },
+    branchId: company.branchId,
+  })
+  const phone = await staffScreen(page, browser, company.branchId)
+  await phone.clock.install()
+  await phone.goto('/pos')
+  await table(phone, 'T1').click()
+  await expect(phone.getByRole('button', { name: 'Favourites' })).toBeVisible()
+  await menuItem(phone, 'Latte').click()
+  await phone.getByRole('button', { name: 'Save without sending' }).click()
+  await expect(table(phone, 'T1')).toBeVisible()
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  expect(order.lines.map((l) => [l.name, l.state])).toEqual([['Latte', 'draft']])
+
+  await phone.clock.fastForward('03:00')
+  await expect(phone.getByRole('button', { name: 'Sara' })).toBeVisible()
+})
+
+test('the counter hears a table that ordered by phone, and adds a first-time guest', async ({
+  page,
+  browser,
+}) => {
+  const company = await signUp(page, { venueTypes: ['cafe'] })
+  const { tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const cards = await api(page.request, floorApi.qrCards, { branchId })
+  const address = new URL(cards.find((c) => c.tableId === tables.T1)?.url ?? '').pathname
+  await api(page.request, guestOrderingApi.saveSettings, {
+    body: { tableCheck: 'none', defaultMode: 'order', areaModes: {}, callWaiter: true },
+    branchId,
+  })
+  await page.goto('/pos/counter')
+  await expect(page.getByRole('button', { name: 'Turn the sound off' })).toBeVisible()
+  // Somebody else's phone, at table T1: nothing has to be accepted.
+  const guest = await (await browser.newContext({ viewport: PHONE })).newPage()
+  await guest.goto(address)
+  await guest.getByRole('button', { name: /^Latte/ }).click()
+  await guest.getByRole('dialog').getByRole('button', { name: /^Add/ }).click()
+  await guest.getByRole('button', { name: /^See your order/ }).click()
+  await guest
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Send to the kitchen/ })
+    .click()
+  await expect(guest.getByText(/is with the kitchen/)).toBeVisible()
+  await expect(page.getByRole('link', { name: '1 table is waiting' })).toBeVisible()
+  await page.goto('/pos')
+  await expect(table(page, 'T1')).toContainText('New from the guest')
+  await table(page, 'T1').click()
+  await expect(page.getByRole('link', { name: /is waiting/ })).toHaveCount(0)
+
+  await page.goto('/pos/counter')
+  await menuItem(page, 'Latte').click()
+  await page.getByLabel('Name for the cup').fill('Rashed')
+  await page.getByRole('button', { name: /guest/i }).first().click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Phone, name or regular number').fill('050 765 4321')
+  await dialog.getByLabel('Name', { exact: true }).fill('Rashed')
+  await dialog.getByRole('button', { name: 'Add this guest' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByLabel('Name for the cup')).toHaveValue('Rashed')
+})
+
+test('an offer on the order reaches the bill, and so does a coupon', async ({ page }) => {
+  const { company } = await venue(page)
+  await page.goto('/menu/prices')
+  await page.getByRole('tab', { name: 'Offers on the order' }).click()
+  await page.getByRole('button', { name: 'New offer on the order' }).click()
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('Name (English)').fill('Two for one')
+  await panel.getByRole('group', { name: 'When these are ordered' }).getByLabel('Latte').check()
+  await panel.getByRole('group', { name: 'These get cheaper' }).getByLabel('Latte').check()
+  await panel.getByRole('button', { name: 'Save offer' }).click()
+  await expect(page.getByRole('row', { name: /Two for one/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'New offer on the order' }).click()
+  await panel.getByLabel('Name (English)').fill('Welcome')
+  await panel.getByLabel('What it does').selectOption('coupon')
+  await panel.getByLabel('Percent off (100 is free)').fill('10')
+  await panel.getByLabel('Code', { exact: true }).fill('welcome')
+  await panel.getByRole('button', { name: 'Save offer' }).click()
+  await expect(page.getByRole('row', { name: /Welcome.*WELCOME/ })).toBeVisible()
+
+  await page.setViewportSize(PHONE)
+  await page.goto('/pos')
+  await table(page, 'T1').click()
+  // The offer takes two of them; the coupon finds the third.
+  await menuItem(page, 'Latte').click()
+  await menuItem(page, 'Latte').click()
+  await menuItem(page, 'Latte').click()
+  await send(page).click()
+  await expect(table(page, 'T1')).toContainText('Ordered')
+  await table(page, 'T1').click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('button', { name: 'Coupon code' }).click()
+  await page.getByRole('dialog').getByLabel('Coupon code').fill('welcome')
+  await page.getByRole('button', { name: 'Use this code' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  const { orders } = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  const order = await api(page.request, orderingApi.order, {
+    params: { id: orders[0]?.id ?? '' },
+    branchId: company.branchId,
+  })
+  // Three taps of the same drink are one line, which names both offers behind its discount.
+  const price = order.lines[0]?.unitPriceFils ?? 0
+  expect(order.discounts.map((d) => d.reason)).toEqual(['Two for one, Welcome'])
+  expect(order.totals.discountFils).toBe(price + Math.round(price / 10))
+})
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a bill is split by percent, between several people and with a shared dish (${lang})`, async ({
+    page,
+  }) => {
+    const company = await signUp(page, { alcoholLicensed: true })
+    const { menu, tables } = await stockVenue(company)
+    const branchId = company.branchId
+    const opened = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1], covers: 3 },
+      branchId,
+    })
+    await api(page.request, orderingApi.addLines, {
+      params: { id: opened.id },
+      body: {
+        lines: [menu.items.margherita, menu.items.latte].map((menuItemId) => ({ menuItemId, qty: 1_000 })),
+        send: true,
+      },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            bill: 'Bill',
+            percent: 'By percent',
+            amount: 'By amount',
+            items: 'By item',
+            split: 'Split',
+            person: (n: number) => `Person ${n} pays, %`,
+            pays: (n: number) => `Person ${n} pays`,
+            more: 'Another person',
+            anotherBill: 'Another bill',
+            separate: (n: number) => `Separate bill ${n}`,
+            pizza: /Margherita/,
+          }
+        : {
+            bill: 'الحساب',
+            percent: 'حسب النسبة',
+            amount: 'حسب المبلغ',
+            items: 'حسب الأصناف',
+            split: 'قسّم',
+            person: (n: number) => `يدفع الشخص ${n}، %`,
+            pays: (n: number) => `يدفع الشخص ${n}`,
+            more: 'شخص آخر',
+            anotherBill: 'فاتورة أخرى',
+            separate: (n: number) => `فاتورة منفصلة ${n}`,
+            pizza: /مارغريتا/,
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize(PHONE)
+    await page.goto(`/pos/order/${opened.id}`)
+    await page.getByRole('button', { name: words.bill, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    const go = () => dialog.getByRole('button', { name: words.split, exact: true }).click()
+    const totals = async () =>
+      (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).checks
+        .map((c) => c.totals.totalFils)
+        .filter((fils) => fils > 0)
+
+    await dialog.getByRole('button', { name: words.percent, exact: true }).click()
+    await dialog.getByLabel(words.person(1)).fill('50')
+    await dialog.getByRole('button', { name: words.more }).click()
+    await dialog.getByLabel(words.person(2)).fill('30')
+    await expectGoodPage(page)
+    await go()
+    await expect.poll(totals).toEqual([3_250, 1_950, 1_300])
+
+    await dialog.getByRole('button', { name: words.amount, exact: true }).click()
+    await dialog.getByLabel(words.pays(1), { exact: true }).fill('10')
+    await dialog.getByRole('button', { name: words.more }).click()
+    await dialog.getByLabel(words.pays(2), { exact: true }).fill('20')
+    await go()
+    await expect.poll(totals).toEqual([1_000, 2_000, 3_500])
+
+    // The pizza goes on two bills, so each has half of it. The coffee stays by itself.
+    await dialog.getByRole('button', { name: words.items, exact: true }).click()
+    await dialog
+      .getByRole('group', { name: words.separate(1) })
+      .getByRole('button', { name: words.pizza })
+      .click()
+    await dialog.getByRole('button', { name: words.anotherBill }).click()
+    await dialog
+      .getByRole('group', { name: words.separate(2) })
+      .getByRole('button', { name: words.pizza })
+      .click()
+    await expectGoodPage(page)
+    await go()
+    await expect.poll(totals).toEqual([2_000, 2_250, 2_250])
+  })
+}

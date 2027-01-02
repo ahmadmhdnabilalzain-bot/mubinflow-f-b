@@ -125,6 +125,40 @@ describe('a guest orders from the table', () => {
     expect((await state(elsewhere)).order).toBeNull()
   })
 
+  it('cannot order while the floor has paused table orders, and can still call for the bill', async () => {
+    const guest = await phone()
+    await send(guest, [latte()])
+    await company.owner.call(api.pauseGuests, { body: { place: 'table', paused: true } })
+    expect(await state(guest)).toMatchObject({ blocked: 'paused' })
+    await expect(send(guest, [latte()])).rejects.toMatchObject({ code: 'ordering_paused' })
+    await guest.call(api.call, { body: { kind: 'bill_cash' } })
+    expect(await company.owner.call(api.desk)).toMatchObject({ tables: 'paused', kiosk: null })
+    await company.owner.call(api.pauseGuests, { body: { place: 'table', paused: false } })
+    await send(guest, [latte()])
+  })
+
+  it('is never offered a sunbed or a pass, which are sold by booking a place', async () => {
+    await t.as(company, (ctx) =>
+      ctx.tx
+        .insertInto('segments.spot')
+        .values({
+          id: ctx.newId(),
+          companyId: ctx.companyId,
+          branchId: company.branchId,
+          name: 'S1',
+          kind: 'sunbed',
+          col: 1,
+          row: 1,
+          menuItemId: menu.items.latte,
+        })
+        .execute(),
+    )
+    const guest = await phone()
+    const offered = await guest.call(api.menu)
+    expect(offered.items.map((i) => i.id)).not.toContain(menu.items.latte)
+    await expect(send(guest, [latte()])).rejects.toMatchObject({ code: 'not_sold_here' })
+  })
+
   it('is never offered an item whose price staff type in, such as an entry fee', async () => {
     await t.as(company, (ctx) =>
       ctx.tx
@@ -704,6 +738,23 @@ describe('paying from the phone', () => {
   })
 })
 
+describe('what bookings ahead are worth', () => {
+  it('starts from what a guest at a table has spent, and says nothing without that', async () => {
+    const spend = () => company.owner.call(orderingApi.spendPerGuest)
+    expect(await spend()).toEqual({ fils: null })
+    const order = await company.owner.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    })
+    await company.owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [pizza()], send: true },
+    })
+    await payAll('T1')
+    // One pizza of 45.00 between two.
+    expect(await spend()).toEqual({ fils: 2_250 })
+  })
+})
+
 describe('a known guest', () => {
   const prove = async (who: Awaited<ReturnType<typeof phone>>, number = '050 123 4567') => {
     const { testCode = '' } = await who.call(api.phoneCode, { body: { phone: number, language: 'en' } })
@@ -738,6 +789,24 @@ describe('a known guest', () => {
     expect(line).toMatchObject({ allergyConflicts: ['milk'] })
     // What they avoid is taken out for them.
     expect(line?.options.map((o) => o.name)).toContain('No onion')
+  })
+
+  it('sees their points once the phone is proven, where the venue gives any', async () => {
+    const { id } = await company.owner.call(guestsApi.create, {
+      body: { name: 'Layla Hassan', phones: ['0501234567'], language: 'en', tags: [], avoids: [] },
+    })
+    const guest = await phone()
+    await prove(guest)
+    expect((await state(guest)).known?.card).toBeNull()
+    await company.owner.call(guestsApi.saveReward, {
+      params: { id: crypto.randomUUID() },
+      body: { name: 'Dessert', paysWith: 'points', cost: 100, gives: 'amount', amountFils: 2_000 },
+    })
+    await company.owner.call(guestsApi.adjustLoyalty, {
+      params: { id },
+      body: { amount: 40, reason: 'Opening' },
+    })
+    expect((await state(guest)).known?.card).toMatchObject({ points: 40 })
   })
 
   it('cannot be guessed, and nobody can be flooded with messages', async () => {
@@ -861,6 +930,7 @@ describe('the online shop', () => {
         nameAr: 'المارينا',
         feeFils: 1_000,
         minOrderFils: 5_000,
+        extraMinutes: 0,
         radiusKm: null,
         outline: null,
       },
@@ -897,6 +967,8 @@ describe('the online shop', () => {
   }
 
   describe('when it must be paid first', () => {
+    // The day's jobs of every restaurant made so far in this file: work of its own, not of the first test that waits.
+    beforeAll(() => t.app.worker.runDueSchedules())
     beforeEach(async () => {
       await useTestGateway(company)
       await save({ payFirstPickup: true })
@@ -1142,6 +1214,19 @@ describe('the online shop', () => {
     })
     await company.owner.call(api.slowShop, { body: { busy: false } })
     await send(await visitor(), [latte()], { fulfilment: other('0503333304') })
+  })
+
+  it('takes longer to an area that is further away', async () => {
+    const zones = [{ ...(shop.zones[0] as ShopSettings['zones'][number]), minOrderFils: 0, extraMinutes: 60 }]
+    await save({ zones })
+    // 45 minutes ahead: fine to collect, too soon to bring that far.
+    const at = '2027-01-01T08:45:00Z'
+    await expect(send(await visitor(), [latte()], { fulfilment: { ...delivery, at } })).rejects.toMatchObject(
+      {
+        code: 'too_soon',
+      },
+    )
+    await send(await visitor(), [latte()], { fulfilment: { ...pickup, phone: '0503333321', at } })
   })
 
   it('reaches only those inside a circle or a drawn area, by the position their phone gives', async () => {

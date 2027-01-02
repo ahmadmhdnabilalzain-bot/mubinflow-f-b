@@ -187,6 +187,19 @@ export async function setItemPicture(
   return true
 }
 
+/** Takes the picture off an item, while it still shows that one. */
+export async function clearItemPicture(ctx: Ctx, id: string, showing: string): Promise<void> {
+  await lockMenus(ctx)
+  const done = await ctx.tx
+    .updateTable('catalog.item')
+    .set({ imageFileId: null })
+    .where('id', '=', id)
+    .where('imageFileId', '=', showing)
+    .returning('id')
+    .executeTakeFirst()
+  if (done) await menuChanged(ctx, id)
+}
+
 /** Keeps the record of where a picture came from. The file itself was uploaded through the file service. */
 async function savePicture(ctx: Ctx, picture: NonNullable<ItemValues['picture']>): Promise<void> {
   const file = await ctx.tx

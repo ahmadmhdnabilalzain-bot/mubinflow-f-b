@@ -234,9 +234,40 @@ describe('a venue server that misbehaves', () => {
     await push('people.bank', [bank])
     await push('payments.gateway_event', [news])
     await push('payments.gateway', [gateway])
+    const account = { ...common, id: crypto.randomUUID(), name: 'Made up', limit_fils: 100_000_000 }
+    await push('ledger.house_account', [account])
+    // Nor where the company's news is sent.
+    const webhook = {
+      ...common,
+      id: crypto.randomUUID(),
+      url: 'https://example.com/mine',
+      events: ['order.sent'],
+      secret_sealed: 'x',
+      active: true,
+    }
+    await push('integrations.webhook', [webhook])
+    // Nor the email account, which carries the links that set a new password.
+    const mail = {
+      ...common,
+      id: crypto.randomUUID(),
+      provider: 'http',
+      url: 'https://example.com/mine',
+      from_address: 'a@example.com',
+      from_name: 'x',
+      sealed_token: 'x',
+    }
+    await push('platform.mail_account', [mail])
+    expect(await stored(company, 'platform.mail_account', mail.id)).toBeUndefined()
+    expect(await stored(company, 'integrations.webhook', webhook.id)).toBeUndefined()
+    expect(await stored(company, 'ledger.house_account', account.id)).toBeUndefined()
     expect(await stored(company, 'payments.gateway_event', news.id)).toBeUndefined()
     const seen = await company.owner.call(syncApi.listConflicts)
-    for (const table of ['people.bank', 'payments.gateway_event', 'payments.gateway']) {
+    for (const table of [
+      'people.bank',
+      'payments.gateway_event',
+      'payments.gateway',
+      'ledger.house_account',
+    ]) {
       expect(seen.map((c) => [c.tableName, c.reason])).toContainEqual([table, 'not_allowed'])
     }
   })

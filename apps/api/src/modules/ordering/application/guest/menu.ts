@@ -1,7 +1,8 @@
 import type { Channel, GuestItem, GuestMenu, GuestPlace, SellableItem } from '@mubinflow/contracts'
 import type { Ctx } from '../../../../platform/context.ts'
-import { sellableMenu } from '../../../catalog/index.ts'
+import { approvedTranslations, sellableMenu } from '../../../catalog/index.ts'
 import { mayServe } from '../../../compliance/index.ts'
+import { offGuestMenus } from '../../infrastructure/guest-exclusions.ts'
 import { visitData } from './visit.ts'
 
 export const CHANNEL_OF = { table: 'table_qr', shop: 'web', kiosk: 'kiosk' } as const satisfies Record<
@@ -25,7 +26,9 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
   // An open-price item is a charge staff put on a bill, such as entry or a minimum spend: it is never offered.
   const notForGuests = (i: SellableItem) =>
     i.soldBy === 'open' || (place === 'shop' && (isAlcohol(i) || i.type === 'shisha'))
-  const hidden = new Set(menu.items.filter(notForGuests).map((i) => i.id))
+  // A sunbed or a day pass is sold by booking a place: ordered here it would be charged and no place kept.
+  const booked = await offGuestMenus(ctx)
+  const hidden = new Set(menu.items.filter((i) => booked.has(i.id) || notForGuests(i)).map((i) => i.id))
   const items = menu.items
     .filter((i) => !hidden.has(i.id))
     .map((i): GuestItem => {
@@ -42,7 +45,9 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
         noVat: i.vatCategory !== 'S',
         imageFileId: i.imageFileId,
         pictureCredit: i.pictureCredit,
+        ...(i.pictureMade ? { pictureMade: true } : {}),
         allergens: i.allergens,
+        substituteAllergens: i.substituteAllergens,
         diets: i.diets,
         containsAlcohol: i.containsAlcohol,
         containsPork: i.containsPork,
@@ -68,12 +73,18 @@ export async function menuFor(ctx: Ctx, place: GuestPlace): Promise<GuestMenu> {
       }
     })
   const shown = new Set(items.map((i) => i.id))
+  const sections = menu.menus
+    .flatMap((m) => m.sections)
+    .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => shown.has(id)) }))
+    .filter((s) => s.itemIds.length > 0)
+  const translations = await approvedTranslations(ctx, [
+    ...sections.map((s) => s.id),
+    ...items.flatMap((i) => [i.id, ...i.groups.flatMap((g) => [g.id, ...g.options.map((o) => o.id)])]),
+  ])
   return {
-    sections: menu.menus
-      .flatMap((m) => m.sections)
-      .map((s) => ({ ...s, itemIds: s.itemIds.filter((id) => shown.has(id)) }))
-      .filter((s) => s.itemIds.length > 0),
+    sections,
     items,
+    ...(Object.keys(translations).length > 0 ? { translations } : {}),
   }
 }
 

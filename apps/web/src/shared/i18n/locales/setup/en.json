@@ -47,7 +47,7 @@
   "business.trn_wrong": "15 digits, starting with 1 and ending with 3.",
   "business.phone": "Phone",
   "business.address": "Address",
-  "charges.vat": "VAT, already inside your prices",
+  "charges.vat": "VAT",
   "charges.not_registered": "Not registered",
   "charges.service": "Service charge",
   "charges.municipality": "Government fee",
@@ -60,7 +60,7 @@
   "tables.plan": "Arrange the room",
   "tables.cards": "Print table QR cards",
   "kitchen.one": "One screen for everything",
-  "kitchen.split": "Kitchen and bar separately",
+  "kitchen.split": "Food and drinks apart",
   "kitchen.change": "Set up stations",
   "menu.sample": "Sample menu for your kind of venue, {count} dishes",
   "menu.dish": "Dish",
@@ -239,7 +239,7 @@
   "home.card": "Not open yet? The setup guide walks you through it.",
   "home.open": "Open the guide",
   "step.hours": "Opening hours",
-  "why.hours": "Used for table booking and online orders.",
+  "why.hours": "For online orders and, if you take them, table bookings.",
   "hours.from": "Open from",
   "hours.to": "Until",
   "step.extras": "For your kind of venue",
@@ -287,5 +287,10 @@
   "import.live_menu": "This menu is live. Each new dish needs an Arabic name, and your word that its allergens are right.",
   "import.checked": "I have checked the allergens, pork and alcohol of the new dishes",
   "problem.name_taken": "somebody here already has this name",
-  "problem.pin_taken": "choose another PIN"
+  "problem.pin_taken": "choose another PIN",
+  "tills.equipment": "What to buy, and power and internet failures",
+  "charges.inside": "{rate} inside your prices",
+  "menu.no_alcohol": "No drinks with alcohol are included: this branch is not marked as licensed for alcohol.",
+  "menu.no_shisha": "No shisha is included: this branch is not marked as permitted for shisha.",
+  "menu.licence_where": "Change it under Company and branches"
 }

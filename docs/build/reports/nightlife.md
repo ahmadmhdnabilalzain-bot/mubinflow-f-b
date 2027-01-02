@@ -2,7 +2,16 @@
 
 ## 1. Branch and last commit
 
-`claude/nightlife`. Code and proof are at `1ab0ca8`, which includes `claude/stage-3` up to `17978dd`. The commit after it changes only this report.
+`claude/nightlife`. Code and proof are at `90f6b45e`, which is `claude/stage-5` with this branch merged into it. The commit after it changes only documents.
+
+## Fourth round (lead's list on stage-5)
+
+1. **Third audit:** the token now also spends the money limit of the manager who made it, like a comp. The wristband and Excel faults were already fixed (previous round); the Excel rows now have a unit test, written after the fix, so it never failed first. Everything else below had a failing test first, except the guest screens, which have browser journeys written with them.
+2. **Double booking:** a supplier credit note on a deposit line is taken only for containers that never came. For recorded ones it is refused.
+3. **7.12 Guests:** 12 done, 2 partly.
+   - Done now: "Guest" on the order screen and one tap, or the guest's own printed card and a barcode reader (7.12.2); cashback (7.12.7); campaigns by email (7.12.9); a do-not-serve list (7.12.11).
+   - 7.12.12: answering a bad review can give credit for next time. Still partly: reviews on outside sites need those accounts.
+   - 7.12.13: still partly, no subscriptions. Renewing by itself needs a payment company that can charge a saved card, and passes are guest-money's files. Guest-money answered after the run: subscriptions, campaign email and cashback were not theirs. The lead has since given subscriptions to this package; they are the next round.
 
 ## 2. What a user can now do
 
@@ -23,26 +32,53 @@ Asked for after the first report, all done:
 7. **ID at the door** can be required (off by default).
 8. **`docs/CHECKLIST.md`:** 7.13 rows and counts updated (15 done, 3 partly).
 
-## 3. Proof (on `1ab0ca8`)
+## 3. Proof (on `90f6b45e`)
 
 ```
-pnpm lint        Checked 1169 files in 809ms. No fixes applied.
-pnpm typecheck   tsc -p packages/core && ... && tsc -p .          (no errors)
+pnpm lint        Checked 2177 files in 1315ms. No fixes applied.
+pnpm typecheck   exit 0
 pnpm db:types    no diff (git status clean)
-npx vitest run   Test Files  111 passed (111)   Tests  1022 passed (1022)
-pnpm build       ✓ built in 826ms
-pnpm e2e         97 passed (6.2m)
+npx vitest run   Test Files  330 passed (330)   Tests  2649 passed (2649)
+pnpm build       exit 0
+pnpm e2e         265 passed (15.4m)
+deploy/test.sh   All good (23 checks ok)
 ```
 
 ## 4. Not done
 
+- **Guests:** no subscriptions; no outside reviews; a guest is on an order, not on one seat; their card needs a barcode reader, not a camera. Campaign email was tried only with the practice sender.
+- **Returnables:** a supplier credit note entered on the bill screen against the deposit line would book the same money twice (use "Deposit paid back"). Containers are not scanned or numbered one by one. On a phone the table scrolls sideways to its buttons.
 - **Card hold with a real card:** no terminal or payment company is connected. Staff pre-authorise on their own terminal and type the code. A top-up keeps only the latest code.
 - **Bottle presentation** (sparklers, calling staff) is not built.
 - **Age prompt on the order screen** when alcohol is added: not built. The door and shisha prompts are.
+- **A charged top-up or used credit on a line already paid** is not adjusted.
 - **A debt collected after it was written off** has no screen; the accountant books it.
 - Tickets are sold by staff only; nothing prints tickets or tokens.
 
 ## 5. Changes outside the module
+
+Fourth round:
+
+- `guests`: recovery offers, cashback (`CASHBACK_REWARD`, `redeem(..., upToFils)`, `loyalty.cashbackFils`), segment `blocked`, campaign email (`application/email-campaigns.ts`, export `deliverCampaignEmails`, started with the server; `dueMessages` now gives phone messages only unless asked for `app` or `email`). Migrations `1560` to `1562`.
+- `payments`: `PayView.loyalty.rewards[].amountFils`; a reward passes what is open on the bill.
+- `features/ordering`: `find-guest.tsx`, `order-action.ts`, the "Guest" button and guest cards on the order screen. `pages/print/guest-cards` prints one guest's card.
+- `purchasing/application/bills.ts`: a credit on a deposit line is checked against recorded containers. `docs/PLAN.md`: the VAT question on deposits.
+
+Third round:
+
+- `purchasing` (agreed with supply-rest): new `application/returnables.ts`, `domain/returnables.ts`, `returnables.test.ts`, page `pages/console/purchasing/returnables`; added lines in routes, index (daily schedule), contracts (six endpoints, event `purchasing.returnable_moved`, expense account `returnables`), notice kind `purchasing.returnables_due`, locales, `docs/modules/purchasing.md`.
+- `ledger`: accounts 1610, 1620, 6906; handler `ledger.returnable`; bill account `returnables`.
+- `demo/storeroom.ts`: two kinds of container. `e2e/returnables.spec.ts`. `docs/CHECKLIST.md` rows and counts.
+- Migrations `1380` (purchasing), `2257` (card holds). The stock and ledger numbers given were not needed.
+
+New in this round:
+
+- `ordering/index.ts`: `onOrderChanged(name, (ctx, orderId) => Promise<void>)` (new, called inside `touched`, never recursing for the same order) and exports `setPrice`.
+- `payments/index.ts`: `referToDeposits(name, (ctx, orderId) => Promise<string[]>)` (new) and exports `openDeposits`.
+- `pages/pos/shift/page.tsx` shows `features/nightlife/unpaid-covers.tsx`.
+- Migrations `2254` (credit log allows giving back), `2255` (deposit on a booking), `2256` (two indexes).
+
+Earlier rounds:
 
 - `ordering/index.ts` also exports `openOrder`, `addLines`, `setTables`, `cancelOrder`, `removeLine` and `repeatAndSend(ctx, orderId)`. `settleShort`, added in the first round, is removed again.
 - `payments/index.ts` also exports `startCard`, `cardResult`, `takeDeposit`, `takePayment`, `refundDeposit`, and two new ones: `chargeToAccount(ctx, checkId, { paymentId, amountFils, detail })`, `receiveOnAccount(ctx, { paymentId, method, amountFils, referenceId, detail })`.
@@ -55,6 +91,9 @@ pnpm e2e         97 passed (6.2m)
 
 ## 6. For the lead
 
+- **VAT on container deposits** is not decided by the system: it books what the supplier's bill says. A tax agent should say whether a refundable deposit carries VAT.
+- **A comp at a table under its minimum** does not lower what the table pays: the top-up covers it. Say if a comp should count towards the minimum instead.
+- A top-up that has shrunk to nothing stays on the bill as a line of AED 0.00, so it can grow back.
 - **VAT rule not verified:** the FTA and legislation sites were blocked here. The bad-debt relief conditions come from search summaries and are marked `reported`. A tax agent should confirm them.
 - **VAT on a kept shisha deposit** is charged. That is the cautious reading, not a researched rule.
 - **Returning a shisha deposit** needs the refund permission or a manager's PIN, as other deposit refunds do. A venue may find that slow for every pipe.

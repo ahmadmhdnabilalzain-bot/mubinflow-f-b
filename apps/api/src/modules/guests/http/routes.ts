@@ -40,6 +40,7 @@ import { confirmJoin, guestFeedback, join, joinInfo, joinLinks, unsubscribe } fr
 import { getProfile, listGuests, lookupGuests } from '../application/queries.ts'
 import { listSlipping, recordSlipAction, regularsToday } from '../application/rhythm.ts'
 import { countAudience, listSegments, narrowTo, saveSegment } from '../application/segments.ts'
+import * as subscriptions from '../application/subscriptions.ts'
 import { exportGuests, importGuests } from '../application/transfer.ts'
 import { balance, issue, listValue } from '../application/value.ts'
 
@@ -131,8 +132,9 @@ export function guestsRoutes(implement: Implement): void {
     await addFeedback(ctx, { ...body, source: 'staff' })
     return ok
   })
-  implement(guestsApi.handleFeedback, async (ctx, { params, body }) => {
-    await handleFeedback(ctx, params.id, body.note)
+  // Credit is money: not while somebody practises.
+  lookOnlyWhilePractising(implement)(guestsApi.handleFeedback, async (ctx, { params, body }) => {
+    await handleFeedback(ctx, params.id, body.note, body.offerFils)
     return ok
   })
 
@@ -173,5 +175,21 @@ export function guestsRoutes(implement: Implement): void {
   implement.public(guestsApi.confirmJoin, (ctx, { params, body }) => confirmJoin(ctx, params.code, body))
   implement.public(guestsApi.join, (ctx, { params, body }) => join(ctx, params.code, body))
   implement.public(guestsApi.guestFeedback, (ctx, { params, body }) => guestFeedback(ctx, params.code, body))
+  implement(guestsApi.mealPlans, (ctx) => subscriptions.listMealPlans(ctx))
+  implement(guestsApi.saveMealPlan, async (ctx, { params, body }) => {
+    await subscriptions.saveMealPlan(ctx, params.id, body)
+    return ok
+  })
+  implement(guestsApi.subscriptions, (ctx) => subscriptions.listSubscriptions(ctx))
+  lookOnlyWhilePractising(implement)(guestsApi.setSubscription, async (ctx, { params, body }) => {
+    await subscriptions.changeSubscription(ctx, params.id, body.action)
+    return ok
+  })
+  implement.public(guestsApi.mySubscription, (ctx, { params }) =>
+    subscriptions.mySubscription(ctx, params.token),
+  )
+  implement.public(guestsApi.changeSubscription, (ctx, { params, body }) =>
+    subscriptions.changeMySubscription(ctx, params.token, body.action),
+  )
   implement.public(guestsApi.unsubscribe, (ctx, { params }) => unsubscribe(ctx, params.token))
 }

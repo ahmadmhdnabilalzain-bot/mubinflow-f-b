@@ -1,6 +1,6 @@
 import { beachPublicApi, type OnlineBeach } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import { GuestShell } from '@/features/reservations/guest-shell'
 import { CountField } from '@/features/segments/common.tsx'
@@ -24,6 +24,8 @@ export default function BeachBookPage() {
 function Status({ branchId, id }: { branchId: string; id: string }) {
   const t = useT('segments')
   const format = useFormat()
+  const { lang } = useI18n()
+  const pickName = (en: string, ar: string | null) => (lang === 'ar' ? (ar ?? en) : en)
   const status = useApi(beachPublicApi.status, { params: { branchId, id }, every: 3_000 })
   if (status.error) return <EmptyState title={t('online.no_page')} />
   if (!status.data) return <Loading />
@@ -32,7 +34,9 @@ function Status({ branchId, id }: { branchId: string; id: string }) {
     <div className="grid gap-3 text-center" role="status">
       <h1 className="text-2xl font-semibold">{t(`online.state.${s.status}`)}</h1>
       <p className="text-lg">
-        {s.name} · {s.spot ?? t('online.pass')} · {format.date(s.day)} · {t('people', { count: s.persons })}
+        {s.name} ·{' '}
+        {s.spot ?? (s.passName ? <bdi>{pickName(s.passName, s.passNameAr)}</bdi> : t('online.pass'))} ·{' '}
+        {format.date(s.day)} · {t('people', { count: s.persons })}
       </p>
       {s.status !== 'cancelled' && <p className="text-ink-soft">{t(`online.hint.${s.status}`)}</p>}
     </div>
@@ -67,7 +71,7 @@ function Book({ branchId }: { branchId: string }) {
       <p className="mb-5 text-ink-soft">
         <bdi>{pick(v.branchName, v.branchNameAr)}</bdi> · {t('online.title')}
       </p>
-      <Choose branchId={branchId} page={v} onDay={setDay} />
+      <Choose branchId={branchId} page={v} stale={page.isPlaceholderData} day={day || v.day} onDay={setDay} />
     </BrandArea>
   )
 }
@@ -75,10 +79,15 @@ function Book({ branchId }: { branchId: string }) {
 function Choose({
   branchId,
   page,
+  stale,
+  day,
   onDay,
 }: {
   branchId: string
   page: OnlineBeach
+  /** The places shown are still those of the day before. */
+  stale: boolean
+  day: string
   onDay: (day: string) => void
 }) {
   const t = useT('segments')
@@ -99,9 +108,17 @@ function Choose({
     setChoice(next)
     setProblem('')
   }
+  // A place chosen for one day is not carried to a day that does not offer it.
+  useEffect(() => {
+    if (stale || !choice) return
+    const there =
+      page.spots.some((s) => s.id === choice.spotId) ||
+      page.passes.some((p) => p.menuItemId === choice.menuItemId)
+    if (!there) setChoice(null)
+  }, [page, stale, choice])
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!choice) return
+    if (!choice || stale) return
     book.mutate(
       {
         params: { branchId },
@@ -144,14 +161,14 @@ function Choose({
         type="date"
         min={page.firstDate}
         max={page.lastDate}
-        value={page.day}
+        value={day}
         onChange={(e) => {
           setChoice(null)
           onDay(e.target.value)
         }}
       />
       {page.spots.length === 0 && page.passes.length === 0 && <p role="status">{t('online.full')}</p>}
-      <ul className="grid grid-cols-2 gap-2">
+      <ul className="grid grid-cols-2 gap-2" inert={stale} aria-busy={stale}>
         {page.spots.map((s) =>
           option(s.id, `${s.name} · ${t(`beach.kind.${s.kind}`)}`, s.priceFils, choice?.spotId === s.id, () =>
             choose({ spotId: s.id, menuItemId: null }),
@@ -191,7 +208,7 @@ function Choose({
             type="submit"
             size="lg"
             busy={book.isPending}
-            disabled={!who.trim() || phone.trim().length < 6 || !persons}
+            disabled={stale || !who.trim() || phone.trim().length < 6 || !persons}
           >
             {t('online.pay')}
           </Button>

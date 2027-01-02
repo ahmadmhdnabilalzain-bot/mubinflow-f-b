@@ -25,6 +25,7 @@ import { operatorEnrol, operatorLogin } from '../application/sign-in.ts'
 import * as staff from '../application/staff.ts'
 import * as subscriptions from '../application/subscriptions.ts'
 import * as support from '../application/support.ts'
+import * as wholesale from '../application/wholesale.ts'
 import { forStaff, onlyInCloud } from './staff-route.ts'
 
 export function operatorRoutes(implement: Implement): void {
@@ -46,6 +47,14 @@ export function operatorRoutes(implement: Implement): void {
   console(operatorStaffApi.createStaff, (ctx, { body }) => staff.createStaff(ctx, body))
   console(operatorStaffApi.updateStaff, (ctx, { params, body }) => staff.updateStaff(ctx, params.id, body))
 
+  console(resellerApi.resellerStatement, (ctx, { params }) => wholesale.statement(ctx, params.id))
+  console(resellerApi.setResellerShare, (ctx, { params, body }) =>
+    wholesale.setShare(ctx, params.id, body.sharePercent),
+  )
+  console(resellerApi.billReseller, (ctx, { params }) => wholesale.billReseller(ctx, params.id))
+  console(resellerApi.recordResellerPayment, (ctx, { params, body }) =>
+    wholesale.recordResellerPayment(ctx, params.id, body),
+  )
   console(resellerApi.listResellers, (ctx) => resellers.listResellers(ctx))
   console(resellerApi.createReseller, (ctx, { body }) => resellers.createReseller(ctx, body))
   console(resellerApi.endReseller, (ctx, { params }) => resellers.endReseller(ctx, params.id))
@@ -115,6 +124,7 @@ export function operatorRoutes(implement: Implement): void {
 
   implement(leavingApi.closure, (ctx) => leaving.closure(ctx))
   implement(leavingApi.leave, (ctx, { body }) => leaving.leave(ctx, body))
+  implement(leavingApi.holdRecords, (ctx, { body }) => leaving.holdRecords(ctx, body.reason))
   implement(leavingApi.stay, (ctx) => leaving.stay(ctx))
   implement.public(statusApi.status, ({ services, now }) => notices.status(services, now))
   console(customersApi.operatorNotices, (ctx) => notices.listNotices(ctx))

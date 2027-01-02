@@ -5,7 +5,7 @@ import { PrepArea } from '../shared/food.ts'
 
 /** Public contract of the devices module: printers, drawer, card terminal, scale, customer screen and the bridge. */
 
-export const PeripheralKind = z.enum(['printer', 'terminal', 'scale'])
+export const PeripheralKind = z.enum(['printer', 'terminal', 'scale', 'pager'])
 export type PeripheralKind = z.infer<typeof PeripheralKind>
 
 /**
@@ -23,6 +23,17 @@ export const PrintUse = z.enum(['kitchen', 'receipt', 'report', 'label'])
 export type PrintUse = z.infer<typeof PrintUse>
 
 /** An empty list means "all". A dish or document goes to every route that matches, so one item can print twice. */
+export const BuzzerNumber = z.int().min(1).max(999)
+
+export const ReplaceableDevice = z.object({
+  id: Id,
+  name: z.string(),
+  kind: z.string(),
+  /** Names of the printers and other hardware set up for this device in particular. */
+  hardware: z.array(z.string()),
+})
+export type ReplaceableDevice = z.infer<typeof ReplaceableDevice>
+
 export const PrintRoute = z.object({
   use: PrintUse,
   stationIds: z.array(Id).default([]),
@@ -103,6 +114,7 @@ export const JobKind = z.enum([
   'terminal_cancel',
   'terminal_inquiry',
   'weigh',
+  'page',
 ])
 export type JobKind = z.infer<typeof JobKind>
 
@@ -171,8 +183,22 @@ export const LabelInput = z.object({
 export type LabelInput = z.infer<typeof LabelInput>
 
 /** What a scanned barcode means. grams: read from a scale label. */
-export const Scanned = z.object({ menuItemId: Id, grams: z.int().nullable() })
+export const Scanned = z.object({
+  menuItemId: Id,
+  grams: z.int().nullable(),
+  /** Read from a scale label that carries the price rather than the weight. */
+  priceFils: Fils.nullable(),
+})
 export type Scanned = z.infer<typeof Scanned>
+
+/**
+ * How the labels of the venue's scale are read. Scales differ, so nothing is guessed: a label carries the weight
+ * unless its first two digits are listed here. 21 is the weight label MubinFlow prints itself.
+ */
+export const ScaleLabels = z.object({
+  pricePrefixes: z.array(z.string().regex(/^2[02-9]$/, 'prefix')).max(9),
+})
+export type ScaleLabels = z.infer<typeof ScaleLabels>
 
 export const DisplayLine = z.object({
   name: z.string().max(200),
@@ -223,6 +249,8 @@ export const BridgeJob = z.object({
   /** Card terminal jobs. */
   attemptId: Id.nullable(),
   amountFils: z.int().nullable(),
+  /** Which guest buzzer to ring. */
+  buzzer: z.int().nullable(),
 })
 export type BridgeJob = z.infer<typeof BridgeJob>
 
@@ -410,6 +438,23 @@ export const devicesApi = {
     body: z.object({ tillId: Id.nullish() }),
     response: PrintResult,
   }),
+  scaleLabels: endpoint({
+    method: 'GET',
+    path: '/devices/scale-labels',
+    summary: 'Which scale labels carry a price',
+    access: 'devices.manage',
+    scope: 'branch',
+    response: ScaleLabels,
+  }),
+  saveScaleLabels: endpoint({
+    method: 'PUT',
+    path: '/devices/scale-labels',
+    summary: 'Say which scale labels carry a price',
+    access: 'devices.manage',
+    scope: 'branch',
+    body: ScaleLabels,
+    response: ScaleLabels,
+  }),
   scanned: endpoint({
     method: 'GET',
     path: '/devices/barcodes/:code',
@@ -448,6 +493,50 @@ export const devicesApi = {
     response: z.array(z.object({ id: Id, name: z.string() })),
   }),
 
+  replaceable: endpoint({
+    method: 'GET',
+    path: '/devices/replaceable',
+    summary: 'Tills and tablets this one can take the place of, and the hardware each has',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    response: z.array(ReplaceableDevice),
+  }),
+  takeOverHardware: endpoint({
+    method: 'POST',
+    path: '/devices/take-over',
+    summary: 'Move the printers, drawer, card terminal and scale of a till that broke to this one',
+    access: 'payments.take',
+    scope: 'branch',
+    body: z.object({ deviceId: Id }),
+    response: z.object({ moved: z.array(z.string()) }),
+  }),
+  buzzers: endpoint({
+    method: 'GET',
+    path: '/devices/buzzers',
+    summary: 'Whether guest buzzers can be rung from this branch',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    response: z.object({ available: z.boolean() }),
+  }),
+  giveBuzzer: endpoint({
+    method: 'PUT',
+    path: '/devices/orders/:id/buzzer',
+    summary: 'Hand a guest buzzer out with an order. It rings when food or drinks are ready',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ number: BuzzerNumber }),
+    response: Ok,
+  }),
+  ringBuzzer: endpoint({
+    method: 'POST',
+    path: '/devices/buzzers/ring',
+    summary: 'Ring a guest buzzer again',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    body: z.object({ number: BuzzerNumber }),
+    response: Ok,
+  }),
   bridgeHello: endpoint({
     method: 'POST',
     path: '/devices/bridge/hello',

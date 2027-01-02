@@ -1,6 +1,7 @@
 import {
   type Allergen,
   catalogApi,
+  devicesApi,
   type GuestCard,
   guestsApi,
   orderingApi,
@@ -8,7 +9,7 @@ import {
   type SellableMenu,
 } from '@mubinflow/contracts'
 import { Minus, Plus, TriangleAlert, UserRound, X } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useHasFeature } from '@/entities/account'
 import { useFoodWords } from '@/entities/order'
@@ -29,12 +30,25 @@ import { ageAsked, useIdQuestion } from '@/features/ordering/id-question.tsx'
 import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
 import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { useRefusalText } from '@/features/ordering/refusal.ts'
+import { suggestionsFor } from '@/features/ordering/suggest.ts'
+import { Suggestions } from '@/features/ordering/suggestions.tsx'
+import { useNoteUnsent } from '@/features/ordering/unsent.tsx'
+import { WordsDialog } from '@/features/ordering/words-dialog.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
-import { call, useApi } from '@/shared/api'
+import { call, useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog, ErrorState, IconButton, Loading, TextField, useToast } from '@/shared/ui'
+import {
+  Button,
+  Dialog,
+  ErrorState,
+  IconButton,
+  Loading,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 /** Tap, pay, next: the coffee bar. The order is made when the cashier asks for the money. */
 export default function CounterPage() {
@@ -67,9 +81,14 @@ function Counter({ menu }: { menu: SellableMenu }) {
   const navigate = useNavigate()
   const basket = useBasket('counter')
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
+  // So that a spare till can carry the sale on.
+  const nothingHeld = useNoteUnsent(null, [], basket.lines, items)
   const [guest, setGuest] = useState<GuestCard | null>(null)
   const [finding, setFinding] = useState(false)
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [saying, setSaying] = useState(false)
+  // Dishes understood from words, waiting to go into the sale one by one.
+  const [heard, setHeard] = useState<BasketLine[]>([])
   const [warning, setWarning] = useState<{ found: Allergen[]; confirm: () => void } | null>(null)
   const [busy, setBusy] = useState(false)
   // Kept when sending fails, also over a reload, so that trying again finds the order the items are already on.
@@ -81,7 +100,13 @@ function Counter({ menu }: { menu: SellableMenu }) {
   }
   const id = useIdQuestion(null)
   const question = useAllergyQuestion()
-  const [cupName, setCupName] = useState('')
+  // Kept like the basket, so that a look at another screen does not lose it.
+  const [cupName, setCupName] = useStored('mf.counter.cup')
+  const pagers = useApi(devicesApi.buzzers)
+  const [buzzer, setBuzzer] = useState('')
+  const handOut = async (id: string) => {
+    if (buzzer) await call(devicesApi.giveBuzzer, { params: { id }, body: { number: Number(buzzer) } })
+  }
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
   const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
@@ -99,6 +124,22 @@ function Counter({ menu }: { menu: SellableMenu }) {
     if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
     else addChecked(fresh)
   }
+  // One at a time, so that a dish still to be chosen, or an allergy warning, is not run over by the next.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: it moves on only when the queue or what blocks it changes
+  useEffect(() => {
+    const [next, ...rest] = heard
+    if (!next || sheet || warning) return
+    setHeard(rest)
+    const item = items.get(next.menuItemId)
+    if (!item) return
+    if (needsChoice(item, next.options)) setSheet({ ...next, isNew: true })
+    else addChecked(next)
+  }, [heard, sheet, warning])
+  // After the last dish tapped.
+  const latest = basket.lines.at(-1)
+  const offers = latest
+    ? suggestionsFor(latest.menuItemId, items, { allergies, taken: basket.lines.map((l) => l.menuItemId) })
+    : []
   const step = (line: BasketLine, by: number) => {
     if (line.qty + by <= 0) basket.remove(line.key)
     else basket.replace(line.key, { ...line, qty: line.qty + by })
@@ -114,15 +155,18 @@ function Counter({ menu }: { menu: SellableMenu }) {
       // Before it is sent, so that the cup labels are made with it.
       if (cupName.trim())
         await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
+      await handOut(path.params.id)
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines: basket.lines.map(toRequest), send: false },
       })
       const done = () => {
         basket.clear()
+        nothingHeld()
         remember(null)
         setGuest(null)
         setCupName('')
+        setBuzzer('')
         toast('done', t('counter.held', { number: order.number }))
       }
       // A held sale may be paid without being sent again, so the ID is asked for now.
@@ -153,13 +197,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
       // Before it is sent, so that the cup labels are made with it.
       if (cupName.trim())
         await call(orderingApi.updateOrder, { ...path, body: { customerName: cupName.trim() } })
+      await handOut(path.params.id)
       const order = await call(orderingApi.addLines, {
         ...path,
         body: { lines, send: true, confirmAllergy: Boolean(hits?.some((h) => h.lineId)) },
       })
       basket.clear()
+      nothingHeld()
       remember(null)
       setCupName('')
+      setBuzzer('')
       const check = order.checks.find((c) => c.status === 'open')
       if (check) navigate(`/pos/pay/${check.id}`)
     } catch (error) {
@@ -181,6 +228,11 @@ function Counter({ menu }: { menu: SellableMenu }) {
           className="flex max-h-[50dvh] min-h-0 flex-col border-t border-line bg-surface lg:max-h-none lg:border-s lg:border-t-0"
         >
           <GuestBar guest={guest} onFind={() => setFinding(true)} onRemove={() => setGuest(null)} />
+          <div className="border-b border-line p-2">
+            <Button size="lg" variant="secondary" className="w-full" onClick={() => setSaying(true)}>
+              {ordering('words.title')}
+            </Button>
+          </div>
           <ul className="min-h-0 flex-1 overflow-y-auto px-2">
             {basket.lines.length === 0 && (
               <li className="p-4 text-center text-ink-soft">{t('counter.empty')}</li>
@@ -212,6 +264,7 @@ function Counter({ menu }: { menu: SellableMenu }) {
               )
             })}
           </ul>
+          <Suggestions dishes={offers} onPick={pick} />
           <div className="grid gap-2 border-t border-line p-2">
             {refusal?.lines === basket.lines && (
               <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
@@ -223,6 +276,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
               <span className="num">{format.money(total)}</span>
             </p>
             <CupName value={cupName} onChange={setCupName} />
+            {pagers.data?.available && (
+              <TextField
+                label={t('counter.buzzer')}
+                inputMode="numeric"
+                dir="ltr"
+                maxLength={3}
+                value={buzzer}
+                onChange={(e) => setBuzzer(e.target.value.replace(/\D/g, ''))}
+              />
+            )}
             <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
               {t('counter.pay')}
             </Button>
@@ -240,6 +303,16 @@ function Counter({ menu }: { menu: SellableMenu }) {
         </section>
       </div>
 
+      {saying && (
+        <WordsDialog
+          items={items}
+          onClose={() => setSaying(false)}
+          onAdd={(lines) => {
+            setHeard(lines)
+            setSaying(false)
+          }}
+        />
+      )}
       {sheet && items.get(sheet.menuItemId) && (
         <ItemSheet
           item={items.get(sheet.menuItemId) as SellableItem}
@@ -312,6 +385,7 @@ function GuestBar({
   onFind: () => void
   onRemove: () => void
 }) {
+  const localName = useLocalName()
   const t = useT('payments')
   const words = useFoodWords()
   const { can } = useSession()
@@ -346,7 +420,70 @@ function GuestBar({
           {words.allergens(guest.allergies.map((a) => a.allergen))}
         </p>
       )}
+      {guest.stamps.map((card) => (
+        <p
+          key={card.name}
+          className={
+            card.have >= card.need ? 'rounded-control bg-brand-soft p-2 font-semibold' : 'text-sm num'
+          }
+        >
+          {card.have >= card.need
+            ? t('counter.stamps_ready', { name: localName(card) })
+            : t('counter.stamps', { name: localName(card), have: card.have, need: card.need })}
+        </p>
+      ))}
       {guest.note && <p className="text-sm">{guest.note}</p>}
+    </div>
+  )
+}
+
+/** A word kept on this device until it is cleared. */
+function useStored(key: string): [string, (value: string) => void] {
+  const [value, setValue] = useState(() => localStorage.getItem(key) ?? '')
+  const store = (next: string) => {
+    if (next) localStorage.setItem(key, next)
+    else localStorage.removeItem(key)
+    setValue(next)
+  }
+  return [value, store]
+}
+
+/** A first-time guest, added without leaving the sale. */
+function NewGuest({ typed, onPick }: { typed: string; onPick: (guest: GuestCard) => void }) {
+  const t = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('guests')
+  // Digits typed into the search are the phone number, words the name.
+  const isPhone = /^[+\d][\d\s-]{6,}$/.test(typed)
+  const [name, setName] = useState(isPhone ? '' : typed)
+  const [phone, setPhone] = useState(isPhone ? typed : '')
+  const create = useAction(guestsApi.create, { refreshes: [guestsApi.lookup] })
+  const add = () =>
+    create.mutate(
+      { body: { name: name.trim(), phones: phone.trim() ? [phone.trim()] : [] } },
+      {
+        onSuccess: async () => {
+          const found = await call(guestsApi.lookup, { query: { q: phone.trim() || name.trim() } })
+          const guest = found.find((g) => g.name === name.trim())
+          if (guest) onPick(guest)
+        },
+        onError: (e) => toast('error', errorText(e)),
+      },
+    )
+  return (
+    <div className="grid gap-3 border-t border-line pt-3">
+      <h3 className="font-semibold">{t('counter.guest_new')}</h3>
+      <TextField label={t('counter.guest_name')} value={name} onChange={(e) => setName(e.target.value)} />
+      <TextField
+        label={t('counter.guest_phone')}
+        type="tel"
+        dir="ltr"
+        value={phone}
+        onChange={(e) => setPhone(e.target.value)}
+      />
+      <Button size="lg" busy={create.isPending} disabled={!name.trim()} onClick={add}>
+        {t('counter.guest_add')}
+      </Button>
     </div>
   )
 }
@@ -354,6 +491,7 @@ function GuestBar({
 /** By phone, name or regular number. One tap opens it, one picks the guest. */
 function FindGuest({ onClose, onPick }: { onClose: () => void; onPick: (guest: GuestCard) => void }) {
   const t = useT('payments')
+  const { can } = useSession()
   const [q, setQ] = useState('')
   const found = useApi(guestsApi.lookup, { query: { q: q.trim() }, enabled: q.trim().length >= 2 })
   return (
@@ -375,7 +513,12 @@ function FindGuest({ onClose, onPick }: { onClose: () => void; onPick: (guest: G
             </li>
           ))}
         </ul>
-        {found.data?.length === 0 && <p className="text-ink-soft">{t('counter.guest_none')}</p>}
+        {found.data?.length === 0 && (
+          <>
+            <p className="text-ink-soft">{t('counter.guest_none')}</p>
+            {can('guests.edit') && <NewGuest key={q.trim()} typed={q.trim()} onPick={onPick} />}
+          </>
+        )}
       </div>
     </Dialog>
   )

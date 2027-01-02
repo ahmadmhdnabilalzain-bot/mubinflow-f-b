@@ -2,12 +2,12 @@
 
 ## 1. Branch and last commit
 
-`claude/security`, started from `claude/stage-2`, later based on `claude/stage-4` (6e30087f, merged). The code was last
-changed in 249433a9; the commit after it changes only this report and `docs/SECURITY.md`.
+`claude/security`, holding `claude/stage-5` as it stood when 28298f98 was made. The code was last changed there; the
+commit after it changes only this report.
 
 ## 2. What a user gets
 
-The threats, what stops them, 33 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
+The threats, what stops them, 47 items found and fixed, and what is still open: [docs/SECURITY.md](../../SECURITY.md).
 The worst ones fixed:
 
 - A manager could give themselves more rights, or take over a colleague's account.
@@ -41,21 +41,24 @@ guest rights see the last four digits of a phone number.
 
 ## 3. Proof
 
-On c1fc3fc:
+On 28298f98:
 
 ```
-pnpm lint       Checked 992 files in 619ms. No fixes applied.
-pnpm typecheck  tsc -p packages/core && ... && tsc -p .        (no errors printed)
-pnpm db:types   Database is up to date / Wrote db-types.ts      (git status: clean)
-npx vitest run  Test Files  92 passed (92)
-                     Tests  851 passed (851)
-pnpm build      ✓ built in 716ms
-pnpm e2e        79 passed (5.0m)
-bash deploy/test.sh mubinflow:sec   12 ok lines, "All good"
-pnpm audit      2 vulnerabilities found. Severity: 1 low | 1 moderate
+pnpm lint       Checked 2178 files. No fixes applied.
+pnpm typecheck  no errors
+pnpm db:types   no change to db-types.ts
+npx vitest run  Test Files  331 passed (331), Tests  2655 passed (2655)
+pnpm build      built
+pnpm e2e        265 passed (16.8m)
 ```
 
-CI does not run on this branch: it runs on `main` and on pull requests, and none was opened.
+`bash deploy/test.sh` was last run before stage 5 (on b9b70c06: 21 ok lines, "All good"), as was `pnpm audit`
+(1 low, 1 moderate). CI does not run on this branch.
+
+After the review of stage 4, on the lead's orders: the public API with scoped keys, webhooks and a sandbox (7.24.11,
+`docs/modules/integrations.md`), and two reviews of what stage 5 brought (rows 37 to 47 of the table). A partner's
+signed change now counts once. Password reset by the shared mail sender was checked: limited, the same answer for every
+address, a link that works once, old sessions ended.
 
 ## 4. Not done
 
@@ -104,6 +107,11 @@ The package is the whole system, so changes are spread. What other branches must
 - Also touched: `deploy/install.sh`, `compose.yaml`, `test.sh`, `docs/INSTALL.md`, `docs/modules/sync.md`, `ordering.md`.
 
 ## 6. For the lead to decide
+
+- **Who earns on a bill:** a waiter can put any guest on it, and cashback is money. Ask the guest's code to spend it, or
+  a manager to put a guest on a bill already paid for, if that risk is too much.
+- **A taken-over till** stays connected until somebody disconnects it.
+- **Supplier links** never expire, and those opened before this fix may be in old logs.
 
 1. **Limits chosen without data:** 60 unproven orders waiting before the shop refuses; 3 open orders a number; 50 wrong
    table codes per Branch in 3 hours; 30 wrong PINs a day; 6 web bookings per number a day. (The 20 an hour is now a setting.)

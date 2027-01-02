@@ -17,6 +17,7 @@ export interface Money {
   tipFils: number
   roundingFils?: number
   tenderedFils?: number | null
+  pass?: boolean
   checkId?: string | null
   /** For money that is not for a bill: the reservation, card or account it belongs to. */
   referenceId?: string | null
@@ -28,6 +29,8 @@ export interface Money {
   providerRef?: string | null
   detail?: string | null
   valueAccountId?: string | null
+  /** Cash handed over in another currency, and what it was taken to be worth. */
+  foreign?: { currency: string; minor: number; fils: number } | null
 }
 
 export const today = async (ctx: Ctx) => businessDay(ctx.now, (await getBranch(ctx, ctx.branch)).closingHour)
@@ -101,6 +104,9 @@ export async function bookMoney(
       providerRef: money.providerRef ?? null,
       detail: money.detail ?? null,
       valueAccountId: money.valueAccountId ?? null,
+      foreignCurrency: money.foreign?.currency ?? null,
+      foreignMinor: money.foreign?.minor ?? null,
+      foreignFils: money.foreign?.fils ?? null,
       invoiceId: about.invoiceId ?? null,
     })
     .execute()
@@ -115,6 +121,7 @@ export async function bookMoney(
     staffId: money.staffId,
     shiftId: money.shiftId,
     businessDay: day,
+    ...(money.pass ? { pass: true } : {}),
   })
   await ctx.live('payments', { id: money.paymentId })
 }
