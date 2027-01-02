@@ -34,7 +34,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.15 Recipes, costing and menu engineering | 13 | 7 | 3 | 2 | 1 |
 | 7.16 Purchasing and suppliers | 13 | 7 | 3 | 3 | 0 |
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 2 | 5 | 2 | 0 |
-| 7.18 Accounting, cash flow and tax | 14 | 6 | 6 | 0 | 2 |
+| 7.18 Accounting, cash flow and tax | 14 | 9 | 5 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
 | 7.20 Compliance and food safety hooks | 11 | 6 | 4 | 1 | 0 |
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
@@ -42,18 +42,18 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 3 | 0 |
 | 7.25 Onboarding, migration and commercial | 9 | 5 | 4 | 0 | 0 |
-| **Total** | 298 | 129 | 118 | 34 | 17 |
+| **Total** | 298 | 132 | 117 | 34 | 15 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 64 | 51 | 1 | 6 |
-| Should | 148 | 61 | 58 | 19 | 10 |
+| Must | 122 | 66 | 50 | 1 | 5 |
+| Should | 148 | 62 | 58 | 19 | 9 |
 | Differentiator | 28 | 4 | 9 | 14 | 1 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Customer requests (PLAN section 2) | 27 | 13 | 12 | 1 | 1 |
-| Authority rules (PLAN section 3) | 73 | 52 | 15 | 3 | 3 |
+| Authority rules (PLAN section 3) | 73 | 52 | 16 | 2 | 3 |
 | Venue type features (PLAN section 4) | 54 | 38 | 6 | 2 | 8 |
 
 ## 7.1 POS and order taking
@@ -105,7 +105,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.3 | M | Cash, card, wallets, integrated terminal | partly | pos/pay; till.test; test/cash-to-drawer.test "pays the bill when the terminal approves, and prints the receipt" | Only a test terminal: the N-Genius driver refuses. Wallets only via a stand-alone terminal or hosted page, untested |
 | 7.3.4 | M | Refunds full, partial, by item, same method | done | web:pages/pos/refund; till.test 288-360; e2e payments 73 | Online refunds never run against a live gateway |
 | 7.3.5 | M | Re-open closed bill with audit | missing | docs/modules/ordering.md says it cannot | Only refund or credit note |
-| 7.3.6 | M | Pro-forma bill; reprints marked copy | done | web:pages/print/bill; o.test 575; api:tax/tax.test.ts 112-132; e2e ordering (split test) | Bill is single-language |
+| 7.3.6 | M | Pro-forma bill; reprints marked copy | done | web:pages/print/bill (no tax number, "not a tax invoice" in both languages); o.test 575; e2e ordering (split test) | Item names follow the screen language |
 | 7.3.7 | M | Tips on card and cash; adjust after authorisation | partly | pos/pay tip buttons; api:people/people.test.ts ~554 | No tip adjustment after the card is taken |
 | 7.3.8 | M | Full tax invoice with TRN, also after payment | done | bill-dialog "Invoice for a company"; web:features/tax/invoice-panel.tsx; tax.test.ts 112; e2e/tax.spec.ts 66 | After payment only from the back office, not the till |
 | 7.3.9 | M | Cash rounding | done | till settings coin; till.test 73 | |
@@ -333,7 +333,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.16.9 | S | Compare quotes; preferred and backup supplier | missing | Suggestions just take the latest price recorded | Comparison view, preferred, backup |
 | 7.16.10 | S | Rebates, free goods, consignment | missing | none | All |
 | 7.16.11 | S | Post-dated cheque register | done | /money/pay-suppliers cheques tab; api:ledger/application/payables.ts; ledger/ledger.test.ts:279 | Cloud only |
-| 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers" list; api:tax/tax.test.ts:311 | Nothing turns one into a bill or stock (`markIncomingUsed` has no caller) |
+| 7.16.12 | D | Supplier e-invoice intake into stock and payables | partly | /einvoicing "From suppliers", Make a bill; purchasing/einvoice-bill.test.ts | A person says which line is which ingredient. Test provider only |
 | 7.16.13 | D | Supplier portal and price benchmark | missing | none | All |
 
 ## 7.17 Multi-branch, multi-brand, central kitchen and franchise
@@ -355,17 +355,17 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
 | 7.18.1 | M | Automatic daily journal from sales, tenders, tax, tips, discounts, cost of sales | done | api:ledger/application/handlers.ts; api:ledger/domain/posting.test.ts; apps/api/test/till-to-books.test.ts; web:pages/console/accounts | Discounts are netted into sales, no own account |
-| 7.18.2 | M | VAT per line, VAT report, audit-ready export | done | tax/invoice.test.ts:60; tax/tax.test.ts:184 (report, audit file); e2e/tax.spec.ts:10; /money/vat | Boxes 3, 6, 7, 10 (imports, reverse charge) not recorded; audit file layout not checked against FTA |
-| 7.18.3 | M | Expenses, payables, receivables, bank and cash accounts | being built | ledger.test.ts:260, 308; e2e/ledger.spec.ts:21; on branch claude/accounts-rest: /money/customer-accounts, ledger/house-accounts.test.ts | Not yet joined. No browser test |
+| 7.18.2 | M | VAT per line, VAT report, audit-ready export | done | tax/tax.test.ts (report, audit file), tax/reverse-charge.test.ts, tax/audit-file.test.ts; e2e/tax.spec.ts; /money/vat | Audit file layout and VAT boxes not checked against an official FTA page. Boxes 2 and 15 not recorded |
+| 7.18.3 | M | Expenses, payables, receivables, bank and cash accounts | done | ledger/house-accounts.test.ts, apps/api/test/account-to-books.test.ts, payments/company-and-account.test.ts; e2e/ledger.spec.ts; /money/customer-accounts, /pos/accounts | No receipt or undo for account money taken at the till |
 | 7.18.4 | M | Card, cash, aggregator settlement matching to bank | partly | api:payments/value.test.ts:233; ledger.test.ts:308; /money/payouts, /money/bank | On stage-2 payouts cover card and online only; aggregator statements being built (claude/delivery, delivery-apps/payouts-tab) |
-| 7.18.5 | M | P&L by branch, balance sheet, cash-flow statement | partly | api:ledger/application/reports.ts `statements`; web:features/ledger/statements.tsx | Screens exist; no test asserts balance sheet or cash-flow statement (only trial balance and profit-now) |
-| 7.18.6 | M | Export to Xero, QuickBooks, Zoho, Tally, Odoo | partly | api:ledger/domain/export.ts; ledger.test.ts:385 (Xero only) | Four of five formats untested; none tried in the target program |
-| 7.18.7 | S | E-invoicing through accredited provider, B2B sales and purchases | partly | tax.test.ts:258; tax/two-servers.test.ts:71; /money/e-invoicing | Test provider only; received supplier e-invoices are listed, never become supplier bills (`incomingEInvoices` has no caller) |
-| 7.18.8 | S | Cash-flow forecast: rent cheques, payroll, suppliers, VAT, loans | being built | api:ledger/application/forecast.ts; ledger.test.ts:308; e2e/ledger.spec.ts:57; /money/cash-flow; on branch claude/accounts-rest: /money/expenses loans tab, ledger/assets-loans.test.ts:175 | Not yet joined. No browser test |
+| 7.18.5 | M | P&L by branch, balance sheet, cash-flow statement | done | ledger/reports.test.ts (balance sheet, cash flow); /money/accounts, /money/month-end | - |
+| 7.18.6 | M | Export to Xero, QuickBooks, Zoho, Tally, Odoo | partly | ledger/reports.test.ts (all six formats) | None tried in the target program |
+| 7.18.7 | S | E-invoicing through accredited provider, B2B sales and purchases | partly | tax/einvoice.test.ts (PINT AE; XML passed the schematron by hand), purchasing/einvoice-bill.test.ts | Test provider only; official examples and data dictionary not reachable; gaps listed in docs/modules/tax.md |
+| 7.18.8 | S | Cash-flow forecast: rent cheques, payroll, suppliers, VAT, loans | done | ledger.test.ts, ledger/assets-loans.test.ts; e2e/ledger.spec.ts; /money/cash-flow | - |
 | 7.18.9 | S | Configurable levy stack with correct VAT order | done | packages/core/test/tax.test.ts:67; tax.test.ts:66; /settings/charges | One fee field per branch (no several levies at once) |
 | 7.18.10 | S | Budget vs actual; prime cost daily or weekly | partly | /money/budget; web:pages/console/profit/page.tsx (prime line); ledger.test.ts:394 | Test checks only that a budget is saved; prime cost is computed in the page, untested |
-| 7.18.11 | S | Fixed assets, depreciation, prepaid rent and fees | done | ledger.test.ts:400 (equipment), :308 (rent spread) | Selling or scrapping equipment is a manual entry |
-| 7.18.12 | S | Corporate-tax working papers; period lock | done | ledger.test.ts:181 (lock), :389; /money/accounts | Only the relief case is tested; 9% calculation has no test |
+| 7.18.11 | S | Fixed assets, depreciation, prepaid rent and fees | done | ledger/assets-loans.test.ts, bill-assets.test.ts, apps/api/test/equipment-to-books.test.ts; e2e/ledger.spec.ts | - |
+| 7.18.12 | S | Corporate-tax working papers; period lock | done | ledger.test.ts (lock), ledger/reports.test.ts (9% and relief), month-end.test.ts; /money/month-end | - |
 | 7.18.13 | S | Accountant login at no extra charge | done | built-in `accountant` role (ledger, tax permissions.ts); tax.test.ts:207-252 | No per-user pricing exists at all |
 | 7.18.14 | D | Daily true profit per branch, channel, dish | partly | /money/profit (branch, brand); ledger.test.ts:127; /stock/menu (dish margin, food cost only) | No profit per channel or full net per dish; delivery-app profit being built (claude/delivery). On claude/insights: profit per channel and dish after ingredients, commission and card fees; not full net per dish |
 
@@ -524,11 +524,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | VAT: credit notes | done | tax/credit-note.test.ts:76, 104. R1 1.2 | - |
 | VAT: records kept 7 years | partly | `RECORD_RETENTION` 2022-01-01, CT law Art. 56 (reported) | Constant unused; nothing enforces or reports retention (see next line for deletion) |
 | VAT: nothing can be deleted | done | invoice.test.ts:96; ledger.test.ts:149; tax.test.ts:258 (e-invoice delete refused) | Not checked table by table |
-| VAT: return ready to file | partly | tax.test.ts:184; /money/vat. `VAT_RETURN` 28 days (unclear) | Imports and reverse charge boxes not recorded |
+| VAT: return ready to file | partly | tax.test.ts, reverse-charge.test.ts; /money/vat. `VAT_RETURN` 28 days (unclear) | Boxes 2 and 15; layout not checked against FTA |
 | E-invoicing: dates (AED 50m now; others appoint 31 Mar 2027, live 1 Jul 2027) | done | `EINVOICING` 2026-07-01, MD 244/2025, 66, 197/2026; readiness, tax.test.ts:258 | - |
 | E-invoicing: company and government only, not walk-ins | done | tax.test.ts:258; einvoicing.ts `queue` | - |
-| E-invoicing: ask "personal or company invoice?" | partly | features/ordering/bill-dialog.tsx "company" button; features/tax/invoice-panel.tsx; on claude/accounts-rest: buyer licence fields in invoice-panel.tsx | Not asked, only a button; till form has no address or emirate, so the e-invoice is "incomplete". On claude/accounts-rest: licence asked of a buyer without TRN when reissuing |
-| E-invoicing: send through accredited provider | partly | infrastructure/einvoice-provider.ts; on claude/accounts-rest: tax/domain/ubl.ts, tax/einvoice.test.ts | Test provider only (screen says so). On claude/accounts-rest: PINT AE XML and rule checks; the XML is not yet sent by any provider |
+| E-invoicing: ask "personal or company invoice?" | partly | features/ordering/bill-dialog.tsx (button; address, emirate, known companies); e2e ordering (split test) | Not asked, only a button |
+| E-invoicing: send through accredited provider | partly | infrastructure/einvoice-provider.ts; tax/domain/ubl.ts, tax/einvoice.test.ts | Test provider only (screen says so); the XML is not yet sent by any provider |
 | E-invoicing: supplier e-invoices straight into stock and costs | missing | tax.test.ts:258 only receives and lists | Purchasing never reads them; no bill, no stock |
 | Fees: Dubai and RAK 7%, hotels and licensed venues | done | `FEE_RULES` DXB 2019-07-01 Decree 27/2019 (unclear), DIFC 2025-01-01, RAK 2021-05-01 Law 3/2021; uae-rules/test/fees.test.ts:10, 21 | Suggested, owner must save it |
 | Fees: Sharjah 10%, hotels | done | SHJ 2014-01-01 guidelines; fees.test.ts:10 | - |
