@@ -20,7 +20,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.1 POS and order taking | 17 | 7 | 8 | 2 | 0 |
 | 7.2 Tables and floor service | 13 | 4 | 9 | 0 | 0 |
 | 7.3 Bills, payments and tips | 16 | 8 | 4 | 4 | 0 |
-| 7.4 Menu, pricing and images | 14 | 0 | 12 | 2 | 0 |
+| 7.4 Menu, pricing and images | 14 | 9 | 3 | 2 | 0 |
 | 7.5 Controls, approvals and cash | 11 | 7 | 4 | 0 | 0 |
 | 7.6 Kitchen and bar production | 12 | 6 | 4 | 2 | 0 |
 | 7.7 QR ordering and payment at the table | 13 | 6 | 7 | 0 | 0 |
@@ -36,24 +36,24 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.17 Multi-branch, multi-brand, central kitchen and franchise | 9 | 2 | 6 | 1 | 0 |
 | 7.18 Accounting, cash flow and tax | 14 | 10 | 4 | 0 | 0 |
 | 7.19 Staff, rota and payroll | 11 | 11 | 0 | 0 | 0 |
-| 7.20 Compliance and food safety hooks | 11 | 6 | 3 | 1 | 1 |
+| 7.20 Compliance and food safety hooks | 11 | 9 | 0 | 1 | 1 |
 | 7.21 Reporting, alerts and AI | 11 | 7 | 2 | 2 | 0 |
 | 7.22 Segment packs | 8 | 5 | 3 | 0 | 0 |
 | 7.23 Hardware | 9 | 0 | 7 | 2 | 0 |
 | 7.24 Platform, offline, self-hosting and security | 16 | 5 | 8 | 2 | 1 |
 | 7.25 Onboarding, migration and commercial | 9 | 6 | 3 | 0 | 0 |
-| **Total** | 298 | 145 | 124 | 27 | 2 |
+| **Total** | 298 | 157 | 112 | 27 | 2 |
 
 | Tag | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
-| Must | 122 | 73 | 47 | 1 | 1 |
-| Should | 148 | 65 | 66 | 16 | 1 |
+| Must | 122 | 81 | 39 | 1 | 1 |
+| Should | 148 | 69 | 62 | 16 | 1 |
 | Differentiator | 28 | 7 | 11 | 10 | 0 |
 
 | Other promises | Items | done | partly | missing | being built |
 | --- | --- | --- | --- | --- | --- |
 | Customer requests (PLAN section 2) | 27 | 14 | 12 | 0 | 1 |
-| Authority rules (PLAN section 3) | 73 | 52 | 16 | 2 | 3 |
+| Authority rules (PLAN section 3) | 73 | 53 | 15 | 2 | 3 |
 | Venue type features (PLAN section 4) | 54 | 39 | 6 | 1 | 8 |
 
 ## 7.1 POS and order taking
@@ -121,19 +121,19 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.4.1 | M | Categories, sizes, variants, modifiers, day/time availability | partly | console/menu-builder, menu-options; e2e/catalog.spec.ts 92, 205; packages/core/test/schedule.test.ts | No use-case test that a timed menu is hidden outside its hours. On claude/dishes: library dishes bring sizes, extras, spice level and "without" in both languages (library.test "come with a dish in both languages...") |
-| 7.4.2 | M | Arabic and English names, descriptions, receipts, tickets | partly | publish refused without Arabic (catalog.test.ts 93); web:features/tax/receipt.tsx; e2e/tax.spec.ts 10; devices domain test "keeps long names on the paper, in both scripts" | Printed receipts, tickets and reports carry both languages. Pro-forma bill and kitchen screen show one |
-| 7.4.3 | M | Price lists per channel, branch, area, customer group | partly | console/menu-prices; catalog.test.ts 244 | No area or customer-group price |
-| 7.4.4 | M | Happy hour with cut-off for open orders | partly | catalog domain/pricing.ts; selling.test.ts 92; line stores its price | No test of the cut-off. Nothing tells staff; "Repeat round" reprices at today's price |
-| 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | partly | contracts shared/food.ts; domain/rules.test.ts 37-90; catalog.test.ts 143 | No halal flag (only "pork = non-halal") |
-| 7.4.6 | M | Scheduled menu changes, bulk edits | partly | menu and offer start/end dates; catalog.test.ts 215; e2e catalog 160 | Bulk edit is prices only; item changes cannot be scheduled |
-| 7.4.7 | M | Photo upload with auto-crop per channel | partly | features/catalog/picture-field.tsx, features/library/photo.ts; api:library/application/photos.ts; library/pictures.test.ts "crops a photo square and lifts a dim one", "gives several items their photos at once"; e2e/library.spec.ts "an owner adds their own photos" | One square crop, not one per channel. Screens crop the square further to fit. The phone camera is only emulated in the test |
-| 7.4.8 | S | Seasonal menus, brunch, buffet, child price | partly | menu schedules; set menus; console/buffet adult and child price and time (segments/counter.test.ts:46; e2e/segments.spec.ts:206) | No brunch package (per head with drinks); buffet only where the pack is on |
-| 7.4.9 | S | Draft, preview, approve, publish, history, rollback | partly | menu draft/publish; phone-preview.tsx; catalog.test.ts 93 | No approval or versions/rollback; edits to a live menu are instant |
-| 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | partly | price rules with priority; set menus | No buy-X-get-Y, coupons, caps or stacking |
-| 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; api:library (511 dishes); library/pictures.test.ts "puts a photo fetched later...", "tells guests who took a photo..."; channels/orders.test.ts "gets no drawing from the dish library..."; e2e/library.spec.ts | The library holds drawings only: no photo has been fetched (photo hosts are blocked) and scripts/library-pictures.ts has never run against the real service |
+| 7.4.1 | M | Categories, sizes, variants, modifiers, day/time availability | done | apps/api/test/menu-to-bill.test.ts (breakfast menu); console/menu-builder, menu-options; e2e/catalog.spec.ts | - |
+| 7.4.2 | M | Arabic and English names, descriptions, receipts, tickets | done | publish refused without Arabic (catalog.test.ts); receipt, pro-forma bill and kitchen ticket carry both names | - |
+| 7.4.3 | M | Price lists per channel, branch, area, customer group | done | price rules by channel, branch, floor area and guest group; menu-to-bill.test.ts | - |
+| 7.4.4 | M | Happy hour with cut-off for open orders | done | menu-to-bill.test.ts (cut-off, repeat round); till shows "until" | - |
+| 7.4.5 | M | Allergen, diet, halal, alcohol, pork, calories | done | halal label refused on pork or alcohol (catalog domain/rules.test.ts); allergens, diets, calories | - |
+| 7.4.6 | M | Scheduled menu changes, bulk edits | done | menu-history.test.ts; e2e/catalog.spec.ts "several dishes change at once"; /menu/items | - |
+| 7.4.7 | M | Photo upload with auto-crop per channel | partly | features/catalog/picture-field.tsx, features/library/photo.ts; api:library/application/photos.ts; library/pictures.test.ts "crops a photo square and lifts a dim one", "gives several items their photos at once"; e2e/library.spec.ts "an owner adds their own photos" | Crops per channel wait for the dishes package, which owns pictures |
+| 7.4.8 | S | Seasonal menus, brunch, buffet, child price | done | menu schedules; package per head (catalog domain/promotions.test.ts); buffet adult and child price | Buffet counter only where its pack is on |
+| 7.4.9 | S | Draft, preview, approve, publish, history, rollback | done | menu-history.test.ts; e2e/catalog.spec.ts (what changed, go back); publish permission with PIN approval | Changes to a live menu show at once; a version is the way back, not a draft |
+| 7.4.10 | S | Promotions: BOGO, coupons, bundles, caps, stacking | done | catalog domain/promotions.test.ts; apps/api/test/offer-to-bill.test.ts; e2e/ordering.spec.ts "an offer on the order" | Caps are counted per server |
+| 7.4.11 | S | Image library with provenance | partly | origin own/licensed/ai; api:library (511 dishes); library/pictures.test.ts "puts a photo fetched later...", "tells guests who took a photo..."; channels/orders.test.ts "gets no drawing from the dish library..."; e2e/library.spec.ts | No photo in the library: waits for the photo hosts to be reachable |
 | 7.4.12 | D | AI illustration, blocked from apps | missing | claude/delivery already keeps AI pictures off apps (channels/application/menu.ts) | No generation. On claude/dishes the library drawings are kept off delivery apps too |
-| 7.4.13 | D | Menu import from photo, PDF, spreadsheet | partly | console/menu-import; catalog.test.ts 470; e2e catalog 182 | Spreadsheet only |
+| 7.4.13 | D | Menu import from photo, PDF, spreadsheet | partly | console/menu-import: spreadsheet, or text pasted from a PDF or a phone photo; core menu-text.test.ts; e2e/catalog.spec.ts | Reading a PDF or photo file itself waits for a text-recognition service |
 | 7.4.14 | D | AI translation with approval, extra languages | missing | - | Nothing |
 
 ## 7.5 Controls, approvals and cash
@@ -389,11 +389,11 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 
 | # | Tag | Item | State | Proof | What is missing |
 | --- | --- | --- | --- | --- | --- |
-| 7.20.1 | M | Bilingual tax invoice and receipt, required fields, gapless numbers | partly | web:features/tax/receipt.tsx; tax/invoice.test.ts:77, 88; e2e/tax.spec.ts:10 | Modifier names print in English only |
-| 7.20.2 | M | Retention and export of records for the legal period | partly | append-only tables; /settings/subscription "Download everything"; operator/leaving.test; deploy/nightly.sh | No retention setting or legal hold; deleting after the legal years is not automated |
+| 7.20.1 | M | Bilingual tax invoice and receipt, required fields, gapless numbers | done | features/tax/receipt.tsx; tax/invoice.test.ts; offer-to-bill.test.ts (choices in Arabic on the invoice) | - |
+| 7.20.2 | M | Retention and export of records for the legal period | done | append-only tables; closing keeps records (operator/leaving.test); legal hold; "Download everything" | Nothing is deleted when the period ends: removing books is left to the owner |
 | 7.20.3 | S | Fridge, freezer, cooking, delivery temperature logs, manual or sensor | done | compliance.test.ts:183, 325; purchasing.test.ts:88; e2e/compliance.spec.ts:27; /safety | Manual only, no sensors |
 | 7.20.4 | S | Opening, closing, cleaning checklists with photo and signature | done | e2e/compliance.spec.ts:52 (signature); people.test.ts:593 (photo); web:features/compliance/check-dialog.tsx | Two separate checklist systems: /safety signs, /team/tasks has no signature |
-| 7.20.5 | S | Batch trace supplier to dish to customer, recall report | partly | api:compliance/application/trace.ts; compliance.test.ts:412, 441; apps/api/test/from-supplier-to-books.test.ts:135; e2e:122 | Dishes are "all sold while the batch was in the house", not by recipe; no guests/customers to contact |
+| 7.20.5 | S | Batch trace supplier to dish to customer, recall report | done | compliance/application/trace.ts by recipe; apps/api/test/recall-to-guests.test.ts | A dish with no recipe stays listed; only guests with a profile are known |
 | 7.20.6 | S | Document vault with renewals | done | packages/uae-rules/src/licences.ts; compliance.test.ts:38, 83, 105; e2e:6; /compliance/licences | - |
 | 7.20.7 | S | Inspection mode | done | application/inspection.ts; compliance.test.ts:509; e2e:77 | - |
 | 7.20.8 | S | Incident log: illness, injury, allergen, complaint | done | compliance.test.ts:487; e2e:104; /compliance/incidents | - |
@@ -577,7 +577,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | Labour: leave formulas | done | pay.test.ts:225, 233; people.test.ts:378 | Parental, bereavement days not in R2 |
 | Labour: end of service | done | pay.test.ts:58, 90; people.test.ts:519 | - |
 | Labour: outdoor midday rule | done | `OUTDOOR_MIDDAY_BAN` 2005-01-01 (reported); rota.ts; pay.test.ts:288 | Rota warning only |
-| Labour: rider rules | partly | licences.ts `rider_permit`, `rider_rules`, `rider_midday`; /drivers; channels/drivers.test (expired licence refused, papers warned) | An expired or missing rider permit does not block dispatch |
+| Labour: rider rules | done | licences.ts; channels/domain/rules.ts `dispatchBlock`; channels/drivers.test.ts (no order to a rider without a permit in date) | - |
 | Labour: rota, attendance, payroll, wage file, balance, warnings | done | people.test.ts; e2e/people.spec.ts; `remindWages` | - |
 | Plastics: warn on ordering a banned item | done | plastics.ts 2024/2025/2026 MD 380/2022, DXB Res. 124/2023; purchasing.test.ts:81; console purchasing/orders/page.tsx:356 | Only if the ingredient was tagged as that item |
 | Privacy: consent for personal data | done | guests privacy.test.ts:248; flows.test.ts:99; dialogs.tsx | Marketing and allergy consent; no general processing notice checked |
