@@ -405,6 +405,7 @@
   "trace.why_block": "سبب حجب الدفعة",
   "trace.block": "حجب هذه الدفعة",
   "trace.what_done": "ما تم عمله",
+  "trace.disposed_hint": "أدخل الكمية. تُخصم من المخزون وتُسجَّل خسارة، فلا تسجّلها مرة أخرى في الهدر.",
   "trace.quantity": "الكمية (غ أو مل أو قطعة)",
   "trace.record_action": "تسجيل الإجراء",
   "trace.orders_one": "طلب واحد",

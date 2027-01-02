@@ -13,10 +13,11 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
 import { itemIndex } from '../../catalog/index.ts'
+import { blockedStock } from '../../compliance/index.ts'
 import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { suggestedLevel } from '../domain/stock.ts'
 import { type LoadedBook, loadBook } from './book.ts'
-import { announceLow, defaultPlace, onHand, post, today } from './movements.ts'
+import { announceLow, defaultPlace, post, today, usable } from './movements.ts'
 import { recordPrice } from './sales.ts'
 
 /** Every ingredient, or the ones named, with their purchase units. */
@@ -111,9 +112,10 @@ export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<Stoc
   const levels = await ctx.tx
     .selectFrom('stock.level as l')
     .leftJoin('stock.batch as b', 'b.id', 'l.batchId')
-    .select(['l.ingredientId', 'l.qty', 'b.expiresOn'])
+    .select(['l.ingredientId', 'l.batchId', 'l.qty', 'b.expiresOn'])
     .where('l.branchId', '=', ctx.branch)
     .execute()
+  const blocked = await blockedStock(ctx)
   const levelsOf = Map.groupBy(levels, (l) => l.ingredientId)
   const settings = new Map(
     (
@@ -139,6 +141,8 @@ export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<Stoc
   return ingredients.map((i) => {
     const rows = levelsOf.get(i.id) ?? []
     const onHandQty = rows.reduce((s, r) => s + r.qty, 0)
+    const blockedQty = rows.reduce((s, r) => s + (r.batchId && blocked.has(r.batchId) ? r.qty : 0), 0)
+    const usableQty = onHandQty - blockedQty
     const own = settings.get(i.id)
     const reorderQty = own?.reorderQty ?? null
     const unit = book?.unit(i.id)
@@ -146,11 +150,12 @@ export async function stockList(ctx: Ctx, ids?: readonly string[]): Promise<Stoc
     return {
       ...i,
       onHandQty,
+      blockedQty,
       reorderQty,
       placeId: own?.placeId ?? null,
       leadDays: own?.leadDays ?? 2,
-      toFix: onHandQty < 0 && stocked.has(i.id),
-      low: reorderQty !== null && onHandQty < reorderQty,
+      toFix: usableQty < 0 && stocked.has(i.id),
+      low: reorderQty !== null && usableQty < reorderQty,
       nextExpiry: rows.flatMap((r) => (r.qty > 0 && r.expiresOn ? [r.expiresOn] : [])).sort()[0] ?? null,
       unitCostMicro,
       valueFils: unitCostMicro === null ? null : microToFils(costOf(Math.max(0, onHandQty), unitCostMicro)),
@@ -227,6 +232,7 @@ export async function ingredientDetail(ctx: Ctx, id: string): Promise<Ingredient
     .where('ingredientId', '=', id)
     .groupBy('placeId')
     .execute()
+  const blocked = await blockedStock(ctx)
   const batches = await ctx.tx
     .selectFrom('stock.level as l')
     .innerJoin('stock.batch as b', 'b.id', 'l.batchId')
@@ -263,7 +269,7 @@ export async function ingredientDetail(ctx: Ctx, id: string): Promise<Ingredient
   return {
     ingredient: row,
     places: places.map((p) => ({ placeId: p.placeId, qty: Number(p.qty) })),
-    batches: batches.map((b) => ({ ...b, qty: Number(b.qty) })),
+    batches: batches.map((b) => ({ ...b, qty: Number(b.qty), blocked: blocked.has(b.id) })),
     movements: movements as IngredientDetail['movements'],
     prices: prices.map((p) => ({
       id: p.id,
@@ -309,7 +315,7 @@ export async function saveLevel(ctx: Ctx, ingredientId: string, input: z.output<
     .onConflict((c) => c.columns(['branchId', 'ingredientId']).doUpdateSet(values))
     .execute()
   // Raising the level above what is there is a crossing too: the owner should hear about it now.
-  const now = await onHand(ctx, ingredientId)
+  const { qty: now } = await usable(ctx, ingredientId, await blockedStock(ctx))
   const was = old?.reorderQty ?? null
   if (input.reorderQty !== null && now < input.reorderQty && (was === null || now >= was)) {
     await announceLow(ctx, ingredientId, now, input.reorderQty)

@@ -15,4 +15,11 @@ export const complianceEvents = {
   /** A supplier batch must not be used in this branch until it is released. */
   'compliance.batch_blocked': Blocked.extend({ reason: z.string() }),
   'compliance.batch_released': Blocked,
+  /** Recalled goods were thrown away. Stock takes them off the shelf, so nobody enters it twice. */
+  'compliance.batch_disposed': Blocked.extend({
+    actionId: Id,
+    qty: z.int().positive(),
+    note: z.string().nullable(),
+    byName: z.string(),
+  }),
 } satisfies EventDefs

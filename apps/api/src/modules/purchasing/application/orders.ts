@@ -112,6 +112,7 @@ export async function createOrder(ctx: Ctx, input: z.output<typeof OrderInput>):
     .values({
       id,
       companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
       branchId: ctx.branch,
       number,
       supplierId: supplier.id,
@@ -208,7 +209,9 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
     const left = Math.max(0, qtyOf(line.packQty, line.packs) - line.receivedQty)
     onOrder.set(line.ingredientId, (onOrder.get(line.ingredientId) ?? 0) + left)
   }
-  const short = stock.filter((s) => s.onHandQty + (onOrder.get(s.id) ?? 0) < (s.reorderQty ?? 0))
+  // What a recall blocked is on the shelf but cannot be cooked, so it has to be bought again.
+  const have = (s: (typeof stock)[number]) => s.onHandQty - s.blockedQty
+  const short = stock.filter((s) => have(s) + (onOrder.get(s.id) ?? 0) < (s.reorderQty ?? 0))
   if (short.length === 0) return []
   const prices = await ctx.tx
     .selectFrom('purchasing.price as p')
@@ -236,7 +239,7 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
       const onOrderQty = onOrder.get(item.id) ?? 0
       const level = item.reorderQty ?? 0
       // Back above the level, with a week of normal use on top (or the level again when use is unknown).
-      const need = level - item.onHandQty - onOrderQty + Math.max(weekly, level)
+      const need = level - have(item) - onOrderQty + Math.max(weekly, level)
       const pack = price
         ? { name: price.packName, qty: price.packQty }
         : (item.packs[0] ?? {
@@ -248,7 +251,7 @@ export async function suggestions(ctx: Ctx): Promise<OrderSuggestion[]> {
         name: item.name,
         nameAr: item.nameAr,
         baseUnit: item.baseUnit,
-        onHandQty: item.onHandQty,
+        onHandQty: have(item),
         reorderQty: level,
         onOrderQty,
         packName: pack.name,

@@ -19,7 +19,7 @@ Licences and permits, food safety checks, equipment, traceability, incidents, in
 - `setUpCompliance(ctx, branchId, answers?)`: safe to repeat. For the setup wizard.
 - `complianceStatus(ctx)`: what needs attention, most urgent first. For the home page.
 - `eventReadiness(ctx, { date, name?, ticketed? })`: permits needed before an event.
-- Events `compliance.batch_blocked` and `compliance.batch_released`: stock should stop and allow the use of the lot.
+- Events `compliance.batch_blocked`, `compliance.batch_released` and `compliance.batch_disposed`, on the server that runs the branch. `blockedStock(ctx)` gives the stock batches that must not be used now.
 
 ## Decisions
 

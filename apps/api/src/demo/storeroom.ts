@@ -34,6 +34,13 @@ interface Truck {
 }
 
 /** The store room: what the kitchen cooks with, who sells it, and what comes in, goes missing and is counted. */
+/** The longest the kitchen waits for this supplier. */
+function daysToNextTruck(item: Ingredient): number {
+  const days = [...(SUPPLIERS.find((s) => s.key === item.supplier)?.days ?? [1])].sort((a, b) => a - b)
+  const gaps = days.map((day, i) => (days[i + 1] ?? (days[0] ?? 0) + 7) - day)
+  return Math.max(...gaps)
+}
+
 export class StoreRoom {
   readonly #house: House
   readonly #ids = new Map<string, string>()
@@ -89,8 +96,8 @@ export class StoreRoom {
           packs: [{ name: item.pack[0], qty: item.pack[1] * MILLI }],
         },
       })
-      // Four days of normal use, and never less than half a pack.
-      const level = Math.max(this.#dailyUse(item.name) * 4, item.pack[1] / 2)
+      // Enough to reach the next truck with two days to spare, and never less than half a pack.
+      const level = Math.max(this.#dailyUse(item.name) * (daysToNextTruck(item) + 2), item.pack[1] / 2)
       await owner.call(stockApi.saveLevel, {
         params: { id },
         body: { reorderQty: Math.round(level) * MILLI },

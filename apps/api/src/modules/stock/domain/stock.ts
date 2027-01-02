@@ -17,14 +17,22 @@ export interface Take {
 
 /**
  * Which batches a quantity comes out of: the place it is used from first, and within a place the one that
- * expires first. What no batch covers comes out of the usual place, which may then go below zero.
+ * expires first. What no batch covers comes out of the usual place, which may then go below zero. What goes back to a
+ * supplier comes out of the batches that had to go (`first`).
  */
-export function takeFefo(balances: readonly BatchBalance[], qty: QtyMilli, usualPlace: string): Take[] {
+export function takeFefo(
+  balances: readonly BatchBalance[],
+  qty: QtyMilli,
+  usualPlace: string,
+  first: ReadonlySet<string> = new Set(),
+): Take[] {
+  const mustGo = (b: BatchBalance) => Number(b.batchId !== null && first.has(b.batchId))
   const far = '9999-12-31'
   const order = balances
     .filter((b) => b.qty > 0)
     .sort(
       (a, b) =>
+        mustGo(b) - mustGo(a) ||
         Number(b.placeId === usualPlace) - Number(a.placeId === usualPlace) ||
         (a.expiresOn ?? far).localeCompare(b.expiresOn ?? far) ||
         (a.receivedOn ?? far).localeCompare(b.receivedOn ?? far),
