@@ -46,6 +46,7 @@ export function ReservationDialog({
   const tables = useApi(floorApi.listTables)
   const act = useAction(reservationsApi.setStatus, { refreshes })
   const names = r.tableIds.map((id) => tables.data?.find((x) => x.id === id)?.name ?? '').join(', ')
+  const [message, setMessage] = useState('')
   const picked = [...tableIds].sort().join() !== [...r.tableIds].sort().join()
   const move = useAction(reservationsApi.change, {
     refreshes,
@@ -124,6 +125,10 @@ export function ReservationDialog({
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           <Fact label={t('party')} value={t('guests', { count: r.partySize })} />
           <Fact label={t('tables')} value={names || t('no_table')} />
+          {r.chosenByGuest && <Fact label={t('chosen_by_guest')} value={t('common:yes')} />}
+          {r.minSpendFils > 0 && <Fact label={t('min_spend')} value={format.money(r.minSpendFils)} />}
+          {r.payBy && <Fact label={t('pay_by')} value={format.time(r.payBy)} />}
+          {r.email && <Fact label={t('guest.email')} value={r.email} />}
           {r.phone && (
             <>
               <dt className="text-ink-soft">{t('phone')}</dt>
@@ -161,13 +166,26 @@ export function ReservationDialog({
               options={tables.data.map((x) => ({ value: x.id, label: x.name }))}
             />
             {picked && r.status !== 'waiting' && (
-              <Button
-                variant="secondary"
-                busy={move.isPending}
-                onClick={() => move.mutate({ params: { id: r.id }, body: { tableIds } })}
-              >
-                {t('move_here')}
-              </Button>
+              <>
+                <TextField
+                  label={t('message_to_guest')}
+                  maxLength={300}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                />
+                <Button
+                  variant="secondary"
+                  busy={move.isPending}
+                  onClick={() =>
+                    move.mutate({
+                      params: { id: r.id },
+                      body: { tableIds, ...(message.trim() ? { message: message.trim() } : {}) },
+                    })
+                  }
+                >
+                  {t('move_here')}
+                </Button>
+              </>
             )}
           </div>
         )}
@@ -247,6 +265,7 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
   const [notes, setNotes] = useState(r.notes ?? '')
   const [allergies, setAllergies] = useState(r.allergies)
   const [problem, setProblem] = useState<string>()
+  const [message, setMessage] = useState('')
   const save = useAction(reservationsApi.change, { refreshes, onDone: onClose })
   const force = useAction(reservationsApi.overbook, { refreshes, onDone: onClose })
   const movable = r.status === 'booked'
@@ -257,6 +276,7 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
       phone: phone.trim() || null,
       notes: notes || null,
       allergies,
+      ...(message.trim() ? { message: message.trim() } : {}),
       ...(movable && (day !== r.businessDay || time !== clock(r.at)) ? { date: day, time } : {}),
     })
     setProblem(body.success ? undefined : t('check.phone'))
@@ -320,6 +340,12 @@ function EditDialog({ reservation: r, onClose }: { reservation: Reservation; onC
         />
         <AllergyChips legend={t('allergies')} value={allergies} onChange={setAllergies} />
         <TextArea label={t('notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <TextField
+          label={t('message_to_guest')}
+          maxLength={300}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
         {(problem || save.error || force.error) && (
           <p role="alert" className="text-danger">
             {problem ?? errorText(force.error ?? save.error)}

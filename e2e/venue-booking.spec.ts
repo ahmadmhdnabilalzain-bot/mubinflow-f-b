@@ -1,4 +1,4 @@
-import { BookingRules, floorApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
+import { BookingRules, floorApi, orderingApi, paymentsApi, reservationsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { pickDay } from './support/booking.ts'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
@@ -141,4 +141,55 @@ test('the booking page in Arabic keeps the room as it is and works by keyboard',
   await expect(page.getByRole('region', { name: 'الطاولة 1' })).toBeVisible()
   await look(page, 'ar-phone-choose-table')
   await expectGoodPage(page)
+})
+
+test('an owner sets a price rule, staff move the guest with a message and charge the minimum', async ({
+  page,
+}) => {
+  const { branchId } = await venue(page)
+  await page.goto('/settings/bookings')
+  await page.getByRole('button', { name: 'Add a price rule' }).click()
+  const rule = page.getByRole('region', { name: 'Rule 2' })
+  await rule.getByLabel('Minimum spend (AED)').fill('150')
+  await rule.getByRole('button', { name: 'Terrace' }).click()
+  await page.getByLabel('Minutes a table is held').fill('7')
+  await page.getByRole('button', { name: 'Save booking rules' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  const saved = await api(page.request, reservationsApi.getRules, { branchId })
+  expect(saved.rules).toMatchObject({ holdMinutes: 7, spend: [{}, { minSpendFils: 15_000 }] })
+  await expectGoodPage(page)
+
+  const plan = await api(page.request, floorApi.getPlan, { branchId })
+  await api(page.request, reservationsApi.book, {
+    body: {
+      date: dayFrom(0),
+      time: '20:00',
+      partySize: 2,
+      name: 'Sami',
+      phone: '0505550000',
+      tableIds: [plan.tables[0]?.id ?? ''],
+    },
+    branchId,
+  })
+  await page.goto('/host')
+  await page.locator('[data-reservation="Sami"]').getByText('Sami').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText(/Minimum spend\s*AED\s400\.00/)
+  await dialog.getByRole('button', { name: '2', exact: true }).click()
+  await dialog.getByRole('button', { name: '1', exact: true }).click()
+  await dialog.getByLabel('Say to the guest (optional)').fill('You now sit by the window')
+  await dialog.getByRole('button', { name: 'Move to the chosen table' }).click()
+  await expect(page.getByText('Saved').first()).toBeVisible()
+  await dialog.getByRole('button', { name: 'Seat', exact: true }).click()
+
+  const booked = async () => (await api(page.request, reservationsApi.day, { branchId })).reservations[0]
+  await expect.poll(async () => (await booked())?.status).toBe('seated')
+  await expect
+    .poll(async () => (await api(page.request, orderingApi.board, { branchId })).orders.length)
+    .toBe(1)
+  const [order] = (await api(page.request, orderingApi.board, { branchId })).orders
+  await page.goto(`/pos/order/${order?.id}`)
+  await expect(page.getByText(/AED\s400\.00/).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Charge what is missing' }).click()
+  await expect(page.getByRole('button', { name: 'Charge what is missing' })).toHaveCount(0)
 })
