@@ -231,6 +231,39 @@ export function settlementDraft(settlement: EventPayload<'payments.settled'>, fr
   }
 }
 
+/**
+ * A card company takes money back. While it is argued about it is money still owed to the business; the sale and its
+ * VAT stand either way. The company's fee is not given back.
+ */
+export function chargebackDraft(c: EventPayload<'payments.chargeback'>): Draft {
+  const lines =
+    c.stage === 'taken'
+      ? [
+          debit('chargebacks_disputed', c.amountFils),
+          debit('card_fees', c.feeFils),
+          credit('bank', c.amountFils + c.feeFils),
+        ]
+      : c.stage === 'won'
+        ? c.moneyTaken
+          ? [debit('bank', c.amountFils), credit('chargebacks_disputed', c.amountFils)]
+          : []
+        : c.moneyTaken
+          ? [debit('chargeback_losses', c.amountFils), credit('chargebacks_disputed', c.amountFils)]
+          : [
+              debit('chargeback_losses', c.amountFils),
+              debit('card_fees', c.feeFils),
+              credit('bank', c.amountFils + c.feeFils),
+            ]
+  return {
+    sourceType: 'chargeback',
+    sourceKey: `${c.chargebackId}:${c.stage}`,
+    date: c.date,
+    memoKey: `chargeback_${c.stage}`,
+    memo: {},
+    lines,
+  }
+}
+
 export function saleCostDraft(cost: EventPayload<'stock.sale_costed'>, brandOf: BrandOf): Draft {
   const byBrand = new Map<string | null, number>()
   for (const line of cost.lines) {

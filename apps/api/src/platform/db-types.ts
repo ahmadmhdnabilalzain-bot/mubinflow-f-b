@@ -3102,6 +3102,28 @@ export interface PaymentsCashMovement {
   rowNode: string | null
 }
 
+export interface PaymentsChargeback {
+  id: string
+  companyId: string
+  branchId: string
+  paymentId: string
+  amountFils: number
+  feeFils: Generated<number>
+  receivedOn: string
+  answerBy: string | null
+  reason: string
+  moneyTaken: boolean
+  state: Generated<'open' | 'won' | 'lost'>
+  closedOn: string | null
+  note: string | null
+  fileIds: Generated<string[]>
+  recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsGateway {
   id: string
   companyId: string
@@ -5635,6 +5657,7 @@ export interface DB {
   'ordering.visitRating': OrderingVisitRating
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
+  'payments.chargeback': PaymentsChargeback
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.payment': PaymentsPayment

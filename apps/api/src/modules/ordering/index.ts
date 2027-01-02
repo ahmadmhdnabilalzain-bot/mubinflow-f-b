@@ -29,6 +29,7 @@ export {
 export { addDiscount, removeDiscount } from './application/discounts.ts'
 export { lateTickets, openOrders } from './application/export.ts'
 export { type GuestOrderInput, type GuestOrderResult, placeGuestOrder } from './application/guest-orders.ts'
+export { historyDetail } from './application/history.ts'
 export {
   listStations,
   type PrintedLine,

@@ -599,3 +599,80 @@ for (const lang of ['en', 'ar'] as const) {
     expect(shifts[0]?.countedCashFils).toBe(shifts[0]?.expectedCashFils)
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a chargeback is logged with its evidence and its outcome (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita])
+    const checkId = order.checks[0]?.id ?? ''
+    const paymentId = crypto.randomUUID()
+    await api(page.request, paymentsApi.startCard, {
+      params: { id: checkId },
+      body: { paymentId, amountFils: 4_500 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.cardResult, {
+      params: { id: paymentId },
+      body: { result: 'approved', detail: 'SLIP-7781' },
+      branchId,
+    })
+    const words =
+      lang === 'en'
+        ? {
+            add: 'Record a chargeback',
+            which: 'Which payment?',
+            reason: 'Reason the company gives',
+            save: 'Save',
+            slip: 'Terminal slip or reference',
+            attach: /Add a photo or PDF/,
+            file: 'File 1',
+            lost: 'We lost',
+            state: 'Lost',
+            print: 'Print the evidence',
+          }
+        : {
+            add: 'سجّل اعتراضًا',
+            which: 'أي دفعة؟',
+            reason: 'السبب الذي تذكره الشركة',
+            save: 'حفظ',
+            slip: 'إيصال الجهاز أو المرجع',
+            attach: /أضف صورة/,
+            file: 'الملف 1',
+            lost: 'خسرنا',
+            state: 'خُسر',
+            print: 'اطبع الأدلة',
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/money/chargebacks')
+    await expectGoodPage(page)
+    await page.getByRole('button', { name: words.add }).first().click()
+    const dialog = page.getByRole('dialog')
+    const which = dialog.getByRole('combobox', { name: words.which })
+    await expect(which.locator('option')).toHaveCount(2)
+    await which.selectOption({ index: 1 })
+    await dialog.getByRole('textbox', { name: words.reason }).fill('Guest says they never visited')
+    await expectGoodPage(page)
+    await dialog.getByRole('button', { name: words.save, exact: true }).click()
+
+    // The evidence is there without anybody gathering it.
+    await expect(page.getByText('SLIP-7781')).toBeVisible()
+    await expect(page.getByText('Margherita').or(page.getByText('مارغريتا')).first()).toBeVisible()
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'slip.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4 signed slip'),
+    })
+    await expect(page.getByRole('link', { name: words.file }).first()).toBeVisible()
+    await button(page, words.save).click()
+    await expectGoodPage(page)
+    await button(page, words.lost).click()
+    await page.getByRole('dialog').getByRole('button', { name: words.lost }).click()
+    await expect(page.getByText(`· ${words.state}`)).toBeVisible()
+
+    await page.getByRole('link', { name: words.print }).click()
+    await expect(page).toHaveURL(/\/print\/chargeback\//)
+    await expect(page.getByText('SLIP-7781')).toBeVisible()
+    await expectGoodPage(page)
+  })
+}

@@ -106,6 +106,10 @@ const post = (ctx: Ctx, draft: rules.Draft) => postDraft(ctx, draft).then(() => 
 export const onCaptured = (ctx: Ctx, p: EventPayload<'payments.captured'>) =>
   post(ctx, rules.paymentDraft({ ...p, date: p.businessDay }))
 export const onRefunded = (ctx: Ctx, p: EventPayload<'payments.refunded'>) => post(ctx, rules.refundDraft(p))
+export const onChargeback = (ctx: Ctx, p: EventPayload<'payments.chargeback'>) => {
+  const draft = rules.chargebackDraft(p)
+  return draft.lines.length ? post(ctx, draft) : Promise.resolve()
+}
 export const onCashMoved = (ctx: Ctx, p: EventPayload<'payments.cash_moved'>) =>
   post(ctx, rules.cashMovedDraft(p))
 export const onShiftClosed = (ctx: Ctx, p: EventPayload<'payments.shift_closed'>) =>

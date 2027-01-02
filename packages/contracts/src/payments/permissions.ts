@@ -38,6 +38,11 @@ export const paymentsPermissions = {
     ar: 'تسجيل الفاتورة على غرفة أو حساب آجل أو وجبة موظف',
     roles: ['manager'],
   },
+  'payments.chargebacks': {
+    en: 'Handle money card companies take back',
+    ar: 'متابعة المبالغ التي تستردها شركات البطاقات',
+    roles: ['manager', 'accountant'],
+  },
   'payments.settle': {
     en: 'Record payouts from card and online companies',
     ar: 'تسجيل تحويلات شركات البطاقات والدفع الإلكتروني',

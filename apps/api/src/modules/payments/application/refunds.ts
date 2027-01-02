@@ -38,7 +38,8 @@ export async function sourcesWhere(
   const { rows } = await sql<Source>`
     select p.id, p.method, p.purpose, p.amount_fils, p.tip_fils, p.reference_id, p.guest_id, p.staff_id,
       p.provider, p.provider_ref, p.value_account_id,
-      (p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0))::int as left_fils,
+      greatest(p.amount_fils - coalesce(r.amount, 0) - coalesce(a.amount, 0) - coalesce(c.amount, 0), 0)::int
+        as left_fils,
       (p.tip_fils - coalesce(r.tip, 0) - coalesce(a.tip, 0))::int as left_tip_fils
     from payments.payment p
     left join lateral (
@@ -49,6 +50,11 @@ export async function sourcesWhere(
       select sum(amount_fils) as amount, sum(tip_fils) as tip from payments.attempt
       where kind = 'refund' and reference = p.id::text and state = 'in_doubt'
     ) a on true
+    -- Money a card company has taken back, or is about to, is not given back a second time.
+    left join lateral (
+      select sum(amount_fils) as amount from payments.chargeback
+      where payment_id = p.id and state <> 'won'
+    ) c on true
     where p.branch_id = ${ctx.branch}
       and ${
         'checkId' in where

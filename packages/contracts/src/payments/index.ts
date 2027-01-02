@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Check } from '../ordering/index.ts'
+import { Check, OrderHistoryDetail } from '../ordering/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok, Page, paged } from '../shared/fields.ts'
 import { Buyer, PaymentMethod, ReceiptDocument } from '../tax/index.ts'
@@ -400,6 +400,52 @@ export const PaymentRow = z.object({
 })
 export type PaymentRow = z.infer<typeof PaymentRow>
 
+export const Chargeback = z.object({
+  id: Id,
+  paymentId: Id,
+  method: z.enum(['card', 'online']),
+  amountFils: z.int(),
+  feeFils: z.int(),
+  receivedOn: IsoDate,
+  /** The last day to send the card company an answer. */
+  answerBy: IsoDate.nullable(),
+  reason: z.string(),
+  moneyTaken: z.boolean(),
+  state: z.enum(['open', 'won', 'lost']),
+  closedOn: IsoDate.nullable(),
+  note: z.string().nullable(),
+  /** Uploaded evidence, such as a photo of the terminal slip. */
+  fileIds: z.array(Id),
+  takenAt: IsoDateTime,
+  takenBy: z.string().nullable(),
+  /** The slip number of the terminal, or the payment company's reference. */
+  slip: z.string().nullable(),
+  invoiceNumber: z.string().nullable(),
+  recordedBy: z.string(),
+})
+export type Chargeback = z.infer<typeof Chargeback>
+
+export const ChargebackDetail = z.object({
+  chargeback: Chargeback,
+  invoice: ReceiptDocument.nullable(),
+  /** What happened to the order, as this server has it. */
+  order: OrderHistoryDetail.nullable(),
+})
+export type ChargebackDetail = z.infer<typeof ChargebackDetail>
+
+export const ChargebackInput = z.object({
+  paymentId: Id,
+  amountFils: Fils.min(1),
+  /** What the card company charges for the case. */
+  feeFils: Fils.default(0),
+  receivedOn: IsoDate,
+  answerBy: IsoDate.nullish(),
+  reason: Reason,
+  /** The company has already taken the money back. */
+  moneyTaken: z.boolean().default(true),
+})
+export type ChargebackInput = z.input<typeof ChargebackInput>
+
 export const Payout = z.object({
   id: Id,
   provider: z.string(),
@@ -784,6 +830,56 @@ export const paymentsApi = {
     scope: 'branch',
     params: IdParams,
     response: z.object({ invoiceId: Id.nullable() }),
+  }),
+  chargebacks: endpoint({
+    method: 'GET',
+    path: '/payments/chargebacks',
+    summary: 'Money card companies have taken back',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    response: z.array(Chargeback),
+  }),
+  chargeback: endpoint({
+    method: 'GET',
+    path: '/payments/chargebacks/:id',
+    summary: 'One case with its evidence: the receipt, the order and the slip',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    params: IdParams,
+    response: ChargebackDetail,
+  }),
+  recordChargeback: endpoint({
+    method: 'POST',
+    path: '/payments/chargebacks/:id',
+    summary: 'Write down that money is being taken back',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    only: 'cloud',
+    params: IdParams,
+    body: ChargebackInput,
+    response: Ok,
+  }),
+  chargebackEvidence: endpoint({
+    method: 'PUT',
+    path: '/payments/chargebacks/:id/evidence',
+    summary: 'Add papers and a note to a case',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ fileIds: z.array(Id).max(20), note: z.string().trim().max(2_000).nullish() }),
+    response: Ok,
+  }),
+  closeChargeback: endpoint({
+    method: 'POST',
+    path: '/payments/chargebacks/:id/outcome',
+    summary: 'Say whether the case was won or lost',
+    access: 'payments.chargebacks',
+    scope: 'branch',
+    only: 'cloud',
+    params: IdParams,
+    body: z.object({ result: z.enum(['won', 'lost']) }),
+    response: Ok,
   }),
   settlements: endpoint({
     method: 'GET',

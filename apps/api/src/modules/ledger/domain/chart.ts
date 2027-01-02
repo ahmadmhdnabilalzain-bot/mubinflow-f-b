@@ -56,6 +56,13 @@ export const CHART = {
     'Bills not yet matched to a payment',
     'فواتير لم تُطابق مع دفعة',
   ),
+  chargebacks_disputed: a(
+    '1270',
+    'asset',
+    'balance',
+    'Money taken back by card companies, disputed',
+    'مبالغ استردتها شركات البطاقات وعليها اعتراض',
+  ),
   cheques_received: a('1250', 'asset', 'balance', 'Cheques received, not yet cashed', 'شيكات مستلمة لم تُصرف'),
   cash_other: a(
     '1260',
@@ -147,6 +154,7 @@ export const CHART = {
   repairs: a('6140', 'expense', 'other', 'Repairs and maintenance', 'الإصلاح والصيانة'),
   cleaning: a('6150', 'expense', 'other', 'Cleaning and hygiene', 'التنظيف والنظافة'),
   card_fees: a('6200', 'expense', 'other', 'Card and payment fees', 'رسوم البطاقات والدفع'),
+  chargeback_losses: a('6220', 'expense', 'other', 'Money lost to chargebacks', 'خسائر المبالغ المستردة'),
   commission: a('6210', 'expense', 'other', 'Delivery app commission', 'عمولة تطبيقات التوصيل'),
   supplies: a('6300', 'expense', 'other', 'Small equipment and supplies', 'الأدوات واللوازم الصغيرة'),
   professional: a(

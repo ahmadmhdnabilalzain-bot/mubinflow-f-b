@@ -110,7 +110,7 @@ In the tables, `api:` is `apps/api/src/modules/`, `web:` is `apps/web/src/`, `gu
 | 7.3.12 | S | Deposits as liability | done | pos/deposits; till.test 376; api:ledger/domain/posting.test.ts 122 | |
 | 7.3.13 | S | WhatsApp payment links, Aani, BNPL | missing | - | Only guest QR/web online pay |
 | 7.3.14 | S | Multi-currency cash | done | payments/foreign.test.ts; e2e/payments.spec.ts; Money, Till | Owner's own rates, notes only, change in AED. Not for deposits, and refunds go back in AED. Not on the printed receipt |
-| 7.3.15 | S | Chargeback log with evidence | missing | - | Nothing |
+| 7.3.15 | S | Chargeback log with evidence | done | payments/chargeback.test.ts; e2e/payments.spec.ts; Money, Chargebacks | Typed in by a person: no feed from a card company. Disputed money cannot be refunded too |
 | 7.3.16 | D | Acquirer choice | done | stand-alone terminal of any bank (till.test 159-200); own Ziina/Stripe keys (gateways.test.ts) | Gateways never run live |
 
 ## 7.4 Menu, pricing and images

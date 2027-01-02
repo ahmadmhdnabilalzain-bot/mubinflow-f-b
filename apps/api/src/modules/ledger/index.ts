@@ -19,6 +19,7 @@ export const ledgerModule: AppModule = {
     on('payments.captured', 'ledger.payment', h.onCaptured),
     on('payments.refunded', 'ledger.refund', h.onRefunded),
     on('payments.cash_moved', 'ledger.cash_moved', h.onCashMoved),
+    on('payments.chargeback', 'ledger.chargeback', h.onChargeback),
     on('payments.shift_closed', 'ledger.shift_closed', h.onShiftClosed),
     on('payments.settled', 'ledger.settlement', h.onSettlement),
     on('stock.sale_costed', 'ledger.sale_cost', h.onSaleCost),

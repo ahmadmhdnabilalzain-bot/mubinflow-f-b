@@ -4,6 +4,13 @@ import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
+import {
+  addEvidence,
+  chargebackDetail,
+  closeChargeback,
+  listChargebacks,
+  recordChargeback,
+} from '../application/chargebacks.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
 import { payView, takePayment } from '../application/pay.ts'
@@ -117,6 +124,20 @@ export function paymentsRoutes(implement: Implement): void {
   )
   implement(api.refund, (ctx, { params, body }) => refund(ctx, params.id, body))
 
+  implement(api.chargebacks, (ctx) => listChargebacks(ctx))
+  implement(api.chargeback, (ctx, { params }) => chargebackDetail(ctx, params.id))
+  implement(api.recordChargeback, async (ctx, { params, body }) => {
+    await recordChargeback(ctx, params.id, body)
+    return ok
+  })
+  implement(api.chargebackEvidence, async (ctx, { params, body }) => {
+    await addEvidence(ctx, params.id, body)
+    return ok
+  })
+  implement(api.closeChargeback, async (ctx, { params, body }) => {
+    await closeChargeback(ctx, params.id, body.result)
+    return ok
+  })
   implement(api.settlements, (ctx) => payouts(ctx))
   implement(api.unsettled, (ctx, { query }) =>
     moneyRows(ctx, { method: query.method, to: query.until, unsettled: true }),
