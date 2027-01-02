@@ -4,7 +4,7 @@ import { notFound } from '../../../platform/errors.ts'
 import { lineState } from '../domain/kitchen.ts'
 import { lineDiscount } from '../domain/money.ts'
 import { billLines } from './lines-of-check.ts'
-import { guestOf, tableNames } from './shared.ts'
+import { areaOf, guestOf, tableNames } from './shared.ts'
 import {
   billable,
   discountRules,
@@ -132,6 +132,7 @@ export async function orderView(ctx: Ctx, orderId: string): Promise<Order> {
     status: row.status,
     tableIds: state.tableIds,
     tableNames: names(state.tableIds),
+    areaId: (await areaOf(ctx, state.tableIds)) ?? null,
     covers: row.covers,
     handover: row.handover as Order['handover'],
     car: row.car,

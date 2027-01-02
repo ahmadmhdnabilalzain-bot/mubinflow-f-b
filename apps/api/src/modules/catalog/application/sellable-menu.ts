@@ -9,11 +9,11 @@ import type {
   WeeklySchedule,
 } from '@mubinflow/contracts'
 import { creditToShow } from '@mubinflow/contracts'
-import { localDate } from '@mubinflow/core'
+import { endsAt, localDate } from '@mubinflow/core'
 import { menuRules, SERVING } from '@mubinflow/uae-rules'
 import type { Ctx } from '../../../platform/context.ts'
 import { getBranch } from '../../identity/index.ts'
-import { appliesHere, type PriceRule, priceNow } from '../domain/pricing.ts'
+import { appliesHere, type PriceRule, priceNow, type Selling } from '../domain/pricing.ts'
 import { availabilityNow } from './availability.ts'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
@@ -23,13 +23,25 @@ function groupBy<T, K extends keyof T>(rows: readonly T[], key: K): Map<T[K], T[
   return map
 }
 
+/** A price that runs by the clock. A standing branch or area price is just the price. */
+function offerOf(rule: PriceRule | null, at: Date): SellableItem['offer'] {
+  if (!rule?.schedule) return null
+  return { name: rule.name, nameAr: rule.nameAr, until: endsAt(rule.schedule, at)?.toISOString() ?? null }
+}
+
 /** What the branch sells right now on one channel: live menus, current prices and what is sold out. */
 export async function sellableMenu(
   ctx: Ctx,
-  input: { channel: Channel; brandId?: string | undefined },
+  input: {
+    channel: Channel
+    brandId?: string | undefined
+    areaId?: string | undefined
+    guestTags?: readonly string[] | string | undefined
+  },
 ): Promise<SellableMenu> {
   const { tx } = ctx
-  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now }
+  const guestTags = typeof input.guestTags === 'string' ? input.guestTags.split(',') : input.guestTags
+  const where = { branchId: ctx.branch, channel: input.channel, at: ctx.now, areaId: input.areaId, guestTags }
   const menus = (await tx.selectFrom('catalog.menu').selectAll().where('status', '=', 'live').execute())
     .filter((m) => !input.brandId || m.brandId === input.brandId)
     .filter((m) => appliesHere({ ...m, schedule: m.schedule as WeeklySchedule | null }, where))
@@ -86,7 +98,7 @@ export async function sellableMenu(
 async function loadItems(
   ctx: Ctx,
   ids: string[],
-  where: { branchId: string; channel: Channel; at: Date },
+  where: Selling,
   placed: readonly { sectionId: string; itemId: string }[],
 ): Promise<SellableItem[]> {
   const { tx } = ctx
@@ -241,6 +253,7 @@ async function loadItems(
       soldBy: row.soldBy as SellableItem['soldBy'],
       priceFils: now.priceFils,
       usualPriceFils: now.priceFils < row.priceFils ? row.priceFils : null,
+      offer: offerOf(now.rule, where.at),
       vatCategory: row.vatCategory as SellableItem['vatCategory'],
       prepArea: row.prepArea as PrepArea,
       imageFileId: row.imageFileId,

@@ -530,5 +530,9 @@
   "audit.marked_available": "أعاده للتوفر",
   "audit.settings_saved": "غيّر إعدادات القائمة",
   "import.price": "السعر",
-  "check.warnings_live": "يستحق المراجعة:"
+  "check.warnings_live": "يستحق المراجعة:",
+  "offers.areas": "في أجزاء الصالة هذه فقط",
+  "offers.areas_hint": "اتركها دون اختيار لتشمل كل مكان. سعر المنطقة لا يسري على الطلبات الخارجية.",
+  "offers.guest_groups": "لضيوف هذه المجموعات فقط",
+  "offers.guest_groups_hint": "وسوم ملف الضيف، تفصل بينها فواصل. اتركها فارغة لتشمل كل الضيوف."
 }

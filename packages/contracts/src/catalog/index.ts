@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { endpoint } from '../shared/endpoint.ts'
-import { Channel, Id, IdParams, Ok } from '../shared/fields.ts'
+import { Channel, Id, IdParams, IsoDateTime, Ok } from '../shared/fields.ts'
 import { Allergen, Diet, FoodTag, ItemType, PrepArea, VatCategory } from '../shared/food.ts'
 
 import {
@@ -78,6 +78,11 @@ export const SellableItem = z.object({
   priceFils: z.int(),
   /** The usual price, when a timed price is lower. */
   usualPriceFils: z.int().nullable(),
+  /** The timed price that is on, so that staff and guests know until when it lasts. */
+  offer: z
+    .object({ name: z.string(), nameAr: z.string().nullable(), until: IsoDateTime.nullable() })
+    .nullable()
+    .optional(),
   vatCategory: VatCategory,
   prepArea: PrepArea,
   imageFileId: Id.nullable(),
@@ -172,7 +177,12 @@ export const catalogApi = {
     summary: 'What this branch sells right now on one channel, with current prices',
     access: 'session',
     scope: 'branch',
-    query: z.object({ channel: Channel }),
+    query: z.object({
+      channel: Channel,
+      /** Where the order sits and who it is for, when the prices depend on it. Tags are separated by commas. */
+      areaId: Id.optional(),
+      guestTags: z.string().max(500).optional(),
+    }),
     response: SellableMenu,
   }),
   listMenus: endpoint({

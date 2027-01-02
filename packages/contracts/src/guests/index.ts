@@ -25,6 +25,8 @@ export const OrderGuest = z.object({
   regularNumber: z.string().nullable(),
   vip: z.boolean(),
   visits: z.int(),
+  /** The groups the guest is in. Some prices are for one group only. */
+  tags: z.array(z.string()).optional(),
   /** Safety warnings. An order that contains one is stopped until a person confirms. */
   allergies: z.array(z.object({ allergen: Allergen, note: z.string().nullable() })),
   /** Wishes, applied to the order by themselves where the dish has a matching "leave out" option. */

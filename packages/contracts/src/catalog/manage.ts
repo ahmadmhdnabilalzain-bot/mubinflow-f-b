@@ -257,6 +257,10 @@ const ruleShape = {
   itemTypes: z.array(ItemType),
   branchIds: z.array(Id).min(1).nullable(),
   channels: z.array(Channel),
+  /** Floor areas, such as the terrace. Null means everywhere, takeaway included. */
+  areaIds: z.array(Id).min(1).nullable().default(null),
+  /** Guest groups: only guests whose profile carries one of these. Empty means every guest. */
+  guestTags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   schedule: WeeklySchedule.nullable(),
   kind: PriceRuleKind,
   /** fils for fixed and amount_off, basis points for the percentages */

@@ -704,5 +704,7 @@
   "handover.here_badge": "Car here",
   "handover.here": "Car is here",
   "handover.drive_thru": "Drive-thru",
-  "handover.curbside": "Curbside"
+  "handover.curbside": "Curbside",
+  "menu.offer_until": "{{name}} until {{time}}",
+  "more.repriced": "{{name}} was {{was}} last round and is {{now}} now"
 }

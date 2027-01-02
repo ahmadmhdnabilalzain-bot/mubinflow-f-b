@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isOn } from '../src/index.ts'
+import { endsAt, isOn } from '../src/index.ts'
 
 /** Friday 1 January 2027 in the UAE. */
 const at = (time: string, day = '2027-01-01') => new Date(`${day}T${time}:00+04:00`)
@@ -25,5 +25,19 @@ describe('isOn', () => {
     const ramadan = { startsOn: '2027-02-08', endsOn: '2027-03-09' }
     expect(isOn(ramadan, at('12:00', '2027-02-07'))).toBe(false)
     expect(isOn(ramadan, at('12:00', '2027-03-09'))).toBe(true)
+  })
+})
+
+describe('endsAt', () => {
+  it('is the end of the window that is on now, also past midnight', () => {
+    expect(endsAt({ from: '17:00', to: '20:00' }, at('18:00'))).toEqual(at('20:00'))
+    expect(endsAt({ from: '21:00', to: '02:00' }, at('23:00'))).toEqual(at('02:00', '2027-01-02'))
+    expect(endsAt({ from: '21:00', to: '02:00' }, at('01:00', '2027-01-02'))).toEqual(
+      at('02:00', '2027-01-02'),
+    )
+  })
+  it('is nothing when it is off or has no end', () => {
+    expect(endsAt({ from: '17:00', to: '20:00' }, at('21:00'))).toBeNull()
+    expect(endsAt({ days: [5] }, at('18:00'))).toBeNull()
   })
 })

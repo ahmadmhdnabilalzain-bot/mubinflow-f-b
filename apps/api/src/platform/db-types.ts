@@ -199,6 +199,8 @@ export interface CatalogPriceRule {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  areaIds: string[] | null
+  guestTags: Generated<string[]>
 }
 
 export interface CatalogSection {

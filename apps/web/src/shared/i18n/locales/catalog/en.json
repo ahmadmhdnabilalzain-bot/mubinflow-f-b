@@ -530,5 +530,9 @@
   "audit.marked_available": "Marked available again",
   "audit.settings_saved": "Changed menu settings",
   "import.price": "Price",
-  "check.warnings_live": "Worth a look:"
+  "check.warnings_live": "Worth a look:",
+  "offers.areas": "Only in these parts of the room",
+  "offers.areas_hint": "Choose none for everywhere. A price for an area does not apply to takeaway.",
+  "offers.guest_groups": "Only for guests in these groups",
+  "offers.guest_groups_hint": "Tags on the guest profile, separated by commas. Leave empty for every guest."
 }

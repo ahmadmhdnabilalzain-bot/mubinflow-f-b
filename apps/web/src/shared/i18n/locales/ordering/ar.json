@@ -704,5 +704,7 @@
   "handover.here_badge": "السيارة هنا",
   "handover.here": "وصلت السيارة",
   "handover.drive_thru": "خدمة السيارات",
-  "handover.curbside": "استلام من السيارة"
+  "handover.curbside": "استلام من السيارة",
+  "menu.offer_until": "{{name}} حتى {{time}}",
+  "more.repriced": "كان سعر {{name}} في الطلب السابق {{was}} وأصبح الآن {{now}}"
 }
