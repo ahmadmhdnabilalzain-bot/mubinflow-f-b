@@ -84,7 +84,7 @@ export function PeripheralForm({
             : [...form.routes, { ...emptyRoute(use), ...change }],
     })
   const tills = hardware.tills.map((d) => ({ value: d.id, label: d.name }))
-  const connections = Connection.options.filter((c) => (printer ? c !== 'test' : true))
+  const connections = Connection.options
 
   return (
     <Dialog
@@ -133,6 +133,7 @@ export function PeripheralForm({
           value={form.connection}
           onChange={(e) => set({ connection: Connection.parse(e.target.value) })}
           options={connections.map((c) => ({ value: c, label: t(`connection.${c}`) }))}
+          hint={printer && form.connection === 'test' ? t('field.practice_hint') : undefined}
         />
         {form.connection !== 'test' && (
           <>

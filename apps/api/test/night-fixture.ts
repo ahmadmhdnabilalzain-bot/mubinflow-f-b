@@ -11,7 +11,7 @@ export async function seedNightMenu(t: TestApp, company: TestCompany) {
       name: string,
       nameAr: string,
       priceFils: number,
-      more: { soldBy?: 'open'; type?: 'alcohol' | 'service'; prepArea?: 'none' | 'bar' },
+      more: { soldBy?: 'open'; type?: 'alcohol' | 'service' | 'shisha'; prepArea?: 'none' | 'bar' },
     ) => {
       const id = ctx.newId()
       await ctx.tx
@@ -34,6 +34,7 @@ export async function seedNightMenu(t: TestApp, company: TestCompany) {
       return id
     }
     return {
+      shisha: await item('Mint pipe', 'شيشة نعناع', 8_000, { type: 'shisha', prepArea: 'bar' }),
       bottle: await item('Bottle of house', 'زجاجة المكان', 80_000, { type: 'alcohol', prepArea: 'bar' }),
       entry: await item('Entry', 'رسم الدخول', 0, { soldBy: 'open', type: 'service', prepArea: 'none' }),
       shortfall: await item('Minimum spend top-up', 'استكمال الحد الأدنى', 0, {

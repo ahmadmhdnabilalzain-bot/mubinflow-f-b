@@ -7,15 +7,16 @@ import type {
   RecipeDetail,
   RecipeInput,
   RecipeKind,
+  RecipeVersion,
 } from '@mubinflow/contracts'
-import { formatAed, microToFils } from '@mubinflow/core'
+import { formatAed, localDate, microToFils } from '@mubinflow/core'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { invalid, notFound } from '../../../platform/errors.ts'
 import { itemIndex } from '../../catalog/index.ts'
 import { allIngredients, type Book, price, unitCosts, usableQuantities } from '../domain/recipes.ts'
 import { priceForTarget, withoutVat } from '../domain/stock.ts'
-import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY } from './book.ts'
+import { costingSettings, type LoadedBook, loadBook, SETTINGS_KEY, standing } from './book.ts'
 
 type SoldItem = EventPayload<'ordering.lines_sent'>['lines'][number]
 
@@ -124,14 +125,98 @@ export async function expectedCost(
   return { lines: costed, costFils: costed.reduce((s, l) => s + l.costFils, 0) }
 }
 
+const VERSIONS_SHOWN = 20
+
+async function versionsOf(
+  ctx: Ctx,
+  kind: RecipeKind,
+  id: string,
+  current: number | undefined,
+): Promise<RecipeVersion[]> {
+  const today = localDate(ctx.now)
+  const rows = await ctx.tx
+    .selectFrom('stock.recipeVersion')
+    .select(['version', 'effectiveFrom', 'createdAt', 'outputQty', 'scaleBp', 'method', 'lines'])
+    .where('kind', '=', kind)
+    .where('targetId', '=', id)
+    .where(standing)
+    .orderBy('version', 'desc')
+    .orderBy('id', 'desc')
+    .limit(VERSIONS_SHOWN)
+    .execute()
+  // Of the versions set for one later day, only the last saved will apply.
+  const waiting = new Set<string>()
+  return rows.map(({ createdAt, lines, ...r }) => {
+    const later = r.effectiveFrom !== null && r.effectiveFrom > today && !waiting.has(r.effectiveFrom)
+    if (later) waiting.add(r.effectiveFrom as string)
+    return {
+      ...r,
+      savedAt: createdAt,
+      lines: lines as unknown as RecipeVersion['lines'],
+      status: later ? 'scheduled' : r.version === current ? 'current' : 'old',
+    }
+  })
+}
+
+/** Calls off what was set to start on a later day. */
+export async function withdrawRecipe(
+  ctx: Ctx,
+  kind: RecipeKind,
+  id: string,
+  effectiveFrom: string,
+): Promise<RecipeDetail> {
+  await ctx.lock('stock.recipes')
+  const waiting = await ctx.tx
+    .selectFrom('stock.recipeVersion')
+    .select(['outputQty', 'scaleBp', 'method', 'lines'])
+    .where('kind', '=', kind)
+    .where('targetId', '=', id)
+    .where('effectiveFrom', '=', effectiveFrom)
+    .where(standing)
+    .orderBy('version', 'desc')
+    .executeTakeFirst()
+  if (!waiting || effectiveFrom <= localDate(ctx.now)) {
+    throw invalid('recipe_no_change', 'There is no change waiting for that day')
+  }
+  const latest = await ctx.tx
+    .selectFrom('stock.recipeVersion')
+    .select((eb) => eb.fn.max('version').as('version'))
+    .where('kind', '=', kind)
+    .where('targetId', '=', id)
+    .executeTakeFirst()
+  await ctx.tx
+    .insertInto('stock.recipeVersion')
+    .values({
+      ...waiting,
+      lines: json(waiting.lines),
+      id: ctx.newId(),
+      companyId: ctx.companyId,
+      kind,
+      targetId: id,
+      version: (latest?.version ?? 0) + 1,
+      effectiveFrom,
+      withdrawn: true,
+    })
+    .execute()
+  await ctx.audit('stock.recipe_withdrawn', {
+    entity: 'recipe',
+    entityId: id,
+    details: { kind, effectiveFrom },
+  })
+  await ctx.live('stock', { branchId: null })
+  return getRecipe(ctx, kind, id)
+}
+
 export async function getRecipe(ctx: Ctx, kind: RecipeKind, id: string): Promise<RecipeDetail> {
   const book = await loadBook(ctx)
   const recipe = book.recipes.get(`${kind}:${id}`)
+  const versions = await versionsOf(ctx, kind, id, recipe?.version)
   const withCost = ctx.can('stock.view_cost')
   const lines = recipe ? [...recipe.lines] : []
   const added = lines.filter((l) => l.mode === 'add')
   const priced = price(book, new Map(added.map((l) => [l.ingredientId, l.qty])), book.unit)
   return {
+    versions,
     version: recipe?.version ?? 0,
     outputQty: recipe?.outputQty ?? (kind === 'prep' ? 1_000_000 : 1_000),
     scaleBp: recipe?.scaleBp ?? 10_000,
@@ -184,7 +269,17 @@ export async function saveRecipe(
   ) {
     throw notFound('Menu item')
   }
-  const version = (book.recipes.get(`${kind}:${id}`)?.version ?? 0) + 1
+  const today = localDate(ctx.now)
+  const effectiveFrom = input.effectiveFrom ?? today
+  if (effectiveFrom < today) throw invalid('recipe_past', 'A recipe cannot be changed for days gone by')
+  // Numbered after every version there is, those set for later included.
+  const latest = await ctx.tx
+    .selectFrom('stock.recipeVersion')
+    .select((eb) => eb.fn.max('version').as('version'))
+    .where('kind', '=', kind)
+    .where('targetId', '=', id)
+    .executeTakeFirst()
+  const version = (latest?.version ?? 0) + 1
   await ctx.tx
     .insertInto('stock.recipeVersion')
     .values({
@@ -197,9 +292,14 @@ export async function saveRecipe(
       scaleBp: input.scaleBp,
       method: input.method ?? null,
       lines: json(input.lines),
+      effectiveFrom,
     })
     .execute()
-  await ctx.audit('stock.recipe_saved', { entity: 'recipe', entityId: id, details: { kind, version } })
+  await ctx.audit('stock.recipe_saved', {
+    entity: 'recipe',
+    entityId: id,
+    details: { kind, version, effectiveFrom },
+  })
   await ctx.live('stock', { branchId: null })
   return getRecipe(ctx, kind, id)
 }

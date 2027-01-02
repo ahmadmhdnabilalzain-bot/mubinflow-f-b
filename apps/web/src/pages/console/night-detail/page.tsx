@@ -381,6 +381,7 @@ function Figures({ report }: { report: NightReport }) {
           fileName={`night-${report.event.date}`}
           rows={[
             [t('report.takings'), report.takingsFils / 100],
+            [t('report.unpaid_cover'), report.unpaidCoverFils / 100],
             [t('report.fee'), report.feeFils / 100],
             [t('report.promo'), report.promoFils / 100],
             [t('report.commission'), report.commissionFils / 100],
@@ -399,6 +400,13 @@ function Figures({ report }: { report: NightReport }) {
         <Stat label={t('report.admitted')} value={report.admitted} />
         <Stat label={t('report.refused')} value={report.refused} />
         <Stat label={t('report.cover')} value={money(report.coverFils)} />
+        {report.unpaidCoverFils > 0 && (
+          <Stat
+            label={t('report.unpaid_cover')}
+            value={money(report.unpaidCoverFils)}
+            note={t('report.unpaid_people', { count: report.unpaidCoverPeople })}
+          />
+        )}
         <Stat label={t('report.fee')} value={money(report.feeFils)} />
         <Stat label={t('report.promo')} value={money(report.promoFils)} />
         <Stat label={t('report.commission')} value={money(report.commissionFils)} />

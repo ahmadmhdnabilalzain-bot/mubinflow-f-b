@@ -1,4 +1,5 @@
 import type { Job } from '@mubinflow/contracts'
+import { plainDecimal } from '@mubinflow/core'
 
 /** Reading what people type into spreadsheets: Arabic digits, thousand commas, the currency, dates either way round. */
 
@@ -12,9 +13,10 @@ export const plain = (text: string | undefined): string =>
 
 /** A number, or nothing when the cell is empty. NaN when it cannot be read. */
 export function readNumber(text: string | undefined): number | undefined {
-  const cleaned = plain(text).replace(/aed|درهم|dhs?|,|٬|\s/gi, '')
+  const cleaned = plain(text).replace(/aed|درهم|dhs?|\s/gi, '')
   if (!cleaned) return undefined
-  return /^-?\d+(\.\d+)?$/.test(cleaned) ? Number(cleaned) : Number.NaN
+  const digits = plainDecimal(cleaned)
+  return digits === null ? Number.NaN : Number(digits)
 }
 
 /** YYYY-MM-DD, DD/MM/YYYY or DD-MM-YYYY, as YYYY-MM-DD. Nothing when empty, null when it is no date. */

@@ -8,6 +8,7 @@ import { fromStock, usableQuantities } from '../domain/recipes.ts'
 import { returnShare } from '../domain/stock.ts'
 import { loadBook } from './book.ts'
 import { type Move, post } from './movements.ts'
+import { alertDearBill } from './price-check.ts'
 import { alertPriceRises, dishCosts } from './recipes.ts'
 
 /** The dish within a set that a line or a stored row is about. 0 is the item itself. */
@@ -124,7 +125,9 @@ export async function onLineVoided(
   event: EventPayload<'ordering.line_voided'>,
   eventId: string,
 ): Promise<void> {
-  const { lineId, qty } = event.line
+  const { qty } = event.line
+  // A part cancelled off a line has its own id, but its ingredients left stock under the line that was sent.
+  const lineId = event.sentAsLineId ?? event.line.lineId
   const part = partOf(event.line)
   await ctx.lock(`stock.line:${lineId}`)
   const seen = await ctx.tx
@@ -280,6 +283,11 @@ export async function onBillPosted(ctx: Ctx, event: EventPayload<'purchasing.bil
     })
   }
   await alertPriceRises(ctx, before, event.billId)
+  await alertDearBill(
+    ctx,
+    event.billId,
+    lines.map((l) => ({ ingredientId: l.ingredientId, qty: l.qty, netFils: l.costFils })),
+  )
   await ctx.live('stock', { branchId: null })
 }
 

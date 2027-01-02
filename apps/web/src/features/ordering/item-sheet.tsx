@@ -1,4 +1,5 @@
 import type { Allergen, SellableGroup, SellableItem } from '@mubinflow/contracts'
+import { activeGroups, settleChoices } from '@mubinflow/core'
 import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useFoodWords } from '@/entities/order'
@@ -6,7 +7,7 @@ import { ScaleButton } from '@/features/devices/scale-button'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
 import { Button, Dialog, MoneyField, TextField } from '@/shared/ui'
-import { type BasketLine, conflictsOf } from './basket.ts'
+import { type BasketLine, conflictsOf, defaultOptions } from './basket.ts'
 import { Chip, Stepper } from './choice-chip.tsx'
 
 type Chosen = BasketLine['options']
@@ -26,16 +27,11 @@ function toggle(group: SellableGroup, chosen: Chosen, optionId: string): Chosen 
   return [...others, { optionId, qty: 1 }]
 }
 
-const defaults = (item: SellableItem): Chosen =>
-  item.groups.flatMap((g) =>
-    g.options
-      .filter((o) => o.isDefault && !o.soldOut)
-      .slice(0, g.max)
-      .map((o) => ({ optionId: o.id, qty: 1 })),
-  )
+const asked = (item: SellableItem, chosen: Chosen) =>
+  activeGroups(item.groups, new Set(chosen.map((c) => c.optionId)))
 
 const complete = (item: SellableItem, chosen: Chosen) =>
-  item.groups.every((g) => {
+  asked(item, chosen).every((g) => {
     const count = taken(g, chosen)
     return count >= g.min && count <= g.max
   })
@@ -52,7 +48,8 @@ function Options({
   const t = useT('ordering')
   const localName = useLocalName()
   const format = useFormat()
-  return item.groups.map((group) => (
+  const change = (next: Chosen) => onChange(settleChoices(item.groups, chosen, next))
+  return asked(item, chosen).map((group) => (
     <fieldset key={group.id} className="grid gap-2">
       <legend className="mb-2 font-semibold">
         {localName(group)}
@@ -70,7 +67,7 @@ function Options({
               <Chip
                 on={chosen.some((c) => c.optionId === option.id)}
                 disabled={option.soldOut}
-                onClick={() => onChange(toggle(group, chosen, option.id))}
+                onClick={() => change(toggle(group, chosen, option.id))}
               >
                 {localName(option)}
                 {option.priceFils > 0 && (
@@ -86,6 +83,16 @@ function Options({
                   less={t('sheet.less_of', { name: localName(option) })}
                   more={t('sheet.more_of', { name: localName(option) })}
                 />
+              )}
+              {picked && (group.kind === 'extra' || group.kind === 'choice') && (
+                <Chip
+                  on={picked.onSide === true}
+                  onClick={() =>
+                    onChange(chosen.map((c) => (c === picked ? { ...c, onSide: !c.onSide } : c)))
+                  }
+                >
+                  {t('sheet.on_side', { name: localName(option) })}
+                </Chip>
               )}
             </div>
           )
@@ -120,7 +127,7 @@ export function ItemSheet({
   const localName = useLocalName()
   const format = useFormat()
   const words = useFoodWords()
-  const [options, setOptions] = useState(() => (line.isNew ? defaults(item) : line.options))
+  const [options, setOptions] = useState(() => (line.isNew ? defaultOptions(item) : line.options))
   const [choices, setChoices] = useState(() => line.choices ?? [])
   const [qty, setQty] = useState(item.soldBy === 'weight' ? 1 : line.qty / 1000)
   const [grams, setGrams] = useState(item.soldBy === 'weight' && !line.isNew ? String(line.qty / 1000) : '')
@@ -166,7 +173,11 @@ export function ItemSheet({
     if (mine.some((c) => c.menuItemId === menuItemId)) {
       setChoices([...others, ...mine.filter((c) => c.menuItemId !== menuItemId)])
     } else if (max === 1 || mine.length < max) {
-      setChoices([...others, ...(max === 1 ? [] : mine), { stepId, menuItemId, options: defaults(dish) }])
+      setChoices([
+        ...others,
+        ...(max === 1 ? [] : mine),
+        { stepId, menuItemId, options: defaultOptions(dish) },
+      ])
     }
   }
 

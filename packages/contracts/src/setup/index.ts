@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { User, UserInput } from '../identity/index.ts'
 import { endpoint } from '../shared/endpoint.ts'
 import { Id, IdParams, IsoDate, IsoDateTime, Ok } from '../shared/fields.ts'
 
@@ -185,6 +186,8 @@ export const ImportRowResult = z.object({
   row: z.int(),
   action: z.enum(['create', 'update', 'skip']),
   name: z.string(),
+  /** For menus: what the row says the dish costs, as it was read. */
+  priceFils: z.int().optional(),
   problems: z.array(z.object({ field: z.string().nullable(), code: z.string() })),
 })
 export type ImportRowResult = z.infer<typeof ImportRowResult>
@@ -228,11 +231,21 @@ export const OldTillDay = z.object({
 export type OldTillDay = z.infer<typeof OldTillDay>
 
 export const setupApi = {
+  addPerson: endpoint({
+    method: 'POST',
+    path: '/setup/people',
+    summary: 'Add somebody from the guide, refusing a name or PIN that somebody else has',
+    access: 'identity.manage_users',
+    scope: 'branch',
+    body: UserInput,
+    response: User,
+  }),
   makeDoorItems: endpoint({
     method: 'POST',
     path: '/setup/door-items',
     summary: 'Make what entry and a minimum spend shortfall are charged as',
     access: 'setup.manage',
+    wholeCompany: true,
     scope: 'branch',
     response: SetupStatus,
   }),
@@ -285,6 +298,7 @@ export const setupApi = {
     path: '/setup/sample-menu',
     summary: 'Take the sample menu as a draft',
     access: 'setup.manage',
+    wholeCompany: true,
     scope: 'branch',
     response: SetupStatus,
   }),
@@ -293,6 +307,7 @@ export const setupApi = {
     path: '/setup/sample-menu/publish',
     summary: 'Confirm the ingredients warnings of the sample dishes and put the menu live',
     access: 'setup.manage',
+    wholeCompany: true,
     scope: 'branch',
     response: SetupStatus,
   }),

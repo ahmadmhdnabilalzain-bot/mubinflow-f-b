@@ -1,7 +1,7 @@
 # Security
 
 What is worth protecting, who could attack, what stops them, what was found and fixed, and what is still open.
-Reviewed on 2 January 2027 against the code of stage 2, and extended the same day. Only this code on the reviewer's own machine was tested.
+Reviewed on 2 January 2027 against the code of stage 2, and again against stage 4 with everything it joins. Only this code on the reviewer's own machine was tested.
 Weaknesses still open are described by their effect, without the way to use them.
 
 ## What is worth protecting
@@ -34,6 +34,7 @@ Weaknesses still open are described by their effect, without the way to use them
 - **Company isolation** is in the database. **Branch isolation** is in the code: `scope: 'branch'` endpoints take the Branch
   from the request and check the permission in it; records are looked up with that Branch.
 - **`wholeCompany: true`** on an endpoint in `packages/contracts` means it changes or shows what all Branches share.
+  `ctx.requireEverywhere` does the same inside a use case where only some of its work is shared.
 - **Secrets at rest:** passwords and PINs are scrypt hashes; session and device tokens are stored as SHA-256; allergies, illness details and
   phone numbers of incidents, bank details, two-step secrets and gateway keys are encrypted with the Company's key (AES-256-GCM), which is encrypted with the
   server's `MF_SECRET_KEY`. Card numbers never reach the system.
@@ -49,7 +50,9 @@ Weaknesses still open are described by their effect, without the way to use them
 
 - A new endpoint is tried by `apps/api/test/security/every-endpoint.test.ts` without being listed. A route without a contract
   fails that test until it is listed with its guard.
-- An endpoint about what all Branches share gets `wholeCompany: true`.
+- An endpoint about what all Branches share gets `wholeCompany: true`. A change that is not tied to a Branch and
+  does not have it fails `every-endpoint.test.ts` until it is listed there with its reason.
+- Anything a venue PC opens or runs (a port, a printer name) is checked by the server and again by the bridge.
 - A new table goes through `platform.register_table`. A new secret column ends in `_hash` or `_sealed`.
 - A new table that travels between servers: ask whether a venue may write it. Company-wide `'up'` tables are refused from a venue
   unless listed in `sync/infrastructure/tables.ts`.
@@ -86,6 +89,15 @@ Medium: limited harm or needs an inside position. Low: hardening.
 | 22 | Incident illness details and phone numbers were readable in the database and the activity log | Medium | `test/security/incidents` |
 | 23 | Rights in one Branch showed and changed another's feedback and correction requests; any staff member read the list of accounts; tips could name anybody; work photos were open to colleagues | Low | `test/security/branches` |
 | 24 | Two-step sign-in could not be required | Hardening | `test/security/two-step`, `e2e/identity` |
+| 25 | A device's address typed in the office could run a command or write any file on the venue computer | High | `test/security/devices` |
+| 26 | Practice card terminals, which approve payments nobody made, could be set up on a live server | High | `test/security/devices` |
+| 27 | A venue server saying the cloud had lost records could send back what only the cloud writes | High | `sync/hostile-server` |
+| 28 | Rights in one Branch brought in files and changed alerts, scheduled reports, library, groups, canteen accounts, payout statements, e-invoicing and other things all Branches share | High | `test/security/company`, `branches`, `every-endpoint` |
+| 29 | A manager could change where the keys for sending orders and reading bills go; a saved key followed a new address | High | `test/security/keys` |
+| 30 | Support staff of the seller could read health notes and take the books, by pages that were open or an encoded address | High | `test/security/support` |
+| 31 | Unpaid online beach bookings and unpaid pay-first orders could be made without end | Medium | `segments/beach-online`, `ordering/guest/guest` |
+| 32 | Kitchen staff saw receipts and shift reports; bar staff gave back a held card before payment; night staff saw every guest's number; a bridge's token could try PINs | Medium | `test/security/devices`, `nightlife` |
+| 33 | Keys of new public links were written to the log; one person could register alert devices without end | Low | `test/security/files`, `notices` |
 
 ## Open
 
@@ -102,13 +114,17 @@ Decisions for the owner, and work for other packages.
 
 **Accounts**
 - Two-step sign-in can be required for everybody with office rights (Settings, Company), and is off until somebody switches it
-  on. A lost phone then needs the same help as a lost password.
-- There is no password reset. An owner who forgets the password needs somebody with database access.
+  on. A lost phone then needs a recovery code, or a manager who takes the second step off.
+- A password is reset by a link sent by email, or with a recovery code. Where no email is connected and no code was kept,
+  whoever runs the server has to do it.
 - A session lasts 30 days without an idle limit. A two-step code can be used again within its 90 seconds.
 - Somebody can lock a colleague's PIN for a day, or an email address for 15 minutes, by guessing wrongly on purpose. A new
   PIN set in the cloud does not lift the day's lock on a venue server.
 - Rights held in one Branch are refused for what all Branches share. Pages that are wholly shared are hidden, others say so
-  at the top, but their buttons still show.
+  at the top, but their buttons still show, and some newer pages only say so after the button is pressed.
+- Suppliers and their prices are one book for the Company, and a manager of one Branch keeps it.
+- A scheduled report's file opens for anyone who may see reports and has its address, not only for who it was sent to.
+- A Branch that orders from a central kitchen shows its floor staff the transfer prices.
 
 **Guests**
 - The join page sends offers' consent only after a code. Where no messaging channel is connected, no code can be sent and the

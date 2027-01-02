@@ -42,7 +42,8 @@ backup() {
 # Puts the backup into a second database, looks that the records are there, and removes it again.
 try_restore() {
   local other=mubinflow_restore_test
-  psql -qd postgres -v ON_ERROR_STOP=1 -c "drop database if exists $other with (force)" -c "create database $other"
+  psql -qd postgres -v ON_ERROR_STOP=1 -c "drop database if exists $other with (force)" \
+    -c "create database $other template template0 locale_provider icu icu_locale 'en-US'"
   pg_restore --exit-on-error --no-owner --dbname=$other "/backups/$1"
   [ "$(psql -qtAd $other -c 'select count(*) from public.migration')" -gt 0 ]
   psql -qd postgres -c "drop database $other with (force)"

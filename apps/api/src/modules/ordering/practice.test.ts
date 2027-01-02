@@ -1,11 +1,21 @@
-import { floorApi, identityApi, nightlifeApi, orderingApi, paymentsApi, taxApi } from '@mubinflow/contracts'
+import {
+  complianceApi,
+  floorApi,
+  guestsApi,
+  identityApi,
+  nightlifeApi,
+  orderingApi,
+  paymentsApi,
+  taxApi,
+} from '@mubinflow/contracts'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { seedTables } from '../../../test/floor-fixture.ts'
 import { Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, useTestGateway } from '../../../test/payments-fixture.ts'
 import { startOnlinePayment } from '../payments/index.ts'
-import { openOrders, placeAppOrder } from './index.ts'
+import { applyPayment, openOrders, placeAppOrder } from './index.ts'
 
 // Practise mode: nothing a trainee does may be sold, cooked from stock or booked.
 
@@ -188,6 +198,56 @@ describe('a training shift', () => {
   })
 })
 
+describe('money and value on a screen that practises', () => {
+  it('refuses cards, deposits, shifts, the drawer and a real bill with one sentence', async () => {
+    const company = await t.company()
+    const menu = await seedMenu(t, company)
+    const owner = company.owner
+    const real = await counterOrder(owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    const due = await owner.call(paymentsApi.check, { params: { id: real.checkId } })
+    await owner.call(orderingApi.startPractice, { body: {} })
+    const before = await traces(company)
+
+    const tries = [
+      () => owner.call(paymentsApi.openShift, { body: { drawer: 'Front', floatFils: 10_000 } }),
+      () => owner.call(paymentsApi.drawer, { body: { kind: 'pay_in', amountFils: 500, reason: 'Change' } }),
+      () =>
+        owner.call(paymentsApi.sellValue, {
+          body: { paymentId: id(), kind: 'gift_card', amountFils: 10_000, method: 'cash' },
+        }),
+      () => owner.call(guestsApi.issueValue, { body: { kind: 'gift_card', amount: 5_000 } }),
+    ]
+    for (const attempt of tries) await expect(attempt()).rejects.toThrow('practice_not_here')
+    const pay = {
+      paymentId: id(),
+      method: 'cash' as const,
+      amountFils: due.cashDueFils,
+      tenderedFils: 20_000,
+    }
+    await expect(owner.call(paymentsApi.pay, { params: { id: real.checkId }, body: pay })).rejects.toThrow(
+      'practice_only',
+    )
+    expect(await traces(company)).toEqual(before)
+  })
+
+  it('leaves nothing on the kitchen screen once practice ends, though the practice bill was paid', async () => {
+    const { menu, owner } = await venue()
+    const order = await counterOrder(owner, [{ menuItemId: menu.items.margherita, qty: 1_000 }])
+    const due = await owner.call(paymentsApi.check, { params: { id: order.checkId } })
+    const pay = {
+      paymentId: id(),
+      method: 'cash' as const,
+      amountFils: due.cashDueFils,
+      tenderedFils: 20_000,
+    }
+    await owner.call(paymentsApi.pay, { params: { id: order.checkId }, body: pay })
+    const kitchen = () => owner.call(orderingApi.kitchen, { query: {} })
+    expect((await kitchen()).tickets).toHaveLength(1)
+    await owner.call(orderingApi.stopPractice, { body: {} })
+    expect((await kitchen()).tickets).toEqual([])
+  })
+})
+
 describe('what other modules would hear', () => {
   it('hears nothing of a discount or a printed bill, and the owner figures leave practice out', async () => {
     const { company, menu, owner } = await venue()
@@ -310,5 +370,39 @@ describe('once the venue is selling', () => {
     )
     const order = await placed
     expect((await manager.call(orderingApi.order, { params: { id: order.orderId } })).practice).toBe(false)
+  })
+})
+
+describe('what a trainee must not leave behind at the floor', () => {
+  it('no ID check in the compliance log, and no table to clear', async () => {
+    const company = await t.company({ alcoholLicensed: true })
+    const menu = await seedMenu(t, company)
+    const tables = await seedTables(t, company)
+    const owner = company.owner
+    await owner.call(orderingApi.startPractice, { body: {} })
+    const order = await owner.call(orderingApi.openOrder, {
+      body: { channel: 'waiter', tableIds: [tables.T1] },
+    })
+    await owner.call(orderingApi.idCheck, {
+      params: { id: order.id },
+      body: { kind: 'alcohol', outcome: 'passed', document: 'emirates_id' },
+    })
+    const view = await owner.call(orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.mojito, qty: 1_000 }], send: true },
+    })
+    expect((await owner.call(complianceApi.serving)).checks).toEqual([])
+    const check = view.checks[0]
+    await t.as(company, (ctx) =>
+      applyPayment(ctx, check?.id ?? '', {
+        paymentId: id(),
+        method: 'card',
+        amountFils: check?.openFils ?? 0,
+        tipFils: 0,
+      }),
+    )
+    expect((await owner.call(orderingApi.board)).toClear).toEqual([])
+    await owner.call(orderingApi.stopPractice, { body: {} })
+    expect((await owner.call(orderingApi.board)).toClear).toEqual([])
   })
 })

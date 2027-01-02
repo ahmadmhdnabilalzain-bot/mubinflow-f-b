@@ -16,7 +16,11 @@ export interface TerminalPayment {
 }
 
 const terminalFor = async (ctx: Ctx, tillId: string | null) => {
-  const terminals = (await rowsOfBranch(ctx)).filter((p) => p.kind === 'terminal')
+  // The test terminal approves cards nobody has read: never where real money is taken.
+  const live = ctx.services.config.env === 'production'
+  const terminals = (await rowsOfBranch(ctx)).filter(
+    (p) => p.kind === 'terminal' && !(live && p.provider === 'test'),
+  )
   return terminals.find((t) => tillId && t.tillId === tillId) ?? terminals.find((t) => t.tillId === null)
 }
 

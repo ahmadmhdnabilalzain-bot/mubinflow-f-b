@@ -265,6 +265,31 @@ export async function recentUse(ctx: Ctx): Promise<Map<string, { qty: number; da
   )
 }
 
+/** What each ingredient was used, day by day, since a day: sold, prepared from, wasted and eaten by staff. */
+export async function dailyUse(
+  ctx: Ctx,
+  since: string,
+): Promise<Map<string, { firstUsed: string; usedOn: Map<string, number> }>> {
+  const rows = await ctx.tx
+    .selectFrom('stock.movement')
+    .select((eb) => ['ingredientId', 'businessDay', eb.fn.sum<string>('qty').as('qty')])
+    .where('branchId', '=', ctx.branch)
+    .where('businessDay', '>=', since)
+    .where('kind', 'in', ['sale', 'sale_reversed', 'production_out', 'waste', 'staff_meal'])
+    .groupBy(['ingredientId', 'businessDay'])
+    .orderBy('businessDay')
+    .execute()
+  const merged = await mergedInto(ctx)
+  const out = new Map<string, { firstUsed: string; usedOn: Map<string, number> }>()
+  for (const r of rows) {
+    const id = merged.get(r.ingredientId) ?? r.ingredientId
+    const use = out.get(id) ?? { firstUsed: r.businessDay, usedOn: new Map<string, number>() }
+    use.usedOn.set(r.businessDay, (use.usedOn.get(r.businessDay) ?? 0) - Number(r.qty))
+    out.set(id, use)
+  }
+  return out
+}
+
 export async function ingredientDetail(ctx: Ctx, id: string): Promise<IngredientDetail> {
   const [row] = await stockList(ctx, [id])
   if (!row) throw notFound('Ingredient')

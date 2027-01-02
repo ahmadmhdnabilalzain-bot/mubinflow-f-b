@@ -47,6 +47,7 @@ export async function listGroups(ctx: Ctx): Promise<OptionGroup[]> {
       removesAllergens: o.removesAllergens as Allergen[],
       removesTag: o.removesTag,
       calories: o.calories,
+      followGroupId: o.followGroupId,
     })),
   }))
 }
@@ -61,6 +62,33 @@ function limits(input: z.output<typeof GroupInput>): { minChoices: number; maxCh
   return { minChoices: Math.min(input.min, count), maxChoices: Math.min(input.max, most) }
 }
 
+/** A question may ask one more, and no further: the inner group has no follow-ups and an asking one is not inner. */
+async function checkFollowUps(ctx: Ctx, id: string, input: z.output<typeof GroupInput>) {
+  const follow = [...new Set(input.options.flatMap((o) => o.followGroupId ?? []))]
+  if (follow.length === 0) return
+  const tooDeep = () => conflict('nested_too_deep', 'Options can be inside options only one level deep')
+  if (follow.includes(id)) throw tooDeep()
+  const found = await ctx.tx
+    .selectFrom('catalog.optionGroup')
+    .select('id')
+    .where('id', 'in', follow)
+    .where('status', '=', 'active')
+    .execute()
+  if (found.length !== follow.length) throw notFound('Option group')
+  const deeper = await ctx.tx
+    .selectFrom('catalog.option')
+    .select('id')
+    .where('status', '=', 'active')
+    .where((eb) =>
+      eb.or([
+        eb.and([eb('groupId', 'in', follow), eb('followGroupId', 'is not', null)]),
+        eb('followGroupId', '=', id),
+      ]),
+    )
+    .executeTakeFirst()
+  if (deeper) throw tooDeep()
+}
+
 export async function saveGroup(ctx: Ctx, id: string, input: z.output<typeof GroupInput>) {
   await lockMenus(ctx)
   const { tx, companyId } = ctx
@@ -69,10 +97,23 @@ export async function saveGroup(ctx: Ctx, id: string, input: z.output<typeof Gro
   const changed = input.options.filter((o) => (old.get(o.id)?.priceFils ?? 0) !== o.priceFils)
   if (changed.length > 0) ctx.require('catalog.manage_prices')
 
+  await checkFollowUps(ctx, id, input)
+
+  // Dishes that ask this group, either directly or inside one of their options.
   const using = await tx
-    .selectFrom('catalog.itemOptionGroup')
-    .select('itemId')
-    .where('groupId', '=', id)
+    .selectFrom('catalog.itemOptionGroup as l')
+    .select('l.itemId')
+    .distinct()
+    .where((eb) =>
+      eb.or([
+        eb('l.groupId', '=', id),
+        eb(
+          'l.groupId',
+          'in',
+          eb.selectFrom('catalog.option').select('groupId').where('followGroupId', '=', id),
+        ),
+      ]),
+    )
     .execute()
   await keepingLiveMenusLawful(
     ctx,
@@ -105,6 +146,7 @@ export async function saveGroup(ctx: Ctx, id: string, input: z.output<typeof Gro
           removesAllergens: option.removesAllergens,
           removesTag: option.removesTag,
           calories: option.calories,
+          followGroupId: option.followGroupId ?? null,
           position,
           status: 'active' as const,
         }
@@ -150,6 +192,15 @@ export async function archiveGroup(ctx: Ctx, id: string) {
     .where('i.status', '=', 'active')
     .executeTakeFirst()
   if (used) throw conflict('group_in_use', `${used.name} still asks this`, { about: used.name })
+  const asking = await ctx.tx
+    .selectFrom('catalog.option as o')
+    .innerJoin('catalog.optionGroup as g', 'g.id', 'o.groupId')
+    .select('g.name')
+    .where('o.followGroupId', '=', id)
+    .where('o.status', '=', 'active')
+    .where('g.status', '=', 'active')
+    .executeTakeFirst()
+  if (asking) throw conflict('group_in_use', `${asking.name} still asks this`, { about: asking.name })
   const row = await ctx.tx
     .updateTable('catalog.optionGroup')
     .set({ status: 'archived' })

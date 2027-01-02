@@ -76,6 +76,14 @@ export function nightlifeRoutes(register: Implement): void {
 
   implement(api.shishaBoard, (ctx) => shisha.shishaBoard(ctx))
   implement(api.startShisha, async (ctx, { body }) => ({ id: await shisha.startShisha(ctx, body) }))
+  implement(api.shishaOrder, async (ctx, { params, body }) => {
+    await shisha.setShishaOrder(ctx, params.id, body.orderId)
+    return ok
+  })
+  implement(api.bookingDeposit, async (ctx, { params, body }) => {
+    await vip.takeBookingDeposit(ctx, params.id, body)
+    return ok
+  })
   implement(api.coalDone, (ctx, { params }) => done(shisha.coalDone(ctx, params.id)))
   implement(api.endShisha, (ctx, { params, body }) => done(shisha.endShisha(ctx, params.id, body)))
 

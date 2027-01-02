@@ -37,6 +37,10 @@ export async function saveMailAccount(ctx: Ctx, input: MailAccountInput): Promis
   }
   await ctx.lock('mail.account')
   const before = await mailAccount(ctx)
+  // A saved key goes where it was typed for: a new address needs it typed again.
+  if (input.provider === 'http' && !input.token && before?.sealedToken && input.url !== before.url) {
+    throw invalid('key_again', 'Type the key again for the new address')
+  }
   const values = {
     provider: input.provider,
     url: input.url,

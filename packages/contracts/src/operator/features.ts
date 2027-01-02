@@ -87,10 +87,11 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/devices',
   '/setup',
   '/library',
-  '/notices',
   '/upkeep',
   '/insights/home',
   '/insights/heartbeat',
+  // How a person is told about things is their own, whatever the company pays for.
+  '/notices',
 ]
 
 /** The first matching start of a path decides. Longer ones stand first. */

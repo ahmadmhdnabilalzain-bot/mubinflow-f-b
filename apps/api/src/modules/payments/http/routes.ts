@@ -2,11 +2,13 @@ import { paymentsApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
+import { lookOnlyWhilePractising } from '../../ordering/index.ts'
 import { activeAccount, gatewaySettings, saveGateway } from '../application/account.ts'
 import { collectAccount } from '../application/accounts.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import { printMoneyReport } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
 import { moneyRows, payouts, recordPayout } from '../application/payouts.ts'
@@ -26,7 +28,21 @@ import {
 } from '../application/shift.ts'
 import { sellValue, valueSales } from '../application/value-sales.ts'
 
-export function paymentsRoutes(implement: Implement): void {
+export function paymentsRoutes(register: Implement): void {
+  // Somebody practising touches no real money or value. Paying a bill stays open: a practice bill writes none down,
+  // and a real bill is refused while practising.
+  const implement = lookOnlyWhilePractising(register, [
+    paymentsApi.pay,
+    paymentsApi.startCard,
+    paymentsApi.sendToTerminal,
+    paymentsApi.cardResult,
+    paymentsApi.cancelOnline,
+    paymentsApi.printed,
+    paymentsApi.refundPreview,
+    // Settings are not money.
+    paymentsApi.saveTillSettings,
+    paymentsApi.saveGateway,
+  ])
   const api = paymentsApi
   const ok = { ok: true } as const
 
@@ -110,6 +126,7 @@ export function paymentsRoutes(implement: Implement): void {
   })
   implement(api.shifts, (ctx, { query }) => listShifts(ctx, query.from, query.to))
   implement(api.shiftReport, (ctx, { params }) => shiftReport(ctx, params.id))
+  implement(api.printReport, (ctx, { body }) => printMoneyReport(ctx, body))
   implement(api.dayReport, (ctx, { params }) => dayReport(ctx, params.day))
 
   implement(api.list, (ctx, { query }) => moneyRows(ctx, { ...query, branchId: ctx.branch }))

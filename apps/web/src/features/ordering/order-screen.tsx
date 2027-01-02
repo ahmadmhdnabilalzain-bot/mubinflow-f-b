@@ -24,6 +24,7 @@ import { type AllergyHit, useAllergyQuestion } from './allergy-question.tsx'
 import {
   type BasketLine,
   conflictsOf,
+  defaultOptions,
   estimate,
   needsChoice,
   newLine,
@@ -39,17 +40,11 @@ import { MenuPane } from './menu-pane.tsx'
 import { LineDialog, MoreDialog } from './order-dialogs.tsx'
 import { isAway, PhonePanel } from './phone-panel.tsx'
 import { PosHeader } from './pos-header.tsx'
+import { useRefusalText } from './refusal.ts'
 import { TicketPane } from './ticket-pane.tsx'
+import { heldElsewhere, UnsentNote, useNoteUnsent } from './unsent.tsx'
 
 type Sheet = BasketLine & { isNew: boolean }
-
-const defaultsOf = (item: SellableItem) =>
-  item.groups.flatMap((g) =>
-    g.options
-      .filter((o) => o.isDefault && !o.soldOut)
-      .slice(0, g.max)
-      .map((o) => ({ optionId: o.id, qty: 1 })),
-  )
 
 export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu }) {
   const t = useT('ordering')
@@ -59,6 +54,8 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const dueText = useDueText()
   const toast = useToast()
   const errorText = useErrorText('ordering')
+  const refusalText = useRefusalText()
+  const [refusal, setRefusal] = useState<{ text: string; lines: BasketLine[] } | null>(null)
   const navigate = useNavigate()
   const basket = useBasket(order.id)
   const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
@@ -92,6 +89,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   useEffect(() => basket.setLines((all) => stillToSend(all, order.lines)), [order.lines, basket.setLines])
 
   const id = useIdQuestion(order)
+  const nothingHeld = useNoteUnsent(order.id, order.unsent, basket.lines, items)
   const put = (next: BasketLine) => id.ensure(ageAsked([next], items), () => setLast(basket.add(next)))
   /** Adds at once, unless the guest is allergic to something in it. */
   const addChecked = (item: SellableItem, next: BasketLine) => {
@@ -101,7 +99,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
     } else put(next)
   }
   const pick = (item: SellableItem) => {
-    const fresh = newLine({ menuItemId: item.id, options: defaultsOf(item), seat, course })
+    const fresh = newLine({ menuItemId: item.id, options: defaultOptions(item), seat, course })
     if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
     else addChecked(item, fresh)
   }
@@ -111,7 +109,10 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
   const lastItem = lastLine && items.get(lastLine.menuItemId)
   const quick = (lastItem?.soldBy === 'portion' && !lastItem.comboSteps.length ? lastItem.groups : [])
     .flatMap((g) =>
-      g.options.filter((o) => !o.isDefault && !o.soldOut).map((option) => ({ group: g, option })),
+      g.options
+        // One that asks a further question is chosen on the sheet.
+        .filter((o) => !o.isDefault && !o.soldOut && !o.followUp)
+        .map((option) => ({ group: g, option })),
     )
     .slice(0, 8)
   const applyQuick = ({ group, option }: (typeof quick)[number]) => {
@@ -147,6 +148,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
 
   const sent = () => {
     basket.clear()
+    nothingHeld()
     setLast(null)
     setHold([])
     setRush(false)
@@ -172,7 +174,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       : basket.lines
     const onError = (e: unknown) => {
       if (id.ask(e, () => submit(hits))) return
-      if (!sendQuestion.ask(e, submit)) toast('error', errorText(e))
+      if (!sendQuestion.ask(e, submit)) setRefusal({ text: refusalText(e), lines: basket.lines })
     }
     // Only a yes about dishes that were on the order before covers those.
     const confirmAllergy = Boolean(hits?.some((h) => h.lineId))
@@ -204,6 +206,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
         },
       },
     )
+  const carHere = useAction(orderingApi.updateOrder, { refreshes })
   const fire = useAction(orderingApi.fire, {
     refreshes,
     onDone: () => toast('done', t('ticket.fired')),
@@ -240,7 +243,7 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       .then(({ menuItemId, grams }) => {
         const item = items.get(menuItemId)
         if (!item) return toast('error', devices('scan.unknown', { code }))
-        const fresh = newLine({ menuItemId, options: defaultsOf(item), seat, course })
+        const fresh = newLine({ menuItemId, options: defaultOptions(item), seat, course })
         if (grams !== null) addChecked(item, { ...fresh, qty: grams * 1_000 })
         else pick(item)
       })
@@ -333,7 +336,31 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
           {t('guest.blocked')}
         </p>
       )}
+      {heldElsewhere(order.unsent).length > 0 && (
+        <p role="status" className="bg-warn-soft px-4 py-1 font-semibold">
+          <UnsentNote unsent={order.unsent} className="flex items-center gap-2" />
+        </p>
+      )}
       {order.dueAt && <p className="border-b border-line px-4 py-1 font-semibold">{dueText(order.dueAt)}</p>}
+      {order.handover && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-1">
+          <p className="me-auto font-semibold">
+            {t(`handover.${order.handover}`)}
+            {order.car && ` · ${order.car}`}
+            {order.carHereAt && ` · ${t('handover.here_badge')}`}
+          </p>
+          {open && !order.carHereAt && (
+            <Button
+              size="lg"
+              variant="secondary"
+              busy={carHere.isPending}
+              onClick={() => carHere.mutate({ params: { id: order.id }, body: { carHere: true } })}
+            >
+              {t('handover.here')}
+            </Button>
+          )}
+        </div>
+      )}
       {order.guest && (
         <p className="border-b border-line px-4 py-1 text-sm">
           {order.guest.name}
@@ -447,6 +474,11 @@ export function OrderScreen({ order, menu }: { order: Order; menu: SellableMenu 
       </div>
 
       <footer className="grid gap-2 border-t border-line bg-surface p-2">
+        {refusal?.lines === basket.lines && (
+          <p role="alert" className="rounded-card bg-warn-soft p-3 font-semibold">
+            {refusal.text}
+          </p>
+        )}
         {open &&
           (held.length > 0 ||
             holdable.length > 0 ||

@@ -104,6 +104,36 @@ export const OrderInput = z.object({
 })
 export type OrderInput = z.input<typeof OrderInput>
 
+export const RequestInput = z.object({
+  note: OptionalText,
+  lines: z
+    .array(z.object({ ingredientId: Id, qty: Qty.min(1) }))
+    .min(1)
+    .max(100),
+})
+export type RequestInput = z.input<typeof RequestInput>
+
+export const PurchaseRequest = z.object({
+  id: Id,
+  createdAt: IsoDateTime,
+  by: z.string().nullable(),
+  answeredBy: z.string().nullable(),
+  status: z.enum(['open', 'ordered', 'declined']),
+  note: z.string().nullable(),
+  reason: z.string().nullable(),
+  orderNumbers: z.array(z.int()),
+  lines: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: z.enum(['g', 'ml', 'pc']),
+      qty: z.int(),
+    }),
+  ),
+})
+export type PurchaseRequest = z.infer<typeof PurchaseRequest>
+
 export const OrderStatus = z.enum([
   'awaiting_approval',
   'approved',
@@ -185,6 +215,8 @@ export const BillDraft = BillDraftSummary.extend({
   fileMime: z.string(),
   /** Read by the practice reader, which invents an example for pictures. */
   practice: z.boolean(),
+  /** No reading service: only the text the file itself carries was read. A photo or a scan gives no lines. */
+  fromFile: z.boolean(),
   /** The supplier on the bill, when it is one of ours. */
   supplierId: Id.nullable(),
   printedSupplier: z.string().nullable(),
@@ -213,6 +245,30 @@ export const BillDraft = BillDraftSummary.extend({
   ),
 })
 export type BillDraft = z.infer<typeof BillDraft>
+
+/** Each supplier's newest price of one ingredient, cheapest for the same quantity first. */
+export const PriceComparison = z.object({
+  ingredientId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  baseUnit: z.enum(['g', 'ml', 'pc']),
+  offers: z.array(
+    z.object({
+      supplierId: Id,
+      supplierName: z.string(),
+      supplierNameAr: z.string().nullable(),
+      packName: z.string(),
+      packQty: z.int(),
+      priceFils: z.int(),
+      since: IsoDate,
+      /** What a kilogram, a litre or a piece costs at this price. */
+      unitFils: z.int(),
+      /** How much dearer than the cheapest, in basis points. */
+      overBp: z.int(),
+    }),
+  ),
+})
+export type PriceComparison = z.infer<typeof PriceComparison>
 
 export const SupplierOrderView = z.object({
   number: z.int(),
@@ -302,6 +358,41 @@ export const OrderSuggestion = z.object({
   totalFils: z.int(),
 })
 export type OrderSuggestion = z.infer<typeof OrderSuggestion>
+
+/** What to order from one supplier tonight, and the figures behind each line. Quantities in milli base units. */
+export const TonightOrder = z.object({
+  supplier: Supplier.nullable(),
+  arrivesOn: IsoDate,
+  /** The goods must last until this day. */
+  until: IsoDate,
+  totalFils: z.int(),
+  /** Above zero: nothing more could be added without waste, and the supplier's minimum is not met. */
+  shortOfMinimumFils: z.int(),
+  lines: z.array(
+    z.object({
+      ingredientId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      baseUnit: BaseUnitCode,
+      packName: z.string(),
+      packQty: z.int(),
+      packs: z.int(),
+      priceFils: z.int(),
+      why: z.object({
+        usualQty: z.int(),
+        extraQty: z.int(),
+        extraGuests: z.int(),
+        keepQty: z.int(),
+        haveQty: z.int(),
+        onOrderQty: z.int(),
+        /** Same weekdays the usual use rests on; 0 means it is too new to know. */
+        weeks: z.int(),
+        toppedUpPacks: z.int(),
+      }),
+    }),
+  ),
+})
+export type TonightOrder = z.infer<typeof TonightOrder>
 
 export const ReceiptLineInput = z.object({
   ingredientId: Id,
@@ -540,6 +631,7 @@ export const purchasingApi = {
     path: '/purchasing/suppliers/import',
     summary: 'Import suppliers from a sheet',
     access: 'purchasing.suppliers',
+    wholeCompany: true,
     body: z.object({ rows: z.array(SupplierImportRow).min(1).max(1000) }),
     response: z.object({ created: z.int(), updated: z.int() }),
   }),
@@ -576,6 +668,60 @@ export const purchasingApi = {
     access: view,
     scope: 'branch',
     response: z.array(OrderSuggestion),
+  }),
+  tonight: endpoint({
+    method: 'GET',
+    path: '/purchasing/tonight',
+    summary: 'What to order tonight, from bookings, past weekdays and stock',
+    access: view,
+    scope: 'branch',
+    response: z.array(TonightOrder),
+  }),
+  requests: endpoint({
+    method: 'GET',
+    path: '/purchasing/requests',
+    summary: 'What was asked to be bought, and what can be asked for',
+    access: 'purchasing.request',
+    scope: 'branch',
+    response: z.object({
+      requests: z.array(PurchaseRequest),
+      ingredients: z.array(
+        z.object({
+          id: Id,
+          name: z.string(),
+          nameAr: z.string().nullable(),
+          baseUnit: z.enum(['g', 'ml', 'pc']),
+        }),
+      ),
+    }),
+  }),
+  createRequest: endpoint({
+    method: 'POST',
+    path: '/purchasing/requests',
+    summary: 'Ask for something to be bought',
+    access: 'purchasing.request',
+    scope: 'branch',
+    body: RequestInput,
+    response: Ok,
+  }),
+  orderRequest: endpoint({
+    method: 'POST',
+    path: '/purchasing/requests/:id/order',
+    summary: 'Make purchase orders from a request',
+    access: 'purchasing.order',
+    scope: 'branch',
+    params: IdParams,
+    response: z.object({ orderNumbers: z.array(z.int()) }),
+  }),
+  declineRequest: endpoint({
+    method: 'POST',
+    path: '/purchasing/requests/:id/decline',
+    summary: 'Say no to a request, and why',
+    access: 'purchasing.order',
+    scope: 'branch',
+    params: IdParams,
+    body: z.object({ reason: Name }),
+    response: Ok,
   }),
   orders: endpoint({
     method: 'GET',
@@ -671,7 +817,9 @@ export const purchasingApi = {
     method: 'PUT',
     path: '/purchasing/sending',
     summary: 'Change how orders are sent',
-    access: 'purchasing.approve_order',
+    // A key of the company, and where it is sent.
+    access: 'identity.manage_company',
+    wholeCompany: true,
     only: 'cloud',
     body: SendingSettings,
     response: SendingState,
@@ -688,10 +836,19 @@ export const purchasingApi = {
     method: 'PUT',
     path: '/purchasing/reader',
     summary: 'Change how bills are read',
-    access: 'purchasing.approve_order',
+    // A key of the company, and where it is sent.
+    access: 'identity.manage_company',
+    wholeCompany: true,
     only: 'cloud',
     body: ReaderSettings,
     response: ReaderState,
+  }),
+  priceComparison: endpoint({
+    method: 'GET',
+    path: '/purchasing/price-comparison',
+    summary: 'What each supplier asks for the same ingredient',
+    access: 'purchasing.view',
+    response: z.array(PriceComparison),
   }),
   billDrafts: endpoint({
     method: 'GET',
