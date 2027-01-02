@@ -8,6 +8,7 @@ import { balance, cancelValue, giveBack, issue } from '../../guests/index.ts'
 import { noteReturned } from '../../ordering/index.ts'
 import { getInvoice, issueCreditNote, receiptDocument } from '../../tax/index.ts'
 import { GatewayRefused, GatewayUnreachable } from '../infrastructure/gateway.ts'
+import { companyNamed } from '../infrastructure/registry.ts'
 import { accountOf, gatewayFor } from './account.ts'
 import { type AttemptRow, finish } from './attempts.ts'
 import { lockDeposit, openDeposits } from './deposits.ts'
@@ -500,6 +501,13 @@ export async function retryRefund(ctx: Ctx, attempt: AttemptRow, confirmed: bool
   const part = { source, amountFils: attempt.amountFils, tipFils: attempt.tipFils }
   let providerRef: string | null = null
   if (!confirmed) {
+    // Nobody knows whether it went, and this company may pay twice when asked twice: a person looks in its dashboard.
+    if (attempt.problem !== 'refund_refused' && !companyNamed(source.provider ?? '')?.can.repeatableRefunds) {
+      throw conflict(
+        'refund_not_repeatable',
+        'Look in your account with the payment company whether the money went back, then record it',
+      )
+    }
     // The same refund number: a company that did send it the first time does not send it twice.
     const answer = await viaGateway(ctx, source, attempt.id, part.amountFils + part.tipFils)
     if (answer.ref === undefined) {

@@ -48,13 +48,14 @@ export async function payPage(
           .map(([name, value]) => `<input type="hidden" name="${html(name)}" value="${html(value)}">`)
           .join('')}${button}</form><script nonce="${nonce}">document.getElementById('pay').submit()</script>`
       : `<form class="paymentWidgets" action="/api/payments/return/${id}" data-brands="${html(page.brands)}"></form><script nonce="${nonce}" src="${html(page.script)}"></script>`
-  const from = page.kind === 'widget' ? new URL(page.script).origin : new URL(page.action).origin
+  const from = page.kind === 'widget' ? new URL(page.script).origin : ''
   return {
     html: `<!doctype html><html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title></head><body style="font-family:system-ui,sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem;text-align:center">${body}</body></html>`,
-    // Only this page may reach the company, and only the company this page is for.
+    // The page loads nothing from anywhere else. The browser holds redirects after a posted form to "form-action"
+    // too, and companies and banks send the guest on to other hosts: so any https address.
     securityPolicy:
       page.kind === 'post'
-        ? `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action ${from}; frame-ancestors 'none'`
+        ? `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action https:; frame-ancestors 'none'`
         : `default-src 'self'; script-src 'nonce-${nonce}' 'strict-dynamic'; style-src 'self' 'unsafe-inline' ${from}; img-src 'self' data: https:; connect-src 'self' ${from}; frame-src https:; form-action 'self' https:; frame-ancestors 'none'`,
   }
 }
