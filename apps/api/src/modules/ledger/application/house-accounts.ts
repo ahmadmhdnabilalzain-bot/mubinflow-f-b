@@ -108,6 +108,28 @@ async function openItems(ctx: Ctx, accountId?: string): Promise<(OpenItem & { ac
   return rows.filter((r) => r.openFils > 0)
 }
 
+/** Which company each charge of an account belongs to. Empty while the business is one company. */
+async function companyOfCharges(ctx: Ctx, accountId: string): Promise<Map<string, string>> {
+  if ((await listLegalEntities(ctx)).length === 1) return new Map()
+  const { rows } = await sql<{ id: string; branchId: string | null; date: string; saleId: string | null }>`
+    select c.id, c.branch_id, c.date::text as date, s.id as sale_id
+      from ledger.charge c
+      left join ledger.charge s on c.source_type = 'refund' and s.payment_id = c.payment_id and s.source_type = 'sale'
+     where c.account_id = ${accountId}
+     order by c.amount_fils desc`.execute(ctx.tx)
+  const known = new Map<string, string>()
+  const of = new Map<string, string>()
+  for (const r of rows) {
+    // A refund is the company's that sold, even after its branch has moved to another.
+    const sold = r.saleId ? of.get(r.saleId) : undefined
+    const key = `${r.branchId}:${r.date}`
+    const company = sold ?? known.get(key) ?? (await entityAt(ctx, r.branchId, r.date)).id
+    known.set(key, company)
+    of.set(r.id, company)
+  }
+  return of
+}
+
 async function describe(ctx: Ctx, rows: Row[]): Promise<HouseAccount[]> {
   const today = localDate(ctx.now)
   const open = await openItems(ctx)
@@ -343,9 +365,12 @@ async function allocateRefunds(ctx: Ctx, accountId: string): Promise<void> {
       left join ledger.charge s on s.payment_id = r.payment_id and s.source_type = 'sale'
      where r.account_id = ${accountId} and r.source_type in ('refund', 'till')
      order by r.created_at, r.id`.execute(ctx.tx)
+  const of = await companyOfCharges(ctx, accountId)
   for (const refund of rows) {
     if (refund.fils <= 0) continue
-    const open = await openItems(ctx, accountId)
+    // Money and refunds of one company never pay the invoices of another.
+    const company = of.get(refund.id)
+    const open = (await openItems(ctx, accountId)).filter((o) => of.get(o.chargeId) === company)
     open.sort((a, b) => Number(b.chargeId === refund.chargeId) - Number(a.chargeId === refund.chargeId))
     let left = refund.fils
     for (const item of open) {
@@ -430,7 +455,12 @@ export async function receiveFromAccount(
   const account = await find(ctx, accountId)
   if (input.date > localDate(ctx.now)) throw invalid('future_date', 'The date is in the future')
   await allocateRefunds(ctx, accountId)
-  const open = await openItems(ctx, accountId)
+  // Money paid to one company settles that company's invoices only. Left out: the business itself.
+  const paidTo = input.entityId ?? ctx.companyId
+  if (!(await listLegalEntities(ctx)).some((e) => e.id === paidTo)) throw notFound('Company')
+  const of = await companyOfCharges(ctx, accountId)
+  const open = (await openItems(ctx, accountId)).filter((o) => of.size === 0 || of.get(o.chargeId) === paidTo)
+  const other = paidTo === ctx.companyId ? undefined : paidTo
   let shares: { chargeId: string; fils: number }[]
   if (input.allocations) {
     shares = input.allocations.map((a) => {
@@ -458,6 +488,7 @@ export async function receiveFromAccount(
       id,
       companyId: ctx.companyId,
       accountId,
+      entityId: other ?? null,
       date: input.date,
       method: input.method,
       reference: input.reference ?? null,
@@ -492,8 +523,8 @@ export async function receiveFromAccount(
       memo: { party: account.name },
       branchId: null,
       lines: [
-        { accountId: into, fils: input.amountFils },
-        { accountId: ids.house_receivable, fils: -input.amountFils, partyId: accountId },
+        { accountId: into, fils: input.amountFils, entityId: other },
+        { accountId: ids.house_receivable, fils: -input.amountFils, partyId: accountId, entityId: other },
       ],
     },
     true,
@@ -737,7 +768,17 @@ export async function collectFromAccount(
 ): Promise<{ name: string }> {
   await lockAccount(ctx, collected.accountId)
   const account = await find(ctx, collected.accountId)
-  if (collected.amountFils > (await owedNow(ctx, account))) {
+  let owed = await owedNow(ctx, account)
+  if ((await listLegalEntities(ctx)).length > 1) {
+    const here = (await entityAt(ctx, ctx.branch, collected.date)).id
+    const of = await companyOfCharges(ctx, account.id)
+    const theirs = (await openItems(ctx, account.id)).filter((o) => of.get(o.chargeId) === here)
+    owed = Math.min(
+      owed,
+      theirs.reduce((s, o) => s + o.openFils, 0),
+    )
+  }
+  if (collected.amountFils > owed) {
     throw conflict('more_than_open', 'More than this account owes')
   }
   await ctx.tx
