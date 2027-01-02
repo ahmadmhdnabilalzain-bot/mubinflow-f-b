@@ -32,7 +32,7 @@ import {
   removeAccount,
   removeLine,
 } from '../../inbox/index.ts'
-import { checkGateway, gatewaySettings, lastOnlinePayment, saveGateway } from '../../payments/index.ts'
+import { checkKeys, gatewaySettings, lastOnlinePayment, saveGateway } from '../../payments/index.ts'
 import { lastSiteBooking, listChannels, saveChannel } from '../../reservations/index.ts'
 
 /**
@@ -317,7 +317,7 @@ async function note(ctx: Ctx, key: ConnectionKey, ok: boolean, problem: string |
 export async function checkConnection(ctx: Ctx, key: ConnectionKey, businessAccountId: string | null) {
   if (key === 'payments') {
     ctx.require('payments.manage')
-    const answer = await checkGateway(ctx)
+    const answer = await checkKeys(ctx)
     return note(ctx, key, answer.ok, answer.problem)
   }
   if (key === 'whatsapp') {

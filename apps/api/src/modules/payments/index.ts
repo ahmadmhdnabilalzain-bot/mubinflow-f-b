@@ -11,7 +11,7 @@ import { paymentsRoutes } from './http/routes.ts'
 import { paymentWebhooks } from './http/webhooks.ts'
 
 /** The only file other modules may import from payments. */
-export { checkGateway, gatewaySettings, otherWays, saveGateway } from './application/account.ts'
+export { gatewaySettings, otherWays, saveGateway } from './application/account.ts'
 export { QR_REFERENCE } from './application/attempts.ts'
 export {
   bookingMoney,
@@ -38,6 +38,7 @@ export {
   receiveForAccount,
   receivePayment,
 } from './application/from-account.ts'
+export { checkKeys } from './application/key-check.ts'
 export { chargeToAccount, receiveOnAccount } from './application/on-account.ts'
 export {
   closeOpenPayments,
