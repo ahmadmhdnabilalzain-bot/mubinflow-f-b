@@ -3,10 +3,11 @@ import { Printer } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQtyText } from '@/entities/order'
+import { useSession } from '@/entities/session'
 import { useAction } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Badge, Button, Dialog, MoneyField, TextField, useErrorText, useToast } from '@/shared/ui'
+import { Badge, Button, Dialog, LinkButton, MoneyField, TextField, useErrorText, useToast } from '@/shared/ui'
 import { Chip, Stepper } from './choice-chip.tsx'
 
 type Mode = 'none' | 'seat' | 'even' | 'items' | 'amount'
@@ -157,6 +158,7 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
   const localName = useLocalName()
   const format = useFormat()
   const qtyText = useQtyText()
+  const { can } = useSession()
   const toast = useToast()
   const errorText = useErrorText('ordering')
   const navigate = useNavigate()
@@ -201,6 +203,11 @@ function CheckCard({ check, count }: { check: Check; count: number }) {
         </p>
       )}
       {check.buyer && <p className="text-sm">{t('bill.for', { name: check.buyer.name })}</p>}
+      {check.status === 'open' && check.totals.totalFils > 0 && can('payments.take') && (
+        <LinkButton to={`/pos/pay/${check.id}`} size="lg">
+          {t('payments:pay.now')}
+        </LinkButton>
+      )}
       <Button
         size="lg"
         busy={print.isPending}

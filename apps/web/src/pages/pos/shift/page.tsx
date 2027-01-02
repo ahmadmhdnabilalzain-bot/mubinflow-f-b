@@ -1,0 +1,348 @@
+import { orderingApi, paymentsApi, type ShiftSummary, type Till } from '@mubinflow/contracts'
+import { useState } from 'react'
+import { useSession } from '@/entities/session'
+import { openCashDrawer } from '@/features/payments/printing.ts'
+import { ReportView } from '@/features/payments/report-view.tsx'
+import { TillHeader } from '@/features/payments/till-header.tsx'
+import { useAction, useApi } from '@/shared/api'
+import { useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Button,
+  Dialog,
+  MoneyField,
+  QueryView,
+  SelectField,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+const REFRESH = [paymentsApi.till]
+/** UAE notes and coins, in fils. */
+const DENOMINATIONS = [100_000, 50_000, 20_000, 10_000, 5_000, 2_000, 1_000, 500, 100, 50, 25]
+const DRAWER_KEY = 'mf.drawer'
+
+export default function ShiftPage() {
+  const t = useT('payments')
+  const till = useApi(paymentsApi.till, { live: ['payments'] })
+  const [closed, setClosed] = useState<ShiftSummary | null>(null)
+  return (
+    <div className="flex h-full flex-col">
+      <TillHeader title={t('shift.title')} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <div className="mx-auto grid max-w-2xl gap-4">
+          {closed && <Closed shift={closed} />}
+          <QueryView query={till}>
+            {(data) =>
+              data.shift ? (
+                <Open shift={data.shift} onClosed={setClosed} />
+              ) : (
+                <Start till={data} onStarted={() => setClosed(null)} />
+              )
+            }
+          </QueryView>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Closed({ shift }: { shift: ShiftSummary }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const difference = (shift.countedCashFils ?? 0) - (shift.expectedCashFils ?? 0)
+  return (
+    <div className="rounded-card border border-line bg-brand-soft p-4" role="status">
+      <h2 className="font-semibold">{t('shift.closed', { number: shift.number })}</h2>
+      <p>
+        {t('shift.counted_was', { counted: format.money(shift.countedCashFils ?? 0) })}{' '}
+        {difference === 0
+          ? t('shift.no_difference')
+          : difference > 0
+            ? t('shift.over', { amount: format.money(difference) })
+            : t('shift.short', { amount: format.money(-difference) })}
+      </p>
+    </div>
+  )
+}
+
+function Start({ till, onStarted }: { till: Till; onStarted: () => void }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const [drawer, setDrawer] = useState(
+    () => localStorage.getItem(DRAWER_KEY) ?? till.drawers[0]?.drawer ?? t('shift.first_drawer'),
+  )
+  const known = till.drawers.find((d) => d.drawer === drawer.trim())
+  const [typed, setTyped] = useState<number | null>(null)
+  const float = typed ?? known?.leftFils ?? 0
+  const open = useAction(paymentsApi.openShift, { refreshes: REFRESH, onDone: onStarted })
+  return (
+    <form
+      className="grid gap-4 rounded-card border border-line bg-surface p-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        localStorage.setItem(DRAWER_KEY, drawer.trim())
+        open.mutate(
+          { body: { drawer: drawer.trim(), floatFils: float } },
+          { onError: (e) => toast('error', errorText(e)) },
+        )
+      }}
+    >
+      <h2 className="text-xl font-semibold">{t('till.open_shift')}</h2>
+      {till.drawers.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {till.drawers.map((d) => (
+            <Button
+              key={d.drawer}
+              size="lg"
+              variant={d.drawer === drawer ? 'primary' : 'secondary'}
+              disabled={d.openBy !== null}
+              onClick={() => {
+                setDrawer(d.drawer)
+                setTyped(null)
+              }}
+            >
+              {d.drawer}
+              {d.openBy ? ` · ${d.openBy}` : ''}
+            </Button>
+          ))}
+        </div>
+      )}
+      <TextField label={t('shift.drawer')} value={drawer} onChange={(e) => setDrawer(e.target.value)} />
+      <MoneyField label={t('shift.float')} value={float} onChange={setTyped} />
+      {known && (
+        <p className="text-sm text-ink-soft">{t('shift.left', { amount: format.money(known.leftFils) })}</p>
+      )}
+      <Button type="submit" size="lg" busy={open.isPending} disabled={!drawer.trim()}>
+        {t('till.open_shift')}
+      </Button>
+    </form>
+  )
+}
+
+type Kind = 'no_sale' | 'pay_in' | 'pay_out' | 'safe_drop' | 'bank_deposit'
+
+function Open({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: ShiftSummary) => void }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const { can } = useSession()
+  const [moving, setMoving] = useState<Kind | null>(null)
+  const [counting, setCounting] = useState(false)
+  const [reading, setReading] = useState(false)
+  return (
+    <>
+      <div className="rounded-card border border-line bg-surface p-4">
+        <h2 className="text-xl font-semibold">
+          {t('shift.number', { number: shift.number })} · {shift.drawer}
+        </h2>
+        <p className="text-ink-soft">
+          {shift.userName} · {format.dateTime(shift.openedAt)} ·{' '}
+          {t('shift.started_with', { amount: format.money(shift.openingFloatFils) })}
+        </p>
+      </div>
+      <section aria-label={t('shift.drawer')} className="flex flex-wrap gap-2">
+        {(['no_sale', 'pay_in', 'pay_out', 'safe_drop', 'bank_deposit'] as const).map((kind) => (
+          <Button key={kind} size="lg" variant="secondary" onClick={() => setMoving(kind)}>
+            {t(`drawer.${kind}`)}
+          </Button>
+        ))}
+        {can('payments.view') && (
+          <Button size="lg" variant="secondary" aria-expanded={reading} onClick={() => setReading(!reading)}>
+            {t('shift.x_report')}
+          </Button>
+        )}
+      </section>
+      {reading && <XReport id={shift.id} />}
+      {counting ? (
+        <Count shift={shift} onClosed={onClosed} />
+      ) : (
+        <Button size="lg" onClick={() => setCounting(true)}>
+          {t('shift.close')}
+        </Button>
+      )}
+      {moving && <Move kind={moving} onClose={() => setMoving(null)} />}
+    </>
+  )
+}
+
+function XReport({ id }: { id: string }) {
+  const report = useApi(paymentsApi.shiftReport, { params: { id }, live: ['payments'] })
+  return (
+    <div className="rounded-card border border-line bg-surface p-4">
+      <QueryView query={report}>{(data) => <ReportView report={data} />}</QueryView>
+    </div>
+  )
+}
+
+function Move({ kind, onClose }: { kind: Kind; onClose: () => void }) {
+  const t = useT('payments')
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const [amount, setAmount] = useState<number | null>(null)
+  const [reason, setReason] = useState('')
+  const move = useAction(paymentsApi.drawer, {
+    refreshes: REFRESH,
+    onDone: () => {
+      openCashDrawer()
+      toast('done', t('drawer.done'))
+      onClose()
+    },
+  })
+  const ready = reason.trim().length >= 2 && (kind === 'no_sale' || (amount ?? 0) > 0)
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t(`drawer.${kind}`)}
+      footer={
+        <Button
+          size="lg"
+          busy={move.isPending}
+          disabled={!ready}
+          onClick={() =>
+            move.mutate(
+              { body: { kind, amountFils: amount ?? 0, reason: reason.trim() } },
+              { onError: (e) => toast('error', errorText(e)) },
+            )
+          }
+        >
+          {t(`drawer.${kind}`)}
+        </Button>
+      }
+    >
+      <div className="grid gap-3">
+        {kind !== 'no_sale' && (
+          <MoneyField label={t('drawer.amount')} value={amount} onChange={setAmount} autoFocus />
+        )}
+        <TextField label={t('drawer.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </div>
+    </Dialog>
+  )
+}
+
+/** The blind count: note by note, and only then what it should have been. */
+function Count({ shift, onClosed }: { shift: ShiftSummary; onClosed: (shift: ShiftSummary) => void }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const onError = (e: unknown) => toast('error', errorText(e))
+  const staff = useApi(orderingApi.staff)
+  const [counts, setCounts] = useState<Record<number, string>>({})
+  const [other, setOther] = useState<number | null>(null)
+  const [toSafe, setToSafe] = useState<number | null>(null)
+  const [reason, setReason] = useState('')
+  const [next, setNext] = useState('')
+  const count = useAction(paymentsApi.countShift)
+  const close = useAction(paymentsApi.closeShift, { refreshes: REFRESH, onDone: onClosed })
+
+  const notes = [
+    ...DENOMINATIONS.map((fils) => ({ fils, count: Number(counts[fils] ?? 0) })),
+    { fils: 1, count: other ?? 0 },
+  ]
+  const total = notes.reduce((sum, n) => sum + n.fils * n.count, 0)
+  const result = count.data
+
+  if (!result) {
+    return (
+      <form
+        className="grid gap-3 rounded-card border border-line bg-surface p-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          count.mutate({ params: { id: shift.id }, body: { notes } }, { onError })
+        }}
+      >
+        <h3 className="text-lg font-semibold">{t('shift.count_title')}</h3>
+        <p className="text-ink-soft">{t('shift.count_hint')}</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {DENOMINATIONS.map((fils) => (
+            <label key={fils} className="flex items-center gap-2">
+              <span className="w-16 font-medium num">{format.amount(fils)}</span>
+              <input
+                inputMode="numeric"
+                dir="ltr"
+                aria-label={t('shift.how_many', { value: format.amount(fils) })}
+                value={counts[fils] ?? ''}
+                onChange={(e) =>
+                  setCounts({ ...counts, [fils]: e.target.value.replace(/\D/g, '').slice(0, 4) })
+                }
+                className="min-h-14 w-full min-w-0 rounded-control border border-line bg-surface px-3 text-lg"
+              />
+            </label>
+          ))}
+        </div>
+        <MoneyField label={t('shift.other_coins')} value={other} onChange={setOther} />
+        <p className="flex justify-between text-xl font-semibold">
+          <span>{t('report.counted')}</span>
+          <span className="num">{format.money(total)}</span>
+        </p>
+        <Button type="submit" size="lg" busy={count.isPending}>
+          {t('shift.count_done')}
+        </Button>
+      </form>
+    )
+  }
+
+  const difference = result.differenceFils
+  return (
+    <form
+      className="grid gap-3 rounded-card border border-line bg-surface p-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        close.mutate(
+          {
+            params: { id: shift.id },
+            body: { toSafeFils: toSafe ?? 0, reason: reason.trim() || null, handOverTo: next || null },
+          },
+          { onError },
+        )
+      }}
+    >
+      <h3 className="text-lg font-semibold">
+        {t('shift.counted_was', { counted: format.money(result.countedFils) })}
+      </h3>
+      <p
+        className={difference < 0 ? 'text-xl font-semibold text-danger' : 'text-xl font-semibold'}
+        role="status"
+      >
+        {difference === 0
+          ? t('shift.no_difference')
+          : difference > 0
+            ? t('shift.over', { amount: format.money(difference) })
+            : t('shift.short', { amount: format.money(-difference) })}
+      </p>
+      {difference !== 0 && (
+        <TextField
+          label={t('shift.why')}
+          value={reason}
+          required={result.needsReason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      )}
+      <MoneyField label={t('shift.to_safe')} value={toSafe} onChange={setToSafe} />
+      <p className="text-sm text-ink-soft">
+        {t('shift.stays', { amount: format.money(Math.max(0, result.countedFils - (toSafe ?? 0))) })}
+      </p>
+      <SelectField
+        label={t('shift.hand_over')}
+        value={next}
+        onChange={(e) => setNext(e.target.value)}
+        placeholder={t('shift.nobody')}
+        options={(staff.data ?? [])
+          .filter((p) => p.id !== shift.userId)
+          .map((p) => ({ value: p.id, label: p.name }))}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="lg" busy={close.isPending}>
+          {t('shift.close')}
+        </Button>
+        <Button size="lg" variant="quiet" onClick={() => count.reset()}>
+          {t('shift.count_again')}
+        </Button>
+      </div>
+    </form>
+  )
+}

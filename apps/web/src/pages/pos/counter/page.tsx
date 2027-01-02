@@ -1,0 +1,312 @@
+import {
+  type Allergen,
+  catalogApi,
+  type GuestCard,
+  guestsApi,
+  orderingApi,
+  type SellableItem,
+  type SellableMenu,
+} from '@mubinflow/contracts'
+import { Minus, Plus, TriangleAlert, UserRound, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router'
+import { useFoodWords } from '@/entities/order'
+import { useSession } from '@/entities/session'
+import {
+  type BasketLine,
+  conflictsOf,
+  estimate,
+  needsChoice,
+  newLine,
+  toRequest,
+  useBasket,
+} from '@/features/ordering/basket.ts'
+import { ItemSheet } from '@/features/ordering/item-sheet.tsx'
+import { MenuPane } from '@/features/ordering/menu-pane.tsx'
+import { TillHeader } from '@/features/payments/till-header.tsx'
+import { call, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import {
+  Button,
+  Dialog,
+  ErrorState,
+  IconButton,
+  Loading,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+/** Tap, pay, next: the coffee bar. The order is made when the cashier asks for the money. */
+export default function CounterPage() {
+  const t = useT('payments')
+  const menu = useApi(catalogApi.sellableMenu, { query: { channel: 'counter' }, live: ['catalog'] })
+  if (menu.data) return <Counter menu={menu.data} />
+  return (
+    <div className="flex h-full flex-col">
+      <TillHeader title={t('nav.counter')} />
+      {menu.error ? <ErrorState error={menu.error} onRetry={() => menu.refetch()} /> : <Loading />}
+    </div>
+  )
+}
+
+type Sheet = BasketLine & { isNew: boolean }
+
+const defaultsOf = (item: SellableItem) =>
+  item.groups.flatMap((g) =>
+    g.options
+      .filter((o) => o.isDefault && !o.soldOut)
+      .slice(0, g.max)
+      .map((o) => ({ optionId: o.id, qty: 1 })),
+  )
+
+function Counter({ menu }: { menu: SellableMenu }) {
+  const t = useT('payments')
+  const ordering = useT('ordering')
+  const localName = useLocalName()
+  const format = useFormat()
+  const words = useFoodWords()
+  const toast = useToast()
+  const errorText = useErrorText('ordering')
+  const navigate = useNavigate()
+  const basket = useBasket('counter')
+  const items = useMemo(() => new Map(menu.items.map((i) => [i.id, i])), [menu])
+  const [guest, setGuest] = useState<GuestCard | null>(null)
+  const [finding, setFinding] = useState(false)
+  const [sheet, setSheet] = useState<Sheet | null>(null)
+  const [warning, setWarning] = useState<{ found: Allergen[]; confirm: () => void } | null>(null)
+  const [busy, setBusy] = useState(false)
+  // Kept when sending fails, so that trying again does not open a second order.
+  const opened = useRef<string | null>(null)
+
+  const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
+  const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
+  const counts = new Map<string, number>()
+  for (const l of basket.lines) counts.set(l.menuItemId, (counts.get(l.menuItemId) ?? 0) + l.qty / 1_000)
+
+  const addChecked = (next: BasketLine) => {
+    const found = conflictsOf(next, items, allergies)
+    if (found.length && !next.confirmAllergy) {
+      setWarning({ found, confirm: () => basket.add({ ...next, confirmAllergy: true }) })
+    } else basket.add(next)
+  }
+  const pick = (item: SellableItem) => {
+    const fresh = newLine({ menuItemId: item.id, options: defaultsOf(item) })
+    if (needsChoice(item)) setSheet({ ...fresh, isNew: true })
+    else addChecked(fresh)
+  }
+  const step = (line: BasketLine, by: number) => {
+    if (line.qty + by <= 0) basket.remove(line.key)
+    else basket.replace(line.key, { ...line, qty: line.qty + by })
+  }
+
+  const pay = async () => {
+    setBusy(true)
+    try {
+      opened.current ??= (await call(orderingApi.openOrder, { body: { channel: 'counter' } })).id
+      const path = { params: { id: opened.current } }
+      if (guest) await call(orderingApi.attachGuest, { ...path, body: { guestId: guest.id } })
+      const order = await call(orderingApi.addLines, {
+        ...path,
+        body: { lines: basket.lines.map(toRequest), send: true },
+      })
+      basket.clear()
+      const check = order.checks.find((c) => c.status === 'open')
+      if (check) navigate(`/pos/pay/${check.id}`)
+    } catch (error) {
+      toast('error', errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <TillHeader title={t('nav.counter')} />
+      <div className="grid min-h-0 flex-1 grid-rows-[1fr_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-1">
+        <MenuPane menu={menu} items={items} counts={counts} onPick={pick} />
+        <section
+          aria-label={t('counter.basket')}
+          className="flex max-h-[50dvh] min-h-0 flex-col border-t border-line bg-surface lg:max-h-none lg:border-s lg:border-t-0"
+        >
+          <GuestBar guest={guest} onFind={() => setFinding(true)} onRemove={() => setGuest(null)} />
+          <ul className="min-h-0 flex-1 overflow-y-auto px-2">
+            {basket.lines.length === 0 && (
+              <li className="p-4 text-center text-ink-soft">{t('counter.empty')}</li>
+            )}
+            {basket.lines.map((line) => {
+              const item = items.get(line.menuItemId)
+              if (!item) return null
+              return (
+                <li key={line.key} className="flex items-center gap-1 border-b border-line py-1">
+                  <button
+                    type="button"
+                    className="min-h-14 min-w-0 flex-1 text-start"
+                    onClick={() => setSheet({ ...line, isNew: false })}
+                  >
+                    <span className="block truncate font-medium">{localName(item)}</span>
+                    <span className="text-sm text-ink-soft num">{format.amount(estimate(line, items))}</span>
+                  </button>
+                  <IconButton size="lg" label={ordering('sheet.less')} onClick={() => step(line, -1_000)}>
+                    <Minus className="size-5" aria-hidden />
+                  </IconButton>
+                  <span className="min-w-6 text-center text-lg font-semibold num">
+                    {format.number(line.qty / 1_000)}
+                  </span>
+                  <IconButton size="lg" label={ordering('sheet.more')} onClick={() => step(line, 1_000)}>
+                    <Plus className="size-5" aria-hidden />
+                  </IconButton>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="grid gap-2 border-t border-line p-2">
+            <p className="flex justify-between px-1 text-xl font-semibold">
+              <span>{t('counter.total')}</span>
+              <span className="num">{format.money(total)}</span>
+            </p>
+            <Button size="lg" busy={busy} disabled={basket.lines.length === 0} onClick={() => void pay()}>
+              {t('counter.pay')}
+            </Button>
+          </div>
+        </section>
+      </div>
+
+      {sheet && items.get(sheet.menuItemId) && (
+        <ItemSheet
+          item={items.get(sheet.menuItemId) as SellableItem}
+          items={items}
+          line={sheet}
+          allergies={allergies}
+          seats={0}
+          onClose={() => setSheet(null)}
+          onSave={(saved) => {
+            const { isNew: _, ...line } = saved as Sheet
+            if (sheet.isNew) addChecked(line)
+            else basket.replace(line.key, line)
+            setSheet(null)
+          }}
+          onRemove={() => {
+            basket.remove(sheet.key)
+            setSheet(null)
+          }}
+        />
+      )}
+      <Dialog
+        open={warning !== null}
+        onClose={() => setWarning(null)}
+        title={t('counter.allergy_title')}
+        footer={
+          <>
+            <Button size="lg" variant="secondary" onClick={() => setWarning(null)}>
+              {t('common:cancel')}
+            </Button>
+            <Button
+              size="lg"
+              variant="danger"
+              onClick={() => {
+                warning?.confirm()
+                setWarning(null)
+              }}
+            >
+              {t('counter.allergy_add')}
+            </Button>
+          </>
+        }
+      >
+        <p className="flex items-center gap-2 text-lg font-semibold text-danger">
+          <TriangleAlert className="size-6" aria-hidden />
+          {words.allergens(warning?.found ?? [])}
+        </p>
+      </Dialog>
+      {finding && (
+        <FindGuest
+          onClose={() => setFinding(false)}
+          onPick={(found) => {
+            setGuest(found)
+            setFinding(false)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Who is buying, and what must not go in their cup. */
+function GuestBar({
+  guest,
+  onFind,
+  onRemove,
+}: {
+  guest: GuestCard | null
+  onFind: () => void
+  onRemove: () => void
+}) {
+  const t = useT('payments')
+  const words = useFoodWords()
+  const { can } = useSession()
+  if (!can('guests.find')) return null
+  if (!guest) {
+    return (
+      <div className="p-2">
+        <Button
+          size="lg"
+          variant="secondary"
+          className="w-full"
+          icon={<UserRound className="size-5" aria-hidden />}
+          onClick={onFind}
+        >
+          {t('counter.guest')}
+        </Button>
+      </div>
+    )
+  }
+  return (
+    <div className="grid gap-1 border-b border-line p-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold">{guest.name}</p>
+        <IconButton size="lg" label={t('counter.guest_remove')} onClick={onRemove}>
+          <X className="size-5" aria-hidden />
+        </IconButton>
+      </div>
+      {guest.allergies.length > 0 && (
+        <p className="flex items-center gap-2 rounded-control bg-danger-soft p-2 font-semibold text-danger">
+          <TriangleAlert className="size-5 shrink-0" aria-hidden />
+          {words.allergens(guest.allergies.map((a) => a.allergen))}
+        </p>
+      )}
+      {guest.note && <p className="text-sm">{guest.note}</p>}
+    </div>
+  )
+}
+
+/** By phone, name or regular number. One tap opens it, one picks the guest. */
+function FindGuest({ onClose, onPick }: { onClose: () => void; onPick: (guest: GuestCard) => void }) {
+  const t = useT('payments')
+  const [q, setQ] = useState('')
+  const found = useApi(guestsApi.lookup, { query: { q: q.trim() }, enabled: q.trim().length >= 2 })
+  return (
+    <Dialog open onClose={onClose} title={t('counter.guest')}>
+      <div className="grid gap-3">
+        <TextField
+          label={t('counter.guest_search')}
+          value={q}
+          autoFocus
+          autoComplete="off"
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <ul className="grid gap-2">
+          {(found.data ?? []).map((g) => (
+            <li key={g.id} className="grid">
+              <Button size="lg" variant="secondary" onClick={() => onPick(g)}>
+                {g.name} · <span className="num">{g.phoneEnd ?? g.regularNumber}</span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {found.data?.length === 0 && <p className="text-ink-soft">{t('counter.guest_none')}</p>}
+      </div>
+    </Dialog>
+  )
+}

@@ -1,0 +1,521 @@
+import { type PayView, paymentsApi, type TakePayment, type TillMethod } from '@mubinflow/contracts'
+import { newId, roundToCoin } from '@mubinflow/core'
+import { useState } from 'react'
+import { useParams } from 'react-router'
+import { useSession } from '@/entities/session'
+import { AttemptCard } from '@/features/payments/attempt-card.tsx'
+import { openCashDrawer, usePrintReceipt } from '@/features/payments/printing.ts'
+import { TillHeader } from '@/features/payments/till-header.tsx'
+import { useAction, useApi } from '@/shared/api'
+import { useLocalName, useT } from '@/shared/i18n'
+import { useFormat } from '@/shared/i18n/format'
+import { cx } from '@/shared/lib/cx'
+import {
+  Button,
+  Dialog,
+  LinkButton,
+  MoneyField,
+  QueryView,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
+
+const REFRESH = [paymentsApi.check, paymentsApi.till, paymentsApi.doubts]
+/** Notes a guest is likely to hand over. */
+const NOTES = [500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000]
+
+interface Done {
+  changeFils: number
+  invoiceId: string | null
+}
+
+export default function PayPage() {
+  const { id = '' } = useParams()
+  const t = useT('payments')
+  const view = useApi(paymentsApi.check, { params: { id }, live: ['payments', 'ordering'] })
+  const till = useApi(paymentsApi.till, { live: ['payments'] })
+  const [done, setDone] = useState<Done | null>(null)
+  const number = view.data?.orderNumber
+  return (
+    <div className="flex h-full flex-col">
+      <TillHeader title={number ? t('pay.title', { number }) : t('nav.till')} />
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+        <QueryView query={view}>
+          {(data) =>
+            data.status === 'paid' ? (
+              <Paid view={data} done={done} />
+            ) : (
+              <Take
+                key={data.checkId}
+                view={data}
+                coinFils={till.data?.settings.coinFils ?? 25}
+                connected={till.data?.settings.terminal === 'connected'}
+                hasShift={till.data?.shift !== null}
+                done={done}
+                onDone={setDone}
+              />
+            )
+          }
+        </QueryView>
+      </div>
+    </div>
+  )
+}
+
+/** The bill is paid: the change in big figures, the receipt, and on to the next guest. */
+function Paid({ view, done }: { view: PayView; done: Done | null }) {
+  const t = useT('payments')
+  const format = useFormat()
+  const print = usePrintReceipt()
+  const invoiceId = view.invoiceId
+  return (
+    <div className="mx-auto grid max-w-md justify-items-center gap-4 py-8 text-center" role="status">
+      <h2 className="text-2xl font-semibold">{t('pay.paid')}</h2>
+      {done && done.changeFils > 0 && (
+        <p className="text-5xl font-bold">
+          <span className="block text-lg font-medium">{t('pay.change')}</span>
+          <span className="num">{format.money(done.changeFils)}</span>
+        </p>
+      )}
+      <p className="text-ink-soft">
+        {format.money(view.totalFils)}
+        {view.invoiceNumber ? ` · ${view.invoiceNumber}` : ''}
+      </p>
+      <div className="grid w-full gap-2">
+        <LinkButton to="/pos/counter" size="lg">
+          {t('pay.next')}
+        </LinkButton>
+        {invoiceId && (
+          <Button size="lg" variant="secondary" onClick={() => void print(invoiceId)}>
+            {t('pay.receipt')}
+          </Button>
+        )}
+        <LinkButton to="/pos/till" size="lg" variant="quiet">
+          {t('pay.back')}
+        </LinkButton>
+      </div>
+    </div>
+  )
+}
+
+type Ask = { method: TillMethod | 'card' } | { method: 'reward' }
+
+function Take({
+  view,
+  coinFils,
+  connected,
+  hasShift,
+  done,
+  onDone,
+}: {
+  view: PayView
+  coinFils: number
+  connected: boolean
+  hasShift: boolean
+  done: Done | null
+  onDone: (done: Done) => void
+}) {
+  const t = useT('payments')
+  const format = useFormat()
+  const localName = useLocalName()
+  const toast = useToast()
+  const errorText = useErrorText('payments')
+  const { can } = useSession()
+  const onError = (e: unknown) => toast('error', errorText(e))
+
+  const [ways, setWays] = useState(1)
+  const [typed, setTyped] = useState<number | null>(null)
+  const [tipFils, setTip] = useState(0)
+  const [otherTip, setOtherTip] = useState(false)
+  const [tendered, setTendered] = useState<number | null>(null)
+  const [ask, setAsk] = useState<Ask | null>(null)
+  // One number per payment, kept until it is through, so that trying again never takes twice.
+  const [paymentId, setPaymentId] = useState(newId)
+
+  const pay = useAction(paymentsApi.pay, { refreshes: REFRESH })
+  const card = useAction(paymentsApi.startCard, { refreshes: REFRESH })
+  const send = useAction(paymentsApi.sendToTerminal, { refreshes: REFRESH })
+  const addReward = useAction(paymentsApi.addReward, { refreshes: REFRESH })
+  const removeReward = useAction(paymentsApi.removeReward, { refreshes: REFRESH })
+
+  const share = ways > 1 ? Math.min(view.freeFils, Math.ceil(view.totalFils / ways)) : view.freeFils
+  const part = Math.min(typed ?? share, view.freeFils)
+  const whole = part === view.freeFils
+  // A part paid in cash is asked for to the coin too; the last part carries the difference.
+  const cashPart = whole
+    ? view.cashDueFils
+    : Math.min(roundToCoin(part, coinFils).payable || part, view.freeFils)
+  const cashDue = cashPart + tipFils
+
+  const take = (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) =>
+    pay.mutate(
+      { params: { id: view.checkId }, body: { ...input, paymentId, tipFils } },
+      {
+        onError,
+        onSuccess: (result) => {
+          setPaymentId(newId())
+          setTyped(null)
+          setTip(0)
+          setTendered(null)
+          setAsk(null)
+          if (input.method === 'cash') openCashDrawer()
+          onDone(result)
+        },
+      },
+    )
+  const cash = (received: number) => take({ method: 'cash', amountFils: cashPart, tenderedFils: received })
+  const startCard = () =>
+    card.mutate(
+      { params: { id: view.checkId }, body: { paymentId, amountFils: part, tipFils } },
+      {
+        onError,
+        onSuccess: () => {
+          if (connected) send.mutate({ params: { id: paymentId } }, { onError })
+          setPaymentId(newId())
+          setTyped(null)
+          setTip(0)
+        },
+      },
+    )
+
+  const busy = pay.isPending || card.isPending || send.isPending
+  const quick = [...new Set([cashDue, ...NOTES.filter((n) => n > cashDue)])].slice(0, 5)
+  const nothingFree = view.freeFils === 0
+  const chip = (on: boolean) =>
+    cx(
+      'min-h-14 min-w-14 rounded-control border px-4 text-lg font-medium',
+      on ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface hover:bg-sunken',
+    )
+  const heading = 'font-semibold'
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-[20rem_1fr]">
+      <section aria-label={t('pay.bill')} className="grid content-start gap-3">
+        <div className="rounded-card border border-line bg-surface p-4">
+          <p className="text-ink-soft">{view.tableNames.join(', ') || t('pay.no_table')}</p>
+          <p className="text-3xl font-bold num" data-testid="open">
+            {format.money(view.openFils)}
+          </p>
+          <p className="text-sm text-ink-soft">
+            {t('pay.of_total', { total: format.money(view.totalFils) })}
+          </p>
+          {view.payments.length > 0 && (
+            <ul className="mt-2 grid gap-1 border-t border-line pt-2">
+              {view.payments.map((p) => (
+                <li key={p.id} className="flex justify-between gap-2">
+                  <span>{t(`method.${p.method}`)}</span>
+                  <span className="num">{format.money(p.amountFils)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {done && done.changeFils > 0 && (
+          <p className="rounded-card bg-brand-soft p-3 text-2xl font-bold" role="status">
+            {t('pay.change')}: <span className="num">{format.money(done.changeFils)}</span>
+          </p>
+        )}
+        {view.pending.map((attempt) => (
+          <AttemptCard key={attempt.id} attempt={attempt} connected={connected} />
+        ))}
+        <LinkButton to={`/pos/order/${view.orderId}`} size="lg" variant="secondary">
+          {t('pay.order')}
+        </LinkButton>
+      </section>
+
+      {nothingFree ? (
+        <p className="rounded-card border border-line bg-surface p-4">{t('pay.all_held')}</p>
+      ) : (
+        <div className="grid content-start gap-4">
+          <fieldset className="grid gap-2">
+            <legend className={cx(heading, 'mb-2')}>{t('pay.how_much')}</legend>
+            <div className="flex flex-wrap items-end gap-2">
+              {[1, 2, 3, 4].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={typed === null && ways === n}
+                  className={chip(typed === null && ways === n)}
+                  onClick={() => {
+                    setWays(n)
+                    setTyped(null)
+                  }}
+                >
+                  {n === 1 ? t('pay.all') : t('pay.one_of', { ways: n })}
+                </button>
+              ))}
+              <div className="w-40">
+                <MoneyField label={t('pay.other_amount')} value={typed} onChange={setTyped} />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset className="grid gap-2">
+            <legend className={cx(heading, 'mb-2')}>{t('pay.tip')}</legend>
+            <div className="flex flex-wrap items-end gap-2">
+              {[0, 500, 1_000, 2_000].map((fils) => (
+                <button
+                  key={fils}
+                  type="button"
+                  aria-pressed={!otherTip && tipFils === fils}
+                  className={chip(!otherTip && tipFils === fils)}
+                  onClick={() => {
+                    setOtherTip(false)
+                    setTip(fils)
+                  }}
+                >
+                  {fils === 0 ? t('pay.no_tip') : format.amount(fils)}
+                </button>
+              ))}
+              <div className="w-40">
+                <MoneyField
+                  label={t('pay.other_tip')}
+                  value={otherTip ? tipFils : null}
+                  onChange={(value) => {
+                    setOtherTip(true)
+                    setTip(value ?? 0)
+                  }}
+                />
+              </div>
+            </div>
+          </fieldset>
+
+          <section
+            aria-labelledby="cash"
+            className="grid gap-2 rounded-card border border-line bg-surface p-3"
+          >
+            <h2 id="cash" className="flex justify-between text-xl font-semibold">
+              <span>{t('method.cash')}</span>
+              <span className="num">{format.money(cashDue)}</span>
+            </h2>
+            {hasShift ? (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  {quick.map((received) => (
+                    <Button
+                      key={received}
+                      size="lg"
+                      variant={received === cashDue ? 'primary' : 'secondary'}
+                      disabled={busy || part <= 0}
+                      onClick={() => cash(received)}
+                    >
+                      {received === cashDue ? t('pay.exact') : format.amount(received)}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="w-40">
+                    <MoneyField label={t('pay.received')} value={tendered} onChange={setTendered} />
+                  </div>
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    disabled={busy || tendered === null || tendered < cashDue}
+                    onClick={() => tendered !== null && cash(tendered)}
+                  >
+                    {t('pay.take_cash')}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <p>{t('pay.cash_needs_shift')}</p>
+                <LinkButton to="/pos/shift" size="lg">
+                  {t('till.open_shift')}
+                </LinkButton>
+              </div>
+            )}
+          </section>
+
+          <div className="flex flex-wrap gap-2">
+            <Button size="lg" disabled={busy || part <= 0} onClick={startCard}>
+              {t('method.card')} · <span className="num">{format.money(part + tipFils)}</span>
+            </Button>
+            <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'gift_card' })}>
+              {t('method.gift_card')}
+            </Button>
+            {view.credit.length > 0 && (
+              <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'store_credit' })}>
+                {t('method.store_credit')}
+              </Button>
+            )}
+            {view.deposits.length > 0 && (
+              <Button size="lg" variant="secondary" onClick={() => setAsk({ method: 'deposit' })}>
+                {t('method.deposit')}
+              </Button>
+            )}
+            {(['room_charge', 'house_account', 'staff_meal', 'bank_transfer'] as const).map((method) => (
+              <Button key={method} size="lg" variant="secondary" onClick={() => setAsk({ method })}>
+                {t(`method.${method}`)}
+              </Button>
+            ))}
+          </div>
+
+          {view.loyalty && (view.loyalty.applied || view.loyalty.rewards.length > 0) && (
+            <section aria-label={t('pay.rewards')} className="grid gap-2">
+              <h2 className={heading}>{t('pay.points', { points: view.loyalty.points })}</h2>
+              <div className="flex flex-wrap gap-2">
+                {view.loyalty.applied ? (
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    busy={removeReward.isPending}
+                    onClick={() => removeReward.mutate({ params: { id: view.checkId } }, { onError })}
+                  >
+                    {t('pay.remove_reward', { name: localName(view.loyalty.applied) })}
+                  </Button>
+                ) : (
+                  view.loyalty.rewards.map((reward) => (
+                    <Button
+                      key={reward.rewardId}
+                      size="lg"
+                      variant="secondary"
+                      busy={addReward.isPending}
+                      onClick={() =>
+                        addReward.mutate(
+                          { params: { id: view.checkId }, body: { rewardId: reward.rewardId } },
+                          { onError },
+                        )
+                      }
+                    >
+                      {localName(reward)}
+                    </Button>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
+          {!can('payments.on_account') && (
+            <p className="text-sm text-ink-soft">{t('pay.account_needs_manager')}</p>
+          )}
+        </div>
+      )}
+
+      {ask && ask.method !== 'reward' && (
+        <OtherMethod
+          method={ask.method}
+          view={view}
+          part={part}
+          tipFils={tipFils}
+          busy={pay.isPending}
+          onClose={() => setAsk(null)}
+          onTake={take}
+        />
+      )}
+    </div>
+  )
+}
+
+/** Gift card, store credit, deposit, or money somebody else will pay: one question, then the button. */
+function OtherMethod({
+  method,
+  view,
+  part,
+  tipFils,
+  busy,
+  onClose,
+  onTake,
+}: {
+  method: TillMethod | 'card'
+  view: PayView
+  part: number
+  tipFils: number
+  busy: boolean
+  onClose: () => void
+  onTake: (input: Omit<TakePayment, 'paymentId' | 'tipFils'>) => void
+}) {
+  const t = useT('payments')
+  const format = useFormat()
+  const errorText = useErrorText('payments')
+  const toast = useToast()
+  const [text, setText] = useState('')
+  const check = useAction(paymentsApi.giftCard)
+  if (method === 'card') return null
+
+  const button = (amountFils: number, extra: Partial<TakePayment> = {}, label?: string, off = false) => (
+    <Button
+      size="lg"
+      busy={busy}
+      disabled={off || amountFils <= 0}
+      onClick={() => onTake({ method, amountFils, ...extra })}
+    >
+      {label ?? t('pay.take', { amount: format.money(amountFils + tipFils) })}
+    </Button>
+  )
+
+  return (
+    <Dialog open onClose={onClose} title={t(`method.${method}`)}>
+      <div className="grid gap-3">
+        {method === 'gift_card' && (
+          <>
+            <TextField
+              label={t('pay.code')}
+              value={text}
+              dir="ltr"
+              autoFocus
+              autoComplete="off"
+              onChange={(e) => {
+                setText(e.target.value)
+                check.reset()
+              }}
+            />
+            {check.data ? (
+              <>
+                <p role="status">{t('pay.on_card', { amount: format.money(check.data.balanceFils) })}</p>
+                {button(Math.min(part, Math.max(0, check.data.balanceFils - tipFils)), { code: text })}
+              </>
+            ) : (
+              <Button
+                size="lg"
+                busy={check.isPending}
+                disabled={text.trim().length < 4}
+                onClick={() =>
+                  check.mutate({ body: { code: text } }, { onError: (e) => toast('error', errorText(e)) })
+                }
+              >
+                {t('pay.check_card')}
+              </Button>
+            )}
+          </>
+        )}
+        {method === 'store_credit' &&
+          view.credit.map((account) => (
+            <div key={account.accountId} className="grid gap-1">
+              <p>{t('pay.on_card', { amount: format.money(account.balanceFils) })}</p>
+              {button(Math.min(part, Math.max(0, account.balanceFils - tipFils)), {
+                accountId: account.accountId,
+              })}
+            </div>
+          ))}
+        {method === 'deposit' && (
+          <>
+            {tipFils > 0 && <p role="alert">{t('errors.no_tip_from_deposit')}</p>}
+            {view.deposits.map((deposit) => (
+              <div key={deposit.id} className="grid gap-1">
+                <p>
+                  {deposit.detail ?? t('pay.deposit_of_booking')} ·{' '}
+                  <span className="num">{format.money(deposit.leftFils)}</span>
+                </p>
+                {button(Math.min(part, deposit.leftFils), { depositId: deposit.id }, undefined, tipFils > 0)}
+              </div>
+            ))}
+          </>
+        )}
+        {(method === 'room_charge' ||
+          method === 'house_account' ||
+          method === 'staff_meal' ||
+          method === 'bank_transfer') && (
+          <>
+            <TextField
+              label={t(`pay.detail.${method}`)}
+              value={text}
+              autoFocus
+              onChange={(e) => setText(e.target.value)}
+            />
+            {button(part, { detail: text.trim() }, undefined, text.trim() === '')}
+          </>
+        )}
+      </div>
+    </Dialog>
+  )
+}
