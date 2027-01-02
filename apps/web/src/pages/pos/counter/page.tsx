@@ -2,7 +2,6 @@ import {
   type Allergen,
   catalogApi,
   type GuestCard,
-  guestsApi,
   orderingApi,
   type SellableItem,
   type SellableMenu,
@@ -31,12 +30,14 @@ import { MenuPane } from '@/features/ordering/menu-pane.tsx'
 import { useRefusalText } from '@/features/ordering/refusal.ts'
 import { suggestionsFor } from '@/features/ordering/suggest.ts'
 import { Suggestions } from '@/features/ordering/suggestions.tsx'
+import { FindGuest } from '@/features/payments/find-guest.tsx'
 import { TillHeader } from '@/features/payments/till-header.tsx'
 import { CupName } from '@/features/segments/cup-name.tsx'
 import { call, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Dialog, ErrorState, IconButton, Loading, TextField, useToast } from '@/shared/ui'
+import { useStoredText } from '@/shared/lib/use-stored-text.ts'
+import { Button, Dialog, ErrorState, IconButton, Loading, useToast } from '@/shared/ui'
 
 /** Tap, pay, next: the coffee bar. The order is made when the cashier asks for the money. */
 export default function CounterPage() {
@@ -83,7 +84,8 @@ function Counter({ menu }: { menu: SellableMenu }) {
   }
   const id = useIdQuestion(null)
   const question = useAllergyQuestion()
-  const [cupName, setCupName] = useState('')
+  // Kept with the basket: the cashier may look at another screen in the middle of a sale.
+  const [cupName, setCupName] = useStoredText('mf.counter.cup')
 
   const allergies = useMemo(() => guest?.allergies.map((a) => a.allergen) ?? [], [guest])
   const total = basket.lines.reduce((sum, line) => sum + estimate(line, items), 0)
@@ -356,35 +358,5 @@ function GuestBar({
       )}
       {guest.note && <p className="text-sm">{guest.note}</p>}
     </div>
-  )
-}
-
-/** By phone, name or regular number. One tap opens it, one picks the guest. */
-function FindGuest({ onClose, onPick }: { onClose: () => void; onPick: (guest: GuestCard) => void }) {
-  const t = useT('payments')
-  const [q, setQ] = useState('')
-  const found = useApi(guestsApi.lookup, { query: { q: q.trim() }, enabled: q.trim().length >= 2 })
-  return (
-    <Dialog open onClose={onClose} title={t('counter.guest')}>
-      <div className="grid gap-3">
-        <TextField
-          label={t('counter.guest_search')}
-          value={q}
-          autoFocus
-          autoComplete="off"
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <ul className="grid gap-2">
-          {(found.data ?? []).map((g) => (
-            <li key={g.id} className="grid">
-              <Button size="lg" variant="secondary" onClick={() => onPick(g)}>
-                {g.name} · <span className="num">{g.phoneEnd ?? g.regularNumber}</span>
-              </Button>
-            </li>
-          ))}
-        </ul>
-        {found.data?.length === 0 && <p className="text-ink-soft">{t('counter.guest_none')}</p>}
-      </div>
-    </Dialog>
   )
 }
