@@ -15,6 +15,7 @@ import {
   useErrorText,
   useToast,
 } from '@/shared/ui'
+import { GiftPageCard } from './gift-page.tsx'
 
 export default function TillSettingsPage() {
   const t = useT('payments')
@@ -29,6 +30,7 @@ export default function TillSettingsPage() {
         {can('payments.manage') && (
           <QueryView query={gateway}>{(data) => <Online settings={data} />}</QueryView>
         )}
+        {can('payments.manage') && <GiftPageCard />}
       </div>
     </>
   )

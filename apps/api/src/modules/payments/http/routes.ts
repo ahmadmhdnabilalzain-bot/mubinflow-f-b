@@ -1,4 +1,4 @@
-import { paymentsApi } from '@mubinflow/contracts'
+import { giftPublicApi, paymentsApi } from '@mubinflow/contracts'
 import { invalid } from '../../../platform/errors.ts'
 import type { Implement } from '../../../platform/http.ts'
 import { balance } from '../../guests/index.ts'
@@ -7,6 +7,13 @@ import { collectAccount } from '../application/accounts.ts'
 import { sayCardResult, sendToTerminal, startCard } from '../application/card.ts'
 import { depositView, openDeposits, takeDeposit } from '../application/deposits.ts'
 import { attemptViews, cancelOnline, countDoubts, resolve } from '../application/doubts.ts'
+import {
+  buyGiftCard,
+  giftOrderStatus,
+  giftPage,
+  giftPageSettings,
+  saveGiftPage,
+} from '../application/gift-online.ts'
 import { printMoneyReport } from '../application/paper.ts'
 import { usePass } from '../application/passes.ts'
 import { payView, takePayment } from '../application/pay.ts'
@@ -71,6 +78,14 @@ export function paymentsRoutes(implement: Implement): void {
     openFils: 0,
     invoiceId: null,
   }))
+
+  implement(api.giftPage, (ctx) => giftPageSettings(ctx))
+  implement(api.saveGiftPage, (ctx, { body }) => saveGiftPage(ctx, body))
+  implement.public(giftPublicApi.page, (ctx, { params }) => giftPage(ctx, params.branchId))
+  implement.public(giftPublicApi.buy, (ctx, { params, body }) => buyGiftCard(ctx, params.branchId, body))
+  implement.public(giftPublicApi.status, (ctx, { params }) =>
+    giftOrderStatus(ctx, params.branchId, params.id),
+  )
 
   implement(api.giftCard, async (ctx, { body }) => {
     const account = await balance(ctx, { code: body.code })

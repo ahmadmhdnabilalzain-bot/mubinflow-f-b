@@ -3401,6 +3401,36 @@ export interface PaymentsGatewayEvent {
   rowNode: string | null
 }
 
+export interface PaymentsGiftOrder {
+  id: string
+  companyId: string
+  branchId: string
+  amountFils: number
+  buyerName: string
+  buyerPhone: string
+  friendName: string
+  friendPhone: string | null
+  note: string | null
+  language: 'en' | 'ar'
+  paymentId: string | null
+  accountId: string | null
+  createdAt: string
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsGiftPage {
+  id: string
+  companyId: string
+  branchId: string
+  online: Generated<boolean>
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface PaymentsPayment {
   id: string
   companyId: string
@@ -5964,6 +5994,8 @@ export interface DB {
   'payments.cashMovement': PaymentsCashMovement
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
+  'payments.giftOrder': PaymentsGiftOrder
+  'payments.giftPage': PaymentsGiftPage
   'payments.payment': PaymentsPayment
   'payments.receipt': PaymentsReceipt
   'payments.refund': PaymentsRefund

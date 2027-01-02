@@ -1,4 +1,4 @@
-import { catalogApi, identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
+import { catalogApi, identityApi, inboxApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import type { Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { dropBuyerAddress, stockVenue } from './support/venue.ts'
@@ -155,6 +155,58 @@ test('a pass is sold and used on a bill at the till', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Use this pass' }).click()
   await expect(page.getByRole('heading', { name: 'Paid' })).toBeVisible()
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a guest buys a gift card for a friend on a phone (${lang})`, async ({ page, browser }) => {
+    const { company } = await venue(page)
+    const branchId = company.branchId
+    await api(page.request, paymentsApi.saveGateway, { body: { provider: 'test' } })
+    await api(page.request, inboxApi.saveAccount, {
+      params: { branchId },
+      body: { channel: 'sms', provider: 'test', senderId: 'PALM' },
+    })
+    await page.goto('/money/till')
+    await page.getByRole('switch', { name: 'Guests can buy gift cards for a friend online' }).click()
+    await expect(page.getByRole('link', { name: /gift-card/ })).toBeVisible()
+
+    const guest = await browser.newContext({ viewport: PHONE })
+    const phone = await guest.newPage()
+    if (lang === 'ar') await useArabic(phone)
+    const t =
+      lang === 'en'
+        ? {
+            title: 'Send a gift card',
+            friend: 'Their name',
+            friendPhone: 'Their mobile number',
+            you: 'Your name',
+            yourPhone: 'Your mobile number',
+            pay: 'Pay and send',
+            sent: 'Your gift card is on its way',
+          }
+        : {
+            title: 'أرسل بطاقة هدية',
+            friend: 'اسمه',
+            friendPhone: 'رقم هاتفه المتحرك',
+            you: 'اسمك',
+            yourPhone: 'رقم هاتفك المتحرك',
+            pay: 'ادفع وأرسل',
+            sent: 'بطاقة هديتك في الطريق',
+          }
+    await phone.goto(`/gift-card/${branchId}`)
+    await expect(phone.getByRole('heading', { name: t.title })).toBeVisible()
+    await phone.getByLabel(t.friend, { exact: true }).fill('Omar')
+    await phone.getByLabel(t.friendPhone).fill('0505111333')
+    await phone.getByLabel(t.you, { exact: true }).fill('Sara')
+    await phone.getByLabel(t.yourPhone).fill('0501111222')
+    await expectGoodPage(phone)
+    await phone.getByRole('button', { name: t.pay }).click()
+    await phone.locator('button[value="pay"]').click()
+    await expect(phone.getByRole('heading', { name: t.sent })).toBeVisible()
+    await expect(phone.getByText(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/)).toBeVisible()
+    await expectGoodPage(phone)
+    await guest.close()
+  })
+}
 
 for (const lang of ['en', 'ar'] as const) {
   test(`till screens are accessible and fit a phone (${lang})`, async ({ page }) => {

@@ -349,6 +349,93 @@ export const ValueSale = z.object({
 })
 export type ValueSale = z.infer<typeof ValueSale>
 
+/** What a guest may pay for a gift card on the restaurant's page. */
+export const GIFT_ONLINE = { minFils: 5_000, maxFils: 200_000 } as const
+
+// Words from a stranger go out in the restaurant's name, so no web address among them.
+const NoLink = (text: z.ZodString) =>
+  text.refine(
+    (v) => !/(https?:|www\.|\b[a-z0-9-]+\.(com|net|org|ae|io|co|link|ly|me)\b)/i.test(v),
+    'no_links',
+  )
+
+export const GiftOrderInput = z.object({
+  requestId: Id,
+  amountFils: z.int().min(GIFT_ONLINE.minFils).max(GIFT_ONLINE.maxFils),
+  buyerName: NoLink(z.string().trim().min(1).max(40)),
+  buyerPhone: z.string().trim().min(6).max(30),
+  friendName: NoLink(z.string().trim().min(1).max(40)),
+  friendPhone: z.string().trim().min(6).max(30),
+  note: NoLink(z.string().trim().max(120)).optional(),
+  language: z.enum(['en', 'ar']),
+})
+
+export const GiftPage = z.object({
+  venueName: z.string(),
+  venueNameAr: z.string().nullable(),
+  branchName: z.string(),
+  branchNameAr: z.string().nullable(),
+  brand: z.object({ logoFileId: Id.nullable(), color: z.string().nullable() }),
+  minFils: Fils,
+  maxFils: Fils,
+})
+export type GiftPage = z.infer<typeof GiftPage>
+
+export const GiftOrderStatus = z.object({
+  state: z.enum(['waiting', 'paid', 'failed']),
+  friendName: z.string(),
+  amountFils: Fils,
+  /** The card's code, for the buyer for a day, in case the message does not arrive. */
+  code: z.string().nullable(),
+})
+export type GiftOrderStatus = z.infer<typeof GiftOrderStatus>
+
+export const GiftPageSettings = z.object({
+  online: z.boolean(),
+  /** Where guests buy. */
+  url: z.string(),
+  /** An online payment account is connected. */
+  payable: z.boolean(),
+  /** Text messages are connected, so a code can reach anybody. */
+  canSend: z.boolean(),
+})
+export type GiftPageSettings = z.infer<typeof GiftPageSettings>
+
+const GiftBranch = z.object({ branchId: Id })
+
+export const giftPublicApi = {
+  page: endpoint({
+    method: 'GET',
+    path: '/public/payments/gift-cards/:branchId',
+    summary: 'The page where a guest buys a gift card',
+    access: 'public',
+    limit: { max: 120, minutes: 10 },
+    params: GiftBranch,
+    response: GiftPage,
+  }),
+  buy: endpoint({
+    method: 'POST',
+    path: '/public/payments/gift-cards/:branchId/orders',
+    summary: 'Buy a gift card for a friend and go to pay',
+    access: 'public',
+    limit: { max: 20, minutes: 10 },
+    secret: true,
+    params: GiftBranch,
+    body: GiftOrderInput,
+    response: z.object({ payUrl: z.string() }),
+  }),
+  status: endpoint({
+    method: 'GET',
+    path: '/public/payments/gift-cards/:branchId/orders/:id',
+    summary: 'Whether my gift card is paid and on its way',
+    access: 'public',
+    limit: { max: 240, minutes: 10 },
+    secret: true,
+    params: z.object({ branchId: Id, id: Id }),
+    response: GiftOrderStatus,
+  }),
+}
+
 export const Denomination = z.object({
   fils: z.int().min(1).max(100_000),
   count: z.int().min(0).max(100_000),
@@ -672,6 +759,23 @@ export const paymentsApi = {
     params: IdParams,
     body: z.object({ refundId: Id, reason: Reason, cardDone: z.boolean().default(false) }),
     response: Ok,
+  }),
+  giftPage: endpoint({
+    method: 'GET',
+    path: '/payments/gift-page',
+    summary: 'Whether guests can buy gift cards online',
+    access: 'payments.manage',
+    scope: 'branch',
+    response: GiftPageSettings,
+  }),
+  saveGiftPage: endpoint({
+    method: 'PUT',
+    path: '/payments/gift-page',
+    summary: 'Open or close the gift card page',
+    access: 'payments.manage',
+    scope: 'branch',
+    body: z.object({ online: z.boolean() }),
+    response: GiftPageSettings,
   }),
   sellValue: endpoint({
     method: 'POST',
