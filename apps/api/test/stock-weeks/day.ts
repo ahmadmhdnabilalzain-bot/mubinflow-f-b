@@ -265,7 +265,9 @@ export async function playDay(world: World, rng: Random, log: string[]) {
   for (let n = 0; n < count; n += 1) {
     world.clock.set(new Date(world.clock.now().getTime() + 60_000).toISOString())
     let at = rng.between(1, total)
-    const move = moves.find(([weight]) => (at -= weight) <= 0) as (typeof moves)[number]
+    let m = 0
+    while (at > (moves[m] as (typeof moves)[number])[0]) at -= (moves[m++] as (typeof moves)[number])[0]
+    const move = moves[m] as (typeof moves)[number]
     const i = rng.between(0, 1)
     const branch = branches[i] as Branch
     const what = `${branch.name}: ${move[1]}`
