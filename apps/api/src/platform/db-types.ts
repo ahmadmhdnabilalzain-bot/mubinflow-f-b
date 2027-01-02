@@ -1607,6 +1607,7 @@ export interface IdentityAppUser {
   rowVersion: Generated<number>
   rowNode: string | null
   sessionEpoch: Generated<number>
+  reportDays: number | null
 }
 
 export interface IdentityApproval {
@@ -1619,6 +1620,25 @@ export interface IdentityApproval {
   tokenHash: string
   expiresAt: string
   usedAt: string | null
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface IdentityApprovalRequest {
+  id: string
+  companyId: string
+  branchId: string | null
+  permission: string
+  what: string | null
+  requestedBy: string
+  requestedName: string
+  askedAt: string
+  expiresAt: string
+  state: Generated<'waiting' | 'approved' | 'refused' | 'used'>
+  decidedBy: string | null
+  decidedName: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -3770,6 +3790,20 @@ export interface PaymentsChargeback {
   note: string | null
   fileIds: Generated<string[]>
   recordedByName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PaymentsDepositSlip {
+  id: string
+  companyId: string
+  movementId: string
+  reference: string
+  slipFileId: string | null
+  confirmedBy: string
+  confirmedAt: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -6580,6 +6614,7 @@ export interface DB {
   'guests.valueEntry': GuestsValueEntry
   'identity.appUser': IdentityAppUser
   'identity.approval': IdentityApproval
+  'identity.approvalRequest': IdentityApprovalRequest
   'identity.branch': IdentityBranch
   'identity.branchEntity': IdentityBranchEntity
   'identity.brand': IdentityBrand
@@ -6706,6 +6741,7 @@ export interface DB {
   'payments.attempt': PaymentsAttempt
   'payments.cashMovement': PaymentsCashMovement
   'payments.chargeback': PaymentsChargeback
+  'payments.depositSlip': PaymentsDepositSlip
   'payments.gateway': PaymentsGateway
   'payments.gatewayEvent': PaymentsGatewayEvent
   'payments.giftOrder': PaymentsGiftOrder

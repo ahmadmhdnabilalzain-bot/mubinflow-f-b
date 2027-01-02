@@ -1,7 +1,7 @@
 import { identityApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
 import { roundToCoin } from '@mubinflow/core'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
+import { type Client, createTestApp, type TestApp, type TestCompany } from '../../../test/harness.ts'
 import { type SeededMenu, seedMenu } from '../../../test/menu-fixture.ts'
 import { books, counterOrder, giveTrn, payOnline, useTestGateway } from '../../../test/payments-fixture.ts'
 import { SYSTEM_ACTOR } from '../../platform/actor.ts'
@@ -251,6 +251,29 @@ describe('the drawer', () => {
     const moved = (name: string) => (after[name] ?? 0) - (before[name] ?? 0)
     expect(moved('Cash in the tills')).toBe(-5_000)
     expect(moved('Bank')).toBe(5_000)
+  })
+
+  it('waits for the bank slip, which is confirmed once', async () => {
+    await openShift()
+    await cashier.call(paymentsApi.drawer, {
+      body: { kind: 'bank_deposit', amountFils: 4_000, reason: 'Night safe' },
+      approval: await approval('payments.drawer'),
+    })
+    const list = async () =>
+      (await company.owner.call(paymentsApi.bankDeposits, { query: { from: TODAY, to: TODAY } })).filter(
+        (d) => d.note === 'Night safe',
+      )
+    const [deposit] = await list()
+    expect(deposit).toMatchObject({ amountFils: 4_000, slip: null })
+    const confirm = (who: Client) =>
+      who.call(paymentsApi.confirmDeposit, {
+        params: { id: deposit?.id ?? '' },
+        body: { reference: 'SL-77' },
+      })
+    await expect(confirm(cashier)).rejects.toMatchObject({ status: 403 })
+    await confirm(company.owner)
+    expect((await list())[0]?.slip).toMatchObject({ reference: 'SL-77' })
+    await expect(confirm(company.owner)).rejects.toMatchObject({ code: 'deposit_confirmed' })
   })
 
   it('asks for a new count when money moved since', async () => {

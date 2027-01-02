@@ -202,7 +202,7 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
   const user = await tx
     .selectFrom('identity.appUser as u')
     .innerJoin('identity.company as c', 'c.id', 'u.companyId')
-    .select(['u.name', 'u.sessionEpoch', 'u.totpSecret', 'u.companyId', 'c.status'])
+    .select(['u.name', 'u.sessionEpoch', 'u.totpSecret', 'u.companyId', 'u.reportDays', 'c.status'])
     .where('u.id', '=', session.subjectId)
     .where('u.status', '=', 'active')
     .where('u.deletedAt', 'is', null)
@@ -220,7 +220,15 @@ async function loadActor(tx: Tx, session: StoredSession, now: Date): Promise<Act
       byBranch: new Map([...granted.byBranch].map(([id, set]) => [id, floor(set)])),
     }
   }
-  const person = { ...base, kind: 'user' as const, name: user.name, homeBranchId: device?.branchId ?? null }
+  // Whoever looks after the company is never shut out of its past.
+  const limited = user.reportDays !== null && !granted.everywhere.has('identity.manage_company')
+  const person = {
+    ...base,
+    data: limited ? { ...base.data, reportDays: user.reportDays } : base.data,
+    kind: 'user' as const,
+    name: user.name,
+    homeBranchId: device?.branchId ?? null,
+  }
   // Until it is set up, the session can do what any signed-in person can: enough to set it up.
   if (
     !deviceId &&
