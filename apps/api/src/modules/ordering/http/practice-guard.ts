@@ -24,6 +24,6 @@ export const lookOnlyWhilePractising = (
             return handler(ctx, input)
           },
     )
-  // Public endpoints have no practising staff to hold back: they are registered as they are.
+  // Guests on public pages never practise.
   return Object.assign(guarded, { public: implement.public }) as Implement
 }
