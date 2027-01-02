@@ -874,5 +874,6 @@
   "errors.deposit_unanswered": "حدّد أولاً مصير العربون المحتجز لهذا الطلب.",
   "errors.deposit_covers_bill": "العربون يغطي هذه الفاتورة بالكامل.",
   "audit.deposit_answered": "تحديد مصير عربون",
-  "deposit.what_happens": "ما مصيره؟"
+  "deposit.what_happens": "ما مصيره؟",
+  "errors.drill_no_card": "جهاز البطاقة معطّل في هذا التمرين. استلم نقداً."
 }

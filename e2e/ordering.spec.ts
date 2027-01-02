@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import {
   catalogApi,
   complianceApi,
@@ -1216,3 +1217,44 @@ test('a split by percent reads a decimal as typed and says why it cannot be made
   const [small = 0, large = 0] = await totals()
   expect(Math.abs(small - (small + large) * 0.125)).toBeLessThanOrEqual(1)
 })
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a fire drill without the card machine is walked through and ticked off (${lang})`, async ({
+    page,
+  }) => {
+    const company = await signUp(page)
+    const venueStock = await stockVenue(company)
+    const words = JSON.parse(
+      readFileSync(`apps/web/src/shared/i18n/locales/ordering/${lang}.json`, 'utf8'),
+    ) as Record<string, string>
+    const say = (key: string) => words[key] as string
+    if (lang === 'ar') await useArabic(page)
+    await page.goto('/pos/practice')
+    await page.getByRole('button', { name: say('drill.no_card.start') }).click()
+    await expect(page.getByText(say('drill.no_card.banner'))).toBeVisible()
+    await expect(page.locator('li[data-done="false"]')).toHaveCount(2)
+    await expectGoodPage(page)
+
+    // Walked through: an order to the kitchen, and cash for it.
+    const { menu } = venueStock
+    const order = await api(page.request, orderingApi.openOrder, {
+      body: { channel: 'counter' },
+      branchId: company.branchId,
+    })
+    const sent = await api(page.request, orderingApi.addLines, {
+      params: { id: order.id },
+      body: { lines: [{ menuItemId: menu.items.latte, qty: 1_000 }], send: true },
+      branchId: company.branchId,
+    })
+    const check = sent.checks[0]
+    await api(page.request, paymentsApi.pay, {
+      params: { id: check?.id ?? '' },
+      body: { paymentId: newId(), method: 'cash', amountFils: check?.totals.totalFils ?? 0 },
+      branchId: company.branchId,
+    })
+    await page.reload()
+    await expect(page.locator('li[data-done="true"]')).toHaveCount(2)
+    await expect(page.getByText(say('drill.passed'))).toBeVisible()
+    await expectGoodPage(page)
+  })
+}

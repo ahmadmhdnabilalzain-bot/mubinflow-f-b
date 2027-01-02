@@ -1206,5 +1206,22 @@
   "kept.order_other": "Order for {name}: {count} lines, not at the kitchen yet",
   "kept.refused": "Not accepted:",
   "kept.put_back": "Put back in the order",
-  "kept.seen": "I have seen it"
+  "kept.seen": "I have seen it",
+  "drill.title": "Fire drill",
+  "drill.explain": "Ten minutes of practice as if something were gone. Nothing is real: no money, no stock, no invoice.",
+  "drill.no_card.start": "Drill: no card machine",
+  "drill.no_card.name": "The card machine is down",
+  "drill.no_card.banner": "Drill: the card machine is down. Nothing here is real.",
+  "drill.no_card.real": "On the real day: say so before the guest orders, take cash, or have them pay from the code on the bill.",
+  "drill.no_card.paid": "Take the money in cash",
+  "drill.no_internet.start": "Drill: no internet",
+  "drill.no_internet.name": "The internet is down",
+  "drill.no_internet.banner": "Drill: the internet is down. Nothing here is real.",
+  "drill.no_internet.real": "On the real day: payment links and codes on bills do not work. Take cash or a card machine with its own SIM. If the screens stop too, write orders on paper and enter them afterwards.",
+  "drill.no_internet.paid": "Take the money at the till",
+  "drill.sent": "Send an order to the kitchen",
+  "drill.done": "Done",
+  "drill.not_yet": "Not yet",
+  "drill.passed": "Well done. You have been through it once.",
+  "errors.drill_no_card": "The card machine is down in this drill. Take cash."
 }

@@ -261,3 +261,11 @@ The portions are the number the manager counts: stock is consumed when sold, but
 - The book is `/returns`: one month against the month before. "Shift" is the part of the day (morning, afternoon,
   evening, night), not a rota shift. A dish without a recipe has no food cost and the page says so.
 - Open: a dish on a bill already paid can be made again or noted, not taken off (that is a refund, done at the till).
+
+## Fire drill (E98)
+
+A practice shift can be started as a ten-minute drill: no card machine, or no internet. It is practice mode, so no
+figure is touched. In the card drill the till refuses a card for a practice bill. The practice page ticks off an order
+sent and money taken, says what to do on the real day, and what was done goes into the activity log with the end of the
+shift. The drill does not cut the network: a venue without its own server really does stop when the internet does.
+

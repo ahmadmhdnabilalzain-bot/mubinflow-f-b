@@ -874,5 +874,6 @@
   "errors.deposit_unanswered": "Say what happens to the deposit held for this order first.",
   "errors.deposit_covers_bill": "The deposit already covers this bill.",
   "audit.deposit_answered": "Decided what happens to a deposit",
-  "deposit.what_happens": "What happens to it?"
+  "deposit.what_happens": "What happens to it?",
+  "errors.drill_no_card": "The card machine is down in this drill. Take cash."
 }
