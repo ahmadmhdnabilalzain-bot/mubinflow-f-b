@@ -650,6 +650,9 @@ async function ticketViews(ctx: Ctx, ticketIds: string[]): Promise<Ticket[]> {
   })
 }
 
+/** How many finished tickets the screen offers to bring back. */
+const RECALLABLE = 20
+
 /** Tickets of one station, or of all of them for the person at the pass. */
 export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<KitchenBoard> {
   const stations = await listStations(ctx)
@@ -659,7 +662,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
   const recent = new Date(ctx.now.getTime() - 30 * 60_000).toISOString()
   let query = ctx.tx
     .selectFrom('ordering.ticket')
-    .select(['id', 'state'])
+    .select('id')
     .where('branchId', '=', ctx.branch)
     // Age counts from when the kitchen got it, so a pre-order sent days ago is there when it is cooked.
     // One that waits shows up on its day.
@@ -675,17 +678,31 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
         ]),
       ]),
     )
-    .where((eb) => eb.or([eb('state', '<>', 'served'), eb('servedAt', '>', recent)]))
   if (stationId) {
     // Tickets sent before any station existed belong to the first one.
     query = query.where((eb) =>
       eb.or([eb('stationId', '=', stationId), ...(stationId === first ? [eb('stationId', 'is', null)] : [])]),
     )
   }
-  const rows = await query.orderBy(sql`coalesce(fired_at, sent_at)`).orderBy('id').execute()
+  const oldestFirst = [sql`coalesce(fired_at, sent_at)`, sql`id`] as const
+  const unserved = await query
+    .where('state', '<>', 'served')
+    .orderBy(oldestFirst[0])
+    .orderBy(oldestFirst[1])
+    .execute()
+  // Of what was served only the newest are shown, so only they are read: at a busy hour hundreds were served in the
+  // last half hour, and every kitchen screen built all of them at every change.
+  const served = await query
+    .where('state', '=', 'served')
+    .where('servedAt', '>', recent)
+    .orderBy('readyAt', (o) => o.desc().nullsLast())
+    .orderBy(oldestFirst[0])
+    .orderBy(oldestFirst[1])
+    .limit(RECALLABLE)
+    .execute()
   const views = await ticketViews(
     ctx,
-    rows.map((r) => r.id),
+    [...unserved, ...served].map((r) => r.id),
   )
   // Ready food with an allergy the kitchen has not seen comes back in front of them.
   const waitsForKitchen = (t: Ticket) =>
@@ -720,7 +737,7 @@ export async function kitchenBoard(ctx: Ctx, stationId?: string): Promise<Kitche
         stationAt(a.stationId) - stationAt(b.stationId),
     ),
     toHandOut: done.filter((t) => t.state === 'ready').reverse(),
-    done: done.slice(0, 20),
+    done: done.slice(0, RECALLABLE),
     allDay: [...allDay.values()].sort((a, b) => b.qty - a.qty),
   }
 }

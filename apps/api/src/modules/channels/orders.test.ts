@@ -1,4 +1,4 @@
-import { channelsApi, libraryApi, orderingApi } from '@mubinflow/contracts'
+import { catalogApi, channelsApi, libraryApi, orderingApi } from '@mubinflow/contracts'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import {
   appInput,
@@ -260,8 +260,25 @@ describe('who may do what', () => {
           { key: 'hummus', priceFils: 2_800 },
           { key: 'fattoush', priceFils: 3_200 },
           { key: 'falafel', priceFils: 2_000 },
+          { key: 'mutabal', priceFils: 2_400 },
         ],
       },
+    })
+    // Mutabbal gets a picture made by a computer, approved by the owner.
+    await company.owner.call(catalogApi.saveMadePictures, { body: { enabled: true } })
+    const mutabbal = await t.as(company, (ctx) =>
+      ctx.tx
+        .selectFrom('catalog.item')
+        .select('id')
+        .where('libraryKey', '=', 'mutabal')
+        .executeTakeFirstOrThrow(),
+    )
+    const { fileId: draft } = await company.owner.call(catalogApi.makePicture, {
+      params: { id: mutabbal.id },
+    })
+    await company.owner.call(catalogApi.approvePicture, {
+      params: { id: mutabbal.id },
+      body: { fileId: draft },
     })
     // The owner photographed the falafel, and took a fattoush photo that asks for a credit.
     await t.as(company, async (ctx) => {
@@ -288,6 +305,10 @@ describe('who may do what', () => {
     const view = await company.owner.call(channelsApi.menu, { params: { id: app.id } })
     const of = (name: string) => view.items.find((i) => i.name === name)
     expect(of('Hummus')).toMatchObject({ pictureFileId: null, problems: ['no_picture'] })
+    expect(view.items.find((i) => i.menuItemId === mutabbal.id)).toMatchObject({
+      pictureFileId: null,
+      problems: ['ai_picture'],
+    })
     expect(of('Fattoush')).toMatchObject({ pictureFileId: null, problems: ['picture_needs_credit'] })
     expect(of('Falafel')?.pictureFileId).not.toBeNull()
     expect(of('Falafel')?.problems).toEqual([])

@@ -75,6 +75,15 @@ An area is a name, a circle around the branch, or an outline the owner draws on 
 
 Settings, Guest ordering, in the cloud. The owner enters a name, adds a CNAME to our host and a TXT record that shows the name is theirs, and presses "Check now". It works while both are true: `/` and `/menu` open the shop, `/book` the booking page. **Certificate:** with `install.sh --domain`, the bundled Caddy (`deploy/Caddyfile`) fetches one on the first visit, only for names `/api/guest/domain-allowed` says yes to. Behind any other web server a certificate for the name has to be installed there. Links the system sends (receipts, bills) still use the system's own address. Not tried with a real domain.
 
+### Smaller things
+
+- The floor can pause orders from table codes and the kiosk (`ordering.guest_pause`); paying and calling for the bill go on. The switch shows where a phone ordered in the last 30 days.
+- A delivery area can add minutes to the usual time. Links to guests use the restaurant's own web address once it is proved.
+- A kiosk has a button that brings the screen within reach. A proven guest sees their points and stamps.
+- A phone agent sees which other branch delivers to an area; the order is taken there by switching branch.
+- Menus never offer what is sold only another way: open-price charges, and items another module plugs into `leaveOffGuestMenus` (sunbeds and day passes).
+- The bill's rows come from `billRows` in core and always add to the total.
+
 ### The venue's own app
 
 A guest can install the online shop from the browser (`/order/<branch>`): "Add to your home screen" on Android, Share then "Add to Home Screen" on an iPhone.
@@ -82,7 +91,7 @@ A guest can install the online shop from the browser (`/order/<branch>`): "Add t
 - Name, colour and icons come from the brand on sale online: `/api/guest/app/<branch>/manifest.webmanifest` and `icon-180|192|512.png`, made from the logo (a plain plate where there is none). It opens on the shop; the booking page and the loyalty sign-up open inside it.
 - `public/guest-sw.js` keeps pages, code and public pictures, never an answer of the system. Without a connection the page shows the menu that phone saw last, with its date, and offers nothing that orders or sends. The kiosk and the staff app are not part of this.
 - Offers as notifications: only where the company confirmed its telemarketing approval, only to a guest who proved their number, after reading the marketing consent and then allowing the browser. It is the marketing channel `app`: a campaign sent that way follows the same consent, sending hours, weekly most and alcohol check as the others. A phone can stop from the same button; a removed app is forgotten. The phone's push address is sealed (`guests.app_subscription`) and the cloud sends, also for a guest who signed up through a venue server.
-- **Not tried on a real phone or a real push service.** There is no page where a guest sees their points: the "loyalty card" link is the sign-up page.
+- **Not tried on a real phone or a real push service.** Points and stamps show on the shop page once the number is proven; the "loyalty card" link is the sign-up page.
 
 **Being in the app stores** is a different product step and none of it is built. It needs: a developer account for each venue, or one for MubinFlow publishing under the venues' names if the stores accept that (Apple is strict about many near-identical apps from one publisher); a wrapper (a Trusted Web Activity for Google Play, which also needs `/.well-known/assetlinks.json` on the address; a native shell for Apple, which usually refuses a bare website); push through Apple's and Google's services for the wrapper; store listings, screenshots, a privacy policy and data declarations; and a release for every store review.
 
@@ -133,6 +142,6 @@ Sending never waits for a waiter, so by default nothing stops a photo of a code 
 - No printing: tickets and bills are data and a browser print page.
 - No training mode, upsell prompts or voice.
 - Taking payment for alcohol that was never sent does not ask for an ID again: the till asks when it is tapped.
-- An unsent basket stays on the device it was typed on. Others see whose it is and how many items (`ordering.unsent_basket`, not synced), not what is in it. A device that is lost or wiped leaves its note until the order ends.
+- A basket not yet sent is shown to others as whose it is and how many items. Its contents are kept on the server that takes the orders too (`ordering.unsent_basket`, never synced), so that a spare till or tablet can carry it on: Take over a broken till, on the order screens. The taps keep their ids, so a device that comes back cannot add them twice. The guest attached at the counter is not carried, and a tap made in the instant the device dies is lost.
 - A paid bill is opened again from payments (`docs/modules/payments.md`). The order's tables are not taken again.
 - A guest is attached under "More" (needs `guests.find`), by a reservation or by a guest order. Loyalty redemption at the bill belongs to payments.

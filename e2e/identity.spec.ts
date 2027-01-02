@@ -243,3 +243,48 @@ for (const lang of ['en', 'ar'] as const) {
     }
   })
 }
+
+test('a waiter gets a card and signs in on the till with it, in both languages', async ({
+  page,
+  browser,
+}) => {
+  const { branchId } = await signUp(page)
+  await api(page.request, identityApi.createUser, {
+    body: { name: 'Sara', language: 'en', roles: [{ branchId, builtinRole: 'waiter', roleId: null }] },
+  })
+  await page.goto('/settings/people')
+  await page.getByRole('row', { name: /Sara/ }).getByRole('button', { name: 'Sara' }).click()
+  const panel = page.getByRole('dialog')
+  // A card reader types the number and presses Enter.
+  await panel.getByLabel('Tap the card on the reader now').pressSequentially('0012345678')
+  await page.keyboard.press('Enter')
+  await expect(panel.getByText('Card 1')).toBeVisible()
+  await expectGoodPage(page)
+
+  const { pairingCode } = await api(page.request, identityApi.createDevice, {
+    body: { name: 'Front till', kind: 'till' },
+    branchId,
+  })
+  const till = await (await browser.newContext({ viewport: { width: 1024, height: 768 } })).newPage()
+  await till.goto('/device')
+  await till.getByLabel('Pairing code').fill(pairingCode)
+  await till.getByRole('button', { name: 'Connect' }).click()
+  await expect(till.getByText('use your card or wristband')).toBeVisible()
+  await expectGoodPage(till)
+  await till.keyboard.type('5550001111')
+  await till.keyboard.press('Enter')
+  await expect(till.getByText('This card is not known here.')).toBeVisible()
+  await till.keyboard.type('0012345678')
+  await till.keyboard.press('Enter')
+  await expect(till).toHaveURL(/\/pos\/till$/)
+
+  await till.getByRole('button', { name: 'Switch person' }).click()
+  await useArabic(till)
+  await till.reload()
+  await expect(till.getByText('أو استخدم بطاقتك')).toBeVisible()
+  await expectGoodPage(till)
+  await till.keyboard.type('0012345678')
+  await till.keyboard.press('Enter')
+  await expect(till).toHaveURL(/\/pos\/till$/)
+  await till.context().close()
+})

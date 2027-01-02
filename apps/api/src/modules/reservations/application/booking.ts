@@ -360,7 +360,11 @@ export async function change(
     await ctx.emit('reservations.changed', toEvent(after))
   }
   // A table that is already eating has to hear it too.
-  if (after.notes !== row.notes || after.allergies.join() !== row.allergies.join()) {
+  if (
+    after.notes !== row.notes ||
+    after.occasion !== row.occasion ||
+    after.allergies.join() !== row.allergies.join()
+  ) {
     await ctx.emit('reservations.noted', toEvent(after))
   }
   await ctx.audit(force ? 'reservations.overbooked' : 'reservations.changed', {

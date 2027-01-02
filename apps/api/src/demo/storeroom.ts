@@ -1,5 +1,6 @@
 import { type Channel, catalogApi, purchasingApi, type ReceiptInput, stockApi } from '@mubinflow/contracts'
 import { addDays, daysBetween, newId } from '@mubinflow/core'
+import { Client } from '../platform/local-client.ts'
 import type { DemoDish } from './menu.ts'
 import {
   BOXES,
@@ -65,6 +66,7 @@ export class StoreRoom {
     await room.#writeRecipes()
     await room.#meetSuppliers()
     await room.#keepContainers([...room.#suppliers.values()][0] as string)
+    await room.#dealWithSuppliers()
     return room
   }
 
@@ -171,6 +173,37 @@ export class StoreRoom {
       })
       await owner.call(purchasingApi.receiveReturnables, { body: { moveId: newId(), returnableId, qty } })
     }
+  }
+
+  /** A rebate, a stand-in for when something runs out, and a supplier who answers from their own page. */
+  async #dealWithSuppliers(): Promise<void> {
+    const { owner, app } = this.#house.venue
+    const supplierId = this.#suppliers.get('dairy') ?? ([...this.#suppliers.values()][0] as string)
+    await owner.call(purchasingApi.addRebate, {
+      body: { supplierId, rateBp: 300, fromDate: this.#first, note: 'Paid as a credit note each quarter' },
+    })
+    // Written down, not in use: somebody starts it when the butter runs out.
+    await owner.call(stockApi.saveSubstitute, {
+      params: { id: newId() },
+      body: { ingredientId: this.#id('Olive oil'), substituteId: this.#id('Cream'), ratioBp: 10_000 },
+    })
+    const { url } = await owner.call(purchasingApi.makeSupplierLink, { params: { id: supplierId } })
+    const item = INGREDIENTS.find((i) => i.name === 'Butter') as Ingredient
+    const [packName, holds, aed] = item.pack
+    await new Client(app).call(purchasingApi.portalPrices, {
+      params: { token: url.split('/supplier/')[1] ?? '' },
+      body: {
+        lines: [
+          {
+            ingredientId: this.#id(item.name),
+            packName,
+            packQty: holds * MILLI,
+            priceFils: aed * 100 + 150,
+          },
+        ],
+        note: 'From next month',
+      },
+    })
   }
 
   async #meetSuppliers(): Promise<void> {

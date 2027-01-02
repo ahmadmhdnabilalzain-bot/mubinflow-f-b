@@ -96,6 +96,42 @@ describe('a booking site', () => {
     expect((await send('book', booking('TF-1'))).body.status).toBe('cancelled')
   })
 
+  it('can name allergies, and words about one in the notes go to a person', async () => {
+    await send(
+      'book',
+      booking('TF-4', { time: '13:00', allergies: ['peanuts'], name: 'Sami', phone: '0508880001' }),
+    )
+    await send(
+      'book',
+      booking('TF-5', {
+        time: '15:00',
+        notes: 'My son has a nut allergy',
+        name: 'Lina',
+        phone: '0508880002',
+      }),
+    )
+    const [named, written] = [
+      (await day()).find((r) => r.phone === '+971508880001'),
+      (await day()).find((r) => r.phone === '+971508880002'),
+    ]
+    expect(named?.allergies).toEqual(['peanuts'])
+    // Nothing is guessed from free words.
+    expect(written?.allergies).toEqual([])
+    const { items } = await company.owner.call(identityApi.listNotifications, { query: {} })
+    expect(items.filter((n) => n.kind === 'reservations.allergy_to_check')).toMatchObject([
+      { params: { channel: 'Table Finder', note: 'My son has a nut allergy' } },
+    ])
+    await send('change', {
+      ref: 'TF-4',
+      date: DATE,
+      time: '13:00',
+      partySize: 2,
+      allergies: ['peanuts', 'milk'],
+    })
+    expect((await day()).find((r) => r.phone === '+971508880001')?.allergies).toEqual(['peanuts', 'milk'])
+    expect((await send('book', booking('TF-6', { allergies: ['something'] }))).status).toBe(400)
+  })
+
   it('is believed only when its signature fits the call', async () => {
     const book = booking('TF-2')
     expect((await send('book', book, { secret: 'someone-else' })).status).toBe(401)

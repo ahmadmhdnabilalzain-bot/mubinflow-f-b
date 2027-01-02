@@ -25,6 +25,7 @@ async function note(ctx: Ctx, r: Booking, status: 'booked' | 'arrived' | 'cancel
     name: r.name,
     at: r.at,
     partySize: r.partySize,
+    allergies: r.allergies ?? [],
     status,
   }
   await ctx.tx
@@ -125,6 +126,15 @@ export const listeners: EventHandler[] = [
   }),
   on('reservations.arrived', 'inbox.note_arrival', async (ctx, r) => {
     await note(ctx, r, 'arrived')
+  }),
+  // Written on the booking later: the card shows it, and the guest is not told anything.
+  on('reservations.noted', 'inbox.note_allergies', async (ctx, r) => {
+    await ctx.tx
+      .updateTable('inbox.booking')
+      .set({ allergies: r.allergies ?? [] })
+      .where('id', '=', r.reservationId)
+      .execute()
+    await ctx.live('inbox')
   }),
   on('reservations.no_show', 'inbox.note_no_show', async (ctx, r) => {
     await note(ctx, r, 'no_show')

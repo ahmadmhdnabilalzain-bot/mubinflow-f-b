@@ -18,6 +18,14 @@
 
 The Windows one is made the way the server's installer is: Inno Setup, its own pinned Node (`versions.json`, fetched by `assemble.ts`), a scheduled task that starts with the computer as *Network Service*, records in `ProgramData`. `deploy/windows/assemble.ts` and `versions.json` are byte for byte those of `claude/installer`.
 
+## Guest buzzers
+
+Add a "Buzzer transmitter" (network, USB, serial, or the test one). The counter screen then asks which buzzer the guest got; it is rung each time the kitchen or bar marks something of that order ready (`application/buzzers.ts`), and can be rung again with `POST /devices/buzzers/ring`. A number handed out again belongs to the newer order. The bridge sends the transmitter the number as one line of text (`apps/bridge/src/pager.ts`): **that is a guess at the simplest make, no real transmitter was tried**, and another make needs that one function changed.
+
+## A till breaks
+
+On the spare, sign in and open Take over a broken till (`/pos/take-over`). Its unsent baskets come over (ordering), and on a till, somebody who takes money also moves what was set up for the broken one: routes of printers, the drawer with its printer, the card terminal and the scale (`application/take-over.ts`). The cash shift belongs to the person, so it carries on by itself. A screen that faces the guest is pointed at the new till by hand, and a printer on a USB cable of the broken computer itself has to be moved with its bridge.
+
 ## Without hardware
 
 A printer with the connection "Test, no hardware" is a practice printer: its pages count as out at once, are listed on the printers page and can be looked at on screen. The demo restaurant has one for the kitchen and one for the counter. The test card terminal and test scale work through a bridge; the test terminal approves cards nobody has read, so a live system (`NODE_ENV=production`) neither takes it nor uses it.
