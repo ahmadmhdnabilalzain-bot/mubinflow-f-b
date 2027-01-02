@@ -245,7 +245,7 @@ export function orderingRoutes(implement: Implement): void {
   implement(api.packing, (ctx, { params }) => packingOf(ctx, params.id))
   implement(api.tickPacking, (ctx, { params, body }) => tickPacking(ctx, params.id, body))
   implement(api.finishPacking, (ctx, { params, body }) => finishPacking(ctx, params.id, body))
-  implement(api.recipeCard, (ctx, { params }) => recipeCard(ctx, params.id))
+  implement(api.recipeCard, (ctx, { params, query }) => recipeCard(ctx, params.id, query.language))
   implement(api.bumpTicket, async (ctx, { params, body }) => {
     await bumpTicket(ctx, params.id, body.from, body.sawAllergies)
     return ok

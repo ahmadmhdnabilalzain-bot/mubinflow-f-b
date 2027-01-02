@@ -75,6 +75,14 @@ function Sheet({ menu }: { menu: PrintableMenu }) {
         {menu.serviceChargeBp > 0 && (
           <Both {...text('print.service', { percent: menu.serviceChargeBp / 100 })} className="font-bold" />
         )}
+        {menu.municipalityFeeBp > 0 && (
+          <Both
+            {...text(menu.feeInPrices ? 'print.fee_included' : 'print.fee_added', {
+              percent: menu.municipalityFeeBp / 100,
+            })}
+            className="font-bold"
+          />
+        )}
         {menu.minimumChargeFils !== null && menu.minimumChargeFils > 0 && (
           <Both
             {...text('print.minimum', { amount: formatAed(menu.minimumChargeFils) })}
@@ -166,6 +174,23 @@ function DishLine({ dish, style }: { dish: Dish; style: MenuStyle | undefined })
             .join(' · ')}
           className="text-sm"
         />
+      )}
+      {(dish.healthyApproved || dish.nutriMark) && (
+        <p className="flex items-center justify-center gap-3 text-sm font-semibold">
+          {dish.healthyApproved &&
+            (style?.healthyLogoFileId ? (
+              <img
+                src={fileUrl(style.healthyLogoFileId, 96)}
+                alt={`${EN['diet.healthy']} · ${AR['diet.healthy']}`}
+                className="h-8 object-contain"
+              />
+            ) : (
+              <span>
+                {EN['diet.healthy']} · {AR['diet.healthy']}
+              </span>
+            ))}
+          {dish.nutriMark && <span dir="ltr">Nutri-Mark {dish.nutriMark.toUpperCase()}</span>}
+        </p>
       )}
       {marks.length > 0 && (
         <Both en={words(marks, EN, ' · ')} ar={words(marks, AR, ' · ')} className="text-sm font-bold" />

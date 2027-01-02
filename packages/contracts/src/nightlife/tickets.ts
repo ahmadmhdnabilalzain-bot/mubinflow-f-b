@@ -62,6 +62,8 @@ export const TicketPage = z.object({
       nameAr: z.string().nullable(),
       doorsAt: z.string(),
       minAge: z.int().nullable(),
+      /** The number of the night's ticketing or event permit. */
+      permitNumber: z.string().nullable(),
       tiers: z.array(
         z.object({
           id: Id,

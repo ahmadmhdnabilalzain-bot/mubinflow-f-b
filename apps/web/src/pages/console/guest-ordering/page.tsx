@@ -1,5 +1,6 @@
 import {
   type ConsumerNotice,
+  catalogApi,
   floorApi,
   type GeoPoint,
   type GuestMode,
@@ -16,6 +17,7 @@ import { useState } from 'react'
 import { renderSVG } from 'uqr'
 import { useSession } from '@/entities/session'
 import { CardWarning } from '@/features/ordering/card-warning.tsx'
+import { FeeRefunds } from '@/features/ordering/fee-refunds.tsx'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import {
@@ -52,6 +54,7 @@ export default function GuestOrderingPage() {
         <QueryView query={settings}>{(data) => <Tables current={data} />}</QueryView>
         <QueryView query={shop}>{(data) => <Shop current={data} />}</QueryView>
         <QueryView query={notice}>{(data) => <Notice current={data} />}</QueryView>
+        <FeeRefunds />
         <OwnAddress />
         <Card title={t('guests.kiosk')}>
           <p>{t('guests.kiosk_how')}</p>
@@ -74,6 +77,8 @@ function Notice({ current }: { current: ConsumerNotice }) {
     refreshes: [guestOrderingApi.getConsumerNotice],
     onDone: () => toast('done', t('common:saved')),
   })
+  const localName = useLocalName()
+  const items = useApi(catalogApi.listItems)
   const words = (key: 'termsEn' | 'termsAr' | 'returnsEn' | 'returnsAr', label: string) => (
     <TextArea
       label={label}
@@ -102,6 +107,16 @@ function Notice({ current }: { current: ConsumerNotice }) {
           hint={t('notice.minimum_hint')}
           value={form.minimumChargeFils}
           onChange={(minimumChargeFils) => setForm({ ...form, minimumChargeFils })}
+        />
+        <SelectField
+          label={t('notice.bag')}
+          hint={t('notice.bag_hint')}
+          value={form.bagItemId ?? ''}
+          onChange={(e) => setForm({ ...form, bagItemId: e.target.value || null })}
+          options={[
+            { value: '', label: t('notice.no_bag') },
+            ...(items.data ?? []).map((i) => ({ value: i.id, label: localName(i) })),
+          ]}
         />
         <p className="text-sm text-ink-soft">{t('notice.terms_hint')}</p>
         <div className="grid gap-4 sm:grid-cols-2">

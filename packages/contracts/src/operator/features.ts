@@ -89,6 +89,7 @@ export const EVERY_PLAN_API: readonly string[] = [
   '/public/payments',
   // The guest's side of a payment link: whoever was sent one can pay it.
   '/public/pay-links',
+  // Treats are a way of paying, like the links above.
   '/public/treats',
   // The venue's own front door for guests. What a plan leaves out is not offered on it.
   '/public-page',
@@ -302,6 +303,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['team', 'staff'],
   ['my', 'staff'],
   ['pos/recipes', 'stock'],
+  ['pos/prep-plan', 'stock'],
   ['stock', 'stock'],
   ['containers', 'stock'],
   ['purchasing', 'stock'],

@@ -429,5 +429,18 @@
   "fair.confirm": "This is our table",
   "fair.who_had": "Who had what?",
   "error.split_changed": "The split was changed. Look at it once more",
-  "error.share_paid": "This share is already paid"
+  "error.share_paid": "This share is already paid",
+  "add_dish": "Add {name}",
+  "edit_dish": "Edit {name}",
+  "edit": "Edit",
+  "save_line": "Save · {amount}",
+  "children.open": "Children’s menu",
+  "children.all": "The whole menu",
+  "error.serve_no_food": "We cannot sell this right now. Take it off and send again.",
+  "price_for_time": "The total for that time is {amount}. Tap again to order at this price.",
+  "bag.add": "Add a carrier bag ({amount})",
+  "checkout.food": "Food and drinks",
+  "checkout.delivery_fee": "Delivery",
+  "charge.municipality_note_added": "A {percent}% municipality fee is added to the bill.",
+  "charge.municipality_note_included": "Prices include a {percent}% municipality fee."
 }

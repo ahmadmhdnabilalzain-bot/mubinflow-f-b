@@ -23,6 +23,12 @@ Off until switched on. Under the times, the booking page lists the full ones; a 
 
 In the booking rules the venue writes, per occasion (birthday, anniversary, business, other), what staff get ready, one task a line. Guests are offered the occasions that have tasks; booking one notifies the staff, and the booking on the host screen shows the tasks with ticks. Cake, flowers or a bottle that are paid ahead are menu items under "offered while booking"; music and decoration have no price of their own unless the venue makes a menu item for them.
 
+## While the venue's server cannot be reached
+
+Only for a branch with its own server, and only for arrivals in the next 24 hours. When the cloud has not heard from that server for `cutOffMinutes` (10), an online booking is taken as a **request** (`whenCutOff: request`, the default): the table is held, `confirm_by` is `answerMinutes` (15) ahead, nothing is paid or ordered yet and no confirmation is sent. The guest's page says by when, gives the venue's phone and asks again by itself; staff get a notice and confirm or decline on the host screen (the cloud answers, `only: 'cloud'`). Unanswered, it is declined at that time by the cloud's schedule, the guest is told as of a cancellation and the page offers other times and the waiting list. When the line comes back first, the venue's own server confirms every request that still has a table and declines the rest. A venue may choose to confirm as always (`whenCutOff: confirm`); those bookings, and requests staff confirmed during the outage, are marked `blind` on the host screen.
+
+Open: the decline message is the ordinary cancellation message; a request's guest gets no message when it is first taken.
+
 ## Joining the queue from a phone
 
 Off until the venue switches it on (settings, bookings). The settings page then shows a code for the door (`/book/<branch>/wait`); the public page links to it while the queue is open: from half an hour before the first arrival to the last, on the venue's own hours. A guest gives name, mobile, party size and allergies, and watches how many parties are before them on the booking page until the host presses "ready". Leaving is free. One place per number and day; somebody else's place is never handed to whoever types their number. Over 60 waiting, the phone is told to ask the host. Nothing is sent by message: the guest's page asks again every 15 seconds, and the host's existing "table ready" message still works.

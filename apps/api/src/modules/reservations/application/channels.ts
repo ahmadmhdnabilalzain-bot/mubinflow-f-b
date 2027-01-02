@@ -163,6 +163,7 @@ export async function channelBook(ctx: Ctx, channel: Channel, input: ChannelBook
       language: input.language,
       notes: input.notes,
       allergies: input.allergies,
+      allergyConsent: input.allergyConsent,
       source: 'partner',
       highChairs: 0,
       needs: [],
@@ -196,7 +197,8 @@ const OPERATIONS = {
     const input = ChannelChange.parse(body)
     const row = await theirs(ctx, channel, input.ref)
     await moveByGuest(ctx, row, input)
-    if (input.allergies) await change(ctx, row.id, { allergies: input.allergies })
+    if (input.allergies)
+      await change(ctx, row.id, { allergies: input.allergies, allergyConsent: input.allergyConsent })
     return answer(ctx, await getRow(ctx, row.id))
   },
   cancel: async (ctx: Ctx, channel: Channel, body: unknown) => {

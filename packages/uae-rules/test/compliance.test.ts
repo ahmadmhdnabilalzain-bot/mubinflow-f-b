@@ -122,8 +122,12 @@ describe('limits and schedules', () => {
   })
 
   it('fills in times for each kind of venue, also past midnight', () => {
-    expect(defaultTimes('fridge', ['nightclub'])).toEqual(['17:00', '22:00', '02:00'])
-    expect(defaultTimes('hot_holding', ['restaurant'])[0]).toBe('12:00')
+    // Four readings of every unit a day, first at opening and last at closing.
+    expect(defaultTimes('fridge', ['nightclub'])).toEqual(['17:00', '20:00', '23:00', '02:00'])
+    expect(defaultTimes('freezer', ['restaurant'])).toHaveLength(4)
+    // Hot food every hour of service, from opening to closing.
+    const hot = defaultTimes('hot_holding', ['restaurant'])
+    expect([hot[0], hot.at(-1), hot.length]).toEqual(['10:00', '23:00', 14])
     expect(timesProblem('hot_holding', defaultTimes('hot_holding', ['bar']))).toBeNull()
     expect(timesProblem('hot_holding', ['23:00', '00:00', '02:00'])).toBe('not_hourly')
     expect(timesProblem('fridge', ['09:00'])).toBe('too_few')

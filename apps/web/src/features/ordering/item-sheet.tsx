@@ -30,13 +30,13 @@ function toggle(group: SellableGroup, chosen: Chosen, optionId: string): Chosen 
 const asked = (item: SellableItem, chosen: Chosen) =>
   activeGroups(item.groups, new Set(chosen.map((c) => c.optionId)))
 
-const complete = (item: SellableItem, chosen: Chosen) =>
+export const complete = (item: SellableItem, chosen: Chosen) =>
   asked(item, chosen).every((g) => {
     const count = taken(g, chosen)
     return count >= g.min && count <= g.max
   })
 
-function Options({
+export function Options({
   item,
   chosen,
   onChange,

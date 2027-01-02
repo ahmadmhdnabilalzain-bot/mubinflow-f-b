@@ -661,6 +661,28 @@ test('a curbside order shows the car, and staff say when it is here', async ({ p
   await expect(page.getByText('Curbside · White Patrol 4821 · Car here')).toBeVisible()
 })
 
+test('pressing Start the order twice makes one car order', async ({ page }) => {
+  const { company } = await venue(page)
+  const settings = await api(page.request, orderingApi.settings, { branchId: company.branchId })
+  await api(page.request, orderingApi.saveSettings, {
+    body: { ...settings, curbside: true },
+    branchId: company.branchId,
+  })
+  await page.goto('/pos')
+  await page.getByRole('button', { name: 'Curbside' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Curbside' })
+  await dialog.getByLabel('Car: plate, colour, make').fill('Nissan 1102')
+  // Both presses land before the screen has had a chance to grey the button out.
+  await dialog.getByRole('button', { name: 'Start the order' }).evaluate((button: HTMLButtonElement) => {
+    button.click()
+    button.click()
+  })
+  await expect(page).toHaveURL(/\/pos\/order\//)
+  await page.waitForLoadState('networkidle')
+  const board = await api(page.request, orderingApi.board, { branchId: company.branchId })
+  expect(board.orders.filter((o) => o.car === 'Nissan 1102')).toHaveLength(1)
+})
+
 test('a deposit is taken for an order and shown on it', async ({ page }) => {
   await venue(page)
   await page.goto('/pos')
@@ -1153,4 +1175,44 @@ test('a dish that came back is cooked again first, and the owner sees it in the 
   await phone.getByRole('button', { name: 'Add my side' }).click()
   await expect(phone.getByText('The pass was full').first()).toBeVisible()
   await expectGoodPage(phone)
+})
+
+test('a split by percent reads a decimal as typed and says why it cannot be made', async ({ page }) => {
+  const company = await signUp(page)
+  const { menu, tables } = await stockVenue(company)
+  const branchId = company.branchId
+  const opened = await api(page.request, orderingApi.openOrder, {
+    body: { channel: 'waiter', tableIds: [tables.T1], covers: 2 },
+    branchId,
+  })
+  await api(page.request, orderingApi.addLines, {
+    params: { id: opened.id },
+    body: { lines: [{ menuItemId: menu.items.margherita, qty: 1_000 }], send: true },
+    branchId,
+  })
+  await page.goto(`/pos/order/${opened.id}`)
+  await page.getByRole('button', { name: 'Bill', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'By percent', exact: true }).click()
+  const first = dialog.getByLabel('Person 1 pays, %')
+  const split = dialog.getByRole('button', { name: 'Split', exact: true })
+
+  await first.fill('125')
+  await expect(split).toBeDisabled()
+  await expect(dialog.getByText('Together the shares must stay under 100%.')).toBeVisible()
+  await first.fill('12.555')
+  await expect(split).toBeDisabled()
+  await expect(dialog.getByText('Type a share such as 25 or 12.5.')).toBeVisible()
+  await first.fill('12.5')
+  await expect(first).toHaveValue('12.5')
+  await expect(dialog.getByText('Person 2 pays the rest: 87.5%')).toBeVisible()
+  await split.click()
+  const totals = async () =>
+    (await api(page.request, orderingApi.order, { params: { id: opened.id }, branchId })).checks
+      .map((c) => c.totals.totalFils)
+      .filter((fils) => fils > 0)
+      .sort((a, b) => a - b)
+  await expect.poll(async () => (await totals()).length).toBe(2)
+  const [small = 0, large = 0] = await totals()
+  expect(Math.abs(small - (small + large) * 0.125)).toBeLessThanOrEqual(1)
 })

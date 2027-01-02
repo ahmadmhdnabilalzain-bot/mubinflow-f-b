@@ -21,14 +21,16 @@ export {
   addIdCheck as recordIdCheck,
   alcoholOnlyInLicensedArea,
   mayServe,
+  nightclubClosed,
   porkStatusHere,
   porkStatusOf,
   ramadanStop,
   useAlcoholAge,
 } from './application/serving.ts'
 export { setUpCompliance, storedAnswers } from './application/setup.ts'
-export { type Attention, complianceStatus, eventReadiness } from './application/status.ts'
+export { type Attention, complianceStatus, eventPermitNumbers, eventReadiness } from './application/status.ts'
 export { blockedStock } from './application/trace.ts'
+export { vehiclePermitCheck } from './application/vehicles.ts'
 
 export const complianceModule: AppModule = {
   name: 'compliance',

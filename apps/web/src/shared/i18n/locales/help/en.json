@@ -319,6 +319,12 @@
   "money/partners.first": "Add the first partner and their share",
   "money/my-share.body": "Your own statement as a partner. It shows the profit of the business, your part and what was paid to you.",
   "money/my-share.first": "Choose a month to read its statement",
+  "guests/promises.body": "Write down what a manager promised a guest. It shows to whoever serves them at the next visit, in every branch, until somebody taps that it was given.",
+  "guests/promises.first": "Open a guest and press Promise something.",
+  "guests/first-visits.body": "New guests and how many of their three weeks are left to come a third time. The figures above show how many of the earlier ones came back.",
+  "guests/first-visits.first": "Press Messages that follow to write what is sent when somebody has not come back.",
+  "pos/prep-plan.body": "What the kitchen takes out of the freezer and makes ahead, worked out from the last weeks and from who has booked. Tick each line when it is done.",
+  "pos/prep-plan.first": "Each evening, look at tomorrow.",
   "lost.body": "What guests left behind, kept with a photo, the place and the time. For something at a table you see who sat there and can ask them from your own WhatsApp. Close the record when it is given back.",
   "lost.first": "Write down the next thing somebody forgets."
 }

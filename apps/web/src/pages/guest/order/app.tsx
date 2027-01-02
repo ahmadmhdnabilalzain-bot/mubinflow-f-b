@@ -7,17 +7,19 @@ import type {
   GuestVisit,
 } from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { signedInGuest } from '@/entities/guest-visit/prefill'
 import { keepOpenable, nameTheApp } from '@/shared/lib/guest-app'
 import { api, Refused } from './api.ts'
 import { AppBar } from './app-bar.tsx'
+import { inBasket, lineOf, oneLess, oneMore } from './basket.ts'
 import { Brand, useBrand } from './brand.tsx'
 import { type Chosen, cartLines, notArrived } from './cart.ts'
 import { payable } from './charges.ts'
+import { least, quickLine } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
 import { fixedWords } from './fixed-words.ts'
-import { GuideChoice, GuideContext, useGuideChoice } from './guide.tsx'
+import { GuideChoice, GuideProvider } from './guide.tsx'
 import { Known } from './known.tsx'
 import { Large, largeAgain } from './large.tsx'
 import { type LegalPage, SellerFooter } from './legal.tsx'
@@ -54,6 +56,8 @@ import { ToldAllergies } from './told-allergies.tsx'
 import { translateMenu } from './translate.ts'
 import { Button, cx, Field, Note, Problem } from './ui.tsx'
 import { Usual } from './usual.tsx'
+
+const ChildrenMenu = lazy(() => import('./children-menu.tsx'))
 
 /** What each further menu language calls itself. Written out so that the guest's page ships no schema code. */
 const MENU_LANGUAGE_NAMES: Record<string, string> = {
@@ -305,7 +309,11 @@ function Ordering({
   if (!loaded || (route.place === 'shop' && !shop))
     return <p className="py-8 text-center">{x.t('loading')}</p>
   const menu = menuLang ? translateMenu(loaded.menu, menuLang) : loaded.menu
-  return <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+  return (
+    <GuideProvider rates={menu.guide}>
+      <Visit {...loaded} menu={menu} shop={shop} refresh={refresh} restart={restart} />
+    </GuideProvider>
+  )
 }
 
 /** The shop is the venue's app: it names itself, and the pages open again without a connection. */
@@ -351,6 +359,8 @@ function Visit({
   // Where the guest only pays, the bill is what they came for.
   const [tab, setTab] = useState<'menu' | 'order'>(state.mode === 'pay_only' ? 'order' : 'menu')
   const [picked, setPicked] = useState<GuestItem | null>(null)
+  // The line of the basket being changed, and whether the basket was open then.
+  const [editing, setEditing] = useState<{ key: string; fromCart: boolean } | null>(null)
   const [sheet, setSheet] = useState<'cart' | 'pay' | null>(null)
   const [sent, setSent] = useState<{ orderNumber: number; waiting: boolean; payBy: string | null } | null>(
     null,
@@ -363,6 +373,7 @@ function Visit({
 
   // What they left off the menu. Gone with the page, and at a kiosk with the next person.
   const [wants, setWants] = useState<Wants>(NOTHING)
+  const [children, setChildren] = useState(false)
   // A guest signed in with this venue said their allergies once: the order carries them and the menu leaves those
   // dishes off. Never on a kiosk, which belongs to whoever stands at it.
   const branchId = visit.branchId
@@ -383,6 +394,7 @@ function Visit({
     setSent(null)
     setSheet(null)
     setPicked(null)
+    setEditing(null)
     setTab('menu')
     setLow(false)
     restart()
@@ -414,10 +426,43 @@ function Visit({
     }
   }, [cart, number, state.taken, state.payBy])
 
-  const guide = useGuideChoice(menu.guide)
   // Dishes that left the menu since they were chosen.
   const here = cart.filter((l) => menu.items.some((i) => i.id === l.input.menuItemId && !i.soldOut))
   const count = here.reduce((s, l) => s + l.input.qty / 1000, 0)
+
+  const allergies = [...new Set([...(state.known?.allergies ?? []), ...mine])]
+  const edit = (line: Chosen, fromCart: boolean) => {
+    const item = menu.items.find((i) => i.id === line.input.menuItemId)
+    if (!item) return
+    setEditing({ key: line.key, fromCart })
+    setSheet(null)
+    setPicked(item)
+  }
+  const closeDish = () => {
+    setPicked(null)
+    if (editing?.fromCart) setSheet('cart')
+    setEditing(null)
+  }
+  const change = (next: Chosen[]) => {
+    setCart(next)
+    setSent(null)
+  }
+  const basket = canOrder
+    ? {
+        qty: (item: GuestItem) => inBasket(here, item.id),
+        add: (item: GuestItem) => {
+          const line = quickLine(item, allergies)
+          if (line) change([...here, { key: newId(), input: line }])
+          else setPicked(item)
+        },
+        more: (item: GuestItem) => change(oneMore(here, item.id)),
+        less: (item: GuestItem) => change(oneLess(here, item.id, least(item))),
+        edit: (item: GuestItem) => {
+          const line = lineOf(here, item.id)
+          if (line) edit(line, false)
+        },
+      }
+    : undefined
 
   if (kiosk && sent) {
     return (
@@ -432,200 +477,220 @@ function Visit({
   }
 
   return (
-    <GuideContext.Provider value={guide.amount}>
-      {/* One column that may be narrower than what is in it, so that the row of sections scrolls and not the page. */}
-      <div className={cx('grid grid-cols-1 gap-2', low && 'pt-[40vh]')}>
-        {kiosk && (
-          <Button look="quiet" aria-pressed={low} onClick={() => setLow(!low)}>
-            {x.t(low ? 'kiosk.raise' : 'kiosk.lower')}
+    // One column that may be narrower than what is in it, so that the row of sections scrolls and not the page.
+    <div className={cx('grid grid-cols-1 gap-2', low && 'pt-[40vh]')}>
+      {kiosk && (
+        <Button look="quiet" aria-pressed={low} onClick={() => setLow(!low)}>
+          {x.t(low ? 'kiosk.raise' : 'kiosk.lower')}
+        </Button>
+      )}
+      {shop?.coverFileId && (
+        <img
+          src={picture(shop.coverFileId, 640)}
+          alt=""
+          className="aspect-[5/2] w-full rounded-card object-cover"
+        />
+      )}
+      <header className="flex items-center gap-3">
+        <Brand brand={shop?.brand ?? visit.brand} />
+        <div className="min-w-0">
+          {/* The shop says whose page this is: a brand has its own. */}
+          <h1 className="text-2xl font-bold">{x.name(shop ?? visit)}</h1>
+          <p className="text-ink-soft">
+            {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
+            {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}
+          </p>
+        </div>
+      </header>
+      <PaymentReturn onPaid={refresh} />
+      {state.visit === 'over' && (
+        <div className="grid gap-2">
+          <Note>{x.t('over')}</Note>
+          <Button wide onClick={() => restart()}>
+            {x.t('over.again')}
           </Button>
-        )}
-        {shop?.coverFileId && (
-          <img
-            src={picture(shop.coverFileId, 640)}
-            alt=""
-            className="aspect-[5/2] w-full rounded-card object-cover"
-          />
-        )}
-        <header className="flex items-center gap-3">
-          <Brand brand={shop?.brand ?? visit.brand} />
-          <div className="min-w-0">
-            {/* The shop says whose page this is: a brand has its own. */}
-            <h1 className="text-2xl font-bold">{x.name(shop ?? visit)}</h1>
-            <p className="text-ink-soft">
-              {x.name({ name: visit.branchName, nameAr: visit.branchNameAr })}
-              {visit.tableName && ` · ${x.t('table', { name: visit.tableName })}`}
+        </div>
+      )}
+      {!online ? <Problem>{x.t('offline.now')}</Problem> : away && <Problem>{x.t('away')}</Problem>}
+      {shop && <AppBar shop={shop} known={state.known} />}
+      {closed && (
+        <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
+      )}
+      {kiosk && <Note>{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</Note>}
+      {shop?.busy && !closed && <Note>{x.t('shop.busy', { count: shop.leadMinutes })}</Note>}
+      {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
+      {state.mode === 'pay_only' && state.visit === 'open' && <Note>{x.t('pay_only')}</Note>}
+      {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
+      {state.blocked === 'paused' && <Note>{x.t('blocked.paused')}</Note>}
+      {state.blocked === 'branch_paused' && <Note>{x.t('blocked.branch_paused')}</Note>}
+      {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
+      {state.payBy && state.order && (
+        <div role="status" className="grid gap-2 rounded-control bg-warn-soft p-3">
+          <p className="font-semibold">
+            {x.t('pay_first.banner', { number: state.order.orderNumber, time: x.time(state.payBy) })}
+          </p>
+          {state.canPayOnline && (
+            <Button wide onClick={() => setSheet('pay')}>
+              {x.t('pay.open')}
+            </Button>
+          )}
+        </div>
+      )}
+      {state.notPaid && <Problem>{x.t('pay_first.gone')}</Problem>}
+      {sent && !sent.payBy && (
+        <div role="status" className="rounded-control bg-brand-soft p-3 font-semibold">
+          {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
+        </div>
+      )}
+      {!kiosk && (
+        <Rate
+          ask={state.canRate}
+          onSend={async (answer) => {
+            const said = await api.rate(answer)
+            await refresh()
+            return said
+          }}
+        />
+      )}
+      {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
+      {(canOrder || state.order) && <MyAllergies mine={mine} onChange={setMine} />}
+      <ToldAllergies mine={mine} orderNumber={state.order?.orderNumber ?? null} online={online} />
+
+      {canOrder && tab === 'menu' && state.known && (
+        <Usual
+          menu={menu}
+          known={state.known}
+          onPick={setPicked}
+          onRepeat={(lines) => {
+            setCart([...here, ...lines.map((input) => ({ key: newId(), input }))])
+            setSent(null)
+            setSheet('cart')
+          }}
+        />
+      )}
+
+      {tab === 'menu' && (
+        <>
+          {state.charges.serviceChargeBp > 0 && (
+            <p className="text-sm font-medium">
+              {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
             </p>
-          </div>
-        </header>
-        <PaymentReturn onPaid={refresh} />
-        {state.visit === 'over' && (
-          <div className="grid gap-2">
-            <Note>{x.t('over')}</Note>
-            <Button wide onClick={() => restart()}>
-              {x.t('over.again')}
+          )}
+          {state.charges.municipalityFeeBp > 0 && (
+            <p className="text-sm font-medium">
+              {x.t(
+                state.charges.priceBasis === 'all_inclusive'
+                  ? 'charge.municipality_note_included'
+                  : 'charge.municipality_note_added',
+                { percent: state.charges.municipalityFeeBp / 100 },
+              )}
+            </p>
+          )}
+          {!!state.minimumChargeFils && (
+            <p className="text-sm font-medium">
+              {x.t('charge.minimum', { amount: x.money(state.minimumChargeFils) })}
+            </p>
+          )}
+        </>
+      )}
+
+      {!kiosk && (
+        <div className="grid grid-cols-2 gap-1 rounded-control bg-sunken p-1">
+          {(['menu', 'order'] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={tab === name}
+              onClick={() => setTab(name)}
+              className={cx('min-h-11 rounded-control font-semibold', tab === name && 'bg-surface shadow-sm')}
+            >
+              {x.t(name === 'menu' ? 'tab.menu' : visit.place === 'table' ? 'tab.table' : 'tab.order')}
+            </button>
+          ))}
+        </div>
+      )}
+      {tab === 'menu' ? (
+        <>
+          {menu.items.some((i) => i.forChildren) && (
+            <Button look={children ? 'secondary' : 'quiet'} onClick={() => setChildren(!children)}>
+              {x.t(children ? 'children.all' : 'children.open')}
+            </Button>
+          )}
+          {children ? (
+            <Suspense>
+              <ChildrenMenu items={menu.items.filter((i) => i.forChildren)} onPick={setPicked} />
+            </Suspense>
+          ) : (
+            <>
+              <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
+              <ReadAloud label={x.t('read.menu')} texts={() => menuAloud(x, menu, wants)} />
+              <GuideChoice />
+              <Menu menu={menu} wants={wants} basket={basket} onPick={setPicked} />
+            </>
+          )}
+          {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
+        </>
+      ) : (
+        <Bill state={state} canCall={visit.place === 'table' && !away} onPay={() => setSheet('pay')} />
+      )}
+
+      {canOrder && count > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3">
+          <div className="mx-auto max-w-2xl">
+            <Button wide onClick={() => setSheet('cart')}>
+              {x.t('cart.open', { count, amount: x.money(payable(cartLines(menu, here), state.charges, 0)) })}
             </Button>
           </div>
-        )}
-        {!online ? <Problem>{x.t('offline.now')}</Problem> : away && <Problem>{x.t('away')}</Problem>}
-        {shop && <AppBar shop={shop} known={state.known} />}
-        {closed && (
-          <Problem>{x.t(`shop.${closed}`, { from: shop?.openFrom ?? '', to: shop?.openTo ?? '' })}</Problem>
-        )}
-        {kiosk && <Note>{x.t(state.counterFirst ? 'kiosk.counter_first' : 'kiosk.counter')}</Note>}
-        {shop?.busy && !closed && <Note>{x.t('shop.busy', { count: shop.leadMinutes })}</Note>}
-        {state.mode === 'look' && <Note>{x.t('look_only')}</Note>}
-        {state.mode === 'pay_only' && state.visit === 'open' && <Note>{x.t('pay_only')}</Note>}
-        {state.blocked === 'staff_opens' && <Note>{x.t('blocked.staff_opens')}</Note>}
-        {state.blocked === 'paused' && <Note>{x.t('blocked.paused')}</Note>}
-        {state.blocked === 'branch_paused' && <Note>{x.t('blocked.branch_paused')}</Note>}
-        {state.blocked === 'daily_code' && <TableCode onDone={refresh} />}
-        {state.payBy && state.order && (
-          <div role="status" className="grid gap-2 rounded-control bg-warn-soft p-3">
-            <p className="font-semibold">
-              {x.t('pay_first.banner', { number: state.order.orderNumber, time: x.time(state.payBy) })}
-            </p>
-            {state.canPayOnline && (
-              <Button wide onClick={() => setSheet('pay')}>
-                {x.t('pay.open')}
-              </Button>
-            )}
-          </div>
-        )}
-        {state.notPaid && <Problem>{x.t('pay_first.gone')}</Problem>}
-        {sent && !sent.payBy && (
-          <div role="status" className="rounded-control bg-brand-soft p-3 font-semibold">
-            {x.t(sent.waiting ? 'sent.waiting' : 'sent.done', { number: sent.orderNumber })}
-          </div>
-        )}
-        {!kiosk && (
-          <Rate
-            ask={state.canRate}
-            onSend={async (answer) => {
-              const said = await api.rate(answer)
-              await refresh()
-              return said
-            }}
-          />
-        )}
-        {!kiosk && state.visit === 'open' && <Known state={state} onDone={refresh} />}
-        {(canOrder || state.order) && <MyAllergies mine={mine} onChange={setMine} />}
-        <ToldAllergies mine={mine} orderNumber={state.order?.orderNumber ?? null} online={online} />
-
-        {canOrder && tab === 'menu' && state.known && (
-          <Usual
-            menu={menu}
-            known={state.known}
-            onPick={setPicked}
-            onRepeat={(lines) => {
-              setCart([...here, ...lines.map((input) => ({ key: newId(), input }))])
-              setSent(null)
-              setSheet('cart')
-            }}
-          />
-        )}
-
-        {tab === 'menu' && (
-          <>
-            {state.charges.serviceChargeBp > 0 && (
-              <p className="text-sm font-medium">
-                {x.t('charge.service_note', { percent: state.charges.serviceChargeBp / 100 })}
-              </p>
-            )}
-            {!!state.minimumChargeFils && (
-              <p className="text-sm font-medium">
-                {x.t('charge.minimum', { amount: x.money(state.minimumChargeFils) })}
-              </p>
-            )}
-          </>
-        )}
-
-        {!kiosk && (
-          <div className="grid grid-cols-2 gap-1 rounded-control bg-sunken p-1">
-            {(['menu', 'order'] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                aria-pressed={tab === name}
-                onClick={() => setTab(name)}
-                className={cx(
-                  'min-h-11 rounded-control font-semibold',
-                  tab === name && 'bg-surface shadow-sm',
-                )}
-              >
-                {x.t(name === 'menu' ? 'tab.menu' : visit.place === 'table' ? 'tab.table' : 'tab.order')}
-              </button>
-            ))}
-          </div>
-        )}
-        {tab === 'menu' ? (
-          <>
-            <MenuFilter items={menu.items} wants={wants} onChange={setWants} />
-            <ReadAloud label={x.t('read.menu')} texts={() => menuAloud(x, menu, wants)} />
-            {menu.guide && <GuideChoice rates={menu.guide} rate={guide.rate} choose={guide.choose} />}
-            <Menu menu={menu} wants={wants} onPick={setPicked} />
-            {shop && <SellerFooter shop={shop} branch={visit.branchId} />}
-          </>
-        ) : (
-          <Bill state={state} canCall={visit.place === 'table' && !away} onPay={() => setSheet('pay')} />
-        )}
-
-        {canOrder && count > 0 && (
-          <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface p-3">
-            <div className="mx-auto max-w-2xl">
-              <Button wide onClick={() => setSheet('cart')}>
-                {x.t('cart.open', {
-                  count,
-                  amount: x.money(payable(cartLines(menu, here), state.charges, 0)),
-                })}
-              </Button>
-            </div>
-          </div>
-        )}
-        {picked && (
-          <ItemSheet
-            menu={menu}
-            item={picked}
-            allergies={[...new Set([...(state.known?.allergies ?? []), ...mine])]}
-            canOrder={canOrder}
-            onClose={() => setPicked(null)}
-            onAdd={(input) => {
-              setCart([...here, { key: newId(), input }])
-              setSent(null)
-              setPicked(null)
-            }}
-          />
-        )}
-        {sheet === 'cart' && (
-          <Cart
-            menu={menu}
-            cart={here}
-            state={state}
-            shop={shop}
-            kiosk={kiosk}
-            allergies={mine}
-            onChange={(next) => {
-              setCart(next)
-              if (next.length === 0) setSheet(null)
-            }}
-            onClose={() => setSheet(null)}
-            onPartly={refresh}
-            onStale={refresh}
-            onSent={async (result) => {
-              setCart([])
-              setSheet(null)
-              setSent(result)
-              setTab('order')
-              scrollTo(0, 0)
-              await refresh()
-              // Nothing is made before the money, so the next step is shown without being asked for.
-              if (result.payBy && !kiosk) setSheet('pay')
-            }}
-          />
-        )}
-        {sheet === 'pay' && <Pay state={state} onClose={() => setSheet(null)} />}
-      </div>
-    </GuideContext.Provider>
+        </div>
+      )}
+      {picked && (
+        <ItemSheet
+          menu={menu}
+          item={picked}
+          allergies={allergies}
+          canOrder={canOrder}
+          line={here.find((l) => l.key === editing?.key)?.input}
+          onClose={closeDish}
+          onAdd={(input) => {
+            change(
+              editing
+                ? here.map((l) => (l.key === editing.key ? { ...l, input } : l))
+                : [...here, { key: newId(), input }],
+            )
+            closeDish()
+          }}
+        />
+      )}
+      {sheet === 'cart' && (
+        <Cart
+          menu={menu}
+          cart={here}
+          state={state}
+          shop={shop}
+          kiosk={kiosk}
+          allergies={mine}
+          onChange={(next) => {
+            setCart(next)
+            if (next.length === 0) setSheet(null)
+          }}
+          onEdit={(line) => edit(line, true)}
+          onClose={() => setSheet(null)}
+          onPartly={refresh}
+          onStale={refresh}
+          onSent={async (result) => {
+            setCart([])
+            setSheet(null)
+            setSent(result)
+            setTab('order')
+            scrollTo(0, 0)
+            await refresh()
+            // Nothing is made before the money, so the next step is shown without being asked for.
+            if (result.payBy && !kiosk) setSheet('pay')
+          }}
+        />
+      )}
+      {sheet === 'pay' && <Pay state={state} onClose={() => setSheet(null)} />}
+    </div>
   )
 }
 

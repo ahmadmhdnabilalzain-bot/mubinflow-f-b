@@ -21,6 +21,13 @@ export const PrivacySettings = z.object({
   staffMonths: z.int().min(24).max(240).nullable().default(null),
   /** Whom to tell of a breach. The federal authority has not published an address to rely on. */
   breachContact: z.string().trim().max(200).default(''),
+  /** The country the company requires its personal data to be kept in, as two letters. */
+  dataRegion: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, 'two_letters')
+    .default('AE'),
 })
 export type PrivacySettings = z.infer<typeof PrivacySettings>
 
@@ -60,7 +67,18 @@ export type Breach = z.infer<typeof Breach>
 export const PrivacyRecords = z.object({
   settings: PrivacySettings,
   activities: z.array(ProcessingActivity),
-  breaches: z.array(Breach),
+  breaches: z.array(Breach.extend({ authorityDueOn: IsoDate.nullable() })),
+  /** Where the server says it is. Null: whoever runs it has not said. */
+  serverRegion: z.string().nullable(),
+  /** Venues under a privacy law of their own. */
+  regimes: z.array(
+    z.object({
+      branchId: Id,
+      name: z.string(),
+      nameAr: z.string().nullable(),
+      regime: z.enum(['difc', 'adgm']),
+    }),
+  ),
 })
 export type PrivacyRecords = z.infer<typeof PrivacyRecords>
 

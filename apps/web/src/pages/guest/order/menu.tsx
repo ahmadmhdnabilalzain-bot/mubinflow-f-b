@@ -1,6 +1,9 @@
 import type { GuestItem, GuestMenu } from '@mubinflow/contracts'
 import { legendOf, menuPrice, type SignChoice, signsOf } from '@mubinflow/core'
+import type { ReactNode } from 'react'
+import { fileUrl } from '@/shared/api'
 import { contained, containsText } from './allergens.ts'
+import { orderable } from './choices.ts'
 import { NOTHING, verdict, type Wants } from './filter.ts'
 import { useGuide } from './guide.tsx'
 import { useText } from './text.ts'
@@ -13,10 +16,13 @@ export const picture = (id: string, width: 160 | 640) =>
 export function Menu({
   menu,
   wants = NOTHING,
+  basket,
   onPick,
 }: {
   menu: GuestMenu
   wants?: Wants
+  /** Left out where nothing can be ordered: there is no plus then. */
+  basket?: Basket | undefined
   onPick: (item: GuestItem) => void
 }) {
   const x = useText()
@@ -59,14 +65,20 @@ export function Menu({
             {section.itemIds.map((id) => {
               const item = items.get(id)
               return item ? (
-                <li key={id}>
+                <li
+                  key={id}
+                  className={cx('rounded-card border border-line bg-surface', item.soldOut && 'bg-sunken')}
+                >
                   <Dish
                     items={items}
                     item={item}
                     ask={said.get(id) === 'ask'}
                     price={price}
                     signs={signsOf(item, chosen)}
+                    logo={menu.style?.healthyLogoFileId ?? null}
                     onPick={() => onPick(item)}
+                    add={basket && orderable(item) ? <Add item={item} basket={basket} /> : null}
+                    edit={basket && orderable(item) ? <Edit item={item} basket={basket} /> : null}
                   />
                 </li>
               ) : null
@@ -111,14 +123,20 @@ function Dish({
   ask,
   price,
   signs,
+  logo,
   onPick,
+  add,
+  edit,
 }: {
+  add: ReactNode
+  edit: ReactNode
   item: GuestItem
   items: ReadonlyMap<string, GuestItem>
   price: (fils: number) => string
   signs: readonly SignChoice[]
   /** Not known to be as they asked. */
   ask: boolean
+  logo: string | null
   onPick: () => void
 }) {
   const x = useText()
@@ -126,72 +144,146 @@ function Dish({
   const description = (x.lang === 'ar' && item.descriptionAr) || item.description
   const contains = containsText(x, contained(item, items))
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      className={cx(
-        'flex h-full w-full gap-3 rounded-card border border-line bg-surface p-3 text-start',
-        item.soldOut && 'bg-sunken',
-      )}
-    >
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="font-semibold">
-          {x.name(item)}
-          {signs.length > 0 && (
-            <bdi className="ms-2 text-sm font-semibold text-ink-soft">
-              {signs.map((s) => `(${s.letter})`).join(' ')}
-            </bdi>
+    <div className="flex h-full flex-wrap content-between items-start">
+      <button
+        type="button"
+        onClick={onPick}
+        className="flex min-w-0 flex-1 gap-3 self-stretch rounded-card p-3 text-start"
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="font-semibold">
+            {x.name(item)}
+            {signs.length > 0 && (
+              <bdi className="ms-2 text-sm font-semibold text-ink-soft">
+                {signs.map((s) => `(${s.letter})`).join(' ')}
+              </bdi>
+            )}
+          </span>
+          {/* In bold in the list itself, as Ras Al Khaimah asks. Used in every emirate. */}
+          {(item.containsPork || item.containsAlcohol) && (
+            <span className="text-sm font-bold uppercase">
+              {[
+                item.containsPork && x.t('mark.pork'),
+                item.containsAlcohol && x.t('mark.alcohol'),
+                x.t('mark.non_halal'),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
           )}
+          {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
+          {contains && <span className="text-sm text-ink-soft">{contains}</span>}
+          <Sizes item={item} price={price} />
+          {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
+          <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
+            <span className="font-semibold num">{priceWords(x, item, price)}</span>
+            {item.priced !== false && item.soldBy !== 'weight' && approx(item.priceFils) && (
+              <bdi className="text-sm text-ink-soft num">{approx(item.priceFils)}</bdi>
+            )}
+            {item.usualPriceFils !== null && (
+              <s className="text-sm text-ink-soft num">{price(item.usualPriceFils)}</s>
+            )}
+            {item.calories !== null && (
+              <span className="text-sm text-ink-soft num">
+                {x.t('calories', { calories: item.calories })}
+              </span>
+            )}
+            {item.healthyApproved && logo && (
+              <img src={fileUrl(logo, 96)} alt="" className="h-6 self-center" />
+            )}
+            {item.nutriMark && (
+              <span className="text-sm text-ink-soft" dir="ltr">
+                Nutri-Mark {item.nutriMark.toUpperCase()}
+              </span>
+            )}
+            {item.perPerson && <span className="text-sm">{x.t('per_person')}</span>}
+            {(item.minQty ?? 1) > 1 && (
+              <span className="text-sm">{x.t('at_least', { min: item.minQty ?? 1 })}</span>
+            )}
+            {item.soldOut && <span className="text-sm font-semibold">{x.t('sold_out')}</span>}
+            {item.askStaff && <span className="text-sm font-semibold">{x.t(`ask.${item.askStaff}`)}</span>}
+          </span>
         </span>
-        {/* In bold in the list itself, as Ras Al Khaimah asks. Used in every emirate. */}
-        {(item.containsPork || item.containsAlcohol) && (
-          <span className="text-sm font-bold uppercase">
-            {[
-              item.containsPork && x.t('mark.pork'),
-              item.containsAlcohol && x.t('mark.alcohol'),
-              x.t('mark.non_halal'),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+        {item.imageFileId && (
+          <span className="grid w-20 shrink-0 justify-items-center gap-0.5">
+            <img
+              src={picture(item.imageFileId, 160)}
+              alt=""
+              loading="lazy"
+              width={80}
+              height={80}
+              className="size-20 rounded-control object-cover"
+            />
+            {item.pictureMade && <span className="text-xs text-ink-soft">{x.t('picture_made_short')}</span>}
           </span>
         )}
-        {description && <span className="line-clamp-2 text-sm text-ink-soft">{description}</span>}
-        {contains && <span className="text-sm text-ink-soft">{contains}</span>}
-        <Sizes item={item} price={price} />
-        {ask && <span className="text-sm font-semibold text-warn">{x.t('filter.ask')}</span>}
-        <span className="mt-auto flex flex-wrap items-baseline gap-x-3 pt-1">
-          <span className="font-semibold num">{priceWords(x, item, price)}</span>
-          {item.priced !== false && item.soldBy !== 'weight' && approx(item.priceFils) && (
-            <bdi className="text-sm text-ink-soft num">{approx(item.priceFils)}</bdi>
-          )}
-          {item.usualPriceFils !== null && (
-            <s className="text-sm text-ink-soft num">{price(item.usualPriceFils)}</s>
-          )}
-          {item.calories !== null && (
-            <span className="text-sm text-ink-soft num">{x.t('calories', { calories: item.calories })}</span>
-          )}
-          {item.perPerson && <span className="text-sm">{x.t('per_person')}</span>}
-          {(item.minQty ?? 1) > 1 && (
-            <span className="text-sm">{x.t('at_least', { min: item.minQty ?? 1 })}</span>
-          )}
-          {item.soldOut && <span className="text-sm font-semibold">{x.t('sold_out')}</span>}
-          {item.askStaff && <span className="text-sm font-semibold">{x.t(`ask.${item.askStaff}`)}</span>}
-        </span>
-      </span>
-      {item.imageFileId && (
-        <span className="grid w-20 shrink-0 justify-items-center gap-0.5">
-          <img
-            src={picture(item.imageFileId, 160)}
-            alt=""
-            loading="lazy"
-            width={80}
-            height={80}
-            className="size-20 rounded-control object-cover"
-          />
-          {item.pictureMade && <span className="text-xs text-ink-soft">{x.t('picture_made_short')}</span>}
-        </span>
+      </button>
+      {add}
+      {edit}
+    </div>
+  )
+}
+
+export interface Basket {
+  qty: (item: GuestItem) => number
+  add: (item: GuestItem) => void
+  more: (item: GuestItem) => void
+  less: (item: GuestItem) => void
+  edit: (item: GuestItem) => void
+}
+
+const ROUND = 'grid size-12 shrink-0 place-items-center rounded-control text-2xl font-semibold'
+
+/** The plus stands beside the name and stays there. Once the dish is in, the number and a minus stand under it. */
+function Add({ item, basket }: { item: GuestItem; basket: Basket }) {
+  const x = useText()
+  const qty = basket.qty(item)
+  const name = x.name(item)
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-1 pe-3 pt-3 pb-1">
+      <button
+        type="button"
+        aria-label={x.t(qty === 0 ? 'add_dish' : 'more_of', { name })}
+        disabled={qty >= 20}
+        onClick={() => (qty === 0 ? basket.add(item) : basket.more(item))}
+        className={cx(ROUND, 'bg-brand text-on-brand disabled:opacity-50')}
+      >
+        +
+      </button>
+      {qty > 0 && (
+        <>
+          <output aria-label={x.t('quantity')} className="text-lg font-semibold num">
+            {qty}
+          </output>
+          <button
+            type="button"
+            aria-label={x.t('less_of', { name })}
+            onClick={() => basket.less(item)}
+            className={cx(ROUND, 'border border-line')}
+          >
+            −
+          </button>
+        </>
       )}
-    </button>
+    </div>
+  )
+}
+
+/** For options and a note, once the dish is in the basket. */
+function Edit({ item, basket }: { item: GuestItem; basket: Basket }) {
+  const x = useText()
+  if (basket.qty(item) === 0) return null
+  return (
+    <div className="w-full px-3 pb-2">
+      <button
+        type="button"
+        aria-label={x.t('edit_dish', { name: x.name(item) })}
+        onClick={() => basket.edit(item)}
+        className="min-h-12 pe-4 font-semibold text-brand underline underline-offset-2"
+      >
+        {x.t('edit')}
+      </button>
+    </div>
   )
 }
 

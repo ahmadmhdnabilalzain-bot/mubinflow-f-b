@@ -19,6 +19,7 @@ import { OrderAheadCard } from '@/features/reservations/order-ahead'
 import { PayDeposit } from '@/features/reservations/pay-deposit'
 import { PictureStrip } from '@/features/reservations/picture-strip'
 import { PriceTerms } from '@/features/reservations/price-terms'
+import { RequestNote } from '@/features/reservations/request-note'
 import { type GuestPlanTable, TablePicker } from '@/features/reservations/table-picker'
 import { useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
@@ -45,7 +46,8 @@ export default function MyBookingPage() {
     ...(watching ? { every: 15_000 } : {}),
   })
   const waiting = booking.data?.status === 'waiting' || booking.data?.status === 'ready'
-  const watched = waiting || booking.data?.refund?.state === 'sending'
+  // A request is watched until somebody answers it.
+  const watched = waiting || booking.data?.refund?.state === 'sending' || !!booking.data?.confirmBy
   if (watched !== watching) setWatching(watched)
   return (
     <GuestShell>
@@ -186,6 +188,7 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
             {t(booking.status === 'cancelled' ? 'guest.cancelled' : 'guest.over')}
           </p>
         )}
+        <RequestNote booking={booking} />
         {booking.refund && (
           <p role="status" className="rounded-card border border-line bg-surface p-3" data-testid="refund">
             {t(`refund.${booking.refund.state}`, {
@@ -203,6 +206,14 @@ function Mine({ token, booking }: { token: string; booking: GuestBooking }) {
                 : booking.depositPaidFils > 0
                   ? t('guest.deposit_kept', { amount: format.money(booking.depositPaidFils) })
                   : null}
+          </p>
+        )}
+        {booking.depositUsedFils > 0 && (
+          <p>{t('guest.deposit_used', { amount: format.money(booking.depositUsedFils) })}</p>
+        )}
+        {booking.depositBackFils > 0 && (
+          <p className="font-semibold">
+            {t('guest.deposit_back', { amount: format.money(booking.depositBackFils) })}
           </p>
         )}
         {booking.canPay && (

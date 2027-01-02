@@ -7,6 +7,7 @@ import { NeedsChips } from './needs-fields.tsx'
 export interface Details {
   notes: string
   allergies: Allergen[]
+  allergyConsent: boolean
   occasion: Occasion | ''
   highChairs: string
   needs: GuestNeed[]
@@ -18,6 +19,7 @@ export interface Details {
 export const NO_DETAILS: Details = {
   notes: '',
   allergies: [],
+  allergyConsent: false,
   occasion: '',
   highChairs: '',
   needs: [],
@@ -44,6 +46,13 @@ export function DetailsFields({ value, onChange }: { value: Details; onChange: (
         value={value.allergies}
         onChange={(allergies) => set({ allergies })}
       />
+      {value.allergies.length > 0 && (
+        <CheckboxField
+          label={t('allergy_keep')}
+          checked={value.allergyConsent}
+          onChange={(allergyConsent) => set({ allergyConsent })}
+        />
+      )}
       <details className="rounded-card border border-line">
         <summary className="min-h-14 cursor-pointer px-4 py-4 font-medium">{t('more')}</summary>
         <div className="grid gap-4 px-4 pb-4">

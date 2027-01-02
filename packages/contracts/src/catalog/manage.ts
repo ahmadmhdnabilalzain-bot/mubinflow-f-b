@@ -3,6 +3,7 @@ import { z } from 'zod'
 import {
   Channel,
   Id,
+  IsoDate,
   IsoDateTime,
   inEitherLanguage,
   Name,
@@ -67,6 +68,9 @@ export type ComboStepInput = z.infer<typeof ComboStepInput>
 export const CalorieMethod = z.enum(['sehhi', 'laboratory', 'food_database', 'software', 'other'])
 export type CalorieMethod = z.infer<typeof CalorieMethod>
 
+export const NutriMark = z.enum(['a', 'b', 'c', 'd', 'e'])
+export type NutriMark = z.infer<typeof NutriMark>
+
 const itemShape = {
   brandId: Id,
   name: Name,
@@ -104,6 +108,13 @@ const itemShape = {
   serves: z.int().min(1).max(100).nullish(),
   /** The venue's own photo with a hand or a fork beside the dish. */
   sizePhotoFileId: Id.nullish(),
+  /** The evidence behind the calorie figure: a lab report or the calculation. Left out keeps what was there. */
+  calorieEvidenceFileId: Id.nullish(),
+  /** On the children's picture menu, cooked first, and counted for the healthy share. Left out keeps what was there. */
+  forChildren: z.boolean().optional(),
+  /** The health authority's approval of this healthy option. Cleared when the recipe changes. */
+  healthyApproval: z.object({ on: IsoDate, reference: z.string().trim().max(60).default('') }).nullish(),
+  nutriMark: NutriMark.nullish(),
   prepMinutes: z.int().min(0).max(600).nullable(),
   barcode: z.string().trim().max(60).nullable(),
   sku: z.string().trim().max(60).nullable(),
@@ -651,10 +662,27 @@ export const ImportResult = z.object({
       /** What the row says the dish costs, as it was read. */
       priceFils: z.int().optional(),
       problems: z.array(z.object({ field: ImportField.nullable(), code: z.string() })),
+      /** Kept, but not on the selling menu until somebody has checked it. The problem says why. */
+      waiting: z.boolean().optional(),
     }),
   ),
 })
 export type ImportResult = z.infer<typeof ImportResult>
+
+export const WaitingDish = z.object({
+  id: Id,
+  menuId: Id,
+  menuName: z.string(),
+  itemId: Id,
+  name: z.string(),
+  nameAr: z.string().nullable(),
+  section: z.string(),
+  sectionAr: z.string().nullable(),
+  allergens: z.array(Allergen),
+  containsPork: z.boolean(),
+  containsAlcohol: z.boolean(),
+})
+export type WaitingDish = z.infer<typeof WaitingDish>
 
 /** How this branch writes its menu. The signs the law wants show whether they are listed here or not. */
 export const MenuStyle = z.object({
@@ -664,12 +692,20 @@ export const MenuStyle = z.object({
     .max(MENU_SIGNS.length),
   noteEn: z.string().trim().max(300),
   noteAr: z.string().trim().max(300),
+  /** The healthy-choice logo the authority gave, printed beside approved dishes. */
+  healthyLogoFileId: Id.nullish(),
+  /** Refuse to publish a menu below Abu Dhabi's healthy minimums, instead of only warning. */
+  holdHealthyRule: z.boolean().optional(),
 })
 export type MenuStyle = z.infer<typeof MenuStyle>
 
 export const PrintableMenu = z.object({
   /** Charged on top at this branch when eating in: 0 when none. */
   serviceChargeBp: z.int(),
+  /** Municipality or tourism fee charged when eating in: 0 when none. */
+  municipalityFeeBp: z.int(),
+  /** Whether that fee is inside the printed prices already, or comes on top. */
+  feeInPrices: z.boolean(),
   /** Per guest. Null: there is none. */
   minimumChargeFils: z.int().nullable(),
   style: MenuStyle.optional(),
@@ -707,6 +743,8 @@ export const PrintableMenu = z.object({
           containsAlcohol: z.boolean(),
           containsPork: z.boolean(),
           calories: z.int().nullable(),
+          healthyApproved: z.boolean().optional(),
+          nutriMark: NutriMark.nullish(),
         }),
       ),
     }),

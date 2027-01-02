@@ -101,6 +101,7 @@ export function PhoneLines() {
         <p className="mt-4 rounded-control bg-warn-soft px-3 py-2 text-sm text-warn">
           {t('phone_lines.recording_warning')}
         </p>
+        <p className="mt-2 text-sm text-ink-soft">{t('phone_lines.recording_notice')}</p>
       </Card>
       <Dialog
         open={shown !== null}
