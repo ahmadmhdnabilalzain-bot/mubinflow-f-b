@@ -186,7 +186,7 @@ export const LevelInput = z.object({
 })
 
 /** One row of the Excel import. Quantities are in the unit named. */
-export const ImportRow = z.object({
+export const StockImportRow = z.object({
   name: Name,
   nameAr: OptionalText,
   category: IngredientCategory.default('other'),
@@ -197,7 +197,7 @@ export const ImportRow = z.object({
   /** AED for one unit, for example per kg. */
   openingPrice: z.number().min(0).nullish(),
 })
-export type ImportRow = z.input<typeof ImportRow>
+export type StockImportRow = z.input<typeof StockImportRow>
 
 export const RecipeKind = z.enum(['item', 'option', 'prep'])
 export type RecipeKind = z.infer<typeof RecipeKind>
@@ -508,7 +508,7 @@ export const stockApi = {
     summary: 'Import ingredients, reorder levels and opening stock',
     access: 'stock.manage',
     scope: 'branch',
-    body: z.object({ rows: z.array(ImportRow).min(1).max(1000) }),
+    body: z.object({ rows: z.array(StockImportRow).min(1).max(1000) }),
     response: z.object({ created: z.int(), updated: z.int(), opened: z.int() }),
   }),
 

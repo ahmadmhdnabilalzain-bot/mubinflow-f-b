@@ -1,10 +1,10 @@
 import {
-  type ImportRow,
   type Ingredient,
   type IngredientDetail,
   IngredientInput,
   type LevelInput,
   type Place,
+  type StockImportRow,
   type StockRow,
 } from '@mubinflow/contracts'
 import { addDays, baseUnitOf, costOf, microToFils, toMilli, unitCostFrom } from '@mubinflow/core'
@@ -340,7 +340,7 @@ export async function savePlace(
 }
 
 /** Rows from a spreadsheet. Names that exist are updated; opening stock is only taken once. */
-export async function importRows(ctx: Ctx, rows: z.output<typeof ImportRow>[]) {
+export async function importRows(ctx: Ctx, rows: z.output<typeof StockImportRow>[]) {
   const existing = new Map(
     (await ingredientIndex(ctx)).filter((i) => i.status === 'active').map((i) => [i.name.toLowerCase(), i]),
   )
