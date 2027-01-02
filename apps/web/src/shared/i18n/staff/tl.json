@@ -203,5 +203,8 @@
   "people:weekday.3": "Miyerkules",
   "people:weekday.4": "Huwebes",
   "people:weekday.5": "Biyernes",
-  "people:weekday.6": "Sabado"
+  "people:weekday.6": "Sabado",
+  "people:my.swapRule": "Lalabag ito sa isang patakaran sa oras ng trabaho. Ang manager mo ang magpapasya.",
+  "people:my.swapOver": "{time} lampas sa karaniwan mong oras",
+  "people:my.swapRest": "{time} pahinga bago o pagkatapos ng shift na ito"
 }

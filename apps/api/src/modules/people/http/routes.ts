@@ -37,7 +37,9 @@ export function peopleRoutes(implement: Implement): void {
   implement(peopleApi.saveTemplate, (ctx, { params, body }) => rota.saveTemplate(ctx, params.id, body))
   implement(peopleApi.removeTemplate, (ctx, { params }) => rota.removeTemplate(ctx, params.id))
   implement(peopleApi.saveNeeds, (ctx, { body }) => rota.saveNeeds(ctx, body))
-  implement(peopleApi.decideSwap, (ctx, { params, body }) => rota.decideSwap(ctx, params.id, body.approve))
+  implement(peopleApi.decideSwap, (ctx, { params, body }) =>
+    rota.decideSwap(ctx, params.id, body.approve, body.acceptWarnings),
+  )
   implement(peopleApi.myRota, (ctx) => rota.myRota(ctx))
   implement(peopleApi.requestSwap, (ctx, { body }) => rota.requestSwap(ctx, body))
   implement(peopleApi.answerSwap, (ctx, { params, body }) => rota.answerSwap(ctx, params.id, body.answer))

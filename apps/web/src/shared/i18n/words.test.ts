@@ -91,7 +91,7 @@ describe('the Arabic words', () => {
 
 /** Names of products, file kinds, keys and things that are typed exactly so. */
 const asWritten = new Set(
-  'MubinFlow Excel PDF CSV TXT USB PIN QR POS TRN Windows Linux Docker Chrome Ethernet WhatsApp Meta Developers Webhooks ESC N-Genius Genius Yeastar HMAC sha kcal UPS COM CX CRM AC BitLocker Claude API POST Xero QuickBooks Zoho Tally Odoo Books kg ml pc dozen'.split(
+  'MubinFlow Excel PDF CSV TXT USB PIN QR POS TRN Windows Linux Docker Chrome Ethernet WhatsApp Meta Developers Webhooks ESC N-Genius Genius Yeastar HMAC sha kcal UPS COM CX CRM AC BitLocker Claude Anthropic Google Gemini OpenAI Fal API POST Xero QuickBooks Zoho Tally Odoo Books kg ml pc dozen'.split(
     ' ',
   ),
 )

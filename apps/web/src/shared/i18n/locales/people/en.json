@@ -765,5 +765,15 @@
   "my.papersHint": "Tell your manager so that they are renewed.",
   "my.runsOut": "Runs out on {date}",
   "my.ranOut": "Ran out on {date}",
-  "my.language": "Language"
+  "my.language": "Language",
+  "swap.fine": "Nothing forbidden by the working-hours rules",
+  "swap.overtime": "{time} over normal hours",
+  "swap.rest": "{time} rest next to this shift",
+  "swap.dearer": "Costs about {amount} more",
+  "swap.cheaper": "Costs about {amount} less",
+  "swap.approveAnyway": "Approve anyway",
+  "my.swapRule": "This would break a working-hours rule. Your manager has to decide.",
+  "my.swapOver": "{time} over your normal hours",
+  "my.swapRest": "{time} rest next to this shift",
+  "errors.swap_breaks_rules": "This swap breaks a working-hours rule. Read the warnings first"
 }

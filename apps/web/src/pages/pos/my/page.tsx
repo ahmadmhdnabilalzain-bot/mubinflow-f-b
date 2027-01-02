@@ -9,6 +9,7 @@ import { thisMonth, today, useDuration, useMonthName } from '@/features/people/c
 import { LeaveForm } from '@/features/people/leave-form'
 import { MyPapers } from '@/features/people/my-papers'
 import { StaffLanguagePicker } from '@/features/people/staff-language'
+import { TakeShiftNote } from '@/features/people/swap-check'
 import { TaskLists } from '@/features/people/task-lists'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
@@ -139,6 +140,7 @@ function Shifts() {
                     <div className="flex-1">
                       {when(swap)}
                       <span className="block text-sm text-ink-soft">{localName(swap.fromStaff)}</span>
+                      {swap.check && <TakeShiftNote check={swap.check} />}
                     </div>
                     <Button
                       size="lg"

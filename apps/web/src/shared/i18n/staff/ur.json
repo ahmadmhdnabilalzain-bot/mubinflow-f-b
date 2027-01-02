@@ -203,5 +203,8 @@
   "people:weekday.3": "بدھ",
   "people:weekday.4": "جمعرات",
   "people:weekday.5": "جمعہ",
-  "people:weekday.6": "ہفتہ"
+  "people:weekday.6": "ہفتہ",
+  "people:my.swapRule": "اس سے اوقاتِ کار کا ایک اصول ٹوٹے گا۔ فیصلہ آپ کا مینیجر کرے گا۔",
+  "people:my.swapOver": "آپ کے معمول کے اوقات سے {time} زیادہ",
+  "people:my.swapRest": "اس شفٹ سے پہلے یا بعد {time} آرام"
 }

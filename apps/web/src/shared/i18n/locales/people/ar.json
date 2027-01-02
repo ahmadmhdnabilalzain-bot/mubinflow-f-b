@@ -801,5 +801,15 @@
   "my.papersHint": "أبلغ مديرك ليتم تجديدها.",
   "my.runsOut": "تنتهي في {date}",
   "my.ranOut": "انتهت في {date}",
-  "my.language": "اللغة"
+  "my.language": "اللغة",
+  "swap.fine": "لا شيء تمنعه قواعد ساعات العمل",
+  "swap.overtime": "{time} فوق ساعات العمل المعتادة",
+  "swap.rest": "{time} راحة قبل هذه الوردية أو بعدها",
+  "swap.dearer": "يكلّف نحو {amount} أكثر",
+  "swap.cheaper": "يكلّف نحو {amount} أقل",
+  "swap.approveAnyway": "اعتمد رغم ذلك",
+  "my.swapRule": "هذا يخالف قاعدة من قواعد ساعات العمل. القرار لمديرك.",
+  "my.swapOver": "{time} فوق ساعاتك المعتادة",
+  "my.swapRest": "{time} راحة قبل هذه الوردية أو بعدها",
+  "errors.swap_breaks_rules": "هذا التبديل يخالف قاعدة لساعات العمل. اقرأ التنبيهات أولاً"
 }

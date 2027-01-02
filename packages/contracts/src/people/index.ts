@@ -231,6 +231,19 @@ export const Need = z.object({
 })
 export type Need = z.infer<typeof Need>
 
+/** What carrying a swap out would change. */
+export const SwapCheck = z.object({
+  warnings: z.array(RotaWarning),
+  /** Some warning is more than overtime, so approving needs the manager to say so. */
+  needsAccept: z.boolean(),
+  overtimeMinutes: z.int(),
+  /** The shortest rest between this shift and the taker's other shifts around it. */
+  restMinutes: z.int().nullable(),
+  /** Only for people who may see labour cost. */
+  costChangeFils: z.int().nullable(),
+})
+export type SwapCheck = z.infer<typeof SwapCheck>
+
 export const Swap = z.object({
   id: Id,
   shiftId: Id,
@@ -241,6 +254,8 @@ export const Swap = z.object({
   /** Empty: anyone may take it. */
   toStaff: Person.nullable(),
   status: z.enum(['requested', 'accepted', 'approved', 'rejected', 'cancelled']),
+  /** Present while the swap is open and it is known who would take the shift. */
+  check: SwapCheck.optional(),
 })
 export type Swap = z.infer<typeof Swap>
 
@@ -912,7 +927,8 @@ export const peopleApi = {
     access: 'people.plan_rota',
     scope: 'branch',
     params: IdParams,
-    body: Decide,
+    /** acceptWarnings: the manager has read what the swap breaks and approves it all the same. */
+    body: Decide.extend({ acceptWarnings: z.boolean().optional() }),
     response: Ok,
   }),
 

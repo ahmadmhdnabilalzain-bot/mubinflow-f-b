@@ -203,5 +203,8 @@
   "people:weekday.3": "বুধবার",
   "people:weekday.4": "বৃহস্পতিবার",
   "people:weekday.5": "শুক্রবার",
-  "people:weekday.6": "শনিবার"
+  "people:weekday.6": "শনিবার",
+  "people:my.swapRule": "এটি কাজের সময়ের একটি নিয়ম ভাঙবে। সিদ্ধান্ত নেবেন আপনার ম্যানেজার।",
+  "people:my.swapOver": "আপনার স্বাভাবিক সময়ের চেয়ে {time} বেশি",
+  "people:my.swapRest": "এই শিফটের আগে বা পরে {time} বিশ্রাম"
 }

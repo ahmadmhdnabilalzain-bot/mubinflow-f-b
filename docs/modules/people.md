@@ -30,6 +30,7 @@ Law figures with date and source are in `packages/uae-rules/src/labour.ts` and `
 - A suggested rota expects guests from the payments of the last four same weekdays (a bill counts the guests for its hour and the hour before) and from bookings. It fills the numbers typed under staffing, and waiters and cooks by guests per person. It proposes nothing a labour rule forbids; what nobody may work stays an open shift. A person accepts it, and it arrives as a draft.
 - Hours that arrive after a month is locked count in the next month's sharing of tips and service charge, in the branch where they were worked. Nothing is taken back from anybody.
 - Approving refuses when the split between people changed since the draft, even when the total did not.
+- An open swap shows what it would newly break (the rota's own rules, for both people), added overtime, the shortest rest next to that shift and, with both people's pay, the change in wages. Anything beyond overtime has to be accepted by the manager to approve. The colleague asked sees their own part, without pay. The research holds no legal minimum rest between shifts, so rest is a figure, not a rule.
 - A training record is a staff document of kind food training with its course and provider.
 - Health cards and training reach compliance by themselves (`people.certificates_changed`, `certificatesOfBranch`).
 

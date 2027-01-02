@@ -203,5 +203,8 @@
   "people:weekday.3": "புதன்",
   "people:weekday.4": "வியாழன்",
   "people:weekday.5": "வெள்ளி",
-  "people:weekday.6": "சனி"
+  "people:weekday.6": "சனி",
+  "people:my.swapRule": "இது வேலை நேர விதி ஒன்றை மீறும். உங்கள் மேலாளர் முடிவு செய்வார்.",
+  "people:my.swapOver": "உங்கள் வழக்கமான நேரத்தை விட {time} அதிகம்",
+  "people:my.swapRest": "இந்த ஷிப்டுக்கு முன் அல்லது பின் {time} ஓய்வு"
 }

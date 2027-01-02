@@ -851,3 +851,36 @@ describe('my own papers', () => {
     expect(await company.owner.call(peopleApi.myPapers)).toEqual([])
   })
 })
+
+describe('what a swap shows before it is approved', () => {
+  it('shows the manager the rule it breaks and the cost, and approves only with that accepted', async () => {
+    t.clock.set('2027-01-01T08:00:00Z')
+    const company = await t.company()
+    const sara = await member(company, 'Sara')
+    const omar = await member(company, 'Omar')
+    const plan = async (staffId: string, from: string, to: string) => {
+      const id = newId()
+      await company.owner.call(peopleApi.saveShift, {
+        params: { id },
+        body: { staffId, day: '2027-01-05', from, to, breakMinutes: 0, job: 'waiter' },
+      })
+      return id
+    }
+    const shiftId = await plan(sara.staffId, '12:00', '16:00')
+    await plan(omar.staffId, '14:00', '18:00')
+    await company.owner.call(peopleApi.publishWeek, { body: { week: '2027-01-04' } })
+    await sara.client.call(peopleApi.requestSwap, { body: { shiftId, toStaffId: omar.staffId } })
+    const [offer] = (await omar.client.call(peopleApi.myRota)).offered
+    // The colleague sees what it means for them, and no money.
+    expect(offer?.check).toMatchObject({ needsAccept: true, restMinutes: 0, costChangeFils: null })
+    const id = offer?.id ?? ''
+    await omar.client.call(peopleApi.answerSwap, { params: { id }, body: { answer: 'accept' } })
+    const week = await company.owner.call(peopleApi.rotaWeek, { query: { week: '2027-01-04' } })
+    expect(week.swaps[0]?.check?.warnings.map((w) => w.code)).toContain('overlap')
+    expect(week.swaps[0]?.check?.costChangeFils).not.toBeNull()
+    const approve = (acceptWarnings?: boolean) =>
+      company.owner.call(peopleApi.decideSwap, { params: { id }, body: { approve: true, acceptWarnings } })
+    await expect(approve()).rejects.toMatchObject({ code: 'swap_breaks_rules' })
+    await expect(approve(true)).resolves.toEqual({ ok: true })
+  })
+})

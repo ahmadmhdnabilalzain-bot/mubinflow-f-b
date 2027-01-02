@@ -597,3 +597,51 @@ for (const lang of ['en', 'ar'] as const) {
     await expectGoodPage(page)
   })
 }
+
+test('a swap shows what it would break and what it costs before the manager approves it', async ({
+  page,
+}) => {
+  const company = await signUp(page)
+  const sara = await waiter(page, company)
+  const omar = crypto.randomUUID()
+  await api(page.request, peopleApi.saveStaff, {
+    params: { id: omar },
+    body: {
+      name: 'Omar',
+      job: 'waiter',
+      homeBranchId: company.branchId,
+      branchIds: [company.branchId],
+      startDate: '2025-01-05',
+    },
+  })
+  const plan = async (staffId: string, from: string, to: string) => {
+    const id = crypto.randomUUID()
+    await api(page.request, peopleApi.saveShift, {
+      params: { id },
+      body: { staffId, day: day(2), from, to, breakMinutes: 0, job: 'waiter' },
+      branchId: company.branchId,
+    })
+    return id
+  }
+  const shiftId = await plan(sara.staffId, '12:00', '16:00')
+  await plan(omar, '14:00', '18:00')
+  await api(page.request, peopleApi.publishWeek, { body: { week: day(2) }, branchId: company.branchId })
+  // Sara asks Omar; Omar has no sign-in here, so the owner's request stands in for the answer on their phone.
+  const owner = company.email
+  await signIn(page, sara.email)
+  await api(page.request, peopleApi.requestSwap, { body: { shiftId, toStaffId: omar } })
+  await signIn(page, owner)
+
+  await page.goto('/team/rota')
+  const line = page.getByTestId('swap-check')
+  await expect(line).toContainText('overlap')
+  await expect(line).toContainText('rest next to this shift')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/swap-check.png', fullPage: true })
+
+  await useArabic(page)
+  await page.goto('/team/rota')
+  await expect(page.getByTestId('swap-check')).toContainText('الوردية')
+  await expectGoodPage(page)
+  await page.screenshot({ path: '.data/shots/swap-check-ar.png', fullPage: true })
+})

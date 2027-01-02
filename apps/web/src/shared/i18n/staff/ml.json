@@ -203,5 +203,8 @@
   "people:weekday.3": "ബുധൻ",
   "people:weekday.4": "വ്യാഴം",
   "people:weekday.5": "വെള്ളി",
-  "people:weekday.6": "ശനി"
+  "people:weekday.6": "ശനി",
+  "people:my.swapRule": "ഇത് ജോലിസമയ നിയമം ലംഘിക്കും. നിങ്ങളുടെ മാനേജർ തീരുമാനിക്കും.",
+  "people:my.swapOver": "നിങ്ങളുടെ സാധാരണ സമയത്തേക്കാൾ {time} കൂടുതൽ",
+  "people:my.swapRest": "ഈ ഷിഫ്റ്റിന് മുമ്പോ ശേഷമോ {time} വിശ്രമം"
 }
