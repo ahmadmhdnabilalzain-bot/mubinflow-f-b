@@ -23,6 +23,10 @@ export async function takable(ctx: Ctx, checkId: string, amountFils: number): Pr
   if (amountFils <= 0) throw invalid('bad_amount', 'The amount must be more than nothing')
   const check = await foundCheck(ctx, checkId)
   if (check.status === 'paid') throw conflict('check_paid', 'This check is already paid')
+  // Before a card is charged: the invoice could not be issued after.
+  if (check.buyerNeedsAddress) {
+    throw invalid('buyer_address_needed', 'Add the company address before taking the money')
+  }
   const free = check.openFils - (await reservedFils(ctx, checkId))
   // Cash rounded up to the coin may be a few fils more than is open.
   const { coinFils } = await tillSettings(ctx)

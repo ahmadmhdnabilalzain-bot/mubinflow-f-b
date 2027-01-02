@@ -145,6 +145,27 @@ describe('posting from events', () => {
   })
 })
 
+describe('a payout announced before its payments are booked', () => {
+  it('clears the account of its method all the same', async () => {
+    const company = await registered()
+    await emit(company, 'payments.settled', {
+      settlementId: ids(),
+      provider: 'Gateway',
+      method: 'online',
+      date: '2027-01-01',
+      grossFils: 10_000,
+      feeFils: 200,
+      feeVatFils: 10,
+      netFils: 9_790,
+      paymentIds: [ids()],
+    })
+    await t.drainEvents()
+    const books = await balance(company)
+    expect(books.of('1210')).toBe(-10_000)
+    expect(books.of('1200')).toBe(0)
+  })
+})
+
 describe('the books themselves', () => {
   it('cannot be unbalanced or changed, also by going past the application', async () => {
     const company = await t.company()

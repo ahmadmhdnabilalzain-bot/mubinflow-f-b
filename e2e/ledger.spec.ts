@@ -170,7 +170,25 @@ test('a company pays later: an old invoice, a reminder, the money and the statem
   await expect(page.getByText('Nothing unpaid')).toBeVisible()
 })
 
+test('an account pays what it owes at the till', async ({ page }) => {
+  await ready(page)
+  const id = crypto.randomUUID()
+  await api(page.request, ledgerApi.saveHouseAccount, {
+    params: { id },
+    body: { name: 'Creek Offices', limitFils: null },
+  })
+  await api(page.request, ledgerApi.addOpeningCharge, {
+    params: { id },
+    body: { number: 'OLD-1', date: '2026-12-01', amountFils: 84_000 },
+  })
+  await page.goto('/pos/accounts')
+  await page.getByRole('button', { name: /Creek Offices/ }).click()
+  await page.getByRole('button', { name: /^Bank transfer:\sAED\s840\.00/ }).click()
+  await expect(page.getByRole('button', { name: /Creek Offices.*Owes nothing/ })).toBeVisible()
+})
+
 const PAGES = [
+  '/pos/accounts',
   '/money/customer-accounts',
   '/money/month-end',
   '/money/profit',

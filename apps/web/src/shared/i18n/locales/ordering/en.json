@@ -499,5 +499,10 @@
   "desk.pause_online": "Pause online orders",
   "desk.resume_online": "Take online orders again",
   "errors.mobile_needed": "Enter a mobile number.",
-  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed."
+  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed.",
+  "bill.company_address": "Address",
+  "bill.company_emirate": "Emirate",
+  "bill.company_known": "Known companies",
+  "bill.company_address_hint": "Needed for bills over AED 10,000 and for e-invoices.",
+  "errors.buyer_address_needed": "A company bill over AED 10,000 needs the company address."
 }

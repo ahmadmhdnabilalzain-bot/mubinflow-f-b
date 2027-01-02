@@ -44,8 +44,10 @@ const WAITING: readonly AccountKey[] = ['card_clearing', 'online_clearing', 'agg
 
 /** A payout clears the account its payments are waiting in. */
 export async function onSettlement(ctx: Ctx, settlement: EventPayload<'payments.settled'>) {
-  let from: AccountKey = 'card_clearing'
-  if (settlement.paymentIds.length) {
+  // The event says what kind of money it is: the payments themselves may not be booked yet.
+  const named = settlement.method ? rules.METHOD_ACCOUNT[settlement.method] : undefined
+  let from: AccountKey = named ?? 'card_clearing'
+  if (!named && settlement.paymentIds.length) {
     const rows = await ctx.tx
       .selectFrom('ledger.entry as e')
       .innerJoin('ledger.line as l', 'l.entryId', 'e.id')

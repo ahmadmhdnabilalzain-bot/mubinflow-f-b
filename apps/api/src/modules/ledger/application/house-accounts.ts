@@ -1,4 +1,4 @@
-import type { AccountStatement, OpeningChargeInput } from '@mubinflow/contracts'
+import type { AccountStatement, Buyer, OpeningChargeInput } from '@mubinflow/contracts'
 import {
   type AccountReceiptInput,
   type HouseAccount,
@@ -153,12 +153,14 @@ export async function houseAccountChoices(ctx: Ctx) {
   const rows = await allAccounts(ctx)
   const out = []
   for (const r of rows) {
+    const owed = await owedNow(ctx, r)
     out.push({
       id: r.id,
       name: r.name,
       nameAr: r.nameAr,
       blocked: r.blocked,
-      availableFils: r.limitFils === null ? null : Math.max(0, r.limitFils - (await owedNow(ctx, r))),
+      owedFils: owed,
+      availableFils: r.limitFils === null ? null : Math.max(0, r.limitFils - owed),
     })
   }
   return out
@@ -324,7 +326,7 @@ async function allocateRefunds(ctx: Ctx, accountId: string): Promise<void> {
              as fils
       from ledger.charge r
       left join ledger.charge s on s.payment_id = r.payment_id and s.source_type = 'sale'
-     where r.account_id = ${accountId} and r.source_type = 'refund'
+     where r.account_id = ${accountId} and r.source_type in ('refund', 'till')
      order by r.created_at, r.id`.execute(ctx.tx)
   for (const refund of rows) {
     if (refund.fils <= 0) continue
@@ -553,7 +555,8 @@ export async function accountStatement(
   const to = query.to ?? localDate(ctx.now)
   const from = query.from ?? addDays(to, -90)
   const { rows } = await sql<{ date: string; kind: string; number: string; fils: number; at: string }>`
-    select date::text as date, source_type as kind, coalesce(invoice_number, number) as number,
+    select date::text as date, case source_type when 'till' then 'receipt' else source_type end as kind,
+           coalesce(invoice_number, number) as number,
            amount_fils as fils, created_at as at
       from ledger.charge where account_id = ${id}
     union all
@@ -629,4 +632,47 @@ export async function warnOverdue(ctx: Ctx): Promise<void> {
       dedupeKey: `overdue:${account.id}:${weekStart}`,
     })
   }
+}
+
+/** Accounts with this name or tax number, as buyers for an invoice. */
+export async function houseAccountCompanies(ctx: Ctx, search: string): Promise<Buyer[]> {
+  const wanted = search.toLowerCase()
+  return (await allAccounts(ctx))
+    .filter((a) => [a.name, a.nameAr, a.trn].some((v) => v?.toLowerCase().includes(wanted)))
+    .map((a) => ({ name: a.name, nameAr: a.nameAr, trn: a.trn, address: a.address, email: a.email }))
+}
+
+/**
+ * Money an account brings to the till, already counted into the shift by payments, which also announces it for the
+ * books. Here it comes off what they owe: the oldest invoices first.
+ */
+export async function collectFromAccount(
+  ctx: Ctx,
+  collected: { accountId: string; paymentId: string; amountFils: number; date: string },
+): Promise<{ name: string }> {
+  await lockAccount(ctx, collected.accountId)
+  const account = await find(ctx, collected.accountId)
+  if (collected.amountFils > (await owedNow(ctx, account))) {
+    throw conflict('more_than_open', 'More than this account owes')
+  }
+  await ctx.tx
+    .insertInto('ledger.charge')
+    .values({
+      id: sql<string>`platform.stable_id(${ctx.companyId}::text, 'ledger.till_receipt', ${collected.paymentId}::text)`,
+      companyId: ctx.companyId,
+      branchId: ctx.branch,
+      accountId: account.id,
+      sourceType: 'till',
+      sourceId: collected.paymentId,
+      number: '',
+      date: collected.date,
+      dueDate: collected.date,
+      amountFils: -collected.amountFils,
+      createdAt: ctx.now.toISOString(),
+    })
+    .onConflict((c) => c.doNothing())
+    .execute()
+  if (await runsCompanyWork(ctx)) await allocateRefunds(ctx, account.id)
+  await refreshOwed(ctx, account.id)
+  return { name: account.name }
 }

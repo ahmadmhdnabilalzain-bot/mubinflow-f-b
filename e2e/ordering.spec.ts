@@ -1,4 +1,4 @@
-import { identityApi, orderingApi } from '@mubinflow/contracts'
+import { identityApi, ledgerApi, orderingApi } from '@mubinflow/contracts'
 import type { Browser, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { stockVenue } from './support/venue.ts'
@@ -123,6 +123,15 @@ test('a waiter takes an order on a phone, the kitchen makes it, and a manager ap
 
 test('the bill is split, shown and traced in the order history', async ({ page }) => {
   await venue(page)
+  await api(page.request, ledgerApi.saveHouseAccount, {
+    params: { id: crypto.randomUUID() },
+    body: {
+      name: 'Gulf Trading LLC',
+      trn: '100000000000103',
+      address: 'Deira',
+      limitFils: null,
+    },
+  })
   await page.setViewportSize(PHONE)
   await page.goto('/pos')
   await table(page, 'T3').click()
@@ -135,6 +144,14 @@ test('the bill is split, shown and traced in the order history', async ({ page }
   await bill.getByRole('button', { name: 'Evenly' }).click()
   await bill.getByRole('button', { name: 'Split', exact: true }).click()
   await expect(bill.getByRole('heading', { name: 'Bill 3' })).toBeVisible()
+  // A company known already is filled in from a few letters of its name.
+  await bill.getByRole('button', { name: 'Invoice for a company' }).first().click()
+  await bill.getByLabel('Company name').fill('gulf')
+  await bill.getByRole('button', { name: /Gulf Trading LLC/ }).click()
+  await expect(bill.getByLabel('Address')).toHaveValue('Deira')
+  await bill.getByLabel('Emirate').selectOption('DXB')
+  await bill.getByRole('button', { name: 'Save' }).click()
+  await expect(bill.getByText('For Gulf Trading LLC')).toBeVisible()
   await bill.getByRole('button', { name: 'Show the bill' }).first().click()
   await expect(page.getByRole('heading', { name: 'Bill, not a tax invoice' })).toBeVisible()
   await expect(page.getByText('Total AED')).toBeVisible()

@@ -344,5 +344,18 @@
   "pay.account_blocked": "This account may not be charged",
   "errors.account_required": "Choose the account.",
   "errors.account_blocked": "This account may not be charged.",
-  "errors.over_credit_limit": "This is more than the account may owe."
+  "errors.over_credit_limit": "This is more than the account may owe.",
+  "errors.buyer_address_needed": "A company bill over AED 10,000 needs the company address. Add it on the bill first.",
+  "errors.more_than_open": "That is more than the account owes.",
+  "audit.account_collected": "Took money from a customer account",
+  "accounts.title": "Customer accounts",
+  "accounts.open": "Customer accounts",
+  "accounts.empty": "No customer accounts",
+  "accounts.empty_body": "Accounts are added in the office, under Money.",
+  "accounts.owes": "Owes {amount}",
+  "accounts.amount": "Amount received",
+  "accounts.pays_oldest": "It pays the oldest invoices first.",
+  "accounts.take": "{method}: {amount}",
+  "accounts.taken": "Payment recorded",
+  "accounts.nothing_owed": "Owes nothing"
 }

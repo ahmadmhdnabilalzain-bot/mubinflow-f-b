@@ -41,7 +41,7 @@ await runAs(app.services, { companyId, branchId, actor: SYSTEM_ACTOR }, async (c
           qty: 2_000,
           soldBy: 'portion',
           unitPriceFils: fils,
-          options: [],
+          options: [{ optionId: null, name: 'Extra bread', nameAr: 'خبز إضافي', qty: 1, priceFils: 0 }],
           grossFils: fils * 2,
           discountFils: 0,
           amountFils: fils * 2,

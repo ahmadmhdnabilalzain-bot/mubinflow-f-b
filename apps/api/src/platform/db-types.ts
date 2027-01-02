@@ -1472,7 +1472,7 @@ export interface LedgerCharge {
   companyId: string
   branchId: string | null
   accountId: string
-  sourceType: 'sale' | 'refund' | 'opening'
+  sourceType: 'sale' | 'refund' | 'opening' | 'till'
   sourceId: string
   paymentId: string | null
   number: string

@@ -471,6 +471,15 @@ export const Readiness = z.object({
 export type Readiness = z.infer<typeof Readiness>
 
 export const taxApi = {
+  knownBuyers: endpoint({
+    method: 'GET',
+    path: '/tax/buyers',
+    summary: 'Companies invoiced before or with an account, by name or tax number',
+    access: 'ordering.take_orders',
+    scope: 'branch',
+    query: z.object({ search: z.string().trim().min(2).max(100) }),
+    response: z.array(Buyer),
+  }),
   listInvoices: endpoint({
     method: 'GET',
     path: '/tax/invoices',

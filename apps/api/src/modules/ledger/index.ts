@@ -9,7 +9,11 @@ import { ledgerRoutes } from './http/routes.ts'
 
 /** The only file other modules may import from ledger. */
 export { auditJournal } from './application/audit-journal.ts'
-export { chargeHouseAccount } from './application/house-accounts.ts'
+export {
+  chargeHouseAccount,
+  collectFromAccount,
+  houseAccountCompanies,
+} from './application/house-accounts.ts'
 export const ledgerModule: AppModule = {
   name: 'ledger',
   routes: ledgerRoutes,

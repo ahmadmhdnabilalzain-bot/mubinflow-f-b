@@ -82,6 +82,9 @@ export default function TillPage() {
             <LinkButton to="/pos/sales" size="lg" variant="secondary">
               {t('till.past_sales')}
             </LinkButton>
+            <LinkButton to="/pos/accounts" size="lg" variant="secondary">
+              {t('accounts.open')}
+            </LinkButton>
             <LinkButton to="/pos/deposits" size="lg" variant="secondary">
               {t('till.deposits')}
             </LinkButton>

@@ -1123,6 +1123,7 @@ export const ledgerApi = {
         name: z.string(),
         nameAr: z.string().nullable(),
         blocked: z.boolean(),
+        owedFils: z.int(),
         /** Null: no limit. */
         availableFils: z.int().nullable(),
       }),

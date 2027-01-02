@@ -344,5 +344,18 @@
   "pay.account_blocked": "لا يُسمح بالتسجيل على هذا الحساب",
   "errors.account_required": "اختر الحساب.",
   "errors.account_blocked": "لا يُسمح بالتسجيل على هذا الحساب.",
-  "errors.over_credit_limit": "المبلغ يتجاوز الحد المسموح لهذا الحساب."
+  "errors.over_credit_limit": "المبلغ يتجاوز الحد المسموح لهذا الحساب.",
+  "errors.buyer_address_needed": "فاتورة الشركة التي تتجاوز 10,000 درهم تحتاج عنوان الشركة. أضفه على الحساب أولاً.",
+  "errors.more_than_open": "المبلغ أكبر من المستحق على الحساب.",
+  "audit.account_collected": "استلم مبلغاً من حساب عميل",
+  "accounts.title": "حسابات العملاء",
+  "accounts.open": "حسابات العملاء",
+  "accounts.empty": "لا توجد حسابات عملاء",
+  "accounts.empty_body": "تُضاف الحسابات من المكتب ضمن قسم المال.",
+  "accounts.owes": "المستحق {amount}",
+  "accounts.amount": "المبلغ المستلم",
+  "accounts.pays_oldest": "تُسدَّد أقدم الفواتير أولاً.",
+  "accounts.take": "{method}: {amount}",
+  "accounts.taken": "سُجّلت الدفعة",
+  "accounts.nothing_owed": "لا مستحقات"
 }
