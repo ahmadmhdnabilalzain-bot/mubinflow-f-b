@@ -255,7 +255,6 @@
   "method.deposit": "عربون",
   "method.house_account": "حساب آجل",
   "method.room_charge": "على حساب الغرفة",
-  "method.owner": "حساب المالك",
   "method.staff_meal": "وجبة موظف",
   "method.bank_transfer": "تحويل بنكي",
   "method.other": "أخرى",
@@ -366,7 +365,6 @@
   "audit.fired": "أرسل مرحلة مؤجلة للتحضير",
   "audit.recalled": "أرجع طلباً في المطبخ",
   "audit.line_cancelled": "ألغى صنفاً",
-  "audit.code_added": "أدخل رمز خصم",
   "audit.discount_given": "أعطى خصماً",
   "audit.discount_removed": "أزال خصماً",
   "audit.tables_changed": "غيّر الطاولة",
@@ -906,7 +904,6 @@
   "words.consent_yes": "أوافق",
   "errors.serve_outside_area": "{names}: الترخيص لا يشمل الطاولة {tables}",
   "errors.offer_discount": "هذا من عرض. أعطِ خصمك على الصنف ليحل محله",
-  "errors.bill_code_old": "هذا الرمز قديم. يرجى طلب فاتورة جديدة من فريقنا.",
   "errors.code_unknown": "لا يوجد عرض بهذا الرمز",
   "more.code": "رمز القسيمة",
   "more.code_apply": "استخدم الرمز",
@@ -920,5 +917,8 @@
   "qr.why_practice": "لا يمكن دفع فاتورة تدريبية.",
   "qr.print": "امسح الرمز لدفع هذه الفاتورة",
   "qr.print_until": "صالح حتى {time}",
+  "errors.bill_code_old": "هذا الرمز قديم. يرجى طلب فاتورة جديدة من فريقنا.",
+  "method.owner": "حساب المالك",
+  "audit.code_added": "أدخل رمز خصم",
   "takeOver.not_here": "نفّذ ذلك على جهاز بيع أو جهاز لوحي مربوط بهذا الفرع."
 }
