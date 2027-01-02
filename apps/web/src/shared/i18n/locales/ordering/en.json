@@ -500,5 +500,7 @@
   "desk.pause_online": "Pause online orders",
   "desk.resume_online": "Take online orders again",
   "errors.mobile_needed": "Enter a mobile number.",
-  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed."
+  "notice.guest_codes_limit": "Phones asked for {count} message codes within an hour. No more are sent until it has passed.",
+  "errors.nothing_to_write_off": "There is nothing to write off",
+  "errors.discount_in_the_way": "Remove the discount on the whole order first"
 }
