@@ -1,5 +1,14 @@
-import { catalogApi, identityApi, inboxApi, orderingApi, paymentsApi } from '@mubinflow/contracts'
-import type { Page } from '@playwright/test'
+import {
+  catalogApi,
+  floorApi,
+  guestsApi,
+  identityApi,
+  inboxApi,
+  orderingApi,
+  paymentsApi,
+  taxApi,
+} from '@mubinflow/contracts'
+import type { Locator, Page } from '@playwright/test'
 import { api, expect, expectGoodPage, signUp, test, useArabic } from './support/fixtures.ts'
 import { dropBuyerAddress, stockVenue } from './support/venue.ts'
 
@@ -122,6 +131,7 @@ test('a cashier sells a gift card into the shift and the code opens it', async (
   await page.goto('/pos/till')
   await page.getByRole('link', { name: 'Gift cards' }).click()
   await page.getByLabel('Amount').fill('150')
+  await page.getByLabel(/Buyer's mobile, to find a lost code/).fill('0501234567')
   await page.getByRole('button', { name: /^Take AED\s150\.00$/ }).click()
   const dialog = page.getByRole('dialog')
   const code = (await dialog.getByTestId('code').innerText()).trim()
@@ -134,6 +144,13 @@ test('a cashier sells a gift card into the shift and the code opens it', async (
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes')
   await dialog.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByRole('list', { name: 'Sold lately' })).toContainText(/150\.00\sleft/)
+
+  // The buyer lost it: found by their phone and shown again. The owner needs nobody's approval.
+  await page.getByLabel("Buyer's mobile number").fill('050 123 4567')
+  await button(page, 'Find').click()
+  await page.getByRole('list', { name: 'Lost code' }).getByRole('button', { name: 'Show the code' }).click()
+  await expect(dialog.getByTestId('code')).toHaveText(code)
+  await expect(dialog.getByRole('button', { name: 'Copy the code' })).toBeVisible()
 })
 
 test('a pass is sold and used on a bill at the till', async ({ page }) => {
@@ -213,6 +230,50 @@ for (const lang of ['en', 'ar'] as const) {
     await guest.close()
   })
 }
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`money credited in the back office is listed and given back (${lang})`, async ({ page }) => {
+    const { company, menu, tables } = await venue(page)
+    const branchId = company.branchId
+    const order = await tableOrder(page, branchId, tables.T2, [menu.items.margherita])
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    const check = order.checks[0]
+    const paid = await api(page.request, paymentsApi.pay, {
+      params: { id: check?.id ?? '' },
+      body: { paymentId: crypto.randomUUID(), method: 'cash', amountFils: check?.totals.totalFils ?? 0 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.creditInvoice, {
+      params: { id: paid.invoiceId ?? '' },
+      body: { refundId: crypto.randomUUID(), reason: 'Cold food', lines: null },
+      branchId,
+    })
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize(PHONE)
+    const [title, give] = lang === 'en' ? ['To give back', 'Give back'] : ['مبالغ يجب ردها', 'رد المبلغ']
+    await page.goto('/money/payments')
+    const list = page.getByRole('list', { name: title })
+    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expectGoodPage(page)
+    await list.getByRole('button', { name: give }).click()
+    await expect(list).toHaveCount(0)
+  })
+}
+
+test('a drawer somebody else has open is not offered, and the day report names it', async ({ page }) => {
+  const { company } = await venue(page)
+  const branchId = company.branchId
+  await api(page.request, paymentsApi.openShift, {
+    body: { drawer: 'Pool bar', floatFils: 20_000 },
+    branchId,
+  })
+  await page.goto('/money/shifts')
+  await page.getByRole('button', { name: 'Day report' }).click()
+  await expect(page.getByText(/Pool bar is still open since/)).toBeVisible()
+})
 
 for (const lang of ['en', 'ar'] as const) {
   test(`till screens are accessible and fit a phone (${lang})`, async ({ page }) => {
@@ -781,5 +842,173 @@ for (const lang of ['en', 'ar'] as const) {
     await expect(page).toHaveURL(/\/print\/chargeback\//)
     await expect(page.getByText('SLIP-7781')).toBeVisible()
     await expectGoodPage(page)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`cash taken to the bank waits for its slip until it is confirmed (${lang})`, async ({ page }) => {
+    const { branchId } = (await venue(page)).company
+    await api(page.request, paymentsApi.openShift, {
+      body: { drawer: 'Till 1', floatFils: 20_000 },
+      branchId,
+    })
+    await api(page.request, paymentsApi.drawer, {
+      body: { kind: 'bank_deposit', amountFils: 5_000, reason: 'Night safe' },
+      branchId,
+    })
+    const ar = lang === 'ar'
+    if (ar) await useArabic(page)
+    await page.goto('/money/shifts')
+    await expect(page.getByText(ar ? 'بانتظار القسيمة' : 'Waiting for the slip')).toBeVisible()
+    await button(page, ar ? 'تأكيد بالقسيمة' : 'Confirm with the slip').click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(ar ? 'رقم قسيمة البنك' : 'Number on the bank slip').fill('SL-204')
+    await dialog.getByRole('button', { name: ar ? 'تأكيد بالقسيمة' : 'Confirm with the slip' }).click()
+    await expect(page.getByText(ar ? 'وصل إلى البنك' : 'At the bank')).toBeVisible()
+    await expectGoodPage(page)
+  })
+
+  test(`every bill adds up where service charge and fee come on top (${lang})`, async ({ page, browser }) => {
+    const { company, menu, tables } = await venue(page)
+    const { branchId } = company
+    const { today } = await api(page.request, taxApi.feeSettings, { branchId })
+    await api(page.request, taxApi.saveFeeSettings, {
+      body: {
+        validFrom: today,
+        serviceChargeBp: 1_000,
+        serviceChargeChannels: ['waiter', 'table_qr'],
+        municipalityFeeBp: 700,
+        feeOnServiceCharge: true,
+        vatOnFee: true,
+        priceBasis: 'vat_inclusive',
+        acceptServiceChargeWarning: true,
+      },
+      branchId,
+    })
+    const cards = await api(page.request, floorApi.qrCards, { branchId })
+    const order = await tableOrder(page, branchId, tables.T1, [menu.items.margherita, menu.items.latte])
+    const check = order.checks[0]
+    const words =
+      lang === 'en'
+        ? { bill: 'Bill', service: 'Service charge', fee: 'Municipality fee', vat: 'VAT added' }
+        : {
+            bill: 'الحساب',
+            service: 'رسوم الخدمة',
+            fee: 'رسوم البلدية',
+            vat: 'ضريبة القيمة المضافة المُضافة',
+          }
+    if (lang === 'ar') await useArabic(page)
+
+    /** The prices and the rows added under them, read off the screen, come to the total beside them. */
+    const addsUp = async (scope: Locator) => {
+      await expect(scope.getByText(words.vat, { exact: true })).toBeVisible()
+      await expect(scope.getByText(words.service, { exact: true })).toBeVisible()
+      await expect(scope.getByText(words.fee, { exact: true })).toBeVisible()
+      const text = (await scope.innerText()).replace(/,/g, '')
+      for (const fils of [
+        ...(check?.lines.map((l) => l.amountFils) ?? []),
+        check?.totals.serviceChargeFils,
+        check?.totals.municipalityFeeFils,
+        check?.totals.totalFils,
+      ]) {
+        expect(text).toContain(((fils ?? 0) / 100).toFixed(2))
+      }
+    }
+    const lines = check?.lines.reduce((sum, l) => sum + l.amountFils, 0) ?? 0
+    const onTop = (check?.totals.totalFils ?? 0) - lines
+    const vatAdded = onTop - (check?.totals.serviceChargeFils ?? 0) - (check?.totals.municipalityFeeFils ?? 0)
+    expect(vatAdded).toBeGreaterThan(0)
+    const vatText = (vatAdded / 100).toFixed(2)
+
+    await page.goto(`/pos/order/${order.id}`)
+    await button(page, words.bill).click()
+    const dialog = page.getByRole('dialog')
+    await addsUp(dialog)
+    await expect(dialog).toContainText(vatText)
+    await expectGoodPage(page)
+
+    await page.goto(`/pos/pay/${check?.id}`)
+    await addsUp(page.locator('main, body').first())
+    await expectGoodPage(page)
+
+    await api(page.request, orderingApi.printBill, { params: { id: check?.id ?? '' }, branchId })
+    await page.goto(`/print/bill/${check?.id}`)
+    await addsUp(page.locator('article'))
+    await expectGoodPage(page)
+
+    const guest = await (await browser.newContext({ locale: lang === 'ar' ? 'ar-AE' : 'en-AE' })).newPage()
+    await guest.setViewportSize({ width: 390, height: 844 })
+    await guest.goto(new URL(cards.find((c) => c.tableId === tables.T1)?.url ?? '').pathname)
+    await guest.getByRole('button', { name: lang === 'en' ? 'Your table' : 'طاولتك' }).click()
+    await addsUp(guest.locator('body'))
+    await expectGoodPage(guest)
+  })
+}
+
+for (const lang of ['en', 'ar'] as const) {
+  test(`a coffee that has been earned is seen at the counter and at the top of payment (${lang})`, async ({
+    page,
+  }) => {
+    const { menu } = await venue(page)
+    const rewardId = crypto.randomUUID()
+    await api(page.request, guestsApi.saveReward, {
+      params: { id: rewardId },
+      body: {
+        name: 'Coffee card',
+        nameAr: 'بطاقة القهوة',
+        paysWith: 'stamps',
+        cost: 9,
+        gives: 'item',
+        menuItemIds: [menu.items.latte],
+      },
+    })
+    await api(page.request, guestsApi.saveLoyaltySettings, {
+      body: { pointsPerAed: 0, pointValueFils: 0, expiryMonths: 0, birthdayPoints: 0, tiers: [] },
+    })
+    const guest = await api(page.request, guestsApi.create, {
+      body: { name: 'Maha', phones: ['0507654321'] },
+    })
+    await api(page.request, guestsApi.adjustLoyalty, {
+      params: { id: guest.id },
+      body: { rewardId, amount: 9, reason: 'Brought over from the paper card' },
+    })
+    const words =
+      lang === 'en'
+        ? {
+            latte: /^Latte/,
+            find: 'Find guest',
+            search: 'Phone, name or regular number',
+            ready: 'Coffee card: free now',
+            pay: 'Take payment',
+            reward: 'Coffee card',
+            points: /Points/,
+          }
+        : {
+            latte: /^لاتيه/,
+            find: 'البحث عن ضيف',
+            search: 'الهاتف أو الاسم أو رقم العميل الدائم',
+            ready: 'بطاقة القهوة: مجانًا الآن',
+            pay: 'استلام الدفع',
+            reward: 'بطاقة القهوة',
+            points: /النقاط|نقاط/,
+          }
+    if (lang === 'ar') await useArabic(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/pos/counter')
+    await page.getByRole('button', { name: words.latte }).first().click()
+    await button(page, words.find).click()
+    await page.getByRole('dialog').getByLabel(words.search).fill('0507654321')
+    await page.getByRole('dialog').getByRole('button', { name: /Maha/ }).click()
+    await expect(page.getByText(words.ready)).toBeInViewport()
+    await expectGoodPage(page)
+
+    await button(page, words.pay).click()
+    const reward = button(page, words.reward)
+    // On the screen without scrolling, and not a word about points, which this house does not give.
+    await expect(reward).toBeInViewport()
+    await expect(page.getByText(words.points)).toHaveCount(0)
+    await expectGoodPage(page)
+    await reward.click()
+    await expect(page.getByTestId('open')).toContainText('0.00')
   })
 }

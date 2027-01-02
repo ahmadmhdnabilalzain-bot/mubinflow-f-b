@@ -217,7 +217,8 @@ interface Sent {
   status?: 'new' | 'accepted'
 }
 
-async function record(ctx: Ctx, holder: Holder, sent: Sent): Promise<void> {
+/** Whether one more may be sent, about this order. Holds the supplier's lock until the transaction ends. */
+async function mayRecord(ctx: Ctx, holder: Holder, orderId: string | null | undefined): Promise<void> {
   await ctx.lock(`purchasing.portal:${holder.supplierId}`)
   const waiting = await ctx.tx
     .selectFrom('purchasing.supplierSubmission')
@@ -228,10 +229,14 @@ async function record(ctx: Ctx, holder: Holder, sent: Sent): Promise<void> {
   if (Number(waiting.n) >= MOST_WAITING) {
     throw conflict('portal_full', 'Too much is waiting to be looked at. Please call us')
   }
-  if (sent.orderId) {
-    const own = await ordersOf(ctx, holder.supplierId).where('id', '=', sent.orderId).executeTakeFirst()
+  if (orderId) {
+    const own = await ordersOf(ctx, holder.supplierId).where('id', '=', orderId).executeTakeFirst()
     if (!own) throw notFound('Order')
   }
+}
+
+async function record(ctx: Ctx, holder: Holder, sent: Sent): Promise<void> {
+  await mayRecord(ctx, holder, sent.orderId)
   const id = ctx.newId()
   await ctx.tx
     .insertInto('purchasing.supplierSubmission')
@@ -297,12 +302,17 @@ export const portalPrices = (ctx: PublicCtx, token: string, input: z.output<type
   byLink(ctx.services, token, async (c, holder) => {
     const known = await c.tx
       .selectFrom('purchasing.price')
-      .select(['ingredientId', 'packName'])
+      .select(['ingredientId', 'packName', 'packQty'])
       .where('supplierId', '=', holder.supplierId)
+      .orderBy('createdAt')
+      .orderBy('id')
       .execute()
-    const theirs = new Set(known.map((p) => `${p.ingredientId}:${p.packName}`))
+    // The pack as it is now: the manager is shown a price, so the amount it buys is not theirs to change.
+    const theirs = new Map(known.map((p) => [`${p.ingredientId}:${p.packName}`, Number(p.packQty)]))
     // Only things on their own list: they learn nothing about what else we buy.
-    if (input.lines.some((l) => !theirs.has(`${l.ingredientId}:${l.packName}`))) throw notFound('Price')
+    if (input.lines.some((l) => theirs.get(`${l.ingredientId}:${l.packName}`) !== l.packQty)) {
+      throw notFound('Price')
+    }
     await record(c, holder, { kind: 'prices', lines: input.lines, note: input.note })
     return view(c, holder)
   })
@@ -323,6 +333,8 @@ export const portalFile = (
     if (!/^(image\/|application\/pdf$)/.test(sent.file.mime)) {
       throw invalid('portal_file_type', 'Send a photo or a PDF')
     }
+    // Before anything is written to disk, which no rollback takes back.
+    await mayRecord(c, holder, sent.orderId)
     const { id } = await saveFile(c, { ...sent.file, origin: 'document', isPublic: false })
     // Somebody's papers: only those who see buying may open them.
     await protectFile(c, id, 'purchasing.view')
@@ -404,6 +416,16 @@ export async function answerSubmission(
     .executeTakeFirst()
   if (!row) throw notFound('Submission')
   if (row.status !== 'new') throw conflict('submission_answered', 'This was already answered')
+  // Yes or no, what concerns an order is answered by somebody who buys for its branch.
+  const about = row.orderId
+    ? await ctx.tx
+        .selectFrom('purchasing.order')
+        .select('branchId')
+        .where('id', '=', row.orderId)
+        .executeTakeFirst()
+    : undefined
+  const there = about ? ctx.inBranch(about.branchId) : ctx
+  there.require('purchasing.order')
   let draftId: string | null = null
   if (answer.accept) {
     if (row.kind === 'prices') {
@@ -412,7 +434,7 @@ export async function answerSubmission(
         await insertPrice(ctx, row.supplierId, p)
       }
     } else if (row.kind === 'change') {
-      await applyChange(ctx, row.orderId ?? '', row.expectedOn, row.lines as unknown as Change[])
+      await applyChange(there, row.orderId ?? '', row.expectedOn, row.lines as unknown as Change[])
     } else if (row.kind === 'bill' && row.fileId) {
       ctx.require('purchasing.bills')
       const order = row.orderId

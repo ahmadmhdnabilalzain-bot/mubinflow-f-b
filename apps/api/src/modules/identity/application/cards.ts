@@ -1,4 +1,5 @@
 import type { BodyOf, identityApi, ResponseInput, SignInCard } from '@mubinflow/contracts'
+import { sql } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import { AppError, conflict, notFound } from '../../../platform/errors.ts'
 import type { PublicCtx } from '../../../platform/http.ts'
@@ -67,6 +68,14 @@ export async function removeCard(ctx: Ctx, id: string) {
     .returning(['userId', 'label'])
     .executeTakeFirst()
   if (!row) throw notFound('Card')
+  // A lost card: whoever is signed in with it is signed out as well.
+  await ctx.tx
+    .updateTable('platform.session')
+    .set({ revokedAt: ctx.now.toISOString() })
+    .where('subjectId', '=', row.userId)
+    .where(sql<boolean>`data ->> 'card' = 'true'`)
+    .where('revokedAt', 'is', null)
+    .execute()
   await ctx.audit('identity.card_removed', {
     entity: 'user',
     entityId: row.userId,

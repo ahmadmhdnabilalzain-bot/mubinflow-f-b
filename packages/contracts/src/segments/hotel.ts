@@ -31,6 +31,14 @@ export const HotelPackage = z.object({
   /** What one person may take at this outlet in one business day. */
   perPersonFils: z.int(),
   active: z.boolean(),
+  /** Dishes the guest pays for even with the package. */
+  excludedItemIds: z.array(Id),
+  limitPerBillFils: z.int().nullable(),
+  /** "06:00". Both empty: any time. */
+  fromTime: z.string().nullable(),
+  toTime: z.string().nullable(),
+  /** What one child may take. Null: a child counts like an adult. */
+  childFils: z.int().nullable(),
 })
 export type HotelPackage = z.infer<typeof HotelPackage>
 
@@ -40,6 +48,19 @@ export const HotelPackageInput = z.object({
   nameAr: OptionalText,
   perPersonFils: z.int().min(1).max(10_000_000),
   active: z.boolean().default(true),
+  excludedItemIds: z.array(Id).max(1_000).default([]),
+  limitPerBillFils: z.int().min(1).max(10_000_000).nullish(),
+  fromTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullish()
+    .or(z.literal('')),
+  toTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullish()
+    .or(z.literal('')),
+  childFils: z.int().min(0).max(10_000_000).nullish(),
 })
 
 export const HotelStay = z.object({
@@ -58,6 +79,7 @@ export const RoomLookup = z.object({
   /** What the package of this stay still covers today. Null without a package. */
   packageLeftFils: z.int().nullable(),
   packageName: z.string().nullable(),
+  childRate: z.boolean(),
 })
 export type RoomLookup = z.infer<typeof RoomLookup>
 
@@ -72,7 +94,12 @@ export const RoomChargeInput = z.object({
   tipFils: z.int().min(0).max(10_000_000).default(0),
 })
 
-export const PackageChargeInput = z.object({ paymentId: Id, room: Room })
+export const PackageChargeInput = z.object({
+  paymentId: Id,
+  room: Room,
+  /** How many of the people in the room are children, where the package has a child rate. */
+  children: z.int().min(0).max(20).default(0),
+})
 
 export const RoomPosting = z.object({
   id: Id,
@@ -125,6 +152,9 @@ export const SpotBooking = z.object({
   name: z.string(),
   phone: z.string().nullable(),
   persons: z.int(),
+  /** The pass bought, where there is no sunbed: an adult's or a child's. */
+  passName: z.string().nullable(),
+  passNameAr: z.string().nullable(),
   status: z.enum(['booked', 'arrived', 'cancelled']),
   paid: z.boolean(),
   checkId: Id.nullable(),
@@ -193,6 +223,8 @@ export const OnlineSpotStatus = z.object({
   name: z.string(),
   /** The sunbed, or null for a day pass. */
   spot: z.string().nullable(),
+  passName: z.string().nullable(),
+  passNameAr: z.string().nullable(),
   persons: z.int(),
   status: z.enum(['waiting', 'paid', 'cancelled']),
 })
@@ -321,6 +353,7 @@ export const hotelApi = {
     summary: 'Take what a package covers off a bill',
     access: 'segments.hotel',
     scope: 'branch',
+    approval: true,
     params: IdParams,
     body: PackageChargeInput,
     response: z.object({ usedFils: z.int(), openFils: z.int(), invoiceId: Id.nullable() }),

@@ -50,6 +50,7 @@ export function PersonDialog({
     language: person?.language ?? me.company.language,
     status: person?.status ?? 'active',
     roles: person?.roles ?? [{ branchId: startsIn, builtinRole: 'waiter', roleId: null }],
+    reportDays: person?.reportDays ?? null,
   })
   const held = useFieldArray({ control: form.control, name: 'roles' })
   const { errors } = form.formState
@@ -87,6 +88,14 @@ export function PersonDialog({
         )}
         <TextField label={t('people.name')} error={errors.name?.message} {...form.register('name')} />
         <TextField label={t('people.nameAr')} dir="rtl" lang="ar" {...form.register('nameAr')} />
+        <TextField
+          label={t('people.report_days')}
+          hint={t('people.report_days_hint')}
+          inputMode="numeric"
+          dir="ltr"
+          error={errors.reportDays?.message}
+          {...form.register('reportDays', { setValueAs: (v) => (v === '' || v === null ? null : Number(v)) })}
+        />
         {held.fields.map((row, i) => (
           <div key={row.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
             <Controller
