@@ -281,6 +281,9 @@ export interface CatalogPromotion {
   updatedAt: Generated<string>
   rowVersion: Generated<number>
   rowNode: string | null
+  since: string | null
+  endedAt: string | null
+  replacedBy: string | null
 }
 
 export interface CatalogPromotionUse {
