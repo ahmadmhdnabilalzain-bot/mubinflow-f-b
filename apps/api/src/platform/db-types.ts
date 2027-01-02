@@ -2716,6 +2716,20 @@ export interface InsightsDrawerCount {
   rowNode: string | null
 }
 
+export interface InsightsDrawerOpen {
+  id: string
+  companyId: string
+  branchId: string
+  businessDay: string
+  at: string
+  reason: string
+  byName: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
 export interface InsightsIngredientPrice {
   id: string
   companyId: string
@@ -2823,6 +2837,21 @@ export interface InsightsScreenSeen {
   branchId: string
   deviceId: string
   seenAt: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface InsightsSide {
+  id: string
+  companyId: string
+  branchId: string
+  about: string
+  ref: string
+  said: string
+  writtenBy: string
+  at: string
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -4030,6 +4059,35 @@ export interface OperatorResellerPrice {
   code: string
   monthlyFils: number
   yearlyFils: number
+}
+
+export interface OperatorRuleChange {
+  id: string
+  titleEn: string
+  titleAr: string
+  bodyEn: string
+  bodyAr: string
+  sourceUrl: string
+  sourceDate: string
+  startsOn: string
+  emirates: Generated<string[]>
+  venueTypes: Generated<string[]>
+  areas: Generated<string[]>
+  publishedAt: string
+  withdrawnAt: string | null
+}
+
+export interface OperatorRuleRead {
+  id: string
+  companyId: string
+  branchId: string
+  ruleId: string
+  byName: string
+  at: string
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
 }
 
 export interface OperatorSigningKey {
@@ -5940,6 +5998,25 @@ export interface PlatformSetting {
   branchId: string | null
   key: string
   value: Json
+  createdAt: Generated<string>
+  updatedAt: Generated<string>
+  rowVersion: Generated<number>
+  rowNode: string | null
+}
+
+export interface PlatformSettingChange {
+  id: string
+  companyId: string
+  branchId: string | null
+  key: string
+  before: NullableJson
+  after: Json
+  permission: string
+  byUserId: string | null
+  byName: string
+  at: string
+  takenBackBy: string | null
+  takenBackAt: string | null
   createdAt: Generated<string>
   updatedAt: Generated<string>
   rowVersion: Generated<number>
@@ -8201,12 +8278,14 @@ export interface DB {
   'insights.daySummary': InsightsDaySummary
   'insights.discount': InsightsDiscount
   'insights.drawerCount': InsightsDrawerCount
+  'insights.drawerOpen': InsightsDrawerOpen
   'insights.ingredientPrice': InsightsIngredientPrice
   'insights.outage': InsightsOutage
   'insights.reportSchedule': InsightsReportSchedule
   'insights.sale': InsightsSale
   'insights.saleLine': InsightsSaleLine
   'insights.screenSeen': InsightsScreenSeen
+  'insights.side': InsightsSide
   'insights.tender': InsightsTender
   'insights.void': InsightsVoid
   'integrations.apiKey': IntegrationsApiKey
@@ -8281,6 +8360,8 @@ export interface DB {
   'operator.reseller': OperatorReseller
   'operator.resellerCharge': OperatorResellerCharge
   'operator.resellerPrice': OperatorResellerPrice
+  'operator.ruleChange': OperatorRuleChange
+  'operator.ruleRead': OperatorRuleRead
   'operator.signingKey': OperatorSigningKey
   'operator.staff': OperatorStaff
   'operator.subscription': OperatorSubscription
@@ -8395,6 +8476,7 @@ export interface DB {
   'platform.serverKey': PlatformServerKey
   'platform.session': PlatformSession
   'platform.setting': PlatformSetting
+  'platform.settingChange': PlatformSettingChange
   'platform.syncConflict': PlatformSyncConflict
   'platform.syncPeer': PlatformSyncPeer
   'platform.syncReference': PlatformSyncReference

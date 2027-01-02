@@ -160,6 +160,7 @@ export const EVERY_PLAN_PAGES: readonly string[] = [
   'leftovers/:branchId',
   'me/:slug',
   'settings/public-page',
+  'settings/rules',
   // Learning the system is not something a plan withholds.
   'guide',
   '',
@@ -307,6 +308,7 @@ const PAGE_PATHS: [string, PlanFeature][] = [
   ['reports/reservations', 'reservations'],
   ['reports', 'reports'],
   ['contests', 'reports'],
+  ['worth-a-look', 'reports'],
   ['settings/alerts', 'reports'],
   ['guests', 'guests'],
   ['find-guest', 'guests'],
