@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { EventDefs } from '../shared/event.ts'
-import { Id } from '../shared/fields.ts'
+import { Id, IsoDate } from '../shared/fields.ts'
 
 const Blocked = z.object({
   ingredientId: Id,
@@ -23,5 +23,15 @@ export const complianceEvents = {
     qty: z.int().positive(),
     note: z.string().nullable(),
     byName: z.string(),
+  }),
+  /** A fine was paid out of the company's money. The books record it once, as a cost of its own. */
+  'compliance.fine_paid': z.object({
+    fineId: Id,
+    branchId: Id,
+    paidOn: IsoDate,
+    amountFils: z.int().positive(),
+    paidFrom: z.enum(['bank', 'cash_safe', 'petty_cash', 'owner_capital']),
+    authority: z.string(),
+    reference: z.string().nullable(),
   }),
 } satisfies EventDefs

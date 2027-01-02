@@ -14,10 +14,11 @@ import type { Updateable } from 'kysely'
 import type { Ctx } from '../../../platform/context.ts'
 import type { ReservationsReservation } from '../../../platform/db-types.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { runsThisBranch } from '../../../platform/responsibility.ts'
 import { blockedGuests, guestByPhone } from '../../guests/index.ts'
 import { nightOn } from '../../nightlife/index.ts'
 import { moveAheadOrder, practiceShift, tellAheadAllergies } from '../../ordering/index.ts'
-import { takesOnline } from '../../payments/index.ts'
+import { takesOnline, undoBookingFee } from '../../payments/index.ts'
 import {
   amountsDue,
   chooseTables,
@@ -37,7 +38,7 @@ import { amountsOf } from '../domain/spend.ts'
 import { nextStatus } from '../domain/status.ts'
 import { type GuestDetails, linkGuest } from '../infrastructure/guests.ts'
 import { lateHours, type Row, spendOf, termsOf, toEvent, toReservation } from '../infrastructure/mapping.ts'
-import { endAhead } from './ahead.ts'
+import { endAhead, returnGivenUpFood } from './ahead.ts'
 import { NOT_PAID } from './expiry.ts'
 import { type Holding, holdings, minutesFor, tables, today } from './floor.ts'
 import { loadRules } from './rules.ts'
@@ -194,6 +195,9 @@ export interface BookOptions {
   email?: string | undefined
   /** Booked on the page: whether the number was shown to be the guest's, and the address it came from. */
   phone?: PhoneProof | undefined
+  /** Taken while the venue's server was silent: see requests.ts. */
+  confirmBy?: string | undefined
+  blind?: boolean | undefined
   /** Booked on the page: what has to be paid must be paid before this many minutes are over. */
   payWithinMinutes?: number | undefined
 }
@@ -252,7 +256,12 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
   const due = dueColumns(rules.deposits, priced, input.partySize)
   // A party that has to pay something on the page keeps the table only while it pays.
   const payBy =
-    options.payWithinMinutes && priced.spend && due.depositFils > 0 && (await takesOnline(ctx))
+    // Nothing is paid for a request until somebody has said yes.
+    !options.confirmBy &&
+    options.payWithinMinutes &&
+    priced.spend &&
+    due.depositFils > 0 &&
+    (await takesOnline(ctx))
       ? new Date(ctx.now.getTime() + options.payWithinMinutes * MINUTE).toISOString()
       : null
   const guestId = input.phone
@@ -301,12 +310,16 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
       ageConfirmed: options.ageConfirmed ?? null,
       email: options.email ?? null,
       payBy,
+      confirmBy: options.confirmBy ?? null,
+      blind: options.blind ?? false,
       ...due,
     })
     .returningAll()
     .executeTakeFirstOrThrow()
   await keepMinimum(ctx, row)
-  await ctx.emit('reservations.booked', toEvent(row))
+  // A request is announced when somebody says yes to it; until then the staff are asked.
+  if (options.confirmBy) await askStaff(ctx, row)
+  else await ctx.emit('reservations.booked', toEvent(row))
   if (force) {
     await ctx.audit('reservations.overbooked', {
       entity: 'reservation',
@@ -316,6 +329,17 @@ export async function book(ctx: Ctx, input: BookInput, options: BookOptions = {}
   }
   await changed(ctx, row.id)
   return toReservation(row, { blocked: await flagBlocked(ctx, row) })
+}
+
+async function askStaff(ctx: Ctx, row: Row): Promise<void> {
+  await ctx.notify({
+    kind: 'reservations.request',
+    severity: 'warning',
+    permission: 'reservations.manage',
+    params: { name: row.name, at: row.startsAt },
+    link: `/host?date=${row.businessDay}`,
+    dedupeKey: `reservations.request:${row.id}`,
+  })
 }
 
 /** Tells the staff when somebody on the do-not-serve list is coming, however the booking was made. */
@@ -578,8 +602,16 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
     if ((same as Record<string, string>)[input.action] === row.status) return toReservation(row)
     throw conflict('wrong_step', 'This cannot be done with this reservation now')
   }
+  if (status === 'no_show' && row.status === 'booked') {
+    // Nobody has failed to come before the time they were to come, and the few minutes the venue allows.
+    const from = Date.parse(row.startsAt) + (await loadRules(ctx)).graceMinutes * MINUTE
+    if (ctx.now.getTime() < from) {
+      throw invalid('no_show_early', 'It is too early to record that they did not come')
+    }
+  }
   const now = ctx.now.toISOString()
-  const values: Changes = { status }
+  // Whoever seats, receives or calls off a request has answered it.
+  const values: Changes = { status, confirmBy: null }
   const booked = row.source !== 'walk_in'
   if (input.waiveFee && (input.action === 'cancel' || input.action === 'no_show')) values.noShowFeeFils = 0
   if (input.action === 'arrive') values.arrivedAt = now
@@ -628,7 +660,9 @@ export async function setStatus(ctx: Ctx, id: string, input: StatusInput): Promi
   if ((input.action === 'seat' || input.action === 'arrive') && !row.guestId && row.phone) {
     values.guestId = await newProfileFor(ctx, row)
   }
-  const after = await update(ctx, id, values)
+  let after = await update(ctx, id, values)
+  if (input.action === 'restore' && (await runsThisBranch(ctx))) await undoBookingFee(ctx, id)
+  if (input.action === 'restore' && (await returnGivenUpFood(ctx, row))) after = await getRow(ctx, id)
   if (['cancel', 'no_show', 'restore', 'seat'].includes(input.action)) await keepMinimum(ctx, after)
   if (input.action === 'cancel' || input.action === 'no_show') {
     // A booking let go because it was not paid for is not one the venue called off.

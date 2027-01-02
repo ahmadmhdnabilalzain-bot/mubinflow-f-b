@@ -137,6 +137,7 @@ function Editor({
     tags: item?.tags ?? [],
     containsAlcohol: item?.containsAlcohol ?? false,
     containsPork: item?.containsPork ?? false,
+    forChildren: item?.forChildren ?? false,
     minAge: item?.minAge ?? null,
     calories: item?.calories ?? null,
     calorieMethod: item?.calorieMethod ?? null,
@@ -433,6 +434,17 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
             name="containsPork"
             render={({ field }) => (
               <Toggle label={t('field.pork')} checked={field.value} onChange={field.onChange} />
+            )}
+          />
+          <Controller
+            control={form.control}
+            name="forChildren"
+            render={({ field }) => (
+              <Toggle
+                label={t('field.for_children')}
+                checked={field.value ?? false}
+                onChange={field.onChange}
+              />
             )}
           />
           <Controller

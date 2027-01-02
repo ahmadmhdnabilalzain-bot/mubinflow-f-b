@@ -75,3 +75,9 @@ A fridge or freezer reading outside its limit (`compliance.unit_too_warm`) tells
 
 `/pos/recipes`, for the kitchen (`stock.recipe_book`): each dish with a recipe, its amounts for one portion as stock counts them, the method's lines as steps, and photos. No cost is sent. `stock.approve_recipes` approves a dish, which locks its item recipe and photos (`recipe_locked`) until unlocked. Photos are private files. Recipes of options and of prepared items are not covered.
 
+## The right plate (E61)
+
+The recipe card of the kitchen screen (a branch switches cards on under Order rules) starts with the recipe book's photos of the finished dish, and gives the steps in the language the cook's screen is set to where somebody wrote them on the book page (`stock.recipe_steps`, nine languages, `stock.recipes` to write). Steps remember the method they were written from: after the recipe changes they are not shown, the book says to write them again, and the card gives the new recipe's own steps. An approved recipe locks them with the rest.
+
+Open: the steps are typed, there is no machine translation; set-menu dishes have their own card and steps; recipes of options and prepared items have neither.
+

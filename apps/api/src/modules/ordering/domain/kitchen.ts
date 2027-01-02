@@ -13,6 +13,9 @@ export function stationFor(area: PrepArea, stations: readonly StationAreas[]): s
   return (stations.find((s) => s.areas.includes(area)) ?? stations[0])?.id ?? null
 }
 
+/** Made at a counter that pours: a drink is never kept back for the food. */
+export const isDrink = (area: string) => area === 'bar' || area === 'coffee' || area === 'none'
+
 const NEXT: Record<KitchenState, KitchenState | null> = {
   held: null,
   new: 'preparing',

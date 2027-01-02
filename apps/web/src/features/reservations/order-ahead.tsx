@@ -5,7 +5,16 @@ import { keptPicks } from '@/features/reservations/extras'
 import { ApiError, useAction, useApi } from '@/shared/api'
 import { useI18n, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
-import { Button, Card, CheckboxField, IconButton, SelectField, useErrorText, useToast } from '@/shared/ui'
+import {
+  Button,
+  Card,
+  CheckboxField,
+  IconButton,
+  SelectField,
+  TextField,
+  useErrorText,
+  useToast,
+} from '@/shared/ui'
 
 type Item = GuestMenu['items'][number]
 interface Line {
@@ -14,9 +23,12 @@ interface Line {
   picks: Record<string, string[]>
   /** Picked dish by step of a set menu. */
   steps?: Record<string, string>
+  /** Something to leave off or add, in the guest's words. */
+  note?: string
 }
 
 const STEP = 15 * 60_000
+const MAGHRIB = 'maghrib'
 /** The moments that can be asked for, each quarter of an hour. */
 const moments = (from: string, to: string) => {
   const list = [from]
@@ -121,7 +133,8 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
     Object.fromEntries(Object.entries(keptPicks(token)).map(([id, qty]) => [id, { qty, picks: {} }])),
   )
   const times = moments(view.earliest, view.latest)
-  const [readyAt, setReadyAt] = useState(view.earliest)
+  // In Ramadan, as the fast is broken is what most want.
+  const [readyAt, setReadyAt] = useState(view.maghrib ? MAGHRIB : view.earliest)
   const [agreed, setAgreed] = useState(false)
   const [allergyOk, setAllergyOk] = useState(false)
   const send = useAction(reservationsApi.myOrderSend)
@@ -165,7 +178,8 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
       {
         params: { token },
         body: {
-          readyAt,
+          readyAt: readyAt === MAGHRIB ? (view.maghrib ?? view.earliest) : readyAt,
+          ...(readyAt === MAGHRIB ? { atMaghrib: true } : {}),
           acceptRule: true,
           language: lang,
           ...(age && oldEnough ? { confirmedAge: age } : {}),
@@ -184,6 +198,7 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
                   })),
                 }
               : {}),
+            ...(line.note?.trim() ? { note: line.note.trim() } : {}),
             confirmAllergy: allergyOk,
           })),
         },
@@ -216,17 +231,29 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
                   </div>
                   {item.soldOut ? (
                     <span className="text-sm text-ink-soft">{t('ahead.sold_out')}</span>
+                  ) : item.priced === false || item.soldBy === 'weight' ? (
+                    <span className="text-sm text-ink-soft">{t('ahead.at_the_table')}</span>
+                  ) : line.qty === 0 ? (
+                    <IconButton
+                      size="lg"
+                      className="bg-brand text-on-brand hover:bg-brand hover:text-on-brand"
+                      label={t('ahead.add', { name: name(item) })}
+                      onClick={() => put(id, { qty: 1 })}
+                    >
+                      <Plus className="size-5" aria-hidden />
+                    </IconButton>
                   ) : (
                     <>
                       <IconButton
+                        size="lg"
                         label={t('ahead.less', { name: name(item) })}
-                        disabled={line.qty === 0}
                         onClick={() => put(id, { qty: line.qty - 1 })}
                       >
                         <Minus className="size-4" aria-hidden />
                       </IconButton>
                       <output className="w-6 text-center font-semibold num">{line.qty}</output>
                       <IconButton
+                        size="lg"
                         label={t('ahead.more', { name: name(item) })}
                         disabled={line.qty >= 20}
                         onClick={() => put(id, { qty: line.qty + 1 })}
@@ -236,6 +263,14 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
                     </>
                   )}
                 </div>
+                {line.qty > 0 && (
+                  <TextField
+                    label={t('ahead.note', { name: name(item) })}
+                    maxLength={120}
+                    value={line.note ?? ''}
+                    onChange={(e) => put(id, { note: e.target.value })}
+                  />
+                )}
                 {line.qty > 0 &&
                   item.comboSteps.map((step) => (
                     <SelectField
@@ -298,7 +333,12 @@ function Menu({ token, view }: { token: string; view: OrderAhead }) {
         label={t('ahead.ready_at')}
         value={readyAt}
         onChange={(e) => setReadyAt(e.target.value)}
-        options={times.map((at) => ({ value: at, label: format.time(at) }))}
+        options={[
+          ...(view.maghrib
+            ? [{ value: MAGHRIB, label: t('ahead.at_maghrib', { time: format.time(view.maghrib) }) }]
+            : []),
+          ...times.map((at) => ({ value: at, label: format.time(at) })),
+        ]}
       />
       <Rule freeHours={view.freeHours} />
       <CheckboxField label={t('ahead.agree')} checked={agreed} onChange={setAgreed} />

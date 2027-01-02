@@ -3,8 +3,10 @@ import { ArrowLeft, Plus } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { Link } from 'react-router'
 import { useSession } from '@/entities/session'
+import { Family } from '@/features/guests/family'
 import { GuestForm } from '@/features/guests/guest-form'
 import { Names, Needs } from '@/features/guests/parts'
+import { Owed } from '@/features/guests/promises'
 import { useApi } from '@/shared/api'
 import { useT } from '@/shared/i18n'
 import { Badge, Button, EmptyState } from '@/shared/ui'
@@ -84,6 +86,8 @@ function Match({ guest }: { guest: GuestCard }) {
         {t('find.visits', { count: guest.visits })}
       </p>
       <Needs allergies={guest.allergies} avoids={guest.avoids} />
+      <Family kids={guest.children} />
+      <Owed promises={guest.promises} />
       {guest.usual.length > 0 && (
         <p>
           {t('today.usually', { items: '' })}

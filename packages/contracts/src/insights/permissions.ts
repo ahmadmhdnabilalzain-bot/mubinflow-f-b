@@ -32,4 +32,9 @@ export const insightsPermissions = {
     ar: 'قراءة عدادات الكهرباء والماء والغاز',
     roles: ['manager', 'accountant', 'cashier', 'kitchen'],
   },
+  'insights.review_exceptions': {
+    en: 'See what is worth a look: cancellations after the bill, drawer openings, repeated discounts',
+    ar: 'مشاهدة ما يستحق النظر: الإلغاء بعد الفاتورة وفتح الدرج والخصومات المتكررة',
+    roles: ['manager'],
+  },
 } satisfies PermissionDefs

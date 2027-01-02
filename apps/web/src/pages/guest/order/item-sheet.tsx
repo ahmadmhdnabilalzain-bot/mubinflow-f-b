@@ -1,30 +1,21 @@
 import type { Allergen, GuestItem, GuestLineInput, GuestMenu } from '@mubinflow/contracts'
-import { activeGroups, settleChoices } from '@mubinflow/core'
 import { useState } from 'react'
-import { contained, containsText } from './allergens.ts'
+import { built, contained, containsText } from './allergens.ts'
 import { unitPrice } from './cart.ts'
+import {
+  asked,
+  complete,
+  defaults,
+  least as fewest,
+  optionsOf,
+  type Picked,
+  pickedFrom,
+  type Steps,
+  times,
+} from './choices.ts'
 import { picture } from './menu.tsx'
 import { useText } from './text.ts'
 import { Button, cx, Field, Sheet } from './ui.tsx'
-
-/** The chosen option ids of each group. One taken twice is in the list twice. */
-type Picked = Record<string, string[]>
-
-const times = (list: readonly string[], id: string) => list.filter((x) => x === id).length
-
-/** The usual choice is made already, so most dishes are one tap. */
-const defaults = (item: GuestItem): Picked => {
-  const chosen = new Set(settleChoices(item.groups, null, []).map((c) => c.optionId))
-  return Object.fromEntries(
-    activeGroups(item.groups, chosen).map((g) => [
-      g.id,
-      g.options.filter((o) => chosen.has(o.id)).map((o) => o.id),
-    ]),
-  )
-}
-
-const asked = (item: GuestItem, picked: Picked) =>
-  activeGroups(item.groups, new Set(Object.values(picked).flat()))
 
 function Choices({
   item,
@@ -113,25 +104,19 @@ function Choices({
   })
 }
 
-const complete = (item: GuestItem, picked: Picked) =>
-  asked(item, picked).every((g) => (picked[g.id]?.length ?? 0) >= g.min)
-/** Only what is still asked: an answer to a question that went away is not sent. */
-const optionsOf = (item: GuestItem | undefined, picked: Picked) =>
-  (item ? asked(item, picked) : []).flatMap((g) => {
-    const list = picked[g.id] ?? []
-    return [...new Set(list)].map((optionId) => ({ optionId, qty: times(list, optionId) }))
-  })
-
 export function ItemSheet({
   menu,
   item,
   allergies,
   canOrder,
+  line,
   onAdd,
   onClose,
 }: {
   menu: GuestMenu
   item: GuestItem
+  /** A line of the basket being changed. */
+  line?: GuestLineInput | undefined
   allergies: readonly Allergen[]
   canOrder: boolean
   onAdd: (input: GuestLineInput) => void
@@ -139,16 +124,20 @@ export function ItemSheet({
 }) {
   const x = useText()
   const items = new Map(menu.items.map((i) => [i.id, i]))
-  const [picked, setPicked] = useState<Picked>(() => defaults(item))
-  const least = item.soldBy === 'portion' ? (item.minQty ?? 1) : 1
-  const [qty, setQty] = useState(least)
-  const [note, setNote] = useState('')
-  const [agreed, setAgreed] = useState(false)
+  const [picked, setPicked] = useState<Picked>(() => (line ? pickedFrom(item, line.options) : defaults(item)))
+  const least = fewest(item)
+  const [qty, setQty] = useState(line ? line.qty / 1000 : least)
+  const [note, setNote] = useState(line?.note ?? '')
+  const [agreed, setAgreed] = useState(line?.confirmAllergy ?? false)
   // The dishes chosen in each step of a set menu, with each dish's own choices.
-  type Chosen = { itemId: string; picked: Picked }
-  const [steps, setSteps] = useState<Record<string, Chosen[]>>(() =>
+  const [steps, setSteps] = useState<Steps>(() =>
     Object.fromEntries(
       item.comboSteps.flatMap((s) => {
+        const chosen = (line?.choices ?? []).flatMap((c) => {
+          const dish = c.stepId === s.id ? items.get(c.menuItemId) : undefined
+          return dish ? [{ itemId: dish.id, picked: pickedFrom(dish, c.options) }] : []
+        })
+        if (line) return [[s.id, chosen]]
         const only = s.choices.length === 1 ? items.get(s.choices[0]?.itemId ?? '') : undefined
         return only ? [[s.id, [{ itemId: only.id, picked: defaults(only) }]]] : []
       }),
@@ -183,8 +172,8 @@ export function ItemSheet({
     ...(item.comboSteps.length ? { choices } : {}),
     ...(note.trim() ? { note: note.trim() } : {}),
   }
-  const inside = [item, ...choices.flatMap((c) => items.get(c.menuItemId) ?? [])]
-  const conflicts = allergies.filter((a) => inside.some((i) => i.allergens.includes(a)))
+  const dish = built(item, items, input)
+  const conflicts = allergies.filter((a) => dish.allergens.includes(a))
   const ready =
     complete(item, picked) &&
     item.comboSteps.every((s) => {
@@ -226,7 +215,7 @@ export function ItemSheet({
               disabled={!ready}
               onClick={() => onAdd(agreed ? { ...input, confirmAllergy: true } : input)}
             >
-              {x.t('add', { amount: x.money(unitPrice(menu, input) * qty) })}
+              {x.t(line ? 'save_line' : 'add', { amount: x.money(unitPrice(menu, input) * qty) })}
             </Button>
           </div>
         ) : (
@@ -262,13 +251,13 @@ export function ItemSheet({
             })}
           </p>
         )}
-        <p className="text-sm text-ink-soft" data-testid="contains">
+        <p className="text-sm text-ink-soft" data-testid="contains" aria-live="polite">
           {[
-            containsText(x, contained(item, items, inside.slice(1))),
+            containsText(x, dish.allergens),
             ...item.diets.map((d) => x.t(`diet.${d}`)),
             item.containsAlcohol && x.t('alcohol'),
             item.containsPork && x.t('pork'),
-            item.calories !== null && x.t('calories', { calories: item.calories }),
+            dish.calories !== null && x.t('calories', { calories: dish.calories }),
           ]
             .filter(Boolean)
             .join(' · ')}

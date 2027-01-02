@@ -328,8 +328,14 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'PUT /guests/:id/marketing',
     'PUT /guests/:id/status',
     'POST /guests/slipping/:id',
+    // A guest belongs to the company, and so does why they stopped coming.
+    'POST /guests/slipping/:id/ask',
+    'POST /guests/slipping/:id/why',
     // A guest belongs to the company, and so does the limit on calling them.
     'POST /guests/:id/calls',
+    'PUT /guests/:id/children/:childId',
+    'DELETE /guests/:id/children/:childId',
+    'POST /guests/:id/children/withdraw',
     'POST /guests/calls/:id/outcome',
     'POST /guests/credit',
     'POST /guests/credit/check',
@@ -337,7 +343,9 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /guests/feedback/:id',
   ],
   'the use case checks the branch of the person or record': [
+    'POST /operator/rules-for-me/:id/read',
     'POST /insights/cameras/open',
+    'POST /guests/feedback/:id/charge',
     'POST /guests/feedback/:id/draft',
     'POST /guests/feedback/:id/reply',
     'PUT /public-page-settings/:branchId',
@@ -402,6 +410,7 @@ const ONE_BRANCH_MAY_CALL: Record<string, readonly string[]> = {
     'POST /ledger/loans/:id/settle',
   ],
   'one’s own records': [
+    'POST /insights/home/three/later', // waved away on one's own home page only
     'POST /people/me/announcements/:id/read',
     'POST /people/me/lessons/:id/read',
     'POST /people/me/swaps',

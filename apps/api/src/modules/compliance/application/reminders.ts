@@ -5,7 +5,9 @@ import type { Ctx } from '../../../platform/context.ts'
 import { branchesRunHere } from '../../../platform/responsibility.ts'
 import { entityAt, listBranches, listLegalEntities } from '../../identity/index.ts'
 import { reminderFor } from '../domain/calendar.ts'
+import { fineReminder } from '../domain/fines.ts'
 import { openTimers, records } from './checks.ts'
+import { fineRows } from './fines.ts'
 import { listItems } from './items.ts'
 import { setUpCompliance, storedAnswers } from './setup.ts'
 import { currentBranch, PENALTY_PARAMS, today } from './shared.ts'
@@ -60,6 +62,7 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
     }
 
     await askForRamadan(ctx, branch.id, branch.emirate)
+    await remindOfFines(ctx, branch.id)
 
     const violations = await ctx.tx
       .selectFrom('compliance.violation')
@@ -79,6 +82,30 @@ export async function dailyReminders(ctx: Ctx): Promise<void> {
         dedupeKey: `compliance.violation:${v.id}`,
       })
     }
+  }
+}
+
+/** The last day to object or to pay, seven, three and one day before, on the day, and once when it has passed. */
+async function remindOfFines(ctx: Ctx, branchId: string): Promise<void> {
+  for (const { fine, state } of await fineRows(ctx, [branchId])) {
+    if (state.daysLeft === null) continue
+    const reminder = fineReminder(state.daysLeft)
+    if (!reminder) continue
+    const late = state.daysLeft < 0
+    await ctx.notify({
+      kind: late ? 'compliance.fine_late' : 'compliance.fine_due',
+      severity: reminder.severity,
+      params: {
+        authority: fine.authority,
+        days: state.daysLeft,
+        amount: (state.amountFils / 100).toFixed(2),
+      },
+      link: '/compliance/fines',
+      permission: 'compliance.manage',
+      branchId,
+      // The two deadlines of one fine are told apart.
+      dedupeKey: `compliance.fine:${fine.id}:${state.next}:${reminder.step}`,
+    })
   }
 }
 

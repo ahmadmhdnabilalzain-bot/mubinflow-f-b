@@ -3,6 +3,8 @@ import type {
   guestOrderingApi as Api,
   BodyInput,
   Endpoint,
+  FairPlan,
+  FairSplit,
   PayLinkPage,
   phoneOrderApi as Phone,
   ResponseOf,
@@ -87,6 +89,8 @@ export const api = {
   kioskStart: () => post<Out<'kioskStart'>>('/guest/kiosk'),
   kioskBill: () => get<Out<'kioskBill'>>('/guest/kiosk/bill'),
   kioskCard: () => post<Out<'kioskCard'>>('/guest/kiosk/card'),
+  fairSplit: () => get<FairSplit>('/guest/bill-split'),
+  saveFairSplit: async (plan: FairPlan) => (await request<FairSplit>('PUT', '/guest/bill-split', plan)).data,
   menu: (brand: string | null) =>
     request<Out<'menu'>>('GET', `/guest/menu${brand ? `?brand=${encodeURIComponent(brand)}` : ''}`),
   state: () => request<Out<'state'>>('GET', '/guest/state'),
@@ -94,7 +98,8 @@ export const api = {
   allergies: (body: In<'allergies'>) => post<Out<'allergies'>>('/guest/allergies', body),
   checkOffer: (code: string) => post<Out<'checkOffer'>>('/guest/offer', { code }),
   tableCode: (code: string) => post<Out<'tableCode'>>('/guest/table-code', { code }),
-  call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card') => post<Out<'call'>>('/guest/call', { kind }),
+  call: (kind: 'waiter' | 'bill' | 'bill_cash' | 'bill_card' | 'manager') =>
+    post<Out<'call'>>('/guest/call', { kind }),
   pay: (body: In<'pay'>) => post<Out<'pay'>>('/guest/pay', body),
   payment: (id: string) => get<Out<'payment'>>(`/guest/payments/${encodeURIComponent(id)}`),
   receipt: (token: string) => get<Out<'receipt'>>(`/guest/receipt/${encodeURIComponent(token)}`),

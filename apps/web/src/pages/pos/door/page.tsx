@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useSession } from '@/entities/session'
 import { EntryForm } from '@/features/nightlife/entry-form.tsx'
 import { NightHeader } from '@/features/nightlife/night-header.tsx'
+import { useSettled } from '@/features/nightlife/use-settled.ts'
 import { useAction, useApi } from '@/shared/api'
 import { useLocalName, useT } from '@/shared/i18n'
 import { useFormat } from '@/shared/i18n/format'
@@ -82,10 +83,12 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
     setIdSeen('')
     setCharge(true)
   }
+  const [settled, settle] = useSettled()
   const admit = useAction(nightlifeApi.admit, {
     refreshes: REFRESH,
     once: { id: 'admissionId' },
     onDone: (r) => {
+      settle()
       toast('done', t('door.admitted', { inside: r.inside }))
       reset()
     },
@@ -93,7 +96,10 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
   const leave = useAction(nightlifeApi.exit, {
     refreshes: REFRESH,
     once: { id: 'exitId' },
-    onDone: reset,
+    onDone: () => {
+      settle()
+      reset()
+    },
   })
 
   const send = (entryId: string | undefined, reentry: boolean, count = people) =>
@@ -130,7 +136,7 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
   const full = night.inside >= board.allowed
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2">
+    <div className="mx-auto grid max-w-5xl gap-4 lg:grid-cols-2" inert={settled}>
       <section aria-label={t('door.inside')} className="grid content-start gap-3">
         <div className="rounded-card border border-line bg-surface p-4" role="status">
           <p className="font-medium">{localName(night)}</p>
@@ -296,7 +302,15 @@ function Door({ night, board }: { night: Night; board: DoorBoard }) {
       {refusing && (
         <Refuse night={night} entry={refusing.entry} people={people} onClose={() => setRefusing(null)} />
       )}
-      {adding && <EntryForm event={night} onClose={() => setAdding(false)} />}
+      {adding && (
+        <EntryForm
+          event={night}
+          onClose={() => {
+            settle()
+            setAdding(false)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -513,3 +513,37 @@ describe('a party that paid a deposit and walked out', () => {
     expect(await c.owner.call(paymentsApi.deposits)).toEqual([])
   })
 })
+
+describe('one code of the card machine on two open tabs', () => {
+  it('is asked about, and releasing one leaves the money the other still needs', async () => {
+    const c = await club()
+    const open = (name: string, sameCodeMeant?: boolean) =>
+      c.owner.call(nightlifeApi.openTab, {
+        body: {
+          name,
+          card: { amountFils: 30_000, approvalCode: 'S1', ...(sameCodeMeant ? { sameCodeMeant } : {}) },
+        },
+      })
+    const first = await open('Samir')
+    await expect(open('Layla')).rejects.toMatchObject({
+      code: 'hold_code_in_use',
+      details: { name: 'Samir' },
+    })
+    // Also on a tab that is already open.
+    const other = await c.owner.call(nightlifeApi.openTab, { body: { name: 'Omar' } })
+    await expect(
+      c.owner.call(nightlifeApi.topUpHold, {
+        params: { id: other.id },
+        body: { amountFils: 20_000, approvalCode: 's1' },
+      }),
+    ).rejects.toMatchObject({ code: 'hold_code_in_use' })
+
+    // Said to be meant, it stands. Closing that one says nothing about the machine: the money is still needed.
+    const second = await open('Layla', true)
+    expect(await c.owner.call(nightlifeApi.closeTab, { params: { id: second.id } })).toEqual({ byHand: [] })
+    expect(await c.owner.call(nightlifeApi.terminalTasks)).toEqual([])
+    // The last tab with it: now it is to be released.
+    const last = await c.owner.call(nightlifeApi.closeTab, { params: { id: first.id } })
+    expect(last.byHand).toMatchObject([{ action: 'release', code: 'S1', amountFils: 30_000 }])
+  })
+})

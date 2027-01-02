@@ -94,11 +94,13 @@ export async function split(ctx: Ctx, orderId: string, input: SplitInput): Promi
     if (checks.length === 0) throw conflict('no_seats', 'No item has a seat number')
   } else if (input.by === 'items') checks = splitByLines(rest.shares, input.checks)
   else if (input.by === 'percent') {
-    if (input.percents.reduce((s, x) => s + x, 0) !== 100) {
+    // Hundredths of a percent, so that 12.5 and its like add up exactly.
+    const shares = input.percents.map((p) => Math.round(p * 100))
+    if (shares.reduce((s, x) => s + x, 0) !== 10_000) {
       throw invalid('percents_differ', 'The percentages must add up to 100')
     }
     const amount = rest.shares.reduce((s, x) => s + x.amountFils, 0)
-    checks = splitByAmounts(rest.shares, allocate(amount, input.percents))
+    checks = splitByAmounts(rest.shares, allocate(amount, shares))
   } else {
     const total = input.amounts.reduce((s, a) => s + a, 0)
     if (total !== rest.totals.totalFils) {
@@ -211,6 +213,19 @@ export async function checkForPayment(ctx: Ctx, checkId: string): Promise<CheckF
     invoiceNumber: check.row.invoiceNumber,
     lines: billLines(state, check).map((l, i) => ({ ...l, menuItemId: check.lines[i]?.menuItemId ?? null })),
   }
+}
+
+/** Which of these orders, or bookings with an order, have been settled. */
+export async function closedBills(ctx: Ctx, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set()
+  const rows = await ctx.tx
+    .selectFrom('ordering.guestOrder')
+    .select(['id', 'reservationId'])
+    .where('branchId', '=', ctx.branch)
+    .where('status', '=', 'closed')
+    .where((eb) => eb.or([eb('id', 'in', [...ids]), eb('reservationId', 'in', [...ids])]))
+    .execute()
+  return new Set(rows.flatMap((r) => (r.reservationId ? [r.id, r.reservationId] : [r.id])))
 }
 
 /** Finds a check and locks its order, so its amounts cannot move while we look at them. */
@@ -579,7 +594,7 @@ export async function applyPayment(
   })
   if (payment.amountFils < open) {
     if (options.buyer !== undefined) await setBuyer(ctx, checkId, options.buyer)
-    await touched(ctx, order.id)
+    await touched(ctx, order.id, true)
     return {
       openFils: check.openFils - payment.amountFils,
       invoice: null,
@@ -591,7 +606,7 @@ export async function applyPayment(
     roundingFils: rounding,
     buyer: options.buyer,
   })
-  await touched(ctx, order.id)
+  await touched(ctx, order.id, true)
   return { openFils: 0, invoiceId: closed.invoice?.id ?? null, ...closed }
 }
 

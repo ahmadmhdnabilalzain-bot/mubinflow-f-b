@@ -32,6 +32,27 @@
 - Forecast: the same weekday over up to eight weeks, newest weighted most. Ramadan days learn only from Ramadan days, holidays from holidays.
 - Lost sales (`/reports/lost`): three things the system sees. A dish off sale, from `insights.outage` (written from `catalog.availability_changed`): what it usually sold in those hours on that weekday over four weeks, at its own net price, leaving out days it was off too. Food cancelled after the kitchen kept it past its time plus 10 minutes (`ordering/application/lost.ts`). Parties who left the waiting list, at the usual spend per table guest. Not seen: a dish that was never marked sold out, a caller told the evening is full, a party that turned away at the door without being written down.
 - Plans (`/reports/plans`, needs `ledger.view`): against the last four full weeks of one branch's books. Opening hours are read from what sold (an hour counts when it sold on a quarter of the trading days). Wages are spread evenly over the selling hours. Earlier hours get a sales figure only from a branch already open then; otherwise only the added wages and the daily sales that pay for them. A new branch is a share of an existing one, with its own rent and set-up cost if typed. Nothing is saved.
+- A branch whose own server has been silent for three minutes is not in the cloud's figures (`/insights/reach`, faults 273 and 276): Home, every report whose period reaches the gap, the profit page and the scheduled report's message say which branch and since when; Home no longer says the whole day is counted; after closing time the cloud says that the day has not come in. A venue's own server shows its one branch by name, with the cloud address for the others.
+
+## Three things today (E77)
+
+- The home page shows at most three things, most money first (`domain/three.ts`, `application/three.ts`): a price to raise or a dish to take off (the suggested actions, worth a month), a company late paying (the overdue figure of its account), somebody to send home before extra time (tonight's hint), a dish off sale (lost sales of today) and cash missing at yesterday's count.
+- Each figure is the one its own page shows. Under 5 dirhams nothing is listed. "Not today" (setting `insights.put_off_today`) hides a thing until the next trading day, for everybody.
+- The price and take-off buttons change the menu through the same rules as the suggested actions. The others open the page where it is done.
+- Each person sees only what their rights allow. Money owed and the send-home hint are worked out in the cloud.
+
+## Why a figure is what it is (E88)
+
+- Every money, count and quantity figure of the sales, dish, method, tax, branch and own reports, each row and each total, opens into the bills behind it (`application/why.ts`, `/insights/why`); a bill opens into its lines. Today's sales on the home page too. `why.test.ts` asks for every such figure of a traded evening and checks that the bills add up to it.
+- The sources pick rows with the same conditions as the report. Change a report's conditions and change its source with it.
+- The first 500 bills are listed, the rest is added up on one line.
+- Figures from the books open in the books: the profit page as before, now with older entries added up, and each line of the profit and loss statement.
+- Not opened: percentages and averages (their parts are), the share of card fees and commission in the profit reports, prime cost and full net profit (worked out from the books day by day), the balance sheet and trial balance, the boxes of the VAT return (the tax report lists the same bills).
+
+## Break-even clock (E78)
+
+- Part of tonight's profit: the sales that cover the day's whole wages and running costs (`breakEven`), when they were reached, and before that when to expect it: the rest of the day as the same weekday usually sells over eight weeks (`domain/clock.ts`), to the five minutes. Under two earlier days no time is given. Before the first sale the share of each dirham left for costs is that of the last four weeks of the books.
+- Shown to whoever sees profit (`ledger.view`, cloud).
 
 ## Alerts outside the app (`apps/api/src/platform/notices`)
 
@@ -74,3 +95,7 @@ A manager names a prize and the days, on sales without VAT or on portions of cho
 ## Energy and water (E67)
 
 `/energy`. A UAE bill is a total for a month and shows no hours, so the page never pretends it does. Read in what a bill says (days, units, amount without VAT), from a supplier bill charged to Utilities in purchasing or typed from the paper. Read the meter when locking up and again when opening: from those pairs (2 to 36 hours apart, last 90 days) it works out what runs while the venue is shut, and gives the rest of the bill to the open hours. Each hour of an average day is shown with the sales of the bill's own days. Without readings the bill is spread evenly and the page says so. Nothing is booked: the money is in the books from the purchasing bill. Reading meters needs `insights.meter` (cashiers and kitchen too, who see no money). Open: smart meters are not connected; district cooling billed by demand is treated like the others.
+
+## Worth a look (E74)
+
+`application/exceptions.ts` reads what the signals already noted: cancellations after the bill, drawers opened without a sale (`payments.drawer_opened`), three or more discounted bills by one person for one guest, and refunds with no guest. Facts with links, never a judgement; right `insights.review_exceptions`; the person’s side is written beside a fact by whoever has the right. Drawer openings are noted from this change on.
