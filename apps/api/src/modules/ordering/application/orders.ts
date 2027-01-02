@@ -11,6 +11,7 @@ import type { z } from 'zod'
 import type { Ctx } from '../../../platform/context.ts'
 import { json } from '../../../platform/db.ts'
 import { conflict, invalid, notFound } from '../../../platform/errors.ts'
+import { recordUses } from '../../catalog/index.ts'
 import { listTables } from '../../floor/index.ts'
 import { guestForOrder } from '../../guests/index.ts'
 import { assertSelling, getBranch, listNames } from '../../identity/index.ts'
@@ -251,6 +252,14 @@ export async function updateOrder(ctx: Ctx, orderId: string, input: z.output<typ
           (a) => !removeAllergies?.includes(a as Allergen),
         )
       : undefined
+  // What a waiter writes down is theirs to keep, also when a guest had said it first.
+  if (told?.length) {
+    await ctx.tx
+      .updateTable('ordering.guestOrder')
+      .set({ statedAllergies: order.statedAllergies.filter((a) => !told.includes(a as Allergen)) })
+      .where('id', '=', orderId)
+      .execute()
+  }
   if (Object.keys(changes).length > 0 || allergies) {
     await ctx.tx
       .updateTable('ordering.guestOrder')
@@ -355,6 +364,8 @@ async function closeEmpty(ctx: Ctx, order: OrderRow, reason: string): Promise<vo
     .where('id', '=', order.id)
     .execute()
   await release(ctx, order.id)
+  // An order that came to nothing does not use up a capped offer.
+  await recordUses(ctx, order.id, [])
   await announce(ctx, order, 'ordering.order_cancelled', { ...about(order, tables), reason })
 }
 
@@ -682,6 +693,16 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
   const limits = { ...settings, screenInUse: await screenInUse(ctx) }
   const now = ctx.now.toISOString()
   const ticketsOf = Map.groupBy(tickets, (t) => t.orderId)
+  // A paid order has let its tables go, and its food still has to find them.
+  const closed = orders.filter((o) => o.status === 'closed').map((o) => o.id)
+  const seats = closed.length
+    ? await ctx.tx
+        .selectFrom('ordering.orderTable')
+        .select(['orderId', 'tableId'])
+        .where('orderId', 'in', closed)
+        .execute()
+    : []
+  const names = await tableNames(ctx)
   return {
     toClear: await tablesToClear(ctx),
     orders: states.map(({ order, tableIds, checks, lines }): OrderSummary => {
@@ -694,6 +715,7 @@ export async function board(ctx: Ctx): Promise<{ orders: OrderSummary[]; toClear
         channel: order.channel as Channel,
         practice: order.practice,
         tableIds: order.status === 'open' ? tableIds : [],
+        servedTables: names(seats.filter((s) => s.orderId === order.id).map((s) => s.tableId)),
         covers: order.covers,
         handover: order.handover as Handover | null,
         car: order.car,

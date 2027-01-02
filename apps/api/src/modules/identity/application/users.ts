@@ -181,7 +181,24 @@ async function assertTellApart(ctx: Ctx, input: UserInput, before: User | null):
   if (same.includes(true)) throw conflict('pin_taken', 'Choose another PIN')
 }
 
-export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
+/**
+ * How far back somebody may look is decided by an owner: whoever is held to a limit must not lift it, for themselves
+ * or for an account they make.
+ */
+function reportDaysFor(ctx: Ctx, input: UserInput, before: User | null): UserInput {
+  if (ctx.actor.kind === 'system' || ctx.can('identity.manage_company')) return input
+  const own = (ctx.actor.data.reportDays as number | null | undefined) ?? null
+  const kept = before ? before.reportDays : own
+  // A new account takes the limit of whoever makes it; leaving the field out changes nothing.
+  if (input.reportDays === undefined) return before ? input : { ...input, reportDays: own }
+  if (input.reportDays !== kept && (before || input.reportDays !== null)) {
+    throw invalid('owner_only', 'Only an owner can change an owner')
+  }
+  return { ...input, reportDays: kept }
+}
+
+export async function createUser(ctx: Ctx, asked: UserInput): Promise<User> {
+  const input = reportDaysFor(ctx, asked, null)
   await check(ctx, input)
   await assertTellApart(ctx, input, null)
   const id = ctx.newId()
@@ -199,9 +216,10 @@ export async function createUser(ctx: Ctx, input: UserInput): Promise<User> {
   return getUser(ctx, id)
 }
 
-export async function updateUser(ctx: Ctx, id: string, input: UserInput): Promise<User> {
-  await check(ctx, input)
+export async function updateUser(ctx: Ctx, id: string, asked: UserInput): Promise<User> {
+  await check(ctx, asked)
   const before = await getUser(ctx, id)
+  const input = reportDaysFor(ctx, asked, before)
   const wasOwner = before.roles.some((r) => r.builtinRole === 'owner')
   if (wasOwner && !ctx.can('identity.manage_company'))
     throw invalid('owner_only', 'Only an owner can change an owner')

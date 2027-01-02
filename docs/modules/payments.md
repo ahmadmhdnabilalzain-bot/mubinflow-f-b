@@ -108,3 +108,8 @@ Drivers in `infrastructure/gateways/`, beside one card company (kinds `pay_later
 nothing towards the bill, the tip, and `tips_payment_id` naming the card payment. Same day only, not after that
 payment was paid out, never more than the bill. Staff tip shares and insights listen for it (`tipOf` on
 `payments.captured`), because the invoice does not carry it.
+
+**On account and the owner.** The house-account tender takes a real account only; a typed name is refused, because
+nobody can be billed for it. With no account yet the till says so and links to where one is added. What the owners
+eat or take is its own tender, "owner": it needs `payments.on_account` and a note of whose it was, and is booked to
+"Money the owners took out".

@@ -87,7 +87,7 @@ export type GatewaySettings = z.infer<typeof GatewaySettings>
 export const GatewayInput = z.object({
   provider: GatewayProvider.nullable(),
   /** Switches this one company off and leaves the others on. */
-  off: z.boolean().default(false),
+  off: z.boolean().optional(),
   testMode: z.boolean().default(false),
   /** By field key. An empty secret keeps the stored one. */
   fields: z.record(z.string().max(40), z.string().trim().max(5000)).default({}),
@@ -116,6 +116,7 @@ export const TILL_METHODS = [
   'room_charge',
   'house_account',
   'staff_meal',
+  'owner',
   'bank_transfer',
 ] as const
 export const TillMethod = z.enum(TILL_METHODS)

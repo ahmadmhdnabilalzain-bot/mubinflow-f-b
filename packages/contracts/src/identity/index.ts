@@ -273,6 +273,12 @@ export const ApprovalRequestRow = z.object({
   permission: z.string(),
   what: z.string().nullable(),
   requestedName: z.string(),
+  /** Taken from the request itself, not from words of the one who asks. */
+  figures: z.object({
+    amountFils: z.int().optional(),
+    percentBp: z.int().optional(),
+    reason: z.string().optional(),
+  }),
   askedAt: IsoDateTime,
 })
 export type ApprovalRequestRow = z.infer<typeof ApprovalRequestRow>
@@ -459,6 +465,12 @@ export const identityApi = {
       permission: PermissionKey,
       branchId: Id.nullish(),
       what: z.string().trim().max(120).nullish(),
+      /** The request that was refused. The yes is for exactly this, and its figures are what the manager sees. */
+      action: z.object({
+        method: z.enum(['POST', 'PUT', 'PATCH', 'DELETE']),
+        path: z.string().max(300),
+        body: z.unknown().optional(),
+      }),
     }),
     response: z.object({ id: Id, expiresAt: IsoDateTime }),
   }),

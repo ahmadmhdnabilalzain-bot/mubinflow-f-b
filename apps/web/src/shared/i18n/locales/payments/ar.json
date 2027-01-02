@@ -253,7 +253,6 @@
   "pay.on_card": "الرصيد المتبقي: {amount}",
   "pay.deposit_of_booking": "عربون حجز",
   "pay.detail.room_charge": "رقم الغرفة واسم الضيف",
-  "pay.detail.house_account": "اسم الحساب",
   "pay.detail.staff_meal": "اسم الموظف",
   "pay.detail.bank_transfer": "مرجع التحويل",
   "waiting.card": "البطاقة على الجهاز",
@@ -632,5 +631,10 @@
   "settings.beside_intro": "تظهر للضيف إلى جانب البطاقة في الصفحة التي يفتحها رمز الفاتورة.",
   "settings.switch_off": "إيقاف",
   "settings.on": "مفعّل",
-  "settings.off_done": "تم الإيقاف"
+  "settings.off_done": "تم الإيقاف",
+  "audit.buyer_looked_up": "جرى البحث عن مشتريات البطاقات برقم الهاتف",
+  "method.owner": "حساب المالك",
+  "pay.detail.owner": "أي مالك، ولمن",
+  "pay.no_accounts": "لا يوجد حساب آجل بعد. يمكن قيد الفاتورة على الحساب بعد إضافته.",
+  "pay.add_account": "إضافة حساب آجل"
 }

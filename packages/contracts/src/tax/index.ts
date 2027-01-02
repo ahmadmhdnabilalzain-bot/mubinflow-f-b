@@ -26,6 +26,8 @@ export const PAYMENT_METHODS = [
   'house_account',
   'room_charge',
   'staff_meal',
+  /** Eaten or taken by the owners: money they took out. */
+  'owner',
   'bank_transfer',
   /** A prepaid pass: money taken when it was sold, used a visit at a time. */
   'pass',
@@ -349,6 +351,16 @@ export const VAT_BOXES = [
 ] as const
 export const VatBox = z.enum(VAT_BOXES)
 export type VatBox = z.infer<typeof VatBox>
+
+export const VatPeriodInput = z.object({
+  /** VAT is filed every one or three months. */
+  months: z.union([z.literal(1), z.literal(3)]),
+  /** A month in which a quarterly period starts, as the certificate shows. */
+  firstMonth: z.int().min(1).max(3),
+})
+export type VatPeriodInput = z.infer<typeof VatPeriodInput>
+export const VatPeriod = VatPeriodInput.extend({ from: IsoDate, to: IsoDate })
+export type VatPeriod = z.infer<typeof VatPeriod>
 
 export const VatBoxRow = z.object({
   box: VatBox,
@@ -681,6 +693,24 @@ export const taxApi = {
     access: 'tax.view',
     params: IdParams,
     response: Intercompany,
+  }),
+  vatPeriod: endpoint({
+    only: 'cloud',
+    method: 'GET',
+    path: '/tax/vat-period',
+    summary: 'How often VAT is filed, and the period now waiting',
+    access: 'tax.view',
+    response: VatPeriod,
+  }),
+  saveVatPeriod: endpoint({
+    only: 'cloud',
+    method: 'PUT',
+    path: '/tax/vat-period',
+    summary: 'Set how often VAT is filed',
+    access: 'tax.file_returns',
+    wholeCompany: true,
+    body: VatPeriodInput,
+    response: VatPeriod,
   }),
   vatReturn: endpoint({
     only: 'cloud',

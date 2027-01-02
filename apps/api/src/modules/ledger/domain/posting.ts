@@ -60,6 +60,7 @@ export const METHOD_ACCOUNT: Record<string, AccountKey> = {
   house_account: 'house_receivable',
   room_charge: 'house_receivable',
   staff_meal: 'staff_meals',
+  owner: 'owner_drawings',
   bank_transfer: 'bank',
   other: 'cash_other',
 }

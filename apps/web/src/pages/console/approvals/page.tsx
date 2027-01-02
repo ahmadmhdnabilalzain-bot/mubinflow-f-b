@@ -33,6 +33,15 @@ export default function ApprovalsPage() {
                     <p className="text-ink-soft">
                       {[row.requestedName, row.what, format.time(row.askedAt)].filter(Boolean).join(' · ')}
                     </p>
+                    <p className="text-xl font-semibold">
+                      {[
+                        row.figures.amountFils === undefined ? null : format.money(row.figures.amountFils),
+                        row.figures.percentBp === undefined ? null : format.percent(row.figures.percentBp),
+                        row.figures.reason,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
                     <div className="mt-3 flex gap-3">
                       <Button size="lg" onClick={() => answer(row.id, true)}>
                         {t('approvals.approve')}

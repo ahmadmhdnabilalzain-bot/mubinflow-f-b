@@ -253,7 +253,6 @@
   "pay.on_card": "Left on it: {amount}",
   "pay.deposit_of_booking": "Deposit for a booking",
   "pay.detail.room_charge": "Room number and guest name",
-  "pay.detail.house_account": "Account name",
   "pay.detail.staff_meal": "Staff name",
   "pay.detail.bank_transfer": "Transfer reference",
   "waiting.card": "Card at the terminal",
@@ -632,5 +631,10 @@
   "settings.beside_intro": "Offered to the guest beside the card, on the page the code on their bill opens.",
   "settings.switch_off": "Switch off",
   "settings.on": "On",
-  "settings.off_done": "Switched off"
+  "settings.off_done": "Switched off",
+  "audit.buyer_looked_up": "Gift card purchases looked up by phone number",
+  "method.owner": "Owner’s account",
+  "pay.detail.owner": "Which owner, and for whom",
+  "pay.no_accounts": "There is no house account yet. A bill can be put on account once one is added.",
+  "pay.add_account": "Add a house account"
 }
