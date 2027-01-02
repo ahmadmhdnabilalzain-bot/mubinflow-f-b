@@ -539,7 +539,6 @@
   "phone.delivery_to": "توصيل إلى {zone}",
   "phone.pickup": "استلام من المطعم",
   "phone.delivery": "توصيل",
-  "phone.wanted": "مطلوب في {time}",
   "phone.promise_one": "وعدوا بنحو دقيقة واحدة",
   "phone.promise_two": "وعدوا بنحو دقيقتين",
   "phone.promise_few": "وعدوا بنحو {count} دقائق",

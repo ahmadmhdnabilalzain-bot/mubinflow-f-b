@@ -539,7 +539,6 @@
   "phone.delivery_to": "Delivery to {zone}",
   "phone.pickup": "Pick-up",
   "phone.delivery": "Delivery",
-  "phone.wanted": "Wanted at {time}",
   "phone.promise_one": "Promise about {count} minute",
   "phone.promise_two": "Promise about {count} minutes",
   "phone.promise_few": "Promise about {count} minutes",
