@@ -74,6 +74,7 @@ export async function receive(
     .values({
       id,
       companyId: ctx.companyId,
+      createdAt: ctx.now.toISOString(),
       branchId: ctx.branch,
       number: await ctx.nextNumber('purchasing.receipt'),
       supplierId: input.supplierId,

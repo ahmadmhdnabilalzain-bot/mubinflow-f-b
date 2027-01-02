@@ -1,4 +1,5 @@
 import { type AppModule, on } from '../../platform/module.ts'
+import { onBatchBlocked, onBatchDisposed } from './application/recalls.ts'
 import {
   alertExpiring,
   onBillPosted,
@@ -26,6 +27,11 @@ export const stockModule: AppModule = {
     on('purchasing.supplier_credit_posted', 'stock.return_to_supplier', (ctx, event) =>
       onSupplierCredit(ctx, event),
     ),
+    on('compliance.batch_blocked', 'stock.stop_using', (ctx, event) => onBatchBlocked(ctx, event, 'blocked')),
+    on('compliance.batch_released', 'stock.use_again', (ctx, event) =>
+      onBatchBlocked(ctx, event, 'released'),
+    ),
+    on('compliance.batch_disposed', 'stock.take_out_recalled', (ctx, event) => onBatchDisposed(ctx, event)),
     on('sync.rows_arrived', 'stock.average_prices', (ctx, event) => onPricesArrived(ctx, event)),
     on('sync.rows_arrived', 'stock.settle_transfers', (ctx, event) => onTransfersArrived(ctx, event)),
   ],

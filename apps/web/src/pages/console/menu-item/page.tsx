@@ -1,4 +1,11 @@
-import { catalogApi, type ItemDetail, ItemInput, type ItemType, type OptionGroup } from '@mubinflow/contracts'
+import {
+  catalogApi,
+  type ItemDetail,
+  ItemInput,
+  type ItemType,
+  type OptionGroup,
+  stockApi,
+} from '@mubinflow/contracts'
 import { newId } from '@mubinflow/core'
 import { Archive, ChevronLeft, Copy, Plus, RotateCcw, Trash2, X } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -348,6 +355,7 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
             />
           )}
         />
+        {existing && <RecipeAllergens itemId={existing.id} />}
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <Controller
             control={form.control}
@@ -380,6 +388,40 @@ function Basics({ existing }: { existing: ItemDetail | null }) {
         />
       </div>
     </Card>
+  )
+}
+
+/** What the recipe contains and the menu does not say. Somebody allergic to it would order the dish without a warning. */
+function RecipeAllergens({ itemId }: { itemId: string }) {
+  const t = useT('catalog')
+  const { can } = useSession()
+  const form = useFormContext<Values>()
+  const marked = useWatch({ control: form.control, name: 'allergens' }) ?? []
+  const recipe = useApi(stockApi.recipe, {
+    params: { kind: 'item', id: itemId },
+    enabled: can('stock.view'),
+    live: ['stock'],
+  })
+  const missing = (recipe.data?.allergens ?? []).filter((a) => !marked.includes(a))
+  if (missing.length === 0) return null
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-danger-soft px-4 py-3 text-danger"
+    >
+      <p>
+        {t('recipe.unmarked', { allergens: missing.map((a) => t(`allergen.${a}`)).join(t('recipe.comma')) })}
+      </p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          form.setValue('allergens', [...marked, ...missing], { shouldDirty: true })
+          form.setValue('allergensConfirmed', false)
+        }}
+      >
+        {t('recipe.mark')}
+      </Button>
+    </div>
   )
 }
 

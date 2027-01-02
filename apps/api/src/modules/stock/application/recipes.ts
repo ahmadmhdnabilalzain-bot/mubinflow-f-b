@@ -52,6 +52,9 @@ export async function dishCosts(ctx: Ctx, method?: CostingMethodInput): Promise<
         priceFils: item.priceFils,
         netPriceFils: net,
         ...cost,
+        unmarkedAllergens: allergensIn(book, book.recipes.get(`item:${item.id}`)?.lines ?? []).filter(
+          (a) => !item.allergens.includes(a),
+        ),
         costBp: known ? Math.round((cost.costFils * 10_000) / net) : null,
         marginFils: known ? net - cost.costFils : null,
         suggestedPriceFils: known ? priceForTarget(cost.costFils, settings.targetCostBp) : null,

@@ -138,6 +138,7 @@ export class Office {
     }
     if (date === '08') story.push({ when: at(day, '12:30'), happens: () => this.#payMonthlyBills(day) })
     if (weekday(day) === 4) story.push({ when: at(day, '15:00'), happens: () => this.#paySuppliers(day) })
+    if (weekday(day) === 1) story.push({ when: at(day, '12:50'), happens: () => this.#clearCheques(day) })
     if (weekday(day) === 6) story.push({ when: at(day, '12:20'), happens: () => this.#payFromTheTin(day) })
     // The food safety book of the last month. Older pages would look the same.
     if (day >= addDays(this.#today, -30)) {
@@ -146,6 +147,17 @@ export class Office {
       }
     }
     return story
+  }
+
+  /** The rent cheques the bank has paid by now. */
+  async #clearCheques(day: string): Promise<void> {
+    for (const cheque of await this.#owner.call(ledgerApi.listCheques)) {
+      if (cheque.status !== 'pending' || cheque.date >= day) continue
+      await this.#owner.call(ledgerApi.settleCheque, {
+        params: { id: cheque.id, action: 'clear' },
+        body: { date: addDays(cheque.date, 1) },
+      })
+    }
   }
 
   #spend(

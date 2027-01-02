@@ -429,6 +429,21 @@ describe('counting, waste, preparation and transfers', () => {
     const found = await t.as(w.company, (ctx) => allergensOf(ctx, [margherita ?? '', latte ?? '']))
     // The latte has no recipe: nothing is known, so it is not listed.
     expect([...found]).toEqual([[margherita, ['gluten', 'milk']]])
+    // The menu marks gluten and milk. Once somebody puts nuts in the sauce, the owner is shown what guests are not told.
+    const unmarked = async () =>
+      (await w.company.owner.call(api.dishes)).find((d) => d.menuItemId === margherita)?.unmarkedAllergens
+    expect(await unmarked()).toEqual([])
+    const nuts = await ingredient(w.company, {
+      name: 'Cashew cream',
+      category: 'dry',
+      baseUnit: 'g',
+      allergens: ['tree_nuts'],
+    })
+    await recipe(w.company, 'prep', w.sauce, {
+      outputQty: 1_000_000,
+      lines: [line(flour, 100_000), line(nuts, 50_000)],
+    })
+    expect(await unmarked()).toEqual(['tree_nuts'])
   })
 
   it('imports ingredients with opening stock only once', async () => {
